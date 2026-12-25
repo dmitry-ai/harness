@@ -1,0 +1,152 @@
+# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from unittest.mock import patch
+from Df.Harness.Git.GlobalIgnoreSyncer import GIT_IGNORE_END, GIT_IGNORE_START, HARNESS_GLOBAL_IGNORE_PATTERNS, GlobalIgnoreSyncer
+from Df.Harness.Upwork.ConfigurationChecker import ConfigurationChecker
+from Df.Harness.Upwork.ProjectConfigurator import ProjectConfigurator
+from agent_tools.git_ignore import finalize_install_result
+from git_fixture_cache import clone_template_git_repo
+import importlib
+import json
+import tempfile
+import unittest
+for _mod in ('Df.Harness.App.AppRegistry', 'Df.Harness.Project.OnceFileWriter', 'Df.Harness.lib.journal_upgrade', 'Df.Harness.lib.path_resolve', 'Df.Harness.lib.project', 'agent_tools.journal', 'agent_tools.path_registry'):
+	importlib.import_module(_mod)
+importlib.import_module('Df.Harness.lib.path_resolve').dfh_load_registry()
+# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+class T8(unittest.TestCase):
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :meth:`T8.t2()`
+	# @used-by :meth:`T8.t3()`
+	# @used-by :meth:`T8.t4()`
+	# @used-by :meth:`T8.t5()`
+	# @used-by :meth:`T8.t6()`
+	# @used-by :meth:`T8.t7()`
+	@staticmethod
+	def _mk_git(path: Path) -> Path:
+		(path / '.git').mkdir(parents=True, exist_ok=True)
+		return path
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :meth:`T8.t4()`
+	# @used-by :meth:`T8.t5()`
+	@staticmethod
+	def _seed_primary(base: Path) -> Path:
+		prim = base / 'primary'
+		for sub in ('agents', 'rules', 'skills'):
+			(prim / sub).mkdir(parents=True, exist_ok=True)
+		(prim / 'runtime.json').write_text(json.dumps({'platforms': {'antigravity': {'enabled': False}}, 'version': 2, 'workspace_root': str(base)}), encoding='utf-8')
+		return prim
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		self.assertIn('\ua616/data/turns/subagent-concurrency/', HARNESS_GLOBAL_IGNORE_PATTERNS)
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			plain = root / 'plain'
+			plain.mkdir()
+			skip_res = GlobalIgnoreSyncer.sync_project_gitignore(plain)
+			self.assertTrue(skip_res['valid'] and skip_res.get('skipped'))
+			repo = clone_template_git_repo(root / 'meta')
+			res1 = GlobalIgnoreSyncer.sync_project_gitignore(repo)
+			self.assertTrue(res1['valid'] and res1['changed'])
+			body = (repo / '.gitignore').read_text(encoding='utf-8')
+			self.assertIn(GIT_IGNORE_START, body)
+			self.assertIn(GIT_IGNORE_END, body)
+			self.assertIn('\ua616/data/turns/subagent-concurrency/', body)
+			res2 = GlobalIgnoreSyncer.sync_project_gitignore(repo)
+			self.assertTrue(res2['valid'] and (not res2['changed']))
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			repo = T8._mk_git(Path(td).resolve() / 'meta')
+			gi = repo / '.gitignore'
+			gi.write_text('/\u2c0f/\u227b/\u2655/\u26ef/\n**/*.lock\n__pycache__/\n*.py[cod]\n/\ua616/data/scratch/\n/\ua616/data/worktrees/\n', encoding='utf-8')
+			self.assertFalse(GlobalIgnoreSyncer.sync_project_gitignore(repo, check=True)['valid'])
+			res = GlobalIgnoreSyncer.sync_project_gitignore(repo)
+			self.assertTrue(res['valid'] and res['changed'])
+			lines = gi.read_text(encoding='utf-8').splitlines()
+			self.assertEqual(['/\u2c0f/\u227b/\u2655/\u26ef/', '__pycache__/', '*.py[cod]'], lines[:lines.index(GIT_IGNORE_START)])
+			self.assertEqual(1, lines.count('**/*.lock'))
+			self.assertTrue(GlobalIgnoreSyncer.sync_project_gitignore(repo, check=True)['valid'])
+			gi.write_text(f'{GIT_IGNORE_START}\nonly-start\n', encoding='utf-8')
+			self.assertFalse(GlobalIgnoreSyncer.sync_project_gitignore(repo)['valid'])
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			dual = root / 'dual'
+			T8._mk_git(dual / '_')
+			(dual / '_/\ua616').mkdir(parents=True, exist_ok=True)
+			std = T8._mk_git(root / 'std')
+			(std / '\ua616').mkdir(parents=True, exist_ok=True)
+			chk = GlobalIgnoreSyncer.sync_meta_projects(roots=(dual, std), check=True)
+			self.assertFalse(chk['valid'])
+			res = GlobalIgnoreSyncer.sync_meta_projects(roots=(dual, std), check=False)
+			self.assertTrue(res['valid'])
+			self.assertEqual(2, res['changed_count'])
+			self.assertTrue((dual / '_/.gitignore').is_file())
+			self.assertFalse((dual / '.gitignore').exists())
+			self.assertTrue(GlobalIgnoreSyncer.sync_meta_projects(roots=(dual, std), check=True)['valid'])
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		cfg_fn = lambda *_a: {'platforms': {}}
+		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Upwork.ProjectConfigurator.settings', cfg_fn), patch('Df.Harness.Upwork.ConfigurationChecker.settings', cfg_fn), patch('Df.Harness.Upwork.ProjectConfigurator.DISCOVERY_KINDS', ('rules',)), patch('Df.Harness.Upwork.ConfigurationChecker.DISCOVERY_KINDS', ('rules',)), patch('agent_tools.path_registry.relocated_harness_code_dirs', return_value=[]):
+			base = Path(td).resolve()
+			prim = T8._seed_primary(base)
+			proj = T8._mk_git(base / 'proj')
+			(proj / '\ua616').mkdir(parents=True, exist_ok=True)
+			ProjectConfigurator(proj, primary_agents_dir=prim).configure()
+			self.assertIn(GIT_IGNORE_START, (proj / '.gitignore').read_text(encoding='utf-8'))
+			self.assertTrue(ConfigurationChecker(proj, primary_agents_dir=prim).check()['valid'])
+			(proj / '.gitignore').write_text('__pycache__/\n', encoding='utf-8')
+			self.assertFalse(ConfigurationChecker(proj, primary_agents_dir=prim).check()['valid'])
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			prim = T8._seed_primary(base)
+			proj = T8._mk_git(base / 'proj')
+			(proj / '\ua616').mkdir(parents=True, exist_ok=True)
+			(proj / '.gitignore').write_text('__pycache__/\n', encoding='utf-8')
+			g_ign = base / 'global-ignore'
+			with patch('agent_tools.runtime_snapshot.finalize_native_install', side_effect=lambda r, *_a, **_k: r):
+				fin = finalize_install_result({'issues': [], 'valid': True, 'written': []}, [], [], prim, git_ignore_path=g_ign, meta_roots=(proj,))
+				skip_fin = finalize_install_result({'issues': [], 'valid': True, 'written': []}, [], [], prim, git_ignore_path=g_ign)
+			self.assertTrue(fin['valid'] and fin['meta_git_ignores']['valid'])
+			self.assertTrue(skip_fin['meta_git_ignores']['skipped'])
+			self.assertIn(GIT_IGNORE_START, (proj / '.gitignore').read_text(encoding='utf-8'))
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			repo = T8._mk_git(base / 'crlf')
+			gi = repo / '.gitignore'
+			gi.write_bytes(b'__pycache__/\r\n/\xea\x98\x96/data/scratch/\r\n')
+			self.assertTrue(GlobalIgnoreSyncer.sync_project_gitignore(repo)['valid'])
+			self.assertIn(b'\r\n', gi.read_bytes())
+			chk_msg = GlobalIgnoreSyncer.sync_project_gitignore(T8._mk_git(base / 'stale'), check=True)['issues'][0]['message']
+			self.assertIn('configure', chk_msg)
+			with patch.object(Path, 'is_symlink', return_value=True):
+				self.assertFalse(GlobalIgnoreSyncer.sync_project_gitignore(repo)['valid'])
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			bad_dir, good_dir = (T8._mk_git(base / 'bad'), T8._mk_git(base / 'good'))
+			for d, rels in ((good_dir, ('\ua616/paths.json',)), (bad_dir, ('\ua616/paths.json', '.agents/paths.json'))):
+				for rel in rels:
+					fp = d / rel
+					fp.parent.mkdir(parents=True, exist_ok=True)
+					fp.write_text('{}', encoding='utf-8')
+			fake_reg = type('Reg', (), {'overlay_candidates': ('.agents/paths.json', '\ua616/paths.json'), 'overlay_discovery_globs': (), 'overlay_discovery_roots': (str(bad_dir), str(good_dir))})()
+			ov_fn = lambda rp, _r: (_ for _ in ()).throw(ValueError('conflicting overlay')) if rp == bad_dir else rp / '\ua616/paths.json'
+			with patch('Df.Harness.lib.path_resolve.dfh_load_registry', return_value=fake_reg), patch('Df.Harness.lib.path_schema.dfh_discover_overlay_file', side_effect=ov_fn):
+				found = GlobalIgnoreSyncer._GlobalIgnoreSyncer__discover_meta_roots(None)
+			self.assertEqual([good_dir], found)

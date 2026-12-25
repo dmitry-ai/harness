@@ -322,6 +322,7 @@ def dfh_normalize_path_str(raw: str, *, preserve_trailing_slash: bool=False) -> 
 # @used-by :meth:`Df.Harness.Arch.RepoOwnerResolver.RepoOwnerResolver.__resolve_with_registry()`
 # @used-by :meth:`Df.Harness.Arch.RepoOwnerResolver.RepoOwnerResolver.__trim_at_workspace_override()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportInputSpecification.BlockedReportInputSpecification.__canonical_key()`
+# @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__discover_meta_roots()`
 # @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__discover_overlays()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init_raw_paths_and_vars()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init_similar_projects()`

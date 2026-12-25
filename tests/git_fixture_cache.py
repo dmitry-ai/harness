@@ -303,7 +303,7 @@ def clone_template_committed_pair(work_dest: Path, bare_dest: Path, *, key: str,
 	_append_origin_remote(work_t / '.git/config', bare_pos if None is remote_url else remote_url, None if None is remote_url else bare_pos, instead_of=remote_url if use_instead_of and None is not remote_url else None)
 	return (work_t, bare_t)
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
-# @used-by unused
+# @used-by tests/1–20/8.py::T8::t1
 def clone_template_git_repo(dest: Path, *, initial_branch: str='main', remote_url: str | None=None, push_url: str | None=None, instead_of: str | None=None) -> Path:
 	target = Path(dest)
 	_init_git_layout(target / '.git', initial_branch, _WORK_CONFIG, is_bare=False)

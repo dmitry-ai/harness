@@ -1,56 +1,131 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Sequence
 from pathlib import Path
 from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 from agent_tools.storage import replace_bytes
+import glob
 import os
 import subprocess
 GIT_IGNORE_END = '# <<< harness:ephemeral-ignore:end <<<'
 GIT_IGNORE_START = '# >>> harness:ephemeral-ignore:start >>>'
 # 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
-HARNESS_GLOBAL_IGNORE_PATTERNS = ('**/*.lock', '\ua616/data/.test-impact-staged-*.json', '\ua616/data/arch-reviews/backups/', '\ua616/data/arch-reviews/blobs/', '\ua616/data/arch-reviews/packages/', '\ua616/data/arch-reviews/worktree-edits/', '\ua616/data/browser-locks/', '\ua616/data/land-attempts/', '\ua616/data/land-cache/', '\ua616/data/repo-leases/', '\ua616/data/runtime-snapshots/', '\ua616/data/scratch/', '\ua616/data/test-impact/', '\ua616/data/test-impact-index.json', '\ua616/data/test-worker-slots/', '\ua616/data/turns/*-recovery/', '\ua616/data/turns/*-trace-index.journal.jsonl', '\ua616/data/turns/*-trace-index.json', '\ua616/data/turns/*.tmp', '\ua616/data/turns/.*', '\ua616/data/worktrees/')
+# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+HARNESS_GLOBAL_IGNORE_PATTERNS = ('**/*.lock', '\ua616/data/.test-impact-staged-*.json', '\ua616/data/arch-reviews/backups/', '\ua616/data/arch-reviews/blobs/', '\ua616/data/arch-reviews/packages/', '\ua616/data/arch-reviews/worktree-edits/', '\ua616/data/browser-locks/', '\ua616/data/land-attempts/', '\ua616/data/land-cache/', '\ua616/data/repo-leases/', '\ua616/data/runtime-snapshots/', '\ua616/data/scratch/', '\ua616/data/test-impact/', '\ua616/data/test-impact-index.json', '\ua616/data/test-worker-slots/', '\ua616/data/turns/*-recovery/', '\ua616/data/turns/*-trace-index.journal.jsonl', '\ua616/data/turns/*-trace-index.json', '\ua616/data/turns/*.tmp', '\ua616/data/turns/.*', '\ua616/data/turns/subagent-concurrency/', '\ua616/data/worktrees/')
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class GlobalIgnoreSyncer:
 	# @used-by :func:`agent_tools.git_ignore.sync_global_git_ignore()`
-	def __init__(self, *, check: bool=False, ignore_path: Path | str | None=None, env: dict[str, str] | None=None, patterns: tuple[str, ...]=HARNESS_GLOBAL_IGNORE_PATTERNS) -> None:
+	# @used-by :meth:`GlobalIgnoreSyncer.sync_project_gitignore()`
+	def __init__(self, *, check: bool=False, ignore_path: Path | str | None=None, env: dict[str, str] | None=None, patterns: tuple[str, ...]=HARNESS_GLOBAL_IGNORE_PATTERNS, strip_raw_duplicates: bool=False) -> None:
 		self.__check = check
 		self.__ignore_path = ignore_path
 		self.__env = env
 		self.__patterns = patterns
+		# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+		self.__strip_raw_duplicates = strip_raw_duplicates
 	# @used-by :meth:`GlobalIgnoreSyncer.__resolve_path()`
 	def __configured_excludes_file(self) -> Path | None:
 		proc = subprocess.run(['git', 'config', '--global', '--path', '--get', 'core.excludesFile'], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', env=self.__env, check=False, creationflags=_NO_WINDOW)
 		raw = (proc.stdout or '').strip() if 0 == proc.returncode else ''
-		return HostPathNormalizer(raw).normalize().resolve() if raw else None
+		# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+		return self.__normalize_no_deref(raw) if raw else None
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :meth:`GlobalIgnoreSyncer.sync_meta_projects()`
+	# @used-by tests/1–20/8.py::T8::t7
+	@classmethod
+	def __discover_meta_roots(cls, primary: Path | None) -> list[Path]:
+		from Df.Harness.lib.path_resolve import dfh_load_registry
+		from Df.Harness.lib.path_schema import dfh_discover_overlay_file
+		from Df.Harness.lib.path_template import dfh_path_key
+		reg = dfh_load_registry(primary=primary) if None is not primary else dfh_load_registry()
+		cands = [Path(r) for r in reg.overlay_discovery_roots] + [Path(m) for pat in reg.overlay_discovery_globs for m in sorted(glob.glob(pat))]
+		out, seen = ([], set())
+		for cand in cands:
+			try:
+				if not cand.is_dir():
+					continue
+				rp = cand.resolve()
+				key = dfh_path_key(rp)
+				if key not in seen and None is not dfh_discover_overlay_file(rp, reg) and None is not cls.__resolve_project_git_root(rp):
+					seen.add(key)
+					out.append(rp)
+			except (OSError, ValueError):
+				continue
+		return out
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :meth:`GlobalIgnoreSyncer.__configured_excludes_file()`
+	# @used-by :meth:`GlobalIgnoreSyncer.__resolve_path()`
+	@staticmethod
+	def __normalize_no_deref(raw: Path | str) -> Path:
+		return Path(os.path.abspath(str(HostPathNormalizer(str(raw)).normalize())))
 	# @used-by :meth:`GlobalIgnoreSyncer.__plan()`
 	def __merge_block(self, existing: str) -> str:
 		nl = '\r\n' if '\r\n' in existing else '\n'
 		block = nl.join((GIT_IGNORE_START, *self.__patterns, GIT_IGNORE_END))
 		has_start, has_end = (GIT_IGNORE_START in existing, GIT_IGNORE_END in existing)
 		if (not has_start) and (not has_end):
-			sep = '' if (not existing) or existing.endswith(('\n', '\r')) else nl
-			r = f'{existing}{sep}{block}{nl}'
+			# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+			base = self.__strip_legacy_lines(existing, nl) if self.__strip_raw_duplicates else existing
+			sep = '' if (not base) or base.endswith(('\n', '\r')) else nl
+			r = f'{base}{sep}{block}{nl}'
 		elif 1 != existing.count(GIT_IGNORE_START) or 1 != existing.count(GIT_IGNORE_END) or existing.index(GIT_IGNORE_START) > existing.index(GIT_IGNORE_END):
 			raise ValueError('Malformed Harness global Git ignore block; user file preserved')
 		else:
-			r = existing[:existing.index(GIT_IGNORE_START)] + block + existing[existing.index(GIT_IGNORE_END) + len(GIT_IGNORE_END):]
+			head = existing[:existing.index(GIT_IGNORE_START)]
+			tail = existing[existing.index(GIT_IGNORE_END) + len(GIT_IGNORE_END):]
+			if self.__strip_raw_duplicates:
+				head, tail = (self.__strip_legacy_lines(head, nl), self.__strip_legacy_lines(tail, nl))
+			r = head + block + tail
 		return r
 	# @used-by :meth:`GlobalIgnoreSyncer.sync()`
 	def __plan(self, target: Path) -> tuple[str | None, str | None, str | None]:
-		if target.exists() and (not target.is_file()):
-			r: tuple[str | None, str | None, str | None] = (None, None, 'Global Git ignore target is not a regular file; preserved')
+		# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+		is_junc = hasattr(target, 'is_junction') and target.is_junction()
+		try:
+			bad = target.is_symlink() or is_junc or (target.exists() and (not target.is_file()))
+		except (OSError, RuntimeError):
+			bad = True
+		if bad:
+			r: tuple[str | None, str | None, str | None] = (None, None, 'Git ignore target is a symlink or not a regular file; preserved')
 		else:
 			try:
-				existing = target.read_text(encoding='utf-8') if target.exists() else ''
+				existing = target.read_bytes().decode('utf-8') if target.exists() else ''
 				r = (existing, self.__merge_block(existing), None)
-			except (OSError, UnicodeDecodeError, ValueError) as exc:
+			except (OSError, RuntimeError, UnicodeDecodeError, ValueError) as exc:
 				r = (None, None, str(exc))
+		return r
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :meth:`GlobalIgnoreSyncer.__discover_meta_roots()`
+	# @used-by :meth:`GlobalIgnoreSyncer.sync_project_gitignore()`
+	@staticmethod
+	def __resolve_project_git_root(project_root: Path) -> tuple[Path, str] | None:
+		meta = project_root / '_'
+		if (meta / '.git').exists() and (meta / '\ua616').exists():
+			r: tuple[Path, str] | None = (meta, '')
+		elif (project_root / '.git').exists():
+			pfx = '_/' if (meta / '\ua616').is_dir() and (not (project_root / '\ua616').is_dir()) else ''
+			r = (project_root, pfx)
+		else:
+			r = None
+		return r
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :meth:`GlobalIgnoreSyncer.__merge_block()`
+	def __strip_legacy_lines(self, text: str, nl: str) -> str:
+		dup = {p for pat in self.__patterns for p in (pat, f'/{pat}')}
+		lines = text.splitlines()
+		kept = [ln for ln in lines if ln.strip() not in dup]
+		if not kept:
+			r = ''
+		else:
+			trail = nl if text.endswith(('\n', '\r')) else ''
+			r = nl.join(kept) + trail
 		return r
 	# @used-by :meth:`GlobalIgnoreSyncer.sync()`
 	def __resolve_path(self) -> Path:
+		# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 		if None is not self.__ignore_path:
-			r = HostPathNormalizer(str(self.__ignore_path)).normalize().resolve()
+			r = self.__normalize_no_deref(self.__ignore_path)
 		else:
 			configured = self.__configured_excludes_file()
 			if None is not configured:
@@ -59,7 +134,7 @@ class GlobalIgnoreSyncer:
 				eff_env = os.environ if None is self.__env else self.__env
 				xdg = (eff_env.get('XDG_CONFIG_HOME') or '').strip()
 				home = (eff_env.get('HOME') or '').strip()
-				r = (HostPathNormalizer(xdg).normalize() / 'git/ignore').resolve() if xdg else ((HostPathNormalizer(home).normalize() / '.config/git/ignore').resolve() if home else (Path.home() / '.config/git/ignore').resolve())
+				r = self.__normalize_no_deref(HostPathNormalizer(xdg).normalize() / 'git/ignore') if xdg else (self.__normalize_no_deref(HostPathNormalizer(home).normalize() / '.config/git/ignore') if home else self.__normalize_no_deref(Path.home() / '.config/git/ignore'))
 		return r
 	# @used-by :meth:`GlobalIgnoreSyncer.sync()`
 	@staticmethod
@@ -72,6 +147,7 @@ class GlobalIgnoreSyncer:
 			err = str(exc)
 		return err
 	# @used-by :func:`agent_tools.git_ignore.sync_global_git_ignore()`
+	# @used-by :meth:`GlobalIgnoreSyncer.sync_project_gitignore()`
 	def sync(self) -> dict:
 		target = self.__resolve_path()
 		existing, desired, plan_err = self.__plan(target)
@@ -81,9 +157,45 @@ class GlobalIgnoreSyncer:
 		elif target.exists() and existing == desired:
 			r = {'valid': True, 'path': target.as_posix(), 'changed': False, 'patterns': pats, 'issues': []}
 		elif self.__check:
-			r = {'valid': False, 'path': target.as_posix(), 'changed': False, 'patterns': pats, 'issues': [{'file': str(target), 'message': 'Global Git ignore file is missing or stale Harness ephemeral block; run harness.py install-global'}]}
+			# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+			msg = 'Project .gitignore is missing or stale Harness ephemeral block; run harness.py configure or install-global' if self.__strip_raw_duplicates else 'Global Git ignore file is missing or stale Harness ephemeral block; run harness.py install-global'
+			r = {'valid': False, 'path': target.as_posix(), 'changed': False, 'patterns': pats, 'issues': [{'file': str(target), 'message': msg}]}
 		else:
 			write_err = self.__write_verified(target, desired or '')
 			issues = [] if None is write_err else [{'file': str(target), 'message': write_err}]
 			r = {'valid': None is write_err, 'path': target.as_posix(), 'changed': None is write_err, 'patterns': pats, 'issues': issues}
+		return r
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :func:`agent_tools.git_ignore.sync_meta_project_git_ignores()`
+	# @used-by tests/1–20/8.py::T8::t3
+	@classmethod
+	def sync_meta_projects(cls, *, primary: Path | str | None=None, check: bool=False, roots: Sequence[Path | str] | None=None, patterns: tuple[str, ...]=HARNESS_GLOBAL_IGNORE_PATTERNS) -> dict:
+		prim_p = Path(primary).resolve() if None is not primary else None
+		targets = [Path(rt).resolve() for rt in roots] if None is not roots else cls.__discover_meta_roots(prim_p)
+		projects, written, issues, changed = ([], [], [], 0)
+		for rt in targets:
+			res = cls.sync_project_gitignore(rt, check=check, patterns=patterns)
+			projects.append({'changed': bool(res.get('changed')), 'path': res.get('path'), 'root': rt.as_posix(), 'skipped': bool(res.get('skipped')), 'valid': bool(res.get('valid'))})
+			if res.get('changed') and res.get('path'):
+				changed += 1
+				written.append(res['path'])
+			if not res.get('valid'):
+				issues.extend(res.get('issues') or [])
+		return {'valid': not issues, 'checked_count': len(targets), 'changed_count': changed, 'projects': projects, 'written': written, 'issues': issues}
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :meth:`Df.Harness.Upwork.ConfigurationChecker.ConfigurationChecker.check()`
+	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.configure()`
+	# @used-by :meth:`GlobalIgnoreSyncer.sync_meta_projects()`
+	# @used-by tests/1–20/8.py::T8::t1
+	# @used-by tests/1–20/8.py::T8::t2
+	# @used-by tests/1–20/8.py::T8::t6
+	@classmethod
+	def sync_project_gitignore(cls, project_root: Path | str, *, check: bool=False, patterns: tuple[str, ...]=HARNESS_GLOBAL_IGNORE_PATTERNS) -> dict:
+		found = cls.__resolve_project_git_root(Path(project_root).resolve())
+		if None is found:
+			r = {'valid': True, 'skipped': True, 'reason': 'not_git_repo', 'path': None, 'changed': False, 'patterns': list(patterns), 'issues': []}
+		else:
+			git_root, pfx = found
+			eff = tuple((f'{pfx}{p}' if pfx and p.startswith('\ua616/') else p for p in patterns))
+			r = cls(check=check, ignore_path=git_root / '.gitignore', patterns=eff, strip_raw_duplicates=True).sync()
 		return r

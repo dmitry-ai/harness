@@ -12,6 +12,7 @@ class ProjectConfigurator:
 	# @used-by :func:`agent_tools.upwork_project.configure_project()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_configure()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__run_configure()`
+	# @used-by tests/1–20/8.py::T8::t4
 	def __init__(self, project_root, primary_agents_dir=PRIMARY_AGENTS_DIR, job_url=None, domain_or_topic=None, *, platform=None, settings_fn=None) -> None:
 		self.__root, self.__primary = (Path(project_root).resolve(), Path(primary_agents_dir).resolve())
 		self.__job_url, self.__domain_or_topic, self.__platform = (job_url, domain_or_topic, platform)
@@ -93,6 +94,7 @@ class ProjectConfigurator:
 	# @used-by :func:`agent_tools.upwork_project.configure_project()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_configure()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__run_configure()`
+	# @used-by tests/1–20/8.py::T8::t4
 	def configure(self) -> Path:
 		from agent_tools.journal import ensure_project_journal_upgraded
 		from agent_tools.path_registry import project_paths, relocated_harness_code_dirs
@@ -106,6 +108,11 @@ class ProjectConfigurator:
 		cfg = self.__settings_fn(self.__primary / 'runtime.json') if self.__primary != Path(PRIMARY_AGENTS_DIR).resolve() and (self.__primary / 'runtime.json').is_file() else self.__settings_fn()
 		if 'codex' in (cfg.get('platforms') or {}):
 			configure_codex_project(self.__root, self.__primary, self.__job_url, self.__domain_or_topic)
+		# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+		from Df.Harness.Git.GlobalIgnoreSyncer import GlobalIgnoreSyncer
+		gi_res = GlobalIgnoreSyncer.sync_project_gitignore(self.__root)
+		if not gi_res.get('valid'):
+			raise ValueError((gi_res.get('issues') or [{}])[0].get('message') or 'Failed to synchronize project .gitignore')
 		return agents
 	# 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
 	# @used-by :func:`agent_tools.upwork_project.default_context_config()`

@@ -8,6 +8,7 @@ class ConfigurationChecker:
 	# @used-by :func:`agent_tools.upwork_project.check_configuration()`
 	# @used-by :meth:`Df.Harness.Project.Rename.PostRenameVerifier.PostRenameVerifier.__check_config_status()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_configure()`
+	# @used-by tests/1–20/8.py::T8::t4
 	def __init__(self, project_root, primary_agents_dir=PRIMARY_AGENTS_DIR, *, settings_fn=None) -> None:
 		self.__root, self.__primary = (Path(project_root).resolve(), Path(primary_agents_dir).resolve())
 		self.__settings_fn = settings if None is settings_fn else settings_fn
@@ -29,6 +30,7 @@ class ConfigurationChecker:
 	# @used-by :func:`agent_tools.upwork_project.check_configuration()`
 	# @used-by :meth:`Df.Harness.Project.Rename.PostRenameVerifier.PostRenameVerifier.__check_config_status()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_configure()`
+	# @used-by tests/1–20/8.py::T8::t4
 	def check(self) -> dict:
 		from agent_tools.path_registry import project_paths, relocated_harness_code_dirs
 		pp = project_paths(self.__root, exact_root=True)
@@ -38,4 +40,10 @@ class ConfigurationChecker:
 		relocated_codes = relocated_harness_code_dirs(primary=self.__primary)
 		for kind in DISCOVERY_KINDS:
 			self.__check_kind(kind, agents, relocated_codes, r)
+		# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+		from Df.Harness.Git.GlobalIgnoreSyncer import GlobalIgnoreSyncer
+		gi_res = GlobalIgnoreSyncer.sync_project_gitignore(self.__root, check=True)
+		if not gi_res.get('valid'):
+			r['valid'] = False
+			r['issues'].extend(gi_res.get('issues') or [])
 		return r
