@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 from Df.Harness.Tdd.CommentDiff import CommentDiff
 from Df.Harness.Tdd.DiffContract import DiffContract
@@ -20,11 +22,12 @@ class DiffExecutability:
 	def classify(self, path: str | Path, old_text: str | None, new_text: str | None, *, repo_root: Path | None=None, message: str | None=None, project_root: Path | None=None) -> dict[str, Any]:
 		cat = DiffExecutability.classify_text_diff(path, old_text, new_text, repo_root=repo_root, message=message, project_root=project_root)
 		return {'category': cat, 'executable': cat not in DiffExecutability.NON_EXECUTABLE_CATEGORIES}
+	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 	# @used-by :meth:`DiffExecutability.classify_git_range()`
 	@staticmethod
-	def __classify_diff_entry(repo: Path, status: str, path_a: str, path_b: str | None, base_ref: str, head_ref: str, recipes: list[dict]) -> tuple[str, str]:
+	def __classify_diff_entry(blobs: dict[str, bytes | None], status: str, path_a: str, path_b: str | None, base_ref: str, head_ref: str, recipes: list[dict]) -> tuple[str, str]:
 		target = path_b if None is not path_b else path_a
-		cat = DiffExecutability.__classify_modified_entry(repo, target, base_ref, head_ref, recipes) if 'M' == status else DiffExecutability.__classify_non_modified_entry(repo, status, path_a, target, base_ref, head_ref)
+		cat = DiffExecutability.__classify_modified_entry(blobs, target, base_ref, head_ref, recipes) if 'M' == status else DiffExecutability.__classify_non_modified_entry(blobs, status, path_a, target, base_ref, head_ref)
 		return (target, cat)
 	# @used-by :meth:`DiffExecutability.classify_git_path()`
 	@staticmethod
@@ -52,11 +55,12 @@ class DiffExecutability:
 			prev_txt = CommentDiff.git_read_text(repo, ['show', f'{sha}^:{rel_posix}'])
 			r = DiffExecutability.classify_text_diff(repo / rel_posix, prev_txt, cur, repo_root=repo, message=msg, project_root=project_root)
 		return r
+	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 	# @used-by :meth:`DiffExecutability.__classify_diff_entry()`
 	@staticmethod
-	def __classify_modified_entry(repo: Path, rel: str, base_ref: str, head_ref: str, recipes: list[dict]) -> str:
-		old_txt = DiffExecutability.__decode_git_blob(DiffExecutability.__git_read_bytes(repo, ['show', f'{base_ref}:{rel}']))
-		new_txt = DiffExecutability.__decode_git_blob(DiffExecutability.__git_read_bytes(repo, ['show', f'{head_ref}:{rel}']))
+	def __classify_modified_entry(blobs: dict[str, bytes | None], rel: str, base_ref: str, head_ref: str, recipes: list[dict]) -> str:
+		old_txt = DiffExecutability.__decode_git_blob(blobs.get(f'{base_ref}:{rel}'))
+		new_txt = DiffExecutability.__decode_git_blob(blobs.get(f'{head_ref}:{rel}'))
 		if not CodeClassifier.is_software_code_file(rel, content=new_txt if None is not new_txt else old_txt):
 			r = 'non_code'
 		elif None is old_txt or None is new_txt:
@@ -70,20 +74,38 @@ class DiffExecutability:
 			else:
 				r = 'executable'
 		return r
+	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 	# @used-by :meth:`DiffExecutability.__classify_diff_entry()`
 	@staticmethod
-	def __classify_non_modified_entry(repo: Path, status: str, path_a: str, target: str, base_ref: str, head_ref: str) -> str:
+	def __classify_non_modified_entry(blobs: dict[str, bytes | None], status: str, path_a: str, target: str, base_ref: str, head_ref: str) -> str:
 		if status.startswith(('R', 'C')):
-			is_code = DiffExecutability.__classify_single_blob(repo, path_a, base_ref) or DiffExecutability.__classify_single_blob(repo, target, head_ref)
+			is_code = DiffExecutability.__classify_single_blob(blobs, path_a, base_ref) or DiffExecutability.__classify_single_blob(blobs, target, head_ref)
 		elif status in ('A', 'D'):
-			is_code = DiffExecutability.__classify_single_blob(repo, target, head_ref if 'A' == status else base_ref)
+			is_code = DiffExecutability.__classify_single_blob(blobs, target, head_ref if 'A' == status else base_ref)
 		else:
 			is_code = CodeClassifier.is_software_code_file(target)
 		return 'executable' if is_code else 'non_code'
+	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 	# @used-by :meth:`DiffExecutability.__classify_non_modified_entry()`
 	@staticmethod
-	def __classify_single_blob(repo: Path, rel: str, ref: str) -> bool:
-		return CodeClassifier.is_software_code_file(rel, content=DiffExecutability.__decode_git_blob(DiffExecutability.__git_read_bytes(repo, ['show', f'{ref}:{rel}'])))
+	def __classify_single_blob(blobs: dict[str, bytes | None], rel: str, ref: str) -> bool:
+		return CodeClassifier.is_software_code_file(rel, content=DiffExecutability.__decode_git_blob(blobs.get(f'{ref}:{rel}')))
+	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+	# @used-by :meth:`DiffExecutability.classify_git_range()`
+	@staticmethod
+	def __collect_range_specs(entries: list[tuple[str, str, str | None]], base_ref: str, head_ref: str) -> list[str]:
+		specs: list[str] = []
+		for status, pa, pb in entries:
+			target = pb if None is not pb else pa
+			if 'M' == status:
+				specs.extend((f'{base_ref}:{target}', f'{head_ref}:{target}'))
+			elif status.startswith(('R', 'C')):
+				specs.extend((f'{base_ref}:{pa}', f'{head_ref}:{target}'))
+			elif 'A' == status:
+				specs.append(f'{head_ref}:{target}')
+			elif 'D' == status:
+				specs.append(f'{base_ref}:{target}')
+		return specs
 	# @used-by :meth:`DiffExecutability.__classify_modified_entry()`
 	# @used-by :meth:`DiffExecutability.__classify_single_blob()`
 	@staticmethod
@@ -117,8 +139,6 @@ class DiffExecutability:
 					break
 			r = out
 		return r
-	# @used-by :meth:`DiffExecutability.__classify_modified_entry()`
-	# @used-by :meth:`DiffExecutability.__classify_single_blob()`
 	# @used-by :meth:`DiffExecutability.__git_diff_entries()`
 	@staticmethod
 	def __git_read_bytes(repo: Path, args: list[str]) -> bytes | None:
@@ -181,6 +201,7 @@ class DiffExecutability:
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.should_run_snapshot_canary()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.verify()`
 	# @used-by :meth:`DiffExecutability.resolve_land_test_plan()`
+	# @used-by tests/1–20/6.py::T6::t3
 	@staticmethod
 	def classify_git_range(repo_root: Path, base_ref: str, head_ref: str='HEAD', *, message: str | None=None, project_root: Path | None=None) -> dict[str, Any]:
 		repo = Path(repo_root).resolve()
@@ -189,9 +210,12 @@ class DiffExecutability:
 			r: dict[str, Any] = {'category_counts': {'executable': 1}, 'classification': 'executable', 'error': f'Failed to compute git diff for {base_ref}..{head_ref}', 'executable_files': ['<git_diff_error>'], 'file_categories': {}, 'is_executable': True, 'non_executable_files': []}
 		else:
 			recipes = DiffExecutability.__resolve_range_recipes(repo, base_ref, head_ref, message, project_root)
+			# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+			specs = DiffExecutability.__collect_range_specs(entries, base_ref, head_ref)
+			blobs = GitBatchBlobReader.read_batch_bytes(repo, specs) if specs else {}
 			file_cats: dict[str, str] = {}
 			for status, pa, pb in entries:
-				target, cat = DiffExecutability.__classify_diff_entry(repo, status, pa, pb, base_ref, head_ref, recipes)
+				target, cat = DiffExecutability.__classify_diff_entry(blobs, status, pa, pb, base_ref, head_ref, recipes)
 				file_cats[target] = cat
 			r = DiffExecutability.summarize_categories(file_cats)
 		return r

@@ -13,10 +13,12 @@ import uuid
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 class SnapshotPromoter:
+	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_finalize_native_install()`
 	# @used-by :func:`agent_tools.runtime_snapshot.promote_runtime_snapshot()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__make_promoter()`
-	def __init__(self, primary: str | Path, *, store_dir: str | Path | None=None, keep: int=DEFAULT_KEEP_RELEASES, entrypoints: tuple[str, ...]=(), configure_repo_hooks: bool=True, fail_on_fallback_spike: bool=False, base_ref: str | None=None, canary_fn: Any=None) -> None:
+	# @used-by tests/1–20/6.py::T6::t7
+	def __init__(self, primary: str | Path, *, store_dir: str | Path | None=None, keep: int=DEFAULT_KEEP_RELEASES, entrypoints: tuple[str, ...]=(), configure_repo_hooks: bool=True, fail_on_fallback_spike: bool=False, base_ref: str | None=None, canary_fn: Any=None, diff_info: dict | None=None) -> None:
 		self.__primary = Path(primary).resolve()
 		self.__store_dir = store_dir
 		self.__keep = keep
@@ -25,6 +27,7 @@ class SnapshotPromoter:
 		self.__fail_on_fallback_spike = fail_on_fallback_spike
 		self.__base_ref = base_ref
 		self.__canary_fn = canary_fn
+		self.__diff_info = diff_info
 	# @used-by :meth:`SnapshotPromoter.__promote_locked()`
 	# @used-by :meth:`SnapshotPromoter.activate_staged()`
 	def __activate_release(self, store: Path, staging: Path, sha: str) -> dict:
@@ -56,13 +59,17 @@ class SnapshotPromoter:
 	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 	# @used-by :meth:`SnapshotPromoter.__promote_locked()`
 	# @used-by :meth:`SnapshotPromoter.__stage_in_store()`
+	# @used-by tests/1–20/6.py::T6::t4
+	# @used-by tests/1–20/6.py::T6::t7
 	def __stage_and_check(self, staging: Path, commit_ref: str) -> tuple[str, bool, str, bool, str]:
 		from agent_tools.tdd.diff_executability import classify_git_range, should_run_snapshot_canary
 		eps = self.__entrypoints or REQUIRED_ENTRYPOINTS
 		sha = dfh_export_git_archive(self.__primary, staging, commit_ref=commit_ref)
 		meta = {'canonical_primary': self.__primary.as_posix(), 'commit_sha': sha, 'created_at': datetime.now(timezone.utc).isoformat(), 'schema_version': 1}
 		dfh_replace_bytes(staging / 'snapshot.json', (json.dumps(meta, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
-		diff_info = classify_git_range(self.__primary, str(self.__base_ref), commit_ref) if self.__base_ref and 'HEAD' != commit_ref else None
+		# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+		has_diff = isinstance(self.__diff_info, dict) and 'is_executable' in self.__diff_info
+		diff_info = self.__diff_info if has_diff else (classify_git_range(self.__primary, str(self.__base_ref), commit_ref) if self.__base_ref and 'HEAD' != commit_ref else None)
 		run_canary, canary_reason = should_run_snapshot_canary(self.__primary, self.__base_ref, diff_info=diff_info)
 		ok, detail = dfh_validate_staged_release(staging, self.__primary, eps, run_canary=run_canary, canary_fn=self.__canary_fn)
 		return (sha, ok, detail, run_canary, canary_reason)

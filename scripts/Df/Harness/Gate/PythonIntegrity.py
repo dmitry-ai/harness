@@ -1,12 +1,14 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Core.lib.git import df_git_read_text
 import ast
 import builtins
-import py_compile
+# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+import importlib.util
 import symtable
-import tempfile
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class PythonIntegrity:
 	# 2026-11-28 "Allow Python 3.15 PEP 649 annotation globals in PythonIntegrity": https://github.com/dmitry-ai/harness/issues/432
@@ -50,17 +52,6 @@ class PythonIntegrity:
 			elif isinstance(child, (ast.If, ast.Try, ast.With, ast.AsyncWith)) or (hasattr(ast, 'TryStar') and isinstance(child, ast.TryStar)):
 				out.extend(PythonIntegrity.__iter_module_level_imports(child))
 		return out
-	# @used-by :meth:`PythonIntegrity.verify_file()`
-	@staticmethod
-	def __py_compile_error(path: Path, rel_label: str) -> str | None:
-		r = None
-		with tempfile.TemporaryDirectory() as td:
-			cfile = Path(td) / 'probe.pyc'
-			try:
-				py_compile.compile(str(path), cfile=str(cfile), dfile=rel_label, doraise=True)
-			except (py_compile.PyCompileError, SyntaxError, ValueError, OSError) as exc:
-				r = f'CODE-4: Python py_compile error in {rel_label}: {exc}'
-		return r
 	# @used-by :func:`agent_tools.python_integrity.check_python_integrity()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizePreToolGate.CodeSizePreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeStagedGate.CodeSizeStagedGate.verify()`
@@ -101,15 +92,18 @@ class PythonIntegrity:
 	# @used-by :func:`agent_tools.python_integrity.verify_python_file_integrity()`
 	# @used-by :meth:`PythonIntegrity.verify_touched()`
 	# @used-by :meth:`PythonIntegrity.verify_worktree()`
+	# @used-by tests/1–20/6.py::T6::t7
 	@staticmethod
 	def verify_file(path: Path, *, rel_label: str | None=None) -> list[str]:
 		fpath = Path(path).resolve()
 		label = rel_label if None is not rel_label else fpath.as_posix()
-		comp_err = PythonIntegrity.__py_compile_error(fpath, label)
-		if None is not comp_err:
-			r = [comp_err]
+		# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+		try:
+			text = importlib.util.decode_source(fpath.read_bytes())
+		except (OSError, SyntaxError, UnicodeDecodeError, ValueError) as exc:
+			r = [f'CODE-4: Python syntax/compile error in {label}: {exc}']
 		else:
-			r = PythonIntegrity.check(label, fpath.read_text(encoding='utf-8', errors='replace'))
+			r = PythonIntegrity.check(label, text)
 		return r
 	# @used-by :func:`agent_tools.python_integrity.verify_touched_python_files()`
 	@staticmethod
@@ -117,28 +111,30 @@ class PythonIntegrity:
 		from Df.Harness.Gate.CodeSizeChecker import CodeSizeChecker
 		from Df.Harness.Tdd.Enforcement import Enforcement
 		repo = Path(repo_root).resolve()
+		# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+		py_rels = [rel for rel in sorted(rel_paths or ()) if rel.lower().endswith('.py') and (not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/')))]
+		Enforcement.prewarm_staged(repo, py_rels, use_index=False)
 		errs: list[str] = []
-		for rel in sorted(rel_paths or ()):
-			if not rel.lower().endswith('.py') or rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/')):
-				continue
+		for rel in py_rels:
 			fpath = repo / rel
 			if fpath.is_file():
 				errs.extend(PythonIntegrity.verify_file(fpath, rel_label=rel))
 				errs.extend(CodeSizeChecker(rel, fpath.read_text(encoding='utf-8', errors='replace'), baseline_source=Enforcement.git_head_text(repo, rel)).check())
 		return errs
 	# @used-by :func:`agent_tools.python_integrity.verify_worktree_python_changes()`
+	# @used-by tests/1–20/6.py::T6::t4
 	@staticmethod
 	def verify_worktree(wt_path: Path, target_branch: str) -> list[str]:
 		from Df.Harness.Gate.CodeSizeChecker import CodeSizeChecker
 		wt = Path(wt_path).resolve()
-		raw = df_git_read_text(wt, 'diff', '--name-only', '--diff-filter=ACMR', f'{target_branch}..HEAD') or ''
+		# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+		raw = df_git_read_text(wt, 'diff', '--name-only', '--diff-filter=ACMR', '-z', f'{target_branch}..HEAD') or ''
+		py_rels = sorted({ln.strip() for ln in raw.split('\x00') if ln.strip() and ln.strip().lower().endswith('.py') and (not ln.strip().casefold().startswith(('\ua616/', '\ua66e/', '.git/')))})
+		base_map = GitBatchBlobReader.read_batch_text(wt, [f'{target_branch}:{rel}' for rel in py_rels]) if py_rels else {}
 		errs: list[str] = []
-		for rel in sorted({ln.strip() for ln in raw.splitlines() if ln.strip()}):
-			if not rel.lower().endswith('.py') or rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/')):
-				continue
+		for rel in py_rels:
 			fpath = wt / rel
 			if fpath.is_file():
 				errs.extend(PythonIntegrity.verify_file(fpath, rel_label=rel))
-				base_text = df_git_read_text(wt, 'show', f'{target_branch}:{rel}')
-				errs.extend(CodeSizeChecker(rel, fpath.read_text(encoding='utf-8', errors='replace'), baseline_source=base_text).check())
+				errs.extend(CodeSizeChecker(rel, fpath.read_text(encoding='utf-8', errors='replace'), baseline_source=base_map.get(f'{target_branch}:{rel}')).check())
 		return errs

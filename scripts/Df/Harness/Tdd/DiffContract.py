@@ -2,8 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
-import os
-import subprocess
+# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 # @used-by :mod:`agent_tools.tdd.diff_contract`
 class DiffContract:
@@ -16,40 +16,10 @@ class DiffContract:
 		'worktree_land': 'agent_tools.tdd.diff_executability.classify_git_range',
 	}
 	MIXED_COMMIT_COMMENT_THRESHOLD = 20
-	__NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 	__SNAPSHOT_CONFIG_FILES = frozenset({'paths.json', 'runtime.json'})
-	# @used-by :meth:`DiffContract.check_staged_mixed_commit_warning()`
-	# @used-by :meth:`DiffContract.check_touched_mixed_commit_warning()`
-	@staticmethod
-	def __git_batch_texts(repo: Path, specs: list[str]) -> dict[str, str | None]:
-		r: dict[str, str | None] = {}
-		if specs and (repo / '.git').exists():
-			proc = subprocess.run(['git', '--no-optional-locks', '-C', str(repo), 'cat-file', '--batch'], input=('\n'.join(specs) + '\n').encode('utf-8'), capture_output=True, env={**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}, timeout=30, check=False, creationflags=DiffContract.__NO_WINDOW)
-			if 0 == proc.returncode:
-				r = DiffContract.__parse_batch_blobs(proc.stdout, specs)
-		return r
-	# @used-by :meth:`DiffContract.__git_batch_texts()`
-	@staticmethod
-	def __parse_batch_blobs(raw: bytes, specs: list[str]) -> dict[str, str | None]:
-		out: dict[str, str | None] = {}
-		pos, total = (0, len(raw))
-		for spec in specs:
-			nl = raw.find(b'\n', pos)
-			if 0 > nl:
-				break
-			hdr = raw[pos:nl].decode('utf-8', errors='replace')
-			pos = nl + 1
-			parts = hdr.rsplit(' ', 2)
-			if 3 == len(parts) and 'blob' == parts[1] and parts[2].isdigit():
-				size = int(parts[2])
-				blob = raw[pos:pos + size]
-				pos = min(total, pos + size + 1)
-				out[spec] = None if b'\x00' in blob else blob.decode('utf-8', errors='replace')
-			else:
-				out[spec] = None
-		return out
 	# @used-by :func:`agent_tools.tdd.diff_contract.check_staged_mixed_commit_warning()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
+	# @used-by tests/1–20/6.py::T6::t7
 	@staticmethod
 	def check_staged_mixed_commit_warning(repo_root: Path, staged_paths: list[str], *, use_index: bool=True, threshold: int=MIXED_COMMIT_COMMENT_THRESHOLD) -> dict[str, Any] | None:
 		paths = list(staged_paths or ())
@@ -59,7 +29,8 @@ class DiffContract:
 			from Df.Harness.Tdd.DiffExecutability import DiffExecutability
 			repo = Path(repo_root).resolve()
 			specs = [f'HEAD:{rel}' for rel in paths] + ([f':{rel}' for rel in paths] if use_index else [])
-			blobs = DiffContract.__git_batch_texts(repo, specs)
+			# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+			blobs = GitBatchBlobReader.read_batch_text(repo, specs)
 			cats: dict[str, str] = {}
 			for rel in paths:
 				cur = blobs.get(f':{rel}') if use_index else ((repo / rel).read_text(encoding='utf-8', errors='replace') if (repo / rel).is_file() else None)
@@ -75,7 +46,8 @@ class DiffContract:
 		else:
 			from Df.Harness.Tdd.DiffExecutability import DiffExecutability
 			repo = Path(repo_root).resolve()
-			blobs = DiffContract.__git_batch_texts(repo, [f'HEAD:{rel}' for rel in paths] + [f'HEAD~1:{rel}' for rel in paths])
+			# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+			blobs = GitBatchBlobReader.read_batch_text(repo, [f'HEAD:{rel}' for rel in paths] + [f'HEAD~1:{rel}' for rel in paths])
 			cats: dict[str, str] = {}
 			for rel in paths:
 				cur = (repo / rel).read_text(encoding='utf-8', errors='replace') if (repo / rel).is_file() else None

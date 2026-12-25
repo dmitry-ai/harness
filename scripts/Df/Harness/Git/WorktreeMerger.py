@@ -18,6 +18,7 @@ class WorktreeMerger:
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
 	# @used-by tests/1–20/5.py::T5::t5
+	# @used-by tests/1–20/6.py::T6::t4
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool=True, push: bool, remove: bool, test_runs: int, test_res: dict | None, post_merge_fn, promote_snapshot: bool | None=None, snapshot_store: Path | None=None, tag: bool=False, plan: dict | None=None, git_exec_fn=None, cleanup_fn=None, health_fn=None, extra_tag_commits: Sequence[str]=()) -> None:
 		self.__main_repo, self.__wt_path = (main_repo, wt_path)
 		self.__branch, self.__target_branch = (branch, target_branch)
@@ -66,10 +67,12 @@ class WorktreeMerger:
 	# 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
 	# @used-by :meth:`WorktreeMerger.__activate_staged_snapshot()`
 	# @used-by :meth:`WorktreeMerger.__stage_snapshot_before_merge()`
+	# @used-by tests/1–20/6.py::T6::t4
 	def __make_promoter(self, base_ref: str | None):
 		from Df.Harness.Runtime.SnapshotPromoter import SnapshotPromoter
 		from agent_tools.runtime_snapshot import _canary_via_facade
-		return SnapshotPromoter(self.__main_repo, store_dir=self.__snapshot_store, fail_on_fallback_spike=False, base_ref=base_ref, canary_fn=_canary_via_facade)
+		# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+		return SnapshotPromoter(self.__main_repo, store_dir=self.__snapshot_store, fail_on_fallback_spike=False, base_ref=base_ref, canary_fn=_canary_via_facade, diff_info=(self.__plan or {}).get('diff_info'))
 	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 	# @used-by :meth:`WorktreeMerger.merge()`
 	def __merge_with_lease_token(self, staged: dict | None, prev_head: str) -> dict:

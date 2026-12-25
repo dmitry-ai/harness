@@ -2,7 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Callable
-from Df.Core.lib.git import df_git_read_text
+# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 from Df.Harness.Tdd.CommandInspector import CommandInspector
 from Df.Harness.Tdd.Evaluator import Evaluator
@@ -17,7 +18,6 @@ import difflib
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 # @used-by :mod:`agent_tools.tdd.enforcement`
 class Enforcement:
-	__HEAD_TEXT_CACHE: dict[tuple[str, str, str], str | None] = {}
 	# @used-by :func:`agent_tools.tdd.enforcement.evaluate_pre_tool_use_tdd()`
 	# @used-by :meth:`Df.Harness.Gate.TddPreToolGate.TddPreToolGate.check()`
 	def __init__(self, *, event_extractor: Callable | None=None, diff_non_exec_fn: Callable | None=None) -> None:
@@ -179,29 +179,6 @@ class Enforcement:
 			if fit_errs:
 				r = 'EXEC-2 TDD-ANTI-FITTING-GATE: Production code was already edited in this cycle; do not weaken or rewrite test assertions to fit the code! ' + '; '.join(fit_errs[:2])
 		return r
-	# @used-by :meth:`Enforcement.git_head_text()`
-	@staticmethod
-	def __git_head_sha(repo_root: Path) -> str | None:
-		gitdir, common = Enforcement.__resolve_git_dirs(repo_root)
-		r = None
-		if None is not gitdir and (gitdir / 'HEAD').is_file():
-			try:
-				raw = (gitdir / 'HEAD').read_text(encoding='utf-8', errors='replace').strip()
-				if raw.startswith('ref:'):
-					ref_p = common / raw[4:].strip()
-					cand = ref_p.read_text(encoding='utf-8', errors='replace').strip() if ref_p.is_file() else ''
-				else:
-					cand = raw
-				if 40 == len(cand) and all((ch in '0123456789abcdefABCDEF' for ch in cand)):
-					r = cand.lower()
-			except OSError:
-				r = None
-		return r
-	# @used-by :meth:`Enforcement.git_head_text()`
-	# @used-by :meth:`Enforcement.git_index_text()`
-	@staticmethod
-	def __git_show_text(repo_root: Path, spec: str) -> str | None:
-		return df_git_read_text(repo_root, 'show', spec) if (repo_root / '.git').exists() else None
 	# @used-by :meth:`Enforcement.__eval_pre_test_write()`
 	# @used-by :meth:`Enforcement.__eval_shell_test_deletes()`
 	@staticmethod
@@ -210,17 +187,6 @@ class Enforcement:
 			r = target_path.relative_to(scope).as_posix()
 		except ValueError:
 			r = target_path.name
-		return r
-	# @used-by :meth:`Enforcement.__git_head_sha()`
-	@staticmethod
-	def __resolve_git_dirs(repo_root: Path) -> tuple[Path | None, Path | None]:
-		dot = repo_root / '.git'
-		if dot.is_dir():
-			r: tuple[Path | None, Path | None] = (dot, dot)
-		elif dot.is_file():
-			r = Enforcement.__resolve_worktree_git_dirs(repo_root, dot)
-		else:
-			r = (None, None)
 		return r
 	# @used-by :meth:`Enforcement.compute_edited_content()`
 	@staticmethod
@@ -234,21 +200,6 @@ class Enforcement:
 			repl_str = args.get('Replacement')
 			if None is not old_disk and isinstance(target_str, str) and isinstance(repl_str, str) and target_str in old_disk:
 				r = old_disk.replace(target_str, repl_str)
-		return r
-	# @used-by :meth:`Enforcement.__resolve_git_dirs()`
-	@staticmethod
-	def __resolve_worktree_git_dirs(repo_root: Path, dot: Path) -> tuple[Path | None, Path | None]:
-		r: tuple[Path | None, Path | None] = (None, None)
-		try:
-			txt = dot.read_text(encoding='utf-8', errors='replace').strip()
-			if txt.lower().startswith('gitdir:'):
-				gd = normalize_host_path(txt.split(':', 1)[1].strip())
-				gd = gd.resolve() if gd.is_absolute() else (repo_root / gd).resolve()
-				cd_file = gd / 'commondir'
-				common = (gd / cd_file.read_text(encoding='utf-8', errors='replace').strip()).resolve() if cd_file.is_file() else gd
-				r = (gd, common)
-		except OSError:
-			r = (None, None)
 		return r
 	# @used-by :meth:`Enforcement.verify_staged_diff()`
 	@staticmethod
@@ -330,19 +281,11 @@ class Enforcement:
 	# @used-by :meth:`Enforcement.__eval_shell_test_deletes()`
 	# @used-by :meth:`Enforcement.__eval_test_ratchet_and_fitting()`
 	# @used-by :meth:`Enforcement.__staged_entry_texts()`
+	# @used-by tests/1–20/6.py::T6::t2
 	@staticmethod
 	def git_head_text(repo_root: Path, rel_posix: str) -> str | None:
-		sha = Enforcement.__git_head_sha(repo_root)
-		if None is sha:
-			r = Enforcement.__git_show_text(repo_root, f'HEAD:{rel_posix}')
-		else:
-			key = (str(repo_root).lower(), sha, rel_posix)
-			if key not in Enforcement.__HEAD_TEXT_CACHE:
-				if 256 <= len(Enforcement.__HEAD_TEXT_CACHE):
-					Enforcement.__HEAD_TEXT_CACHE.clear()
-				Enforcement.__HEAD_TEXT_CACHE[key] = Enforcement.__git_show_text(repo_root, f'HEAD:{rel_posix}')
-			r = Enforcement.__HEAD_TEXT_CACHE[key]
-		return r
+		# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+		return GitBatchBlobReader.read_cached_head(repo_root, rel_posix)
 	# @used-by :func:`agent_tools.tdd.enforcement._git_index_text()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeStagedGate.CodeSizeStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.__read_staged_text()`
@@ -358,13 +301,24 @@ class Enforcement:
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__read_target_text()`
 	# @used-by :meth:`Df.Harness.Gate.XrefStagedGate.XrefStagedGate.__staged_overrides()`
 	# @used-by :meth:`Enforcement.__staged_entry_texts()`
+	# @used-by tests/1–20/6.py::T6::t2
 	@staticmethod
 	def git_index_text(repo_root: Path, rel_posix: str) -> str | None:
-		return Enforcement.__git_show_text(repo_root, f':{rel_posix}')
+		# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+		return GitBatchBlobReader.read_cached_index(repo_root, rel_posix)
+	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_touched()`
+	# @used-by :meth:`Enforcement.verify_staged_diff()`
+	# @used-by tests/1–20/6.py::T6::t2
+	@staticmethod
+	def prewarm_staged(repo_root: Path, staged_paths: list[str], *, use_index: bool=True) -> None:
+		GitBatchBlobReader.prewarm_staged(repo_root, staged_paths, use_index=use_index)
 	# @used-by :func:`agent_tools.tdd.enforcement.verify_staged_tdd_diff()`
 	@staticmethod
 	def verify_staged_diff(repo_root: Path, staged_paths: list[str], *, message: str | None=None, project_root: Path | None=None, use_index: bool=False, diff_non_exec_fn: Callable | None=None) -> list[str]:
 		repo, r, staged_prod, staged_tests = (Path(repo_root).resolve(), [], [], [])
+		# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+		Enforcement.prewarm_staged(repo, staged_paths or [], use_index=use_index)
 		issue_urls = list(_GITHUB_ISSUE_URL_RE.findall(message)) if message else []
 		for rel in staged_paths or ():
 			fpath, head_text, disk_text, cls = Enforcement.__staged_entry_texts(repo, rel, use_index, issue_urls)

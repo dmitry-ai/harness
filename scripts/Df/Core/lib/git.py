@@ -15,7 +15,6 @@ _NO_WINDOW = ImmutableGitReadCache._NO_WINDOW
 # @used-by :meth:`Df.Harness.Gate.XrefWorktreeGate.XrefWorktreeGate.verify()`
 # @used-by :meth:`Df.Harness.Grounding.MarkdownBaselineResolver.MarkdownBaselineResolver.__git_baseline()`
 # @used-by :meth:`Df.Harness.Tdd.CommentDiff.CommentDiff.git_read_text()`
-# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__git_show_text()`
 def df_git_read_text(repo: str | Path, *args: str, timeout: int=30) -> str | None:
 	return ImmutableGitReadCache.read_text(repo, args, timeout=timeout)
 # Locate the nearest enclosing Git repository root containing `.git`, or None.

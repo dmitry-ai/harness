@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Harness.Tdd.DiffCoverageHook import DiffCoverageHook
 # 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
@@ -83,16 +85,10 @@ class DiffCoverage:
 					uncovered.append(f"{rel}:{fn['name']} (L{fn['start_line']})")
 		return (uncovered, checked)
 	# @used-by :meth:`DiffCoverage.__changed_py_files()`
-	# @used-by :meth:`DiffCoverage.__git_show_text()`
 	@staticmethod
 	def __git_read(repo_root: Path, *args: str) -> subprocess.CompletedProcess:
 		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
 		return subprocess.run(['git', '--no-optional-locks', '-c', 'core.quotepath=false', '-C', str(repo_root), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=15, creationflags=_NO_WINDOW, check=False)
-	# @used-by :meth:`DiffCoverage.find_added_production_functions()`
-	@staticmethod
-	def __git_show_text(repo_root: Path, ref: str, rel: str) -> str:
-		proc = DiffCoverage.__git_read(repo_root, 'show', f'{ref}:{rel}')
-		return proc.stdout if 0 == proc.returncode else ''
 	# @used-by :meth:`DiffCoverage.__changed_test_paths()`
 	# @used-by :meth:`DiffCoverage.find_added_production_functions()`
 	@staticmethod
@@ -154,17 +150,16 @@ class DiffCoverage:
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`DiffCoverage.verify_repo()`
 	# @used-by :meth:`DiffCoverage.verify_worktree()`
+	# @used-by tests/1–20/6.py::T6::t3
 	@staticmethod
 	def find_added_production_functions(repo_root: Path, *, base_ref: str='HEAD', include_working_tree: bool=False) -> dict[str, list[dict[str, Any]]]:
 		added: dict[str, list[dict[str, Any]]] = {}
-		for rel in DiffCoverage.__changed_py_files(repo_root, base_ref=base_ref, include_working_tree=include_working_tree):
-			if DiffCoverage.__is_test_py(rel):
-				continue
-			fpath = repo_root / rel
-			if not fpath.is_file():
-				continue
-			cur_fns = DiffCoverage.parse_module_functions(fpath.read_text(encoding='utf-8', errors='replace'))
-			base_fns = DiffCoverage.parse_module_functions(DiffCoverage.__git_show_text(repo_root, base_ref, rel))
+		# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+		prod_rels = [rel for rel in DiffCoverage.__changed_py_files(repo_root, base_ref=base_ref, include_working_tree=include_working_tree) if (not DiffCoverage.__is_test_py(rel)) and (repo_root / rel).is_file()]
+		base_map = GitBatchBlobReader.read_batch_text(repo_root, [f'{base_ref}:{rel}' for rel in prod_rels]) if prod_rels else {}
+		for rel in prod_rels:
+			cur_fns = DiffCoverage.parse_module_functions((repo_root / rel).read_text(encoding='utf-8', errors='replace'))
+			base_fns = DiffCoverage.parse_module_functions(base_map.get(f'{base_ref}:{rel}') or '')
 			new_list = [info for name, info in cur_fns.items() if name not in base_fns]
 			if new_list:
 				added[rel] = new_list

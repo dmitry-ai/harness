@@ -296,6 +296,7 @@ class ImmutableGitReadCache:
 			except OSError:
 				r = gdir
 		return r
+	# @used-by :meth:`Df.Core.Git.GitBatchBlobReader.GitBatchBlobReader.__git_index_sig()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.has_worktree_xref_diff()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__resolve_git_dir()`
 	# @used-by :meth:`ImmutableGitReadCache.read_head_oid()`
@@ -315,6 +316,7 @@ class ImmutableGitReadCache:
 			except OSError:
 				r = None
 		return r
+	# @used-by :meth:`Df.Core.Git.GitBatchBlobReader.GitBatchBlobReader.__git_head_sha()`
 	# @used-by :meth:`ImmutableGitReadCache.read_text()`
 	@classmethod
 	def resolve_head_context(cls, repo: str | Path) -> tuple[Path, str, str] | None:

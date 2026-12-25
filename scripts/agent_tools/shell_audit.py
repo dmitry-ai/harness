@@ -79,7 +79,6 @@ def normalize_commit_message(message: str | None) -> str:
 # @used-by :meth:`Df.Harness.Tdd.CodeClassifier.CodeClassifier.__resolve_code_scope_uncached()`
 # @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__resolve_shell_target()`
 # @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_pre_write()`
-# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__resolve_worktree_git_dirs()`
 # @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__resolve_event_target_scopes()`
 # @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.git_main_repo_root()`
 # @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__record_denied_call()`
