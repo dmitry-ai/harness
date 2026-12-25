@@ -324,6 +324,7 @@ def clone_template_committed_pair(work_dest: Path, bare_dest: Path, *, key: str,
 # @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_issue_tracked_code_repo_requires_github_issue_url_in_code_and_commit_message()`
 # @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_read_git_and_git_shim_and_unflagged_detector()`
 # @used-by :meth:`test_agents_loader.AgentsLoaderTests.test_shell_audit_inspector_and_single_pass_repo_gate_commit()`
+# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_05_bucket_root_collapse_guard_unittest_fallback_and_unquoted_git_paths()`
 # @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_clone_template_bare_repo_caches_init_and_supports_push()`
 # @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_clone_template_git_repo_caches_init_and_isolates_clones()`
 # @used-by :meth:`test_turn_completion.AntigravityAddonsIntegrationTests.test_answer_check_detects_link5_doc4_verify1_and_exec5_without_disk_side_effects()`
@@ -344,6 +345,7 @@ def clone_template_git_repo(dest: Path, *, initial_branch: str='main', remote_ur
 		_append_origin_remote(target / '.git/config', remote_url, push_url, instead_of=instead_of)
 	return target
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
+# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_05_bucket_root_collapse_guard_unittest_fallback_and_unquoted_git_paths()`
 # @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_clone_template_bare_repo_caches_init_and_supports_push()`
 # @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_clone_template_committed_pair_caches_commit_and_push_and_isolates()`
 # @used-by :meth:`test_git_fixture_cache.GitFixtureCacheTests.test_clone_template_git_repo_caches_init_and_isolates_clones()`

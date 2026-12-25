@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Tdd.DiffCoverageHook import DiffCoverageHook
+# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 # 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
@@ -20,6 +22,7 @@ class DiffCoverage:
 	__GENERIC_PROD_DIRS = frozenset({'', '.', 'agent_tools', 'scripts', 'src', 'tests'})
 	# @used-by :meth:`DiffCoverage.__changed_test_paths()`
 	# @used-by :meth:`DiffCoverage.find_added_production_functions()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_05_bucket_root_collapse_guard_unittest_fallback_and_unquoted_git_paths()`
 	@staticmethod
 	def __changed_py_files(repo_root: Path, *, base_ref: str, include_working_tree: bool) -> list[str]:
 		found: set[str] = set()
@@ -84,7 +87,8 @@ class DiffCoverage:
 	# @used-by :meth:`DiffCoverage.__git_show_text()`
 	@staticmethod
 	def __git_read(repo_root: Path, *args: str) -> subprocess.CompletedProcess:
-		return subprocess.run(['git', '--no-optional-locks', '-C', str(repo_root), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=15, creationflags=_NO_WINDOW, check=False)
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		return subprocess.run(['git', '--no-optional-locks', '-c', 'core.quotepath=false', '-C', str(repo_root), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=15, creationflags=_NO_WINDOW, check=False)
 	# @used-by :meth:`DiffCoverage.find_added_production_functions()`
 	@staticmethod
 	def __git_show_text(repo_root: Path, ref: str, rel: str) -> str:
@@ -98,13 +102,15 @@ class DiffCoverage:
 		name = Path(low).name
 		return low.startswith('tests/') or '/tests/' in low or name.startswith('test_') or 'conftest.py' == name
 	# @used-by :meth:`DiffCoverage.run_trace()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
 	@staticmethod
 	def __pytest_argv(test_modules: list[Path], *, workers: int | None=None) -> list[str]:
 		# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
 		use_xdist = 1 < len(test_modules) and None is not importlib.util.find_spec('xdist') and (None is workers or 1 < workers)
 		w_arg = str(workers) if None is not workers else 'auto'
 		extra = ['-n', w_arg, '--dist', 'worksteal'] if use_xdist else []
-		return [sys.executable, '-m', 'pytest', '-q', '--no-header', '-o', 'addopts=', '-p', 'no:cacheprovider', *extra, *(str(m) for m in test_modules)]
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		return [sys.executable, '-m', 'pytest', '-q', '--no-header', '-o', 'addopts=', '-o', f'python_classes={TestLayoutSpecification.PYTEST_CLASSES_GLOB}', '-o', f'python_files={TestLayoutSpecification.PYTEST_FILES_GLOB}', '-p', 'no:cacheprovider', *extra, *(str(m) for m in test_modules)]
 	# @used-by :meth:`DiffCoverage.enrich_tdd_check_report()`
 	@staticmethod
 	def __touched_git_repos(root_p: Path, turn_obj: dict[str, Any]) -> list[Path]:
@@ -222,6 +228,7 @@ class DiffCoverage:
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__select_preflight_tests()`
 	# @used-by :meth:`DiffCoverage.verify_repo()`
 	# @used-by :meth:`DiffCoverage.verify_worktree()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_diff_contract_coverage_and_executability()`
 	# @used-by :meth:`test_w4_land_timeout_escalation.W4LandTimeoutEscalationTests.test_05_diff_coverage_select_targeted_test_modules_finds_tests_live_modules()`
 	@staticmethod
@@ -230,8 +237,8 @@ class DiffCoverage:
 		if not tests_dir.is_dir():
 			r: list[Path] = []
 		else:
-			live_dir = tests_dir / 'live'
-			all_tests = sorted([*tests_dir.glob('test_*.py'), *(live_dir.glob('test_*.py') if live_dir.is_dir() else ())])
+			# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+			all_tests = TestLayoutSpecification.discover_test_files(tests_dir, include_live=True)
 			if 5 >= len(all_tests):
 				r = all_tests
 			else:

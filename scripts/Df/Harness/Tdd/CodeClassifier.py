@@ -50,9 +50,12 @@ class CodeClassifier:
 		'test', 'tests', '__tests__', 'spec', 'specs', 'e2e', 'unit_tests', 'integration_tests', 'functional_tests', 'e2e_tests',
 	})
 	TEST_FILENAME_RE = re.compile(r'^(?:test[_.-].+|.+[_.-](?:tests?|specs?)|conftest)$', re.IGNORECASE)
+	# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
 	TEST_HELPER_FILENAMES = frozenset({
-		'conftest.py', 'helpers.py', 'test_helpers.py', 'testutils.py', 'test_utils.py', 'fixtures.py',
-		'testworkspace.cs', 'windowlifecyclehost.cs', 'runhidden.vbs', 'assertions.java', 'assertions.hpp',
+		'assertions.hpp', 'assertions.java', 'conftest.py', 'fixtures.py', 'git_fixture_cache.py',
+		'helpers.py', 'historical_admission_base.py', 'problem_report_fixtures.py', 'runhidden.vbs',
+		'test_helpers.py', 'test_utils.py', 'testutils.py', 'testworkspace.cs',
+		'turn_completion_bases.py', 'windowlifecyclehost.cs',
 	})
 	# 2026-12-23 "Prevent CodeClassifier from misclassifying production Specification modules as test files": https://github.com/dmitry-ai/harness/issues/493
 	TEST_PY_CAMEL_SUFFIX_RE = re.compile(r'.+(?:Test|Tests|Regression)$')
@@ -277,6 +280,7 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.SubstantiveTestChecker.SubstantiveTestChecker.ast_expr_contains_code_literal()`
 	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_01_python_production_camel_spec_modules_classify_as_production()`
 	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_02_actual_test_files_across_languages_remain_test()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_03_test_layout_specification_validates_journal_buckets_and_helpers()`
 	@staticmethod
 	def is_test_file(path: str | Path, *, content: str | None=None) -> bool:
 		if not CodeClassifier.is_software_code_file(path, content=content):

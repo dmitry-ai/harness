@@ -7,6 +7,8 @@ from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Tdd.AstDiffImpactSelector import AstDiffImpactSelector
 from Df.Harness.Tdd.DiffCoverage import DiffCoverage
 from Df.Harness.Tdd.DiffCoverageHook import DiffCoverageHook
+# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.TestRunner.ParallelRunner import ParallelRunner
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from agent_tools.path_registry import project_paths
@@ -77,7 +79,8 @@ class LandBootstrapPolicy:
 	@classmethod
 	def __fallback_cov_run(cls, wt_path: Path, target_branch: str, tests_dir: Path, ran_t1: set[str], added: dict, cov_dir: Path, cov_overlay: dict[str, str] | None, *, workers: int | None, suite_timeout: float | None, runner_fn: Callable | None) -> tuple[bool, dict | None, dict]:
 		t_root = tests_dir.resolve()
-		extra = [p.name for p in DiffCoverage.select_targeted_test_modules(wt_path, list(added), base_ref=target_branch, include_working_tree=False) if p.resolve().parent == t_root and p.name not in ran_t1][:8]
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		extra = [sel for p in DiffCoverage.select_targeted_test_modules(wt_path, list(added), base_ref=target_branch, include_working_tree=False) if (not TestLayoutSpecification.is_live_test_path(p, t_root)) and (sel := TestLayoutSpecification.module_selector(p, t_root)) not in ran_t1][:8]
 		if not extra:
 			r: tuple[bool, dict | None, dict] = (True, None, DiffCoverage.evaluate_collected(wt_path, added, cov_dir, exit_code=0, timed_out=False, targeted_modules=sorted(ran_t1)))
 		else:
@@ -135,6 +138,7 @@ class LandBootstrapPolicy:
 				r = cls.__run_with_cov(wt_path, target_branch, tests_dir, selection, added=eff_add, workers=workers, suite_timeout=suite_timeout, cov_overlay=overlay, cov_dir=cov_dir, runner_fn=runner_fn)
 		return r
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.select_plan()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_fail_closed_and_proof_roundtrip()`
 	# @used-by :meth:`test_tdd_worktree_land_green.TddWorktreeLandGreenTests.test_targeted_bootstrap_policy_and_suite_runner_in_memory()`
 	@classmethod
@@ -142,12 +146,11 @@ class LandBootstrapPolicy:
 		wt = Path(wt_path).resolve()
 		entries = list(diff_entries) if None is not diff_entries else cls.__diff_test_entries(wt, target_branch)
 		sel_t1, sel_live = (set(), set())
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
 		for st, rel, _ in entries:
-			if 'D' != st[:1].upper() and rel.endswith('.py') and Path(rel).name.startswith('test_') and (wt / rel).is_file():
-				if rel.startswith('tests/live/') and 3 == len(Path(rel).parts):
-					sel_live.add(Path(rel).name)
-				elif rel.startswith('tests/') and 2 == len(Path(rel).parts):
-					sel_t1.add(Path(rel).name)
+			hit = TestLayoutSpecification.classify_land_test_rel(rel) if 'D' != st[:1].upper() and (wt / rel).is_file() else None
+			if None is not hit:
+				(sel_live if 'live' == hit[0] else sel_t1).add(hit[1])
 		t1, live = (tuple(sorted(sel_t1)), tuple(sorted(sel_live)))
 		proof = hashlib.sha256(json.dumps({'live_modules': list(live), 'mode': cls.MODE, 'tier1_modules': list(t1)}, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
 		return AstDiffImpactSelector.Plan(browser_subgraph_sha256='', changed_aspects=(), fallback_reason=None, impact_proof_sha256=proof, live_modules=live, mode=cls.MODE, run_live_tier=bool(live), tier1_modules=t1)

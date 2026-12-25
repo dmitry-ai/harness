@@ -5,6 +5,8 @@ from pathlib import Path
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 # 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 from Df.Harness.Tdd.NarrowPytestFlagSpecification import NarrowPytestFlagSpecification
+# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.TestRunner.ProcessTree import ProcessTree
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
@@ -124,7 +126,8 @@ class ParallelRunner:
 	# @uses :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.has_narrowing_subdir()`
 	@staticmethod
 	def __emit_test_receipt(root: Path, summary: dict, *, modules: list[str] | tuple[str, ...] | None, pattern: str) -> None:
-		scope = root.parent if 'tests' == root.name else (root.parents[1] if 'live' == root.name and 'tests' == root.parent.name else root)
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		scope = TestLayoutSpecification.resolve_repo_root(root)
 		narrow = bool(modules) or ('*' not in pattern and '?' not in pattern) or NarrowPytestFlagSpecification.has_narrowing_subdir((str(root),))
 		run_id = str(os.environ.get('HARNESS_RECEIPT_RUN_ID') or '').strip() or uuid.uuid4().hex
 		ok = bool(summary.get('ok'))
@@ -189,8 +192,10 @@ class ParallelRunner:
 		started = time.monotonic()
 		cmd = ParallelRunner.__build_worker_cmd(module, failfast=failfast, buffer_output=buffer_output)
 		# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
-		env = {'HARNESS_TEST_NO_FSYNC': '1', **PytestWorkstealRunner.strip_host_env(os.environ), 'HARNESS_TEST_IN_WORKER': '1', 'PYTHONUTF8': '1', 'PYTHONDONTWRITEBYTECODE': '1', 'GIT_OPTIONAL_LOCKS': '0', **(env_extra or {})}
-		proc = subprocess.Popen(cmd, cwd=str(tests_dir), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', env=env, **ProcessTree.POPEN_TREE_KWARGS)
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		pp = TestLayoutSpecification.unittest_pythonpath(tests_dir, str((env_extra or {}).get('PYTHONPATH') or os.environ.get('PYTHONPATH') or ''))
+		env = {'HARNESS_TEST_NO_FSYNC': '1', **PytestWorkstealRunner.strip_host_env(os.environ), 'HARNESS_TEST_IN_WORKER': '1', 'PYTHONUTF8': '1', 'PYTHONDONTWRITEBYTECODE': '1', 'GIT_OPTIONAL_LOCKS': '0', **(env_extra or {}), 'PYTHONPATH': pp}
+		proc = subprocess.Popen(cmd, cwd=str(module.parent), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', env=env, **ProcessTree.POPEN_TREE_KWARGS)
 		with active_lock:
 			active_procs.add(proc)
 		try:
@@ -230,6 +235,7 @@ class ParallelRunner:
 		return max(1, min(max(1, int(module_count)), WorkerSemaphore.default_max_slots()))
 	# @used-by :func:`agent_tools.parallel_runner.discover_test_modules()`
 	# @used-by :meth:`ParallelRunner.run()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
 	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
 	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_03_repo_tests_live_modules_exist_and_are_excluded_from_tier1_discovery()`
 	@staticmethod
@@ -237,10 +243,10 @@ class ParallelRunner:
 		root = Path(tests_dir).resolve()
 		if not root.is_dir():
 			raise FileNotFoundError(f'Tests directory not found: {root}')
-		found = [p for p in sorted(root.glob(pattern)) if p.is_file()]
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		found = TestLayoutSpecification.discover_test_files(root, pattern=pattern)
 		if modules:
-			wanted = {Path(m).stem.lower() for m in modules if str(m).strip()}
-			found = [p for p in found if p.stem.lower() in wanted]
+			found = [p for p in found if TestLayoutSpecification.matches_module_filters(p, root, modules)]
 		t_map = timings or {}
 		# @used-by :meth:`ParallelRunner.discover_modules()`
 		def _sort_key(path: Path) -> tuple[float, int, str]:

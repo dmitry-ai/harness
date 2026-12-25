@@ -9,6 +9,8 @@ from Df.Harness.Tdd.ModuleSubgraphCache import ModuleSubgraphCache
 from Df.Harness.Tdd.NarrowPytestFlagSpecification import NarrowPytestFlagSpecification
 from Df.Harness.Tdd.TestDurationRatchet import TestDurationRatchet
 from Df.Harness.Tdd.TestImpactIndex import TestImpactIndex
+# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 # 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 from Df.Harness.TestRunner.ParallelRunner import ParallelRunner
 from Df.Harness.TestRunner.ProcessTree import ProcessTree
@@ -27,8 +29,6 @@ import uuid
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class SuiteRunner:
 	__RAN_RE = re.compile(r'(?m)^Ran\s+(\d+)\s+tests?\s+in\s+')
-	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
-	__SKIP_DIRS = frozenset({'.git', '.venv', '__pycache__', 'live', 'node_modules', 'venv', '\ua616', '\ua66e', '\U0001f56e'})
 	__SKIPPED_RE = re.compile(r'\bskipped=(\d+)\b')
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
@@ -111,7 +111,8 @@ class SuiteRunner:
 	# @uses :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.has_narrowing_subdir()`
 	@staticmethod
 	def __emit_receipt(base: Path, report: dict, *, modules: list[str] | tuple[str, ...] | None, pattern: str) -> None:
-		scope = base.parent if 'tests' == base.name else (base.parents[1] if 'live' == base.name and 'tests' == base.parent.name else base)
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		scope = TestLayoutSpecification.resolve_repo_root(base)
 		narrow = bool(modules) or ('*' not in pattern and '?' not in pattern) or NarrowPytestFlagSpecification.has_narrowing_subdir((str(base),))
 		run_id = str(os.environ.get('HARNESS_RECEIPT_RUN_ID') or '').strip() or uuid.uuid4().hex
 		passed = int(report.get('total_tests') or 0) if report.get('ok') else 0
@@ -120,11 +121,13 @@ class SuiteRunner:
 	# @used-by :meth:`SuiteRunner.__run_module_worker()`
 	@staticmethod
 	def __execute_module_proc(mod_path: Path, top_dir: Path, rel: str, *, failfast: bool, module_timeout: float, stop_event: threading.Event, active_lock: threading.Lock, active_procs: set[subprocess.Popen]) -> dict:
-		cmd = [sys.executable, '-m', 'unittest', 'discover', '-s', str(mod_path.parent), '-t', str(top_dir), '-p', mod_path.name, '-b'] + (['-f'] if failfast else [])
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		cmd = [sys.executable, '-m', 'unittest', '-b'] + (['-f'] if failfast else []) + [mod_path.stem]
+		pp = TestLayoutSpecification.unittest_pythonpath(top_dir, str(os.environ.get('PYTHONPATH') or ''))
 		started = time.monotonic()
 		with tempfile.TemporaryFile() as out_file:
 			# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
-			proc = subprocess.Popen(cmd, cwd=str(top_dir.parent), stdin=subprocess.DEVNULL, stdout=out_file, stderr=subprocess.STDOUT, env={'HARNESS_TEST_NO_FSYNC': '1', **PytestWorkstealRunner.strip_host_env(os.environ), 'HARNESS_TEST_IN_WORKER': '1'}, **ProcessTree.POPEN_TREE_KWARGS)
+			proc = subprocess.Popen(cmd, cwd=str(mod_path.parent), stdin=subprocess.DEVNULL, stdout=out_file, stderr=subprocess.STDOUT, env={'HARNESS_TEST_NO_FSYNC': '1', **PytestWorkstealRunner.strip_host_env(os.environ), 'HARNESS_TEST_IN_WORKER': '1', 'PYTHONPATH': pp}, **ProcessTree.POPEN_TREE_KWARGS)
 			with active_lock:
 				active_procs.add(proc)
 			try:
@@ -189,11 +192,6 @@ class SuiteRunner:
 	# @used-by :meth:`SuiteRunner.__persist_suite_cache()`
 	def __is_full_root_suite(self, base: Path) -> bool:
 		return (not self.__modules) and ('test_*.py' == self.__pattern) and ('tests' == base.name) and (base.parent / 'scripts').is_dir()
-	# @used-by :meth:`SuiteRunner.discover_modules()`
-	@staticmethod
-	def __module_matches_filters(mod: Path, base_dir: Path, filters: list[str]) -> bool:
-		rel, name, stem = (mod.relative_to(base_dir).as_posix().lower(), mod.name.lower(), mod.stem.lower())
-		return any((f in (rel, name, stem) or rel.endswith('/' + f) for f in filters))
 	# @used-by :meth:`SuiteRunner.__execute_module_proc()`
 	@staticmethod
 	def __parse_unittest_counts(text: str) -> tuple[int, int]:
@@ -255,7 +253,8 @@ class SuiteRunner:
 		if not base.is_dir():
 			raise FileNotFoundError(f'Test directory not found: {base}')
 		sub_tests = base / 'tests'
-		if sub_tests.is_dir() and (not any(base.glob('test_*.py'))):
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		if sub_tests.is_dir() and (not TestLayoutSpecification.is_tests_root_dir(base)):
 			base = sub_tests.resolve()
 		return base
 	# @used-by :meth:`SuiteRunner.__run_unittest_suite()`
@@ -316,16 +315,17 @@ class SuiteRunner:
 	# @used-by :func:`agent_tools.suite_runner.discover_test_modules()`
 	# @used-by :meth:`Df.Harness.Perf.SuiteProfiler.SuiteProfiler.profile()`
 	# @used-by :meth:`SuiteRunner.run()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_perf_runner_cov.DfHarnessS11Wave2bPerfRunnerCovTests.test_runner_process_tree_watchdog_semaphore_and_pytest_modes()`
 	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_02_parallel_and_suite_runners_skip_live_on_root_and_mark_live_receipt_not_full_suite()`
 	# @used-by :meth:`test_w1b_live_browser_tier.W1bLiveBrowserTierTests.test_03_repo_tests_live_modules_exist_and_are_excluded_from_tier1_discovery()`
 	@staticmethod
 	def discover_modules(tests_dir: Path | str | None=None, *, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, timings: dict[str, float] | None=None) -> tuple[Path, list[Path]]:
 		base = SuiteRunner.__resolve_tests_dir(tests_dir)
-		found = [cand.resolve() for cand in base.rglob(pattern) if cand.is_file() and (not any((part in SuiteRunner.__SKIP_DIRS for part in cand.relative_to(base).parts[:-1])))]
-		norm_filters = [str(m).strip().replace('\\', '/').lower() for m in (modules or ()) if str(m).strip()]
-		if norm_filters:
-			found = [m for m in found if SuiteRunner.__module_matches_filters(m, base, norm_filters)]
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		found = TestLayoutSpecification.discover_test_files(base, pattern=pattern)
+		if modules:
+			found = [m for m in found if TestLayoutSpecification.matches_module_filters(m, base, modules)]
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 		t_map = timings or {}
 		return (base, sorted(found, key=lambda p: (-float(t_map.get(p.stem, -1.0)), -p.stat().st_size, p.relative_to(base).as_posix())))

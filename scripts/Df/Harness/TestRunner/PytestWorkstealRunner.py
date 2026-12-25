@@ -2,6 +2,8 @@
 from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
+# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.TestRunner.ProcessTree import ProcessTree
 import importlib.util
 import os
@@ -44,7 +46,8 @@ class PytestWorkstealRunner:
 	# @used-by :meth:`test_wt1_2_runner_priority_and_preflight_cov.RunnerPriorityAndPreflightCovTests.test_02_pytest_worksteal_runner_spawns_with_low_priority_worker_kwargs()`
 	def run(self) -> dict:
 		# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
-		run_cwd = self.__tests_dir.parent if 'tests' == self.__tests_dir.name else self.__tests_dir
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		run_cwd = TestLayoutSpecification.resolve_repo_root(self.__tests_dir)
 		cmd = PytestWorkstealRunner.__build_pytest_cmd(self.__modules, workers=self.__workers, failfast=self.__failfast, tests_dir=self.__tests_dir, run_cwd=run_cwd)
 		# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
 		env = {'HARNESS_TEST_NO_FSYNC': '1', **PytestWorkstealRunner.strip_host_env(os.environ), 'HARNESS_TEST_IN_WORKER': '1', 'PYTHONUNBUFFERED': '1', 'PYTHONUTF8': '1', 'GIT_OPTIONAL_LOCKS': '0', **(self.__env_extra or {})}
@@ -74,13 +77,15 @@ class PytestWorkstealRunner:
 			killed_ff = True
 		return killed_ff
 	# @used-by :meth:`PytestWorkstealRunner.run()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
 	# @used-by :meth:`test_wave2_pytest_xdist_and_single_pass_cov.Wave2PytestXdistAndSinglePassCovTests.test_05_pytest_cmd_avoids_windows_cmdline_overflow_with_directory_and_relative_targets()`
 	@staticmethod
 	def __build_pytest_cmd(modules: list[Path], *, workers: int, failfast: bool, tests_dir: Path | None=None, run_cwd: Path | None=None) -> list[str]:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 		use_xdist = 1 < int(workers) and 1 < len(modules)
 		verb = '-v' if failfast and use_xdist else '-q'
-		cmd = [sys.executable, '-m', 'pytest', verb, '--no-header', '--durations=0', '--durations-min=0.0', '-o', 'addopts=', '-p', 'no:cacheprovider']
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		cmd = [sys.executable, '-m', 'pytest', verb, '--no-header', '--durations=0', '--durations-min=0.0', '-o', 'addopts=', '-o', f'python_classes={TestLayoutSpecification.PYTEST_CLASSES_GLOB}', '-o', f'python_files={TestLayoutSpecification.PYTEST_FILES_GLOB}', '-p', 'no:cacheprovider']
 		if use_xdist:
 			cmd.extend(['-n', str(int(workers)), '--dist', 'worksteal'])
 			if failfast:
@@ -182,15 +187,12 @@ class PytestWorkstealRunner:
 	def __target_args(modules: list[Path], tests_dir: Path | None, run_cwd: Path | None) -> list[str]:
 		rel_mods = [m.relative_to(run_cwd).as_posix() if None is not run_cwd and m.is_relative_to(run_cwd) else str(m) for m in modules]
 		r = rel_mods
-		if None is not tests_dir and tests_dir.is_dir():
-			skip = frozenset({'.git', '.venv', '__pycache__', 'live', 'node_modules', 'venv', '\ua616', '\ua66e', '\U0001f56e'})
-			std = {p.resolve() for p in tests_dir.rglob('test_*.py') if p.is_file() and (not any((pt in skip for pt in p.relative_to(tests_dir).parts[:-1])))}
-			has_alt = any((p.is_file() and (not any((pt in skip for pt in p.relative_to(tests_dir).parts[:-1]))) for p in tests_dir.rglob('*_test.py')))
-			if std and (not has_alt) and std == {m.resolve() for m in modules}:
-				t_arg = tests_dir.relative_to(run_cwd).as_posix() if None is not run_cwd and tests_dir.is_relative_to(run_cwd) else str(tests_dir)
-				live_dir = tests_dir / 'live'
-				live_arg = live_dir.relative_to(run_cwd).as_posix() if None is not run_cwd and live_dir.is_relative_to(run_cwd) else str(live_dir)
-				r = [f'--ignore={live_arg}', t_arg] if live_dir.is_dir() else [t_arg]
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		if None is not tests_dir and tests_dir.is_dir() and TestLayoutSpecification.can_collapse_pytest_dir(tests_dir, modules):
+			t_arg = tests_dir.relative_to(run_cwd).as_posix() if None is not run_cwd and tests_dir.is_relative_to(run_cwd) else str(tests_dir)
+			live_dir = tests_dir / 'live'
+			live_arg = live_dir.relative_to(run_cwd).as_posix() if None is not run_cwd and live_dir.is_relative_to(run_cwd) else str(live_dir)
+			r = [f'--ignore={live_arg}', t_arg] if live_dir.is_dir() else [t_arg]
 		return r
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# @used-by :meth:`PytestWorkstealRunner.__execute_pytest()`

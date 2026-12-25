@@ -5,6 +5,8 @@ from Df.Harness.Git.PolyglotTestRunner import PolyglotTestRunner
 # 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 from Df.Harness.Tdd.DiffCoverage import DiffCoverage
 from Df.Harness.Tdd.DiffCoverageHook import DiffCoverageHook
+# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.lib.worktree import dfh_fail_land, dfh_git_exec
 from agent_tools.path_registry import project_paths
@@ -16,13 +18,15 @@ import tempfile
 class WorktreeRebaseVerifier:
 	__MAX_XREF_FILES = 64
 	__XREF_LINE_RE = re.compile(r'^\s*#\s*@used-by\s+(.+?)\s*$', re.M)
-	__XREF_ROLE_RE = re.compile(r'^:(class|func|meth|mod):`?([A-Za-z0-9_.]+)')
+	# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+	__XREF_ROLE_RE = re.compile(r'^:(class|func|meth|mod):`?([A-Za-z0-9_.\u2013-]+)')
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
 	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_wrv_cov_scoping()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__run_optimistic_loop()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
 	# @used-by :meth:`test_df_harness_s11_wave2c_cov_git.DfHarnessS11Wave2CCovGitTests.test_worktree_lock_finder_rebase_and_removal_guard()`
 	# @used-by :meth:`test_failfast_parent_requirement_guard.FailFastParentRequirementGuardTests.test_03_pre_commit_and_worktree_land_block_unparented_multi_issue_turn_commit()`
 	# @used-by :meth:`test_suite_timeout_and_impact_guard.SuiteTimeoutAndImpactGuardTests.test_03_worktree_land_cli_defaults_record_impact_false_and_routes_suite_timeout()`
@@ -167,8 +171,8 @@ class WorktreeRebaseVerifier:
 		head = parts[0]
 		if 'unittest' == head:
 			r: tuple[str, str | Path | tuple[Path, str | None] | None] = ('ignore', None)
-		elif head.startswith('test_'):
-			r = WorktreeRebaseVerifier.__resolve_test_target(tests_dir, head)
+		elif None is not (hit_t := TestLayoutSpecification.resolve_xref_test_target(tests_dir, parts)):
+			r = ('test', hit_t)
 		elif 'mod' != role and (1 == len(parts) or head == cur_file.stem):
 			r = ('local', parts[-1])
 		else:
@@ -178,14 +182,9 @@ class WorktreeRebaseVerifier:
 			else:
 				r = ('prod', (hit, None if 'mod' == role else parts[-1]))
 		return r
-	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
-	# @used-by :meth:`WorktreeRebaseVerifier.__resolve_sphinx_target()`
-	@staticmethod
-	def __resolve_test_target(tests_dir: Path, head: str) -> tuple[str, Path | None]:
-		hit_t = next((p for p in (tests_dir / f'{head}.py', tests_dir / 'live' / f'{head}.py') if p.is_file()), None)
-		return ('test', hit_t) if None is not hit_t else ('unresolved', None)
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__dispatch_xref_tags()`
+	# @used-by :meth:`test_code_classifier_python_spec.CodeClassifierPythonSpecTests.test_04_runners_bootstrap_diff_cov_and_xref_verifier_discover_numbered_buckets()`
 	def __resolve_xref_target(self, tests_dir: Path, raw_rest: str, cur_file: Path) -> tuple[str, str | Path | tuple[Path, str | None] | None]:
 		if 'unused' == raw_rest:
 			r: tuple[str, str | Path | tuple[Path, str | None] | None] = ('ignore', None)
@@ -201,9 +200,10 @@ class WorktreeRebaseVerifier:
 	# @used-by :func:`test_test_impact_index_isolation_and_packing._assert_wrv_cov_scoping()`
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_full_anchor()`
 	def __run_added_cov_suite(self, tests_dir: Path, added: dict, timings_path: Path | None, *, impact_env: dict[str, str] | None=None, modules: list[str] | None=None) -> tuple[bool, int, dict | None, dict]:
-		all_tests = sorted(tests_dir.glob('test_*.py'))
+		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		all_tests = TestLayoutSpecification.discover_test_files(tests_dir)
 		targeted, xref_closed, has_tier2 = self.__select_preflight_tests(tests_dir, added, len(all_tests))
-		cov_mods = (sorted({*modules, *(p.name for p in targeted)}) if None is not modules else None) if xref_closed else None
+		cov_mods = (sorted({*modules, *(TestLayoutSpecification.module_selector(p, tests_dir) for p in targeted)}) if None is not modules else None) if xref_closed else None
 		if (not targeted) and all_tests:
 			r: tuple[bool, int, dict | None, dict] = (True, 0, None, self.__uncovered_summary(added)) if (xref_closed and (not has_tier2)) else self.__run_single_pass_cov(tests_dir, added, timings_path, impact_env=impact_env, modules=cov_mods)
 		elif DiffCoverageHook.should_run_preflight(len(targeted), len(all_tests)):
@@ -268,9 +268,11 @@ class WorktreeRebaseVerifier:
 		eff_w = max(1, min(len(targeted), int(self.__workers or 4)))
 		with tempfile.TemporaryDirectory() as td:
 			overlay, cov_dir = DiffCoverageHook(self.__wt_path, added, Path(td)).prepare_env_overlay(base_pythonpath=base_pp)
-			res = ParallelRunner(tests_dir, workers=eff_w, modules=[m.name for m in targeted], failfast=True, env_extra=overlay, emit_receipt=False).run()
+			# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+			sel_mods = [TestLayoutSpecification.module_selector(m, tests_dir) for m in targeted]
+			res = ParallelRunner(tests_dir, workers=eff_w, modules=sel_mods, failfast=True, env_extra=overlay, emit_receipt=False).run()
 			ok = bool(res.get('ok'))
-			cov = DiffCoverage.evaluate_collected(self.__wt_path, added, cov_dir, exit_code=0 if ok else 1, timed_out=bool(res.get('timed_out')), targeted_modules=[m.name for m in targeted])
+			cov = DiffCoverage.evaluate_collected(self.__wt_path, added, cov_dir, exit_code=0 if ok else 1, timed_out=bool(res.get('timed_out')), targeted_modules=sel_mods)
 		return (ok, res, cov)
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
@@ -355,7 +357,8 @@ class WorktreeRebaseVerifier:
 		xref_tests, xref_closed = self.__walk_xref_callers(tests_dir, added, max_tests=max(1, min(32, total_tests // 4)))
 		found, has_tier2 = ({}, False)
 		for cand in (*raw_sel, *xref_tests):
-			if cand.resolve().parent == t_root:
+			# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+			if not TestLayoutSpecification.is_live_test_path(cand, t_root):
 				found.setdefault(cand.resolve(), cand)
 			else:
 				has_tier2 = True
