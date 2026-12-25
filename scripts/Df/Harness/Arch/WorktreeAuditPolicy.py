@@ -18,11 +18,13 @@ class WorktreeAuditPolicy:
 	# 2026-12-14 "Count logical production units in WorktreeAuditPolicy and document Consumer-First": https://github.com/dmitry-ai/harness/issues/732
 	MAX_THIN_REEXPORT_SLOC = 40
 	MAX_WORKTREE_PROD_FILES = 8
-	__HARNESS_PREFIX = 'scripts/Df/Harness/'
+	# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
+	__HARNESS_PREFIX = ('scripts/Df/Apps/', 'scripts/Df/Harness/')
 	__PLATFORM_NAMES = frozenset({'Antigravity', 'Codex', 'OpenCode'})
 	__PLATFORM_PREFIX_PARTS = ('scripts', 'Df', 'Harness', 'Platform')
 	__THIN_REEXPORT_PREFIX = 'scripts/agent_tools/'
 	# 2026-12-14 "Count logical production units in WorktreeAuditPolicy and document Consumer-First": https://github.com/dmitry-ai/harness/issues/732
+	# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
 	# @used-by :meth:`WorktreeAuditPolicy.__is_thin_reexport()`
 	@staticmethod
 	def __imported_harness_paths(tree: ast.AST) -> set[str]:
@@ -30,10 +32,10 @@ class WorktreeAuditPolicy:
 		for node in ast.walk(tree):
 			if isinstance(node, ast.Import):
 				for alias in node.names:
-					if alias.name.startswith('Df.Harness.'):
+					if alias.name.startswith(('Df.Apps.', 'Df.Harness.')):
 						base = f"scripts/{alias.name.replace('.', '/')}"
 						paths.update((f'{base}.py', f'{base}/__init__.py'))
-			elif isinstance(node, ast.ImportFrom) and 0 == node.level and node.module and ('Df.Harness' == node.module or node.module.startswith('Df.Harness.')):
+			elif isinstance(node, ast.ImportFrom) and 0 == node.level and node.module and (node.module in ('Df.Apps', 'Df.Harness') or node.module.startswith(('Df.Apps.', 'Df.Harness.'))):
 				base = f"scripts/{node.module.replace('.', '/')}"
 				paths.update((f'{base}.py', f'{base}/__init__.py'))
 				for alias in node.names:
@@ -133,6 +135,7 @@ class WorktreeAuditPolicy:
 	# 2026-12-14 "Count logical production units in WorktreeAuditPolicy and document Consumer-First": https://github.com/dmitry-ai/harness/issues/732
 	# @used-by :meth:`WorktreeAuditPolicy.allows_pre_tool_worktree_edit()`
 	# @used-by :meth:`WorktreeAuditPolicy.record_allowed_worktree_edit()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_03_arch_tier0_gates_govern_df_apps_single_class_worktree_and_genealogy()`
 	# @used-by :meth:`test_worktree_logical_budget.WorktreeLogicalBudgetTests.test_01_thin_agent_tools_reexports_weight_zero_only_when_paired_and_bounded()`
 	# @used-by :meth:`test_worktree_logical_budget.WorktreeLogicalBudgetTests.test_02_symmetric_platform_adapters_collapse_to_one_logical_unit()`
 	# @used-by :meth:`test_worktree_logical_budget.WorktreeLogicalBudgetTests.test_04_pre_disk_write_record_and_malformed_sources_fail_closed()`

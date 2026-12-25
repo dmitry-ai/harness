@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
+from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Config.ProjectionPublisher import ProjectionPublisher
 from Df.Harness.lib.config_blocks import dfh_digest, dfh_extract_managed_block
 from Df.Harness.lib.config_codex import dfh_loader, dfh_native_config, dfh_primary_settings, dfh_project_rule_paths
@@ -10,6 +12,7 @@ import tomllib
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class NativeBuilder:
 	# @used-by :func:`agent_tools.configuration.build_native()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_04_codex_rule_projection_includes_app_rules_only_when_opted_in()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_native_builder_and_projection_publisher()`
 	def __init__(self, root: str | Path | None=None, primary: str | Path | None=None, *, check: bool=False, settings_fn: Any=None) -> None:
 		self.__root_arg = root
@@ -61,11 +64,13 @@ class NativeBuilder:
 		old_block = dfh_extract_managed_block(current)
 		restore_global = 'policy-instructions' in old_block if old_block else not bool(current.strip())
 		agents_dir = pp.agents_config_dir if pp.agents_config_dir.resolve() != primary else root / '.agents'
-		local_rules = dfh_project_rule_paths(root, primary) if (agents_dir / 'rules').is_dir() else ()
+		# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
+		local_rules = dfh_project_rule_paths(root, primary) if (agents_dir / 'rules').is_dir() or bool(AppRegistry.active_app_ids(root)) else ()
 		instructions = dfh_loader(primary, local_rules, restore_global=restore_global)
 		guidance = f'# Codex: Upwork\n\n<!-- Generated from {primary.as_posix()}; run harness.py build-native to update. -->\n\n' + instructions + '\n'
 		return (instructions, {root / 'AGENTS.md': guidance})
 	# @used-by :func:`agent_tools.configuration.build_native()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_04_codex_rule_projection_includes_app_rules_only_when_opted_in()`
 	# @used-by :meth:`test_df_harness_s11_wave2d_config_cov.DfHarnessS11Wave2dConfigCovTests.test_native_builder_and_projection_publisher()`
 	def run(self) -> dict:
 		primary = Path(dfh_var_value('HARNESS_CODE') if None is self.__primary else self.__primary).resolve()
@@ -73,6 +78,7 @@ class NativeBuilder:
 		plats = config.get('platforms') or {}
 		root = Path(self.__root_arg or config['workspace_root']).resolve()
 		platform_docs = [p for plat in plats for p in (primary / f'platforms/{plat}.md',) if p.is_file()]
-		source_paths = [primary / 'runtime.json', *sorted((primary / 'rules').glob('*.md')), *platform_docs, *(p for p in (primary / 'agents/worker.md',) if p.is_file()), *sorted((primary / 'skills').glob('*/SKILL.md'))]
+		# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
+		source_paths = [primary / 'runtime.json', *sorted((primary / 'rules').glob('*.md')), *platform_docs, *(p for p in (primary / 'agents/worker.md',) if p.is_file()), *sorted((primary / 'skills').glob('*/SKILL.md')), *AppRegistry.rule_files_for_root(root, primary)]
 		source_hash = dfh_digest(b''.join((p.read_bytes() for p in source_paths)))
 		return self.__build_codex_disabled(root, primary, source_hash) if 'codex' not in plats else self.__build_codex_enabled(root, primary, source_hash)

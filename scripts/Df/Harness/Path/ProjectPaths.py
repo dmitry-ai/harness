@@ -525,6 +525,8 @@ class ProjectPaths:
 	# @used-by :func:`test_sidecar_gc_and_quota_client._start_quota_server()`
 	# @used-by :meth:`Df.Core.Codec.FileUriCodec.FileUriCodec.decode_file_uri()`
 	# @used-by :meth:`Df.Harness.Analysis.ObservationHtmlResolver.ObservationHtmlResolver.resolve()`
+	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.__parse_apps_from_boundary()`
+	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.__resolve_direct_apps()`
 	# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.__is_deleted_worktree()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.BrowserMcpConfigCheck.BrowserMcpConfigCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.BrowserProfileAccessCheck.BrowserProfileAccessCheck.evaluate()`
@@ -639,6 +641,7 @@ class ProjectPaths:
 	# @used-by :mod:`test_anchor_junction_diagnostics`
 	# @used-by :mod:`test_answer_prepare_receipt`
 	# @used-by :mod:`test_antigravity_child_parent_binding_549`
+	# @used-by :mod:`test_app_registry_and_boundaries`
 	# @used-by :mod:`test_arch_audit_gates`
 	# @used-by :mod:`test_arch_auditor_tools`
 	# @used-by :mod:`test_arch_bounded_delta_convergence`

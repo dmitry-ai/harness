@@ -42,6 +42,7 @@ class AspectSpec:
 		in_surface = 'any' in self.allowed_surfaces or target.surface in self.allowed_surfaces
 		return in_stage and in_surface and AspectSpec.__matches_tool(target.tool_name, self.tool_selector)
 	# @used-by :meth:`Df.Harness.Aspect.AspectRegistry.AspectRegistry.registry_version()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_06_round1_registry_roundtrip_and_confinement()`
 	def to_metadata(self) -> dict[str, Any]:
 		return {
 			'allowed_surfaces': sorted(self.allowed_surfaces),

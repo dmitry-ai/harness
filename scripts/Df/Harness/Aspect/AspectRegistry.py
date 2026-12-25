@@ -13,8 +13,12 @@ class AspectRegistry:
 	# @used-by :func:`test_daemon_policy_adapters._build_registry()`
 	# @used-by :func:`test_policy_compiler_lifecycle._build_registry()`
 	# @used-by :meth:`AspectRegistry.load_check()`
+	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.merged_registry_for_root()`
+	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.sub_registry_for_apps()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.build_registry()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_06_round1_registry_roundtrip_and_confinement()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_02_registry_select_filters_stage_surface_and_tool_with_zero_imports()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_03_registry_lazy_load_version_hash_and_duplicate_rejection()`
@@ -29,6 +33,8 @@ class AspectRegistry:
 	# @used-by :meth:`AspectRegistry.registry_version()`
 	# @used-by :meth:`AspectRegistry.select()`
 	# @used-by :meth:`AspectRegistry.waivable_specs()`
+	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.merged_registry_for_root()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
 	# @used-by :meth:`test_markdown_slop_gate_engine.MarkdownSlopGateEngineTests.test_01_aspect_catalog_sub_registry_and_stage_context_memoized_doc4_scan()`
 	def all_specs(self) -> tuple[AspectSpec, ...]:
 		return tuple(sorted(self.__specs.values(), key=lambda s: (s.priority, s.id)))
@@ -64,8 +70,11 @@ class AspectRegistry:
 		return r
 	# @used-by :func:`test_daemon_policy_adapters._build_registry()`
 	# @used-by :func:`test_policy_compiler_lifecycle._build_registry()`
+	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.merged_registry_for_root()`
+	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.sub_registry_for_apps()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.build_registry()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_06_round1_registry_roundtrip_and_confinement()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_02_registry_select_filters_stage_surface_and_tool_with_zero_imports()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_03_registry_lazy_load_version_hash_and_duplicate_rejection()`
@@ -91,6 +100,7 @@ class AspectRegistry:
 	# @uses :meth:`Df.Harness.Aspect.AspectSpec.AspectSpec.matches()`
 	def select(self, stage: Stage, target: TargetDescriptor) -> tuple[AspectSpec, ...]:
 		return tuple((s for s in self.all_specs() if s.matches(stage, target)))
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_01_app_registry_selective_loading_and_aspect_roundtrip()`
 	# @used-by :meth:`test_aspect_core_registry.AspectCoreRegistryTests.test_01_hard_invariant_forbids_waivable_and_excludes_from_waivable_schema()`
 	# @used-by :meth:`test_df_analysis_gate_engine.DfAnalysisGateEngineTests.test_01_aspect_catalog_registers_all_eight_df_analysis_specs_lazily()`
 	# @used-by :meth:`test_wave1_aspect_checks.Wave1AspectChecksTests.test_01_aspect_catalog_registers_wave1_specs_with_zero_check_imports()`

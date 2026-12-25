@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
+from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Config.ProjectionPublisher import ProjectionPublisher
 from Df.Harness.lib.config_blocks import dfh_digest, dfh_extract_managed_block, dfh_load_discovery_manifest, dfh_load_project_receipt, dfh_receipt_sha256, dfh_resolve_manifest_entry, dfh_root_options
 from Df.Harness.lib.path_resolve import dfh_project_paths, dfh_relocated_harness_code_dirs, dfh_var_value
@@ -37,12 +39,16 @@ def _run_codex_project_publish(root: Path, primary: Path, pp: Any, paths: list[P
 	data = tomllib.loads(native.read_bytes().decode('utf-8')) if native.exists() else {}
 	current = data.get('developer_instructions', '')
 	manual = current.replace(dfh_extract_managed_block(current), '').strip()
-	path, text, merge = dfh_native_config(root, dfh_loader(primary, paths, restore_global=False) if manual else None)
+	# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
+	has_apps = bool(AppRegistry.rule_files_for_root(root, primary))
+	instructions = dfh_loader(primary, paths, restore_global=not bool(manual)) if (manual or has_apps) else None
+	path, text, merge = dfh_native_config(root, instructions)
 	r = ProjectionPublisher(root, {path: text} if text or path.exists() else {}, check=check, merge=merge, retire=[root / 'CODEX.md', *retire_fn(root, primary)]).run()
 	if not check and (not r['valid']):
 		raise ValueError(r['issues'])
 	return r
 # @used-by :func:`agent_tools.configuration.configure_codex_project()`
+# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_07_round1_codex_publish_and_latency_budget()`
 def dfh_configure_codex_project(root: str | Path, primary: str | Path | None=None, job_url: Any=None, label: Any=None, *, check: bool=False, settings_fn: Any=None) -> dict:
 	from Df.Harness.lib.native_ag_plan import dfh_legacy_project_projection_paths
 	prim_p = Path(primary if None is not primary else dfh_var_value('HARNESS_CODE')).resolve()
@@ -55,7 +61,7 @@ def dfh_configure_codex_project(root: str | Path, primary: str | Path | None=Non
 		agents_dir = pp.agents_config_dir if pp.agents_config_dir.resolve() != prim_p else root_p / '.agents'
 		try:
 			paths = dfh_project_rule_paths(root_p, prim_p)
-			r = _run_codex_project_publish(root_p, prim_p, pp, paths, check=check, retire_fn=dfh_legacy_project_projection_paths)
+			r = _run_codex_project_publish(root_p, prim_p, pp, paths, check=check, retire_fn=lambda rt, pr: dfh_legacy_project_projection_paths(rt, pr, settings_fn=settings_fn))
 		except (ValueError, OSError) as exc:
 			if not check:
 				raise
@@ -119,6 +125,7 @@ def dfh_primary_settings(primary: str | Path, *, settings_fn: Any=None) -> dict:
 # @used-by :func:`Df.Harness.lib.completion_checks._collect_base_instruction_sources()`
 # @used-by :func:`dfh_configure_codex_project()`
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__prepare_codex_outputs()`
+# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_04_codex_rule_projection_includes_app_rules_only_when_opted_in()`
 # @used-by :meth:`test_portability.ProjectionTests.test_extra_rule_sources_are_projected_and_unsupported_selectors_reported()`
 def dfh_project_rule_paths(root: str | Path, primary: str | Path) -> list[Path]:
 	pp = dfh_project_paths(root, exact_root=True)
@@ -131,4 +138,6 @@ def dfh_project_rule_paths(root: str | Path, primary: str | Path) -> list[Path]:
 	shared_eq = {(prim_p / 'rules').resolve(), *((rc / 'rules').resolve() for rc in dfh_relocated_harness_code_dirs(primary=prim_p))}
 	for entry in data.get('entries', []):
 		_append_rule_source(paths, agents, entry, shared_eq)
+	# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
+	paths.extend(AppRegistry.rule_files_for_root(root, prim_p))
 	return list(dict.fromkeys((path.resolve() for path in paths if not any((path.resolve().is_relative_to(sh) for sh in shared_eq)))))

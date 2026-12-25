@@ -388,6 +388,7 @@ def dfh_tool_value(name: str, *, project_root: str | Path | None=None, registry:
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_retire_owned_project_projections()`
 # @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_runtime_store_dir()`
 # @used-by :func:`agent_tools.path_registry.var_value()`
+# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.apps_root()`
 # @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.harness_arch_root()`
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.run()`
 # @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__resolve_store()`

@@ -19,7 +19,8 @@ class RegressionGenealogySpecification:
 	__DOMAIN_TOKENS = frozenset({'anchor', 'bom', 'bypass', 'cache', 'checkpoint', 'compaction', 'cycle', 'deadlock', 'encoding', 'grounding', 'import', 'lazy', 'lease', 'lock', 'memento', 'parser', 'powershell', 'pretooluse', 'proxy', 'quoting', 'ratchet', 'regex', 'shlex', 'stale', 'subprocess', 'triage', 'truncat', 'utf8', 'worktree', 'xref'})
 	__FEATURE_LABELS = frozenset({'chore', 'docs', 'documentation', 'enhancement', 'feature', 'refactor'})
 	__FEATURE_PFX_RE = re.compile(r'(?i)^(?:reorganize|move|migrate|add|implement|document|codify|extract|introduce|create|decompose|split|rename|wire|expose|enable|support)\b')
-	__SUBSYSTEM_RE = re.compile(r'(?:scripts/Df/Harness|src|app|lib)/([A-Za-z0-9_.-]+)/')
+	# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
+	__SUBSYSTEM_RE = re.compile(r'scripts/Df/Apps/([A-Za-z0-9_.-]+)(?:/([A-Za-z0-9_.-]+)(?=/))?/|(?:\bscripts/Df/Harness|\b(?:src|app|lib))/([A-Za-z0-9_.-]+)/')
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 	# @used-by :meth:`RegressionGenealogySpecification.find_sibling_clusters()`
 	@classmethod
@@ -100,11 +101,12 @@ class RegressionGenealogySpecification:
 	def __extract_domain_tokens(cls, text: str) -> set[str]:
 		low = (text or '').lower()
 		return {tok for tok in cls.__DOMAIN_TOKENS if tok in low}
+	# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
 	# @used-by :meth:`RegressionGenealogySpecification.__parse_open_defect_file()`
 	# @used-by :meth:`RegressionGenealogySpecification.find_sibling_clusters()`
 	@classmethod
 	def __extract_subsystems(cls, text: str) -> set[str]:
-		return {m.group(1).lower() for m in cls.__SUBSYSTEM_RE.finditer((text or '').replace('\\', '/'))}
+		return {(f'{m.group(1)}/{m.group(2)}' if m.group(2) else (m.group(1) or m.group(3))).lower() for m in cls.__SUBSYSTEM_RE.finditer((text or '').replace('\\', '/'))}
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 	# @used-by :meth:`RegressionGenealogySpecification.find_sibling_clusters()`
 	@classmethod
@@ -307,6 +309,8 @@ class RegressionGenealogySpecification:
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 	# @used-by :meth:`RegressionGenealogySpecification.evaluate_code_change()`
 	# @used-by :meth:`RegressionGenealogySpecification.evaluate_markdown()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_03_arch_tier0_gates_govern_df_apps_single_class_worktree_and_genealogy()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_05_round1_boundary_preprepare_and_genealogy_contracts()`
 	# @used-by :meth:`test_genealogy_and_response_proxy_scoping.GenealogyAndResponseProxyScopingTests.test_03_lazy_open_issue_loading_empty_subsystems_and_o1_untruncated_siblings()`
 	# @used-by :meth:`test_triage_split_and_regression_genealogy.TriageSplitAndRegressionGenealogyTests.test_04_labels_defect_only_genealogy_and_zero_subprocess_sibling_clustering()`
 	@classmethod

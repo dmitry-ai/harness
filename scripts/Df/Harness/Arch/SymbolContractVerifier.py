@@ -90,11 +90,12 @@ class SymbolContractVerifier:
 					for cname, mems in SymbolContractVerifier.__class_members_in_file(fpath).items():
 						ro_map[cname] = (rel, mems)
 		return ro_map
+	# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
 	# @used-by :meth:`SymbolContractVerifier.__planned_multiclass_errors()`
 	@staticmethod
 	def __requires_single_class(rel: str) -> bool:
 		parts = Path(rel).parts
-		return rel.startswith(('scripts/Df/Harness/', 'Df/Harness/')) and 'lib' not in parts and '__init__.py' != Path(rel).name
+		return rel.startswith(('Df/Apps/', 'Df/Harness/', 'scripts/Df/Apps/', 'scripts/Df/Harness/')) and 'lib' not in parts and '__init__.py' != Path(rel).name
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.response_unit_satisfied_by_design()`
 	# @used-by :meth:`Df.Harness.Arch.ParadigmInvariantSpecification.ParadigmInvariantSpecification.__collect_prod_modules()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__effective_targets()`
@@ -109,6 +110,7 @@ class SymbolContractVerifier:
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_03_arch_tier0_gates_govern_df_apps_single_class_worktree_and_genealogy()`
 	# @used-by :meth:`test_paradigm_invariants_and_contract_locks.ParadigmInvariantsAndContractLocksTests.test_04_executable_contract_locks_roundtrip_subtasks_1_to_4()`
 	# @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_02_selected_spec_markdown_and_symbol_contract_active_filtering()`
 	@staticmethod

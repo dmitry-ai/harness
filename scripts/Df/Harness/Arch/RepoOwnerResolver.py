@@ -244,6 +244,7 @@ class RepoOwnerResolver:
 			r = False
 		return r
 	# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
+	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.active_app_ids_for_repo()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__with_overlay_owner_paths()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.arch_index_paths()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__resolve_touched_owner()`

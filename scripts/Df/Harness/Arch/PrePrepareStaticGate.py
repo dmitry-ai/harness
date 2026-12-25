@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any
 import ast
 import subprocess
+# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
+from Df.Harness.App.AppBoundarySpecification import AppBoundarySpecification
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 # 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 from Df.Harness.Arch.EvidenceMementoHydrator import EvidenceMementoHydrator
@@ -76,7 +78,8 @@ class PrePrepareStaticGate:
 					errs.extend(b_errs)
 					errs.extend(dfh_evaluate_hook_source(rel, src))
 					# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
-					errs.extend(SingleCodecAstChecker.evaluate_source(src, rel_path=rel))
+					# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
+					errs.extend((*AppBoundarySpecification.evaluate_source(src, rel_path=rel), *SingleCodecAstChecker.evaluate_source(src, rel_path=rel)))
 			errs.extend(dfh_evaluate_hot_hook_transitive_budgets(repo_p, targets))
 		return errs
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
@@ -161,11 +164,12 @@ class PrePrepareStaticGate:
 			cur_txt = (repo_p / norm).read_text(encoding='utf-8', errors='replace')
 			r = base_txt != cur_txt and CommentDiff(norm, base_txt, cur_txt).classify() not in ('comment_only', 'whitespace_only')
 		return r
+	# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
 	# @used-by :meth:`PrePrepareStaticGate.__check_python_file()`
 	@staticmethod
 	def __requires_single_class(rel: str) -> bool:
 		parts = Path(rel).parts
-		return rel.startswith(('scripts/Df/Harness/', 'Df/Harness/')) and 'lib' not in parts and '__init__.py' != Path(rel).name
+		return rel.startswith(('Df/Apps/', 'Df/Harness/', 'scripts/Df/Apps/', 'scripts/Df/Harness/')) and 'lib' not in parts and '__init__.py' != Path(rel).name
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 	# @used-by :meth:`PrePrepareStaticGate.artifact_extras()`
 	@staticmethod
@@ -208,6 +212,8 @@ class PrePrepareStaticGate:
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`
 	# @used-by :meth:`PrePrepareStaticGate.validate()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_03_arch_tier0_gates_govern_df_apps_single_class_worktree_and_genealogy()`
+	# @used-by :meth:`test_app_registry_and_boundaries.AppRegistryAndBoundariesTests.test_05_round1_boundary_preprepare_and_genealogy_contracts()`
 	# @used-by :meth:`test_arch_pivot_divergence_and_builder_gate.ArchPivotDivergenceAndBuilderGateTests.test_03_pre_prepare_static_gate_enforces_pivot_sloc_cap_and_banned_boundary_class()`
 	# @used-by :meth:`test_tier0_code_budget_and_ast_manifest.Tier0CodeBudgetAndAstManifestTests.test_03_preprepare_specless_code_diff_lazy_ratchet_and_ast_manifest()`
 	# @used-by :meth:`test_tier0_symbol_contract_verifier.Tier0SymbolContractVerifierTests.test_01_spec_validator_and_preprepare_extract_link6_blob_paths()`
