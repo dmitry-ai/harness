@@ -8,6 +8,8 @@ from typing import Any
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Tdd.AstSymbolHasher import AstSymbolHasher
 from Df.Harness.Tdd.TestImpactIndex import TestImpactIndex
+# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 import hashlib
 import json
 class AstDiffImpactSelector:
@@ -30,19 +32,17 @@ class AstDiffImpactSelector:
 	__BROWSER_PREFIXES = ('scripts/Df/Harness/Text/Browser/', 'tests/live/')
 	__GLOBAL_INFRA_FILES = frozenset({'paths.json', 'pyproject.toml', 'pytest.ini', 'runtime.json', 'tests/conftest.py'})
 	__GLOBAL_INFRA_PREFIXES = ('scripts/Df/Harness/TestRunner/',)
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :meth:`AstDiffImpactSelector.__eval_config_file()`
 	# @used-by :meth:`AstDiffImpactSelector.__map_changed_symbols()`
 	# @used-by :meth:`AstDiffImpactSelector.__merge_xref_tests()`
 	@staticmethod
 	def __add_nodeid(nodeid: str, ctx: dict[str, Any]) -> None:
 		fp = str(nodeid or '').split('::', 1)[0].replace('\\', '/').lstrip('./')
-		name = Path(fp).name
-		if fp.startswith(('tests/live/', 'live/')):
-			if name in ctx['all_live']:
-				ctx['sel_live'].add(name)
-				ctx['run_live'] = True
-		elif name in ctx['all_t1']:
-			ctx['sel_t1'].add(name)
+		parsed = TestLayoutSpecification.parse_numbered_rel(fp)
+		sel = f'{parsed[0]}/{parsed[1]}.py' if None is not parsed else Path(fp).name
+		if sel in ctx['all_t1']:
+			ctx['sel_t1'].add(sel)
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`AstDiffImpactSelector.select()`
 	@classmethod
@@ -57,13 +57,12 @@ class AstDiffImpactSelector:
 		proof_obj = {'anchor_commit_sha': anchor_sha, 'base_tree_sha': base_tree, 'browser_subgraph_sha256': browser_sha, 'candidate_tree_sha': cand_tree, 'changed_aspects': list(changed_aspects), 'live_modules': list(live_modules), 'mode': mode, 'run_live_tier': run_live_tier, 'tier1_modules': list(tier1_modules)}
 		proof = hashlib.sha256(json.dumps(proof_obj, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
 		return AstDiffImpactSelector.Plan(browser_subgraph_sha256=browser_sha, changed_aspects=changed_aspects, fallback_reason=fallback_reason, impact_proof_sha256=proof, live_modules=live_modules, mode=mode, run_live_tier=run_live_tier, tier1_modules=tier1_modules)
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :meth:`AstDiffImpactSelector.select()`
 	@staticmethod
 	def __collect_test_modules(tests_dir: Path) -> tuple[list[str], list[str]]:
-		t1 = sorted((p.name for p in tests_dir.glob('test_*.py') if p.is_file())) if tests_dir.is_dir() else []
-		live_dir = tests_dir / 'live'
-		live = sorted((p.name for p in live_dir.glob('test_*.py') if p.is_file())) if live_dir.is_dir() else []
-		return (t1, live)
+		t1 = [TestLayoutSpecification.module_selector(p, tests_dir) for p in TestLayoutSpecification.discover_test_files(tests_dir)] if tests_dir.is_dir() else []
+		return (t1, [])
 	# @used-by :meth:`AstDiffImpactSelector.select()`
 	@staticmethod
 	def __diff_entries(wt_path: Path, target_branch: str) -> tuple[list[tuple[str, str, str | None]], bool]:
@@ -126,18 +125,16 @@ class AstDiffImpactSelector:
 			if cls.__is_browser_path(path) or (None is not old_path and cls.__is_browser_path(old_path)):
 				ctx['run_live'] = True
 			cls.__map_changed_symbols(changed, before_m, index, ctx)
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :meth:`AstDiffImpactSelector.__eval_entry()`
 	@classmethod
 	def __eval_test_file(cls, wt_path: Path, st: str, path: str, old_path: str | None, ctx: dict[str, Any]) -> None:
+		land = TestLayoutSpecification.classify_land_test_rel(path)
 		if cls.__is_global_infra(path) or (None is not old_path and cls.__is_global_infra(old_path)):
 			ctx['global_infra'] = True
-		elif path.startswith('tests/live/'):
-			ctx['run_live'] = True
-			if 'D' != st[:1].upper() and Path(path).name in ctx['all_live']:
-				ctx['sel_live'].add(Path(path).name)
-		elif path.startswith('tests/test_') and path.endswith('.py') and 2 == len(Path(path).parts):
+		elif None is not land:
 			if 'D' != st[:1].upper() and (wt_path / path).is_file():
-				ctx['sel_t1'].add(Path(path).name)
+				ctx['sel_t1'].add(land[1])
 		else:
 			ctx['global_infra'] = True
 	# @used-by :meth:`AstDiffImpactSelector.__eval_script_py()`
@@ -182,6 +179,7 @@ class AstDiffImpactSelector:
 	def __resolve_fallback(*, force_full_anchor: bool, diff_ok: bool, all_t1: list[str], index: dict[str, Any] | None, max_selective_commits: int, max_fanout_ratio: float, ctx: dict[str, Any]) -> str | None:
 		checks = ((force_full_anchor, 'force_full_anchor'), (not diff_ok, 'git_diff_error'), (not all_t1, 'no_tier1_modules'), (None is index, 'missing_or_invalid_index'), (None is not index and int(index.get('selective_commits_since_anchor') or 0) >= max_selective_commits, 'anchor_drift_limit'), (ctx['global_infra'], 'global_infra_changed'), (ctx['unindexed_non_py'], 'unindexed_non_py_change'), (ctx['unmapped'], 'unmapped_aspect'), (not ctx['sel_t1'], 'empty_selection'), (bool(all_t1) and len(ctx['sel_t1']) > max_fanout_ratio * len(all_t1), 'fanout_threshold_exceeded'))
 		return next((reason for cond, reason in checks if cond), None)
+	# @used-by :meth:`1–20.1.T1.t4()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.select_plan()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__related_test_stems()`
 	@classmethod

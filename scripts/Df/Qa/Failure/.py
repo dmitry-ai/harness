@@ -50,8 +50,8 @@ class Failure(ABC):
 		raise NotImplementedError
 	# Build and cache the complete multi-section diagnostic report.
 	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Failure.php#L29-L31
+	# @used-by unused
 	# @uses :meth:`Df.Qa.Failure.Exception.Exception._main()`
 	# @uses :meth:`Df.Qa.Failure.Exception.Exception._postface()`
-	# @used-by unused
 	def report(self) -> str:
 		return str(dfc(self, lambda: self._sections(self._preface(), self._main(), self._postface())))

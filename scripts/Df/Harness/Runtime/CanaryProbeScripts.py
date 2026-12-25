@@ -113,9 +113,10 @@ class CanaryProbeScripts:
 		"\t_g(repo, 'init', '-b', 'main')\n"
 		"\tcfg = repo / '.git/config'\n"
 		"\tcfg.write_text(cfg.read_text(encoding='utf-8') + '[user]\\n\\temail = c@example.com\\n\\tname = Canary\\n', encoding='utf-8')\n"
-		"\ttest_f = repo / 'tests/test_canary.py'\n"
+		# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+		"\ttest_f = repo / 'tests/1\\u201320/1.py'\n"
 		'\ttest_f.parent.mkdir(parents=True, exist_ok=True)\n'
-		"\ttest_f.write_text('import unittest\\nclass T(unittest.TestCase):\\n\\tdef test_ok(self):\\n\\t\\tself.assertEqual(1, 1)\\n', encoding='utf-8')\n"
+		"\ttest_f.write_text('# 2026-12-25 \"Canary\": https://github.com/example/canary/issues/1\\nimport unittest\\nclass T1(unittest.TestCase):\\n\\t# 2026-12-25 \"Canary\": https://github.com/example/canary/issues/1\\n\\tdef t1(self):\\n\\t\\tself.assertEqual(1, 1)\\n', encoding='utf-8')\n"
 		"\trows = [{'step_index': 0, 'type': 'USER_INPUT', 'content': 'Canary multi-commit turn'}]\n"
 		'\tstep = 1\n'
 		'\tbatch = max(1, (n_files + 2) // 3)\n'
@@ -156,7 +157,8 @@ class CanaryProbeScripts:
 		"\t\t{'cwd': str(repo), 'transcriptPath': str(tx), 'toolCall': {'name': 'run_command', 'args': {'CommandLine': 'python scripts/harness.py answer-prepare . --response-file x.md'}}},\n"
 		'\t)\n'
 		'\tcode_payloads = (\n'
-		"\t\t{'cwd': str(repo), 'transcriptPath': str(tx), 'toolCall': {'name': 'write_file', 'args': {'Path': str(repo / 'tests/test_next.py'), 'Content': 'import unittest\\nclass T(unittest.TestCase):\\n\\tdef test_n(self):\\n\\t\\tself.assertEqual(1, 1)\\n'}}},\n"
+		# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+		"\t\t{'cwd': str(repo), 'transcriptPath': str(tx), 'toolCall': {'name': 'write_file', 'args': {'Path': str(repo / 'tests/1\\u201320/2.py'), 'Content': '# 2026-12-25 \"Canary\": https://github.com/example/canary/issues/1\\nimport unittest\\nclass T2(unittest.TestCase):\\n\\t# 2026-12-25 \"Canary\": https://github.com/example/canary/issues/1\\n\\tdef t1(self):\\n\\t\\tself.assertEqual(1, 1)\\n'}}},\n"
 		"\t\t{'cwd': str(repo), 'transcriptPath': str(tx), 'toolCall': {'name': 'write_file', 'args': {'Path': str(repo / 'src/m_next.py'), 'Content': 'X = 1\\n'}}},\n"
 		'\t)\n'
 		'\tmetrics = {\'cold_code_opens\': 0, \'compactor_rescans\': 0, \'index_bytes_written\': 0, \'scratch_opens\': 0, \'subprocesses\': 0}\n'
@@ -219,14 +221,15 @@ class CanaryProbeScripts:
 		"\tev = repo / '\\ua616/KB/Evidence/GitHub/example__canary/issue-1.json'\n"
 		'\tev.parent.mkdir(parents=True, exist_ok=True)\n'
 		"\tev.write_text(json.dumps({'number': 1, 'repo': 'example/canary', 'state': 'open', 'title': 'Canary', 'url': 'https://github.com/example/canary/issues/1'}), encoding='utf-8')\n"
-		"\ttest_f = repo / 'tests/test_canary.py'\n"
+		# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+		"\ttest_f = repo / 'tests/1\\u201320/1.py'\n"
 		'\ttest_f.parent.mkdir(parents=True, exist_ok=True)\n'
-		"\ttest_f.write_text('import unittest\\nclass T(unittest.TestCase):\\n\\tdef test_ok(self):\\n\\t\\tself.assertEqual(1, 1)\\n', encoding='utf-8')\n"
+		"\ttest_f.write_text('# 2026-12-25 \"Canary\": https://github.com/example/canary/issues/1\\nimport unittest\\nclass T1(unittest.TestCase):\\n\\t# 2026-12-25 \"Canary\": https://github.com/example/canary/issues/1\\n\\tdef t1(self):\\n\\t\\tself.assertEqual(1, 1)\\n', encoding='utf-8')\n"
 		"\tprod_f = repo / 'src/m_00.py'\n"
 		'\tprod_f.parent.mkdir(parents=True, exist_ok=True)\n'
 		"\tbig_src = 'VAL = 0\\n' + ('# ballast ' + ('a' * 90) + '\\n') * 12\n"
 		"\tprod_f.write_text(big_src, encoding='utf-8')\n"
-		"\t_g(repo, 'add', 'tests/test_canary.py', 'src/m_00.py')\n"
+		"\t_g(repo, 'add', 'tests/1\\u201320/1.py', 'src/m_00.py')\n"
 		"\t_g(repo, 'commit', '--no-verify', '-m', 'init')\n"
 		'\tlines = [\n'
 		"\t\tjson.dumps({'step_index': 0, 'type': 'USER_INPUT', 'content': 'Large transcript canary for https://github.com/example/canary/issues/1'}) + '\\n',\n"

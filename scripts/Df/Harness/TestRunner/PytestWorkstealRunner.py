@@ -69,6 +69,7 @@ class PytestWorkstealRunner:
 			ProcessTree(proc).kill()
 			killed_ff = True
 		return killed_ff
+	# @used-by :meth:`1–20.1.T1.t3()`
 	# @used-by :meth:`PytestWorkstealRunner.run()`
 	@staticmethod
 	def __build_pytest_cmd(modules: list[Path], *, workers: int, failfast: bool, tests_dir: Path | None=None, run_cwd: Path | None=None) -> list[str]:
@@ -76,7 +77,8 @@ class PytestWorkstealRunner:
 		use_xdist = 1 < int(workers) and 1 < len(modules)
 		verb = '-v' if failfast and use_xdist else '-q'
 		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
-		cmd = [sys.executable, '-m', 'pytest', verb, '--no-header', '--durations=0', '--durations-min=0.0', '-o', 'addopts=', '-o', f'python_classes={TestLayoutSpecification.PYTEST_CLASSES_GLOB}', '-o', f'python_files={TestLayoutSpecification.PYTEST_FILES_GLOB}', '-p', 'no:cacheprovider']
+		# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+		cmd = [sys.executable, '-m', 'pytest', verb, '--no-header', '--durations=0', '--durations-min=0.0', '-o', 'addopts=', '-o', f'python_classes={TestLayoutSpecification.PYTEST_CLASSES_GLOB}', '-o', f'python_files={TestLayoutSpecification.PYTEST_FILES_GLOB}', '-o', f'python_functions={TestLayoutSpecification.PYTEST_FUNCTIONS_GLOB}', '-p', 'no:cacheprovider']
 		if use_xdist:
 			cmd.extend(['-n', str(int(workers)), '--dist', 'worksteal'])
 			if failfast:
@@ -178,11 +180,10 @@ class PytestWorkstealRunner:
 		rel_mods = [m.relative_to(run_cwd).as_posix() if None is not run_cwd and m.is_relative_to(run_cwd) else str(m) for m in modules]
 		r = rel_mods
 		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+		# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 		if None is not tests_dir and tests_dir.is_dir() and TestLayoutSpecification.can_collapse_pytest_dir(tests_dir, modules):
 			t_arg = tests_dir.relative_to(run_cwd).as_posix() if None is not run_cwd and tests_dir.is_relative_to(run_cwd) else str(tests_dir)
-			live_dir = tests_dir / 'live'
-			live_arg = live_dir.relative_to(run_cwd).as_posix() if None is not run_cwd and live_dir.is_relative_to(run_cwd) else str(live_dir)
-			r = [f'--ignore={live_arg}', t_arg] if live_dir.is_dir() else [t_arg]
+			r = [t_arg]
 		return r
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# @used-by :meth:`PytestWorkstealRunner.__execute_pytest()`

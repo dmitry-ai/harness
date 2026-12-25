@@ -4,6 +4,8 @@ from collections import Counter
 from pathlib import Path
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 from Df.Harness.Tdd.SubstantiveTestChecker import SubstantiveTestChecker
+# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from agent_tools.shell_audit import parse_issue_url
 import difflib
 import json
@@ -14,8 +16,10 @@ class RatchetGuard:
 	RATCHET_OK_LINE_RE = re.compile(r'(?im)^\s*(?:[-*+]\s+)?(?:`|\*\*|__)?RATCHET-OK(?:\*\*|__|`)?\s*:\s*(.+?)\s*$')
 	RATCHET_SLOP_RE = re.compile(r'(?i)^(?:updat(?:e|ed|ing)|fix(?:ed|ing)?|adjust(?:ed|ing)?|chang(?:e|ed|ing)|adapt(?:ed|ing)?|relax(?:ed|ing)?|align(?:ed|ing)?)\s+(?:the\s+|failing\s+|broken\s+|existing\s+)?tests?(?:\s+expectations?)?\s+(?:to\s+(?:pass|match|fit|align|reflect)|so\s+(?:it|ci|tests?)\s+(?:pass|turn)|for\s+(?:new|current)\s+(?:code|output|implementation))')
 	SKIP_MARKER_RE = re.compile(r'(?:@unittest\.skip\w*\b|@pytest\.mark\.skip\w*\b|\bself\.skipTest\s*\(|\b(?:it|test|describe)\.skip\s*\(|\b(?:xit|xtest|xdescribe)\s*\(|\[(?:Ignore|Skip)\b|\[(?:Fact|Theory)\s*\([^\)]*\bSkip\s*=|#\[ignore\]|\bt\.Skip(?:f|Now)?\s*\(|\$this->markTestSkipped\s*\()')
-	TEST_DEF_RE = re.compile(r'^\s*(?:(?:async\s+)?def\s+test_\w+\s*\(|(?:public|private|protected)?\s*(?:static\s+)?function\s+test\w*\s*\(|(?:it|test|describe)\s*\(|\[(?:Fact|Theory|Test|TestMethod)\b|@Test\b|func\s+Test\w*\s*\(|#\[test\]|(?:Describe|Context|It)\s+[\'"]|@test\s+[\'"])')
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	TEST_DEF_RE = re.compile(rf'^\s*(?:(?:async\s+)?def\s+(?:test_\w+|{TestLayoutSpecification.TEST_METHOD_RE.pattern[1:-1]})\s*\(|(?:public|private|protected)?\s*(?:static\s+)?function\s+test\w*\s*\(|(?:it|test|describe)\s*\(|\[(?:Fact|Theory|Test|TestMethod)\b|@Test\b|func\s+Test\w*\s*\(|#\[test\]|(?:Describe|Context|It)\s+[\'"]|@test\s+[\'"])')
 	# @used-by :func:`agent_tools.tdd.ratchet.ratchet_diff_violations()`
+	# @used-by :meth:`1–20.1.T1.t5()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_test_ratchet_and_fitting()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__verify_staged_test_file()`
 	def __init__(self, rel_path: str, old_text: str, new_text: str | None, *, approval: dict | None=None) -> None:
@@ -24,6 +28,7 @@ class RatchetGuard:
 		self.__new_text = new_text
 		self.__approval = approval
 	# @used-by :func:`agent_tools.tdd.ratchet.ratchet_diff_violations()`
+	# @used-by :meth:`1–20.1.T1.t5()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_test_ratchet_and_fitting()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__verify_staged_test_file()`
 	def check(self) -> list[str]:
@@ -145,6 +150,8 @@ class RatchetGuard:
 			r = RatchetGuard.__find_issue_approval(file_path, RatchetGuard.__ratchet_approval_roots(project_root, repo_root), issue_urls)
 		return r
 	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :meth:`1–20.1.T1.t5()`
 	# @used-by :meth:`RatchetGuard.load_turn_receipts()`
 	# @used-by :meth:`RatchetGuard.match_target()`
 	# @used-by :meth:`RatchetGuard.parse_ratchet_ok_lines()`
@@ -155,7 +162,8 @@ class RatchetGuard:
 		spec = CodeClassifier.norm_posix((target_spec or '').strip().strip('`"\'')).lstrip('./').rstrip('/').lower()
 		name = Path(spec).name if spec else ''
 		has_glob = any((ch in spec for ch in ('*', '?', '[')))
-		return (not spec) or spec in {'*', 'all', 'test', 'tests'} or has_glob or ('.' not in name and (not name.startswith('test_')))
+		is_num = None is not TestLayoutSpecification.parse_numbered_rel(spec if spec.endswith('.py') else f'{spec}.py')
+		return (not spec) or spec in {'*', 'all', 'test', 'tests'} or has_glob or ('.' not in name and (not name.startswith('test_')) and (not is_num))
 	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
 	# @used-by :func:`agent_tools.tdd.ratchet._load_turn_ratchet_receipts()`
 	# @used-by :meth:`RatchetGuard.find_approval()`
@@ -172,6 +180,7 @@ class RatchetGuard:
 		return r
 	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
 	# @used-by :func:`agent_tools.tdd.ratchet._match_ratchet_target()`
+	# @used-by :meth:`1–20.1.T1.t5()`
 	# @used-by :meth:`RatchetGuard.__find_receipt_approval()`
 	# @used-by :meth:`RatchetGuard.__match_issue_evidence_file()`
 	@staticmethod
@@ -182,17 +191,20 @@ class RatchetGuard:
 		else:
 			fp = CodeClassifier.norm_posix(file_path).lstrip('./').lower()
 			p = Path(fp)
-			r = fp == spec or fp.endswith('/' + spec) or p.name.lower() == spec or p.stem.lower() == spec
+			spec_num = TestLayoutSpecification.parse_numbered_rel(spec if spec.endswith('.py') else f'{spec}.py')
+			fp_num = TestLayoutSpecification.parse_numbered_rel(fp)
+			r = fp == spec or fp.endswith('/' + spec) or p.name.lower() == spec or p.stem.lower() == spec or (None is not spec_num and spec_num == fp_num)
 		return r
 	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
 	# @used-by :func:`agent_tools.tdd.ratchet._parse_ratchet_ok_lines()`
+	# @used-by :meth:`1–20.1.T1.t5()`
 	# @used-by :meth:`RatchetGuard.__match_issue_evidence_file()`
 	@staticmethod
 	def parse_ratchet_ok_lines(body: str) -> list[tuple[str, str]]:
 		r: list[tuple[str, str]] = []
 		for m in RatchetGuard.RATCHET_OK_LINE_RE.finditer(body or ''):
 			rest = m.group(1).strip()
-			m_split = re.match(r'^([^\s—–:|]+?)\s*(?:—|–|--|\||:|\s-\s)\s*(.+)$', rest)
+			m_split = re.match(r'^([^\s\u2014:|]+?)\s*(?:\u2014|--|\||:|\s+[\u2013-]\s+)\s*(.+)$', rest)
 			if None is not m_split and (not RatchetGuard.is_wildcard_target(m_split.group(1))):
 				r.append((m_split.group(1).strip(), m_split.group(2).strip()))
 		return r

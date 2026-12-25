@@ -100,6 +100,7 @@ class DiffCoverage:
 		low = rel.replace('\\', '/').lower()
 		name = Path(low).name
 		return low.startswith('tests/') or '/tests/' in low or name.startswith('test_') or 'conftest.py' == name
+	# @used-by :meth:`1–20.1.T1.t3()`
 	# @used-by :meth:`DiffCoverage.run_trace()`
 	@staticmethod
 	def __pytest_argv(test_modules: list[Path], *, workers: int | None=None) -> list[str]:
@@ -108,7 +109,8 @@ class DiffCoverage:
 		w_arg = str(workers) if None is not workers else 'auto'
 		extra = ['-n', w_arg, '--dist', 'worksteal'] if use_xdist else []
 		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
-		return [sys.executable, '-m', 'pytest', '-q', '--no-header', '-o', 'addopts=', '-o', f'python_classes={TestLayoutSpecification.PYTEST_CLASSES_GLOB}', '-o', f'python_files={TestLayoutSpecification.PYTEST_FILES_GLOB}', '-p', 'no:cacheprovider', *extra, *(str(m) for m in test_modules)]
+		# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+		return [sys.executable, '-m', 'pytest', '-q', '--no-header', '-o', 'addopts=', '-o', f'python_classes={TestLayoutSpecification.PYTEST_CLASSES_GLOB}', '-o', f'python_files={TestLayoutSpecification.PYTEST_FILES_GLOB}', '-o', f'python_functions={TestLayoutSpecification.PYTEST_FUNCTIONS_GLOB}', '-p', 'no:cacheprovider', *extra, *(str(m) for m in test_modules)]
 	# @used-by :meth:`DiffCoverage.enrich_tdd_check_report()`
 	@staticmethod
 	def __touched_git_repos(root_p: Path, turn_obj: dict[str, Any]) -> list[Path]:

@@ -1,6 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from typing import Any
+# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.Xref.Python.Model import Model
 from Df.Harness.Xref.Python.Overrides import Overrides
 from Df.Harness.Xref.Python.ScopeEnv import ScopeEnv
@@ -18,11 +20,13 @@ class Graph:
 	__SUB_DUNDER = {ast.Del: '__delitem__', ast.Load: '__getitem__', ast.Store: '__setitem__'}
 	__UNITTEST_HOOKS = frozenset({'setUp', 'setUpClass', 'tearDown', 'tearDownClass'})
 	# @used-by :func:`agent_tools.xref.python_graph.build_python_call_graph()`
+	# @used-by :meth:`1–20.1.T1.t5()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
 	def __init__(self, repo_index: dict) -> None:
 		self.__repo_index, self.__res = (repo_index, TypeResolver(repo_index))
 	# @used-by :func:`agent_tools.xref.python_graph.build_python_call_graph()`
+	# @used-by :meth:`1–20.1.T1.t5()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.sync()`
 	def build(self) -> dict[str, set[tuple[str, str]]]:
@@ -79,7 +83,9 @@ class Graph:
 	# @used-by :meth:`Graph.__add_def_framework_edge()`
 	def __add_method_framework_edges(self, finfo: dict, dinfo: dict, skey: str, used_by: dict[str, set[tuple[str, str]]]) -> None:
 		if None is not (cinfo := finfo['classes'].get(dinfo['class_qualname'])):
-			if Overrides.is_unittest_testcase_subclass(finfo, cinfo, self.__repo_index) and (dinfo['name'].startswith('test_') or dinfo['name'] in Graph.__UNITTEST_HOOKS):
+			# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+			is_ut_meth = dinfo['name'].startswith('test_') or dinfo['name'] in Graph.__UNITTEST_HOOKS or TestLayoutSpecification.is_numbered_test_method(cinfo['name'], dinfo['name'], finfo['rel_path'])
+			if Overrides.is_unittest_testcase_subclass(finfo, cinfo, self.__repo_index) and is_ut_meth:
 				Graph.__add_edge(used_by, skey, 'unittest', 'mod')
 			if None is not (ov := Overrides(finfo, cinfo, self.__repo_index).find_overridden_method(dinfo['name'])) and ov not in self.__repo_index['symbols'] and (not dinfo['name'].startswith('__')):
 				Graph.__add_edge(used_by, skey, ov, 'meth')

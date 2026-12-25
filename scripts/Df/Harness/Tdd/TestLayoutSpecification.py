@@ -7,27 +7,32 @@ import os
 import re
 class TestLayoutSpecification:
 	BUCKET_SIZE = 20
-	DEFAULT_PATTERN = 'test_*.py'
-	PYTEST_CLASSES_GLOB = 'Test* T[1-9]*'
-	PYTEST_FILES_GLOB = 'test_*.py [1-9]*.py'
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	DEFAULT_PATTERN = '[1-9]*.py'
+	HELPER_METHOD_RE = re.compile(r'^_{1,2}[a-z][a-z0-9_]*(?<!__)$')
+	PYTEST_CLASSES_GLOB = 'T[1-9]*'
+	PYTEST_FILES_GLOB = '[1-9]*.py'
+	PYTEST_FUNCTIONS_GLOB = 't[1-9]*'
 	SKIP_DIRS = frozenset({'.git', '.pytest_cache', '.venv', '__pycache__', 'live', 'node_modules', 'venv', '\ua616', '\ua66e', '\U0001f56e'})
+	TEST_CLASS_RE = re.compile(r'^T[1-9][0-9]*$')
+	TEST_METHOD_RE = re.compile(r'^t[1-9][0-9]*$')
 	__BUCKET_RE = re.compile(r'^([1-9][0-9]*)\u2013([1-9][0-9]*)$')
 	__NUM_STEM_RE = re.compile(r'^[1-9][0-9]*$')
+	__PYTEST_SKIP_DIRS = frozenset({'.git', '.pytest_cache', '.venv', '__pycache__', 'node_modules', 'venv'})
 	# @used-by :meth:`TestLayoutSpecification.__discover_default()`
 	@staticmethod
 	def __bucket_files(bucket_dir: Path) -> list[Path]:
 		return [fp.resolve() for fp in sorted(bucket_dir.glob('*.py')) if fp.is_file() and TestLayoutSpecification.is_valid_bucket_pair(bucket_dir.name, fp.stem)]
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :meth:`TestLayoutSpecification.discover_test_files()`
 	@staticmethod
-	def __discover_default(root: Path, *, include_live: bool) -> list[Path]:
+	def __discover_default(root: Path, *, include_live: bool=False) -> list[Path]:
+		_ = include_live
 		out = TestLayoutSpecification.__bucket_files(root) if TestLayoutSpecification.is_bucket_dir_name(root.name) else []
 		for child in sorted(root.iterdir()):
 			if child.is_dir() and child.name not in TestLayoutSpecification.SKIP_DIRS and TestLayoutSpecification.is_bucket_dir_name(child.name):
 				out.extend(TestLayoutSpecification.__bucket_files(child))
-		skip = TestLayoutSpecification.SKIP_DIRS - ({'live'} if include_live else set())
-		out.extend((fp.resolve() for fp in sorted(root.rglob('test_*.py')) if fp.is_file() and (not TestLayoutSpecification.__is_in_skipped_dir(fp, root, skip))))
 		return sorted(dict.fromkeys(out), key=lambda p: p.relative_to(root).as_posix())
-	# @used-by :meth:`TestLayoutSpecification.__discover_default()`
 	# @used-by :meth:`TestLayoutSpecification.can_collapse_pytest_dir()`
 	# @used-by :meth:`TestLayoutSpecification.discover_test_files()`
 	@staticmethod
@@ -52,6 +57,7 @@ class TestLayoutSpecification:
 			raise ValueError(f'Test number must be >= 1, got {num}')
 		start = ((val - 1) // TestLayoutSpecification.BUCKET_SIZE) * TestLayoutSpecification.BUCKET_SIZE + 1
 		return f'{start}\u2013{start + TestLayoutSpecification.BUCKET_SIZE - 1}'
+	# @used-by :meth:`1–20.1.T1.t2()`
 	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.__target_args()`
 	@staticmethod
 	def can_collapse_pytest_dir(tests_dir: Path, modules: Sequence[Path]) -> bool:
@@ -60,21 +66,23 @@ class TestLayoutSpecification:
 		if (not std) or std != {m.resolve() for m in modules}:
 			r = False
 		else:
-			r = not any((fp.is_file() and (not TestLayoutSpecification.__is_in_skipped_dir(fp, root, TestLayoutSpecification.SKIP_DIRS)) and TestLayoutSpecification.__is_pytest_candidate_name(fp.name) and (fp.resolve() not in std) for fp in root.rglob('*.py')))
+			r = not any((fp.is_file() and (not TestLayoutSpecification.__is_in_skipped_dir(fp, root, TestLayoutSpecification.__PYTEST_SKIP_DIRS)) and TestLayoutSpecification.__is_pytest_candidate_name(fp.name) and (fp.resolve() not in std) for fp in root.rglob('*.py')))
 		return r
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :meth:`1–20.1.T1.t2()`
 	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.select_plan()`
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_test_file()`
 	@staticmethod
 	def classify_land_test_rel(rel_path: str | Path) -> tuple[str, str] | None:
 		parts = tuple((p for p in str(rel_path or '').replace('\\', '/').lstrip('./').split('/') if p))
 		r: tuple[str, str] | None = None
-		if 3 == len(parts) and 'tests' == parts[0] and 'live' == parts[1] and parts[2].startswith('test_') and parts[2].endswith('.py'):
-			r = ('live', parts[2])
-		elif 2 == len(parts) and 'tests' == parts[0] and parts[1].startswith('test_') and parts[1].endswith('.py'):
-			r = ('tier1', parts[1])
-		elif 3 == len(parts) and 'tests' == parts[0] and parts[2].endswith('.py') and TestLayoutSpecification.is_valid_bucket_pair(parts[1], parts[2][:-3]):
+		if 3 == len(parts) and 'tests' == parts[0] and parts[2].endswith('.py') and TestLayoutSpecification.is_valid_bucket_pair(parts[1], parts[2][:-3]):
 			r = ('tier1', f'{parts[1]}/{parts[2]}')
 		return r
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :meth:`1–20.1.T1.t2()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_added_cov_suite()`
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__collect_test_modules()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.select_targeted_test_modules()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.discover_modules()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.discover_modules()`
@@ -83,13 +91,13 @@ class TestLayoutSpecification:
 	@staticmethod
 	def discover_test_files(tests_dir: Path | str, *, pattern: str=DEFAULT_PATTERN, include_live: bool=False) -> list[Path]:
 		root = Path(tests_dir).resolve()
-		if TestLayoutSpecification.DEFAULT_PATTERN == pattern:
+		if pattern in (TestLayoutSpecification.DEFAULT_PATTERN, 'test_*.py'):
 			r = TestLayoutSpecification.__discover_default(root, include_live=include_live)
 		else:
 			skip = TestLayoutSpecification.SKIP_DIRS - ({'live'} if include_live else set())
 			r = sorted((p.resolve() for p in root.rglob(pattern) if p.is_file() and (not TestLayoutSpecification.__is_in_skipped_dir(p, root, skip))), key=lambda p: p.relative_to(root).as_posix())
 		return r
-	# @used-by unused
+	# @used-by :meth:`TestLayoutSpecification.is_numbered_test_method()`
 	@staticmethod
 	def expected_class_name(num: int) -> str:
 		return f'T{int(num)}'
@@ -110,28 +118,51 @@ class TestLayoutSpecification:
 			lo, hi = (int(m.group(1)), int(m.group(2)))
 			r = (1 == (lo % TestLayoutSpecification.BUCKET_SIZE)) and ((lo + TestLayoutSpecification.BUCKET_SIZE - 1) == hi)
 		return r
-	# @used-by unused
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :meth:`1–20.1.T1.t2()`
 	@staticmethod
 	def is_discoverable_test_rel(rel_path: str | Path, *, include_live: bool=False) -> bool:
+		_ = include_live
 		tail = TestLayoutSpecification.__tail_after_tests(str(rel_path or ''))
-		if not tail or (not tail[-1].endswith('.py')):
-			r = False
-		elif 2 == len(tail) and TestLayoutSpecification.is_valid_bucket_pair(tail[0], tail[1][:-3]):
-			r = True
-		else:
-			skip = TestLayoutSpecification.SKIP_DIRS - ({'live'} if include_live else set())
-			r = tail[-1].startswith('test_') and (not any((pt in skip for pt in tail[:-1])))
-		return r
+		return 2 == len(tail) and tail[1].endswith('.py') and TestLayoutSpecification.is_valid_bucket_pair(tail[0], tail[1][:-3])
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :meth:`1–20.1.T1.t2()`
+	# @used-by :meth:`TestLayoutSpecification.is_valid_method_name()`
+	@staticmethod
+	def is_helper_method_name(name: str) -> bool:
+		return None is not TestLayoutSpecification.HELPER_METHOD_RE.match(str(name or ''))
 	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.__fallback_cov_run()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__select_preflight_tests()`
 	@staticmethod
 	def is_live_test_path(cand: Path, tests_root: Path) -> bool:
 		res_c, res_t = (cand.resolve(), tests_root.resolve())
 		return (not res_c.is_relative_to(res_t)) or ('live' in res_c.relative_to(res_t).parts[:-1])
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :meth:`1–20.1.T1.t2()`
+	# @used-by :meth:`Df.Harness.Xref.Python.Graph.Graph.__add_method_framework_edges()`
+	@staticmethod
+	def is_numbered_test_method(class_name: str, method_name: str, rel_path: str | Path) -> bool:
+		parsed = TestLayoutSpecification.parse_numbered_rel(rel_path)
+		return None is not parsed and TestLayoutSpecification.expected_class_name(parsed[1]) == str(class_name or '') and TestLayoutSpecification.is_test_method_name(method_name)
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :func:`conftest.install_numbered_test_loader()`
+	# @used-by :meth:`1–20.1.T1.t2()`
+	@staticmethod
+	def is_test_class_name(name: str) -> bool:
+		return None is not TestLayoutSpecification.TEST_CLASS_RE.match(str(name or ''))
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :func:`conftest.install_numbered_test_loader()`
+	# @used-by :meth:`1–20.1.T1.t2()`
+	# @used-by :meth:`TestLayoutSpecification.is_numbered_test_method()`
+	# @used-by :meth:`TestLayoutSpecification.is_valid_method_name()`
+	@staticmethod
+	def is_test_method_name(name: str) -> bool:
+		return None is not TestLayoutSpecification.TEST_METHOD_RE.match(str(name or ''))
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__resolve_tests_dir()`
 	@staticmethod
 	def is_tests_root_dir(base: Path) -> bool:
-		return any(base.glob('test_*.py')) or any((d.is_dir() and TestLayoutSpecification.is_bucket_dir_name(d.name) for d in base.iterdir()))
+		return any((d.is_dir() and TestLayoutSpecification.is_bucket_dir_name(d.name) for d in base.iterdir()))
 	# @used-by :meth:`TestLayoutSpecification.__bucket_files()`
 	# @used-by :meth:`TestLayoutSpecification.classify_land_test_rel()`
 	# @used-by :meth:`TestLayoutSpecification.is_discoverable_test_rel()`
@@ -144,6 +175,11 @@ class TestLayoutSpecification:
 		if TestLayoutSpecification.is_bucket_dir_name(bucket_name) and None is not m and None is not TestLayoutSpecification.__NUM_STEM_RE.match(str(stem or '')):
 			r = int(m.group(1)) <= int(stem) <= int(m.group(2))
 		return r
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :meth:`1–20.1.T1.t2()`
+	@staticmethod
+	def is_valid_method_name(name: str) -> bool:
+		return TestLayoutSpecification.is_test_method_name(name) or TestLayoutSpecification.is_helper_method_name(name)
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.discover_modules()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.discover_modules()`
 	@staticmethod
@@ -159,11 +195,15 @@ class TestLayoutSpecification:
 	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.__fallback_cov_run()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_added_cov_suite()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__collect_test_modules()`
 	@staticmethod
 	def module_selector(mod_path: Path, tests_root: Path) -> str:
 		res_m, res_t = (mod_path.resolve(), tests_root.resolve())
 		return res_m.relative_to(res_t).as_posix() if res_m.is_relative_to(res_t) else mod_path.name
-	# @used-by unused
+	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__add_nodeid()`
+	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.is_wildcard_target()`
+	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.match_target()`
+	# @used-by :meth:`TestLayoutSpecification.is_numbered_test_method()`
 	@staticmethod
 	def parse_numbered_rel(rel_path: str | Path) -> tuple[str, int] | None:
 		tail = TestLayoutSpecification.__tail_after_tests(str(rel_path or ''))
@@ -185,16 +225,18 @@ class TestLayoutSpecification:
 		else:
 			r = cur
 		return r
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :meth:`1–20.1.T1.t2()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__resolve_sphinx_target()`
 	@staticmethod
 	def resolve_xref_test_target(tests_dir: Path, parts: Sequence[str]) -> Path | None:
 		r: Path | None = None
-		if parts and parts[0].startswith('test_'):
-			r = next((p for p in (tests_dir / f'{parts[0]}.py', tests_dir / 'live' / f'{parts[0]}.py') if p.is_file()), None)
-		elif 2 <= len(parts) and TestLayoutSpecification.is_valid_bucket_pair(parts[0], parts[1]):
+		if 2 <= len(parts) and TestLayoutSpecification.is_valid_bucket_pair(parts[0], parts[1]):
 			cand = tests_dir / parts[0] / f'{parts[1]}.py'
 			r = cand if cand.is_file() else None
 		return r
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :meth:`1–20.1.T1.t2()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__spawn_and_wait_module()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_module_proc()`
 	@staticmethod
@@ -202,7 +244,7 @@ class TestLayoutSpecification:
 		cur = Path(tests_dir).resolve()
 		repo = TestLayoutSpecification.resolve_repo_root(cur)
 		t_root = (repo / 'tests') if repo != cur else cur
-		entries = [str(p) for p in (t_root, repo / 'scripts') if p.is_dir()]
+		entries = [str(p) for p in (repo / 'scripts', t_root) if p.is_dir()]
 		if base_pp:
 			entries.append(base_pp)
 		return os.pathsep.join(dict.fromkeys(entries))

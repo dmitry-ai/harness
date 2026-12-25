@@ -357,8 +357,8 @@ class RepoGate:
 	# @used-by :func:`agent_tools.git_gate.verify_staged_blob_sizes()`
 	def verify_staged_blob_sizes(self, staged_paths: list[str] | None=None, *, extracted_max: int | None=None, github_max: int | None=None) -> None:
 		BlobSizeValidator(self, extracted_max=extracted_max, github_max=github_max).validate(mode='staged', staged_paths=staged_paths)
-	# @uses :func:`agent_tools.subprocess_hygiene_gate.verify_staged_subprocess_hygiene()`
 	# @used-by unused
+	# @uses :func:`agent_tools.subprocess_hygiene_gate.verify_staged_subprocess_hygiene()`
 	def verify_subprocess_hygiene(self, relative: list[str], *, agent_context: bool=True, use_index: bool=True) -> None:
 		if agent_context and relative:
 			self.__run_staged_gate('subprocess_hygiene_gate', 'verify_staged_subprocess_hygiene', self.root, relative, use_index=use_index)
