@@ -596,7 +596,8 @@ class SoundLexicalXrefTests(unittest.TestCase):
 			self.assertTrue(any(('UNDECLARED_XREF_COMMENT_DRIFT' in e for e in PrePrepareStaticGate.check_code_diff_files(repo, ['scripts/a.py'], strict=True))))
 	# @used-by :mod:`unittest`
 	def test_10_f03_negated_isinstance_with_raise(self) -> None:
-		g = _py_graph({'scripts/a.py': 'class Alpha:\n\tdef only_a(self) -> int:\n\t\treturn 1\nclass Err(Exception):\n\tpass\ndef f03_neg(tc, y: object) -> None:\n\tif not isinstance(y, Alpha):\n\t\twith tc.assertRaises(Err):\n\t\t\traise Err()\n\ty.only_a()\n'})
+		g = _py_graph({'scripts/a.py': 'class Alpha:\n\tdef only_a(self) -> int:\n\t\treturn 1\nclass Beta:\n\tdef only_b(self) -> int:\n\t\treturn 2\nclass Err(Exception):\n\tpass\nA_TUP, B_TUP = (Beta(), Beta())\ndef f03_neg(tc, y: object) -> None:\n\tif not isinstance(y, Alpha):\n\t\twith tc.assertRaises(Err):\n\t\t\traise Err()\n\ty.only_a()\ndef f03_bool(z: object) -> None:\n\t_ = isinstance(z, Beta) and z.only_b()\n\tA_TUP.only_b()\n'})
 		self.assertEqual(set(), _callers(g, 'a.Alpha.only_a'))
+		self.assertEqual({'a.f03_bool'}, _callers(g, 'a.Beta.only_b'))
 if '__main__' == __name__:
 	unittest.main()
