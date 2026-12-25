@@ -374,6 +374,7 @@ def _turns_dir(canon_root: Path) -> Path:
 	from Df.Harness.lib.journal import dfh_turns_dir
 	return dfh_turns_dir(canon_root, explicit_only=True)
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
+# @used-by :func:`git_fixture_cache._dispatch_hook()`
 # @used-by :func:`main()`
 # @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_06_pre_invocation_fast_exit_and_gate_write_primary_and_child_pointers()`
 # @used-by :meth:`test_active_turn_pointer.ActiveTurnPointerTests.test_07_handoff_fast_exit_and_replay_pipeline_zero_launcher_orphans()`

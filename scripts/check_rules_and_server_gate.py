@@ -46,6 +46,7 @@ def __getattr__(name: str):
 	if None is target:
 		raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
 	return getattr(importlib.import_module(target[0]), target[1])
+# @used-by :func:`git_fixture_cache._dispatch_hook()`
 # @used-by :func:`main()`
 # @used-by :meth:`test_opencode_hooks.OpenCodeLifecycleHooksTests.test_05_opencode_handoff_routing_and_pre_tool_use_no_typeerror()`
 # @used-by :meth:`test_service_finalization_exempt_and_sync_all_open.ServiceFinalizationAndSyncAllOpenTests.test_service_finalization_passes_under_blocked_tdd_and_shell_bypass_is_denied()`

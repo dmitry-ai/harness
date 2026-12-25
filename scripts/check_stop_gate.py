@@ -60,6 +60,7 @@ def _turns_dir(root: Path) -> Path:
 	_ensure_scripts_on_path()
 	from Df.Harness.lib.journal import dfh_turns_dir
 	return dfh_turns_dir(root)
+# @used-by :func:`git_fixture_cache._dispatch_hook()`
 # @used-by :func:`main()`
 # @used-by :func:`test_contract_invariants._run_routing_parity_case()`
 # @used-by :meth:`test_instances_config.RuntimeInstancesTests.test_cleanup_custom_system_paths_stop_gate_and_claude_code_only_extensibility()`
