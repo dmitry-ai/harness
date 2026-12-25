@@ -51,6 +51,7 @@ class OutcomeParser:
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__inspect_row_call()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__record_bg_task_completion()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
+	# @used-by tests/1–20/5.py::T5::t3
 	def __init__(self, outputs: list[str] | tuple[str, ...] | str, *, task_log_paths: list[Path] | None=None, first_fn=None) -> None:
 		self.__outputs = outputs
 		self.__task_log_paths = task_log_paths
@@ -64,6 +65,7 @@ class OutcomeParser:
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__inspect_row_call()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__record_bg_task_completion()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
+	# @used-by tests/1–20/5.py::T5::t3
 	def parse(self) -> dict:
 		parts = [self.__outputs] if isinstance(self.__outputs, str) else [str(o) for o in (self.__outputs or ()) if o]
 		combined = '\n'.join(parts)
@@ -120,7 +122,8 @@ class OutcomeParser:
 		runs, tr = (obj.get('test_runs'), obj.get('test_result'))
 		total = tr.get('total_tests') if isinstance(tr, dict) else None
 		m_eff = obj.get('selection_mode') if None is not obj.get('selection_mode') else (tr.get('selection_mode') if isinstance(tr, dict) else None)
-		tot_ok = None is total or (int is type(total) and (0 < total or 'targeted_bootstrap' == m_eff))
+		# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
+		tot_ok = None is total or (int is type(total) and 0 < total)
 		base_ok = True is obj.get('valid') and int is type(runs) and 0 < runs and isinstance(tr, dict) and True is tr.get('ok') and tot_ok
 		if not base_ok or (not isinstance(tr, dict)):
 			r = False
@@ -255,11 +258,13 @@ class OutcomeParser:
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__project_worktree_land()`
 	# @used-by :meth:`OutcomeParser.__is_valid_land_pass_obj()`
 	# @used-by :meth:`OutcomeParser.is_verified_land_result()`
+	# @used-by tests/1–20/5.py::T5::t3
 	@staticmethod
 	def is_valid_land_selection(selection_mode: object, impact_proof_sha256: object) -> bool:
 		if selection_mode in (None, '', 'full_anchor'):
 			r = True
-		elif selection_mode in ('impact_subset', 'targeted_bootstrap'):
+		# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
+		elif 'impact_subset' == selection_mode:
 			r = isinstance(impact_proof_sha256, str) and 64 == len(impact_proof_sha256) and all((ch in '0123456789abcdef' for ch in impact_proof_sha256.lower()))
 		else:
 			r = False
@@ -267,6 +272,7 @@ class OutcomeParser:
 	# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__record_batch_receipts()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__record_land_receipt()`
+	# @used-by tests/1–20/5.py::T5::t3
 	@staticmethod
 	def is_verified_land_result(res: object) -> bool:
 		tr = res.get('test_result') if isinstance(res, dict) else None
@@ -276,7 +282,8 @@ class OutcomeParser:
 		else:
 			tot, mode = (tr.get('total_tests'), tr.get('selection_mode'))
 			sel_ok = OutcomeParser.is_valid_land_selection(mode, tr.get('impact_proof_sha256'))
-			r = sel_ok and (None is tot or (int is type(tot) and (0 < tot or 'targeted_bootstrap' == mode)))
+			# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
+			r = sel_ok and (None is tot or (int is type(tot) and 0 < tot))
 		return r
 	# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
 	# @used-by :func:`agent_tools.tdd.outcomes._uri_to_local_path()`

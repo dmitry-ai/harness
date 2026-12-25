@@ -72,7 +72,6 @@ class TestLayoutSpecification:
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.select_plan()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_test_file()`
 	# @used-by tests/1–20/1.py::T1::t9
 	@staticmethod
@@ -84,6 +83,7 @@ class TestLayoutSpecification:
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :func:`Df.Harness.lib.env_isolation_ops.dfh_audit_metadata_test_env_isolation()`
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier1_anchor()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_added_cov_suite()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__collect_test_modules()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.select_targeted_test_modules()`
@@ -143,7 +143,6 @@ class TestLayoutSpecification:
 	@staticmethod
 	def is_infra_test_tail(tail: str | None) -> bool:
 		return str(tail or '') in TestLayoutSpecification.INFRA_TEST_TAILS
-	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.__fallback_cov_run()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__select_preflight_tests()`
 	@staticmethod
 	def is_live_test_path(cand: Path, tests_root: Path) -> bool:
@@ -209,7 +208,6 @@ class TestLayoutSpecification:
 			r = any((flt in (rel, name, stem) or rel.endswith('/' + flt) or flt.endswith('/' + rel) for flt in norm))
 		return r
 	# @used-by :func:`Df.Harness.lib.env_isolation_ops.dfh_audit_metadata_test_env_isolation()`
-	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.__fallback_cov_run()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_added_cov_suite()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__collect_test_modules()`
@@ -230,8 +228,10 @@ class TestLayoutSpecification:
 			r = (tail[0], int(tail[1][:-3]))
 		return r
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.count_test_defs()`
+	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__confirm_batch()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__emit_test_receipt()`
 	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.run()`
+	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__apply_duration_gate()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__emit_receipt()`
 	# @used-by :meth:`TestLayoutSpecification.unittest_pythonpath()`
 	@staticmethod

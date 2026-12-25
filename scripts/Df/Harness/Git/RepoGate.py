@@ -60,9 +60,6 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.__read_tag_refs()`
 	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.__branch_touched()`
 	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.find_blocking()`
-	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.__diff_test_entries()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__added_tests_and_issues()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__scoped_ratchet_stems()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__stage_impact_index()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__changed_paths()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__diff_commit_range()`
@@ -112,6 +109,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__diff_entries()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__git_show()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__git_tree_sha()`
+	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__changed_files()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__merge_base_ref()`
 	def __init__(self, root: Path, *, strict: bool=False) -> None:
 		self.root = HostPathNormalizer(root).normalize().resolve(strict=strict)
@@ -277,9 +275,6 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.__commit_sha_and_day()`
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.__read_tag_refs()`
 	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.__branch_touched()`
-	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.__diff_test_entries()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__added_tests_and_issues()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__scoped_ratchet_stems()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__stage_impact_index()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__changed_paths()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__diff_commit_range()`
@@ -301,6 +296,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__diff_entries()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__git_show()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__git_tree_sha()`
+	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__changed_files()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__merge_base_ref()`
 	# @used-by :meth:`RepoGate.extract_added_diff_urls()`
 	# @used-by :meth:`RepoGate.git()`

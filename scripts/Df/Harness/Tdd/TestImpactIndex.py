@@ -231,7 +231,6 @@ class TestImpactIndex:
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.finalize_landed_impact_index()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__collect_scope()`
 	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.partition_modules()`
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__resolve_storage_paths()`
 	@staticmethod
 	def default_path(project_root: Path | None=None) -> Path:
 		return project_paths(PRIMARY if None is project_root else project_root).data_dir / 'test-impact' / 'test-impact-index.json'
@@ -247,9 +246,6 @@ class TestImpactIndex:
 			TestImpactIndex.save(path, data)
 		return r
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__finalize_recorded_anchor()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier1_anchor()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__scoped_ratchet_stems()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__should_record_impact()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.finalize_landed_impact_index()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__collect_scope()`
@@ -261,7 +257,7 @@ class TestImpactIndex:
 		parsed = TestImpactIndex.__parse_file(path)
 		return parsed if None is not parsed else TestImpactIndex.__migrate_legacy(path)
 	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__stage_impact_index()`
+	# @used-by tests/1–20/5.py::T5::t6
 	@staticmethod
 	def merge_incremental_shards(existing: dict[str, Any] | None, shards_dir: Path | None, *, repo_root: Path, anchor_commit_sha: str, refreshed_stems: set[str], active_t1_stems: set[str] | None=None) -> dict[str, Any]:
 		merged = TestImpactIndex.__decode_table_sets(existing, refreshed_stems, active_t1_stems)
@@ -291,7 +287,6 @@ class TestImpactIndex:
 		return path
 	# 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 	# 2026-12-25 "Resolve unmapped module symbols via sibling aspects in AstDiffImpactSelector": https://github.com/dmitry-ai/harness/issues/924
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__scoped_ratchet_stems()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__related_test_stems()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_config_file()`
 	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__map_changed_symbols()`

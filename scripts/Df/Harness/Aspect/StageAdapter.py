@@ -217,6 +217,7 @@ class StageAdapter:
 	# @used-by tests/1–20/3.py::T3::t5
 	# @used-by tests/1–20/3.py::T3::t6
 	# @used-by tests/1–20/3.py::T3::t8
+	# @used-by tests/1–20/5.py::T5::t2
 	@staticmethod
 	def for_git_staged(rel_path: str, staged_text: str, *, baseline_text: str | None=None, repo_root: str='', surface: str | None=None, extra: dict[str, Any] | None=None, policy: TurnAspectPolicy | None=None) -> tuple[TargetDescriptor, StageContext]:
 		ext = Path(rel_path).suffix.lower()

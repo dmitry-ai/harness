@@ -137,7 +137,6 @@ class RatchetGuard:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_shell_test_deletes()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_test_ratchet_and_fitting()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__verify_staged_test_file()`
-	# @used-by :meth:`Df.Harness.Tdd.TestDurationRatchet.TestDurationRatchet.__check_candidate()`
 	@staticmethod
 	def find_approval(file_path: str | Path, *, repo_root: Path | None=None, project_root: Path | None=None, turn_receipts: list[dict] | None=None, issue_urls: list[str] | tuple[str, ...]=(), turn_key: str | None=None, payload: dict | None=None) -> dict | None:
 		receipts = list(turn_receipts or ())

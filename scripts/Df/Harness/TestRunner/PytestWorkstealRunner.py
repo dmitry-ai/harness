@@ -257,13 +257,12 @@ class PytestWorkstealRunner:
 		res = [{'elapsed': raw['elapsed'], 'module': raw.get('failed_module') or 'pytest-xdist', 'output': raw['output'], 'returncode': raw['returncode'], 'skipped': raw['skipped_tests'], 'status': st, 'tests': raw['total_tests']}]
 		return {'cancelled_modules': 0, 'elapsed': raw['elapsed'], 'exit_code': 0 if ok else 1, 'failed_modules': failed_cnt, 'failfast': bool(failfast), 'module_durations': mod_durs, 'module_timeout': float(module_timeout), 'ok': ok, 'passed_modules': len(ordered) if ok else 0, 'results': res, 'runner': 'pytest', 'scheduled_order': [m.relative_to(base).as_posix() for m in ordered], 'skipped_tests': raw['skipped_tests'], 'tests_dir': base.as_posix(), 'timed_out_modules': 1 if raw['timed_out'] else 0, 'total_modules': len(ordered), 'total_tests': raw['total_tests'], 'workers': workers}
 	# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
-	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.run_suite()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_anchor_live_cov()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_recorded_exec()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_subset_with_cov_and_live()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_single_pass_cov()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.run_trace()`
+	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__confirm_batch()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__spawn_and_wait_module()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_module_proc()`
 	# @used-by :meth:`PytestWorkstealRunner.run()`

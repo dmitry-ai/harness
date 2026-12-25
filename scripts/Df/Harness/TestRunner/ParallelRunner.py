@@ -24,11 +24,8 @@ class ParallelRunner:
 	__RAN_RE = re.compile(r'(?m)^Ran\s+(\d+)\s+tests?\s+in\s+')
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :func:`agent_tools.parallel_runner.run_parallel_tests()`
-	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.__exec_tier()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier1_subset()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier2_live()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
-	# @used-by :meth:`Df.Harness.Tdd.TestDurationRatchet.TestDurationRatchet.__confirm_single_worker()`
 	def __init__(self, tests_dir: Path | str, *, workers: int | None=None, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, failfast: bool=True, buffer_output: bool=True, module_timeout: float=300.0, timings_file: Path | None=None, runner: str='auto', env_extra: dict[str, str] | None=None, slot_budget_fn=None, emit_receipt: bool=True, low_priority: bool=True, suite_timeout: float | None=None) -> None:
 		self.__tests_dir = tests_dir
 		self.__workers = workers
@@ -46,11 +43,8 @@ class ParallelRunner:
 		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 		self.__suite_timeout = suite_timeout
 	# @used-by :func:`agent_tools.parallel_runner.run_parallel_tests()`
-	# @used-by :meth:`Df.Harness.Git.LandBootstrapPolicy.LandBootstrapPolicy.__exec_tier()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier1_subset()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier2_live()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
-	# @used-by :meth:`Df.Harness.Tdd.TestDurationRatchet.TestDurationRatchet.__confirm_single_worker()`
 	def run(self) -> dict:
 		root = Path(self.__tests_dir).resolve()
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
@@ -206,7 +200,6 @@ class ParallelRunner:
 		status_line = f'Ran {total_tests} tests in {elapsed:.3f}s\n' + ('OK' if ok else 'FAILED')
 		return {'ok': ok, 'valid': ok, 'exit_code': 0 if ok else 1, 'runner': 'unittest', 'workers': workers, 'total_modules': total_modules, 'passed_modules': len(mod_durs), 'total_tests': total_tests, 'duration_seconds': round(elapsed, 3), 'failed_module': first_fail['module'] if first_fail else None, 'timed_out': bool(first_fail and first_fail['timed_out']), 'failure_output': (first_fail['output'][-4000:] if first_fail else ''), 'module_durations': mod_durs, 'slowest_modules': slowest, 'summary': status_line}
 	# @used-by :func:`agent_tools.parallel_runner.default_worker_count()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__evaluate_ratchet_breach()`
 	# @used-by :meth:`ParallelRunner.run()`
 	@staticmethod
 	def default_worker_count(module_count: int) -> int:
@@ -233,14 +226,11 @@ class ParallelRunner:
 			return (-float(t_map.get(path.stem, -1.0)), -size, path.stem)
 		return sorted(found, key=_sort_key)
 	# 2026-12-23 "Implement PEP 669 dynamic test impact recording and atomic index persistence": https://github.com/dmitry-ai/harness/issues/864
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__can_save_timings()`
 	# @used-by :meth:`ParallelRunner.__execute_selected_runner()`
 	@staticmethod
 	def has_partial_node_targets(modules: list[str] | tuple[str, ...] | None) -> bool:
 		return any(('::' in str(m) for m in (modules or ())))
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.run_suite()`
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.run()`
 	# @used-by :meth:`ParallelRunner.run()`
 	# @used-by :meth:`ParallelRunner.save_timings_map()`
 	@staticmethod
@@ -257,8 +247,6 @@ class ParallelRunner:
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# 2026-12-23 "Implement PEP 669 dynamic test impact recording and atomic index persistence": https://github.com/dmitry-ai/harness/issues/864
 	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
-	# @used-by :meth:`Df.Harness.Tdd.TestDurationRatchet.TestDurationRatchet.__ratify_clean_timings()`
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_suite_targets()`
 	# @used-by :meth:`ParallelRunner.__execute_selected_runner()`
 	@staticmethod
 	def save_timings_map(cache_path: Path | None, durations: dict[str, float], *, partial_modules: set[str] | None=None, allow_increase: bool=False, allow_increase_keys: set[str] | frozenset[str] | None=None) -> None:

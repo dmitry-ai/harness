@@ -3,8 +3,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 from Df.Harness.Git.CommitTagger import CommitTagger
-# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
-from Df.Harness.Git.LandBootstrapPolicy import LandBootstrapPolicy
 # 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
 from Df.Harness.Git.RepoGate import RepoGate
@@ -19,6 +17,7 @@ class WorktreeMerger:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
+	# @used-by tests/1–20/5.py::T5::t5
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool=True, push: bool, remove: bool, test_runs: int, test_res: dict | None, post_merge_fn, promote_snapshot: bool | None=None, snapshot_store: Path | None=None, tag: bool=False, plan: dict | None=None, git_exec_fn=None, cleanup_fn=None, health_fn=None, extra_tag_commits: Sequence[str]=()) -> None:
 		self.__main_repo, self.__wt_path = (main_repo, wt_path)
 		self.__branch, self.__target_branch = (branch, target_branch)
@@ -89,12 +88,13 @@ class WorktreeMerger:
 				r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, err_stage, err_msg or 'Post-merge verification failed', test_runs=self.__test_runs, test_result=self.__test_res, plan=self.__plan) if None is not err_stage else self.__push_and_finish(snap)
 		return r
 	# @used-by :meth:`WorktreeMerger.__merge_with_lease_token()`
+	# @used-by tests/1–20/5.py::T5::t5
 	def __post_merge_checks(self, staged: dict | None, base_ref: str | None) -> tuple[dict | None, str | None, str | None]:
 		snap = self.__activate_staged_snapshot(staged, base_ref)
 		if None is not snap and (not snap.get('valid')):
 			r = (snap, 'snapshot_promote', str(snap.get('error') or 'Runtime snapshot promotion failed'))
-		# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
-		elif self.__run_tests and (not LandBootstrapPolicy.is_active(self.__main_repo)):
+		# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
+		elif self.__run_tests:
 			health = self.__health(self.__main_repo) if None is not self.__health else RepoHealthChecker(self.__main_repo).check()
 			r = (snap, None, None) if health.get('ok') else (snap, 'post_land_health', str(health.get('error') or 'Post-land repository health check failed'))
 		else:

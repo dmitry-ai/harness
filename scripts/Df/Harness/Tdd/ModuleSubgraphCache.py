@@ -279,20 +279,15 @@ class ModuleSubgraphCache:
 			if f'sym:{sym_k}' not in known_aspects:
 				by_file.setdefault(sym_k.split('::', 1)[0], []).append(f'{sym_k}={sha}')
 		return {rel: ModuleSubgraphCache.__sha('\n'.join(parts)) for rel, parts in by_file.items()}
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__persist_suite_cache()`
 	# @used-by :meth:`ModuleSubgraphCache.__save_disk_ast_cache()`
 	@staticmethod
 	def can_persist(cache_path: Path) -> bool:
 		return cache_path.parent.is_dir() or cache_path.parent.parent.is_dir()
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_cached_or_full_anchor()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_recorded_anchor()`
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__all_cached_report()`
 	# @used-by tests/1–20/2.py::T2::t5
 	@staticmethod
 	def count_test_defs(modules: Sequence[Path], *, cache_path: Path | None=None) -> int:
 		disk_in = ModuleSubgraphCache.__load_disk_ast_cache((cache_path.parent / ModuleSubgraphCache.AST_CACHE_FILENAME) if None is not cache_path else None)
 		return max(len(modules), sum((max(1, ModuleSubgraphCache.__parse_file_cached(m, f'tests/{tail}' if None is not (tail := TestLayoutSpecification.test_tail(m, repo_root=TestLayoutSpecification.resolve_repo_root(m.parent))) else f'tests/{m.name}', disk_in)[0][3]) for m in modules)))
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__resolve_storage_paths()`
 	# @used-by :meth:`ModuleSubgraphCache.partition_modules()`
 	@staticmethod
 	def default_path(project_root: Path | None=None) -> Path:
@@ -303,12 +298,7 @@ class ModuleSubgraphCache:
 		raw = ModuleSubgraphCache.__read_json_dict(path)
 		return {str(k): str(v['key']) for k, v in raw['entries'].items() if isinstance(v, dict) and isinstance(v.get('key'), str)} if ModuleSubgraphCache.SCHEMA_VERSION == raw.get('schema_version') and isinstance(raw.get('entries'), dict) else {}
 	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__finalize_recorded_anchor()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_cached_or_full_anchor()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_recorded_anchor()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_uncached_anchor()`
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__partition_for_suite()`
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__persist_suite_cache()`
+	# @used-by tests/1–20/5.py::T5::t6
 	@staticmethod
 	def partition_modules(repo_root: Path, tests_dir: Path, modules: Sequence[Path], *, index_path: Path | None=None, index_data: dict[str, Any] | None=None, cache_path: Path | None=None) -> tuple[list[Path], dict[str, str], int]:
 		root, tdir = (Path(repo_root).resolve(), Path(tests_dir).resolve())
@@ -330,8 +320,7 @@ class ModuleSubgraphCache:
 				else:
 					hits += 1
 		return (uncached, computed, hits)
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.run_suite()`
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__persist_suite_cache()`
+	# @used-by tests/1–20/5.py::T5::t6
 	@staticmethod
 	def record_passed(cache_path: Path, passed_stems: Iterable[str], computed_keys: dict[str, str]) -> Path:
 		raw, now_iso = (ModuleSubgraphCache.__read_json_dict(cache_path), datetime.now(timezone.utc).isoformat())
