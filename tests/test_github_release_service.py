@@ -280,7 +280,8 @@ class GitHubReleaseServiceTests(unittest.TestCase):
 			_git(core, 'push', 'origin', 'refs/tags/0.1.8')
 			self.assertEqual('0.1.8', svc.create(repo_root=core, tag='0.1.8', project_root=proj)['tag_name'])
 			_init_repo(plain, tmp / 'plain.git', 'o/plain', '1.0.0', magento=False)
-			self.assertEqual('1.0.0', svc.create(repo_root=plain, tag='1.0.0', title='v1')['tag_name'])
+			# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
+			self.assertEqual('1.0.0', svc.create(repo_root=plain, tag='1.0.0', title='v1', project_root=proj)['tag_name'])
 			_init_repo(no_orig, None, 'o/none', '1.0.0', magento=False)
 			with self.assertRaises(RuntimeError):
 				svc.create(repo_root=no_orig, repo='o/none', tag='1.0.0')

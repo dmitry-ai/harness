@@ -98,6 +98,8 @@ class DfHarnessS11Wave2bTddCov2Tests(unittest.TestCase):
 			gate._extract_added_diff_urls.return_value = {'https://github.com/o/r/issues/1'}
 			staged_urls = Exemption.verify_staged_issue_urls(gate, ['scripts/a.py'], 'https://github.com/o/r/issues/1', project_root=repo)
 			self.assertIsInstance(staged_urls, set)
+			# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
+			(rdir / 't1.json').write_text(json.dumps({'status': 'open'}), encoding='utf-8')
 			(rdir / 't1-ratchet-ok.json').write_text(json.dumps({'approvals': [{'file': 'tests/test_a.py', 'reason': 'Audited expectation update with full justification text'}]}), encoding='utf-8')
 			self.assertTrue(RatchetGuard.load_turn_receipts(repo))
 			self.assertIsNotNone(RatchetGuard.find_approval('tests/test_a.py', repo_root=repo, project_root=repo))
@@ -129,5 +131,107 @@ class DfHarnessS11Wave2bTddCov2Tests(unittest.TestCase):
 			self.assertTrue(WorktreeScope.scope_matches_commit(f'{root.as_posix()}::wt:w1', str(wt)))
 			wt_match = WorktreeScope.worktree_command_matches({'cwd': str(wt), 'cmd': f'pytest "{wt}/tests/test_x.py"'}, f'{root.as_posix()}::wt:w1', False)
 			self.assertIsNone(wt_match)
+	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
+	# @used-by :mod:`unittest`
+	def test_payload_child_subagent_and_stale_pointer_scoping(self) -> None:
+		from contextlib import closing
+		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+		from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
+		from Df.Harness.Tdd.RatchetGuard import RatchetGuard
+		from Df.Harness.Tdd.RatchetTurnScope import RatchetTurnScope
+		from unittest.mock import patch
+		import os
+		import sqlite3
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			rdir = repo / '\ua616/data/turns'
+			rdir.mkdir(parents=True, exist_ok=True)
+			reason = 'Audited expectation update with full justification text'
+			p_cid, c_cid = ('11111111-aaaa-4444-8888-111111111111', '22222222-bbbb-4444-8888-222222222222')
+			(rdir / 'stale1.json').write_text(json.dumps({'conversation_id': p_cid, 'status': 'delivered'}), encoding='utf-8')
+			ActiveTurnPointer.write(rdir, p_cid, {'conversation_id': p_cid, 'role': 'primary', 'turn_key': 'stale1'})
+			(rdir / 'live1.json').write_text(json.dumps({'conversation_id': p_cid, 'status': 'open'}), encoding='utf-8')
+			(rdir / 'live1-ratchet-ok.json').write_text(json.dumps({'approvals': [{'file': 'tests/test_child.py', 'reason': reason}], 'turn_key': 'live1'}), encoding='utf-8')
+			self.assertIsNotNone(RatchetGuard.find_approval('tests/test_child.py', repo_root=repo, project_root=repo))
+			self.assertIsNotNone(RatchetGuard.find_approval('tests/test_child.py', repo_root=repo, project_root=repo, payload={'conversation_id': p_cid}))
+			self.assertIsNone(RatchetGuard.find_approval('tests/test_child.py', repo_root=repo, project_root=repo, payload={'conversation_id': '33333333-cccc-4444-8888-333333333333'}))
+			self.assertIsNone(RatchetGuard.find_approval('tests/test_child.py', repo_root=repo, project_root=repo, payload={'session_id': '44444444-dddd-4444-8888-444444444444'}))
+			be = repo / 'ag_home/.gemini/antigravity'
+			tx = be / 'brain' / c_cid / '.system_generated/logs/transcript.jsonl'
+			tx.parent.mkdir(parents=True, exist_ok=True)
+			tx.write_text('{}\n', encoding='utf-8')
+			with closing(sqlite3.connect(be / 'conversation_summaries.db')) as conn:
+				conn.execute('CREATE TABLE conversation_summaries (conversation_id TEXT, parent_conversation_id TEXT)')
+				conn.execute('INSERT INTO conversation_summaries VALUES (?, ?)', (c_cid, p_cid))
+				conn.commit()
+			ActiveTurnPointer.write(rdir, p_cid, {'conversation_id': p_cid, 'role': 'primary', 'turn_key': 'live1'})
+			self.assertIsNotNone(RatchetGuard.find_approval('tests/test_child.py', repo_root=repo, project_root=repo, payload={'conversationId': c_cid, 'cwd': str(repo), 'transcriptPath': str(tx)}))
+			with patch('Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_root_parent_cid', return_value=p_cid):
+				self.assertIsNotNone(RatchetGuard.find_approval('tests/test_child.py', repo_root=repo, project_root=repo, payload={'db_path': str(repo / 'oc.db'), 'session_id': 'ses_child1'}))
+			with patch.dict(os.environ, {'CODEX_THREAD_ID': p_cid, 'HARNESS_ALLOW_HOST_SESSION': '1', 'HARNESS_TEST_IN_WORKER': '0', 'HARNESS_TEST_NO_FSYNC': '0'}, clear=True), patch.object(TurnScopeResolver, 'resolve_primary_cid', return_value=p_cid):
+				self.assertEqual(('', 'codex', p_cid, p_cid), RatchetTurnScope.caller_identity(None, None))
+	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
+	# @used-by :mod:`unittest`
+	def test_turn_key_scoping_blocks_parallel_and_zombie_receipts(self) -> None:
+		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+		from Df.Harness.Tdd.RatchetGuard import RatchetGuard
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			rdir = repo / '\ua616/data/turns'
+			rdir.mkdir(parents=True, exist_ok=True)
+			reason = 'Audited expectation update with full justification text'
+			cid_a7, cid_a0 = ('aaaa1111-5900-4b6f-ad9d-065b683ea218', '9166d0ae-1111-2222-3333-444444444444')
+			for key, cid, target in (('zombie1', '00000000-0000-0000-0000-000000000001', 'tests/test_zombie.py'), ('ad93aa16', cid_a0, 'tests/test_foreign.py'), ('60f18f97', cid_a7, 'tests/test_mine.py')):
+				(rdir / f'{key}.json').write_text(json.dumps({'conversation_id': cid, 'status': 'open'}), encoding='utf-8')
+				(rdir / f'{key}-ratchet-ok.json').write_text(json.dumps({'approvals': [{'file': target, 'reason': reason}], 'turn_key': key}), encoding='utf-8')
+			self.assertIsNone(RatchetGuard.find_approval('tests/test_zombie.py', repo_root=repo, project_root=repo))
+			ActiveTurnPointer.write(rdir, cid_a7, {'conversation_id': cid_a7, 'role': 'primary', 'turn_key': '60f18f97'})
+			self.assertIsNone(RatchetGuard.find_approval('tests/test_zombie.py', repo_root=repo, project_root=repo))
+			self.assertIsNotNone(RatchetGuard.find_approval('tests/test_mine.py', repo_root=repo, project_root=repo))
+			ActiveTurnPointer.write(rdir, cid_a0, {'conversation_id': cid_a0, 'role': 'primary', 'turn_key': 'ad93aa16'})
+			self.assertIsNone(RatchetGuard.find_approval('tests/test_foreign.py', repo_root=repo, project_root=repo))
+			self.assertIsNone(RatchetGuard.find_approval('tests/test_mine.py', repo_root=repo, project_root=repo))
+			self.assertIsNone(RatchetGuard.find_approval('tests/test_foreign.py', repo_root=repo, project_root=repo, turn_key='60f18f97'))
+			self.assertIsNotNone(RatchetGuard.find_approval('tests/test_mine.py', repo_root=repo, project_root=repo, turn_key='60f18f97'))
+			self.assertIsNotNone(RatchetGuard.find_approval('tests/test_mine.py', repo_root=repo, project_root=repo, payload={'turnKey': '60f18f97'}))
+	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
+	# @used-by :mod:`unittest`
+	def test_wildcard_and_closed_turn_ratchet_rejection(self) -> None:
+		from Df.Harness.Tdd.RatchetGuard import RatchetGuard
+		from Df.Harness.lib.completion_recovery import dfh_ratchet_ok
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			rdir = repo / '\ua616/data/turns'
+			rdir.mkdir(parents=True, exist_ok=True)
+			for wild in ('*', 'all', 'tests/*', 'tests', ''):
+				self.assertTrue(RatchetGuard.is_wildcard_target(wild))
+				self.assertFalse(RatchetGuard.match_target(wild, 'tests/test_a.py'))
+				with self.assertRaises(ValueError):
+					dfh_ratchet_ok(repo, wild, 'Audited expectation update with full justification text')
+			self.assertEqual([], RatchetGuard.parse_ratchet_ok_lines('RATCHET-OK: * — Emergency wildcard bypass must fail closed'))
+			self.assertEqual([('tests/test_a.py', 'Audited expectation update for test coverage')], RatchetGuard.parse_ratchet_ok_lines('RATCHET-OK: tests/test_a.py | Audited expectation update for test coverage'))
+			reason = 'Audited expectation update with full justification text'
+			(rdir / 'closed1.json').write_text(json.dumps({'status': 'delivered'}), encoding='utf-8')
+			(rdir / 'closed1-ratchet-ok.json').write_text(json.dumps({'approvals': [{'file': 'tests/test_a.py', 'reason': reason}]}), encoding='utf-8')
+			(rdir / 'prep1.json').write_text(json.dumps({'prepared': {'response_sha256': 'abc'}, 'status': 'open'}), encoding='utf-8')
+			(rdir / 'prep1-ratchet-ok.json').write_text(json.dumps({'approvals': [{'file': 'tests/test_prep.py', 'reason': reason}]}), encoding='utf-8')
+			(rdir / 'orphan1-ratchet-ok.json').write_text(json.dumps({'approvals': [{'file': 'tests/test_a.py', 'reason': reason}]}), encoding='utf-8')
+			(rdir / 'open1.json').write_text(json.dumps({'status': 'open'}), encoding='utf-8')
+			(rdir / 'open1-ratchet-ok.json').write_text(json.dumps({'turn_key': 'open1', 'approvals': [{'file': '*', 'reason': reason}, {'file': 'tests/test_b.py', 'reason': reason}]}), encoding='utf-8')
+			self.assertIsNone(RatchetGuard.find_approval('tests/test_a.py', repo_root=repo, project_root=repo))
+			self.assertIsNone(RatchetGuard.find_approval('tests/test_prep.py', repo_root=repo, project_root=repo))
+			self.assertIsNotNone(RatchetGuard.find_approval('tests/test_b.py', repo_root=repo, project_root=repo))
+			extra_d = repo / 'custom_turns'
+			extra_d.mkdir()
+			(extra_d / 'c1-ratchet-ok.json').write_text(json.dumps({'turn_key': 'c1', 'approvals': [{'file': 'all', 'reason': reason}]}), encoding='utf-8')
+			self.assertEqual(2, RatchetGuard.prune_wildcard_receipts(repo, extra_dirs=(extra_d,)))
+			kept = json.loads((rdir / 'open1-ratchet-ok.json').read_text(encoding='utf-8'))['approvals']
+			self.assertEqual(['tests/test_b.py'], [it['file'] for it in kept])
+			cid = '11111111-2222-3333-4444-555555555555'
+			fake_nat = {'active_turn_id': 't0', 'backend': str(repo), 'conversation_id': cid, 'native_backend': str(repo), 'platform': 'codex', 'primary': True, 'source_file': str(repo / 'rollout.jsonl'), 'turns': [{'aborted': False, 'owned': True, 'requests': [{'id': 'r1', 'native_step': 0, 'text': 'hi'}], 'start_step': 0, 'turn_id': 't0'}]}
+			dfh_ratchet_ok(repo, 'tests/test_fresh.py', reason, cid, ops={'key': lambda _n, _t: 'fresh1', 'native': lambda *_a, **_k: fake_nat, 'now': lambda: '2026-12-25T00:00:00Z'})
+			self.assertTrue((rdir / 'fresh1.json').is_file())
+			self.assertIsNone(RatchetGuard.find_approval('tests/test_fresh.py', repo_root=repo, project_root=repo))
+			self.assertIsNotNone(RatchetGuard.find_approval('tests/test_fresh.py', repo_root=repo, project_root=repo, turn_key='fresh1'))
 if '__main__' == __name__:
 	unittest.main()

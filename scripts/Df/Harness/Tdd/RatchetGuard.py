@@ -12,34 +12,9 @@ import re
 # @used-by :mod:`agent_tools.tdd.ratchet`
 class RatchetGuard:
 	RATCHET_OK_LINE_RE = re.compile(r'(?im)^\s*(?:[-*+]\s+)?(?:`|\*\*|__)?RATCHET-OK(?:\*\*|__|`)?\s*:\s*(.+?)\s*$')
-	RATCHET_SLOP_RE = re.compile(
-		r'(?i)^(?:updat(?:e|ed|ing)|fix(?:ed|ing)?|adjust(?:ed|ing)?|chang(?:e|ed|ing)|adapt(?:ed|ing)?|relax(?:ed|ing)?|align(?:ed|ing)?)'
-		r'\s+(?:the\s+|failing\s+|broken\s+|existing\s+)?tests?(?:\s+expectations?)?'
-		r'\s+(?:to\s+(?:pass|match|fit|align|reflect)|so\s+(?:it|ci|tests?)\s+(?:pass|turn)|for\s+(?:new|current)\s+(?:code|output|implementation))'
-	)
-	SKIP_MARKER_RE = re.compile(
-		r'(?:@unittest\.skip\w*\b'
-		r'|@pytest\.mark\.skip\w*\b'
-		r'|\bself\.skipTest\s*\('
-		r'|\b(?:it|test|describe)\.skip\s*\('
-		r'|\b(?:xit|xtest|xdescribe)\s*\('
-		r'|\[(?:Ignore|Skip)\b'
-		r'|\[(?:Fact|Theory)\s*\([^\)]*\bSkip\s*='
-		r'|\bt\.Skip(?:f|Now)?\s*\('
-		r'|#\[ignore\]'
-		r'|\$this->markTestSkipped\s*\()'
-	)
-	TEST_DEF_RE = re.compile(
-		r'^\s*(?:(?:async\s+)?def\s+test_\w+\s*\('
-		r'|(?:public|private|protected)?\s*(?:static\s+)?function\s+test\w*\s*\('
-		r'|(?:it|test|describe)\s*\('
-		r'|\[(?:Fact|Theory|Test|TestMethod)\b'
-		r'|@Test\b'
-		r'|func\s+Test\w*\s*\('
-		r'|#\[test\]'
-		r'|(?:Describe|Context|It)\s+[\'"]'
-		r'|@test\s+[\'"])'
-	)
+	RATCHET_SLOP_RE = re.compile(r'(?i)^(?:updat(?:e|ed|ing)|fix(?:ed|ing)?|adjust(?:ed|ing)?|chang(?:e|ed|ing)|adapt(?:ed|ing)?|relax(?:ed|ing)?|align(?:ed|ing)?)\s+(?:the\s+|failing\s+|broken\s+|existing\s+)?tests?(?:\s+expectations?)?\s+(?:to\s+(?:pass|match|fit|align|reflect)|so\s+(?:it|ci|tests?)\s+(?:pass|turn)|for\s+(?:new|current)\s+(?:code|output|implementation))')
+	SKIP_MARKER_RE = re.compile(r'(?:@unittest\.skip\w*\b|@pytest\.mark\.skip\w*\b|\bself\.skipTest\s*\(|\b(?:it|test|describe)\.skip\s*\(|\b(?:xit|xtest|xdescribe)\s*\(|\[(?:Ignore|Skip)\b|\[(?:Fact|Theory)\s*\([^\)]*\bSkip\s*=|#\[ignore\]|\bt\.Skip(?:f|Now)?\s*\(|\$this->markTestSkipped\s*\()')
+	TEST_DEF_RE = re.compile(r'^\s*(?:(?:async\s+)?def\s+test_\w+\s*\(|(?:public|private|protected)?\s*(?:static\s+)?function\s+test\w*\s*\(|(?:it|test|describe)\s*\(|\[(?:Fact|Theory|Test|TestMethod)\b|@Test\b|func\s+Test\w*\s*\(|#\[test\]|(?:Describe|Context|It)\s+[\'"]|@test\s+[\'"])')
 	# @used-by :func:`agent_tools.tdd.ratchet.ratchet_diff_violations()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_test_ratchet_and_fitting()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__verify_staged_test_file()`
@@ -112,18 +87,6 @@ class RatchetGuard:
 				r = {'file': target, 'reason': reason, 'source': 'turn_receipt'}
 				break
 		return r
-	# @used-by :meth:`RatchetGuard.load_turn_receipts()`
-	@staticmethod
-	def __load_receipt_file(rf: Path) -> list[dict]:
-		r: list[dict] = []
-		try:
-			data = json.loads(rf.read_text(encoding='utf-8'))
-		except (OSError, ValueError):
-			data = None
-		raw_list = data.get('approvals') if isinstance(data, dict) else data
-		if isinstance(raw_list, list):
-			r = [entry for entry in raw_list if isinstance(entry, dict)]
-		return r
 	# @used-by :meth:`RatchetGuard.__find_issue_approval()`
 	@staticmethod
 	def __match_issue_evidence_file(ev_path: Path, raw_url: str, file_path: str | Path) -> dict | None:
@@ -174,61 +137,91 @@ class RatchetGuard:
 	# @used-by :meth:`Df.Harness.Tdd.TestDurationRatchet.TestDurationRatchet.__check_candidate()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tail_cov.DfHarnessS11Wave2bTailCovTests.test_tdd_exemption_mechanical_ratchet_and_substantive()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_exemption_mechanical_and_ratchet_guard()`
+	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_payload_child_subagent_and_stale_pointer_scoping()`
+	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_turn_key_scoping_blocks_parallel_and_zombie_receipts()`
+	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_wildcard_and_closed_turn_ratchet_rejection()`
 	@staticmethod
-	def find_approval(file_path: str | Path, *, repo_root: Path | None=None, project_root: Path | None=None, turn_receipts: list[dict] | None=None, issue_urls: list[str] | tuple[str, ...]=()) -> dict | None:
+	def find_approval(file_path: str | Path, *, repo_root: Path | None=None, project_root: Path | None=None, turn_receipts: list[dict] | None=None, issue_urls: list[str] | tuple[str, ...]=(), turn_key: str | None=None, payload: dict | None=None) -> dict | None:
 		receipts = list(turn_receipts or ())
 		if None is not project_root:
-			receipts.extend(RatchetGuard.load_turn_receipts(project_root))
+			receipts.extend(RatchetGuard.load_turn_receipts(project_root, turn_key=turn_key, payload=payload))
 		elif None is not repo_root:
-			receipts.extend(RatchetGuard.load_turn_receipts(repo_root))
+			receipts.extend(RatchetGuard.load_turn_receipts(repo_root, turn_key=turn_key, payload=payload))
 		r = RatchetGuard.__find_receipt_approval(file_path, receipts)
 		if None is r:
 			r = RatchetGuard.__find_issue_approval(file_path, RatchetGuard.__ratchet_approval_roots(project_root, repo_root), issue_urls)
 		return r
+	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
+	# @used-by :meth:`RatchetGuard.load_turn_receipts()`
+	# @used-by :meth:`RatchetGuard.match_target()`
+	# @used-by :meth:`RatchetGuard.parse_ratchet_ok_lines()`
+	# @used-by :meth:`RatchetGuard.prune_wildcard_receipts()`
+	# @used-by :meth:`RatchetGuard.validate_target_and_reason()`
+	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_wildcard_and_closed_turn_ratchet_rejection()`
+	@staticmethod
+	def is_wildcard_target(target_spec: str) -> bool:
+		spec = CodeClassifier.norm_posix((target_spec or '').strip().strip('`"\'')).lstrip('./').rstrip('/').lower()
+		name = Path(spec).name if spec else ''
+		has_glob = any((ch in spec for ch in ('*', '?', '[')))
+		return (not spec) or spec in {'*', 'all', 'test', 'tests'} or has_glob or ('.' not in name and (not name.startswith('test_')))
+	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
 	# @used-by :func:`agent_tools.tdd.ratchet._load_turn_ratchet_receipts()`
 	# @used-by :meth:`RatchetGuard.find_approval()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_exemption_mechanical_and_ratchet_guard()`
 	@staticmethod
-	def load_turn_receipts(project_root: Path | None) -> list[dict]:
+	def load_turn_receipts(project_root: Path | None, *, turn_key: str | None=None, payload: dict | None=None) -> list[dict]:
+		from Df.Harness.Tdd.RatchetTurnScope import RatchetTurnScope
 		r: list[dict] = []
 		if None is not project_root:
+			tk, _, cid, prim = RatchetTurnScope.caller_identity(turn_key, payload)
 			for td in RatchetGuard.turn_receipt_dirs(project_root):
 				if td.is_dir():
-					for rf in td.glob('*-ratchet-ok.json'):
-						r.extend(RatchetGuard.__load_receipt_file(rf))
+					for rf in RatchetTurnScope.scoped_dir_receipts(td, tk, cid, prim):
+						r.extend(RatchetTurnScope.load_receipt_file(rf, RatchetGuard.is_wildcard_target))
 		return r
+	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
 	# @used-by :func:`agent_tools.tdd.ratchet._match_ratchet_target()`
 	# @used-by :meth:`RatchetGuard.__find_receipt_approval()`
 	# @used-by :meth:`RatchetGuard.__match_issue_evidence_file()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_exemption_mechanical_and_ratchet_guard()`
+	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_wildcard_and_closed_turn_ratchet_rejection()`
 	@staticmethod
 	def match_target(target_spec: str, file_path: str | Path) -> bool:
-		spec = CodeClassifier.norm_posix((target_spec or '').strip().strip('`"\'')).lstrip('./').lower()
-		if not spec:
+		spec = CodeClassifier.norm_posix((target_spec or '').strip().strip('`"\'')).lstrip('./').rstrip('/').lower()
+		if RatchetGuard.is_wildcard_target(spec):
 			r = False
-		elif '*' == spec or 'all' == spec:
-			r = True
 		else:
 			fp = CodeClassifier.norm_posix(file_path).lstrip('./').lower()
-			r = fp == spec or fp.endswith('/' + spec) or Path(fp).name.lower() == spec
+			p = Path(fp)
+			r = fp == spec or fp.endswith('/' + spec) or p.name.lower() == spec or p.stem.lower() == spec
 		return r
+	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
 	# @used-by :func:`agent_tools.tdd.ratchet._parse_ratchet_ok_lines()`
 	# @used-by :meth:`RatchetGuard.__match_issue_evidence_file()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_exemption_mechanical_and_ratchet_guard()`
+	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_wildcard_and_closed_turn_ratchet_rejection()`
 	@staticmethod
 	def parse_ratchet_ok_lines(body: str) -> list[tuple[str, str]]:
 		r: list[tuple[str, str]] = []
 		for m in RatchetGuard.RATCHET_OK_LINE_RE.finditer(body or ''):
 			rest = m.group(1).strip()
-			m_split = re.match(r'^([^\s—–:-]+(?:/[^\s—–:-]+)*)\s*(?:—|–|--|:|-)\s*(.+)$', rest)
-			if m_split and ('.' in m_split.group(1) or '/' in m_split.group(1) or '*' == m_split.group(1)):
+			m_split = re.match(r'^([^\s—–:|]+?)\s*(?:—|–|--|\||:|\s-\s)\s*(.+)$', rest)
+			if None is not m_split and (not RatchetGuard.is_wildcard_target(m_split.group(1))):
 				r.append((m_split.group(1).strip(), m_split.group(2).strip()))
-			else:
-				r.append(('*', rest))
 		return r
+	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
+	# @used-by :func:`Df.Harness.lib.completion_recovery.dfh_ratchet_ok()`
+	# @used-by :func:`Df.Harness.lib.completion_recovery.dfh_sync_conversation_title()`
+	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_wildcard_and_closed_turn_ratchet_rejection()`
+	@staticmethod
+	def prune_wildcard_receipts(project_root: Path | None, *, extra_dirs: tuple[Path, ...] | list[Path]=()) -> int:
+		from Df.Harness.Tdd.RatchetTurnScope import RatchetTurnScope
+		cands = [Path(td) for td in (*extra_dirs, *(RatchetGuard.turn_receipt_dirs(project_root) if None is not project_root else ()))]
+		return RatchetTurnScope.prune_wildcard_receipts(cands, RatchetGuard.is_wildcard_target)
 	# @used-by :func:`agent_tools.tdd.ratchet._turn_receipt_dirs()`
 	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__candidate_recipe_dirs()`
 	# @used-by :meth:`RatchetGuard.load_turn_receipts()`
+	# @used-by :meth:`RatchetGuard.prune_wildcard_receipts()`
 	@staticmethod
 	def turn_receipt_dirs(project_root: Path) -> list[Path]:
 		from agent_tools.path_registry import project_paths
@@ -244,6 +237,7 @@ class RatchetGuard:
 	# @used-by :meth:`RatchetGuard.__find_receipt_approval()`
 	# @used-by :meth:`RatchetGuard.__match_issue_evidence_file()`
 	# @used-by :meth:`RatchetGuard.check()`
+	# @used-by :meth:`RatchetGuard.validate_target_and_reason()`
 	# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_exemption_mechanical_and_ratchet_guard()`
 	@staticmethod
 	def validate_reason(reason: str) -> tuple[bool, str | None]:
@@ -255,3 +249,16 @@ class RatchetGuard:
 		else:
 			r = (True, None)
 		return r
+	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
+	# @used-by :func:`Df.Harness.lib.completion_recovery.dfh_ratchet_ok()`
+	@staticmethod
+	def validate_target_and_reason(file_path: str | None, reason: str | None) -> tuple[str, str]:
+		file_clean = (file_path or '').strip()
+		if not file_clean:
+			raise ValueError('Provide --file identifying the test file whose expectation is intentionally changing')
+		if RatchetGuard.is_wildcard_target(file_clean):
+			raise ValueError('Wildcard RATCHET-OK targets (*, all, globs) are prohibited; specify an exact test file path')
+		ok_r, err_r = RatchetGuard.validate_reason(reason or '')
+		if not ok_r:
+			raise ValueError(err_r)
+		return (file_clean, ' '.join((reason or '').strip().split()))

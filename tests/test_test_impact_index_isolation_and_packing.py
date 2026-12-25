@@ -288,6 +288,8 @@ class TestImpactIndexIsolationAndPackingTests(unittest.TestCase):
 			ParallelRunner.save_timings_map(tp, base_pair, allow_increase=True)
 			ok_reg, _, tel_reg, _ = _DurRatchet.evaluate(code, tdir, obs_reg, baseline=base_pair, project_root=meta, confirm_fn=lambda _p: 3.3, ratify_timings_path=tp)
 			self.assertEqual((False, -2.4, 2.0), (ok_reg, tel_reg['worker_seconds_delta'], ParallelRunner.load_timings(tp)['test_base']))
+			# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
+			(meta / '\ua616/data/turns/tk.json').write_text('{"status": "open"}', encoding='utf-8')
 			(meta / '\ua616/data/turns/tk-ratchet-ok.json').write_text(json.dumps({'approvals': [{'file': 'tests/test_base.py', 'reason': 'Approved structural expansion adding end-to-end verification matrix per #910.'}]}), encoding='utf-8')
 			ok_app, viol_app, _, _ = _DurRatchet.evaluate(code, tdir, obs_reg, baseline=base_pair, project_root=meta, confirm_fn=lambda _p: 3.3, ratify_timings_path=tp)
 			self.assertEqual((True, [], 3.4), (ok_app, viol_app, ParallelRunner.load_timings(tp)['test_base']))

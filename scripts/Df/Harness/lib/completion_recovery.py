@@ -256,25 +256,25 @@ def dfh_issue_first_check_turn(root: Any, conversation: Any=None, *, platform: A
 	root_p, role, turn_key, turn_obj = _scan_readonly_turn(root, conversation, platform, backend, eff_ops)
 	if_chk = dfh_call_turn_status(eff_ops.get('issue_first_status') or dfh_issue_first_status, root_p, turn_obj, conversation_id=turn_obj.get('conversation_id') or conversation, turn_key=turn_key)
 	return {'valid': bool(if_chk.get('verified', True)), 'read_only': True, 'role': role, 'turn_key': turn_key, 'issue_first_check': if_chk, 'event_count': len(turn_obj.get('issue_first_events') or [])}
+# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
 # @used-by :func:`Df.Harness.lib.completion_commands._dispatch_completion_table()`
 # @used-by :func:`agent_tools.completion.ratchet_ok()`
+# @used-by :meth:`test_df_harness_s11_wave2b_tdd_cov2.DfHarnessS11Wave2bTddCov2Tests.test_wildcard_and_closed_turn_ratchet_rejection()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion.DfHarnessS11Wave2DCompletionTests.test_completion_recovery_validation_and_empty_handoff()`
 # @used-by :meth:`test_df_harness_s11_wave2d_completion_cov.DfHarnessS11Wave2dCompletionCovTests.test_env_isolation_auditor_and_recovery_ops()`
 def dfh_ratchet_ok(root: Any, file_path: Any, reason: Any, conversation: Any=None, *, platform: Any=None, backend: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
-	from agent_tools.tdd_gate import validate_ratchet_reason
+	from Df.Harness.Tdd.RatchetGuard import RatchetGuard
 	eff_ops = ops or {}
-	file_clean = (file_path or '').strip()
-	if not file_clean:
-		raise ValueError('Provide --file identifying the test file whose expectation is intentionally changing')
-	ok_r, err_r = validate_ratchet_reason(reason)
-	if not ok_r:
-		raise ValueError(err_r)
-	reason_clean = ' '.join((reason or '').strip().split())
+	file_clean, reason_clean = RatchetGuard.validate_target_and_reason(file_path, reason)
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())
-	_, _, key = _load_active_turn(root_p, conversation, platform, backend, 'No active primary native turn to record RATCHET-OK approval', eff_ops)
-	rc_path = (eff_ops.get('folder') or dfh_turns_folder)(root_p) / f'{key}-ratchet-ok.json'
+	t_dir = (eff_ops.get('folder') or dfh_turns_folder)(root_p)
+	RatchetGuard.prune_wildcard_receipts(root_p, extra_dirs=(t_dir,))
+	native, turn, key = _load_active_turn(root_p, conversation, platform, backend, 'No active primary native turn to record RATCHET-OK approval', eff_ops)
+	rc_path = t_dir / f'{key}-ratchet-ok.json'
 	entry = {'file': file_clean, 'reason': reason_clean, 'recorded_at': (eff_ops.get('now') or dfh_now)()}
 	with (eff_ops.get('locked') or dfh_locked)(dfh_turn_lock(root_p, key, ops=eff_ops)):
+		st_p, st_v = (eff_ops.get('state') or (lambda r, n, t: dfh_load_turn_state(r, n, t, ops=eff_ops)))(root_p, native, turn)
+		(eff_ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=eff_ops)))(st_p, st_v)
 		items = _read_list_items(rc_path, 'approvals', eff_ops.get('read') or dfh_read_meta, 'file', file_clean.replace('\\', '/').lower())
 		items.append(entry)
 		dfh_replace_bytes(rc_path, (eff_ops.get('json') or dfh_json)({'turn_key': key, 'approvals': items}))
@@ -340,9 +340,14 @@ def dfh_sync_conversation_title(root: Any, conversation: Any=None, *, platform: 
 	native = (eff_ops.get('native') or (lambda r, c, **kw: dfh_native_scan(r, c, ops=eff_ops, **kw)))(root_p, conversation, platform=platform, backend=backend)
 	if not native.get('primary'):
 		raise ValueError('A child executor has no primary conversation title to synchronize')
+	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
+	t_dir = (eff_ops.get('folder') or dfh_turns_folder)(root_p)
+	if not dry_run:
+		from Df.Harness.Tdd.RatchetGuard import RatchetGuard
+		RatchetGuard.prune_wildcard_receipts(root_p, extra_dirs=(t_dir,))
 	eff_j = journal_directory
 	if None is eff_j:
-		eff_j = _latest_conversation_journal((eff_ops.get('folder') or dfh_turns_folder)(root_p), str(native.get('conversation_id') or '').strip().lower(), eff_ops.get('read') or dfh_read_meta)
+		eff_j = _latest_conversation_journal(t_dir, str(native.get('conversation_id') or '').strip().lower(), eff_ops.get('read') or dfh_read_meta)
 	jdir = (eff_ops.get('directory') or dfh_journal_dir)(root_p, eff_j)
 	res = dfh_sync_antigravity_conversation_title(root_p, native, jdir, dry_run=dry_run, ops=eff_ops)
 	if None is res:

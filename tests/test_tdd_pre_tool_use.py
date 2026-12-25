@@ -291,15 +291,9 @@ class TddPreToolUseGateTests(unittest.TestCase):
 			# 3. Audited RATCHET-OK turn receipt unlocks the tracked test edit -> ALLOWED
 			turns_dir = repo / 'ꘖ/data/turns'
 			turns_dir.mkdir(parents=True)
-			(turns_dir / 'turn1-ratchet-ok.json').write_text(
-				json.dumps({
-					'approvals': [{
-						'file': 'tests/test_core.py',
-						'reason': 'User explicitly changed the arithmetic specification in Issue #136 for this test case.',
-					}],
-				}),
-				encoding='utf-8',
-			)
+			# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
+			(turns_dir / 'turn1.json').write_text('{"status": "open"}', encoding='utf-8')
+			(turns_dir / 'turn1-ratchet-ok.json').write_text(json.dumps({'approvals': [{'file': 'tests/test_core.py', 'reason': 'User explicitly changed the arithmetic specification in Issue #136 for this test case.'}]}), encoding='utf-8')
 			d_unlocked = _run_hook({
 				'cwd': str(repo),
 				'transcriptPath': str(tx),

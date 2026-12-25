@@ -56,7 +56,8 @@ class Enforcement:
 		scope_key = WorktreeScope.resolve_key(target_path, scope)
 		if 'production' != cls:
 			sc_state = self.__load_pre_tool_tdd_state(payload, cwd)['scopes'].get(scope_key) if target_path.is_file() else None
-			r = Enforcement.__eval_pre_test_write(name, args, target_path, scope, cwd, sc_state, self.__diff_non_exec_fn)
+			# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
+			r = Enforcement.__eval_pre_test_write(name, args, target_path, scope, cwd, sc_state, self.__diff_non_exec_fn, payload=payload)
 		else:
 			old_disk, new_text, _, _ = Enforcement.compute_edited_content(name, args, target_path)
 			if Exemption.is_diff_exempt(target_path, old_disk, new_text, repo_root=scope, project_root=cwd or scope, non_exec_fn=self.__diff_non_exec_fn):
@@ -73,7 +74,8 @@ class Enforcement:
 			r = None
 		else:
 			prod_err = Enforcement.__eval_shell_prod_writes(prod_targets, cwd, self.__load_pre_tool_tdd_state(payload, cwd)) if prod_targets else None
-			r = prod_err or (Enforcement.__eval_shell_test_deletes(del_targets, cwd) if del_targets else None)
+			# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
+			r = prod_err or (Enforcement.__eval_shell_test_deletes(del_targets, cwd, payload=payload) if del_targets else None)
 		return r
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	def __eval_pre_write(self, name: str, args: dict, cwd: Path | None, payload: dict) -> str | None:
@@ -131,9 +133,10 @@ class Enforcement:
 		else:
 			r = f'EXEC-2 TDD-RED-GATE: Cannot write/edit production code "{target_path.name}" before writing a failing test. Strict TDD applies to all code: write a behavioral test first, run it to observe failure (RED), and only then implement production code.'
 		return r
+	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
 	# @used-by :meth:`Enforcement.__eval_pre_code_write()`
 	@staticmethod
-	def __eval_pre_test_write(name: str, args: dict, target_path: Path, scope: Path, cwd: Path | None, sc_state: dict | None, diff_non_exec_fn: Callable | None=None) -> str | None:
+	def __eval_pre_test_write(name: str, args: dict, target_path: Path, scope: Path, cwd: Path | None, sc_state: dict | None, diff_non_exec_fn: Callable | None=None, *, payload: dict | None=None) -> str | None:
 		old_disk, new_text, added_lines, added_nums = Enforcement.compute_edited_content(name, args, target_path)
 		if None is new_text or Exemption.is_diff_exempt(target_path, old_disk, new_text, repo_root=scope, project_root=cwd or scope, non_exec_fn=diff_non_exec_fn):
 			r = None
@@ -147,7 +150,7 @@ class Enforcement:
 					r = 'EXEC-2 TDD-BEHAVIORAL-GATE: ' + '; '.join(behav_errs[:3])
 				else:
 					rel_posix = Enforcement.__rel_posix_for_scope(target_path, scope)
-					r = Enforcement.__eval_test_ratchet_and_fitting(rel_posix, scope, cwd, old_disk, new_text, sc_state)
+					r = Enforcement.__eval_test_ratchet_and_fitting(rel_posix, scope, cwd, old_disk, new_text, sc_state, payload=payload)
 		return r
 	# @used-by :meth:`Enforcement.__eval_pre_run_command()`
 	@staticmethod
@@ -161,25 +164,27 @@ class Enforcement:
 				r = f'EXEC-2 TDD-RED-GATE: Shell command writes production code file "{target_p.name}" before a failing (RED) test was written and observed. Write a failing test first.'
 				break
 		return r
+	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
 	# @used-by :meth:`Enforcement.__eval_pre_run_command()`
 	@staticmethod
-	def __eval_shell_test_deletes(del_targets: list[Path], cwd: Path | None) -> str | None:
+	def __eval_shell_test_deletes(del_targets: list[Path], cwd: Path | None, *, payload: dict | None=None) -> str | None:
 		r = None
 		for del_test in del_targets:
 			scope = CodeClassifier.resolve_code_scope(del_test)
 			rel_posix = Enforcement.__rel_posix_for_scope(del_test, scope)
 			if None is not Enforcement.git_head_text(scope, rel_posix):
-				approval = RatchetGuard.find_approval(rel_posix, repo_root=scope, project_root=cwd or scope)
+				approval = RatchetGuard.find_approval(rel_posix, repo_root=scope, project_root=cwd or scope, payload=payload)
 				if None is approval:
 					r = f'EXEC-2 TDD-RATCHET-GATE: Deleting tracked test file "{rel_posix}" via shell command is prohibited without audited RATCHET-OK approval.'
 					break
 		return r
+	# 2026-12-25 "Reject wildcard RATCHET-OK targets and closed-turn receipts in RatchetGuard": https://github.com/dmitry-ai/harness/issues/926
 	# @used-by :meth:`Enforcement.__eval_pre_test_write()`
 	@staticmethod
-	def __eval_test_ratchet_and_fitting(rel_posix: str, scope: Path, cwd: Path | None, old_disk: str | None, new_text: str, sc_state: dict | None) -> str | None:
+	def __eval_test_ratchet_and_fitting(rel_posix: str, scope: Path, cwd: Path | None, old_disk: str | None, new_text: str, sc_state: dict | None, *, payload: dict | None=None) -> str | None:
 		r = None
 		issue_urls = Enforcement.active_turn_issue_urls(new_text, old_disk)
-		approval = RatchetGuard.find_approval(rel_posix, repo_root=scope, project_root=cwd or scope, issue_urls=issue_urls)
+		approval = RatchetGuard.find_approval(rel_posix, repo_root=scope, project_root=cwd or scope, issue_urls=issue_urls, payload=payload)
 		head_text = Enforcement.git_head_text(scope, rel_posix)
 		if None is not head_text:
 			r_errs = RatchetGuard(rel_posix, head_text, new_text, approval=approval).check()

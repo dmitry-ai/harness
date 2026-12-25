@@ -94,6 +94,7 @@ def journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Research.Collector.Collector.__persist_fresh()`
 # @used-by :meth:`Df.Harness.Research.Collector.Collector.collect()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.record_exemption()`
+# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.prune_wildcard_receipts()`
 # @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__release_browser_lease()`
 # @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__renew_browser_lease()`
 # @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__try_reserve_browser()`
@@ -181,6 +182,7 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.record_exemption()`
 # @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__save_disk_ast_cache()`
 # @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.record_passed()`
+# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.prune_wildcard_receipts()`
 # @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.save()`
 # @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.save_timings_map()`
 # @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__renew_browser_lease()`
