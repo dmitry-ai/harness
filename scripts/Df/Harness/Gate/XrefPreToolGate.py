@@ -7,6 +7,8 @@ class XrefPreToolGate:
 	TOOLS = frozenset({'write_file', 'edit_file'})
 	# @used-by :func:`agent_tools.gates.xref.check()`
 	# @used-by :func:`agent_tools.xref_gate.evaluate_pre_tool_use_xref()`
+	# @used-by tests/21–40/21.py::T21::t4
+	# @used-by tests/21–40/21.py::T21::t5
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		if name in ('write_file', 'edit_file'):

@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 class PdfExtractor:
 	# @used-by :func:`agent_tools.upwork_data.extract_pdf_markdown()`
 	# @used-by :meth:`Df.Harness.Upwork.AttachmentExtractor.AttachmentExtractor.extract_markdown()`
+	# @used-by tests/21–40/28.py::T28::t5
 	def __init__(self, raw_bytes: bytes, pdf_path=None, *, poppler_finder=None) -> None:
 		self.pdf_path = pdf_path
 		self.raw_bytes = raw_bytes
@@ -184,6 +185,7 @@ class PdfExtractor:
 		return r
 	# @used-by :func:`agent_tools.upwork_data.extract_pdf_markdown()`
 	# @used-by :meth:`Df.Harness.Upwork.AttachmentExtractor.AttachmentExtractor.extract_markdown()`
+	# @used-by tests/21–40/28.py::T28::t5
 	def extract(self) -> str:
 		r = None
 		xml_stdout = self._run_poppler('pdftohtml', lambda tool, target: [tool, '-xml', '-stdout', target])

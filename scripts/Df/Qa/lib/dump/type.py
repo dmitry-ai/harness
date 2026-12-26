@@ -9,6 +9,8 @@ from Df.Qa.lib.dump import df_dump
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/dump/type.php#L16-L20
 # @used-by :func:`Df.Qa.lib.validation.assert_.class_._check_ar()`
 # @used-by :func:`Df.Qa.lib.validation.result.df_result_s()`
+# @used-by tests/21–40/27.py::T27::t7
+# @used-by tests/21–40/27.py::T27::t8
 def df_type(v: Any) -> str:
 	if None is v:
 		r = '`null`'

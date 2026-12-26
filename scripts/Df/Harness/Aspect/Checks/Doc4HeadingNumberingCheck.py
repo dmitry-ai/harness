@@ -8,6 +8,7 @@ class Doc4HeadingNumberingCheck:
 	ASPECT_ID = 'doc4.heading_numbering'
 	RULE_REF = 'DOC-4'
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__df_analysis_specs()`
+	# @used-by tests/21–40/25.py::T25::t2
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		ht = ctx.heading_tree()
 		msgs = HeadingNumberingSpecification(ht.roots).validate()

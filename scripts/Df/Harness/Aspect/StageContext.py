@@ -107,6 +107,7 @@ class StageContext:
 		return HeadingTreeProvider.for_context(self)
 	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`
+	# @used-by tests/1–20/20.py::T20::t7
 	def js_tokens(self) -> tuple[tuple[str, str, int], ...]:
 		from Df.Harness.Aspect.Providers.JsLexerProvider import JsLexerProvider
 		return self.get_or_compute('js_tokens', lambda: JsLexerProvider.tokenize(self.raw_text()))

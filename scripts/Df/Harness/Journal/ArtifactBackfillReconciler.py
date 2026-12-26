@@ -31,6 +31,7 @@ _HEADER_KEY_ORDER = ('Time', 'Issue', 'Issues', 'Lite Override', 'Project', 'Jou
 _OPENCODE_SEG_RE = re.compile(r'^.*?/\.opencode/(?:(?:plans|artifacts)/)?(.+)$', re.IGNORECASE)
 class ArtifactBackfillReconciler:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_journal_backfill_artifacts()`
+	# @used-by tests/21–40/26.py::T26::t7
 	def __init__(self, project_root: str | Path, *, step: int | None=None, conversation: str | None=None, all_steps: bool=False, dry_run: bool=False, platform: str | None=None, backend: Any=None, journal_directory: Any=None) -> None:
 		self.__root, self.__step, self.__all_steps, self.__dry_run = (dfh_canonicalize_root_dir(project_root, dfh_load_registry()), step, bool(all_steps), bool(dry_run))
 		self.__conversation = str(conversation).strip() if conversation else None
@@ -151,6 +152,7 @@ class ArtifactBackfillReconciler:
 		return r
 	# 2026-12-22 "Delegate ArtifactBackfillReconciler trace-index loading to dfh_load_disk_index": https://github.com/dmitry-ai/harness/issues/836
 	# @used-by :meth:`ArtifactBackfillReconciler.__reconstruct_artifacts()`
+	# @used-by tests/21–40/26.py::T26::t7
 	def __load_ag_rows(self, cid: str | None, transcript_path: str | None, brain_dir: Path | None) -> list[dict[str, Any]]:
 		from Df.Harness.lib.hook_trace_cache import dfh_load_disk_index
 		data = dfh_load_disk_index(dfh_turns_folder(self.__root) / f'{cid}-trace-index.json') if cid else None

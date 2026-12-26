@@ -10,6 +10,8 @@ class XrefWorktreeGate:
 	# @used-by :func:`agent_tools.xref_gate.verify_worktree_xref_changes()`
 	# @used-by tests/1–20/19.py::T19::t5
 	# @used-by tests/1–20/6.py::T6::t9
+	# @used-by tests/21–40/21.py::T21::t10
+	# @used-by tests/21–40/21.py::T21::t8
 	def __init__(self, wt_path: Path, target_branch: str, *, strict: bool=False) -> None:
 		self.__wt = Path(wt_path).resolve()
 		self.__target_branch = target_branch
@@ -23,6 +25,8 @@ class XrefWorktreeGate:
 	# @used-by :func:`agent_tools.xref_gate.verify_worktree_xref_changes()`
 	# @used-by tests/1–20/19.py::T19::t5
 	# @used-by tests/1–20/6.py::T6::t9
+	# @used-by tests/21–40/21.py::T21::t10
+	# @used-by tests/21–40/21.py::T21::t8
 	def verify(self) -> list[str]:
 		changed = self.__git_changed_paths()
 		changed_set = set(changed)

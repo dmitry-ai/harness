@@ -29,6 +29,8 @@ _WORK_CONFIG = '[core]\n\trepositoryformatversion = 0\n\tfilemode = false\n\tbar
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
 class FakeClock:
 	# @used-by tests/1–20/1.py::T1::t1
+	# @used-by tests/21–40/27.py::T27::_poll_dom
+	# @used-by tests/21–40/27.py::T27::t5
 	def __init__(self, start: float=1_700_000_000.0) -> None:
 		self.__now = float(start)
 		self.sleeps: list[float] = []
@@ -45,6 +47,8 @@ class FakeClock:
 		self.sleeps.append(val)
 		self.__now += val
 	# @used-by tests/1–20/1.py::T1::t1
+	# @used-by tests/21–40/27.py::T27::_poll_dom
+	# @used-by tests/21–40/27.py::T27::t5
 	def time(self) -> float:
 		return self.__now
 # @used-by :func:`clone_template_committed_pair()`
@@ -303,7 +307,19 @@ def clone_template_committed_pair(work_dest: Path, bare_dest: Path, *, key: str,
 	_append_origin_remote(work_t / '.git/config', bare_pos if None is remote_url else remote_url, None if None is remote_url else bare_pos, instead_of=remote_url if use_instead_of and None is not remote_url else None)
 	return (work_t, bare_t)
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
+# @used-by tests/1–20/20.py::T20::_make_magento_repo
+# @used-by tests/1–20/20.py::T20::t3
+# @used-by tests/1–20/20.py::T20::t4
 # @used-by tests/1–20/8.py::T8::t1
+# @used-by tests/21–40/21.py::T21::_seed_ab_repo
+# @used-by tests/21–40/21.py::T21::t10
+# @used-by tests/21–40/21.py::T21::t11
+# @used-by tests/21–40/21.py::T21::t3
+# @used-by tests/21–40/21.py::T21::t4
+# @used-by tests/21–40/21.py::T21::t5
+# @used-by tests/21–40/21.py::T21::t7
+# @used-by tests/21–40/23.py::T23::t2
+# @used-by tests/21–40/28.py::T28::t3
 def clone_template_git_repo(dest: Path, *, initial_branch: str='main', remote_url: str | None=None, push_url: str | None=None, instead_of: str | None=None) -> Path:
 	target = Path(dest)
 	_init_git_layout(target / '.git', initial_branch, _WORK_CONFIG, is_bare=False)
@@ -312,7 +328,12 @@ def clone_template_git_repo(dest: Path, *, initial_branch: str='main', remote_ur
 		_append_origin_remote(target / '.git/config', remote_url, push_url, instead_of=instead_of)
 	return target
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
-# @used-by unused
+# @used-by tests/21–40/21.py::T21::_seed_ab_repo
+# @used-by tests/21–40/21.py::T21::t10
+# @used-by tests/21–40/21.py::T21::t11
+# @used-by tests/21–40/21.py::T21::t4
+# @used-by tests/21–40/21.py::T21::t5
+# @used-by tests/21–40/21.py::T21::t7
 def fast_git_commit(repo: Path, files: Mapping[str, str | bytes | None], *, message: str='commit', branch: str | None=None, timestamp: int=1_700_000_000, push_bare: Path | None=None) -> str:
 	work_dir, obj_store = (Path(repo), {})
 	git_dir, common_dir = _resolve_git_dirs(work_dir)
@@ -330,7 +351,8 @@ def fast_git_commit(repo: Path, files: Mapping[str, str | bytes | None], *, mess
 		_write_ref(common_dir, f'refs/remotes/origin/{branch_name}', commit_oid)
 	return commit_oid
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
-# @used-by unused
+# @used-by tests/21–40/21.py::T21::t10
+# @used-by tests/21–40/21.py::T21::t8
 def fast_git_worktree(main_repo: Path, wt_dest: Path, *, branch: str, name: str | None=None) -> Path:
 	src_repo, target, obj_store = (Path(main_repo), Path(wt_dest), {})
 	_, common_dir = _resolve_git_dirs(src_repo)

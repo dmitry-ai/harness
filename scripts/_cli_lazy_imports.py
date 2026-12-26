@@ -5,6 +5,7 @@ import sys
 # @used-by :mod:`df_github_issue`
 # @used-by :mod:`harness`
 # @used-by :mod:`upwork_project`
+# @used-by tests/21–40/22.py::T22::t4
 def enable_cli_lazy_imports() -> bool:
 	r = False
 	setter = getattr(sys, 'set_lazy_imports', None)

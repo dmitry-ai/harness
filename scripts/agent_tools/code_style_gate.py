@@ -10,6 +10,7 @@ from Df.Harness.Gate.CodeStyleStagedGate import CodeStyleStagedGate
 def analyze_python_style(source: str) -> dict:
 	return CodeStyleAnalyzer(source).analyze()
 # @used-by :mod:`agent_tools.code_style_gate`
+# @used-by tests/1–20/20.py::T20::t1
 def check_python_style_violations(path: str | Path, source: str, *, baseline_source: str | None=None) -> list[str]:
 	return CodeStyleChecker(path, source, baseline_source=baseline_source).check()
 # @used-by :mod:`agent_tools.code_style_gate`

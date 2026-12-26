@@ -33,6 +33,9 @@ import sys
 class StagedGates:
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
+	# @used-by tests/21–40/22.py::T22::t3
+	# @used-by tests/21–40/22.py::T22::t6
+	# @used-by tests/21–40/23.py::T23::t7
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, policy: TurnAspectPolicy | None=None) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 		self.__staged_paths = list(staged_paths or ())
@@ -151,6 +154,9 @@ class StagedGates:
 			rel = rel[2:] if rel.startswith('./') else rel[1:]
 		return rel
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
+	# @used-by tests/21–40/22.py::T22::t3
+	# @used-by tests/21–40/22.py::T22::t6
+	# @used-by tests/21–40/23.py::T23::t7
 	def verify(self) -> list[str]:
 		violations = self.verify_per_file()
 		violations.extend(RulesAuditor.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))

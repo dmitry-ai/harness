@@ -154,6 +154,8 @@ class SiblingSupersessionSpecification:
 		return r
 	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_blocking_item()`
+	# @used-by tests/21–40/24.py::T24::t4
+	# @used-by tests/21–40/24.py::T24::t6
 	@staticmethod
 	def is_superseded_by_same_issue_approval(index: Mapping[str, Any], finding: Mapping[str, Any], *, owners: Mapping[str, Any] | None=None) -> bool:
 		r = False

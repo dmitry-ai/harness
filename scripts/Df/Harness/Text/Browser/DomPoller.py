@@ -13,6 +13,8 @@ class DomPoller:
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__poll_target()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
+	# @used-by tests/21–40/27.py::T27::_poll_dom
+	# @used-by tests/21–40/27.py::T27::t5
 	def __init__(self, cdp_sess, session_id, timeout, *, single_pass=False, settle=0.0):
 		self.__sess = cdp_sess
 		self.__sid = session_id
@@ -66,6 +68,8 @@ class DomPoller:
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__poll_target()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
+	# @used-by tests/21–40/27.py::T27::_poll_dom
+	# @used-by tests/21–40/27.py::T27::t5
 	def poll(self):
 		deadline, state = (time.time() + max(1.0, float(self.__timeout)), {'data': None, 'seen': None, 'marker': None, 'since': time.time()})
 		while not self.__step(state) and (not self.__single) and (time.time() < deadline):

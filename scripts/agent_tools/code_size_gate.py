@@ -24,9 +24,11 @@ def _iter_functions(node: ast.AST, prefix: str='') -> list[tuple[str, ast.AST]]:
 def _resolve_python_target(args: dict, payload: dict) -> tuple[Path, Path, str] | None:
 	return CodeSizeAnalyzer.resolve_python_target(args, payload)
 # @used-by :mod:`agent_tools.code_size_gate`
+# @used-by tests/21–40/21.py::T21::t1
 def analyze_python_source(source: str) -> dict:
 	return CodeSizeAnalyzer(source).analyze()
 # @used-by :mod:`agent_tools.code_size_gate`
+# @used-by tests/21–40/21.py::T21::t1
 def check_python_size_violations(path: str | Path, source: str, *, baseline_source: str | None=None) -> list[str]:
 	return CodeSizeChecker(path, source, baseline_source=baseline_source).check()
 # @used-by :mod:`agent_tools.code_size_gate`

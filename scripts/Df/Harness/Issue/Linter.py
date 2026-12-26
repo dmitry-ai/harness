@@ -278,6 +278,8 @@ class Linter:
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.run_verified_mutation()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
+	# @used-by tests/21–40/24.py::T24::t10
+	# @used-by tests/21–40/25.py::T25::t4
 	def lint(self, text: str, *, is_title: bool=False, target_locale: str='en-US', container_text: str | None=None, check_structure_policy: bool=True, parent_number: int | None=None, repo: str | None=None, self_number: int | None=None, workspace_root: Path | None=None, allow_triage_only: bool=False, allow_design_draft: bool=False) -> list[dict[str, Any]]:
 		from Df.Harness.Grounding.LocaleVerifier import LocaleVerifier
 		r: list[dict[str, Any]] = []

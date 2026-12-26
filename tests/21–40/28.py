@@ -1,0 +1,96 @@
+# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from unittest.mock import patch
+from Df.Harness.Gate.FailfastGate import FailfastGate
+from Df.Harness.Tdd.CommandInspector import CommandInspector
+from Df.Harness.Tdd.Evaluator import Evaluator
+from Df.Harness.Tdd.EventsExtractor import EventsExtractor
+from agent_tools.upwork_data import DocxMarkdownExtractor, PdfMarkdownExtractor, discover_pdf_ligature_repairs, extract_attachment_markdown, format_table_bullet_rows, sanitize_kb_markdown
+from git_fixture_cache import clone_template_git_repo
+import io
+import tempfile
+import unittest
+import zipfile
+import zlib
+# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+class T28(unittest.TestCase):
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		for flag in ('-SkipTests', '-SkipTests:$true', '-SkipTests:true', '-SkipTests:1'):
+			info = CommandInspector(f'powershell -NoProfile -ExecutionPolicy Bypass -File "C:\\repo\\build.ps1" {flag}').classify_test_command()
+			self.assertFalse(info['is_test_cmd'] or info['is_full_suite'], flag)
+		enabled = CommandInspector('pwsh -NoProfile "C:\\repo\\worktrees\\t1\\build.ps1" -SkipTests:$false').classify_test_command()
+		self.assertTrue(enabled['is_test_cmd'] and enabled['is_full_suite'])
+		full = CommandInspector('powershell -NoProfile -ExecutionPolicy Bypass -File "C:\\repo\\worktrees\\t1\\build.ps1" -VerifyOnly').classify_test_command()
+		self.assertTrue(full['is_test_cmd'] and full['is_full_suite'] and full['ordinary_full_suite'])
+		self.assertIn('C:\\repo\\worktrees\\t1\\build.ps1', full['target_paths'])
+		for cmd in ('powershell -NoProfile -Command Get-Content C:\\repo\\build.ps1', 'powershell -NoProfile -c Test-Path .\\build.ps1', 'powershell -NoProfile -File other.ps1 C:\\repo\\build.ps1'):
+			info_no = CommandInspector(cmd).classify_test_command()
+			self.assertFalse(info_no['is_test_cmd'] or info_no['is_full_suite'], cmd)
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		for cmd in ('php -r "vendor/bin/phpunit"', 'php script.php tests'):
+			info = CommandInspector(cmd).classify_test_command()
+			self.assertFalse(info['is_test_cmd'] or info['is_full_suite'], cmd)
+		for cmd in ('php "C:/repo/vendor/bin/phpunit" --stop-on-failure "C:/repo/app/design/Test"', 'php -d memory_limit=2G vendor/bin/phpunit --stop-on-failure tests'):
+			info_f = CommandInspector(cmd).classify_test_command()
+			self.assertTrue(info_f['is_test_cmd'] and info_f['is_full_suite'] and info_f['ordinary_full_suite'], cmd)
+		for cmd in ('php vendor/bin/phpunit --filter Foo tests', 'php vendor/bin/phpunit tests/Unit/EmailInlineCssTest.php'):
+			info_p = CommandInspector(cmd).classify_test_command()
+			self.assertTrue(info_p['is_test_cmd'] and (not info_p['is_full_suite']), cmd)
+		miss = FailfastGate.missing_failfast_flag('php vendor/bin/phpunit tests')
+		self.assertEqual(('phpunit', '--stop-on-failure'), (miss[0], miss[1]))
+		self.assertIsNone(FailfastGate.missing_failfast_flag('php vendor/bin/phpunit --stop-on-failure tests'))
+		deny, ov = FailfastGate().evaluate('run_command', {'CommandLine': 'php vendor/bin/phpunit tests', 'WaitMsBeforeAsync': 500})
+		self.assertTrue(None is deny and None is not ov and '--stop-on-failure' in ov['CommandLine'] and 10000 == ov['WaitMsBeforeAsync'])
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = clone_template_git_repo(Path(td).resolve() / 'r')
+			events = [
+				EventsExtractor.build_file_write_event(1, root / 'tests/21\u201340/28.py', non_executable=False),
+				EventsExtractor.build_command_event(2, 'php vendor/bin/phpunit --stop-on-failure tests/21\u201340/28.py', ['Command exited with code 1.\nFAILURES!'], cwd=root),
+				EventsExtractor.build_file_write_event(3, root / 'scripts/Df/Harness/Tdd/CommandInspector.py', non_executable=False),
+				EventsExtractor.build_command_event(4, 'php vendor/bin/phpunit --stop-on-failure tests', ['Command exited with code 0.\nOK (1 test, 4 assertions)'], cwd=root),
+			]
+			res = Evaluator(events).evaluate()
+			self.assertTrue(res['verified'], res)
+			self.assertEqual(4, next(iter(res['scopes'].values()))['last_full_green_step'])
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		stream = io.BytesIO()
+		doc_xml = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Audit Scope</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr><w:r><w:t>Tracking Goals</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Metric</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Target</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>Purchase</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>100%</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr></w:pPr><w:r><w:t>Intro - </w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>HYPERLINK "https://loom.com/share/abc123"</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Watch Video Overview</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body></w:document>'
+		num_xml = '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="7"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum><w:num w:numId="2"><w:abstractNumId w:val="7"/></w:num></w:numbering>'
+		with zipfile.ZipFile(stream, 'w') as archive:
+			archive.writestr('word/document.xml', doc_xml)
+			archive.writestr('word/numbering.xml', num_xml)
+		md = DocxMarkdownExtractor(stream.getvalue()).extract()
+		self.assertIn('# Audit Scope', md)
+		self.assertIn('## Tracking Goals', md)
+		self.assertIn('- Metric: Purchase; Target: 100%', md)
+		self.assertIn('1. Intro - [Watch Video Overview](https://loom.com/share/abc123)', md)
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		xml_sample = '<pdf2xml><page number="1"><fontspec id="0" size="12" family="Helvetica"/><fontspec id="1" size="16" family="Helvetica-Bold"/><text top="40" left="50" height="18" font="1">Phase 1: Overview</text><text top="80" left="50" height="14" font="0">\u2022</text><text top="80" left="70" height="14" font="1">Goal:</text><text top="80" left="115" height="14" font="0">Fix <a href="https://example.org/checkout">checkout</a> server-</text><text top="98" left="70" height="14" font="0">side pipeline.</text></page></pdf2xml>'
+		with patch.object(PdfMarkdownExtractor, '_run_poppler', return_value=xml_sample):
+			md_xml = PdfMarkdownExtractor(b'%PDF-1.4').extract()
+		self.assertIn('## Phase 1: Overview', md_xml)
+		self.assertIn('- **Goal:** Fix [checkout](https://example.org/checkout) server-side pipeline.', md_xml)
+		cmap = b'begincmap\n<0010> <FB01>\n<0011> <FB02>\n<0020> <006F>\n<0021> <0065>\n<0022> <0072>\nendcmap'
+		bt = b'BT [<0020000E00210022>] TJ ET'
+		raw_pdf = b'%PDF-1.4\nstream\n' + zlib.compress(cmap) + b'\nendstream\nstream\n' + zlib.compress(bt) + b'\nendstream'
+		self.assertEqual('offer', discover_pdf_ligature_repairs(raw_pdf).get('o er'))
+		with patch('agent_tools.upwork_data._find_poppler_tool', return_value=None):
+			self.assertEqual('offer', PdfMarkdownExtractor(raw_pdf).extract())
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		self.assertEqual(['- Channel: Web; Events: 42'], format_table_bullet_rows([[' Web ', ' 42 ']], ['Channel', 'Events']))
+		self.assertEqual('- Channel: Web; Events: 42', sanitize_kb_markdown('| Channel | Events |\n| --- | --- |\n| Web | 42 |'))
+		self.assertEqual('- Channel: Web; Events: 42', extract_attachment_markdown('report.csv', b'Channel,Events\nWeb,42\n'))

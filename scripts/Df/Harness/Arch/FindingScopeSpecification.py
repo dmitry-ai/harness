@@ -334,6 +334,7 @@ class FindingScopeSpecification:
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__commit_finding_messages()`
+	# @used-by tests/21–40/24.py::T24::t2
 	@staticmethod
 	def applies_to_commit(finding: Mapping[str, Any], conversation_id: str | None, staged_rels: Collection[str], owners: Mapping[str, Any], *, repo_root: Path | str | None=None) -> bool:
 		target, kind = (finding.get('target'), finding.get('subject_kind'))
@@ -357,6 +358,7 @@ class FindingScopeSpecification:
 	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_against_index()`
+	# @used-by tests/21–40/24.py::T24::t2
 	@staticmethod
 	def applies_to_write(finding: Mapping[str, Any], conversation_id: str | None, rel: str, triggered: bool, owners: Mapping[str, Any], *, repo_root: Path | str | None=None, convergence_ledgers: Mapping[str, Any] | None=None) -> bool:
 		target, kind = (finding.get('target'), finding.get('subject_kind'))
@@ -385,6 +387,7 @@ class FindingScopeSpecification:
 	# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
 	# 2026-12-17 "Supersede resolved findings on approved verdicts and auto-collect code_diff files in arch-prepare": https://github.com/dmitry-ai/harness/issues/771
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__update_approved_state()`
+	# @used-by tests/21–40/24.py::T24::t4
 	@staticmethod
 	def is_superseded_by_approval(finding: Mapping[str, Any], pkg: Mapping[str, Any], parent_id: str | None, covered_rels: Collection[str], owners: Mapping[str, Any], *, roots: Sequence[Path] | None=None, resolved_findings: Sequence[Mapping[str, Any]] | None=None) -> bool:
 		kind = pkg.get('subject_kind')
@@ -405,6 +408,7 @@ class FindingScopeSpecification:
 		return finding.get('subject_sha256') == pkg.get('subject_sha256') or by_module or by_issue or by_sibling or (bool(resolved_findings) and same_kind and same_scope and same_issue and ResolvedFindingSpecification.matches(finding, resolved_findings, same_owner=bool(f_owner) and FindingScopeSpecification.__norm(parent_id) == f_owner, target_matches_fn=FindingScopeSpecification.target_matches)) or FindingScopeSpecification.__same_round(finding, pkg, parent_id, owners) or FindingScopeSpecification.__same_code_diff_round(finding, pkg, parent_id, owners, covered_rels) or FindingScopeSpecification.__unified_design_supersedes(finding, pkg, covered_rels, roots)
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__update_rejected_state()`
+	# @used-by tests/21–40/24.py::T24::t2
 	@staticmethod
 	def is_superseded_by_rejection(finding: Mapping[str, Any], pkg: Mapping[str, Any], parent_id: str | None, owners: Mapping[str, Any], *, covered_rels: Collection[str] | None=None) -> bool:
 		return finding.get('subject_sha256') == pkg.get('subject_sha256') or FindingScopeSpecification.__same_round(finding, pkg, parent_id, owners) or FindingScopeSpecification.__same_code_diff_round(finding, pkg, parent_id, owners, covered_rels)
@@ -423,6 +427,7 @@ class FindingScopeSpecification:
 	# @used-by :meth:`FindingScopeSpecification.__target_matches_any()`
 	# @used-by :meth:`FindingScopeSpecification.applies_to_write()`
 	# @used-by :meth:`FindingScopeSpecification.is_superseded_by_approval()`
+	# @used-by tests/21–40/24.py::T24::t1
 	@staticmethod
 	def target_matches(target: Any, rel: str | None) -> bool:
 		rel_norm = FindingScopeSpecification.__norm_rel(rel)

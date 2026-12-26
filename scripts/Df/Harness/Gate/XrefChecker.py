@@ -46,6 +46,7 @@ class XrefChecker:
 	# @used-by :func:`agent_tools.xref_gate.check_file_xref_violations()`
 	# @used-by :meth:`Df.Harness.Gate.XrefPreToolGate.XrefPreToolGate.check()`
 	# @used-by :meth:`XrefChecker.verify_legacy_changed_files()`
+	# @used-by tests/21–40/21.py::T21::t4
 	def __init__(self, path: str | Path, source: str, *, baseline_source: str | None=None) -> None:
 		self.__path = path
 		self.__source = source or ''
@@ -154,6 +155,7 @@ class XrefChecker:
 	# @used-by :meth:`Df.Harness.Gate.XrefStagedGate.XrefStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.XrefWorktreeGate.XrefWorktreeGate.verify()`
 	# @used-by :meth:`XrefChecker.is_pre_tool_governed()`
+	# @used-by tests/21–40/21.py::T21::t4
 	@staticmethod
 	def is_governed_repo(repo_root: Path, staged_paths: list[str] | tuple[str, ...]=(), *, overrides_map: dict[str, str | None] | None=None) -> bool:
 		repo = Path(repo_root).resolve()
@@ -235,6 +237,7 @@ class XrefChecker:
 	# @used-by :func:`agent_tools.xref_gate.check_file_xref_violations()`
 	# @used-by :meth:`Df.Harness.Gate.XrefPreToolGate.XrefPreToolGate.check()`
 	# @used-by :meth:`XrefChecker.verify_legacy_changed_files()`
+	# @used-by tests/21–40/21.py::T21::t4
 	def check(self) -> list[str]:
 		rel = Path(self.__path).as_posix()
 		lang = XrefChecker.lang_for_rel(rel)

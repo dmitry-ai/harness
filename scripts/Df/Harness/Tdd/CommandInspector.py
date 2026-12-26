@@ -35,6 +35,8 @@ class CommandInspector:
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__scope_is_ordinary_full()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
+	# @used-by tests/21–40/28.py::T28::t1
+	# @used-by tests/21–40/28.py::T28::t2
 	def __init__(self, cmd: str, *, scope_root: Path | None=None, unique_fn=None) -> None:
 		self.__cmd, self.__scope_root, self.__unique_fn = (cmd, scope_root, unique_fn)
 	# @used-by :meth:`CommandInspector.__embedded_targets()`
@@ -311,6 +313,8 @@ class CommandInspector:
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__scope_is_ordinary_full()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
+	# @used-by tests/21–40/28.py::T28::t1
+	# @used-by tests/21–40/28.py::T28::t2
 	def classify_test_command(self) -> dict:
 		if not isinstance(self.__cmd, str) or not self.__cmd.strip():
 			r = {'has_ordinary_test': False, 'has_worktree_land': False, 'is_full_suite': False, 'is_test_cmd': False, 'ordinary_full_suite': False, 'rigged_failure': False, 'target_paths': [], 'worktree_land_only': False}

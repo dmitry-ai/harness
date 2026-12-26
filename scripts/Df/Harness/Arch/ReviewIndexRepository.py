@@ -68,6 +68,7 @@ class ReviewIndexRepository:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.mark_packages_dispatched()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__register_pivot_package()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__apply_pivot_commit()`
+	# @used-by tests/21–40/24.py::T24::t4
 	@staticmethod
 	def locked_update(root: Path, mutator: Callable[[dict[str, Any]], tuple[Any, bool]]) -> Any:
 		idx_path = ReviewIndexRepository.index_path(root)

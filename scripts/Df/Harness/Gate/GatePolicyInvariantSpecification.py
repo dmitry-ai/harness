@@ -319,6 +319,8 @@ class GatePolicyInvariantSpecification:
 	# 2026-12-09 "Implement GatePolicyInvariantSpecification and wire into StagedGates": https://github.com/dmitry-ai/harness/issues/644
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedGatePolicyCheck.StagedGatePolicyCheck.evaluate()`
 	# @used-by :meth:`GatePolicyInvariantSpecification.verify_staged()`
+	# @used-by tests/21–40/23.py::T23::t5
+	# @used-by tests/21–40/23.py::T23::t6
 	@classmethod
 	def evaluate_source(cls, source: str, *, rel_path: str) -> list[str]:
 		rel = cls.__norm_rel(rel_path)
@@ -327,11 +329,12 @@ class GatePolicyInvariantSpecification:
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__is_spec_target()`
 	# @used-by :meth:`GatePolicyInvariantSpecification.evaluate_source()`
 	# @used-by :meth:`GatePolicyInvariantSpecification.verify_staged()`
+	# @used-by tests/21–40/23.py::T23::t5
 	@classmethod
 	def is_target(cls, rel_path: str) -> bool:
 		rel = cls.__norm_rel(rel_path)
 		return cls.__SELF_PATH != rel and (rel in cls.__EXACT_TARGETS or (rel.endswith('.py') and rel.startswith(cls.__GATE_PREFIXES)))
-	# @used-by unused
+	# @used-by tests/21–40/23.py::T23::t7
 	@classmethod
 	def scan_tree(cls, repo_root: Path) -> list[str]:
 		root = Path(repo_root).resolve()
@@ -339,6 +342,7 @@ class GatePolicyInvariantSpecification:
 		rels.extend((e for e in sorted(cls.__EXACT_TARGETS) if (root / e).is_file()))
 		return cls.verify_staged(root, sorted(dict.fromkeys(rels)), use_index=False)
 	# @used-by :meth:`GatePolicyInvariantSpecification.scan_tree()`
+	# @used-by tests/21–40/23.py::T23::t7
 	@classmethod
 	def verify_staged(cls, repo_root: Path, staged_paths: Sequence[str], *, use_index: bool=True) -> list[str]:
 		root, errs = (Path(repo_root).resolve(), [])

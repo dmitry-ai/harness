@@ -7,6 +7,8 @@ from Df.Harness.Tdd.Enforcement import Enforcement
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class CodeStyleStagedGate:
 	# @used-by :func:`agent_tools.code_style_gate.verify_staged_code_style_ratchet()`
+	# @used-by tests/1–20/20.py::T20::t3
+	# @used-by tests/1–20/20.py::T20::t6
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True) -> None:
 		self.__repo = Path(repo_root).resolve()
 		self.__staged_paths = list(staged_paths or ())
@@ -18,6 +20,8 @@ class CodeStyleStagedGate:
 		return Enforcement.git_index_text(self.__repo, rel) if self.__use_index else (fpath.read_text(encoding='utf-8', errors='replace') if fpath.is_file() else None)
 	# 2026-12-17 "Enforce mage2pro non-Python coding conventions in rules and gates": https://github.com/dmitry-ai/harness/issues/772
 	# @used-by :func:`agent_tools.code_style_gate.verify_staged_code_style_ratchet()`
+	# @used-by tests/1–20/20.py::T20::t3
+	# @used-by tests/1–20/20.py::T20::t6
 	def verify(self) -> list[str]:
 		violations: list[str] = []
 		for rel in self.__staged_paths:

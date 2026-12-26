@@ -261,6 +261,8 @@ class Enforcement:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
 	# @used-by :meth:`Enforcement.__commit_finding_messages()`
 	# @used-by :meth:`Enforcement.__evaluate_write_against_index()`
+	# @used-by tests/21–40/24.py::T24::t4
+	# @used-by tests/21–40/24.py::T24::t5
 	@staticmethod
 	def blocking_findings(index: dict[str, Any], *, target: str | None=None, conversation_id: str | None=None) -> list[dict[str, Any]]:
 		owners = Enforcement.__index_owners(index)

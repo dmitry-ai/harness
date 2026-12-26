@@ -6,6 +6,7 @@ ANSWER_GATES = AnswerChecksGate.ANSWER_GATES
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_check_answer()`
 # @used-by :mod:`agent_tools.gates.answer_checks`
 # @used-by :mod:`agent_tools.gates`
+# @used-by tests/21–40/24.py::T24::t9
 def run_answer_gates(ctx: dict) -> tuple[list[dict], dict[str, bool]]:
 	return AnswerChecksGate().run(ctx)
 __all__ = ['ANSWER_GATES', 'run_answer_gates']

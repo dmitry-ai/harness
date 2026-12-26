@@ -223,6 +223,7 @@ class EventsExtractor:
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
 	# @used-by :func:`agent_tools.tdd.events.build_command_tdd_event()`
 	# @used-by :meth:`EventsExtractor.__append_command_tool_event()`
+	# @used-by tests/21–40/28.py::T28::t3
 	@staticmethod
 	def build_command_event(step: int, cmd: str, outputs: list[str] | tuple[str, ...] | str, *, cwd: Path | None=None, scope_hint: Path | None=None, sub_step: int | None=None, subagent_id: str | None=None) -> dict:
 		eff_cwd = Path(cwd).resolve() if None is not cwd else None
@@ -243,6 +244,7 @@ class EventsExtractor:
 	# @used-by :func:`agent_tools.tdd.events.build_file_write_tdd_event()`
 	# @used-by :meth:`EventsExtractor.__append_write_tool_event()`
 	# @used-by :meth:`EventsExtractor.record_tool_write_event()`
+	# @used-by tests/21–40/28.py::T28::t3
 	@staticmethod
 	def build_file_write_event(step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, sub_step: int | None=None, subagent_id: str | None=None, non_executable: bool | None=None, non_executable_source: str | None=None, tool: str | None=None) -> dict:
 		cand = normalize_host_path(raw_path)

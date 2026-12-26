@@ -180,6 +180,7 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__load_and_prepare_fs()`
 # @used-by :meth:`Df.Harness.Workflow.StateUpdater.StateUpdater.update()`
+# @used-by tests/21–40/27.py::T27::t1
 def replace_bytes(path: Path, data: bytes):
 	dfh_replace_bytes(path, data)
 # @used-by :func:`Df.Harness.lib.browser.dfh_save_cdp_identity()`

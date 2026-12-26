@@ -110,6 +110,7 @@ class GateEnforcementPolicy:
 	def can_defer_hook_gate(hook_gate_id: str | None) -> bool:
 		return str(hook_gate_id or '').strip() in GateEnforcementPolicy.DEFERRABLE_HOOK_GATES
 	# @used-by :meth:`GateEnforcementPolicy.can_defer_pre_tool_violation()`
+	# @used-by tests/21–40/22.py::T22::t6
 	@staticmethod
 	def can_defer_pre_tool_module(mod_key: str | None) -> bool:
 		return str(mod_key or '').strip() in GateEnforcementPolicy.DEFERRABLE_PRE_TOOL_MODULES

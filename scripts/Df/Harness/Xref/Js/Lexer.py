@@ -19,6 +19,8 @@ class Lexer:
 	# @used-by :func:`agent_tools.xref.js_lex.tokenize_js()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.JsLexerProvider.JsLexerProvider.tokenize()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.index_file()`
+	# @used-by tests/1–20/20.py::T20::t7
+	# @used-by tests/1–20/20.py::T20::t8
 	def tokenize(self) -> list[tuple[str, str, int]]:
 		toks: list[tuple[str, str, int]] = []
 		prev_words: list[str] = []

@@ -3,6 +3,7 @@ from __future__ import annotations
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class RulesServerGate:
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
+	# @used-by tests/21–40/26.py::T26::t2
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
 	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
@@ -35,6 +36,7 @@ class RulesServerGate:
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
+	# @used-by tests/21–40/26.py::T26::t2
 	def run(self) -> dict:
 		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 		from agent_tools.gates import run_pre_tool_gates

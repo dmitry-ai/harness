@@ -68,6 +68,7 @@ def _update_fence(stripped: str, in_fence: bool, marker: str) -> tuple[bool, str
 # @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__active_turn_paths()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__iter_candidate_issue_nums()`
 # @used-by :mod:`agent_tools.hook_runtime`
+# @used-by tests/21–40/26.py::T26::t3
 def dfh_iter_turn_state_files(turns_dir: Path, *, exclude_hyphen: bool=False) -> list[tuple[Path, dict]]:
 	items: list[tuple[Path, dict]] = []
 	if turns_dir.is_dir():
@@ -100,6 +101,7 @@ def dfh_read_jsonl_dicts(path: Path) -> list[dict]:
 # @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
 # @used-by :mod:`agent_tools.hook_runtime`
+# @used-by tests/21–40/26.py::T26::t4
 def dfh_read_last_user_segment(t_path: Path, *, prefer_full: bool=False, by_step_index: bool=False) -> tuple[list[dict], int | None, list[dict]]:
 	full_cand = t_path.parent / 'transcript_full.jsonl'
 	eff_path = full_cand if prefer_full and 'transcript.jsonl' == t_path.name and full_cand.is_file() else t_path
@@ -110,6 +112,7 @@ def dfh_read_last_user_segment(t_path: Path, *, prefer_full: bool=False, by_step
 # @used-by :meth:`Df.Harness.Workflow.KbAuditor.KbAuditor.doc4_sentence_issues()`
 # @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__is_doc4_clean()`
 # @used-by :mod:`agent_tools.hook_runtime`
+# @used-by tests/21–40/26.py::T26::t3
 def dfh_scan_doc4_sentence_issues(text: str, *, mode: str='hook') -> list[str]:
 	from agent_tools.statements import markdown_table_issues
 	issues: list[str] = []

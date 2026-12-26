@@ -7,6 +7,9 @@ from Df.Harness.Tdd.Enforcement import Enforcement
 class XrefStagedGate:
 	# @used-by :func:`agent_tools.xref_gate.verify_staged_xref()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
+	# @used-by tests/21–40/21.py::T21::t11
+	# @used-by tests/21–40/21.py::T21::t6
+	# @used-by tests/21–40/21.py::T21::t7
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, strict: bool=False) -> None:
 		self.__repo = Path(repo_root).resolve()
 		self.__staged_paths = list(staged_paths or ())
@@ -28,6 +31,9 @@ class XrefStagedGate:
 	# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
 	# @used-by :func:`agent_tools.xref_gate.verify_staged_xref()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
+	# @used-by tests/21–40/21.py::T21::t11
+	# @used-by tests/21–40/21.py::T21::t6
+	# @used-by tests/21–40/21.py::T21::t7
 	def verify(self) -> list[str]:
 		overrides, langs = self.__staged_overrides()
 		errs: list[str] = []

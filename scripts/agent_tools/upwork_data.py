@@ -44,9 +44,11 @@ def collect_unique_public_past_jobs(data: dict) -> list[dict]:
 def detect_client_videos(description: str='', document_markdowns: list[str] | tuple[str, ...]=(), saved_attachments: list[dict] | tuple[dict, ...]=()) -> list[dict]:
 	return VideoDetector.detect(description, document_markdowns, saved_attachments)
 # @used-by :mod:`agent_tools.upwork_data`
+# @used-by tests/21–40/28.py::T28::t5
 def discover_pdf_ligature_repairs(pdf_bytes: bytes) -> dict[str, str]:
 	return PdfLigatureRepairer.discover_repairs(pdf_bytes)
 # @used-by :mod:`agent_tools.upwork_data`
+# @used-by tests/21–40/28.py::T28::t6
 def extract_attachment_markdown(path_or_name, raw_bytes: bytes | None=None) -> str:
 	return AttachmentExtractor.extract_markdown(path_or_name, raw_bytes, pdf_fn=extract_pdf_markdown, docx_fn=extract_docx_markdown)
 # @used-by :mod:`agent_tools.upwork_data`
@@ -82,6 +84,7 @@ def format_duration_ru(seconds: int | float | None) -> str:
 def format_kb_project_md(data: dict) -> str:
 	return KbProjectMdFormatter(data).render()
 # @used-by :mod:`agent_tools.upwork_data`
+# @used-by tests/21–40/28.py::T28::t6
 def format_table_bullet_rows(rows: list[list[str]], headers: list[str] | None=None) -> list[str]:
 	return MarkdownTableSanitizer.format_table_bullet_rows(rows, headers)
 # @used-by :mod:`agent_tools.upwork_data`
@@ -100,6 +103,7 @@ def parse_webvtt_phrases(vtt_text: str) -> list[dict]:
 def resolve_nuxt_devalue(arr: list, idx: int=0, seen: set[int] | None=None):
 	return JobUrlParser.resolve_nuxt_devalue(arr, idx, seen)
 # @used-by :mod:`agent_tools.upwork_data`
+# @used-by tests/21–40/28.py::T28::t6
 def sanitize_kb_markdown(text: str) -> str:
 	return MarkdownTableSanitizer.sanitize_kb_markdown(text)
 # @used-by :mod:`agent_tools.upwork_data`

@@ -21,7 +21,7 @@ def df_assert_assoc(a: list[Any] | dict[Any, Any]) -> list[Any] | dict[Any, Any]
 	return a
 # 2024-05-21 "Implement `df_assert_count()`": https://github.com/mage2pro/core/issues/380
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/assert/array.php#L26-L28
-# @used-by unused
+# @used-by tests/21–40/27.py::T27::t7
 def df_assert_count(expected: int, a: list[Any] | dict[Any, Any], m: Any=None) -> list[Any] | dict[Any, Any]:
 	v = len(a)
 	if expected != v:

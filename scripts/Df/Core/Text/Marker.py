@@ -8,7 +8,7 @@ from Df.Core.lib.text.trim import df_trim_text_left_right
 class Marker:
 	# 2021-12-12
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Text/Marker.php#L5-L9
-	# @used-by unused
+	# @used-by tests/21–40/27.py::T27::t6
 	def __init__(self, begin: str, end: str) -> None:
 		self.__begin = begin
 		self.__end = end
@@ -21,7 +21,7 @@ class Marker:
 	# 2026-11-26 "Fix Marker::marked() return type to bool": https://github.com/dmitry-ai/harness/issues/328
 	# Upstream defect: https://github.com/mage2pro/core/issues/471
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Text/Marker.php#L17-L21
-	# @used-by unused
+	# @used-by tests/21–40/27.py::T27::t6
 	def marked(self, s: str) -> bool:
 		return df_starts_with(s, self.__begin) and df_ends_with(s, self.__end)
 	# 2021-12-12

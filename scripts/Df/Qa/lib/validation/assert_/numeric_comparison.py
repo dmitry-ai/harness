@@ -32,7 +32,7 @@ def df_assert_ge(lowBound: Any, v: Any, m: Any=None) -> Any:
 	return v
 # 2017-01-15 Assert that `v > lowBound` and return `v`.
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/assert/numeric-comparison.php#L58-L60
-# @used-by unused
+# @used-by tests/21–40/27.py::T27::t7
 def df_assert_gt(lowBound: Any, v: Any, m: Any=None) -> Any:
 	# 2026-11-26 "Fix strict numeric comparison assertions using <= and >=": https://github.com/dmitry-ai/harness/issues/331
 	# Upstream defect: https://github.com/mage2pro/core/issues/474
@@ -43,6 +43,7 @@ def df_assert_gt(lowBound: Any, v: Any, m: Any=None) -> Any:
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/assert/numeric-comparison.php#L72
 # @used-by :func:`Df.Qa.lib.validation.assert_.float.df_float_positive()`
 # @used-by :func:`Df.Qa.lib.validation.assert_.int.df_nat()`
+# @used-by tests/21–40/27.py::T27::t7
 def df_assert_gt0(v: Any, m: Any=None) -> Any:
 	# 2026-11-26 "Fix strict numeric comparison assertions using <= and >=": https://github.com/dmitry-ai/harness/issues/331
 	# Upstream defect: https://github.com/mage2pro/core/issues/474
@@ -59,6 +60,7 @@ def df_assert_le(highBound: Any, v: Any, m: Any=None) -> Any:
 # Assert that `v < highBound` and return `v`.
 # https://github.com/mage2pro/core/blob/11.6.1/Qa/lib/validation/assert/numeric-comparison.php#L96-L98
 # @used-by :meth:`Df.Qa.Trace.Frame.Frame.__getParam()`
+# @used-by tests/21–40/27.py::T27::t7
 def df_assert_lt(highBound: Any, v: Any, m: Any=None) -> Any:
 	# 2026-11-26 "Fix strict numeric comparison assertions using <= and >=": https://github.com/dmitry-ai/harness/issues/331
 	# Upstream defect: https://github.com/mage2pro/core/issues/474

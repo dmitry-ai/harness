@@ -29,7 +29,7 @@ def dff_chop0(v: Any) -> str:
 	return str(int_part) if f == int_part else f'{f:f}'.rstrip('0')
 # 2017-09-29 Compare two numeric values within 0.1% deviation of `a`.
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/float.php#L61-L78
-# @used-by unused
+# @used-by tests/21–40/27.py::T27::t6
 def dff_eq(a: float | str | int, b: float | str | int) -> bool:
 	# 2026-11-26 "Fix dff_eq() returning False for zero and negative equal values": https://github.com/dmitry-ai/harness/issues/327
 	# Upstream defect: https://github.com/mage2pro/core/issues/470

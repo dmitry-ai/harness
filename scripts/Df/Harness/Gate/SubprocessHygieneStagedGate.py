@@ -7,6 +7,7 @@ import importlib
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class SubprocessHygieneStagedGate:
 	# @used-by :func:`agent_tools.subprocess_hygiene_gate.verify_staged_subprocess_hygiene()`
+	# @used-by tests/21–40/23.py::T23::t2
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True) -> None:
 		self.__repo = Path(repo_root).resolve()
 		self.__staged_paths = list(staged_paths or ())
@@ -19,6 +20,7 @@ class SubprocessHygieneStagedGate:
 		if violations:
 			raise ValueError('; '.join(violations))
 	# @used-by :func:`agent_tools.subprocess_hygiene_gate.verify_staged_subprocess_hygiene()`
+	# @used-by tests/21–40/23.py::T23::t2
 	def verify(self) -> list[str]:
 		violations: list[str] = []
 		for rel in self.__staged_paths:

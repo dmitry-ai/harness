@@ -238,6 +238,8 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.SingleCodecAstVisitor.SingleCodecAstVisitor.verify_staged()`
 	# @used-by :meth:`SingleCodecAstChecker.scan_tree()`
+	# @used-by tests/21–40/22.py::T22::t1
+	# @used-by tests/21–40/22.py::T22::t2
 	# @uses :meth:`SingleCodecAstChecker.visit_AnnAssign()`
 	# @uses :meth:`SingleCodecAstChecker.visit_Assign()`
 	# @uses :meth:`SingleCodecAstChecker.visit_AsyncFunctionDef()`
@@ -266,6 +268,7 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__is_spec_target()`
 	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
 	# @used-by :meth:`SingleCodecAstChecker.scan_tree()`
+	# @used-by tests/21–40/22.py::T22::t1
 	@classmethod
 	def is_target(cls, rel_path: str) -> bool:
 		rel = cls.norm_rel(rel_path)
@@ -280,7 +283,7 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 		while r.startswith('./') or r.startswith('/'):
 			r = r[2:] if r.startswith('./') else r[1:]
 		return r
-	# @used-by unused
+	# @used-by tests/21–40/22.py::T22::t3
 	@classmethod
 	def scan_tree(cls, repo_root: Path) -> list[str]:
 		root = Path(repo_root).resolve()

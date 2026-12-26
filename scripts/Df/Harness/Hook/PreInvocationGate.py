@@ -10,6 +10,7 @@ from Df.Harness.lib.hook_pre_invocation_ops import dfh_binding_violation_message
 class PreInvocationGate:
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
+	# @used-by tests/21–40/26.py::T26::t1
 	def __init__(self, payload: dict, *, backend_override: Path | None=None, settings_fn=None, begin_fn=None) -> None:
 		self.__payload = payload
 		self.__backend_override = backend_override
@@ -132,6 +133,7 @@ class PreInvocationGate:
 			ActiveTurnPointer.write(l_turns, cid, doc)
 	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
+	# @used-by tests/21–40/26.py::T26::t1
 	def run(self) -> dict:
 		err_out, ctx = self.__resolve_invocation()
 		if None is not err_out:

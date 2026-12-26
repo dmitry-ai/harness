@@ -224,6 +224,7 @@ class LegacyPowerShellGate:
 	def __sub_invocation(inv: ParsedInvocation, toks: tuple[ShellToken, ...], base: str, first: str) -> ParsedInvocation:
 		return replace(inv, tokens=toks, argv=(first, *(t.value for t in toks[1:])), args=tuple((t.value for t in toks[1:])), executable=base, raw_executable=first, wrappers=(), env_overrides=(), redirects=())
 	# @used-by :func:`agent_tools.gates.legacy_powershell.check()`
+	# @used-by tests/21–40/23.py::T23::t4
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		cmd = (args or {}).get('CommandLine') if 'run_command' == name else None
 		return self.check_command(str(cmd)) if cmd else None

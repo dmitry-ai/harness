@@ -209,6 +209,7 @@ class FailfastGate:
 	def __wrap_watchdog_cmd(cmd: str) -> str:
 		return f'python "{FailfastGate.__HARNESS_SCRIPT}" test-watchdog --timeout {FailfastGate.__DEFAULT_WATCHDOG_TIMEOUT} {cmd.strip()}'
 	# @used-by :func:`agent_tools.failfast_gate.evaluate_pre_tool_use_test_failfast()`
+	# @used-by tests/21–40/28.py::T28::t2
 	def evaluate(self, name: str, args: dict, *, cwd: str | Path | None=None) -> tuple[str | None, dict | None]:
 		r: tuple[str | None, dict | None] = (None, None)
 		if 'run_command' == name:
@@ -238,6 +239,7 @@ class FailfastGate:
 	# @used-by :func:`agent_tools.failfast_gate.missing_failfast_flag()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__collect_failfast_warnings()`
 	# @used-by :meth:`FailfastGate.__inject_missing_failfast()`
+	# @used-by tests/21–40/28.py::T28::t2
 	@staticmethod
 	def missing_failfast_flag(seg: str) -> tuple[str, str, AnchorSpan] | None:
 		r: tuple[str, str, AnchorSpan] | None = None

@@ -58,6 +58,7 @@ class HeadingTreeParser:
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__parse_standalone()`
 	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
 	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.resolve()`
+	# @used-by tests/21–40/25.py::T25::t3
 	def parse(self) -> list[HeadingNode]:
 		roots: list[HeadingNode] = []
 		stack: list[HeadingNode] = []

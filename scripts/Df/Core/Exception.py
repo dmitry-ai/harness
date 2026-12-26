@@ -14,6 +14,7 @@ class Exception(builtins.Exception):
 	# @used-by :func:`Df.Qa.lib.validation.error.df_error_create()`
 	# @used-by :meth:`Df.Qa.Method.Method.__throwException()`
 	# @used-by :meth:`Exception.wrap()`
+	# @used-by tests/21–40/27.py::T27::t6
 	# @see :meth:`builtins.Exception.__init__()`
 	@override
 	def __init__(self, *a: Any) -> None:
@@ -57,7 +58,7 @@ class Exception(builtins.Exception):
 		return r
 	# Provide subclasses with a typed accessor for the wrapped previous exception.
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Exception.php#L194-L200
-	# @used-by unused
+	# @used-by tests/21–40/27.py::T27::t8
 	def _prev(self) -> BaseException | None:
 		return self.__prev
 	# 2024-05-20 "Provide an ability to specify a context for a `Df\Core\Exception` instance":
@@ -71,6 +72,8 @@ class Exception(builtins.Exception):
 	# Return the count of trailing stack frames to omit from diagnostic reports.
 	# https://github.com/mage2pro/core/blob/11.6.1/Core/Exception.php#L87-L90
 	# @used-by :meth:`Df.Qa.Failure.Exception.Exception._stackLevel()`
+	# @used-by tests/21–40/27.py::T27::t6
+	# @used-by tests/21–40/27.py::T27::t8
 	def getStackLevelsCountToSkip(self) -> int:
 		return self.__stackLevelsCountToSkip
 	# 2016-07-31
@@ -89,6 +92,8 @@ class Exception(builtins.Exception):
 	# @used-by :func:`Df.Qa.lib.exception.df_xts()`
 	# @used-by :meth:`Exception.messageD()`
 	# @used-by :meth:`Exception.throw_()`
+	# @used-by tests/21–40/27.py::T27::t7
+	# @used-by tests/21–40/27.py::T27::t8
 	def message(self) -> str:
 		return self.__msg
 	# A message for the end user; defaults to empty so low-level diagnostics are not leaked.

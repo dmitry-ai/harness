@@ -84,6 +84,7 @@ class DesignProxyEvaluator:
 	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
 	# @used-by :meth:`DesignProxyEvaluator.response_unit_satisfied_by_design()`
+	# @used-by tests/21–40/24.py::T24::t4
 	@staticmethod
 	def __has_blocking_issue_finding(index: Mapping[str, Any], issue_url: str) -> bool:
 		norm = issue_url.strip().lower()

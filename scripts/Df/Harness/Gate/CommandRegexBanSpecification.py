@@ -178,6 +178,7 @@ class CommandRegexBanSpecification:
 	# @used-by :meth:`CommandRegexBanSpecification.verify_staged()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.check()`
+	# @used-by tests/21–40/22.py::T22::t5
 	@classmethod
 	def evaluate_source(cls, source: str, *, rel_path: str) -> list[str]:
 		rel = cls.__norm_rel(rel_path)
@@ -201,7 +202,7 @@ class CommandRegexBanSpecification:
 	def is_target(cls, rel_path: str) -> bool:
 		rel = cls.__norm_rel(rel_path)
 		return rel.startswith('scripts/') and rel.endswith('.py') and (not rel.startswith('scripts/Df/Harness/Command/')) and cls.__SELF_PATH != rel
-	# @used-by unused
+	# @used-by tests/21–40/22.py::T22::t5
 	@classmethod
 	def scan_tree(cls, repo_root: Path) -> list[str]:
 		root = Path(repo_root).resolve()

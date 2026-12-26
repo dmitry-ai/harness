@@ -8,6 +8,7 @@ class Doc5CliHygieneCheck:
 	ASPECT_ID = 'doc5.cli_hygiene'
 	RULE_REF = 'DOC-5'
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__df_analysis_specs()`
+	# @used-by tests/21–40/25.py::T25::t2
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		ht = ctx.heading_tree()
 		msgs = CommandHygieneAuditSpecification.audit_blocks(ht.blocks, ht.turn_context, mode=ht.eff_mode)

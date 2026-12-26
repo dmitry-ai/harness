@@ -9,6 +9,7 @@ from Df.Harness.Arch.Evaluator import Evaluator
 # @used-by :func:`Df.Harness.lib.blocked_report_ops._run_runner_audits()`
 # @used-by :mod:`agent_tools.arch.evaluator`
 # @used-by :mod:`agent_tools.arch`
+# @used-by tests/21–40/24.py::T24::t9
 def check_runner_architecture(runner) -> None:
 	Evaluator.check_runner(runner)
 # 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419

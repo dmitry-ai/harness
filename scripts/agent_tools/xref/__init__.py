@@ -16,6 +16,8 @@ def run_xref_check(repo: Path, *, lang: str='all', files: list[str] | None=None,
 	return Engine(repo).check(lang=lang, files=files, overrides_map=overrides_map)
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_xref_sync()`
 # @used-by :mod:`agent_tools.xref`
+# @used-by tests/21–40/21.py::T21::t6
+# @used-by tests/21–40/21.py::T21::t8
 def run_xref_sync(repo: Path, *, lang: str='all', apply: bool=True, files: list[str] | None=None) -> dict:
 	return Engine.sync_repo(repo, lang=lang, apply=apply, files=files)
 __all__ = ['check_java_file_local', 'check_java_repo', 'check_js_file_local', 'check_js_repo', 'check_python_file_local', 'check_python_repo', 'format_xref_text', 'run_xref_check', 'run_xref_sync', 'sync_java_repo', 'sync_js_repo', 'sync_python_repo']

@@ -37,20 +37,21 @@ def df_map_to_options_reverse(m: dict[str, Any]) -> list[dict[str, Any]]:
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/option.php#L64-L71
 # @used-by :func:`df_map_to_options()`
 # @used-by :func:`df_map_to_options_reverse()`
+# @used-by tests/21–40/27.py::T27::t6
 def df_option(v: Any, l: str) -> dict[str, Any]:
 	return {'label': l, 'value': v}
 # 2020-02-02 Prepend a default `0` option to an options list.
 # 2026-11-26 "Fix df_option_0() passing None default label to df_map_0()": https://github.com/dmitry-ai/harness/issues/329
 # Upstream defect: https://github.com/mage2pro/core/issues/472
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/option.php#L73-L81
-# @used-by unused
+# @used-by tests/21–40/27.py::T27::t6
 def df_option_0(tail: list[dict[str, Any]], l: str | None=None) -> list[dict[str, Any]]:
 	return df_map_to_options(df_map_0({}, '' if None is l else l)) + list(tail)
 # Extract the `'value'` field from an option dict.
 # 2026-11-26 "Fix df_option_v() rejecting scalar option values": https://github.com/dmitry-ai/harness/issues/330
 # Upstream defect: https://github.com/mage2pro/core/issues/473
 # https://github.com/mage2pro/core/blob/11.6.1/Core/lib/option.php#L83-L89
-# @used-by unused
+# @used-by tests/21–40/27.py::T27::t6
 def df_option_v(o: dict[str, Any], d: Any=None) -> Any:
 	return dfa(o, 'value', d)
 # Extract the list of `'value'` entries from an options list.

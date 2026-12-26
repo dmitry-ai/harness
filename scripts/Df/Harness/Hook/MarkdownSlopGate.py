@@ -33,6 +33,7 @@ class MarkdownSlopGate:
 		return r
 	# @used-by :func:`agent_tools.gates.markdown_slop.check()`
 	# @used-by :func:`check_markdown_slop._evaluate_payload()`
+	# @used-by tests/21–40/26.py::T26::t2
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
@@ -75,6 +76,7 @@ class MarkdownSlopGate:
 	# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
 	# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
 	# @used-by :func:`check_markdown_slop._evaluate_payload()`
+	# @used-by tests/21–40/26.py::T26::t2
 	def run(self, *, pending_deferrals: dict | None=None) -> dict:
 		violation = self.check_violation()
 		return self.__resolve_violation_decision(violation, pending_deferrals) if violation else {'decision': 'allow'}

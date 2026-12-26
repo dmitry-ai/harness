@@ -7,6 +7,7 @@ import hashlib
 import json
 class PolicyCircuitBreaker:
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
+	# @used-by tests/21–40/25.py::T25::t6
 	@staticmethod
 	def check(existing_policy: Mapping[str, Any] | None, *, requests_sha256: str, clarifications_sha256: str, registry_version: str) -> dict[str, Any]:
 		ckey = PolicyCircuitBreaker.compute_key(requests_sha256, clarifications_sha256, registry_version)
@@ -17,6 +18,7 @@ class PolicyCircuitBreaker:
 			r = {'allowed': True, 'cached': False, 'circuit_key': ckey, 'policy_sha256': None, 'reason': None}
 		return r
 	# @used-by :meth:`PolicyCircuitBreaker.check()`
+	# @used-by tests/21–40/25.py::T25::t6
 	@staticmethod
 	def compute_key(requests_sha256: str, clarifications_sha256: str, registry_version: str) -> str:
 		payload = json.dumps({'clarifications_sha256': str(clarifications_sha256 or ''), 'registry_version': str(registry_version or ''), 'requests_sha256': str(requests_sha256 or '')}, sort_keys=True, separators=(',', ':'))

@@ -11,6 +11,7 @@ import time
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-12-24 "Use exponential backoff in _acquire_stream_lock to eliminate contention sleep": https://github.com/dmitry-ai/harness/issues/891
 # @used-by :func:`dfh_locked()`
+# @used-by tests/21–40/27.py::T27::t2
 def _acquire_stream_lock(stream, path: Path, timeout: float) -> None:
 	deadline = time.monotonic() + timeout
 	delay = 0.002

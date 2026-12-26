@@ -7,6 +7,7 @@ class CodeSizePreToolGate:
 	TOOLS = frozenset({'write_file', 'edit_file'})
 	# @used-by :func:`agent_tools.code_size_gate.evaluate_pre_tool_use_code_size()`
 	# @used-by :func:`agent_tools.gates.code_size.check()`
+	# @used-by tests/21–40/21.py::T21::t3
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r = None
 		if name in ('write_file', 'edit_file'):

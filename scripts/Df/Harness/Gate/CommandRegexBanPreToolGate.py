@@ -17,6 +17,7 @@ class CommandRegexBanPreToolGate:
 		idx = norm.lower().rfind('/scripts/')
 		return norm[idx + 1:] if -1 != idx else target.name
 	# @used-by :func:`agent_tools.gates.command_regex_ban.check()`
+	# @used-by tests/21–40/22.py::T22::t6
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		raw_p = str((args or {}).get('Path') or '').strip()

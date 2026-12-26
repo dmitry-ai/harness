@@ -8,6 +8,7 @@ class File6ScatterBannerCheck:
 	ASPECT_ID = 'file6.scatter_banner'
 	RULE_REF = 'FILE-6'
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__df_analysis_specs()`
+	# @used-by tests/21–40/25.py::T25::t2
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		ht = ctx.heading_tree()
 		msgs = ScatterBannerAuditor(ht.body, blocks=ht.blocks, mode=ht.eff_mode, method_bodies=ht.method_bodies).audit()

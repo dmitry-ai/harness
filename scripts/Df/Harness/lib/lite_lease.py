@@ -125,12 +125,14 @@ def dfh_load_lite_lease(turns_dir: Path, turn_key: str) -> dict[str, Any] | None
 				r = data
 	return r
 # @used-by :func:`dfh_same_turns_root()`
+# @used-by tests/21–40/24.py::T24::t3
 def dfh_resolve_effective_turns_dir(project_root: Path | str, conversation_id: str | None) -> tuple[Path, dict[str, Any] | None]:
 	canon = dfh_canonical_workspace_root(project_root)
 	start_dir = dfh_journal.dfh_turns_dir(canon)
 	return dfh_follow_handoff_turns_dir(start_dir, conversation_id)
 # 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.load_effective_lease()`
+# @used-by tests/21–40/24.py::T24::t3
 def dfh_resolve_turn_lite_lease(turns_dir: Path, conversation_id: str | None, turn_key: str | None, *, allow_prepared: bool=False, response_sha256: str | None=None, require_on_disk_turn: bool=False) -> dict[str, Any] | None:
 	cid_low = str(conversation_id or '').strip().lower()
 	tk = str(turn_key or '').strip()
@@ -148,7 +150,7 @@ def dfh_resolve_turn_lite_lease(turns_dir: Path, conversation_id: str | None, tu
 			else:
 				r = _policy_preset_lite_lease(st, cid_low, tk, allow_prepared=allow_prepared, response_sha256=response_sha256)
 	return r
-# @used-by unused
+# @used-by tests/21–40/24.py::T24::t3
 def dfh_same_turns_root(turns_dir: Path | str, project_root: Path | str, *, conversation_id: str | None=None) -> bool:
 	td = Path(turns_dir).resolve()
 	cands = {dfh_journal.dfh_turns_dir(Path(project_root).resolve()).resolve(), dfh_journal.dfh_turns_dir(dfh_canonical_workspace_root(project_root)).resolve()}

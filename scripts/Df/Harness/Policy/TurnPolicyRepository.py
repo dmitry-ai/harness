@@ -58,6 +58,7 @@ class TurnPolicyRepository:
 		return TurnAspectPolicy.from_dict(raw if isinstance(raw, dict) else None)
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
+	# @used-by tests/21–40/25.py::T25::t3
 	@staticmethod
 	def write_policy(turns_dir: Path | str, turn_key: str, policy_doc: Mapping[str, Any], *, conversation_id: str | None=None, lock_timeout: float=15.0, only_if_pending_circuit: str | None=None) -> dict[str, Any]:
 		tdir = Path(turns_dir).resolve()

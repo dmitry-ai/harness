@@ -97,6 +97,7 @@ def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int, 
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`check_pre_invocation._format_turn_begin_message()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
+# @used-by tests/21–40/22.py::T22::t7
 def dfh_format_turn_begin_message(canon_root: Path, res: dict, *, conversation_id: str | None=None, platform: str='antigravity') -> dict:
 	from Df.Harness.lib.hook_addon_ops import dfh_format_pre_invocation_companion_warning
 	turn_key = str(res['turn_key'])
@@ -232,6 +233,7 @@ def dfh_summary_primary_status(conversations_db: Path, conversation_id: str) -> 
 # @used-by :func:`check_pre_invocation._terminate_error()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.__resolve_ag_context()`
+# @used-by tests/21–40/26.py::T26::t1
 def dfh_terminate_error(message: str) -> dict:
 	return {'injectSteps': [{'errorMessage': {'userMessage': f'Harness PreInvocation turn-begin blocked: {message}'}}], 'terminationBehavior': 'terminate'}
 # @used-by :func:`check_pre_invocation._turn_step_already_covered()`

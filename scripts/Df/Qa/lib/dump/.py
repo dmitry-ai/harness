@@ -15,6 +15,7 @@ from Df.Core.lib.json import df_json_dont_sort
 # @used-by :func:`kv.table.df_kv_table()`
 # @used-by :func:`type.df_type()`
 # @used-by :meth:`Df.Zf.Validate.Validate.message()`
+# @used-by tests/21–40/27.py::T27::t8
 def df_dump(v: Any) -> str:
 	from Df.Qa.Dumper import Dumper
 	return Dumper.i().dump(v)

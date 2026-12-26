@@ -86,6 +86,7 @@ class StrategistTracePolicy:
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.ProofVerifier.ProofVerifier.run()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
+	# @used-by tests/21–40/25.py::T25::t5
 	@classmethod
 	def infer_role(cls, native: Mapping[str, Any] | None) -> str:
 		meta = native.get('executor_metadata') if isinstance(native, Mapping) else None
@@ -119,6 +120,7 @@ class StrategistTracePolicy:
 		return cls.ROLE_STRATEGIST == str(role or '').strip().upper()
 	# 2026-12-23 "Remove POLICY subagent role from pre-tool gates and provenance provers": https://github.com/dmitry-ai/harness/issues/856
 	# @used-by :func:`Df.Harness.lib.trace_review._read_verified_package_repo()`
+	# @used-by tests/21–40/25.py::T25::t5
 	@staticmethod
 	def package_stem_matches_sha(stem: str, sha: str) -> bool:
 		return stem.endswith('-' + sha[:16]) or (stem.startswith('pivot-') and stem.endswith('-' + sha[:12]))
@@ -136,6 +138,7 @@ class StrategistTracePolicy:
 	# @used-by :func:`Df.Harness.lib.ag_review_wait._match_ag_receipt()`
 	# @used-by :func:`Df.Harness.lib.codex_metadata._match_review_receipt()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__match_part_receipts()`
+	# @used-by tests/21–40/25.py::T25::t5
 	@classmethod
 	def receipt_key(cls, role: str | None) -> str:
 		return {cls.ROLE_ARCH: 'arch_review_input', cls.ROLE_STRATEGIST: 'arch_pivot_input'}.get(str(role or '').strip().upper(), 'upwork_review_input')

@@ -12,6 +12,7 @@ class DocxExtractor:
 	W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 	# @used-by :func:`agent_tools.upwork_data.extract_docx_markdown()`
 	# @used-by :meth:`Df.Harness.Upwork.AttachmentExtractor.AttachmentExtractor.__extract_zip_doc()`
+	# @used-by tests/21–40/28.py::T28::t4
 	def __init__(self, raw_bytes: bytes) -> None:
 		self.raw_bytes = raw_bytes
 	# @used-by :meth:`DocxExtractor.__parse_paragraph()`
@@ -184,6 +185,7 @@ class DocxExtractor:
 		return r
 	# @used-by :func:`agent_tools.upwork_data.extract_docx_markdown()`
 	# @used-by :meth:`Df.Harness.Upwork.AttachmentExtractor.AttachmentExtractor.__extract_zip_doc()`
+	# @used-by tests/21–40/28.py::T28::t4
 	def extract(self) -> str:
 		with zipfile.ZipFile(io.BytesIO(self.raw_bytes)) as zf:
 			rels, num_formats = (self.__load_relationships(zf), self.__load_numbering(zf))

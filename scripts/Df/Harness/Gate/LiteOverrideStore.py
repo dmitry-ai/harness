@@ -89,6 +89,7 @@ class LiteOverrideStore:
 			raise ValueError(f'Invalid turn_key for lite override lease: {turn_key!r}')
 		return tk
 	# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__activate_if_consented()`
+	# @used-by tests/21–40/24.py::T24::_seed_turn_and_lease
 	@classmethod
 	def enable(cls, turns_dir: Path, conversation_id: str, turn_key: str, *, consent: dict[str, Any], reason: str) -> dict[str, Any]:
 		cid, clean_reason = (str(conversation_id or '').strip(), str(reason or '').strip())

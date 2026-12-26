@@ -150,6 +150,7 @@ class TurnBeginCommandSpecification:
 	# 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops._evaluate_hook_spec_report()`
 	# @used-by :meth:`TurnBeginCommandSpecification.is_message_satisfied()`
+	# @used-by tests/21–40/22.py::T22::t7
 	@classmethod
 	def evaluate_message(cls, payload: Mapping[str, Any], *, expected_turn_key: str | None=None, expected_conversation_id: str | None=None) -> list[str]:
 		msg = cls.__extract_system_message(payload)

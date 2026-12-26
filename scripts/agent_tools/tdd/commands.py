@@ -22,6 +22,7 @@ def classify_test_command(cmd: str, *, scope_root: Path | None=None) -> dict:
 # @used-by :mod:`agent_tools.tdd.commands`
 # @used-by :mod:`agent_tools.tdd_gate`
 # @used-by :mod:`agent_tools.tdd`
+# @used-by tests/21–40/27.py::T27::t3
 def shell_code_write_targets(cmd: str, *, cwd: Path | None=None) -> list[Path]:
 	return CommandInspector.shell_code_write_targets(cmd, cwd=cwd)
 # @used-by :mod:`agent_tools.tdd.commands`
@@ -38,6 +39,7 @@ def shell_test_delete_targets(cmd: str, *, cwd: Path | None=None) -> list[Path]:
 # @used-by :mod:`agent_tools.tdd.commands`
 # @used-by :mod:`agent_tools.tdd_gate`
 # @used-by :mod:`agent_tools.tdd`
+# @used-by tests/21–40/27.py::T27::t3
 def shell_write_targets(cmd: str, *, cwd: Path | None=None, classifications: tuple[str, ...] | None=None) -> list[Path]:
 	return CommandInspector.shell_write_targets(cmd, cwd=cwd, classifications=classifications)
 # @used-by :mod:`agent_tools.tdd.commands`

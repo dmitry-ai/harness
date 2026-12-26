@@ -14,6 +14,7 @@ class NonPyCodeStyleSpecification:
 	EXTS = frozenset({'.html', '.js', '.json', '.less', '.mjs', '.php', '.phtml', '.xml'})
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
+	# @used-by tests/1–20/20.py::T20::t4
 	def __init__(self, repo_root: Path | None, rel: str, source: str, *, policy: Any=None, stage: Stage | None=None, tool_name: str | None=None) -> None:
 		self.__repo_root = repo_root
 		self.__rel = rel
@@ -29,6 +30,7 @@ class NonPyCodeStyleSpecification:
 		raw_root = str(ctx.target.repo_root or '').strip()
 		return bool(ctx.get_or_compute('is_magento_repo', lambda: cls.is_magento_repo(Path(raw_root) if raw_root else None)))
 	# @used-by :meth:`NonPyCodeStyleSpecification.is_magento_context()`
+	# @used-by tests/1–20/20.py::T20::t8
 	@staticmethod
 	def is_magento_repo(repo_root: Path | None) -> bool:
 		r = False
@@ -82,6 +84,7 @@ class NonPyCodeStyleSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
+	# @used-by tests/1–20/20.py::T20::t4
 	def violations(self) -> list[str]:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 		from Df.Harness.Aspect.GateEngine import GateEngine

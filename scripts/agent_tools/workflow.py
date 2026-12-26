@@ -44,6 +44,7 @@ def complete_stage(root, stage, inputs, outputs, *, note=None):
 	from .review import authorize
 	return WorkflowStateEngine(root, update_fn=update, check_project_fn=check_project, authorize_fn=authorize, drift_fn=project_drift.domain_drift_issues).complete_stage(stage, inputs, outputs, note=note)
 # @used-by :mod:`agent_tools.workflow`
+# @used-by tests/21–40/26.py::T26::t3
 def doc4_sentence_issues(text):
 	return KbAuditor.doc4_sentence_issues(text)
 # @used-by :mod:`agent_tools.workflow`

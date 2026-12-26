@@ -241,6 +241,7 @@ def dfh_raw_text_project_id(path_val) -> str:
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_require_current_binding()`
 # @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_require_current_binding()`
 # @used-by :func:`dfh_native_project_fields()`
+# @used-by tests/21–40/25.py::T25::t5
 def dfh_review_project_id(root, *, role: str='AA') -> str:
 	return dfh_completion_project_id(root) if role in ('ARCH', 'STRATEGIST') else dfh_native_project_id(root)
 # @used-by :func:`_validate_text_project_marker()`

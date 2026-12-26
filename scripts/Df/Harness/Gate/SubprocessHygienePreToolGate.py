@@ -112,6 +112,9 @@ class SubprocessHygienePreToolGate:
 		return r
 	# @used-by :func:`agent_tools.gates.subprocess_hygiene.check()`
 	# @used-by :func:`agent_tools.subprocess_hygiene_gate.evaluate_pre_tool_use_subprocess_hygiene()`
+	# @used-by tests/21–40/23.py::T23::t2
+	# @used-by tests/21–40/23.py::T23::t3
+	# @used-by tests/21–40/23.py::T23::t4
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		if 'run_command' == name:
 			cmd = str((args or {}).get('CommandLine') or '')

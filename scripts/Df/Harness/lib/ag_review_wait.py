@@ -222,6 +222,8 @@ def dfh_reviewer_incoming_prompts(rows: list, *, parent_id: str | None=None, par
 	return out
 # 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.run()`
+# @used-by tests/21–40/26.py::T26::t5
+# @used-by tests/21–40/26.py::T26::t6
 def dfh_wait_for_reviewer_final_step(paths: dict, backend: Path, reviewer_id: str, *, wait_timeout: float=0.0, poll_interval: float=0.2, transcript_path_fn, db_path_fn, completed_statuses, expected_final_step: int | None=None) -> tuple:
 	budget = min(max(0.0, float(wait_timeout or 0.0)), MAX_REVIEW_WAIT_SECONDS)
 	deadline = time.monotonic() + budget
