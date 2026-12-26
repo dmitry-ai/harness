@@ -126,12 +126,14 @@ class T20(unittest.TestCase):
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
-		expected = frozenset({'code1.magento_eof_newline', 'code2.js_private_jsdoc', 'code2.php_use_alias'})
+		# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
+		expected = frozenset({'code1.magento_eof_newline', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code4.func_params'})
 		self.assertEqual(expected, AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS)
 		lazy_mods = (
 			'Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck',
 			'Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck',
 			'Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck',
+			'Df.Harness.Aspect.Checks.Code4FuncParamsCheck',
 			'Df.Harness.Aspect.Providers.JsLexerProvider',
 		)
 		for mod in lazy_mods:

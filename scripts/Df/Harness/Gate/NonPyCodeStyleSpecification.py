@@ -11,10 +11,14 @@ if TYPE_CHECKING:
 # 2026-12-17 "Enforce mage2pro non-Python coding conventions in rules and gates": https://github.com/dmitry-ai/harness/issues/772
 # 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
 class NonPyCodeStyleSpecification:
-	EXTS = frozenset({'.html', '.js', '.json', '.less', '.mjs', '.php', '.phtml', '.xml'})
+	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
+	MAGENTO_EOF_EXTS = frozenset({'.html', '.js', '.json', '.less', '.mjs', '.php', '.phtml', '.xml'})
+	PARAM_CHECK_EXTS = frozenset({'.cjs', '.java', '.js', '.jsx', '.mjs', '.php', '.phtml', '.ts', '.tsx'})
+	EXTS = MAGENTO_EOF_EXTS | PARAM_CHECK_EXTS
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
 	# @used-by tests/1–20/20.py::T20::t4
+	# @used-by tests/41–60/45.py::T45::t8
 	def __init__(self, repo_root: Path | None, rel: str, source: str, *, policy: Any=None, stage: Stage | None=None, tool_name: str | None=None) -> None:
 		self.__repo_root = repo_root
 		self.__rel = rel
@@ -44,6 +48,7 @@ class NonPyCodeStyleSpecification:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck.Code2PhpUseAliasCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__is_code_style_target()`
 	# @used-by :meth:`NonPyCodeStyleSpecification.resolve_target()`
@@ -53,6 +58,7 @@ class NonPyCodeStyleSpecification:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck.Code2PhpUseAliasCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
 	@staticmethod
 	def rel_for_context(ctx: StageContext) -> str:
 		raw_p = str(ctx.target.path or '').strip()
@@ -82,9 +88,23 @@ class NonPyCodeStyleSpecification:
 				if NonPyCodeStyleSpecification.is_supported_rel(rel):
 					r = (repo_root, target, rel)
 		return r
+	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
+	# @used-by :meth:`NonPyCodeStyleSpecification.violations()`
+	def __git_head_resolver(self):
+		r = None
+		if None is not self.__repo_root and df_path_suffix(self.__rel) in self.PARAM_CHECK_EXTS and (self.__repo_root / '.git').exists():
+			repo, rel = (self.__repo_root, self.__rel)
+			# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
+			# @used-by :meth:`NonPyCodeStyleSpecification.__git_head_resolver()`
+			def _load() -> str | None:
+				from Df.Harness.Tdd.Enforcement import Enforcement
+				return Enforcement.git_head_text(repo, rel)
+			r = _load
+		return r
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
 	# @used-by tests/1–20/20.py::T20::t4
+	# @used-by tests/41–60/45.py::T45::t8
 	def violations(self) -> list[str]:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 		from Df.Harness.Aspect.GateEngine import GateEngine
@@ -96,5 +116,9 @@ class NonPyCodeStyleSpecification:
 			tgt, ctx = StageAdapter.for_pre_tool({'cwd': root_str, 'toolCall': {'name': self.__tool_name or 'edit_file', 'args': {'Path': self.__rel}}}, raw_text=self.__source, baseline_text=None, surface='code_file', allow_disk_baseline=False, policy=self.__policy)
 		else:
 			tgt, ctx = StageAdapter.for_git_staged(self.__rel, self.__source, baseline_text=None, repo_root=root_str, surface='code_file', policy=self.__policy)
+		# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
+		resolver = self.__git_head_resolver()
+		if None is not resolver:
+			ctx.extra['git_head_resolver'] = resolver
 		res = GateEngine(AspectCatalog.sub_registry(AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS)).evaluate(eff_stage, tgt, ctx)
 		return [v.message for v in res['violations']]

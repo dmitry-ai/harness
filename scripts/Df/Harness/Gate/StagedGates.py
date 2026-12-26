@@ -38,6 +38,7 @@ class StagedGates:
 	# @used-by tests/21–40/23.py::T23::t7
 	# @used-by tests/21–40/37.py::T37::t1
 	# @used-by tests/21–40/37.py::T37::t12
+	# @used-by tests/41–60/45.py::T45::t8
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, policy: TurnAspectPolicy | None=None) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 		self.__staged_paths = list(staged_paths or ())
@@ -162,6 +163,7 @@ class StagedGates:
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`StagedGates.verify()`
 	# @used-by tests/21–40/37.py::T37::t12
+	# @used-by tests/41–60/45.py::T45::t8
 	def verify_per_file(self, *, policy: TurnAspectPolicy | None=None) -> list[str]:
 		reg, app_specs = self.__staged_registry()
 		eng, has_app_staged = (GateEngine(reg), bool(app_specs))

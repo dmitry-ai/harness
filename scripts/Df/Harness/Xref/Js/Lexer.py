@@ -13,11 +13,13 @@ class Lexer:
 	__WORD_RE = re.compile(r'[A-Za-z_$][A-Za-z0-9_$]*')
 	# @used-by :func:`agent_tools.xref.js_lex.tokenize_js()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.JsLexerProvider.JsLexerProvider.tokenize()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.extract()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.index_file()`
 	def __init__(self, source: str) -> None:
 		self.__source = source
 	# @used-by :func:`agent_tools.xref.js_lex.tokenize_js()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.JsLexerProvider.JsLexerProvider.tokenize()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.extract()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.index_file()`
 	# @used-by tests/1–20/20.py::T20::t7
 	# @used-by tests/1–20/20.py::T20::t8
@@ -185,6 +187,12 @@ class Lexer:
 		return r
 	# @used-by :func:`agent_tools.xref.js_lex.match_delim()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.__match_member_fn()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__is_balanced_generic()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__is_di_or_prop_param()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__mark_block_body()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__record_arrow()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__record_function()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__record_method()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Imports.Imports.parse_destruct_require()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Imports.Imports.parse_esm_export_list()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Imports.Imports.parse_module_exports_rhs()`

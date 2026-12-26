@@ -332,6 +332,7 @@ class Model:
 		return out
 	# @used-by :func:`agent_tools.xref.java_model.index_java_file()`
 	# @used-by :meth:`Df.Harness.Gate.NonPySymbolScanner.NonPySymbolScanner.__build_java()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotFuncParamsAnalyzer.PolyglotFuncParamsAnalyzer.__extract_java()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.check_file_local()`
 	# @used-by :meth:`Model.build_repo_index()`
 	@staticmethod

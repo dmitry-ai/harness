@@ -145,6 +145,8 @@ class Lexer:
 		return (params, is_varargs)
 	# @used-by :func:`agent_tools.xref.java_lex.match_delim()`
 	# @used-by :meth:`Df.Harness.Gate.NonPySymbolScanner.NonPySymbolScanner.__java_type_span()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotFuncParamsAnalyzer.PolyglotFuncParamsAnalyzer.__extract_java()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotFuncParamsAnalyzer.PolyglotFuncParamsAnalyzer.__scan_java_lambdas()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Graph.Graph.__record_java_call()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__extract_type_spec()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__find_decl_end()`
@@ -165,6 +167,7 @@ class Lexer:
 	def match_delim(toks: list[tuple[str, str, int]], start: int, open_ch: str, close_ch: str) -> int:
 		return df_match_delim(toks, start, open_ch, close_ch)
 	# @used-by :func:`agent_tools.xref.java_lex.skip_annotation()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotFuncParamsAnalyzer.PolyglotFuncParamsAnalyzer.__java_header_ann_exempt()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__consume_modifiers()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__extract_type_spec()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__find_method_paren()`
