@@ -59,6 +59,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.path_discovery._scan_overlay_links()`
 	# @used-by :func:`Df.Harness.lib.path_resolve.dfh_tool_value()`
 	# @used-by :func:`agent_tools.repo_wait._workspace_code_repos()`
+	# @used-by :meth:`Df.Apps.Magento.Common.ComposerModuleLocator.ComposerModuleLocator.__collect_project_repos()`
 	# @used-by :meth:`Df.Harness.Arch.RegressionGenealogySpecification.RegressionGenealogySpecification.__resolve_repo_file()`
 	# @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.__sole_workspace_repo()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__workspace_related_owners()`

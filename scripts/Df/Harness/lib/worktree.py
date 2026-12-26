@@ -47,6 +47,7 @@ def dfh_fail_land(main_repo: Path, wt_path: Path, branch: str, stage: str, error
 	return dfh_attach_land_telemetry({'valid': False, 'landed': False, 'stage': stage, 'error': error, 'main_repo': main_repo.as_posix(), 'worktree': wt_path.as_posix(), 'branch': branch, 'test_runs': test_runs, 'test_result': test_result}, plan)
 # @used-by :func:`agent_tools.worktree_flow.git_config_file()`
 # @used-by :func:`dfh_has_origin_remote()`
+# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__read_origin_config()`
 # @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.repo_slug()`
 # @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__read_origin_target()`
 # @used-by :meth:`Df.Harness.Git.MagentoModuleReleaseSpecification.MagentoModuleReleaseSpecification.__read_origin_config()`

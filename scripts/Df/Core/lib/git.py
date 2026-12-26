@@ -19,6 +19,7 @@ def df_git_read_text(repo: str | Path, *args: str, timeout: int=30) -> str | Non
 	return ImmutableGitReadCache.read_text(repo, args, timeout=timeout)
 # Locate the nearest enclosing Git repository root containing `.git`, or None.
 # @used-by :func:`agent_tools.code_size_gate._find_git_root()`
+# @used-by :meth:`Df.Apps.Magento.Common.ComposerModuleLocator.ComposerModuleLocator.__collect_candidates()`
 # @used-by :meth:`Df.Harness.Gate.CodeSizeAnalyzer.CodeSizeAnalyzer.resolve_python_target()`
 # @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.resolve_target()`
 # @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.resolve_target()`

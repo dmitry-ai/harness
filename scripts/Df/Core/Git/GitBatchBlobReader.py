@@ -202,6 +202,7 @@ class GitBatchBlobReader:
 				if None is not batch:
 					GitBatchBlobReader.__store_prewarm_batch(rkey, sha, sig, h_miss, i_miss, batch)
 	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoMonorepoPathMapper.MagentoMonorepoPathMapper.read_git_blobs()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.classify_git_range()`
 	# @used-by :meth:`GitBatchBlobReader.read_batch_text()`
 	# @used-by tests/1–20/6.py::T6::t1
