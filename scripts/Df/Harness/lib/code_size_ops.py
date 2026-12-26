@@ -1,10 +1,12 @@
 # 2026-12-08 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 from __future__ import annotations
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 import ast
+import difflib
+import functools
 import io
 import tokenize
 PROD_FILE_SLOC_LIMIT = 300
@@ -51,6 +53,8 @@ def _check_function_limits(rel_label: str, cur_funcs: dict[str, Any], base_funcs
 			kind = 'legacy ratchet' if eff_mc > mccabe_lim else 'limit'
 			errs.append(f'CODE-4: Function {rel_label}:{qname} has McCabe complexity {f_mc}, exceeding {kind} ({eff_mc}); simplify branching')
 	return errs
+# @used-by :func:`_effective_exec_lines()`
+# @used-by :func:`_extract_module_manifest_entry()`
 # @used-by :func:`dfh_analyze_python_source()`
 def _code_lines_and_semicolons(source: str) -> tuple[set[int], list[int]]:
 	code_lines: set[int] = set()
@@ -65,6 +69,8 @@ def _code_lines_and_semicolons(source: str) -> tuple[set[int], list[int]]:
 		pass
 	semis = [ln for ln, toks in sorted(per_line.items()) if any((tokenize.OP == t and ';' == s and idx + 1 < len(toks) for idx, (t, s) in enumerate(toks)))]
 	return (code_lines, semis)
+# @used-by :func:`_effective_exec_lines()`
+# @used-by :func:`_extract_module_manifest_entry()`
 # @used-by :func:`dfh_analyze_python_source()`
 def _collect_excluded_lines(tree: ast.AST) -> set[int]:
 	excluded: set[int] = set()
@@ -80,6 +86,19 @@ def _collect_excluded_lines(tree: ast.AST) -> set[int]:
 			if end_ln > node.lineno and _is_constant_expr(node):
 				excluded.update(range(node.lineno + 1, end_ln + 1))
 	return excluded
+# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+# @used-by :func:`_function_metrics()`
+def _collect_nested_def_lines(stmts: Sequence[ast.AST], out: set[int]) -> None:
+	stack = list(stmts)
+	while stack:
+		st = stack.pop()
+		if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+			out.update(range(st.lineno, (getattr(st, 'end_lineno', None) or st.lineno) + 1))
+		else:
+			for attr in ('body', 'orelse', 'finalbody', 'handlers', 'cases'):
+				sub = getattr(st, attr, None)
+				if sub:
+					stack.extend(sub)
 # @used-by :func:`_function_metrics()`
 def _count_mccabe_in_node(node: ast.AST) -> int:
 	count = 1 if isinstance(node, _BRANCH_NODES) else 0
@@ -93,42 +112,82 @@ def _count_mccabe_in_node(node: ast.AST) -> int:
 		if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
 			count += _count_mccabe_in_node(child)
 	return count
+# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+# @used-by :func:`_executable_diff_sloc()`
+@functools.lru_cache(maxsize=64)
+def _effective_exec_lines(source: str) -> tuple[str, ...] | None:
+	r: tuple[str, ...] | None = None
+	try:
+		tree = ast.parse(source)
+	except SyntaxError:
+		tree = None
+	if None is not tree:
+		code_lines, _ = _code_lines_and_semicolons(source)
+		r = tuple(_lines_from_set(source, code_lines - _collect_excluded_lines(tree)))
+	return r
+# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+# @used-by :func:`_extract_module_manifest_entry()`
+def _executable_diff_sloc(source: str, cur_effective: set[int], base_source: str | None) -> tuple[int, int]:
+	if None is base_source:
+		r = (0, len(cur_effective))
+	elif base_source == source:
+		r = (len(cur_effective), 0)
+	else:
+		base_lines = _effective_exec_lines(base_source)
+		if None is base_lines:
+			r = (0, len(cur_effective))
+		else:
+			sm = difflib.SequenceMatcher(None, base_lines, _lines_from_set(source, cur_effective), autojunk=False)
+			changed = sum((j2 - j1 for tag, _, _, j1, j2 in sm.get_opcodes() if tag in ('insert', 'replace')))
+			r = (len(base_lines), changed)
+	return r
+# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 # @used-by :func:`dfh_build_ast_module_manifest()`
-def _extract_module_manifest_entry(source: str) -> dict[str, Any] | None:
+def _extract_module_manifest_entry(source: str, *, base_source: str | None=None, include_diff: bool=False) -> dict[str, Any] | None:
 	r: dict[str, Any] | None = None
 	try:
 		tree = ast.parse(source)
 	except SyntaxError:
 		tree = None
 	if None is not tree:
-		metrics = dfh_analyze_python_source(source)
-		funcs = metrics['functions']
+		code_lines, _ = _code_lines_and_semicolons(source)
+		effective = code_lines - _collect_excluded_lines(tree)
+		funcs = _unique_fn_map(dfh_iter_python_functions(tree), effective)
 		classes = sorted({n.name for n in tree.body if isinstance(n, ast.ClassDef)})
 		imports = sorted(_extract_top_imports(tree))
-		r = {'file_sloc': metrics['file_sloc'], 'max_func_sloc': max((f['sloc'] for f in funcs.values()), default=0), 'max_mccabe': max((f['mccabe'] for f in funcs.values()), default=0), 'classes': classes, 'functions': sorted(funcs.keys())[:40], 'imports': imports[:40]}
+		r = {'file_sloc': len(effective), 'max_func_sloc': max((f['sloc'] for f in funcs.values()), default=0), 'max_mccabe': max((f['mccabe'] for f in funcs.values()), default=0), 'classes': classes, 'functions': sorted(funcs.keys())[:40], 'imports': imports[:40]}
+		if include_diff:
+			base_sloc, diff_sloc = _executable_diff_sloc(source, effective, base_source)
+			r['base_file_sloc'] = base_sloc
+			r['diff_sloc'] = diff_sloc
 	return r
 # @used-by :func:`_extract_module_manifest_entry()`
 def _extract_top_imports(tree: ast.AST) -> set[str]:
 	out: set[str] = set()
-	for node in ast.walk(tree):
+	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+	stack = list(getattr(tree, 'body', ()))
+	while stack:
+		node = stack.pop()
 		if isinstance(node, ast.Import):
 			out.update((al.name for al in node.names if al.name))
 		elif isinstance(node, ast.ImportFrom) and node.module:
 			out.add(node.module)
+		else:
+			for attr in ('body', 'orelse', 'finalbody', 'handlers', 'cases'):
+				sub = getattr(node, attr, None)
+				if sub:
+					stack.extend(sub)
 	return out
 # @used-by :func:`_unique_fn_map()`
 def _function_metrics(fn_node: ast.AST, effective_lines: set[int]) -> dict[str, int]:
 	start = fn_node.lineno
 	end = getattr(fn_node, 'end_lineno', None) or start
 	nested_lines: set[int] = set()
-	for child in ast.iter_child_nodes(fn_node):
-		for sub in ast.walk(child):
-			if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-				sub_end = getattr(sub, 'end_lineno', None) or sub.lineno
-				nested_lines.update(range(sub.lineno, sub_end + 1))
-	own_lines = [ln for ln in effective_lines if start <= ln <= end and ln not in nested_lines]
+	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+	_collect_nested_def_lines(getattr(fn_node, 'body', ()), nested_lines)
+	own_count = sum((1 for ln in range(start, end + 1) if ln in effective_lines and ln not in nested_lines))
 	complexity = 1 + sum((_count_mccabe_in_node(stmt) for stmt in getattr(fn_node, 'body', ())))
-	return {'sloc': len(own_lines), 'mccabe': complexity, 'lineno': start}
+	return {'sloc': own_count, 'mccabe': complexity, 'lineno': start}
 # @used-by :func:`_collect_excluded_lines()`
 def _is_constant_expr(node: ast.AST) -> bool:
 	if isinstance(node, ast.Constant):
@@ -149,6 +208,13 @@ def _is_override_import(node: ast.AST) -> bool:
 # @used-by :func:`dfh_is_legacy_oversized_baseline()`
 def _limits(is_test: bool) -> tuple[int, int, int]:
 	return (TEST_FILE_SLOC_LIMIT, TEST_FUNC_SLOC_LIMIT, TEST_MCCABE_LIMIT) if is_test else (PROD_FILE_SLOC_LIMIT, PROD_FUNC_SLOC_LIMIT, PROD_MCCABE_LIMIT)
+# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+# @used-by :func:`_effective_exec_lines()`
+# @used-by :func:`_executable_diff_sloc()`
+def _lines_from_set(source: str, effective: set[int]) -> list[str]:
+	raw_lines = source.splitlines()
+	return [raw_lines[ln - 1].strip() for ln in sorted(effective) if 1 <= ln <= len(raw_lines)]
+# @used-by :func:`_extract_module_manifest_entry()`
 # @used-by :func:`dfh_analyze_python_source()`
 def _unique_fn_map(pairs: list[tuple[str, ast.AST]], effective_lines: set[int]) -> dict[str, dict[str, int]]:
 	seen: dict[str, int] = {}
@@ -159,7 +225,6 @@ def _unique_fn_map(pairs: list[tuple[str, ast.AST]], effective_lines: set[int]) 
 		key = qname if 1 == idx else f'{qname}#{idx}'
 		result[key] = _function_metrics(node, effective_lines)
 	return result
-# @used-by :func:`_extract_module_manifest_entry()`
 # @used-by :func:`dfh_check_python_budget()`
 # @used-by :func:`dfh_is_legacy_oversized_baseline()`
 # @used-by :meth:`Df.Harness.Analysis.CodeOutlineCli.CodeOutlineCli.code_outline()`
@@ -178,15 +243,18 @@ def dfh_analyze_python_source(source: str) -> dict[str, Any]:
 		funcs = _unique_fn_map(dfh_iter_python_functions(tree), effective)
 		r = {'file_sloc': len(effective), 'functions': funcs, 'semicolon_lines': semis, 'syntax_error': None}
 	return r
+# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 # @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
-def dfh_build_ast_module_manifest(repo: Path | None, targets: Sequence[str]) -> dict[str, dict[str, Any]]:
+# @used-by tests/21–40/31.py::T31::t1
+def dfh_build_ast_module_manifest(repo: Path | None, targets: Sequence[str], *, base_texts: Mapping[str, str | None] | None=None) -> dict[str, dict[str, Any]]:
 	out: dict[str, dict[str, Any]] = {}
 	if None is not repo:
 		repo_p = Path(repo).resolve()
 		for rel in sorted({str(t).strip().replace('\\', '/').lstrip('./') for t in targets or () if str(t).strip().endswith('.py')}):
 			fp = repo_p / rel
 			if fp.is_file():
-				entry = _extract_module_manifest_entry(fp.read_text(encoding='utf-8', errors='replace'))
+				inc_diff = None is not base_texts and rel in base_texts
+				entry = _extract_module_manifest_entry(fp.read_text(encoding='utf-8', errors='replace'), base_source=base_texts[rel] if inc_diff else None, include_diff=inc_diff)
 				if None is not entry:
 					out[rel] = entry
 	return out
@@ -216,6 +284,7 @@ def dfh_is_legacy_oversized_baseline(baseline_source: str | None, *, is_test: bo
 			file_lim, func_lim, mccabe_lim = _limits(is_test)
 			r = base['file_sloc'] > file_lim or any((f['sloc'] > func_lim or f['mccabe'] > mccabe_lim for f in base['functions'].values()))
 	return r
+# @used-by :func:`_extract_module_manifest_entry()`
 # @used-by :func:`dfh_analyze_python_source()`
 # @used-by :meth:`Df.Harness.Gate.CodeSizeAnalyzer.CodeSizeAnalyzer.iter_functions()`
 def dfh_iter_python_functions(node: ast.AST, prefix: str='') -> list[tuple[str, ast.AST]]:

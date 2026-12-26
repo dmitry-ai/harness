@@ -56,8 +56,10 @@ class PivotDivergenceSpecification:
 			reasons.append('r3_repeat_streak')
 		if bool(regression_set) and 2 <= len(blocking_counts) and blocking_counts[-1] >= blocking_counts[-2]:
 			reasons.append('r3_regression_non_decreasing')
+		# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+		strict_conv = (not regression_set) and 3 <= len(blocking_counts) and blocking_counts[-3] > blocking_counts[-2] > blocking_counts[-1]
 		post_cap = 1 <= pivot_count and None is not pivot_target_sloc_cap and total_sloc > pivot_target_sloc_cap
-		pre_inf = 0 == pivot_count and PivotDivergenceSpecification.R3_SLOC_DELTA_MIN <= sloc_delta and PivotDivergenceSpecification.R3_SLOC_RATIO_MIN <= sloc_ratio
+		pre_inf = 0 == pivot_count and (not strict_conv) and PivotDivergenceSpecification.R3_SLOC_DELTA_MIN <= sloc_delta and PivotDivergenceSpecification.R3_SLOC_RATIO_MIN <= sloc_ratio
 		if post_cap or pre_inf:
 			reasons.append('r3_cegis_sloc_inflation')
 		if 3 <= len(blocking_counts) and blocking_counts[-1] >= blocking_counts[-2] >= blocking_counts[-3] > 0 and (1 <= repeat_streak or PivotDivergenceSpecification.R3_BLOCKER_STALL_SLOC_RATIO < sloc_ratio):
@@ -180,18 +182,32 @@ class PivotDivergenceSpecification:
 			ts = PivotDivergenceSpecification.__parse_timestamp(ctx.get('recorded_at') or ctx.get('updated_at')) or datetime.fromtimestamp(fp.stat().st_mtime, tz=timezone.utc)
 			rec = {'agent': str(ctx.get('agent_name') or ctx.get('agent') or '').strip(), 'parent_id': str(ctx.get('parent_id') or '').strip(), 'platform': str(ctx.get('platform') or nc.get('platform') or '').strip().lower(), 'timestamp': ts}
 		return rec
+	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+	# @used-by :meth:`PivotDivergenceSpecification.apply_needs_changes_divergence()`
+	@staticmethod
+	def __sloc_metric(entry: Mapping[str, Any], ast_man: Mapping[str, Any] | None, tot_sloc: int, rsp: int) -> tuple[int, str, int]:
+		has_diff = isinstance(ast_man, Mapping) and any((isinstance(v, Mapping) and 'diff_sloc' in v for v in ast_man.values()))
+		metric_sloc, metric_kind = (PivotDivergenceSpecification.diff_executable_sloc(ast_man), 'diff') if has_diff else (tot_sloc, 'total')
+		raw_base = entry.get('pivot_base_sloc')
+		missing = (None is raw_base) if 'diff' == metric_kind else (not raw_base)
+		reset = 1 == rsp or missing or str(entry.get('pivot_base_sloc_kind') or 'total') != metric_kind
+		return (metric_sloc, metric_kind, metric_sloc if reset else int(raw_base or 0))
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__commit_needs_changes_state()`
+	# @used-by tests/21–40/31.py::T31::t4
+	# @used-by tests/21–40/31.py::T31::t8
 	@staticmethod
 	def apply_needs_changes_divergence(entry: dict[str, Any], pkg: Mapping[str, Any], m: Mapping[str, Any], eff_findings: Sequence[Mapping[str, Any]], prev_sigs: Collection[str]) -> dict[str, Any] | None:
 		rsp = int(entry.get('rounds_since_pivot') or 0) + 1
 		piv_cnt = int(entry.get('pivot_count') or 0)
-		tot_sloc = PivotDivergenceSpecification.total_executable_sloc(pkg.get('ast_manifest'))
-		base_sloc = tot_sloc if 1 == rsp or (not entry.get('pivot_base_sloc')) else int(entry.get('pivot_base_sloc') or 0)
+		# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+		ast_man = pkg.get('ast_manifest')
+		tot_sloc = PivotDivergenceSpecification.total_executable_sloc(ast_man)
+		metric_sloc, metric_kind, base_sloc = PivotDivergenceSpecification.__sloc_metric(entry, ast_man, tot_sloc, rsp)
 		open_blk = sum((1 for f in eff_findings if isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in PivotDivergenceSpecification.__BLOCKING_SEVERITIES))
 		hist = [open_blk] if 1 == rsp else [*(int(x) for x in (entry.get('blocking_counts_history') or ())), open_blk][-12:]
 		sel_cls = PivotDivergenceSpecification.selected_boundary_class(str(pkg.get('spec_text') or ''))
-		div = PivotDivergenceSpecification.evaluate(rounds_since_pivot=rsp, pivot_count=piv_cnt, repeat_streak=int(m.get('repeat_streak') or 0), active_sigs=m.get('all_sigs') or (), prev_sigs=prev_sigs, regression_set=m.get('regression_set') or (), thrash_reasons=m.get('thrash_reasons') or (), blocking_counts=hist, total_sloc=tot_sloc, pivot_base_sloc=base_sloc, pivot_target_sloc_cap=entry.get('pivot_target_sloc_cap'), selected_boundary_class=sel_cls, banned_boundary_classes=entry.get('banned_boundary_classes') or ())
-		entry.update({'rounds_since_pivot': rsp, 'pivot_base_sloc': base_sloc, 'blocking_counts_history': hist, 'divergence': div})
+		div = PivotDivergenceSpecification.evaluate(rounds_since_pivot=rsp, pivot_count=piv_cnt, repeat_streak=int(m.get('repeat_streak') or 0), active_sigs=m.get('all_sigs') or (), prev_sigs=prev_sigs, regression_set=m.get('regression_set') or (), thrash_reasons=m.get('thrash_reasons') or (), blocking_counts=hist, total_sloc=tot_sloc, metric_sloc=metric_sloc, pivot_base_sloc=base_sloc, pivot_target_sloc_cap=entry.get('pivot_target_sloc_cap'), selected_boundary_class=sel_cls, banned_boundary_classes=entry.get('banned_boundary_classes') or ())
+		entry.update({'rounds_since_pivot': rsp, 'pivot_base_sloc': base_sloc, 'pivot_base_sloc_kind': metric_kind, 'blocking_counts_history': hist, 'divergence': div})
 		if sel_cls and (not entry.get('failed_boundary_class')):
 			entry['failed_boundary_class'] = sel_cls
 		repo_p = Path(pkg['target_repo']) if pkg.get('target_repo') else None
@@ -219,11 +235,27 @@ class PivotDivergenceSpecification:
 			if sel_cls and sel_cls.strip().casefold() in banned:
 				errs.append(f'BANNED_BOUNDARY_CLASS_REUSED: selected boundary_class {sel_cls!r} is banned after strategic pivot')
 		return errs
-	# @used-by :meth:`PivotDivergenceSpecification.apply_needs_changes_divergence()`
+	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+	# @used-by :meth:`PivotDivergenceSpecification.__sloc_metric()`
+	# @used-by tests/21–40/31.py::T31::t3
 	@staticmethod
-	def evaluate(*, rounds_since_pivot: int, pivot_count: int, repeat_streak: int, active_sigs: Collection[str], prev_sigs: Collection[str], regression_set: Collection[str], thrash_reasons: Sequence[str], blocking_counts: Sequence[int], total_sloc: int, pivot_base_sloc: int, pivot_target_sloc_cap: int | None=None, selected_boundary_class: str | None=None, banned_boundary_classes: Collection[str]=()) -> dict[str, Any]:
-		sloc_delta = max(0, int(total_sloc) - int(pivot_base_sloc))
-		sloc_ratio = (sloc_delta / int(pivot_base_sloc)) if 0 < int(pivot_base_sloc) else 0.0
+	def diff_executable_sloc(ast_manifest: Mapping[str, Any] | None) -> int:
+		if not isinstance(ast_manifest, Mapping):
+			r = 0
+		else:
+			entries = [v for v in ast_manifest.values() if isinstance(v, Mapping)]
+			has_diff = any(('diff_sloc' in v for v in entries))
+			r = sum((int(v['diff_sloc']) if 'diff_sloc' in v else int(v.get('file_sloc') or 0) for v in entries)) if has_diff else PivotDivergenceSpecification.total_executable_sloc(ast_manifest)
+		return r
+	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+	# @used-by :meth:`PivotDivergenceSpecification.apply_needs_changes_divergence()`
+	# @used-by tests/21–40/31.py::T31::t4
+	# @used-by tests/21–40/31.py::T31::t5
+	@staticmethod
+	def evaluate(*, rounds_since_pivot: int, pivot_count: int, repeat_streak: int, active_sigs: Collection[str], prev_sigs: Collection[str], regression_set: Collection[str], thrash_reasons: Sequence[str], blocking_counts: Sequence[int], total_sloc: int, pivot_base_sloc: int, metric_sloc: int | None=None, pivot_target_sloc_cap: int | None=None, selected_boundary_class: str | None=None, banned_boundary_classes: Collection[str]=()) -> dict[str, Any]:
+		eff_metric = int(total_sloc if None is metric_sloc else metric_sloc)
+		sloc_delta = max(0, eff_metric - int(pivot_base_sloc))
+		sloc_ratio = (sloc_delta / int(pivot_base_sloc)) if 0 < int(pivot_base_sloc) else (float(sloc_delta) if None is not metric_sloc and 0 < sloc_delta else 0.0)
 		reasons: list[str] = []
 		if 2 <= rounds_since_pivot:
 			reasons.extend(PivotDivergenceSpecification.__check_r2(rounds_since_pivot, repeat_streak, active_sigs, prev_sigs, thrash_reasons, sloc_delta, sloc_ratio, selected_boundary_class, banned_boundary_classes))
@@ -274,6 +306,7 @@ class PivotDivergenceSpecification:
 		return r
 	# @used-by :meth:`PivotDivergenceSpecification.apply_needs_changes_divergence()`
 	# @used-by :meth:`PivotDivergenceSpecification.check_pivot_constraints()`
+	# @used-by :meth:`PivotDivergenceSpecification.diff_executable_sloc()`
 	@staticmethod
 	def total_executable_sloc(ast_manifest: Mapping[str, Any] | None) -> int:
 		return sum((int(v.get('file_sloc') or 0) for v in (ast_manifest or {}).values() if isinstance(v, Mapping))) if isinstance(ast_manifest, Mapping) else 0

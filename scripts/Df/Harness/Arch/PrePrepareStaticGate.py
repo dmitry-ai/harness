@@ -8,6 +8,8 @@ import ast
 import subprocess
 # 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
+# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+from Df.Core.Git.ImmutableGitReadCache import ImmutableGitReadCache
 # 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
 from Df.Harness.App.AppBoundarySpecification import AppBoundarySpecification
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
@@ -126,15 +128,18 @@ class PrePrepareStaticGate:
 				errs.append(f'SPEC_FIELDS_INCOMPLETE: {details}')
 		return errs
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 	# @used-by :meth:`PrePrepareStaticGate.__collect_git_candidates()`
+	# @used-by :meth:`PrePrepareStaticGate.__manifest_base_texts()`
 	@staticmethod
-	def __diff_base_ref(repo_p: Path, head_sha: list[str], main_sha: list[str]) -> str:
-		if head_sha != main_sha and bool(main_sha):
-			mb = PrePrepareStaticGate.__git_lines(repo_p, 'merge-base', 'main', 'HEAD')
-			r = mb[0].strip() if mb and mb[0].strip() else 'main'
+	def __diff_base_ref(repo_p: Path) -> str:
+		gdir = ImmutableGitReadCache.resolve_git_dir(repo_p)
+		if None is not gdir and (gdir / 'HEAD').is_file():
+			h, m = (ImmutableGitReadCache.read_head_oid(repo_p), ImmutableGitReadCache.read_ref_oid(gdir, ImmutableGitReadCache.resolve_common_dir(gdir), 'refs/heads/main'))
 		else:
-			r = 'HEAD'
-		return r
+			h, m = (next(iter(PrePrepareStaticGate.__git_lines(repo_p, 'rev-parse', '--verify', '--quiet', 'HEAD')), ''), next(iter(PrePrepareStaticGate.__git_lines(repo_p, 'rev-parse', '--verify', '--quiet', 'main')), ''))
+		mb = PrePrepareStaticGate.__git_lines(repo_p, 'merge-base', 'main', 'HEAD') if h != m and bool(m) else []
+		return (mb[0].strip() if mb and mb[0].strip() else 'main') if h != m and bool(m) else 'HEAD'
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# @used-by :meth:`PrePrepareStaticGate.__collect_git_candidates()`
 	# @used-by :meth:`PrePrepareStaticGate.__diff_base_ref()`
@@ -143,8 +148,8 @@ class PrePrepareStaticGate:
 		cp = subprocess.run(['git', '--no-optional-locks', '-C', str(repo_p), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 		return cp.stdout.splitlines() if 0 == cp.returncode else []
 	# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
-	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
-	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
+	# @used-by :meth:`PrePrepareStaticGate.__manifest_base_texts()`
+	# @used-by :meth:`PrePrepareStaticGate.__scan_dirty_prod()`
 	@staticmethod
 	def __batch_base_texts(repo_p: Path, base_ref: str, cands: Sequence[str]) -> dict[str, str | None]:
 		return GitBatchBlobReader.read_batch_text(repo_p, [f'{base_ref}:{p}' for p in cands]) if cands else {}
@@ -160,8 +165,7 @@ class PrePrepareStaticGate:
 				r = 'comment_only' == CommentDiff(norm, base_txt, cur_txt).classify()
 		return r
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
-	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
-	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
+	# @used-by :meth:`PrePrepareStaticGate.__scan_dirty_prod()`
 	@staticmethod
 	def __is_prod_candidate(repo_p: Path, norm: str) -> bool:
 		skip = CodeClassifier.SKIP_SCAN_DIRS | frozenset({'.agents'})
@@ -169,8 +173,7 @@ class PrePrepareStaticGate:
 		return bool(norm) and (not in_skip) and (repo_p / norm).is_file() and ('production' == CodeClassifier(norm).classify())
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
-	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
-	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
+	# @used-by :meth:`PrePrepareStaticGate.__scan_dirty_prod()`
 	@staticmethod
 	def __is_semantic_diff(repo_p: Path, base_txt: str | None, norm: str) -> bool:
 		if None is base_txt:
@@ -178,6 +181,18 @@ class PrePrepareStaticGate:
 		else:
 			cur_txt = (repo_p / norm).read_text(encoding='utf-8', errors='replace')
 			r = base_txt != cur_txt and CommentDiff(norm, base_txt, cur_txt).classify() not in ('comment_only', 'whitespace_only')
+		return r
+	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+	# @used-by :meth:`PrePrepareStaticGate.check()`
+	@staticmethod
+	def __manifest_base_texts(kind: str, repo: Path | None, targets: Sequence[str], prefetched: Mapping[str, str | None] | None=None) -> dict[str, str | None] | None:
+		py_rels = sorted({str(t).strip().replace('\\', '/').lstrip('./') for t in targets if str(t).strip().endswith('.py')}) if 'code_diff' == kind else []
+		r: dict[str, str | None] | None = {rel: prefetched[rel] for rel in py_rels} if py_rels and None is not prefetched and all((rel in prefetched for rel in py_rels)) else None
+		if py_rels and None is r and None is not repo and (Path(repo).resolve() / '.git').exists():
+			repo_p = Path(repo).resolve()
+			base_ref = PrePrepareStaticGate.__diff_base_ref(repo_p)
+			blobs = PrePrepareStaticGate.__batch_base_texts(repo_p, base_ref, [rel for rel in py_rels if None is prefetched or rel not in prefetched])
+			r = {rel: (prefetched[rel] if None is not prefetched and rel in prefetched else blobs.get(f'{base_ref}:{rel}')) for rel in py_rels}
 		return r
 	# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
 	# @used-by :meth:`PrePrepareStaticGate.__check_python_file()`
@@ -225,10 +240,13 @@ class PrePrepareStaticGate:
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`
 	# @used-by :meth:`PrePrepareStaticGate.validate()`
+	# @used-by tests/21–40/31.py::T31::t2
+	# @used-by tests/21–40/31.py::T31::t7
 	@staticmethod
-	def check(kind: str, *, spec_text: str | None=None, repo: Path | None=None, target_rels: Sequence[str]=(), spec_validation: dict[str, Any] | None=None, root: Path | None=None, strict_paradigms: bool | None=None, unified_design: bool=False, require_unified_spec: bool=False, pivot_target_sloc_cap: int | None=None, banned_boundary_classes: Sequence[str]=()) -> dict[str, Any]:
+	def check(kind: str, *, spec_text: str | None=None, repo: Path | None=None, target_rels: Sequence[str]=(), spec_validation: dict[str, Any] | None=None, root: Path | None=None, strict_paradigms: bool | None=None, unified_design: bool=False, require_unified_spec: bool=False, pivot_target_sloc_cap: int | None=None, banned_boundary_classes: Sequence[str]=(), base_texts: Mapping[str, str | None] | None=None) -> dict[str, Any]:
 		eff_spec = spec_validation if None is not spec_validation else (SpecValidator().validate(spec_text or '', require_full_fields=True) if 'design' == kind or ('code_diff' == kind and None is not spec_text) else None)
 		violations = PrePrepareStaticGate.__filter_spec(kind, spec_text, eff_spec)
 		# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
@@ -246,7 +264,8 @@ class PrePrepareStaticGate:
 		violations.extend(paradigm['violations'])
 		imp_errs, manifest = PrePrepareStaticGate.__filter_impact_consumers(repo, targets, sel_src, has_syntax, declared_participants=declared)
 		violations.extend(imp_errs)
-		ast_man = dfh_build_ast_module_manifest(repo, targets) if not has_syntax else {}
+		# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+		ast_man = dfh_build_ast_module_manifest(repo, targets, base_texts=PrePrepareStaticGate.__manifest_base_texts(kind, repo, targets, base_texts)) if not has_syntax else {}
 		# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
 		violations.extend(PrePrepareStaticGate.__check_pivot_constraints(spec_text, ast_man, pivot_target_sloc_cap, banned_boundary_classes))
 		return {'valid': not violations, 'violations': violations, 'impact_manifest': manifest, 'paradigm': paradigm, 'ast_manifest': ast_man}
@@ -267,7 +286,7 @@ class PrePrepareStaticGate:
 		return tuple((s for ln in text.splitlines() if (s := ln.strip()).startswith(('# @used-by', '# @uses', '# @see'))))
 	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
 	# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
-	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
+	# @used-by :meth:`PrePrepareStaticGate.__eval_code_diff_files()`
 	@staticmethod
 	def __check_comment_only_xref_drift(repo_p: Path, passed: set[str], prod_cands: Sequence[str], blobs: dict[str, str | None], base_ref: str) -> list[str]:
 		cands = [norm for norm in prod_cands if norm.endswith('.py') and norm not in passed and PrePrepareStaticGate.__has_comment_only_xref_edit(repo_p, blobs.get(f'{base_ref}:{norm}'), norm)]
@@ -278,6 +297,35 @@ class PrePrepareStaticGate:
 			if not chk['valid']:
 				r = [f"UNDECLARED_XREF_COMMENT_DRIFT: out-of-scope comment-only production file(s) have xref drift: {'; '.join(chk['issues'][:5])}"]
 		return r
+	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+	# @used-by :meth:`PrePrepareStaticGate.__eval_code_diff_files()`
+	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
+	@staticmethod
+	def __scan_dirty_prod(repo_p: Path, extra_rels: Sequence[str]=()) -> tuple[str, list[str], dict[str, str | None], list[str]]:
+		raw, base_ref = PrePrepareStaticGate.__collect_git_candidates(repo_p)
+		prod_cands = sorted({norm for item in raw if PrePrepareStaticGate.__is_prod_candidate(repo_p, norm := item.strip().replace('\\', '/').lstrip('./'))})
+		blobs = PrePrepareStaticGate.__batch_base_texts(repo_p, base_ref, sorted({*prod_cands, *(rel for rel in extra_rels if rel.endswith('.py'))}))
+		dirty = [norm for norm in prod_cands if PrePrepareStaticGate.__is_semantic_diff(repo_p, blobs.get(f'{base_ref}:{norm}'), norm)]
+		return (base_ref, prod_cands, blobs, dirty)
+	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+	# @used-by :meth:`PrePrepareStaticGate.__raise_pre_errors()`
+	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
+	@staticmethod
+	def __eval_code_diff_files(repo: Path | None, target_rels: Sequence[str], *, strict: bool=False) -> tuple[list[str], dict[str, str | None] | None]:
+		errs: list[str] = []
+		prefetched: dict[str, str | None] | None = None
+		if strict and None is not repo and (Path(repo).resolve() / '.git').exists():
+			repo_p = Path(repo).resolve()
+			passed = {str(x).strip().replace('\\', '/').lstrip('./') for x in target_rels if str(x).strip()}
+			base_ref, prod_cands, blobs, dirty = PrePrepareStaticGate.__scan_dirty_prod(repo_p, sorted(passed))
+			prefetched = {rel: blobs.get(f'{base_ref}:{rel}') for rel in passed if rel.endswith('.py')}
+			if not passed:
+				errs.append('EMPTY_CODE_DIFF_MODULES: code_diff package inside Git repository requires at least one existing production module')
+			else:
+				if (missing := sorted((rel for rel in dirty if rel not in passed))):
+					errs.append(f"OMITTED_DIRTY_PRODUCTION_FILE: code_diff omits dirty production file(s): {', '.join(missing)}")
+				errs.extend(PrePrepareStaticGate.__check_comment_only_xref_drift(repo_p, passed, prod_cands, blobs, base_ref))
+		return (errs, prefetched)
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
@@ -285,70 +333,49 @@ class PrePrepareStaticGate:
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
-	# @used-by :meth:`PrePrepareStaticGate.__raise_pre_errors()`
 	# @used-by tests/1–20/6.py::T6::t10
 	@staticmethod
 	def check_code_diff_files(repo: Path | None, target_rels: Sequence[str], *, strict: bool=False) -> list[str]:
-		errs: list[str] = []
-		if strict and None is not repo and (Path(repo).resolve() / '.git').exists():
-			repo_p = Path(repo).resolve()
-			passed = {str(x).strip().replace('\\', '/').lstrip('./') for x in target_rels if str(x).strip()}
-			raw, base_ref = PrePrepareStaticGate.__collect_git_candidates(repo_p)
-			# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
-			prod_cands = sorted({norm for item in raw if PrePrepareStaticGate.__is_prod_candidate(repo_p, norm := item.strip().replace('\\', '/').lstrip('./'))})
-			blobs = PrePrepareStaticGate.__batch_base_texts(repo_p, base_ref, prod_cands)
-			dirty = [norm for norm in prod_cands if PrePrepareStaticGate.__is_semantic_diff(repo_p, blobs.get(f'{base_ref}:{norm}'), norm)]
-			if not passed:
-				errs.append('EMPTY_CODE_DIFF_MODULES: code_diff package inside Git repository requires at least one existing production module')
-			else:
-				missing = sorted((rel for rel in dirty if rel not in passed))
-				if missing:
-					errs.append(f"OMITTED_DIRTY_PRODUCTION_FILE: code_diff omits dirty production file(s): {', '.join(missing)}")
-				errs.extend(PrePrepareStaticGate.__check_comment_only_xref_drift(repo_p, passed, prod_cands, blobs, base_ref))
-		return errs
+		# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+		return PrePrepareStaticGate.__eval_code_diff_files(repo, target_rels, strict=strict)[0]
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
-	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
-	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
+	# @used-by :meth:`PrePrepareStaticGate.__scan_dirty_prod()`
 	@staticmethod
 	def __collect_git_candidates(repo_p: Path) -> tuple[list[str], str]:
 		diff_h = PrePrepareStaticGate.__git_lines(repo_p, 'diff', '--name-only', 'HEAD')
 		raw = diff_h if diff_h else PrePrepareStaticGate.__git_lines(repo_p, 'diff', '--cached', '--name-only')
 		raw.extend(PrePrepareStaticGate.__git_lines(repo_p, 'ls-files', '--others', '--exclude-standard'))
-		head_sha = PrePrepareStaticGate.__git_lines(repo_p, 'rev-parse', '--verify', '--quiet', 'HEAD')
-		main_sha = PrePrepareStaticGate.__git_lines(repo_p, 'rev-parse', '--verify', '--quiet', 'main')
-		if head_sha != main_sha and bool(main_sha):
+		# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+		base_ref = PrePrepareStaticGate.__diff_base_ref(repo_p)
+		if 'HEAD' != base_ref:
 			raw.extend(PrePrepareStaticGate.__git_lines(repo_p, 'diff', '--name-only', 'main...HEAD'))
-		return (raw, PrePrepareStaticGate.__diff_base_ref(repo_p, head_sha, main_sha))
+		return (raw, base_ref)
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__changed_code_diff_files()`
 	# @used-by tests/1–20/6.py::T6::t10
 	@staticmethod
 	def dirty_production_files(repo: Path | None) -> list[str]:
-		r: list[str] = []
-		if None is not repo:
-			repo_p = Path(repo).resolve()
-			if (repo_p / '.git').exists():
-				raw, base_ref = PrePrepareStaticGate.__collect_git_candidates(repo_p)
-				# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
-				prod_cands = sorted({norm for item in raw if PrePrepareStaticGate.__is_prod_candidate(repo_p, norm := item.strip().replace('\\', '/').lstrip('./'))})
-				blobs = PrePrepareStaticGate.__batch_base_texts(repo_p, base_ref, prod_cands)
-				r = [norm for norm in prod_cands if PrePrepareStaticGate.__is_semantic_diff(repo_p, blobs.get(f'{base_ref}:{norm}'), norm)]
-		return r
+		# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+		return PrePrepareStaticGate.__scan_dirty_prod(Path(repo).resolve())[3] if None is not repo and (Path(repo).resolve() / '.git').exists() else []
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`
 	@staticmethod
-	def __raise_pre_errors(kind: str, repo: Path | None, modules: dict[str, dict[str, Any]], strict_code_diff_files: bool, remediation_errors: Sequence[str]) -> None:
-		pre_errs = list(remediation_errors) + (PrePrepareStaticGate.check_code_diff_files(repo, list(modules), strict=strict_code_diff_files) if 'code_diff' == kind else [])
-		if pre_errs:
+	def __raise_pre_errors(kind: str, repo: Path | None, modules: dict[str, dict[str, Any]], strict_code_diff_files: bool, remediation_errors: Sequence[str]) -> dict[str, str | None] | None:
+		cd_errs, prefetched = PrePrepareStaticGate.__eval_code_diff_files(repo, list(modules), strict=strict_code_diff_files) if 'code_diff' == kind else ([], None)
+		if (pre_errs := list(remediation_errors) + cd_errs):
 			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(pre_errs))
+		return prefetched
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
+	# @used-by tests/21–40/31.py::T31::t7
 	@staticmethod
 	def prepare_artifacts(kind: str, *, spec_text: str | None, response_text: str | None, repo: Path | None, modules: dict[str, dict[str, Any]], root: Path | None=None, unified_design: bool=False, require_unified_spec: bool=False, strict_code_diff_files: bool=False, remediation_errors: Sequence[str]=(), ledger_entry: Mapping[str, Any] | None=None) -> dict[str, Any]:
-		PrePrepareStaticGate.__raise_pre_errors(kind, repo, modules, strict_code_diff_files, remediation_errors)
+		# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+		prefetched = PrePrepareStaticGate.__raise_pre_errors(kind, repo, modules, strict_code_diff_files, remediation_errors)
 		check_spec = spec_text if None is not spec_text else response_text
 		need_spec = 'design' == kind or None is not check_spec
 		spec_res = SpecValidator().validate(check_spec or '', require_full_fields='response' != kind) if need_spec else {'valid': True, 'specs': [], 'patterns': [], 'participants': [], 'idiom_exceptions': [], 'issues': []}
-		chk = PrePrepareStaticGate.check(kind, spec_text=check_spec, repo=repo, target_rels=list(modules), spec_validation=spec_res if need_spec else None, root=root, unified_design=unified_design, require_unified_spec=require_unified_spec, pivot_target_sloc_cap=(ledger_entry or {}).get('pivot_target_sloc_cap'), banned_boundary_classes=(ledger_entry or {}).get('banned_boundary_classes') or ())
+		chk = PrePrepareStaticGate.check(kind, spec_text=check_spec, repo=repo, target_rels=list(modules), spec_validation=spec_res if need_spec else None, root=root, unified_design=unified_design, require_unified_spec=require_unified_spec, pivot_target_sloc_cap=(ledger_entry or {}).get('pivot_target_sloc_cap'), banned_boundary_classes=(ledger_entry or {}).get('banned_boundary_classes') or (), base_texts=prefetched)
 		if not chk['valid']:
 			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(chk['violations']))
 		impact_manifest = chk['impact_manifest']

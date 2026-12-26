@@ -214,6 +214,7 @@ class ImmutableGitReadCache:
 		with cls._LOCK:
 			cls._LRU.clear()
 			cls._KNOWN_ANCESTORS.clear()
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__diff_base_ref()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.has_worktree_xref_diff()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__read_head_oid()`
 	# @used-by :meth:`ImmutableGitReadCache.resolve_head_context()`
@@ -247,6 +248,7 @@ class ImmutableGitReadCache:
 			except OSError:
 				r = ''
 		return r
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__diff_base_ref()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.has_worktree_xref_diff()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__read_ref_oid()`
 	# @used-by :meth:`ImmutableGitReadCache.read_head_oid()`
@@ -279,6 +281,7 @@ class ImmutableGitReadCache:
 			code, r = cls.__exec_git(repo, tup, timeout)
 			cls.__store_miss(tup, meta, code, r)
 		return r
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__diff_base_ref()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.has_worktree_xref_diff()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__read_ref_oid()`
 	# @used-by :meth:`ImmutableGitReadCache.read_head_oid()`
@@ -297,6 +300,7 @@ class ImmutableGitReadCache:
 				r = gdir
 		return r
 	# @used-by :meth:`Df.Core.Git.GitBatchBlobReader.GitBatchBlobReader.__git_index_sig()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__diff_base_ref()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.has_worktree_xref_diff()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__resolve_git_dir()`
 	# @used-by :meth:`ImmutableGitReadCache.read_head_oid()`
