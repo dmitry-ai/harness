@@ -286,6 +286,7 @@
     "discovery_globs": [
       "${DF_GIT_CODE_ROOT}/*",
       "${DF_CLIENTS}*",
+      "${DF_CLIENTS}m/*",
       "${P_ROOT}/*"
     ]
   },

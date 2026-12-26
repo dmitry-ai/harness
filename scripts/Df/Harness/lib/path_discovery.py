@@ -246,6 +246,7 @@ def _scan_overlay_links(candidate_roots: tuple[Path, ...], reg: Any) -> tuple[di
 	return (links, similar_links)
 # @used-by :func:`agent_tools.path_registry._candidate_discovery_roots()`
 # @used-by :func:`dfh_refresh_known_overlay_links()`
+# @used-by tests/21–40/34.py::T34::t3
 def dfh_candidate_discovery_roots(reg: Any) -> tuple[tuple, tuple[Path, ...]]:
 	idx_str, daily_str = (reg.harness_stores.get('upwork_projects_index'), reg.resolved_variables.get('UPWORK_DAILY_ROOT'))
 	try:

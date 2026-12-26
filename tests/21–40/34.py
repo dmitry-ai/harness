@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+from Df.Harness.lib.path_discovery import dfh_candidate_discovery_roots
 from agent_tools.issues.repo_locator import clear_repo_locator_cache, find_local_code_repo
 from agent_tools.path_registry import load_registry, store_value, var_value
 import json
@@ -39,3 +40,21 @@ class T34(unittest.TestCase):
 			finally:
 				clear_repo_locator_cache()
 			self.assertEqual(repo, found)
+	# 2026-12-26 "Add clients/m/* discovery glob in paths.json": https://github.com/dmitry-ai/harness/issues/992
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		paths_file = Path(__file__).resolve().parents[2] / 'paths.json'
+		raw = json.loads(paths_file.read_text(encoding='utf-8'))
+		globs = raw['project_overlays']['discovery_globs']
+		self.assertIn('${DF_CLIENTS}m/*', globs)
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			proj = root / 'clients' / 'm' / 'latest'
+			(proj / '\ua616').mkdir(parents=True)
+			(proj / '\ua616/paths.json').write_text(json.dumps({'fs_version': 2, 'journal_version': 3, 'profile': 'v2', 'version': 1}), encoding='utf-8')
+			reg_data = {'harness_stores': {}, 'project_overlays': {'candidates': ['\ua616/paths.json'], 'discovery_globs': ['${DF_CLIENTS}m/*'], 'discovery_roots': []}, 'project_profiles': {'default': {'fs_version': 1, 'journal_version': 3, 'paths': {}}, 'v2': {'fs_version': 2, 'journal_version': 3, 'paths': {}}}, 'relocations': {}, 'tools': {}, 'variables': {'DF_CLIENTS': f"{(root / 'clients').as_posix()}/"}, 'version': 1}
+			reg_file = root / 'paths.json'
+			reg_file.write_text(json.dumps(reg_data), encoding='utf-8')
+			reg = load_registry(reg_file)
+			_, cands = dfh_candidate_discovery_roots(reg)
+			self.assertIn(proj, cands)
