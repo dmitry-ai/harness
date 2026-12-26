@@ -88,6 +88,8 @@ def is_tracked_workspace(root: str | Path, *, registry: PathRegistry | None=None
 # @used-by :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.__resolve_pwsh()`
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectDirResolver.ProjectDirResolver.__resolve_indexed()`
+# @used-by tests/21–40/34.py::T34::t1
+# @used-by tests/21–40/34.py::T34::t2
 def load_registry(registry_path: str | Path | None=None, *, primary: str | Path | None=None, env: dict[str, str] | None=None) -> PathRegistry:
 	return dfh_load_registry(registry_path, primary=primary, env=env, default_registry_file=DEFAULT_REGISTRY_FILE)
 # @used-by unused
@@ -327,6 +329,8 @@ def store_path(name: str, *, registry: PathRegistry | None=None) -> Path:
 	return dfh_store_path(name, registry=registry)
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.resolve_issue_targets()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.search_registry_and_roots()`
+# @used-by tests/21–40/34.py::T34::t1
+# @used-by tests/21–40/34.py::T34::t2
 def store_value(name: str, *, registry: PathRegistry | None=None) -> Any:
 	return dfh_store_value(name, registry=registry)
 # @used-by :func:`Df.Harness.lib.text_core.dfh_default_shell()`
@@ -344,6 +348,7 @@ def tool_path(name: str, *, project_root: str | Path | None=None, registry: Path
 def tool_value(name: str, *, project_root: str | Path | None=None, registry: PathRegistry | None=None) -> Any:
 	return dfh_tool_value(name, project_root=project_root, registry=registry)
 # @used-by :mod:`agent_tools.runtime`
+# @used-by tests/21–40/34.py::T34::t1
 def var_value(name: str, *, registry: PathRegistry | None=None) -> str:
 	return dfh_var_value(name, registry=registry)
 # @used-by :func:`Df.Harness.lib.browser.dfh_endpoint_lock()`

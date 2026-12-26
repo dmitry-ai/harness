@@ -12,10 +12,12 @@ def _extract_config_slugs(code_repo: Path) -> list[str]:
 def _search_registry_and_roots(repo: str, seen: set[Path] | None=None) -> Path | None:
 	return RepoLocator.search_registry_and_roots(repo, seen if None is not seen else set())
 # @used-by :func:`Df.Harness.lib.path_state.dfh_clear_registry_cache()`
+# @used-by tests/21–40/34.py::T34::t2
 def clear_repo_locator_cache() -> None:
 	RepoLocator.clear_cache()
 # @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.resolve_blob()`
 # @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.validate_github_url()`
+# @used-by tests/21–40/34.py::T34::t2
 def find_local_code_repo(repo: str, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, *, repo_root: str | Path | None=None) -> Path | None:
 	return RepoLocator(search_fn=_search_registry_and_roots, git_read_fn=run_git_read).find_local_code_repo(repo, project_root=project_root, source_files=source_files, repo_root=repo_root)
 # @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.enclosing_github_repo()`

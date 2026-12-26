@@ -155,7 +155,8 @@
     "code_repo_search_roots": [
       "${AI_ROOT}",
       "${DF_GIT_CODE_ROOT}",
-      "${P_ROOT}"
+      "${P_ROOT}",
+      "${PROVISION_CODE}/Software"
     ]
   },
   "owned_github_owners": [
