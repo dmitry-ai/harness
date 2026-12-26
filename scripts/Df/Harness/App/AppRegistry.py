@@ -291,6 +291,7 @@ class AppRegistry:
 	# @used-by tests/21–40/36.py::T36::t5
 	# @used-by tests/41–60/41.py
 	# @used-by tests/41–60/41.py::T41::t1
+	# @used-by tests/41–60/47.py
 	@classmethod
 	def aspect_specs_for_apps(cls, app_ids: Sequence[str], *, primary: Path | str | None=None) -> tuple[Any, ...]:
 		specs: list[Any] = []
@@ -377,6 +378,7 @@ class AppRegistry:
 	# @used-by :func:`Df.Harness.lib.config_codex.dfh_project_rule_paths()`
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.run()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__iter_workspace_rule_specs()`
+	# @used-by tests/41–60/47.py
 	@classmethod
 	def rule_files_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
 		return tuple((f for rdir in cls.rule_dirs_for_root(root, primary) for f in sorted(rdir.glob('*.md'))))

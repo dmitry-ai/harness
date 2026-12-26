@@ -201,7 +201,8 @@ class T41(unittest.TestCase):
 				self.assertEqual(1, len(chk.evaluate(mk(tool, args, cwd))), args)
 			self.assertEqual((), chk.evaluate(mk('run_command', {'CommandLine': 'patch -p1 -i /tmp/fix.txt'}, store / 'vendor/ngp/core')))
 			prim = self._seed_rules_primary(root / 'r')
-			bad_md = '---\ntrigger: model_decision\ndescription: "M"\n---\n<!-- bad -->\n' + ('x' * 7000)
+			# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+			bad_md = '---\ntrigger: model_decision\ndescription: "M"\n---\n<!-- bad -->\n' + ('x' * 17000)
 			with patch('Df.Harness.Tdd.Enforcement.Enforcement.git_index_text', return_value=bad_md):
 				errs = RulesAuditor.verify_staged(prim, ['apps/magento/rules/20-magento-boundaries.md'], use_index=True)
 			self.assertTrue(any(('PER_FILE_BUDGET' in e for e in errs)) and any(('NON_STRIPPED_HTML_COMMENT' in e for e in errs)))

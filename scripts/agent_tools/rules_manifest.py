@@ -25,8 +25,10 @@ def resolve_rules_primary(primary: str | Path | None, fallback: Path) -> Path:
 # @used-by :mod:`agent_tools.rules_manifest`
 def scan_shared_rules(primary: Path) -> list[dict]:
 	return RulesManifest.scan_rules(primary)
+# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
 # @used-by :mod:`agent_tools.rules_manifest`
-def validate_shared_rules_for_doctor(primary: Path, *, max_file_bytes: int=6000, max_always_on_bytes: int | None=24000, max_always_on_tokens: int | None=7000) -> tuple[list[Path], dict[str, int], dict]:
+# @used-by tests/41–60/47.py::T47::t6
+def validate_shared_rules_for_doctor(primary: Path, *, max_file_bytes: int | None=None, max_always_on_bytes: int | None=RulesManifest.DEFAULT_POLICY.max_always_on_bytes, max_always_on_tokens: int | None=RulesManifest.DEFAULT_POLICY.max_always_on_tokens) -> tuple[list[Path], dict[str, int], dict]:
 	return RulesManifest(primary, max_file_bytes=max_file_bytes, max_always_on_bytes=max_always_on_bytes, max_always_on_tokens=max_always_on_tokens).validate_for_doctor()
 __all__ = ['ALLOWED_TRIGGERS', 'estimate_tokens', 'inspect_shared_rule', 'parse_rule_frontmatter', 'render_codex_loader', 'resolve_rules_primary', 'scan_shared_rules', 'validate_shared_rules_for_doctor']

@@ -4,9 +4,11 @@ from pathlib import Path
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 from Df.Harness.Gate.RulesAuditChecker import RulesAuditChecker
 from Df.Harness.Gate.RulesAuditor import RulesAuditor
+# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_rules_audit()`
 # @used-by :mod:`agent_tools.rules_audit`
-def audit_rules(primary: str | Path, *, workspace: str | Path | None=None, max_file_bytes: int=RulesAuditChecker.MAX_RULE_FILE_BYTES, max_always_on_bytes: int=RulesAuditChecker.MAX_ALWAYS_ON_BYTES, max_always_on_tokens: int=RulesAuditChecker.MAX_ALWAYS_ON_TOKENS, overrides: dict[Path, bytes] | None=None) -> dict:
+# @used-by tests/41–60/47.py::T47::t6
+def audit_rules(primary: str | Path, *, workspace: str | Path | None=None, max_file_bytes: int | None=None, max_always_on_bytes: int=RulesAuditChecker.MAX_ALWAYS_ON_BYTES, max_always_on_tokens: int=RulesAuditChecker.MAX_ALWAYS_ON_TOKENS, overrides: dict[Path, bytes] | None=None) -> dict:
 	return RulesAuditor(primary, workspace=workspace, max_file_bytes=max_file_bytes, max_always_on_bytes=max_always_on_bytes, max_always_on_tokens=max_always_on_tokens, overrides=overrides).audit()
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_rules_audit()`
 # @used-by :mod:`agent_tools.rules_audit`

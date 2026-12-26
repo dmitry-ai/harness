@@ -1,9 +1,13 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+from Df.Harness.Gate.RulesBudgetPolicy import RulesBudgetPolicy
 import re
 import sys
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
+# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+DEFAULT_MAX_MAP_BYTES = RulesBudgetPolicy().max_local_map_bytes
 _KEEP_HEADINGS = ('passport', 'map', 'no backups', 'autosplit', 'project', '\u043f\u0430\u0441\u043f\u043e\u0440\u0442', '\u043a\u0430\u0440\u0442\u0430', '\u0437\u0430\u043f\u0440\u0435\u0442 \u0431\u044d\u043a\u0430\u043f\u043e\u0432', '\u0430\u0432\u0442\u043e\u0440\u0430\u0437\u0431\u0438\u0435\u043d\u0438\u0435')
 _SLUG_TRANS = {'\u0441\u0435\u0440\u0432\u0435\u0440': 'servers', '\u0434\u043e\u0441\u0442\u0443\u043f': 'access', 'git': 'git-workflow', '\u043f\u0440\u0430\u0432\u043a': 'workflow', '\u0434\u0435\u043f\u043b\u043e\u0439': 'deploy', '\u0440\u0430\u0437\u0432\u0435\u0440\u0442': 'deploy', '\u043a\u0440\u043e\u0441\u0441\u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c': 'crossplatform', '\u0443\u043d\u0438\u0432\u0435\u0440\u0441\u0430\u043b\u044c\u043d': 'crossplatform'}
 # @used-by :func:`dfh_split_rules()`
@@ -67,8 +71,9 @@ def dfh_slugify(title: str) -> str:
 			r = v
 			break
 	return r
+# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 # @used-by :func:`dfh_split_rules_main()`
-def dfh_split_rules(rules_dir: Path, max_bytes: int=4000, *, force: bool | None=None) -> bool:
+def dfh_split_rules(rules_dir: Path, max_bytes: int=DEFAULT_MAX_MAP_BYTES, *, force: bool | None=None) -> bool:
 	r = False
 	map_file = rules_dir / '90-project.md'
 	is_force = ('--force' in sys.argv) if None is force else bool(force)

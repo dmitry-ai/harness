@@ -1,15 +1,21 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+from Df.Harness.Gate.RulesBudgetPolicy import RulesBudgetPolicy
 from agent_tools import links
 import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class RulesAuditChecker:
+	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+	DEFAULT_POLICY = RulesBudgetPolicy()
 	FENCE_RE = re.compile(r'```[\s\S]*?```')
 	HTML_COMMENT_RE = re.compile(r'<!--[\s\S]*?-->')
-	MAX_ALWAYS_ON_BYTES = 24000
-	MAX_ALWAYS_ON_TOKENS = 7000
-	MAX_RULE_FILE_BYTES = 6000
+	MAX_ALWAYS_ON_BYTES = DEFAULT_POLICY.max_always_on_bytes
+	MAX_ALWAYS_ON_FILE_BYTES = DEFAULT_POLICY.max_always_on_file_bytes
+	MAX_ALWAYS_ON_TOKENS = DEFAULT_POLICY.max_always_on_tokens
+	MAX_MODEL_DECISION_FILE_BYTES = DEFAULT_POLICY.max_model_decision_file_bytes
+	MAX_RULE_FILE_BYTES = MAX_ALWAYS_ON_FILE_BYTES
 	WORKSPACE_AUTO_FILES = ('AGENTS.md', 'GEMINI.md')
 	__BACKTICK_DOC_RE = re.compile(r'`((?:scripts|references|skills|platforms)/[^`\s]+|runtime\.json|paths\.json|validate_links\.py)`')
 	__BARE_LEAD_RE = re.compile(r'^(?:see|read|check|refer\s+to|consult|also\s+see)\s+', re.I)
@@ -24,14 +30,13 @@ class RulesAuditChecker:
 	# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
 	__UNSAFE_GH_RELEASE_RE = re.compile(r'gh\s+release\s+(?:create|edit)[^\n]*--title\s+""', re.I)
 	__VAGUE_TAIL_RE = re.compile(r'\bfor\s+(?:details|more\s+info(?:rmation)?|reference)\b', re.I)
+	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.audit()`
-	def __init__(self, entries: list[dict], workspace_files: list[dict], primary: Path, *, max_file_bytes: int=MAX_RULE_FILE_BYTES, max_always_on_bytes: int=MAX_ALWAYS_ON_BYTES, max_always_on_tokens: int=MAX_ALWAYS_ON_TOKENS) -> None:
+	def __init__(self, entries: list[dict], workspace_files: list[dict], primary: Path, *, max_file_bytes: int | None=None, max_always_on_bytes: int=MAX_ALWAYS_ON_BYTES, max_always_on_tokens: int=MAX_ALWAYS_ON_TOKENS) -> None:
 		self.__entries = entries
 		self.__workspace_files = workspace_files
 		self.__primary = primary
-		self.__max_file_bytes = max_file_bytes
-		self.__max_always_on_bytes = max_always_on_bytes
-		self.__max_always_on_tokens = max_always_on_tokens
+		self.__policy = RulesBudgetPolicy.from_overrides(max_file_bytes=max_file_bytes, max_always_on_bytes=max_always_on_bytes, max_always_on_tokens=max_always_on_tokens)
 	# @used-by :meth:`RulesAuditChecker.check_skill_leakage_duplicates()`
 	@staticmethod
 	def __collect_skill_fingerprints(primary: Path) -> tuple[dict[str, str], dict[str, str]]:
@@ -103,23 +108,28 @@ class RulesAuditChecker:
 	def __strip_frontmatter(text: str) -> str:
 		m = re.match(r'^---\r?\n.*?\r?\n---\r?\n?', text or '', re.S)
 		return text[m.end():] if m else (text or '')
+	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 	# @used-by :func:`agent_tools.rules_audit_checks.check_budget_smells()`
 	# @used-by :meth:`RulesAuditChecker.check()`
+	# @used-by tests/41–60/47.py::T47::t2
 	@staticmethod
-	def check_budget_smells(entries: list[dict], workspace_files: list[dict], *, max_file_bytes: int=MAX_RULE_FILE_BYTES, max_always_on_bytes: int=MAX_ALWAYS_ON_BYTES, max_always_on_tokens: int=MAX_ALWAYS_ON_TOKENS) -> list[dict]:
+	def check_budget_smells(entries: list[dict], workspace_files: list[dict], *, max_file_bytes: int | None=None, max_always_on_bytes: int=MAX_ALWAYS_ON_BYTES, max_always_on_tokens: int=MAX_ALWAYS_ON_TOKENS) -> list[dict]:
+		pol = RulesBudgetPolicy.from_overrides(max_file_bytes=max_file_bytes, max_always_on_bytes=max_always_on_bytes, max_always_on_tokens=max_always_on_tokens)
 		r: list[dict] = []
 		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 		for entry in entries:
-			if max_file_bytes < entry['bytes']:
-				r.append(RulesAuditChecker.__issue('PER_FILE_BUDGET', RulesAuditChecker.__entry_label(entry), f"Rule file is {entry['bytes']:,} bytes (limit {max_file_bytes:,} bytes)"))
+			limit = pol.limit_for_trigger(entry.get('trigger'))
+			if limit < entry['bytes']:
+				trig = str(entry.get('trigger') or 'always_on')
+				r.append(RulesAuditChecker.__issue('PER_FILE_BUDGET', RulesAuditChecker.__entry_label(entry), f"Rule file is {entry['bytes']:,} bytes (limit {limit:,} bytes for trigger {trig})"))
 		always = [e for e in entries if 'always_on' == e['trigger']]
 		ag_ws = [w for w in workspace_files if not RulesAuditChecker.is_generated_codex_adapter(Path(str(w.get('label') or '')).name, str(w.get('text') or ''))]
 		total_bytes = sum((e['bytes'] for e in always)) + sum((w['bytes'] for w in ag_ws))
 		total_tokens = sum((e['estimated_tokens'] for e in always)) + sum((w['estimated_tokens'] for w in ag_ws))
-		if max_always_on_bytes < total_bytes:
-			r.append(RulesAuditChecker.__issue('AGGREGATE_ALWAYS_ON_BYTES', 'rules/*', f'Aggregate always_on plus workspace auto-loaded rules is {total_bytes:,} bytes (limit {max_always_on_bytes:,} bytes)'))
-		if max_always_on_tokens < total_tokens:
-			r.append(RulesAuditChecker.__issue('AGGREGATE_ALWAYS_ON_TOKENS', 'rules/*', f'Aggregate always_on plus workspace auto-loaded rules is {total_tokens:,} estimated tokens (limit {max_always_on_tokens:,} tokens)'))
+		if pol.max_always_on_bytes < total_bytes:
+			r.append(RulesAuditChecker.__issue('AGGREGATE_ALWAYS_ON_BYTES', 'rules/*', f'Aggregate always_on plus workspace auto-loaded rules is {total_bytes:,} bytes (limit {pol.max_always_on_bytes:,} bytes)'))
+		if pol.max_always_on_tokens < total_tokens:
+			r.append(RulesAuditChecker.__issue('AGGREGATE_ALWAYS_ON_TOKENS', 'rules/*', f'Aggregate always_on plus workspace auto-loaded rules is {total_tokens:,} estimated tokens (limit {pol.max_always_on_tokens:,} tokens)'))
 		return r
 	# @used-by :func:`agent_tools.rules_audit_checks.check_cross_platform_leaks()`
 	# @used-by :meth:`RulesAuditChecker.check()`
@@ -212,6 +222,9 @@ class RulesAuditChecker:
 				RulesAuditChecker.__check_code_snippet(ln.strip(), r)
 		outside = RulesAuditChecker.FENCE_RE.sub('', body)
 		for ln in outside.splitlines():
+			# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+			if '`' not in ln:
+				continue
 			spans, prose = RulesAuditChecker.__split_paired_inline_spans(ln)
 			if spans and (not RulesAuditChecker.__PROHIBITIVE_PROSE_RE.search(prose)):
 				for span in spans:
@@ -265,7 +278,8 @@ class RulesAuditChecker:
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.audit()`
 	def check(self) -> list[dict]:
 		return [
-			*RulesAuditChecker.check_budget_smells(self.__entries, self.__workspace_files, max_file_bytes=self.__max_file_bytes, max_always_on_bytes=self.__max_always_on_bytes, max_always_on_tokens=self.__max_always_on_tokens),
+			# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+			*RulesAuditChecker.check_budget_smells(self.__entries, self.__workspace_files, max_file_bytes=self.__policy.file_bytes_override, max_always_on_bytes=self.__policy.max_always_on_bytes, max_always_on_tokens=self.__policy.max_always_on_tokens),
 			*RulesAuditChecker.check_html_comments(self.__entries),
 			*RulesAuditChecker.check_cross_platform_leaks(self.__entries, self.__workspace_files),
 			*RulesAuditChecker.check_links_and_blind_references(self.__entries),
