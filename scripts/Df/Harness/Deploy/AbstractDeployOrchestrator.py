@@ -52,6 +52,15 @@ class AbstractDeployOrchestrator(ABC):
 			r = self.__verify_and_finalize(env_cfg, workspace, plan, exec_res, context, lease)
 		return r
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`AbstractDeployOrchestrator.__verify_and_finalize()`
+	def __finalize_failed_verify(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, exec_res: dict[str, Any], context: dict[str, Any]) -> tuple[dict[str, Any] | None, bool, dict[str, Any] | None]:
+		if 'remote' == env_cfg['kind'] and bool(exec_res.get('irreversible')):
+			q = self.__leases.quarantine(env_cfg['name'], owner=context['owner'], reason=f"Post-deploy verification failed after irreversible execution (phase={exec_res.get('phase') or 'unknown'})", metadata={'phase': exec_res.get('phase'), 'run_id': context['run_id']})
+			r: tuple[dict[str, Any] | None, bool, dict[str, Any] | None] = (None, True, q)
+		else:
+			r = self.__run_rollback_checked(env_cfg, workspace, context)
+		return r
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`AbstractDeployOrchestrator.__execute_and_finalize()`
 	def __handle_exec_failure(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, plan: dict[str, Any], exec_res: dict[str, Any], context: dict[str, Any], lease: dict[str, Any]) -> tuple[dict[str, Any], bool]:
 		errs = [str(exec_res.get('error') or exec_res.get('stderr') or f"DEPLOY_EXEC_FAILED: exit_code={exec_res.get('exit_code')}")]
@@ -64,25 +73,6 @@ class AbstractDeployOrchestrator(ABC):
 		else:
 			r = ({'env': env_cfg['name'], 'errors': errs, 'exec': exec_res, 'exit_code': 1, 'lease': lease, 'plan': plan, 'quarantined': False, 'retryable': False, 'rollback': None, 'run_id': context['run_id'], 'valid': False}, False)
 		return r
-	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-	# @used-by :meth:`AbstractDeployOrchestrator.__verify_and_finalize()`
-	def __finalize_failed_verify(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, exec_res: dict[str, Any], context: dict[str, Any]) -> tuple[dict[str, Any] | None, bool, dict[str, Any] | None]:
-		if 'remote' == env_cfg['kind'] and bool(exec_res.get('irreversible')):
-			q = self.__leases.quarantine(env_cfg['name'], owner=context['owner'], reason=f"Post-deploy verification failed after irreversible execution (phase={exec_res.get('phase') or 'unknown'})", metadata={'phase': exec_res.get('phase'), 'run_id': context['run_id']})
-			r: tuple[dict[str, Any] | None, bool, dict[str, Any] | None] = (None, True, q)
-		else:
-			r = self.__run_rollback_checked(env_cfg, workspace, context)
-		return r
-	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-	# @used-by :meth:`AbstractDeployOrchestrator.__finalize_failed_verify()`
-	# @used-by :meth:`AbstractDeployOrchestrator.__handle_exec_failure()`
-	def __run_rollback_checked(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any]) -> tuple[dict[str, Any], bool, dict[str, Any] | None]:
-		rb_res = self._rollback(env_cfg, workspace, context['run_id'], context)
-		rb_ok = isinstance(rb_res, Mapping) and bool(rb_res.get('ok')) and (not bool(rb_res.get('timed_out')))
-		rb_bad = 'remote' == env_cfg['kind'] and (not rb_ok)
-		reason = 'Rollback SSH timeout' if isinstance(rb_res, Mapping) and bool(rb_res.get('timed_out')) else 'Remote rollback failed'
-		q = self.__leases.quarantine(env_cfg['name'], owner=context['owner'], reason=reason, metadata={'run_id': context['run_id']}) if rb_bad else None
-		return (rb_res, rb_bad, q)
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`AbstractDeployOrchestrator.__execute_and_finalize()`
 	# @used-by :meth:`AbstractDeployOrchestrator.__verify_and_finalize()`
@@ -112,6 +102,16 @@ class AbstractDeployOrchestrator(ABC):
 					self.__leases.release(env_cfg['name'], owner=context['owner'], env_kind=env_cfg['kind'])
 		return r
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`AbstractDeployOrchestrator.__finalize_failed_verify()`
+	# @used-by :meth:`AbstractDeployOrchestrator.__handle_exec_failure()`
+	def __run_rollback_checked(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any]) -> tuple[dict[str, Any], bool, dict[str, Any] | None]:
+		rb_res = self._rollback(env_cfg, workspace, context['run_id'], context)
+		rb_ok = isinstance(rb_res, Mapping) and bool(rb_res.get('ok')) and (not bool(rb_res.get('timed_out')))
+		rb_bad = 'remote' == env_cfg['kind'] and (not rb_ok)
+		reason = 'Rollback SSH timeout' if isinstance(rb_res, Mapping) and bool(rb_res.get('timed_out')) else 'Remote rollback failed'
+		q = self.__leases.quarantine(env_cfg['name'], owner=context['owner'], reason=reason, metadata={'run_id': context['run_id']}) if rb_bad else None
+		return (rb_res, rb_bad, q)
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`AbstractDeployOrchestrator.__verify_and_finalize()`
 	def __run_warm(self, env_cfg: dict[str, Any], cmd_runner: Any, ok: bool) -> dict[str, Any]:
 		cmds = env_cfg.get('post_deploy_warm_commands') or ()
@@ -124,7 +124,10 @@ class AbstractDeployOrchestrator(ABC):
 		if 'remote' == env_cfg['kind'] and bool(purge_res.get('timed_out')):
 			r = self.__quarantine_timeout(env_cfg, plan, exec_res, context, lease, 'Post-deploy command SSH timeout', purge=purge_res)
 		else:
-			ver_res = self.__verifier.verify(env_cfg.get('verify_urls') or (), asset_urls=env_cfg.get('critical_assets') or ())
+			# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+			v_hdrs = env_cfg.get('verify_headers') or (env_cfg.get('extra') or {}).get('verify_headers')
+			v_kw: dict[str, Any] = {'headers': v_hdrs} if isinstance(v_hdrs, Mapping) and v_hdrs else {}
+			ver_res = self.__verifier.verify(env_cfg.get('verify_urls') or (), asset_urls=env_cfg.get('critical_assets') or (), **v_kw)
 			ok = bool(purge_res.get('ok')) and bool(ver_res.get('valid'))
 			# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 			rb_res, quarantined, q = (None, False, None) if ok else self.__finalize_failed_verify(env_cfg, workspace, exec_res, context)
@@ -178,6 +181,7 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.deploy()`
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13
+	# @used-by tests/1–20/7.py::T7::t16
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/1–20/7.py::T7::t8
 	# @used-by tests/1–20/7.py::T7::t9
@@ -191,13 +195,14 @@ class AbstractDeployOrchestrator(ABC):
 		eff_run = str(run_id).strip() if run_id else f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
 		eff_owner = self.__default_owner(owner, conversation_id, eff_run)
 		context: dict[str, Any] = {'conversation_id': str(conversation_id or ''), 'non_git_digests': dict(non_git_digests or {}), 'owner': eff_owner, 'payload_sha256': workspace.payload_sha256(), 'repo_heads': dict(repo_heads), 'run_id': eff_run}
+		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+		val_errs = self._validate_payload(env_cfg, workspace, context)
 		upstreams = self.__registry.upstream_chain(env_cfg['name'])
 		dag_res = self.__receipts.verify_upstreams(upstreams, repo_heads=context['repo_heads'], non_git_digests=context['non_git_digests'], payload_sha256=context['payload_sha256'])
-		val_errs = self._validate_payload(env_cfg, workspace, context)
 		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 		ec_val = EdgeCachePurger.validate_config(env_cfg.get('edge_cache'))
 		context['preflight_warnings'] = list(ec_val.get('warnings') or ())
-		all_pre_errs = list(dag_res['errors']) + list(val_errs) + list(ec_val['errors'])
+		all_pre_errs = list(val_errs) + list(dag_res['errors']) + list(ec_val['errors'])
 		if all_pre_errs:
 			r: dict[str, Any] = {'dry_run': dry_run, 'env': env_cfg['name'], 'errors': all_pre_errs, 'exit_code': 2, 'quarantined': False, 'retryable': False, 'run_id': eff_run, 'upstream_check': dag_res, 'valid': False}
 		else:
@@ -208,6 +213,7 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/17.py::T17::t4
 	# @used-by tests/1–20/7.py::T7::t10
+	# @used-by tests/1–20/7.py::T7::t16
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/1–20/7.py::T7::t8
 	# @used-by tests/21–40/30.py::T30::t15
@@ -223,6 +229,7 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by tests/1–20/17.py::T17::t17
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13
+	# @used-by tests/1–20/7.py::T7::t16
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/1–20/7.py::T7::t8
 	# @used-by tests/1–20/7.py::T7::t9
@@ -237,6 +244,7 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by tests/21–40/30.py::T30::t6
 	# @used-by tests/21–40/30.py::T30::t8
 	# @used-by tests/21–40/30.py::T30::t9
+	# @used-by tests/21–40/32.py::T32::t9
 	@property
 	def receipts(self) -> DeployReceiptStore:
 		return self.__receipts
@@ -247,6 +255,7 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
 	# @used-by tests/1–20/7.py::T7::t14
+	# @used-by tests/21–40/32.py::T32::t11
 	@property
 	def registry(self) -> EnvironmentRegistry:
 		return self.__registry

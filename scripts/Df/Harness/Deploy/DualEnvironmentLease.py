@@ -105,6 +105,7 @@ class DualEnvironmentLease:
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_locked()`
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t11
+	# @used-by tests/1–20/7.py::T7::t16
 	# @used-by tests/1–20/7.py::T7::t3
 	def acquire(self, env_name: str, *, owner: str | None=None, env_kind: str | None=None, wait: bool=False, timeout: float=600.0, ttl: float=DEFAULT_TTL_SECONDS, poll_interval: float=DEFAULT_POLL_SECONDS, pid: int | None=None) -> dict[str, Any]:
 		deadline = time.monotonic() + max(0.0, float(timeout))
@@ -121,7 +122,7 @@ class DualEnvironmentLease:
 		return res
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
-	# @used-by tests/1–20/7.py::T7::t10
+	# @used-by tests/1–20/7.py::T7::t16
 	# @used-by tests/1–20/7.py::T7::t3
 	# @used-by tests/1–20/7.py::T7::t8
 	def clear_quarantine(self, env_name: str, *, reason: str, force: bool=False, env_kind: str | None=None) -> dict[str, Any]:
@@ -143,6 +144,7 @@ class DualEnvironmentLease:
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_rollback_checked()`
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/17.py::T17::t4
+	# @used-by tests/1–20/7.py::T7::t16
 	# @used-by tests/1–20/7.py::T7::t3
 	def quarantine(self, env_name: str, *, owner: str, reason: str, metadata: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		qfile = self.__quarantine_file(env_name)

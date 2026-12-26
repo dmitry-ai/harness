@@ -22,6 +22,7 @@ class T7(unittest.TestCase):
 	# @used-by :meth:`T7.t10()`
 	# @used-by :meth:`T7.t13()`
 	# @used-by :meth:`T7.t14()`
+	# @used-by :meth:`T7.t16()`
 	# @used-by :meth:`T7.t7()`
 	# @used-by :meth:`T7.t8()`
 	# @used-by :meth:`T7.t9()`
@@ -37,6 +38,7 @@ class T7(unittest.TestCase):
 	# @used-by :meth:`T7.t10()`
 	# @used-by :meth:`T7.t13()`
 	# @used-by :meth:`T7.t14()`
+	# @used-by :meth:`T7.t16()`
 	# @used-by :meth:`T7.t4()`
 	# @used-by :meth:`T7.t7()`
 	# @used-by :meth:`T7.t8()`
@@ -236,9 +238,6 @@ class T7(unittest.TestCase):
 			self.assertTrue(res['quarantined'] and orch.leases.status('staging', env_kind='remote')['quarantined'])
 			self.assertFalse(orch.leases.release('staging', force=True, env_kind='remote')['valid'])
 			self.assertTrue(orch.leases.acquire('staging', owner='w', env_kind='remote', wait=True, timeout=0.01, poll_interval=0.005)['quarantined'])
-			orch.leases.clear_quarantine('staging', reason='verified', force=True, env_kind='remote')
-			self.assertTrue(orch.leases.acquire('staging', owner='other', env_kind='remote', wait=False)['acquired'])
-			self.assertNotEqual('other', orch.deploy('staging', payload_dir=pdir, repo_heads=heads)['lease']['owner'])
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :mod:`unittest`
 	def t11(self) -> None:
@@ -320,3 +319,15 @@ class T7(unittest.TestCase):
 		with patch('subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='hi', stderr='')):
 			tr = SshPosixTransport(ssh_exe=Path('C:/tools/cygwin/bin/ssh.exe'))
 			self.assertTrue(tr.run_script('u@h', 'echo hi')['ok'])
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, pdir = self._seed_project(Path(td).resolve())
+			heads, p_sha = ({'store': 'a' * 40}, PayloadWorkspace.load(root, pdir).payload_sha256())
+			orch = self._make_orchestrator(root, exec_res={'exit_code': 0, 'ok': True, 'timed_out': False})
+			orch.receipts.save('local', repo_heads=heads, payload_sha256=p_sha, valid=True, checks=[{'ok': True}])
+			orch.leases.quarantine('staging', owner='o0', reason='timeout')
+			orch.leases.clear_quarantine('staging', reason='verified', force=True, env_kind='remote')
+			self.assertTrue(orch.leases.acquire('staging', owner='other', env_kind='remote', wait=False)['acquired'])
+			self.assertNotEqual('other', orch.deploy('staging', payload_dir=pdir, repo_heads=heads)['lease']['owner'])

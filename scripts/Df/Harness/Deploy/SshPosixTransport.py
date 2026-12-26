@@ -1,13 +1,19 @@
 # 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 from agent_tools.path_registry import tool_path
 import base64
+# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+import hashlib
+import io
 import posixpath
 import subprocess
+import tarfile
+import threading
 import time
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
@@ -18,7 +24,7 @@ class SshPosixTransport:
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
 	# @used-by tests/1–20/15.py::T15::_fake_transport
 	# @used-by tests/1–20/15.py::T15::t12
-	# @used-by tests/1–20/15.py::T15::t13
+	# @used-by tests/1–20/15.py::T15::t16
 	# @used-by tests/1–20/16.py::T16::t3
 	# @used-by tests/1–20/16.py::T16::t4
 	# @used-by tests/1–20/16.py::T16::t7
@@ -36,12 +42,23 @@ class SshPosixTransport:
 	# @used-by tests/21–40/30.py::T30::t6
 	# @used-by tests/21–40/30.py::T30::t8
 	# @used-by tests/21–40/30.py::T30::t9
-	def __init__(self, *, ssh_exe: Path | str | None=None, ssh_options: Sequence[str]=(), runner_fn: Callable[..., Any] | None=None, project_root: Path | str | None=None) -> None:
+	# @used-by tests/21–40/32.py::T32::t2
+	def __init__(self, *, ssh_exe: Path | str | None=None, ssh_options: Sequence[str]=(), runner_fn: Callable[..., Any] | None=None, stream_runner_fn: Callable[..., tuple[int, str, bool]] | None=None, project_root: Path | str | None=None) -> None:
 		# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
 		self.__ssh_exe: Path | None = Path(ssh_exe) if None is not ssh_exe else None
 		self.__project_root = project_root
 		self.__ssh_options = tuple((str(x) for x in ssh_options)) if ssh_options else self.__DEFAULT_OPTS
 		self.__runner = runner_fn if None is not runner_fn else self.__default_runner
+		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+		self.__stream_runner = stream_runner_fn if None is not stream_runner_fn else self.__default_stream_runner
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :meth:`SshPosixTransport.__finish_stream_proc()`
+	@staticmethod
+	def __close_stream_pipes(proc: subprocess.Popen[bytes]) -> None:
+		for pipe in (proc.stdin, proc.stdout, proc.stderr):
+			if None is not pipe:
+				with suppress(OSError):
+					pipe.close()
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`SshPosixTransport.__init__()`
 	@staticmethod
@@ -52,23 +69,89 @@ class SshPosixTransport:
 		else:
 			r = subprocess.run(argv, stdin=subprocess.DEVNULL, **kw)
 		return r
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :meth:`SshPosixTransport.__init__()`
+	# @used-by :meth:`SshPosixTransport.stream_script_to_file()`
+	# @used-by tests/21–40/32.py::T32::t10
+	@classmethod
+	def __default_stream_runner(cls, argv: list[str], *, input_bytes: bytes, on_chunk: Callable[[bytes], None], timeout: float=600.0, chunk_size: int=65536) -> tuple[int, str, bool]:
+		proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=_NO_WINDOW)
+		err_buf, state = ([], {'timed_out': False})
+		t_in, t_err, timer = cls.__start_stream_io(proc, input_bytes, err_buf, max(1.0, float(timeout)), state)
+		try:
+			while None is not proc.stdout and (chunk := proc.stdout.read(max(4096, int(chunk_size)))):
+				on_chunk(chunk)
+		except Exception:
+			with suppress(OSError):
+				proc.kill()
+			raise
+		finally:
+			rc = cls.__finish_stream_proc(proc, t_in, t_err, timer)
+		err_txt = b''.join(err_buf).decode('utf-8', errors='replace')
+		return (124 if state['timed_out'] else rc, err_txt, bool(state['timed_out']))
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :meth:`SshPosixTransport.__start_stream_io()`
+	@staticmethod
+	def __drain_err_pipe(stderr: Any, err_buf: list[bytes], limit: int=65536) -> None:
+		kept = 0
+		if None is not stderr:
+			with suppress(OSError):
+				while chunk := stderr.read(8192):
+					if limit > kept:
+						take = chunk[:limit - kept]
+						err_buf.append(take)
+						kept += len(take)
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`SshPosixTransport.build_atomic_switch_script()`
 	@classmethod
 	def __expand_lines(cls, base: str, conf: str, uploads: Mapping[str, bytes], safe_id: str) -> tuple[list[str], list[tuple[str, str]]]:
-		lines = [f'cd {cls.posix_quote(base)}', '_DF_TMPS=()', '_df_cleanup() { [ 0 -eq "${#_DF_TMPS[@]}" ] || rm -f "${_DF_TMPS[@]}" 2>/dev/null || true; }', 'trap _df_cleanup EXIT']
+		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+		stage_dir = cls.assert_confined(f'{base}/var/locks/.staging-{safe_id}', base)
+		lines = [f'cd {cls.posix_quote(base)}', f'_DF_STAGE={cls.posix_quote(stage_dir)}', '_df_cleanup() { rm -rf "$_DF_STAGE" 2>/dev/null || true; }', 'trap _df_cleanup EXIT']
 		swaps: list[tuple[str, str]] = []
-		for rel, content in sorted(uploads.items()):
-			target = cls.assert_relative_target(base, rel, conf)
-			tmp_p = cls.assert_confined(f'{target}.df_tmp_{safe_id}', base)
-			b64 = base64.b64encode(content).decode('ascii')
-			lines.append(f'mkdir -p {cls.posix_quote(posixpath.dirname(target))}')
-			lines.append(f'_DF_TMPS+=({cls.posix_quote(tmp_p)})')
-			lines.append(f"printf '%s' {cls.posix_quote(b64)} | base64 -d > {cls.posix_quote(tmp_p)}")
-			swaps.append((tmp_p, target))
+		if uploads:
+			ordered = sorted(uploads.items(), key=lambda kv: cls.__switch_order(kv[0]))
+			items = [(f'f{idx:05d}', cls.assert_relative_target(base, rel, conf), content) for idx, (rel, content) in enumerate(ordered)]
+			b64_tar = cls.__pack_stage_tar_b64(items)
+			lines.append('rm -rf "$_DF_STAGE" && mkdir -p "$_DF_STAGE"')
+			lines.append(f"base64 -d <<'__DF_TAR_{safe_id}__' | tar -xzf - -C \"$_DF_STAGE\"\n{b64_tar}\n__DF_TAR_{safe_id}__")
+			for name, target, content in items:
+				staged = cls.assert_confined(f'{stage_dir}/{name}', stage_dir)
+				digest = hashlib.sha256(content).hexdigest()
+				lines.append(f"printf '%s  %s\\n' {cls.posix_quote(digest)} {cls.posix_quote(staged)} | sha256sum -c - >/dev/null")
+				lines.append(f'mkdir -p {cls.posix_quote(posixpath.dirname(target))}')
+				swaps.append((staged, target))
 		return (lines, swaps)
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :meth:`SshPosixTransport.__default_stream_runner()`
+	@classmethod
+	def __finish_stream_proc(cls, proc: subprocess.Popen[bytes], t_in: threading.Thread, t_err: threading.Thread, timer: threading.Timer) -> int:
+		timer.cancel()
+		try:
+			rc = int(proc.wait(timeout=5))
+		except subprocess.TimeoutExpired:
+			with suppress(OSError):
+				proc.kill()
+			rc = int(proc.wait(timeout=5) or 124)
+		t_in.join(timeout=2)
+		t_err.join(timeout=2)
+		cls.__close_stream_pipes(proc)
+		return rc
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :meth:`SshPosixTransport.__expand_lines()`
+	@staticmethod
+	def __pack_stage_tar_b64(items: Sequence[tuple[str, str, bytes]]) -> str:
+		buf = io.BytesIO()
+		with tarfile.open(fileobj=buf, mode='w:gz', format=tarfile.USTAR_FORMAT) as tf:
+			for name, _target, content in items:
+				info = tarfile.TarInfo(name=name)
+				info.size, info.mtime, info.mode = (len(content), 0, 0o644)
+				tf.addfile(info, io.BytesIO(content))
+		raw = base64.b64encode(buf.getvalue()).decode('ascii')
+		return '\n'.join((raw[i:i + 76] for i in range(0, len(raw), 76)))
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`SshPosixTransport.run_script()`
+	# @used-by :meth:`SshPosixTransport.stream_script_to_file()`
 	@classmethod
 	def __prepend_env_header(cls, script: str, *, deploy_key: str='', env_vars: Mapping[str, str] | None=None, unset_vars: Sequence[str]=()) -> str:
 		lines = ['set -euo pipefail']
@@ -84,6 +167,35 @@ class SshPosixTransport:
 				lines.append(f'export {k}={cls.posix_quote(str(v))}')
 		clean_body = str(script or '').replace('\r\n', '\n').replace('\r', '\n')
 		return '\n'.join((*lines, clean_body)) + '\n'
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :meth:`SshPosixTransport.__default_stream_runner()`
+	@classmethod
+	def __start_stream_io(cls, proc: subprocess.Popen[bytes], input_bytes: bytes, err_buf: list[bytes], timeout: float, state: dict[str, bool]) -> tuple[threading.Thread, threading.Thread, threading.Timer]:
+		# @used-by :meth:`SshPosixTransport.__start_stream_io()`
+		def _feed() -> None:
+			if None is not proc.stdin:
+				with suppress(OSError):
+					proc.stdin.write(input_bytes)
+					proc.stdin.close()
+		# @used-by :meth:`SshPosixTransport.__start_stream_io()`
+		def _on_timeout() -> None:
+			state['timed_out'] = True
+			with suppress(OSError):
+				proc.kill()
+		t_in = threading.Thread(target=_feed, daemon=True)
+		t_err = threading.Thread(target=cls.__drain_err_pipe, args=(proc.stderr, err_buf), daemon=True)
+		timer = threading.Timer(timeout, _on_timeout)
+		t_in.start()
+		t_err.start()
+		timer.start()
+		return (t_in, t_err, timer)
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :meth:`SshPosixTransport.__expand_lines()`
+	@staticmethod
+	def __switch_order(rel_path: str) -> tuple[int, str]:
+		low = str(rel_path).lower()
+		tier = 0 if low.endswith('.php') else (1 if low.endswith(('.phtml', '.xml')) else 2)
+		return (tier, rel_path)
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__capture_remote_preflight()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__poll_detached_worker()`
@@ -99,6 +211,7 @@ class SshPosixTransport:
 	# @used-by :meth:`SshPosixTransport.assert_relative_target()`
 	# @used-by :meth:`SshPosixTransport.build_atomic_switch_script()`
 	# @used-by :meth:`SshPosixTransport.run_script()`
+	# @used-by :meth:`SshPosixTransport.stream_script_to_file()`
 	# @used-by tests/1–20/7.py::T7::t11
 	# @used-by tests/1–20/7.py::T7::t12
 	# @used-by tests/1–20/7.py::T7::t5
@@ -140,20 +253,23 @@ class SshPosixTransport:
 	# @used-by tests/1–20/7.py::T7::t11
 	# @used-by tests/1–20/7.py::T7::t12
 	# @used-by tests/1–20/7.py::T7::t5
+	# @used-by tests/21–40/32.py::T32::t1
 	@classmethod
 	def build_atomic_switch_script(cls, root_dir: str, confinement_prefix: str, uploads: Mapping[str, bytes], deletes: Sequence[str], *, run_id: str, post_switch_cmds: Sequence[str]=()) -> str:
 		base = cls.assert_confined(root_dir, confinement_prefix)
 		safe_id = ''.join((ch for ch in str(run_id or 'run') if ch.isalnum() or ch in ('-', '_'))) or 'run'
 		lines, swaps = cls.__expand_lines(base, confinement_prefix, uploads, safe_id)
 		lines.extend((f'mv -f {cls.posix_quote(tmp_p)} {cls.posix_quote(target)}' for tmp_p, target in swaps))
-		lines.append('_DF_TMPS=()')
 		lines.extend((str(cmd).strip() for cmd in post_switch_cmds if str(cmd or '').strip()))
 		for rel in sorted(deletes):
 			target = cls.assert_relative_target(base, rel, confinement_prefix)
 			lines.append(f'rm -f {cls.posix_quote(target)}')
+		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+		lines.append('rm -rf "$_DF_STAGE" 2>/dev/null || true')
 		return '(\n' + '\n'.join(lines) + '\n)\n'
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`SshPosixTransport.run_script()`
+	# @used-by :meth:`SshPosixTransport.stream_script_to_file()`
 	# @used-by tests/1–20/17.py::T17::t16
 	def build_ssh_argv(self, ssh_target: str, *, extra_options: Sequence[str]=()) -> list[str]:
 		target = str(ssh_target or '').strip()
@@ -214,6 +330,33 @@ class SshPosixTransport:
 		except (subprocess.TimeoutExpired, TimeoutError) as exc:
 			rc, out_t, err_t, timed_out = (124, str(getattr(exc, 'stdout', '') or ''), f'SSH transport timed out after {timeout}s ({exc})', True)
 		return {'argv': argv, 'duration_seconds': round(time.monotonic() - t0, 3), 'exit_code': rc, 'ok': 0 == rc and (not timed_out), 'stderr': err_t, 'stdout': out_t, 'timed_out': timed_out}
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by tests/21–40/32.py::T32::t2
+	def stream_script_to_file(self, ssh_target: str, script: str, output_path: Path | str, *, confinement_prefix: str='', deploy_key: str='', env_vars: Mapping[str, str] | None=None, unset_vars: Sequence[str]=(), ssh_options: Sequence[str]=(), timeout: float=600.0, max_bytes: int=536870912, chunk_size: int=65536) -> dict[str, Any]:
+		if confinement_prefix:
+			self.assert_confined(confinement_prefix, confinement_prefix)
+		argv, out, limit = (self.build_ssh_argv(ssh_target, extra_options=ssh_options), Path(output_path).resolve(), max(1, int(max_bytes)))
+		payload = self.__prepend_env_header(script, deploy_key=deploy_key, env_vars=env_vars, unset_vars=unset_vars).encode('utf-8')
+		out.parent.mkdir(parents=True, exist_ok=True)
+		t0, written, limit_hit, err_msg = (time.monotonic(), 0, False, '')
+		with out.open('wb') as fh:
+			# @used-by :meth:`SshPosixTransport.stream_script_to_file()`
+			def _write(chunk: bytes) -> None:
+				nonlocal written
+				written += len(chunk)
+				if limit < written:
+					raise OverflowError(f'STREAM_MAX_BYTES_EXCEEDED: {written} > {limit}')
+				fh.write(chunk)
+			try:
+				rc, err_t, timed_out = self.__stream_runner(argv, input_bytes=payload, on_chunk=_write, timeout=timeout, chunk_size=chunk_size) if self.__stream_runner == self.__default_stream_runner else self.__stream_runner(argv, input_bytes=payload, on_chunk=_write, timeout=timeout)
+			except OverflowError as exc:
+				rc, err_t, timed_out, limit_hit, err_msg = (122, '', False, True, str(exc))
+			except (subprocess.TimeoutExpired, TimeoutError) as exc:
+				rc, err_t, timed_out = (124, f'SSH stream timed out after {timeout}s ({exc})', True)
+		ok = 0 == rc and (not timed_out) and (not limit_hit)
+		if not ok:
+			out.unlink(missing_ok=True)
+		return {'argv': argv, 'bytes_written': written, 'duration_seconds': round(time.monotonic() - t0, 3), 'error': err_msg or (err_t if not ok else ''), 'exit_code': rc, 'limit_exceeded': limit_hit, 'ok': ok, 'output_path': out.as_posix(), 'stderr': err_t, 'timed_out': timed_out}
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployPlanBuilder.MagentoDeployPlanBuilder.__build_hot_overlay()`

@@ -39,6 +39,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t14
 	# @used-by tests/1–20/15.py::T15::t15
+	# @used-by tests/1–20/15.py::T15::t16
 	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/17.py::T17::t11
 	# @used-by tests/1–20/17.py::T17::t13
@@ -52,6 +53,10 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/21–40/30.py::T30::t6
 	# @used-by tests/21–40/30.py::T30::t8
 	# @used-by tests/21–40/30.py::T30::t9
+	# @used-by tests/21–40/32.py::T32::t11
+	# @used-by tests/21–40/32.py::T32::t12
+	# @used-by tests/21–40/32.py::T32::t8
+	# @used-by tests/21–40/32.py::T32::t9
 	# @see :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
 	@override
 	def __init__(self, project_root: Path | str, *, store_root: Path | str | None=None, config: MagentoProjectConfig | None=None, registry: EnvironmentRegistry | None=None, receipts: DeployReceiptStore | None=None, leases: DualEnvironmentLease | None=None, transport: SshPosixTransport | None=None, verifier: StorefrontVerifier | None=None, purger: EdgeCachePurger | None=None, git_blob_fn: Callable[[Path, str], bytes | None] | None=None, release_spec: Any=None, preflight_fn: Callable[[dict[str, Any], PayloadWorkspace, dict[str, Any]], dict[str, Any]] | None=None, poll_interval: float=2.0, poll_max_seconds: float=1800.0, poll_sleep_fn: Callable[[float], None] | None=None) -> None:
@@ -249,6 +254,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 				workspace.save_rollback_blob(run_id, rel, b'', existed=False)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployOrchestrator.deploy()`
+	# @used-by tests/21–40/32.py::T32::t11
 	# @see :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator._build_execution_plan()`
 	@override
 	def _build_execution_plan(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, preflight: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
@@ -260,7 +266,8 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			if 'local' == env_cfg['kind']:
 				r = {'blocked': False, 'goal': goal.to_dict(), 'maintenance': goal.maintenance, 'script': '', 'strategy': 'LocalVerifyPlan'}
 			else:
-				ov_rels = VendorOverlayRestorer.list_whitelisted_overlays(self.__store, self.__config, extra_uploads=workspace.upload_paths, deletes=workspace.delete_paths) if goal.composer else ()
+				# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+				ov_rels = VendorOverlayRestorer.list_whitelisted_overlays(self.__store, self.__config, extra_uploads=workspace.upload_paths, deletes=workspace.delete_paths, git_blob_fn=self.__git_blob_fn) if goal.composer else ()
 				ov_bytes = VendorOverlayRestorer.load_overlay_bytes(self.__store, ov_rels, staged_uploads=workspace.upload_map(), git_blob_fn=self.__git_blob_fn) if ov_rels else {}
 				r = MagentoDeployPlanBuilder.build(env_cfg, goal, uploads=workspace.upload_map(), deletes=workspace.delete_paths, overlay_bytes=ov_bytes, run_id=context['run_id'], topology=preflight.get('topology') or {})
 				r['blocked'] = False
@@ -326,6 +333,12 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		prov = self.__validator.validate_workspace(workspace, offline='local' == env_cfg['kind'])
 		context['provenance'] = prov
 		return list(prov['errors'])
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_run()`
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
+	@property
+	def config(self) -> MagentoProjectConfig:
+		return self.__config
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_run()`
 	# @used-by tests/1–20/15.py::T15::t10
@@ -333,6 +346,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t14
 	# @used-by tests/1–20/15.py::T15::t15
+	# @used-by tests/1–20/15.py::T15::t16
 	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/21–40/30.py::T30::t10
 	# @used-by tests/21–40/30.py::T30::t12
@@ -379,10 +393,14 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
 	# @used-by tests/1–20/15.py::T15::t12
-	# @used-by tests/1–20/15.py::T15::t13
+	# @used-by tests/1–20/15.py::T15::t16
 	# @used-by tests/1–20/15.py::T15::t9
+	# @used-by tests/21–40/32.py::T32::t12
 	def verify_local(self, *, env_name: str='local', repo_heads: Mapping[str, str], non_git_digests: Mapping[str, str] | None=None, payload_sha256: str='', owner: str | None=None, conversation_id: str='') -> dict[str, Any]:
 		env_cfg = self.registry.get(env_name)
-		ver = self.__verifier.verify(env_cfg.get('verify_urls') or (), asset_urls=env_cfg.get('critical_assets') or ())
+		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+		raw_hdrs = env_cfg.get('verify_headers') or (env_cfg.get('extra') or {}).get('verify_headers')
+		hdrs = raw_hdrs if isinstance(raw_hdrs, Mapping) else None
+		ver = self.__verifier.verify(env_cfg.get('verify_urls') or (), asset_urls=env_cfg.get('critical_assets') or (), headers=hdrs)
 		receipt = self.receipts.save(env_cfg['name'], repo_heads=repo_heads, non_git_digests=non_git_digests or {}, payload_sha256=payload_sha256, valid=bool(ver['valid']), checks=ver['checks'], conversation_id=conversation_id, owner=owner or '')
 		return {'receipt': receipt, 'valid': bool(ver['valid']), 'verification': ver}

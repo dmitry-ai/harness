@@ -41,6 +41,7 @@ class T15(unittest.TestCase):
 	# @used-by :meth:`T15.t13()`
 	# @used-by :meth:`T15.t14()`
 	# @used-by :meth:`T15.t15()`
+	# @used-by :meth:`T15.t16()`
 	# @used-by :meth:`T15.t2()`
 	# @used-by :meth:`T15.t3()`
 	# @used-by :meth:`T15.t7()`
@@ -151,12 +152,8 @@ class T15(unittest.TestCase):
 			store, cfg = self._seed_project(root)
 			self.assertEqual(store / 'vendor/ngp/core', PayloadProvenanceValidator(store, cfg).resolve_owned_repo('ngp/core'))
 			pdir = PayloadWorkspace.stage_files(root / 'sl', {'pub/media/x.png': b'\x89PNG'})
-			tr_bad = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout='{"db_error":"Access denied","core_version":"2.4.7-p4"}', stderr=''))
-			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr_bad, verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 10, 'errors': [], 'ok': True, 'status': 200, 'url': u}), git_blob_fn=lambda r, p: None)
+			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 10, 'errors': [], 'ok': True, 'status': 200, 'url': u}), git_blob_fn=lambda r, p: None)
 			self.assertEqual('LocalVerifyPlan', orch.deploy('local', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=True)['plan']['strategy'])
-			orch.verify_local(repo_heads={'store': 'h'}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256())
-			res_db = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=True)
-			self.assertTrue((not res_db['valid']) and any(('PREFLIGHT_DB_ERROR' in e for e in res_db['errors'])))
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t14(self) -> None:
@@ -188,6 +185,18 @@ class T15(unittest.TestCase):
 			orch.receipts.save('local', repo_heads={'store': 'abc'}, non_git_digests={}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
 			res_mis = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'}, dry_run=True)
 			self.assertTrue((not res_mis['valid']) and any(('CORE_VERSION_MISMATCH' in e for e in res_mis['errors'])))
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store, cfg = self._seed_project(root)
+			pdir = PayloadWorkspace.stage_files(root / 'sl', {'pub/media/x.png': b'\x89PNG'})
+			tr_bad = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout='{"db_error":"Access denied","core_version":"2.4.7-p4"}', stderr=''))
+			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr_bad, verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 10, 'errors': [], 'ok': True, 'status': 200, 'url': u}), git_blob_fn=lambda r, p: None)
+			orch.verify_local(repo_heads={'store': 'h'}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256())
+			res_db = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=True)
+			self.assertTrue((not res_db['valid']) and any(('PREFLIGHT_DB_ERROR' in e for e in res_db['errors'])))
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:

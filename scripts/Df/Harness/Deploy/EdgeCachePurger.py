@@ -28,6 +28,7 @@ class EdgeCachePurger:
 	# @used-by tests/21–40/30.py::T30::t7
 	# @used-by tests/21–40/30.py::T30::t8
 	# @used-by tests/21–40/30.py::T30::t9
+	# @used-by tests/21–40/32.py::T32::t7
 	def __init__(self, *, http_fn: Callable[..., tuple[int, str]] | None=None, command_fn: Callable[[str], dict[str, Any]] | None=None) -> None:
 		self.__http = http_fn if None is not http_fn else self.__default_http
 		self.__command = command_fn

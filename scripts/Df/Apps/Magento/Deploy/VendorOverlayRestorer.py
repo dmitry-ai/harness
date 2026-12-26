@@ -19,10 +19,11 @@ class VendorOverlayRestorer:
 		return raw if is_bin else raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`VendorOverlayRestorer.list_whitelisted_overlays()`
-	@staticmethod
-	def __parse_gitignore_inversions(store_root: Path) -> list[str]:
-		gi = store_root / '.gitignore'
-		raw = gi.read_text(encoding='utf-8', errors='replace') if gi.is_file() else ''
+	@classmethod
+	def __parse_gitignore_inversions(cls, store_root: Path, git_blob_fn: Callable[[Path, str], bytes | None] | None=None) -> list[str]:
+		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+		raw_b = cls.__read_head_or_disk(store_root, '.gitignore', git_blob_fn)
+		raw = raw_b.decode('utf-8', errors='replace') if None is not raw_b else ''
 		out: list[str] = []
 		for line in raw.splitlines():
 			s = line.strip()
@@ -32,6 +33,7 @@ class VendorOverlayRestorer:
 					out.append(PayloadWorkspace.normalize_rel_path(body))
 		return sorted(dict.fromkeys(out))
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
+	# @used-by :meth:`VendorOverlayRestorer.__parse_gitignore_inversions()`
 	# @used-by :meth:`VendorOverlayRestorer.load_overlay_bytes()`
 	@staticmethod
 	def __read_head_or_disk(store: Path, rel: str, git_blob_fn: Callable[[Path, str], bytes | None] | None) -> bytes | None:
@@ -65,14 +67,16 @@ class VendorOverlayRestorer:
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
 	# @used-by tests/1–20/15.py::T15::t7
+	# @used-by tests/21–40/32.py::T32::t6
 	@classmethod
-	def list_whitelisted_overlays(cls, store_root: Path | str, config: MagentoProjectConfig, *, extra_uploads: Sequence[str]=(), deletes: Sequence[str]=()) -> tuple[str, ...]:
+	def list_whitelisted_overlays(cls, store_root: Path | str, config: MagentoProjectConfig, *, extra_uploads: Sequence[str]=(), deletes: Sequence[str]=(), git_blob_fn: Callable[[Path, str], bytes | None] | None=None) -> tuple[str, ...]:
 		store = Path(store_root).resolve()
 		clf = VendorPathClassifier(config)
 		del_set = {PayloadWorkspace.normalize_rel_path(d).lower() for d in deletes}
 		up_set = {PayloadWorkspace.normalize_rel_path(u).lower() for u in extra_uploads}
 		out: list[str] = []
-		for rel in cls.__parse_gitignore_inversions(store):
+		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+		for rel in cls.__parse_gitignore_inversions(store, git_blob_fn=git_blob_fn):
 			low = rel.lower()
 			if low in del_set:
 				continue

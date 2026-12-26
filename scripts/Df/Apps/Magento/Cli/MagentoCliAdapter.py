@@ -5,6 +5,8 @@ from pathlib import Path
 from typing import Any
 from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
 from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrchestrator
+# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+from Df.Apps.Magento.Deploy.PayloadProvenanceValidator import PayloadProvenanceValidator
 from Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification import ModuleReleaseSpecification
 from Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer import GitignoreRegistrySynchronizer
 from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconciler
@@ -35,6 +37,12 @@ class MagentoCliAdapter:
 			pass
 		uniq = {p.as_posix(): p for p in cands if (p / '.git').exists()}
 		return tuple((uniq[k] for k in sorted(uniq)))
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :meth:`MagentoCliAdapter.exec_verify_local()`
+	@staticmethod
+	def __env_verify_headers(ec: Mapping[str, Any]) -> Mapping[str, str] | None:
+		raw = ec.get('verify_headers') or (ec.get('extra') or {}).get('verify_headers')
+		return raw if isinstance(raw, Mapping) else None
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :meth:`MagentoCliAdapter.exec_deploy()`
 	@classmethod
@@ -51,7 +59,9 @@ class MagentoCliAdapter:
 			else:
 				try:
 					heads = cls.collect_repo_heads(args.project, store_root=store_arg, head_reader=head_reader)
-					r = orch.deploy(env_name, payload_dir=pdir, repo_heads=heads, owner=getattr(args, 'owner', None), conversation_id=str(getattr(args, 'conversation', '') or ''), dry_run=bool(getattr(args, 'dry_run', False)), wait=bool(getattr(args, 'wait', False)), timeout=float(getattr(args, 'timeout', 600.0)), ttl=float(getattr(args, 'ttl', 1800.0)), run_id=getattr(args, 'run_id', None))
+					# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+					ng = cls.collect_non_git_digests(args.project, pdir, config=orch.config if hasattr(orch, 'config') else None)
+					r = orch.deploy(env_name, payload_dir=pdir, repo_heads=heads, non_git_digests=ng, owner=getattr(args, 'owner', None), conversation_id=str(getattr(args, 'conversation', '') or ''), dry_run=bool(getattr(args, 'dry_run', False)), wait=bool(getattr(args, 'wait', False)), timeout=float(getattr(args, 'timeout', 600.0)), ttl=float(getattr(args, 'ttl', 1800.0)), run_id=getattr(args, 'run_id', None))
 				finally:
 					if None is not ephem:
 						shutil.rmtree(ephem, ignore_errors=True)
@@ -140,6 +150,18 @@ class MagentoCliAdapter:
 				found = None
 			r = found if None is not found else cls.__fallback_paths_store(proj)
 		return r
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :meth:`MagentoCliAdapter.__exec_deploy_run()`
+	# @used-by :meth:`MagentoCliAdapter.exec_verify_local()`
+	# @used-by tests/21–40/32.py::T32::t10
+	@staticmethod
+	def collect_non_git_digests(project_root: Path | str, payload_dir: Path | str | None, *, config: Any=None) -> dict[str, str]:
+		r: dict[str, str] = {}
+		if None is not payload_dir:
+			ws = PayloadWorkspace.load(project_root, payload_dir)
+			cfg = config if None is not config else MagentoProjectConfig.load(project_root)
+			r = PayloadProvenanceValidator.compute_non_git_digests(ws, cfg)
+		return r
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :meth:`MagentoCliAdapter.__exec_deploy_run()`
 	# @used-by :meth:`MagentoCliAdapter.exec_verify_local()`
@@ -161,6 +183,8 @@ class MagentoCliAdapter:
 	# @used-by tests/1–20/17.py::T17::t15
 	# @used-by tests/1–20/17.py::T17::t17
 	# @used-by tests/1–20/17.py::T17::t3
+	# @used-by tests/21–40/32.py::T32::t8
+	# @used-by tests/21–40/32.py::T32::t9
 	@classmethod
 	def exec_deploy(cls, args: Any, *, orchestrator_factory: Callable[..., Any] | None=None, head_reader: Callable[[Path], str] | None=None) -> dict[str, Any]:
 		action = str(getattr(args, 'action', '') or '').strip().lower()
@@ -216,6 +240,8 @@ class MagentoCliAdapter:
 	# @used-by :meth:`MagentoCliAdapter.exec_deploy()`
 	# @used-by tests/1–20/17.py::T17::t13
 	# @used-by tests/1–20/17.py::T17::t14
+	# @used-by tests/21–40/32.py::T32::t12
+	# @used-by tests/21–40/32.py::T32::t8
 	@classmethod
 	def exec_verify_local(cls, args: Any, *, orchestrator_factory: Callable[..., Any] | None=None, verifier_factory: Callable[[], Any] | None=None, head_reader: Callable[[Path], str] | None=None) -> dict[str, Any]:
 		store_arg = getattr(args, 'store_root', None)
@@ -225,14 +251,16 @@ class MagentoCliAdapter:
 		heads = cls.collect_repo_heads(args.project, store_root=store_arg, head_reader=head_reader)
 		pdir = getattr(args, 'payload_dir', None)
 		p_sha = PayloadWorkspace.load(args.project, pdir).payload_sha256() if None is not pdir else ''
+		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+		ng = cls.collect_non_git_digests(args.project, pdir, config=orch.config if hasattr(orch, 'config') else None)
 		urls, assets, timeout = (tuple(getattr(args, 'url', None) or ()), tuple(getattr(args, 'asset_url', None) or ()), float(getattr(args, 'http_timeout', 30.0) or 30.0))
 		if urls or assets or 30.0 != timeout:
 			ec = orch.registry.get(env_name)
-			ver = ver_obj.verify(urls or ec.get('verify_urls') or (), asset_urls=assets or ec.get('critical_assets') or (), timeout=timeout)
-			rec = orch.receipts.save(ec['name'], repo_heads=heads, non_git_digests={}, payload_sha256=p_sha, valid=bool(ver['valid']), checks=ver['checks'], conversation_id=str(getattr(args, 'conversation', '') or ''), owner=str(getattr(args, 'owner', '') or ''))
+			ver = ver_obj.verify(urls or ec.get('verify_urls') or (), asset_urls=assets or ec.get('critical_assets') or (), timeout=timeout, headers=cls.__env_verify_headers(ec))
+			rec = orch.receipts.save(ec['name'], repo_heads=heads, non_git_digests=ng, payload_sha256=p_sha, valid=bool(ver['valid']), checks=ver['checks'], conversation_id=str(getattr(args, 'conversation', '') or ''), owner=str(getattr(args, 'owner', '') or ''))
 			r: dict[str, Any] = {'env': env_name, 'errors': list(ver.get('errors') or ()), 'exit_code': 0 if ver['valid'] else 2, 'receipt': rec, 'valid': bool(ver['valid']), 'verification': ver}
 		else:
-			res = orch.verify_local(env_name=env_name, repo_heads=heads, payload_sha256=p_sha, owner=getattr(args, 'owner', None), conversation_id=str(getattr(args, 'conversation', '') or ''))
+			res = orch.verify_local(env_name=env_name, repo_heads=heads, non_git_digests=ng, payload_sha256=p_sha, owner=getattr(args, 'owner', None), conversation_id=str(getattr(args, 'conversation', '') or ''))
 			ver_errs = list((res.get('verification') or {}).get('errors') or ())
 			r = {**res, 'env': env_name, 'errors': ver_errs, 'exit_code': 0 if res.get('valid') else 2}
 		return r

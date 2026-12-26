@@ -17,6 +17,7 @@ class MagentoProjectConfig:
 	# @used-by tests/1–20/12.py::T12::t2
 	# @used-by tests/1–20/12.py::T12::t6
 	# @used-by tests/1–20/12.py::T12::t8
+	# @used-by tests/21–40/32.py::T32::t10
 	def __init__(self, project_root: Path, config_path: Path, default_branch: str, owned_modules: Mapping[str, str], reference_policy: Mapping[str, Any]) -> None:
 		self.__project_root = Path(project_root).resolve()
 		self.__config_path = Path(config_path).resolve()
@@ -100,6 +101,7 @@ class MagentoProjectConfig:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__collect_candidate_repos()`
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.collect_non_git_digests()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__init__()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.for_project()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__init__()`
@@ -108,6 +110,7 @@ class MagentoProjectConfig:
 	# @used-by tests/1–20/15.py::T15::_seed_project
 	# @used-by tests/1–20/16.py::T16::_seed_store
 	# @used-by tests/21–40/30.py::T30::_seed_magento
+	# @used-by tests/21–40/32.py::T32::_seed_store
 	@classmethod
 	def load(cls, project_root: Path | str, *, config_path: Path | str | None=None) -> MagentoProjectConfig:
 		root = Path(project_root).resolve()

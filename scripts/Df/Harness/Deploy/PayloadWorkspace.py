@@ -89,6 +89,7 @@ class PayloadWorkspace:
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__save_preflight_rollback()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.compute_non_git_digests()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.validate_workspace()`
 	# @used-by tests/1–20/7.py::T7::t4
 	@property
@@ -96,21 +97,23 @@ class PayloadWorkspace:
 		return self.__delete_paths
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_stage()`
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.collect_non_git_digests()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t11
 	# @used-by tests/1–20/15.py::T15::t12
-	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t14
 	# @used-by tests/1–20/15.py::T15::t15
+	# @used-by tests/1–20/15.py::T15::t16
 	# @used-by tests/1–20/15.py::T15::t2
 	# @used-by tests/1–20/15.py::T15::t3
 	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13
 	# @used-by tests/1–20/7.py::T7::t14
+	# @used-by tests/1–20/7.py::T7::t16
 	# @used-by tests/1–20/7.py::T7::t4
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/1–20/7.py::T7::t8
@@ -128,6 +131,9 @@ class PayloadWorkspace:
 	# @used-by tests/21–40/30.py::T30::t7
 	# @used-by tests/21–40/30.py::T30::t8
 	# @used-by tests/21–40/30.py::T30::t9
+	# @used-by tests/21–40/32.py::T32::t11
+	# @used-by tests/21–40/32.py::T32::t5
+	# @used-by tests/21–40/32.py::T32::t7
 	@classmethod
 	def load(cls, project_root: Path | str, payload_dir: Path | str) -> PayloadWorkspace:
 		root = Path(project_root).resolve()
@@ -186,12 +192,13 @@ class PayloadWorkspace:
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t12
-	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t14
 	# @used-by tests/1–20/15.py::T15::t15
+	# @used-by tests/1–20/15.py::T15::t16
 	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13
+	# @used-by tests/1–20/7.py::T7::t16
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/1–20/7.py::T7::t8
 	# @used-by tests/1–20/7.py::T7::t9
@@ -208,6 +215,7 @@ class PayloadWorkspace:
 	# @used-by tests/21–40/30.py::T30::t7
 	# @used-by tests/21–40/30.py::T30::t8
 	# @used-by tests/21–40/30.py::T30::t9
+	# @used-by tests/21–40/32.py::T32::t7
 	def payload_sha256(self) -> str:
 		entries = {rel: hashlib.sha256(self.read_upload_bytes(rel)).hexdigest() for rel in self.upload_paths}
 		raw = json.dumps({'delete': list(self.__delete_paths), 'upload': entries}, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
@@ -249,12 +257,17 @@ class PayloadWorkspace:
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t14
 	# @used-by tests/1–20/15.py::T15::t15
+	# @used-by tests/1–20/15.py::T15::t16
 	# @used-by tests/1–20/15.py::T15::t2
 	# @used-by tests/1–20/15.py::T15::t3
 	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/7.py::T7::t14
 	# @used-by tests/21–40/30.py::T30::_seed_magento
 	# @used-by tests/21–40/30.py::T30::_seed_simple
+	# @used-by tests/21–40/32.py::T32::t10
+	# @used-by tests/21–40/32.py::T32::t11
+	# @used-by tests/21–40/32.py::T32::t5
+	# @used-by tests/21–40/32.py::T32::t7
 	@staticmethod
 	def stage_files(target_dir: Path | str, files: dict[str, bytes], delete_paths: Sequence[str]=()) -> Path:
 		out = Path(target_dir).resolve()
@@ -272,6 +285,7 @@ class PayloadWorkspace:
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_owned_touches()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.compute_non_git_digests()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.validate_workspace()`
 	# @used-by tests/1–20/7.py::T7::t14
 	def upload_map(self) -> dict[str, bytes]:
