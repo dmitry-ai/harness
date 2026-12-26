@@ -199,6 +199,7 @@ class AspectCatalog:
 	# @used-by tests/21–40/36.py::T36::t3
 	# @used-by tests/21–40/36.py::T36::t4
 	# @used-by tests/21–40/36.py::T36::t6
+	# @used-by tests/21–40/36.py::T36::t9
 	@classmethod
 	def build_registry(cls) -> AspectRegistry:
 		reg = AspectRegistry()
@@ -228,6 +229,7 @@ class AspectCatalog:
 	# @used-by :meth:`Df.Harness.Gate.BrowserMcpGate.BrowserMcpGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.check()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.violations()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.evaluate_answer_aspects()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.evaluate_blocked_report()`

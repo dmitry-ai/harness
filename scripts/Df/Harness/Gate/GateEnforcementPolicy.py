@@ -18,8 +18,9 @@ class GateEnforcementPolicy:
 	# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 	# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	DEFERRABLE_PRE_TOOL_MODULES = frozenset({
-		'arch_audit', 'bulk_source_read', 'code_size', 'code_style', 'issue_comment', 'issue_first', 'markdown_slop', 'rules_budget', 'stall_circuit', 'tdd', 'xref',
+		'app_aspects', 'arch_audit', 'bulk_source_read', 'code_size', 'code_style', 'issue_comment', 'issue_first', 'markdown_slop', 'rules_budget', 'stall_circuit', 'tdd', 'xref',
 	})
 	# 2026-12-20 "Implement transactional ArtifactBackfillReconciler and journal-backfill-artifacts CLI": https://github.com/dmitry-ai/harness/issues/792
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
@@ -35,8 +36,9 @@ class GateEnforcementPolicy:
 	# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
 	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	NON_WAIVABLE_PRE_TOOL_MODULES = frozenset({
-		'app_aspects', 'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'command_regex_ban', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'legacy_powershell', 'main_checkout_git_mutation', 'review_prompt', 'reviewer_isolation', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subagent_concurrency', 'subprocess_hygiene', 'worktree_isolation',
+		'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'command_regex_ban', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'legacy_powershell', 'main_checkout_git_mutation', 'review_prompt', 'reviewer_isolation', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subagent_concurrency', 'subprocess_hygiene', 'worktree_isolation',
 	})
 	# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
 	# @used-by :meth:`GateEnforcementPolicy.__load_if_present()`
@@ -51,7 +53,8 @@ class GateEnforcementPolicy:
 			from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
 			dig = ActivePolicyProjection.read_digest(turns_dir, cid, turn_key)
 			if isinstance(dig, dict):
-				r = any((isinstance(p, str) and 'lite' == p.strip().lower() for p in (dig.get('presets') or ())))
+				# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+				r = any((isinstance(p, str) and p.strip().lower() in ('lite', 'unrestricted') for p in (dig.get('presets') or ())))
 			else:
 				r = (Path(turns_dir) / f'{turn_key}.json').is_file()
 		return r
@@ -59,6 +62,17 @@ class GateEnforcementPolicy:
 	@classmethod
 	def __load_if_present(cls, turns_dir: Path, cid: str, turn_key: str, *, allow_prepared: bool) -> dict[str, Any] | None:
 		return cls.load_active_lease(turns_dir, cid, turn_key, allow_prepared=allow_prepared) if cls.__has_lite_candidate(turns_dir, cid, turn_key) else None
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :meth:`GateEnforcementPolicy.allows_answer_gate()`
+	# @used-by :meth:`GateEnforcementPolicy.allows_hook_gate()`
+	# @used-by :meth:`GateEnforcementPolicy.allows_pre_tool_module()`
+	# @used-by :meth:`GateEnforcementPolicy.allows_staged_gate()`
+	@staticmethod
+	def __policy_allows(aspect_ids: tuple[str, ...], policy: Any, surface: str='any') -> bool:
+		r = False
+		if None is not policy and hasattr(policy, 'is_unrestricted') and hasattr(policy, 'grants_aspect'):
+			r = bool(policy.is_unrestricted()) or any((policy.grants_aspect(aid, surface) for aid in aspect_ids))
+		return r
 	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_turn_binding()`
 	@staticmethod
 	def __resolve_log_file(brain_dir: Path, session_id: str, t_path: Path | None) -> Path | None:
@@ -99,6 +113,37 @@ class GateEnforcementPolicy:
 	def __resolve_tracked_context(payload: dict[str, Any], *, backend_override: Path | None=None, settings_fn=None) -> dict[str, Any] | None:
 		from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
 		return WorkspaceContextFacade.resolve_hook_context(payload, backend_override=backend_override, settings_fn=settings_fn, allow_opencode=True)
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by tests/21–40/36.py::T36::t11
+	# @used-by tests/21–40/36.py::T36::t15
+	@classmethod
+	def allows_answer_gate(cls, gate_name: str | None, policy: Any, *, surface: str='chat_reply') -> bool:
+		from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
+		return cls.__policy_allows(HarnessGateSpecs.aspect_ids_for_answer(gate_name), policy, surface=surface)
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
+	# @used-by tests/21–40/36.py::T36::t11
+	# @used-by tests/21–40/36.py::T36::t15
+	@classmethod
+	def allows_hook_gate(cls, hook_gate_id: str | None, policy: Any, *, surface: str='any') -> bool:
+		from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
+		return cls.__policy_allows(HarnessGateSpecs.aspect_ids_for_hook(hook_gate_id), policy, surface=surface)
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__allowed_by_policy()`
+	# @used-by tests/21–40/36.py::T36::t11
+	# @used-by tests/21–40/36.py::T36::t15
+	@classmethod
+	def allows_pre_tool_module(cls, mod_key: str | None, policy: Any, *, surface: str='any') -> bool:
+		from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
+		key = str(mod_key or '').strip()
+		aids = ('gate.journal_write',) if 'journal_write' == key else HarnessGateSpecs.aspect_ids_for_pre_tool(key)
+		return cls.__policy_allows(aids, policy, surface=surface)
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by tests/21–40/36.py::T36::t11
+	@classmethod
+	def allows_staged_gate(cls, staged_id: str | None, policy: Any, *, surface: str='any') -> bool:
+		from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
+		return cls.__policy_allows(HarnessGateSpecs.aspect_ids_for_staged(staged_id), policy, surface=surface)
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._fail_gate()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.run()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
@@ -136,6 +181,11 @@ class GateEnforcementPolicy:
 			gates = list(pending.get('gates') or ())
 			if None is not resolved and gates:
 				LiteOverrideStore.record_deferred_gates(resolved[0], resolved[1], resolved[2], gates)
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by tests/21–40/36.py::T36::t11
+	@staticmethod
+	def is_unrestricted_lease(lease: dict[str, Any] | None) -> bool:
+		return isinstance(lease, dict) and 'unrestricted' == str(lease.get('mode') or '').strip().lower()
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__active_lite_lease()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_lite_lease()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__resolve_lite_lease()`

@@ -67,9 +67,24 @@ class PreToolRegistry:
 	# @used-by :meth:`PreToolRegistry.discover()`
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
+	# @used-by tests/21–40/36.py::T36::t12
+	# @used-by tests/21–40/36.py::T36::t16
 	def __init__(self, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> None:
 		self.__pkg_name = pkg_name
 		self.__pkg_dir = Path(pkg_dir) if None is not pkg_dir else Path(__file__).resolve().parents[3] / 'agent_tools/gates'
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :meth:`PreToolRegistry.__try_defer_gate()`
+	@staticmethod
+	def __allowed_by_policy(payload: dict, mod_key: str | None, policy_box: list, *, tool_name: str | None=None, tool_args: dict | None=None) -> bool:
+		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+		if not policy_box:
+			from Df.Harness.Aspect.StageAdapter import StageAdapter
+			eff = {**(payload if isinstance(payload, dict) else {}), 'toolCall': {'args': tool_args if isinstance(tool_args, dict) else {}, 'name': str(tool_name or '')}}
+			surf_hint = 'shell' if str(tool_name or '') in ('bash', 'exec_command', 'run_command') else None
+			tgt, _ = StageAdapter.for_pre_tool(eff, surface=surf_hint)
+			policy_box.append((StageAdapter.resolve_policy_for_pre_tool(payload, target_path=tgt.path or None), tgt.surface))
+		pol, surf = policy_box[0]
+		return GateEnforcementPolicy.allows_pre_tool_module(mod_key, pol, surface=surf) if None is not mod_key else bool(pol.is_unrestricted())
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`PreToolRegistry.__try_defer_gate()`
 	def __builtin_mod_key(self, gate: dict) -> str | None:
@@ -226,13 +241,14 @@ class PreToolRegistry:
 	def __run_chain(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None, record_stall: bool, pending_deferrals: dict | None) -> dict:
 		import time
 		r, denied_gate, denied_reason = ({'decision': 'allow'}, None, None)
-		lease_box, deferred_mods, timings = ([], [], {})
+		lease_box, policy_box, deferred_mods, timings = ([], [], [], {})
 		for gate in PreToolRegistry.discover(tool_name=name, extra_dirs=extra_dirs, pkg_name=self.__pkg_name, pkg_dir=self.__pkg_dir):
 			t0 = time.perf_counter()
 			err = gate['check'](name, args, payload)
 			timings[gate['name']] = round((time.perf_counter() - t0) * 1000.0, 3)
 			# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
-			if err and (not self.__try_defer_gate(gate, payload, lease_box, deferred_mods, tool_name=name, reason=str(err))):
+			# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+			if err and (not self.__try_defer_gate(gate, payload, lease_box, deferred_mods, policy_box=policy_box, tool_name=name, tool_args=args, reason=str(err))):
 				denied_gate, denied_reason = (gate['name'], str(err))
 				r = {'decision': 'deny', 'reason': f"REJECTED ({gate['name']}): {err}"}
 				break
@@ -259,22 +275,27 @@ class PreToolRegistry:
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`PreToolRegistry.__run_chain()`
-	def __try_defer_gate(self, gate: dict, payload: dict, lease_box: list, deferred_mods: list[str], *, tool_name: str | None=None, reason: str='') -> bool:
+	def __try_defer_gate(self, gate: dict, payload: dict, lease_box: list, deferred_mods: list[str], *, policy_box: list | None=None, tool_name: str | None=None, tool_args: dict | None=None, reason: str='') -> bool:
 		mod_key = self.__builtin_mod_key(gate)
-		r = False
-		if None is not mod_key:
-			from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-			if GateEnforcementPolicy.can_defer_pre_tool_violation(mod_key, reason, tool_name=tool_name):
-				if not lease_box:
-					lease_box.append(GateEnforcementPolicy.resolve_pre_tool_lease(payload))
-				if None is not lease_box[0]:
-					deferred_mods.append(mod_key)
-					r = True
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+		if self.__allowed_by_policy(payload, mod_key, policy_box if None is not policy_box else [], tool_name=tool_name, tool_args=tool_args):
+			r = True
+		else:
+			r = False
+			if None is not mod_key:
+				from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+				if GateEnforcementPolicy.can_defer_pre_tool_violation(mod_key, reason, tool_name=tool_name):
+					if not lease_box:
+						lease_box.append(GateEnforcementPolicy.resolve_pre_tool_lease(payload))
+					if None is not lease_box[0]:
+						deferred_mods.append(mod_key)
+						r = True
 		return r
 	# @used-by :func:`agent_tools.gates.discover_pre_tool_gates()`
 	# @used-by :meth:`PreToolRegistry.__run_chain()`
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
+	# @used-by tests/21–40/36.py
 	@staticmethod
 	def discover(*, tool_name: str | None=None, extra_dirs: list[Path] | tuple[Path, ...] | None=None, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> list[dict]:
 		reg = PreToolRegistry(pkg_name=pkg_name, pkg_dir=pkg_dir)
@@ -293,6 +314,8 @@ class PreToolRegistry:
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
+	# @used-by tests/21–40/36.py::T36::t12
+	# @used-by tests/21–40/36.py::T36::t16
 	def run(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True, pending_deferrals: dict | None=None) -> dict:
 		if not ('agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and isinstance(payload, dict) and payload):
 			r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)

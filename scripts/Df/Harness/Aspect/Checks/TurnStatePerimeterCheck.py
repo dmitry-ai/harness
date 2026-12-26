@@ -215,7 +215,7 @@ class TurnStatePerimeterCheck:
 	@staticmethod
 	def __tok_has_cmd_subst(tok: Any) -> bool:
 		return tok.kind in ('scriptblock', 'subshell') or ('single' != tok.quote and ('$(' in tok.raw or '`' in tok.raw))
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		name = str(ctx.target.tool_name or '')
 		r: tuple[Violation, ...] = ()

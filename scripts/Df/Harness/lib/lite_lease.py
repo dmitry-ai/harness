@@ -15,6 +15,13 @@ _V2_CODE_TAILS = (('\u2c0f', '\u227b', '\u2655', '\u26ef'), ('Artifacts', '\u227
 # @used-by :func:`dfh_resolve_turn_lite_lease()`
 def _is_safe_turn_key(tk: str) -> bool:
 	return bool(tk) and '..' not in tk and '/' not in tk and '\\' not in tk and None is not _SAFE_KEY_RE.fullmatch(tk)
+# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+# @used-by :func:`_resolve_sidecar_or_preset()`
+def _is_valid_sidecar_lease(lease: Any, cid_low: str, tk: str, *, allow_prepared: bool, response_sha256: str | None) -> bool:
+	owner_ok = isinstance(lease, dict) and str(lease.get('conversation_id') or '').strip().lower() == cid_low and str(lease.get('turn_key') or '').strip() == tk
+	l_st = lease.get('status') if owner_ok else ''
+	prep_ok = allow_prepared and 'prepared_for_delivery' == l_st and (None is response_sha256 or lease.get('prepared_response_sha256') == response_sha256)
+	return owner_ok and ('active' == l_st or prep_ok)
 # 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
 # @used-by :func:`_resolve_disk_turn_state()`
 def _load_disk_turn_state(turns_dir: Path, tk: str) -> tuple[bool, dict[str, Any] | None]:
@@ -36,16 +43,21 @@ def _policy_preset_lite_lease(st: dict[str, Any] | None, cid_low: str, tk: str, 
 	r: dict[str, Any] | None = None
 	ap = st.get('aspect_policy') if isinstance(st, dict) and isinstance(st.get('aspect_policy'), dict) else None
 	owner_ok = isinstance(st, dict) and str(st.get('conversation_id') or '').strip().lower() == cid_low and (not st.get('key') or str(st.get('key')).strip() == tk)
-	raw_presets = ap.get('presets') if None is not ap else None
-	has_lite = owner_ok and isinstance(raw_presets, list) and any((isinstance(p, str) and 'lite' == p.strip().lower() for p in raw_presets))
-	if has_lite and isinstance(st, dict) and None is not ap:
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	mode = _preset_lease_mode(ap.get('presets')) if owner_ok and None is not ap else ''
+	if mode and isinstance(st, dict) and None is not ap:
 		status = str(st.get('status') or '').strip()
 		prep = st.get('prepared') if isinstance(st.get('prepared'), dict) else {}
 		body_sha = str(prep.get('body_sha256') or '').strip()
 		prep_ok = 'prepared' != status or (allow_prepared and (None is response_sha256 or (bool(body_sha) and body_sha == response_sha256)))
 		if prep_ok:
-			r = {'conversation_id': cid_low, 'mode': 'lite', 'policy_sha256': str(ap.get('policy_sha256') or '').strip(), 'schema_version': _LEASE_SCHEMA, 'source': 'aspect_policy_preset', 'status': 'prepared_for_delivery' if 'prepared' == status else 'active', 'turn_key': tk}
+			r = {'conversation_id': cid_low, 'mode': mode, 'policy_sha256': str(ap.get('policy_sha256') or '').strip(), 'schema_version': _LEASE_SCHEMA, 'source': 'aspect_policy_preset', 'status': 'prepared_for_delivery' if 'prepared' == status else 'active', 'turn_key': tk}
 	return r
+# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+# @used-by :func:`_policy_preset_lite_lease()`
+def _preset_lease_mode(raw_presets: Any) -> str:
+	vals = {p.strip().lower() for p in raw_presets if isinstance(p, str)} if isinstance(raw_presets, list) else set()
+	return 'unrestricted' if 'unrestricted' in vals else ('lite' if 'lite' in vals else '')
 # 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
 # @used-by :func:`dfh_resolve_turn_lite_lease()`
 def _resolve_disk_turn_state(turns_dir: Path, cid_low: str, tk: str, *, allow_prepared: bool, require_on_disk_turn: bool) -> tuple[bool, dict[str, Any] | None]:
@@ -59,6 +71,16 @@ def _resolve_disk_turn_state(turns_dir: Path, cid_low: str, tk: str, *, allow_pr
 		allowed = ('open', 'prepared') if allow_prepared else ('open',)
 		ok = ((not st_cid) or cid_low == st_cid) and str(st.get('status') or '').strip() in allowed
 		r = (ok, st if ok else None)
+	return r
+# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+# @used-by :func:`dfh_resolve_turn_lite_lease()`
+def _resolve_sidecar_or_preset(turns_dir: Path, cid_low: str, tk: str, preset: dict[str, Any] | None, *, allow_prepared: bool, response_sha256: str | None) -> dict[str, Any] | None:
+	sidecar_p = turns_dir / f'{tk}-lite-override.json'
+	if not (sidecar_p.exists() or sidecar_p.is_symlink()):
+		r = preset
+	else:
+		lease = dfh_load_lite_lease(turns_dir, tk)
+		r = lease if _is_valid_sidecar_lease(lease, cid_low, tk, allow_prepared=allow_prepared, response_sha256=response_sha256) else None
 	return r
 # @used-by :func:`dfh_latest_conversation_turn()`
 def _turn_rank(st: dict[str, Any], *, by_step: bool) -> tuple:
@@ -110,7 +132,7 @@ def dfh_latest_conversation_turn(turns_dir: Path, conversation_id: str | None) -
 			all_int = all((int is type(st.get('native_start_step')) for st in matches))
 			r = max(matches, key=lambda st: _turn_rank(st, by_step=all_int))
 	return r
-# @used-by :func:`dfh_resolve_turn_lite_lease()`
+# @used-by :func:`_resolve_sidecar_or_preset()`
 def dfh_load_lite_lease(turns_dir: Path, turn_key: str) -> dict[str, Any] | None:
 	tk = str(turn_key or '').strip()
 	r: dict[str, Any] | None = None
@@ -133,6 +155,8 @@ def dfh_resolve_effective_turns_dir(project_root: Path | str, conversation_id: s
 # 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.load_effective_lease()`
 # @used-by tests/21–40/24.py::T24::t3
+# @used-by tests/21–40/36.py::T36::t11
+# @used-by tests/21–40/36.py::T36::t15
 def dfh_resolve_turn_lite_lease(turns_dir: Path, conversation_id: str | None, turn_key: str | None, *, allow_prepared: bool=False, response_sha256: str | None=None, require_on_disk_turn: bool=False) -> dict[str, Any] | None:
 	cid_low = str(conversation_id or '').strip().lower()
 	tk = str(turn_key or '').strip()
@@ -140,15 +164,12 @@ def dfh_resolve_turn_lite_lease(turns_dir: Path, conversation_id: str | None, tu
 	if cid_low and _is_safe_turn_key(tk):
 		ok, st = _resolve_disk_turn_state(Path(turns_dir), cid_low, tk, allow_prepared=allow_prepared, require_on_disk_turn=require_on_disk_turn)
 		if ok:
-			sidecar_p = Path(turns_dir) / f'{tk}-lite-override.json'
-			if sidecar_p.exists() or sidecar_p.is_symlink():
-				lease = dfh_load_lite_lease(Path(turns_dir), tk)
-				if isinstance(lease, dict) and str(lease.get('conversation_id') or '').strip().lower() == cid_low and str(lease.get('turn_key') or '').strip() == tk:
-					l_st = lease.get('status')
-					if 'active' == l_st or (allow_prepared and 'prepared_for_delivery' == l_st and (None is response_sha256 or lease.get('prepared_response_sha256') == response_sha256)):
-						r = lease
+			# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+			preset = _policy_preset_lite_lease(st, cid_low, tk, allow_prepared=allow_prepared, response_sha256=response_sha256)
+			if None is not preset and 'unrestricted' == preset.get('mode'):
+				r = preset
 			else:
-				r = _policy_preset_lite_lease(st, cid_low, tk, allow_prepared=allow_prepared, response_sha256=response_sha256)
+				r = _resolve_sidecar_or_preset(Path(turns_dir), cid_low, tk, preset, allow_prepared=allow_prepared, response_sha256=response_sha256)
 	return r
 # @used-by tests/21–40/24.py::T24::t3
 def dfh_same_turns_root(turns_dir: Path | str, project_root: Path | str, *, conversation_id: str | None=None) -> bool:

@@ -53,12 +53,18 @@ class TurnAspectPolicy:
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_markdown_slop_issues()`
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__run_selected()`
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy_for_pre_tool()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.evaluate_answer_aspects()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__resolve_policy()`
 	# @used-by :meth:`TurnAspectPolicy.from_dict()`
 	# @used-by :meth:`TurnAspectPolicy.from_digest()`
+	# @used-by tests/21–40/36.py::T36::t10
+	# @used-by tests/21–40/36.py::T36::t11
+	# @used-by tests/21–40/36.py::T36::t12
+	# @used-by tests/21–40/36.py::T36::t13
+	# @used-by tests/21–40/36.py::T36::t14
 	# @used-by tests/21–40/36.py::T36::t3
 	# @used-by tests/21–40/36.py::T36::t4
 	@classmethod
@@ -99,6 +105,10 @@ class TurnAspectPolicy:
 			r = cls(grants=cls.__norm_surface_map(digest.get('active_grants')), restrictions=cls.__norm_surface_map(digest.get('active_restrictions')), presets=presets, policy_sha256=str(digest.get('policy_sha256') or '').strip(), policy_verification_required=bool(digest.get('policy_verification_required')), pending_retry=bool(digest.get('pending_retry')))
 		return r
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`Df.Harness.Gate.BrowserMcpGate.BrowserMcpGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
+	# @used-by tests/21–40/36.py::T36::t10
 	# @used-by tests/21–40/36.py::T36::t4
 	def grants_aspect(self, aspect_id: str, surface: str='any') -> bool:
 		return self.is_unrestricted() or TurnAspectPolicy.__matches_surface(self.grants.get(aspect_id), surface)
@@ -118,6 +128,7 @@ class TurnAspectPolicy:
 			r = not waived
 		return r
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
 	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`
 	# @used-by :meth:`TurnAspectPolicy.is_active()`

@@ -88,6 +88,7 @@ class StageAdapter:
 		return r
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`StageAdapter.__resolve_inferred_turn()`
+	# @used-by :meth:`StageAdapter.resolve_live_policy()`
 	@classmethod
 	def __resolve_pointer_turn(cls, tdir: Path | str, cid: str) -> tuple[Path | str, str | None]:
 		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
@@ -172,6 +173,7 @@ class StageAdapter:
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`StageAdapter.__follow_pointer_handoff()`
 	# @used-by :meth:`StageAdapter.__resolve_turns_and_cid()`
+	# @used-by :meth:`StageAdapter.resolve_live_policy()`
 	@staticmethod
 	def __turns_dir_for_root(root_path: Path) -> Path | None:
 		from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
@@ -185,10 +187,15 @@ class StageAdapter:
 	# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
+	# @used-by tests/21–40/36.py::T36::t10
 	@classmethod
 	def allows_aspect_for_turn(cls, aspect_id: str, surface: str, *, root: Path | str | None=None, turns_dir: Path | str | None=None, conversation_id: str | None=None, turn_key: str | None=None, turn_state: Mapping[str, Any] | None=None, payload: Mapping[str, Any] | None=None, policy: TurnAspectPolicy | None=None, target_path: str | None=None) -> bool:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 		spec = AspectCatalog.default_registry().get(aspect_id)
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+		if None is spec:
+			from Df.Harness.App.AppRegistry import AppRegistry
+			spec = AppRegistry.find_aspect_spec(aspect_id, root=Path(root) if None is not root else None)
 		r = False
 		if None is not spec and ('any' in spec.allowed_surfaces or surface in spec.allowed_surfaces):
 			if None is not policy:
@@ -231,8 +238,10 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Gate.BrowserMcpGate.BrowserMcpGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.check()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.violations()`
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__allowed_by_policy()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
 	@staticmethod
 	def for_pre_tool(payload: dict[str, Any], *, raw_text: str | None=None, baseline_text: str | None=None, surface: str | None=None, extra: dict[str, Any] | None=None, allow_disk_baseline: bool | None=None, policy: TurnAspectPolicy | None=None) -> tuple[TargetDescriptor, StageContext]:
@@ -276,11 +285,28 @@ class StageAdapter:
 			else:
 				r = 'code_file' if ext else 'any'
 		return r
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by tests/21–40/36.py::T36::t10
+	@classmethod
+	def resolve_live_policy(cls, repo_or_root: Path | str | None, *, conversation_id: str | None=None) -> TurnAspectPolicy:
+		import os
+		cid = str(conversation_id or '').strip() or next((str(os.environ.get(k) or '').strip() for k in ('ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_TRAJECTORY_ID', 'CODEX_THREAD_ID', 'OPENCODE_SESSION_ID') if str(os.environ.get(k) or '').strip()), '')
+		r = TurnAspectPolicy.empty()
+		if cid and None is not repo_or_root:
+			from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
+			owner = RepoOwnerResolver.resolve_repo_owner(Path(repo_or_root).resolve(), allow_registry_scan=False, standalone_fallback=True)
+			tdir = cls.__turns_dir_for_root(owner) if None is not owner else None
+			if None is not tdir:
+				eff_tdir, tk = cls.__resolve_pointer_turn(tdir, cid)
+				if tk:
+					r = cls.resolve_policy(turns_dir=eff_tdir, conversation_id=cid, turn_key=tk)
+		return r
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.resolve_answer_policy()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__load_live_turn_policy()`
 	# @used-by :meth:`StageAdapter.__retry_pending_policy()`
 	# @used-by :meth:`StageAdapter.allows_aspect_for_turn()`
+	# @used-by :meth:`StageAdapter.resolve_live_policy()`
 	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
 	@staticmethod
 	def resolve_policy(*, turns_dir: Path | str | None=None, conversation_id: str | None=None, turn_key: str | None=None, policy_doc: Mapping[str, Any] | None=None, digest: Mapping[str, Any] | None=None) -> TurnAspectPolicy:
@@ -304,10 +330,15 @@ class StageAdapter:
 		return r
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__run_selected()`
+	# @used-by :meth:`Df.Harness.Gate.BrowserMcpGate.BrowserMcpGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_python()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__allowed_by_policy()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
+	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
 	@classmethod
 	def resolve_policy_for_pre_tool(cls, payload: Mapping[str, Any] | None, *, target_path: str | None=None) -> TurnAspectPolicy:
 		has_cid = isinstance(payload, Mapping) and any((payload.get(k) for k in ('conversationId', 'conversation_id', 'sessionId', 'session_id', 'trajectory_id', 'transcriptPath')))

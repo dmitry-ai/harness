@@ -4,20 +4,23 @@ from __future__ import annotations
 class RulesServerGate:
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
 	# @used-by tests/21–40/26.py::T26::t2
+	# @used-by tests/21–40/36.py::T36::t13
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
 	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
 	# @used-by :meth:`RulesServerGate.run()`
 	@staticmethod
-	def __apply_failfast(name: str, args: dict, decision: dict, cwd: str | None=None) -> dict:
+	def __apply_failfast(name: str, args: dict, decision: dict, cwd: str | None=None, *, payload: dict | None=None) -> dict:
 		r = decision
 		if 'run_command' == name and 'allow' == decision.get('decision'):
 			from agent_tools.failfast_gate import evaluate_pre_tool_use_test_failfast
 			ff_err, ff_overwrite = evaluate_pre_tool_use_test_failfast(name, args, cwd=cwd)
-			if ff_err:
-				r = {'decision': 'deny', 'reason': f'REJECTED (EXEC-2-TEST-FAILFAST-GATE): {ff_err}'}
-			elif ff_overwrite:
-				r = {'decision': 'allow', 'overwrite': ff_overwrite, 'reason': 'EXEC-2-TEST-FAILFAST-GATE: Normalized test command fail-fast and WaitMsBeforeAsync.'}
+			# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+			if ff_err or ff_overwrite:
+				from Df.Harness.Aspect.StageAdapter import StageAdapter
+				from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+				if not GateEnforcementPolicy.allows_hook_gate('test_failfast', StageAdapter.resolve_policy_for_pre_tool(payload), surface='shell'):
+					r = {'decision': 'deny', 'reason': f'REJECTED (EXEC-2-TEST-FAILFAST-GATE): {ff_err}'} if ff_err else {'decision': 'allow', 'overwrite': ff_overwrite, 'reason': 'EXEC-2-TEST-FAILFAST-GATE: Normalized test command fail-fast and WaitMsBeforeAsync.'}
 		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`RulesServerGate.run()`
@@ -37,6 +40,7 @@ class RulesServerGate:
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
 	# @used-by tests/21–40/26.py::T26::t2
+	# @used-by tests/21–40/36.py::T36::t13
 	def run(self) -> dict:
 		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 		from agent_tools.gates import run_pre_tool_gates
@@ -49,12 +53,13 @@ class RulesServerGate:
 			with ActiveTurnPointer.scoped_turn_context():
 				# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
 				# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
-				r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending), cwd=self.__payload.get('cwd'))
+				# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+				r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending), cwd=self.__payload.get('cwd'), payload=self.__payload)
 				self.__flush_pending_deferrals(r, pending)
 				self.__flush_telemetry(name, args, r)
 				StallCircuitGate().record_outcome(name, args, self.__payload, r, denied_gate=StallCircuitGate.extract_denied_gate(r.get('reason')), denied_reason=r.get('reason'))
 		else:
-			r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending), cwd=self.__payload.get('cwd'))
+			r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending), cwd=self.__payload.get('cwd'), payload=self.__payload)
 			self.__flush_pending_deferrals(r, pending)
 			self.__flush_telemetry(name, args, r)
 		return r

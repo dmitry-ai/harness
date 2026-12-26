@@ -298,6 +298,7 @@ class AppRegistry:
 					specs.append(cls.__build_aspect_spec(item))
 		return tuple(specs)
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
 	# @used-by tests/21–40/36.py::T36::t5
 	# @used-by tests/21–40/36.py::T36::t8
 	@classmethod

@@ -142,6 +142,7 @@ class HarnessGateSpecs:
 	)
 	__SPECS_CACHE: tuple[AspectSpec, ...] | None = None
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.allows_answer_gate()`
 	# @used-by tests/21–40/36.py::T36::t2
 	@classmethod
 	def aspect_ids_for_answer(cls, gate_id: str | None) -> tuple[str, ...]:
@@ -152,16 +153,19 @@ class HarnessGateSpecs:
 	def aspect_ids_for_duration() -> tuple[str, ...]:
 		return ('gate.test_duration', 'gate.tdd')
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.allows_hook_gate()`
 	# @used-by tests/21–40/36.py::T36::t2
 	@classmethod
 	def aspect_ids_for_hook(cls, hook_id: str | None) -> tuple[str, ...]:
 		return cls.HOOK_MAP.get(str(hook_id or '').strip(), ())
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.allows_pre_tool_module()`
 	# @used-by tests/21–40/36.py::T36::t2
 	@classmethod
 	def aspect_ids_for_pre_tool(cls, mod_key: str | None) -> tuple[str, ...]:
 		return cls.PRE_TOOL_MAP.get(str(mod_key or '').strip(), ())
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.allows_staged_gate()`
 	# @used-by tests/21–40/36.py::T36::t2
 	@classmethod
 	def aspect_ids_for_staged(cls, staged_id: str | None) -> tuple[str, ...]:

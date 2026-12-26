@@ -9,6 +9,24 @@ class JournalWriteGate:
 	PRIORITY = 50
 	TOOLS = frozenset({'run_command', 'write_file', 'edit_file'})
 	__DIR_KINDS = frozenset({'req', 'res', '\u227a', '\u227b'})
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :meth:`JournalWriteGate.check()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.evaluate()`
+	@staticmethod
+	def __check_turn_perimeter(name: str, args: dict, payload: dict | None) -> str | None:
+		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+		from Df.Harness.Aspect.GateEngine import GateEngine
+		from Df.Harness.Aspect.Stage import Stage
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		eff_payload = {**(payload or {}), 'toolCall': {'args': args, 'name': name}}
+		tgt, ctx = StageAdapter.for_pre_tool(eff_payload, surface='shell' if 'run_command' == name else None)
+		pol = StageAdapter.resolve_policy_for_pre_tool(eff_payload, target_path=tgt.path or None)
+		if pol.grants_aspect('gate.journal_write', tgt.surface):
+			r: str | None = None
+		else:
+			viols = GateEngine(AspectCatalog.sub_registry(('file3.turn_state_perimeter',))).evaluate(Stage.PRE_TOOL, tgt, ctx, pol)['violations']
+			r = viols[0].message if viols else None
+		return r
 	# 2026-12-23 "Enforce turns state perimeter and locked ActiveTurnPointer policy projection": https://github.com/dmitry-ai/harness/issues/847
 	# @used-by :meth:`JournalWriteGate.__may_touch_turns()`
 	@staticmethod
@@ -54,6 +72,15 @@ class JournalWriteGate:
 		else:
 			blob = JournalWriteGate.__extract_path_blob(args, cwd_raw).lower()
 		return '\ua616' in blob or '\\ua616' in blob
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :meth:`JournalWriteGate.check()`
+	@staticmethod
+	def __policy_allows_journal(name: str, args: dict, payload: dict | None) -> bool:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		eff_payload = {**(payload or {}), 'toolCall': {'args': args, 'name': name}}
+		tgt, _ = StageAdapter.for_pre_tool(eff_payload, surface='shell' if 'run_command' == name else None)
+		pol = StageAdapter.resolve_policy_for_pre_tool(eff_payload, target_path=tgt.path or None)
+		return pol.is_unrestricted() or pol.grants_aspect('gate.journal_write', tgt.surface) or pol.grants_aspect('file3.journal_required', tgt.surface)
 	# @used-by :meth:`JournalWriteGate.check()`
 	@staticmethod
 	def __runs_record_step(cmd: str) -> bool:
@@ -67,18 +94,19 @@ class JournalWriteGate:
 				break
 		return r
 	# @used-by :func:`agent_tools.gates.journal_write.check()`
+	# @used-by tests/21–40/36.py::T36::t14
+	# @used-by tests/21–40/36.py::T36::t16
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r = None
+		safe_args = args or {}
 		if name in ('write_file', 'edit_file'):
-			if JournalWriteGate.__is_journal_path(args.get('Path') or ''):
+			if JournalWriteGate.__is_journal_path(safe_args.get('Path') or ''):
 				r = 'FILE-3 / FILE-4: Direct write_file or edit_file to journal req/res (or \u227b/\u227a) files is prohibited; use harness.py answer-prepare to record primary responses with answer-groups receipts.'
-		elif 'run_command' == name and JournalWriteGate.__runs_record_step(args.get('CommandLine') or ''):
+		elif 'run_command' == name and JournalWriteGate.__runs_record_step(safe_args.get('CommandLine') or ''):
 			r = 'FILE-3 / FILE-4: Executing record_step.py is prohibited; use harness.py answer-prepare to record primary responses with answer-groups receipts.'
-		# 2026-12-23 "Enforce turns state perimeter and locked ActiveTurnPointer policy projection": https://github.com/dmitry-ai/harness/issues/847
-		if None is r and JournalWriteGate.__may_touch_turns(name, args or {}, payload):
-			from Df.Harness.Aspect.Checks.TurnStatePerimeterCheck import TurnStatePerimeterCheck
-			from Df.Harness.Aspect.StageAdapter import StageAdapter
-			_, ctx = StageAdapter.for_pre_tool({**(payload or {}), 'toolCall': {'args': args or {}, 'name': name}})
-			viols = TurnStatePerimeterCheck().evaluate(ctx)
-			r = viols[0].message if viols else None
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+		if None is not r and JournalWriteGate.__policy_allows_journal(name, safe_args, payload):
+			r = None
+		if None is r and JournalWriteGate.__may_touch_turns(name, safe_args, payload):
+			r = JournalWriteGate.__check_turn_perimeter(name, safe_args, payload)
 		return r

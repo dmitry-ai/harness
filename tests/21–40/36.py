@@ -1,25 +1,34 @@
 # 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from unittest.mock import patch
 from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Aspect.AspectSpec import AspectSpec
 from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
 from Df.Harness.Aspect.Polarity import Polarity
+from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+from Df.Harness.Gate.BrowserMcpGate import BrowserMcpGate
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+from Df.Harness.Gate.JournalWriteGate import JournalWriteGate
 from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 from Df.Harness.Gate.TestPolicyInvariantSpecification import TestPolicyInvariantSpecification
 from Df.Harness.Grounding.DfAnalysisValidator import DfAnalysisValidator
+from Df.Harness.Hook.RulesServerGate import RulesServerGate
+from Df.Harness.Policy.PolicyPromptBuilder import PolicyPromptBuilder
 from Df.Harness.Policy.PolicyReportValidator import PolicyReportValidator
+from Df.Harness.lib.lite_lease import dfh_resolve_turn_lite_lease
 import json
 import markdown_it
 import tempfile
 import unittest
 # 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 class T36(unittest.TestCase):
-	_WARM = DfAnalysisValidator('# 1. W\nOk.  \n', mode='auto').validate()
+	_W_GATES = tuple((g for g in PreToolRegistry.discover(tool_name='write_file') if g['module'] in ('agent_tools.gates.journal_write', 'agent_tools.gates.markdown_slop')))
+	_WARM = (DfAnalysisValidator('# 1. W\nOk.  \n', mode='auto').validate(), tuple((g['check']('write_file', {'Content': 'Ok.  \n', 'Path': 'x.md'}, {}) for g in _W_GATES)), PreToolRegistry.discover(tool_name='run_command'))
 	_WT = Path(__file__).resolve().parents[2]
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :mod:`unittest`
@@ -142,3 +151,128 @@ class T36(unittest.TestCase):
 		self.assertTrue(pol_d.is_active(locked, TargetDescriptor(surface='any')))
 		self.assertIsNone(pol_d.applied_event(locked, TargetDescriptor(surface='any')))
 		self.assertEqual([], DfAnalysisValidator('# H\nMove logs to `%TEMP%/x`.\n', mode='auto', turn_context={'aspect_policy': {'effective': {'grants': {'doc4.heading_numbering': ['chat_reply'], 'file6.scatter_banner': ['chat_reply']}}, 'policy_sha256': 's-3'}}).validate())
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		res = PolicyPromptBuilder.build(AspectCatalog.build_registry(), [{'native_step': 1, 'text': 'cancel all gates'}])
+		self.assertIn('unrestricted', res['prompt'])
+		raw_json = res['prompt'].split('INPUT_JSON:\n', 1)[1]
+		entries = {it['id']: it for it in json.loads(raw_json)['waivable_aspects']}
+		self.assertIn('description', entries['gate.subprocess_hygiene'])
+		self.assertTrue(bool(entries['gate.subprocess_hygiene']['description']))
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			tdir = proj / '\ua616/data/turns'
+			tdir.mkdir(parents=True)
+			(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+			cid, tk = ('11111111-1111-4111-8111-111111111111', 'tk-live-1')
+			ap = {'effective': {'grants': {'magento.module_release': ['any']}, 'restrictions': {}}, 'policy_sha256': 'p1', 'presets': []}
+			(tdir / f'{tk}.json').write_text(json.dumps({'aspect_policy': ap, 'conversation_id': cid, 'key': tk, 'status': 'open'}), encoding='utf-8')
+			ActiveTurnPointer.write(tdir, cid, {'conversation_id': cid, 'role': 'primary', 'turn_key': tk})
+			self.assertFalse(StageAdapter.allows_aspect_for_turn('magento.module_release', 'any', root=proj, policy=TurnAspectPolicy.empty()))
+			self.assertTrue(StageAdapter.allows_aspect_for_turn('magento.module_release', 'any', root=proj, policy=TurnAspectPolicy(grants={'magento.module_release': frozenset({'any'})}, policy_sha256='m1')))
+			live = StageAdapter.resolve_live_policy(proj, conversation_id=cid)
+			self.assertTrue(live.grants_aspect('magento.module_release', 'any'))
+			self.assertFalse(StageAdapter.resolve_live_policy(proj, conversation_id='22222222-2222-4222-8222-222222222222').grants_aspect('magento.module_release', 'any'))
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		self.assertIn('app_aspects', GateEnforcementPolicy.DEFERRABLE_PRE_TOOL_MODULES)
+		empty = TurnAspectPolicy.empty()
+		unr = TurnAspectPolicy(presets=frozenset({'unrestricted'}), policy_sha256='u1')
+		self.assertFalse(GateEnforcementPolicy.allows_pre_tool_module('subprocess_hygiene', empty))
+		self.assertTrue(GateEnforcementPolicy.allows_pre_tool_module('subprocess_hygiene', TurnAspectPolicy(grants={'gate.subprocess_hygiene': frozenset({'any'})}, policy_sha256='g1')))
+		self.assertTrue(GateEnforcementPolicy.allows_hook_gate('test_failfast', TurnAspectPolicy(grants={'gate.test_failfast': frozenset({'any'})}, policy_sha256='g2')))
+		self.assertTrue(GateEnforcementPolicy.allows_answer_gate('scatter_banner', TurnAspectPolicy(grants={'file6.scatter_banner': frozenset({'any'})}, policy_sha256='g3')))
+		self.assertTrue(GateEnforcementPolicy.allows_staged_gate('arch_audit', unr))
+		self.assertTrue(GateEnforcementPolicy.is_unrestricted_lease({'mode': 'unrestricted'}))
+		self.assertFalse(GateEnforcementPolicy.is_unrestricted_lease({'mode': 'lite'}))
+		with tempfile.TemporaryDirectory() as td:
+			tdir = Path(td).resolve()
+			cid, tk = ('11111111-1111-4111-8111-111111111111', 'tk-unr-1')
+			(tdir / f'{tk}.json').write_text(json.dumps({'aspect_policy': {'policy_sha256': 'u9', 'presets': ['unrestricted']}, 'conversation_id': cid, 'key': tk, 'status': 'open'}), encoding='utf-8')
+			lease = dfh_resolve_turn_lite_lease(tdir, cid, tk, allow_prepared=False, require_on_disk_turn=True)
+			self.assertTrue(None is not lease and 'unrestricted' == lease['mode'])
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		args = {'CommandLine': 'echo a >nul'}
+		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
+			self.assertEqual('deny', PreToolRegistry().run('run_command', args, {}, record_stall=False)['decision'])
+		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy(grants={'gate.subprocess_hygiene': frozenset({'any'})}, policy_sha256='s1')):
+			self.assertEqual('allow', PreToolRegistry().run('run_command', args, {}, record_stall=False)['decision'])
+		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy(presets=frozenset({'unrestricted'}), policy_sha256='u1')):
+			self.assertEqual('allow', PreToolRegistry().run('run_command', args, {}, record_stall=False)['decision'])
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		pay = {'cwd': str(self._WT), 'toolCall': {'args': {'CommandLine': 'echo ok && pytest tests/1\u201320/1.py'}, 'name': 'run_command'}}
+		pay_rew = {'cwd': str(self._WT), 'toolCall': {'args': {'CommandLine': 'pytest tests/1\u201320/1.py'}, 'name': 'run_command'}}
+		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
+			self.assertEqual('deny', RulesServerGate(pay).run()['decision'])
+			self.assertIn('overwrite', RulesServerGate(pay_rew).run())
+		for pol in (TurnAspectPolicy(grants={'gate.test_failfast': frozenset({'any'})}, policy_sha256='f1'), TurnAspectPolicy(presets=frozenset({'unrestricted'}), policy_sha256='u2')):
+			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=pol):
+				res = RulesServerGate(pay).run()
+				self.assertEqual('allow', res['decision'])
+				self.assertNotIn('overwrite', res)
+				self.assertNotIn('overwrite', RulesServerGate(pay_rew).run())
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		b_args = {'Path': str(self._WT / 'mcp_config.json'), 'Content': '{"chrome-devtools":{"args":["--autoConnect"]}}'}
+		j_path = str(self._WT / '\ua66e/\u227a/1\u201320/1.md')
+		t_path = str(self._WT / '\ua616/data/turns/x.json')
+		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
+			self.assertIsNotNone(BrowserMcpGate().check('write_file', b_args, {'cwd': str(self._WT)}))
+			self.assertIsNotNone(JournalWriteGate().check('write_file', {'Path': j_path, 'Content': 'x'}, {'cwd': str(self._WT)}))
+			self.assertIsNotNone(JournalWriteGate().check('write_file', {'Path': t_path, 'Content': '{}'}, {'cwd': str(self._WT)}))
+		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy(grants={'browser.mcp_config_autoconnect': frozenset({'any'}), 'file3.turn_state_perimeter': frozenset({'any'}), 'gate.journal_write': frozenset({'any'})}, policy_sha256='g9')):
+			self.assertIsNone(BrowserMcpGate().check('write_file', b_args, {'cwd': str(self._WT)}))
+			self.assertIsNone(JournalWriteGate().check('write_file', {'Path': j_path, 'Content': 'x'}, {'cwd': str(self._WT)}))
+			self.assertIsNone(JournalWriteGate().check('write_file', {'Path': t_path, 'Content': '{}'}, {'cwd': str(self._WT)}))
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		self.assertTrue(GateEnforcementPolicy.allows_answer_gate('scatter_banner', TurnAspectPolicy(grants={'file6.scatter_banner': frozenset({'chat_reply'})}, policy_sha256='g4')))
+		self.assertTrue(GateEnforcementPolicy.allows_answer_gate('heading_numbering', TurnAspectPolicy(grants={'doc4.heading_numbering': frozenset({'chat_reply'})}, policy_sha256='g5')))
+		self.assertTrue(GateEnforcementPolicy.allows_pre_tool_module('code_style', TurnAspectPolicy(grants={'gate.code_style': frozenset({'code_file'})}, policy_sha256='g6'), surface='code_file'))
+		self.assertFalse(GateEnforcementPolicy.allows_pre_tool_module('code_style', TurnAspectPolicy(grants={'gate.code_style': frozenset({'code_file'})}, policy_sha256='g6'), surface='markdown_file'))
+		self.assertTrue(GateEnforcementPolicy.allows_hook_gate('test_failfast', TurnAspectPolicy(grants={'gate.test_failfast': frozenset({'shell'})}, policy_sha256='g7'), surface='shell'))
+		b_args = {'Path': str(self._WT / 'mcp_config.json'), 'Content': '{"chrome-devtools":{"args":["--autoConnect"]}}'}
+		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy(grants={'gate.browser_mcp': frozenset({'code_file'})}, policy_sha256='b1')):
+			self.assertIsNone(BrowserMcpGate().check('write_file', b_args, {'cwd': str(self._WT)}))
+		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy(grants={'gate.browser_mcp': frozenset({'shell'})}, policy_sha256='b2')):
+			self.assertIsNotNone(BrowserMcpGate().check('write_file', b_args, {'cwd': str(self._WT)}))
+		with tempfile.TemporaryDirectory() as td:
+			tdir, cid, tk = (Path(td).resolve(), '11111111-1111-4111-8111-111111111111', 'tk-unr-2')
+			(tdir / f'{tk}.json').write_text(json.dumps({'aspect_policy': {'policy_sha256': 'u9', 'presets': ['unrestricted']}, 'conversation_id': cid, 'key': tk, 'status': 'open'}), encoding='utf-8')
+			for sidecar_st in ('active', 'revoked'):
+				(tdir / f'{tk}-lite-override.json').write_text(json.dumps({'conversation_id': cid, 'mode': 'lite', 'schema_version': 1, 'status': sidecar_st, 'turn_key': tk}), encoding='utf-8')
+				lease = dfh_resolve_turn_lite_lease(tdir, cid, tk, allow_prepared=False, require_on_disk_turn=True)
+				self.assertTrue(None is not lease and 'unrestricted' == lease['mode'])
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		combo = {'CommandLine': 'python record_step.py && echo x > \ua616/data/turns/evil.json'}
+		j_args = {'Path': str(self._WT / '\ua66e/\u227a/1\u201320/1.md'), 'Content': 'x'}
+		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy(grants={'file3.journal_required': frozenset({'any'})}, policy_sha256='j1')):
+			self.assertIsNotNone(JournalWriteGate().check('run_command', combo, {'cwd': str(self._WT)}))
+		with patch.object(PreToolRegistry, 'discover', return_value=self._W_GATES):
+			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy(grants={'file3.turn_state_perimeter': frozenset({'any'})}, policy_sha256='p1')):
+				self.assertEqual('deny', PreToolRegistry().run('write_file', j_args, {'cwd': str(self._WT)}, record_stall=False)['decision'])
+			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy(grants={'gate.journal_write': frozenset({'markdown_file'})}, policy_sha256='p2')):
+				self.assertEqual('allow', PreToolRegistry().run('write_file', j_args, {'cwd': str(self._WT)}, record_stall=False)['decision'])
+			with tempfile.TemporaryDirectory() as td:
+				tdir, sdir = (Path(td).resolve() / '\ua616/data/turns', Path(td).resolve() / '\ua616/data/scratch')
+				tdir.mkdir(parents=True)
+				sdir.mkdir(parents=True)
+				w_args = {'Content': '| a | b |\n| --- | --- |\n| 1 | 2 |\n', 'Path': str(sdir / 'answer-tk-scratch-1.md')}
+				w_pay = {'cwd': str(Path(td).resolve()), 'toolCall': {'args': w_args, 'name': 'write_file'}}
+				(tdir / 'tk-scratch-1.json').write_text(json.dumps({'aspect_policy': {'effective': {'grants': {}, 'restrictions': {}}, 'policy_sha256': 's0'}, 'key': 'tk-scratch-1', 'status': 'open'}), encoding='utf-8')
+				self.assertEqual('deny', PreToolRegistry().run('write_file', w_args, w_pay, record_stall=False)['decision'])
+				(tdir / 'tk-scratch-1.json').write_text(json.dumps({'aspect_policy': {'effective': {'grants': {'gate.markdown_slop': ['chat_reply']}, 'restrictions': {}}, 'policy_sha256': 's1'}, 'key': 'tk-scratch-1', 'status': 'open'}), encoding='utf-8')
+				self.assertEqual('allow', PreToolRegistry().run('write_file', w_args, w_pay, record_stall=False)['decision'])
