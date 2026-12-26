@@ -75,6 +75,7 @@ class ReviewerCallFilter:
 		return r
 	# @used-by :func:`Df.Harness.lib.trace_review._is_file_writing_isolation_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ReviewerIsolationPreToolGate.ReviewerIsolationPreToolGate.check()`
+	# @used-by tests/21–40/28.py::T28::t7
 	@staticmethod
 	def is_unsafe_reviewer_command(cmd_text: str) -> bool:
 		from Df.Harness.Command.CommandParser import CommandParser

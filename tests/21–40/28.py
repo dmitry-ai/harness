@@ -2,10 +2,13 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+from Df.Harness.Arch.ReviewerCallFilter import ReviewerCallFilter
 from Df.Harness.Gate.FailfastGate import FailfastGate
 from Df.Harness.Tdd.CommandInspector import CommandInspector
 from Df.Harness.Tdd.Evaluator import Evaluator
 from Df.Harness.Tdd.EventsExtractor import EventsExtractor
+from Df.Harness.lib.completion_checks import dfh_is_client_deliverable_path
+from Df.Harness.lib.issue import dfh_is_excluded_meta_rel
 from agent_tools.upwork_data import DocxMarkdownExtractor, PdfMarkdownExtractor, discover_pdf_ligature_repairs, extract_attachment_markdown, format_table_bullet_rows, sanitize_kb_markdown
 from git_fixture_cache import clone_template_git_repo
 import io
@@ -94,3 +97,17 @@ class T28(unittest.TestCase):
 		self.assertEqual(['- Channel: Web; Events: 42'], format_table_bullet_rows([[' Web ', ' 42 ']], ['Channel', 'Events']))
 		self.assertEqual('- Channel: Web; Events: 42', sanitize_kb_markdown('| Channel | Events |\n| --- | --- |\n| Web | 42 |'))
 		self.assertEqual('- Channel: Web; Events: 42', extract_attachment_markdown('report.csv', b'Channel,Events\nWeb,42\n'))
+	# 2026-12-26 "Fix false positives in turn path-classification predicates": https://github.com/dmitry-ai/harness/issues/991
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			self.assertFalse(dfh_is_client_deliverable_path(base / '\u2c0f/\u227b/\u2655/\u26ef/app/Foo.php', base))
+			self.assertTrue(dfh_is_client_deliverable_path(base / 'letters/reply.md', base))
+			self.assertTrue(dfh_is_client_deliverable_path(base / '\u2c0f/\u227b/\u2655/draft.md', base))
+			self.assertTrue(dfh_is_excluded_meta_rel('.git') and dfh_is_excluded_meta_rel('sub/.git') and dfh_is_excluded_meta_rel('.git/HEAD'))
+			self.assertFalse(dfh_is_excluded_meta_rel('.gitignore') or dfh_is_excluded_meta_rel('app/Foo.php'))
+			bound_cmd = f'$dst = "{base.as_posix()}"; foreach ($f in @("a.txt")) {{ Copy-Item -Force a.txt "$dst/$f" }}'
+			self.assertTrue(bool(CommandInspector.shell_write_targets(bound_cmd, cwd=base)))
+			self.assertTrue(ReviewerCallFilter.is_unsafe_reviewer_command(bound_cmd))
+			self.assertTrue(ReviewerCallFilter.is_unsafe_reviewer_command(f'echo pwn > {base.as_posix()}/$f'))

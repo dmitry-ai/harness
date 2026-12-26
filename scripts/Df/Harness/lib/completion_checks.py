@@ -261,10 +261,12 @@ def dfh_intermediate_or_language_issues(requests: Any, response: str, *, ops: di
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
 # @used-by :func:`agent_tools.completion._compaction_status()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__audit_workflow_scope()`
+# @used-by tests/21–40/28.py::T28::t7
 def dfh_is_client_deliverable_path(path_text: Any, root: Any=None) -> bool:
 	norm = str(path_text).replace('\\', '/').lower()
 	segs = ('/letters/', '/result/', '/defects/')
-	if '/\ua616/' in norm or '/\ua66e/' in norm:
+	# 2026-12-26 "Fix false positives in turn path-classification predicates": https://github.com/dmitry-ai/harness/issues/991
+	if '/\ua616/' in norm or '/\ua66e/' in norm or '/\u26ef/' in norm:
 		r = False
 	elif None is not root:
 		pp = dfh_project_paths(root, exact_root=True)

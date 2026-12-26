@@ -145,6 +145,7 @@ def dfh_is_df_issue_command_text(cmd: str, direct_re=None) -> bool:
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_non_governed_repo_write()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`
 # @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.resolve_pending_target()`
+# @used-by tests/21–40/28.py::T28::t7
 def dfh_is_excluded_meta_rel(rel_posix: str, *, starts_with_fn=None) -> bool:
 	low = rel_posix.replace('\\', '/').casefold()
 	while low.startswith('./'):
@@ -154,7 +155,8 @@ def dfh_is_excluded_meta_rel(rel_posix: str, *, starts_with_fn=None) -> bool:
 	if (not low) or '.' == low or sw_fn(low, list(_EXCLUDED_META_PREFIXES)):
 		r = True
 	else:
-		r = any((part in _EXCLUDED_META_PARTS for part in low.split('/')[:-1]))
+		# 2026-12-26 "Fix false positives in turn path-classification predicates": https://github.com/dmitry-ai/harness/issues/991
+		r = any((part in _EXCLUDED_META_PARTS for part in low.split('/')))
 	return r
 # @used-by :meth:`Df.Harness.Issue.Service.Service.__verify_mutation_readback()`
 def dfh_labels_match(expected: list[str] | None, fetched: dict[str, Any]) -> bool:
