@@ -154,7 +154,8 @@ class T16(unittest.TestCase):
 		self.assertIn('apps', runtime_snapshot_ops.ARCHIVE_TARGETS)
 		specs = AppRegistry.aspect_specs_for_apps(('magento',), primary=wt_root)
 		ids = tuple((s.id for s in specs))
-		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown'), ids)
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown', 'magento.module_release'), ids)
 		expected = {'core_modification_auditor': CoreModificationAuditor, 'deploy_orchestrator': MagentoDeployOrchestrator, 'gitignore_synchronizer': GitignoreRegistrySynchronizer, 'module_release_spec': ModuleReleaseSpecification, 'snapshot_reconciler': MagentoSnapshotReconciler}
 		for ep, cls_obj in expected.items():
 			self.assertIs(cls_obj, AppRegistry.load_symbol('magento', ep, primary=wt_root))

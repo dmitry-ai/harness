@@ -4,6 +4,7 @@
 			"allowed_surfaces": ["any"],
 			"class_name": "ForeignVendorPatchCheck",
 			"default_lifetime": "turn",
+			"description": "Block direct edits to foreign third-party vendor packages outside owned modules",
 			"id": "magento.foreign_vendor_patch",
 			"module_path": "Df.Apps.Magento.Aspect.ForeignVendorPatchCheck",
 			"polarity": "DEFAULT_ENFORCED",
@@ -26,28 +27,44 @@
 			"allowed_surfaces": ["any"],
 			"class_name": "VendorPatchHygieneCheck",
 			"default_lifetime": "turn",
+			"description": "Block cweagans/composer-patches and .patch/.orig/.rej artifacts in Magento commits",
 			"id": "magento.vendor_patch_hygiene",
 			"module_path": "Df.Apps.Magento.Aspect.VendorPatchHygieneCheck",
-			"polarity": "HARD_INVARIANT",
+			"polarity": "DEFAULT_ENFORCED",
 			"priority": 125,
 			"ratchet_legacy": false,
 			"rule_ref": "MAGENTO-2",
 			"stages": ["GIT_STAGED"],
-			"waivable": false
+			"waivable": true
 		},
 		{
 			"allowed_surfaces": ["any"],
 			"class_name": "MagentoDeployLockdownCheck",
 			"default_lifetime": "turn",
+			"description": "Block raw SSH/SCP/RSYNC/FTP/SFTP deploys bypassing magento-deploy",
 			"id": "magento.deploy_lockdown",
 			"module_path": "Df.Apps.Magento.Aspect.MagentoDeployLockdownCheck",
-			"polarity": "HARD_INVARIANT",
+			"polarity": "DEFAULT_ENFORCED",
 			"priority": 130,
 			"ratchet_legacy": false,
 			"rule_ref": "MAGENTO-3",
 			"stages": ["PRE_TOOL"],
 			"tool_selector": ["bash", "exec_command", "run_command"],
-			"waivable": false
+			"waivable": true
+		},
+		{
+			"allowed_surfaces": ["any"],
+			"class_name": "",
+			"default_lifetime": "turn",
+			"description": "Require clean tagged upstream GitHub release for owned Magento modules",
+			"id": "magento.module_release",
+			"module_path": "",
+			"polarity": "DEFAULT_ENFORCED",
+			"priority": 135,
+			"ratchet_legacy": false,
+			"rule_ref": "MAGENTO-2",
+			"stages": [],
+			"waivable": true
 		}
 	],
 	"entrypoints": {

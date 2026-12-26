@@ -92,8 +92,9 @@ class T2(unittest.TestCase):
 			self.assertIn(aid, AspectCatalog.GIT_STAGED_ASPECT_IDS)
 			spec = reg.get(aid)
 			self.assertIsNotNone(spec)
-			self.assertEqual(Polarity.HARD_INVARIANT, spec.polarity)
-			self.assertFalse(spec.waivable)
+			# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+			self.assertEqual(Polarity.DEFAULT_ENFORCED, spec.polarity)
+			self.assertTrue(spec.waivable)
 			self.assertFalse(spec.ratchet_legacy)
 			self.assertEqual(frozenset({Stage.PRE_TOOL, Stage.GIT_STAGED}), spec.stages)
 		bad_src = 'import subprocess, unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n'

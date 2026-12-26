@@ -9,6 +9,8 @@ from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
 # 2026-12-23 "Implement StageContext flyweight providers and GateEngine pipeline": https://github.com/dmitry-ai/harness/issues/845
 @dataclass(frozen=True)
 class TurnAspectPolicy:
+	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	UNRESTRICTED_PRESET = 'unrestricted'
 	grants: dict[str, frozenset[str]] = field(default_factory=dict)
 	restrictions: dict[str, frozenset[str]] = field(default_factory=dict)
 	presets: frozenset[str] = frozenset()
@@ -16,6 +18,7 @@ class TurnAspectPolicy:
 	policy_verification_required: bool = False
 	pending_retry: bool = False
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
+	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`
 	# @used-by :meth:`TurnAspectPolicy.is_active()`
 	@staticmethod
 	def __matches_surface(surfaces: frozenset[str] | None, surface: str) -> bool:
@@ -34,12 +37,18 @@ class TurnAspectPolicy:
 						out[aid] = clean
 		return out
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_checks()`
+	# @used-by tests/21–40/36.py::T36::t4
+	# @used-by tests/21–40/36.py::T36::t8
 	def applied_event(self, spec: AspectSpec, target: TargetDescriptor) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
-		if Polarity.DEFAULT_ENFORCED == spec.polarity and spec.waivable and TurnAspectPolicy.__matches_surface(self.grants.get(spec.id), target.surface):
-			r = {'action': 'GRANT', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
-		elif Polarity.OPT_IN_RESTRICTION == spec.polarity and TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface):
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+		if Polarity.OPT_IN_RESTRICTION == spec.polarity and (not self.is_unrestricted()) and TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface):
 			r = {'action': 'RESTRICT', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
+		elif Polarity.DEFAULT_ENFORCED == spec.polarity and spec.waivable:
+			if self.is_unrestricted():
+				r = {'action': 'PRESET_UNRESTRICTED', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
+			elif TurnAspectPolicy.__matches_surface(self.grants.get(spec.id), target.surface):
+				r = {'action': 'GRANT', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_markdown_slop_issues()`
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__run_selected()`
@@ -50,6 +59,8 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__resolve_policy()`
 	# @used-by :meth:`TurnAspectPolicy.from_dict()`
 	# @used-by :meth:`TurnAspectPolicy.from_digest()`
+	# @used-by tests/21–40/36.py::T36::t3
+	# @used-by tests/21–40/36.py::T36::t4
 	@classmethod
 	def empty(cls) -> TurnAspectPolicy:
 		return cls()
@@ -60,6 +71,7 @@ class TurnAspectPolicy:
 	# @used-by tests/1–20/20.py::T20::t9
 	# @used-by tests/21–40/25.py::T25::t2
 	# @used-by tests/21–40/25.py::T25::t3
+	# @used-by tests/21–40/36.py::T36::t8
 	@classmethod
 	def from_dict(cls, data: Mapping[str, Any] | None) -> TurnAspectPolicy:
 		if not isinstance(data, Mapping):
@@ -69,28 +81,47 @@ class TurnAspectPolicy:
 			grants = cls.__norm_surface_map(eff.get('grants'))
 			restrictions = cls.__norm_surface_map(eff.get('restrictions'))
 			raw_presets = data.get('presets')
-			presets = frozenset((str(p).strip() for p in raw_presets if str(p).strip())) if isinstance(raw_presets, (list, tuple, set, frozenset)) else frozenset()
+			# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+			presets = frozenset((str(p).strip().lower() for p in raw_presets if str(p).strip())) if isinstance(raw_presets, (list, tuple, set, frozenset)) else frozenset()
 			r = cls(grants=grants, restrictions=restrictions, presets=presets, policy_sha256=str(data.get('policy_sha256') or '').strip(), policy_verification_required=bool(data.get('policy_verification_required')), pending_retry=bool(data.get('pending_retry')))
 		return r
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
+	# @used-by tests/21–40/36.py::T36::t8
 	@classmethod
 	def from_digest(cls, digest: Mapping[str, Any] | None) -> TurnAspectPolicy:
 		if not isinstance(digest, Mapping):
 			r = cls.empty()
 		else:
 			raw_presets = digest.get('presets')
-			presets = frozenset((str(p).strip() for p in raw_presets if str(p).strip())) if isinstance(raw_presets, (list, tuple, set, frozenset)) else frozenset()
+			# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+			presets = frozenset((str(p).strip().lower() for p in raw_presets if str(p).strip())) if isinstance(raw_presets, (list, tuple, set, frozenset)) else frozenset()
 			r = cls(grants=cls.__norm_surface_map(digest.get('active_grants')), restrictions=cls.__norm_surface_map(digest.get('active_restrictions')), presets=presets, policy_sha256=str(digest.get('policy_sha256') or '').strip(), policy_verification_required=bool(digest.get('policy_verification_required')), pending_retry=bool(digest.get('pending_retry')))
 		return r
+	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by tests/21–40/36.py::T36::t4
+	def grants_aspect(self, aspect_id: str, surface: str='any') -> bool:
+		return self.is_unrestricted() or TurnAspectPolicy.__matches_surface(self.grants.get(aspect_id), surface)
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_checks()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
+	# @used-by tests/21–40/36.py::T36::t3
+	# @used-by tests/21–40/36.py::T36::t4
+	# @used-by tests/21–40/36.py::T36::t8
 	def is_active(self, spec: AspectSpec, target: TargetDescriptor) -> bool:
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 		if Polarity.HARD_INVARIANT == spec.polarity:
 			r = True
 		elif Polarity.OPT_IN_RESTRICTION == spec.polarity:
-			r = TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface)
+			r = (not self.is_unrestricted()) and TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface)
 		else:
-			granted = spec.waivable and TurnAspectPolicy.__matches_surface(self.grants.get(spec.id), target.surface)
-			r = not granted
+			waived = spec.waivable and (self.is_unrestricted() or TurnAspectPolicy.__matches_surface(self.grants.get(spec.id), target.surface))
+			r = not waived
 		return r
+	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`TurnAspectPolicy.applied_event()`
+	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`
+	# @used-by :meth:`TurnAspectPolicy.is_active()`
+	# @used-by tests/21–40/36.py::T36::t4
+	# @used-by tests/21–40/36.py::T36::t8
+	def is_unrestricted(self) -> bool:
+		return any((self.UNRESTRICTED_PRESET == str(p or '').strip().lower() for p in self.presets))

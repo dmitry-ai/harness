@@ -4,6 +4,8 @@ from __future__ import annotations
 from collections.abc import Collection
 from Df.Harness.Aspect.AspectRegistry import AspectRegistry
 from Df.Harness.Aspect.AspectSpec import AspectSpec
+# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
 from Df.Harness.Aspect.Polarity import Polarity
 from Df.Harness.Aspect.Stage import Stage
 class AspectCatalog:
@@ -47,12 +49,13 @@ class AspectCatalog:
 	# @uses :meth:`Df.Harness.Aspect.Checks.CdpWindowsLnkCheck.CdpWindowsLnkCheck.evaluate()`
 	@staticmethod
 	def __cdp_browser_specs() -> tuple[AspectSpec, ...]:
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 		return (
-			AspectSpec(id='cdp.active_port', rule_ref='EXEC-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=15, tool_selector=frozenset({'edit_file', 'read_file', 'write_file'}), module_path='Df.Harness.Aspect.Checks.CdpActivePortCheck', class_name='CdpActivePortCheck'),
-			AspectSpec(id='cdp.cookie_storage', rule_ref='EXEC-6', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=20, tool_selector=frozenset({'edit_file', 'read_file', 'write_file'}), module_path='Df.Harness.Aspect.Checks.CdpCookieStorageCheck', class_name='CdpCookieStorageCheck'),
-			AspectSpec(id='cdp.loopback_script', rule_ref='EXEC-1', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=25, tool_selector=frozenset({'edit_file', 'invoke_subagent', 'run_command', 'write_file'}), module_path='Df.Harness.Aspect.Checks.CdpLoopbackScriptCheck', class_name='CdpLoopbackScriptCheck'),
-			AspectSpec(id='browser.mcp_config_autoconnect', rule_ref='EXEC-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=30, tool_selector=frozenset({'edit_file', 'write_file'}), module_path='Df.Harness.Aspect.Checks.BrowserMcpConfigCheck', class_name='BrowserMcpConfigCheck'),
-			AspectSpec(id='browser.user_tab_guard', rule_ref='EXEC-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=35, tool_selector=frozenset({'mcp_*'}), module_path='Df.Harness.Aspect.Checks.BrowserUserTabCheck', class_name='BrowserUserTabCheck'),
+			AspectSpec(id='cdp.active_port', rule_ref='EXEC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=15, tool_selector=frozenset({'edit_file', 'read_file', 'write_file'}), module_path='Df.Harness.Aspect.Checks.CdpActivePortCheck', class_name='CdpActivePortCheck'),
+			AspectSpec(id='cdp.cookie_storage', rule_ref='EXEC-6', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=20, tool_selector=frozenset({'edit_file', 'read_file', 'write_file'}), module_path='Df.Harness.Aspect.Checks.CdpCookieStorageCheck', class_name='CdpCookieStorageCheck'),
+			AspectSpec(id='cdp.loopback_script', rule_ref='EXEC-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=25, tool_selector=frozenset({'edit_file', 'invoke_subagent', 'run_command', 'write_file'}), module_path='Df.Harness.Aspect.Checks.CdpLoopbackScriptCheck', class_name='CdpLoopbackScriptCheck'),
+			AspectSpec(id='browser.mcp_config_autoconnect', rule_ref='EXEC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=30, tool_selector=frozenset({'edit_file', 'write_file'}), module_path='Df.Harness.Aspect.Checks.BrowserMcpConfigCheck', class_name='BrowserMcpConfigCheck'),
+			AspectSpec(id='browser.user_tab_guard', rule_ref='EXEC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=35, tool_selector=frozenset({'mcp_*'}), module_path='Df.Harness.Aspect.Checks.BrowserUserTabCheck', class_name='BrowserUserTabCheck'),
 			AspectSpec(id='cdp.windows_lnk_max_path', rule_ref='EXEC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=40, tool_selector=frozenset({'run_command'}), module_path='Df.Harness.Aspect.Checks.CdpWindowsLnkCheck', class_name='CdpWindowsLnkCheck'),
 			AspectSpec(id='browser.profile_access', rule_ref='EXEC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=45, tool_selector=frozenset({'edit_file', 'read_file', 'write_file'}), module_path='Df.Harness.Aspect.Checks.BrowserProfileAccessCheck', class_name='BrowserProfileAccessCheck'),
 		)
@@ -76,7 +79,8 @@ class AspectCatalog:
 			AspectSpec(id='doc3.methods', rule_ref='DOC-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=195, module_path='Df.Harness.Aspect.Checks.Doc3MethodsCheck', class_name='Doc3MethodsCheck'),
 			AspectSpec(id='exec5.problem_issue', rule_ref='EXEC-5', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=200, module_path='Df.Harness.Aspect.Checks.Exec5ProblemIssueCheck', class_name='Exec5ProblemIssueCheck'),
 			AspectSpec(id='doc5.cli_hygiene', rule_ref='DOC-5', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=205, module_path='Df.Harness.Aspect.Checks.Doc5CliHygieneCheck', class_name='Doc5CliHygieneCheck'),
-			AspectSpec(id='file6.scatter_banner', rule_ref='FILE-6', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=210, module_path='Df.Harness.Aspect.Checks.File6ScatterBannerCheck', class_name='File6ScatterBannerCheck'),
+			# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+			AspectSpec(id='file6.scatter_banner', rule_ref='FILE-6', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=210, module_path='Df.Harness.Aspect.Checks.File6ScatterBannerCheck', class_name='File6ScatterBannerCheck'),
 			AspectSpec(id='doc4.heading_numbering', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=215, module_path='Df.Harness.Aspect.Checks.Doc4HeadingNumberingCheck', class_name='Doc4HeadingNumberingCheck'),
 		)
 	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
@@ -112,11 +116,12 @@ class AspectCatalog:
 		tools = frozenset({'edit_file', 'write_file'})
 		return (
 			# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
-			AspectSpec(id='code4.test_subprocess_guard', rule_ref='CODE-4', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=216, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestSubprocessGuardCheck', class_name='TestSubprocessGuardCheck'),
-			AspectSpec(id='code4.test_sleep_budget', rule_ref='CODE-4', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=217, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestSleepBudgetCheck', class_name='TestSleepBudgetCheck'),
-			AspectSpec(id='code3.test_structure_header', rule_ref='CODE-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=218, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestStructureHeaderCheck', class_name='TestStructureHeaderCheck'),
+			# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+			AspectSpec(id='code4.test_subprocess_guard', rule_ref='CODE-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=216, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestSubprocessGuardCheck', class_name='TestSubprocessGuardCheck'),
+			AspectSpec(id='code4.test_sleep_budget', rule_ref='CODE-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=217, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestSleepBudgetCheck', class_name='TestSleepBudgetCheck'),
+			AspectSpec(id='code3.test_structure_header', rule_ref='CODE-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=218, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestStructureHeaderCheck', class_name='TestStructureHeaderCheck'),
 			# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
-			AspectSpec(id='code4.test_quality_hygiene', rule_ref='CODE-4', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=219, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestQualityHygieneCheck', class_name='TestQualityHygieneCheck'),
+			AspectSpec(id='code4.test_quality_hygiene', rule_ref='CODE-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=219, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestQualityHygieneCheck', class_name='TestQualityHygieneCheck'),
 			AspectSpec(id='code1.no_blank_lines', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=220, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1NoBlankLinesCheck', class_name='Code1NoBlankLinesCheck'),
 			AspectSpec(id='code1.yoda', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=225, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1YodaCheck', class_name='Code1YodaCheck'),
 			AspectSpec(id='code1.single_quotes', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=230, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1SingleQuotesCheck', class_name='Code1SingleQuotesCheck'),
@@ -128,8 +133,9 @@ class AspectCatalog:
 	# @uses :meth:`Df.Harness.Aspect.Checks.RefusalBannerCheck.RefusalBannerCheck.evaluate()`
 	@staticmethod
 	def __refusal_banner_specs() -> tuple[AspectSpec, ...]:
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 		return (
-			AspectSpec(id='file6.refusal_banner', rule_ref='FILE-6', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'any', 'chat_reply', 'plan_artifact'}), default_lifetime='turn', priority=6, module_path='Df.Harness.Aspect.Checks.RefusalBannerCheck', class_name='RefusalBannerCheck'),
+			AspectSpec(id='file6.refusal_banner', rule_ref='FILE-6', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'any', 'chat_reply', 'plan_artifact'}), default_lifetime='turn', priority=6, module_path='Df.Harness.Aspect.Checks.RefusalBannerCheck', class_name='RefusalBannerCheck'),
 		)
 	# 2026-12-24 "Implement EvidenceIndexProvider and atomic ResponseAuditor aspect checks": https://github.com/dmitry-ai/harness/issues/875
 	# @used-by :meth:`AspectCatalog.build_registry()`
@@ -161,12 +167,13 @@ class AspectCatalog:
 	def __staged_hard_specs() -> tuple[AspectSpec, ...]:
 		stages = frozenset({Stage.GIT_STAGED})
 		surfs = frozenset({'any'})
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 		return (
-			AspectSpec(id='staged.subprocess_hygiene', rule_ref='EXEC-1', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=270, module_path='Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck', class_name='StagedSubprocessHygieneCheck'),
-			AspectSpec(id='staged.issue_comment', rule_ref='CODE-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=275, module_path='Df.Harness.Aspect.Checks.StagedIssueCommentCheck', class_name='StagedIssueCommentCheck'),
-			AspectSpec(id='staged.hook_specs', rule_ref='EXEC-1', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=280, module_path='Df.Harness.Aspect.Checks.StagedHookSpecsCheck', class_name='StagedHookSpecsCheck'),
-			AspectSpec(id='staged.ast_guards', rule_ref='EXEC-1', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=285, module_path='Df.Harness.Aspect.Checks.StagedAstGuardsCheck', class_name='StagedAstGuardsCheck'),
-			AspectSpec(id='staged.gate_policy_invariant', rule_ref='EXEC-5', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=290, module_path='Df.Harness.Aspect.Checks.StagedGatePolicyCheck', class_name='StagedGatePolicyCheck'),
+			AspectSpec(id='staged.subprocess_hygiene', rule_ref='EXEC-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=270, module_path='Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck', class_name='StagedSubprocessHygieneCheck'),
+			AspectSpec(id='staged.issue_comment', rule_ref='CODE-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=275, module_path='Df.Harness.Aspect.Checks.StagedIssueCommentCheck', class_name='StagedIssueCommentCheck'),
+			AspectSpec(id='staged.hook_specs', rule_ref='EXEC-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=280, module_path='Df.Harness.Aspect.Checks.StagedHookSpecsCheck', class_name='StagedHookSpecsCheck'),
+			AspectSpec(id='staged.ast_guards', rule_ref='EXEC-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=285, module_path='Df.Harness.Aspect.Checks.StagedAstGuardsCheck', class_name='StagedAstGuardsCheck'),
+			AspectSpec(id='staged.gate_policy_invariant', rule_ref='EXEC-5', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=290, module_path='Df.Harness.Aspect.Checks.StagedGatePolicyCheck', class_name='StagedGatePolicyCheck'),
 		)
 	# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
 	# @used-by :meth:`AspectCatalog.build_registry()`
@@ -176,8 +183,9 @@ class AspectCatalog:
 		md_tools = cls.__MD_MUTATION_TOOLS
 		return (
 			AspectSpec(id='file3.journal_required', rule_ref='FILE-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.TURN_STOP}), allowed_surfaces=frozenset({'any', 'chat_reply'}), default_lifetime='turn', priority=5, module_path='Df.Harness.Aspect.Checks.JournalRequiredCheck', class_name='JournalRequiredCheck'),
-			AspectSpec(id='file3.turn_state_perimeter', rule_ref='FILE-3', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=10, module_path='Df.Harness.Aspect.Checks.TurnStatePerimeterCheck', class_name='TurnStatePerimeterCheck'),
-			AspectSpec(id='doc4.markdown_table.rule_file', rule_ref='DOC-4', polarity=Polarity.HARD_INVARIANT, waivable=False, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=95, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4MarkdownTableCheck', class_name='Doc4MarkdownTableCheck'),
+			# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+			AspectSpec(id='file3.turn_state_perimeter', rule_ref='FILE-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), default_lifetime='turn', priority=10, module_path='Df.Harness.Aspect.Checks.TurnStatePerimeterCheck', class_name='TurnStatePerimeterCheck'),
+			AspectSpec(id='doc4.markdown_table.rule_file', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=95, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4MarkdownTableCheck', class_name='Doc4MarkdownTableCheck'),
 			AspectSpec(id='doc4.markdown_table', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file', 'plan_artifact'}), default_lifetime='conversation', ratchet_legacy=True, priority=100, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4MarkdownTableCheck', class_name='Doc4MarkdownTableCheck'),
 			AspectSpec(id='doc4.single_sentence', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file', 'plan_artifact', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=110, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4SingleSentenceCheck', class_name='Doc4SingleSentenceCheck'),
 			AspectSpec(id='doc4.hard_break', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file', 'plan_artifact', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=120, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4HardBreakCheck', class_name='Doc4HardBreakCheck'),
@@ -187,6 +195,10 @@ class AspectCatalog:
 	# @used-by :meth:`AspectCatalog.default_registry()`
 	# @used-by tests/1–20/20.py::T20::t7
 	# @used-by tests/21–40/25.py::T25::t1
+	# @used-by tests/21–40/36.py::T36::t2
+	# @used-by tests/21–40/36.py::T36::t3
+	# @used-by tests/21–40/36.py::T36::t4
+	# @used-by tests/21–40/36.py::T36::t6
 	@classmethod
 	def build_registry(cls) -> AspectRegistry:
 		reg = AspectRegistry()
@@ -196,7 +208,8 @@ class AspectCatalog:
 		# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 		# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
 		# 2026-12-24 "Route StagedGates per-file checks through GateEngine GIT_STAGED pipeline": https://github.com/dmitry-ai/harness/issues/890
-		for spec in (*cls.__wave1_specs(), *cls.__refusal_banner_specs(), *cls.__cdp_browser_specs(), *cls.__response_auditor_specs(), *cls.__df_analysis_specs(), *cls.__python_code_style_specs(), *cls.__non_py_code_style_specs(), *cls.__staged_hard_specs()):
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+		for spec in (*cls.__wave1_specs(), *cls.__refusal_banner_specs(), *cls.__cdp_browser_specs(), *cls.__response_auditor_specs(), *cls.__df_analysis_specs(), *cls.__python_code_style_specs(), *cls.__non_py_code_style_specs(), *cls.__staged_hard_specs(), *HarnessGateSpecs.specs()):
 			reg.register(spec)
 		return reg
 	# @used-by :meth:`AspectCatalog.sub_registry()`

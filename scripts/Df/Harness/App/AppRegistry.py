@@ -58,9 +58,12 @@ class AppRegistry:
 		from Df.Harness.Aspect.Stage import Stage
 		raw_tools, raw_surfs = (item.get('tool_selector'), item.get('allowed_surfaces'))
 		tools = frozenset((str(t).strip() for t in raw_tools if str(t).strip())) if isinstance(raw_tools, Sequence) and (not isinstance(raw_tools, (bytes, str))) else None
-		stages = frozenset((Stage(str(s).strip().upper()) for s in (item.get('stages') or ()) if str(s).strip()))
-		surfs = frozenset({'any'}) if None is raw_surfs else frozenset((str(s).strip() for s in raw_surfs if str(s).strip()))
-		return AspectSpec(allowed_surfaces=surfs, class_name=str(item['class_name']).strip(), default_lifetime=str(item.get('default_lifetime') or 'turn').strip(), id=str(item['id']).strip(), module_path=str(item['module_path']).strip(), polarity=Polarity(str(item['polarity']).strip().upper()), priority=int(item.get('priority', 100)), ratchet_legacy=bool(item.get('ratchet_legacy', False)), rule_ref=str(item['rule_ref']).strip(), stages=stages, tool_selector=tools, waivable=bool(item.get('waivable', False)))
+		stages, surfs = (frozenset((Stage(str(s).strip().upper()) for s in (item.get('stages') or ()) if str(s).strip())), frozenset({'any'}) if None is raw_surfs else frozenset((str(s).strip() for s in raw_surfs if str(s).strip())))
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+		aid, pol, waivable = (str(item['id']).strip(), Polarity(str(item['polarity']).strip().upper()), bool(item.get('waivable', False)))
+		if Polarity.HARD_INVARIANT == pol or (not waivable):
+			raise ValueError(f'App aspect {aid!r} must be waivable and non-HARD_INVARIANT (SCOPE-1)')
+		return AspectSpec(allowed_surfaces=surfs, class_name=str(item['class_name']).strip(), default_lifetime=str(item.get('default_lifetime') or 'turn').strip(), description=str(item.get('description') or '').strip(), id=aid, module_path=str(item['module_path']).strip(), polarity=pol, priority=int(item.get('priority', 100)), ratchet_legacy=bool(item.get('ratchet_legacy', False)), rule_ref=str(item['rule_ref']).strip(), stages=stages, tool_selector=tools, waivable=waivable)
 	# @used-by :meth:`AppRegistry.__app_subdirs()`
 	@staticmethod
 	def __confined_app_subdir(aroot: Path, app_id: str, rel_raw: str) -> Path | None:
@@ -114,6 +117,7 @@ class AppRegistry:
 		return any((('\ua616', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower()) for i in range(len(parts) - 3)))
 	# @used-by :meth:`AppRegistry.__load_manifest()`
 	# @used-by :meth:`AppRegistry.__read_apps_tuple()`
+	# @used-by :meth:`AppRegistry.find_aspect_spec()`
 	@classmethod
 	def __is_valid_app_id(cls, raw: Any) -> bool:
 		s = str(raw).strip() if isinstance(raw, str) else ''
@@ -257,6 +261,7 @@ class AppRegistry:
 	def active_app_ids_for_payload(cls, payload: Mapping[str, Any] | None) -> tuple[str, ...]:
 		return cls.resolve_apps_and_root_for_paths(cls.__extract_payload_paths(payload))[0]
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# @used-by :meth:`AppRegistry.find_aspect_spec()`
 	# @used-by :meth:`AppRegistry.merged_registry_for_root()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	@classmethod
@@ -264,6 +269,7 @@ class AppRegistry:
 		return cls.__resolve_repo_apps_and_root(repo)[0]
 	# @used-by :meth:`AppRegistry.__app_subdirs()`
 	# @used-by :meth:`AppRegistry.__load_manifest()`
+	# @used-by :meth:`AppRegistry.find_aspect_spec()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__sync_manifests()`
 	@classmethod
 	def apps_root(cls, primary: Path | str | None=None) -> Path:
@@ -277,10 +283,12 @@ class AppRegistry:
 				from Df.Harness.lib.path_resolve import dfh_var_value
 				r = Path(dfh_var_value('HARNESS_CODE')).resolve() / 'apps'
 		return r
+	# @used-by :meth:`AppRegistry.find_aspect_spec()`
 	# @used-by :meth:`AppRegistry.merged_registry_for_root()`
 	# @used-by :meth:`AppRegistry.sub_registry_for_apps()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	# @used-by tests/1–20/16.py::T16::t5
+	# @used-by tests/21–40/36.py::T36::t5
 	@classmethod
 	def aspect_specs_for_apps(cls, app_ids: Sequence[str], *, primary: Path | str | None=None) -> tuple[Any, ...]:
 		specs: list[Any] = []
@@ -289,6 +297,13 @@ class AppRegistry:
 				if isinstance(item, Mapping):
 					specs.append(cls.__build_aspect_spec(item))
 		return tuple(specs)
+	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by tests/21–40/36.py::T36::t5
+	# @used-by tests/21–40/36.py::T36::t8
+	@classmethod
+	def find_aspect_spec(cls, aspect_id: str, *, root: Path | str | None=None, primary: Path | str | None=None) -> Any:
+		app_ids = cls.active_app_ids_for_repo(root) if None is not root else (tuple(sorted((d.name for d in aroot.iterdir() if d.is_dir() and cls.__is_valid_app_id(d.name) and (d / 'app.json').is_file()))) if (aroot := cls.apps_root(primary)).is_dir() else ())
+		return next((s for s in cls.aspect_specs_for_apps(app_ids, primary=primary) if aspect_id == s.id), None)
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy_lease()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_module_release_check()`
@@ -314,6 +329,7 @@ class AppRegistry:
 		return getattr(importlib.import_module(mod_name.strip()), attr_name.strip())
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__default_registry_for_turn()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
+	# @used-by tests/21–40/36.py::T36::t6
 	@classmethod
 	def merged_registry_for_root(cls, root: Path | str | None, base_registry: Any=None, *, primary: Path | str | None=None) -> Any:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog

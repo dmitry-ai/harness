@@ -20,6 +20,8 @@ class AspectSpec:
 	ratchet_legacy: bool = False
 	default_lifetime: str = 'turn'
 	priority: int = 100
+	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	description: str = ''
 	# @used-by :mod:`dataclasses`
 	def __post_init__(self) -> None:
 		if not str(self.id or '').strip():
@@ -42,8 +44,9 @@ class AspectSpec:
 		in_surface = 'any' in self.allowed_surfaces or target.surface in self.allowed_surfaces
 		return in_stage and in_surface and AspectSpec.__matches_tool(target.tool_name, self.tool_selector)
 	# @used-by :meth:`Df.Harness.Aspect.AspectRegistry.AspectRegistry.registry_version()`
+	# @used-by tests/21–40/36.py::T36::t1
 	def to_metadata(self) -> dict[str, Any]:
-		return {
+		r: dict[str, Any] = {
 			'allowed_surfaces': sorted(self.allowed_surfaces),
 			'class_name': self.class_name,
 			'default_lifetime': self.default_lifetime,
@@ -57,3 +60,7 @@ class AspectSpec:
 			'tool_selector': sorted(self.tool_selector) if None is not self.tool_selector else None,
 			'waivable': self.waivable,
 		}
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+		if self.description:
+			r['description'] = self.description
+		return r

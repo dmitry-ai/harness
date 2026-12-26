@@ -24,6 +24,8 @@ from Df.Harness.lib.hook_budget_ops import dfh_evaluate_hot_hook_transitive_budg
 from Df.Harness.lib.request_binding import dfh_review_project_id
 import importlib.util
 import json
+# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+import markdown_it
 import sys
 import tempfile
 import unittest
@@ -42,9 +44,10 @@ class T25(unittest.TestCase):
 			self.assertTrue(all((m not in sys.modules for m in lazy)))
 			spec_sc = reg.get('file6.scatter_banner')
 			self.assertIsNotNone(spec_sc)
-			self.assertEqual(Polarity.HARD_INVARIANT, spec_sc.polarity)
-			self.assertFalse(spec_sc.waivable)
-			self.assertNotIn('file6.scatter_banner', reg.waivable_ids())
+			# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+			self.assertEqual(Polarity.DEFAULT_ENFORCED, spec_sc.polarity)
+			self.assertTrue(spec_sc.waivable)
+			self.assertIn('file6.scatter_banner', reg.waivable_ids())
 		finally:
 			for m, mod in saved.items():
 				if None is not mod:
@@ -54,10 +57,13 @@ class T25(unittest.TestCase):
 	def t2(self) -> None:
 		eng = GateEngine(AspectCatalog.sub_registry(('doc4.heading_numbering', 'doc5.cli_hygiene', 'file6.scatter_banner')))
 		bad_scatter = '# Recommendation 1\nStore cache files in `%TEMP%/cache` outside the project root.\n'
-		pol_try = TurnAspectPolicy.from_dict({'effective': {'grants': {'doc4.heading_numbering': ['chat_reply'], 'file6.scatter_banner': ['chat_reply']}}, 'policy_sha256': 's-885'})
+		pol_try = TurnAspectPolicy.from_dict({'effective': {'grants': {'doc4.heading_numbering': ['chat_reply']}}, 'policy_sha256': 's-885'})
 		tgt, ctx = StageAdapter.for_answer_prepare(bad_scatter, surface='chat_reply', policy=pol_try)
 		dec = eng.evaluate(Stage.ANSWER_PREPARE, tgt, ctx)
 		self.assertEqual(('deny', ['file6.scatter_banner']), (dec['decision'], [v.aspect_id for v in dec['violations']]))
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+		pol_both = TurnAspectPolicy.from_dict({'effective': {'grants': {'doc4.heading_numbering': ['chat_reply'], 'file6.scatter_banner': ['chat_reply']}}, 'policy_sha256': 's-886'})
+		self.assertEqual('allow', eng.evaluate(Stage.ANSWER_PREPARE, tgt, ctx, policy=pol_both)['decision'])
 		self.assertTrue(bool(File6ScatterBannerCheck().evaluate(ctx)) and bool(Doc4HeadingNumberingCheck().evaluate(ctx)))
 		meta = json.dumps({'Issue': None, 'Project': 'demo', 'Time': '2026-12-24T12:00:00+03:00'}, indent='\t')
 		prob_no_hyg = f'# 1. Primary\n## 1.0. Metadata\n```json\n{meta}\n```\n'
@@ -73,11 +79,10 @@ class T25(unittest.TestCase):
 		self.assertEqual('none', tel['mode'])
 		self.assertTrue(any(('HEADING_ID_MISSING' in e for e in errs_all)) and any(('FILE-6' in e for e in errs_all)))
 		self.assertEqual([], DfAnalysisValidator(doc, mode='auto').validate(include_scatter_banner=False, include_heading_numbering=False))
-		pol_doc = {'effective': {'grants': {'doc4.heading_numbering': ['chat_reply'], 'file6.scatter_banner': ['chat_reply']}}, 'policy_sha256': 's-2'}
-		errs_pol = DfAnalysisValidator(doc, mode='auto', turn_context={'aspect_policy': pol_doc}).validate()
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+		errs_pol = DfAnalysisValidator(doc, mode='auto', turn_context={'aspect_policy': {'effective': {'grants': {'doc4.heading_numbering': ['chat_reply']}}, 'policy_sha256': 's-2'}}).validate()
 		self.assertTrue((not any(('HEADING_ID_MISSING' in e for e in errs_pol))) and any(('FILE-6' in e for e in errs_pol)))
-		pol_obj = TurnAspectPolicy.from_dict({'effective': {'grants': {'doc4.heading_numbering': ['chat_reply']}}, 'policy_sha256': 's-obj'})
-		self.assertEqual([], DfAnalysisValidator('# Unnumbered\nSome text.\n', mode='auto', turn_context={'aspect_policy': pol_obj}).validate())
+		self.assertEqual([], DfAnalysisValidator('# Unnumbered\nSome text.\n', mode='auto', turn_context={'aspect_policy': TurnAspectPolicy.from_dict({'effective': {'grants': {'doc4.heading_numbering': ['chat_reply']}}, 'policy_sha256': 's-obj'})}).validate())
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			tdir, cid, tk = (root / '\ua616/data/turns', '88500000-1111-4222-8333-444444444444', 'tk-885')

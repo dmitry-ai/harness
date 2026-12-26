@@ -44,10 +44,11 @@ class T5(unittest.TestCase):
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
-		bad_cat = "class AspectCatalog:\n\t@staticmethod\n\tdef f():\n\t\treturn (AspectSpec(id='code4.test_subprocess_guard', polarity=Polarity.HARD_INVARIANT, waivable=True, ratchet_legacy=False),)\n"
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+		bad_cat = "class AspectCatalog:\n\t@staticmethod\n\tdef f():\n\t\treturn (AspectSpec(id='code4.test_subprocess_guard', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, ratchet_legacy=True),)\n"
 		self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(bad_cat, rel_path='scripts/Df/Harness/Aspect/AspectCatalog.py')))
 		# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
-		no_hyg = "class AspectCatalog:\n\t@staticmethod\n\tdef f():\n\t\treturn (AspectSpec(id='code3.test_structure_header', polarity=Polarity.HARD_INVARIANT, waivable=False, ratchet_legacy=False), AspectSpec(id='code4.test_sleep_budget', polarity=Polarity.HARD_INVARIANT, waivable=False, ratchet_legacy=False), AspectSpec(id='code4.test_subprocess_guard', polarity=Polarity.HARD_INVARIANT, waivable=False, ratchet_legacy=False))\n"
+		no_hyg = "class AspectCatalog:\n\t@staticmethod\n\tdef f():\n\t\treturn (AspectSpec(id='code3.test_structure_header', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, ratchet_legacy=False), AspectSpec(id='code4.test_sleep_budget', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, ratchet_legacy=False), AspectSpec(id='code4.test_subprocess_guard', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, ratchet_legacy=False))\n"
 		self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(no_hyg, rel_path='scripts/Df/Harness/Aspect/AspectCatalog.py')))
 		bad_pol = 'class GateEnforcementPolicy:\n\t@staticmethod\n\tdef can_defer_pre_tool_violation(k, r):\n\t\treturn True\n'
 		self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(bad_pol, rel_path='scripts/Df/Harness/Gate/GateEnforcementPolicy.py')))
@@ -198,6 +199,7 @@ class T5(unittest.TestCase):
 		waiv = "class AspectCatalog:\n\t@staticmethod\n\tdef f():\n\t\treturn (AspectSpec(id='code3.test_structure_header', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, ratchet_legacy=False), AspectSpec(id='code4.test_quality_hygiene', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, ratchet_legacy=False), AspectSpec(id='code4.test_sleep_budget', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, ratchet_legacy=False), AspectSpec(id='code4.test_subprocess_guard', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, ratchet_legacy=False))\n"
 		hard = waiv.replace('Polarity.DEFAULT_ENFORCED, waivable=True', 'Polarity.HARD_INVARIANT, waivable=False')
 		self.assertEqual([], TestPolicyInvariantSpecification.evaluate_source(waiv, rel_path=rel))
-		self.assertEqual([], TestPolicyInvariantSpecification.evaluate_source(hard, rel_path=rel))
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+		self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(hard, rel_path=rel)))
 		self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(waiv.replace('ratchet_legacy=False', 'ratchet_legacy=True', 1), rel_path=rel)))
 		self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(waiv.replace('waivable=True', 'waivable=False', 1), rel_path=rel)))

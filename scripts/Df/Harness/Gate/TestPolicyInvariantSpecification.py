@@ -31,10 +31,15 @@ class TestPolicyInvariantSpecification:
 				if isinstance(aid, ast.Constant) and isinstance(aid.value, str):
 					found[aid.value] = kws
 		errs: list[str] = []
-		# 2026-12-26 "Expand TestPolicyInvariantSpecification to allow waivable DEFAULT_ENFORCED test guards": https://github.com/dmitry-ai/harness/issues/982
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 		for req in TestPolicyInvariantSpecification.__HARD_TEST_ASPECTS:
-			if not TestPolicyInvariantSpecification.__is_valid_test_aspect(found.get(req)):
-				errs.append(f'TEST-POLICY-INVARIANT ({rel}): {req} must remain DEFAULT_ENFORCED with waivable=True (or HARD_INVARIANT with waivable=False) and ratchet_legacy=False')
+			kws = found.get(req)
+			pol = kws.get('polarity') if kws else None
+			pol_ok = isinstance(pol, ast.Attribute) and 'DEFAULT_ENFORCED' == pol.attr
+			waiv_ok = bool(kws) and isinstance(kws.get('waivable'), ast.Constant) and True is kws['waivable'].value
+			ratch_ok = bool(kws) and isinstance(kws.get('ratchet_legacy'), ast.Constant) and False is kws['ratchet_legacy'].value
+			if not (pol_ok and waiv_ok and ratch_ok):
+				errs.append(f'TEST-POLICY-INVARIANT ({rel}): {req} must remain DEFAULT_ENFORCED with waivable=True and ratchet_legacy=False')
 		return errs
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`TestPolicyInvariantSpecification.__check_policy_file()`
@@ -162,16 +167,6 @@ class TestPolicyInvariantSpecification:
 			if r:
 				break
 		return r
-	# 2026-12-26 "Expand TestPolicyInvariantSpecification to allow waivable DEFAULT_ENFORCED test guards": https://github.com/dmitry-ai/harness/issues/982
-	# @used-by :meth:`TestPolicyInvariantSpecification.__check_aspect_catalog()`
-	@staticmethod
-	def __is_valid_test_aspect(kws: dict[str, ast.AST] | None) -> bool:
-		r = False
-		if kws:
-			pol, waiv, ratch = (kws.get('polarity'), kws.get('waivable'), kws.get('ratchet_legacy'))
-			if isinstance(pol, ast.Attribute) and isinstance(waiv, ast.Constant) and bool is type(waiv.value) and isinstance(ratch, ast.Constant) and False is ratch.value:
-				r = (pol.attr, waiv.value) in (('DEFAULT_ENFORCED', True), ('HARD_INVARIANT', False))
-		return r
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`TestPolicyInvariantSpecification.__collect_sealed_consts()`
 	@staticmethod
@@ -197,6 +192,7 @@ class TestPolicyInvariantSpecification:
 	# @used-by tests/1–20/5.py::T5::t10
 	# @used-by tests/1–20/5.py::T5::t2
 	# @used-by tests/1–20/5.py::T5::t7
+	# @used-by tests/21–40/36.py::T36::t7
 	@staticmethod
 	def evaluate_source(source: str, *, rel_path: str) -> list[str]:
 		rel = TestPolicyInvariantSpecification.__norm_rel(rel_path)

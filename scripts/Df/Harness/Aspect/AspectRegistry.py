@@ -26,12 +26,15 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.merged_registry_for_root()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
+	# @used-by tests/21–40/36.py::T36::t3
 	def all_specs(self) -> tuple[AspectSpec, ...]:
 		return tuple(sorted(self.__specs.values(), key=lambda s: (s.priority, s.id)))
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
 	# @used-by tests/1–20/2.py::T2::t4
 	# @used-by tests/1–20/20.py::T20::t7
 	# @used-by tests/21–40/25.py::T25::t1
+	# @used-by tests/21–40/36.py::T36::t3
+	# @used-by tests/21–40/36.py::T36::t4
 	def get(self, aspect_id: str) -> AspectSpec | None:
 		return self.__specs.get(aspect_id)
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
@@ -75,6 +78,7 @@ class AspectRegistry:
 	def select(self, stage: Stage, target: TargetDescriptor) -> tuple[AspectSpec, ...]:
 		return tuple((s for s in self.all_specs() if s.matches(stage, target)))
 	# @used-by tests/21–40/25.py::T25::t1
+	# @used-by tests/21–40/36.py::T36::t2
 	def waivable_ids(self) -> frozenset[str]:
 		return frozenset((s.id for s in self.waivable_specs()))
 	# @used-by :meth:`AspectRegistry.waivable_ids()`
