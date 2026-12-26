@@ -202,6 +202,10 @@ class EnvironmentRegistry:
 	# @used-by tests/21–40/30.py::T30::t7
 	# @used-by tests/21–40/32.py::T32::t11
 	# @used-by tests/21–40/39.py::T39::t3
+	# @used-by tests/21–40/40.py::T40::t1
+	# @used-by tests/21–40/40.py::T40::t2
+	# @used-by tests/21–40/40.py::T40::t7
+	# @used-by tests/21–40/40.py::T40::t8
 	def get(self, name: str) -> dict[str, Any]:
 		key = str(name or '').strip()
 		if key not in self.__envs:
@@ -241,7 +245,7 @@ class EnvironmentRegistry:
 	def to_dict(self) -> dict[str, Any]:
 		return {'config_path': self.config_path.as_posix(), 'environments': self.all_environments(), 'project_root': self.__project_root.as_posix()}
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__build_pre_checks()`
 	# @used-by tests/1–20/7.py::T7::t1
 	def upstream_chain(self, name: str) -> tuple[str, ...]:
 		self.get(name)

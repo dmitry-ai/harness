@@ -18,6 +18,7 @@ class MagentoProjectConfig:
 	# @used-by tests/1–20/12.py::T12::t6
 	# @used-by tests/1–20/12.py::T12::t8
 	# @used-by tests/21–40/32.py::T32::t10
+	# @used-by tests/21–40/40.py::T40::t5
 	def __init__(self, project_root: Path, config_path: Path, default_branch: str, owned_modules: Mapping[str, str], reference_policy: Mapping[str, Any]) -> None:
 		self.__project_root = Path(project_root).resolve()
 		self.__config_path = Path(config_path).resolve()
@@ -113,6 +114,7 @@ class MagentoProjectConfig:
 	# @used-by tests/21–40/30.py::T30::_seed_magento
 	# @used-by tests/21–40/32.py::T32::_seed_store
 	# @used-by tests/21–40/38.py::T38::_seed
+	# @used-by tests/21–40/40.py::T40::_seed
 	@classmethod
 	def load(cls, project_root: Path | str, *, config_path: Path | str | None=None) -> MagentoProjectConfig:
 		root = Path(project_root).resolve()
@@ -134,6 +136,7 @@ class MagentoProjectConfig:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__collect_candidate_repos()`
 	# @used-by :meth:`Df.Apps.Magento.Common.ComposerModuleLocator.ComposerModuleLocator.locate_owned()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_owned_touches()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__init__()`
 	@property
 	def owned_modules(self) -> dict[str, str]:

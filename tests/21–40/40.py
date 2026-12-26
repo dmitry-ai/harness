@@ -1,0 +1,186 @@
+# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import patch
+from Df.Apps.Magento.Cli.MagentoCliAdapter import MagentoCliAdapter
+from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
+from Df.Apps.Magento.Common.ThemeTopologyResolver import ThemeTopologyResolver
+from Df.Apps.Magento.Deploy.ComposerBypassEvaluator import ComposerBypassEvaluator
+from Df.Apps.Magento.Deploy.HyvaLocalBuilder import HyvaLocalBuilder
+from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrchestrator
+from Df.Harness.Deploy.EdgeCachePurger import EdgeCachePurger
+from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
+from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
+from Df.Harness.Deploy.StorefrontVerifier import StorefrontVerifier
+from Df.Harness.lib import cli_registry_defs
+import argparse
+import json
+import tempfile
+import unittest
+# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+class T40(unittest.TestCase):
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :meth:`T40.t1()`
+	# @used-by :meth:`T40.t2()`
+	# @used-by :meth:`T40.t3()`
+	# @used-by :meth:`T40.t4()`
+	# @used-by :meth:`T40.t6()`
+	# @used-by :meth:`T40.t7()`
+	# @used-by :meth:`T40.t8()`
+	@staticmethod
+	def _seed(root: Path, *, hyva: bool=False, prod_extra: dict[str, Any] | None=None) -> tuple[Path, MagentoProjectConfig]:
+		store = root / 'store'
+		dirs = (root / '\ua616/apps/magento', store / 'app/design/frontend/Client/hyva/web/css', store / 'app/design/frontend/Client/hyva/web/tailwind', store / 'vendor/ngp/core/etc') if hyva else (root / '\ua616/apps/magento', store / 'vendor/ngp/core/etc')
+		for d in dirs:
+			d.mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
+		prod: dict[str, Any] = {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod.example/']}
+		prod.update(prod_extra or {})
+		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://localhost:2266/'}, 'production': prod}, 'schema_version': 1}
+		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
+		(store / 'vendor/ngp/core/composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.1'}), encoding='utf-8')
+		(store / 'vendor/ngp/core/etc/module.xml').write_text('<config><module name="Ngp_Core"/></config>', encoding='utf-8')
+		return (store, MagentoProjectConfig.load(root))
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :meth:`T40.t3()`
+	# @used-by :meth:`T40.t6()`
+	@staticmethod
+	def _sync_orch(root: Path, store: Path, cfg: MagentoProjectConfig) -> MagentoDeployOrchestrator:
+		mod = store / 'vendor/ngp/core'
+		tr = SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda _a, **kw: SimpleNamespace(returncode=0, stdout='DF_WORKER_PID=9\n' if 'nohup' in str(kw.get('input_text') or '') else '{"alive":false,"status":{"done":true,"exit_code":0,"irreversible":true,"mutated":true,"ok":true,"phase":"done","pid":9}}\n', stderr=''))
+		ver = StorefrontVerifier(probe_fn=lambda u, _t: {'bytes': 16, 'errors': [], 'ok': True, 'status': 200, 'url': u})
+		rem_pkg = {'ngp/core': {'composer_json': {'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.0'}, 'modules': ['Ngp_Core'], 'version': '1.0.0'}}
+		rel_ok = SimpleNamespace(evaluate_repo=lambda _r, offline=False: {'errors': [], 'name': 'ngp/core', 'released': True, 'version': '1.0.1'})
+		return MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: b'<?php\n' if (mod, 'A.php') == (r, p) else (b'{}' if (store, 'composer.json') == (r, p) else None), release_spec=rel_ok, preflight_fn=lambda _e, _w, _c: {'core_version': '2.4.7-p4', 'files': {}, 'installed_packages': rem_pkg, 'topology': ThemeTopologyResolver.resolve()}, poll_sleep_fn=lambda _s: None)
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = Path(td).resolve()
+			store, cfg = self._seed(root, hyva=True)
+			css_rel = 'app/design/frontend/Client/hyva/web/css/styles.css'
+			(store / css_rel).write_bytes(b'body{color:#111}')
+			topo = ThemeTopologyResolver.resolve(theme_rows=[{'area': 'frontend', 'code': 'Client/hyva', 'parent_id': None, 'theme_id': 1}], store_configs=[{'path': 'design/theme/theme_id', 'scope': 'default', 'scope_id': 0, 'value': '1'}], magento_root=store)
+			phtml_rel = 'app/design/frontend/Client/hyva/Magento_Theme/templates/a.phtml'
+			ws = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 'st1', {phtml_rel: b'<div class="p-1"/>'}))
+			pref = {'core_version': '2.4.7-p4', 'errors': [], 'files': {css_rel: b'body{color:#111}'}, 'installed_packages': {}, 'topology': topo}
+			o_same = MagentoDeployOrchestrator(root, store_root=store, config=cfg, hyva_builder_fn=lambda _s, _c: {css_rel: b'body{color:#111}'}, git_blob_fn=lambda _r, _p: None)
+			p_same = o_same._build_execution_plan(o_same.registry.get('production'), ws, pref, {'dry_run': False, 'provenance': {}, 'run_id': 'h1'})
+			self.assertTrue('HotOverlayPlan' == p_same['strategy'] and (not p_same['maintenance']) and ('npm run build-prod' not in p_same['script']))
+			o_chg = MagentoDeployOrchestrator(root, store_root=store, config=cfg, hyva_builder_fn=lambda _s, _c: {css_rel: b'body{color:#222}'}, git_blob_fn=lambda _r, _p: None)
+			p_chg = o_chg._build_execution_plan(o_chg.registry.get('production'), ws, pref, {'dry_run': False, 'provenance': {}, 'run_id': 'h2'})
+			self.assertTrue('GuardedMaintenancePlan' == p_chg['strategy'] and css_rel in p_chg['script'] and ('npm run build-prod' not in p_chg['script']))
+			self.assertEqual(({}, {}), HyvaLocalBuilder.build_changed_themes(store, topo, {phtml_rel: b'<div/>'}, (), dry_run=True))
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		self.assertFalse(HyvaLocalBuilder.needs_static_topology((),))
+		self.assertFalse(HyvaLocalBuilder.needs_static_topology(('vendor/ngp/core/Model/A.php', 'vendor/ngp/core/Test/Unit/view/frontend/web/a.js')))
+		self.assertTrue(HyvaLocalBuilder.needs_static_topology(('app/design/frontend/Client/hyva/web/js/a.js',)))
+		self.assertTrue(HyvaLocalBuilder.needs_static_topology(('vendor/ngp/core/i18n/en_US.csv',)))
+		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = Path(td).resolve()
+			store, cfg = self._seed(root, hyva=True)
+			seen_scripts: list[str] = []
+			out_ok = json.dumps({'admin_locales': ['en_US'], 'autoload_classmap_files': [], 'classmap_authoritative': False, 'core_version': '2.4.7-p4', 'db_error': '', 'files_b64': {}, 'installed_packages': {}, 'store_configs': [{'path': 'design/theme/theme_id', 'scope': 'default', 'scope_id': 0, 'value': '1'}], 'stores': [], 'theme_rows': [{'area': 'frontend', 'code': 'Client/hyva', 'parent_id': None, 'theme_id': 1}]})
+			tr = SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda _a, **kw: (seen_scripts.append(str(kw.get('input_text') or '')) or SimpleNamespace(returncode=0, stdout=out_ok, stderr='')))
+			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, git_blob_fn=lambda _r, _p: None)
+			ws_php = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 's_php', {'app/code/A/B/C.php': b'<?php\n'}))
+			ws_js = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 's_js', {'app/design/frontend/Client/hyva/web/js/a.js': b'1'}))
+			sb1 = orch._capture_preflight(orch.registry.get('production'), ws_php, {'dry_run': True, 'run_id': 'r1'})
+			orch._capture_preflight(orch.registry.get('production'), ws_js, {'dry_run': True, 'run_id': 'r2'})
+			orch._capture_preflight(orch.registry.get('production'), ws_php, {'dry_run': False, 'run_id': 'r3'})
+			self.assertTrue("'1'\n" in seen_scripts[0] and "'0'\n" in seen_scripts[1] and "'0'\n" in seen_scripts[2])
+			self.assertEqual('hyva', sb1['topology']['areas']['frontend'][0]['engine'])
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = Path(td).resolve()
+			store, cfg = self._seed(root)
+			orch = self._sync_orch(root, store, cfg)
+			p1 = orch.stage_payload({'vendor/ngp/core/A.php': b'<?php\n'})
+			self.assertTrue(orch.deploy('production', payload_dir=p1, repo_heads={'s': '1'}, dry_run=False, skip_upstream_receipts=True, skip_verify=True)['valid'])
+			self.assertEqual({'ngp/core': 'ngp/core:1.0.1'}, ComposerBypassEvaluator.load_deferred_lock_sync(root).get('production'))
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = Path(td).resolve()
+			store, cfg = self._seed(root, prod_extra={'edge_cache': {'api_key_env': 'W4B_MISS_K', 'api_secret_env': 'W4B_MISS_S', 'provider': 'sucuri_waf'}})
+			pdir = PayloadWorkspace.stage_files(root / 's_byp', {'vendor/ngp/core/A.php': b'<?php\n'})
+			ran, verified, purged = ([], [], [])
+			tr = SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda _a, **kw: (ran.append(str(kw.get('input_text') or '')) or SimpleNamespace(returncode=0, stdout='ok', stderr='')))
+			ver = StorefrontVerifier(probe_fn=lambda u, _t: (verified.append(u) or {'bytes': 0, 'errors': ['HTTP_STATUS: 500'], 'ok': False, 'status': 500, 'url': u}))
+			pur = EdgeCachePurger(http_fn=lambda *_a, **_kw: (purged.append(1) or (500, 'fail')))
+			rel_no = SimpleNamespace(evaluate_repo=lambda _r, offline=False: {'errors': ['unreleased'], 'name': 'ngp/core', 'released': False, 'version': '1.0.1'})
+			rem_ok = {'ngp/core': {'composer_json': {'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.1'}, 'modules': ['Ngp_Core'], 'version': '1.0.1'}}
+			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=pur, git_blob_fn=lambda _r, _p: None, release_spec=rel_no, preflight_fn=lambda _e, _w, _c: {'core_version': '2.4.8-p5', 'files': {}, 'installed_packages': rem_ok, 'topology': ThemeTopologyResolver.resolve()}, poll_sleep_fn=lambda _s: None)
+			self.assertFalse(orch.deploy('production', payload_dir=pdir, repo_heads={'s': '1'}, dry_run=False)['valid'])
+			r_byp = orch.deploy('production', payload_dir=pdir, repo_heads={'s': '1'}, dry_run=False, allow_core_mismatch=True, skip_edge_cache=True, skip_provenance=True, skip_upstream_receipts=True, skip_verify=True)
+			self.assertTrue(r_byp['valid'] and 1 == len(ran) and 0 == len(verified) and 0 == len(purged) and None is r_byp['receipt'])
+			self.assertTrue(any(('PROVENANCE_SKIPPED' in w for w in r_byp['warnings'])) and any(('CORE_VERSION_MISMATCH_ALLOWED' in w for w in r_byp['warnings'])))
+			self.assertIsNone(orch.receipts.load('production'))
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		p = argparse.ArgumentParser(prog='harness')
+		sub = p.add_subparsers(dest='cmd')
+		cli_registry_defs.dfh_add_registered_parsers(sub, target_cmd='magento-deploy')
+		a_def = p.parse_args(['magento-deploy', 'run', 'proj', '--env', 'production', '--dry-run'])
+		self.assertEqual((False, False, False, False, False), (a_def.allow_core_mismatch, a_def.skip_edge_cache, a_def.skip_provenance, a_def.skip_upstream_receipts, a_def.skip_verify))
+		a_on = p.parse_args(['magento-deploy', 'run', 'proj', '--env', 'production', '--dry-run', '--allow-core-mismatch', '--skip-edge-cache', '--skip-provenance', '--skip-upstream-receipts', '--skip-verify'])
+		self.assertEqual((True, True, True, True, True), (a_on.allow_core_mismatch, a_on.skip_edge_cache, a_on.skip_provenance, a_on.skip_upstream_receipts, a_on.skip_verify))
+		seen: list[dict[str, Any]] = []
+		fake_orch = SimpleNamespace(config=MagentoProjectConfig(Path('.'), Path('c.json'), 'main', {}, {}), deploy=lambda env, **kw: (seen.append({'env': env, **kw}) or {'env': env, 'exit_code': 0, 'valid': True}))
+		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			a_on.project = Path(td).resolve()
+			res = MagentoCliAdapter.exec_deploy(a_on, orchestrator_factory=lambda _p: fake_orch, head_reader=lambda _p: 'a' * 40)
+		self.assertTrue(res['valid'] and all((True is seen[0][k] for k in ('allow_core_mismatch', 'skip_edge_cache', 'skip_provenance', 'skip_upstream_receipts', 'skip_verify'))))
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = Path(td).resolve()
+			store, cfg = self._seed(root, prod_extra={'private_repo_ssh_keys': {'ngp/core': '~/.ssh/ngp_core'}})
+			ComposerBypassEvaluator.record_deferred_lock_sync(root, 'production', ('ngp/core:1.0.1',))
+			orch = self._sync_orch(root, store, cfg)
+			p2 = orch.stage_payload({'composer.json': b'{}'})
+			self.assertTrue(orch.deploy('production', payload_dir=p2, repo_heads={'s': '2'}, dry_run=True, skip_upstream_receipts=True)['valid'])
+			self.assertEqual({'ngp/core': 'ngp/core:1.0.1'}, ComposerBypassEvaluator.load_deferred_lock_sync(root).get('production'))
+			res2 = orch.deploy('production', payload_dir=p2, repo_heads={'s': '2'}, dry_run=False, skip_upstream_receipts=True, skip_verify=True)
+			self.assertTrue(res2['valid'] and 'ngp/core:1.0.1' in res2['plan']['script'] and 'GIT_SSH_COMMAND=' in res2['plan']['script'] and '~/.ssh/ngp_core' in res2['plan']['script'])
+			self.assertEqual({}, ComposerBypassEvaluator.load_deferred_lock_sync(root).get('production'))
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = Path(td).resolve()
+			store, cfg = self._seed(root, hyva=True)
+			css_rel, phtml = ('app/design/frontend/Client/hyva/web/css/styles.css', 'app/design/frontend/Client/hyva/Magento_Theme/templates/a.phtml')
+			(store / css_rel).write_bytes(b'body{color:#222}\r\n')
+			topo = ThemeTopologyResolver.resolve(theme_rows=[{'area': 'frontend', 'code': 'Client/hyva', 'parent_id': None, 'theme_id': 1}], store_configs=[{'path': 'design/theme/theme_id', 'scope': 'default', 'scope_id': 0, 'value': '1'}], magento_root=store)
+			ws = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 's_f1', {phtml: b'<div/>'}))
+			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, hyva_builder_fn=lambda _s, _c: {css_rel: b'body{color:#222}\n'}, git_blob_fn=lambda _r, _p: None)
+			plan = orch._build_execution_plan(orch.registry.get('production'), ws, {'core_version': '2.4.7-p4', 'errors': [], 'files': {css_rel: b'body{color:#111}\n'}, 'installed_packages': {}, 'topology': topo}, {'dry_run': False, 'provenance': {}, 'run_id': 'rb1'})
+			self.assertTrue('GuardedMaintenancePlan' == plan['strategy'] and css_rel in plan['script'] and ws.load_rollback_manifest('rb1').get('blobs', {}).get(css_rel, {}).get('existed'))
+			seen_npm: list[tuple[list[str], dict[str, Any]]] = []
+			with patch('Df.Apps.Magento.Deploy.HyvaLocalBuilder.shutil.which', return_value='C:/tools/nodejs/npm.CMD'):
+				out_css = HyvaLocalBuilder.run_local_tailwind(store, 'Client/hyva', runner_fn=lambda a, **k: (seen_npm.append((a, k)) or SimpleNamespace(returncode=0, stdout='ok', stderr='')))
+			self.assertTrue('C:/tools/nodejs/npm.CMD' == seen_npm[0][0][0] and b'body{color:#222}\n' == out_css[css_rel] and None is not seen_npm[0][1].get('stdin'))
+			with self.assertRaises(RuntimeError):
+				HyvaLocalBuilder.run_local_tailwind(store, 'Client/hyva', runner_fn=lambda a, **k: SimpleNamespace(returncode=1, stdout='', stderr='boom'))
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = Path(td).resolve()
+			store, cfg = self._seed(root, prod_extra={'deploy_key': '/home/u/.ssh/default_k', 'private_repo_ssh_keys': {'ngp/core': '~/.ssh/ngp_core', 'ngp/core-pro': '~/.ssh/ngp_pro'}})
+			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, git_blob_fn=lambda _r, _p: None)
+			r_env = orch.deploy('production', payload_dir=PayloadWorkspace.stage_files(root / 's_env', {'app/etc/env.php': b'<?php'}), repo_heads={'s': '1'}, dry_run=True, skip_provenance=True, skip_upstream_receipts=True)
+			self.assertTrue((not r_env['valid']) and any(('DENYLIST_PATH' in e for e in r_env['errors'])) and [] == super(MagentoDeployOrchestrator, orch)._validate_payload_safety({}, PayloadWorkspace.load(root, root / 's_env'), {}))
+			pl_c = orch._build_execution_plan(orch.registry.get('production'), PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 's_c', {'composer.json': b'{}'})), {'core_version': '2.4.7-p4', 'errors': [], 'files': {}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve()}, {'dry_run': True, 'provenance': {}, 'run_id': 'c1'})
+			self.assertTrue('BatchMode=yes' in pl_c['script'] and '/home/u/.ssh/default_k' in pl_c['script'] and pl_c['script'].index('~/.ssh/ngp_pro') < pl_c['script'].index('~/.ssh/ngp_core'))

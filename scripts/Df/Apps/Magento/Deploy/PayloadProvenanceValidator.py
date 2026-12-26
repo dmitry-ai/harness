@@ -36,6 +36,7 @@ class PayloadProvenanceValidator:
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by :meth:`PayloadProvenanceValidator.__validate_delete()`
 	# @used-by :meth:`PayloadProvenanceValidator.__validate_upload()`
+	# @used-by :meth:`PayloadProvenanceValidator.validate_safety()`
 	@classmethod
 	def __check_blocked_path(cls, rel: str, low: str, *, is_delete: bool) -> str | None:
 		if cls.__is_denied(low):
@@ -199,6 +200,20 @@ class PayloadProvenanceValidator:
 			loc_path = str(entry.get('path') or '').strip()
 			r = Path(loc_path).resolve() if loc_path else cand.resolve()
 		return r
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._validate_payload_safety()`
+	def validate_safety(self, workspace: PayloadWorkspace) -> list[str]:
+		errors: list[str] = []
+		for rel, data in sorted(workspace.upload_map().items()):
+			low = rel.lower()
+			if None is not (blk := self.__check_blocked_path(rel, low, is_delete=False)):
+				errors.append(blk)
+			elif low.startswith('patches/') or low.endswith(('.diff', '.patch')) or ('composer.json' == low and VendorPathClassifier.CORE_OR_VENDOR_MODIFICATION == self.__clf.classify(rel, candidate_text=data.decode('utf-8', errors='replace'))['classification']):
+				errors.append(f"PATCH_ARTIFACT_FORBIDDEN: '{rel}' cannot be deployed; track whole modified files")
+		for rel in workspace.delete_paths:
+			if None is not (blk := self.__check_blocked_path(rel, rel.lower(), is_delete=True)):
+				errors.append(blk)
+		return errors
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._validate_payload()`
 	# @used-by tests/1–20/15.py::T15::t11

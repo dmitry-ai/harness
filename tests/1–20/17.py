@@ -9,8 +9,11 @@ from Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification import ModuleRelea
 from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconciler
 from Df.Harness.App.AppBoundarySpecification import AppBoundarySpecification
 from Df.Harness.App.AppRegistry import AppRegistry
+from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.Deploy.StorefrontVerifier import StorefrontVerifier
+from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
 from Df.Harness.Git.GitHubReleaseService import GitHubReleaseService
 from Df.Harness.Git.IssueCloseVerifier import IssueCloseVerifier
 from Df.Harness.Git.RepoGate import RepoGate
@@ -18,7 +21,7 @@ from Df.Harness.Git.WorktreePathResolver import WorktreePathResolver
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.ParityAuditor import ParityAuditor
 from Df.Harness.Issue.TurnAuditor import TurnAuditor
-from Df.Harness.lib import cli_registry_defs, cli_registry_handlers, hook_budget_ops, path_resolve
+from Df.Harness.lib import cli_registry_defs, cli_registry_handlers, completion_core, hook_budget_ops, path_resolve
 from agent_tools import path_registry, python_integrity, repo_tag_gate, storage
 from agent_tools.tdd import diff_executability, exemption
 import argparse
@@ -30,7 +33,8 @@ class T17(unittest.TestCase):
 	_WT = Path(__file__).resolve().parents[2]
 	# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
 	# 2026-12-26 "Eliminate T17 per-test duration spikes in hook closure and CLI deploy tests": https://github.com/dmitry-ai/harness/issues/976
-	_WARM = (AppRegistry.load_symbol('magento', 'cli_adapter'), cli_registry_defs.dfh_ensure_builtin_plugins('magento-deploy'), diff_executability, exemption, hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), path_registry, path_resolve.dfh_load_registry(), python_integrity, repo_tag_gate, storage)
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	_WARM = (AppRegistry.find_aspect_spec('magento.module_release', primary=_WT), AppRegistry.load_symbol('magento', 'cli_adapter'), AspectCatalog.default_registry(), PlanDeliverableSpecification, StageAdapter, cli_registry_defs.dfh_ensure_builtin_plugins('magento-deploy'), completion_core, diff_executability, exemption, hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), path_registry, path_resolve.dfh_load_registry(), python_integrity, repo_tag_gate, storage)
 	_LEGACY = (
 		'scripts/Df/Harness/Magento/DeployConfig.py',
 		'scripts/Df/Harness/Magento/DeployGuard.py',

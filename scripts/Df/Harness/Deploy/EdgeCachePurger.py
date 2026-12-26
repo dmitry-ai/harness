@@ -29,6 +29,8 @@ class EdgeCachePurger:
 	# @used-by tests/21–40/30.py::T30::t8
 	# @used-by tests/21–40/30.py::T30::t9
 	# @used-by tests/21–40/32.py::T32::t7
+	# @used-by tests/21–40/40.py::T40::_sync_orch
+	# @used-by tests/21–40/40.py::T40::t4
 	def __init__(self, *, http_fn: Callable[..., tuple[int, str]] | None=None, command_fn: Callable[[str], dict[str, Any]] | None=None) -> None:
 		self.__http = http_fn if None is not http_fn else self.__default_http
 		self.__command = command_fn
@@ -198,7 +200,7 @@ class EdgeCachePurger:
 					warnings.append(f"WARM_COMMAND_WARNING: {cmd!r} failed ({res.get('error') or res.get('stderr') or res.get('exit_code')})")
 		return {'commands': results, 'ok': not warnings, 'timed_out': timed_out, 'warnings': warnings}
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__build_pre_checks()`
 	# @used-by tests/21–40/30.py::T30::t1
 	@classmethod
 	def validate_config(cls, edge_cache_cfg: Mapping[str, Any] | None) -> dict[str, Any]:

@@ -54,6 +54,7 @@ class DeployReceiptStore:
 		return hashlib.sha256(blob.encode('utf-8')).hexdigest()
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`DeployReceiptStore.verify()`
+	# @used-by tests/21–40/40.py::T40::t4
 	def load(self, env_name: str, *, state_sha256: str='') -> dict[str, Any] | None:
 		safe = self.__safe_env_name(env_name)
 		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
@@ -127,7 +128,7 @@ class DeployReceiptStore:
 			r = (True, 'matched')
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__build_pre_checks()`
 	# @used-by tests/1–20/7.py::T7::t2
 	def verify_upstreams(self, upstream_envs: Sequence[str], *, repo_heads: Mapping[str, str], non_git_digests: Mapping[str, str] | None=None, payload_sha256: str | None=None) -> dict[str, Any]:
 		checked: dict[str, dict[str, Any]] = {}

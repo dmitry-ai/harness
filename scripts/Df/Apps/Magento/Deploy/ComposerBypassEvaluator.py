@@ -121,7 +121,10 @@ class ComposerBypassEvaluator:
 		return {str(k): v for k, v in sorted(manifest.items()) if str(k).strip().lower() not in cls.__META_KEYS}
 	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
 	# @used-by :meth:`ComposerBypassEvaluator.record_deferred_lock_sync()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
 	# @used-by tests/21–40/39.py::T39::t2
+	# @used-by tests/21–40/40.py::T40::t3
+	# @used-by tests/21–40/40.py::T40::t6
 	@classmethod
 	def load_deferred_lock_sync(cls, project_root: Path | str) -> dict[str, dict[str, str]]:
 		p = cls.deferred_store_path(project_root)
@@ -137,8 +140,10 @@ class ComposerBypassEvaluator:
 				out = {}
 		return out
 	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.deploy()`
 	# @used-by tests/21–40/39.py::T39::t2
 	# @used-by tests/21–40/39.py::T39::t6
+	# @used-by tests/21–40/40.py::T40::t6
 	@classmethod
 	def record_deferred_lock_sync(cls, project_root: Path | str, env_name: str, specs: Sequence[str], *, cleared: bool=False) -> dict[str, str]:
 		env = str(env_name or '').strip()

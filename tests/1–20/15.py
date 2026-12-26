@@ -135,7 +135,9 @@ class T15(unittest.TestCase):
 			env_url = {'confinement_prefix': '/home/u/site/html', 'critical_assets': ['https://example.com/static/version12345/frontend/Smartwave/porto/en_GB/font/a.woff2'], 'extra': {'opcache_reset_cmd': 'cachetool opcache:reset'}, 'lock_wait_seconds': 300, 'name': 'production', 'root_dir': '/home/u/site/html'}
 			pm = MagentoDeployPlanBuilder.build(env_url, DeployGoalVector(composer=True, di=True, hyva_build_themes=('Client/hyva',), maintenance=True, opcache_reset=True), uploads={'composer.json': b'{}', 'composer.lock': b'{}'}, deletes=(), overlay_bytes={}, run_id='r3', topology=self._topology())
 			s = pm['script']
-			self.assertTrue('/home/u/site/html/pub/static/frontend/Smartwave/porto/en_GB/font/a.woff2' in s and s.index('composer.lock') < s.index('composer install') and 'npm run build-prod' in s and 'cachetool opcache:reset' in s)
+			# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+			# RATCHET-OK: Issue #988 removes remote npm run build-prod in favor of local Hyva Tailwind compilation
+			self.assertTrue('/home/u/site/html/pub/static/frontend/Smartwave/porto/en_GB/font/a.woff2' in s and s.index('composer.lock') < s.index('composer install') and 'npm run build-prod' not in s and 'cachetool opcache:reset' in s)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t13(self) -> None:

@@ -28,6 +28,25 @@ class AbstractDeployOrchestrator(ABC):
 		self.__transport = transport if None is not transport else SshPosixTransport(project_root=self._project_root)
 		self.__verifier = verifier if None is not verifier else StorefrontVerifier()
 		self.__purger = purger if None is not purger else EdgeCachePurger()
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :meth:`AbstractDeployOrchestrator.deploy()`
+	def __build_pre_checks(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
+		warns: list[str] = []
+		if context['skip_provenance']:
+			val_errs = self._validate_payload_safety(env_cfg, workspace, context)
+			warns.append('PROVENANCE_SKIPPED_BY_USER')
+		else:
+			val_errs = self._validate_payload(env_cfg, workspace, context)
+		if context['skip_upstream_receipts']:
+			dag_res: dict[str, Any] = {'checked': {}, 'errors': [], 'skipped': True, 'valid': True}
+			warns.append('UPSTREAM_RECEIPTS_SKIPPED_BY_USER')
+		else:
+			upstreams = self.__registry.upstream_chain(env_cfg['name'])
+			dag_res = self.__receipts.verify_upstreams(upstreams, repo_heads=context['repo_heads'], non_git_digests=context['non_git_digests'], payload_sha256=context['payload_sha256'])
+		ec_val = {'errors': [], 'ok': True, 'skipped': True, 'warnings': ['EDGE_CACHE_SKIPPED_BY_USER']} if context['skip_edge_cache'] else EdgeCachePurger.validate_config(env_cfg.get('edge_cache'))
+		warns.extend(ec_val.get('warnings') or ())
+		context['preflight_warnings'] = warns
+		return (list(val_errs) + list(dag_res['errors']) + list(ec_val['errors']), dag_res)
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`AbstractDeployOrchestrator.deploy()`
 	@staticmethod
@@ -94,7 +113,8 @@ class AbstractDeployOrchestrator(ABC):
 				preflight = self._capture_preflight(env_cfg, workspace, context)
 				plan = self._build_execution_plan(env_cfg, workspace, preflight, context)
 				if dry_run:
-					r = {'dry_run': True, 'env': env_cfg['name'], 'errors': [], 'exit_code': 0, 'lease': lease, 'plan': plan, 'preflight': preflight, 'quarantined': False, 'retryable': False, 'run_id': context['run_id'], 'valid': True}
+					# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+					r = {'dry_run': True, 'env': env_cfg['name'], 'errors': [], 'exit_code': 0, 'lease': lease, 'plan': plan, 'preflight': preflight, 'quarantined': False, 'retryable': False, 'run_id': context['run_id'], 'valid': True, 'warnings': list(context.get('preflight_warnings') or ())}
 				else:
 					r, quarantined = self.__execute_and_finalize(env_cfg, workspace, plan, context, lease)
 			finally:
@@ -111,6 +131,16 @@ class AbstractDeployOrchestrator(ABC):
 		reason = 'Rollback SSH timeout' if isinstance(rb_res, Mapping) and bool(rb_res.get('timed_out')) else 'Remote rollback failed'
 		q = self.__leases.quarantine(env_cfg['name'], owner=context['owner'], reason=reason, metadata={'run_id': context['run_id']}) if rb_bad else None
 		return (rb_res, rb_bad, q)
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :meth:`AbstractDeployOrchestrator.__verify_and_finalize()`
+	def __run_verify(self, env_cfg: dict[str, Any], context: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+		if context.get('skip_verify'):
+			r = ({'checks': [], 'errors': [], 'skipped': True, 'valid': True}, ['VERIFY_SKIPPED_NO_RECEIPT'])
+		else:
+			v_hdrs = env_cfg.get('verify_headers') or (env_cfg.get('extra') or {}).get('verify_headers')
+			v_kw: dict[str, Any] = {'headers': v_hdrs} if isinstance(v_hdrs, Mapping) and v_hdrs else {}
+			r = (self.__verifier.verify(env_cfg.get('verify_urls') or (), asset_urls=env_cfg.get('critical_assets') or (), **v_kw), [])
+		return r
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`AbstractDeployOrchestrator.__verify_and_finalize()`
 	def __run_warm(self, env_cfg: dict[str, Any], cmd_runner: Any, ok: bool) -> dict[str, Any]:
@@ -120,20 +150,20 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by :meth:`AbstractDeployOrchestrator.__execute_and_finalize()`
 	def __verify_and_finalize(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, plan: dict[str, Any], exec_res: dict[str, Any], context: dict[str, Any], lease: dict[str, Any]) -> tuple[dict[str, Any], bool]:
 		cmd_runner = None if self.__purger.has_command_runner else (lambda cmd: self._run_post_deploy_command(env_cfg, cmd))
-		purge_res = self.__purger.purge(env_cfg.get('edge_cache'), post_deploy_commands=env_cfg.get('post_deploy_commands') or (), command_fn=cmd_runner)
+		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+		ec_cfg = None if context.get('skip_edge_cache') else env_cfg.get('edge_cache')
+		purge_res = self.__purger.purge(ec_cfg, post_deploy_commands=env_cfg.get('post_deploy_commands') or (), command_fn=cmd_runner)
 		if 'remote' == env_cfg['kind'] and bool(purge_res.get('timed_out')):
 			r = self.__quarantine_timeout(env_cfg, plan, exec_res, context, lease, 'Post-deploy command SSH timeout', purge=purge_res)
 		else:
 			# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
-			v_hdrs = env_cfg.get('verify_headers') or (env_cfg.get('extra') or {}).get('verify_headers')
-			v_kw: dict[str, Any] = {'headers': v_hdrs} if isinstance(v_hdrs, Mapping) and v_hdrs else {}
-			ver_res = self.__verifier.verify(env_cfg.get('verify_urls') or (), asset_urls=env_cfg.get('critical_assets') or (), **v_kw)
+			ver_res, skip_v_warns = self.__run_verify(env_cfg, context)
 			ok = bool(purge_res.get('ok')) and bool(ver_res.get('valid'))
 			# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 			rb_res, quarantined, q = (None, False, None) if ok else self.__finalize_failed_verify(env_cfg, workspace, exec_res, context)
-			receipt = self.__receipts.save(env_cfg['name'], repo_heads=context['repo_heads'], non_git_digests=context['non_git_digests'], payload_sha256=context['payload_sha256'], valid=ok, checks=ver_res.get('checks') or (), metadata={'run_id': context['run_id']}, conversation_id=context['conversation_id'], owner=context['owner'])
+			receipt = None if context.get('skip_verify') else self.__receipts.save(env_cfg['name'], repo_heads=context['repo_heads'], non_git_digests=context['non_git_digests'], payload_sha256=context['payload_sha256'], valid=ok, checks=ver_res.get('checks') or (), metadata={'run_id': context['run_id']}, conversation_id=context['conversation_id'], owner=context['owner'])
 			warm_res = self.__run_warm(env_cfg, cmd_runner, ok)
-			warns = list(context.get('preflight_warnings') or ()) + list(purge_res.get('warnings') or ()) + list(warm_res.get('warnings') or ())
+			warns = list(context.get('preflight_warnings') or ()) + skip_v_warns + list(purge_res.get('warnings') or ()) + list(warm_res.get('warnings') or ())
 			errs = list(purge_res.get('errors') or ()) + list(ver_res.get('errors') or ())
 			r = ({'env': env_cfg['name'], 'errors': errs, 'exec': exec_res, 'exit_code': 0 if ok else (2 if quarantined else 1), 'lease': lease, 'plan': plan, 'purge': purge_res, 'quarantine': q, 'quarantined': quarantined, 'receipt': receipt, 'retryable': False, 'rollback': rb_res, 'run_id': context['run_id'], 'valid': ok, 'verification': ver_res, 'warm': warm_res, 'warnings': warns}, quarantined)
 		return r
@@ -172,11 +202,15 @@ class AbstractDeployOrchestrator(ABC):
 			r = self.__transport.run_script(env_cfg['ssh_target'], script, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'])
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`AbstractDeployOrchestrator.deploy()`
+	# @used-by :meth:`AbstractDeployOrchestrator.__build_pre_checks()`
 	# @used-by tests/1–20/7.py::T7::t14
 	@abstractmethod
 	def _validate_payload(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any]) -> list[str]:
 		raise NotImplementedError
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :meth:`AbstractDeployOrchestrator.__build_pre_checks()`
+	def _validate_payload_safety(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any]) -> list[str]:
+		return []
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.deploy()`
 	# @used-by tests/1–20/7.py::T7::t10
@@ -189,20 +223,14 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by tests/21–40/30.py::T30::t15
 	# @used-by tests/21–40/30.py::T30::t2
 	# @used-by tests/21–40/30.py::T30::t3
-	def deploy(self, env_name: str, *, payload_dir: Path | str, repo_heads: Mapping[str, str], non_git_digests: Mapping[str, str] | None=None, owner: str | None=None, conversation_id: str='', dry_run: bool=False, wait: bool=False, timeout: float=600.0, ttl: float=1800.0, run_id: str | None=None) -> dict[str, Any]:
+	def deploy(self, env_name: str, *, payload_dir: Path | str, repo_heads: Mapping[str, str], non_git_digests: Mapping[str, str] | None=None, owner: str | None=None, conversation_id: str='', dry_run: bool=False, wait: bool=False, timeout: float=600.0, ttl: float=1800.0, run_id: str | None=None, skip_edge_cache: bool=False, skip_provenance: bool=False, skip_upstream_receipts: bool=False, skip_verify: bool=False, extra_context: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		env_cfg = self.__registry.get(env_name)
 		workspace = PayloadWorkspace.load(self._project_root, payload_dir)
 		eff_run = str(run_id).strip() if run_id else f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
 		eff_owner = self.__default_owner(owner, conversation_id, eff_run)
-		context: dict[str, Any] = {'conversation_id': str(conversation_id or ''), 'non_git_digests': dict(non_git_digests or {}), 'owner': eff_owner, 'payload_sha256': workspace.payload_sha256(), 'repo_heads': dict(repo_heads), 'run_id': eff_run}
-		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
-		val_errs = self._validate_payload(env_cfg, workspace, context)
-		upstreams = self.__registry.upstream_chain(env_cfg['name'])
-		dag_res = self.__receipts.verify_upstreams(upstreams, repo_heads=context['repo_heads'], non_git_digests=context['non_git_digests'], payload_sha256=context['payload_sha256'])
-		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-		ec_val = EdgeCachePurger.validate_config(env_cfg.get('edge_cache'))
-		context['preflight_warnings'] = list(ec_val.get('warnings') or ())
-		all_pre_errs = list(val_errs) + list(dag_res['errors']) + list(ec_val['errors'])
+		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+		context: dict[str, Any] = {'conversation_id': str(conversation_id or ''), 'dry_run': bool(dry_run), 'non_git_digests': dict(non_git_digests or {}), 'owner': eff_owner, 'payload_sha256': workspace.payload_sha256(), 'repo_heads': dict(repo_heads), 'run_id': eff_run, 'skip_edge_cache': bool(skip_edge_cache), 'skip_provenance': bool(skip_provenance), 'skip_upstream_receipts': bool(skip_upstream_receipts), 'skip_verify': bool(skip_verify), **dict(extra_context or {})}
+		all_pre_errs, dag_res = self.__build_pre_checks(env_cfg, workspace, context)
 		if all_pre_errs:
 			r: dict[str, Any] = {'dry_run': dry_run, 'env': env_cfg['name'], 'errors': all_pre_errs, 'exit_code': 2, 'quarantined': False, 'retryable': False, 'run_id': eff_run, 'upstream_check': dag_res, 'valid': False}
 		else:
@@ -245,6 +273,7 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by tests/21–40/30.py::T30::t8
 	# @used-by tests/21–40/30.py::T30::t9
 	# @used-by tests/21–40/32.py::T32::t9
+	# @used-by tests/21–40/40.py::T40::t4
 	@property
 	def receipts(self) -> DeployReceiptStore:
 		return self.__receipts
@@ -256,6 +285,10 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
 	# @used-by tests/1–20/7.py::T7::t14
 	# @used-by tests/21–40/32.py::T32::t11
+	# @used-by tests/21–40/40.py::T40::t1
+	# @used-by tests/21–40/40.py::T40::t2
+	# @used-by tests/21–40/40.py::T40::t7
+	# @used-by tests/21–40/40.py::T40::t8
 	@property
 	def registry(self) -> EnvironmentRegistry:
 		return self.__registry

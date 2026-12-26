@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 from Df.Apps.Magento.Deploy.DeployGoalVector import DeployGoalVector
 from Df.Apps.Magento.Deploy.VendorOverlayRestorer import VendorOverlayRestorer
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
+import re
 # 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 class MagentoDeployPlanBuilder:
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
@@ -33,7 +34,7 @@ class MagentoDeployPlanBuilder:
 		lines.append(f'cd {SshPosixTransport.posix_quote(root_dir)}')
 		if goal.dump_autoload:
 			lines.append('composer dump-autoload --no-interaction')
-		lines.extend(cls.__hyva_build_commands(root_dir, conf, goal))
+		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 		if goal.static:
 			lines.extend(cls.__scd_commands(goal))
 		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
@@ -53,8 +54,8 @@ class MagentoDeployPlanBuilder:
 		st_file = SshPosixTransport.assert_confined(f'{root_dir}/var/log/df-deploy-{safe_id}.json', conf)
 		lines = cls.__phase_preamble_lines(root_dir, lock_file, st_file, q_ip, q_bak, safe_id, int(env_cfg.get('lock_wait_seconds') or 900))
 		lines.extend(['_df_phase maintenance_enable 0 0', f'if [ -f {q_ip} ]; then mv -f {q_ip} {q_bak}; fi', 'php bin/magento maintenance:enable'])
-		lines.extend(['_df_phase composer 1 1', *cls.__composer_step_lines(root_dir, conf, goal, uploads, deletes, overlay_bytes, run_id)] if goal.composer else ['_df_phase files 1 0', *cls.__direct_upload_lines(root_dir, conf, goal, uploads, deletes, run_id)])
-		lines.extend(cls.__compile_and_scd_lines(root_dir, conf, goal))
+		lines.extend(['_df_phase composer 1 1', *cls.__composer_step_lines(root_dir, conf, goal, uploads, deletes, overlay_bytes, run_id, env_cfg=env_cfg)] if goal.composer else ['_df_phase files 1 0', *cls.__direct_upload_lines(root_dir, conf, goal, uploads, deletes, run_id)])
+		lines.extend(cls.__compile_and_scd_lines(goal))
 		lines.extend(['_df_phase pre_open_gate 1 1', *cls.__pre_open_gate_lines(root_dir, conf, env_cfg, goal, topology), '_df_phase cache_and_opcache 1 0', 'php -d memory_limit=-1 bin/magento cache:flush'])
 		lines.extend(cls.opcache_commands(env_cfg, required=goal.opcache_reset or goal.composer or goal.di or goal.upgrade))
 		lines.extend(['_df_phase maintenance_disable 1 0', 'php bin/magento maintenance:disable', f'if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi', "_DF_PHASE='done'", '_df_write_state true 0 true'])
@@ -63,28 +64,29 @@ class MagentoDeployPlanBuilder:
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@classmethod
-	def __compile_and_scd_lines(cls, root_dir: str, conf: str, goal: DeployGoalVector) -> list[str]:
+	def __compile_and_scd_lines(cls, goal: DeployGoalVector) -> list[str]:
 		lines: list[str] = []
 		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 		if goal.upgrade:
 			lines.extend(['_df_phase setup_upgrade 1 1', 'php -d memory_limit=-1 bin/magento setup:upgrade --keep-generated --no-interaction'])
 		if goal.di:
 			lines.extend(['_df_phase di_compile 1 1', 'rm -rf generated/code/* generated/metadata/*', 'php -d memory_limit=-1 bin/magento setup:di:compile --no-interaction'])
-		lines.extend(cls.__hyva_build_commands(root_dir, conf, goal))
+		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 		if goal.static:
 			lines.extend(['_df_phase static_deploy 1 1', *cls.__scd_commands(goal)])
 		return lines
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@classmethod
-	def __composer_step_lines(cls, root_dir: str, conf: str, goal: DeployGoalVector, uploads: Mapping[str, bytes], deletes: Sequence[str], overlay_bytes: Mapping[str, bytes], run_id: str) -> list[str]:
+	def __composer_step_lines(cls, root_dir: str, conf: str, goal: DeployGoalVector, uploads: Mapping[str, bytes], deletes: Sequence[str], overlay_bytes: Mapping[str, bytes], run_id: str, *, env_cfg: Mapping[str, Any] | None=None) -> list[str]:
 		pkgs = list(dict.fromkeys((*goal.composer_packages, *goal.deferred_lock_sync)))
 		prefs = tuple((f"vendor/{p.split(':', 1)[0].lower()}/" for p in pkgs))
 		root_mf = {k: v for k, v in uploads.items() if k.lower() in ('composer.json', 'composer.lock')}
 		rem_up = {k: v for k, v in uploads.items() if k not in root_mf and (not k.lower().startswith(prefs))}
 		rem_del = tuple((d for d in deletes if not d.lower().startswith(prefs)))
 		lines = [SshPosixTransport.build_atomic_switch_script(root_dir, conf, root_mf, (), run_id=f'{run_id}_cm')] if root_mf else []
-		lines.append(cls.__composer_invocation(pkgs, root_mf))
+		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+		lines.append(cls.__composer_invocation(pkgs, root_mf, env_cfg=env_cfg))
 		if rem_up or rem_del:
 			lines.append(SshPosixTransport.build_atomic_switch_script(root_dir, conf, rem_up, rem_del, run_id=run_id))
 		rest_script = VendorOverlayRestorer.build_restore_script(root_dir, conf, overlay_bytes, run_id=run_id)
@@ -93,16 +95,32 @@ class MagentoDeployPlanBuilder:
 		return lines
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__composer_step_lines()`
-	@staticmethod
-	def __composer_invocation(pkgs: Sequence[str], root_mf: Mapping[str, bytes]) -> str:
+	@classmethod
+	def __composer_invocation(cls, pkgs: Sequence[str], root_mf: Mapping[str, bytes], *, env_cfg: Mapping[str, Any] | None=None) -> str:
 		low_mf = {k.lower() for k in root_mf}
 		if 'composer.lock' in low_mf and (not pkgs):
-			r = 'composer install --no-dev --no-interaction'
+			cmd = 'composer install --no-dev --no-interaction'
 		elif pkgs:
 			q_pkgs = ' '.join((SshPosixTransport.posix_quote(p) for p in pkgs))
-			r = f'composer require {q_pkgs} --update-with-dependencies --no-interaction'
+			cmd = f'composer require {q_pkgs} --update-with-dependencies --no-interaction'
 		else:
-			r = 'composer update --no-dev --no-interaction' if 'composer.json' in low_mf else 'composer install --no-dev --no-interaction'
+			cmd = 'composer update --no-dev --no-interaction' if 'composer.json' in low_mf else 'composer install --no-dev --no-interaction'
+		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+		return cls.__composer_ssh_prefix(env_cfg) + cmd
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :meth:`MagentoDeployPlanBuilder.__composer_invocation()`
+	@staticmethod
+	def __composer_ssh_prefix(env_cfg: Mapping[str, Any] | None) -> str:
+		raw_map = (env_cfg or {}).get('private_repo_ssh_keys') or {}
+		pairs = sorted({(re.sub(r'[^a-z0-9_./-]', '', str(k).strip().lower()), str(v).strip()) for k, v in raw_map.items() if str(k or '').strip() and str(v or '').strip()}, key=lambda kv: (-len(kv[0]), kv[0]))
+		pairs = [(s, kp) for s, kp in pairs if s]
+		if not pairs:
+			r = ''
+		else:
+			def_k = str((env_cfg or {}).get('deploy_key') or '').strip()
+			arms = ' '.join((f'*[!a-z0-9_-]{s}|*[!a-z0-9_-]{s}[!a-z0-9_-]*) _k={SshPosixTransport.posix_quote(kp)} ;;' for s, kp in pairs))
+			inner = f'_k={SshPosixTransport.posix_quote(def_k)}; _a=$(printf \'%s\' "$*" | tr \'[:upper:]\' \'[:lower:]\'); case "$_a" in {arms} esac; case "$_k" in "~/"*) _k="$HOME/${{_k#"~/"}}" ;; esac; if [ -n "$_k" ]; then exec ssh -i "$_k" -o BatchMode=yes -o IdentitiesOnly=yes "$@"; else exec ssh -o BatchMode=yes "$@"; fi'
+			r = f'GIT_SSH_COMMAND={SshPosixTransport.posix_quote(f"sh -c {SshPosixTransport.posix_quote(inner)} _")} '
 		return r
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
@@ -114,17 +132,6 @@ class MagentoDeployPlanBuilder:
 		if goal.dump_autoload:
 			lines.append('composer dump-autoload --no-interaction')
 		return lines
-	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`MagentoDeployPlanBuilder.__build_hot_overlay()`
-	# @used-by :meth:`MagentoDeployPlanBuilder.__compile_and_scd_lines()`
-	@staticmethod
-	def __hyva_build_commands(root_dir: str, conf: str, goal: DeployGoalVector) -> list[str]:
-		cmds: list[str] = []
-		for code in goal.hyva_build_themes:
-			tw_dir = SshPosixTransport.assert_relative_target(root_dir, f'app/design/frontend/{code}/web/tailwind', conf)
-			q_tw = SshPosixTransport.posix_quote(tw_dir)
-			cmds.append(f'if [ -d {q_tw} ]; then (cd {q_tw} && npm run build-prod); fi')
-		return cmds
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@staticmethod

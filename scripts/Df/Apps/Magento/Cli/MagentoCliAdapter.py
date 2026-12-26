@@ -61,7 +61,8 @@ class MagentoCliAdapter:
 					heads = cls.collect_repo_heads(args.project, store_root=store_arg, head_reader=head_reader)
 					# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 					ng = cls.collect_non_git_digests(args.project, pdir, config=orch.config if hasattr(orch, 'config') else None)
-					r = orch.deploy(env_name, payload_dir=pdir, repo_heads=heads, non_git_digests=ng, owner=getattr(args, 'owner', None), conversation_id=str(getattr(args, 'conversation', '') or ''), dry_run=bool(getattr(args, 'dry_run', False)), wait=bool(getattr(args, 'wait', False)), timeout=float(getattr(args, 'timeout', 600.0)), ttl=float(getattr(args, 'ttl', 1800.0)), run_id=getattr(args, 'run_id', None))
+					# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+					r = orch.deploy(env_name, payload_dir=pdir, repo_heads=heads, non_git_digests=ng, owner=getattr(args, 'owner', None), conversation_id=str(getattr(args, 'conversation', '') or ''), dry_run=bool(getattr(args, 'dry_run', False)), wait=bool(getattr(args, 'wait', False)), timeout=float(getattr(args, 'timeout', 600.0)), ttl=float(getattr(args, 'ttl', 1800.0)), run_id=getattr(args, 'run_id', None), allow_core_mismatch=bool(getattr(args, 'allow_core_mismatch', False)), skip_edge_cache=bool(getattr(args, 'skip_edge_cache', False)), skip_provenance=bool(getattr(args, 'skip_provenance', False)), skip_upstream_receipts=bool(getattr(args, 'skip_upstream_receipts', False)), skip_verify=bool(getattr(args, 'skip_verify', False)))
 				finally:
 					if None is not ephem:
 						shutil.rmtree(ephem, ignore_errors=True)
@@ -199,6 +200,7 @@ class MagentoCliAdapter:
 	# @used-by tests/1–20/17.py::T17::t3
 	# @used-by tests/21–40/32.py::T32::t8
 	# @used-by tests/21–40/32.py::T32::t9
+	# @used-by tests/21–40/40.py::T40::t5
 	@classmethod
 	def exec_deploy(cls, args: Any, *, orchestrator_factory: Callable[..., Any] | None=None, head_reader: Callable[[Path], str] | None=None) -> dict[str, Any]:
 		action = str(getattr(args, 'action', '') or '').strip().lower()

@@ -95,6 +95,7 @@ class AffectedThemeSelector:
 		return bool(targets.intersection(found))
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.DeployGoalResolver.DeployGoalResolver.resolve()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.HyvaLocalBuilder.HyvaLocalBuilder.build_changed_themes()`
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t5
 	# @used-by tests/21–40/39.py::T39::t5

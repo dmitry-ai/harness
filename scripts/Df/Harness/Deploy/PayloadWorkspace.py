@@ -88,8 +88,10 @@ class PayloadWorkspace:
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__capture_remote_preflight()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__save_preflight_rollback()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._capture_preflight()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.compute_non_git_digests()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.validate_safety()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.validate_workspace()`
 	# @used-by tests/1–20/7.py::T7::t4
 	@property
@@ -134,6 +136,10 @@ class PayloadWorkspace:
 	# @used-by tests/21–40/32.py::T32::t11
 	# @used-by tests/21–40/32.py::T32::t5
 	# @used-by tests/21–40/32.py::T32::t7
+	# @used-by tests/21–40/40.py::T40::t1
+	# @used-by tests/21–40/40.py::T40::t2
+	# @used-by tests/21–40/40.py::T40::t7
+	# @used-by tests/21–40/40.py::T40::t8
 	@classmethod
 	def load(cls, project_root: Path | str, payload_dir: Path | str) -> PayloadWorkspace:
 		root = Path(project_root).resolve()
@@ -149,6 +155,7 @@ class PayloadWorkspace:
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`PayloadWorkspace.build_rollback_payload()`
 	# @used-by :meth:`PayloadWorkspace.save_rollback_blob()`
+	# @used-by tests/21–40/40.py::T40::t7
 	def load_rollback_manifest(self, run_id: str) -> dict[str, Any]:
 		mfile = self.__rollback_run_dir(run_id) / 'manifest.json'
 		r: dict[str, Any] = {'blobs': {}, 'run_id': run_id, 'schema_version': 1}
@@ -268,6 +275,11 @@ class PayloadWorkspace:
 	# @used-by tests/21–40/32.py::T32::t11
 	# @used-by tests/21–40/32.py::T32::t5
 	# @used-by tests/21–40/32.py::T32::t7
+	# @used-by tests/21–40/40.py::T40::t1
+	# @used-by tests/21–40/40.py::T40::t2
+	# @used-by tests/21–40/40.py::T40::t4
+	# @used-by tests/21–40/40.py::T40::t7
+	# @used-by tests/21–40/40.py::T40::t8
 	@staticmethod
 	def stage_files(target_dir: Path | str, files: dict[str, bytes], delete_paths: Sequence[str]=()) -> Path:
 		out = Path(target_dir).resolve()
@@ -286,6 +298,7 @@ class PayloadWorkspace:
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.compute_non_git_digests()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.validate_safety()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.validate_workspace()`
 	# @used-by tests/1–20/7.py::T7::t14
 	def upload_map(self) -> dict[str, bytes]:
@@ -294,7 +307,7 @@ class PayloadWorkspace:
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_stage()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__capture_remote_preflight()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__save_preflight_rollback()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._capture_preflight()`
 	# @used-by :meth:`PayloadWorkspace.payload_sha256()`
 	# @used-by :meth:`PayloadWorkspace.upload_map()`
 	# @used-by tests/1–20/7.py::T7::t4

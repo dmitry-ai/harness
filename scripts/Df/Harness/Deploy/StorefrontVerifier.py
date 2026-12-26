@@ -45,6 +45,8 @@ class StorefrontVerifier:
 	# @used-by tests/21–40/32.py::T32::t3
 	# @used-by tests/21–40/32.py::T32::t8
 	# @used-by tests/21–40/32.py::T32::t9
+	# @used-by tests/21–40/40.py::T40::_sync_orch
+	# @used-by tests/21–40/40.py::T40::t4
 	def __init__(self, *, probe_fn: Callable[[str, float], dict[str, Any]] | None=None, headers: Mapping[str, str] | None=None, max_bytes: int=__MAX_BODY_BYTES) -> None:
 		self.__custom_probe = probe_fn
 		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
@@ -122,7 +124,7 @@ class StorefrontVerifier:
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__verify_and_finalize()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_verify()`
 	# @used-by tests/1–20/7.py::T7::t15
 	# @used-by tests/1–20/7.py::T7::t6
 	# @used-by tests/21–40/32.py::T32::t3

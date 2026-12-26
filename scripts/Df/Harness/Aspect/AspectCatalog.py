@@ -218,6 +218,7 @@ class AspectCatalog:
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__default_registry_for_turn()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
+	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/2.py::T2::t4
 	@classmethod
 	def default_registry(cls) -> AspectRegistry:
