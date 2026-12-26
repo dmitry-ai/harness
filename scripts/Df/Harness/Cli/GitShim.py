@@ -19,6 +19,7 @@ class GitShim:
 	# @used-by :func:`git_shim.prepare_git_invocation()`
 	# @used-by :func:`git_shim.resolve_system_git()`
 	# @used-by tests/21–40/37.py::T37::t17
+	# @used-by tests/41–60/42.py::T42::t6
 	def __init__(self, argv: list[str] | None=None, *, mode: str='prepare', shim_mode: str | None=None, cwd: Path | None=None, script_dir: Path | None=None) -> None:
 		self.__argv = list(sys.argv[1:] if None is argv else argv)
 		self.__mode = mode
@@ -35,6 +36,21 @@ class GitShim:
 	def __normalize_arg_token(self, token: str) -> str:
 		prefixes = tuple(dfh_tool_list('posix_drive_prefixes'))
 		return str(normalize_host_path(token)).replace('\\', '/') if token.startswith(prefixes) and 3 <= len(token.split('/')) else token
+	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+	# @used-by :meth:`GitShim.__prepare()`
+	def __policy_root_env(self) -> dict[str, str]:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		r: dict[str, str] = {}
+		if is_agent_git_context() and (not str(os.environ.get(StageAdapter.POLICY_ROOT_ENV) or '').strip()):
+			try:
+				base = (self.__cwd or Path.cwd()).resolve()
+			except OSError:
+				base = None
+			if None is not base:
+				from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
+				owner = RepoOwnerResolver.resolve_repo_owner(base, allow_registry_scan=False, standalone_fallback=False)
+				r = {StageAdapter.POLICY_ROOT_ENV: str(owner or base)}
+		return r
 	# @used-by :meth:`GitShim.__run_main()`
 	# @used-by :meth:`GitShim.run()`
 	def __prepare(self) -> tuple[list[str], dict[str, str]]:
@@ -53,7 +69,8 @@ class GitShim:
 		if subcommand in _NET_SUBCOMMANDS and (not any((tok.lower().startswith('credentialstore.locktimeoutms=') for tok in effective))):
 			effective = ['-c', 'credentialstore.locktimeoutms=5000', *effective]
 		# 2026-12-08 "Replace git.cmd shim with native executable launcher and migrate WorktreeLockFinder to pwsh": https://github.com/dmitry-ai/harness/issues/620
-		child_env = {**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}
+		# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+		child_env = {**os.environ, **self.__policy_root_env(), 'GIT_OPTIONAL_LOCKS': '0'}
 		return (effective, child_env)
 	# 2026-12-08 "Replace git.cmd shim with native executable launcher and migrate WorktreeLockFinder to pwsh": https://github.com/dmitry-ai/harness/issues/620
 	# 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
@@ -116,6 +133,7 @@ class GitShim:
 	# @used-by :func:`git_shim.prepare_git_invocation()`
 	# @used-by :func:`git_shim.resolve_system_git()`
 	# @used-by tests/21–40/37.py::T37::t17
+	# @used-by tests/41–60/42.py::T42::t6
 	def run(self) -> Any:
 		if 'main' == self.__mode:
 			r: Any = self.__run_main()

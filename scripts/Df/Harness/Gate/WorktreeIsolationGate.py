@@ -12,21 +12,26 @@ import time
 class WorktreeIsolationGate:
 	NAME = 'EXEC-5-WORKTREE-GATE'
 	PRIORITY = 97
+	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+	STALLED_FAILED_TURN_MAX_AGE_SECONDS = 900
 	TOOLS = frozenset({'write_file', 'edit_file', 'run_command'})
 	__ACTIVE_TURN_MAX_AGE_SECONDS = 86400
 	# 2026-12-01 "Exempt non-code intermediary artifacts in WorktreeIsolationGate": https://github.com/dmitry-ai/harness/issues/503
 	__INTERMEDIARY_PREFIXES = tuple((tuple((s.casefold() for s in p)) for p in (('\u2c0f', '\u227b', '\u2659'), ('Artifacts', '\u227b', 'Intermediary'))))
 	__META_PARTS = frozenset({'.git', '__pycache__', 'node_modules', '\ua616', '\ua66e', '\U0001f56e'})
+	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 	# @used-by :meth:`WorktreeIsolationGate.__count_active_open_turns()`
 	@staticmethod
-	def __active_turn_id(path: Path, cutoff: float) -> str | None:
+	def __active_turn_id(path: Path, cutoff: float, now: float) -> str | None:
 		r = None
 		try:
 			data = json.loads(path.read_text(encoding='utf-8-sig'))
 		except (OSError, ValueError):
 			data = None
-		if isinstance(data, dict) and 'open' == data.get('status') and cutoff <= WorktreeIsolationGate.__turn_timestamp(data, path):
-			r = str(data.get('conversation_id') or data.get('turn_key') or path.stem).strip() or path.stem
+		if isinstance(data, dict) and 'open' == data.get('status'):
+			ts = WorktreeIsolationGate.__turn_timestamp(data, path)
+			if cutoff <= ts and (not WorktreeIsolationGate.__is_stalled_failed_turn(data, ts, now)):
+				r = str(data.get('conversation_id') or data.get('turn_key') or path.stem).strip() or path.stem
 		return r
 	# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
 	# @used-by :meth:`WorktreeIsolationGate.__evaluate_main_checkout()`
@@ -41,7 +46,9 @@ class WorktreeIsolationGate:
 	@staticmethod
 	def __count_active_open_turns(turns_dir: Path, *, max_age_seconds: int=__ACTIVE_TURN_MAX_AGE_SECONDS) -> int:
 		active: set[str] = set()
-		cutoff = time.time() - max(60, int(max_age_seconds))
+		# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+		now = time.time()
+		cutoff = now - max(60, int(max_age_seconds))
 		try:
 			entries = list(turns_dir.glob('*.json'))
 		except OSError:
@@ -49,7 +56,7 @@ class WorktreeIsolationGate:
 		for path in entries:
 			# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
 			if not path.name.endswith(AUX_TURN_SUFFIXES):
-				tid = WorktreeIsolationGate.__active_turn_id(path, cutoff)
+				tid = WorktreeIsolationGate.__active_turn_id(path, cutoff, now)
 				if None is not tid:
 					active.add(tid)
 		return len(active)
@@ -115,6 +122,12 @@ class WorktreeIsolationGate:
 	def __is_meta_rel(rel_posix: str) -> bool:
 		parts = [p.casefold() for p in rel_posix.replace('\\', '/').split('/') if p and '.' != p]
 		return (not parts) or any((part in WorktreeIsolationGate.__META_PARTS for part in parts))
+	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+	# @used-by :meth:`WorktreeIsolationGate.__active_turn_id()`
+	@staticmethod
+	def __is_stalled_failed_turn(data: dict, ts: float, now: float) -> bool:
+		rc = data.get('readiness_check')
+		return isinstance(rc, dict) and (False is rc.get('verified')) and WorktreeIsolationGate.STALLED_FAILED_TURN_MAX_AGE_SECONDS < now - ts
 	# @used-by :meth:`WorktreeIsolationGate.__governed_repo_for_path()`
 	@staticmethod
 	def __resolve_target_path(raw: str, cwd: str | None) -> Path:
@@ -150,6 +163,7 @@ class WorktreeIsolationGate:
 		return r
 	# @used-by :func:`agent_tools.gates.worktree_isolation.check()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_protected_main_checkout()`
+	# @used-by tests/41–60/42.py::T42::t7
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r = None
 		if 'run_command' == name:

@@ -10,6 +10,8 @@ from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 import re
 # 2026-12-23 "Implement PostDecisionObserver layer and FailfastMutator stage adapters": https://github.com/dmitry-ai/harness/issues/846
 class StageAdapter:
+	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+	POLICY_ROOT_ENV = 'DF_HARNESS_POLICY_ROOT'
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	__INACTIVE_TURN_STATUSES = frozenset({'abandoned', 'delivered', 'handed_off'})
 	# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
@@ -50,6 +52,34 @@ class StageAdapter:
 	def __is_live_turn_state(cls, tdir: Path | str, tk: str) -> bool:
 		st = cls.__read_turn_state_json(tdir, tk)
 		return None is st or str(st.get('status') or '').strip().lower() not in cls.__INACTIVE_TURN_STATUSES
+	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+	# @used-by :meth:`StageAdapter.__live_policy_roots()`
+	@staticmethod
+	def __collect_raw_policy_roots(repo_or_root: Path | str | None) -> list[Path]:
+		import os
+		raws: list[Path] = []
+		if None is not repo_or_root:
+			raws.append(Path(repo_or_root).resolve())
+		env_raw = str(os.environ.get(StageAdapter.POLICY_ROOT_ENV) or '').strip()
+		if env_raw:
+			raws.append(Path(env_raw).resolve())
+		try:
+			raws.append(Path.cwd().resolve())
+		except OSError:
+			pass
+		return raws
+	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+	# @used-by :meth:`StageAdapter.resolve_live_policy()`
+	@classmethod
+	def __live_policy_roots(cls, repo_or_root: Path | str | None) -> tuple[Path, ...]:
+		from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
+		out: list[Path] = []
+		for cand in cls.__collect_raw_policy_roots(repo_or_root):
+			owner = RepoOwnerResolver.resolve_repo_owner(cand, allow_registry_scan=False, standalone_fallback=True)
+			for item in (owner, cand):
+				if None is not item and item not in out:
+					out.append(item)
+		return tuple(out)
 	# @used-by :meth:`StageAdapter.for_pre_tool()`
 	@staticmethod
 	def __normalize_args(args: dict[str, Any]) -> dict[str, Any]:
@@ -299,19 +329,21 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_agent_staged()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by tests/21–40/36.py::T36::t10
+	# @used-by tests/41–60/42.py::T42::t6
 	@classmethod
 	def resolve_live_policy(cls, repo_or_root: Path | str | None, *, conversation_id: str | None=None) -> TurnAspectPolicy:
 		import os
 		cid = str(conversation_id or '').strip() or next((str(os.environ.get(k) or '').strip() for k in ('ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_TRAJECTORY_ID', 'CODEX_THREAD_ID', 'OPENCODE_SESSION_ID') if str(os.environ.get(k) or '').strip()), '')
 		r = TurnAspectPolicy.empty()
-		if cid and None is not repo_or_root:
-			from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
-			owner = RepoOwnerResolver.resolve_repo_owner(Path(repo_or_root).resolve(), allow_registry_scan=False, standalone_fallback=True)
-			tdir = cls.__turns_dir_for_root(owner) if None is not owner else None
-			if None is not tdir:
-				eff_tdir, tk = cls.__resolve_pointer_turn(tdir, cid)
-				if tk:
-					r = cls.resolve_policy(turns_dir=eff_tdir, conversation_id=cid, turn_key=tk)
+		# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+		if cid:
+			for base in cls.__live_policy_roots(repo_or_root):
+				tdir = cls.__turns_dir_for_root(base)
+				if None is not tdir:
+					eff_tdir, tk = cls.__resolve_pointer_turn(tdir, cid)
+					if tk:
+						r = cls.resolve_policy(turns_dir=eff_tdir, conversation_id=cid, turn_key=tk)
+						break
 		return r
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.resolve_answer_policy()`
@@ -320,6 +352,7 @@ class StageAdapter:
 	# @used-by :meth:`StageAdapter.allows_aspect_for_turn()`
 	# @used-by :meth:`StageAdapter.resolve_live_policy()`
 	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
+	# @used-by tests/41–60/42.py::T42::t4
 	@staticmethod
 	def resolve_policy(*, turns_dir: Path | str | None=None, conversation_id: str | None=None, turn_key: str | None=None, policy_doc: Mapping[str, Any] | None=None, digest: Mapping[str, Any] | None=None) -> TurnAspectPolicy:
 		if isinstance(digest, Mapping):

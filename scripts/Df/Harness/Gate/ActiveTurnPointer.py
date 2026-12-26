@@ -366,6 +366,9 @@ class ActiveTurnPointer:
 	# @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__write_active_pointer()`
 	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.__sync_single()`
 	# @used-by tests/21–40/36.py::T36::t10
+	# @used-by tests/41–60/42.py::T42::t4
+	# @used-by tests/41–60/42.py::T42::t5
+	# @used-by tests/41–60/42.py::T42::t6
 	@classmethod
 	def write(cls, turns_dir: Path | str, conversation_id: str, payload: Mapping[str, Any]) -> Path | None:
 		raw_cid = str(conversation_id or '').strip()

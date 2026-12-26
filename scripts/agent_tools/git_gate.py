@@ -48,6 +48,7 @@ def ensure_repo_hooks(root: Path) -> Path | None:
 # @used-by unused
 def git(root: Path, *args) -> bytes:
 	return GitRepoGate(root).git(*args)
+# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__policy_root_env()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__run_main()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
 def is_agent_git_context(env: dict[str, str] | None=None, *, ancestor_names: list[str] | tuple[str, ...] | None=None) -> bool:

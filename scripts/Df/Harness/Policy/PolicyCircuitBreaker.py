@@ -6,20 +6,34 @@ from typing import Any
 import hashlib
 import json
 class PolicyCircuitBreaker:
-	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
 	# @used-by tests/21–40/25.py::T25::t6
 	@staticmethod
 	def check(existing_policy: Mapping[str, Any] | None, *, requests_sha256: str, clarifications_sha256: str, registry_version: str) -> dict[str, Any]:
+		# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 		ckey = PolicyCircuitBreaker.compute_key(requests_sha256, clarifications_sha256, registry_version)
-		hit = isinstance(existing_policy, Mapping) and existing_policy.get('circuit_key') == ckey and (not bool(existing_policy.get('policy_verification_required')))
+		return PolicyCircuitBreaker.check_key(existing_policy, ckey)
+	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
+	# @used-by :meth:`PolicyCircuitBreaker.check()`
+	# @used-by tests/41–60/42.py::T42::t2
+	@staticmethod
+	def check_key(existing_policy: Mapping[str, Any] | None, circuit_key: str) -> dict[str, Any]:
+		hit = isinstance(existing_policy, Mapping) and existing_policy.get('circuit_key') == circuit_key and (not bool(existing_policy.get('policy_verification_required')))
 		if hit:
-			r: dict[str, Any] = {'allowed': False, 'cached': True, 'circuit_key': ckey, 'policy_sha256': existing_policy.get('policy_sha256'), 'reason': 'PolicyCircuitBreaker: Policy already compiled for identical (requests_sha256, clarifications_sha256, registry_version); reuse cached aspect_policy.'}
+			r: dict[str, Any] = {'allowed': False, 'cached': True, 'circuit_key': circuit_key, 'policy_sha256': existing_policy.get('policy_sha256'), 'reason': 'PolicyCircuitBreaker: Policy already compiled for identical circuit_key; reuse cached aspect_policy.'}
 		else:
-			r = {'allowed': True, 'cached': False, 'circuit_key': ckey, 'policy_sha256': None, 'reason': None}
+			r = {'allowed': True, 'cached': False, 'circuit_key': circuit_key, 'policy_sha256': None, 'reason': None}
 		return r
+	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
 	# @used-by :meth:`PolicyCircuitBreaker.check()`
 	# @used-by tests/21–40/25.py::T25::t6
+	# @used-by tests/41–60/42.py::T42::t2
 	@staticmethod
-	def compute_key(requests_sha256: str, clarifications_sha256: str, registry_version: str) -> str:
-		payload = json.dumps({'clarifications_sha256': str(clarifications_sha256 or ''), 'registry_version': str(registry_version or ''), 'requests_sha256': str(requests_sha256 or '')}, sort_keys=True, separators=(',', ':'))
+	def compute_key(requests_sha256: str, clarifications_sha256: str, registry_version: str, prior_context_sha256: str='') -> str:
+		data = {'clarifications_sha256': str(clarifications_sha256 or ''), 'registry_version': str(registry_version or ''), 'requests_sha256': str(requests_sha256 or '')}
+		ctx = str(prior_context_sha256 or '')
+		if ctx:
+			data['prior_context_sha256'] = ctx
+		payload = json.dumps(data, sort_keys=True, separators=(',', ':'))
 		return hashlib.sha256(payload.encode('utf-8')).hexdigest()

@@ -173,6 +173,7 @@ def dfh_has_git_head(repo: Path) -> bool:
 # @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_protected_main_checkout()`
 # @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__stage_snapshot_before_merge()`
 # @used-by :mod:`agent_tools.runtime_snapshot`
+# @used-by tests/41–60/42.py
 def dfh_is_harness_code_repo(repo: str | Path) -> bool:
 	p = Path(repo).resolve()
 	return (p / 'paths.json').is_file() and (p / 'runtime.json').is_file() and (p / 'scripts/check_rules_and_server_gate.py').is_file()

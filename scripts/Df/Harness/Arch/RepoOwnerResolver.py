@@ -251,7 +251,8 @@ class RepoOwnerResolver:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.iter_candidate_storage_roots()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.resolve_storage_root()`
 	# @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.owning_project_root()`
-	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__live_policy_roots()`
+	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__policy_root_env()`
 	@classmethod
 	def resolve_repo_owner(cls, repo: Path | str | None, *, allow_registry_scan: bool=False, standalone_fallback: bool=True) -> Path | None:
 		r: Path | None = None

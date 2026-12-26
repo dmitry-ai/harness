@@ -13,6 +13,9 @@ from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
 from Df.Harness.Policy.PolicyCircuitBreaker import PolicyCircuitBreaker
 from Df.Harness.Policy.PolicyPromptBuilder import PolicyPromptBuilder
 from Df.Harness.Policy.PolicyReportValidator import PolicyReportValidator
+# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+from Df.Harness.Policy.PriorAssistantContextReader import PriorAssistantContextReader
+from Df.Harness.Policy.PriorTurnContext import PriorTurnContext
 from Df.Harness.Policy.TurnPolicyRepository import TurnPolicyRepository
 import hashlib
 import json
@@ -65,15 +68,18 @@ class PolicyCompilerService:
 		return (hashlib.sha256(encoded.encode('utf-8')).hexdigest(), len(norm))
 	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
 	@classmethod
-	def __compile_unlocked(cls, *, registry: AspectRegistry, platform: str, requests: Sequence[Mapping[str, Any]], clarifications: Sequence[Mapping[str, Any]], prior_policy: Mapping[str, Any] | None, extra_attachments: Sequence[Mapping[str, Any]], extractor: Any, timeout: float, backend: Any, instance: Any, ops: Mapping[str, Any], circuit_key: str, clar_count: int, prior_retries: int, is_retry: bool) -> dict[str, Any]:
-		prior_deltas, prior_presets = cls.__conversation_carry(prior_policy)
+	def __compile_unlocked(cls, *, registry: AspectRegistry, platform: str, requests: Sequence[Mapping[str, Any]], clarifications: Sequence[Mapping[str, Any]], prior_policy: Mapping[str, Any] | PriorTurnContext | None, extra_attachments: Sequence[Mapping[str, Any]], extractor: Any, timeout: float, backend: Any, instance: Any, ops: Mapping[str, Any], circuit_key: str, clar_count: int, prior_retries: int, is_retry: bool) -> dict[str, Any]:
+		# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+		pctx = PriorTurnContext.from_value(prior_policy)
+		prior_deltas, prior_presets = cls.__conversation_carry(pctx.policy)
 		user_step, reg_ver = (cls.__max_request_step(requests), registry.registry_version())
 		prior_eff = cls.__fold_deltas(prior_deltas, ())
 		if not registry.waivable_specs() and None is extractor and None is ops.get('policy_extractor'):
 			r = cls.__build_policy_doc(effective=prior_eff, presets=list(prior_presets), deltas=[], conversation_deltas=prior_deltas, conversation_presets=prior_presets, circuit_key=circuit_key, compiled_user_step=user_step, compiled_clarifications_count=clar_count, registry_version=reg_ver, pending_retry=False, retry_attempts=0, platform=platform)
 		else:
 			carried = {'effective': prior_eff, 'presets': list(prior_presets)} if (prior_deltas or prior_presets) else None
-			built = PolicyPromptBuilder.build(registry, requests, clarifications=clarifications, prior_policy=carried, extra_attachments=extra_attachments)
+			# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+			built = PolicyPromptBuilder.build(registry, requests, clarifications=clarifications, prior_policy=PriorTurnContext(policy=carried, assistant_excerpt=pctx.assistant_excerpt, excerpt_sha256=pctx.excerpt_sha256), extra_attachments=extra_attachments)
 			r = cls.__compile_via_extractor(registry=registry, platform=platform, built=built, prior_deltas=prior_deltas, prior_presets=prior_presets, prior_eff=prior_eff, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops=ops, circuit_key=circuit_key, user_step=user_step, clar_count=clar_count, reg_ver=reg_ver, prior_retries=prior_retries, is_retry=is_retry)
 		return r
 	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
@@ -153,34 +159,11 @@ class PolicyCompilerService:
 		eff_existing = existing_policy if None is not existing_policy else (st.get('aspect_policy') if isinstance(st.get('aspect_policy'), Mapping) else None)
 		raw_st = cur_start_step if int is type(cur_start_step) else st.get('native_start_step')
 		return (eff_existing, raw_st if int is type(raw_st) else None)
-	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
-	@classmethod
-	def __load_prior_conversation_policy(cls, turns_dir: Path, conversation_id: str, turn_key: str, cur_start: int | None) -> dict[str, Any] | None:
-		cid_low = str(conversation_id or '').strip().lower()
-		best: tuple[int, str, dict[str, Any]] | None = None
-		if cid_low and turns_dir.is_dir():
-			for sf in sorted(turns_dir.glob('*.json')):
-				cand = cls.__prior_candidate(sf, cid_low, turn_key, cur_start)
-				if None is not cand and (None is best or (cand[0], cand[1]) > (best[0], best[1])):
-					best = cand
-		return best[2] if None is not best else None
 	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
 	@staticmethod
 	def __max_request_step(requests: Sequence[Mapping[str, Any]]) -> int | None:
 		steps = [s for req in (requests or ()) if isinstance(req, Mapping) for s in (req.get('native_step') if 'native_step' in req else req.get('step'),) if int is type(s) and 0 <= s]
 		return max(steps) if steps else None
-	# @used-by :meth:`PolicyCompilerService.__load_prior_conversation_policy()`
-	@classmethod
-	def __prior_candidate(cls, sf: Path, cid_low: str, turn_key: str, cur_start: int | None) -> tuple[int, str, dict[str, Any]] | None:
-		r: tuple[int, str, dict[str, Any]] | None = None
-		if sf.stem != turn_key and (not HookWorkspaceLocator.is_link(sf)):
-			st = cls.__read_json_dict(sf)
-			if None is not st and cid_low == str(st.get('conversation_id') or '').strip().lower() and isinstance(st.get('aspect_policy'), dict):
-				raw_s = st.get('native_start_step')
-				step = raw_s if int is type(raw_s) else -1
-				if None is cur_start or step < cur_start:
-					r = (step, sf.stem, st['aspect_policy'])
-		return r
 	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
 	@staticmethod
 	def __prior_retries_for_key(existing: Mapping[str, Any] | None, circuit_key: str) -> int:
@@ -188,7 +171,6 @@ class PolicyCompilerService:
 		return int(existing.get('retry_attempts') or 0) if same else 0
 	# @used-by :meth:`PolicyCompilerService.__default_registry_for_turn()`
 	# @used-by :meth:`PolicyCompilerService.__load_existing_context()`
-	# @used-by :meth:`PolicyCompilerService.__prior_candidate()`
 	# @used-by :meth:`PolicyCompilerService.__run_locked_retry()`
 	# @used-by :meth:`PolicyCompilerService.maybe_retry_pending()`
 	@staticmethod
@@ -224,6 +206,17 @@ class PolicyCompilerService:
 			else:
 				raise RuntimeError(f'No stateless loopback daemon policy adapter configured for platform {platform!r}')
 		return r
+	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
+	@staticmethod
+	def __resolve_prior_context(prior_policy: Mapping[str, Any] | PriorTurnContext | None, loader: Callable[[], PriorTurnContext]) -> PriorTurnContext:
+		return PriorTurnContext.from_value(prior_policy) if None is not prior_policy else loader()
+	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
+	@staticmethod
+	def __retry_cas_key(existing: Mapping[str, Any] | None, cur_key: str) -> str:
+		raw = str(existing.get('failed_circuit_key') or existing.get('circuit_key') or '').strip() if isinstance(existing, Mapping) else ''
+		return raw or cur_key
 	# @used-by :meth:`PolicyCompilerService.__apply_delta()`
 	@staticmethod
 	def __revoke_aspect(bucket: dict[str, set[str]], aid: str, surfs: set[str]) -> None:
@@ -282,24 +275,31 @@ class PolicyCompilerService:
 	# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__refresh_compiled_policy()`
 	# @used-by :meth:`PolicyCompilerService.__run_locked_retry()`
 	# @used-by :meth:`PolicyCompilerService.compile_in_begin()`
+	# @used-by tests/41–60/42.py::T42::t10
+	# @used-by tests/41–60/42.py::T42::t4
+	# @used-by tests/41–60/42.py::T42::t5
 	@classmethod
-	def compile_turn_policy(cls, turns_dir: Path | str, turn_key: str, *, conversation_id: str, platform: str, requests: Sequence[Mapping[str, Any]], clarifications: Sequence[Mapping[str, Any]]=(), registry: AspectRegistry | None=None, extractor: Any=None, prior_policy: Mapping[str, Any] | None=None, extra_attachments: Sequence[Mapping[str, Any]]=(), timeout: float=DEFAULT_TIMEOUT_S, backend: Any=None, instance: Any=None, ops: Mapping[str, Any] | None=None, persist: bool=True, existing_policy: Mapping[str, Any] | None=None, cur_start_step: int | None=None, is_retry: bool=False) -> dict[str, Any]:
+	def compile_turn_policy(cls, turns_dir: Path | str, turn_key: str, *, conversation_id: str, platform: str, requests: Sequence[Mapping[str, Any]], clarifications: Sequence[Mapping[str, Any]]=(), registry: AspectRegistry | None=None, extractor: Any=None, prior_policy: Mapping[str, Any] | PriorTurnContext | None=None, extra_attachments: Sequence[Mapping[str, Any]]=(), timeout: float=DEFAULT_TIMEOUT_S, backend: Any=None, instance: Any=None, ops: Mapping[str, Any] | None=None, persist: bool=True, existing_policy: Mapping[str, Any] | None=None, cur_start_step: int | None=None, is_retry: bool=False) -> dict[str, Any]:
 		# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
 		# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 		tdir, eff_ops = (Path(turns_dir).resolve(), ops or {})
 		reg = registry or cls.__default_registry_for_turn(tdir, turn_key)
 		existing, eff_start = cls.__load_existing_context(tdir, turn_key, existing_policy, cur_start_step)
+		# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+		prior_ctx = cls.__resolve_prior_context(prior_policy, lambda: PriorAssistantContextReader.load_prior_context(tdir, conversation_id, turn_key, eff_start))
 		req_sha, (clar_sha, clar_cnt) = (cls.__requests_hash(requests), cls.__clarifications_hash(clarifications))
-		cb = PolicyCircuitBreaker.check(existing, requests_sha256=req_sha, clarifications_sha256=clar_sha, registry_version=reg.registry_version())
+		ckey = PolicyCircuitBreaker.compute_key(req_sha, clar_sha, reg.registry_version(), prior_ctx.excerpt_sha256)
+		cb = PolicyCircuitBreaker.check_key(existing, ckey)
 		if cls.__should_reuse_existing(existing, cb, is_retry):
 			r = dict(existing) if isinstance(existing, Mapping) else {}
 		else:
-			prior = prior_policy if None is not prior_policy else cls.__load_prior_conversation_policy(tdir, conversation_id, turn_key, eff_start)
 			cur_key = str(cb['circuit_key'])
-			r = cls.__compile_unlocked(registry=reg, platform=platform, requests=requests, clarifications=clarifications, prior_policy=prior, extra_attachments=extra_attachments, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops=eff_ops, circuit_key=cur_key, clar_count=clar_cnt, prior_retries=cls.__prior_retries_for_key(existing, cur_key), is_retry=is_retry)
+			r = cls.__compile_unlocked(registry=reg, platform=platform, requests=requests, clarifications=clarifications, prior_policy=prior_ctx, extra_attachments=extra_attachments, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops=eff_ops, circuit_key=cur_key, clar_count=clar_cnt, prior_retries=cls.__prior_retries_for_key(existing, cur_key), is_retry=is_retry)
 			if persist:
 				# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
-				r = TurnPolicyRepository.write_policy(tdir, turn_key, r, conversation_id=conversation_id, lock_timeout=cls.RETRY_LOCK_TIMEOUT_S if is_retry else 15.0, only_if_pending_circuit=cur_key if is_retry else None)
+				# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+				cas_key = cls.__retry_cas_key(existing, cur_key) if is_retry else None
+				r = TurnPolicyRepository.write_policy(tdir, turn_key, r, conversation_id=conversation_id, lock_timeout=cls.RETRY_LOCK_TIMEOUT_S if is_retry else 15.0, only_if_pending_circuit=cas_key)
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_commands._persist_begin_state()`
 	@classmethod
