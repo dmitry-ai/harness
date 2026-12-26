@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
+from Df.Apps.Magento.Cli.MagentoCliAdapter import MagentoCliAdapter
 from Df.Apps.Magento.Common.CleanCoreReferenceProvider import CleanCoreReferenceProvider
 from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
 from Df.Apps.Magento.Common.WinAdaptationCatalog import WinAdaptationCatalog
@@ -10,11 +11,12 @@ from Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification import ModuleRelea
 from Df.Apps.Magento.Sync.CoreModificationAuditor import CoreModificationAuditor
 from Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer import GitignoreRegistrySynchronizer
 from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconciler
+from Df.Apps.Magento.Sync.SnapshotPolicySpecification import SnapshotPolicySpecification
 from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
-from Df.Harness.lib import completion_checks, path_schema, request_binding, runtime_snapshot_ops
+from Df.Harness.lib import cli_registry_defs, completion_checks, path_schema, request_binding, runtime_snapshot_ops
 from Df.Harness.lib.path_resolve import dfh_load_registry
-import base64
+import argparse
 import io
 import json
 import tarfile
@@ -35,19 +37,42 @@ class T16(unittest.TestCase):
 		(bad_p / '\ua616/project.json').write_text(json.dumps({'job_id': 'text-bad'}), encoding='utf-8')
 		(empty_p / '\ua616/project.json').write_text(json.dumps({'apps': ['']}), encoding='utf-8')
 		return (app_p, up_p, bad_p, empty_p)
-	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`T16.t12()`
+	# @used-by :meth:`T16.t13()`
 	# @used-by :meth:`T16.t4()`
 	@staticmethod
-	def _make_tar_b64(files: dict[str, bytes]) -> str:
+	def _make_tar_gz(files: dict[str, bytes]) -> bytes:
 		buf = io.BytesIO()
 		with tarfile.open(fileobj=buf, mode='w:gz') as tf:
 			for name, data in files.items():
 				info = tarfile.TarInfo(name=name)
 				info.size = len(data)
 				tf.addfile(info, io.BytesIO(data))
-		return base64.b64encode(buf.getvalue()).decode('ascii')
+		return buf.getvalue()
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`T16.t12()`
+	# @used-by :meth:`T16.t13()`
+	# @used-by :meth:`T16.t4()`
+	@staticmethod
+	def _stream_transport(preflight_doc: dict, tar_bytes: bytes, *, seen: list[str] | None=None) -> SshPosixTransport:
+		# @used-by :meth:`T16._stream_transport()`
+		def _run(argv, input_text=None, timeout=60.0):
+			if None is not seen:
+				seen.append(str(input_text or ''))
+			return SimpleNamespace(returncode=0, stdout=json.dumps(preflight_doc), stderr='')
+		# @used-by :meth:`T16._stream_transport()`
+		def _stream(argv, input_bytes, on_chunk, timeout=60.0):
+			if None is not seen:
+				seen.append(input_bytes.decode('utf-8', errors='replace'))
+			on_chunk(tar_bytes)
+			return (0, '', False)
+		return SshPosixTransport(ssh_exe='ssh', runner_fn=_run, stream_runner_fn=_stream)
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`T16.t1()`
+	# @used-by :meth:`T16.t10()`
+	# @used-by :meth:`T16.t12()`
+	# @used-by :meth:`T16.t13()`
 	# @used-by :meth:`T16.t2()`
 	# @used-by :meth:`T16.t3()`
 	# @used-by :meth:`T16.t4()`
@@ -135,18 +160,19 @@ class T16(unittest.TestCase):
 			store, ref_root, cfg = self._seed_store(root, core_ver='2.4.8-p5')
 			clean_get = "<?php\n$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n"
 			(ref_root / '2.4.8-p5/pub/get.php').write_text(clean_get, encoding='utf-8', newline='\n')
-			tar_b64 = self._make_tar_b64({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './pub/get.php': clean_get.encode('utf-8')})
-			tr = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=tar_b64, stderr=''))
+			# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+			inv = {'core_version': '2.4.8-p5', 'estimated_allowlist_bytes': 1024, 'estimated_allowlist_files': 2, 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': [{'bytes': 0, 'name': 'pub', 'type': 'dir'}]}
+			tar_gz = self._make_tar_gz({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './pub/get.php': clean_get.encode('utf-8')})
+			tr = self._stream_transport(inv, tar_gz)
 			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr, local_versions_root=ref_root)
 			dry = rec.pull_snapshot('production', target_dir=root / 'snap1', dry_run=True)
-			self.assertTrue(dry['valid'] and dry['dry_run'] and ('/home/u/site/html' in dry['remote_script']) and ('-type f -print0' in dry['remote_script']) and ('./vendor/bin' in dry['remote_script']))
+			self.assertTrue(dry['valid'] and dry['dry_run'] and ('/home/u/site/html' in dry['remote_script']) and ('-xdev' in dry['remote_script']) and ('base64' not in dry['remote_script']))
 			pulled = rec.pull_snapshot('production', target_dir=root / 'snap1', dry_run=False)
 			self.assertTrue(pulled['valid'] and ('pub/get.php' in pulled['win_adaptations']['applied']) and ('pub/get.php' in pulled['gitignore_sync']['audit']['win_adaptations']))
 			pulled_fb = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr, local_versions_root=root / 'empty_m2v').pull_snapshot('production', target_dir=root / 'snap_fb', dry_run=False)
-			self.assertTrue(pulled_fb['valid'] and ('pub/get.php' in pulled_fb['win_adaptations']['applied']) and ('pub/get.php' in pulled_fb['gitignore_sync']['added']) and ('!/pub/get.php' in (root / 'snap_fb/.gitignore').read_text(encoding='utf-8')))
-			evil_b64 = self._make_tar_b64({'./good.txt': b'ok', '../escape.txt': b'bad'})
-			tr_evil = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=evil_b64, stderr=''))
-			self.assertTrue((not MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr_evil).pull_snapshot('production', target_dir=root / 'snap2')['valid']) and (not (root / 'snap2/good.txt').exists()))
+			self.assertTrue((not pulled_fb['valid']) and any(('CLEAN_REFERENCE_MISSING:2.4.8-p5' in e for e in pulled_fb['errors'])) and (not (root / 'snap_fb/.gitignore').exists()))
+			evil_tr = self._stream_transport(inv, self._make_tar_gz({'./good.txt': b'ok', '../escape.txt': b'bad'}))
+			self.assertTrue((not MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=evil_tr).pull_snapshot('production', target_dir=root / 'snap2')['valid']) and (not (root / 'snap2/good.txt').exists()))
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
@@ -227,3 +253,78 @@ class T16(unittest.TestCase):
 				(bdir / 'phpunit').write_text(txt, encoding='utf-8')
 			res = CoreModificationAuditor(store, cfg, reference_provider=CleanCoreReferenceProvider(store, config=cfg, local_versions_root=ref_root)).audit()
 			self.assertEqual(((), ()), (res['core_modifications'], res['untracked_modifications']))
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store, ref_root, cfg = self._seed_store(root, core_ver='2.4.8-p5')
+			(store / 'lib/web/a.js').write_text('x\n', encoding='utf-8')
+			prov_miss = CleanCoreReferenceProvider.for_project(root, store, config=cfg, local_versions_root=root / 'no_m2v')
+			self.assertFalse(prov_miss.has_reference_source())
+			aud_miss = CoreModificationAuditor(store, cfg, reference_provider=prov_miss).audit()
+			self.assertTrue((not aud_miss['valid']) and ('CLEAN_REFERENCE_MISSING:2.4.8-p5' in aud_miss['errors']))
+			sync_miss = GitignoreRegistrySynchronizer(store, cfg, reference_provider=prov_miss).sync(check=False)
+			self.assertTrue((not sync_miss['valid']) and (not sync_miss['changed']) and (not (store / '.gitignore').exists()))
+			mono_tag = root / 'm2_mono/.git-cache/magento2.git/refs/tags'
+			mono_tag.mkdir(parents=True)
+			(mono_tag / '2.4.8-p5').write_text('0' * 40 + '\n', encoding='utf-8')
+			self.assertTrue(CleanCoreReferenceProvider.for_project(root, store, config=cfg, local_versions_root=root / 'm2_mono').has_reference_source())
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		pol = SnapshotPolicySpecification(extra_includes=('custom_tools',), max_file_bytes=100, max_total_bytes=200, max_files=2)
+		self.assertTrue(pol.is_path_allowed('app/code/A/B.php')[0] and pol.is_path_allowed('pub/static/.htaccess')[0] and pol.is_path_allowed('custom_tools/run.php')[0])
+		for bad in ('app/etc/env.php', 'auth.json', 'backup.sql', 'pub/media/a.jpg', 'pub/static/a.js', 'var/log/a.log', 'vendor/bin/php', 'app/.git/HEAD', 'weird/x.php'):
+			self.assertFalse(pol.is_path_allowed(bad)[0], bad)
+		self.assertIsNotNone(pol.validate_member('app/code/A/B.php', 150, total_files=1, total_bytes=150))
+		pol_unlim = SnapshotPolicySpecification(max_file_bytes=0, max_total_bytes=0, max_files=0)
+		self.assertIsNone(pol_unlim.validate_member('app/code/A/B.php', 99999999, total_files=999999, total_bytes=999999999))
+		anom = pol.classify_anomalies({'junk_hits': ['db.sql'], 'large_files': [{'bytes': 999, 'path': 'app/big.bin'}], 'secret_hits': ['app/etc/env.php'], 'top_level': [{'bytes': 0, 'name': 'junk_dir', 'type': 'dir'}]})
+		self.assertTrue(bool(anom['blocking']) and any(('junk_dir' in a for a in anom['blocking'])))
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store, ref_root, cfg = self._seed_store(root, core_ver='2.4.8-p5')
+			dirty_inv = {'core_version': '2.4.8-p5', 'estimated_allowlist_bytes': 128, 'estimated_allowlist_files': 1, 'junk_hits': ['dump.sql'], 'large_files': [], 'secret_hits': ['auth.json'], 'top_level': [{'bytes': 0, 'name': 'rogue_dir', 'type': 'dir'}]}
+			tar_ok = self._make_tar_gz({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './app/code/Demo/A.php': b'<?php\n'})
+			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._stream_transport(dirty_inv, tar_ok), local_versions_root=ref_root)
+			insp = rec.inspect_remote('production')
+			self.assertTrue((not insp['valid']) and bool(insp['blocking_anomalies']))
+			blk = rec.pull_snapshot('production', target_dir=root / 'snap_blk', reconcile_gitignore=False, apply_win_adaptations=False)
+			self.assertTrue((not blk['valid']) and any(('PREFLIGHT_ANOMALIES_BLOCKED' in e for e in blk['errors'])))
+			ok = rec.pull_snapshot('production', target_dir=root / 'snap_ok', allow_anomalies=True, reconcile_gitignore=False, apply_win_adaptations=False)
+			self.assertTrue(ok['valid'] and (root / 'snap_ok/app/code/Demo/A.php').is_file() and (not list((root / '\ua616/data/staging').glob('*.tar.gz'))))
+			over = rec.pull_snapshot('production', target_dir=root / 'snap_over', allow_anomalies=True, max_total_bytes=10, reconcile_gitignore=False, apply_win_adaptations=False)
+			self.assertFalse(over['valid'])
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store, ref_root, cfg = self._seed_store(root, core_ver='2.4.8-p5')
+			(ref_root / '2.4.8-p5/vendor/magento/module-email/Clean.php').write_text('<?php\nreturn 1;\n', encoding='utf-8')
+			(ref_root / '2.4.8-p5/vendor/magento/module-email/Mod.php').write_text('<?php\nreturn 1;\n', encoding='utf-8')
+			dest = root / 'snap_delta'
+			env_f, mod_f = (dest / 'app/etc/env.php', dest / 'vendor/magento/module-email/Mod.php')
+			for keep_p, body in ((dest / '.git/HEAD', 'ref: refs/heads/main\n'), (dest / 'vendor/ngp/core/.git/HEAD', 'ref: refs/heads/main\n'), (env_f, '<?php return ["local" => 1];')):
+				keep_p.parent.mkdir(parents=True, exist_ok=True)
+				keep_p.write_text(body, encoding='utf-8')
+			inv = {'core_version': '2.4.8-p5', 'estimated_allowlist_bytes': 256, 'estimated_allowlist_files': 2, 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': [{'bytes': 0, 'name': 'vendor', 'type': 'dir'}]}
+			tar_delta = self._make_tar_gz({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './vendor/magento/module-email/Mod.php': b'<?php\nreturn 2;\n'})
+			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._stream_transport(inv, tar_delta), local_versions_root=ref_root)
+			res = rec.pull_snapshot('production', target_dir=dest, mode='delta', apply_win_adaptations=False, reconcile_gitignore=False)
+			self.assertTrue(res['valid'] and (dest / 'vendor/magento/module-email/Clean.php').is_file() and (b'return 2;' in mod_f.read_bytes()) and ('refs/heads/main' in (dest / '.git/HEAD').read_text(encoding='utf-8')) and ('refs/heads/main' in (dest / 'vendor/ngp/core/.git/HEAD').read_text(encoding='utf-8')) and (b'"local"' in env_f.read_bytes()))
+			cli_res = MagentoCliAdapter.exec_sync(SimpleNamespace(action='inspect-remote', env='production', m2_versions_root=ref_root, project=root, store_root=store), reconciler_factory=lambda *a, **k: rec)
+			self.assertTrue(cli_res['valid'] and ('2.4.8-p5' == cli_res['core_version']))
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		p = argparse.ArgumentParser()
+		sub = p.add_subparsers(dest='cmd')
+		cli_registry_defs.dfh_add_registered_parsers(sub, target_cmd='magento-sync')
+		ns_s = p.parse_args(['magento-sync', 'pull-snapshot', 'proj', '--env', 'production', '--mode', 'full', '--allow-anomalies', '--force', '--include-path', 'custom', '--max-total-bytes', '0'])
+		ns_i = p.parse_args(['magento-sync', 'inspect-remote', 'proj', '--env', 'production', '--include-path', 'custom', '--max-file-bytes', '0'])
+		self.assertTrue(ns_s.allow_anomalies and ns_s.force and ('full' == ns_s.mode) and (0 == ns_s.max_total_bytes) and ('custom' in ns_i.include_path) and (0 == ns_i.max_file_bytes))

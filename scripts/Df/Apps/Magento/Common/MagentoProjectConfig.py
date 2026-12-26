@@ -102,6 +102,7 @@ class MagentoProjectConfig:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__collect_candidate_repos()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.collect_non_git_digests()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.for_project()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__init__()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.for_project()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__init__()`
@@ -111,6 +112,7 @@ class MagentoProjectConfig:
 	# @used-by tests/1–20/16.py::T16::_seed_store
 	# @used-by tests/21–40/30.py::T30::_seed_magento
 	# @used-by tests/21–40/32.py::T32::_seed_store
+	# @used-by tests/21–40/38.py::T38::_seed
 	@classmethod
 	def load(cls, project_root: Path | str, *, config_path: Path | str | None=None) -> MagentoProjectConfig:
 		root = Path(project_root).resolve()
@@ -139,6 +141,7 @@ class MagentoProjectConfig:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__find_store_and_m2v()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__init__()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__resolve_project_m2v()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__resolve_project_store()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__resolve_roots()`
 	# @used-by :meth:`MagentoProjectConfig.to_dict()`

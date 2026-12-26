@@ -14,12 +14,10 @@ class CleanCoreReferenceProvider:
 	__BINARY_SUFFIXES = frozenset({'.avif', '.bmp', '.eot', '.gif', '.gz', '.ico', '.jpeg', '.jpg', '.otf', '.pdf', '.png', '.tar', '.ttf', '.webp', '.woff', '.woff2', '.zip'})
 	__PRODUCT_PKGS = ('magento/product-community-edition', 'magento/product-enterprise-edition', 'magento/magento2-base')
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`CleanCoreReferenceProvider.for_project()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.local_core_version()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__init__()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.for_project()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__finalize_pulled()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.audit_drift()`
 	# @used-by tests/1–20/12.py::T12::t14
 	# @used-by tests/1–20/12.py::T12::t15
 	# @used-by tests/1–20/12.py::T12::t16
@@ -29,11 +27,13 @@ class CleanCoreReferenceProvider:
 	# @used-by tests/1–20/16.py::T16::t2
 	# @used-by tests/1–20/16.py::T16::t7
 	# @used-by tests/1–20/16.py::T16::t9
+	# @used-by tests/21–40/38.py::T38::t3
 	def __init__(self, magento_root: Path | str, *, config: MagentoProjectConfig | None=None, local_versions_root: Path | str | None=None, monorepo_git_dir: Path | str | None=None, monorepo_mapper: MagentoMonorepoPathMapper | None=None, composer_cache_dir: Path | str | None=None, git_blob_fn: Callable[[str, str], bytes | None] | None=None, archive_lookup_fn: Callable[[str, str, str], bytes | None] | None=None) -> None:
 		self.__store = Path(magento_root).resolve()
 		self.__ref_policy = config.reference_policy if None is not config else {}
 		self.__local_vroot = self.__resolve_local_vroot(local_versions_root, self.__ref_policy)
-		self.__mono_git = Path(monorepo_git_dir).resolve() if None is not monorepo_git_dir else None
+		# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+		self.__mono_git = self.__resolve_monorepo_git(monorepo_git_dir, self.__local_vroot)
 		self.__mapper = monorepo_mapper
 		self.__ccache = Path(composer_cache_dir).resolve() if None is not composer_cache_dir else None
 		self.__git_blob_fn = git_blob_fn
@@ -108,6 +108,20 @@ class CleanCoreReferenceProvider:
 			except (OSError, ValueError):
 				pass
 		return vers
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`CleanCoreReferenceProvider.has_reference_source()`
+	def __mono_has_tag(self) -> bool:
+		r = False
+		if None is not self.__mono_git and self.__mono_git.exists() and self.__version:
+			tag_ref = f'refs/tags/{self.__version}'
+			if (self.__mono_git / tag_ref).is_file() or (self.__mono_git / '.git' / tag_ref).is_file():
+				r = True
+			else:
+				for pf in (self.__mono_git / 'packed-refs', self.__mono_git / '.git/packed-refs'):
+					if pf.is_file() and f' {tag_ref}\n' in (pf.read_text(encoding='utf-8', errors='replace') + '\n'):
+						r = True
+						break
+		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.resolve()`
 	@classmethod
@@ -186,6 +200,29 @@ class CleanCoreReferenceProvider:
 			env_val = str(os.environ.get(env_key) or '').strip() if env_key else ''
 			r = Path(env_val).resolve() if env_val else None
 		return r
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`CleanCoreReferenceProvider.__init__()`
+	@staticmethod
+	def __resolve_monorepo_git(explicit: Path | str | None, local_vroot: Path | None) -> Path | None:
+		if None is not explicit:
+			r: Path | None = Path(explicit).resolve()
+		elif None is not local_vroot and (local_vroot / '.git-cache/magento2.git').exists():
+			r = (local_vroot / '.git-cache/magento2.git').resolve()
+		else:
+			r = None
+		return r
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`CleanCoreReferenceProvider.for_project()`
+	@staticmethod
+	def __resolve_project_m2v(proj: Path, cfg: MagentoProjectConfig, explicit: Path | str | None) -> Path | None:
+		if None is not explicit:
+			r: Path | None = Path(explicit).resolve()
+		else:
+			from agent_tools.path_registry import project_paths
+			v_key = str(cfg.reference_policy.get('local_versions_root_var') or 'M2_VERSIONS_ROOT').strip()
+			raw_v = str(project_paths(proj).var(v_key) or os.environ.get(v_key) or '').strip()
+			r = Path(raw_v).resolve() if raw_v and '${' not in raw_v else None
+		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.resolve()`
 	def __try_composer_archive(self, pkg: str, pkg_ver: str, subpath: str) -> bytes | None:
@@ -248,6 +285,33 @@ class CleanCoreReferenceProvider:
 	@property
 	def core_version(self) -> str:
 		return self.__version
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.for_project()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__finalize_pulled()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__prepare_delta()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.audit_drift()`
+	# @used-by tests/1–20/16.py::T16::t10
+	@classmethod
+	def for_project(cls, project_root: Path | str, store_root: Path | str, *, config: MagentoProjectConfig | None=None, local_versions_root: Path | str | None=None, monorepo_git_dir: Path | str | None=None, composer_cache_dir: Path | str | None=None) -> CleanCoreReferenceProvider:
+		proj = Path(project_root).resolve()
+		cfg = config if None is not config else MagentoProjectConfig.load(proj)
+		m2v = cls.__resolve_project_m2v(proj, cfg, local_versions_root)
+		raw_cc = str(os.environ.get('COMPOSER_CACHE_FILES_DIR') or '').strip()
+		cc = Path(composer_cache_dir).resolve() if None is not composer_cache_dir else (Path(raw_cc).resolve() if raw_cc and Path(raw_cc).is_dir() else None)
+		return cls(store_root, config=cfg, local_versions_root=m2v, monorepo_git_dir=monorepo_git_dir, composer_cache_dir=cc)
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.audit()`
+	# @used-by tests/1–20/16.py::T16::t10
+	# @used-by tests/21–40/38.py::T38::t3
+	def has_reference_source(self) -> bool:
+		has_mono = any((None is not self.__mapper, None is not self.__git_blob_fn, self.__mono_has_tag()))
+		has_arch = None is not self.__archive_fn or (None is not self.__ccache and (self.__ccache / 'magento').is_dir())
+		return bool(self.__version) and any((None is not self.local_dist_dir, has_mono, has_arch))
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`CleanCoreReferenceProvider.has_reference_source()`
+	@property
+	def local_dist_dir(self) -> Path | None:
+		return self.resolve_dist_dir_for_version(self.__version)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.__verify_win_adaptation()`
 	# @used-by tests/1–20/12.py::T12::t8
@@ -274,4 +338,17 @@ class CleanCoreReferenceProvider:
 		else:
 			norm_b = self.__normalize_bytes(rel, raw)
 			r = {'bytes': norm_b, 'found': True, 'package': pkg, 'rel_path': rel, 'sha256_lf': hashlib.sha256(norm_b).hexdigest(), 'source': source, 'version': pkg_ver}
+		return r
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`CleanCoreReferenceProvider.local_dist_dir()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__prepare_delta()`
+	# @used-by tests/21–40/38.py::T38::t3
+	def resolve_dist_dir_for_version(self, version: str) -> Path | None:
+		ver = str(version or '').strip()
+		r: Path | None = None
+		if ver and None is not self.__local_vroot and all((t not in ver for t in ('/', '\\', '..', '\x00'))):
+			base = self.__local_vroot.resolve()
+			cand = (base / ver).resolve()
+			if all((cand != base, cand.is_relative_to(base), cand.is_dir(), any(((cand / m).exists() for m in ('app', 'composer.json', 'composer.lock', 'lib', 'pub', 'vendor'))))):
+				r = cand
 		return r

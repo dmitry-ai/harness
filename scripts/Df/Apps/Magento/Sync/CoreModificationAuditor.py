@@ -11,6 +11,8 @@ import os
 # 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 class CoreModificationAuditor:
 	__BINARY_SUFFIXES = frozenset({'.avif', '.bmp', '.eot', '.gif', '.gz', '.ico', '.jpeg', '.jpg', '.otf', '.pdf', '.png', '.tar', '.ttf', '.webp', '.woff', '.woff2', '.zip'})
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	__CORE_PREFIXES = ('app/', 'bin/', 'lib/', 'phpserver/', 'pub/', 'setup/', 'vendor/magento/')
 	__LEFTOVER_SUFFIXES = ('.bak', '.backup', '.orig', '.rej', '.swp', '~')
 	__RECURSIVE_ROOTS = ('bin', 'lib', 'phpserver', 'pub/errors', 'setup', 'vendor')
 	__SKIP_APP_DIRS = frozenset({'code', 'design', 'i18n'})
@@ -21,7 +23,9 @@ class CoreModificationAuditor:
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__init__()`
 	# @used-by tests/1–20/16.py::T16::t1
+	# @used-by tests/1–20/16.py::T16::t10
 	# @used-by tests/1–20/16.py::T16::t9
+	# @used-by tests/21–40/38.py::T38::t3
 	def __init__(self, store_root: Path | str, config: MagentoProjectConfig, *, reference_provider: CleanCoreReferenceProvider | None=None) -> None:
 		self.__store = Path(store_root).resolve()
 		self.__config = config
@@ -37,10 +41,14 @@ class CoreModificationAuditor:
 			raw = None
 		if None is not raw:
 			ref = self.__ref.resolve(rel)
+			# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+			is_core = rel.lower().startswith(self.__CORE_PREFIXES)
 			if not ref['found']:
 				state['unverified'] += 1
+				state['unverified_core'] += int(is_core)
 			else:
 				state['checked'] += 1
+				state['checked_core'] += int(is_core)
 				if self.sha256_lf(rel, raw) == ref['sha256_lf']:
 					if rel.lower() in wl:
 						state['stale'].append(wl[rel.lower()])
@@ -134,17 +142,24 @@ class CoreModificationAuditor:
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.sync()`
 	# @used-by tests/1–20/16.py::T16::t1
+	# @used-by tests/1–20/16.py::T16::t10
 	# @used-by tests/1–20/16.py::T16::t9
+	# @used-by tests/21–40/38.py::T38::t3
 	def audit(self) -> dict[str, Any]:
 		wl = self.read_gitignore_whitelist(self.__store)
-		state: dict[str, Any] = {'checked': 0, 'core': [], 'stale': [], 'untracked': [], 'unverified': 0, 'win': []}
+		# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+		state: dict[str, Any] = {'checked': 0, 'checked_core': 0, 'core': [], 'stale': [], 'untracked': [], 'unverified': 0, 'unverified_core': 0, 'win': []}
 		for rel in self.__iter_candidates(wl):
 			self.__audit_one(rel, wl, state)
 		untracked, stale = (tuple(sorted(set(state['untracked']))), tuple(sorted(set(state['stale']))))
-		return {'checked_count': state['checked'], 'core_modifications': tuple(sorted(set(state['core']))), 'core_version': self.__ref.core_version, 'stale_clean_entries': stale, 'store_root': self.__store.as_posix(), 'untracked_modifications': untracked, 'unverified_count': state['unverified'], 'valid': (not untracked) and (not stale), 'whitelisted_count': len(wl), 'win_adaptations': tuple(sorted(set(state['win'])))}
+		ver = self.__ref.core_version or 'unknown'
+		missing_ref = (not self.__ref.has_reference_source()) or (0 == state['checked_core'] and 0 < state['unverified_core'])
+		errors = (f'CLEAN_REFERENCE_MISSING:{ver}',) if missing_ref else ()
+		valid = all((not errors, not untracked, not stale))
+		return {'checked_count': state['checked'], 'core_modifications': tuple(sorted(set(state['core']))), 'core_version': self.__ref.core_version, 'errors': errors, 'reference_available': not missing_ref, 'stale_clean_entries': stale, 'store_root': self.__store.as_posix(), 'untracked_modifications': untracked, 'unverified_count': state['unverified'], 'valid': valid, 'whitelisted_count': len(wl), 'win_adaptations': tuple(sorted(set(state['win'])))}
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`CoreModificationAuditor.audit()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.sync()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__apply_sync()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__local_confined_hashes()`
 	# @used-by tests/1–20/16.py::T16::t8
 	@staticmethod
@@ -165,6 +180,7 @@ class CoreModificationAuditor:
 		return out
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`CoreModificationAuditor.__audit_one()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__collect_baseline_b64()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__local_confined_hashes()`
 	@classmethod
 	def sha256_lf(cls, rel_path: str, raw: bytes) -> str:

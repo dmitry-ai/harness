@@ -81,6 +81,20 @@ class MagentoCliAdapter:
 		except (FileNotFoundError, OSError, ValueError) as exc:
 			r = {'errors': [str(exc)], 'exit_code': 2, 'valid': False}
 		return r
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`MagentoCliAdapter.exec_sync()`
+	@staticmethod
+	def __exec_sync_remote(args: Any, action: str, rec: Any, env_name: str) -> dict[str, Any]:
+		inc = tuple(getattr(args, 'include_path', None) or ())
+		mfb, mtb, mf = (int(getattr(args, 'max_file_bytes', 10485760)), int(getattr(args, 'max_total_bytes', 536870912)), int(getattr(args, 'max_files', 150000)))
+		if 'audit-drift' == action:
+			r: dict[str, Any] = rec.audit_drift(env_name, extra_paths=tuple(getattr(args, 'path', None) or ()))
+		elif 'inspect-remote' == action:
+			from Df.Apps.Magento.Sync.SnapshotPolicySpecification import SnapshotPolicySpecification
+			r = rec.inspect_remote(env_name, policy=SnapshotPolicySpecification(extra_includes=inc, max_file_bytes=mfb, max_total_bytes=mtb, max_files=mf))
+		else:
+			r = rec.pull_snapshot(env_name, snapshot_name=str(getattr(args, 'snapshot', '')), target_dir=getattr(args, 'target_dir', None), mode=str(getattr(args, 'mode', 'delta')), apply_win_adaptations=not bool(getattr(args, 'no_win_adaptations', False)), reconcile_gitignore=not bool(getattr(args, 'no_reconcile_gitignore', False)), allow_anomalies=bool(getattr(args, 'allow_anomalies', False)), force=bool(getattr(args, 'force', False)), include_paths=inc, max_file_bytes=mfb, max_total_bytes=mtb, max_files=mf, dry_run=bool(getattr(args, 'dry_run', False)))
+		return r
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :meth:`MagentoCliAdapter.__resolve_store_root()`
 	@staticmethod
@@ -218,7 +232,8 @@ class MagentoCliAdapter:
 		spec = spec_factory() if None is not spec_factory else ModuleReleaseSpecification()
 		return spec.evaluate_target(args.target, module_filters=args.module or (), offline=bool(args.offline))
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
-	# @used-by unused
+	# @used-by tests/1–20/16.py::T16::t13
+	# @used-by tests/21–40/38.py::T38::t4
 	@classmethod
 	def exec_sync(cls, args: Any, *, synchronizer_factory: Callable[..., Any] | None=None, reconciler_factory: Callable[..., Any] | None=None) -> dict[str, Any]:
 		action = str(getattr(args, 'action', '') or '').strip().lower()
@@ -226,13 +241,14 @@ class MagentoCliAdapter:
 		if 'reconcile-gitignore' == action:
 			sync = synchronizer_factory(args.project, store_root=store, local_versions_root=m2v) if None is not synchronizer_factory else GitignoreRegistrySynchronizer.for_project(args.project, store_root=store, local_versions_root=m2v)
 			r: dict[str, Any] = sync.sync(check=bool(getattr(args, 'check', False)))
-		elif action in ('audit-drift', 'pull-snapshot'):
+		# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+		elif action in ('audit-drift', 'inspect-remote', 'pull-snapshot'):
 			env_name = str(getattr(args, 'env', '') or '').strip()
 			if not env_name:
 				r = {'action': action, 'errors': [f'MISSING_ENV: --env is required for magento-sync {action}'], 'valid': False}
 			else:
 				rec = reconciler_factory(args.project, store_root=store, local_versions_root=m2v) if None is not reconciler_factory else MagentoSnapshotReconciler(args.project, store_root=store, local_versions_root=m2v)
-				r = rec.audit_drift(env_name, extra_paths=tuple(getattr(args, 'path', None) or ())) if 'audit-drift' == action else rec.pull_snapshot(env_name, snapshot_name=str(getattr(args, 'snapshot', '') or ''), target_dir=getattr(args, 'target_dir', None), apply_win_adaptations=not bool(getattr(args, 'no_win_adaptations', False)), reconcile_gitignore=not bool(getattr(args, 'no_reconcile_gitignore', False)), dry_run=bool(getattr(args, 'dry_run', False)))
+				r = cls.__exec_sync_remote(args, action, rec, env_name)
 		else:
 			raise ValueError(f'Unknown magento-sync action: {args.action!r}')
 		return r
