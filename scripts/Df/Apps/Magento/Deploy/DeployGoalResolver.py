@@ -11,7 +11,7 @@ from Df.Apps.Magento.Deploy.DeployGoalVector import DeployGoalVector
 class DeployGoalResolver:
 	__SETUP_PHP_NAMES = frozenset({'installdata.php', 'installschema.php', 'recurring.php', 'recurringdata.php', 'upgradedata.php', 'upgradeschema.php'})
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`DeployGoalResolver.__scan_files()`
+	# @used-by :meth:`DeployGoalResolver.__scan_one()`
 	@classmethod
 	def __analyze_php(cls, rel: str, old_raw: Any, new_raw: Any, reasons: list[str], caches: set[str]) -> tuple[bool, bool]:
 		low = rel.replace('\\', '/').lower()
@@ -22,7 +22,7 @@ class DeployGoalResolver:
 		caches.update(('block_html', 'full_page'))
 		return (di, upg)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`DeployGoalResolver.__scan_files()`
+	# @used-by :meth:`DeployGoalResolver.__scan_one()`
 	@classmethod
 	def __analyze_xml(cls, rel: str, old_raw: Any, new_raw: Any, reasons: list[str], caches: set[str]) -> tuple[bool, bool]:
 		res = XmlDomClassifier.analyze_change(rel, cls.__as_text(old_raw), cls.__as_text(new_raw))
@@ -48,6 +48,13 @@ class DeployGoalResolver:
 		else:
 			r = str(val)
 		return r
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :meth:`DeployGoalResolver.__scan_one()`
+	# @used-by :meth:`DeployGoalResolver.resolve()`
+	@staticmethod
+	def __is_test_path(low: str) -> bool:
+		parts = low.replace('\\', '/').lstrip('/').split('/')
+		return any((seg in ('test', 'tests') for seg in parts))
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`DeployGoalResolver.__analyze_php()`
 	@staticmethod
@@ -71,32 +78,51 @@ class DeployGoalResolver:
 	def __scan_files(cls, uploads: Mapping[str, bytes], deletes: Sequence[str], s_files: Mapping[str, Any], reasons: list[str], caches: set[str]) -> tuple[bool, bool, bool]:
 		di, upg, opcache = (False, False, False)
 		for rel in sorted(set(uploads).union(deletes)):
-			low = rel.lower()
-			old_v, new_v = (s_files.get(rel), uploads.get(rel))
+			# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+			f_di, f_upg, f_op = cls.__scan_one(rel, s_files.get(rel), uploads.get(rel), reasons, caches)
+			di, upg, opcache = (di or f_di, upg or f_upg, opcache or f_op)
+		return (di, upg, opcache)
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :meth:`DeployGoalResolver.__scan_files()`
+	@classmethod
+	def __scan_one(cls, rel: str, old_v: Any, new_v: Any, reasons: list[str], caches: set[str]) -> tuple[bool, bool, bool]:
+		low = rel.replace('\\', '/').lstrip('/').lower()
+		r = (False, False, False)
+		if 'app/etc/config.php' == low:
+			reasons.append('app_etc_config_changed')
+			caches.update(('config', 'full_page'))
+			r = (True, True, True)
+		elif not cls.__is_test_path(low):
 			if low.endswith('.php'):
-				opcache = True
 				p_di, p_upg = cls.__analyze_php(rel, old_v, new_v, reasons, caches)
-				di, upg = (di or p_di, upg or p_upg)
+				r = (p_di, p_upg, True)
 			elif low.endswith('.xml'):
 				x_di, x_upg = cls.__analyze_xml(rel, old_v, new_v, reasons, caches)
-				di, upg = (di or x_di, upg or x_upg)
+				r = (x_di, x_upg, False)
 			elif low.endswith('.phtml'):
-				opcache = True
 				caches.update(('block_html', 'full_page'))
-		return (di, upg, opcache)
+				r = (False, False, True)
+			elif low.endswith('.csv') and '/i18n/' in f'/{low}':
+				caches.update(('block_html', 'full_page', 'translate'))
+		return r
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
 	# @used-by tests/1–20/15.py::T15::t11
 	# @used-by tests/1–20/15.py::T15::t6
+	# @used-by tests/21–40/39.py::T39::t5
+	# @used-by tests/21–40/39.py::T39::t8
 	@classmethod
-	def resolve(cls, s_before: Mapping[str, Any], uploads: Mapping[str, bytes], deletes: Sequence[str], *, owned_touches: Mapping[str, Mapping[str, Any]] | None=None, hyva_css_hashes: Mapping[str, tuple[str, str]] | None=None) -> DeployGoalVector:
+	def resolve(cls, s_before: Mapping[str, Any], uploads: Mapping[str, bytes], deletes: Sequence[str], *, owned_touches: Mapping[str, Mapping[str, Any]] | None=None, hyva_css_hashes: Mapping[str, tuple[str, str]] | None=None, prior_deferred: Sequence[str]=(), i18n_js_impact: Mapping[str, bool] | None=None) -> DeployGoalVector:
 		all_paths = tuple(sorted(set(uploads).union(deletes)))
 		root_comp = any((p.lower() in ('composer.json', 'composer.lock') for p in all_paths))
-		comp = ComposerBypassEvaluator.evaluate(owned_touches or {}, s_before, root_composer_changed=root_comp)
+		# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+		cfg_changed = any(('app/etc/config.php' == p.replace('\\', '/').lstrip('/').lower() for p in all_paths))
+		comp = ComposerBypassEvaluator.evaluate(owned_touches or {}, s_before, root_composer_changed=root_comp, config_php_changed=cfg_changed, prior_deferred=prior_deferred)
 		reasons, caches = (list(comp['reasons']), set())
 		di, upg, opcache = cls.__scan_files(uploads, deletes, s_before.get('files') or {}, reasons, caches)
 		topo = s_before.get('topology') if isinstance(s_before.get('topology'), Mapping) else {}
-		th = AffectedThemeSelector.select(topo, all_paths, hyva_css_hashes=hyva_css_hashes)
+		non_test = tuple((p for p in all_paths if not cls.__is_test_path(p.replace('\\', '/').lstrip('/').lower())))
+		th = AffectedThemeSelector.select(topo, non_test, hyva_css_hashes=hyva_css_hashes, i18n_js_impact=i18n_js_impact)
 		if th['requires_static']:
 			reasons.append('static_content:' + ','.join(th['static_areas']))
 		req_comp, req_st = (bool(comp['requires_composer']), bool(th['requires_static']))

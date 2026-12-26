@@ -3,7 +3,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 import re
+_GD2_RE = re.compile(r"(!in_array\(\$url\['scheme'\],\s*\$allowed_schemes\))(\s*&&\s*!file_exists\(\$filename\))?")
 _IMAGE_INFO_RE = re.compile(r"\$path\s*=\s*\$this->getModule\(\)\s*\.\s*DIRECTORY_SEPARATOR\s*\.\s*\$this->getMiscPath\(\)\s*\.\s*DIRECTORY_SEPARATOR\s*\.\s*\$this->getFilePath\(\);\s*return\s+preg_replace\([^;]+,\s*\$path\);")
+_VALIDATOR_FOREACH_RE = re.compile(r"(?P<findent>[ \t]*)foreach\s*\(\s*\$directories\s+as\s+\$directory\s*\)\s*\{(?P<body>[\s\S]*?)(?P<indent>[ \t]*)if\s*\((?P<head>[^\n)]*?)strpos\(\$realPath,\s*\$directory\)(?P<tail>[^\n)]*?)\)")
 _VALIDATOR_RE = re.compile(r"(?P<indent>[ \t]*)if \((?P<head>[^\n)]*?)strpos\(\$realPath, \$directory\)(?P<tail>[^\n)]*?)\)")
 # 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 class WinAdaptationCatalog:
@@ -21,9 +23,13 @@ class WinAdaptationCatalog:
 	# @used-by :meth:`WinAdaptationCatalog.apply_to_text()`
 	@staticmethod
 	def __apply_gd2(text: str) -> str:
-		old = "if ($url && isset($url['scheme']) && !in_array($url['scheme'], $allowed_schemes))"
-		new = "if ($url && isset($url['scheme']) && !in_array($url['scheme'], $allowed_schemes) && !file_exists($filename))"
-		return text if '!file_exists($filename)' in text else text.replace(old, new, 1)
+		# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+		m = _GD2_RE.search(text)
+		if None is m or None is not m.group(2):
+			r = text
+		else:
+			r = f'{text[:m.start()]}{m.group(1)} && !file_exists($filename){text[m.end():]}'
+		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`WinAdaptationCatalog.apply_to_text()`
 	@staticmethod
@@ -36,8 +42,9 @@ class WinAdaptationCatalog:
 	@staticmethod
 	def __apply_image_asset(text: str) -> str:
 		old_url = 'return $this->context->getBaseUrl() . DIRECTORY_SEPARATOR . $this->getImageInfo();'
-		new_url = "return str_replace(DIRECTORY_SEPARATOR, '/', $this->context->getBaseUrl() . DIRECTORY_SEPARATOR . $this->getImageInfo());"
-		r = text if "str_replace(DIRECTORY_SEPARATOR, '/', $this->context->getBaseUrl()" in text else text.replace(old_url, new_url, 1)
+		# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+		new_url = "return $this->context->getBaseUrl() . '/' . $this->getImageInfo();"
+		r = text if new_url in text else text.replace(old_url, new_url, 1)
 		new_info = 'return "{$this->getModule()}/{$this->getMiscPath()}" . $this->getFilePath();'
 		if new_info not in r:
 			r = _IMAGE_INFO_RE.sub(lambda _m: new_info, r, count=1)
@@ -65,6 +72,9 @@ class WinAdaptationCatalog:
 	def __apply_validator(cls, text: str) -> str:
 		if 'PHP_OS' in text and "str_replace('/', DIRECTORY_SEPARATOR, $directory)" in text:
 			r = text
+		# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+		elif None is not _VALIDATOR_FOREACH_RE.search(text):
+			r = _VALIDATOR_FOREACH_RE.sub(cls.__replace_validator_foreach, text, count=1)
 		else:
 			r = _VALIDATOR_RE.sub(cls.__replace_validator_match, text, count=1)
 		return r
@@ -102,6 +112,13 @@ class WinAdaptationCatalog:
 			nxt = cls.__skip_php_comment(src, pos)
 			r = ('', nxt) if nxt > pos else (ch, pos + 1)
 		return r
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :meth:`WinAdaptationCatalog.__apply_validator()`
+	@staticmethod
+	def __replace_validator_foreach(match: re.Match[str]) -> str:
+		fi, body, ind, head, tail = (match.group('findent'), match.group('body'), match.group('indent'), match.group('head'), match.group('tail'))
+		expr = "!$isWin ? $directory : str_replace('/', DIRECTORY_SEPARATOR, $directory)"
+		return f"{fi}$isWin = 'WIN' === strtoupper(substr(PHP_OS, 0, 3));\n{fi}foreach ($directories as $directory) {{{body}{ind}if ({head}strpos($realPath, {expr}){tail})"
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`WinAdaptationCatalog.__apply_validator()`
 	@staticmethod
@@ -150,21 +167,27 @@ class WinAdaptationCatalog:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__apply_adaptations()`
 	# @used-by tests/1–20/12.py::T12::t8
+	# @used-by tests/21–40/39.py::T39::t1
 	@classmethod
 	def apply_to_store(cls, store_root: Path | str, clean_provider: Any) -> dict[str, Any]:
 		root = Path(store_root).resolve()
-		applied, missing = ([], [])
+		# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+		applied, missing, unmatched = ([], [], [])
 		for rel in cls.CANONICAL_PATHS:
 			clean = clean_provider.read_clean_text(rel)
 			if None is clean:
 				missing.append(rel)
 			else:
-				target = (root / rel).resolve()
-				if target.is_relative_to(root):
-					target.parent.mkdir(parents=True, exist_ok=True)
-					target.write_text(cls.apply_to_text(rel, clean), encoding='utf-8', newline='\n')
-					applied.append(rel)
-		return {'applied': applied, 'missing': missing, 'store_root': root.as_posix()}
+				adapted = cls.apply_to_text(rel, clean)
+				if not cls.matches_canonical_adaptation(rel, adapted, clean_text=clean):
+					unmatched.append(rel)
+				else:
+					target = (root / rel).resolve()
+					if target.is_relative_to(root):
+						target.parent.mkdir(parents=True, exist_ok=True)
+						target.write_text(adapted, encoding='utf-8', newline='\n')
+						applied.append(rel)
+		return {'applied': applied, 'missing': missing, 'store_root': root.as_posix(), 'unmatched': unmatched}
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__apply_adaptations()`
 	# @used-by :meth:`WinAdaptationCatalog.apply_to_store()`
@@ -199,9 +222,11 @@ class WinAdaptationCatalog:
 		return None is not cls.canonical_path(rel_path)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.__verify_win_adaptation()`
+	# @used-by :meth:`WinAdaptationCatalog.apply_to_store()`
 	# @used-by tests/1–20/12.py::T12::t12
 	# @used-by tests/1–20/12.py::T12::t16
 	# @used-by tests/1–20/12.py::T12::t3
+	# @used-by tests/21–40/39.py::T39::t1
 	@classmethod
 	def matches_canonical_adaptation(cls, rel_path: str, candidate_text: str, *, clean_text: str) -> bool:
 		canon = cls.canonical_path(rel_path)

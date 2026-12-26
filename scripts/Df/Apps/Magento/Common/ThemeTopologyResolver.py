@@ -20,6 +20,7 @@ class ThemeTopologyResolver:
 		return out
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`ThemeTopologyResolver.__config_val()`
+	# @used-by :meth:`ThemeTopologyResolver.__flag_for_stores()`
 	# @used-by :meth:`ThemeTopologyResolver.__locales_from_stores()`
 	# @used-by :meth:`ThemeTopologyResolver.__parent_map()`
 	# @used-by :meth:`ThemeTopologyResolver.__resolve_code()`
@@ -41,14 +42,16 @@ class ThemeTopologyResolver:
 		return tuple(chain)
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`ThemeTopologyResolver.__active_frontend_locales()`
+	# @used-by :meth:`ThemeTopologyResolver.__flag_for_stores()`
 	# @used-by :meth:`ThemeTopologyResolver.__locales_from_configs()`
 	# @used-by :meth:`ThemeTopologyResolver.__locales_from_stores()`
 	@classmethod
 	def __config_val(cls, store_configs: Sequence[Mapping[str, Any]], path: str, scope: str, scope_id: int) -> str:
 		r = ''
+		want_sc = cls.__norm_scope(scope)
 		for row in store_configs:
 			rid = cls.__as_int(row.get('scope_id'))
-			if path == str(row.get('path') or '').strip() and scope == str(row.get('scope') or 'default').strip().lower() and int(scope_id) == (0 if None is rid else rid):
+			if path == str(row.get('path') or '').strip() and want_sc == cls.__norm_scope(row.get('scope')) and int(scope_id) == (0 if None is rid else rid):
 				r = str(row.get('value') or '').strip()
 		return r
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
@@ -62,13 +65,33 @@ class ThemeTopologyResolver:
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`ThemeTopologyResolver.resolve()`
 	@classmethod
-	def __flag(cls, store_configs: Sequence[Mapping[str, Any]], path: str, *, default: bool=False) -> bool:
-		vals = [str(row.get('value') or '').strip().lower() for row in store_configs if path == str(row.get('path') or '').strip() and '' != str(row.get('value') or '').strip()]
-		if not vals:
-			r = default
+	def __flag(cls, store_configs: Sequence[Mapping[str, Any]], path: str, *, default: bool=False, stores: Sequence[Mapping[str, Any]]=()) -> bool:
+		# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+		if stores:
+			r = cls.__flag_for_stores(store_configs, path, stores, default)
 		else:
-			r = any((v in ('1', 'true', 'yes') for v in vals))
+			by_scope: dict[str, list[str]] = {'default': [], 'stores': [], 'websites': []}
+			for row in store_configs:
+				sc = cls.__norm_scope(row.get('scope'))
+				val = str(row.get('value') or '').strip().lower()
+				if sc and path == str(row.get('path') or '').strip() and val:
+					by_scope[sc].append(val)
+			vals = by_scope['stores'] or by_scope['websites'] or by_scope['default']
+			r = default if not vals else any((v in ('1', 'true', 'yes') for v in vals))
 		return r
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :meth:`ThemeTopologyResolver.__flag()`
+	@classmethod
+	def __flag_for_stores(cls, store_configs: Sequence[Mapping[str, Any]], path: str, stores: Sequence[Mapping[str, Any]], default: bool) -> bool:
+		def_val = cls.__config_val(store_configs, path, 'default', 0).lower()
+		flags: list[bool] = []
+		for st in stores:
+			sid, wid = (cls.__as_int(st.get('store_id')), cls.__as_int(st.get('website_id')))
+			if None is not sid and 0 < sid and 0 != cls.__as_int(st.get('is_active', 1)):
+				w_val = cls.__config_val(store_configs, path, 'websites', wid).lower() if None is not wid else ''
+				eff = cls.__config_val(store_configs, path, 'stores', sid).lower() or w_val or def_val
+				flags.append(eff in ('1', 'true', 'yes') if eff else default)
+		return any(flags) if flags else (def_val in ('1', 'true', 'yes') if def_val else default)
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`ThemeTopologyResolver.__active_frontend_locales()`
 	@classmethod
@@ -100,6 +123,20 @@ class ThemeTopologyResolver:
 		if not out:
 			out.setdefault(cls.__resolve_code(by_id, def_tid), set()).add(def_loc)
 		return out
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :meth:`ThemeTopologyResolver.__config_val()`
+	# @used-by :meth:`ThemeTopologyResolver.__flag()`
+	# @used-by :meth:`ThemeTopologyResolver.__scope_ids()`
+	@staticmethod
+	def __norm_scope(raw: Any) -> str:
+		sc = str(raw or 'default').strip().lower()
+		if sc in ('store', 'stores'):
+			r = 'stores'
+		elif sc in ('website', 'websites'):
+			r = 'websites'
+		else:
+			r = 'default' if 'default' == sc else ''
+		return r
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`ThemeTopologyResolver.__parent_map()`
 	@staticmethod
@@ -143,8 +180,9 @@ class ThemeTopologyResolver:
 	@classmethod
 	def __scope_ids(cls, store_configs: Sequence[Mapping[str, Any]], scope_name: str) -> list[int]:
 		ids: set[int] = set()
+		want_sc = cls.__norm_scope(scope_name)
 		for row in store_configs:
-			if scope_name == str(row.get('scope') or '').strip().lower():
+			if want_sc == cls.__norm_scope(row.get('scope')):
 				sid = cls.__as_int(row.get('scope_id'))
 				if None is not sid:
 					ids.add(sid)
@@ -164,6 +202,9 @@ class ThemeTopologyResolver:
 	# @used-by tests/21–40/30.py::T30::t6
 	# @used-by tests/21–40/30.py::T30::t8
 	# @used-by tests/21–40/30.py::T30::t9
+	# @used-by tests/21–40/39.py::T39::t5
+	# @used-by tests/21–40/39.py::T39::t6
+	# @used-by tests/21–40/39.py::T39::t8
 	@classmethod
 	def resolve(cls, *, theme_rows: Sequence[Mapping[str, Any]]=(), store_configs: Sequence[Mapping[str, Any]]=(), admin_locales: Sequence[str]=(), theme_xml_map: Mapping[str, str] | None=None, magento_root: Path | str | None=None, stores: Sequence[Mapping[str, Any]]=()) -> dict[str, Any]:
 		m_root = Path(magento_root).resolve() if None is not magento_root else None
@@ -175,4 +216,4 @@ class ThemeTopologyResolver:
 		adm_codes = sorted({r['code'] for r in by_id.values() if 'adminhtml' == r['area'] and r['code']}) or ['Magento/backend']
 		adm_list = [{'area': 'adminhtml', 'chain': cls.__build_chain(c, parents), 'code': c, 'engine': 'luma', 'locales': adm_locs, 'parent': parents.get(c)} for c in adm_codes]
 		by_key = {f"{t['area']}:{t['code']}": t for t in (*fe_list, *adm_list)}
-		return {'areas': {'adminhtml': adm_list, 'frontend': fe_list}, 'css_minified': cls.__flag(store_configs, 'dev/css/minify_files'), 'js_minified': cls.__flag(store_configs, 'dev/js/minify_files'), 'static_version_signed': cls.__flag(store_configs, 'dev/static/sign', default=True), 'themes_by_key': by_key}
+		return {'areas': {'adminhtml': adm_list, 'frontend': fe_list}, 'css_minified': cls.__flag(store_configs, 'dev/css/minify_files', stores=stores), 'js_minified': cls.__flag(store_configs, 'dev/js/minify_files', stores=stores), 'static_version_signed': cls.__flag(store_configs, 'dev/static/sign', default=True, stores=stores), 'themes_by_key': by_key}

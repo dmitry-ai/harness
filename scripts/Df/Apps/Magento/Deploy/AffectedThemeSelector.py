@@ -2,12 +2,15 @@
 from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
+import re
+# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+_JS_I18N_RE = re.compile(r"""(?:\$t\s*\(\s*|\$\.mage\.__\s*\(\s*|mage\.translate\s*\(\s*|i18n\s*:\s*|translate\s*=\s*['"]\s*)(['"])((?:\\.|(?!\1)[^\\\n])*)\1""")
 # 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 class AffectedThemeSelector:
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`AffectedThemeSelector.select()`
 	@classmethod
-	def __classify_path(cls, rel: str) -> dict[str, Any] | None:
+	def __classify_path(cls, rel: str, i18n_js_map: Mapping[str, bool]) -> dict[str, Any] | None:
 		norm = str(rel or '').replace('\\', '/').lstrip('/')
 		parts, low = (norm.split('/'), norm.lower())
 		hit = cls.__design_path_hit(parts)
@@ -17,6 +20,9 @@ class AffectedThemeSelector:
 			r = {'area': 'base', 'non_tailwind': True, 'tailwind': False, 'theme': ''}
 		else:
 			r = cls.__module_view_hit(low)
+		# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+		if None is not r and low.endswith('.csv') and '/i18n/' in f'/{low}' and (False is i18n_js_map.get(low)):
+			r = None
 		return r
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`AffectedThemeSelector.__classify_path()`
@@ -39,7 +45,8 @@ class AffectedThemeSelector:
 		tw_dir = sub.startswith('web/tailwind/') or mod_sub.startswith('web/tailwind/')
 		is_tw = tw_dir or sub.endswith('.phtml')
 		root_st = sub.startswith('web/') or 'requirejs-config.js' == sub or (sub.startswith('i18n/') and sub.endswith('.csv'))
-		mod_st = bool(mod_sub) and (mod_sub.startswith('web/') or 'requirejs-config.js' == mod_sub)
+		# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+		mod_st = bool(mod_sub) and (mod_sub.startswith('web/') or 'requirejs-config.js' == mod_sub or (mod_sub.startswith('i18n/') and mod_sub.endswith('.csv')))
 		return ((root_st or mod_st) and (not tw_dir), is_tw)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`AffectedThemeSelector.select()`
@@ -75,13 +82,27 @@ class AffectedThemeSelector:
 		if None is r and '/i18n/' in f'/{low}' and low.endswith('.csv'):
 			r = {'area': 'base', 'non_tailwind': True, 'tailwind': False, 'theme': ''}
 		return r
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by tests/21–40/39.py::T39::t5
+	# @used-by tests/21–40/39.py::T39::t8
+	# @used-by tests/21–40/39.py::T39::t9
+	@staticmethod
+	def classify_i18n_js_impact(changed_phrases: Sequence[str], js_sources: Sequence[str]) -> bool:
+		targets = {str(p or '').strip() for p in changed_phrases if str(p or '').strip()}
+		found: set[str] = set()
+		for src in js_sources:
+			found.update((re.sub(r'\\(.)', r'\1', m.group(2)) for m in _JS_I18N_RE.finditer(str(src or ''))))
+		return bool(targets.intersection(found))
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.DeployGoalResolver.DeployGoalResolver.resolve()`
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t5
+	# @used-by tests/21–40/39.py::T39::t5
 	@classmethod
-	def select(cls, topology: Mapping[str, Any], changed_paths: Sequence[str], *, hyva_css_hashes: Mapping[str, tuple[str, str]] | None=None) -> dict[str, Any]:
-		hits = [h for p in changed_paths if None is not (h := cls.__classify_path(p))]
+	def select(cls, topology: Mapping[str, Any], changed_paths: Sequence[str], *, hyva_css_hashes: Mapping[str, tuple[str, str]] | None=None, i18n_js_impact: Mapping[str, bool] | None=None) -> dict[str, Any]:
+		# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+		i18n_map = {str(k).replace('\\', '/').lstrip('/').lower(): bool(v) for k, v in (i18n_js_impact or {}).items()}
+		hits = [h for p in changed_paths if None is not (h := cls.__classify_path(p, i18n_map))]
 		areas_map = topology.get('areas') if isinstance(topology.get('areas'), Mapping) else {}
 		selected, hyva_builds, skipped = ([], [], [])
 		css_map = hyva_css_hashes or {}

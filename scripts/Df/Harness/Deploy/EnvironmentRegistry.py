@@ -11,7 +11,8 @@ class EnvironmentRegistry:
 	__ALLOWED_KINDS = frozenset({'local', 'remote'})
 	__DEFAULT_SSH_OPTS = ('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=accept-new', '-o', 'ConnectTimeout=30', '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=6')
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-	__RESERVED_KEYS = frozenset({'confinement_prefix', 'critical_assets', 'deploy_key', 'edge_cache', 'env_vars', 'extra', 'kind', 'lock_wait_seconds', 'opcache_reset_cmd', 'post_deploy_commands', 'post_deploy_warm_commands', 'remote_dir', 'requires_receipt_from', 'root_dir', 'ssh_options', 'ssh_target', 'url', 'verify_urls'})
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	__RESERVED_KEYS = frozenset({'confinement_prefix', 'critical_assets', 'deploy_key', 'edge_cache', 'env_vars', 'extra', 'kind', 'lock_wait_seconds', 'opcache_reset_cmd', 'post_deploy_commands', 'post_deploy_warm_commands', 'private_repo_ssh_keys', 'remote_dir', 'requires_receipt_from', 'root_dir', 'ssh_options', 'ssh_target', 'url', 'verify_urls'})
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`EnvironmentRegistry.load()`
 	def __init__(self, project_root: Path, config_path: Path, envs: dict[str, dict[str, Any]]) -> None:
@@ -54,6 +55,7 @@ class EnvironmentRegistry:
 	# @used-by :meth:`EnvironmentRegistry.__expand_seq()`
 	# @used-by :meth:`EnvironmentRegistry.__expand_value()`
 	# @used-by :meth:`EnvironmentRegistry.__normalize_env()`
+	# @used-by :meth:`EnvironmentRegistry.__normalize_ssh_keys()`
 	@staticmethod
 	def __expand_str(raw: Any, pp: Any) -> str:
 		val = str(raw or '').strip()
@@ -89,7 +91,23 @@ class EnvironmentRegistry:
 		ev = dict(raw['env_vars']) if isinstance(raw.get('env_vars'), Mapping) else {}
 		opts = cls.__expand_seq(raw.get('ssh_options'), None) or cls.__DEFAULT_SSH_OPTS
 		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-		return {'confinement_prefix': conf_prefix, 'critical_assets': cls.__expand_seq(raw.get('critical_assets'), pp), 'deploy_key': cls.__expand_str(raw.get('deploy_key'), pp), 'edge_cache': ec, 'env_vars': ev, 'extra': cls.__collect_extra(raw, pp), 'kind': kind, 'lock_wait_seconds': max(1, int(raw.get('lock_wait_seconds') or 900)), 'name': name, 'opcache_reset_cmd': cls.__expand_str(raw.get('opcache_reset_cmd'), None), 'post_deploy_commands': cls.__expand_seq(raw.get('post_deploy_commands'), None), 'post_deploy_warm_commands': cls.__expand_seq(raw.get('post_deploy_warm_commands'), None), 'requires_receipt_from': reqs, 'root_dir': root_dir, 'ssh_options': opts, 'ssh_target': cls.__expand_str(raw.get('ssh_target'), pp), 'url': url, 'verify_urls': cls.__expand_seq(v_src, pp)}
+		# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+		priv_keys = cls.__normalize_ssh_keys(name, raw.get('private_repo_ssh_keys'), pp)
+		return {'confinement_prefix': conf_prefix, 'critical_assets': cls.__expand_seq(raw.get('critical_assets'), pp), 'deploy_key': cls.__expand_str(raw.get('deploy_key'), pp), 'edge_cache': ec, 'env_vars': ev, 'extra': cls.__collect_extra(raw, pp), 'kind': kind, 'lock_wait_seconds': max(1, int(raw.get('lock_wait_seconds') or 900)), 'name': name, 'opcache_reset_cmd': cls.__expand_str(raw.get('opcache_reset_cmd'), None), 'post_deploy_commands': cls.__expand_seq(raw.get('post_deploy_commands'), None), 'post_deploy_warm_commands': cls.__expand_seq(raw.get('post_deploy_warm_commands'), None), 'private_repo_ssh_keys': priv_keys, 'requires_receipt_from': reqs, 'root_dir': root_dir, 'ssh_options': opts, 'ssh_target': cls.__expand_str(raw.get('ssh_target'), pp), 'url': url, 'verify_urls': cls.__expand_seq(v_src, pp)}
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :meth:`EnvironmentRegistry.__normalize_env()`
+	@classmethod
+	def __normalize_ssh_keys(cls, name: str, raw_val: Any, pp: Any) -> dict[str, str]:
+		out: dict[str, str] = {}
+		if None is not raw_val:
+			if not isinstance(raw_val, Mapping):
+				raise ValueError(f'Environment {name!r} private_repo_ssh_keys must be a mapping')
+			for raw_k, raw_v in sorted(raw_val.items(), key=lambda kv: str(kv[0]).strip().lower()):
+				k, v = (str(raw_k or '').strip().lower(), cls.__expand_str(raw_v, pp))
+				if not k or (not v):
+					raise ValueError(f'Environment {name!r} private_repo_ssh_keys contains empty repo or key path')
+				out[k] = v
+		return out
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`EnvironmentRegistry.load()`
 	@classmethod
@@ -183,6 +201,7 @@ class EnvironmentRegistry:
 	# @used-by tests/21–40/30.py::T30::t14
 	# @used-by tests/21–40/30.py::T30::t7
 	# @used-by tests/21–40/32.py::T32::t11
+	# @used-by tests/21–40/39.py::T39::t3
 	def get(self, name: str) -> dict[str, Any]:
 		key = str(name or '').strip()
 		if key not in self.__envs:
@@ -201,6 +220,7 @@ class EnvironmentRegistry:
 	# @used-by tests/1–20/7.py::T7::t9
 	# @used-by tests/21–40/30.py::T30::t14
 	# @used-by tests/21–40/30.py::T30::t7
+	# @used-by tests/21–40/39.py::T39::t3
 	@classmethod
 	def load(cls, project_root: Path | str, *, config_path: Path | str | None=None) -> EnvironmentRegistry:
 		root = Path(project_root).resolve()

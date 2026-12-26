@@ -1,0 +1,158 @@
+# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from types import SimpleNamespace
+from Df.Apps.Magento.Common.PhpAstAbiExtractor import PhpAstAbiExtractor
+from Df.Apps.Magento.Common.PhpLexer import PhpLexer
+from Df.Apps.Magento.Common.ThemeTopologyResolver import ThemeTopologyResolver
+from Df.Apps.Magento.Common.WinAdaptationCatalog import WinAdaptationCatalog
+from Df.Apps.Magento.Deploy.AffectedThemeSelector import AffectedThemeSelector
+from Df.Apps.Magento.Deploy.ComposerBypassEvaluator import ComposerBypassEvaluator
+from Df.Apps.Magento.Deploy.DeployGoalResolver import DeployGoalResolver
+from Df.Harness.Deploy.EnvironmentRegistry import EnvironmentRegistry
+import json
+import sys
+import tempfile
+import unittest
+# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+class T39(unittest.TestCase):
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		gd2_clean = "<?php\nfunction open($filename){ if ($filename === null || !file_exists($filename)) { return; } }\nfunction v($filename){ if ($url && isset($url['scheme']) && !in_array($url['scheme'], $allowed_schemes)) { return false; } }\n"
+		gd2_live = gd2_clean.replace("!in_array($url['scheme'], $allowed_schemes)", "!in_array($url['scheme'], $allowed_schemes)\n\t&& !file_exists($filename)")
+		self.assertTrue(WinAdaptationCatalog.matches_canonical_adaptation('vendor/magento/framework/Image/Adapter/Gd2.php', gd2_live, clean_text=gd2_clean))
+		val_clean = "<?php\n$realPath = $x;\nforeach ($directories as $directory) {\n\tif ($directory !== null && 0 === strpos($realPath, $directory)) { return true; }\n}\n"
+		val_live = "<?php\n$realPath = $x;\n$isWin = 'WIN' === strtoupper(substr(PHP_OS, 0, 3));\nforeach ($directories as $directory) {\n\tif ($directory !== null && 0 === strpos($realPath, !$isWin ? $directory : str_replace('/', DIRECTORY_SEPARATOR, $directory))) { return true; }\n}\n"
+		self.assertTrue(WinAdaptationCatalog.matches_canonical_adaptation('vendor/magento/framework/View/Element/Template/File/Validator.php', val_live, clean_text=val_clean))
+		img_clean = "<?php\nreturn $this->context->getBaseUrl() . DIRECTORY_SEPARATOR . $this->getImageInfo();\n$path = $this->getModule() . DIRECTORY_SEPARATOR . $this->getMiscPath() . DIRECTORY_SEPARATOR . $this->getFilePath();\nreturn preg_replace('|x|', DIRECTORY_SEPARATOR, $path);\n"
+		img_live = "<?php\nreturn $this->context->getBaseUrl() . '/' . $this->getImageInfo();\nreturn \"{$this->getModule()}/{$this->getMiscPath()}\" . $this->getFilePath();\n"
+		self.assertTrue(WinAdaptationCatalog.matches_canonical_adaptation('vendor/magento/module-catalog/Model/View/Asset/Image.php', img_live, clean_text=img_clean))
+		with tempfile.TemporaryDirectory() as td:
+			st = Path(td).resolve()
+			prov = SimpleNamespace(read_clean_text=lambda rel: '<?php\n// unrelated\n' if 'pub/get.php' == rel else None)
+			res = WinAdaptationCatalog.apply_to_store(st, prov)
+			self.assertTrue(('pub/get.php' in res['unmatched']) and (not (st / 'pub/get.php').exists()))
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		lib_cj = {'autoload': {'psr-4': {'Mage2pro\\Lib\\': ''}}, 'name': 'mage2pro/lib', 'type': 'library', 'version': '1.0.0'}
+		sb = {'installed_packages': {'mage2pro/lib': {'composer_json': lib_cj, 'modules': [], 'version': '1.0.0'}}}
+		info = {'deletes': (), 'local_composer_json': {**lib_cj, 'version': '1.0.1'}, 'local_modules': (), 'release_changed_files': ('A.php', 'B.php'), 'released_version': '1.0.1', 'uploads': {'vendor/mage2pro/lib/A.php': b'<?php'}}
+		r_inc = ComposerBypassEvaluator.evaluate({'mage2pro/lib': info}, sb)
+		self.assertTrue(r_inc['requires_composer'] and any(('incomplete_release_fileset' in x for x in r_inc['reasons'])))
+		info_ok = {**info, 'uploads': {'vendor/mage2pro/lib/A.php': b'<?php', 'vendor/mage2pro/lib/B.php': b'<?php'}}
+		r_ok = ComposerBypassEvaluator.evaluate({'mage2pro/lib': info_ok}, sb)
+		self.assertEqual((False, ('mage2pro/lib:1.0.1',)), (r_ok['requires_composer'], r_ok['deferred_lock_sync']))
+		r_cfg = ComposerBypassEvaluator.evaluate({'mage2pro/lib': info_ok}, sb, config_php_changed=True, prior_deferred=('ngp/core:1.0.2',))
+		self.assertTrue(r_cfg['requires_composer'] and ('ngp/core:1.0.2' in r_cfg['composer_packages']))
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			ComposerBypassEvaluator.record_deferred_lock_sync(proj, 'production', ('mage2pro/lib:1.0.1',))
+			self.assertEqual({'mage2pro/lib': 'mage2pro/lib:1.0.1'}, ComposerBypassEvaluator.load_deferred_lock_sync(proj).get('production'))
+			ComposerBypassEvaluator.record_deferred_lock_sync(proj, 'production', (), cleared=True)
+			self.assertEqual({}, ComposerBypassEvaluator.load_deferred_lock_sync(proj).get('production', {}))
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			(root / '\ua616').mkdir()
+			env_doc = {'environments': {'production': {'confinement_prefix': '/html', 'kind': 'remote', 'private_repo_ssh_keys': {'Ngp/Core': '~/.ssh/ngp_core'}, 'root_dir': '/html', 'ssh_target': 'u@h'}}, 'schema_version': 1}
+			(root / '\ua616/environments.json').write_text(json.dumps(env_doc), encoding='utf-8')
+			reg = EnvironmentRegistry.load(root)
+			self.assertEqual({'ngp/core': '~/.ssh/ngp_core'}, reg.get('production')['private_repo_ssh_keys'])
+			env_doc['environments']['production']['private_repo_ssh_keys'] = ['bad']
+			(root / '\ua616/environments.json').write_text(json.dumps(env_doc), encoding='utf-8')
+			with self.assertRaises(ValueError):
+				EnvironmentRegistry.load(root)
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		s1 = '<?php\nnamespace App;\n#[Route("/v1")]\nclass C {\n\tuse T1, T2 { T1::a insteadof T2; T2::b as protected c; }\n\t#[Inject]\n\tpublic readonly string $id;\n\tprivate int $p = 1;\n\t#[Pure]\n\tpublic function f(#[Sensitive] int $x): void {}\n}\nenum E: string { case A = "a"; }\n'
+		self.assertTrue(PhpAstAbiExtractor.diff_abi(s1, s1.replace('/v1', '/v2'))['abi_changed'])
+		self.assertTrue(PhpAstAbiExtractor.diff_abi(s1, s1.replace('as protected c', 'as public c'))['abi_changed'])
+		self.assertTrue(PhpAstAbiExtractor.diff_abi(s1, s1.replace('string $id', 'int $id'))['abi_changed'])
+		self.assertTrue(PhpAstAbiExtractor.diff_abi(s1, s1.replace('case A = "a";', 'case A = "a"; case B = "b";'))['abi_changed'])
+		self.assertFalse(PhpAstAbiExtractor.diff_abi(s1, s1.replace('private int $p = 1;', 'private int $p2 = 2;'))['abi_changed'])
+		raw_toks = [('T_NAMESPACE', 'namespace'), ('T_WHITESPACE', ' '), ('T_STRING', 'App'), (';', ';'), ('T_CLASS', 'class'), ('T_WHITESPACE', ' '), ('T_STRING', 'X'), ('{', '{'), ('}', '}')]
+		abi_inj = PhpAstAbiExtractor.extract_abi(s1, php_tokenizer=lambda _s: PhpLexer.from_php_tokens(raw_toks))
+		self.assertEqual(['App\\X'], [t['fqcn'] for t in abi_inj['types']])
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		rows = [{'area': 'frontend', 'code': 'Smartwave/porto', 'parent_id': None, 'theme_id': 1}]
+		cfgs = [{'path': 'design/theme/theme_id', 'scope': 'default', 'scope_id': 0, 'value': '1'}, {'path': 'dev/js/minify_files', 'scope': 'default', 'scope_id': 0, 'value': '1'}, {'path': 'dev/js/minify_files', 'scope': 'stores', 'scope_id': 1, 'value': '0'}]
+		topo = ThemeTopologyResolver.resolve(theme_rows=rows, store_configs=cfgs)
+		self.assertFalse(topo['js_minified'])
+		csv_p = 'app/design/frontend/Smartwave/porto/Magento_Catalog/i18n/en_GB.csv'
+		self.assertTrue(AffectedThemeSelector.select(topo, (csv_p,))['requires_static'])
+		self.assertFalse(AffectedThemeSelector.select(topo, (csv_p,), i18n_js_impact={csv_p: False})['requires_static'])
+		self.assertEqual((True, False), (AffectedThemeSelector.classify_i18n_js_impact(('Add to Cart',), ("$t('Add to Cart')",)), AffectedThemeSelector.classify_i18n_js_impact(('Order Saved',), ("$t('Add to Cart')",))))
+		g_test = DeployGoalResolver.resolve({'files': {}, 'installed_packages': {}, 'topology': topo}, {'vendor/ngp/core/Test/Unit/FooTest.php': b'<?php\nclass FooTest {}\n'}, ())
+		self.assertEqual((False, False, False, False), (g_test.di, g_test.upgrade, g_test.maintenance, g_test.opcache_reset))
+		g_cfg = DeployGoalResolver.resolve({'files': {}, 'installed_packages': {}, 'topology': topo}, {'app/etc/config.php': b'<?php return [];\n'}, ())
+		self.assertTrue(g_cfg.di and g_cfg.upgrade and g_cfg.maintenance)
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		lib_cj = {'name': 'mage2pro/lib', 'type': 'library', 'version': '1.0.0'}
+		sb = {'installed_packages': {'mage2pro/lib': {'composer_json': lib_cj, 'modules': [], 'version': '1.0.0'}}}
+		info2 = {'deletes': (), 'local_composer_json': {**lib_cj, 'version': '1.0.2'}, 'local_modules': (), 'released_version': '1.0.2', 'uploads': {'vendor/mage2pro/lib/A.php': b'<?php'}}
+		r_drain = ComposerBypassEvaluator.evaluate({'mage2pro/lib': info2}, sb, root_composer_changed=True, prior_deferred=('mage2pro/lib:1.0.1', 'ngp/core:1.0.0'))
+		self.assertEqual((True, ('mage2pro/lib:1.0.2', 'ngp/core:1.0.0'), ()), (r_drain['requires_composer'], r_drain['composer_packages'], r_drain['deferred_lock_sync']))
+		with tempfile.TemporaryDirectory() as td:
+			with self.assertRaises(ValueError):
+				ComposerBypassEvaluator.record_deferred_lock_sync(Path(td), '', ('a/b:1.0.0',))
+		rows = [{'area': 'frontend', 'code': 'M/l', 'parent_id': None, 'theme_id': 1}]
+		cfgs = [{'path': 'dev/js/minify_files', 'scope': 'default', 'scope_id': 0, 'value': '1'}, {'path': 'dev/js/minify_files', 'scope': 'stores', 'scope_id': 1, 'value': '0'}, {'path': 'dev/css/minify_files', 'scope': 'bogus_scope', 'scope_id': 0, 'value': '1'}]
+		st_two = [{'is_active': 1, 'store_id': 1, 'website_id': 1}, {'is_active': 1, 'store_id': 2, 'website_id': 1}]
+		st_inact = [{'is_active': 0, 'store_id': 1, 'website_id': 1}, {'is_active': 1, 'store_id': 2, 'website_id': 1}]
+		self.assertEqual((True, False), (ThemeTopologyResolver.resolve(theme_rows=rows, store_configs=cfgs, stores=st_two)['js_minified'], ThemeTopologyResolver.resolve(theme_rows=rows, store_configs=cfgs, stores=st_two)['css_minified']))
+		self.assertTrue(ThemeTopologyResolver.resolve(theme_rows=rows, store_configs=cfgs, stores=st_inact)['js_minified'])
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		toks = PhpLexer.from_php_tokens([('T_CLASS', 'class'), ('T_STRING', 'M'), ('{', '{'), ('T_PUBLIC', 'public'), ('T_FUNCTION', 'function'), ('T_STRING', 'a'), ('(', '('), (')', ')'), ('{', '{'), ('T_VARIABLE', '$x'), ('=', '='), ('"', '"'), ('T_DOLLAR_OPEN_CURLY_BRACES', '${'), ('T_STRING_VARNAME', 'v'), ('}', '}'), ('T_ENCAPSED_AND_WHITESPACE', '}'), ('"', '"'), (';', ';'), ('}', '}'), ('T_PUBLIC', 'public'), ('T_FUNCTION', 'function'), ('T_STRING', 'b'), ('(', '('), (')', ')'), ('{', '{'), ('}', '}'), ('}', '}')])
+		self.assertEqual(['a', 'b'], [m['name'] for m in PhpAstAbiExtractor.extract_abi('', php_tokenizer=lambda _s: (toks, False))['types'][0]['methods']])
+		mp = '<?php\nclass P { public int $a = 1, $b = 2; }\n'
+		self.assertTrue(PhpAstAbiExtractor.diff_abi(mp, mp.replace('$b = 2', '$c = 2'))['abi_changed'])
+		attr_doc = '<?php\nnamespace A;\n#[AllowDynamicProperties]\n/** @api @method int foo() */\ninterface SvcInterface {}\n'
+		self.assertTrue(PhpAstAbiExtractor.diff_abi(attr_doc, attr_doc.replace('int foo()', 'string foo()'), rel_path='Api/SvcInterface.php')['abi_changed'])
+		leak = '<?php\n#[Deprecated]\nfunction h() {}\nclass Clean {}\n'
+		self.assertEqual([], PhpAstAbiExtractor.extract_abi(leak)['types'][0]['attrs'])
+		fb = PhpAstAbiExtractor.extract_abi('<?php class Ok {}', php_tokenizer=lambda _s: (_ for _ in ()).throw(FileNotFoundError('no php')))
+		self.assertEqual((['Ok'], False), ([t['fqcn'] for t in fb['types']], fb['parse_incomplete']))
+		self.assertTrue(PhpAstAbiExtractor.extract_abi('<?php class Ok {}', php_tokenizer=lambda _s: ([], True))['parse_incomplete'])
+		via = PhpLexer.tokenize_via_php_bin('<?php class Z {}', runner_fn=lambda a, **k: SimpleNamespace(returncode=0, stdout=json.dumps([['T_CLASS', 'class'], ['T_STRING', 'Z'], ['{', '{'], ['}', '}']]), stderr=''))
+		self.assertEqual([('ID', 'class'), ('ID', 'Z'), ('OP', '{'), ('OP', '}')], via[0])
+		self.assertEqual([('ID', 'App'), ('NS', '\\'), ('ID', 'Sub')], PhpLexer.from_php_tokens([('T_NAME_QUALIFIED', 'App\\Sub')]))
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		self.assertTrue(AffectedThemeSelector.classify_i18n_js_impact(('Place Order',), ('<span translate="\'Place Order\'"></span>',)))
+		self.assertTrue(AffectedThemeSelector.classify_i18n_js_impact(("Don't forget",), ('$t("Don\'t forget")',)))
+		self.assertTrue(AffectedThemeSelector.classify_i18n_js_impact(("You're ready",), ("mage.translate('You\\'re ready')",)))
+		topo = ThemeTopologyResolver.resolve(theme_rows=[{'area': 'frontend', 'code': 'M/l', 'parent_id': None, 'theme_id': 1}], store_configs=[{'path': 'design/theme/theme_id', 'scope': 'default', 'scope_id': 0, 'value': '1'}])
+		csv_p = 'app/design/frontend/M/l/i18n/en_US.csv'
+		g_php_i18n = DeployGoalResolver.resolve({'files': {}, 'installed_packages': {}, 'topology': topo}, {csv_p: b'"A","B"\n'}, (), i18n_js_impact={csv_p: False})
+		self.assertEqual((False, ('block_html', 'full_page', 'translate')), (g_php_i18n.static, g_php_i18n.cache))
+		g_test_fe = DeployGoalResolver.resolve({'files': {}, 'installed_packages': {}, 'topology': topo}, {'vendor/ngp/core/Test/Unit/view/frontend/web/x.js': b'x', 'vendor/ngp/core/Test/Unit/i18n/en_US.csv': b'"A","B"\n'}, ())
+		self.assertEqual((False, False), (g_test_fe.static, g_test_fe.maintenance))
+	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		seen: list[tuple[list[str], dict[str, object]]] = []
+		# @used-by :meth:`T39.t9()`
+		def _cap(argv: list[str], **kw: object) -> SimpleNamespace:
+			seen.append((argv, kw))
+			return SimpleNamespace(returncode=0, stdout='{"parse_error":true}', stderr='')
+		self.assertEqual(([], True), PhpLexer.tokenize_via_php_bin('<?php /* bad', runner_fn=_cap))
+		self.assertTrue('utf-8' == seen[0][1].get('encoding') and 'TOKEN_PARSE' in seen[0][0][-1] and 'JSON_THROW_ON_ERROR' in seen[0][0][-1])
+		with self.assertRaises(ValueError):
+			PhpLexer.tokenize_via_php_bin('<?php class A {}', runner_fn=lambda a, **k: SimpleNamespace(returncode=0, stdout='', stderr=''))
+		self.assertEqual(([], True), PhpLexer.tokenize_via_php_bin('<?php', runner_fn=lambda a, **k: SimpleNamespace(returncode=0, stdout=json.dumps([['T_BAD_CHARACTER', '@']]), stderr='')))
+		to_cls = getattr(sys.modules['subprocess'], 'TimeoutExpired')
+		fb_to = PhpAstAbiExtractor.extract_abi('<?php class To {}', php_tokenizer=lambda _s: (_ for _ in ()).throw(to_cls(['php'], 15)))
+		self.assertEqual((['To'], False), ([t['fqcn'] for t in fb_to['types']], fb_to['parse_incomplete']))
+		self.assertTrue(AffectedThemeSelector.classify_i18n_js_impact(('Place Order',), ("$t(\n  'Place Order'\n)",)))
