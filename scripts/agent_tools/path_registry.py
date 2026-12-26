@@ -111,6 +111,8 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :func:`agent_tools.worktree_flow.worktree_land()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 # @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__read_registry_paths()`
+# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__collect_candidate_repos()`
+# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__fallback_paths_store()`
 # @used-by :meth:`Df.Apps.Magento.Common.ComposerModuleLocator.ComposerModuleLocator.__collect_project_repos()`
 # @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__resolve_store_root()`
 # @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__resolve_project_store()`
@@ -156,7 +158,6 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.__resolve_turns_dir()`
 # @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.default_path()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
-# @used-by :meth:`Df.Harness.Git.MagentoComposerLocator.MagentoComposerLocator.__collect_project_repos()`
 # @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__lease_auth_path()`
 # @used-by :meth:`Df.Harness.Git.PolyglotTestRunner.PolyglotTestRunner.__sandbox_root()`
 # @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.is_issue_tracked()`
@@ -187,7 +188,6 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__append_project_paths()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__index_discovery_roots()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
-# @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.load()`
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__turn_state_platform()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__find_issue_state_pair()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
@@ -337,7 +337,6 @@ def tool_list(name: str, *, project_root: str | Path | None=None, registry: Path
 # @used-by :meth:`Df.Harness.Deploy.SshPosixTransport.SshPosixTransport.__init__()`
 # @used-by :meth:`Df.Harness.Git.HookInstaller.HookInstaller.install()`
 # @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__resolve_node_exe()`
-# @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.__resolve_tool()`
 # @used-by :mod:`agent_tools.git_gate`
 def tool_path(name: str, *, project_root: str | Path | None=None, registry: PathRegistry | None=None) -> Path:
 	return dfh_tool_path(name, project_root=project_root, registry=registry)

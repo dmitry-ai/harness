@@ -22,10 +22,12 @@ class MagentoSnapshotReconciler:
 	__DRIFT_PHP = r"""$r=getcwd();$rr=realpath($r)?:$r;$l=@json_decode(@file_get_contents("$rr/composer.lock"),true)?:[];$c=@json_decode(@file_get_contents("$rr/composer.json"),true)?:[];$pkgs=[];foreach($l["packages"]??[] as $p){$n=strtolower($p["name"]??"");$v=ltrim($p["version"]??"","v");if($n){$pkgs[$n]=$v;}}$cv=$pkgs["magento/product-community-edition"]??$pkgs["magento/product-enterprise-edition"]??$pkgs["magento/magento2-base"]??"";if(!$cv){foreach(["magento/product-community-edition","magento/product-enterprise-edition","magento/magento2-base"] as $k){if(!empty($c["require"][$k])){$cv=ltrim((string)$c["require"][$k],"^~>=< v");break;}}}$bins=[".avif"=>1,".bmp"=>1,".eot"=>1,".gif"=>1,".gz"=>1,".ico"=>1,".jpeg"=>1,".jpg"=>1,".otf"=>1,".pdf"=>1,".png"=>1,".tar"=>1,".ttf"=>1,".webp"=>1,".woff"=>1,".woff2"=>1,".zip"=>1];$hs=[];$pfx=rtrim($rr,"/")."/";foreach(json_decode(base64_decode($argv[1]),true)?:[] as $rel){if(!is_string($rel)||""===$rel||"/"===$rel[0]||false!==strpos($rel,"..")||false!==strpos($rel,"\0")){continue;}$fp="$rr/$rel";if(is_file($fp)&&!is_link($fp)){$rp=realpath($fp);if(false!==$rp&&0===strpos($rp,$pfx)){$raw=@file_get_contents($rp);if(false!==$raw){$ext=strtolower(strrchr($rel,".")?:"");$isb=isset($bins[$ext])||false!==strpos(substr($raw,0,8192),"\0");$norm=$isb?$raw:str_replace(["\r\n","\r"],"\n",$raw);$hs[$rel]=hash("sha256",$norm);}}}}echo json_encode(["core_version"=>$cv,"hashes"=>$hs]);"""
 	__TAR_EXCLUDES = ('./.git', './var', './generated', './pub/static', './pub/media', './vendor/bin')
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_sync()`
 	# @used-by tests/1–20/16.py::T16::t3
 	# @used-by tests/1–20/16.py::T16::t4
 	# @used-by tests/1–20/16.py::T16::t7
 	# @used-by tests/1–20/16.py::T16::t8
+	# @used-by tests/1–20/17.py::T17::t5
 	def __init__(self, project_root: Path | str, *, store_root: Path | str | None=None, config: MagentoProjectConfig | None=None, registry: EnvironmentRegistry | None=None, transport: SshPosixTransport | None=None, local_versions_root: Path | str | None=None) -> None:
 		self.__project_root = Path(project_root).resolve()
 		self.__config = config if None is not config else MagentoProjectConfig.load(self.__project_root)
@@ -158,6 +160,7 @@ class MagentoSnapshotReconciler:
 				planned.append((m, target))
 		return planned
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_sync()`
 	# @used-by tests/1–20/16.py::T16::t3
 	# @used-by tests/1–20/16.py::T16::t7
 	def audit_drift(self, env_name: str, *, extra_paths: Sequence[str]=()) -> dict[str, Any]:
@@ -178,6 +181,7 @@ class MagentoSnapshotReconciler:
 				r = {'core_version_match': False, 'env': env_name, 'errors': [f'DRIFT_JSON_INVALID: {exc}'], 'local_core_version': local_ver, 'missing_remote': (), 'modified_files': (), 'remote_core_version': '', 'valid': False}
 		return r
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_sync()`
 	# @used-by tests/1–20/16.py::T16::t4
 	# @used-by tests/1–20/16.py::T16::t7
 	# @used-by tests/1–20/16.py::T16::t8

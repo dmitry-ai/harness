@@ -7,6 +7,7 @@ from Df.Harness.lib.shell import ISSUE_LINKED_CODE_SUFFIXES, dfh_extract_issue_u
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class IssueCloseVerifier:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_issue_ready_for_close()`
+	# @used-by tests/1–20/17.py::T17::t7
 	def __init__(self, gate) -> None:
 		self.__gate = gate
 	# @used-by :meth:`IssueCloseVerifier.verify()`
@@ -19,11 +20,14 @@ class IssueCloseVerifier:
 	# 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
 	# @used-by :meth:`IssueCloseVerifier.verify()`
 	def __verify_magento_module_release(self, commit_sha: str | None) -> None:
-		from Df.Harness.Git.MagentoModuleReleaseSpecification import MagentoModuleReleaseSpecification
-		if commit_sha and MagentoModuleReleaseSpecification.is_magento_composer_module(self.__gate.root) and MagentoModuleReleaseSpecification.commit_touches_programming(self.__gate.root, commit_sha):
-			err = MagentoModuleReleaseSpecification().verify_release_error(self.__gate.root)
-			if None is not err:
-				raise ValueError(err)
+		# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+		if commit_sha and (self.__gate.root / 'composer.json').is_file():
+			from Df.Harness.App.AppRegistry import AppRegistry
+			spec = AppRegistry.load_symbol('magento', 'module_release_spec')
+			if spec.is_magento_composer_module(self.__gate.root) and spec.commit_touches_programming(self.__gate.root, commit_sha):
+				err = spec().verify_release_error(self.__gate.root)
+				if None is not err:
+					raise ValueError(err)
 	# @used-by :meth:`IssueCloseVerifier.verify()`
 	def __verify_parent_children(self, repo: str, issue_url: str, commit_sha: str | None, children: list[dict], *, project_root: str | Path | None, visiting: set[int], cache) -> dict:
 		from agent_tools.repo_tag_gate import finalize_commit_close_check
@@ -37,6 +41,7 @@ class IssueCloseVerifier:
 		return r
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_issue_ready_for_close()`
 	# @used-by :meth:`IssueCloseVerifier.__verify_parent_children()`
+	# @used-by tests/1–20/17.py::T17::t7
 	def verify(self, repo: str, number: int, *, project_root: str | Path | None=None, visiting: set[int] | None=None, git_cache=None) -> dict:
 		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 		from Df.Harness.Issue.ReadCache import ReadCache

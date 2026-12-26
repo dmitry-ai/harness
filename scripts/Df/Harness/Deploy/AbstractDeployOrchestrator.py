@@ -165,6 +165,7 @@ class AbstractDeployOrchestrator(ABC):
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
 	# @used-by tests/1–20/15.py::T15::t10
+	# @used-by tests/1–20/17.py::T17::t4
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/1–20/7.py::T7::t8
@@ -172,9 +173,11 @@ class AbstractDeployOrchestrator(ABC):
 	def leases(self) -> DualEnvironmentLease:
 		return self.__leases
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t14
+	# @used-by tests/1–20/17.py::T17::t14
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13
 	# @used-by tests/1–20/7.py::T7::t7
@@ -184,6 +187,8 @@ class AbstractDeployOrchestrator(ABC):
 	def receipts(self) -> DeployReceiptStore:
 		return self.__receipts
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_deploy_lease()`
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__resolve_store_root()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`

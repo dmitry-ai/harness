@@ -17,7 +17,6 @@ class TurnScanner:
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`agent_tools.platforms.codex.native_answers()`
 	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.__codex_active_turn()`
-	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.__read_codex_live_turn()`
 	def __init__(self, root, conversation_id: str, *, backend=None, instance=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops = _ops or {}
 		self.__root = root
@@ -327,7 +326,6 @@ class TurnScanner:
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`agent_tools.platforms.codex.native_answers()`
-	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.__read_codex_live_turn()`
 	def scan(self) -> dict[str, Any]:
 		self.__load_context()
 		self.__scan_primary_turns()

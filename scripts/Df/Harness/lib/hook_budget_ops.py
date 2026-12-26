@@ -256,6 +256,8 @@ def _top_level_violation(rel: str, mod: str, is_rel: bool, is_dyn: bool, lineno:
 	return r
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 # @used-by :func:`dfh_evaluate_hot_hook_transitive_budgets()`
+# @used-by tests/1–20/17.py::T17::t12
+# @used-by tests/1–20/17.py::T17::t9
 def _walk_hook_closure(repo_p: Path, scripts_dir: Path, entry_rels: tuple[str, ...]) -> tuple[set[str], set[str]]:
 	seen_rels: set[str] = set()
 	seen_mods: set[str] = set()
@@ -303,6 +305,7 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 	return r
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 # @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
+# @used-by tests/1–20/17.py::T17::t12
 def dfh_evaluate_hot_hook_transitive_budgets(repo_root: Path, target_rels: Sequence[str]) -> list[str]:
 	repo_p = Path(repo_root).resolve()
 	scripts_dir = repo_p / 'scripts'

@@ -348,7 +348,6 @@ class Builders:
 	# @used-by :meth:`Builders.build_github_issue()`
 	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.is_zero_code_writes_for_workspace()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_fatigued_for_workspace()`
-	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.__resolve_open_turns()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__detect_conversation_platform()`
 	@staticmethod
 	def detect_env_platform(environ: dict[str, str]) -> tuple[str | None, str | None, int | None]:

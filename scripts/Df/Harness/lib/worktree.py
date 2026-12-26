@@ -50,7 +50,6 @@ def dfh_fail_land(main_repo: Path, wt_path: Path, branch: str, stage: str, error
 # @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__read_origin_config()`
 # @used-by :meth:`Df.Harness.Arch.RepoReceiptSpecification.RepoReceiptSpecification.repo_slug()`
 # @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__read_origin_target()`
-# @used-by :meth:`Df.Harness.Git.MagentoModuleReleaseSpecification.MagentoModuleReleaseSpecification.__read_origin_config()`
 # @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.__has_configured_remote()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.__config_may_have_origin()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.extract_config_slugs()`

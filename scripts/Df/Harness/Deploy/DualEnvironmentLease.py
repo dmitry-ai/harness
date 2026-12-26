@@ -140,6 +140,7 @@ class DualEnvironmentLease:
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__quarantine_timeout()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__verify_and_finalize()`
 	# @used-by tests/1–20/15.py::T15::t10
+	# @used-by tests/1–20/17.py::T17::t4
 	# @used-by tests/1–20/7.py::T7::t3
 	def quarantine(self, env_name: str, *, owner: str, reason: str, metadata: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		qfile = self.__quarantine_file(env_name)

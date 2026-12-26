@@ -86,27 +86,34 @@ def dfh_exec_land_status(args: Any) -> dict:
 	from agent_tools.landing_lease import lease_status
 	return lease_status(args.repo)
 # 2026-12-17 "Add serialized Magento build and deploy CLI orchestrator": https://github.com/dmitry-ai/harness/issues/781
-# @used-by unused
+# @used-by tests/1–20/17.py::T17::t3
 def dfh_exec_magento_deploy(args: Any) -> dict:
-	from Df.Harness.Magento.DeployOrchestrator import DeployOrchestrator
-	orch = DeployOrchestrator(args.project, ssh_target=args.ssh_target, remote_dir=args.remote_dir, remote_script=args.remote_script, local_url=args.local_url, locales=args.locale or (), themes=args.theme or (), composer_args=args.composer_arg or (), lock_wait_seconds=args.lock_wait_seconds)
-	return orch.deploy(env_name=args.env, mode=args.mode, modules=args.module or (), composer_mode=args.composer_mode, areas=args.area or (), setup_upgrade=bool(args.setup_upgrade), keep_generated=bool(args.keep_generated), di_compile=bool(args.di_compile), skip_static=bool(args.skip_static), cache_flush=bool(args.cache_flush), verify=bool(args.verify), hold_lease=bool(args.hold_lease), urls=args.url or (), asset_urls=args.asset_url or (), allow_replace_git_vendor=bool(args.allow_replace_git_vendor), owner=args.owner, wait=not bool(args.no_wait), timeout=args.timeout, ttl=args.ttl, poll_interval=args.poll_interval, conversation_id=args.conversation, dry_run=bool(args.dry_run), local_url=args.local_url)
+	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+	from Df.Harness.App.AppRegistry import AppRegistry
+	return AppRegistry.load_symbol('magento', 'cli_adapter').exec_deploy(args)
 # 2026-12-17 "Add serialized Magento build and deploy CLI orchestrator": https://github.com/dmitry-ai/harness/issues/781
-# @used-by unused
+# @used-by tests/1–20/17.py::T17::t4
 def dfh_exec_magento_deploy_lease(args: Any) -> dict:
-	from Df.Harness.Magento.DeployOrchestrator import DeployOrchestrator
-	orch = DeployOrchestrator(args.project, ssh_target=args.ssh_target, remote_dir=args.remote_dir)
-	return orch.lease_action(args.action, env_name=args.env, owner=args.owner, wait=bool(args.wait), timeout=args.timeout, ttl=args.ttl, poll_interval=args.poll_interval, pid=args.pid, force=bool(args.force), conversation_id=args.conversation)
+	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+	from Df.Harness.App.AppRegistry import AppRegistry
+	return AppRegistry.load_symbol('magento', 'cli_adapter').exec_deploy_lease(args)
 # 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
-# @used-by unused
+# @used-by tests/1–20/17.py::T17::t6
 def dfh_exec_magento_module_release_check(args: Any) -> dict:
-	from Df.Harness.Git.MagentoModuleReleaseSpecification import MagentoModuleReleaseSpecification
-	return MagentoModuleReleaseSpecification().evaluate_target(args.target, module_filters=args.module or (), offline=bool(args.offline))
+	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+	from Df.Harness.App.AppRegistry import AppRegistry
+	return AppRegistry.load_symbol('magento', 'cli_adapter').exec_module_release_check(args)
+# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+# @used-by tests/1–20/17.py::T17::t5
+def dfh_exec_magento_sync(args: Any) -> dict:
+	from Df.Harness.App.AppRegistry import AppRegistry
+	return AppRegistry.load_symbol('magento', 'cli_adapter').exec_sync(args)
 # 2026-12-17 "Add serialized Magento build and deploy CLI orchestrator": https://github.com/dmitry-ai/harness/issues/781
-# @used-by unused
+# @used-by tests/1–20/17.py::T17::t13
 def dfh_exec_magento_verify_local(args: Any) -> dict:
-	from Df.Harness.Magento.DeployOrchestrator import DeployOrchestrator
-	return DeployOrchestrator(args.project).verify_local(urls=args.url or (), asset_urls=args.asset_url or (), evidence_paths=args.evidence or (), http_timeout=args.http_timeout, owner=args.owner, release_lease=bool(args.release_lease), conversation_id=args.conversation)
+	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+	from Df.Harness.App.AppRegistry import AppRegistry
+	return AppRegistry.load_symbol('magento', 'cli_adapter').exec_verify_local(args)
 # @used-by unused
 def dfh_exec_perf_profile_tests(args: Any) -> dict:
 	from agent_tools.perf.suite_profiler import run_perf_profile_cli
@@ -258,22 +265,24 @@ def dfh_format_evidence_excerpt(res: dict, args: Any) -> str | None:
 		from Df.Harness.Analysis.CodeOutlineCli import CodeOutlineCli
 		r = CodeOutlineCli.format_excerpt(res)
 	return r
-# @used-by unused
+# @used-by tests/1–20/17.py::T17::t11
 def dfh_format_magento_deploy(res: dict, args: Any) -> str | None:
 	if 'json' == args.format:
 		r = None
 	else:
-		from Df.Harness.Magento.DeployOrchestrator import DeployOrchestrator
-		r = DeployOrchestrator.format_text(res)
+		# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+		from Df.Harness.App.AppRegistry import AppRegistry
+		r = AppRegistry.load_symbol('magento', 'cli_adapter').format_deploy_text(res, args)
 	return r
 # 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
-# @used-by unused
+# @used-by tests/1–20/17.py::T17::t6
 def dfh_format_magento_module_release_check(res: dict, args: Any) -> str | None:
 	if 'json' == args.format:
 		r = None
 	else:
-		from Df.Harness.Git.MagentoModuleReleaseSpecification import MagentoModuleReleaseSpecification
-		r = MagentoModuleReleaseSpecification.format_text(res)
+		# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+		from Df.Harness.App.AppRegistry import AppRegistry
+		r = AppRegistry.load_symbol('magento', 'cli_adapter').format_module_release_text(res, args)
 	return r
 # @used-by unused
 def dfh_format_perf_profile_tests(res: dict, args: Any) -> str | None:

@@ -27,11 +27,20 @@ import xml.etree.ElementTree as ET
 class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	__PREFLIGHT_PHP = r"""$r=getcwd();$l=@json_decode(@file_get_contents("$r/composer.lock"),true)?:[];$c=@json_decode(@file_get_contents("$r/composer.json"),true)?:[];$pkgs=[];foreach($l["packages"]??[] as $p){$n=strtolower($p["name"]??"");$v=ltrim($p["version"]??"","v");$mods=[];$pd="$r/vendor/$n";if(is_dir($pd)){$it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pd,FilesystemIterator::SKIP_DOTS));foreach($it as $fi){if($fi->isFile()&&"module.xml"===$fi->getFilename()&&"etc"===basename($fi->getPath())){$mxml=@file_get_contents($fi->getPathname());if($mxml&&preg_match('/<module\b[^>]*\bname=["\']([^"\']+)["\']/',$mxml,$mm)){$mods[]=$mm[1];}}}}$mods=array_values(array_unique($mods));sort($mods);$pkgs[$n]=["version"=>$v,"composer_json"=>@json_decode(@file_get_contents("$pd/composer.json"),true)?:[],"modules"=>$mods];}$cv=$pkgs["magento/product-community-edition"]["version"]??$pkgs["magento/product-enterprise-edition"]["version"]??$pkgs["magento/magento2-base"]["version"]??"";if(!$cv){foreach(["magento/product-community-edition","magento/product-enterprise-edition","magento/magento2-base"] as $k){if(!empty($c["require"][$k])){$cv=ltrim((string)$c["require"][$k],"^~>=< v");break;}}}$cm=is_file("$r/vendor/composer/autoload_classmap.php")?(array)@include "$r/vendor/composer/autoload_classmap.php":[];$cmf=[];$rp=$r."/";foreach($cm as $fp){if(is_string($fp)&&0===strpos($fp,$rp)){$cmf[]=substr($fp,strlen($rp));}}$fs=[];foreach(json_decode(base64_decode($argv[1]),true)?:[] as $rel){$fp="$r/$rel";if(is_file($fp)){$fs[$rel]=base64_encode(file_get_contents($fp));}}$tr=[];$sc=[];$st=[];$al=[];$dbe="";$env=is_file("$r/app/etc/env.php")?@include "$r/app/etc/env.php":null;$db=is_array($env)?($env["db"]["connection"]["default"]??null):null;if(is_array($db)){try{$pfx=$env["db"]["table_prefix"]??"";$h=trim((string)($db["host"]??"127.0.0.1"));$dn=(string)($db["dbname"]??"");if(!empty($db["unix_socket"])){$dsn="mysql:unix_socket=".$db["unix_socket"].";dbname=".$dn;}elseif(0===strpos($h,"/")){$dsn="mysql:unix_socket=".$h.";dbname=".$dn;}elseif(false!==strrpos($h,":")&&ctype_digit(substr($h,strrpos($h,":")+1))){$dsn="mysql:host=".trim(substr($h,0,strrpos($h,":")),"[]").";port=".substr($h,strrpos($h,":")+1).";dbname=".$dn;}else{$dsn="mysql:host=".$h.";dbname=".$dn;}$pdo=new PDO($dsn,(string)($db["username"]??""),(string)($db["password"]??""),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$tr=$pdo->query("SELECT theme_id,parent_id,theme_path AS code,area FROM {$pfx}theme")->fetchAll(PDO::FETCH_ASSOC)?:[];$sc=$pdo->query("SELECT scope,scope_id,path,value FROM {$pfx}core_config_data WHERE path IN ('design/theme/theme_id','general/locale/code','dev/js/minify_files','dev/css/minify_files','dev/static/sign')")->fetchAll(PDO::FETCH_ASSOC)?:[];$st=$pdo->query("SELECT store_id,website_id,is_active FROM {$pfx}store")->fetchAll(PDO::FETCH_ASSOC)?:[];$al=$pdo->query("SELECT DISTINCT interface_locale FROM {$pfx}admin_user WHERE is_active=1")->fetchAll(PDO::FETCH_COLUMN)?:[];}catch(\Throwable $e){$dbe=$e->getMessage();}}elseif(is_file("$r/app/etc/env.php")){$dbe="Missing db.connection.default in app/etc/env.php";}echo json_encode(["admin_locales"=>$al,"autoload_classmap_files"=>array_values(array_unique($cmf)),"classmap_authoritative"=>!empty($c["config"]["classmap-authoritative"]),"core_version"=>$cv,"db_error"=>$dbe,"files_b64"=>$fs,"installed_packages"=>$pkgs,"store_configs"=>$sc,"stores"=>$st,"theme_rows"=>$tr]);"""
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_run()`
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_stage()`
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_deploy_lease()`
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t14
 	# @used-by tests/1–20/15.py::T15::t9
+	# @used-by tests/1–20/17.py::T17::t11
+	# @used-by tests/1–20/17.py::T17::t13
+	# @used-by tests/1–20/17.py::T17::t14
+	# @used-by tests/1–20/17.py::T17::t3
+	# @used-by tests/1–20/17.py::T17::t4
 	# @see :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
 	@override
 	def __init__(self, project_root: Path | str, *, store_root: Path | str | None=None, config: MagentoProjectConfig | None=None, registry: EnvironmentRegistry | None=None, receipts: DeployReceiptStore | None=None, leases: DualEnvironmentLease | None=None, transport: SshPosixTransport | None=None, verifier: StorefrontVerifier | None=None, purger: EdgeCachePurger | None=None, git_blob_fn: Callable[[Path, str], bytes | None] | None=None, release_spec: Any=None, preflight_fn: Callable[[dict[str, Any], PayloadWorkspace, dict[str, Any]], dict[str, Any]] | None=None) -> None:
@@ -196,6 +205,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		context['provenance'] = prov
 		return list(prov['errors'])
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_run()`
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
@@ -215,6 +225,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			res = {**res, 'errors': list(plan.get('errors') or ('Blocked preflight',)), 'exit_code': 2, 'valid': False}
 		return res
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_deploy_lease()`
 	# @used-by tests/1–20/15.py::T15::t10
 	def lease_action(self, action: str, env_name: str, *, owner: str='', force: bool=False, reason: str='') -> dict[str, Any]:
 		env_cfg = self.registry.get(env_name)
@@ -229,12 +240,14 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			raise ValueError(f'Unknown lease action: {action!r}')
 		return r
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_stage()`
 	# @used-by tests/1–20/15.py::T15::t12
 	def stage_payload(self, files: Mapping[str, bytes], *, delete_paths: Sequence[str]=(), run_id: str | None=None) -> Path:
 		rid = str(run_id).strip() if run_id else f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
 		target = self._project_root / '\u2c0f/\u227b/\u2659/deploy' / rid
 		return PayloadWorkspace.stage_files(target, dict(files), delete_paths=delete_paths)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t9

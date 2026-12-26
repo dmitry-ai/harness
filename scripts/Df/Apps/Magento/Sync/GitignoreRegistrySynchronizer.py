@@ -75,6 +75,7 @@ class GitignoreRegistrySynchronizer:
 			m2v = m2v if None is not m2v else (Path(raw_v).resolve() if raw_v and '${' not in raw_v else None)
 		return (store, m2v)
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_sync()`
 	# @used-by tests/1–20/16.py::T16::t8
 	@classmethod
 	def for_project(cls, project_root: Path | str, *, store_root: Path | str | None=None, local_versions_root: Path | str | None=None) -> GitignoreRegistrySynchronizer:
@@ -84,6 +85,7 @@ class GitignoreRegistrySynchronizer:
 		prov = CleanCoreReferenceProvider(store, config=cfg, local_versions_root=m2v)
 		return cls(store, cfg, reference_provider=prov)
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_sync()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__finalize_pulled()`
 	# @used-by tests/1–20/16.py::T16::t2
 	# @used-by tests/1–20/16.py::T16::t7

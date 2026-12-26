@@ -22,7 +22,6 @@ def df_is_localhost() -> bool:
 # @used-by :meth:`Df.Harness.Git.AgentContextDetector.AgentContextDetector.__ancestor_process_names()`
 # @used-by :meth:`Df.Harness.Git.CredentialLockCleaner.CredentialLockCleaner.__is_store_running()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLockFinder.WorktreeLockFinder.__query_win32()`
-# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.resolve_hold_pid()`
 # @used-by :meth:`Df.Harness.TestRunner.ProcessTree.ProcessTree.kill()`
 # @used-by :meth:`Df.Harness.TestRunner.ProcessTree.ProcessTree.kill_children()`
 # @used-by :meth:`Df.Harness.TestRunner.ProcessTree.ProcessTree.normal_popen_kwargs()`

@@ -51,6 +51,7 @@
 		}
 	],
 	"entrypoints": {
+		"cli_adapter": "Df.Apps.Magento.Cli.MagentoCliAdapter:MagentoCliAdapter",
 		"core_modification_auditor": "Df.Apps.Magento.Sync.CoreModificationAuditor:CoreModificationAuditor",
 		"deploy_orchestrator": "Df.Apps.Magento.Deploy.MagentoDeployOrchestrator:MagentoDeployOrchestrator",
 		"gitignore_synchronizer": "Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer:GitignoreRegistrySynchronizer",

@@ -139,8 +139,6 @@ class ReadOnlyTurnSpecification:
 		bud = cls.__read_budget_sidecar(root, turn_state, turn_key)
 		bud_prod = bool(isinstance(bud, Mapping) and (0 < int(bud.get('production_write_count') or 0) or bool(bud.get('production_touched_files'))))
 		return cls.__turn_has_production_edit(turn) or 0 < cls.__state_repo_count(turn_state, 'production_write_count') or bud_prod
-	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.__codex_rollout_has_edit()`
-	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.__turn_has_code_writes()`
 	# @used-by :meth:`ReadOnlyTurnSpecification.is_zero_code_writes_turn()`
 	@classmethod
 	def has_tracked_code_edit(cls, root: Path | str | None, turn: Mapping[str, Any] | None=None, turn_state: Mapping[str, Any] | None=None, *, turn_key: str | None=None) -> bool:

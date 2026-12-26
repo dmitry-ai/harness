@@ -16,6 +16,7 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 class ModuleReleaseSpecification:
 	__release_lookup_fn: Callable[[str, str], dict[str, Any] | None] | None = None
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_module_release_check()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.__init__()`
 	# @used-by tests/1–20/12.py::T12::t10
 	# @used-by tests/1–20/12.py::T12::t11
@@ -255,6 +256,7 @@ class ModuleReleaseSpecification:
 			errors.append(gh_err)
 		return {'branch_pushed': git_st['branch_pushed'], 'errors': errors, 'expected_tag': git_st['expected_tag'], 'github_release_verified': gh_ok, 'head_sha': git_st['head_sha'], 'head_tagged': git_st['head_tagged'], 'head_tags': git_st['head_tags'], 'name': pkg_name, 'previous_release_tag': git_st['prev_tag'], 'released': not errors, 'repo': resolved.as_posix(), 'slug': slug, 'tag_pushed': git_st['tag_pushed'], 'version': version, 'version_bumped': git_st['bumped'], 'version_valid': None is not parsed, 'warnings': warnings, 'working_tree_clean': git_st['clean']}
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_module_release_check()`
 	# @used-by tests/1–20/12.py::T12::t10
 	def evaluate_target(self, target: Path, *, module_filters: Sequence[str]=(), offline: bool=False) -> dict[str, Any]:
 		t_res = Path(target).resolve()
@@ -269,6 +271,7 @@ class ModuleReleaseSpecification:
 		rel_cnt = sum((1 for r in results if r['released']))
 		return {'errors': errors, 'module_count': len(results), 'modules': results, 'released_count': rel_cnt, 'target': t_res.as_posix(), 'unreleased_count': len(results) - rel_cnt, 'valid': not errors, 'warnings': warnings}
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.format_module_release_text()`
 	# @used-by tests/1–20/12.py::T12::t10
 	@staticmethod
 	def format_text(res: dict[str, Any]) -> str:

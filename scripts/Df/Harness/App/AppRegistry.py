@@ -289,7 +289,20 @@ class AppRegistry:
 				if isinstance(item, Mapping):
 					specs.append(cls.__build_aspect_spec(item))
 		return tuple(specs)
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy_lease()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_module_release_check()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_sync()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_verify_local()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_deploy()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_module_release_check()`
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__magento_spec()`
+	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__audit_magento_module_release()`
 	# @used-by tests/1–20/16.py::T16::t5
+	# @used-by tests/1–20/17.py::T17::t1
+	# @used-by tests/1–20/17.py::T17::t5
+	# @used-by tests/1–20/17.py::T17::t8
 	@classmethod
 	def load_symbol(cls, app_id: str, entrypoint_key: str, *, primary: Path | str | None=None) -> Any:
 		eps = cls.__load_manifest(app_id, primary).get('entrypoints')

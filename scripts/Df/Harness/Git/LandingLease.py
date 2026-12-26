@@ -24,7 +24,6 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__wait_active_leases()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
-	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.__lease_for()`
 	def __init__(self, repo: Path | str, owner: str | None=None, *, leases_dir: Path | None=None) -> None:
 		resolved = Path(repo).resolve()
 		self.__main_repo = RepoGate(resolved).main_repo() if (resolved / '.git').exists() else resolved
@@ -112,7 +111,6 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
-	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.acquire_lease()`
 	def acquire(self, *, wait: bool=False, timeout: float=600.0, ttl: float=DEFAULT_TTL_SECONDS, poll_interval: float=DEFAULT_POLL_SECONDS, pid: int | None=None) -> dict:
 		eff_pid = os.getpid() if None is pid else int(pid)
 		eff_ttl = float(ttl)
@@ -137,9 +135,6 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
-	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.acquire_lease()`
-	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.release_hold()`
-	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.release_lease()`
 	def release(self, *, force: bool=False) -> dict:
 		with locked(self.__path.with_suffix('.lock')):
 			state = self.__load()
@@ -158,7 +153,6 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__probe()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__has_active_lease()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__wait_active_leases()`
-	# @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.lease_status()`
 	def status(self) -> dict:
 		state = self.__load()
 		self.__prune(state, time.time())

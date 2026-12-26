@@ -25,6 +25,7 @@ class TurnAuditor:
 	__verify_fn = None
 	# @used-by :func:`agent_tools.issue_lifecycle._check_multi_subtask_decomposition()`
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
+	# @used-by tests/1–20/17.py::T17::t10
 	def __init__(self, root: Path, turn: dict, turn_state: dict | None=None, response=None, *, workspace: EvidenceWorkspace | None=None, linter: Linter | None=None) -> None:
 		self.root, self.turn, self.turn_state, self.response = (Path(root).resolve(), turn, turn_state, response)
 		self.workspace = workspace if None is not workspace else EvidenceWorkspace()
@@ -46,6 +47,13 @@ class TurnAuditor:
 		else:
 			raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
 		return r
+	# 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
+	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+	# @used-by :meth:`TurnAuditor.__check_repo_commits_and_files()`
+	def __audit_magento_module_release(self, code_repo: Path, rel_paths: list[str]) -> None:
+		if (code_repo / 'composer.json').is_file():
+			from Df.Harness.App.AppRegistry import AppRegistry
+			self.violations.extend(AppRegistry.load_symbol('magento', 'module_release_spec')().audit_turn_repo(code_repo, rel_paths))
 	# 2026-12-02 "Check not_planned state_reason in TurnAuditor.__bind_issue_repos": https://github.com/dmitry-ai/harness/issues/534
 	# @used-by :meth:`TurnAuditor.__collect_repos_and_issues()`
 	def __bind_issue_repos(self) -> tuple[dict[Path, set[str]], dict[str, Path]]:
@@ -108,25 +116,24 @@ class TurnAuditor:
 		return container_text
 	# @used-by :meth:`TurnAuditor.audit()`
 	def __check_repo_commits_and_files(self, code_repo: Path, rel_paths: list[str], required_issues: set[str]) -> set[str]:
-		from Df.Harness.Git.MagentoModuleReleaseSpecification import MagentoModuleReleaseSpecification
 		from agent_tools.python_integrity import verify_touched_python_files
 		from agent_tools.tdd.diff_executability import check_touched_mixed_commit_warning
 		committed_urls: set[str] = set()
 		if rel_paths:
 			if self.git_cache.has_dirty_for_paths(code_repo, rel_paths):
-				joined_r = ', '.join(rel_paths)
-				self.violations.append(f'Modified files in {code_repo} are not committed: {joined_r}')
+				# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+				self.violations.append(f"Modified files in {code_repo} are not committed: {', '.join(rel_paths)}")
 			self.violations.extend(verify_touched_python_files(code_repo, rel_paths))
 			for rel in rel_paths:
 				self.inspect_touched_code_file(code_repo, rel, required_issues, committed_urls)
 			existing_rels = [rel for rel in rel_paths if (code_repo / rel).exists()]
 			if existing_rels:
 				self.__inspect_latest_commits(code_repo, existing_rels, required_issues, committed_urls)
-			mixed_warn = check_touched_mixed_commit_warning(code_repo, rel_paths, project_root=self.root)
-			if None is not mixed_warn:
+			if None is not (mixed_warn := check_touched_mixed_commit_warning(code_repo, rel_paths, project_root=self.root)):
 				self.warnings.append(str(mixed_warn['message']))
 			# 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
-			self.violations.extend(MagentoModuleReleaseSpecification().audit_turn_repo(code_repo, rel_paths))
+			# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+			self.__audit_magento_module_release(code_repo, rel_paths)
 		return committed_urls
 	# @used-by :meth:`TurnAuditor.audit()`
 	def __check_turn_issue_evidence(self, repo_by_issue_url: dict[str, Path]) -> None:
@@ -199,8 +206,8 @@ class TurnAuditor:
 	def __inspect_latest_commits(self, code_repo: Path, existing_rels: list[str], required_issues: set[str], committed_urls: set[str]) -> None:
 		commit_urls = self.git_cache.latest_commit_urls_for_files(code_repo, existing_rels, dfh_extract_issue_urls)
 		if not commit_urls:
-			joined_r = ', '.join(existing_rels)
-			self.violations.append(f'Latest commit for {joined_r} in {code_repo} does not reference a GitHub Issue URL')
+			# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+			self.violations.append(f"Latest commit for {', '.join(existing_rels)} in {code_repo} does not reference a GitHub Issue URL")
 		required_issues.update(commit_urls)
 		committed_urls.update(commit_urls)
 	# @used-by :meth:`TurnAuditor.__check_issue_file_evidence()`
@@ -262,6 +269,7 @@ class TurnAuditor:
 				if 'closed' != eff_state:
 					self.violations.append(f'GitHub issue {issue_url} remains {eff_state}; close it via df_github_issue.py close after git push before answer-prepare')
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
+	# @used-by tests/1–20/17.py::T17::t10
 	def audit(self) -> dict:
 		required_by_repo, repo_by_url = self.__collect_repos_and_issues()
 		committed_by_repo: dict[Path, set[str]] = {}

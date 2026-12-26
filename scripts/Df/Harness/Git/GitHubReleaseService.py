@@ -6,7 +6,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
-from Df.Harness.Git.MagentoModuleReleaseSpecification import MagentoModuleReleaseSpecification
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.SessionDetector import SessionDetector
 from Df.Harness.lib.cli_input import dfh_consume_unchanged_files, dfh_verify_scratch_input_path
@@ -23,6 +22,7 @@ _SAFE_TAG_RE = re.compile(r'[^A-Za-z0-9._-]+')
 _SLUG_RE = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
 class GitHubReleaseService:
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
+	# @used-by tests/1–20/17.py::T17::t7
 	def __init__(self, *, gh_runner: Callable[..., Any] | None=None) -> None:
 		self.__gh_runner = gh_runner
 	# @used-by :meth:`GitHubReleaseService.__fetch_release_by_id()`
@@ -80,18 +80,27 @@ class GitHubReleaseService:
 		env = {**os.environ, 'GIT_OPTIONAL_LOCKS': '0', 'GIT_TERMINAL_PROMPT': '0'}
 		return subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, check=False, timeout=20, creationflags=_NO_WINDOW)
 	# @used-by :meth:`GitHubReleaseService.__resolve_target()`
-	@staticmethod
-	def __inspect_repo(resolved: Path, slug: str, eff_tag: str) -> tuple[str, str, bool]:
+	@classmethod
+	def __inspect_repo(cls, resolved: Path, slug: str, eff_tag: str) -> tuple[str, str, bool]:
 		origin_slug = str(EvidenceWorkspace.origin_repo_slug(resolved) or '').strip()
 		if not slug:
 			slug = origin_slug
 		elif origin_slug and origin_slug.lower() != slug.lower():
 			raise RuntimeError(f'Repository --repo {slug!r} does not match origin slug {origin_slug!r} in {resolved}')
-		is_magento = MagentoModuleReleaseSpecification.is_magento_composer_module(resolved)
+		# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+		is_magento = (resolved / 'composer.json').is_file() and cls.__magento_spec().is_magento_composer_module(resolved)
 		if not eff_tag and is_magento:
-			manifest = MagentoModuleReleaseSpecification.read_composer_manifest(resolved) or {}
+			manifest = cls.__magento_spec().read_composer_manifest(resolved) or {}
 			eff_tag = str(manifest.get('version') or '').strip()
 		return (slug, eff_tag, is_magento)
+	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+	# @used-by :meth:`GitHubReleaseService.__inspect_repo()`
+	# @used-by :meth:`GitHubReleaseService.__validate_magento_policy()`
+	# @used-by :meth:`GitHubReleaseService.create()`
+	@staticmethod
+	def __magento_spec() -> Any:
+		from Df.Harness.App.AppRegistry import AppRegistry
+		return AppRegistry.load_symbol('magento', 'module_release_spec')
 	# @used-by :meth:`GitHubReleaseService.__verify_repo_tag()`
 	@staticmethod
 	def __parse_refs(raw: str, *, local: bool) -> dict[str, str]:
@@ -198,14 +207,16 @@ class GitHubReleaseService:
 		return data
 	# @used-by :meth:`GitHubReleaseService.create()`
 	# @used-by :meth:`GitHubReleaseService.edit()`
-	@staticmethod
-	def __validate_magento_policy(is_magento: bool, resolved: Path | None, eff_tag: str, payload: dict[str, Any], *, require_bump: bool) -> None:
+	@classmethod
+	def __validate_magento_policy(cls, is_magento: bool, resolved: Path | None, eff_tag: str, payload: dict[str, Any], *, require_bump: bool) -> None:
 		if is_magento:
-			meta_err = MagentoModuleReleaseSpecification.release_metadata_error(payload, eff_tag)
+			# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+			spec = cls.__magento_spec()
+			meta_err = spec.release_metadata_error(payload, eff_tag)
 			if None is not meta_err:
 				raise ValueError(meta_err)
 			if require_bump and None is not resolved:
-				st = MagentoModuleReleaseSpecification().evaluate_repo(resolved, offline=True)
+				st = spec().evaluate_repo(resolved, offline=True)
 				if not st['version_valid'] or (not st['version_bumped']) or (not st['branch_pushed']):
 					detail = '; '.join(st['errors'])
 					raise RuntimeError(f'Magento module {resolved} failed release policy: {detail}')
@@ -246,7 +257,8 @@ class GitHubReleaseService:
 		slug, eff_tag, head_sha, resolved, is_magento = self.__resolve_target(repo_root, repo, tag, verify_git=None is not repo_root)
 		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
 		raw_tag = str(tag or '').strip()
-		default_ver = str((MagentoModuleReleaseSpecification.read_composer_manifest(resolved) or {}).get('version') or '').strip() if is_magento and None is not resolved else ''
+		# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+		default_ver = str((self.__magento_spec().read_composer_manifest(resolved) or {}).get('version') or '').strip() if is_magento and None is not resolved else ''
 		self.__validate_magento_policy(is_magento, resolved, eff_tag, payload, require_bump=(not raw_tag) or raw_tag == default_ver)
 		if head_sha:
 			payload['target_commitish'] = head_sha
@@ -259,6 +271,7 @@ class GitHubReleaseService:
 		ev_path = self.__persist_evidence(slug, eff_tag, 'create', fetched, project_root=project_root, repo_root=resolved)
 		return {'action': 'create', 'body': fetched.get('body'), 'draft': fetched.get('draft'), 'evidence': ev_path, 'html_url': fetched.get('html_url'), 'id': rid, 'name': fetched.get('name'), 'ok': True, 'prerelease': fetched.get('prerelease'), 'repo': slug, 'tag_name': fetched.get('tag_name'), 'verified': True}
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
+	# @used-by tests/1–20/17.py::T17::t7
 	def edit(self, *, repo: str | None=None, repo_root: Path | None=None, tag: str | None=None, title: str='', body: str='', draft: bool=False, prerelease: bool=False, project_root: Path | None=None) -> dict[str, Any]:
 		slug, eff_tag, _, resolved, is_magento = self.__resolve_target(repo_root, repo, tag, verify_git=False)
 		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
