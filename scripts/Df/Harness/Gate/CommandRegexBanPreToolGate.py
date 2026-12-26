@@ -10,26 +10,52 @@ class CommandRegexBanPreToolGate:
 	NAME = 'COMMAND-REGEX-BAN-GATE'
 	PRIORITY = 72
 	TOOLS = frozenset({'edit_file', 'write_file'})
+	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
 	# @used-by :meth:`CommandRegexBanPreToolGate.check()`
 	@staticmethod
-	def __resolve_rel(target: Path) -> str:
-		norm = target.as_posix()
-		idx = norm.lower().rfind('/scripts/')
-		return norm[idx + 1:] if -1 != idx else target.name
+	def __evaluate_nl(repo_root: Path | None, rel: str, new_text: str) -> list[str]:
+		from Df.Harness.Gate.NlParserBanSpecification import NlParserBanSpecification
+		errs = NlParserBanSpecification.evaluate_source(new_text, rel_path=rel)
+		if errs and None is not repo_root:
+			from Df.Harness.Tdd.Enforcement import Enforcement
+			base_text = Enforcement.git_head_text(repo_root, rel)
+			if None is not base_text:
+				errs = NlParserBanSpecification.evaluate_source(new_text, rel_path=rel, baseline_source=base_text)
+		return errs
+	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
+	# @used-by :meth:`CommandRegexBanPreToolGate.check()`
+	@staticmethod
+	def __resolve_target(target: Path) -> tuple[Path | None, str]:
+		from Df.Core.lib.git import df_git_root
+		repo_root = df_git_root(target)
+		if None is not repo_root and target.is_relative_to(repo_root):
+			r = (repo_root, target.relative_to(repo_root).as_posix())
+		else:
+			norm = target.as_posix()
+			idx = norm.lower().rfind('/scripts/')
+			rel = f'scripts/{norm[idx + 9:]}' if -1 != idx else target.name
+			r = (None, rel)
+		return r
 	# @used-by :func:`agent_tools.gates.command_regex_ban.check()`
 	# @used-by tests/21–40/22.py::T22::t6
+	# @used-by tests/41–60/43.py::T43::t10
+	# @used-by tests/41–60/43.py::T43::t6
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		raw_p = str((args or {}).get('Path') or '').strip()
 		if name in CommandRegexBanPreToolGate.TOOLS and raw_p:
+			from Df.Harness.Gate.NlParserBanSpecification import NlParserBanSpecification
 			cwd_raw = str((payload or {}).get('cwd') or '').strip()
 			cand = normalize_host_path(raw_p)
 			target = cand.resolve() if cand.is_absolute() else ((Path(cwd_raw).resolve() / cand).resolve() if cwd_raw else cand.resolve())
-			rel = CommandRegexBanPreToolGate.__resolve_rel(target)
-			if CommandRegexBanSpecification.is_target(rel):
+			repo_root, rel = CommandRegexBanPreToolGate.__resolve_target(target)
+			# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
+			if CommandRegexBanSpecification.is_target(rel) or NlParserBanSpecification.is_target(rel):
 				_, new_text, _, _ = _compute_edited_content(name, args or {}, target)
 				if None is not new_text:
 					errs = CommandRegexBanSpecification.evaluate_source(new_text, rel_path=rel)
+					if NlParserBanSpecification.is_target(rel):
+						errs.extend(CommandRegexBanPreToolGate.__evaluate_nl(repo_root, rel, new_text))
 					if errs:
 						r = '; '.join(errs[:3])
 		return r
