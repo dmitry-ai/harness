@@ -2,6 +2,9 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
+from Df.Harness.Arch.ReviewStore import ReviewStore
+from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.GatePolicyInvariantSpecification import GatePolicyInvariantSpecification
 from Df.Harness.Gate.LegacyPowerShellGate import LegacyPowerShellGate
@@ -11,6 +14,7 @@ from Df.Harness.Gate.SubprocessHygieneChecker import SubprocessHygieneChecker
 from Df.Harness.Gate.SubprocessHygienePreToolGate import SubprocessHygienePreToolGate
 from Df.Harness.Gate.SubprocessHygieneStagedGate import SubprocessHygieneStagedGate
 from Df.Harness.Tdd.Enforcement import Enforcement
+from Df.Harness.lib import path_resolve
 from agent_tools.gates import subprocess_hygiene
 from git_fixture_cache import clone_template_git_repo
 import json
@@ -18,6 +22,8 @@ import tempfile
 import unittest
 # 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 class T23(unittest.TestCase):
+	# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
+	_WARM = (PreToolRegistry.discover(tool_name='run_command'), PreToolRegistry().run('run_command', {'CommandLine': 'echo warm'}, {}, record_stall=False), (lambda reg: tuple((reg.load_check(s) for s in reg.all_specs())))(AspectCatalog.sub_registry(AspectCatalog.GIT_STAGED_ASPECT_IDS)), path_resolve.dfh_load_registry(), ReviewStore)
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -215,12 +221,13 @@ class T23(unittest.TestCase):
 			fp.parent.mkdir(parents=True)
 			fp.write_text(clean, encoding='utf-8')
 			self.assertEqual([], GatePolicyInvariantSpecification.scan_tree(repo))
-			with patch.object(Enforcement, 'git_index_text', return_value=bad), patch.object(Enforcement, 'git_head_text', return_value=clean):
+			# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
+			with patch.object(Enforcement, 'git_index_text', return_value=bad), patch.object(Enforcement, 'git_head_text', return_value=clean), patch('Df.Harness.Gate.StagedGates.verify_staged_arch_audit', return_value=[]):
 				self.assertTrue(any(('GatePolicyInvariantSpecification' in e for e in GatePolicyInvariantSpecification.verify_staged(repo, [rel], use_index=True))))
 				self.assertEqual([], GatePolicyInvariantSpecification.verify_staged(repo, [rel], use_index=False))
 				self.assertTrue(any(('GatePolicyInvariantSpecification' in e for e in StagedGates(repo, [rel], use_index=True).verify())))
 			fp.write_text(bad, encoding='utf-8')
 			self.assertTrue(any(('GatePolicyInvariantSpecification' in e for e in GatePolicyInvariantSpecification.scan_tree(repo))))
-			with patch.object(Enforcement, 'git_index_text', return_value=clean), patch.object(Enforcement, 'git_head_text', return_value=clean):
+			with patch.object(Enforcement, 'git_index_text', return_value=clean), patch.object(Enforcement, 'git_head_text', return_value=clean), patch('Df.Harness.Gate.StagedGates.verify_staged_arch_audit', return_value=[]):
 				self.assertEqual([], GatePolicyInvariantSpecification.verify_staged(repo, [rel], use_index=True))
 				self.assertEqual([], [e for e in StagedGates(repo, [rel], use_index=True).verify() if 'GatePolicyInvariantSpecification' in e])

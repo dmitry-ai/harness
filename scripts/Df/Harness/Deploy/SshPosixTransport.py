@@ -23,12 +23,15 @@ class SshPosixTransport:
 	# @used-by tests/1–20/16.py::T16::t4
 	# @used-by tests/1–20/16.py::T16::t7
 	# @used-by tests/1–20/16.py::T16::t8
+	# @used-by tests/1–20/17.py::T17::t16
 	# @used-by tests/1–20/17.py::T17::t5
 	# @used-by tests/1–20/7.py::T7::_make_orchestrator
 	# @used-by tests/1–20/7.py::T7::t15
 	# @used-by tests/1–20/7.py::T7::t5
 	def __init__(self, *, ssh_exe: Path | str | None=None, ssh_options: Sequence[str]=(), runner_fn: Callable[..., Any] | None=None, project_root: Path | str | None=None) -> None:
-		self.__ssh_exe = Path(ssh_exe) if None is not ssh_exe else tool_path('ssh', project_root=project_root)
+		# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
+		self.__ssh_exe: Path | None = Path(ssh_exe) if None is not ssh_exe else None
+		self.__project_root = project_root
 		self.__ssh_options = tuple((str(x) for x in ssh_options)) if ssh_options else self.__DEFAULT_OPTS
 		self.__runner = runner_fn if None is not runner_fn else self.__default_runner
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
@@ -140,10 +143,14 @@ class SshPosixTransport:
 		return '(\n' + '\n'.join(lines) + '\n)\n'
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`SshPosixTransport.run_script()`
+	# @used-by tests/1–20/17.py::T17::t16
 	def build_ssh_argv(self, ssh_target: str, *, extra_options: Sequence[str]=()) -> list[str]:
 		target = str(ssh_target or '').strip()
 		if not target:
 			raise ValueError('ssh_target is required for remote transport')
+		# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
+		if None is self.__ssh_exe:
+			self.__ssh_exe = tool_path('ssh', project_root=self.__project_root)
 		opts = tuple(extra_options) if extra_options else self.__ssh_options
 		return [self.__ssh_exe.as_posix(), *opts, target, "tr -d '\\r' | bash -s"]
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948

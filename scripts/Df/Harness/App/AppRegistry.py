@@ -300,6 +300,7 @@ class AppRegistry:
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__audit_magento_module_release()`
 	# @used-by tests/1–20/16.py::T16::t5
+	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/17.py::T17::t1
 	# @used-by tests/1–20/17.py::T17::t5
 	# @used-by tests/1–20/17.py::T17::t8

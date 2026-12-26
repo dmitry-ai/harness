@@ -5,6 +5,8 @@ from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import Any
 import ast
+# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
+import os
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 import sys
 HOOK_IMPORTTIME_BUDGETS: dict[str, dict[str, Any]] = {
@@ -31,10 +33,13 @@ HOOK_TRANSITIVE_POLICIES: dict[str, dict[str, Any]] = {
 	'check_rules_and_server_gate.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_rules_and_server_gate.py']['forbidden_prefixes'] + ('Df.Harness.Arch', 'Df.Harness.Meta', 'markdown_it'), 'max_static_modules': 24, 'roots': ('scripts/check_rules_and_server_gate.py', 'scripts/Df/Harness/Hook/RulesServerGate.py', 'scripts/Df/Harness/Gate/PreToolRegistry.py')},
 	'check_stop_gate.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_stop_gate.py']['forbidden_prefixes'] + ('Df.Harness.Meta', 'markdown_it'), 'max_static_modules': 90, 'roots': ('scripts/check_stop_gate.py', 'scripts/Df/Harness/Hook/StopGate.py')},
 }
+# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
+_SKIP_TOP_MODS: frozenset[str] = frozenset(sys.stdlib_module_names) | {''}
 _TOP_IMPORTS_CACHE: dict[tuple[str, int, int], tuple[str, ...]] = {}
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
 # @used-by :func:`_walk_hook_closure()`
-def _cached_top_imports(fp: Path, rel_path: str, scripts_dir: Path) -> tuple[str, ...]:
+def _cached_top_imports(fp: Path, rel_path: str, scripts_dir: Path, mod_cache: dict[str, str | None] | None=None) -> tuple[str, ...]:
 	try:
 		st = fp.stat()
 		key = (str(fp), int(st.st_mtime_ns), int(st.st_size))
@@ -43,7 +48,7 @@ def _cached_top_imports(fp: Path, rel_path: str, scripts_dir: Path) -> tuple[str
 			r = cached
 		else:
 			tree = _parse_top_ast(fp.read_text(encoding='utf-8', errors='replace'))
-			r = _collect_top_module_imports(tree, rel_path, scripts_dir) if None is not tree else ()
+			r = _collect_top_module_imports(tree, rel_path, scripts_dir, mod_cache) if None is not tree else ()
 			_TOP_IMPORTS_CACHE[key] = r
 	except OSError:
 		r = ()
@@ -95,9 +100,10 @@ def _collect_child_blocks(stmt: ast.stmt, *, recurse_if: bool) -> list[Sequence[
 		r.extend((c.body for c in stmt.cases))
 	return r
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
 # @used-by :func:`_cached_top_imports()`
-def _collect_top_module_imports(tree: ast.Module, rel_path: str, scripts_dir: Path) -> tuple[str, ...]:
-	mods = [m for node in _iter_exec_nodes(tree.body, recurse_if=True) for m in _node_top_imports(node, rel_path, scripts_dir) if m]
+def _collect_top_module_imports(tree: ast.Module, rel_path: str, scripts_dir: Path, mod_cache: dict[str, str | None] | None=None) -> tuple[str, ...]:
+	mods = [m for node in _iter_exec_nodes(tree.body, recurse_if=True) for m in _node_top_imports(node, rel_path, scripts_dir, mod_cache) if m]
 	return tuple(dict.fromkeys(mods))
 # @used-by :func:`_extract_import_targets()`
 # @used-by :func:`_node_top_imports()`
@@ -129,14 +135,15 @@ def _extract_import_targets(node: ast.AST) -> list[tuple[str, bool, int]]:
 			r = [(dyn, dyn.startswith('.'), ln)]
 	return r
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
 # @used-by :func:`_node_top_imports()`
-def _from_import_modules(node: ast.ImportFrom, rel_path: str, scripts_dir: Path) -> list[str]:
+def _from_import_modules(node: ast.ImportFrom, rel_path: str, scripts_dir: Path, mod_cache: dict[str, str | None] | None=None) -> list[str]:
 	lvl = int(node.level or 0)
 	base = _resolve_rel_mod(rel_path, node.module or '', lvl) if 0 < lvl else (node.module or '')
 	out = [base] if base else []
 	for alias in node.names:
 		cand = f'{base}.{alias.name}' if base else alias.name
-		if None is not _mod_to_rel(cand, scripts_dir, scripts_dir.parent):
+		if None is not _mod_to_rel(cand, scripts_dir, scripts_dir.parent, mod_cache):
 			out.append(cand)
 	return out
 # @used-by :func:`_collect_child_blocks()`
@@ -168,20 +175,30 @@ def _iter_exec_nodes(stmts: Sequence[ast.stmt], *, recurse_if: bool) -> list[ast
 def _matches_prefix(name: str, prefixes: tuple[str, ...]) -> bool:
 	return any((name == pfx or name.startswith(f'{pfx}.') for pfx in prefixes))
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
 # @used-by :func:`_from_import_modules()`
 # @used-by :func:`_walk_hook_closure()`
-def _mod_to_rel(mod: str, scripts_dir: Path, repo_p: Path) -> str | None:
-	top, rel_p = (mod.split('.', 1)[0], mod.replace('.', '/'))
-	cands = () if (not top) or top in sys.stdlib_module_names else (scripts_dir / f'{rel_p}.py', scripts_dir / rel_p / '__init__.py')
-	hit = next((c for c in cands if c.is_file()), None)
-	return hit.relative_to(repo_p).as_posix() if None is not hit else None
+# @used-by tests/1–20/17.py::T17::t16
+def _mod_to_rel(mod: str, scripts_dir: Path, repo_p: Path, mod_cache: dict[str, str | None] | None=None) -> str | None:
+	cache = {} if None is mod_cache else mod_cache
+	if mod in cache:
+		r: str | None = cache[mod]
+	else:
+		top, rel_p = (mod.split('.', 1)[0], mod.replace('.', '/'))
+		s_base = str(scripts_dir)
+		pfx = scripts_dir.name if scripts_dir.parent == repo_p else scripts_dir.relative_to(repo_p).as_posix()
+		cands = () if top in _SKIP_TOP_MODS else ((f'{s_base}/{rel_p}.py', f'{pfx}/{rel_p}.py'), (f'{s_base}/{rel_p}/__init__.py', f'{pfx}/{rel_p}/__init__.py'))
+		r = next((rel for fp, rel in cands if os.path.isfile(fp)), None)
+		cache[mod] = r
+	return r
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
 # @used-by :func:`_collect_top_module_imports()`
-def _node_top_imports(node: ast.AST, rel_path: str, scripts_dir: Path) -> list[str]:
+def _node_top_imports(node: ast.AST, rel_path: str, scripts_dir: Path, mod_cache: dict[str, str | None] | None=None) -> list[str]:
 	if isinstance(node, ast.Import):
 		r = [a.name for a in node.names if a.name]
 	elif isinstance(node, ast.ImportFrom):
-		r = _from_import_modules(node, rel_path, scripts_dir)
+		r = _from_import_modules(node, rel_path, scripts_dir, mod_cache)
 	elif isinstance(node, ast.Call):
 		dyn = _dynamic_import_target(node)
 		r = [_resolve_rel_mod(rel_path, dyn) if dyn.startswith('.') else dyn] if None is not dyn else []
@@ -255,10 +272,13 @@ def _top_level_violation(rel: str, mod: str, is_rel: bool, is_dyn: bool, lineno:
 		r = None
 	return r
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
+# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
 # @used-by :func:`dfh_evaluate_hot_hook_transitive_budgets()`
 # @used-by tests/1–20/17.py::T17::t12
+# @used-by tests/1–20/17.py::T17::t16
 # @used-by tests/1–20/17.py::T17::t9
-def _walk_hook_closure(repo_p: Path, scripts_dir: Path, entry_rels: tuple[str, ...]) -> tuple[set[str], set[str]]:
+def _walk_hook_closure(repo_p: Path, scripts_dir: Path, entry_rels: tuple[str, ...], mod_cache: dict[str, str | None] | None=None) -> tuple[set[str], set[str]]:
+	cache = {} if None is mod_cache else mod_cache
 	seen_rels: set[str] = set()
 	seen_mods: set[str] = set()
 	queue = [rel for rel in entry_rels if (repo_p / rel).is_file()]
@@ -267,9 +287,9 @@ def _walk_hook_closure(repo_p: Path, scripts_dir: Path, entry_rels: tuple[str, .
 		if rel in seen_rels:
 			continue
 		seen_rels.add(rel)
-		for mod in _cached_top_imports(repo_p / rel, rel, scripts_dir):
+		for mod in _cached_top_imports(repo_p / rel, rel, scripts_dir, cache):
 			seen_mods.add(mod)
-			nxt = _mod_to_rel(mod, scripts_dir, repo_p)
+			nxt = _mod_to_rel(mod, scripts_dir, repo_p, cache)
 			if None is not nxt and nxt not in seen_rels:
 				queue.append(nxt)
 	return (seen_rels, seen_mods)
@@ -313,8 +333,10 @@ def dfh_evaluate_hot_hook_transitive_budgets(repo_root: Path, target_rels: Seque
 	targets = {dfh_norm_hook_rel(rel) for rel in target_rels if str(rel).endswith('.py')}
 	errs: list[str] = []
 	if targets and scripts_dir.is_dir():
+		# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
+		mod_cache: dict[str, str | None] = {}
 		for hook_name, pol in HOOK_TRANSITIVE_POLICIES.items():
-			closure_files, seen_mods = _walk_hook_closure(repo_p, scripts_dir, pol['roots'])
+			closure_files, seen_mods = _walk_hook_closure(repo_p, scripts_dir, pol['roots'], mod_cache)
 			if not (targets & closure_files):
 				continue
 			bad = sorted({m for m in seen_mods if _matches_prefix(m, pol['forbidden'])})

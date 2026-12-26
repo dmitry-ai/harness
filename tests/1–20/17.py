@@ -18,7 +18,7 @@ from Df.Harness.Git.WorktreePathResolver import WorktreePathResolver
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.ParityAuditor import ParityAuditor
 from Df.Harness.Issue.TurnAuditor import TurnAuditor
-from Df.Harness.lib import cli_registry_defs, cli_registry_handlers, hook_budget_ops
+from Df.Harness.lib import cli_registry_defs, cli_registry_handlers, hook_budget_ops, path_resolve
 from agent_tools import path_registry, python_integrity, repo_tag_gate, storage
 from agent_tools.tdd import diff_executability, exemption
 import argparse
@@ -27,8 +27,9 @@ import tempfile
 import unittest
 # 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 class T17(unittest.TestCase):
-	_WARM = (cli_registry_defs.dfh_ensure_builtin_plugins('magento-deploy'), diff_executability, exemption, path_registry, python_integrity, repo_tag_gate, storage)
 	_WT = Path(__file__).resolve().parents[2]
+	# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
+	_WARM = (AppRegistry.load_symbol('magento', 'cli_adapter'), cli_registry_defs.dfh_ensure_builtin_plugins('magento-deploy'), diff_executability, exemption, path_registry, path_resolve.dfh_load_registry(), python_integrity, repo_tag_gate, storage)
 	_LEGACY = (
 		'scripts/Df/Harness/Magento/DeployConfig.py',
 		'scripts/Df/Harness/Magento/DeployGuard.py',
@@ -57,6 +58,7 @@ class T17(unittest.TestCase):
 		base.update(kw)
 		return SimpleNamespace(**base)
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+	# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
 	# @used-by :meth:`T17.t11()`
 	# @used-by :meth:`T17.t13()`
 	# @used-by :meth:`T17.t14()`
@@ -65,10 +67,11 @@ class T17(unittest.TestCase):
 	# @used-by :meth:`T17.t5()`
 	# @used-by :meth:`T17.t8()`
 	@staticmethod
-	def _seed_project(root: Path) -> tuple[Path, Path]:
+	def _seed_project(root: Path, *, with_ref: bool=False) -> tuple[Path, Path]:
 		store, ref_root = (root / 'store', root / 'm2v')
 		ref_v = ref_root / '2.4.7-p4'
-		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'lib/web', ref_v / 'lib/web'):
+		dirs = (root / '\ua616/apps/magento', store / 'app/etc', store / 'lib/web', ref_v / 'lib/web') if with_ref else (root / '\ua616/apps/magento', store / 'app/etc')
+		for d in dirs:
 			d.mkdir(parents=True, exist_ok=True)
 		(root / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
 		cfg_doc = {'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}
@@ -76,7 +79,7 @@ class T17(unittest.TestCase):
 		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266', 'verify_urls': ['http://localhost.com:2266/']}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}
 		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
 		lock_doc = {'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}
-		for base in (store, ref_v):
+		for base in ((store, ref_v) if with_ref else (store,)):
 			(base / 'composer.lock').write_text(json.dumps(lock_doc), encoding='utf-8')
 		return (store, ref_root)
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
@@ -137,7 +140,8 @@ class T17(unittest.TestCase):
 		adapter = AppRegistry.load_symbol('magento', 'cli_adapter', primary=self._WT)
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			store, ref_root = self._seed_project(root)
+			# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
+			store, ref_root = self._seed_project(root, with_ref=True)
 			(ref_root / '2.4.7-p4/lib/web/u.js').write_text('a\n', encoding='utf-8', newline='\n')
 			(store / 'lib/web/u.js').write_text('b\n', encoding='utf-8', newline='\n')
 			(store / '.gitignore').write_text('*\n!*/', encoding='utf-8', newline='\n')
@@ -298,3 +302,22 @@ class T17(unittest.TestCase):
 				heads = MagentoCliAdapter.collect_repo_heads(root, head_reader=lambda p: f'h-{p.name}')
 				st = MagentoCliAdapter.exec_deploy(SimpleNamespace(action='stage', delete=[], file=['app/etc/x.php'], project=root, run_id='fb1', store_root=None))
 			self.assertTrue(st['valid'] and store.as_posix() in heads and (store / 'vendor/ngp/core').as_posix() in heads)
+	# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Deploy.SshPosixTransport.tool_path', return_value=Path('C:/tools/cygwin/bin/ssh.exe')) as m_tp:
+			root = Path(td).resolve()
+			tr = SshPosixTransport(project_root=root)
+			m_tp.assert_not_called()
+			argv1 = tr.build_ssh_argv('u@h')
+			argv2 = tr.build_ssh_argv('u@h')
+			self.assertEqual(1, m_tp.call_count)
+			self.assertEqual('C:/tools/cygwin/bin/ssh.exe', argv1[0])
+			self.assertEqual(argv1, argv2)
+		cache: dict[str, str | None] = {}
+		pol = hook_budget_ops.HOOK_TRANSITIVE_POLICIES['check_pre_invocation.py']
+		hook_budget_ops._walk_hook_closure(self._WT, self._WT / 'scripts', pol['roots'], mod_cache=cache)
+		self.assertTrue(bool(cache))
+		with patch('os.path.isfile', side_effect=AssertionError('uncached stat')) as m_is:
+			hook_budget_ops._mod_to_rel(next(iter(cache)), self._WT / 'scripts', self._WT, cache)
+		m_is.assert_not_called()
