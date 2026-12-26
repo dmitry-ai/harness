@@ -257,6 +257,7 @@ class AspectCatalog:
 	# @used-by tests/1–20/3.py::T3::t5
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/25.py::T25::t2
+	# @used-by tests/21–40/37.py
 	# @used-by tests/41–60/45.py
 	@classmethod
 	def sub_registry(cls, aspect_ids: Collection[str]) -> AspectRegistry:

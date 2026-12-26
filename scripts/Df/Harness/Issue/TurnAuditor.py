@@ -29,6 +29,7 @@ class TurnAuditor:
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
 	# @used-by tests/1–20/17.py::T17::t10
 	# @used-by tests/21–40/29.py::T29::t11
+	# @used-by tests/21–40/37.py
 	# @used-by tests/21–40/37.py::T37::t11
 	# @used-by tests/21–40/37.py::T37::t7
 	def __init__(self, root: Path, turn: dict, turn_state: dict | None=None, response=None, *, workspace: EvidenceWorkspace | None=None, linter: Linter | None=None) -> None:

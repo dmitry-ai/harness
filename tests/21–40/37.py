@@ -2,11 +2,15 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
+from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Cli.GitShim import GitShim
 from Df.Harness.Completion.AnswerPreparer import AnswerPreparer
 from Df.Harness.Gate.AnswerChecksGate import AnswerChecksGate
+# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
+from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.RefusalBannerSpecification import RefusalBannerSpecification
 from Df.Harness.Gate.RepoLinkGate import RepoLinkGate
 from Df.Harness.Gate.RulesAuditor import RulesAuditor
@@ -32,7 +36,8 @@ class T37(unittest.TestCase):
 	def _base_answer_ctx(root: Path, resp: str, pol: TurnAspectPolicy) -> dict:
 		ok = {'verified': True}
 		return {'addon_obs_chk': ok, 'arch_chk': ok, 'aspect_policy': pol, 'comp_chk': ok, 'del_chk': ok, 'doc4_errs': [], 'ephemeral_artifact_link_chk': ok, 'evicted_cited': [], 'exec5_chk': ok, 'hook_crash_chk': ok, 'http_chk': ok, 'issue_first_chk': ok, 'lang_errs': ['stub'], 'lifecycle_chk': ok, 'link_errs': [], 'plan_deliverable_chk': ok, 'prob_errs': [], 'problem_report_chk': ok, 'response': resp, 'role': 'primary', 'root': root, 'scope_deferral_chk': ok, 'source_errs': [], 'tdd_chk': ok, 'verification_observability_chk': ok, 'wf_errs': []}
-	_WARM = AnswerChecksGate().run(_base_answer_ctx(Path('.'), '# 1. W\nOk.  \n', TurnAspectPolicy.empty()))
+	# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
+	_WARM = (AnswerChecksGate().run(_base_answer_ctx(Path('.'), '# 1. W\nOk.  \n', TurnAspectPolicy.empty())), (lambda reg: tuple((reg.load_check(s) for s in reg.all_specs())))(AspectCatalog.sub_registry(AspectCatalog.GIT_STAGED_ASPECT_IDS)), GateEnforcementPolicy.allows_staged_gate('rules_audit', TurnAspectPolicy.empty()), TurnAuditor(Path('.'), {}))
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :meth:`T37.t3()`
 	@staticmethod

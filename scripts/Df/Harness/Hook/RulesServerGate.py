@@ -4,6 +4,7 @@ from __future__ import annotations
 class RulesServerGate:
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
 	# @used-by tests/21–40/26.py::T26::t2
+	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
@@ -40,6 +41,7 @@ class RulesServerGate:
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
 	# @used-by tests/21–40/26.py::T26::t2
+	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
 	def run(self) -> dict:
 		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry

@@ -21,6 +21,8 @@ from Df.Harness.Hook.RulesServerGate import RulesServerGate
 from Df.Harness.Policy.PolicyPromptBuilder import PolicyPromptBuilder
 from Df.Harness.Policy.PolicyReportValidator import PolicyReportValidator
 from Df.Harness.lib.lite_lease import dfh_resolve_turn_lite_lease
+# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
+from agent_tools import failfast_gate
 import json
 import markdown_it
 import tempfile
@@ -28,7 +30,8 @@ import unittest
 # 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 class T36(unittest.TestCase):
 	_W_GATES = tuple((g for g in PreToolRegistry.discover(tool_name='write_file') if g['module'] in ('agent_tools.gates.journal_write', 'agent_tools.gates.markdown_slop')))
-	_WARM = (DfAnalysisValidator('# 1. W\nOk.  \n', mode='auto').validate(), tuple((g['check']('write_file', {'Content': 'Ok.  \n', 'Path': 'x.md'}, {}) for g in _W_GATES)), PreToolRegistry.discover(tool_name='run_command'))
+	# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
+	_WARM = (DfAnalysisValidator('# 1. W\nOk.  \n', mode='auto').validate(), tuple((g['check']('write_file', {'Content': 'Ok.  \n', 'Path': 'x.md'}, {}) for g in _W_GATES)), PreToolRegistry.discover(tool_name='run_command'), failfast_gate.evaluate_pre_tool_use_test_failfast('run_command', {'CommandLine': 'echo ok'}), RulesServerGate({'toolCall': {'args': {'CommandLine': 'echo ok'}, 'name': 'run_command'}}).run())
 	_WT = Path(__file__).resolve().parents[2]
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :mod:`unittest`

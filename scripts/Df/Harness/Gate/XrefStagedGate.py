@@ -10,6 +10,7 @@ class XrefStagedGate:
 	# @used-by tests/21–40/21.py::T21::t11
 	# @used-by tests/21–40/21.py::T21::t6
 	# @used-by tests/21–40/21.py::T21::t7
+	# @used-by tests/21–40/23.py
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, strict: bool=False) -> None:
 		self.__repo = Path(repo_root).resolve()
 		self.__staged_paths = list(staged_paths or ())
@@ -34,6 +35,7 @@ class XrefStagedGate:
 	# @used-by tests/21–40/21.py::T21::t11
 	# @used-by tests/21–40/21.py::T21::t6
 	# @used-by tests/21–40/21.py::T21::t7
+	# @used-by tests/21–40/23.py
 	def verify(self) -> list[str]:
 		overrides, langs = self.__staged_overrides()
 		errs: list[str] = []

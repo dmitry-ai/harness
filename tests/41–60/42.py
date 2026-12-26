@@ -22,6 +22,8 @@ from Df.Harness.Policy.PriorAssistantContextReader import PriorAssistantContextR
 from Df.Harness.Policy.PriorTurnContext import PriorTurnContext
 from Df.Harness.lib import hook_budget_ops
 from agent_tools import runtime_snapshot, worktree_flow
+# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
+import importlib
 import json
 import os
 import tempfile
@@ -29,7 +31,8 @@ import unittest
 # 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 class T42(unittest.TestCase):
 	_WT = Path(__file__).resolve().parents[2]
-	_WARM = (AspectCatalog.build_registry(), PreToolRegistry.discover(tool_name='edit_file'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), runtime_snapshot.is_harness_code_repo, worktree_flow.is_linked_worktree)
+	# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
+	_WARM = (AspectCatalog.build_registry(), PreToolRegistry.discover(tool_name='edit_file'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), runtime_snapshot.is_harness_code_repo, worktree_flow.is_linked_worktree, tuple((importlib.import_module(m) for m in ('Df.Harness.Arch.RepoOwnerResolver', 'Df.Harness.Gate.GateEnforcementPolicy', 'Df.Harness.Git.AgentContextDetector', 'Df.Harness.Git.GitGlobalOptsScanner', 'Df.Harness.Git.MainCheckoutMutationSpecification', 'Df.Harness.Git.RepoGate', 'Df.Harness.Policy.ActivePolicyProjection', 'Df.Harness.Policy.PolicyReportValidator', 'Df.Harness.Policy.TurnPolicyRepository', 'Df.Harness.lib.journal'))))
 	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 	# @used-by :meth:`T42.t10()`
 	# @used-by :meth:`T42.t13()`

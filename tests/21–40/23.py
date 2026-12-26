@@ -5,14 +5,20 @@ from unittest.mock import patch
 # 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
 from Df.Harness.Arch.ReviewStore import ReviewStore
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
+from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.GatePolicyInvariantSpecification import GatePolicyInvariantSpecification
 from Df.Harness.Gate.LegacyPowerShellGate import LegacyPowerShellGate
 from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
+# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
+from Df.Harness.Gate.RepoLinkGate import RepoLinkGate
 from Df.Harness.Gate.StagedGates import StagedGates
 from Df.Harness.Gate.SubprocessHygieneChecker import SubprocessHygieneChecker
 from Df.Harness.Gate.SubprocessHygienePreToolGate import SubprocessHygienePreToolGate
 from Df.Harness.Gate.SubprocessHygieneStagedGate import SubprocessHygieneStagedGate
+# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
+from Df.Harness.Gate.XrefStagedGate import XrefStagedGate
 from Df.Harness.Tdd.Enforcement import Enforcement
 from Df.Harness.lib import path_resolve
 from agent_tools.gates import subprocess_hygiene
@@ -23,7 +29,8 @@ import unittest
 # 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 class T23(unittest.TestCase):
 	# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
-	_WARM = (PreToolRegistry.discover(tool_name='run_command'), PreToolRegistry().run('run_command', {'CommandLine': 'echo warm'}, {}, record_stall=False), (lambda reg: tuple((reg.load_check(s) for s in reg.all_specs())))(AspectCatalog.sub_registry(AspectCatalog.GIT_STAGED_ASPECT_IDS)), path_resolve.dfh_load_registry(), ReviewStore)
+	# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
+	_WARM = (PreToolRegistry.discover(tool_name='run_command'), PreToolRegistry().run('run_command', {'CommandLine': 'echo warm'}, {}, record_stall=False), (lambda reg: tuple((reg.load_check(s) for s in reg.all_specs())))(AspectCatalog.sub_registry(AspectCatalog.GIT_STAGED_ASPECT_IDS)), path_resolve.dfh_load_registry(), ReviewStore, StageAdapter.resolve_live_policy(Path('.')), RepoLinkGate().verify_staged(Path('.'), [], use_index=False), XrefStagedGate(Path('.'), [], use_index=False).verify(), GateEnforcementPolicy.allows_staged_gate('rules_audit', None))
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:

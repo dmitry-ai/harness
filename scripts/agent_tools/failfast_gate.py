@@ -12,6 +12,7 @@ def evaluate_pre_tool_use_schedule(name: str, args: dict, payload: dict) -> str 
 # @used-by :meth:`Df.Harness.Aspect.FailfastMutator.FailfastMutator.mutate()`
 # @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
 # @used-by :mod:`agent_tools.failfast_gate`
+# @used-by tests/21–40/36.py
 def evaluate_pre_tool_use_test_failfast(name: str, args: dict, *, cwd=None) -> tuple[str | None, dict | None]:
 	return FailfastGate().evaluate(name, args, cwd=cwd)
 # @used-by :mod:`agent_tools.failfast_gate`

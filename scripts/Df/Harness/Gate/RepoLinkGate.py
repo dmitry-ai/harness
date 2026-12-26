@@ -120,6 +120,7 @@ class RepoLinkGate:
 	# @used-by :func:`agent_tools.repo_link_gate.verify_staged_repo_links()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
 	# @used-by tests/1–20/6.py::T6::t10
+	# @used-by tests/21–40/23.py
 	def verify_staged(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True) -> list[str]:
 		violations: list[str] = []
 		# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
