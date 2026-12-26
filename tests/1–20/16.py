@@ -53,6 +53,7 @@ class T16(unittest.TestCase):
 	# @used-by :meth:`T16.t4()`
 	# @used-by :meth:`T16.t7()`
 	# @used-by :meth:`T16.t8()`
+	# @used-by :meth:`T16.t9()`
 	@staticmethod
 	def _seed_store(root: Path, *, core_ver: str='2.4.7-p4') -> tuple[Path, Path, MagentoProjectConfig]:
 		store, ref_root = (root / 'store', root / 'm2v')
@@ -215,3 +216,13 @@ class T16(unittest.TestCase):
 			self.assertTrue(dry['valid'] and ('2026-12-26' in dry['target_dir']))
 			with self.assertRaises(ValueError):
 				rec.pull_snapshot('production', snapshot_name='../bad', dry_run=True)
+	# 2026-12-26 "Exclude Composer vendor/bin shims in CoreModificationAuditor": https://github.com/dmitry-ai/harness/issues/966
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			store, ref_root, cfg = self._seed_store(Path(td).resolve())
+			for bdir, txt in ((ref_root / '2.4.7-p4/vendor/bin', '#!/bin/sh\n'), (store / 'vendor/bin', '@echo off\n')):
+				bdir.mkdir(parents=True, exist_ok=True)
+				(bdir / 'phpunit').write_text(txt, encoding='utf-8')
+			res = CoreModificationAuditor(store, cfg, reference_provider=CleanCoreReferenceProvider(store, config=cfg, local_versions_root=ref_root)).audit()
+			self.assertEqual(((), ()), (res['core_modifications'], res['untracked_modifications']))

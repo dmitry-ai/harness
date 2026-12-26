@@ -28,6 +28,7 @@ class CleanCoreReferenceProvider:
 	# @used-by tests/1–20/16.py::T16::t1
 	# @used-by tests/1–20/16.py::T16::t2
 	# @used-by tests/1–20/16.py::T16::t7
+	# @used-by tests/1–20/16.py::T16::t9
 	def __init__(self, magento_root: Path | str, *, config: MagentoProjectConfig | None=None, local_versions_root: Path | str | None=None, monorepo_git_dir: Path | str | None=None, monorepo_mapper: MagentoMonorepoPathMapper | None=None, composer_cache_dir: Path | str | None=None, git_blob_fn: Callable[[str, str], bytes | None] | None=None, archive_lookup_fn: Callable[[str, str, str], bytes | None] | None=None) -> None:
 		self.__store = Path(magento_root).resolve()
 		self.__ref_policy = config.reference_policy if None is not config else {}

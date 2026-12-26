@@ -16,10 +16,12 @@ class CoreModificationAuditor:
 	__SKIP_APP_DIRS = frozenset({'code', 'design', 'i18n'})
 	__SKIP_APP_ETC = frozenset({'config.php', 'env.php'})
 	__SKIP_DIR_NAMES = frozenset({'.git', 'node_modules', 'test', 'tests'})
-	__SKIP_VENDOR_TOP = frozenset({'composer'})
+	# 2026-12-26 "Exclude Composer vendor/bin shims in CoreModificationAuditor": https://github.com/dmitry-ai/harness/issues/966
+	__SKIP_VENDOR_TOP = frozenset({'bin', 'composer'})
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__init__()`
 	# @used-by tests/1–20/16.py::T16::t1
+	# @used-by tests/1–20/16.py::T16::t9
 	def __init__(self, store_root: Path | str, config: MagentoProjectConfig, *, reference_provider: CleanCoreReferenceProvider | None=None) -> None:
 		self.__store = Path(store_root).resolve()
 		self.__config = config
@@ -132,6 +134,7 @@ class CoreModificationAuditor:
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.sync()`
 	# @used-by tests/1–20/16.py::T16::t1
+	# @used-by tests/1–20/16.py::T16::t9
 	def audit(self) -> dict[str, Any]:
 		wl = self.read_gitignore_whitelist(self.__store)
 		state: dict[str, Any] = {'checked': 0, 'core': [], 'stale': [], 'untracked': [], 'unverified': 0, 'win': []}
