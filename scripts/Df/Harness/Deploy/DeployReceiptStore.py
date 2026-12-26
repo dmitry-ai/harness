@@ -57,7 +57,7 @@ class DeployReceiptStore:
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__verify_and_finalize()`
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t14
-	# @used-by tests/1–20/17.py::T17::t14
+	# @used-by tests/1–20/17.py::T17::t17
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13
 	# @used-by tests/1–20/7.py::T7::t2
@@ -76,7 +76,7 @@ class DeployReceiptStore:
 		return doc
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`DeployReceiptStore.verify_upstreams()`
-	# @used-by tests/1–20/17.py::T17::t14
+	# @used-by tests/1–20/17.py::T17::t17
 	# @used-by tests/1–20/7.py::T7::t2
 	# @used-by tests/1–20/7.py::T7::t7
 	def verify(self, env_name: str, *, repo_heads: Mapping[str, str], non_git_digests: Mapping[str, str] | None=None, payload_sha256: str | None=None) -> tuple[bool, str]:

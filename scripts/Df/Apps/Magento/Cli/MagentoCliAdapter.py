@@ -159,6 +159,7 @@ class MagentoCliAdapter:
 	# @used-by tests/1–20/17.py::T17::t13
 	# @used-by tests/1–20/17.py::T17::t14
 	# @used-by tests/1–20/17.py::T17::t15
+	# @used-by tests/1–20/17.py::T17::t17
 	# @used-by tests/1–20/17.py::T17::t3
 	@classmethod
 	def exec_deploy(cls, args: Any, *, orchestrator_factory: Callable[..., Any] | None=None, head_reader: Callable[[Path], str] | None=None) -> dict[str, Any]:

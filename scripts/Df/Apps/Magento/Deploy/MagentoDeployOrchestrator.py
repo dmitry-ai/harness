@@ -39,7 +39,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/1–20/17.py::T17::t11
 	# @used-by tests/1–20/17.py::T17::t13
 	# @used-by tests/1–20/17.py::T17::t14
-	# @used-by tests/1–20/17.py::T17::t3
+	# @used-by tests/1–20/17.py::T17::t17
 	# @used-by tests/1–20/17.py::T17::t4
 	# @see :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
 	@override

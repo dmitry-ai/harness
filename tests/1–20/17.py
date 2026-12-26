@@ -29,7 +29,8 @@ import unittest
 class T17(unittest.TestCase):
 	_WT = Path(__file__).resolve().parents[2]
 	# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
-	_WARM = (AppRegistry.load_symbol('magento', 'cli_adapter'), cli_registry_defs.dfh_ensure_builtin_plugins('magento-deploy'), diff_executability, exemption, path_registry, path_resolve.dfh_load_registry(), python_integrity, repo_tag_gate, storage)
+	# 2026-12-26 "Eliminate T17 per-test duration spikes in hook closure and CLI deploy tests": https://github.com/dmitry-ai/harness/issues/976
+	_WARM = (AppRegistry.load_symbol('magento', 'cli_adapter'), cli_registry_defs.dfh_ensure_builtin_plugins('magento-deploy'), diff_executability, exemption, hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), path_registry, path_resolve.dfh_load_registry(), python_integrity, repo_tag_gate, storage)
 	_LEGACY = (
 		'scripts/Df/Harness/Magento/DeployConfig.py',
 		'scripts/Df/Harness/Magento/DeployGuard.py',
@@ -51,7 +52,7 @@ class T17(unittest.TestCase):
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :meth:`T17.t11()`
 	# @used-by :meth:`T17.t14()`
-	# @used-by :meth:`T17.t3()`
+	# @used-by :meth:`T17.t17()`
 	@staticmethod
 	def _run_args(root: Path, **kw) -> SimpleNamespace:
 		base = {'action': 'run', 'conversation': '', 'delete': [], 'dry_run': True, 'env': 'local', 'file': [], 'owner': 'bot', 'payload_dir': None, 'project': root, 'run_id': None, 'store_root': None, 'timeout': 60.0, 'ttl': 60.0, 'wait': False}
@@ -62,6 +63,7 @@ class T17(unittest.TestCase):
 	# @used-by :meth:`T17.t11()`
 	# @used-by :meth:`T17.t13()`
 	# @used-by :meth:`T17.t14()`
+	# @used-by :meth:`T17.t17()`
 	# @used-by :meth:`T17.t3()`
 	# @used-by :meth:`T17.t4()`
 	# @used-by :meth:`T17.t5()`
@@ -117,9 +119,6 @@ class T17(unittest.TestCase):
 			staged = cli_registry_handlers.dfh_exec_magento_deploy(SimpleNamespace(action='stage', delete=['app/etc/old.php'], file=['app/etc/a.php'], format='json', project=root, run_id='r1', store_root=None))
 			self.assertTrue(staged['valid'] and ('app/etc/a.php',) == staged['upload_paths'] and ('app/etc/old.php',) == staged['delete_paths'])
 			self.assertFalse(MagentoCliAdapter.exec_deploy(SimpleNamespace(action='stage', delete=[], file=['missing.php'], project=root, run_id=None, store_root=None))['valid'])
-			orch = MagentoDeployOrchestrator(root, git_blob_fn=lambda _r, rel: (store / rel).read_bytes() if (store / rel).is_file() else None)
-			run_f = MagentoCliAdapter.exec_deploy(self._run_args(root, file=['app/etc/a.php'], run_id='dry2'), orchestrator_factory=lambda _p: orch, head_reader=lambda _p: 'a' * 40)
-			self.assertTrue(run_f['valid'] and run_f['dry_run'])
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
@@ -205,8 +204,10 @@ class T17(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
 		scripts_dir = self._WT / 'scripts'
+		# 2026-12-26 "Eliminate T17 per-test duration spikes in hook closure and CLI deploy tests": https://github.com/dmitry-ai/harness/issues/976
+		mod_cache: dict[str, str | None] = {}
 		for n in ('check_markdown_slop.py', 'check_pre_invocation.py', 'check_rules_and_server_gate.py', 'PreInvocationGate.py'):
-			_, mods = hook_budget_ops._walk_hook_closure(self._WT, scripts_dir, hook_budget_ops.HOOK_TRANSITIVE_POLICIES[n]['roots'])
+			_, mods = hook_budget_ops._walk_hook_closure(self._WT, scripts_dir, hook_budget_ops.HOOK_TRANSITIVE_POLICIES[n]['roots'], mod_cache=mod_cache)
 			self.assertEqual([], [m for m in mods if m.startswith('Df.Apps')], f'{n} leaked Df.Apps')
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
@@ -281,9 +282,8 @@ class T17(unittest.TestCase):
 			v_res = MagentoCliAdapter.exec_verify_local(SimpleNamespace(asset_url=[], conversation='', env='local', http_timeout=30.0, owner='bot', payload_dir=None, project=root, store_root=None, url=[]), orchestrator_factory=orch_fn, verifier_factory=lambda: ok_ver, head_reader=lambda _p: 'a' * 40)
 			st1 = MagentoCliAdapter.exec_deploy(SimpleNamespace(action='stage', delete=[], file=['app/etc/a.php'], project=root, run_id='s1', store_root=None), orchestrator_factory=orch_fn)
 			prod_ok = MagentoCliAdapter.exec_deploy(self._run_args(root, env='production', payload_dir=Path(st1['payload_dir']), run_id='p1'), orchestrator_factory=orch_fn, head_reader=lambda _p: 'a' * 40)
-			orch.receipts.save('local', repo_heads={}, payload_sha256=st1['payload_sha256'], valid=True)
-			ok_m, msg_m = orch.receipts.verify('local', repo_heads={}, payload_sha256='0' * 64)
-			self.assertTrue(v_res['valid'] and prod_ok['valid'] and prod_ok['dry_run'] and (not ok_m) and 'payload_sha256 mismatch' in msg_m)
+			# 2026-12-26 "Eliminate T17 per-test duration spikes in hook closure and CLI deploy tests": https://github.com/dmitry-ai/harness/issues/976
+			self.assertTrue(v_res['valid'] and prod_ok['valid'] and prod_ok['dry_run'])
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t15(self) -> None:
@@ -321,3 +321,15 @@ class T17(unittest.TestCase):
 		with patch('os.path.isfile', side_effect=AssertionError('uncached stat')) as m_is:
 			hook_budget_ops._mod_to_rel(next(iter(cache)), self._WT / 'scripts', self._WT, cache)
 		m_is.assert_not_called()
+	# 2026-12-26 "Eliminate T17 per-test duration spikes in hook closure and CLI deploy tests": https://github.com/dmitry-ai/harness/issues/976
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = Path(td).resolve()
+			store, _ = self._seed_project(root)
+			(store / 'app/etc/a.php').write_text('<?php\nreturn 1;\n', encoding='utf-8')
+			orch = MagentoDeployOrchestrator(root, git_blob_fn=lambda _r, rel: (store / rel).read_bytes() if (store / rel).is_file() else None)
+			run_f = MagentoCliAdapter.exec_deploy(self._run_args(root, file=['app/etc/a.php'], run_id='dry2'), orchestrator_factory=lambda _p: orch, head_reader=lambda _p: 'a' * 40)
+			orch.receipts.save('local', repo_heads={}, payload_sha256='1' * 64, valid=True)
+			ok_m, msg_m = orch.receipts.verify('local', repo_heads={}, payload_sha256='0' * 64)
+			self.assertTrue(run_f['valid'] and run_f['dry_run'] and (not ok_m) and 'payload_sha256 mismatch' in msg_m)

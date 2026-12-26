@@ -177,7 +177,7 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t14
-	# @used-by tests/1–20/17.py::T17::t14
+	# @used-by tests/1–20/17.py::T17::t17
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13
 	# @used-by tests/1–20/7.py::T7::t7
