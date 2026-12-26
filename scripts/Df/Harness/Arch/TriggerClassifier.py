@@ -34,6 +34,8 @@ class TriggerClassifier:
 	__DESIGN_VERB_RE = re.compile(r'(?i)\b(?:create|implement|introduce|refactor|redesign|decompose|build|architect|\u0441\u043e\u0437\u0434\u0430\u0442\u044c|\u0440\u0435\u0430\u043b\u0438\u0437\u043e\u0432\u0430\u0442\u044c|\u0432\u043d\u0435\u0434\u0440\u0438\u0442\u044c|\u043f\u0435\u0440\u0435\u043f\u0440\u043e\u0435\u043a\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c)\b')
 	__GENERIC_CLASS_RE = re.compile(r'\b(?:class|interface|protocol|trait|struct)\s+([A-Za-z_][A-Za-z0-9_]*)')
 	__GENERIC_FUNC_RE = re.compile(r'\b(?:function|def|func)\s+([A-Za-z_][A-Za-z0-9_]*)')
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	__GENERIC_SECTION_HEADINGS = frozenset({'background', 'context', 'description', 'details', 'goal', 'notes', 'overview', 'problem', 'problem statement', 'scope', 'summary'})
 	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	__ATX_LINE_RE = re.compile(r'^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*$')
@@ -57,23 +59,26 @@ class TriggerClassifier:
 		if TriggerClassifier.__MIN_SLOC_DELTA <= added_sloc:
 			reasons.append(f'large_sloc_delta:{added_sloc}')
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`TriggerClassifier.classify_markdown()`
 	@staticmethod
-	def __classify_markdown_sections(prose: str, arch_sections: list[str], m_sections: list[str], arch_hits: list[str], all_hits: list[str], *, has_flag: bool, is_issue: bool, is_parent_issue: bool, workspace_root: Path | None) -> tuple[list[str], bool, bool]:
-		if is_issue or has_flag:
-			reg_esc, reg_reasons = TriggerClassifier.__eval_markdown_genealogy(prose, workspace_root)
-			m_trig, m_sig = MarkdownArchProposalSpecification.evaluate_sections(m_sections, TriggerClassifier.__scan_signals, is_issue=is_issue, regression_escalated=reg_esc)
-			base_reasons = TriggerClassifier.__collect_markdown_reasons(prose, has_flag, arch_hits, m_trig, all_hits, is_parent_issue)
-			eff_esc = bool(reg_esc and (base_reasons or is_issue))
-			reasons = [*base_reasons, *(reg_reasons if eff_esc else ())]
-			significant = has_flag or eff_esc or (2 <= len(arch_hits)) or m_sig or (is_issue and bool(reasons))
-		else:
-			arch_esc, m_flags, reg_reasons = TriggerClassifier.__eval_non_issue_genealogy(arch_sections, m_sections, workspace_root)
+	def __classify_markdown_sections(prose: str, arch_sections: list[str], m_sections: list[str], arch_hits: list[str], all_hits: list[str], *, has_flag: bool, is_issue: bool, is_parent_issue: bool, repo: str | None=None, workspace_root: Path | None) -> tuple[list[str], bool, bool]:
+		if (not is_issue) and (not has_flag):
+			arch_esc, m_flags, reg_reasons = TriggerClassifier.__eval_non_issue_genealogy(arch_sections, m_sections, workspace_root, repo=repo)
 			m_trig, m_sig = MarkdownArchProposalSpecification.evaluate_sections(m_sections, TriggerClassifier.__scan_signals, is_issue=False, regression_escalated_sections=m_flags)
 			base_reasons = TriggerClassifier.__collect_markdown_reasons(prose, has_flag, arch_hits, m_trig, all_hits, is_parent_issue)
 			eff_esc = bool(arch_esc or any(m_flags))
 			reasons = [*base_reasons, *(reg_reasons if eff_esc else ())]
 			significant = (2 <= len(arch_hits)) or arch_esc or m_sig
+		else:
+			reg_esc, reg_reasons = TriggerClassifier.__eval_markdown_genealogy(prose, workspace_root, repo=repo)
+			bare_tokens = bool(reg_reasons) and all((r.startswith('sibling_defect_cluster:domain_tokens:') for r in reg_reasons))
+			allow_reg = reg_esc and ((not bare_tokens) or TriggerClassifier.__is_defect_markdown(prose))
+			m_trig, m_sig = MarkdownArchProposalSpecification.evaluate_sections(m_sections, TriggerClassifier.__scan_signals, is_issue=is_issue, regression_escalated=allow_reg)
+			base_reasons = TriggerClassifier.__collect_markdown_reasons(prose, has_flag, arch_hits, m_trig, all_hits, is_parent_issue)
+			eff_esc = bool(reg_esc and (base_reasons or (is_issue and allow_reg)))
+			reasons = [*base_reasons, *(reg_reasons if eff_esc else ())]
+			significant = has_flag or eff_esc or (2 <= len(arch_hits)) or m_sig or (is_issue and bool(reasons))
 		return (reasons, significant, eff_esc)
 	# @used-by :meth:`TriggerClassifier.classify_code_change()`
 	@staticmethod
@@ -113,29 +118,31 @@ class TriggerClassifier:
 	def __count_sloc(source: str) -> int:
 		return sum((1 for ln in (source or '').splitlines() if ln.strip() and (not ln.strip().startswith(('#', '//', '/*', '*')))))
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`TriggerClassifier.__eval_non_issue_genealogy()`
 	@staticmethod
-	def __eval_arch_sections_genealogy(arch_sections: list[str], workspace_root: Path | None, issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]]) -> tuple[bool, list[str]]:
+	def __eval_arch_sections_genealogy(arch_sections: list[str], workspace_root: Path | None, issue_cache: dict[tuple[tuple[Path, ...], str], list[dict[str, Any]]], *, repo: str | None=None) -> tuple[bool, list[str]]:
 		esc, reasons = (False, [])
 		for asec in arch_sections:
 			if not TriggerClassifier.__scan_signals(asec):
 				continue
-			a_esc, a_reasons = TriggerClassifier.__eval_markdown_genealogy(asec, workspace_root, issue_cache=issue_cache)
+			a_esc, a_reasons = TriggerClassifier.__eval_markdown_genealogy(asec, workspace_root, issue_cache=issue_cache, repo=repo)
 			if a_esc:
 				esc = True
 				reasons.extend(a_reasons)
 		return (esc, reasons)
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`TriggerClassifier.__eval_non_issue_genealogy()`
 	@staticmethod
-	def __eval_m_sections_genealogy(m_sections: list[str], workspace_root: Path | None, issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]]) -> tuple[list[bool], list[str]]:
+	def __eval_m_sections_genealogy(m_sections: list[str], workspace_root: Path | None, issue_cache: dict[tuple[tuple[Path, ...], str], list[dict[str, Any]]], *, repo: str | None=None) -> tuple[list[bool], list[str]]:
 		spec = MarkdownArchProposalSpecification()
 		flags: list[bool] = []
 		reasons: list[str] = []
 		for sec in m_sections:
 			hits = TriggerClassifier.__scan_signals(sec)
 			if hits and (spec.is_satisfied_by(sec, hits) or spec.is_affirmative_code_fix(sec)):
-				s_esc, s_reasons = TriggerClassifier.__eval_markdown_genealogy(sec, workspace_root, issue_cache=issue_cache)
+				s_esc, s_reasons = TriggerClassifier.__eval_markdown_genealogy(sec, workspace_root, issue_cache=issue_cache, repo=repo)
 			else:
 				s_esc, s_reasons = (False, [])
 			flags.append(s_esc)
@@ -144,25 +151,27 @@ class TriggerClassifier:
 		return (flags, reasons)
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`TriggerClassifier.__classify_markdown_sections()`
 	# @used-by :meth:`TriggerClassifier.__eval_arch_sections_genealogy()`
 	# @used-by :meth:`TriggerClassifier.__eval_m_sections_genealogy()`
 	@staticmethod
-	def __eval_markdown_genealogy(prose: str, workspace_root: Path | None, *, issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]] | None=None) -> tuple[bool, list[str]]:
+	def __eval_markdown_genealogy(prose: str, workspace_root: Path | None, *, issue_cache: dict[tuple[tuple[Path, ...], str], list[dict[str, Any]]] | None=None, repo: str | None=None) -> tuple[bool, list[str]]:
 		if None is workspace_root:
 			r: tuple[bool, list[str]] = (False, [])
 		else:
 			from Df.Harness.Arch.RegressionGenealogySpecification import RegressionGenealogySpecification
-			gen = RegressionGenealogySpecification.evaluate_markdown(prose, workspace_root=workspace_root, issue_cache=issue_cache)
+			gen = RegressionGenealogySpecification.evaluate_markdown(prose, workspace_root=workspace_root, issue_cache=issue_cache, repo=repo)
 			r = (bool(gen['escalated']), list(gen['reasons']))
 		return r
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`TriggerClassifier.__classify_markdown_sections()`
 	@staticmethod
-	def __eval_non_issue_genealogy(arch_sections: list[str], m_sections: list[str], workspace_root: Path | None) -> tuple[bool, list[bool], list[str]]:
-		issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]] = {}
-		arch_esc, arch_reasons = TriggerClassifier.__eval_arch_sections_genealogy(arch_sections, workspace_root, issue_cache)
-		m_flags, m_reasons = TriggerClassifier.__eval_m_sections_genealogy(m_sections, workspace_root, issue_cache)
+	def __eval_non_issue_genealogy(arch_sections: list[str], m_sections: list[str], workspace_root: Path | None, *, repo: str | None=None) -> tuple[bool, list[bool], list[str]]:
+		issue_cache: dict[tuple[tuple[Path, ...], str], list[dict[str, Any]]] = {}
+		arch_esc, arch_reasons = TriggerClassifier.__eval_arch_sections_genealogy(arch_sections, workspace_root, issue_cache, repo=repo)
+		m_flags, m_reasons = TriggerClassifier.__eval_m_sections_genealogy(m_sections, workspace_root, issue_cache, repo=repo)
 		return (arch_esc, m_flags, list(dict.fromkeys((*arch_reasons, *m_reasons))))
 	# @used-by :meth:`TriggerClassifier.extract_symbols()`
 	# @uses :meth:`Df.Harness.Arch.StructureVisitor.StructureVisitor.visit_AsyncFunctionDef()`
@@ -182,6 +191,18 @@ class TriggerClassifier:
 			vis.visit(tree)
 			r = {'classes': vis.classes, 'interfaces': vis.interfaces, 'functions': vis.functions, 'imports': vis.imports, 'cross_imports': vis.cross_imports, 'sloc': sloc}
 		return r
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`TriggerClassifier.__classify_markdown_sections()`
+	@staticmethod
+	def __is_defect_markdown(prose: str) -> bool:
+		from Df.Harness.Arch.RegressionGenealogySpecification import RegressionGenealogySpecification
+		lead = ''
+		for raw in (prose or '').splitlines():
+			cand = re.sub(r'^(?:#{1,6}\s+|[-*+]\s+|\d+[.)]\s+)', '', raw.strip()).strip('*_` ')
+			if cand and cand.lower().rstrip(':') not in TriggerClassifier.__GENERIC_SECTION_HEADINGS:
+				lead = cand
+				break
+		return 'defect' == RegressionGenealogySpecification.classify_issue_kind(f'{lead}\n{prose}' if lead else prose)
 	# @used-by :meth:`TriggerClassifier.__collect_code_trigger_reasons()`
 	@staticmethod
 	def __is_new_structural_module(old_text: str | None, new_sym: dict) -> bool:
@@ -277,6 +298,7 @@ class TriggerClassifier:
 	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :func:`agent_tools.arch.triggers.classify_markdown_arch_trigger()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.evaluate_response()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__ancestor_slice_triggers()`
@@ -284,8 +306,9 @@ class TriggerClassifier:
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__matches_unit_pred()`
 	# @used-by :meth:`Df.Harness.Grounding.EpistemicRegimeSpecification.EpistemicRegimeSpecification.__validate_single_canonical()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.check_arch_policy()`
+	# @used-by tests/21–40/29.py::T29::t10
 	@staticmethod
-	def classify_markdown(text: str, *, is_issue: bool=False, is_parent_issue: bool=False, workspace_root: Path | None=None) -> dict:
+	def classify_markdown(text: str, *, is_issue: bool=False, is_parent_issue: bool=False, repo: str | None=None, workspace_root: Path | None=None) -> dict:
 		raw = text or ''
 		if (not is_issue) and 'triage_only' in raw.lower():
 			from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
@@ -296,7 +319,7 @@ class TriggerClassifier:
 		arch_hits = TriggerClassifier.__scan_signals('\n'.join(arch_sections))
 		m_sections = TriggerClassifier.__extract_m_sections(prose)
 		all_hits = TriggerClassifier.__scan_signals(prose)
-		reasons, significant, eff_esc = TriggerClassifier.__classify_markdown_sections(prose, arch_sections, m_sections, arch_hits, all_hits, has_flag=has_flag, is_issue=is_issue, is_parent_issue=is_parent_issue, workspace_root=workspace_root)
+		reasons, significant, eff_esc = TriggerClassifier.__classify_markdown_sections(prose, arch_sections, m_sections, arch_hits, all_hits, has_flag=has_flag, is_issue=is_issue, is_parent_issue=is_parent_issue, repo=repo, workspace_root=workspace_root)
 		return {'triggered': bool(reasons), 'significant': bool(reasons and significant), 'reasons': reasons, 'signals': all_hits, 'regression_escalated': eff_esc}
 	# @used-by :func:`agent_tools.arch.triggers.extract_code_symbols()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__build_pre_tool_entry()`

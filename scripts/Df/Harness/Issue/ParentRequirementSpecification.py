@@ -292,6 +292,7 @@ class ParentRequirementSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__check_parent_requirement()`
+	# @used-by tests/21–40/29.py::T29::t6
 	@classmethod
 	def check_commit_requires_parent(cls, repo_root: Path, project_root: Path | None, issue_url: str, *, ev_data: Mapping[str, Any] | None=None) -> str | None:
 		r: str | None = None
@@ -300,15 +301,18 @@ class ParentRequirementSpecification:
 			slug, num = parsed
 			turns_dir, proj_roots = cls.__resolve_turn_roots(repo_root, project_root)
 			ev = ev_data if None is not ev_data else cls.__load_evidence(proj_roots, repo_root, slug, num)
-			pnum = cls.__extract_parent_from_evidence(ev, slug)
-			if (None is pnum or pnum == num) and turns_dir.is_dir():
+			if (None is (pnum := cls.__extract_parent_from_evidence(ev, slug)) or pnum == num) and turns_dir.is_dir():
 				created, meta, start_ts = cls.__active_turn_issue_actions(turns_dir, proj_roots, repo_root, slug)
 				if num in created:
 					committed = cls.__committed_issue_numbers(repo_root, slug.lower(), start_ts)
 					others = sorted((n for n in meta if n != num and cls.__is_blocking_sibling(n, meta[n], proj_roots, repo_root, slug, committed)))
+					# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 					if others:
-						joined = ', '.join((f'#{n}' for n in others[:5]))
-						r = f'EXEC-5 ISSUE-FIRST-GATE: Unparented issue {issue_url} created in active multi-issue turn for {slug} requires --parent <N> before committing or landing (other active issue(s): {joined}).'
+						from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
+						from Df.Harness.Issue.ReadCache import ReadCache
+						from Df.Harness.Issue.TurnProvenanceRepository import TurnProvenanceRepository
+						if not TurnProvenanceRepository(EvidenceWorkspace(), proj_roots[0], (*proj_roots[1:], repo_root), ReadCache()).is_post_closure_repair_commit(repo_root, slug, num, others, current_ev=ev, turn_meta=meta):
+							r = f"EXEC-5 ISSUE-FIRST-GATE: Unparented issue {issue_url} created in active multi-issue turn for {slug} requires --parent <N> before committing or landing (other active issue(s): {', '.join((f'#{n}' for n in others[:5]))})."
 		return r
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_create()`
 	@classmethod

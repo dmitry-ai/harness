@@ -14,11 +14,13 @@ import re
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class EvidenceWorkspace:
 	# @used-by :meth:`EvidenceWorkspace.persist_issue_evidence()`
+	# @used-by tests/21–40/29.py::T29::t2
 	def __build_issue_record(self, source_files: list[tuple[Path, bytes]], repo: str, fetched: dict[str, Any], ident: Any, kind: str, project_root: str | Path | None, parent_number: int | None) -> dict[str, Any]:
 		m_iss = re.search('/issues/(\\d+)\\b', str(fetched.get('html_url') or fetched.get('issue_url') or ''))
 		issue_number = fetched.get('number') or (int(m_iss.group(1)) if m_iss else None)
 		record: dict[str, Any] = {'url': fetched.get('html_url'), 'html_url': fetched.get('html_url'), 'repo': repo, 'kind': kind, 'number': fetched.get('number'), 'issue_number': issue_number, 'id': fetched.get('id'), 'title': fetched.get('title') or f'{repo}#{ident}', 'state': fetched.get('state'), 'state_reason': fetched.get('state_reason'), 'body': fetched.get('body') or ''}
-		for ts_key in ('created_at', 'updated_at'):
+		# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+		for ts_key in ('closed_at', 'created_at', 'updated_at'):
 			if fetched.get(ts_key):
 				record[ts_key] = fetched[ts_key]
 		# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
@@ -147,6 +149,7 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__requires_close_commit()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.resolve_parent_number()`
+	# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__load_issue_record()`
 	# @used-by :meth:`EvidenceWorkspace.evidence_issue_state()`
 	@staticmethod
 	def evidence_issue_files(root: Path, repo_slug: str, fname: str, candidate_repos=()) -> list[Path]:

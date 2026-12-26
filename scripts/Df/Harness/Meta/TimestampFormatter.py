@@ -74,6 +74,8 @@ class TimestampFormatter:
 	# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.__parse_ts()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__event_epoch()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__state_failure_anchor()`
+	# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__project_closed_predecessor()`
+	# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__project_open_tail()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__format_clarification_ts()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
 	# @used-by :meth:`TimestampFormatter.format_duration_timecode()`

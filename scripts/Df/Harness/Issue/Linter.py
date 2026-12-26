@@ -84,7 +84,8 @@ class Linter:
 				joined_m = ', '.join(m_roots)
 				out.append({'code': 'BUNDLED_SUBTASKS_IN_SINGLE_ISSUE', 'message': f'Issue body bundles multiple autonomous remediation subtasks ({joined_m}); document the original problem in a parent issue and create a separate child issue (--parent <N>) with its own commit for each autonomous subtask'})
 			if None is parent_number:
-				Linter.check_arch_policy(text, out, workspace_root=workspace_root, allow_triage_only=allow_triage_only, allow_design_draft=allow_design_draft)
+				# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+				Linter.check_arch_policy(text, out, repo=repo, workspace_root=workspace_root, allow_triage_only=allow_triage_only, allow_design_draft=allow_design_draft)
 	# 2026-12-24 "Reject backticked URLs and commit SHAs in GitHub issue linter": https://github.com/dmitry-ai/harness/issues/887
 	# @used-by :meth:`Linter.__check_encoding_and_patterns()`
 	@staticmethod
@@ -177,17 +178,19 @@ class Linter:
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :func:`agent_tools.issues.linter._check_arch_policy()`
 	# @used-by :meth:`Linter.__check_body_policy()`
+	# @used-by tests/21–40/29.py::T29::t10
 	@staticmethod
-	def check_arch_policy(text: str, out: list[dict[str, Any]], *, workspace_root: Path | None=None, allow_triage_only: bool=False, allow_design_draft: bool=False) -> None:
+	def check_arch_policy(text: str, out: list[dict[str, Any]], *, repo: str | None=None, workspace_root: Path | None=None, allow_triage_only: bool=False, allow_design_draft: bool=False) -> None:
 		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
 		is_deferred, def_err = TriageIssuePolicy.deferred_design_lint_error(text, allow_triage_only=allow_triage_only, allow_design_draft=allow_design_draft)
 		if is_deferred:
 			if None is not def_err:
 				out.append(def_err)
 		else:
-			trig = TriggerClassifier().classify_markdown(text, is_issue=True, is_parent_issue=True, workspace_root=workspace_root)
+			trig = TriggerClassifier().classify_markdown(text, is_issue=True, is_parent_issue=True, repo=repo, workspace_root=workspace_root)
 			if trig['triggered']:
 				spec_res = SpecValidator().validate(text, require_full_fields=True)
 				for err in spec_res['issues']:

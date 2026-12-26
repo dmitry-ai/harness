@@ -13,10 +13,12 @@ REGISTRY_PATH_HINTS = TriggerClassifier.REGISTRY_PATH_HINTS
 def classify_code_change_trigger(rel_path: str, old_text: str | None, new_text: str | None, *, changed_prod_files: list[str] | tuple[str, ...]=()) -> dict:
 	return TriggerClassifier().classify_code_change(rel_path, old_text, new_text, changed_prod_files=changed_prod_files)
 # 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 # @used-by :mod:`agent_tools.arch.triggers`
 # @used-by :mod:`agent_tools.arch`
-def classify_markdown_arch_trigger(text: str, *, is_issue: bool=False, is_parent_issue: bool=False, workspace_root: Path | None=None) -> dict:
-	return TriggerClassifier.classify_markdown(text, is_issue=is_issue, is_parent_issue=is_parent_issue, workspace_root=workspace_root)
+# @used-by tests/21–40/29.py::T29::t10
+def classify_markdown_arch_trigger(text: str, *, is_issue: bool=False, is_parent_issue: bool=False, repo: str | None=None, workspace_root: Path | None=None) -> dict:
+	return TriggerClassifier.classify_markdown(text, is_issue=is_issue, is_parent_issue=is_parent_issue, repo=repo, workspace_root=workspace_root)
 # @used-by :mod:`agent_tools.arch.triggers`
 # @used-by :mod:`agent_tools.arch`
 # @used-by tests/21–40/24.py::T24::t7

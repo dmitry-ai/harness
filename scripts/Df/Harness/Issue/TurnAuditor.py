@@ -16,7 +16,9 @@ from Df.Harness.Issue.RepoLocator import V2_CODE_RELS
 from Df.Harness.Issue.ScopeCompletenessChecker import ScopeCompletenessChecker
 # 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 from Df.Harness.Issue.TurnIssueDisclosureSpecification import TurnIssueDisclosureSpecification
-from Df.Harness.lib.issue_turn import dfh_extract_implemented_m_roots, dfh_filter_turn_state_items, dfh_is_external_standalone_defects, dfh_load_issue_record, dfh_merge_turn_issue_item, dfh_verify_multi_subtask_counts
+# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+from Df.Harness.Issue.TurnProvenanceRepository import TurnProvenanceRepository
+from Df.Harness.lib.issue_turn import dfh_extract_implemented_m_roots, dfh_filter_turn_state_items, dfh_load_issue_record, dfh_merge_turn_issue_item, dfh_verify_multi_subtask_counts
 from Df.Harness.lib.shell import ISSUE_LINKED_CODE_SUFFIXES, dfh_extract_comment_issue_urls, dfh_extract_issue_urls, dfh_parse_issue_url
 import json
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
@@ -26,6 +28,7 @@ class TurnAuditor:
 	# @used-by :func:`agent_tools.issue_lifecycle._check_multi_subtask_decomposition()`
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
 	# @used-by tests/1–20/17.py::T17::t10
+	# @used-by tests/21–40/29.py::T29::t11
 	def __init__(self, root: Path, turn: dict, turn_state: dict | None=None, response=None, *, workspace: EvidenceWorkspace | None=None, linter: Linter | None=None) -> None:
 		self.root, self.turn, self.turn_state, self.response = (Path(root).resolve(), turn, turn_state, response)
 		self.workspace = workspace if None is not workspace else EvidenceWorkspace()
@@ -190,24 +193,21 @@ class TurnAuditor:
 			raw_p = iss_obj.get('parent_number')
 			pnum = raw_p if isinstance(raw_p, int) and (not isinstance(raw_p, bool)) else self.linter.extract_parent_number(b_txt, slug)
 		return pnum
-	# @used-by :meth:`TurnAuditor.check_multi_subtask_decomposition()`
-	def __flag_unparented_multi_commits(self, slug: str, committed_urls: set[str]) -> None:
-		for c_url in sorted(committed_urls):
-			c_info = self.turn_issues.get(c_url) or {}
-			if 'create' in set(c_info.get('actions') or ()) and c_info.get('repo', '').lower() == slug.lower():
-				if None is self.resolve_parent_number(c_info['repo'], int(c_info['number'])):
-					self.violations.append(f'EXEC-5 violation: multi-commit subtask issue {c_url} created in {slug} lacks a --parent link to a parent problem issue')
 	# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 	# @used-by :meth:`TurnAuditor.__check_diagnostic_audit_filing()`
 	def __has_workspace_parent_issue(self, ws_slug: str, resp: str) -> bool:
 		t_ok = any((info['repo'].lower() == ws_slug.lower() and ProblemIssueSpecification.is_valid_open_parent_issue(self.root, info['repo'], int(info['number'])) for info in self.turn_issues.values()))
 		return t_ok or any(((parsed := dfh_parse_issue_url(u)) and parsed[0].lower() == ws_slug.lower() and ProblemIssueSpecification.is_valid_open_parent_issue(self.root, parsed[0], parsed[1]) for u in dfh_extract_issue_urls(resp)))
 	# @used-by :meth:`TurnAuditor.__check_repo_commits_and_files()`
+	# @used-by tests/21–40/29.py::T29::t11
 	def __inspect_latest_commits(self, code_repo: Path, existing_rels: list[str], required_issues: set[str], committed_urls: set[str]) -> None:
-		commit_urls = self.git_cache.latest_commit_urls_for_files(code_repo, existing_rels, dfh_extract_issue_urls)
-		if not commit_urls:
+		# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+		raw_urls = self.git_cache.latest_commit_urls_for_files(code_repo, existing_rels, dfh_extract_issue_urls)
+		if not raw_urls:
 			# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 			self.violations.append(f"Latest commit for {', '.join(existing_rels)} in {code_repo} does not reference a GitHub Issue URL")
+		active_cid = str((self.turn_state or {}).get('conversation_id') or '').strip()
+		commit_urls = TurnProvenanceRepository(self.workspace, self.root, self.candidate_repos, self.git_cache).scope_turn_commit_urls(code_repo, existing_rels, raw_urls, self.turn_issues, active_cid=active_cid)
 		required_issues.update(commit_urls)
 		committed_urls.update(commit_urls)
 	# @used-by :meth:`TurnAuditor.__check_issue_file_evidence()`
@@ -292,6 +292,7 @@ class TurnAuditor:
 	# 2026-12-16 "Exempt external closed standalone repairs from TurnAuditor multi-commit check": https://github.com/dmitry-ai/harness/issues/770
 	# @used-by :meth:`TurnAuditor.__getattr__()`
 	# @used-by :meth:`TurnAuditor.audit()`
+	# @used-by tests/21–40/29.py::T29::t11
 	def check_multi_subtask_decomposition(self, committed_by_repo: dict[Path, set[str]], required_by_repo: dict[Path, set[str]]) -> None:
 		active_repos = [cr for cr, rels in sorted(self.repo_touched.items(), key=lambda x: str(x[0])) if rels or committed_by_repo.get(cr)]
 		if active_repos:
@@ -308,8 +309,9 @@ class TurnAuditor:
 					total_child_urls += len(c_urls)
 					per_repo.append((code_repo, slug, c_urls))
 				# 2026-12-18 "Scope external standalone parent check in TurnAuditor to active turn issues": https://github.com/dmitry-ai/harness/issues/785
-				elif 2 <= len(committed_urls) and (not dfh_is_external_standalone_defects(self.root, self.workspace, self.workspace_code_repos, self.candidate_repos, self.turn_issues, self.resolve_parent_number, code_repo, slug, committed_urls, self.__committed_parent_numbers(slug, committed_urls & set(self.turn_issues)))):
-					self.__flag_unparented_multi_commits(slug, committed_urls)
+				# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+				elif (unparented := TurnProvenanceRepository(self.workspace, self.root, self.candidate_repos, self.git_cache).unparented_multi_commit_urls(code_repo, slug, committed_urls, self.turn_issues, self.workspace_code_repos, self.resolve_parent_number, impl_m_roots=impl_m_roots)):
+					self.violations.extend((f'EXEC-5 violation: multi-commit subtask issue {c_url} created in {slug} lacks a --parent link to a parent problem issue' for c_url in unparented))
 				ScopeCompletenessChecker(self, slug).check(code_repo, parent_nums)
 			dfh_verify_multi_subtask_counts(impl_m_roots, per_repo, total_child_urls, self.violations)
 	# @used-by :func:`agent_tools.issue_lifecycle._collect_turn_issues()`
@@ -347,7 +349,6 @@ class TurnAuditor:
 				required_issues.add(cu)
 				committed_urls.add(cu)
 	# @used-by :meth:`TurnAuditor.__committed_parent_numbers()`
-	# @used-by :meth:`TurnAuditor.__flag_unparented_multi_commits()`
 	# @used-by :meth:`TurnAuditor.__getattr__()`
 	# @used-by :meth:`TurnAuditor.__parent_linked_committed_urls()`
 	# @used-by :meth:`TurnAuditor.check_multi_subtask_decomposition()`

@@ -234,6 +234,9 @@ def dfh_issue_evidence_files(root: Path | str | None, repo_slug: str, issue_num:
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_issue_state_and_parent()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__is_open_own_defect_parent()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.is_valid_open_parent_issue()`
+# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__has_turn_parents()`
+# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__project_closed_predecessor()`
+# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__project_open_tail()`
 def dfh_issue_parent_num(iss_obj: dict[str, Any] | None, repo_slug: str, issue_num: int | None) -> int | None:
 	r: int | None = None
 	if isinstance(iss_obj, dict) and None is not issue_num:
@@ -249,6 +252,7 @@ def dfh_issue_parent_num(iss_obj: dict[str, Any] | None, repo_slug: str, issue_n
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__is_eligible_post_failure_parent()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_provenance()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__omitted_defect_url()`
+# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__is_foreign_upstream_commit()`
 def dfh_issue_trace_meta(iss_obj: dict[str, Any] | None) -> tuple[str, int | None]:
 	trace = _parse_trace_json(iss_obj)
 	cid, step = ('', None)
@@ -267,7 +271,7 @@ def _is_closed_standalone_issue(root: Path, workspace: Any, candidate_repos: lis
 	st = workspace.evidence_issue_state(root, slug, num, candidate_repos) or str(c_info.get('state') or '').strip().lower()
 	return None is resolve_parent_fn(slug, num, require_parent_evidence=False) and ev_ok and ('closed' == st)
 # 2026-12-16 "Exempt external closed standalone repairs from TurnAuditor multi-commit check": https://github.com/dmitry-ai/harness/issues/770
-# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.check_multi_subtask_decomposition()`
+# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.unparented_multi_commit_urls()`
 def dfh_is_external_standalone_defects(root: Path, workspace: Any, workspace_code_repos: set[Path], candidate_repos: list[Path], turn_issues: dict[str, dict], resolve_parent_fn: Any, code_repo: Path, slug: str, committed_urls: set[str], parent_nums: set[int]) -> bool:
 	cr_res, rt_res, slug_low = (code_repo.resolve(), root.resolve(), slug.lower())
 	in_ws = cr_res == rt_res or cr_res.is_relative_to(rt_res) or any((cr_res == Path(w).resolve() or cr_res.is_relative_to(Path(w).resolve()) for w in workspace_code_repos)) or slug_low in dfh_workspace_repo_slugs(root)
@@ -287,6 +291,7 @@ def dfh_is_external_standalone_defects(root: Path, workspace: Any, workspace_cod
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.is_valid_open_parent_issue()`
 # @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.__parent_is_not_planned()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__requires_close_commit()`
+# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__load_issue_record()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__intrinsic_issue_mode()`
 def dfh_load_issue_record(paths: list[Path]) -> dict[str, Any] | None:
 	r: dict[str, Any] | None = None

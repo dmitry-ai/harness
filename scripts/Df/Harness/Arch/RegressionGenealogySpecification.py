@@ -18,24 +18,30 @@ class RegressionGenealogySpecification:
 	__DEFECT_NOUN_OVERRIDE_RE = re.compile(r'(?i)\b(?:fix|bug|defect|regression|deadlock|crash|bypass|leak|false[\s-]+positive|corrupt|mismatch|broken|failure|escape)\b')
 	__DOMAIN_TOKENS = frozenset({'anchor', 'bom', 'bypass', 'cache', 'checkpoint', 'compaction', 'cycle', 'deadlock', 'encoding', 'grounding', 'import', 'lazy', 'lease', 'lock', 'memento', 'parser', 'powershell', 'pretooluse', 'proxy', 'quoting', 'ratchet', 'regex', 'shlex', 'stale', 'subprocess', 'triage', 'truncat', 'utf8', 'worktree', 'xref'})
 	__FEATURE_LABELS = frozenset({'chore', 'docs', 'documentation', 'enhancement', 'feature', 'refactor'})
-	__FEATURE_PFX_RE = re.compile(r'(?i)^(?:reorganize|move|migrate|add|implement|document|codify|extract|introduce|create|decompose|split|rename|wire|expose|enable|support)\b')
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	__FEATURE_PFX_RE = re.compile(r'(?i)^(?:reorganize|move|migrate|add|implement|document|codify|extract|introduce|create|decompose|split|rename|wire|expose|enable|support|sync(?:hroniz(?:e|es|ed|ing)|s|ed|ing)?)\b')
 	# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
 	__SUBSYSTEM_RE = re.compile(r'scripts/Df/Apps/([A-Za-z0-9_.-]+)(?:/([A-Za-z0-9_.-]+)(?=/))?/|(?:\bscripts/Df/Harness|\b(?:src|app|lib))/([A-Za-z0-9_.-]+)/')
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`RegressionGenealogySpecification.find_sibling_clusters()`
 	@classmethod
-	def __check_sibling_code_modules(cls, repo_root: Path | None, target_paths: Sequence[str], gh_dirs: Sequence[Path], clusters: list[dict[str, Any]]) -> None:
+	def __check_sibling_code_modules(cls, repo_root: Path | None, target_paths: Sequence[str], gh_dirs: Sequence[Path], clusters: list[dict[str, Any]], *, repo: str | None=None) -> None:
 		if None is not repo_root and repo_root.is_dir():
-			repo_p = repo_root.resolve()
+			repo_p: Path | None = repo_root.resolve()
+			if repo and str(repo).strip():
+				from Df.Harness.Issue.RepoLocator import RepoLocator
+				if not RepoLocator.repo_matches_slug(repo_p, repo):
+					repo_p = None
 			by_dir: dict[Path, list[Path]] = {}
 			seen: set[Path] = set()
-			for rel in target_paths:
+			for rel in target_paths if None is not repo_p else ():
 				target = (repo_p / rel).resolve()
 				if target.is_file() and target.is_relative_to(repo_p) and target not in seen:
 					seen.add(target)
 					by_dir.setdefault(target.parent, []).append(target)
 			for pkg_dir, target_files in by_dir.items():
-				cls.__scan_pkg_sibling_defects(repo_p, pkg_dir, target_files, gh_dirs, clusters)
+				cls.__scan_pkg_sibling_defects(repo_p, pkg_dir, target_files, gh_dirs, clusters, repo=repo)
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 	# @used-by :meth:`RegressionGenealogySpecification.find_sibling_clusters()`
 	@classmethod
@@ -53,25 +59,30 @@ class RegressionGenealogySpecification:
 				clusters.append({'kind': 'domain_tokens', 'key': ','.join(shared[:4]) or 'shared', 'issues': [i['url'] for i in tok_hits]})
 		return clusters
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`RegressionGenealogySpecification.__scan_pkg_sibling_defects()`
 	@classmethod
-	def __collect_sibling_mod_tokens(cls, repo_p: Path, pkg_dir: Path, target_set: set[Path], gh_dirs: Sequence[Path]) -> list[tuple[str, set[str]]]:
+	def __collect_sibling_mod_tokens(cls, repo_p: Path, pkg_dir: Path, target_set: set[Path], gh_dirs: Sequence[Path], *, repo: str | None=None) -> list[tuple[str, set[str]]]:
 		out: list[tuple[str, set[str]]] = []
 		for pyf in sorted(pkg_dir.glob('*.py')):
 			rp = pyf.resolve()
 			if rp in target_set or (not rp.is_relative_to(repo_p)):
 				continue
-			toks = cls.__module_defect_tokens(pyf, gh_dirs)
+			toks = cls.__module_defect_tokens(pyf, gh_dirs, repo=repo)
 			if toks:
 				out.append((rp.relative_to(repo_p).as_posix(), toks))
 		return out
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`RegressionGenealogySpecification.__module_defect_tokens()`
 	# @used-by :meth:`RegressionGenealogySpecification.evaluate_code_change()`
 	# @used-by :meth:`RegressionGenealogySpecification.evaluate_markdown()`
 	@classmethod
-	def __count_defect_issues(cls, issues: Sequence[dict[str, Any]], gh_dirs: Sequence[Path]) -> list[dict[str, Any]]:
+	def __count_defect_issues(cls, issues: Sequence[dict[str, Any]], gh_dirs: Sequence[Path], *, repo: str | None=None) -> list[dict[str, Any]]:
+		repo_low = str(repo or '').strip().lower()
 		defects: list[dict[str, Any]] = []
 		for item in issues:
+			if repo_low and str(item.get('repo') or '').strip().lower() != repo_low:
+				continue
 			saved = cls.__load_issue_json(gh_dirs, item['repo'], item['number'])
 			title = str((saved or {}).get('title') or item.get('title') or '')
 			labels = cls.__normalize_labels((saved or {}).get('labels'))
@@ -108,14 +119,16 @@ class RegressionGenealogySpecification:
 	def __extract_subsystems(cls, text: str) -> set[str]:
 		return {(f'{m.group(1)}/{m.group(2)}' if m.group(2) else (m.group(1) or m.group(3))).lower() for m in cls.__SUBSYSTEM_RE.finditer((text or '').replace('\\', '/'))}
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`RegressionGenealogySpecification.find_sibling_clusters()`
 	@classmethod
-	def __get_open_defect_issues(cls, gh_dirs: Sequence[Path], issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]] | None) -> list[dict[str, Any]]:
-		key = tuple(gh_dirs)
+	def __get_open_defect_issues(cls, gh_dirs: Sequence[Path], issue_cache: dict[tuple[tuple[Path, ...], str], list[dict[str, Any]]] | None, *, repo: str | None=None) -> list[dict[str, Any]]:
+		repo_low = str(repo or '').strip().lower()
+		key = (tuple(gh_dirs), repo_low)
 		if None is not issue_cache and key in issue_cache:
 			r = issue_cache[key]
 		else:
-			r = cls.__load_open_defect_issues(gh_dirs)
+			r = cls.__load_open_defect_issues(gh_dirs, repo_low)
 			if None is not issue_cache:
 				issue_cache[key] = r
 		return r
@@ -135,39 +148,35 @@ class RegressionGenealogySpecification:
 					r = loaded.get('issue') if isinstance(loaded.get('issue'), dict) else loaded
 					break
 		return r
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`RegressionGenealogySpecification.__get_open_defect_issues()`
 	@classmethod
-	def __load_open_defect_issues(cls, gh_dirs: Sequence[Path]) -> list[dict[str, Any]]:
+	def __load_open_defect_issues(cls, gh_dirs: Sequence[Path], repo_low: str='') -> list[dict[str, Any]]:
+		want = repo_low.replace('/', '__')
 		out: list[dict[str, Any]] = []
 		seen: set[str] = set()
 		for base in gh_dirs:
-			for ifile in sorted(base.glob('*/issue-*.json')):
-				item = cls.__parse_open_defect_file(ifile, seen)
-				if None is not item:
-					out.append(item)
+			try:
+				rdirs = [d for d in sorted(base.iterdir()) if d.is_dir() and ((not want) or d.name.lower() == want)]
+			except OSError:
+				rdirs = []
+			for rdir in rdirs:
+				for ifile in sorted(rdir.glob('issue-*.json')):
+					item = cls.__parse_open_defect_file(ifile, seen, repo_low=repo_low)
+					if None is not item:
+						out.append(item)
 		return out
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`RegressionGenealogySpecification.__collect_sibling_mod_tokens()`
 	# @used-by :meth:`RegressionGenealogySpecification.__scan_pkg_sibling_defects()`
 	@classmethod
-	def __module_defect_tokens(cls, pyf: Path, gh_dirs: Sequence[Path]) -> set[str]:
+	def __module_defect_tokens(cls, pyf: Path, gh_dirs: Sequence[Path], *, repo: str | None=None) -> set[str]:
 		try:
 			src = pyf.read_text(encoding='utf-8', errors='replace')
 		except OSError:
 			src = ''
-		defects = cls.__count_defect_issues(cls.extract_code3_issues(src), gh_dirs) if src else []
+		defects = cls.__count_defect_issues(cls.extract_code3_issues(src), gh_dirs, repo=repo) if src else []
 		return cls.__extract_domain_tokens(' '.join((d['title'] for d in defects))) if defects else set()
-	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
-	# @used-by :meth:`RegressionGenealogySpecification.find_sibling_clusters()`
-	@classmethod
-	def __get_open_defect_issues(cls, gh_dirs: Sequence[Path], issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]] | None) -> list[dict[str, Any]]:
-		key = tuple(gh_dirs)
-		if None is not issue_cache and key in issue_cache:
-			r = issue_cache[key]
-		else:
-			r = cls.__load_open_defect_issues(gh_dirs)
-			if None is not issue_cache:
-				issue_cache[key] = r
-		return r
 	# @used-by :meth:`RegressionGenealogySpecification.__count_defect_issues()`
 	# @used-by :meth:`RegressionGenealogySpecification.__parse_open_defect_file()`
 	@staticmethod
@@ -178,16 +187,18 @@ class RegressionGenealogySpecification:
 			if val and val not in out:
 				out.append(val)
 		return out
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`RegressionGenealogySpecification.__load_open_defect_issues()`
 	@classmethod
-	def __parse_open_defect_file(cls, ifile: Path, seen: set[str]) -> dict[str, Any] | None:
+	def __parse_open_defect_file(cls, ifile: Path, seen: set[str], *, repo_low: str='') -> dict[str, Any] | None:
 		try:
 			loaded = json.loads(ifile.read_text(encoding='utf-8'))
 		except (OSError, ValueError):
 			loaded = None
 		r: dict[str, Any] | None = None
 		iss = loaded.get('issue') if isinstance(loaded, dict) and isinstance(loaded.get('issue'), dict) else loaded
-		if isinstance(iss, dict) and 'open' == str(iss.get('state') or '').strip().lower():
+		iss_repo = str(iss.get('repo') or '').strip().lower() if isinstance(iss, dict) else ''
+		if isinstance(iss, dict) and 'open' == str(iss.get('state') or '').strip().lower() and ((not repo_low) or iss_repo in ('', repo_low)):
 			url = str(iss.get('html_url') or iss.get('url') or '').strip()
 			title, body = (str(iss.get('title') or ''), str(iss.get('body') or ''))
 			labels = cls.__normalize_labels(iss.get('labels'))
@@ -197,45 +208,41 @@ class RegressionGenealogySpecification:
 				blob = f'{title}\n{body}'
 				r = {'url': url, 'subsystems': cls.__extract_subsystems(blob), 'tokens': cls.__extract_domain_tokens(blob)}
 		return r
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`RegressionGenealogySpecification.evaluate_markdown()`
 	@staticmethod
-	def __resolve_repo_file(rel: str, workspace_root: Path | None) -> Path | None:
+	def __resolve_repo_file(rel: str, workspace_root: Path | None, *, repo: str | None=None) -> Path | None:
 		r: Path | None = None
 		if None is not workspace_root:
 			ws = Path(workspace_root).resolve()
-			cands = [ws / rel, ws / '\u2c0f/\u227b/\u2655/\u26ef' / rel, ws / 'code' / rel]
+			roots = [ws, ws / '\u2c0f/\u227b/\u2655/\u26ef', ws / 'code']
 			try:
-				cands.extend((cr / rel for cr in dfh_project_paths(ws, exact_root=True).code_repos))
+				roots.extend((Path(cr).resolve() for cr in dfh_project_paths(ws, exact_root=True).code_repos))
 			except (OSError, ValueError):
 				pass
-			r = next((p for p in cands if p.is_file()), None)
+			if repo and str(repo).strip():
+				from Df.Harness.Issue.RepoLocator import RepoLocator
+				roots = [rt for rt in dict.fromkeys(roots) if rt.is_dir() and RepoLocator.repo_matches_slug(rt, repo)]
+			r = next((rt / rel for rt in roots if (rt / rel).is_file()), None)
 		return r
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`RegressionGenealogySpecification.__check_sibling_code_modules()`
 	@classmethod
-	def __scan_pkg_sibling_defects(cls, repo_p: Path, pkg_dir: Path, target_files: Sequence[Path], gh_dirs: Sequence[Path], clusters: list[dict[str, Any]]) -> None:
-		target_mods = [(tf.relative_to(repo_p).as_posix(), toks) for tf in target_files for toks in (cls.__module_defect_tokens(tf, gh_dirs),) if toks]
+	def __scan_pkg_sibling_defects(cls, repo_p: Path, pkg_dir: Path, target_files: Sequence[Path], gh_dirs: Sequence[Path], clusters: list[dict[str, Any]], *, repo: str | None=None) -> None:
+		target_mods = [(tf.relative_to(repo_p).as_posix(), toks) for tf in target_files for toks in (cls.__module_defect_tokens(tf, gh_dirs, repo=repo),) if toks]
 		if target_mods:
 			target_tokens = set().union(*(t for _, t in target_mods))
-			sib_mods = cls.__collect_sibling_mod_tokens(repo_p, pkg_dir, set(target_files), gh_dirs)
+			sib_mods = cls.__collect_sibling_mod_tokens(repo_p, pkg_dir, set(target_files), gh_dirs, repo=repo)
 			mod_tokens = sorted((*target_mods, *sib_mods), key=lambda x: x[0])
 			shared = [tok for tok in sorted(target_tokens) if cls.REPEAT_DEFECT_THRESHOLD <= sum((1 for _, t in mod_tokens if tok in t))]
 			if shared:
 				clusters.append({'kind': 'sibling_modules', 'key': f'{pkg_dir.name}:{shared[0]}', 'modules': [m for m, t in mod_tokens if shared[0] in t]})
-	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
-	# @used-by :meth:`RegressionGenealogySpecification.find_sibling_clusters()`
-	@classmethod
-	def __get_open_defect_issues(cls, gh_dirs: Sequence[Path], issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]] | None) -> list[dict[str, Any]]:
-		key = tuple(gh_dirs)
-		if None is not issue_cache and key in issue_cache:
-			r = issue_cache[key]
-		else:
-			r = cls.__load_open_defect_issues(gh_dirs)
-			if None is not issue_cache:
-				issue_cache[key] = r
-		return r
+	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__is_defect_markdown()`
+	# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__issue_kind()`
 	# @used-by :meth:`RegressionGenealogySpecification.__count_defect_issues()`
 	# @used-by :meth:`RegressionGenealogySpecification.__parse_open_defect_file()`
+	# @used-by tests/21–40/29.py::T29::t8
 	@classmethod
 	def classify_issue_kind(cls, title: str, labels: Sequence[str]=()) -> str:
 		norm_lbs = {str(lb).strip().lower() for lb in (labels or ()) if str(lb).strip()}
@@ -263,24 +270,26 @@ class RegressionGenealogySpecification:
 		reasons.extend(sib['reasons'])
 		return {'escalated': bool(repeat or sib['escalated']), 'repeat_defect_modules': repeat, 'sibling_clusters': sib['sibling_clusters'], 'reasons': reasons}
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`Df.Harness.Arch.ParadigmInvariantSpecification.ParadigmInvariantSpecification.__is_regression_escalated()`
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__eval_markdown_genealogy()`
+	# @used-by tests/21–40/29.py::T29::t9
 	@classmethod
-	def evaluate_markdown(cls, text: str, *, workspace_root: Path | None=None, issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]] | None=None) -> dict[str, Any]:
+	def evaluate_markdown(cls, text: str, *, workspace_root: Path | None=None, issue_cache: dict[tuple[tuple[Path, ...], str], list[dict[str, Any]]] | None=None, repo: str | None=None) -> dict[str, Any]:
 		paths = list(dict.fromkeys(cls.__CODE_PATH_RE.findall((text or '').replace('\\', '/'))))
 		gh_dirs = cls.__evidence_gh_dirs((workspace_root,))
 		repeat: list[dict[str, Any]] = []
 		for rel in paths[:24]:
-			fpath = cls.__resolve_repo_file(rel, workspace_root)
+			fpath = cls.__resolve_repo_file(rel, workspace_root, repo=repo)
 			if None is not fpath:
 				try:
 					src = fpath.read_text(encoding='utf-8', errors='replace')
 				except OSError:
 					src = ''
-				defects = cls.__count_defect_issues(cls.extract_code3_issues(src), gh_dirs)
+				defects = cls.__count_defect_issues(cls.extract_code3_issues(src), gh_dirs, repo=repo)
 				if cls.REPEAT_DEFECT_THRESHOLD <= len(defects):
 					repeat.append({'rel': rel, 'defect_count': len(defects), 'defect_issues': defects})
-		sib = cls.find_sibling_clusters(workspace_root, target_paths=paths, text=text, issue_cache=issue_cache)
+		sib = cls.find_sibling_clusters(workspace_root, target_paths=paths, text=text, issue_cache=issue_cache, repo=repo)
 		reasons = [f"repeat_defect_regression:{it['rel']}:{it['defect_count']}" for it in repeat] + list(sib['reasons'])
 		return {'escalated': bool(repeat or sib['escalated']), 'repeat_defect_modules': repeat, 'sibling_clusters': sib['sibling_clusters'], 'reasons': reasons}
 	# @used-by :meth:`RegressionGenealogySpecification.__module_defect_tokens()`
@@ -305,19 +314,21 @@ class RegressionGenealogySpecification:
 				out.append({'repo': slug, 'number': int(num_s), 'url': f'https://github.com/{slug}/issues/{int(num_s)}', 'title': m_title.group(1) if None is not m_title else ''})
 		return out
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`RegressionGenealogySpecification.evaluate_code_change()`
 	# @used-by :meth:`RegressionGenealogySpecification.evaluate_markdown()`
+	# @used-by tests/21–40/29.py::T29::t8
 	@classmethod
-	def find_sibling_clusters(cls, workspace_root: Path | str | None, *, target_paths: Sequence[str]=(), text: str='', repo_root: Path | None=None, issue_cache: dict[tuple[Path, ...], list[dict[str, Any]]] | None=None) -> dict[str, Any]:
+	def find_sibling_clusters(cls, workspace_root: Path | str | None, *, target_paths: Sequence[str]=(), text: str='', repo_root: Path | None=None, issue_cache: dict[tuple[tuple[Path, ...], str], list[dict[str, Any]]] | None=None, repo: str | None=None) -> dict[str, Any]:
 		gh_dirs = cls.__evidence_gh_dirs((workspace_root, repo_root))
 		target_blob = '\n'.join((*target_paths, text or ''))
 		target_subsystems = cls.__extract_subsystems(target_blob)
 		target_tokens = cls.__extract_domain_tokens(target_blob)
 		if target_subsystems or 2 <= len(target_tokens):
-			open_issues = cls.__get_open_defect_issues(gh_dirs, issue_cache)
+			open_issues = cls.__get_open_defect_issues(gh_dirs, issue_cache, repo=repo)
 			clusters = cls.__cluster_open_issues(open_issues, target_subsystems, target_tokens)
 		else:
 			clusters = []
-		cls.__check_sibling_code_modules(repo_root, target_paths, gh_dirs, clusters)
+		cls.__check_sibling_code_modules(repo_root, target_paths, gh_dirs, clusters, repo=repo)
 		reasons = [f"sibling_defect_cluster:{c['kind']}:{c['key']}" for c in clusters]
 		return {'escalated': bool(clusters), 'sibling_clusters': clusters, 'reasons': reasons}

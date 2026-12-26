@@ -239,6 +239,8 @@ class RepoLocator:
 				r = m.group(1) if m else None
 		return r
 	# @used-by :func:`agent_tools.issues.repo_locator.repo_matches_slug()`
+	# @used-by :meth:`Df.Harness.Arch.RegressionGenealogySpecification.RegressionGenealogySpecification.__check_sibling_code_modules()`
+	# @used-by :meth:`Df.Harness.Arch.RegressionGenealogySpecification.RegressionGenealogySpecification.__resolve_repo_file()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.repo_matches_slug()`
 	# @used-by :meth:`RepoLocator.__first_matching()`
 	@classmethod

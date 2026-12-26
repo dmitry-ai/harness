@@ -16,6 +16,7 @@ from typing import Any
 # @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__format_violations()`
 # @used-by :meth:`Df.Harness.Issue.PendingPeerFinder.PendingPeerFinder.find()`
 # @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__parse_log_index()`
+# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.file_commit_url_history()`
 # @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.classify_test_command()`
 # @used-by :meth:`Df.Harness.Text.DiagnosticsScanner.DiagnosticsScanner.__referenced_paths()`
 def dfa_unique_fast(a: list[Any] | dict[Any, Any]) -> list[Any]:
