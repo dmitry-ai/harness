@@ -13,12 +13,16 @@ class Model:
 	# @used-by :func:`agent_tools.xref.js_model.build_js_repo_index()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.sync()`
+	# @used-by tests/1–20/13.py::T13::_js_graph
+	# @used-by tests/1–20/13.py::T13::t12
 	def __init__(self, repo_root: Path, *, overrides_map: dict[str, str] | None=None) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 		self.__overrides_map = overrides_map
 	# @used-by :func:`agent_tools.xref.js_model.build_js_repo_index()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.sync()`
+	# @used-by tests/1–20/13.py::T13::_js_graph
+	# @used-by tests/1–20/13.py::T13::t12
 	def build_repo_index(self) -> dict:
 		files, symbols, methods_by_name = ({}, {}, {})
 		for rel, src in Model.discover_files(self.__repo_root, overrides_map=self.__overrides_map):
@@ -124,14 +128,34 @@ class Model:
 		else:
 			r = fn_i + 1
 		return r
+	# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
+	# @used-by :meth:`Model.__parse_top_fallback()`
+	@staticmethod
+	def __parse_attached_assign(toks: list[tuple[str, str, int]], idx: int, state: dict) -> int:
+		n, r = (len(toks), -1)
+		if idx + 7 < n and 'Object' == toks[idx][1] and '.' == toks[idx + 1][1] and 'assign' == toks[idx + 2][1] and '(' == toks[idx + 3][1] and 'word' == toks[idx + 4][0] and ',' == toks[idx + 5][1] and '{' == toks[idx + 6][1]:
+			close_b = Lexer.match_delim(toks, idx + 6, '{', '}')
+			close_p = Lexer.match_delim(toks, idx + 3, '(', ')')
+			attached = state['attached'].setdefault(toks[idx + 4][1], {})
+			Imports.parse_module_exports_rhs(toks, idx + 6, attached, [])
+			if all(('word' == toks[k][0] or toks[k][1] in (',', ':') for k in range(idx + 7, close_b))):
+				state['att_spans'].setdefault(toks[idx + 4][1], []).append((idx, max(close_b, close_p)))
+			r = max(close_b, close_p) + 1
+		return r
 	# @used-by :meth:`Model.index_file()`
 	@staticmethod
 	def __parse_js_tokens(toks: list[tuple[str, str, int]], lines: list[str], is_ts: bool) -> dict:
-		state = {'classes': {}, 'default_exp': [], 'defs': [], 'exp_spans': [], 'exports': {}, 'imports': {}, 'is_ts': is_ts, 'lines': lines, 'top_names': set()}
+		# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
+		state = {'att_spans': {}, 'attached': {}, 'classes': {}, 'default_exp': [], 'defs': [], 'exp_spans': [], 'exports': {}, 'imports': {}, 'is_ts': is_ts, 'lines': lines, 'top_names': set()}
 		i, n = (0, len(toks))
 		while i < n:
 			i = Model.__parse_top_stmt(toks, i, state)
-		return {'classes': state['classes'], 'default_export': state['default_exp'][0] if state['default_exp'] else None, 'defs': state['defs'], 'export_spans': state['exp_spans'], 'exports': state['exports'], 'imports': state['imports'], 'top_names': state['top_names']}
+		def_exp = state['default_exp'][0] if state['default_exp'] else None
+		if None is not def_exp and def_exp in state['attached']:
+			for ek, local in state['attached'][def_exp].items():
+				state['exports'].setdefault(ek, local)
+			state['exp_spans'].extend(state['att_spans'].get(def_exp, ()))
+		return {'classes': state['classes'], 'default_export': def_exp, 'defs': state['defs'], 'export_spans': state['exp_spans'], 'exports': state['exports'], 'imports': state['imports'], 'top_names': state['top_names']}
 	# @used-by :meth:`Model.__parse_top_const()`
 	@staticmethod
 	def __parse_named_var_decl(toks: list[tuple[str, str, int]], name_i: int, ln: int, state: dict, exported: bool) -> int:
@@ -185,14 +209,19 @@ class Model:
 		if -1 != g_end:
 			r = g_end
 		else:
-			cjs = Imports.parse_cjs_exports(toks, idx, state['exports'], state['default_exp'])
-			if -1 != cjs:
-				state['exp_spans'].append((idx, cjs))
-				r = cjs
-			elif '{' == toks[idx][1]:
-				r = Lexer.match_delim(toks, idx, '{', '}') + 1
+			# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
+			a_end = Model.__parse_attached_assign(toks, idx, state)
+			if -1 != a_end:
+				r = a_end
 			else:
-				r = idx + 1
+				cjs = Imports.parse_cjs_exports(toks, idx, state['exports'], state['default_exp'])
+				if -1 != cjs:
+					state['exp_spans'].append((idx, cjs))
+					r = cjs
+				elif '{' == toks[idx][1]:
+					r = Lexer.match_delim(toks, idx, '{', '}') + 1
+				else:
+					r = idx + 1
 		return r
 	# @used-by :meth:`Model.__dispatch_top_decl()`
 	@staticmethod

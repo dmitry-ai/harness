@@ -11,12 +11,16 @@ class Model:
 	# @used-by :func:`agent_tools.xref.java_model.build_java_repo_index()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.sync()`
+	# @used-by tests/1–20/13.py::T13::_java_index_and_graph
+	# @used-by tests/1–20/13.py::T13::t11
 	def __init__(self, repo_root: Path, *, overrides_map: dict[str, str] | None=None) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 		self.__overrides_map = overrides_map
 	# @used-by :func:`agent_tools.xref.java_model.build_java_repo_index()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.check_repo()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.sync()`
+	# @used-by tests/1–20/13.py::T13::_java_index_and_graph
+	# @used-by tests/1–20/13.py::T13::t11
 	def build_repo_index(self) -> dict:
 		files, symbols, types, methods_by_name = ({}, {}, {}, {})
 		for rel, src in Model.discover_files(self.__repo_root, overrides_map=self.__overrides_map):
@@ -45,6 +49,30 @@ class Model:
 			else:
 				break
 		return (i, anchor_ln, mods, has_ov)
+	# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
+	# @used-by :meth:`Model.__parse_member()`
+	# @used-by :meth:`Model.__record_field_decl()`
+	@staticmethod
+	def __extract_type_spec(toks: list[tuple[str, str, int]], start: int, end: int) -> tuple[str, int]:
+		i, r = (start, '')
+		while i < end and '@' == toks[i][1]:
+			i = Lexer.skip_annotation(toks, i, end)
+		if i < end and 'word' == toks[i][0]:
+			parts, i = ([toks[i][1]], i + 1)
+			while i + 1 < end and '.' == toks[i][1] and 'word' == toks[i + 1][0]:
+				parts.append(toks[i + 1][1])
+				i += 2
+			r = '.'.join(parts)
+			if i < end and '<' == toks[i][1]:
+				cg = Lexer.match_delim(toks, i, '<', '>')
+				if 'Optional' == parts[-1]:
+					inner, _ = Model.__extract_type_spec(toks, i + 1, cg)
+					r = f'{r}<{inner}>' if inner else r
+				i = cg + 1
+			while i + 1 < end and '[' == toks[i][1] and ']' == toks[i + 1][1]:
+				r += '[]'
+				i += 2
+		return (r, i)
 	# @used-by :meth:`Model.__parse_member()`
 	@staticmethod
 	def __find_decl_end(toks: list[tuple[str, str, int]], start: int, end: int) -> int:
@@ -88,12 +116,18 @@ class Model:
 		p_open = Model.__find_method_paren(toks, i, end)
 		if -1 == p_open:
 			r = Model.__find_decl_end(toks, i, end)
+			# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
+			Model.__record_field_decl(toks, i, r, ctx)
 		else:
 			mname = toks[p_open - 1][1]
 			p_close = Lexer.match_delim(toks, p_open, '(', ')')
 			body_i = Model.__skip_throws(toks, p_close + 1, end)
 			if body_i < end and toks[body_i][1] in ('{', ';'):
-				r = Model.__record_method_def(toks, mname, p_open, p_close, body_i, anchor_ln, mods, has_ov, ctx)
+				# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
+				ret_i = Lexer.match_delim(toks, i, '<', '>') + 1 if i < p_open - 1 and '<' == toks[i][1] else i
+				raw_ret, _ = Model.__extract_type_spec(toks, ret_i, p_open - 1) if ret_i < p_open - 1 else ('', ret_i)
+				ret_type = None if raw_ret in ('', 'void') or mname == ctx['type_name'] else raw_ret
+				r = Model.__record_method_def(toks, mname, p_open, p_close, body_i, anchor_ln, mods, has_ov, ctx, ret_type=ret_type)
 			else:
 				r = Model.__find_decl_end(toks, i, end)
 		return r
@@ -159,8 +193,10 @@ class Model:
 			bases, body_open = Model.__scan_type_header(toks, name_i + 1, end)
 			if body_open < end and '{' == toks[body_open][1]:
 				body_end = Lexer.match_delim(toks, body_open, '{', '}')
-				state['types'][tfqn] = {'anon_super': None, 'bases': bases, 'fqn': tfqn, 'is_anon': False, 'kind': kind, 'lineno': toks[kw_i][2], 'name': tname, 'qualname': tqual}
-				ctx = {'anon_super': None, 'enclosing_res': enclosing_res or tfqn, 'is_anon': False, 'kind': kind, 'state': state, 'type_fqn': tfqn, 'type_name': tname, 'type_qual': tqual}
+				# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
+				fields: dict[str, str] = {}
+				state['types'][tfqn] = {'anon_super': None, 'bases': bases, 'fields': fields, 'fqn': tfqn, 'is_anon': False, 'kind': kind, 'lineno': toks[kw_i][2], 'name': tname, 'qualname': tqual}
+				ctx = {'anon_super': None, 'enclosing_res': enclosing_res or tfqn, 'is_anon': False, 'kind': kind, 'state': state, 'type_fields': fields, 'type_fqn': tfqn, 'type_name': tname, 'type_qual': tqual}
 				Model.__parse_type_body(toks, body_open + 1, body_end, ctx)
 				r = body_end + 1
 			else:
@@ -194,13 +230,25 @@ class Model:
 		aqual = f"{parent_qual}.<anon#{state['anon_seq']}>"
 		pkg = state['package']
 		afqn = f'{pkg}.{aqual}' if pkg else aqual
-		state['types'][afqn] = {'anon_super': sup, 'bases': [sup], 'fqn': afqn, 'is_anon': True, 'kind': 'anon', 'lineno': toks[i][2], 'name': aqual, 'qualname': aqual}
-		ctx = {'anon_super': sup, 'enclosing_res': enclosing_res, 'is_anon': True, 'kind': 'anon', 'state': state, 'type_fqn': afqn, 'type_name': aqual, 'type_qual': aqual}
+		# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
+		fields: dict[str, str] = {}
+		state['types'][afqn] = {'anon_super': sup, 'bases': [sup], 'fields': fields, 'fqn': afqn, 'is_anon': True, 'kind': 'anon', 'lineno': toks[i][2], 'name': aqual, 'qualname': aqual}
+		ctx = {'anon_super': sup, 'enclosing_res': enclosing_res, 'is_anon': True, 'kind': 'anon', 'state': state, 'type_fields': fields, 'type_fqn': afqn, 'type_name': aqual, 'type_qual': aqual}
 		Model.__parse_type_body(toks, p_close + 2, b_end, ctx)
 		return b_end + 1
+	# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
 	# @used-by :meth:`Model.__parse_member()`
 	@staticmethod
-	def __record_method_def(toks: list[tuple[str, str, int]], mname: str, p_open: int, p_close: int, body_i: int, anchor_ln: int, mods: set[str], has_ov: bool, ctx: dict) -> int:
+	def __record_field_decl(toks: list[tuple[str, str, int]], start: int, end: int, ctx: dict) -> None:
+		tfields = ctx.get('type_fields')
+		if None is not tfields:
+			ftype, nxt = Model.__extract_type_spec(toks, start, end)
+			if ftype and nxt < end and 'word' == toks[nxt][0]:
+				tfields[toks[nxt][1]] = ftype
+	# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
+	# @used-by :meth:`Model.__parse_member()`
+	@staticmethod
+	def __record_method_def(toks: list[tuple[str, str, int]], mname: str, p_open: int, p_close: int, body_i: int, anchor_ln: int, mods: set[str], has_ov: bool, ctx: dict, *, ret_type: str | None=None) -> int:
 		params, is_va = Lexer.extract_param_types(toks, p_open, p_close)
 		sig = f"{mname}({', '.join(params)})"
 		is_ctor = mname == ctx['type_name']
@@ -208,7 +256,8 @@ class Model:
 		b_end = Lexer.match_delim(toks, body_i, '{', '}') if has_body else body_i
 		is_empty_priv = is_ctor and 'private' in mods and 0 == len(params) and has_body and body_i + 1 == b_end
 		skey = f"{ctx['type_fqn']}#{sig}"
-		dinfo = {'anon_super': ctx['anon_super'], 'body_end': b_end, 'body_start': body_i, 'doc_anchor_line': anchor_ln, 'enclosing_res': ctx['enclosing_res'], 'has_override': has_ov, 'indent': Model.line_indent(ctx['state']['lines'], anchor_ln), 'is_abstract': (not has_body) or 'abstract' in mods or 'interface' == ctx['kind'], 'is_anon': ctx['is_anon'], 'is_ctor': is_ctor, 'is_empty_private_ctor': is_empty_priv, 'is_varargs': is_va, 'lineno': toks[p_open - 1][2], 'name': mname, 'param_count': len(params), 'params': params, 'sig': sig, 'symbol_key': skey, 'type_fqn': ctx['type_fqn'], 'type_name': ctx['type_name'], 'type_qual': ctx['type_qual']}
+		# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
+		dinfo = {'anon_super': ctx['anon_super'], 'body_end': b_end, 'body_start': body_i, 'doc_anchor_line': anchor_ln, 'enclosing_res': ctx['enclosing_res'], 'has_override': has_ov, 'indent': Model.line_indent(ctx['state']['lines'], anchor_ln), 'is_abstract': (not has_body) or 'abstract' in mods or 'interface' == ctx['kind'], 'is_anon': ctx['is_anon'], 'is_ctor': is_ctor, 'is_empty_private_ctor': is_empty_priv, 'is_varargs': is_va, 'lineno': toks[p_open - 1][2], 'name': mname, 'param_count': len(params), 'params': params, 'return_type': ret_type, 'sig': sig, 'symbol_key': skey, 'type_fqn': ctx['type_fqn'], 'type_name': ctx['type_name'], 'type_qual': ctx['type_qual']}
 		ctx['state']['defs'].append(dinfo)
 		if has_body:
 			Model.__scan_anon_classes(toks, body_i + 1, b_end, ctx['state'], ctx['type_qual'], ctx['enclosing_res'] if ctx['is_anon'] else skey)

@@ -14,6 +14,7 @@ class Tags:
 	__TAG_LINE_RE = re.compile(r'^\*?\s*@(used-by|uses|see|override)(?:\s+(.*?))?\s*$')
 	# @used-by :func:`agent_tools.xref.js_tags.parse_jsdoc_block()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.__has_private_tag()`
+	# @used-by :meth:`Df.Harness.Xref.Js.ScopeEnv.ScopeEnv.__seed_jsdoc_params()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.__check_js_def()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.__sync_js_def_edit()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.check_file_local()`
@@ -23,6 +24,7 @@ class Tags:
 		self.__rel_path = rel_path
 	# @used-by :func:`agent_tools.xref.js_tags.parse_jsdoc_block()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.__has_private_tag()`
+	# @used-by :meth:`Df.Harness.Xref.Js.ScopeEnv.ScopeEnv.__seed_jsdoc_params()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.__check_js_def()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.__sync_js_def_edit()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.check_file_local()`
@@ -210,11 +212,8 @@ class Tags:
 	def resolve_link(target_raw: str, note: str, current_rel: str, repo_index: dict) -> tuple[bool, str | None]:
 		return Tags.__resolve_import_link(target_raw, note, current_rel, repo_index) if target_raw.startswith('import(') else Tags.__resolve_member_in_file(current_rel, target_raw, repo_index)
 	# @used-by :func:`agent_tools.xref.js_tags.resolve_js_module_path()`
-	# @used-by :meth:`Df.Harness.Xref.Js.Graph.Graph.__record_imported_member_call()`
-	# @used-by :meth:`Df.Harness.Xref.Js.Graph.Graph.__record_js_word_ref()`
-	# @used-by :meth:`Df.Harness.Xref.Js.Graph.Graph.__resolve_js_class()`
-	# @used-by :meth:`Df.Harness.Xref.Js.Graph.Graph.__resolve_js_ns_class()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Graph.Graph.__scan_js_inline_require()`
+	# @used-by :meth:`Df.Harness.Xref.Js.TypeResolver.TypeResolver.__resolve_import_target()`
 	# @used-by :meth:`Tags.__resolve_import_link()`
 	@staticmethod
 	def resolve_module_path(from_rel: str, spec: str, files: dict[str, dict]) -> str | None:

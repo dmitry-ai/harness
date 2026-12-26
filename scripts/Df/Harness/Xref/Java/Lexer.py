@@ -103,6 +103,7 @@ class Lexer:
 		return r
 	# @used-by :func:`agent_tools.xref.java_lex.count_top_args()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Graph.Graph.__record_java_call()`
+	# @used-by :meth:`Df.Harness.Xref.Java.TypeResolver.TypeResolver.__resolve_call_expr()`
 	@staticmethod
 	def count_top_args(toks: list[tuple[str, str, int]], open_p: int, close_p: int) -> int:
 		if open_p + 1 >= close_p:
@@ -144,6 +145,7 @@ class Lexer:
 		return (params, is_varargs)
 	# @used-by :func:`agent_tools.xref.java_lex.match_delim()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Graph.Graph.__record_java_call()`
+	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__extract_type_spec()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__find_decl_end()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__find_method_paren()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__parse_member()`
@@ -155,6 +157,7 @@ class Lexer:
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__scan_anon_classes()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__scan_type_header()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__skip_enum_constants()`
+	# @used-by :meth:`Df.Harness.Xref.Java.TypeResolver.TypeResolver.__resolve_cast_prefix()`
 	# @used-by :meth:`Lexer.__parse_single_param()`
 	# @used-by :meth:`Lexer.skip_annotation()`
 	@staticmethod
@@ -162,6 +165,7 @@ class Lexer:
 		return df_match_delim(toks, start, open_ch, close_ch)
 	# @used-by :func:`agent_tools.xref.java_lex.skip_annotation()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__consume_modifiers()`
+	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__extract_type_spec()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__find_method_paren()`
 	# @used-by :meth:`Lexer.__parse_single_param()`
 	@staticmethod

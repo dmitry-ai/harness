@@ -73,6 +73,7 @@ class Imports:
 		return r
 	# @used-by :func:`agent_tools.xref.js_imports.parse_destruct_require()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_top_const()`
+	# @used-by :meth:`Df.Harness.Xref.Js.ScopeEnv.ScopeEnv.__collect_local_requires()`
 	@staticmethod
 	def parse_destruct_require(toks: list[tuple[str, str, int]], open_i: int, imports: dict[str, tuple[str, str]]) -> int:
 		close_i, n = (Lexer.match_delim(toks, open_i, '{', '}'), len(toks))
@@ -103,6 +104,7 @@ class Imports:
 				i += 1
 		return end + 1
 	# @used-by :func:`agent_tools.xref.js_imports.parse_module_exports_rhs()`
+	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_attached_assign()`
 	# @used-by :meth:`Imports.parse_cjs_exports()`
 	@staticmethod
 	def parse_module_exports_rhs(toks: list[tuple[str, str, int]], rhs: int, exports: dict[str, str], default_exp: list[str]) -> int:

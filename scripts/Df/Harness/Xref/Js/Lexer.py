@@ -6,6 +6,9 @@ from Df.Harness.Tdd.CommentScanners import CommentScanners
 import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class Lexer:
+	# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
+	ASI_NEXT = frozenset({'.', '?', ':', '|', '&', '+', '-', '*', '/', '%', '^', '<', '>', 'instanceof', 'in'})
+	ASI_PREV = frozenset({'.', '?', ':', ',', '=', '+', '-', '*', '/', '%', '&', '|', '^', '!', '~', '<', '>', '=>', 'await', 'new'})
 	__OPEN_FOR_CLOSE = {')': '(', '>': '<', ']': '[', '}': '{'}
 	__WORD_RE = re.compile(r'[A-Za-z_$][A-Za-z0-9_$]*')
 	# @used-by :func:`agent_tools.xref.js_lex.tokenize_js()`
@@ -145,14 +148,17 @@ class Lexer:
 		if arrow_idx + 1 < n and '{' == toks[arrow_idx + 1][1]:
 			r = Lexer.match_delim(toks, arrow_idx + 1, '{', '}')
 		else:
-			depths = {'(': 0, '[': 0, '{': 0}
-			i = arrow_idx + 1
+			depths, i, r = ({'(': 0, '[': 0, '{': 0}, arrow_idx + 1, n - 1 if 0 < n else 0)
 			while i < n:
 				t = toks[i][1]
-				if (';' == t and 0 == sum(depths.values())) or (Lexer.__update_depths(t, depths) and '}' == t):
+				# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
+				if 0 == sum(depths.values()) and (';' == t or (i > arrow_idx + 1 and toks[i][2] > toks[i - 1][2] and toks[i - 1][1] not in Lexer.ASI_PREV and t not in Lexer.ASI_NEXT)):
+					r = i if ';' == t else i - 1
+					break
+				if Lexer.__update_depths(t, depths) and '}' == t:
+					r = i - 1
 					break
 				i += 1
-			r = i
 		return r
 	# @used-by :func:`agent_tools.xref.js_lex.find_arrow_after_eq()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.__match_member_fn()`
@@ -160,6 +166,7 @@ class Lexer:
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__finish_class_member()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_top_global_fn()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_var_fn_rhs()`
+	# @used-by :meth:`Df.Harness.Xref.Js.TypeResolver.TypeResolver.__eval_single_rhs()`
 	@staticmethod
 	def find_arrow_after_eq(toks: list[tuple[str, str, int]], eq_idx: int) -> int:
 		n = len(toks)
@@ -181,11 +188,25 @@ class Lexer:
 	# @used-by :meth:`Df.Harness.Xref.Js.Imports.Imports.parse_module_exports_rhs()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Imports.Imports.record_esm_specifiers()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__finish_class_member()`
+	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_attached_assign()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_class_body()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_fn_expr_body()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_top_class()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_top_fallback()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_top_func()`
+	# @used-by :meth:`Df.Harness.Xref.Js.ScopeEnv.ScopeEnv.__bind_param_defaults()`
+	# @used-by :meth:`Df.Harness.Xref.Js.ScopeEnv.ScopeEnv.__collect_top_lets()`
+	# @used-by :meth:`Df.Harness.Xref.Js.ScopeEnv.ScopeEnv.__parse_param_slots()`
+	# @used-by :meth:`Df.Harness.Xref.Js.ScopeEnv.ScopeEnv.__propagate_new()`
+	# @used-by :meth:`Df.Harness.Xref.Js.ScopeEnv.ScopeEnv.__propagate_token_at()`
+	# @used-by :meth:`Df.Harness.Xref.Js.ScopeEnv.ScopeEnv.__scan_ctor_body()`
+	# @used-by :meth:`Df.Harness.Xref.Js.ScopeEnv.ScopeEnv.__scan_scope_vars()`
+	# @used-by :meth:`Df.Harness.Xref.Js.TypeResolver.TypeResolver.__eval_single_rhs()`
+	# @used-by :meth:`Df.Harness.Xref.Js.TypeResolver.TypeResolver.__index_reexports()`
+	# @used-by :meth:`Df.Harness.Xref.Js.TypeResolver.TypeResolver.__parse_esm_reexport()`
+	# @used-by :meth:`Df.Harness.Xref.Js.TypeResolver.TypeResolver.__parse_lazy_reexport()`
+	# @used-by :meth:`Df.Harness.Xref.Js.TypeResolver.TypeResolver.__unwrap_rhs()`
+	# @used-by :meth:`Df.Harness.Xref.Js.TypeResolver.TypeResolver.skip_nested_body()`
 	# @used-by :meth:`Lexer.arrow_body_end()`
 	# @used-by :meth:`Lexer.find_arrow_after_eq()`
 	@staticmethod
@@ -196,6 +217,7 @@ class Lexer:
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_fn_expr_body()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_named_var_decl()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_top_func()`
+	# @used-by :meth:`Df.Harness.Xref.Js.TypeResolver.TypeResolver.skip_nested_body()`
 	# @used-by :meth:`Lexer.find_arrow_after_eq()`
 	@staticmethod
 	def skip_ts_type_until(toks: list[tuple[str, str, int]], start: int, stop_set: set[str]) -> int:
@@ -212,6 +234,9 @@ class Lexer:
 	# @used-by :meth:`Df.Harness.Xref.Js.Imports.Imports.parse_destruct_require()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Imports.Imports.parse_esm_import()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.__parse_named_var_decl()`
+	# @used-by :meth:`Df.Harness.Xref.Js.ScopeEnv.ScopeEnv.__collect_local_requires()`
+	# @used-by :meth:`Df.Harness.Xref.Js.TypeResolver.TypeResolver.__parse_esm_reexport()`
+	# @used-by :meth:`Df.Harness.Xref.Js.TypeResolver.TypeResolver.__parse_lazy_reexport()`
 	@staticmethod
 	def unquote(s: str) -> str:
 		return s[1:-1] if 2 <= len(s) and s[0] == s[-1] and s[0] in ("'", '"') else s
