@@ -107,6 +107,17 @@ def _build_begin_result(root: Path, path: Path, value: dict[str, Any], turn: dic
 		if value.get(field):
 			r[field] = list(value[field])
 	return r
+# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
+# @used-by :func:`dfh_check_answer()`
+# @used-by tests/21–40/33.py::T33::t8
+def _build_check_result(role: str, turn_key: str | None, sha: str, all_issues: list[str], checks: dict[str, bool], payload: dict[str, Any], response: str) -> dict[str, Any]:
+	from Df.Harness.Completion.BlockedReportScopeSpecification import BlockedReportScopeSpecification
+	r: dict[str, Any] = {'valid': not all_issues, 'read_only': True, 'role': role, 'turn_key': turn_key, 'response_sha256': sha, 'issue_count': len(all_issues), 'issues': all_issues, 'checks': checks}
+	if payload.get('lite_deferred_diagnostics'):
+		r['lite_deferred_diagnostics'] = payload['lite_deferred_diagnostics']
+	if 'primary' == role and (sealed := BlockedReportScopeSpecification.sealed_primary_summary(payload.get('value'), payload.get('turn'), response=response))['has_sealed_primary']:
+		r['sealed_primary_summary'] = sealed
+	return r
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`dfh_begin()`
 def _capture_begin_native(native: dict[str, Any], result: dict[str, Any], ops: dict[str, Any], pre_fp: tuple[tuple[str, int, int], ...] | None=None) -> None:
@@ -313,10 +324,8 @@ def dfh_check_answer(root: Any, response: Any, conversation: Any=None, *, respon
 		payload = PlanDeliverableSpecification.collect_check_payload(lambda text: _collect_check_payload(root_p, pp, role, turn_key, native, turn_obj, value_obj, text, response_path, journal_directory, blocked_report, eff_ops), response, turn_obj)
 		all_issues, checks = run_answer_gates(payload)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-	r: dict[str, Any] = {'valid': not all_issues, 'read_only': True, 'role': role, 'turn_key': turn_key, 'response_sha256': sha, 'issue_count': len(all_issues), 'issues': all_issues, 'checks': checks}
-	if payload.get('lite_deferred_diagnostics'):
-		r['lite_deferred_diagnostics'] = payload['lite_deferred_diagnostics']
-	return r
+	# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
+	return _build_check_result(role, turn_key, sha, all_issues, checks, payload, response)
 # @used-by :func:`agent_tools.completion.execute()`
 # @used-by :meth:`Df.Harness.Cli.DomainExecutor.DomainExecutor.run()`
 def dfh_execute_completion(args: Any, *, ops: dict[str, Any] | None=None) -> Any:

@@ -47,6 +47,9 @@ def _extract_single_action(obj: dict[str, Any]) -> dict[str, Any] | None:
 			r = {'action': act, 'number': num, 'ok': bool(obj.get('ok', True)), 'repo': repo, 'state': obj.get('state'), 'url': f'https://github.com/{repo}/issues/{num}'}
 			if isinstance(obj.get('parent_number'), int) and (not isinstance(obj.get('parent_number'), bool)):
 				r['parent_number'] = obj['parent_number']
+			# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
+			if isinstance(obj.get('state_reason'), str) and obj['state_reason'].strip():
+				r['state_reason'] = obj['state_reason'].strip().lower()
 	return r
 # @used-by :func:`agent_tools.issues.service_helpers.build_create_payload()`
 # @used-by :meth:`Df.Harness.Issue.Service.Service.__execute_create()`
@@ -89,6 +92,7 @@ def dfh_emit_grounding_failure(action: str, repo: str, errors: list[str], *, num
 	return 2
 # @used-by :func:`agent_tools.issues.batch_commands.extract_actions_from_decoded_obj()`
 # @used-by :meth:`Df.Harness.Git.IssueActionExtractor.IssueActionExtractor.__decode_text()`
+# @used-by tests/21–40/33.py::T33::t7
 def dfh_extract_actions_from_decoded_obj(obj: dict[str, Any]) -> list[dict[str, Any]]:
 	r: list[dict[str, Any]] = []
 	if obj.get('action') in _BATCH_ACTIONS and isinstance(obj.get('results'), list) and (not _consumed_has_temp(obj)):

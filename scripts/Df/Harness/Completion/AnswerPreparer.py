@@ -4,6 +4,8 @@ from pathlib import Path
 from typing import Any
 # 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 from Df.Harness.Aspect.AnswerPrepareReceipt import AnswerPrepareReceipt
+# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
+from Df.Harness.Completion.PrimaryDeliverableCheckpoint import PrimaryDeliverableCheckpoint
 from Df.Harness.Gate.EphemeralArtifactLinkSpecification import EphemeralArtifactLinkSpecification
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
@@ -21,6 +23,10 @@ import sqlite3
 class AnswerPreparer:
 	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+	# @used-by tests/21–40/33.py::T33::t3
+	# @used-by tests/21–40/33.py::T33::t4
+	# @used-by tests/21–40/33.py::T33::t6
+	# @used-by tests/21–40/33.py::T33::t8
 	def __init__(self, root: str | Path, response: str, result: dict, native: dict, turn: dict, *, blocked_report: bool=False, response_path: Path | str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops = _ops or {}
 		self.pp = dfh_project_paths(root, exact_root=True)
@@ -73,6 +79,17 @@ class AnswerPreparer:
 			except (OSError, ValueError) as exc:
 				self._fail_gate('review_authorize', str(exc), cause=exc)
 			dfh_prepare_and_sync_authorized_workflow(self, approval, now_fn)
+	# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
+	# @used-by :meth:`AnswerPreparer.__finalize_prepared_state()`
+	def __build_prepared_result(self, title_sync: Any) -> dict[str, Any]:
+		r = {**self.result, 'compaction_check': dfh_compact_compaction_check(self.value['compaction_check']), **self.value['prepared'], 'ready': True, 'status': 'prepared', 'delivery_verified': False, 'admission_verification': self.admission_check}
+		if None is not title_sync:
+			r['conversation_title_sync'] = title_sync
+		if self.value.get('lite_deferred_diagnostics'):
+			r['lite_deferred_diagnostics'] = dict(self.value['lite_deferred_diagnostics'])
+		if self.value.get('primary_deliverables_sealed'):
+			r['primary_deliverables_sealed'] = dict(self.value['primary_deliverables_sealed'])
+		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
 	def __check_aa_partial_read(self) -> None:
@@ -119,8 +136,10 @@ class AnswerPreparer:
 		if source_issues:
 			self._fail_gate('source_grounding', '; '.join(source_issues))
 	# @used-by :meth:`AnswerPreparer.run()`
+	# @used-by tests/21–40/33.py::T33::t3
 	def __check_turn_hygiene(self) -> None:
-		from agent_tools.issue_lifecycle import code_and_issue_lifecycle_status
+		# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
+		self.__seal_primary_deliverables()
 		# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
 		EphemeralArtifactLinkSpecification.check_runner(self)
 		PlanDeliverableSpecification.check_runner(self)
@@ -130,7 +149,11 @@ class AnswerPreparer:
 			dc = self.value['delegation_check']
 			detail = f"REVIEW-1 / KB-3 violation in active turn: bulk primary-agent research (tool_steps={dc['tool_step_count']}, max_streak={dc.get('max_unpersisted_step_streak', 0)} > {dc['max_unpersisted_steps']}, or unpersisted_source_reads={dc.get('max_unpersisted_source_reads', 0)} >= {dc.get('max_allowed_unpersisted_source_reads', 10)}) executed without A.F/A.A subagent delegation or incremental \ua616/KB persistence"
 			self._fail_gate('delegation', detail)
-		dfh_evaluate_runner_code_hygiene(self, issue_first_fn=self.__ops.get('issue_first_status') or dfh_issue_first_status, lifecycle_fn=self.__ops.get('code_lifecycle_status') or code_and_issue_lifecycle_status, tdd_fn=self.__ops.get('tdd_status') or dfh_tdd_status)
+		lc_fn = self.__ops.get('code_lifecycle_status')
+		if None is lc_fn:
+			from agent_tools.issue_lifecycle import code_and_issue_lifecycle_status
+			lc_fn = code_and_issue_lifecycle_status
+		dfh_evaluate_runner_code_hygiene(self, issue_first_fn=self.__ops.get('issue_first_status') or dfh_issue_first_status, lifecycle_fn=lc_fn, tdd_fn=self.__ops.get('tdd_status') or dfh_tdd_status)
 		lang_issues = (self.__ops.get('lang_issues') or (lambda reqs, resp: dfh_intermediate_or_language_issues(reqs, resp, ops=self.__ops)))(self.turn['requests'], self.response)
 		self.value['language_and_stub_check'] = {'verified': not lang_issues, 'issues': lang_issues}
 		if lang_issues:
@@ -169,6 +192,7 @@ class AnswerPreparer:
 				self.turn.pop('embedded_artifacts', None)
 		self.sha = (self.__ops.get('hash') or dfh_hash)(eff_resp.encode('utf-8'))
 	# @used-by :meth:`AnswerPreparer.run()`
+	# @used-by tests/21–40/33.py::T33::t4
 	def __finalize_prepared_state(self) -> dict[str, Any]:
 		now_fn = self.__ops.get('now') or dfh_now
 		persist_fn = self.__ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=self.__ops))
@@ -186,12 +210,8 @@ class AnswerPreparer:
 		title_sync = dfh_sync_antigravity_conversation_title(self.root, self.native, self.value['journal'], ops=self.__ops)
 		# 2026-12-21 "Implement two-phase TelemetryDigestWriter under telemetry directory": https://github.com/dmitry-ai/harness/issues/812
 		self.__record_prepared_telemetry()
-		r = {**self.result, 'compaction_check': dfh_compact_compaction_check(self.value['compaction_check']), **self.value['prepared'], 'ready': True, 'status': 'prepared', 'delivery_verified': False, 'admission_verification': self.admission_check}
-		if None is not title_sync:
-			r['conversation_title_sync'] = title_sync
-		if self.value.get('lite_deferred_diagnostics'):
-			r['lite_deferred_diagnostics'] = dict(self.value['lite_deferred_diagnostics'])
-		return r
+		# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
+		return self.__build_prepared_result(title_sync)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`AnswerPreparer.__active_lite_lease()`
 	# @used-by :meth:`AnswerPreparer.__mark_lite_prepared()`
@@ -238,6 +258,10 @@ class AnswerPreparer:
 		rc: dict[str, Any] = {'verified': False, 'gate_id': gate_id, 'checked_at': now_fn(), 'detail': detail}
 		if extra:
 			rc.update(extra)
+		# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
+		if self.value.get('primary_deliverables_sealed'):
+			from Df.Harness.Completion.BlockedReportScopeSpecification import BlockedReportScopeSpecification
+			rc['sealed_primary_summary'] = BlockedReportScopeSpecification.sealed_primary_summary(self.value, self.turn, response=self.response)
 		self.value['readiness_check'] = rc
 		persist_fn(self.path, self.value)
 		if None is cause:
@@ -257,6 +281,11 @@ class AnswerPreparer:
 			self.allow_reprepare = True
 		if 'conflict' == self.value['status']:
 			raise ValueError('Resolve the native delivery conflict without overwriting journal history')
+	# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
+	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
+	# @used-by :meth:`AnswerPreparer.run()`
+	def __seal_primary_deliverables(self) -> None:
+		PrimaryDeliverableCheckpoint.seal_turn_state(self.value, self.turn, sealed_at=(self.__ops.get('now') or dfh_now)())
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __verify_delivered_fast_path(self) -> dict[str, Any] | None:
 		if 'delivered' != self.value['status']:
@@ -284,6 +313,7 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.__check_violation_gates()`
 	# @used-by :meth:`AnswerPreparer._record_journal_entry()`
 	# @used-by :meth:`AnswerPreparer.run()`
+	# @used-by tests/21–40/33.py::T33::t6
 	def _fail_gate(self, gate_id: str, detail: str, *, admission_failed: bool=False, status: str | None=None, extra: dict | None=None, cause: BaseException | None=None) -> None:
 		eff_detail = PlanDeliverableSpecification.annotate_detail(self.response, detail, self.embedded_artifacts) if self.embedded_artifacts else detail
 		if not (GateEnforcementPolicy.can_defer_answer_gate(gate_id) and None is not self.__active_lite_lease()):
@@ -304,6 +334,7 @@ class AnswerPreparer:
 			self._fail_gate('journal_admission', str(exc), admission_failed=True, cause=exc)
 		self.value.pop('admission_failure', None)
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+	# @used-by tests/21–40/33.py::T33::t8
 	def run(self) -> dict[str, Any]:
 		delivered = self.__verify_delivered_fast_path()
 		if None is not delivered:
@@ -311,6 +342,8 @@ class AnswerPreparer:
 		else:
 			# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 			self.__resolve_reprepare_and_conflict()
+			# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
+			self.__seal_primary_deliverables()
 			# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 			self.__check_blocked_report_input()
 			self.__check_causal_probability()

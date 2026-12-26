@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any
 import json
 import re
+# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
+from Df.Harness.Completion.PrimaryDeliverableCheckpoint import PrimaryDeliverableCheckpoint
 from Df.Harness.lib.issue_turn import dfh_issue_evidence_files, dfh_workspace_repo_slugs
 from Df.Harness.lib.shell import dfh_extract_issue_urls, dfh_parse_issue_url
 class BlockedReportScopeSpecification:
@@ -64,6 +66,7 @@ class BlockedReportScopeSpecification:
 				r = None is not parent_url and parent_url in doc_family
 		return r
 	# @used-by :meth:`BlockedReportScopeSpecification.__documented_blocked_family()`
+	# @used-by :meth:`BlockedReportScopeSpecification.sealed_primary_summary()`
 	@staticmethod
 	def __extract_json_fence_issue_urls(response: str) -> set[str]:
 		from Df.Harness.lib.problem_issue_urls import dfh_extract_metadata_issue_urls
@@ -269,6 +272,7 @@ class BlockedReportScopeSpecification:
 		return (blocking, deferred)
 	# 2026-12-22 "Implement controlled pivot escalation policy and CEGAR Replay verification": https://github.com/dmitry-ai/harness/issues/828
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._forbidden_blocked_report_reason_issue()`
+	# @used-by tests/21–40/33.py::T33::t5
 	@staticmethod
 	def pivot_escalation_issue(root: Path | None, resp_prose: str, cont_prose: str, *, response: str | None=None) -> str | None:
 		blob = f"{resp_prose or ''}\n{cont_prose or ''}"
@@ -284,6 +288,18 @@ class BlockedReportScopeSpecification:
 		else:
 			r = None
 		return r
+	# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
+	# @used-by :func:`Df.Harness.lib.completion_commands._build_check_result()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__record_and_raise_gate_failure()`
+	# @used-by tests/21–40/33.py::T33::t5
+	@staticmethod
+	def sealed_primary_summary(turn_state: Mapping[str, Any] | None, turn: Mapping[str, Any] | None=None, *, response: str='') -> dict[str, Any]:
+		ev = PrimaryDeliverableCheckpoint.evaluate(turn_state, turn)
+		doc_urls = BlockedReportScopeSpecification.__extract_json_fence_issue_urls(response) if response else set()
+		open_urls = ev['open_auxiliary_urls']
+		doc_open = [u for u in open_urls if u.lower() in doc_urls]
+		undoc_open = [u for u in open_urls if u.lower() not in doc_urls]
+		return {**ev, 'documented_open_auxiliary_urls': doc_open, 'undocumented_open_auxiliary_urls': undoc_open}
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_blocked_report_issues()`
 	@staticmethod
 	def unblocked_turn_issue_error(root: Path, response: str, turn: Mapping[str, Any] | None, turn_state: Mapping[str, Any] | None) -> str | None:
