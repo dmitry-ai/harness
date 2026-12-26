@@ -363,6 +363,7 @@ class CommandInspector:
 		return r
 	# @used-by :func:`agent_tools.tdd.commands.shell_write_targets()`
 	# @used-by :meth:`CommandInspector.shell_code_write_targets()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__collect_shell_targets()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewerCallFilter.ReviewerCallFilter.is_unsafe_reviewer_command()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__shell_write_targets()`
 	@staticmethod

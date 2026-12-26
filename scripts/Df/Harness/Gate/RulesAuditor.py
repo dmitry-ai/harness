@@ -20,6 +20,8 @@ class RulesAuditor:
 	# @used-by :func:`agent_tools.rules_audit.audit_rules()`
 	# @used-by :meth:`Df.Harness.Gate.RulesManifest.RulesManifest.__build_doctor_rule_meta()`
 	# @used-by :meth:`RulesAuditor.verify_staged()`
+	# @used-by tests/41–60/41.py::T41::t5
+	# @used-by tests/41–60/41.py::T41::t6
 	def __init__(self, primary: str | Path, *, workspace: str | Path | None=None, max_file_bytes: int=RulesAuditChecker.MAX_RULE_FILE_BYTES, max_always_on_bytes: int=RulesAuditChecker.MAX_ALWAYS_ON_BYTES, max_always_on_tokens: int=RulesAuditChecker.MAX_ALWAYS_ON_TOKENS, overrides: dict[Path, bytes] | None=None) -> None:
 		self.__primary = Path(primary).resolve()
 		self.__workspace = Path(workspace).resolve() if None is not workspace else None
@@ -27,6 +29,23 @@ class RulesAuditor:
 		self.__max_always_on_bytes = max_always_on_bytes
 		self.__max_always_on_tokens = max_always_on_tokens
 		self.__overrides = overrides
+	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+	# @used-by :meth:`RulesAuditor.__load_rule_entries()`
+	@staticmethod
+	def __build_rule_entry(path: Path, label: str, source_kind: str, ov: dict[Path, bytes]) -> dict:
+		resolved = path.resolve()
+		if resolved in ov:
+			raw = ov[resolved]
+			txt = raw.decode('utf-8-sig', errors='replace')
+			meta = RulesManifest.parse_frontmatter(txt)
+			r = {'path': resolved, 'name': path.name, 'label': label, 'source_kind': source_kind, 'bytes': len(raw), 'lines': len(txt.splitlines()), 'words': len(txt.split()), 'estimated_tokens': RulesManifest.estimate_tokens(txt), 'trigger': str(meta.get('trigger') or '').strip(), 'description': str(meta.get('description') or '').strip(), 'text': txt}
+		else:
+			item = RulesManifest.inspect_rule(path)
+			item['label'] = label
+			item['source_kind'] = source_kind
+			item['text'] = path.read_text(encoding='utf-8-sig', errors='replace')
+			r = item
+		return r
 	# @used-by :meth:`RulesAuditor.check_shared_rule_edit()`
 	@staticmethod
 	def __check_shared_rule_content(target: Path, new_text: str) -> str | None:
@@ -50,12 +69,8 @@ class RulesAuditor:
 	# @used-by :meth:`RulesAuditor.audit()`
 	@staticmethod
 	def __inspect_workspace_auto_files(primary: Path, workspace: Path | None) -> list[dict]:
-		roots: list[Path] = []
-		for cand in (workspace, primary):
-			if None is not cand:
-				resolved = Path(cand).resolve()
-				if resolved not in roots:
-					roots.append(resolved)
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+		roots = RulesAuditor.__unique_roots(primary, workspace)
 		r: list[dict] = []
 		for root in roots:
 			for name in RulesAuditChecker.WORKSPACE_AUTO_FILES:
@@ -63,25 +78,58 @@ class RulesAuditor:
 				if fp.is_file():
 					raw = fp.read_bytes()
 					txt = raw.decode('utf-8-sig', errors='replace')
-					r.append({'path': fp, 'label': name if root == roots[0] else fp.as_posix(), 'bytes': len(raw), 'estimated_tokens': RulesManifest.estimate_tokens(txt), 'text': txt})
+					if not RulesAuditChecker.is_generated_codex_adapter(name, txt):
+						r.append({'path': fp, 'label': name if root == roots[0] else fp.as_posix(), 'bytes': len(raw), 'estimated_tokens': RulesManifest.estimate_tokens(txt), 'text': txt})
 		return r
+	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+	# @used-by :meth:`RulesAuditor.__read_staged_overrides()`
+	# @used-by :meth:`RulesAuditor.__touches_audit_surface()`
+	@staticmethod
+	def __is_staged_rule_path(norm: str) -> bool:
+		return norm.endswith('.md') and (norm.startswith('rules/') or (norm.startswith('apps/') and '/rules/' in norm))
+	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+	# @used-by :meth:`RulesAuditor.__load_rule_entries()`
+	@staticmethod
+	def __iter_workspace_rule_specs(primary: Path, workspace: Path) -> list[tuple[Path, str, str]]:
+		from Df.Harness.App.AppRegistry import AppRegistry
+		prim_p, ws_p = (Path(primary).resolve(), Path(workspace).resolve())
+		out: list[tuple[Path, str, str]] = []
+		for fp in AppRegistry.rule_files_for_root(ws_p, primary=prim_p):
+			rel = fp.resolve().relative_to(prim_p).as_posix() if fp.resolve().is_relative_to(prim_p) else fp.name
+			out.append((fp, rel, 'app'))
+		ws_rules = ws_p / '.agents/rules'
+		if ws_rules.is_dir():
+			for fp in sorted(ws_rules.glob('*.md')):
+				out.append((fp, f'.agents/rules/{fp.name}', 'workspace'))
+		return out
 	# @used-by :meth:`RulesAuditor.audit()`
 	@staticmethod
-	def __load_rule_entries(primary: Path, overrides: dict[Path, bytes] | None=None) -> list[dict]:
+	def __load_rule_entries(primary: Path, workspace: Path | None=None, overrides: dict[Path, bytes] | None=None) -> list[dict]:
+		prim_p = Path(primary).resolve()
 		ov = {Path(k).resolve(): v for k, v in (overrides or {}).items()}
-		r: list[dict] = []
-		for path in sorted((Path(primary) / 'rules').glob('*.md')):
-			resolved = path.resolve()
-			if resolved in ov:
-				raw = ov[resolved]
-				txt = raw.decode('utf-8-sig', errors='replace')
-				meta = RulesManifest.parse_frontmatter(txt)
-				r.append({'path': resolved, 'name': path.name, 'bytes': len(raw), 'lines': len(txt.splitlines()), 'words': len(txt.split()), 'estimated_tokens': RulesManifest.estimate_tokens(txt), 'trigger': str(meta.get('trigger') or '').strip(), 'description': str(meta.get('description') or '').strip(), 'text': txt})
-			else:
-				item = RulesManifest.inspect_rule(path)
-				item['text'] = path.read_text(encoding='utf-8-sig', errors='replace')
-				r.append(item)
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+		specs = [(p, f'rules/{p.name}', 'primary') for p in sorted((prim_p / 'rules').glob('*.md'))]
+		if None is not workspace:
+			specs.extend(RulesAuditor.__iter_workspace_rule_specs(prim_p, workspace))
+		specs.extend(RulesAuditor.__override_app_rule_specs(prim_p, ov))
+		r, seen = ([], set())
+		for path, label, kind in specs:
+			key = path.resolve()
+			if key not in seen:
+				seen.add(key)
+				r.append(RulesAuditor.__build_rule_entry(path, label, kind, ov))
 		return r
+	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+	# @used-by :meth:`RulesAuditor.__load_rule_entries()`
+	@staticmethod
+	def __override_app_rule_specs(prim_p: Path, ov: dict[Path, bytes]) -> list[tuple[Path, str, str]]:
+		out: list[tuple[Path, str, str]] = []
+		for fp in sorted(ov):
+			if fp.is_relative_to(prim_p):
+				rel = fp.relative_to(prim_p).as_posix()
+				if rel.startswith('apps/') and '/rules/' in rel and rel.endswith('.md'):
+					out.append((fp, rel, 'app'))
+		return out
 	# @used-by :meth:`RulesAuditor.__check_shared_rule_content()`
 	@staticmethod
 	def __prospective_always_on_totals(target: Path, new_text: str) -> tuple[int, int]:
@@ -114,15 +162,16 @@ class RulesAuditor:
 	# @used-by :meth:`RulesAuditor.verify_staged()`
 	@staticmethod
 	def __read_staged_overrides(repo_root: Path, staged_paths: list[str], use_index: bool) -> dict[Path, bytes]:
+		from Df.Harness.Tdd.Enforcement import Enforcement
 		r: dict[Path, bytes] = {}
-		if use_index:
-			from Df.Harness.Tdd.Enforcement import Enforcement
-			for rel in staged_paths:
-				norm = rel.replace('\\', '/')
-				if norm.startswith('rules/') and norm.endswith('.md'):
-					txt = Enforcement.git_index_text(repo_root, norm)
-					if None is not txt:
-						r[(repo_root / norm).resolve()] = txt.encode('utf-8')
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+		for rel in staged_paths:
+			norm = rel.replace('\\', '/')
+			if RulesAuditor.__is_staged_rule_path(norm):
+				fp = (repo_root / norm).resolve()
+				raw = (txt.encode('utf-8') if None is not (txt := Enforcement.git_index_text(repo_root, norm)) else None) if use_index else (fp.read_bytes() if fp.is_file() else None)
+				if None is not raw:
+					r[fp] = raw
 		return r
 	# @used-by :meth:`RulesAuditor.verify_staged()`
 	@staticmethod
@@ -130,10 +179,22 @@ class RulesAuditor:
 		r = False
 		for rel in staged_paths:
 			norm = rel.replace('\\', '/')
-			if norm.startswith(('rules/', 'skills/', 'platforms/')) or norm in RulesAuditChecker.WORKSPACE_AUTO_FILES:
+			# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+			if norm.startswith(('rules/', 'skills/', 'platforms/')) or RulesAuditor.__is_staged_rule_path(norm) or norm in RulesAuditChecker.WORKSPACE_AUTO_FILES:
 				r = True
 				break
 		return r
+	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+	# @used-by :meth:`RulesAuditor.__inspect_workspace_auto_files()`
+	@staticmethod
+	def __unique_roots(primary: Path, workspace: Path | None) -> list[Path]:
+		out: list[Path] = []
+		for cand in (workspace, primary):
+			if None is not cand:
+				resolved = Path(cand).resolve()
+				if resolved not in out:
+					out.append(resolved)
+		return out
 	# @used-by :func:`agent_tools.rules_audit.build_semantic_audit_brief()`
 	@staticmethod
 	def build_semantic_brief(primary: str | Path, *, workspace: str | Path | None=None) -> str:
@@ -171,6 +232,7 @@ class RulesAuditor:
 		return r
 	# @used-by :func:`agent_tools.rules_audit.verify_staged_rules_audit()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
+	# @used-by tests/41–60/41.py::T41::t9
 	@staticmethod
 	def verify_staged(repo_root: Path, staged_paths: list[str], *, use_index: bool=True) -> list[str]:
 		r: list[str] = []
@@ -183,8 +245,11 @@ class RulesAuditor:
 	# @used-by :func:`agent_tools.rules_audit.audit_rules()`
 	# @used-by :meth:`Df.Harness.Gate.RulesManifest.RulesManifest.__build_doctor_rule_meta()`
 	# @used-by :meth:`RulesAuditor.verify_staged()`
+	# @used-by tests/41–60/41.py::T41::t5
+	# @used-by tests/41–60/41.py::T41::t6
 	def audit(self) -> dict:
-		entries = RulesAuditor.__load_rule_entries(self.__primary, overrides=self.__overrides)
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+		entries = RulesAuditor.__load_rule_entries(self.__primary, workspace=self.__workspace, overrides=self.__overrides)
 		ws_files = RulesAuditor.__inspect_workspace_auto_files(self.__primary, self.__workspace)
 		issues = RulesAuditChecker(entries, ws_files, self.__primary, max_file_bytes=self.__max_file_bytes, max_always_on_bytes=self.__max_always_on_bytes, max_always_on_tokens=self.__max_always_on_tokens).check()
 		always = [e for e in entries if 'always_on' == e['trigger']]
@@ -192,4 +257,4 @@ class RulesAuditor:
 		always_tokens = sum((e['estimated_tokens'] for e in always))
 		ws_bytes = sum((w['bytes'] for w in ws_files))
 		ws_tokens = sum((w['estimated_tokens'] for w in ws_files))
-		return {'valid': not issues, 'primary': self.__primary.as_posix(), 'workspace': self.__workspace.as_posix() if None is not self.__workspace else None, 'rule_count': len(entries), 'always_on_count': len(always), 'model_decision_count': sum((1 for e in entries if 'model_decision' == e['trigger'])), 'always_on_bytes': always_bytes, 'always_on_estimated_tokens': always_tokens, 'workspace_auto_bytes': ws_bytes, 'total_always_on_bytes': always_bytes + ws_bytes, 'total_always_on_tokens': always_tokens + ws_tokens, 'limits': {'max_file_bytes': self.__max_file_bytes, 'max_always_on_bytes': self.__max_always_on_bytes, 'max_always_on_tokens': self.__max_always_on_tokens}, 'issue_count': len(issues), 'issues': issues}
+		return {'valid': not issues, 'primary': self.__primary.as_posix(), 'workspace': self.__workspace.as_posix() if None is not self.__workspace else None, 'rule_count': len(entries), 'app_rule_count': sum((1 for e in entries if 'app' == e.get('source_kind'))), 'workspace_rule_count': sum((1 for e in entries if 'workspace' == e.get('source_kind'))), 'always_on_count': len(always), 'model_decision_count': sum((1 for e in entries if 'model_decision' == e['trigger'])), 'always_on_bytes': always_bytes, 'always_on_estimated_tokens': always_tokens, 'workspace_auto_bytes': ws_bytes, 'total_always_on_bytes': always_bytes + ws_bytes, 'total_always_on_tokens': always_tokens + ws_tokens, 'limits': {'max_file_bytes': self.__max_file_bytes, 'max_always_on_bytes': self.__max_always_on_bytes, 'max_always_on_tokens': self.__max_always_on_tokens}, 'issue_count': len(issues), 'issues': issues}

@@ -58,8 +58,8 @@ class RulesManifest:
 		if 'model_decision' == trig and (not entry['description'].strip()):
 			raise ValueError(f"Shared rule {entry['name']} with trigger: model_decision requires a non-empty description")
 	# @used-by :func:`agent_tools.rules_manifest.estimate_tokens()`
+	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__build_rule_entry()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__inspect_workspace_auto_files()`
-	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__load_rule_entries()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__prospective_always_on_totals()`
 	# @used-by :meth:`RulesManifest.inspect_rule()`
 	@staticmethod
@@ -67,7 +67,7 @@ class RulesManifest:
 		raw_len = len((text or '').encode('utf-8'))
 		return math.ceil(raw_len / 3.5) if 0 < raw_len else 0
 	# @used-by :func:`agent_tools.rules_manifest.inspect_shared_rule()`
-	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__load_rule_entries()`
+	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__build_rule_entry()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__prospective_always_on_totals()`
 	# @used-by :meth:`RulesManifest.scan_rules()`
 	@staticmethod
@@ -77,7 +77,7 @@ class RulesManifest:
 		meta = RulesManifest.parse_frontmatter(text)
 		return {'path': Path(path), 'name': Path(path).name, 'bytes': len(raw), 'lines': len(text.splitlines()), 'words': len(text.split()), 'estimated_tokens': RulesManifest.estimate_tokens(text), 'trigger': str(meta.get('trigger') or '').strip(), 'description': str(meta.get('description') or '').strip()}
 	# @used-by :func:`agent_tools.rules_manifest.parse_rule_frontmatter()`
-	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__load_rule_entries()`
+	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__build_rule_entry()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__prospective_always_on_totals()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.check_shared_rule_edit()`
 	# @used-by :meth:`RulesManifest.__split_codex_rule_paths()`

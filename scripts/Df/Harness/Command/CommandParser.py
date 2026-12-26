@@ -226,6 +226,7 @@ class CommandParser:
 	# @used-by :meth:`CommandParser.is_sanctioned_runner()`
 	# @used-by :meth:`CommandParser.parse_first()`
 	# @used-by :meth:`CommandParser.unwrap_watchdog()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__collect_shell_targets()`
 	# @used-by :meth:`Df.Apps.Magento.Common.MagentoCommandClassifier.MagentoCommandClassifier.__eval_ssh()`
 	# @used-by :meth:`Df.Apps.Magento.Common.MagentoCommandClassifier.MagentoCommandClassifier.__eval_ssh_shell()`
 	# @used-by :meth:`Df.Apps.Magento.Common.MagentoCommandClassifier.MagentoCommandClassifier.classify()`

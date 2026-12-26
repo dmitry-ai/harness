@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Any
 from Df.Core.Codec.FileUriCodec import FileUriCodec
 from Df.Harness.App.AppRegistry import AppRegistry
+# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+from Df.Harness.App.AppWriteContentProjector import AppWriteContentProjector
 from Df.Harness.Codec.PathUriCodec import PathUriCodec
 import json
 import os
@@ -14,9 +16,10 @@ import sqlite3
 class AppAspectPreToolGate:
 	NAME = 'APP-ASPECTS-GATE'
 	PRIORITY = 135
-	TOOLS = frozenset({'edit_file', 'run_command', 'write_file'})
+	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+	TOOLS = frozenset({'apply_patch', 'bash', 'edit', 'edit_file', 'exec_command', 'multi_replace_file_content', 'patch', 'replace_file_content', 'run_command', 'shell', 'write', 'write_file', 'write_to_file'})
 	__DIR_ARG_KEYS = ('Cwd', 'DirectoryPath', 'workdir')
-	__FILE_ARG_KEYS = ('Path', 'TargetFile', 'AbsolutePath', 'path')
+	__FILE_ARG_KEYS = ('AbsolutePath', 'Path', 'TargetFile', 'filePath', 'file_path', 'path')
 	# @used-by :meth:`AppAspectPreToolGate.__extract_command_paths()`
 	@classmethod
 	def __command_path_token(cls, raw_tok: str, base_cwd: Path | None) -> Path | None:
@@ -29,17 +32,6 @@ class AppAspectPreToolGate:
 		if tok and (not tok.startswith('-')) and has_sep and (not is_remote) and (is_uri or '://' not in tok):
 			cand = cls.__decode_path(tok)
 			r = cand if cand.is_absolute() else ((base_cwd / cand) if None is not base_cwd else None)
-		return r
-	# @used-by :meth:`AppAspectPreToolGate.__run_selected()`
-	@staticmethod
-	def __compute_content(name: str, args: dict[str, Any], target_path: str) -> tuple[str | None, str | None]:
-		if not (name in ('edit_file', 'write_file') and target_path):
-			r: tuple[str | None, str | None] = (None, None)
-		else:
-			from Df.Harness.Tdd.Enforcement import Enforcement
-			old_disk, new_text, _, _ = Enforcement.compute_edited_content(name, args, Path(target_path))
-			raw_text = new_text if None is not new_text else (old_disk or '')
-			r = (raw_text, old_disk)
 		return r
 	# @used-by :meth:`AppAspectPreToolGate.__command_path_token()`
 	# @used-by :meth:`AppAspectPreToolGate.__decode_str_list()`
@@ -75,10 +67,19 @@ class AppAspectPreToolGate:
 		from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
 		sub_reg = AppRegistry.sub_registry_for_apps(app_ids)
 		target_path, eff_cwd = cls.__resolve_target_path(args, str(eff.get('cwd') or '').strip(), app_root)
-		norm_eff = cls.__normalize_eff(eff, args, app_root, target_path, eff_cwd)
-		light_tgt = TargetDescriptor(surface=StageAdapter.infer_surface(target_path), path=target_path, tool_name=name or None, file_ext=Path(target_path).suffix.lower() if target_path else '', repo_root=str(app_root or eff_cwd))
-		selected = sub_reg.select(Stage.PRE_TOOL, light_tgt)
-		return cls.__run_selected(sub_reg, selected, name, args, norm_eff, target_path) if selected else None
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+		secs = AppWriteContentProjector.extract_patch_sections(args, Path(eff_cwd) if eff_cwd else app_root, lambda rel, b: cls.__join_decoded(rel, b, resolve=True)) if name in ('apply_patch', 'patch') else []
+		items: list[tuple[str, tuple[Path, str, list[str]] | None]] = [(str(s[0]), s) for s in secs] if secs else [(target_path, None)]
+		r: str | None = None
+		for tpath, psec in items:
+			norm_eff = cls.__normalize_eff(eff, args, app_root, tpath, eff_cwd)
+			light_tgt = TargetDescriptor(surface=StageAdapter.infer_surface(tpath), path=tpath, tool_name=name or None, file_ext=Path(tpath).suffix.lower() if tpath else '', repo_root=str(app_root or eff_cwd))
+			selected = sub_reg.select(Stage.PRE_TOOL, light_tgt)
+			err = cls.__run_selected(sub_reg, selected, name, args, norm_eff, tpath, patch_section=psec) if selected else None
+			if None is not err:
+				r = err
+				break
+		return r
 	# @used-by :meth:`AppAspectPreToolGate.__extract_tool_arg_paths()`
 	@classmethod
 	def __extract_command_paths(cls, cmd: str, base_cwd: Path | None) -> list[Path]:
@@ -115,9 +116,12 @@ class AppAspectPreToolGate:
 				out.append(resolved)
 				if key in cls.__DIR_ARG_KEYS:
 					arg_cwd = resolved
-		cmd = str(args.get('CommandLine') or args.get('command') or '').strip()
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+		cmd = str(args.get('CommandLine') or args.get('command') or args.get('cmd') or '').strip()
 		if cmd:
 			out.extend(cls.__extract_command_paths(cmd, arg_cwd))
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+		out.extend((sec[0] for sec in AppWriteContentProjector.extract_patch_sections(args, arg_cwd, lambda rel, b: cls.__join_decoded(rel, b, resolve=True))))
 		return out
 	# @used-by :meth:`AppAspectPreToolGate.__resolve_fallback_apps()`
 	@classmethod
@@ -137,10 +141,13 @@ class AppAspectPreToolGate:
 			h_apps, h_root, _ = cls.__scan_handoffs((*prior_bounds, *db_bounds), cids, ws_keys=frozenset(), seen_pairs=seen_pairs)
 			r = (h_apps, h_root)
 		return r
+	# @used-by :meth:`AppAspectPreToolGate.__normalize_shell_args()`
 	# @used-by :meth:`AppAspectPreToolGate.__resolve_target_path()`
 	@staticmethod
 	def __first_arg(args: Mapping[str, Any], keys: tuple[str, ...]) -> str:
 		return next((v for k in keys if (v := str(args.get(k) or '').strip())), '')
+	# @used-by :meth:`AppAspectPreToolGate.__evaluate()`
+	# @used-by :meth:`AppAspectPreToolGate.__extract_tool_arg_paths()`
 	# @used-by :meth:`AppAspectPreToolGate.__resolve_target_path()`
 	@classmethod
 	def __join_decoded(cls, raw: str, base: Path | None, *, resolve: bool=False) -> Path | None:
@@ -151,14 +158,27 @@ class AppAspectPreToolGate:
 			r = joined.resolve() if resolve and None is not base and (not p.is_absolute()) else joined
 		return r
 	# @used-by :meth:`AppAspectPreToolGate.__evaluate()`
-	@staticmethod
-	def __normalize_eff(eff: dict[str, Any], args: dict[str, Any], app_root: Path | None, target_path: str, eff_cwd: str) -> dict[str, Any]:
+	@classmethod
+	def __normalize_eff(cls, eff: dict[str, Any], args: dict[str, Any], app_root: Path | None, target_path: str, eff_cwd: str) -> dict[str, Any]:
 		norm_args = dict(args)
-		if target_path:
-			norm_args['Path'] = target_path
 		tc = eff.get('toolCall')
 		tname = str(tc.get('name') or '') if isinstance(tc, Mapping) else ''
+		if target_path:
+			norm_args['Path'] = target_path
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+		cls.__normalize_shell_args(norm_args, tname, eff_cwd)
 		return {**eff, 'cwd': str(app_root) if None is not app_root else eff_cwd, 'toolCall': {'args': norm_args, 'name': tname}}
+	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+	# @used-by :meth:`AppAspectPreToolGate.__normalize_eff()`
+	@classmethod
+	def __normalize_shell_args(cls, norm_args: dict[str, Any], tname: str, eff_cwd: str) -> None:
+		if tname in ('bash', 'exec_command', 'run_command', 'shell'):
+			if eff_cwd:
+				norm_args['Cwd'] = eff_cwd
+			if not cls.__first_arg(norm_args, ('CommandLine', 'command')):
+				cmd_val = cls.__first_arg(norm_args, ('cmd',))
+				if cmd_val:
+					norm_args['CommandLine'] = cmd_val
 	# @used-by :meth:`AppAspectPreToolGate.__query_ag_session()`
 	@classmethod
 	def __parse_uri_list(cls, raw: Any) -> list[Path]:
@@ -239,18 +259,20 @@ class AppAspectPreToolGate:
 	@classmethod
 	def __resolve_target_path(cls, args: Mapping[str, Any], raw_cwd: str, app_root: Path | None) -> tuple[str, str]:
 		cwd_p = cls.__decode_path(raw_cwd) if raw_cwd else app_root
-		base_p = cls.__join_decoded(cls.__first_arg(args, cls.__DIR_ARG_KEYS), cwd_p) or cwd_p
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+		base_p = cls.__join_decoded(cls.__first_arg(args, cls.__DIR_ARG_KEYS), cwd_p, resolve=True) or cwd_p
 		tgt_p = cls.__join_decoded(cls.__first_arg(args, cls.__FILE_ARG_KEYS), base_p, resolve=True)
 		return (str(tgt_p) if None is not tgt_p else '', str(base_p) if None is not base_p else '')
 	# @used-by :meth:`AppAspectPreToolGate.__evaluate()`
 	@classmethod
-	def __run_selected(cls, sub_reg: Any, selected: tuple[Any, ...], name: str, args: dict[str, Any], norm_eff: dict[str, Any], target_path: str) -> str | None:
+	def __run_selected(cls, sub_reg: Any, selected: tuple[Any, ...], name: str, args: dict[str, Any], norm_eff: dict[str, Any], target_path: str, *, patch_section: tuple[Path, str, list[str]] | None=None) -> str | None:
 		from Df.Harness.Aspect.GateEngine import GateEngine
 		from Df.Harness.Aspect.Polarity import Polarity
 		from Df.Harness.Aspect.Stage import Stage
 		from Df.Harness.Aspect.StageAdapter import StageAdapter
 		from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
-		raw_text, baseline_text = cls.__compute_content(name, args, target_path)
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+		raw_text, baseline_text = AppWriteContentProjector.compute_content(name, args, target_path, patch_section=patch_section)
 		needs_policy = any((s.waivable and Polarity.HARD_INVARIANT != s.polarity for s in selected))
 		policy = StageAdapter.resolve_policy_for_pre_tool(norm_eff, target_path=target_path or None) if needs_policy else TurnAspectPolicy.empty()
 		tgt, ctx = StageAdapter.for_pre_tool(norm_eff, raw_text=raw_text, baseline_text=baseline_text, allow_disk_baseline=False, policy=policy)
@@ -274,6 +296,9 @@ class AppAspectPreToolGate:
 				break
 		return (found_apps, found_root, confirmed_prim)
 	# @used-by :func:`agent_tools.gates.app_aspects.check()`
+	# @used-by tests/41–60/41.py::T41::t10
+	# @used-by tests/41–60/41.py::T41::t2
+	# @used-by tests/41–60/41.py::T41::t8
 	@classmethod
 	def check(cls, name: str, args: dict[str, Any], payload: dict[str, Any] | None=None) -> str | None:
 		eff = {**(payload if isinstance(payload, dict) else {}), 'toolCall': {'args': args or {}, 'name': name}}

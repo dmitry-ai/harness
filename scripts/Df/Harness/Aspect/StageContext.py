@@ -19,6 +19,10 @@ class StageContext:
 	# @used-by tests/1–20/14.py::T14::t5
 	# @used-by tests/1–20/14.py::T14::t6
 	# @used-by tests/1–20/14.py::T14::t7
+	# @used-by tests/41–60/41.py::T41::t10
+	# @used-by tests/41–60/41.py::T41::t3
+	# @used-by tests/41–60/41.py::T41::t4
+	# @used-by tests/41–60/41.py::T41::t9
 	def __init__(self, *, stage: Stage, target: TargetDescriptor, raw_text: str | None=None, baseline_text: str | None=None, tool_args: dict[str, Any] | None=None, payload: dict[str, Any] | None=None, extra: dict[str, Any] | None=None, allow_disk_baseline: bool | None=None, policy: TurnAspectPolicy | None=None) -> None:
 		self.stage = stage
 		self.target = target
@@ -30,6 +34,8 @@ class StageContext:
 		self.extra: dict[str, Any] = dict(extra) if isinstance(extra, dict) else {}
 		self.policy: TurnAspectPolicy | None = policy
 		self.__cache: dict[str, Any] = {}
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__evaluate_staged()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck.StagedSubprocessHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
@@ -125,6 +131,7 @@ class StageContext:
 	def py_ast(self) -> Any:
 		from Df.Harness.Aspect.Providers.PythonAstProvider import PythonAstProvider
 		return self.get_or_compute('py_ast', lambda: PythonAstProvider.parse(self.raw_text()))
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__evaluate_staged()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`

@@ -238,6 +238,7 @@ class WinAdaptationCatalog:
 			r = bool(exp_c) and exp_c != clean_c and cand_c == exp_c
 		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__evaluate_staged()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.classify()`
 	# @used-by :meth:`Df.Apps.Magento.Common.XmlDomClassifier.XmlDomClassifier.analyze_change()`

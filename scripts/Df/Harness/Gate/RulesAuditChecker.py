@@ -45,6 +45,16 @@ class RulesAuditChecker:
 			for ln in RulesAuditChecker.__extract_long_proc_lines(txt):
 				long_lines.setdefault(ln, rel)
 		return (blocks, long_lines)
+	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+	# @used-by :meth:`RulesAuditChecker.check_budget_smells()`
+	# @used-by :meth:`RulesAuditChecker.check_cross_platform_leaks()`
+	# @used-by :meth:`RulesAuditChecker.check_html_comments()`
+	# @used-by :meth:`RulesAuditChecker.check_instruction_drift()`
+	# @used-by :meth:`RulesAuditChecker.check_links_and_blind_references()`
+	# @used-by :meth:`RulesAuditChecker.check_skill_leakage_duplicates()`
+	@staticmethod
+	def __entry_label(entry: dict) -> str:
+		return str(entry.get('label') or f"rules/{entry['name']}")
 	# @used-by :meth:`RulesAuditChecker.__collect_skill_fingerprints()`
 	# @used-by :meth:`RulesAuditChecker.check_skill_leakage_duplicates()`
 	@staticmethod
@@ -98,12 +108,14 @@ class RulesAuditChecker:
 	@staticmethod
 	def check_budget_smells(entries: list[dict], workspace_files: list[dict], *, max_file_bytes: int=MAX_RULE_FILE_BYTES, max_always_on_bytes: int=MAX_ALWAYS_ON_BYTES, max_always_on_tokens: int=MAX_ALWAYS_ON_TOKENS) -> list[dict]:
 		r: list[dict] = []
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 		for entry in entries:
 			if max_file_bytes < entry['bytes']:
-				r.append(RulesAuditChecker.__issue('PER_FILE_BUDGET', f"rules/{entry['name']}", f"Rule file is {entry['bytes']:,} bytes (limit {max_file_bytes:,} bytes)"))
+				r.append(RulesAuditChecker.__issue('PER_FILE_BUDGET', RulesAuditChecker.__entry_label(entry), f"Rule file is {entry['bytes']:,} bytes (limit {max_file_bytes:,} bytes)"))
 		always = [e for e in entries if 'always_on' == e['trigger']]
-		total_bytes = sum((e['bytes'] for e in always)) + sum((w['bytes'] for w in workspace_files))
-		total_tokens = sum((e['estimated_tokens'] for e in always)) + sum((w['estimated_tokens'] for w in workspace_files))
+		ag_ws = [w for w in workspace_files if not RulesAuditChecker.is_generated_codex_adapter(Path(str(w.get('label') or '')).name, str(w.get('text') or ''))]
+		total_bytes = sum((e['bytes'] for e in always)) + sum((w['bytes'] for w in ag_ws))
+		total_tokens = sum((e['estimated_tokens'] for e in always)) + sum((w['estimated_tokens'] for w in ag_ws))
 		if max_always_on_bytes < total_bytes:
 			r.append(RulesAuditChecker.__issue('AGGREGATE_ALWAYS_ON_BYTES', 'rules/*', f'Aggregate always_on plus workspace auto-loaded rules is {total_bytes:,} bytes (limit {max_always_on_bytes:,} bytes)'))
 		if max_always_on_tokens < total_tokens:
@@ -114,7 +126,9 @@ class RulesAuditChecker:
 	@staticmethod
 	def check_cross_platform_leaks(entries: list[dict], workspace_files: list[dict]) -> list[dict]:
 		r: list[dict] = []
-		targets = [(f"rules/{e['name']}", e['text']) for e in entries] + [(w['label'], w['text']) for w in workspace_files]
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+		ag_ws = [(w['label'], w['text']) for w in workspace_files if not RulesAuditChecker.is_generated_codex_adapter(Path(str(w.get('label') or '')).name, str(w.get('text') or ''))]
+		targets = [(RulesAuditChecker.__entry_label(e), e['text']) for e in entries] + ag_ws
 		for label, text in targets:
 			m = RulesAuditChecker.__CODEX_LEAK_RE.search(RulesAuditChecker.FENCE_RE.sub('', text))
 			if m:
@@ -125,11 +139,12 @@ class RulesAuditChecker:
 	@staticmethod
 	def check_html_comments(entries: list[dict]) -> list[dict]:
 		r: list[dict] = []
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 		for entry in entries:
 			stripped = RulesAuditChecker.FENCE_RE.sub('', entry['text'])
 			found = RulesAuditChecker.HTML_COMMENT_RE.findall(stripped)
 			if found:
-				r.append(RulesAuditChecker.__issue('NON_STRIPPED_HTML_COMMENT', f"rules/{entry['name']}", f'Found {len(found)} HTML comment(s) outside code fences in shared rule'))
+				r.append(RulesAuditChecker.__issue('NON_STRIPPED_HTML_COMMENT', RulesAuditChecker.__entry_label(entry), f'Found {len(found)} HTML comment(s) outside code fences in rule file'))
 		return r
 	# @used-by :func:`agent_tools.rules_audit_checks.check_instruction_drift()`
 	# @used-by :meth:`RulesAuditChecker.check()`
@@ -137,14 +152,16 @@ class RulesAuditChecker:
 	def check_instruction_drift(entries: list[dict], primary: Path) -> list[dict]:
 		r: list[dict] = []
 		has_model_decision = any(('model_decision' == e['trigger'] for e in entries))
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 		for entry in entries:
+			label = RulesAuditChecker.__entry_label(entry)
 			if has_model_decision and RulesAuditChecker.__STALE_ALL_ALWAYS_RE.search(entry['text']):
-				r.append(RulesAuditChecker.__issue('INSTRUCTION_DRIFT', f"rules/{entry['name']}", 'Rule still claims all shared rules remain always_on while model_decision rules exist'))
+				r.append(RulesAuditChecker.__issue('INSTRUCTION_DRIFT', label, 'Rule still claims all shared rules remain always_on while model_decision rules exist'))
 			if RulesAuditChecker.__STALE_ANSWER_MD_RE.search(entry['text']):
-				r.append(RulesAuditChecker.__issue('INSTRUCTION_DRIFT', f"rules/{entry['name']}", 'Stale scratch/answer.md reference; use answer-<turn_key>.md'))
+				r.append(RulesAuditChecker.__issue('INSTRUCTION_DRIFT', label, 'Stale scratch/answer.md reference; use answer-<turn_key>.md'))
 			# 2026-12-17 "Codify PowerShell 5.1 prohibition in shared rules and enforce addon parity": https://github.com/dmitry-ai/harness/issues/778
 			for detail in RulesAuditChecker.find_unsafe_templates(entry['text']):
-				r.append(RulesAuditChecker.__issue('UNSAFE_RULE_TEMPLATE', f"rules/{entry['name']}", detail))
+				r.append(RulesAuditChecker.__issue('UNSAFE_RULE_TEMPLATE', label, detail))
 		codex_md = Path(primary) / 'platforms/codex.md'
 		if codex_md.is_file() and RulesAuditChecker.__STALE_ANSWER_MD_RE.search(codex_md.read_text(encoding='utf-8-sig', errors='replace')):
 			r.append(RulesAuditChecker.__issue('INSTRUCTION_DRIFT', 'platforms/codex.md', 'Stale scratch/answer.md reference in Codex adapter; use answer-<turn_key>.md'))
@@ -205,9 +222,10 @@ class RulesAuditChecker:
 	@staticmethod
 	def check_links_and_blind_references(entries: list[dict]) -> list[dict]:
 		r: list[dict] = []
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 		for entry in entries:
-			label = f"rules/{entry['name']}"
-			for err in links.validate_file(entry['path'], local_anchors=True, readable_links=True):
+			label = RulesAuditChecker.__entry_label(entry)
+			for err in (links.validate_file(entry['path'], local_anchors=True, readable_links=True) if Path(entry['path']).is_file() else ()):
 				r.append(RulesAuditChecker.__issue('BROKEN_LINK', label, err))
 			body = RulesAuditChecker.FENCE_RE.sub('', RulesAuditChecker.__strip_frontmatter(entry['text']))
 			for idx, raw_line in enumerate(body.splitlines(), 1):
@@ -220,16 +238,29 @@ class RulesAuditChecker:
 	def check_skill_leakage_duplicates(entries: list[dict], primary: Path) -> list[dict]:
 		r: list[dict] = []
 		skill_blocks, skill_lines = RulesAuditChecker.__collect_skill_fingerprints(primary)
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 		for entry in entries:
 			if 'always_on' != entry['trigger']:
 				continue
-			label = f"rules/{entry['name']}"
+			label = RulesAuditChecker.__entry_label(entry)
 			for blk in RulesAuditChecker.__extract_fenced_blocks(entry['text']):
 				if blk in skill_blocks:
 					r.append(RulesAuditChecker.__issue('SKILL_LEAKAGE_DUPLICATE', label, f'Duplicated fenced CLI/procedure block also defined in {skill_blocks[blk]}'))
 			for ln in RulesAuditChecker.__extract_long_proc_lines(entry['text']):
 				if ln in skill_lines:
 					r.append(RulesAuditChecker.__issue('SKILL_LEAKAGE_DUPLICATE', label, f'Duplicated procedure line also defined in {skill_lines[ln]}: {ln[:80]}'))
+		return r
+	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__inspect_workspace_auto_files()`
+	# @used-by :meth:`RulesAuditChecker.check_budget_smells()`
+	# @used-by :meth:`RulesAuditChecker.check_cross_platform_leaks()`
+	# @used-by tests/41–60/41.py::T41::t7
+	@staticmethod
+	def is_generated_codex_adapter(filename: str, text: str) -> bool:
+		r = False
+		if 'agents.md' == str(filename or '').strip().lower():
+			lines = [ln.strip() for ln in (text or '').splitlines() if ln.strip()][:2]
+			r = 2 == len(lines) and lines[0].lower().startswith('# codex:') and lines[1].startswith('<!-- Generated from ') and lines[1].endswith('; run harness.py build-native to update. -->')
 		return r
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.audit()`
 	def check(self) -> list[dict]:

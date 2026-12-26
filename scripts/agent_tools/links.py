@@ -74,6 +74,7 @@ def validate_content(content: str, *, local_anchors: bool=False, unique_urls: bo
 # @used-by :meth:`Df.Harness.Gate.RulesAuditChecker.RulesAuditChecker.check_links_and_blind_references()`
 # @used-by :meth:`Df.Harness.Workflow.KbAuditor.KbAuditor.issues()`
 # @used-by :mod:`agent_tools.links`
+# @used-by tests/41–60/41.py
 def validate_file(file_path: Path, **options) -> list[str]:
 	return LinkAuditor(file_path, **options).validate_file()
 __all__ = ['HTMLReferences', 'Page', '_bare_urls', '_document_urls', 'chat_reply_link_issues', 'check_network', 'decode_file_uri', 'fetch_page', 'heading_anchors', 'markdown_link', 'parse_markdown_headings', 'readable_link_issues', 'readable_reference', 'references', 'validate_content', 'validate_file']

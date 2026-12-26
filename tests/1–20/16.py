@@ -172,7 +172,8 @@ class T16(unittest.TestCase):
 			pulled_fb = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr, local_versions_root=root / 'empty_m2v').pull_snapshot('production', target_dir=root / 'snap_fb', dry_run=False)
 			self.assertTrue((not pulled_fb['valid']) and any(('CLEAN_REFERENCE_MISSING:2.4.8-p5' in e for e in pulled_fb['errors'])) and (not (root / 'snap_fb/.gitignore').exists()))
 			evil_tr = self._stream_transport(inv, self._make_tar_gz({'./good.txt': b'ok', '../escape.txt': b'bad'}))
-			self.assertTrue((not MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=evil_tr).pull_snapshot('production', target_dir=root / 'snap2')['valid']) and (not (root / 'snap2/good.txt').exists()))
+			# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+			self.assertTrue((not MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=evil_tr, local_versions_root=ref_root).pull_snapshot('production', target_dir=root / 'snap2')['valid']) and (not (root / 'snap2/good.txt').exists()))
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:

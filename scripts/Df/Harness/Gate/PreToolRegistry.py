@@ -8,7 +8,8 @@ import pkgutil
 class PreToolRegistry:
 	BUILTIN_TOOLS_MANIFEST = {
 		# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
-		'app_aspects': frozenset({'edit_file', 'run_command', 'write_file'}),
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+		'app_aspects': frozenset({'apply_patch', 'bash', 'edit', 'edit_file', 'exec_command', 'multi_replace_file_content', 'patch', 'replace_file_content', 'run_command', 'shell', 'write', 'write_file', 'write_to_file'}),
 		'arch_audit': frozenset({'write_file', 'edit_file'}),
 		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 		'ask_question_gate': frozenset({'ask_question'}),
@@ -80,7 +81,8 @@ class PreToolRegistry:
 		if not policy_box:
 			from Df.Harness.Aspect.StageAdapter import StageAdapter
 			eff = {**(payload if isinstance(payload, dict) else {}), 'toolCall': {'args': tool_args if isinstance(tool_args, dict) else {}, 'name': str(tool_name or '')}}
-			surf_hint = 'shell' if str(tool_name or '') in ('bash', 'exec_command', 'run_command') else None
+			# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+			surf_hint = 'shell' if str(tool_name or '') in ('bash', 'exec_command', 'run_command', 'shell') else None
 			tgt, _ = StageAdapter.for_pre_tool(eff, surface=surf_hint)
 			policy_box.append((StageAdapter.resolve_policy_for_pre_tool(payload, target_path=tgt.path or None), tgt.surface))
 		pol, surf = policy_box[0]
@@ -296,6 +298,8 @@ class PreToolRegistry:
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py
+	# @used-by tests/41–60/41.py
+	# @used-by tests/41–60/41.py::T41::t1
 	@staticmethod
 	def discover(*, tool_name: str | None=None, extra_dirs: list[Path] | tuple[Path, ...] | None=None, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> list[dict]:
 		reg = PreToolRegistry(pkg_name=pkg_name, pkg_dir=pkg_dir)

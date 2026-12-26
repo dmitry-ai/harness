@@ -11,12 +11,18 @@
 			"priority": 120,
 			"ratchet_legacy": false,
 			"rule_ref": "MAGENTO-1",
-			"stages": ["PRE_TOOL"],
+			"stages": ["PRE_TOOL", "GIT_STAGED"],
 			"tool_selector": [
+				"apply_patch",
+				"bash",
 				"edit",
 				"edit_file",
+				"exec_command",
 				"multi_replace_file_content",
+				"patch",
 				"replace_file_content",
+				"run_command",
+				"shell",
 				"write",
 				"write_file",
 				"write_to_file"
@@ -49,7 +55,7 @@
 			"ratchet_legacy": false,
 			"rule_ref": "MAGENTO-3",
 			"stages": ["PRE_TOOL"],
-			"tool_selector": ["bash", "exec_command", "run_command"],
+			"tool_selector": ["bash", "exec_command", "run_command", "shell"],
 			"waivable": true
 		},
 		{
