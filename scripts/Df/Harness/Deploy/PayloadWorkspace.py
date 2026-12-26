@@ -280,6 +280,7 @@ class PayloadWorkspace:
 	# @used-by tests/21–40/40.py::T40::t4
 	# @used-by tests/21–40/40.py::T40::t7
 	# @used-by tests/21–40/40.py::T40::t8
+	# @used-by tests/21–40/40.py::T40::t9
 	@staticmethod
 	def stage_files(target_dir: Path | str, files: dict[str, bytes], delete_paths: Sequence[str]=()) -> Path:
 		out = Path(target_dir).resolve()

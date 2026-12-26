@@ -114,7 +114,8 @@ class AbstractDeployOrchestrator(ABC):
 				plan = self._build_execution_plan(env_cfg, workspace, preflight, context)
 				if dry_run:
 					# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-					r = {'dry_run': True, 'env': env_cfg['name'], 'errors': [], 'exit_code': 0, 'lease': lease, 'plan': plan, 'preflight': preflight, 'quarantined': False, 'retryable': False, 'run_id': context['run_id'], 'valid': True, 'warnings': list(context.get('preflight_warnings') or ())}
+					# 2026-12-26 "Sanitize MagentoDeployOrchestrator dry-run preflight sets and bytes for JSON output": https://github.com/dmitry-ai/harness/issues/990
+					r = {'dry_run': True, 'env': env_cfg['name'], 'errors': [], 'exit_code': 0, 'lease': lease, 'plan': plan, 'preflight': self.__sanitize_json(preflight), 'quarantined': False, 'retryable': False, 'run_id': context['run_id'], 'valid': True, 'warnings': list(context.get('preflight_warnings') or ())}
 				else:
 					r, quarantined = self.__execute_and_finalize(env_cfg, workspace, plan, context, lease)
 			finally:
@@ -146,6 +147,21 @@ class AbstractDeployOrchestrator(ABC):
 	def __run_warm(self, env_cfg: dict[str, Any], cmd_runner: Any, ok: bool) -> dict[str, Any]:
 		cmds = env_cfg.get('post_deploy_warm_commands') or ()
 		return self.__purger.run_warm_commands(cmds, command_fn=cmd_runner) if ok and cmds else {'commands': [], 'ok': True, 'timed_out': False, 'warnings': []}
+	# 2026-12-26 "Sanitize MagentoDeployOrchestrator dry-run preflight sets and bytes for JSON output": https://github.com/dmitry-ai/harness/issues/990
+	# @used-by :meth:`AbstractDeployOrchestrator.__run_locked()`
+	@classmethod
+	def __sanitize_json(cls, val: Any) -> Any:
+		if isinstance(val, Mapping):
+			r: Any = {k: cls.__sanitize_json(v) for k, v in val.items()}
+		elif isinstance(val, (bytes, bytearray)):
+			r = len(val)
+		elif isinstance(val, (set, frozenset)):
+			r = sorted((cls.__sanitize_json(v) for v in val), key=str)
+		elif isinstance(val, (list, tuple)):
+			r = [cls.__sanitize_json(v) for v in val]
+		else:
+			r = val
+		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`AbstractDeployOrchestrator.__execute_and_finalize()`
 	def __verify_and_finalize(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, plan: dict[str, Any], exec_res: dict[str, Any], context: dict[str, Any], lease: dict[str, Any]) -> tuple[dict[str, Any], bool]:

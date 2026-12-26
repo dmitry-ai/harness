@@ -29,6 +29,7 @@ class T40(unittest.TestCase):
 	# @used-by :meth:`T40.t6()`
 	# @used-by :meth:`T40.t7()`
 	# @used-by :meth:`T40.t8()`
+	# @used-by :meth:`T40.t9()`
 	@staticmethod
 	def _seed(root: Path, *, hyva: bool=False, prod_extra: dict[str, Any] | None=None) -> tuple[Path, MagentoProjectConfig]:
 		store = root / 'store'
@@ -184,3 +185,16 @@ class T40(unittest.TestCase):
 			self.assertTrue((not r_env['valid']) and any(('DENYLIST_PATH' in e for e in r_env['errors'])) and [] == super(MagentoDeployOrchestrator, orch)._validate_payload_safety({}, PayloadWorkspace.load(root, root / 's_env'), {}))
 			pl_c = orch._build_execution_plan(orch.registry.get('production'), PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 's_c', {'composer.json': b'{}'})), {'core_version': '2.4.7-p4', 'errors': [], 'files': {}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve()}, {'dry_run': True, 'provenance': {}, 'run_id': 'c1'})
 			self.assertTrue('BatchMode=yes' in pl_c['script'] and '/home/u/.ssh/default_k' in pl_c['script'] and pl_c['script'].index('~/.ssh/ngp_pro') < pl_c['script'].index('~/.ssh/ngp_core'))
+	# 2026-12-26 "Sanitize MagentoDeployOrchestrator dry-run preflight sets and bytes for JSON output": https://github.com/dmitry-ai/harness/issues/990
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = Path(td).resolve()
+			store, cfg = self._seed(root)
+			out_ok = json.dumps({'admin_locales': ['en_US'], 'autoload_classmap_files': ['vendor/ngp/core/A.php'], 'classmap_authoritative': False, 'core_version': '2.4.7-p4', 'db_error': '', 'files_b64': {'app/code/A/B/C.php': 'PD9waHAK'}, 'installed_packages': {}, 'store_configs': [], 'stores': [], 'theme_rows': []})
+			tr = SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda _a, **_kw: SimpleNamespace(returncode=0, stdout=out_ok, stderr=''))
+			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, git_blob_fn=lambda _r, _p: None)
+			pdir = PayloadWorkspace.stage_files(root / 's_dry', {})
+			res = orch.deploy('production', payload_dir=pdir, repo_heads={'s': '1'}, dry_run=True, skip_upstream_receipts=True)
+			dumped = json.loads(json.dumps(res))
+			self.assertTrue(dumped['valid'] and ['vendor/ngp/core/A.php'] == dumped['preflight']['autoload_classmap_files'] and 6 == dumped['preflight']['files']['app/code/A/B/C.php'])

@@ -49,6 +49,7 @@ class SshPosixTransport:
 	# @used-by tests/21–40/40.py::T40::_sync_orch
 	# @used-by tests/21–40/40.py::T40::t2
 	# @used-by tests/21–40/40.py::T40::t4
+	# @used-by tests/21–40/40.py::T40::t9
 	def __init__(self, *, ssh_exe: Path | str | None=None, ssh_options: Sequence[str]=(), runner_fn: Callable[..., Any] | None=None, stream_runner_fn: Callable[..., tuple[int, str, bool]] | None=None, project_root: Path | str | None=None) -> None:
 		# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
 		self.__ssh_exe: Path | None = Path(ssh_exe) if None is not ssh_exe else None
