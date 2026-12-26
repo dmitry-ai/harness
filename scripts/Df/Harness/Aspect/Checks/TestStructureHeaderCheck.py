@@ -21,6 +21,9 @@ class TestStructureHeaderCheck:
 			out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-3 ({rel}:{cls_node.lineno}): test class must be named {expected_cls!r}, got {cls_node.name!r}', line=cls_node.lineno, fingerprint=f'cls_name:{cls_node.name}'))
 		if not any((cls.__is_testcase_base(b, u_aliases, tc_aliases) for b in cls_node.bases)):
 			out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-3 ({rel}:{cls_node.lineno}): test class {cls_node.name} must inherit from unittest.TestCase', line=cls_node.lineno, fingerprint=f'cls_base:{cls_node.name}'))
+		# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
+		if not cls.__has_date_issue_header(lines, cls_node):
+			out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-3 ({rel}:{cls_node.lineno}): test class {cls_node.name} missing YYYY-MM-DD + GitHub issue URL header comment', line=cls_node.lineno, fingerprint=f'cls_hdr:{cls_node.name}'))
 		out.extend(cls.__check_methods(cls_node, lines, rel))
 		return out
 	# @used-by :meth:`TestStructureHeaderCheck.__check_tree()`
@@ -97,9 +100,10 @@ class TestStructureHeaderCheck:
 			elif isinstance(node, ast.ImportFrom) and 'unittest' == node.module:
 				tc_aliases.update((a.asname or a.name for a in node.names if 'TestCase' == a.name))
 		return (u_aliases, tc_aliases)
+	# @used-by :meth:`TestStructureHeaderCheck.__check_class()`
 	# @used-by :meth:`TestStructureHeaderCheck.__check_methods()`
 	@classmethod
-	def __has_date_issue_header(cls, lines: list[str], node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+	def __has_date_issue_header(cls, lines: list[str], node: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
 		decs = [int(d.lineno) for d in node.decorator_list]
 		idx = (min(decs) if decs else int(node.lineno)) - 2
 		r = False
@@ -138,6 +142,7 @@ class TestStructureHeaderCheck:
 	def __is_testcase_base(base: ast.expr, u_aliases: set[str], tc_aliases: set[str]) -> bool:
 		return (isinstance(base, ast.Name) and base.id in tc_aliases) or (isinstance(base, ast.Attribute) and isinstance(base.value, ast.Name) and base.value.id in u_aliases and 'TestCase' == base.attr)
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__python_code_style_specs()`
+	# @used-by tests/1–20/2.py::T2::t12
 	# @used-by tests/1–20/2.py::T2::t3
 	# @used-by tests/1–20/2.py::T2::t7
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:

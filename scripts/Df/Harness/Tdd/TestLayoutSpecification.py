@@ -129,12 +129,14 @@ class TestLayoutSpecification:
 		tail = TestLayoutSpecification.__tail_after_tests(str(rel_path or ''))
 		return 2 == len(tail) and tail[1].endswith('.py') and TestLayoutSpecification.is_valid_bucket_pair(tail[0], tail[1][:-3])
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestQualityHygieneCheck.TestQualityHygieneCheck.__assert_helpers()`
 	# @used-by :meth:`TestLayoutSpecification.is_valid_method_name()`
 	# @used-by tests/1–20/1.py::T1::t2
 	@staticmethod
 	def is_helper_method_name(name: str) -> bool:
 		return None is not TestLayoutSpecification.HELPER_METHOD_RE.match(str(name or ''))
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestQualityHygieneCheck.TestQualityHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSubprocessGuardCheck.TestSubprocessGuardCheck.evaluate()`
 	@staticmethod
@@ -162,6 +164,7 @@ class TestLayoutSpecification:
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :func:`Df.Harness.lib.env_isolation_ops._audit_test_function()`
 	# @used-by :func:`conftest.install_numbered_test_loader()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestQualityHygieneCheck.TestQualityHygieneCheck.__check_tree()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.__check_methods()`
 	# @used-by :meth:`Df.Harness.TestRunner.UnittestDurationRunner.UnittestDurationRunner.__numbered_case_names()`
 	# @used-by :meth:`TestLayoutSpecification.is_numbered_test_method()`
@@ -251,6 +254,7 @@ class TestLayoutSpecification:
 			r = cand if cand.is_file() else None
 		return r
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestQualityHygieneCheck.TestQualityHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSleepBudgetCheck.TestSleepBudgetCheck.__is_test_py()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSubprocessGuardCheck.TestSubprocessGuardCheck.evaluate()`

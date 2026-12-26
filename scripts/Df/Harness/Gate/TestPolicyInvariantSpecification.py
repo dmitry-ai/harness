@@ -8,7 +8,8 @@ class TestPolicyInvariantSpecification:
 	__DURATION_GATE_PATH = 'scripts/Df/Harness/Tdd/PerTestDurationGate.py'
 	__DURATION_PLUGIN_PATH = 'scripts/Df/Harness/Receipt/PerTestDurationPlugin.py'
 	__ENFORCEMENT_POLICY_PATH = 'scripts/Df/Harness/Gate/GateEnforcementPolicy.py'
-	__HARD_TEST_ASPECTS = ('code3.test_structure_header', 'code4.test_sleep_budget', 'code4.test_subprocess_guard')
+	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
+	__HARD_TEST_ASPECTS = ('code3.test_structure_header', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard')
 	__POLICY_PATHS = frozenset({__ASPECT_CATALOG_PATH, __CODE_SIZE_PATH, __DURATION_GATE_PATH, __DURATION_PLUGIN_PATH, __ENFORCEMENT_POLICY_PATH, 'scripts/Df/Harness/Aspect/Checks/StagedGatePolicyCheck.py', 'scripts/Df/Harness/Aspect/Checks/TestSleepBudgetCheck.py'})
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	__RETIRED_LITERALS = frozenset({'targeted_bootstrap', 'test-timings.json', 'tier2_live'})
@@ -116,8 +117,14 @@ class TestPolicyInvariantSpecification:
 	# @used-by :meth:`TestPolicyInvariantSpecification.__check_policy_file()`
 	@staticmethod
 	def __check_sleep_budget(tree: ast.AST, rel: str) -> list[str]:
-		hits = TestPolicyInvariantSpecification.__collect_sealed_consts(tree, frozenset({'MAX_SLEEP_SECONDS'}))
-		return [] if TestPolicyInvariantSpecification.__valid_sealed_bound(hits.get('MAX_SLEEP_SECONDS', []), 0.0, 0.02, strict_low=True) else [f'TEST-POLICY-INVARIANT ({rel}): MAX_SLEEP_SECONDS must be a single literal in (0, 0.02]']
+		# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
+		hits = TestPolicyInvariantSpecification.__collect_sealed_consts(tree, frozenset({'MAX_SLEEP_SECONDS', 'MAX_WATCHDOG_SECONDS'}))
+		errs: list[str] = []
+		if not TestPolicyInvariantSpecification.__valid_sealed_bound(hits.get('MAX_SLEEP_SECONDS', []), 0.0, 0.0, strict_low=False):
+			errs.append(f'TEST-POLICY-INVARIANT ({rel}): MAX_SLEEP_SECONDS must be a single literal equal to 0.0')
+		if not TestPolicyInvariantSpecification.__valid_sealed_bound(hits.get('MAX_WATCHDOG_SECONDS', []), 0.0, 0.02, strict_low=True):
+			errs.append(f'TEST-POLICY-INVARIANT ({rel}): MAX_WATCHDOG_SECONDS must be a single literal in (0, 0.02]')
+		return errs
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`TestPolicyInvariantSpecification.__check_policy_file()`
 	@staticmethod

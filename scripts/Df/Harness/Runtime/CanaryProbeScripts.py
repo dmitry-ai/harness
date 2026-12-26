@@ -158,7 +158,8 @@ class CanaryProbeScripts:
 		'\t)\n'
 		'\tcode_payloads = (\n'
 		# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
-		"\t\t{'cwd': str(repo), 'transcriptPath': str(tx), 'toolCall': {'name': 'write_file', 'args': {'Path': str(repo / 'tests/1\\u201320/2.py'), 'Content': '# 2026-12-25 \"Canary\": https://github.com/example/canary/issues/1\\nimport unittest\\nclass T2(unittest.TestCase):\\n\\t# 2026-12-25 \"Canary\": https://github.com/example/canary/issues/1\\n\\tdef t1(self):\\n\\t\\tself.assertEqual(1, 1)\\n'}}},\n"
+		# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
+		"\t\t{'cwd': str(repo), 'transcriptPath': str(tx), 'toolCall': {'name': 'write_file', 'args': {'Path': str(repo / 'tests/1\\u201320/2.py'), 'Content': '# 2026-12-25 Dmitrii Fediuk https://github.com/dmitrii-fediuk\\nimport unittest\\n# 2026-12-25 \"Canary\": https://github.com/example/canary/issues/1\\nclass T2(unittest.TestCase):\\n\\t# 2026-12-25 \"Canary\": https://github.com/example/canary/issues/1\\n\\tdef t1(self):\\n\\t\\tself.assertEqual(1, len(str(1)))\\n'}}},\n"
 		"\t\t{'cwd': str(repo), 'transcriptPath': str(tx), 'toolCall': {'name': 'write_file', 'args': {'Path': str(repo / 'src/m_next.py'), 'Content': 'X = 1\\n'}}},\n"
 		'\t)\n'
 		'\tmetrics = {\'cold_code_opens\': 0, \'compactor_rescans\': 0, \'index_bytes_written\': 0, \'scratch_opens\': 0, \'subprocesses\': 0}\n'

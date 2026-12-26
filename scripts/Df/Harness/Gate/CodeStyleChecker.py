@@ -12,6 +12,7 @@ class CodeStyleChecker:
 	# @used-by :func:`agent_tools.code_style_gate.check_python_style_violations()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_python()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
+	# @used-by tests/1–20/2.py::T2::t12
 	def __init__(self, path: str | Path, source: str, *, baseline_source: str | None=None, policy: Any=None, stage: Stage | None=None, tool_name: str | None=None) -> None:
 		self.__path = path
 		self.__source = source
@@ -47,6 +48,7 @@ class CodeStyleChecker:
 	# @used-by :func:`agent_tools.code_style_gate.check_python_style_violations()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_python()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
+	# @used-by tests/1–20/2.py::T2::t12
 	def check(self) -> list[str]:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 		from Df.Harness.Aspect.GateEngine import GateEngine

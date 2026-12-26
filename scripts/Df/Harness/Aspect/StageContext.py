@@ -116,6 +116,7 @@ class StageContext:
 		from Df.Harness.Aspect.Providers.CommandAstProvider import CommandAstProvider
 		cmd = str(self.tool_args.get('CommandLine') or self.tool_args.get('command') or '')
 		return self.get_or_compute('parsed_commands', lambda: CommandAstProvider.parse(cmd))
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestQualityHygieneCheck.TestQualityHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSleepBudgetCheck.TestSleepBudgetCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSubprocessGuardCheck.TestSubprocessGuardCheck.evaluate()`

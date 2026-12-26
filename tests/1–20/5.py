@@ -30,18 +30,25 @@ class T5(unittest.TestCase):
 			('scripts/Df/Harness/Tdd/PerTestDurationGate.py', 'class PerTestDurationGate:\n\tHARD_MAX_TEST_SECONDS = 0.1\n\tMAX_CONFIRM_CANDIDATES = 50\n'),
 			('scripts/Df/Harness/Tdd/PerTestDurationGate.py', 'from Df.Harness.Tdd.RatchetGuard import RatchetGuard\nclass PerTestDurationGate:\n\tHARD_MAX_TEST_SECONDS = 0.1\n\tMAX_CONFIRM_CANDIDATES = 25\n'),
 			('scripts/Df/Harness/Tdd/PerTestDurationGate.py', "class PerTestDurationGate:\n\tHARD_MAX_TEST_SECONDS = 0.1\n\tMAX_CONFIRM_CANDIDATES = 25\n\tX = 'RATCHET-OK'\n"),
-			('scripts/Df/Harness/Aspect/Checks/TestSleepBudgetCheck.py', 'class TestSleepBudgetCheck:\n\tMAX_SLEEP_SECONDS = 0.05\n'),
+			('scripts/Df/Harness/Aspect/Checks/TestSleepBudgetCheck.py', 'class TestSleepBudgetCheck:\n\tMAX_SLEEP_SECONDS = 0.05\n\tMAX_WATCHDOG_SECONDS = 0.02\n'),
+			# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
+			('scripts/Df/Harness/Aspect/Checks/TestSleepBudgetCheck.py', 'class TestSleepBudgetCheck:\n\tMAX_SLEEP_SECONDS = 0.01\n\tMAX_WATCHDOG_SECONDS = 0.02\n'),
+			('scripts/Df/Harness/Aspect/Checks/TestSleepBudgetCheck.py', 'class TestSleepBudgetCheck:\n\tMAX_SLEEP_SECONDS = 0.0\n\tMAX_WATCHDOG_SECONDS = 0.0\n'),
 			('scripts/Df/Harness/lib/code_size_ops.py', 'TEST_FUNC_SLOC_LIMIT = 40\nTEST_MCCABE_LIMIT = 8\n'),
 			('scripts/Df/Harness/lib/code_size_ops.py', 'TEST_FUNC_SLOC_LIMIT = 20\nTEST_MCCABE_LIMIT = 12\n'),
 		)
 		for rel, src in bad_cases:
 			with self.subTest(rel=rel):
 				self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(src, rel_path=rel)), rel)
+		self.assertEqual([], TestPolicyInvariantSpecification.evaluate_source('class TestSleepBudgetCheck:\n\tMAX_SLEEP_SECONDS = 0.0\n\tMAX_WATCHDOG_SECONDS = 0.02\n', rel_path='scripts/Df/Harness/Aspect/Checks/TestSleepBudgetCheck.py'))
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
 		bad_cat = "class AspectCatalog:\n\t@staticmethod\n\tdef f():\n\t\treturn (AspectSpec(id='code4.test_subprocess_guard', polarity=Polarity.HARD_INVARIANT, waivable=True, ratchet_legacy=False),)\n"
 		self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(bad_cat, rel_path='scripts/Df/Harness/Aspect/AspectCatalog.py')))
+		# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
+		no_hyg = "class AspectCatalog:\n\t@staticmethod\n\tdef f():\n\t\treturn (AspectSpec(id='code3.test_structure_header', polarity=Polarity.HARD_INVARIANT, waivable=False, ratchet_legacy=False), AspectSpec(id='code4.test_sleep_budget', polarity=Polarity.HARD_INVARIANT, waivable=False, ratchet_legacy=False), AspectSpec(id='code4.test_subprocess_guard', polarity=Polarity.HARD_INVARIANT, waivable=False, ratchet_legacy=False))\n"
+		self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(no_hyg, rel_path='scripts/Df/Harness/Aspect/AspectCatalog.py')))
 		bad_pol = 'class GateEnforcementPolicy:\n\t@staticmethod\n\tdef can_defer_pre_tool_violation(k, r):\n\t\treturn True\n'
 		self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(bad_pol, rel_path='scripts/Df/Harness/Gate/GateEnforcementPolicy.py')))
 		bad_stg = 'class StagedGatePolicyCheck:\n\tdef evaluate(self, ctx):\n\t\treturn ()\n'
