@@ -191,3 +191,13 @@ class T5(unittest.TestCase):
 			conftest.configure_test_environment(sys_path=p, env={})
 			self.assertEqual(1, p.count(t_dir), init_p)
 			self.assertLess(p.index(s_dir), p.index(t_dir), init_p)
+	# 2026-12-26 "Expand TestPolicyInvariantSpecification to allow waivable DEFAULT_ENFORCED test guards": https://github.com/dmitry-ai/harness/issues/982
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		rel = 'scripts/Df/Harness/Aspect/AspectCatalog.py'
+		waiv = "class AspectCatalog:\n\t@staticmethod\n\tdef f():\n\t\treturn (AspectSpec(id='code3.test_structure_header', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, ratchet_legacy=False), AspectSpec(id='code4.test_quality_hygiene', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, ratchet_legacy=False), AspectSpec(id='code4.test_sleep_budget', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, ratchet_legacy=False), AspectSpec(id='code4.test_subprocess_guard', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, ratchet_legacy=False))\n"
+		hard = waiv.replace('Polarity.DEFAULT_ENFORCED, waivable=True', 'Polarity.HARD_INVARIANT, waivable=False')
+		self.assertEqual([], TestPolicyInvariantSpecification.evaluate_source(waiv, rel_path=rel))
+		self.assertEqual([], TestPolicyInvariantSpecification.evaluate_source(hard, rel_path=rel))
+		self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(waiv.replace('ratchet_legacy=False', 'ratchet_legacy=True', 1), rel_path=rel)))
+		self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(waiv.replace('waivable=True', 'waivable=False', 1), rel_path=rel)))
