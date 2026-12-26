@@ -260,6 +260,7 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__is_test_target()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeChecker.CodeSizeChecker.check()`
+	# @used-by :meth:`Df.Harness.Gate.CodeSizeChecker.CodeSizeChecker.check_params()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeChecker.CodeSizeChecker.is_legacy_oversized_baseline()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneChecker.SubprocessHygieneChecker.is_target()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__has_single_test()`

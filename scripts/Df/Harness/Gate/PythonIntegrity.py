@@ -53,7 +53,7 @@ class PythonIntegrity:
 				out.extend(PythonIntegrity.__iter_module_level_imports(child))
 		return out
 	# @used-by :func:`agent_tools.python_integrity.check_python_integrity()`
-	# @used-by :meth:`Df.Harness.Gate.CodeSizePreToolGate.CodeSizePreToolGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.CodeSizePreToolGate.CodeSizePreToolGate.__evaluate_content()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeStagedGate.CodeSizeStagedGate.verify()`
 	# @used-by :meth:`PythonIntegrity.verify_directory()`
 	# @used-by :meth:`PythonIntegrity.verify_file()`

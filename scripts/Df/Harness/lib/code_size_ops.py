@@ -4,6 +4,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
+from Df.Harness.lib.code_params_ops import PROD_FUNC_PARAMS_LIMIT, TEST_FUNC_PARAMS_LIMIT, dfh_check_python_params
 import ast
 import difflib
 import functools
@@ -273,6 +275,8 @@ def dfh_check_python_budget(path: str | Path, source: str, *, baseline_source: s
 		file_lim, func_lim, mccabe_lim = _limits(is_test)
 		errs = _check_file_and_semis(rel_label, cur, base, file_lim)
 		errs.extend(_check_function_limits(rel_label, cur['functions'], base['functions'] if base else {}, func_lim, mccabe_lim))
+		# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
+		errs.extend(dfh_check_python_params(rel_label, source, baseline_source=baseline_source, is_test=is_test))
 		r = errs
 	return r
 # @used-by :meth:`Df.Harness.Gate.CodeSizeChecker.CodeSizeChecker.is_legacy_oversized_baseline()`

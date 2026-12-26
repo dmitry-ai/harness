@@ -1,0 +1,139 @@
+# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from unittest.mock import patch
+from Df.Harness.Gate.CodeSizeChecker import CodeSizeChecker
+from Df.Harness.Gate.CodeSizePreToolGate import CodeSizePreToolGate
+from Df.Harness.Gate.CodeSizeStagedGate import CodeSizeStagedGate
+from Df.Harness.Tdd.Enforcement import Enforcement
+from Df.Harness.lib import code_params_ops, hook_budget_ops
+import tempfile
+import unittest
+# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
+class T44(unittest.TestCase):
+	_WT = Path(__file__).resolve().parents[2]
+	_WARM = (hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]),)
+	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		ok = (
+			'def f(a, b, c, d):\n\treturn a\n',
+			'class C:\n\tdef m(self, a, b, c, d):\n\t\treturn a\n\t@classmethod\n\tdef k(cls, a, b, c, d):\n\t\treturn a\n\tdef __new__(mcs, a, b, c, d):\n\t\treturn mcs\n',
+			'class C:\n\tdef p(self, /, a, b, c, d):\n\t\treturn a\n',
+		)
+		for src in ok:
+			self.assertEqual([], code_params_ops.dfh_check_python_params('scripts/ok.py', src), src)
+		bad = (
+			'def f(a, b, c, d, e):\n\treturn a\n',
+			'async def af(a, b, c, d, e):\n\treturn a\n',
+			'class C:\n\tdef m(self, a, b, c, d, e):\n\t\treturn a\n',
+			'class C:\n\t@staticmethod\n\tdef s(self, a, b, c, d):\n\t\treturn a\n',
+			'def top(self, a, b, c, d):\n\treturn a\n',
+			'class C:\n\tdef __init__(self, a, b, c, d, e):\n\t\tself.a = a\n',
+		)
+		for src in bad:
+			self.assertTrue(code_params_ops.dfh_check_python_params('scripts/bad.py', src), src)
+	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		self.assertEqual([], code_params_ops.dfh_check_python_params('scripts/ok.py', 'def wrap(*args, **kwargs):\n\treturn args\n'))
+		self.assertEqual([], code_params_ops.dfh_check_python_params('scripts/ok.py', 'def mix(a, /, b, *, c, d=1):\n\treturn a\n'))
+		bad = (
+			'def f(a, b, c, d, *args):\n\treturn a\n',
+			'def f(a, b, c, d, **kwargs):\n\treturn a\n',
+			'def f(a, /, b, c, *, d, e=1):\n\treturn a\n',
+			'if True:\n\tdef hidden(a, b, c, d, e):\n\t\treturn a\n',
+			'class C:\n\tdef outer(self):\n\t\tdef inner(self, a, b, c, d):\n\t\t\treturn a\n\t\treturn inner\n',
+		)
+		for src in bad:
+			self.assertTrue(code_params_ops.dfh_check_python_params('scripts/smuggle.py', src), src)
+	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		ok = (
+			'from typing import override\nclass Sub:\n\t@override\n\tdef run(self, a, b, c, d, e, f):\n\t\treturn a\n',
+			'import typing as t\nclass Sub:\n\t@t.override\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n',
+			'from typing_extensions import override as ov\nclass Sub:\n\t@ov\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n',
+			'from dataclasses import dataclass\n@dataclass(frozen=True)\nclass Spec:\n\ta: int\n\tb: int\n\tc: int\n\td: int\n\te: int\n\tf: int\n',
+		)
+		for src in ok:
+			self.assertEqual([], code_params_ops.dfh_check_python_params('scripts/ex.py', src), src)
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/bad.py', 'from typing import override\n@override\ndef top(a, b, c, d, e):\n\treturn a\n'))
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/bad.py', 'from .typing import override\nclass Sub:\n\t@override\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n'))
+	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		ok = (
+			"import pytest\n@pytest.mark.parametrize('a, b, c, d, e', [(1, 2, 3, 4, 5)])\ndef test_m(a, b, c, d, e, tmp_path):\n\treturn a\n",
+			"from pytest import mark\n@mark.parametrize(['a', 'b'], [(1, 2)])\n@mark.parametrize(argnames=('c', 'd', 'e'), argvalues=[(3, 4, 5)])\ndef test_s(a, b, c, d, e, x, y):\n\treturn a\n",
+			"import pytest as pt\nclass T:\n\t@pt.mark.parametrize('a, b, c, d, e', [(1, 2, 3, 4, 5)])\n\tdef t1(self, a, b, c, d, e):\n\t\treturn a\n",
+		)
+		for src in ok:
+			self.assertEqual([], code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', src, is_test=True), src)
+		bad = "import pytest\n@pytest.mark.parametrize('a, b', [(1, 2)])\ndef test_bad(a, b, x1, x2, x3, x4, x5):\n\treturn a\n"
+		self.assertTrue(code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', bad, is_test=True))
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/prod.py', ok[0], is_test=False))
+	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		self.assertEqual([], code_params_ops.dfh_check_python_params('scripts/lam.py', 'F = lambda a, b, c, d: a\n'))
+		base = 'F = lambda a, b, c, d, e: a\n'
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/lam.py', base))
+		self.assertEqual([], code_params_ops.dfh_check_python_params('scripts/lam.py', base + 'X = 1\n', baseline_source=base))
+		self.assertEqual([], code_params_ops.dfh_check_python_params('scripts/lam.py', 'F = lambda a, b, c, d: a\n', baseline_source=base))
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/lam.py', 'F = lambda a, b, c, d, e, f: a\n', baseline_source=base))
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/lam.py', base + 'G = lambda a, b, c, d, e: a\n', baseline_source=base))
+	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		base = 'def legacy(a, b, c, d, e, f):\n\treturn a\ndef compact(a, b, c, d):\n\treturn a\n'
+		self.assertEqual([], code_params_ops.dfh_check_python_params('scripts/old.py', base + 'X = 1\n', baseline_source=base))
+		self.assertEqual([], code_params_ops.dfh_check_python_params('scripts/old.py', base.replace(', f)', ')'), baseline_source=base))
+		self.assertTrue(any(('ratchet' in e.lower() for e in code_params_ops.dfh_check_python_params('scripts/old.py', base.replace(', f)', ', f, g)'), baseline_source=base))))
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/old.py', base.replace('compact(a, b, c, d)', 'compact(a, b, c, d, e)'), baseline_source=base))
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/old.py', base + 'def fresh(a, b, c, d, e):\n\treturn a\n', baseline_source=base))
+		base_ov = 'from typing import override\nclass Sub:\n\t@override\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n'
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/old.py', 'class Sub:\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n', baseline_source=base_ov))
+	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		big_body = '\n'.join((f'\ta = a + {i}' for i in range(25)))
+		legacy_big = f'def giant(a, b, c, d, e):\n{big_body}\n\treturn a\n'
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			(repo / '.git').mkdir()
+			fp = repo / 'scripts/big.py'
+			fp.parent.mkdir(parents=True)
+			fp.write_text(legacy_big, encoding='utf-8')
+			gate = CodeSizePreToolGate()
+			with patch.object(Enforcement, 'git_head_text', return_value=legacy_big):
+				self.assertIsNone(gate.check('edit_file', {'Path': str(fp), 'Target': 'a = a + 0', 'Replacement': 'a = a + 1'}, {'cwd': str(repo)}))
+				self.assertIn('parameters', str(gate.check('edit_file', {'Path': str(fp), 'Target': 'def giant(a, b, c, d, e):', 'Replacement': 'def giant(a, b, c, d, e, f):'}, {'cwd': str(repo)}) or ''))
+			with patch.object(Enforcement, 'git_head_text', return_value=None):
+				self.assertIn('parameters', str(gate.check('write_file', {'Path': str(fp), 'Content': 'def bad(a, b, c, d, e):\n\treturn a\n'}, {'cwd': str(repo)}) or ''))
+				self.assertTrue(any(('parameters' in e for e in CodeSizeStagedGate(repo, ['scripts/big.py'], use_index=False).verify())))
+		self.assertEqual(4, CodeSizeChecker.PROD_FUNC_PARAMS_LIMIT)
+		self.assertEqual(4, CodeSizeChecker.TEST_FUNC_PARAMS_LIMIT)
+	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		all_roots = [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]
+		self.assertEqual([], hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(self._WT, all_roots))
+		self.assertIn('4', (self._WT / 'rules/11-code-formatting.md').read_text(encoding='utf-8'))
+		self.assertIn('@override', (self._WT / 'rules/11-code-formatting.md').read_text(encoding='utf-8'))
+	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		cls_ok = "import pytest\n@pytest.mark.parametrize('a, b, c, d, e', [(1, 2, 3, 4, 5)])\nclass TestX:\n\tdef test_y(self, a, b, c, d, e):\n\t\treturn a\n"
+		self.assertEqual([], code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', cls_ok, is_test=True))
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/prod.py', cls_ok, is_test=False))
+		cls_nest = cls_ok + '\t\tdef inner(a, b, c, d, e):\n\t\t\treturn a\n'
+		self.assertTrue(code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', cls_nest, is_test=True))
+		bad_lams = (
+			'def f(x):\n\tmatch x:\n\t\tcase y if (lambda a, b, c, d, e: a)(1, 2, 3, 4, 5):\n\t\t\treturn y\n',
+			'class C(make(lambda a, b, c, d, e: a)):\n\tpass\n',
+			'class C(metaclass=(lambda a, b, c, d, e: type)):\n\tpass\n',
+			'try:\n\tpass\nexcept (lambda a, b, c, d, e: Exception)(1, 2, 3, 4, 5):\n\tpass\n',
+		)
+		for src in bad_lams:
+			self.assertTrue(code_params_ops.dfh_check_python_params('scripts/lam2.py', src), src)

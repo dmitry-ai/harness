@@ -8,12 +8,14 @@ from Df.Harness.Tdd.Enforcement import Enforcement
 class CodeSizeStagedGate:
 	# @used-by :func:`agent_tools.code_size_gate.verify_staged_code_size_ratchet()`
 	# @used-by tests/21–40/21.py::T21::t3
+	# @used-by tests/41–60/44.py::T44::t7
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True) -> None:
 		self.__repo = Path(repo_root).resolve()
 		self.__staged_paths = list(staged_paths or ())
 		self.__use_index = use_index
 	# @used-by :func:`agent_tools.code_size_gate.verify_staged_code_size_ratchet()`
 	# @used-by tests/21–40/21.py::T21::t3
+	# @used-by tests/41–60/44.py::T44::t7
 	def verify(self) -> list[str]:
 		violations: list[str] = []
 		for rel in self.__staged_paths:
