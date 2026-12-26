@@ -42,11 +42,13 @@ class EpistemicConvergenceGate:
 	# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 	# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
 	# @used-by :meth:`EpistemicConvergenceGate.__check_store_prepare()`
+	# @used-by tests/1–20/11.py::T11::t5
 	@staticmethod
 	def __check_ledger_prepare(index: dict[str, Any], cmd_info: dict[str, Any], *, store: Path, sess_root: Path | None, repo_p: Path | None, live_cid: str | None, arg_cid: str | None, payload: dict) -> str | None:
 		kind = str(cmd_info.get('kind') or 'design')
 		t_repo = repo_p.as_posix() if isinstance(repo_p, Path) else None
-		n_ctx = {'backend': payload.get('backend'), 'db_path': payload.get('dbPath') or payload.get('db_path'), 'platform': payload.get('platform'), 'transcript_path': payload.get('transcriptPath') or payload.get('transcript_path')} if isinstance(payload, dict) else None
+		# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
+		n_ctx = {'backend': payload.get('backend'), 'db_path': payload.get('dbPath') or payload.get('db_path'), 'instance': payload.get('instance'), 'model': payload.get('model') or payload.get('activeModel'), 'platform': payload.get('platform'), 'transcript_path': payload.get('transcriptPath') or payload.get('transcript_path')} if isinstance(payload, dict) else None
 		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 		chk = ConvergenceLedger.check_prepare_allowed(index, issue_url=cmd_info.get('issue_url'), kind=kind, parent_id=arg_cid or live_cid, target_repo=t_repo, repo=repo_p if isinstance(repo_p, Path) else None, participant_count=len(cmd_info.get('files') or ()), store_root=store, sess_root=sess_root, pivot_builder_id=cmd_info.get('pivot_builder'), native_ctx=n_ctx)
 		return None if chk.get('allowed', True) else str(chk.get('reason') or 'arch-prepare blocked by convergence ledger.')

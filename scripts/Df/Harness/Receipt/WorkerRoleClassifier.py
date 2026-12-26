@@ -50,6 +50,7 @@ class WorkerRoleClassifier:
 			r = cls.classify_role(plat, raw_s) not in ('AF', 'ARCH', 'BUILDER', 'STRATEGIST') and bool(aa_hint or raw_s)
 		return r
 	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.verify_pivot_builder()`
+	# @used-by :meth:`Df.Harness.Gate.QuotaCachePolicy.QuotaCachePolicy.active_pivot_recorded_at()`
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__iter_non_exempt_workers()`
 	@classmethod
 	def is_builder_agent(cls, agent: Any, *, platform: str='') -> bool:

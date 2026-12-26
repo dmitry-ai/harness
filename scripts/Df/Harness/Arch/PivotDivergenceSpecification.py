@@ -14,6 +14,8 @@ import subprocess
 from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
 from Df.Harness.Arch.WorktreeAuditPolicy import WorktreeAuditPolicy
 from Df.Harness.Arch.WorktreePivotResetter import WorktreePivotResetter
+# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
+from Df.Harness.Gate.QuotaCachePolicy import QuotaCachePolicy
 from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
 from Df.Harness.lib.path_template import dfh_is_linked
 from agent_tools.path_registry import project_paths
@@ -276,6 +278,10 @@ class PivotDivergenceSpecification:
 	def total_executable_sloc(ast_manifest: Mapping[str, Any] | None) -> int:
 		return sum((int(v.get('file_sloc') or 0) for v in (ast_manifest or {}).values() if isinstance(v, Mapping))) if isinstance(ast_manifest, Mapping) else 0
 	# @used-by :meth:`PivotDivergenceSpecification.evaluate_prepare_state()`
+	# @used-by tests/1–20/11.py::T11::t4
+	# @used-by tests/1–20/11.py::T11::t5
+	# @used-by tests/1–20/11.py::T11::t8
+	# @used-by tests/1–20/11.py::T11::t9
 	@staticmethod
 	def verify_pivot_builder(store_root: Path | None, entry: Mapping[str, Any], *, builder_id: str | None, parent_id: str | None=None, sess_root: Path | None=None, native_ctx: Mapping[str, Any] | None=None) -> str | None:
 		bid, pid = (str(builder_id or '').strip(), str(parent_id or '').strip())
@@ -283,7 +289,8 @@ class PivotDivergenceSpecification:
 		if not bid:
 			r: str | None = 'PIVOT_BUILDER_REQUIRED: provide --pivot-builder <child_uuid> from a clean-head BUILDER subagent (self or code-worker) after pivot rollback.'
 		elif pid and bid.lower() == pid.lower():
-			r = 'PIVOT_BUILDER_REQUIRED: parent conversation cannot act as its own clean-head BUILDER; delegate to a child self/code-worker subagent.'
+			# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
+			r = QuotaCachePolicy.verify_pivot_parent_fallback(roots, pid, native_ctx, pivot_recorded_at=entry.get('pivot_recorded_at'))
 		elif None is (rec := PivotDivergenceSpecification.__resolve_builder_record(roots, bid, native_ctx)):
 			r = f'PIVOT_BUILDER_REQUIRED: missing native BUILDER session receipt for {bid}.'
 		elif pid and ((not rec.get('parent_id')) or str(rec['parent_id']).strip().lower() != pid.lower()):
