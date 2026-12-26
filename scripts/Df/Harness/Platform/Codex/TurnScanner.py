@@ -4,6 +4,8 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 from Df.Harness.Platform.Codex.TurnArtifactAdapter import TurnArtifactAdapter
+# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+from Df.Harness.Platform.SubagentAnchorResolver import SubagentAnchorResolver
 # 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
 from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
 from Df.Harness.lib.codex_trace import SUBAGENT_PARENT_CACHE, dfh_actual_user_input, dfh_codex_paths, dfh_codex_request_scope, dfh_codex_trace, dfh_extract_codex_spawn_output_uuids, dfh_extract_codex_target_subagents, dfh_state_db_files
@@ -25,14 +27,6 @@ class TurnScanner:
 		self.__paths = dfh_codex_paths(backend, profile=instance, conversation_id=conversation_id, platform_settings_fn=self.__ops.get('platform_settings'), settings_fn=self.__ops.get('settings'))
 		self.__home = self.__paths['home']
 		self.__init_scan_state()
-	# @used-by :meth:`TurnScanner.__collect_subagent_bfs()`
-	def __collect_bfs_seeds(self, is_last_turn: bool, unclaimed: list[str], acc: dict) -> list[tuple]:
-		seeds = [(cid, False, self.__conversation_id) for cid in unclaimed] if is_last_turn else []
-		for rec in acc['tool_records']:
-			seeds.extend(((t_uid, False, self.__conversation_id) for t_uid in rec.get('target_subagents', []) if t_uid != self.__conversation_id))
-			if any((str(t).endswith(('spawn_agent', 'invoke_subagent')) for t in rec.get('tools', []))):
-				seeds.extend(((m_uuid, False, self.__conversation_id) for out in rec.get('outputs', []) for m_uuid in dfh_extract_codex_spawn_output_uuids(str(out)) if m_uuid != self.__conversation_id))
-		return seeds
 	# @used-by :meth:`TurnScanner.__finalize_turn()`
 	def __collect_subagent_bfs(self, t_idx: int, turn: dict, acc: dict) -> None:
 		visited_sub_ids = {self.__conversation_id}
@@ -41,9 +35,11 @@ class TurnScanner:
 			self.__index_profile_subagents()
 			unclaimed = [cid for cid in self.__child_parent_map.get(self.__conversation_id, []) if cid not in self.__completed_turn_sub_ids]
 			if acc['subagent_steps'] or (is_last_turn and unclaimed):
-				seeds = self.__collect_bfs_seeds(is_last_turn, unclaimed, acc)
-				anchor = acc['subagent_steps'][-1] if acc['subagent_steps'] else (acc['tool_steps'][-1] if acc['tool_steps'] else turn['start_step'])
-				visited_sub_ids = dfh_collect_subagent_bfs(self.__conversation_id, self.__root_p, seeds, lambda sid, depth, hint, parent: self.__resolve_subagent_child(sid, parent, anchor, turn, acc), acc['aa_partial_read_violations'])
+				# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+				seeds, anchors = SubagentAnchorResolver.codex_seeds_and_anchors(self.__conversation_id, acc['tool_records'], unclaimed if is_last_turn else ())
+				fb = acc['subagent_steps'][-1] if acc['subagent_steps'] else (acc['tool_steps'][-1] if acc['tool_steps'] else turn['start_step'])
+				visited_sub_ids = dfh_collect_subagent_bfs(self.__conversation_id, self.__root_p, seeds, lambda sid, depth, hint, parent: self.__resolve_subagent_child(sid, parent, anchors, fb, turn, acc), acc['aa_partial_read_violations'])
+				SubagentAnchorResolver.sort_issue_first_events(acc['issue_first_events'])
 		self.__completed_turn_sub_ids.update(visited_sub_ids - {self.__conversation_id})
 	# @used-by :meth:`TurnScanner.__scan_active_row()`
 	def __complete_turn(self, index: int, ptype: str, payload: dict, ts: str | None, current: dict) -> None:
@@ -254,9 +250,12 @@ class TurnScanner:
 			r = None
 		return r
 	# @used-by :meth:`TurnScanner.__collect_subagent_bfs()`
-	def __resolve_subagent_child(self, sub_id: str, expected_parent: str, anchor, turn: dict, acc: dict):
+	def __resolve_subagent_child(self, sub_id: str, expected_parent: str, anchors: dict[str, int | None], fallback: int, turn: dict, acc: dict):
 		r = None
 		if sub_id not in self.__thread_parent_map or (self.__thread_parent_map[sub_id] and self.__thread_parent_map[sub_id] == expected_parent):
+			# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+			anchor = SubagentAnchorResolver.resolve(anchors, sub_id, expected_parent, fallback)
+			SubagentAnchorResolver.record(anchors, sub_id, anchor)
 			pre_children = self.__child_parent_map.get(sub_id, [])
 			try:
 				sub_db_row, _, _, sub_rows = dfh_codex_trace(self.__home, sub_id, paths=self.__paths, platform_settings_fn=self.__ops.get('platform_settings'), settings_fn=self.__ops.get('settings'))

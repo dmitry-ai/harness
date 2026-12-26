@@ -144,8 +144,8 @@ def dfh_codex_trace(home, conversation_id: str, *, paths=None, platform_settings
 		raise ValueError('Codex trace is outside the selected profile sessions')
 	raw = path.read_bytes()
 	return (row, path, raw, _parse_codex_rollout_rows(raw, conversation_id))
-# @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__collect_bfs_seeds()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_subagent_output()`
+# @used-by :meth:`Df.Harness.Platform.SubagentAnchorResolver.SubagentAnchorResolver.__codex_record_ids()`
 def dfh_extract_codex_spawn_output_uuids(out_text: str) -> list[str]:
 	r: list[str] = []
 	if isinstance(out_text, str) and out_text.strip():

@@ -26,7 +26,7 @@ def _antigravity_platform_cfg(settings_fn=None) -> dict:
 	plats = cfg.get('platforms') if isinstance(cfg, dict) else None
 	ag = plats.get('antigravity') if isinstance(plats, dict) else None
 	return ag if isinstance(ag, dict) else {}
-# @used-by :func:`dfh_extract_subagent_uuids()`
+# @used-by :func:`dfh_extract_subagent_step_anchors()`
 def _extract_event_direct_uuids(ev: dict, out: list[str]) -> bool:
 	content = str(ev.get('content') or '')
 	if ev.get('type') in ('EPHEMERAL_MESSAGE', 'SYSTEM_MESSAGE', 'GENERIC') and re.match('^\\s*(?:The following is a <SYSTEM_MESSAGE>[^\\n]*\\n+\\s*)?<SYSTEM_MESSAGE>', content):
@@ -41,7 +41,7 @@ def _extract_event_direct_uuids(ev: dict, out: list[str]) -> bool:
 			if re.fullmatch(UUID_PATTERN, recip) and recip not in out:
 				out.append(recip)
 	return any(('invoke_subagent' == c.get('name') for c in calls))
-# @used-by :func:`dfh_extract_subagent_uuids()`
+# @used-by :func:`dfh_extract_subagent_step_anchors()`
 def _extract_invoke_output_uuids(rows_list: list, pos: int, uuid_re, out: list[str]) -> None:
 	for cand in rows_list[pos + 1:]:
 		if not isinstance(cand, dict):
@@ -66,6 +66,14 @@ def _match_event_subagents(parent_rows: list, i: int, event: dict, child_id: str
 				if None is not require_inherit_error and 'inherit' != eff:
 					raise ValueError(require_inherit_error)
 				matches.append((event.get('step_index'), sub, i + 1 < len(parent_rows) and child_id in parent_rows[i + 1].get('content', '')))
+# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+# @used-by :func:`dfh_extract_subagent_step_anchors()`
+def _merge_subagent_anchor(anchors: dict[str, int | None], found: list[str], raw_step) -> None:
+	ev_step = raw_step if int is type(raw_step) else None
+	for uid in found:
+		prev = anchors.get(uid)
+		if uid not in anchors or (None is not ev_step and (None is prev or ev_step > prev)):
+			anchors[uid] = ev_step
 # @used-by :func:`dfh_workspace_context()`
 def _resolve_ws_context_entry(roots: list, p_roots: list[Path]) -> list:
 	if not roots:
@@ -126,16 +134,26 @@ def dfh_conversation_db_path(backend, conversation_id: str, *, error_msg: str='E
 		raise ValueError(error_msg)
 	conv_dir = Path(paths['conversations_dir']) if paths else Path(backend) / 'conversations'
 	return conv_dir / (conversation_id + '.db')
-# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__collect_subagent_bfs()`
-# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__resolve_subagent_child()`
-def dfh_extract_subagent_uuids(rows_slice: list) -> list[str]:
-	r: list[str] = []
+# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+# @used-by :func:`dfh_extract_subagent_uuids()`
+# @used-by :meth:`Df.Harness.Platform.SubagentAnchorResolver.SubagentAnchorResolver.antigravity_anchors()`
+# @used-by tests/21–40/35.py::T35::t1
+def dfh_extract_subagent_step_anchors(rows_slice: list) -> dict[str, int | None]:
+	anchors: dict[str, int | None] = {}
 	rows_list = rows_slice if isinstance(rows_slice, list) else []
 	uuid_re = re.compile(f'\\b({UUID_PATTERN})\\b', re.I)
 	for pos, ev in enumerate(rows_list):
-		if isinstance(ev, dict) and _extract_event_direct_uuids(ev, r):
-			_extract_invoke_output_uuids(rows_list, pos, uuid_re, r)
-	return r
+		if isinstance(ev, dict):
+			found: list[str] = []
+			if _extract_event_direct_uuids(ev, found):
+				_extract_invoke_output_uuids(rows_list, pos, uuid_re, found)
+			_merge_subagent_anchor(anchors, found, ev.get('step_index'))
+	return anchors
+# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__resolve_subagent_child()`
+# @used-by tests/21–40/35.py::T35::t1
+def dfh_extract_subagent_uuids(rows_slice: list) -> list[str]:
+	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+	return list(dfh_extract_subagent_step_anchors(rows_slice))
 # 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
 def dfh_fail_closed_tier_roles(settings_fn=None) -> tuple[str, ...]:

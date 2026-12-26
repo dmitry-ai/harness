@@ -224,6 +224,7 @@ class EventsExtractor:
 	# @used-by :func:`agent_tools.tdd.events.build_command_tdd_event()`
 	# @used-by :meth:`EventsExtractor.__append_command_tool_event()`
 	# @used-by tests/21–40/28.py::T28::t3
+	# @used-by tests/21–40/35.py::T35::_run_ag_scenario
 	@staticmethod
 	def build_command_event(step: int, cmd: str, outputs: list[str] | tuple[str, ...] | str, *, cwd: Path | None=None, scope_hint: Path | None=None, sub_step: int | None=None, subagent_id: str | None=None) -> dict:
 		eff_cwd = Path(cwd).resolve() if None is not cwd else None

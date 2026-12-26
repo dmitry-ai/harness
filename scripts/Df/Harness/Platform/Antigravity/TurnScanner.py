@@ -5,6 +5,8 @@ from typing import Any
 from Df.Harness.Codec.PathUriCodec import PathUriCodec
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 from Df.Harness.Platform.Antigravity.TurnArtifactAdapter import TurnArtifactAdapter
+# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+from Df.Harness.Platform.SubagentAnchorResolver import SubagentAnchorResolver
 # 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
 from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
 from Df.Harness.lib.ag_inputs import dfh_antigravity_paths, dfh_conversation_db_path, dfh_extract_subagent_uuids, dfh_native_inputs, dfh_request_scope, dfh_transcript_path, dfh_workspace_context
@@ -50,14 +52,18 @@ class TurnScanner:
 				self.__record_step_output_reads(c_str, step_idx, file_reads)
 		return r
 	# @used-by :meth:`TurnScanner.__scan_segment()`
+	# @used-by tests/21–40/35.py::T35::_run_ag_scenario
 	def __collect_subagent_bfs(self, position: int, segment: list, seg: dict) -> set[str]:
 		r = {self.__conversation_id}
 		if seg['subagent_steps']:
-			seeds = [(m_uuid, bool(seg['aa_subagent_steps']), self.__conversation_id) for m_uuid in dfh_extract_subagent_uuids(segment)]
+			# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+			anchors = SubagentAnchorResolver.antigravity_anchors(segment, self.__conversation_id)
+			seeds = [(m_uuid, bool(seg['aa_subagent_steps']), self.__conversation_id) for m_uuid in anchors]
 			if 1 == len(self.__boundaries) - position:
 				seeds.extend(self.__db_child_seeds(seg))
-			anchor = seg['subagent_steps'][-1]
-			r = dfh_collect_subagent_bfs(self.__conversation_id, self.__root_p, seeds, lambda cid, depth, hint, parent: self.__resolve_subagent_child(cid, hint, parent, anchor, seg), seg['aa_partial_read_violations'])
+			fb = seg['subagent_steps'][-1]
+			r = dfh_collect_subagent_bfs(self.__conversation_id, self.__root_p, seeds, lambda cid, depth, hint, parent: self.__resolve_subagent_child(cid, hint, parent, anchors, fb, seg), seg['aa_partial_read_violations'])
+			SubagentAnchorResolver.sort_issue_first_events(seg['issue_first_events'])
 		return r
 	# @used-by :meth:`TurnScanner.__collect_subagent_bfs()`
 	def __db_child_seeds(self, seg: dict) -> list[tuple]:
@@ -251,12 +257,15 @@ class TurnScanner:
 			r = (completed, last.get('content') if completed else None)
 		return r
 	# @used-by :meth:`TurnScanner.__collect_subagent_bfs()`
-	def __resolve_subagent_child(self, child_cid: str, is_aa_hint: bool, expected_parent: str, anchor_step: int, seg: dict):
+	def __resolve_subagent_child(self, child_cid: str, is_aa_hint: bool, expected_parent: str, anchors: dict[str, int | None], fallback: int, seg: dict):
 		r = None
 		child_log = dfh_transcript_path(self.__paths['brain_dir'], child_cid)
 		if child_log.is_file():
 			parent_mismatch, child_agent_name, db_grandchildren = self.__query_child_summary(child_cid, expected_parent)
 			if not parent_mismatch:
+				# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+				anchor_step = SubagentAnchorResolver.resolve(anchors, child_cid, expected_parent, fallback)
+				SubagentAnchorResolver.record(anchors, child_cid, anchor_step)
 				read_fn = self.__ops.get('read_jsonl_objects') or dfh_read_jsonl_objects
 				try:
 					c_rows = read_fn(child_log)

@@ -28,7 +28,8 @@ class AuxTddReceiptAdapter:
 		cls.__apply_explicit_step_wc(ev_idxs, recs, merged, used_evs, used_recs)
 		rem_evs = [ev_idxs[j] for j in range(len(ev_idxs)) if j not in used_evs]
 		rem_recs = [recs[i] for i in range(len(recs)) if i not in used_recs]
-		if rem_evs and rem_recs and ts_pairs:
+		# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+		if rem_evs and rem_recs and (ts_pairs or (is_sub and single_sub)):
 			windows = [cls.__event_window(merged[e_idx], ts_pairs, ts_map, is_sub, single_sub, denied_steps) for e_idx in rem_evs]
 			ev_fams = [WriteClassificationReceipt.canonical_tool_family(merged[e_idx].get('tool')) for e_idx in rem_evs]
 			rec_times = [ExecutionReceiptRepository.parse_iso_ts(rec.get('ts')) for rec in rem_recs]
@@ -102,10 +103,13 @@ class AuxTddReceiptAdapter:
 	def __event_window(cls, ev: Mapping[str, Any], ts_pairs: Sequence[tuple[int, float]], ts_map: Mapping[int, float], is_sub: bool, single_sub: bool, denied_steps: Sequence[int]) -> tuple[float, float] | None:
 		step = int(ev.get('step', 0))
 		lo = ts_map.get(step)
-		if None is lo or cls.__has_ambiguous_denied(step, lo, ts_pairs, ts_map, denied_steps):
-			r: tuple[float, float] | None = None
+		# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+		if is_sub and single_sub:
+			r: tuple[float, float] | None = None if denied_steps else (0.0, float('inf'))
+		elif None is lo or cls.__has_ambiguous_denied(step, lo, ts_pairs, ts_map, denied_steps):
+			r = None
 		else:
-			hi_next = float('inf') if is_sub and single_sub else cls.__step_hi_next(step, ts_pairs)
+			hi_next = cls.__step_hi_next(step, ts_pairs)
 			hi_den = min((ts_map[ds] for ds in denied_steps if ds > step), default=float('inf'))
 			r = (lo, min(hi_next, hi_den))
 		return r
@@ -141,15 +145,11 @@ class AuxTddReceiptAdapter:
 	@classmethod
 	def __match_cleanup_cmd(cls, merged: Sequence[dict[str, Any]], wt_id: str, wt_raw: str, main_raw: str, actor: str, is_sub: bool, rec_ts: float | None, ts_map: Mapping[int, float], used_cmds: set[int]) -> tuple[int, dict[str, Any]] | None:
 		cands = [(pos, ev) for pos, ev in enumerate(merged) if pos not in used_cmds and 'command' == ev.get('kind') and (not ev.get('from_receipt')) and ReceiptEventAdapter.same_actor(ev, actor, is_sub) and cls.__cmd_target_matches(ev, wt_id, wt_raw, main_raw)]
-		if (not cands) or None is rec_ts or (not ts_map):
+		# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+		if (not cands) or None is rec_ts or (not ts_map) or (is_sub and 1 == len({int(ev.get('step', 0)) for _, ev in cands})):
 			r = cands[0] if cands else None
 		else:
-			causal = [(ts_map[st], pos, ev) for pos, ev in cands if (st := int(ev.get('step', 0))) in ts_map and ts_map[st] <= rec_ts]
-			if not causal:
-				r = None
-			else:
-				max_ts = max((t for t, _, _ in causal))
-				r = next(((pos, ev) for t, pos, ev in causal if t == max_ts), None)
+			r = cls.__pick_causal_cleanup_cmd(cands, rec_ts, ts_map)
 		return r
 	# @used-by :meth:`AuxTddReceiptAdapter.merge_aux_receipts()`
 	@classmethod
@@ -189,6 +189,17 @@ class AuxTddReceiptAdapter:
 	def __norm_path(raw: Any) -> str:
 		s = str(raw or '').strip()
 		return Path(s).as_posix().lower() if s else ''
+	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+	# @used-by :meth:`AuxTddReceiptAdapter.__match_cleanup_cmd()`
+	@staticmethod
+	def __pick_causal_cleanup_cmd(cands: Sequence[tuple[int, dict[str, Any]]], rec_ts: float, ts_map: Mapping[int, float]) -> tuple[int, dict[str, Any]] | None:
+		causal = [(ts_map[st], pos, ev) for pos, ev in cands if (st := int(ev.get('step', 0))) in ts_map and ts_map[st] <= rec_ts]
+		if not causal:
+			r = None
+		else:
+			max_ts = max((t for t, _, _ in causal))
+			r = next(((pos, ev) for t, pos, ev in causal if t == max_ts), None)
+		return r
 	# @used-by :meth:`AuxTddReceiptAdapter.merge_aux_receipts()`
 	@classmethod
 	def __project_cleanup_receipt(cls, rec: Mapping[str, Any], idx: int, merged: Sequence[dict[str, Any]], ts_pairs: Sequence[tuple[int, float]], ts_map: Mapping[int, float], cmd_pairs: Sequence[tuple[int, float]], sub_pairs: Sequence[tuple[int, float]], write_only: Collection[int], default_step: int, self_actor_id: str | None, used_cmds: set[int]) -> dict[str, Any] | None:
@@ -269,6 +280,8 @@ class AuxTddReceiptAdapter:
 					writes.add(st)
 		return writes - cmds
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.merge_tdd_events()`
+	# @used-by tests/21–40/35.py::T35::t6
+	# @used-by tests/21–40/35.py::T35::t8
 	@classmethod
 	def merge_aux_receipts(cls, merged: list[dict[str, Any]], receipts: Sequence[Mapping[str, Any]], *, ts_pairs: Sequence[tuple[int, float]]=(), default_step: int=0, self_actor_id: str | None=None, subagent_steps: Collection[int] | None=None, denied_writes: Any=None) -> None:
 		wc_recs = [rec for rec in receipts if 'write_classification' == str(rec.get('kind') or '')]

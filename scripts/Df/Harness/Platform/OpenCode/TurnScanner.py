@@ -4,6 +4,8 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 from Df.Harness.Platform.OpenCode.TurnArtifactAdapter import TurnArtifactAdapter
+# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+from Df.Harness.Platform.SubagentAnchorResolver import SubagentAnchorResolver
 # 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
 from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
 from Df.Harness.lib.issue import dfh_is_df_issue_command_text
@@ -54,8 +56,12 @@ class TurnScanner:
 			if is_last:
 				seeds.extend(((cid, False, self.__conversation_id) for cid in unclaimed))
 			if seeds:
-				anchor = acc['subagent_steps'][-1] if acc['subagent_steps'] else (acc['tool_steps'][-1] if acc['tool_steps'] else turn['start_step'])
-				visited = dfh_collect_subagent_bfs(self.__conversation_id, self.__root_p, seeds, lambda sid, depth, hint, parent: self.__resolve_subagent_child(sid, parent, anchor, turn, acc), acc['aa_partial_read_violations'])
+				# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+				anchors = dict(acc.get('spawned_child_anchors') or ())
+				anchors.pop(self.__conversation_id.lower(), None)
+				fb = acc['subagent_steps'][-1] if acc['subagent_steps'] else (acc['tool_steps'][-1] if acc['tool_steps'] else turn['start_step'])
+				visited = dfh_collect_subagent_bfs(self.__conversation_id, self.__root_p, seeds, lambda sid, depth, hint, parent: self.__resolve_subagent_child(sid, parent, anchors, fb, turn, acc), acc['aa_partial_read_violations'])
+				SubagentAnchorResolver.sort_issue_first_events(acc['issue_first_events'])
 		self.__completed_turn_sub_ids.update(visited - {self.__conversation_id})
 	# @used-by :meth:`TurnScanner.__scan_active_msg()`
 	# @used-by :meth:`TurnScanner.__scan_messages()`
@@ -108,8 +114,9 @@ class TurnScanner:
 		if 'subagent' == source:
 			for key in ('childID', 'sessionID'):
 				cid = str(meta.get(key) or '').strip()
-				if cid and cid != self.__conversation_id and cid not in acc['spawned_child_ids']:
-					acc['spawned_child_ids'].append(cid)
+				if cid and cid != self.__conversation_id:
+					# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+					SubagentAnchorResolver.record(acc.setdefault('spawned_child_anchors', {}), cid, seq, acc['spawned_child_ids'])
 		elif 'shell' == source and stxt:
 			self.__handle_bg_shell_synthetic(seq, stxt, meta, cur, acc)
 	# @used-by :meth:`TurnScanner.__init__()`
@@ -188,13 +195,13 @@ class TurnScanner:
 				full = cand.resolve() if cand.is_absolute() else (self.__root_p / cand).resolve()
 				acc.setdefault('denied_writes', []).append((int(step), full.as_posix().lower(), sub_id.strip().lower()))
 	# @used-by :meth:`TurnScanner.__record_tool_part()`
-	def __record_subagent_spawns(self, name: str, raw_args: dict[str, Any], state: dict[str, Any], out_full: str, acc: dict[str, Any]) -> None:
+	def __record_subagent_spawns(self, seq: int, name: str, raw_args: dict[str, Any], state: dict[str, Any], out_full: str, acc: dict[str, Any]) -> None:
 		if 'subagent' == name:
 			meta = state.get('metadata') if isinstance(state.get('metadata'), dict) else {}
 			blob = '\n'.join((str(meta.get('sessionID') or ''), str(raw_args.get('sessionID') or ''), out_full))
 			for sid in dfh_oc_extract_subagent_session_ids(blob, exclude=self.__conversation_id):
-				if sid not in acc['spawned_child_ids']:
-					acc['spawned_child_ids'].append(sid)
+				# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+				SubagentAnchorResolver.record(acc.setdefault('spawned_child_anchors', {}), sid, seq, acc['spawned_child_ids'])
 	# @used-by :meth:`TurnScanner.__collect_assistant_parts()`
 	def __record_tool_part(self, seq: int, part: dict[str, Any], cur: dict[str, Any], acc: dict[str, Any]) -> None:
 		pdata = part.get('data') if isinstance(part.get('data'), dict) else {}
@@ -211,7 +218,8 @@ class TurnScanner:
 			self.__record_denied_write(seq, name, raw_args, acc)
 		else:
 			cur['issue_actions'].extend(({**act, 'step': seq} for act in IssueActionExtractor.extract_for_calls([{'name': name, 'args': raw_args}], outs)))
-			self.__record_subagent_spawns(name, raw_args, state, out_full, acc)
+			# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+			self.__record_subagent_spawns(seq, name, raw_args, state, out_full, acc)
 			# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
 			tdd_ev = dfh_record_normalized_tool_effects(self.__root_p, seq, name, raw_args, json.dumps(raw_args, ensure_ascii=False), acc, extra_violation={'call_id': part.get('call_id')}, track_turn_steps=True, cmd_outputs=outs, sub_step=self.__part_ordinal(part), shell_violations_fn=self.__ops.get('shell_violations_fn'))
 			self.__record_bg_shell_if_pending(seq, name, raw_args, state, tdd_ev, acc)
@@ -226,13 +234,16 @@ class TurnScanner:
 			cur['final_step'] = None
 			cur['response_timestamp'] = None
 	# @used-by :meth:`TurnScanner.__collect_subagent_bfs()`
-	def __resolve_subagent_child(self, sub_id: str, expected_parent: str, anchor: int, turn: dict[str, Any], acc: dict[str, Any]):
+	def __resolve_subagent_child(self, sub_id: str, expected_parent: str, anchors: dict[str, int | None], fallback: int, turn: dict[str, Any], acc: dict[str, Any]):
 		r = None
 		try:
 			c_sess, c_msgs, c_parts = dfh_oc_session_messages_and_parts(self.__db_path, sub_id)
 		except ValueError:
 			c_sess, c_msgs, c_parts = (None, [], {})
 		if None is not c_sess and c_sess.get('parent_id') == expected_parent:
+			# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+			anchor = SubagentAnchorResolver.resolve(anchors, sub_id, expected_parent, fallback)
+			SubagentAnchorResolver.record(anchors, sub_id, anchor)
 			pre_children = [c['id'] for c in dfh_oc_child_sessions(self.__db_path, sub_id) if c.get('id')]
 			# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
 			is_aa = WorkerRoleClassifier.is_aa_child('opencode', c_sess.get('agent'), aa_hint=bool(acc['aa_subagent_steps']))
@@ -291,7 +302,8 @@ class TurnScanner:
 		sess_model, sess_effort = dfh_oc_format_model(self.__session.get('model'))
 		# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 		cur: dict[str, Any] = {'aborted': False, 'completed': False, 'completion_step': None, 'conversation_id': self.__conversation_id, 'denied_writes': [], 'effort': sess_effort, 'exec5_violations': [], 'final_step': None, 'http_fetch_violations': [], 'issue_actions': [], 'issue_first_events': [], 'model': sess_model, 'request_timestamp': ts, 'requests': [self.__requests[seq]] if seq in self.__requests else [], 'response': None, 'response_timestamp': None, 'start_step': seq, 'step_timestamps': {seq: ts} if ts else {}, 'tdd_events': [], 'touched_files': [], 'turn_id': f'oc-{self.__conversation_id}-{seq}'}
-		acc = dfh_init_turn_accumulator(extra={'all_request_steps': [seq], 'bg_shell_index': {}, 'denied_writes': cur['denied_writes'], 'exec5_violations': cur['exec5_violations'], 'http_fetch_violations': cur['http_fetch_violations'], 'issue_first_events': cur['issue_first_events'], 'spawned_child_ids': [], 'step_timestamps': cur['step_timestamps'], 'tdd_events': cur['tdd_events'], 'touched_files': cur['touched_files']})
+		# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+		acc = dfh_init_turn_accumulator(extra={'all_request_steps': [seq], 'bg_shell_index': {}, 'denied_writes': cur['denied_writes'], 'exec5_violations': cur['exec5_violations'], 'http_fetch_violations': cur['http_fetch_violations'], 'issue_first_events': cur['issue_first_events'], 'spawned_child_anchors': {}, 'spawned_child_ids': [], 'step_timestamps': cur['step_timestamps'], 'tdd_events': cur['tdd_events'], 'touched_files': cur['touched_files']})
 		self.__turn_entries.append((cur, acc))
 		return (cur, acc)
 	# @used-by :meth:`TurnScanner.__visit_subagent_parts()`

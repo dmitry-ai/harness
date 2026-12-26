@@ -19,6 +19,8 @@ class Evaluator:
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__evaluate_events()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.verify()`
 	# @used-by tests/21–40/28.py::T28::t3
+	# @used-by tests/21–40/35.py::T35::_run_ag_scenario
+	# @used-by tests/21–40/35.py::T35::t6
 	def __init__(self, events: list[dict], *, require_final_full_green: bool=True, project_root: Path | None=None, is_exempt_fn: Callable | None=None, initial_state: dict | None=None) -> None:
 		self.__events, self.__require_final_full_green = (events, require_final_full_green)
 		self.__project_root, self.__is_exempt_fn = (project_root, is_exempt_fn if None is not is_exempt_fn else Exemption.is_write_event_exempt)
@@ -27,6 +29,8 @@ class Evaluator:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.verify()`
 	# @used-by tests/21–40/28.py::T28::t3
+	# @used-by tests/21–40/35.py::T35::_run_ag_scenario
+	# @used-by tests/21–40/35.py::T35::t6
 	def evaluate(self) -> dict:
 		return self.evaluate_with_state()[0]
 	# 2026-12-24 "Memoize WorktreeScope extraction and scope caches in PreToolUse TDD path": https://github.com/dmitry-ai/harness/issues/877
