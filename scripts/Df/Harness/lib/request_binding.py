@@ -2,7 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths
-from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
+# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir, dfh_is_app_only_project_json
 import hashlib
 import json
 import re
@@ -148,12 +149,15 @@ def dfh_canonical_path(value) -> Path:
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_context()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__load_context()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__load_context()`
+# @used-by tests/1–20/16.py::T16::t6
 def dfh_completion_project_id(root) -> str:
 	root_p = Path(root).resolve()
 	if not root_p.is_dir():
 		raise ValueError('Completion needs an exact existing project directory')
 	pp = dfh_project_paths(root_p, exact_root=True)
-	return dfh_native_project_id(pp.root) if pp.project_json.exists() or pp.text_project_json.exists() else dfh_text_project_id(pp.root)
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	has_upwork = pp.project_json.exists() and (not dfh_is_app_only_project_json(pp.project_json))
+	return dfh_native_project_id(pp.root) if has_upwork or pp.text_project_json.exists() else dfh_text_project_id(pp.root)
 # @used-by :func:`Df.Harness.lib.completion_recovery._is_handoff_candidate()`
 def dfh_explicit(text, job_id: str, *, meta=None):
 	choice, source, _ = dfh_explicit_with_ids(text, job_id, meta=meta)
@@ -198,10 +202,13 @@ def dfh_format_binding_diagnostic(expected_root, binding, *, expected_job_id=Non
 # @used-by :func:`Df.Harness.lib.trace_review.dfh_build_native_review_proof()`
 # @used-by :meth:`Df.Harness.Text.ReviewPackageReader.ReviewPackageReader.read()`
 # @used-by :meth:`Df.Harness.Text.ReviewPreparer.ReviewPreparer.__build_payload()`
+# @used-by tests/1–20/16.py::T16::t6
 def dfh_native_project_fields(root, *, role: str='AA') -> dict:
 	identifier = dfh_review_project_id(root, role=role)
 	pp = dfh_project_paths(root, exact_root=True)
-	kind = 'upwork_job' if pp.project_json.is_file() else ('client_text_workspace' if pp.text_project_json.is_file() else 'code_workspace')
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	is_upwork = pp.project_json.is_file() and (not dfh_is_app_only_project_json(pp.project_json))
+	kind = 'upwork_job' if is_upwork else ('client_text_workspace' if pp.text_project_json.is_file() else 'code_workspace')
 	return {'project_id': identifier, 'project_kind': kind, 'job_id': identifier if 'upwork_job' == kind else None}
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_request_scope()`
 # @used-by :func:`Df.Harness.lib.codex_trace.dfh_codex_request_scope()`
@@ -209,10 +216,12 @@ def dfh_native_project_fields(root, *, role: str='AA') -> dict:
 # @used-by :func:`Df.Harness.lib.oc_db.dfh_oc_request_scope()`
 # @used-by :func:`dfh_completion_project_id()`
 # @used-by :func:`dfh_review_project_id()`
+# @used-by tests/1–20/16.py::T16::t6
 def dfh_native_project_id(root) -> str:
 	pp = dfh_project_paths(root, exact_root=True)
 	job = pp.project_json
-	if job.is_file():
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	if job.is_file() and (not dfh_is_app_only_project_json(job)):
 		project = json.loads(job.read_text(encoding='utf-8-sig'))
 		identifier = project.get('job_id') if isinstance(project, dict) else None
 		if not isinstance(identifier, str) or (not identifier.strip()) or identifier.startswith('text-'):
@@ -263,5 +272,6 @@ def dfh_scoped_inputs(root, job_id: str, inputs, contexts=(), *, until=None):
 # @used-by :func:`_validate_text_project_marker()`
 # @used-by :func:`dfh_completion_project_id()`
 # @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__ensure_workspace_identity()`
+# @used-by tests/1–20/16.py::T16::t6
 def dfh_text_project_id(root) -> str:
 	return dfh_raw_text_project_id(dfh_canonical_path(root))

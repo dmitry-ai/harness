@@ -16,11 +16,18 @@ class CleanCoreReferenceProvider:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.local_core_version()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__init__()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.for_project()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__finalize_pulled()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.audit_drift()`
 	# @used-by tests/1–20/12.py::T12::t14
 	# @used-by tests/1–20/12.py::T12::t15
 	# @used-by tests/1–20/12.py::T12::t16
 	# @used-by tests/1–20/12.py::T12::t5
 	# @used-by tests/1–20/12.py::T12::t8
+	# @used-by tests/1–20/16.py::T16::t1
+	# @used-by tests/1–20/16.py::T16::t2
+	# @used-by tests/1–20/16.py::T16::t7
 	def __init__(self, magento_root: Path | str, *, config: MagentoProjectConfig | None=None, local_versions_root: Path | str | None=None, monorepo_git_dir: Path | str | None=None, monorepo_mapper: MagentoMonorepoPathMapper | None=None, composer_cache_dir: Path | str | None=None, git_blob_fn: Callable[[str, str], bytes | None] | None=None, archive_lookup_fn: Callable[[str, str, str], bytes | None] | None=None) -> None:
 		self.__store = Path(magento_root).resolve()
 		self.__ref_policy = config.reference_policy if None is not config else {}
@@ -233,6 +240,8 @@ class CleanCoreReferenceProvider:
 		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.local_core_version()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.audit()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.audit_drift()`
 	# @used-by tests/1–20/12.py::T12::t15
 	# @used-by tests/1–20/12.py::T12::t8
 	@property
@@ -246,6 +255,7 @@ class CleanCoreReferenceProvider:
 		return res['bytes'].decode('utf-8', errors='replace') if res['found'] and isinstance(res['bytes'], bytes) else None
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.read_clean_text()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__audit_one()`
 	# @used-by tests/1–20/12.py::T12::t14
 	# @used-by tests/1–20/12.py::T12::t16
 	# @used-by tests/1–20/12.py::T12::t5

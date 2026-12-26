@@ -123,7 +123,8 @@ def _parse_similar_member(item: Any, gid: str, m_idx: int) -> tuple[str, list[st
 def _project_json_fs_profile(root: Path, agent_name: str, reg: Any, explicit_fs_version: int | None) -> str | None:
 	pjson = root / agent_name / 'project.json'
 	r: str | None = None
-	if pjson.is_file():
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	if pjson.is_file() and (not dfh_is_app_only_project_json(pjson)):
 		r = 'upwork'
 		if 1 != explicit_fs_version and ('v2_upwork' in reg.project_profiles or 'v2' in reg.project_profiles):
 			try:
@@ -148,9 +149,11 @@ def _unwrap_v2_nested_node(path: Path, reg: Any, names: dict[str, str]) -> Path:
 # 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
 # @used-by :func:`dfh_infer_default_profile()`
 def _v2_default_profile(root: Path, agent: str, reg: Any, has_v2_sw: bool, fallback: str) -> str:
+	pjson = root / agent / 'project.json'
 	if has_v2_sw:
 		r = 'v2_software'
-	elif (root / agent / 'project.json').is_file() and 'v2_upwork' in reg.project_profiles:
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	elif pjson.is_file() and (not dfh_is_app_only_project_json(pjson)) and 'v2_upwork' in reg.project_profiles:
 		r = 'v2_upwork'
 	else:
 		r = 'v2' if 'v2' in reg.project_profiles else fallback
@@ -258,6 +261,7 @@ def dfh_has_v2_markers(root: Path, reg: Any) -> bool:
 # 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
 # @used-by :func:`Df.Harness.lib.path_resolve._build_or_fetch_project_paths()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init_overlay_and_profile()`
+# @used-by tests/1–20/16.py::T16::t6
 def dfh_infer_default_profile(root: Path, overlay_file: Path | None, reg: Any, *, explicit_fs_version: int | None=None) -> str:
 	rv = reg.resolved_variables
 	meta, agent, j_name = (rv.get('META_DIR_NAME', '_'), rv.get('AGENT_DIR_NAME', '\ua616'), rv.get('JOURNAL_DIR_NAME', '\ua66e'))
@@ -287,6 +291,25 @@ def dfh_inspect_journal_dir_on_disk(j_dir: Path, reg: Any) -> tuple[int | None, 
 		r = (1, ('req', 'res'))
 	else:
 		r = (None, None)
+	return r
+# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+# @used-by :func:`Df.Harness.lib.completion_checks.dfh_delegation_status()`
+# @used-by :func:`Df.Harness.lib.request_binding.dfh_completion_project_id()`
+# @used-by :func:`Df.Harness.lib.request_binding.dfh_native_project_fields()`
+# @used-by :func:`Df.Harness.lib.request_binding.dfh_native_project_id()`
+# @used-by :func:`_project_json_fs_profile()`
+# @used-by :func:`_v2_default_profile()`
+# @used-by tests/1–20/16.py::T16::t6
+def dfh_is_app_only_project_json(pjson: Path) -> bool:
+	r = False
+	if pjson.is_file():
+		try:
+			doc = json.loads(pjson.read_text(encoding='utf-8-sig'))
+			apps = doc.get('apps') if isinstance(doc, dict) else None
+			slug_ok = isinstance(apps, list) and bool(apps) and all((isinstance(a, str) and bool(s := a.strip()) and s[0].isalnum() and all((ch in 'abcdefghijklmnopqrstuvwxyz0123456789_-' for ch in s)) for a in apps))
+			r = isinstance(doc, dict) and ('job_id' not in doc) and ('initialized' not in doc) and ('created_by' not in doc) and slug_ok
+		except (OSError, ValueError):
+			r = False
 	return r
 # @used-by :func:`Df.Harness.lib.path_resolve._build_or_fetch_project_paths()`
 # @used-by :func:`agent_tools.path_registry._journal_cache_sig()`

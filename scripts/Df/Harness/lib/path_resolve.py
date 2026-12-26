@@ -143,6 +143,8 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Path.TrackedWorkspaceSpecification.TrackedWorkspaceSpecification.resolve()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__collect_review_inputs()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.collect_verified_inputs()`
+# @used-by tests/1–20/16.py
+# @used-by tests/1–20/16.py::T16::t6
 def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | Path | None=None, env: dict[str, str] | None=None, default_registry_file: Path=DEFAULT_REGISTRY_FILE) -> Registry:
 	target = _resolve_registry_target(registry_path, primary, env, default_registry_file)
 	target_abs, lst = _stat_unlinked_registry(target)

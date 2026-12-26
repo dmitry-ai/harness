@@ -148,6 +148,7 @@ class WinAdaptationCatalog:
 			r = pos
 		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__apply_adaptations()`
 	# @used-by tests/1–20/12.py::T12::t8
 	@classmethod
 	def apply_to_store(cls, store_root: Path | str, clean_provider: Any) -> dict[str, Any]:
@@ -165,6 +166,7 @@ class WinAdaptationCatalog:
 					applied.append(rel)
 		return {'applied': applied, 'missing': missing, 'store_root': root.as_posix()}
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__apply_adaptations()`
 	# @used-by :meth:`WinAdaptationCatalog.apply_to_store()`
 	# @used-by :meth:`WinAdaptationCatalog.matches_canonical_adaptation()`
 	# @used-by tests/1–20/12.py::T12::t12
@@ -172,6 +174,7 @@ class WinAdaptationCatalog:
 	# @used-by tests/1–20/12.py::T12::t3
 	# @used-by tests/1–20/12.py::T12::t6
 	# @used-by tests/1–20/14.py::T14::t6
+	# @used-by tests/1–20/16.py::T16::t1
 	@classmethod
 	def apply_to_text(cls, rel_path: str, clean_text: str) -> str:
 		canon = cls.canonical_path(rel_path)
@@ -214,6 +217,10 @@ class WinAdaptationCatalog:
 	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.classify()`
 	# @used-by :meth:`Df.Apps.Magento.Common.XmlDomClassifier.XmlDomClassifier.analyze_change()`
 	# @used-by :meth:`Df.Apps.Magento.Common.XmlDomClassifier.XmlDomClassifier.classify_path()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__push_candidate()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.read_gitignore_whitelist()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.sync()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__local_confined_hashes()`
 	# @used-by :meth:`WinAdaptationCatalog.canonical_path()`
 	@staticmethod
 	def normalize_path(raw: str) -> str:

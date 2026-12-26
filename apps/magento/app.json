@@ -1,0 +1,64 @@
+{
+	"aspects": [
+		{
+			"allowed_surfaces": ["any"],
+			"class_name": "ForeignVendorPatchCheck",
+			"default_lifetime": "turn",
+			"id": "magento.foreign_vendor_patch",
+			"module_path": "Df.Apps.Magento.Aspect.ForeignVendorPatchCheck",
+			"polarity": "DEFAULT_ENFORCED",
+			"priority": 120,
+			"ratchet_legacy": false,
+			"rule_ref": "MAGENTO-1",
+			"stages": ["PRE_TOOL"],
+			"tool_selector": [
+				"edit",
+				"edit_file",
+				"multi_replace_file_content",
+				"replace_file_content",
+				"write",
+				"write_file",
+				"write_to_file"
+			],
+			"waivable": true
+		},
+		{
+			"allowed_surfaces": ["any"],
+			"class_name": "VendorPatchHygieneCheck",
+			"default_lifetime": "turn",
+			"id": "magento.vendor_patch_hygiene",
+			"module_path": "Df.Apps.Magento.Aspect.VendorPatchHygieneCheck",
+			"polarity": "HARD_INVARIANT",
+			"priority": 125,
+			"ratchet_legacy": false,
+			"rule_ref": "MAGENTO-2",
+			"stages": ["GIT_STAGED"],
+			"waivable": false
+		},
+		{
+			"allowed_surfaces": ["any"],
+			"class_name": "MagentoDeployLockdownCheck",
+			"default_lifetime": "turn",
+			"id": "magento.deploy_lockdown",
+			"module_path": "Df.Apps.Magento.Aspect.MagentoDeployLockdownCheck",
+			"polarity": "HARD_INVARIANT",
+			"priority": 130,
+			"ratchet_legacy": false,
+			"rule_ref": "MAGENTO-3",
+			"stages": ["PRE_TOOL"],
+			"tool_selector": ["bash", "exec_command", "run_command"],
+			"waivable": false
+		}
+	],
+	"entrypoints": {
+		"core_modification_auditor": "Df.Apps.Magento.Sync.CoreModificationAuditor:CoreModificationAuditor",
+		"deploy_orchestrator": "Df.Apps.Magento.Deploy.MagentoDeployOrchestrator:MagentoDeployOrchestrator",
+		"gitignore_synchronizer": "Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer:GitignoreRegistrySynchronizer",
+		"module_release_spec": "Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification:ModuleReleaseSpecification",
+		"snapshot_reconciler": "Df.Apps.Magento.Sync.MagentoSnapshotReconciler:MagentoSnapshotReconciler"
+	},
+	"id": "magento",
+	"rules_dir": "rules",
+	"schema_version": 1,
+	"skills_dir": "skills"
+}

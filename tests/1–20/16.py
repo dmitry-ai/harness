@@ -1,0 +1,217 @@
+# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from types import SimpleNamespace
+from Df.Apps.Magento.Common.CleanCoreReferenceProvider import CleanCoreReferenceProvider
+from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
+from Df.Apps.Magento.Common.WinAdaptationCatalog import WinAdaptationCatalog
+from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrchestrator
+from Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification import ModuleReleaseSpecification
+from Df.Apps.Magento.Sync.CoreModificationAuditor import CoreModificationAuditor
+from Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer import GitignoreRegistrySynchronizer
+from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconciler
+from Df.Harness.App.AppRegistry import AppRegistry
+from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
+from Df.Harness.lib import completion_checks, path_schema, request_binding, runtime_snapshot_ops
+from Df.Harness.lib.path_resolve import dfh_load_registry
+import base64
+import io
+import json
+import tarfile
+import tempfile
+import unittest
+# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+class T16(unittest.TestCase):
+	_REG = dfh_load_registry()
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`T16.t6()`
+	@staticmethod
+	def _seed_app_projects(base: Path) -> tuple[Path, Path, Path, Path]:
+		app_p, up_p, bad_p, empty_p = (base / 'app_only', base / 'upwork_app', base / 'bad_upwork', base / 'empty_apps')
+		for p in (app_p, up_p, bad_p, empty_p):
+			(p / '\ua616/data').mkdir(parents=True, exist_ok=True)
+		(app_p / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		(up_p / '\ua616/project.json').write_text(json.dumps({'apps': ['magento'], 'job_id': '~022114446200656909202'}), encoding='utf-8')
+		(bad_p / '\ua616/project.json').write_text(json.dumps({'job_id': 'text-bad'}), encoding='utf-8')
+		(empty_p / '\ua616/project.json').write_text(json.dumps({'apps': ['']}), encoding='utf-8')
+		return (app_p, up_p, bad_p, empty_p)
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`T16.t4()`
+	@staticmethod
+	def _make_tar_b64(files: dict[str, bytes]) -> str:
+		buf = io.BytesIO()
+		with tarfile.open(fileobj=buf, mode='w:gz') as tf:
+			for name, data in files.items():
+				info = tarfile.TarInfo(name=name)
+				info.size = len(data)
+				tf.addfile(info, io.BytesIO(data))
+		return base64.b64encode(buf.getvalue()).decode('ascii')
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`T16.t1()`
+	# @used-by :meth:`T16.t2()`
+	# @used-by :meth:`T16.t3()`
+	# @used-by :meth:`T16.t4()`
+	# @used-by :meth:`T16.t7()`
+	# @used-by :meth:`T16.t8()`
+	@staticmethod
+	def _seed_store(root: Path, *, core_ver: str='2.4.7-p4') -> tuple[Path, Path, MagentoProjectConfig]:
+		store, ref_root = (root / 'store', root / 'm2v')
+		ref_v = ref_root / core_ver
+		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'lib/web', store / 'pub/static', store / 'vendor/ngp/core', store / 'vendor/magento/module-email', store / 'vendor/amasty/x', ref_v / 'app/etc', ref_v / 'lib/web', ref_v / 'pub/static', ref_v / 'vendor/magento/module-email'):
+			d.mkdir(parents=True, exist_ok=True)
+		cfg_doc = {'default_branch': 'main', 'owned_modules': {'mage2pro/core': {'scope': 'shared'}, 'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps(cfg_doc), encoding='utf-8')
+		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266'}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}
+		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		lock_doc = {'packages': [{'name': 'magento/product-community-edition', 'version': core_ver}, {'name': 'magento/module-email', 'version': '101.0.0'}]}
+		for base in (store, ref_v):
+			(base / 'composer.lock').write_text(json.dumps(lock_doc), encoding='utf-8')
+		return (store, ref_root, MagentoProjectConfig.load(root))
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store, ref_root, cfg = self._seed_store(root)
+			ref_v = ref_root / '2.4.7-p4'
+			clean_get = "<?php\n$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n"
+			(ref_v / 'pub/get.php').write_text(clean_get, encoding='utf-8', newline='\n')
+			(store / 'pub/get.php').write_text(WinAdaptationCatalog.apply_to_text('pub/get.php', clean_get), encoding='utf-8', newline='\r\n')
+			(ref_v / 'lib/web/underscore.js').write_text('var a = 1;\n', encoding='utf-8', newline='\n')
+			(store / 'lib/web/underscore.js').write_text('var a = 2;\n', encoding='utf-8', newline='\n')
+			(ref_v / 'vendor/magento/module-email/F.php').write_text('<?php\nreturn 1;\n', encoding='utf-8', newline='\n')
+			(store / 'vendor/magento/module-email/F.php').write_text('<?php\nreturn 1;\r\n', encoding='utf-8', newline='\n')
+			(store / 'vendor/magento/module-email/F.php.orig').write_text('leftover', encoding='utf-8')
+			(store / 'vendor/ngp/core/A.php').write_text('<?php\n', encoding='utf-8')
+			(store / 'vendor/amasty/x/C.php').write_text('<?php\n', encoding='utf-8')
+			(store / '.gitignore').write_text('*\n!*/\n!/vendor/magento/module-email/F.php\n!/vendor/amasty/x/C.php', encoding='utf-8', newline='\n')
+			aud = CoreModificationAuditor(store, cfg, reference_provider=CleanCoreReferenceProvider(store, config=cfg, local_versions_root=ref_root))
+			res = aud.audit()
+			self.assertEqual((('pub/get.php',), ('lib/web/underscore.js',), ('lib/web/underscore.js', 'pub/get.php'), ('vendor/magento/module-email/F.php',)), (res['win_adaptations'], res['core_modifications'], res['untracked_modifications'], res['stale_clean_entries']))
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store, ref_root, cfg = self._seed_store(root)
+			ref_v = ref_root / '2.4.7-p4'
+			(ref_v / 'lib/web/u.js').write_text('a\n', encoding='utf-8', newline='\n')
+			(store / 'lib/web/u.js').write_text('b\n', encoding='utf-8', newline='\n')
+			(ref_v / 'vendor/magento/module-email/S.php').write_text('s\n', encoding='utf-8', newline='\n')
+			(store / 'vendor/magento/module-email/S.php').write_text('s\n', encoding='utf-8', newline='\n')
+			(store / 'vendor/amasty/x/Keep.php').write_text('k\n', encoding='utf-8', newline='\n')
+			(store / '.gitignore').write_text('# keep comment\n*\n!*/\n!/vendor/amasty/x/Keep.php\n!/vendor/magento/module-email/S.php', encoding='utf-8', newline='\n')
+			prov = CleanCoreReferenceProvider(store, config=cfg, local_versions_root=ref_root)
+			syncer = GitignoreRegistrySynchronizer(store, cfg, reference_provider=prov)
+			chk = syncer.sync(check=True)
+			self.assertEqual((False, False, ('lib/web/u.js',), ('vendor/magento/module-email/S.php',)), (chk['valid'], chk['in_sync'], chk['added'], chk['removed']))
+			app = syncer.sync(check=False)
+			txt = (store / '.gitignore').read_text(encoding='utf-8')
+			self.assertTrue(app['valid'] and app['changed'] and (not txt.endswith('\n')))
+			self.assertTrue('# keep comment' in txt and '!/vendor/amasty/x/Keep.php' in txt and '!/lib/web/u.js' in txt and '!/vendor/magento/module-email/S.php' not in txt)
+			self.assertTrue(syncer.sync(check=True)['valid'])
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store, ref_root, cfg = self._seed_store(root, core_ver='2.4.3')
+			(store / '.gitignore').write_text('*\n!*/\n!/pub/get.php\n!/lib/web/u.js', encoding='utf-8', newline='\n')
+			(store / 'pub/get.php').write_text('<?php\necho 1;\n', encoding='utf-8', newline='\n')
+			(store / 'lib/web/u.js').write_text('var x=1;\n', encoding='utf-8', newline='\n')
+			rem_ok = json.dumps({'core_version': '2.4.8-p5', 'hashes': {'pub/get.php': '0000'}})
+			tr = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=rem_ok, stderr=''))
+			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr, local_versions_root=ref_root)
+			dr = rec.audit_drift('production')
+			self.assertEqual((False, False, '2.4.3', '2.4.8-p5', ('pub/get.php',), ('lib/web/u.js',)), (dr['valid'], dr['core_version_match'], dr['local_core_version'], dr['remote_core_version'], dr['modified_files'], dr['missing_remote']))
+			tr_bad = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=255, stdout='', stderr='conn refused'))
+			self.assertFalse(MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr_bad).audit_drift('production')['valid'])
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store, ref_root, cfg = self._seed_store(root, core_ver='2.4.8-p5')
+			clean_get = "<?php\n$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n"
+			(ref_root / '2.4.8-p5/pub/get.php').write_text(clean_get, encoding='utf-8', newline='\n')
+			tar_b64 = self._make_tar_b64({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './pub/get.php': clean_get.encode('utf-8')})
+			tr = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=tar_b64, stderr=''))
+			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr, local_versions_root=ref_root)
+			dry = rec.pull_snapshot('production', target_dir=root / 'snap1', dry_run=True)
+			self.assertTrue(dry['valid'] and dry['dry_run'] and ('/home/u/site/html' in dry['remote_script']) and ('-type f -print0' in dry['remote_script']) and ('./vendor/bin' in dry['remote_script']))
+			pulled = rec.pull_snapshot('production', target_dir=root / 'snap1', dry_run=False)
+			self.assertTrue(pulled['valid'] and ('pub/get.php' in pulled['win_adaptations']['applied']) and ('pub/get.php' in pulled['gitignore_sync']['audit']['win_adaptations']))
+			pulled_fb = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr, local_versions_root=root / 'empty_m2v').pull_snapshot('production', target_dir=root / 'snap_fb', dry_run=False)
+			self.assertTrue(pulled_fb['valid'] and ('pub/get.php' in pulled_fb['win_adaptations']['applied']) and ('pub/get.php' in pulled_fb['gitignore_sync']['added']) and ('!/pub/get.php' in (root / 'snap_fb/.gitignore').read_text(encoding='utf-8')))
+			evil_b64 = self._make_tar_b64({'./good.txt': b'ok', '../escape.txt': b'bad'})
+			tr_evil = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=evil_b64, stderr=''))
+			self.assertTrue((not MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr_evil).pull_snapshot('production', target_dir=root / 'snap2')['valid']) and (not (root / 'snap2/good.txt').exists()))
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		wt_root = Path(__file__).resolve().parents[2]
+		self.assertIn('apps', runtime_snapshot_ops.ARCHIVE_TARGETS)
+		specs = AppRegistry.aspect_specs_for_apps(('magento',), primary=wt_root)
+		ids = tuple((s.id for s in specs))
+		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown'), ids)
+		expected = {'core_modification_auditor': CoreModificationAuditor, 'deploy_orchestrator': MagentoDeployOrchestrator, 'gitignore_synchronizer': GitignoreRegistrySynchronizer, 'module_release_spec': ModuleReleaseSpecification, 'snapshot_reconciler': MagentoSnapshotReconciler}
+		for ep, cls_obj in expected.items():
+			self.assertIs(cls_obj, AppRegistry.load_symbol('magento', ep, primary=wt_root))
+		self.assertTrue((wt_root / 'apps/magento/rules/20-magento-boundaries.md').is_file() and (wt_root / 'apps/magento/rules/21-magento-deploy-lockdown.md').is_file())
+		for sk in ('magento-deploy', 'magento-module-release', 'magento-sync'):
+			self.assertTrue((wt_root / 'apps/magento/skills' / sk / 'SKILL.md').is_file())
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		reg = dfh_load_registry()
+		with tempfile.TemporaryDirectory() as td:
+			app_p, up_p, bad_p, empty_p = self._seed_app_projects(Path(td).resolve())
+			self.assertEqual((True, False, False), (path_schema.dfh_is_app_only_project_json(app_p / '\ua616/project.json'), path_schema.dfh_is_app_only_project_json(up_p / '\ua616/project.json'), path_schema.dfh_is_app_only_project_json(bad_p / '\ua616/project.json')))
+			self.assertFalse(path_schema.dfh_is_app_only_project_json(empty_p / '\ua616/project.json'))
+			self.assertEqual(('default', 'upwork', 'v2', 'v2_upwork'), (path_schema.dfh_infer_default_profile(app_p, None, reg), path_schema.dfh_infer_default_profile(up_p, None, reg), path_schema.dfh_infer_default_profile(app_p, None, reg, explicit_fs_version=2), path_schema.dfh_infer_default_profile(up_p, None, reg, explicit_fs_version=2)))
+			self.assertTrue(request_binding.dfh_completion_project_id(app_p).startswith('text-'))
+			tid = request_binding.dfh_text_project_id(app_p)
+			(app_p / '\ua616/data/text-project.json').write_text(json.dumps({'id': tid, 'kind': 'client_text_workspace', 'project_root': app_p.as_posix(), 'schema_version': 1}), encoding='utf-8')
+			self.assertEqual((tid, 'client_text_workspace'), (request_binding.dfh_native_project_id(app_p), request_binding.dfh_native_project_fields(app_p, role='AA')['project_kind']))
+			self.assertEqual('upwork_job', request_binding.dfh_native_project_fields(up_p, role='ARCH')['project_kind'])
+			with self.assertRaises(ValueError):
+				request_binding.dfh_native_project_id(bad_p)
+			turn_bulk = {'delegation': {'subagent_step_count': 0, 'tool_step_count': 50}}
+			self.assertEqual((True, False), (completion_checks.dfh_delegation_status(app_p, turn_bulk)['verified'], completion_checks.dfh_delegation_status(up_p, turn_bulk)['verified']))
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store, ref_root, cfg = self._seed_store(root)
+			ref_v = ref_root / '2.4.7-p4'
+			(ref_v / 'app/bootstrap.php').write_text('<?php\n', encoding='utf-8', newline='\n')
+			(store / 'app/bootstrap.php').write_text('<?php\n// mod\n', encoding='utf-8', newline='\n')
+			(ref_v / 'pub/static/.htaccess').write_text('Options +FollowSymLinks\n', encoding='utf-8', newline='\n')
+			(store / 'pub/static/.htaccess').write_text('Options -Indexes\n', encoding='utf-8', newline='\n')
+			prov = CleanCoreReferenceProvider(store, config=cfg, local_versions_root=ref_root)
+			res = GitignoreRegistrySynchronizer(store, cfg, reference_provider=prov).sync(check=False)
+			gi_txt = (store / '.gitignore').read_text(encoding='utf-8')
+			self.assertTrue(res['valid'] and gi_txt.startswith('*\n!*/\n') and '!/app/bootstrap.php' in gi_txt and '!/pub/static/.htaccess' in gi_txt)
+			tr_json_err = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout='not-json', stderr=''))
+			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr_json_err, local_versions_root=ref_root)
+			self.assertFalse(rec.audit_drift('production')['valid'])
+			self.assertFalse(rec.pull_snapshot('production', target_dir=root / 's_err')['valid'])
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store, ref_root, _ = self._seed_store(root)
+			(store / '.gitignore').write_text('*\n!*/\n!/.editorconfig\n!/custom.txt\n!/../outside.txt', encoding='utf-8', newline='\n')
+			self.assertNotIn('../outside.txt', CoreModificationAuditor.read_gitignore_whitelist(store))
+			(store / '.editorconfig').write_text('root = true\n', encoding='utf-8')
+			(store / 'custom.txt').write_text('custom\n', encoding='utf-8')
+			res_fp = GitignoreRegistrySynchronizer.for_project(root, local_versions_root=ref_root).sync(check=True)
+			self.assertTrue(res_fp['valid'])
+			tr = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout='', stderr=''))
+			rec = MagentoSnapshotReconciler(root, transport=tr)
+			dry = rec.pull_snapshot('production', snapshot_name='2026-12-26', dry_run=True)
+			self.assertTrue(dry['valid'] and ('2026-12-26' in dry['target_dir']))
+			with self.assertRaises(ValueError):
+				rec.pull_snapshot('production', snapshot_name='../bad', dry_run=True)

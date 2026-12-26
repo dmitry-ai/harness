@@ -280,6 +280,7 @@ class AppRegistry:
 	# @used-by :meth:`AppRegistry.merged_registry_for_root()`
 	# @used-by :meth:`AppRegistry.sub_registry_for_apps()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
+	# @used-by tests/1–20/16.py::T16::t5
 	@classmethod
 	def aspect_specs_for_apps(cls, app_ids: Sequence[str], *, primary: Path | str | None=None) -> tuple[Any, ...]:
 		specs: list[Any] = []
@@ -288,7 +289,7 @@ class AppRegistry:
 				if isinstance(item, Mapping):
 					specs.append(cls.__build_aspect_spec(item))
 		return tuple(specs)
-	# @used-by unused
+	# @used-by tests/1–20/16.py::T16::t5
 	@classmethod
 	def load_symbol(cls, app_id: str, entrypoint_key: str, *, primary: Path | str | None=None) -> Any:
 		eps = cls.__load_manifest(app_id, primary).get('entrypoints')

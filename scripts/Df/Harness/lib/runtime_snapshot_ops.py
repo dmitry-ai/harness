@@ -15,7 +15,8 @@ import subprocess
 import sys
 import tarfile
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-ARCHIVE_TARGETS = ('scripts', 'paths.json', 'runtime.json')
+# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+ARCHIVE_TARGETS = ('apps', 'scripts', 'paths.json', 'runtime.json')
 # 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 DEFAULT_KEEP_RELEASES = 2
 GIT_HOOK_NAMES = ('pre-commit', 'commit-msg', 'pre-push')

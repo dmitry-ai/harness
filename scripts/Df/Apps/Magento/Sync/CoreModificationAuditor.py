@@ -1,0 +1,170 @@
+# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from typing import Any
+from Df.Apps.Magento.Common.CleanCoreReferenceProvider import CleanCoreReferenceProvider
+from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
+from Df.Apps.Magento.Common.VendorPathClassifier import VendorPathClassifier
+from Df.Apps.Magento.Common.WinAdaptationCatalog import WinAdaptationCatalog
+import hashlib
+import os
+# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+class CoreModificationAuditor:
+	__BINARY_SUFFIXES = frozenset({'.avif', '.bmp', '.eot', '.gif', '.gz', '.ico', '.jpeg', '.jpg', '.otf', '.pdf', '.png', '.tar', '.ttf', '.webp', '.woff', '.woff2', '.zip'})
+	__LEFTOVER_SUFFIXES = ('.bak', '.backup', '.orig', '.rej', '.swp', '~')
+	__RECURSIVE_ROOTS = ('bin', 'lib', 'phpserver', 'pub/errors', 'setup', 'vendor')
+	__SKIP_APP_DIRS = frozenset({'code', 'design', 'i18n'})
+	__SKIP_APP_ETC = frozenset({'config.php', 'env.php'})
+	__SKIP_DIR_NAMES = frozenset({'.git', 'node_modules', 'test', 'tests'})
+	__SKIP_VENDOR_TOP = frozenset({'composer'})
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__init__()`
+	# @used-by tests/1–20/16.py::T16::t1
+	def __init__(self, store_root: Path | str, config: MagentoProjectConfig, *, reference_provider: CleanCoreReferenceProvider | None=None) -> None:
+		self.__store = Path(store_root).resolve()
+		self.__config = config
+		self.__ref = reference_provider if None is not reference_provider else CleanCoreReferenceProvider(self.__store, config=config)
+		self.__clf = VendorPathClassifier(config, reference_provider=self.__ref)
+		self.__owned_pkgs = set(config.owned_modules)
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`CoreModificationAuditor.audit()`
+	def __audit_one(self, rel: str, wl: dict[str, str], state: dict[str, Any]) -> None:
+		try:
+			raw = (self.__store / rel).read_bytes()
+		except OSError:
+			raw = None
+		if None is not raw:
+			ref = self.__ref.resolve(rel)
+			if not ref['found']:
+				state['unverified'] += 1
+			else:
+				state['checked'] += 1
+				if self.sha256_lf(rel, raw) == ref['sha256_lf']:
+					if rel.lower() in wl:
+						state['stale'].append(wl[rel.lower()])
+				else:
+					self.__classify_modified(rel, raw, ref, wl, state)
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`CoreModificationAuditor.__audit_one()`
+	def __classify_modified(self, rel: str, raw: bytes, ref: dict[str, Any], wl: dict[str, str], state: dict[str, Any]) -> None:
+		clean_txt = ref['bytes'].decode('utf-8', errors='replace') if isinstance(ref.get('bytes'), bytes) else None
+		cls_res = self.__clf.classify(rel, candidate_text=raw.decode('utf-8', errors='replace'), clean_text=clean_txt)
+		bucket = 'win' if VendorPathClassifier.WIN_ADAPTATION == cls_res['classification'] else 'core'
+		state[bucket].append(rel)
+		if rel.lower() not in wl:
+			state['untracked'].append(rel)
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`CoreModificationAuditor.__iter_candidates()`
+	def __collect_selective_roots(self, seen: set[str], out: list[str]) -> None:
+		for base_rel in ('app', 'app/etc', 'pub'):
+			bdir = self.__store / base_rel
+			if bdir.is_dir():
+				for entry in sorted(os.scandir(bdir), key=lambda e: e.name):
+					if entry.is_file(follow_symlinks=False) and (not self.__is_leftover(entry.name)):
+						if 'app/etc' == base_rel and entry.name.lower() in self.__SKIP_APP_ETC:
+							continue
+						self.__push_candidate(f'{base_rel}/{entry.name}', seen, out)
+		if (self.__store / 'pub/static/.htaccess').is_file() and (not (self.__store / 'pub/static/.htaccess').is_symlink()):
+			self.__push_candidate('pub/static/.htaccess', seen, out)
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`CoreModificationAuditor.__collect_selective_roots()`
+	# @used-by :meth:`CoreModificationAuditor.__walk_tree()`
+	@classmethod
+	def __is_leftover(cls, name: str) -> bool:
+		low = name.lower()
+		return any((low.endswith(suf) for suf in cls.__LEFTOVER_SUFFIXES))
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`CoreModificationAuditor.__iter_candidates()`
+	def __is_skip_whitelist(self, low: str) -> bool:
+		parts = low.split('/')
+		is_owned = 3 <= len(parts) and 'vendor' == parts[0] and f'{parts[1]}/{parts[2]}' in self.__owned_pkgs
+		return is_owned or ('app' == parts[0] and 2 <= len(parts) and parts[1] in self.__SKIP_APP_DIRS) or low in ('.editorconfig', '.gitignore', 'app/etc/config.php', 'composer.json', 'readme.md')
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`CoreModificationAuditor.audit()`
+	def __iter_candidates(self, wl: dict[str, str]) -> list[str]:
+		seen, out = (set(), [])
+		self.__collect_selective_roots(seen, out)
+		for rel_root in self.__RECURSIVE_ROOTS:
+			self.__walk_tree(self.__store / rel_root, seen, out)
+		for low, orig in sorted(wl.items()):
+			if low not in seen and (self.__store / orig).is_file() and (not (self.__store / orig).is_symlink()) and (not self.__is_skip_whitelist(low)):
+				self.__push_candidate(orig, seen, out)
+		return out
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`CoreModificationAuditor.__walk_tree()`
+	def __prune_subdirs(self, cur: Path, dnames: list[str]) -> None:
+		rel_dir = cur.relative_to(self.__store).as_posix().lower()
+		parts = rel_dir.split('/')
+		kept: list[str] = []
+		for dn in sorted(dnames):
+			low_dn = dn.lower()
+			if low_dn in self.__SKIP_DIR_NAMES or (cur / dn).is_symlink():
+				continue
+			if 'vendor' == rel_dir and low_dn in self.__SKIP_VENDOR_TOP:
+				continue
+			if 2 == len(parts) and 'vendor' == parts[0] and f'{parts[1]}/{low_dn}' in (*self.__owned_pkgs, 'magento/magento2-base'):
+				continue
+			kept.append(dn)
+		dnames[:] = kept
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`CoreModificationAuditor.__collect_selective_roots()`
+	# @used-by :meth:`CoreModificationAuditor.__iter_candidates()`
+	# @used-by :meth:`CoreModificationAuditor.__walk_tree()`
+	@staticmethod
+	def __push_candidate(rel: str, seen: set[str], out: list[str]) -> None:
+		norm = WinAdaptationCatalog.normalize_path(rel)
+		low = norm.lower()
+		if low not in seen:
+			seen.add(low)
+			out.append(norm)
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`CoreModificationAuditor.__iter_candidates()`
+	def __walk_tree(self, base: Path, seen: set[str], out: list[str]) -> None:
+		if base.is_dir() and (not base.is_symlink()):
+			for dirpath, dirnames, filenames in os.walk(base, followlinks=False):
+				cur = Path(dirpath)
+				self.__prune_subdirs(cur, dirnames)
+				rel_dir = cur.relative_to(self.__store).as_posix()
+				for fn in sorted(filenames):
+					if self.__is_leftover(fn) or ('vendor' == rel_dir.lower() and 'autoload.php' == fn.lower()) or (cur / fn).is_symlink():
+						continue
+					self.__push_candidate(f'{rel_dir}/{fn}', seen, out)
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.sync()`
+	# @used-by tests/1–20/16.py::T16::t1
+	def audit(self) -> dict[str, Any]:
+		wl = self.read_gitignore_whitelist(self.__store)
+		state: dict[str, Any] = {'checked': 0, 'core': [], 'stale': [], 'untracked': [], 'unverified': 0, 'win': []}
+		for rel in self.__iter_candidates(wl):
+			self.__audit_one(rel, wl, state)
+		untracked, stale = (tuple(sorted(set(state['untracked']))), tuple(sorted(set(state['stale']))))
+		return {'checked_count': state['checked'], 'core_modifications': tuple(sorted(set(state['core']))), 'core_version': self.__ref.core_version, 'stale_clean_entries': stale, 'store_root': self.__store.as_posix(), 'untracked_modifications': untracked, 'unverified_count': state['unverified'], 'valid': (not untracked) and (not stale), 'whitelisted_count': len(wl), 'win_adaptations': tuple(sorted(set(state['win'])))}
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`CoreModificationAuditor.audit()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.sync()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__local_confined_hashes()`
+	# @used-by tests/1–20/16.py::T16::t8
+	@staticmethod
+	def read_gitignore_whitelist(store_root: Path | str) -> dict[str, str]:
+		gi = Path(store_root).resolve() / '.gitignore'
+		out: dict[str, str] = {}
+		if gi.is_file():
+			for line in gi.read_text(encoding='utf-8', errors='replace').splitlines():
+				s = line.strip()
+				if s.startswith('!/'):
+					body = s[2:]
+					if body and (not body.endswith('/')) and (not body.startswith((' ', '\t', '/'))) and (not any((ch in body for ch in ('*', '?', '[')))):
+						try:
+							norm = WinAdaptationCatalog.normalize_path(body)
+						except ValueError:
+							continue
+						out.setdefault(norm.lower(), norm)
+		return out
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`CoreModificationAuditor.__audit_one()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__local_confined_hashes()`
+	@classmethod
+	def sha256_lf(cls, rel_path: str, raw: bytes) -> str:
+		is_bin = Path(rel_path).suffix.lower() in cls.__BINARY_SUFFIXES or b'\x00' in raw[:8192]
+		norm = raw if is_bin else raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
+		return hashlib.sha256(norm).hexdigest()

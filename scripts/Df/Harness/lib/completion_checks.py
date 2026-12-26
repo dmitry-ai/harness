@@ -9,7 +9,8 @@ from Df.Harness.Runtime.SettingsLoader import SettingsLoader
 from Df.Harness.lib.completion_core import DEL_MAX_ISSUE_ACTIONS_WITHOUT_SUBAGENTS, DEL_MAX_TOTAL_STEPS_WITHOUT_SUBAGENTS, DEL_MAX_UNPERSISTED_SOURCE_READS, DEL_MAX_UNPERSISTED_STEPS, dfh_hash, dfh_now, dfh_read_meta, dfh_turns_folder
 from Df.Harness.lib.config_codex import dfh_project_rule_paths
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths, dfh_var_value
-from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
+# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir, dfh_is_app_only_project_json
 from Df.Harness.lib.runtime_context import dfh_default_user_locale
 from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
 from Df.Harness.lib.trace_common import dfh_is_waiting_status_stub
@@ -166,6 +167,7 @@ def dfh_call_turn_status(fn: Any, root: str | Path, turn: dict[str, Any], *, con
 # @used-by :func:`Df.Harness.lib.completion_commands._child_check_value()`
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_core_checks()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
+# @used-by tests/1–20/16.py::T16::t6
 def dfh_delegation_status(root: str | Path, turn: dict[str, Any]) -> dict[str, Any]:
 	del_info = dict(turn.get('delegation') or {})
 	tool_steps = int(del_info.get('tool_step_count') or 0)
@@ -178,7 +180,9 @@ def dfh_delegation_status(root: str | Path, turn: dict[str, Any]) -> dict[str, A
 	max_src_reads = int(del_info.get('max_unpersisted_source_reads') or 0)
 	issue_actions_count = len(turn.get('issue_actions') or [])
 	aa_part_errs = list(del_info.get('aa_partial_read_violations') or [])
-	is_upwork = dfh_project_paths(root, exact_root=True).project_json.is_file()
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	pjson = dfh_project_paths(root, exact_root=True).project_json
+	is_upwork = pjson.is_file() and (not dfh_is_app_only_project_json(pjson))
 	unpersisted = _is_unpersisted_bulk(is_upwork, tool_steps, sub_steps, kb_steps, cur_streak, max_src_reads, issue_actions_count)
 	return {'verified': not unpersisted, 'tool_step_count': tool_steps, 'subagent_step_count': sub_steps, 'aa_subagent_step_count': aa_steps, 'aa_partial_read_violations': aa_part_errs, 'af_subagent_step_count': af_steps, 'kb_persistence_step_count': kb_steps, 'issue_actions_count': issue_actions_count, 'max_unpersisted_steps': DEL_MAX_UNPERSISTED_STEPS, 'unpersisted_step_streak': cur_streak, 'max_unpersisted_step_streak': max_streak, 'max_unpersisted_source_reads': max_src_reads, 'max_allowed_unpersisted_source_reads': DEL_MAX_UNPERSISTED_SOURCE_READS}
 # @used-by :func:`Df.Harness.lib.completion_commands._child_check_value()`
