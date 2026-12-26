@@ -7,11 +7,15 @@ from Df.Harness.Journal.LivenessProbe import LivenessProbe
 from Df.Harness.Journal.TurnSanitizer import TurnSanitizer
 from Df.Harness.lib.cli_registry_defs import REGISTRY, dfh_ensure_builtin_plugins
 from Df.Harness.lib.journal_core import TURN_RESERVATIONS_FILE, dfh_state_dir
+from Df.Harness.lib.journal_reservations import dfh_prune_stale_reservations_batch
 import importlib
 import json
 import os
 import tempfile
 import unittest
+# 2026-12-26 "Batch reservation pruning in TurnSanitizer and warm up T10.t2 imports": https://github.com/dmitry-ai/harness/issues/959
+for _mod in ('Df.Harness.Gate.ActiveTurnPointer', 'Df.Harness.Gate.LiteOverrideStore'):
+	importlib.import_module(_mod)
 importlib.import_module('Df.Harness.lib.path_resolve').dfh_load_registry()
 # 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 class T10(unittest.TestCase):
@@ -22,6 +26,7 @@ class T10(unittest.TestCase):
 	# @used-by :meth:`T10.t4()`
 	# @used-by :meth:`T10.t5()`
 	# @used-by :meth:`T10.t6()`
+	# @used-by :meth:`T10.t7()`
 	@staticmethod
 	def _seed_project(root: Path) -> tuple[Path, Path]:
 		tdir, jdir = (root / '\ua616/data/turns', root / '\ua66e')
@@ -54,6 +59,7 @@ class T10(unittest.TestCase):
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`T10.t2()`
 	# @used-by :meth:`T10.t5()`
+	# @used-by :meth:`T10.t7()`
 	@staticmethod
 	def _write_res(jdir: Path, entries: dict) -> Path:
 		res_p = dfh_state_dir(jdir) / TURN_RESERVATIONS_FILE
@@ -66,6 +72,7 @@ class T10(unittest.TestCase):
 	# @used-by :meth:`T10.t3()`
 	# @used-by :meth:`T10.t4()`
 	# @used-by :meth:`T10.t5()`
+	# @used-by :meth:`T10.t7()`
 	@staticmethod
 	def _write_turn(tdir: Path, key: str, cid: str, status: str, ts_iso: str, *, steps: list[int] | None=None) -> Path:
 		fp = tdir / f'{key}.json'
@@ -182,3 +189,21 @@ class T10(unittest.TestCase):
 			rep = REGISTRY['turn-sanitize']['handler'](SimpleNamespace(apply=False, exclude_conversation=[], journal=None, min_age_hours=24.0, project=str(root)))
 			self.assertTrue(rep['valid'])
 			self.assertFalse(rep['applied'])
+	# 2026-12-26 "Batch reservation pruning in TurnSanitizer and warm up T10.t2 imports": https://github.com/dmitry-ai/harness/issues/959
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir, jdir = T10._seed_project(root)
+			T10._write_turn(tdir, 'k-done', '11111111-1111-1111-1111-111111111111', 'abandoned', '2026-12-20T00:00:00+00:00')
+			res_p = T10._write_res(jdir, {'k-done': {'conversation_id': '11111111-1111-1111-1111-111111111111', 'status': 'released_conflict', 'steps': [11]}, 'k-miss': {'conversation_id': '22222222-2222-2222-2222-222222222222', 'status': 'open', 'steps': [12]}})
+			with patch('Df.Harness.Journal.TurnSanitizer.dfh_prune_stale_reservations_batch', wraps=dfh_prune_stale_reservations_batch) as m_batch, patch('Df.Harness.Journal.TurnSanitizer.dfh_get_existing_step_ids', side_effect=AssertionError('unexpected scan')):
+				rep = TurnSanitizer(root, min_age_hours=24.0, apply=True, journal_directory=jdir, now_ts=1798243200.0).run()
+			self.assertEqual(['k-done', 'k-miss'], rep['pruned_reservations'])
+			self.assertFalse(res_p.exists())
+			self.assertEqual(1, m_batch.call_count)
+			T10._write_res(jdir, {'k-race': {'conversation_id': '33333333-3333-3333-3333-333333333333', 'status': 'open', 'steps': [13]}})
+			with patch('Df.Harness.Journal.TurnSanitizer.dfh_prune_stale_reservations_batch', side_effect=lambda d, c, **kw: dfh_prune_stale_reservations_batch(d, {'k-race': {'conversation_id': '33333333-3333-3333-3333-333333333333', 'steps': [99]}}, **kw)):
+				rep_race = TurnSanitizer(root, min_age_hours=24.0, apply=True, journal_directory=jdir, now_ts=1798243200.0).run()
+			self.assertEqual([], rep_race['pruned_reservations'])
+			self.assertIn('k-race', json.loads(res_p.read_text(encoding='utf-8'))['reservations'])

@@ -61,8 +61,9 @@ def _mark_conflict_in_map(reservations: dict[str, dict], turn_key: str, request_
 	return changed
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
 # @used-by :func:`dfh_prune_stale_reservations_batch()`
-def _matches_expected_reservation(cur: Any, expected: Any) -> bool:
-	return isinstance(cur, dict) and (not dfh_is_released_conflict(cur)) and ((not isinstance(expected, dict)) or (cur.get('steps') == expected.get('steps') and cur.get('conversation_id') == expected.get('conversation_id')))
+def _matches_expected_reservation(cur: Any, expected: Any, *, include_released: bool=False) -> bool:
+	# 2026-12-26 "Batch reservation pruning in TurnSanitizer and warm up T10.t2 imports": https://github.com/dmitry-ai/harness/issues/959
+	return isinstance(cur, dict) and (include_released or (not dfh_is_released_conflict(cur))) and ((not isinstance(expected, dict)) or (cur.get('steps') == expected.get('steps') and cur.get('conversation_id') == expected.get('conversation_id')))
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`dfh_read_turn_reservations()`
 def _parse_reservation_map(raw: dict) -> dict[str, dict]:
@@ -126,7 +127,7 @@ def _valid_candidate_steps(directory: Path, cand_entry: dict, request_ids: list[
 # @used-by :func:`dfh_read_turn_reservations()`
 # @used-by :func:`dfh_reserve_turn_steps()`
 # @used-by :func:`dfh_trim_turn_reservation()`
-# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_journal_reservations()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__should_prune_reservation()`
 def dfh_is_released_conflict(entry: Any) -> bool:
 	return isinstance(entry, dict) and RELEASED_CONFLICT_STATUS == entry.get('status')
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
@@ -156,7 +157,9 @@ def dfh_mark_conflict_reservation_released(directory: Path, turn_key: str, *, re
 	return r
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_stale_open_reservations()`
-def dfh_prune_stale_reservations_batch(directory: Path, candidates: Mapping[str, dict[str, Any]] | Iterable[str]) -> list[str]:
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_journal_reservations()`
+# @used-by tests/1–20/10.py::T10::t7
+def dfh_prune_stale_reservations_batch(directory: Path, candidates: Mapping[str, dict[str, Any]] | Iterable[str], *, include_released: bool=False) -> list[str]:
 	eff = Path(directory).resolve()
 	journal_state = dfh_state_dir(eff)
 	pruned: list[str] = []
@@ -166,7 +169,8 @@ def dfh_prune_stale_reservations_batch(directory: Path, candidates: Mapping[str,
 		with dfh_locked(journal_state / 'writer.lock'):
 			reservations = dfh_read_turn_reservations(eff, include_released=True)
 			for tk in keys:
-				if _matches_expected_reservation(reservations.get(tk), candidates[tk] if is_map else None):
+				# 2026-12-26 "Batch reservation pruning in TurnSanitizer and warm up T10.t2 imports": https://github.com/dmitry-ai/harness/issues/959
+				if _matches_expected_reservation(reservations.get(tk), candidates[tk] if is_map else None, include_released=include_released):
 					del reservations[tk]
 					pruned.append(tk)
 			if pruned:
@@ -213,7 +217,6 @@ def dfh_read_turn_reservations(directory: Path, *, include_released: bool=False)
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops._prune_one_conflict_reservation()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_finalize_conflict_turn()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
-# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_journal_reservations()`
 def dfh_release_turn_steps(directory: Path, turn_key: str, *, request_ids: list[str] | None=None) -> bool:
 	eff = Path(directory).resolve()
 	journal_state = dfh_state_dir(eff)

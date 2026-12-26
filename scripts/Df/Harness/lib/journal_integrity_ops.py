@@ -64,7 +64,7 @@ def _group_steps_for_cid(jdir: Path, cid: str, iter_groups_fn: Any) -> set[int]:
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
 # @used-by :func:`dfh_finalize_conflict_turn()`
 # @used-by :func:`dfh_prune_terminal_conflict_reservations()`
-# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_journal_reservations()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__should_prune_reservation()`
 def _is_stale_released_conflict(st: dict | None, entry: dict, existing_ids: set[int], committed_rids: set[str], ack_gaps: set[int]) -> bool:
 	return (not isinstance(st, dict)) or 'conflict' != st.get('status') or bool(_committed_turn_steps(st)) or bool(set(entry.get('request_ids') or ()) & committed_rids) or bool(set(entry.get('steps') or ()) & (existing_ids | ack_gaps))
 # @used-by :func:`_prune_one_conflict_reservation()`
@@ -131,7 +131,7 @@ def _subtract_released_overlap(entry: dict, e_reqs: list, e_steps: list, req_set
 # @used-by :func:`dfh_finalize_conflict_turn()`
 # @used-by :func:`dfh_missing_contiguous_steps()`
 # @used-by :func:`dfh_prune_terminal_conflict_reservations()`
-# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_journal_reservations()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__should_prune_reservation()`
 def dfh_acknowledged_sequence_gaps(jdir: Path) -> set[int]:
 	data = df_json_dict_load(dfh_state_dir(Path(jdir).resolve()) / SEQUENCE_RECOVERY_FILE)
 	r: set[int] = set()

@@ -11,7 +11,7 @@ from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
 from Df.Harness.lib.journal_core import dfh_resolve_journal_dir
 from Df.Harness.lib.journal_integrity_ops import _is_stale_released_conflict, dfh_acknowledged_sequence_gaps
 from Df.Harness.lib.journal_records import dfh_completed_request_group_index, dfh_get_existing_step_ids
-from Df.Harness.lib.journal_reservations import dfh_is_released_conflict, dfh_iter_turn_reservations, dfh_release_turn_steps
+from Df.Harness.lib.journal_reservations import dfh_is_released_conflict, dfh_iter_turn_reservations, dfh_prune_stale_reservations_batch
 from Df.Harness.lib.journal_sync_ops import dfh_rebuild_pending_index
 from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
@@ -35,6 +35,7 @@ class TurnSanitizer:
 	# @used-by tests/1–20/10.py::T10::t3
 	# @used-by tests/1–20/10.py::T10::t4
 	# @used-by tests/1–20/10.py::T10::t5
+	# @used-by tests/1–20/10.py::T10::t7
 	def __init__(self, project_root: str | Path, *, min_age_hours: float=24.0, apply: bool=False, exclude_cids: Sequence[str]=(), journal_directory: Any=None, now_ts: float | None=None) -> None:
 		self.__root = dfh_canonicalize_root_dir(Path(project_root), dfh_load_registry())
 		self.__min_age_s = max(0.0, float(min_age_hours) * 3600.0)
@@ -160,21 +161,19 @@ class TurnSanitizer:
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`TurnSanitizer.__process_reservations()`
 	def __process_journal_reservations(self, jdir: Path, turns_dir: Path, abandoned: set[str]) -> list[str]:
-		pruned: list[str] = []
-		existing_ids = dfh_get_existing_step_ids(jdir)
-		committed_rids = set(dfh_completed_request_group_index(jdir))
-		ack_gaps = dfh_acknowledged_sequence_gaps(jdir)
-		for tk, entry in sorted(dfh_iter_turn_reservations(jdir, include_released=True).items()):
-			cid = str(entry.get('conversation_id') or '').strip().lower()
-			if cid in self.__excl:
-				continue
-			st = df_json_dict_load(turns_dir / f'{tk}.json') if (turns_dir / f'{tk}.json').is_file() else None
-			stale_rel = dfh_is_released_conflict(entry) and _is_stale_released_conflict(st, entry, existing_ids, committed_rids, ack_gaps)
-			if tk in abandoned or (not isinstance(st, dict)) or st.get('status') in ('abandoned', 'delivered', 'handed_off') or stale_rel:
-				pruned.append(tk)
-				if self.__apply:
-					dfh_release_turn_steps(jdir, tk)
-		return pruned
+		# 2026-12-26 "Batch reservation pruning in TurnSanitizer and warm up T10.t2 imports": https://github.com/dmitry-ai/harness/issues/959
+		entries = dfh_iter_turn_reservations(jdir, include_released=True)
+		r: list[str] = []
+		if entries:
+			ctx: list[tuple[set[int], set[str], set[int]]] = []
+			to_prune: dict[str, dict[str, Any]] = {}
+			for tk, entry in sorted(entries.items()):
+				if str(entry.get('conversation_id') or '').strip().lower() in self.__excl:
+					continue
+				if self.__should_prune_reservation(jdir, turns_dir, tk, entry, abandoned, ctx):
+					to_prune[tk] = entry
+			r = dfh_prune_stale_reservations_batch(jdir, to_prune, include_released=True) if self.__apply and to_prune else sorted(to_prune)
+		return r
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`TurnSanitizer.run()`
 	def __process_legacy_quota_cache(self, turns_dir: Path) -> bool:
@@ -232,6 +231,21 @@ class TurnSanitizer:
 					entry.unlink(missing_ok=True)
 				except OSError:
 					pass
+	# 2026-12-26 "Batch reservation pruning in TurnSanitizer and warm up T10.t2 imports": https://github.com/dmitry-ai/harness/issues/959
+	# @used-by :meth:`TurnSanitizer.__process_journal_reservations()`
+	@staticmethod
+	def __should_prune_reservation(jdir: Path, turns_dir: Path, tk: str, entry: dict[str, Any], abandoned: set[str], ctx: list[tuple[set[int], set[str], set[int]]]) -> bool:
+		st_p = turns_dir / f'{tk}.json'
+		st = df_json_dict_load(st_p) if st_p.is_file() else None
+		if tk in abandoned or (not isinstance(st, dict)) or st.get('status') in ('abandoned', 'delivered', 'handed_off'):
+			r = True
+		elif not dfh_is_released_conflict(entry):
+			r = False
+		else:
+			if not ctx:
+				ctx.append((dfh_get_existing_step_ids(jdir), set(dfh_completed_request_group_index(jdir)), dfh_acknowledged_sequence_gaps(jdir)))
+			r = _is_stale_released_conflict(st, entry, ctx[0][0], ctx[0][1], ctx[0][2])
+		return r
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`TurnSanitizer.__process_active_contexts()`
 	def __sidecar_is_stale(self, fp: Path, live_keys: set[str], live_cids: set[str], child_cutoff: float) -> bool:
@@ -283,6 +297,7 @@ class TurnSanitizer:
 	# @used-by tests/1–20/10.py::T10::t3
 	# @used-by tests/1–20/10.py::T10::t4
 	# @used-by tests/1–20/10.py::T10::t5
+	# @used-by tests/1–20/10.py::T10::t7
 	def run(self) -> dict[str, Any]:
 		turns_fn = lambda r: dfh_project_paths(r, exact_root=True).turns_dir
 		turns_dir, jdir = (turns_fn(self.__root), dfh_resolve_journal_dir(self.__root, self.__journal_directory))
