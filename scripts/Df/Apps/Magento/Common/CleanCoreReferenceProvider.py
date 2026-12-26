@@ -14,6 +14,7 @@ class CleanCoreReferenceProvider:
 	__BINARY_SUFFIXES = frozenset({'.avif', '.bmp', '.eot', '.gif', '.gz', '.ico', '.jpeg', '.jpg', '.otf', '.pdf', '.png', '.tar', '.ttf', '.webp', '.woff', '.woff2', '.zip'})
 	__PRODUCT_PKGS = ('magento/product-community-edition', 'magento/product-enterprise-edition', 'magento/magento2-base')
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
 	# @used-by tests/1–20/12.py::T12::t14
 	# @used-by tests/1–20/12.py::T12::t15
 	# @used-by tests/1–20/12.py::T12::t16

@@ -15,6 +15,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.build_registry()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
+	# @used-by tests/1–20/14.py::T14::t7
 	def __init__(self) -> None:
 		self.__specs: dict[str, AspectSpec] = {}
 		self.__checks: dict[str, AtomicCheck] = {}
@@ -51,6 +52,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.build_registry()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
+	# @used-by tests/1–20/14.py::T14::t7
 	def register(self, spec: AspectSpec) -> None:
 		if spec.id in self.__specs:
 			raise ValueError(f'Duplicate AspectSpec id: {spec.id}')

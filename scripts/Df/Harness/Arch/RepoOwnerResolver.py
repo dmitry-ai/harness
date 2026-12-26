@@ -241,6 +241,8 @@ class RepoOwnerResolver:
 			r = False
 		return r
 	# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__resolve_owner_project()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__find_project_root()`
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.__resolve_repo_apps_and_root()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__with_overlay_owner_paths()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.arch_index_paths()`

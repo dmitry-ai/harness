@@ -11,6 +11,7 @@ class ShellLexer:
 	__SEP_OPS = frozenset({';', '&&', '||', '|', '|&', '\n'})
 	__WORD_BREAKS = frozenset({' ', '\t', '\r', '\n', ';', '|', '&', '<', '>'})
 	# @used-by :func:`Df.Harness.lib.shadow_command._build_command_argv()`
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoCommandClassifier.MagentoCommandClassifier.__split_op_segments()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__scan_segments()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_tokens()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.extract_local_bindings()`
@@ -289,6 +290,7 @@ class ShellLexer:
 			groups.append(cur)
 		return groups
 	# @used-by :func:`Df.Harness.lib.shadow_command._build_command_argv()`
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoCommandClassifier.MagentoCommandClassifier.__split_op_segments()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.mask_inline_code()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__parse_segment()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_dispatch_cmd()`

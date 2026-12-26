@@ -97,6 +97,8 @@ class MagentoProjectConfig:
 	def is_owned_module(self, package_name: str) -> bool:
 		return None is not self.module_scope(package_name)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.evaluate()`
 	# @used-by tests/1–20/12.py::T12::t1
 	# @used-by tests/1–20/12.py::T12::t15
 	@classmethod
@@ -123,6 +125,7 @@ class MagentoProjectConfig:
 	def owned_modules(self) -> dict[str, str]:
 		return dict(self.__owned_modules)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__find_store_and_m2v()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__init__()`
 	# @used-by :meth:`MagentoProjectConfig.to_dict()`
 	@property

@@ -14,6 +14,11 @@ class StageContext:
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.for_turn_stop()`
 	# @used-by :meth:`StageContext.for_baseline()`
 	# @used-by :meth:`StageContext.with_tool_args()`
+	# @used-by tests/1–20/14.py::T14::t10
+	# @used-by tests/1–20/14.py::T14::t14
+	# @used-by tests/1–20/14.py::T14::t5
+	# @used-by tests/1–20/14.py::T14::t6
+	# @used-by tests/1–20/14.py::T14::t7
 	def __init__(self, *, stage: Stage, target: TargetDescriptor, raw_text: str | None=None, baseline_text: str | None=None, tool_args: dict[str, Any] | None=None, payload: dict[str, Any] | None=None, extra: dict[str, Any] | None=None, allow_disk_baseline: bool | None=None, policy: TurnAspectPolicy | None=None) -> None:
 		self.stage = stage
 		self.target = target
@@ -105,6 +110,7 @@ class StageContext:
 	def js_tokens(self) -> tuple[tuple[str, str, int], ...]:
 		from Df.Harness.Aspect.Providers.JsLexerProvider import JsLexerProvider
 		return self.get_or_compute('js_tokens', lambda: JsLexerProvider.tokenize(self.raw_text()))
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoDeployLockdownCheck.MagentoDeployLockdownCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.evaluate()`
 	def parsed_commands(self) -> tuple[Any, ...]:
 		from Df.Harness.Aspect.Providers.CommandAstProvider import CommandAstProvider
@@ -117,6 +123,8 @@ class StageContext:
 	def py_ast(self) -> Any:
 		from Df.Harness.Aspect.Providers.PythonAstProvider import PythonAstProvider
 		return self.get_or_compute('py_ast', lambda: PythonAstProvider.parse(self.raw_text()))
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.evaluate()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck.Code2PhpUseAliasCheck.evaluate()`

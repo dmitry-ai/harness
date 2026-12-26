@@ -14,6 +14,8 @@ class VendorPathClassifier:
 	WIN_ADAPTATION = 'WIN_ADAPTATION'
 	__CORE_PREFIXES = ('bin/', 'lib/', 'phpserver/', 'setup/')
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.evaluate()`
 	# @used-by tests/1–20/12.py::T12::t12
 	# @used-by tests/1–20/12.py::T12::t6
 	# @used-by tests/1–20/12.py::T12::t8
@@ -61,6 +63,8 @@ class VendorPathClassifier:
 			r = (self.WIN_ADAPTATION if verified else self.CORE_OR_VENDOR_MODIFICATION, verified)
 		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.evaluate()`
 	# @used-by tests/1–20/12.py::T12::t12
 	# @used-by tests/1–20/12.py::T12::t6
 	# @used-by tests/1–20/12.py::T12::t8

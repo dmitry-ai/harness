@@ -171,6 +171,7 @@ class WinAdaptationCatalog:
 	# @used-by tests/1–20/12.py::T12::t16
 	# @used-by tests/1–20/12.py::T12::t3
 	# @used-by tests/1–20/12.py::T12::t6
+	# @used-by tests/1–20/14.py::T14::t6
 	@classmethod
 	def apply_to_text(cls, rel_path: str, clean_text: str) -> str:
 		canon = cls.canonical_path(rel_path)
@@ -209,7 +210,10 @@ class WinAdaptationCatalog:
 			r = bool(exp_c) and exp_c != clean_c and cand_c == exp_c
 		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.classify()`
+	# @used-by :meth:`Df.Apps.Magento.Common.XmlDomClassifier.XmlDomClassifier.analyze_change()`
+	# @used-by :meth:`Df.Apps.Magento.Common.XmlDomClassifier.XmlDomClassifier.classify_path()`
 	# @used-by :meth:`WinAdaptationCatalog.canonical_path()`
 	@staticmethod
 	def normalize_path(raw: str) -> str:
