@@ -164,14 +164,9 @@ class CommentDiff:
 			r = None
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_diff._git_read_text()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__is_xref_comment_only()`
-	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__classify_existing_git_path()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__classify_last_commit_path()`
-	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__read_current_git_text()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__resolve_range_recipes()`
-	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.classify_git_path()`
 	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__is_last_commit_exempt()`
-	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.is_git_file_exempt()`
 	@staticmethod
 	def git_read_text(repo: Path, args: list[str]) -> str | None:
 		return df_git_read_text(repo, *args) if (repo / '.git').exists() else None

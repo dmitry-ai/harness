@@ -5,13 +5,25 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Core.Git.SystemGitResolver import SystemGitResolver
+# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
 from Df.Harness.Gate.PythonIntegrity import PythonIntegrity
+# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+from Df.Harness.Gate.RepoLinkGate import RepoLinkGate
+from Df.Harness.Gate.RepoLinkResolver import RepoLinkResolver
+from Df.Harness.Gate.XrefChecker import XrefChecker
+from Df.Harness.Gate.XrefWorktreeGate import XrefWorktreeGate
+from Df.Harness.Git.BatchWorktreeLander import BatchWorktreeLander
 from Df.Harness.Git.WorktreeMerger import WorktreeMerger
 from Df.Harness.Runtime.SnapshotPromoter import SnapshotPromoter
+# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+from Df.Harness.Tdd.CommentDiff import CommentDiff
 from Df.Harness.Tdd.DiffContract import DiffContract
 from Df.Harness.Tdd.DiffCoverage import DiffCoverage
 from Df.Harness.Tdd.DiffExecutability import DiffExecutability
 from Df.Harness.Tdd.Enforcement import Enforcement
+# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+from Df.Harness.Tdd.MechanicalExemption import MechanicalExemption
 import os
 import tempfile
 import unittest
@@ -151,3 +163,59 @@ class T6(unittest.TestCase):
 			with patch.object(GitBatchBlobReader, 'read_batch_text', return_value={'HEAD:a.py': 'x = 1\n', ':a.py': '# c\nx = 1\n'}) as m_bt:
 				DiffContract.check_staged_mixed_commit_warning(root, ['a.py'], threshold=0)
 			m_bt.assert_called_once()
+	# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		# @used-by :meth:`T6.t8()`
+		def _no_show(_r, args):
+			if args and 'show' == args[0]:
+				raise AssertionError(f'per-file git show called: {args}')
+			return 'abc123\x00msg' if args and '--format=%H%x00%B' in args else ('abc123' if args and 'log' == args[0] else None)
+		rec = {'ignore_case': False, 'is_regex': False, 'pattern': 'OLD', 'replacement': 'NEW'}
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			with patch.object(MechanicalExemption, 'find_matching_recipes', return_value=[rec]), patch.object(CommentDiff, 'git_read_text', side_effect=_no_show), patch.object(GitBatchBlobReader, 'read_cached_index', return_value='x = NEW\n') as m_ci, patch.object(GitBatchBlobReader, 'read_cached_head', return_value='x = OLD\n') as m_ch:
+				self.assertTrue(MechanicalExemption.is_git_file_exempt(root, 'a.py', use_index=True))
+				self.assertEqual('mechanical_exempt', DiffExecutability.classify_git_path(root, 'a.py', use_index=True))
+			self.assertEqual((2, 2), (m_ci.call_count, m_ch.call_count))
+			with patch.object(MechanicalExemption, 'find_matching_recipes', return_value=[rec]), patch.object(CommentDiff, 'git_read_text', side_effect=_no_show), patch.object(GitBatchBlobReader, 'read_cached_head', return_value='x = NEW\n'), patch.object(GitBatchBlobReader, 'read_batch_text', return_value={'abc123^:a.py': 'x = OLD\n', 'abc123:a.py': 'x = NEW\n'}) as m_bt:
+				self.assertTrue(MechanicalExemption.is_git_file_exempt(root, 'a.py', disk_text='x = NEW\n'))
+				self.assertEqual('mechanical_exempt', DiffExecutability.classify_git_path(root, 'a.py', disk_text='x = NEW\n'))
+			self.assertEqual(2, m_bt.call_count)
+	# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			(root / 'scripts').mkdir()
+			(root / 'scripts/a.py').write_text('def a():\n\treturn 1\n', encoding='utf-8')
+			(root / 'scripts/b.py').write_text('def b():\n\treturn 2\n', encoding='utf-8')
+			lander = BatchWorktreeLander([root, root], {'git_exec_fn': lambda *_a: None})
+			entries = [('M', 'scripts/a.py', None), ('M', 'scripts/b.py', None)]
+			bmap = {'m:scripts/a.py': 'def a():\n\treturn 1\n', 'br:scripts/a.py': '# @used-by :func:`x()`\ndef a():\n\treturn 1\n', 'm:scripts/b.py': 'def b():\n\treturn 1\n', 'br:scripts/b.py': 'def b():\n\treturn 2\n'}
+			with patch.object(BatchWorktreeLander, '_BatchWorktreeLander__diff_entries', return_value=entries), patch.object(CommentDiff, 'git_read_text', side_effect=AssertionError('git show')), patch.object(GitBatchBlobReader, 'read_batch_text', return_value=bmap) as m_bl:
+				sem, xref = lander._BatchWorktreeLander__classify_files(root, 'm', 'br')
+			self.assertEqual(({'scripts/b.py'}, {'scripts/a.py'}, 1), (sem, xref, m_bl.call_count))
+			with patch.object(XrefWorktreeGate, '_XrefWorktreeGate__git_changed_paths', return_value=['scripts/a.py', 'scripts/b.py']), patch.object(XrefChecker, 'is_governed_repo', return_value=True), patch.object(XrefChecker, 'is_repo_lang_synced', return_value=False), patch.object(XrefChecker, 'verify_legacy_changed_files', side_effect=lambda _w, _l, fs, _c, g: [g(_w, p) or '' for p in fs]), patch('Df.Harness.Gate.XrefWorktreeGate.df_git_read_text', side_effect=AssertionError('git show')), patch.object(GitBatchBlobReader, 'read_batch_text', return_value={'main:scripts/a.py': 'oa', 'main:scripts/b.py': 'ob'}) as m_xr:
+				out = XrefWorktreeGate(root, 'main').verify()
+			self.assertEqual((['oa', 'ob'], 1), (out, m_xr.call_count))
+	# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			(root / '.git').mkdir()
+			(root / 'scripts').mkdir()
+			(root / 'scripts/a.py').write_text('# @used-by :func:`x()`\nx = 1\n', encoding='utf-8')
+			(root / 'scripts/b.py').write_text('x = 2\n', encoding='utf-8')
+			with patch.object(RepoLinkGate, 'check_file', return_value=[]), patch.object(GitBatchBlobReader, 'read_batch_text', return_value={':a.md': '# A', ':b.md': '# B'}) as m_rl:
+				self.assertEqual([], RepoLinkGate().verify_staged(root, ['a.md', 'b.md'], use_index=True))
+			self.assertEqual(1, m_rl.call_count)
+			with patch.object(GitBatchBlobReader, 'read_batch_text', return_value={'t1:p.py': 'ok'}) as m_rr:
+				self.assertEqual('ok', RepoLinkResolver._RepoLinkResolver__load_blob_text(root, 't1', 'p.py'))
+			self.assertEqual(1, m_rr.call_count)
+			with patch.object(PrePrepareStaticGate, '_PrePrepareStaticGate__collect_git_candidates', return_value=(['scripts/a.py', 'scripts/b.py'], 'main')), patch.object(GitBatchBlobReader, 'read_batch_text', return_value={'main:scripts/a.py': 'x = 1\n', 'main:scripts/b.py': 'x = 1\n'}) as m_pp, patch('Df.Harness.Xref.Python.Syncer.Syncer.check_repo', return_value={'issues': ['drift'], 'valid': False}):
+				dirty = PrePrepareStaticGate.dirty_production_files(root)
+				errs = PrePrepareStaticGate.check_code_diff_files(root, ['scripts/b.py'], strict=True)
+			self.assertEqual((['scripts/b.py'], 2), (dirty, m_pp.call_count))
+			self.assertTrue(any(('UNDECLARED_XREF_COMMENT_DRIFT' in e for e in errs)))

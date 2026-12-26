@@ -215,10 +215,18 @@ class GitBatchBlobReader:
 			raise RuntimeError('git cat-file --batch failed or truncated')
 		return {s: parsed.get(s) for s in (specs or ())}
 	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__batch_base_texts()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_worktree()`
+	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.verify_staged()`
+	# @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.__load_blob_text()`
+	# @used-by :meth:`Df.Harness.Gate.XrefWorktreeGate.XrefWorktreeGate.verify()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__classify_files()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__is_xref_comment_only()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.check_staged_mixed_commit_warning()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.check_touched_mixed_commit_warning()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.find_added_production_functions()`
+	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__classify_last_commit_path()`
+	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__is_last_commit_exempt()`
 	# @used-by :meth:`GitBatchBlobReader.prewarm_staged()`
 	# @used-by tests/1–20/6.py::T6::t1
 	@staticmethod
@@ -226,7 +234,10 @@ class GitBatchBlobReader:
 		raw_map = GitBatchBlobReader.read_batch_bytes(repo_root, specs, raise_on_error=raise_on_error)
 		return {spec: GitBatchBlobReader.__decode_blob(raw, strict_utf8=strict_utf8) for spec, raw in raw_map.items()}
 	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__classify_existing_git_path()`
+	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.classify_git_path()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.git_head_text()`
+	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.is_git_file_exempt()`
 	# @used-by tests/1–20/6.py::T6::t5
 	# @used-by tests/1–20/6.py::T6::t6
 	@staticmethod
@@ -244,7 +255,9 @@ class GitBatchBlobReader:
 					GitBatchBlobReader.__bucket_for(GitBatchBlobReader.__HEAD_TEXT_CACHE, rkey, sha)[rel_posix] = r
 		return r
 	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__read_current_git_text()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.git_index_text()`
+	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.is_git_file_exempt()`
 	# @used-by tests/1–20/6.py::T6::t6
 	@staticmethod
 	def read_cached_index(repo_root: Path, rel_posix: str) -> str | None:

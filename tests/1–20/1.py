@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 # 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
 from Df.Harness.Git.BatchWorktreeLander import BatchWorktreeLander
 # 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
@@ -195,7 +197,8 @@ class T1(unittest.TestCase):
 			v = WorktreeRebaseVerifier(root, root, 'task/x', 'main', run_tests=True, workers=1)
 			self.assertEqual(('unresolved', None), v._WorktreeRebaseVerifier__resolve_xref_target(root / 'tests', 'tests/1\u201320/1.py::123bad', mf))
 			self.assertEqual(('unresolved', None), v._WorktreeRebaseVerifier__resolve_xref_target(root / 'tests', ':meth:`foo.1bad.bar()`', mf))
-			with patch.object(CommentDiff, 'git_read_text', side_effect=['def f():\n\treturn 1\n', '# @used-by tests/1\u201320/1.py::T1::t1\ndef f():\n\treturn 1\n']):
+			# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+			with patch.object(GitBatchBlobReader, 'read_batch_text', return_value={'a:scripts/pkg/m.py': 'def f():\n\treturn 1\n', 'b:scripts/pkg/m.py': '# @used-by tests/1\u201320/1.py::T1::t1\ndef f():\n\treturn 1\n'}):
 				self.assertTrue(BatchWorktreeLander._BatchWorktreeLander__is_xref_comment_only(root, 'a', 'b', 'scripts/pkg/m.py'))
 	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
 	# @used-by :mod:`unittest`

@@ -82,9 +82,7 @@ def run_git_hook(hook_name: str, argv: list[str] | tuple[str, ...]=(), cwd: Path
 # @used-by :func:`agent_tools.repo_tags.list_repo_tags()`
 # @used-by :func:`agent_tools.repo_tags.remote_has_tag()`
 # @used-by :func:`agent_tools.repo_tags.tags_at_commit()`
-# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.__read_staged_markdown()`
 # @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.__cat_file_type()`
-# @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.__load_blob_text()`
 # @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.__repo_has_tag()`
 # @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.is_gitignored()`
 # @used-by :meth:`Df.Harness.Gate.RepoTagGate.RepoTagGate.__has_upstream()`

@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any
 import ast
 import subprocess
+# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 # 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
 from Df.Harness.App.AppBoundarySpecification import AppBoundarySpecification
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
@@ -140,18 +142,17 @@ class PrePrepareStaticGate:
 	def __git_lines(repo_p: Path, *args: str) -> list[str]:
 		cp = subprocess.run(['git', '--no-optional-locks', '-C', str(repo_p), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 		return cp.stdout.splitlines() if 0 == cp.returncode else []
-	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
-	# @used-by :meth:`PrePrepareStaticGate.__has_comment_only_xref_edit()`
-	# @used-by :meth:`PrePrepareStaticGate.__is_semantic_diff()`
+	# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
+	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
 	@staticmethod
-	def __git_show_text(repo_p: Path, ref: str, norm: str) -> str | None:
-		cp = subprocess.run(['git', '--no-optional-locks', '-C', str(repo_p), 'show', f'{ref}:{norm}'], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-		return cp.stdout if 0 == cp.returncode else None
+	def __batch_base_texts(repo_p: Path, base_ref: str, cands: Sequence[str]) -> dict[str, str | None]:
+		return GitBatchBlobReader.read_batch_text(repo_p, [f'{base_ref}:{p}' for p in cands]) if cands else {}
 	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
+	# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
 	# @used-by :meth:`PrePrepareStaticGate.__check_comment_only_xref_drift()`
 	@staticmethod
-	def __has_comment_only_xref_edit(repo_p: Path, base_ref: str, norm: str) -> bool:
-		base_txt = PrePrepareStaticGate.__git_show_text(repo_p, base_ref, norm)
+	def __has_comment_only_xref_edit(repo_p: Path, base_txt: str | None, norm: str) -> bool:
 		r = False
 		if None is not base_txt:
 			cur_txt = (repo_p / norm).read_text(encoding='utf-8', errors='replace')
@@ -159,7 +160,6 @@ class PrePrepareStaticGate:
 				r = 'comment_only' == CommentDiff(norm, base_txt, cur_txt).classify()
 		return r
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
-	# @used-by :meth:`PrePrepareStaticGate.__check_comment_only_xref_drift()`
 	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
 	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
 	@staticmethod
@@ -168,11 +168,11 @@ class PrePrepareStaticGate:
 		in_skip = any((part.lower() in skip for part in Path(norm).parts))
 		return bool(norm) and (not in_skip) and (repo_p / norm).is_file() and ('production' == CodeClassifier(norm).classify())
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
+	# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
 	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
 	# @used-by :meth:`PrePrepareStaticGate.dirty_production_files()`
 	@staticmethod
-	def __is_semantic_diff(repo_p: Path, base_ref: str, norm: str) -> bool:
-		base_txt = PrePrepareStaticGate.__git_show_text(repo_p, base_ref, norm)
+	def __is_semantic_diff(repo_p: Path, base_txt: str | None, norm: str) -> bool:
 		if None is base_txt:
 			r = True
 		else:
@@ -266,10 +266,11 @@ class PrePrepareStaticGate:
 	def __xref_tag_lines(text: str) -> tuple[str, ...]:
 		return tuple((s for ln in text.splitlines() if (s := ln.strip()).startswith(('# @used-by', '# @uses', '# @see'))))
 	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
+	# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
 	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
 	@staticmethod
-	def __check_comment_only_xref_drift(repo_p: Path, passed: set[str], raw: list[str], base_ref: str) -> list[str]:
-		cands = sorted({norm for item in raw if (norm := item.strip().replace('\\', '/').lstrip('./')).endswith('.py') and norm not in passed and PrePrepareStaticGate.__is_prod_candidate(repo_p, norm) and PrePrepareStaticGate.__has_comment_only_xref_edit(repo_p, base_ref, norm)})
+	def __check_comment_only_xref_drift(repo_p: Path, passed: set[str], prod_cands: Sequence[str], blobs: dict[str, str | None], base_ref: str) -> list[str]:
+		cands = [norm for norm in prod_cands if norm.endswith('.py') and norm not in passed and PrePrepareStaticGate.__has_comment_only_xref_edit(repo_p, blobs.get(f'{base_ref}:{norm}'), norm)]
 		r: list[str] = []
 		if cands:
 			from Df.Harness.Xref.Python.Syncer import Syncer
@@ -285,6 +286,7 @@ class PrePrepareStaticGate:
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# 2026-12-25 "Implement Sound Lexical Xref AST type resolver and Tier-0 comment-drift guard": https://github.com/dmitry-ai/harness/issues/922
 	# @used-by :meth:`PrePrepareStaticGate.__raise_pre_errors()`
+	# @used-by tests/1–20/6.py::T6::t10
 	@staticmethod
 	def check_code_diff_files(repo: Path | None, target_rels: Sequence[str], *, strict: bool=False) -> list[str]:
 		errs: list[str] = []
@@ -292,14 +294,17 @@ class PrePrepareStaticGate:
 			repo_p = Path(repo).resolve()
 			passed = {str(x).strip().replace('\\', '/').lstrip('./') for x in target_rels if str(x).strip()}
 			raw, base_ref = PrePrepareStaticGate.__collect_git_candidates(repo_p)
-			dirty = sorted({norm for item in raw if PrePrepareStaticGate.__is_prod_candidate(repo_p, norm := item.strip().replace('\\', '/').lstrip('./')) and PrePrepareStaticGate.__is_semantic_diff(repo_p, base_ref, norm)})
+			# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+			prod_cands = sorted({norm for item in raw if PrePrepareStaticGate.__is_prod_candidate(repo_p, norm := item.strip().replace('\\', '/').lstrip('./'))})
+			blobs = PrePrepareStaticGate.__batch_base_texts(repo_p, base_ref, prod_cands)
+			dirty = [norm for norm in prod_cands if PrePrepareStaticGate.__is_semantic_diff(repo_p, blobs.get(f'{base_ref}:{norm}'), norm)]
 			if not passed:
 				errs.append('EMPTY_CODE_DIFF_MODULES: code_diff package inside Git repository requires at least one existing production module')
 			else:
 				missing = sorted((rel for rel in dirty if rel not in passed))
 				if missing:
 					errs.append(f"OMITTED_DIRTY_PRODUCTION_FILE: code_diff omits dirty production file(s): {', '.join(missing)}")
-				errs.extend(PrePrepareStaticGate.__check_comment_only_xref_drift(repo_p, passed, raw, base_ref))
+				errs.extend(PrePrepareStaticGate.__check_comment_only_xref_drift(repo_p, passed, prod_cands, blobs, base_ref))
 		return errs
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# @used-by :meth:`PrePrepareStaticGate.check_code_diff_files()`
@@ -316,6 +321,7 @@ class PrePrepareStaticGate:
 		return (raw, PrePrepareStaticGate.__diff_base_ref(repo_p, head_sha, main_sha))
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__changed_code_diff_files()`
+	# @used-by tests/1–20/6.py::T6::t10
 	@staticmethod
 	def dirty_production_files(repo: Path | None) -> list[str]:
 		r: list[str] = []
@@ -323,7 +329,10 @@ class PrePrepareStaticGate:
 			repo_p = Path(repo).resolve()
 			if (repo_p / '.git').exists():
 				raw, base_ref = PrePrepareStaticGate.__collect_git_candidates(repo_p)
-				r = sorted({norm for item in raw if PrePrepareStaticGate.__is_prod_candidate(repo_p, norm := item.strip().replace('\\', '/').lstrip('./')) and PrePrepareStaticGate.__is_semantic_diff(repo_p, base_ref, norm)})
+				# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+				prod_cands = sorted({norm for item in raw if PrePrepareStaticGate.__is_prod_candidate(repo_p, norm := item.strip().replace('\\', '/').lstrip('./'))})
+				blobs = PrePrepareStaticGate.__batch_base_texts(repo_p, base_ref, prod_cands)
+				r = [norm for norm in prod_cands if PrePrepareStaticGate.__is_semantic_diff(repo_p, blobs.get(f'{base_ref}:{norm}'), norm)]
 		return r
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`

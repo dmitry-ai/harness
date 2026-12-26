@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from urllib.parse import unquote, urldefrag
+# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from agent_tools.git_gate import run_git_read
 from agent_tools.issues.repo_locator import find_local_code_repo, origin_repo_slug
 from agent_tools.repo_tags import is_valid_repo_tag
@@ -25,10 +27,12 @@ class RepoLinkResolver:
 		return proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else None
 	# @used-by :meth:`RepoLinkResolver.__validate_github_object()`
 	# @used-by :meth:`RepoLinkResolver.resolve_blob()`
+	# @used-by tests/1–20/6.py::T6::t10
 	@staticmethod
 	def __load_blob_text(repo: Path, ref: str, rel_path: str) -> str | None:
-		proc = run_git_read(repo, ['-c', 'core.quotepath=false', 'show', f'{ref}:{rel_path}'], check=False)
-		return proc.stdout.decode('utf-8', errors='replace') if 0 == proc.returncode else None
+		# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+		spec = f'{ref}:{rel_path}'
+		return GitBatchBlobReader.read_batch_text(repo, (spec,)).get(spec)
 	# @used-by :meth:`RepoLinkResolver.resolve_blob()`
 	# @used-by :meth:`RepoLinkResolver.validate_github_url()`
 	@staticmethod

@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 import re
 import uuid
+# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Harness.Git.DirtyMainChecker import DirtyMainChecker
 # 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
 from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
@@ -31,6 +33,7 @@ class BatchWorktreeLander:
 	__DOCBLOCK_EDGE_RE = re.compile(r'^\s*(?:/\*\*|\*/)\s*$')
 	__UNUSED_USED_BY_RE = re.compile(r'^\s*(?:#|//|\*)\s*(?:-\s*)?@used-by\s+unused\s*$')
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
+	# @used-by tests/1–20/6.py::T6::t9
 	def __init__(self, worktrees: Sequence[Path | str], cfg: dict, *, max_optimistic_retries: int=2) -> None:
 		self.__raw_wts = tuple((Path(w) for w in worktrees))
 		self.__cfg = cfg
@@ -55,14 +58,14 @@ class BatchWorktreeLander:
 			r = None
 		return r
 	# @used-by :meth:`BatchWorktreeLander.__inspect_commits()`
+	# @used-by tests/1–20/6.py::T6::t9
 	def __classify_files(self, main_repo: Path, mb: str, branch: str) -> tuple[set[str], set[str]]:
-		semantic, xref_only = (set(), set())
-		for status, path, old_path in self.__diff_entries(main_repo, f'{mb}..{branch}'):
-			if 'M' == status[:1].upper() and self.__is_xref_comment_only(main_repo, mb, branch, path):
-				xref_only.add(path)
-			else:
-				semantic.update((p for p in (path, old_path) if None is not p))
-		return (semantic, xref_only)
+		# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+		entries = self.__diff_entries(main_repo, f'{mb}..{branch}')
+		specs = [s for st, p, _ in entries if 'M' == st[:1].upper() for s in (f'{mb}:{p}', f'{branch}:{p}')]
+		blobs = GitBatchBlobReader.read_batch_text(main_repo, specs) if specs else {}
+		xref_only = {p for st, p, _ in entries if 'M' == st[:1].upper() and self.__is_xref_comment_only(main_repo, mb, branch, p, blobs=blobs)}
+		return ({p for _, path, old_p in entries for p in (path, old_p) if None is not p and path not in xref_only}, xref_only)
 	# @used-by :meth:`BatchWorktreeLander.__finalize_success()`
 	def __cleanup_originals(self, main_repo: Path, items: list[dict]) -> tuple[bool, list[dict]]:
 		cleanups: list[dict] = []
@@ -166,11 +169,13 @@ class BatchWorktreeLander:
 			br = RepoGate(wt).git('rev-parse', '--abbrev-ref', 'HEAD').decode('utf-8', errors='replace').strip()
 			r = ('branch_mismatch', f'Invalid worktree branch "{br}" for {wt}', None) if (not br) or br in ('HEAD', target_branch) else self.__inspect_commits(RepoGate(wt).main_repo(), wt, br, target_branch)
 		return r
+	# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
 	# @used-by :meth:`BatchWorktreeLander.__classify_files()`
 	# @used-by tests/1–20/1.py::T1::t8
 	@classmethod
-	def __is_xref_comment_only(cls, repo: Path, old_ref: str, new_ref: str, path: str) -> bool:
-		old_txt, new_txt = (CommentDiff.git_read_text(repo, ['show', f'{old_ref}:{path}']), CommentDiff.git_read_text(repo, ['show', f'{new_ref}:{path}']))
+	def __is_xref_comment_only(cls, repo: Path, old_ref: str, new_ref: str, path: str, *, blobs: dict[str, str | None] | None=None) -> bool:
+		src = blobs if None is not blobs else GitBatchBlobReader.read_batch_text(repo, (f'{old_ref}:{path}', f'{new_ref}:{path}'))
+		old_txt, new_txt = (src.get(f'{old_ref}:{path}'), src.get(f'{new_ref}:{path}'))
 		if None is old_txt or None is new_txt or CommentDiff(path, old_txt, new_txt).classify() not in ('comment_only', 'unchanged', 'whitespace_only'):
 			r = False
 		else:

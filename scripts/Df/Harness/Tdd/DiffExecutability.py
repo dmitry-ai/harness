@@ -35,7 +35,8 @@ class DiffExecutability:
 		if not CodeClassifier.is_software_code_file(fpath, content=cur):
 			r = 'non_code'
 		else:
-			head = CommentDiff.git_read_text(repo, ['show', f'HEAD:{rel_posix}'])
+			# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+			head = GitBatchBlobReader.read_cached_head(repo, rel_posix)
 			if None is head:
 				r = 'executable'
 			elif head != cur:
@@ -52,7 +53,8 @@ class DiffExecutability:
 		if not sha:
 			r = 'executable' if CodeClassifier.is_software_code_file(rel_posix) else 'non_code'
 		else:
-			prev_txt = CommentDiff.git_read_text(repo, ['show', f'{sha}^:{rel_posix}'])
+			# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+			prev_txt = GitBatchBlobReader.read_batch_text(repo, (f'{sha}^:{rel_posix}',))[f'{sha}^:{rel_posix}']
 			r = DiffExecutability.classify_text_diff(repo / rel_posix, prev_txt, cur, repo_root=repo, message=msg, project_root=project_root)
 		return r
 	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
@@ -165,7 +167,8 @@ class DiffExecutability:
 		if None is not disk_text:
 			r = disk_text
 		elif use_index:
-			r = CommentDiff.git_read_text(repo, ['show', f':{rel_posix}'])
+			# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+			r = GitBatchBlobReader.read_cached_index(repo, rel_posix)
 		else:
 			r = fpath.read_text(encoding='utf-8', errors='replace') if fpath.is_file() else None
 		return r
@@ -186,6 +189,7 @@ class DiffExecutability:
 	# @used-by :func:`agent_tools.tdd.diff_executability.classify_git_path()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.check_touched_mixed_commit_warning()`
 	# @used-by :meth:`DiffExecutability.is_git_path_non_executable()`
+	# @used-by tests/1–20/6.py::T6::t8
 	@staticmethod
 	def classify_git_path(repo_root: Path, rel_posix: str, *, disk_text: str | None=None, use_index: bool=False, message: str | None=None, project_root: Path | None=None) -> str:
 		repo = Path(repo_root).resolve()
@@ -194,7 +198,8 @@ class DiffExecutability:
 		if None is not cur:
 			r = DiffExecutability.__classify_existing_git_path(repo, fpath, rel_posix, cur, message, project_root)
 		else:
-			is_code = CodeClassifier.is_software_code_file(fpath) or CodeClassifier.is_software_code_file(fpath, content=CommentDiff.git_read_text(repo, ['show', f'HEAD:{rel_posix}']))
+			# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+			is_code = CodeClassifier.is_software_code_file(fpath) or CodeClassifier.is_software_code_file(fpath, content=GitBatchBlobReader.read_cached_head(repo, rel_posix))
 			r = 'executable' if is_code else 'non_code'
 		return r
 	# @used-by :func:`agent_tools.tdd.diff_executability.classify_git_range()`

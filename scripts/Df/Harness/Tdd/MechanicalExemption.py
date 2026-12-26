@@ -2,6 +2,8 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
+# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Core.lib.array.first import df_first
 from Df.Harness.Tdd.CommentDiff import CommentDiff
 from Df.Harness.Tdd.RatchetGuard import RatchetGuard
@@ -75,8 +77,9 @@ class MechanicalExemption:
 		if not sha:
 			r = False
 		else:
-			prev_txt = CommentDiff.git_read_text(repo, ['show', f'{sha}^:{rel_posix}'])
-			curr_txt = CommentDiff.git_read_text(repo, ['show', f'{sha}:{rel_posix}'])
+			# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+			blobs = GitBatchBlobReader.read_batch_text(repo, (f'{sha}^:{rel_posix}', f'{sha}:{rel_posix}'))
+			prev_txt, curr_txt = (blobs[f'{sha}^:{rel_posix}'], blobs[f'{sha}:{rel_posix}'])
 			msg = CommentDiff.git_read_text(repo, ['log', '-n', '1', '--format=%B', sha])
 			r = MechanicalExemption.is_mechanical_diff_exempt(prev_txt, curr_txt, repo_root=repo, message=msg, project_root=project_root)
 		return r
@@ -212,6 +215,7 @@ class MechanicalExemption:
 					r.extend((it for it in MechanicalExemption.__load_recipe_entries(rf) if MechanicalExemption.__recipe_matches_repo(it, repo_posix, repo_slug, msg_norm)))
 		return r
 	# @used-by :func:`agent_tools.tdd.mechanical.is_git_file_mechanical_exempt()`
+	# @used-by tests/1–20/6.py::T6::t8
 	@staticmethod
 	def is_git_file_exempt(repo_root: Path, rel_posix: str, *, disk_text: str | None=None, use_index: bool=False, message: str | None=None, project_root: Path | None=None) -> bool:
 		repo = Path(repo_root).resolve()
@@ -219,11 +223,12 @@ class MechanicalExemption:
 		if not recipes:
 			r = False
 		else:
-			cur = disk_text if None is not disk_text else (CommentDiff.git_read_text(repo, ['show', f':{rel_posix}']) if use_index else MechanicalExemption.__read_disk_text(repo / rel_posix))
+			# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+			cur = disk_text if None is not disk_text else (GitBatchBlobReader.read_cached_index(repo, rel_posix) if use_index else MechanicalExemption.__read_disk_text(repo / rel_posix))
 			if None is cur:
 				r = False
 			else:
-				head = CommentDiff.git_read_text(repo, ['show', f'HEAD:{rel_posix}'])
+				head = GitBatchBlobReader.read_cached_head(repo, rel_posix)
 				r = MechanicalExemption.matches_any_recipes(head, cur, recipes) if None is not head and head != cur else MechanicalExemption.__is_last_commit_exempt(repo, rel_posix, project_root=project_root)
 		return r
 	# @used-by :func:`agent_tools.tdd.mechanical.is_mechanical_diff_exempt()`
