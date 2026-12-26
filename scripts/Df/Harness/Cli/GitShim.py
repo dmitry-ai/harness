@@ -8,7 +8,7 @@ from Df.Core.Git.SystemGitResolver import SystemGitResolver
 from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
 from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
 from Df.Harness.lib.path_resolve import dfh_tool_list, dfh_tool_path
-from agent_tools.git_gate import READ_SUBCOMMANDS, cleanup_stale_credential_locks, is_agent_git_context, normalize_host_path, run_git_hook, verify_git_write_invocation
+from agent_tools.git_gate import READ_SUBCOMMANDS, cleanup_stale_credential_locks, is_agent_git_context, normalize_host_path, resolve_git_repo_from_argv, run_git_hook, verify_git_write_invocation
 import os
 import subprocess
 import sys
@@ -18,6 +18,7 @@ class GitShim:
 	# @used-by :func:`git_shim.main()`
 	# @used-by :func:`git_shim.prepare_git_invocation()`
 	# @used-by :func:`git_shim.resolve_system_git()`
+	# @used-by tests/21–40/37.py::T37::t17
 	def __init__(self, argv: list[str] | None=None, *, mode: str='prepare', shim_mode: str | None=None, cwd: Path | None=None, script_dir: Path | None=None) -> None:
 		self.__argv = list(sys.argv[1:] if None is argv else argv)
 		self.__mode = mode
@@ -102,12 +103,19 @@ class GitShim:
 	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 	# @used-by :meth:`GitShim.__prepare()`
 	def __verify_mutating(self, effective: list[str], subcommand: str) -> None:
-		MainCheckoutMutationSpecification.verify_or_raise(effective, subcommand=subcommand, cwd=self.__cwd)
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+		expanded = GitWriteCommandInspector.expand_attached_global_opts(effective)
+		pol = None
+		if is_agent_git_context():
+			from Df.Harness.Aspect.StageAdapter import StageAdapter
+			pol = StageAdapter.resolve_live_policy(resolve_git_repo_from_argv(expanded, cwd=self.__cwd) or self.__cwd or Path.cwd())
+		MainCheckoutMutationSpecification.verify_or_raise(effective, subcommand=subcommand, cwd=self.__cwd, policy=pol)
 		if subcommand in ('commit', 'push', 'filter-branch', 'merge', 'rebase', 'cherry-pick'):
-			verify_git_write_invocation(GitWriteCommandInspector.expand_attached_global_opts(effective), cwd=self.__cwd)
+			verify_git_write_invocation(expanded, cwd=self.__cwd, policy=pol)
 	# @used-by :func:`git_shim.main()`
 	# @used-by :func:`git_shim.prepare_git_invocation()`
 	# @used-by :func:`git_shim.resolve_system_git()`
+	# @used-by tests/21–40/37.py::T37::t17
 	def run(self) -> Any:
 		if 'main' == self.__mode:
 			r: Any = self.__run_main()

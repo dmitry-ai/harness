@@ -105,6 +105,11 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_close_ready()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__changed_files()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__merge_base_ref()`
+	# @used-by tests/21–40/37.py::T37::t14
+	# @used-by tests/21–40/37.py::T37::t15
+	# @used-by tests/21–40/37.py::T37::t16
+	# @used-by tests/21–40/37.py::T37::t17
+	# @used-by tests/21–40/37.py::T37::t18
 	def __init__(self, root: Path, *, strict: bool=False) -> None:
 		self.root = HostPathNormalizer(root).normalize().resolve(strict=strict)
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.verify()`
@@ -152,6 +157,19 @@ class RepoGate:
 				if 0 == show_proc.returncode and show_proc.stdout:
 					head_urls.update(dfh_extract_comment_issue_urls(show_proc.stdout.decode('utf-8', errors='replace')))
 		return (added_urls, head_urls)
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+	# @used-by :meth:`RepoGate.verify_agent_staged()`
+	@staticmethod
+	def filter_unwaived_paths(pol, mod_key: str, relative: list[str] | tuple[str, ...], *, extra_surfaces: tuple[str, ...]=()) -> list[str]:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+		if None is pol:
+			r = list(relative)
+		elif pol.is_unrestricted() or any((GateEnforcementPolicy.allows_pre_tool_module(mod_key, pol, surface=s) for s in extra_surfaces)):
+			r = []
+		else:
+			r = [p for p in relative if not GateEnforcementPolicy.allows_pre_tool_module(mod_key, pol, surface=StageAdapter.infer_surface(p))]
+		return r
 	# @used-by :func:`agent_tools.git_gate.git()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__branch_sha()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__cherry_pick_three_way()`
@@ -179,6 +197,20 @@ class RepoGate:
 		if 0 != result.returncode:
 			raise RuntimeError(result.stderr.decode('utf-8', errors='replace').strip())
 		return result.stdout
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_policy_waived()`
+	@staticmethod
+	def hook_policy_allows(pol, mod_key: str, relative: list[str] | tuple[str, ...]=(), *, extra_surfaces: tuple[str, ...]=()) -> bool:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+		if None is pol:
+			r = False
+		elif pol.is_unrestricted() or any((GateEnforcementPolicy.allows_pre_tool_module(mod_key, pol, surface=s) for s in extra_surfaces)):
+			r = True
+		else:
+			surfs = {StageAdapter.infer_surface(p) for p in (relative or ('',))}
+			r = all((GateEnforcementPolicy.allows_pre_tool_module(mod_key, pol, surface=s) for s in surfs))
+		return r
 	# @used-by :func:`agent_tools.git_gate.is_issue_tracked_code_repo()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.check()`
@@ -320,13 +352,25 @@ class RepoGate:
 	def __run_staged_gate(mod_name: str, fn_name: str, *args, **kwargs) -> None:
 		from agent_tools.subprocess_hygiene_gate import run_staged_gate
 		run_staged_gate(mod_name, fn_name, *args, **kwargs)
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
 	# @used-by :meth:`Df.Harness.Git.CommitVerifier.CommitVerifier.verify()`
+	# @used-by tests/21–40/37.py::T37::t14
+	# @used-by tests/21–40/37.py::T37::t17
 	# @uses :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
-	def verify_agent_staged(self, relative: list[str], *, message: str | None=None, use_index: bool=True) -> None:
-		self.verify_issue_workflow(relative, message=message, agent_context=True)
-		self.verify_tdd_commit(relative, message=message, agent_context=True, use_index=use_index)
-		self.verify_code_size_ratchet(relative, agent_context=True, use_index=use_index)
-		self.__run_staged_gate('staged_gates', 'verify_staged_extra_gates', self.root, relative, use_index=use_index)
+	def verify_agent_staged(self, relative: list[str], *, message: str | None=None, use_index: bool=True, policy=None) -> None:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		pol = policy if None is not policy else StageAdapter.resolve_live_policy(self.root)
+		unw_issue = self.filter_unwaived_paths(pol, 'issue_first', relative, extra_surfaces=('shell',))
+		if unw_issue:
+			self.verify_issue_workflow(unw_issue, message=message, agent_context=True)
+		unw_tdd = self.filter_unwaived_paths(pol, 'tdd', relative, extra_surfaces=('shell',))
+		if unw_tdd:
+			self.verify_tdd_commit(unw_tdd, message=message, agent_context=True, use_index=use_index)
+		unw_size = self.filter_unwaived_paths(pol, 'code_size', relative)
+		if unw_size:
+			self.verify_code_size_ratchet(unw_size, agent_context=True, use_index=use_index)
+		if not pol.is_unrestricted():
+			self.__run_staged_gate('staged_gates', 'verify_staged_extra_gates', self.root, relative, use_index=use_index, policy=pol)
 	# @used-by :meth:`RepoGate.verify_agent_staged()`
 	# @uses :func:`agent_tools.code_size_gate.verify_staged_code_size_ratchet()`
 	def verify_code_size_ratchet(self, relative: list[str], *, agent_context: bool=True, use_index: bool=True) -> None:
@@ -358,5 +402,8 @@ class RepoGate:
 		if agent_context and relative:
 			self.__run_staged_gate('tdd_gate', 'verify_staged_tdd_diff', self.root, relative, message=message, project_root=self.tdd_project_root(), use_index=use_index)
 	# @used-by :func:`agent_tools.git_gate.verify_git_write_invocation()`
-	def verify_write_invocation(self, argv: list[str] | tuple[str, ...], *, subcommand: str | None=None, cwd: Path | None=None, agent_context: bool | None=None) -> None:
-		PushValidator(self).validate(argv, subcommand=subcommand, cwd=cwd, agent_context=agent_context)
+	# @used-by tests/21–40/37.py::T37::t16
+	# @used-by tests/21–40/37.py::T37::t18
+	def verify_write_invocation(self, argv: list[str] | tuple[str, ...], *, subcommand: str | None=None, cwd: Path | None=None, agent_context: bool | None=None, policy=None) -> None:
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+		PushValidator(self).validate(argv, subcommand=subcommand, cwd=cwd, agent_context=agent_context, policy=policy)

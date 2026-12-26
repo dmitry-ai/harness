@@ -49,6 +49,7 @@ def ensure_repo_hooks(root: Path) -> Path | None:
 def git(root: Path, *args) -> bytes:
 	return GitRepoGate(root).git(*args)
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__run_main()`
+# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
 def is_agent_git_context(env: dict[str, str] | None=None, *, ancestor_names: list[str] | tuple[str, ...] | None=None) -> bool:
 	return AgentContextDetector(env, ancestor_names=ancestor_names).detect()
 # @used-by :func:`agent_tools.issues.acceptance_gate.check_close_readiness()`
@@ -66,6 +67,8 @@ def remove_isolated_worktree(root: Path, wt_dir: Path) -> None:
 	WorktreeCommitTransaction(GitRepoGate(root, strict=True)).remove(wt_dir)
 # @used-by :func:`run_git_hook()`
 # @used-by :func:`verify_git_write_invocation()`
+# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
+# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_policy_waived()`
 # @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.is_git_commit_command()`
 # @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.is_git_rebase_command()`
 def resolve_git_repo_from_argv(argv: list[str] | tuple[str, ...], cwd: Path | None=None) -> Path | None:
@@ -91,13 +94,14 @@ def run_git_hook(hook_name: str, argv: list[str] | tuple[str, ...]=(), cwd: Path
 def run_git_read(root: Path, args: list[str] | tuple[str, ...], *, check: bool=True, input_bytes: bytes | None=None):
 	return subprocess.run(['git', '--no-optional-locks', '-C', str(normalize_host_path(root)), *args], **({'input': input_bytes} if None is not input_bytes else {'stdin': subprocess.DEVNULL}), capture_output=True, env={**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}, check=check, creationflags=_NO_WINDOW)
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
-def verify_git_write_invocation(argv: list[str] | tuple[str, ...], cwd: Path | None=None, *, agent_context: bool | None=None) -> None:
+def verify_git_write_invocation(argv: list[str] | tuple[str, ...], cwd: Path | None=None, *, agent_context: bool | None=None, policy=None) -> None:
 	cleanup_stale_credential_locks()
 	subcommand, _ = classify_git_argv(argv)
 	if subcommand in ('commit', 'push', 'filter-branch', 'merge', 'rebase', 'cherry-pick'):
 		repo_root = resolve_git_repo_from_argv(argv, cwd=cwd)
 		if None is not repo_root:
-			GitRepoGate(repo_root).verify_write_invocation(argv, subcommand=subcommand, cwd=cwd, agent_context=agent_context)
+			# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+			GitRepoGate(repo_root).verify_write_invocation(argv, subcommand=subcommand, cwd=cwd, agent_context=agent_context, policy=policy)
 # @used-by unused
 def verify_issue_workflow(root: Path, relative: list[str], message: str | None=None, *, agent_context: bool=True) -> None:
 	GitRepoGate(root).verify_issue_workflow(relative, message=message, agent_context=agent_context)

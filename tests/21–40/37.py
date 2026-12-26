@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+from Df.Harness.Cli.GitShim import GitShim
 from Df.Harness.Completion.AnswerPreparer import AnswerPreparer
 from Df.Harness.Gate.AnswerChecksGate import AnswerChecksGate
 from Df.Harness.Gate.RefusalBannerSpecification import RefusalBannerSpecification
@@ -12,7 +13,9 @@ from Df.Harness.Gate.RulesAuditor import RulesAuditor
 from Df.Harness.Gate.StagedGates import StagedGates
 from Df.Harness.Gate.StopChecksGate import StopChecksGate
 from Df.Harness.Gate.XrefStagedGate import XrefStagedGate
+from Df.Harness.Git.HookRunner import HookRunner
 from Df.Harness.Git.IssueCloseVerifier import IssueCloseVerifier
+from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Issue.TurnAuditor import TurnAuditor
 from Df.Harness.Tdd.PerTestDurationGate import PerTestDurationGate
 import json
@@ -232,3 +235,93 @@ class T37(unittest.TestCase):
 			self.assertEqual([], AnswerChecksGate().run(ctx_grant)[0])
 			ctx_wf = {**self._base_answer_ctx(root, '# 1. Ok\nOk.  \n', TurnAspectPolicy(grants={'gate.workflow': frozenset({'chat_reply'})}, policy_sha256='wf1')), 'lang_errs': [], 'wf_errs': auth_errs}
 			self.assertEqual(4, len(AnswerChecksGate().run(ctx_wf)[0]))
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			rg = RepoGate(Path(td).resolve())
+			calls: list[str] = []
+			with patch.object(rg, 'verify_issue_workflow', side_effect=lambda *a, **k: calls.append('issue')), patch.object(rg, 'verify_tdd_commit', side_effect=lambda *a, **k: calls.append('tdd')), patch.object(rg, 'verify_code_size_ratchet', side_effect=lambda *a, **k: calls.append('size')), patch.object(RepoGate, '_RepoGate__run_staged_gate', side_effect=lambda *a, **k: calls.append('extra')):
+				with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy()):
+					rg.verify_agent_staged(['a.py'])
+				self.assertEqual(['issue', 'tdd', 'size', 'extra'], calls)
+				calls.clear()
+				pol_p = TurnAspectPolicy(grants={'gate.code_size': frozenset({'code_file'}), 'gate.tdd': frozenset({'any'})}, policy_sha256='p1')
+				with patch.object(StageAdapter, 'resolve_live_policy', return_value=pol_p):
+					rg.verify_agent_staged(['a.py'])
+				self.assertEqual(['issue', 'extra'], calls)
+				calls.clear()
+				with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy(presets=frozenset({'unrestricted'}), policy_sha256='u1')):
+					rg.verify_agent_staged(['a.py'])
+				self.assertEqual([], calls)
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			msg_f = root / 'COMMIT_EDITMSG'
+			msg_f.write_text('wip\n', encoding='utf-8')
+			rg = RepoGate(root)
+			hr = HookRunner(rg)
+			with patch.object(rg, 'staged_paths', return_value=['docs/note.md']), patch.object(rg, 'verify_issue_workflow', side_effect=ValueError('EXEC-5 URL required')):
+				for pol in (TurnAspectPolicy(), TurnAspectPolicy(grants={'gate.git_write': frozenset({'shell'})}, policy_sha256='gw1')):
+					with patch.object(StageAdapter, 'resolve_live_policy', return_value=pol):
+						self.assertEqual(2, hr.run('commit-msg', [str(msg_f)], agent_context=True))
+				for pol in (TurnAspectPolicy(grants={'gate.issue_first': frozenset({'markdown_file'})}, policy_sha256='md1'), TurnAspectPolicy(presets=frozenset({'unrestricted'}), policy_sha256='u1')):
+					with patch.object(StageAdapter, 'resolve_live_policy', return_value=pol):
+						self.assertEqual(0, hr.run('commit-msg', [str(msg_f)], agent_context=True))
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			(root / '.git').mkdir()
+			rg = RepoGate(root)
+			with patch.object(rg, 'ensure_hooks'), patch.object(rg, 'verify_staged_blob_sizes'), patch.object(rg, 'is_issue_tracked', return_value=True), patch.object(rg, 'verify_issue_workflow'), patch.object(rg, 'verify_tdd_commit'), patch.object(rg, 'verify_code_size_ratchet'), patch('Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.verify_or_raise', side_effect=ValueError('MAIN_BLOCKED')), patch.object(StagedGates, 'verify', return_value=[]):
+				with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy()):
+					with self.assertRaises(ValueError):
+						rg.verify_write_invocation(['commit', '-a', '-m', 'wip', '--', 'note.md'], subcommand='commit', cwd=root, agent_context=True)
+				pol_ok = TurnAspectPolicy(grants={'gate.git_write': frozenset({'shell'}), 'gate.issue_first': frozenset({'markdown_file'}), 'gate.main_checkout_git_mutation': frozenset({'shell'})}, policy_sha256='ok1')
+				with patch.object(StageAdapter, 'resolve_live_policy', return_value=pol_ok) as m_live:
+					rg.verify_write_invocation(['commit', '-a', '-m', 'wip', '--', 'note.md'], subcommand='commit', cwd=root, agent_context=True)
+					self.assertEqual(1, m_live.call_count)
+				with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy(presets=frozenset({'unrestricted'}), policy_sha256='u1')):
+					rg.verify_write_invocation(['commit', '--no-verify', '-a', '-m', 'wip', '--', 'a.py'], subcommand='commit', cwd=root, agent_context=True)
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			(root / '.git').mkdir()
+			rg, seen = (RepoGate(root), {})
+			with patch.object(rg, 'verify_issue_workflow'), patch.object(rg, 'verify_tdd_commit', side_effect=lambda rel, **k: seen.__setitem__('tdd', list(rel))), patch.object(rg, 'verify_code_size_ratchet', side_effect=lambda rel, **k: seen.__setitem__('size', list(rel))), patch.object(RepoGate, '_RepoGate__run_staged_gate'):
+				pol_mix = TurnAspectPolicy(grants={'gate.code_size': frozenset({'code_file'}), 'gate.tdd': frozenset({'code_file'})}, policy_sha256='mx1')
+				rg.verify_agent_staged(['a.py', 'README.md'], policy=pol_mix)
+			self.assertEqual({'size': ['README.md'], 'tdd': ['README.md']}, seen)
+			with patch('Df.Harness.Cli.GitShim.is_agent_git_context', return_value=True), patch('Df.Harness.Git.AgentContextDetector.AgentContextDetector.detect', return_value=True), patch('Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification._MainCheckoutMutationSpecification__is_protected_main_checkout', return_value=True), patch.object(RepoGate, 'ensure_hooks'), patch.object(RepoGate, 'verify_staged_blob_sizes'), patch.object(RepoGate, 'is_issue_tracked', return_value=True):
+				with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy()):
+					with self.assertRaises(ValueError):
+						GitShim(['add', 'README.md'], mode='prepare', cwd=root).run()
+				with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy(grants={'gate.main_checkout_git_mutation': frozenset({'shell'})}, policy_sha256='mc1')) as m_add:
+					GitShim(['add', 'README.md'], mode='prepare', cwd=root).run()
+					self.assertEqual(1, m_add.call_count)
+				with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy(presets=frozenset({'unrestricted'}), policy_sha256='u2')) as m_cm:
+					GitShim(['commit', '-m', 'wip', '--', 'a.py'], mode='prepare', cwd=root).run()
+					self.assertEqual(1, m_cm.call_count)
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+	# @used-by :mod:`unittest`
+	def t18(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			(root / '.git').mkdir()
+			msg_f = root / 'COMMIT_EDITMSG'
+			msg_f.write_text('wip\n', encoding='utf-8')
+			rg, seen = (RepoGate(root), [])
+			pol_code = TurnAspectPolicy(grants={'gate.issue_first': frozenset({'code_file'})}, policy_sha256='ic1')
+			with patch.object(rg, 'staged_paths', return_value=['a.py', 'README.md']), patch.object(rg, 'verify_issue_workflow', side_effect=lambda rel, **k: seen.extend(rel)), patch.object(StageAdapter, 'resolve_live_policy', return_value=pol_code):
+				self.assertEqual(0, HookRunner(rg).run('commit-msg', [str(msg_f)], agent_context=True))
+			self.assertEqual(['README.md'], seen)
+			with patch.object(rg, 'ensure_hooks'), patch.object(rg, 'verify_staged_blob_sizes'), patch.object(rg, 'is_issue_tracked', return_value=True), patch.object(rg, 'verify_issue_workflow'), patch.object(rg, 'verify_tdd_commit'), patch.object(rg, 'verify_code_size_ratchet'), patch('Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.verify_or_raise'), patch.object(StageAdapter, 'resolve_live_policy', return_value=pol_code):
+				with self.assertRaises(ValueError):
+					rg.verify_write_invocation(['commit', '-m', 'wip', '--', 'a.py', 'README.md'], subcommand='commit', cwd=root, agent_context=True)
+				rg.verify_write_invocation(['commit', '-m', 'wip', '--', 'a.py'], subcommand='commit', cwd=root, agent_context=True)

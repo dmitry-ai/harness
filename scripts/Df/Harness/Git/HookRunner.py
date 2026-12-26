@@ -6,6 +6,8 @@ import sys
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class HookRunner:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.run_hook()`
+	# @used-by tests/21–40/37.py::T37::t15
+	# @used-by tests/21–40/37.py::T37::t18
 	def __init__(self, gate) -> None:
 		self.__gate = gate
 	# @used-by :meth:`HookRunner.run()`
@@ -16,7 +18,13 @@ class HookRunner:
 		if not msg_path.is_absolute():
 			msg_path = (self.__gate.root / msg_path).resolve()
 		raw_msg = msg_path.read_text(encoding='utf-8', errors='replace')
-		self.__gate.verify_issue_workflow(self.__gate.staged_paths(), message=raw_msg, agent_context=True)
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		staged = self.__gate.staged_paths()
+		pol = StageAdapter.resolve_live_policy(self.__gate.root)
+		unw = self.__gate.filter_unwaived_paths(pol, 'issue_first', staged, extra_surfaces=('shell',))
+		if unw or ((not staged) and (not self.__gate.hook_policy_allows(pol, 'issue_first', extra_surfaces=('shell',)))):
+			self.__gate.verify_issue_workflow(unw, message=raw_msg, agent_context=True)
 	# @used-by :meth:`HookRunner.run()`
 	def __run_pre_commit(self, is_agent: bool) -> None:
 		staged = self.__gate.staged_paths()
@@ -29,6 +37,8 @@ class HookRunner:
 		lines = stdin_text.splitlines() if None is not stdin_text else (sys.stdin.read().splitlines() if not sys.stdin.isatty() else None)
 		self.__gate.verify_push_blob_sizes(stdin_lines=lines)
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.run_hook()`
+	# @used-by tests/21–40/37.py::T37::t15
+	# @used-by tests/21–40/37.py::T37::t18
 	def run(self, hook_name: str, argv: list[str] | tuple[str, ...]=(), *, stdin_text: str | None=None, agent_context: bool | None=None) -> int:
 		is_agent = AgentContextDetector().detect() if None is agent_context else bool(agent_context)
 		r = 0

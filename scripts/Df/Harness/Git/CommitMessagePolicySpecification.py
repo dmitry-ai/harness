@@ -4,7 +4,7 @@ from Df.Harness.lib.shell import dfh_normalize_commit_message, dfh_parse_issue_u
 # 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
 class CommitMessagePolicySpecification:
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.verify()`
-	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_commit()`
+	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_commit_agent_args()`
 	def __init__(self, gate) -> None:
 		self.__gate = gate
 	# @used-by :meth:`CommitMessagePolicySpecification.is_satisfied_by()`
@@ -15,7 +15,7 @@ class CommitMessagePolicySpecification:
 	def is_satisfied_by(self, message: str | None) -> bool:
 		return (not self.is_issue_tracked()) or None is message or None is not dfh_parse_issue_url(dfh_normalize_commit_message(message))
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.verify()`
-	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_commit()`
+	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__verify_commit_agent_args()`
 	def verify(self, message: str | None, *, prefix: str='') -> str | None:
 		r = None
 		if None is not message:

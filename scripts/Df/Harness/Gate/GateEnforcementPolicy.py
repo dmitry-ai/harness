@@ -133,6 +133,8 @@ class GateEnforcementPolicy:
 		return cls.__policy_allows(HarnessGateSpecs.aspect_ids_for_hook(hook_gate_id), policy, surface=surface)
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__allowed_by_policy()`
+	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.filter_unwaived_paths()`
+	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.hook_policy_allows()`
 	# @used-by tests/21–40/36.py::T36::t11
 	# @used-by tests/21–40/36.py::T36::t15
 	@classmethod

@@ -266,6 +266,8 @@ class StageAdapter:
 	# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__evaluate()`
+	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.filter_unwaived_paths()`
+	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.hook_policy_allows()`
 	# @used-by :meth:`StageAdapter.for_git_staged()`
 	# @used-by :meth:`StageAdapter.for_pre_tool()`
 	@classmethod
@@ -288,8 +290,13 @@ class StageAdapter:
 				r = 'code_file' if ext else 'any'
 		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__resolve_staged_policy()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_commit_msg()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_policy_waived()`
+	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__resolve_agent_policy()`
+	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_agent_staged()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by tests/21–40/36.py::T36::t10
 	@classmethod

@@ -10,7 +10,7 @@ class PushValidator:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
 	def __init__(self, gate) -> None:
 		self.__gate = gate
-	# @used-by :meth:`PushValidator.__verify_commit()`
+	# @used-by :meth:`PushValidator.__verify_commit_agent_args()`
 	@staticmethod
 	def __read_commit_msg(msg: str | None, msg_file: str | None, cwd: Path | None) -> str | None:
 		r = msg
@@ -20,6 +20,14 @@ class PushValidator:
 				mf = (HostPathNormalizer(cwd or Path.cwd()).normalize() / mf).resolve()
 			if mf.is_file():
 				r = mf.read_text(encoding='utf-8', errors='replace')
+		return r
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+	# @used-by :meth:`PushValidator.validate()`
+	def __resolve_agent_policy(self, is_agent: bool, policy=None):
+		r = policy
+		if None is r and is_agent:
+			from Df.Harness.Aspect.StageAdapter import StageAdapter
+			r = StageAdapter.resolve_live_policy(self.__gate.root)
 		return r
 	# @used-by :meth:`PushValidator.__verify_commit()`
 	def __resolve_commit_specs(self, pathspecs: list[str]) -> list[str]:
@@ -36,37 +44,47 @@ class PushValidator:
 				clean = []
 		return clean
 	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
 	# @used-by :meth:`PushValidator.validate()`
-	def __validate_write_subcommand(self, cmd_name: str, argv: list[str] | tuple[str, ...], cwd: Path | None, is_agent: bool) -> None:
+	def __validate_write_subcommand(self, cmd_name: str, argv: list[str] | tuple[str, ...], cwd: Path | None, is_agent: bool, pol=None) -> None:
 		self.__gate.ensure_hooks()
-		if 'filter-branch' == cmd_name and is_agent:
-			raise ValueError('EXEC-5 violation: git filter-branch is prohibited for agents')
-		if 'push' == cmd_name:
-			if '--no-verify' in argv and is_agent:
+		enforce_gw = is_agent and (not self.__gate.hook_policy_allows(pol, 'git_write', extra_surfaces=('shell',)))
+		if 'commit' == cmd_name:
+			self.__verify_commit(argv, cwd, is_agent, pol)
+		elif 'push' == cmd_name:
+			if enforce_gw and '--no-verify' in argv:
 				raise ValueError('EXEC-5 violation: git push --no-verify is prohibited for agents')
 			self.__gate.verify_push_blob_sizes()
-		elif 'commit' == cmd_name:
-			self.__verify_commit(argv, cwd, is_agent)
+		elif enforce_gw and 'filter-branch' == cmd_name:
+			raise ValueError('EXEC-5 violation: git filter-branch is prohibited for agents')
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
 	# @used-by :meth:`PushValidator.__validate_write_subcommand()`
-	def __verify_commit(self, argv: list[str] | tuple[str, ...], cwd: Path | None, is_agent: bool) -> None:
+	def __verify_commit(self, argv: list[str] | tuple[str, ...], cwd: Path | None, is_agent: bool, pol=None) -> None:
 		_, msg, msg_file, no_verify, all_flag, pathspecs = CommitArgsParser(argv).parse()
+		clean = self.__resolve_commit_specs(pathspecs) if (self.__gate.root / '.git').exists() else []
 		if is_agent:
+			msg = self.__verify_commit_agent_args(msg, msg_file, no_verify, all_flag, cwd, clean, pol)
+		if clean:
+			self.__gate.verify_staged_blob_sizes(clean)
+			if is_agent:
+				self.__gate.verify_agent_staged(clean, message=msg, use_index=not bool(pathspecs), policy=pol)
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+	# @used-by :meth:`PushValidator.__verify_commit()`
+	def __verify_commit_agent_args(self, msg: str | None, msg_file: str | None, no_verify: bool, all_flag: bool, cwd: Path | None, clean: list[str], pol) -> str | None:
+		if not self.__gate.hook_policy_allows(pol, 'git_write', extra_surfaces=('shell',)):
 			if no_verify:
 				raise ValueError('EXEC-5 violation: git commit --no-verify/-n is prohibited for agents')
 			if all_flag:
 				raise ValueError('EXEC-5 violation: git commit -a/--all is prohibited for agents; stage and commit only an explicit file list')
-			msg = self.__read_commit_msg(msg, msg_file, cwd)
-			# 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
-			CommitMessagePolicySpecification(self.__gate).verify(msg, prefix='EXEC-5 violation: ')
-		if (self.__gate.root / '.git').exists():
-			clean = self.__resolve_commit_specs(pathspecs)
-			if clean:
-				self.__gate.verify_staged_blob_sizes(clean)
-				if is_agent:
-					self.__gate.verify_agent_staged(clean, message=msg, use_index=not bool(pathspecs))
+		eff_msg = self.__read_commit_msg(msg, msg_file, cwd)
+		# 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
+		unw_issue = self.__gate.filter_unwaived_paths(pol, 'issue_first', clean, extra_surfaces=('shell',))
+		if unw_issue or ((not clean) and (not self.__gate.hook_policy_allows(pol, 'issue_first', extra_surfaces=('shell',)))):
+			CommitMessagePolicySpecification(self.__gate).verify(eff_msg, prefix='EXEC-5 violation: ')
+		return eff_msg
 	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
-	def validate(self, argv: list[str] | tuple[str, ...], *, subcommand: str | None=None, cwd: Path | None=None, agent_context: bool | None=None) -> None:
+	def validate(self, argv: list[str] | tuple[str, ...], *, subcommand: str | None=None, cwd: Path | None=None, agent_context: bool | None=None, policy=None) -> None:
 		from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
 		from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
 		norm = GitWriteCommandInspector.normalize_git_argv(argv)
@@ -74,6 +92,9 @@ class PushValidator:
 		cmd_name = subcommand if None is not subcommand else (norm[sub_idx].lower() if None is not sub_idx else None)
 		if cmd_name in GitWriteCommandInspector.ROUTED_MUTATING_SUBCOMMANDS:
 			is_agent = AgentContextDetector().detect() if None is agent_context else bool(agent_context)
-			MainCheckoutMutationSpecification.verify_or_raise(norm, subcommand=cmd_name, cwd=cwd, is_agent=is_agent, fallback_repo_root=self.__gate.root)
+			# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+			pol = self.__resolve_agent_policy(is_agent, policy)
+			if not self.__gate.hook_policy_allows(pol, 'main_checkout_git_mutation', extra_surfaces=('shell',)):
+				MainCheckoutMutationSpecification.verify_or_raise(norm, subcommand=cmd_name, cwd=cwd, is_agent=is_agent, fallback_repo_root=self.__gate.root, policy=pol)
 			if cmd_name in ('commit', 'push', 'filter-branch', 'merge', 'rebase', 'cherry-pick'):
-				self.__validate_write_subcommand(cmd_name, norm, cwd, is_agent)
+				self.__validate_write_subcommand(cmd_name, norm, cwd, is_agent, pol)

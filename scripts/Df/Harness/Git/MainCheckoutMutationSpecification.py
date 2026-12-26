@@ -89,6 +89,18 @@ class MainCheckoutMutationSpecification:
 			if stored and hmac.compare_digest(env_tok, stored) and time.time() <= exp and isinstance(pid, int):
 				r = dfh_pid_is_alive(pid)
 		return r
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+	# @used-by :meth:`MainCheckoutMutationSpecification.verify_or_raise()`
+	@classmethod
+	def __is_policy_waived(cls, argv: list[str] | tuple[str, ...], cwd: Path | str | None, fallback_repo_root: Path | None, policy) -> bool:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		from Df.Harness.Git.RepoGate import RepoGate
+		pol = policy
+		if None is pol:
+			from agent_tools.git_gate import resolve_git_repo_from_argv
+			base = cls.__resolve_base_dir(cwd, fallback_repo_root)
+			pol = StageAdapter.resolve_live_policy(resolve_git_repo_from_argv(argv, cwd=base) or base)
+		return RepoGate.hook_policy_allows(pol, 'main_checkout_git_mutation', extra_surfaces=('shell',))
 	# @used-by :meth:`MainCheckoutMutationSpecification.check_argv()`
 	@staticmethod
 	def __is_protected_main_checkout(repo_root: Path, cwd: Path | None) -> bool:
@@ -193,6 +205,7 @@ class MainCheckoutMutationSpecification:
 				r = anc
 				break
 		return r if None is not r else df_git_root(resolved)
+	# @used-by :meth:`MainCheckoutMutationSpecification.__is_policy_waived()`
 	# @used-by :meth:`MainCheckoutMutationSpecification.check_argv()`
 	@staticmethod
 	def __resolve_base_dir(cwd: Path | str | None, fallback_repo_root: Path | None) -> Path:
@@ -279,9 +292,10 @@ class MainCheckoutMutationSpecification:
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
 	@classmethod
-	def verify_or_raise(cls, argv: list[str] | tuple[str, ...], *, subcommand: str | None=None, cwd: Path | str | None=None, is_agent: bool | None=None, fallback_repo_root: Path | None=None) -> None:
+	def verify_or_raise(cls, argv: list[str] | tuple[str, ...], *, subcommand: str | None=None, cwd: Path | str | None=None, is_agent: bool | None=None, fallback_repo_root: Path | None=None, policy=None) -> None:
 		from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
 		if None is subcommand or subcommand in GitWriteCommandInspector.ROUTED_MUTATING_SUBCOMMANDS:
 			err = cls.check_argv(cwd, argv, is_agent=is_agent, fallback_repo_root=fallback_repo_root)
-			if None is not err:
+			# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
+			if None is not err and (not cls.__is_policy_waived(argv, cwd, fallback_repo_root, policy)):
 				raise ValueError(err)
