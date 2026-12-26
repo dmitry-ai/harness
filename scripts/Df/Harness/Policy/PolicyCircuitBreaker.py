@@ -3,6 +3,8 @@
 from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
+# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
+from Df.Harness.Policy.PriorTurnContext import PriorTurnContext
 import hashlib
 import json
 class PolicyCircuitBreaker:
@@ -28,12 +30,19 @@ class PolicyCircuitBreaker:
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
 	# @used-by :meth:`PolicyCircuitBreaker.check()`
 	# @used-by tests/21–40/25.py::T25::t6
+	# @used-by tests/41–60/42.py::T42::t12
 	# @used-by tests/41–60/42.py::T42::t2
 	@staticmethod
-	def compute_key(requests_sha256: str, clarifications_sha256: str, registry_version: str, prior_context_sha256: str='') -> str:
+	def compute_key(requests_sha256: str, clarifications_sha256: str, registry_version: str, prior_context: str | PriorTurnContext='') -> str:
 		data = {'clarifications_sha256': str(clarifications_sha256 or ''), 'registry_version': str(registry_version or ''), 'requests_sha256': str(requests_sha256 or '')}
-		ctx = str(prior_context_sha256 or '')
+		# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
+		if isinstance(prior_context, PriorTurnContext):
+			ctx, att = (str(prior_context.excerpt_sha256 or ''), str(prior_context.referenced_specs_sha256 or ''))
+		else:
+			ctx, att = (str(prior_context or ''), '')
 		if ctx:
 			data['prior_context_sha256'] = ctx
+		if att:
+			data['attachments_sha256'] = att
 		payload = json.dumps(data, sort_keys=True, separators=(',', ':'))
 		return hashlib.sha256(payload.encode('utf-8')).hexdigest()

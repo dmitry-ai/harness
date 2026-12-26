@@ -345,6 +345,7 @@ class NlParserBanSpecification:
 	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.__evaluate_nl()`
+	# @used-by tests/41–60/42.py::T42::t14
 	# @used-by tests/41–60/43.py::T43::t1
 	# @used-by tests/41–60/43.py::T43::t11
 	# @used-by tests/41–60/43.py::T43::t2

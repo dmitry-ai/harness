@@ -10,6 +10,8 @@ from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Aspect.AspectRegistry import AspectRegistry
 from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
+# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
+from Df.Harness.Policy.JournalReferenceAttachmentReader import JournalReferenceAttachmentReader
 from Df.Harness.Policy.PolicyCircuitBreaker import PolicyCircuitBreaker
 from Df.Harness.Policy.PolicyPromptBuilder import PolicyPromptBuilder
 from Df.Harness.Policy.PolicyReportValidator import PolicyReportValidator
@@ -79,7 +81,8 @@ class PolicyCompilerService:
 		else:
 			carried = {'effective': prior_eff, 'presets': list(prior_presets)} if (prior_deltas or prior_presets) else None
 			# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
-			built = PolicyPromptBuilder.build(registry, requests, clarifications=clarifications, prior_policy=PriorTurnContext(policy=carried, assistant_excerpt=pctx.assistant_excerpt, excerpt_sha256=pctx.excerpt_sha256), extra_attachments=extra_attachments)
+			# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
+			built = PolicyPromptBuilder.build(registry, requests, clarifications=clarifications, prior_policy=PriorTurnContext(policy=carried, assistant_excerpt=pctx.assistant_excerpt, excerpt_sha256=pctx.excerpt_sha256, referenced_journal_specs=pctx.referenced_journal_specs, referenced_specs_sha256=pctx.referenced_specs_sha256), extra_attachments=extra_attachments)
 			r = cls.__compile_via_extractor(registry=registry, platform=platform, built=built, prior_deltas=prior_deltas, prior_presets=prior_presets, prior_eff=prior_eff, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops=ops, circuit_key=circuit_key, user_step=user_step, clar_count=clar_count, reg_ver=reg_ver, prior_retries=prior_retries, is_retry=is_retry)
 		return r
 	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
@@ -115,14 +118,8 @@ class PolicyCompilerService:
 	@classmethod
 	def __default_registry_for_turn(cls, tdir: Path, turn_key: str) -> AspectRegistry:
 		base = AspectCatalog.default_registry()
-		st = cls.__read_json_dict(tdir / f'{turn_key}.json') if turn_key else None
-		raw_root = str((st or {}).get('project_root') or '').strip()
-		if raw_root:
-			root: Path | None = Path(raw_root)
-		elif 'turns' == tdir.name and 'data' == tdir.parent.name and '\ua616' == tdir.parent.parent.name:
-			root = tdir.parent.parent.parent
-		else:
-			root = None
+		# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
+		root = JournalReferenceAttachmentReader.resolve_project_root(tdir, turn_key)
 		return AppRegistry.merged_registry_for_root(root, base) if None is not root else base
 	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
 	# @used-by :meth:`PolicyCompilerService.__compile_via_extractor()`
@@ -169,7 +166,6 @@ class PolicyCompilerService:
 	def __prior_retries_for_key(existing: Mapping[str, Any] | None, circuit_key: str) -> int:
 		same = isinstance(existing, Mapping) and circuit_key in (str(existing.get('circuit_key') or ''), str(existing.get('failed_circuit_key') or ''))
 		return int(existing.get('retry_attempts') or 0) if same else 0
-	# @used-by :meth:`PolicyCompilerService.__default_registry_for_turn()`
 	# @used-by :meth:`PolicyCompilerService.__load_existing_context()`
 	# @used-by :meth:`PolicyCompilerService.__run_locked_retry()`
 	# @used-by :meth:`PolicyCompilerService.maybe_retry_pending()`
@@ -261,10 +257,12 @@ class PolicyCompilerService:
 				r = None
 		return r
 	# @used-by :meth:`PolicyCompilerService.finalize_begin_locked()`
+	# @used-by tests/41–60/42.py::T42::t15
 	@classmethod
 	def compile_in_begin(cls, root: Path, native: Mapping[str, Any], turn: Mapping[str, Any], value: dict[str, Any], *, ops: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_turns_folder
-		eff_ops = ops or {}
+		# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
+		eff_ops = {'journal_dir': value.get('journal'), 'project_root': root, **(ops or {})}
 		tdir = (eff_ops.get('folder') or dfh_turns_folder)(root)
 		# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
 		# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
@@ -276,6 +274,8 @@ class PolicyCompilerService:
 	# @used-by :meth:`PolicyCompilerService.__run_locked_retry()`
 	# @used-by :meth:`PolicyCompilerService.compile_in_begin()`
 	# @used-by tests/41–60/42.py::T42::t10
+	# @used-by tests/41–60/42.py::T42::t13
+	# @used-by tests/41–60/42.py::T42::t15
 	# @used-by tests/41–60/42.py::T42::t4
 	# @used-by tests/41–60/42.py::T42::t5
 	@classmethod
@@ -288,7 +288,10 @@ class PolicyCompilerService:
 		# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 		prior_ctx = cls.__resolve_prior_context(prior_policy, lambda: PriorAssistantContextReader.load_prior_context(tdir, conversation_id, turn_key, eff_start))
 		req_sha, (clar_sha, clar_cnt) = (cls.__requests_hash(requests), cls.__clarifications_hash(clarifications))
-		ckey = PolicyCircuitBreaker.compute_key(req_sha, clar_sha, reg.registry_version(), prior_ctx.excerpt_sha256)
+		# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
+		ref_specs, ref_sha = JournalReferenceAttachmentReader.resolve_referenced_specs(tdir, turn_key, {'clarifications': clarifications, 'requests': requests}, {'journal_dir': eff_ops.get('journal_dir'), 'project_root': eff_ops.get('project_root')})
+		prior_ctx = prior_ctx.with_referenced_specs(ref_specs, ref_sha)
+		ckey = PolicyCircuitBreaker.compute_key(req_sha, clar_sha, reg.registry_version(), prior_ctx)
 		cb = PolicyCircuitBreaker.check_key(existing, ckey)
 		if cls.__should_reuse_existing(existing, cb, is_retry):
 			r = dict(existing) if isinstance(existing, Mapping) else {}
