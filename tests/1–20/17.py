@@ -109,8 +109,9 @@ class T17(unittest.TestCase):
 		self.assertEqual(('run', 'production', True, ['app/etc/a.php'], ['app/etc/old.php']), (a1.action, a1.env, a1.dry_run, a1.file, a1.delete))
 		a2 = parser.parse_args(['magento-deploy-lease', 'clear-quarantine', 'proj', '--env', 'production', '--force', '--reason', 'flock exited'])
 		self.assertEqual(('clear-quarantine', 'production', True, 'flock exited'), (a2.action, a2.env, a2.force, a2.reason))
-		a3 = parser.parse_args(['magento-sync', 'pull-snapshot', 'proj', '--env', 'production', '--snapshot', '2026-12-26', '--dry-run'])
-		self.assertEqual(('pull-snapshot', 'production', '2026-12-26', True), (a3.action, a3.env, a3.snapshot, a3.dry_run))
+		# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+		a3 = parser.parse_args(['magento-sync', 'pull-snapshot', 'proj', '--env', 'production', '--dry-run'])
+		self.assertEqual(('pull-snapshot', 'production', 'delta', True), (a3.action, a3.env, a3.mode, a3.dry_run))
 		a4 = parser.parse_args(['magento-verify-local', 'proj', '--url', 'http://localhost.com:2266/', '--format', 'text'])
 		self.assertEqual((['http://localhost.com:2266/'], 'text'), (a4.url, a4.format))
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
@@ -148,16 +149,17 @@ class T17(unittest.TestCase):
 			(ref_root / '2.4.7-p4/lib/web/u.js').write_text('a\n', encoding='utf-8', newline='\n')
 			(store / 'lib/web/u.js').write_text('b\n', encoding='utf-8', newline='\n')
 			(store / '.gitignore').write_text('*\n!*/', encoding='utf-8', newline='\n')
-			chk = cli_registry_handlers.dfh_exec_magento_sync(SimpleNamespace(action='reconcile-gitignore', check=True, dry_run=False, env='', m2_versions_root=ref_root, no_reconcile_gitignore=False, no_win_adaptations=False, path=[], project=root, snapshot='', store_root=store, target_dir=None))
+			# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+			chk = cli_registry_handlers.dfh_exec_magento_sync(SimpleNamespace(action='reconcile-gitignore', check=True, dry_run=False, env='', m2_versions_root=ref_root, no_reconcile_gitignore=False, no_win_adaptations=False, path=[], project=root, store_root=store))
 			self.assertEqual((False, ('lib/web/u.js',)), (chk['valid'], chk['added']))
-			miss = cli_registry_handlers.dfh_exec_magento_sync(SimpleNamespace(action='audit-drift', check=False, dry_run=False, env='', m2_versions_root=ref_root, no_reconcile_gitignore=False, no_win_adaptations=False, path=[], project=root, snapshot='', store_root=store, target_dir=None))
+			miss = cli_registry_handlers.dfh_exec_magento_sync(SimpleNamespace(action='audit-drift', check=False, dry_run=False, env='', m2_versions_root=ref_root, no_reconcile_gitignore=False, no_win_adaptations=False, path=[], project=root, store_root=store))
 			self.assertFalse(miss['valid'])
-			rem_ok = json.dumps({'core_version': '2.4.7-p4', 'hashes': {}})
+			rem_ok = json.dumps({'core_version': '2.4.7-p4', 'hashes': {}, 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []})
 			tr = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=rem_ok, stderr=''))
 			rec_fn = lambda proj, **kw: MagentoSnapshotReconciler(proj, transport=tr, **kw)
 			dr = adapter.exec_sync(SimpleNamespace(action='audit-drift', env='production', m2_versions_root=ref_root, path=[], project=root, store_root=store), reconciler_factory=rec_fn)
 			self.assertTrue(dr['valid'])
-			pull = adapter.exec_sync(SimpleNamespace(action='pull-snapshot', dry_run=True, env='production', m2_versions_root=ref_root, no_reconcile_gitignore=False, no_win_adaptations=False, project=root, snapshot='2026-12-26', store_root=store, target_dir=None), reconciler_factory=rec_fn)
+			pull = adapter.exec_sync(SimpleNamespace(action='pull-snapshot', dry_run=True, env='production', m2_versions_root=ref_root, no_reconcile_gitignore=False, no_win_adaptations=False, project=root, store_root=store), reconciler_factory=rec_fn)
 			self.assertTrue(pull['valid'] and pull['dry_run'])
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`

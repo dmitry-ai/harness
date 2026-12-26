@@ -7,13 +7,15 @@ from Df.Apps.Magento.Common.WinAdaptationCatalog import WinAdaptationCatalog
 class SnapshotPolicySpecification:
 	ALLOWLIST_PUB_FILES = frozenset({'pub/.htaccess', 'pub/.user.ini', 'pub/cron.php', 'pub/get.php', 'pub/health_check.php', 'pub/index.php', 'pub/robots.txt', 'pub/static.php'})
 	ALLOWLIST_PUB_SUBPATHS = ('pub/errors', 'pub/static/.htaccess')
-	ALLOWLIST_ROOT_FILES = frozenset({'.editorconfig', '.gitignore', '.htaccess', '.php-cs-fixer.dist.php', '.user.ini', 'auth.json.sample', 'composer.json', 'composer.lock', 'grunt-config.json', 'grunt-config.json.sample', 'Gruntfile.js', 'Gruntfile.js.sample', 'index.php', 'package.json', 'package.json.sample', 'php.ini', 'php.ini.sample', 'robots.txt'})
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	ALLOWLIST_ROOT_FILES = frozenset({'.htaccess', '.php-cs-fixer.dist.php', '.user.ini', 'auth.json.sample', 'composer.json', 'composer.lock', 'grunt-config.json', 'grunt-config.json.sample', 'Gruntfile.js', 'Gruntfile.js.sample', 'index.php', 'package.json', 'package.json.sample', 'php.ini', 'php.ini.sample', 'robots.txt'})
 	ALLOWLIST_TOP_DIRS = ('app', 'bin', 'lib', 'phpserver', 'setup', 'vendor')
 	__ALLOWLIST_ROOT_LOW = frozenset({p.lower() for p in ALLOWLIST_ROOT_FILES})
 	DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024
 	DEFAULT_MAX_FILES = 150000
 	DEFAULT_MAX_TOTAL_BYTES = 512 * 1024 * 1024
-	DENIED_DIR_SEGMENTS = frozenset({'.git', 'node_modules'})
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	DENIED_DIR_SEGMENTS = frozenset({'.git', '.idea', 'node_modules'})
 	DENIED_EXACT_SECRETS = frozenset({'.env', 'app/etc/env.php', 'auth.json'})
 	DENIED_JUNK_SUFFIXES = ('.7z', '.bak', '.backup', '.bz2', '.dmp', '.dump', '.gz', '.log', '.old', '.orig', '.rar', '.rej', '.sql', '.swp', '.tar', '.tgz', '.xz', '.zip')
 	DENIED_PREFIXES = ('backup/', 'backups/', 'generated/', 'pub/media/', 'tmp/', 'var/', 'vendor/bin/')
@@ -26,6 +28,7 @@ class SnapshotPolicySpecification:
 	# @used-by tests/1–20/16.py::T16::t11
 	# @used-by tests/21–40/38.py::T38::t1
 	# @used-by tests/21–40/38.py::T38::t4
+	# @used-by tests/41–60/46.py::T46::t6
 	def __init__(self, *, extra_includes: Sequence[str]=(), max_file_bytes: int=DEFAULT_MAX_FILE_BYTES, max_total_bytes: int=DEFAULT_MAX_TOTAL_BYTES, max_files: int=DEFAULT_MAX_FILES) -> None:
 		clean_inc = tuple(sorted({WinAdaptationCatalog.normalize_path(p).rstrip('/') for p in extra_includes if str(p or '').strip()}))
 		self.__extra_includes = clean_inc
@@ -52,6 +55,7 @@ class SnapshotPolicySpecification:
 		return any((low in cls.__ALLOWLIST_ROOT_LOW, low in cls.ALLOWLIST_PUB_FILES, 'pub/static/.htaccess' == low, low.startswith(('pub/errors/', *top_pfxs))))
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__build_stream_script()`
+	# @used-by tests/41–60/46.py::T46::t6
 	def allowlist_roots(self) -> tuple[str, ...]:
 		roots = (*self.ALLOWLIST_TOP_DIRS, *sorted(self.ALLOWLIST_ROOT_FILES), *sorted(self.ALLOWLIST_PUB_FILES), *self.ALLOWLIST_PUB_SUBPATHS, *self.__extra_includes)
 		return tuple(dict.fromkeys(roots))
@@ -63,6 +67,15 @@ class SnapshotPolicySpecification:
 		pem = "\\( ! -iname '*.pem' -o -path 'vendor/composer/ca-bundle/*' -o -path './vendor/composer/ca-bundle/*' \\)"
 		sec = "! -path 'app/etc/env.php' ! -path './app/etc/env.php' ! -path 'auth.json' ! -path './auth.json' ! -path '.env' ! -path './.env' ! -iname '.env.*' ! -iname 'id_rsa*' ! -iname 'id_ed25519*'"
 		return f'{sec} {pem} {sufs}'
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__build_stream_script()`
+	# @used-by tests/41–60/46.py::T46::t6
+	@classmethod
+	def build_find_prune_args(cls, quote_fn) -> str:
+		parts = [f'-name {quote_fn(seg)}' for seg in sorted(cls.DENIED_DIR_SEGMENTS)]
+		for d in (*sorted((p.rstrip('/') for p in cls.DENIED_PREFIXES)), 'pub/static'):
+			parts.extend((f'-path {quote_fn(d)}', f'-path {quote_fn('./' + d)}'))
+		return ' -o '.join(parts)
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__write_bounded_member()`
 	# @used-by :meth:`SnapshotPolicySpecification.validate_member()`
@@ -95,9 +108,11 @@ class SnapshotPolicySpecification:
 		blk, wrn = (tuple(dict.fromkeys(blocking)), tuple(dict.fromkeys(warnings)))
 		return {'anomalies': (*blk, *wrn), 'blocking': blk, 'warnings': wrn}
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__prune_subtree_dir()`
 	# @used-by :meth:`SnapshotPolicySpecification.validate_member()`
 	# @used-by tests/1–20/16.py::T16::t11
 	# @used-by tests/21–40/38.py::T38::t1
+	# @used-by tests/41–60/46.py::T46::t6
 	def is_path_allowed(self, rel_path: str) -> tuple[bool, str]:
 		norm = WinAdaptationCatalog.normalize_path(rel_path)
 		low = norm.lower()
@@ -106,12 +121,13 @@ class SnapshotPolicySpecification:
 			r = (False, 'DENIED_SECRET')
 		elif any((seg in self.DENIED_DIR_SEGMENTS for seg in parts)):
 			r = (False, 'DENIED_SEGMENT')
-		elif self.__is_extra_included(low):
-			r = (True, 'ok')
+		# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 		elif low.startswith(self.DENIED_PREFIXES) or (low.startswith('pub/static/') and 'pub/static/.htaccess' != low):
 			r = (False, 'DENIED_PREFIX')
 		elif low.endswith(self.DENIED_JUNK_SUFFIXES):
 			r = (False, 'DENIED_JUNK_SUFFIX')
+		elif self.__is_extra_included(low):
+			r = (True, 'ok')
 		else:
 			r = (True, 'ok') if self.__matches_canonical(low) else (False, 'OUTSIDE_ALLOWLIST')
 		return r
@@ -125,6 +141,10 @@ class SnapshotPolicySpecification:
 	@property
 	def max_total_bytes(self) -> int:
 		return self.__max_total_bytes
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__prune_stale_in_place()`
+	def prune_subtree_roots(self) -> tuple[str, ...]:
+		return tuple(dict.fromkeys((*self.ALLOWLIST_TOP_DIRS, 'pub/errors', *self.__extra_includes)))
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__validate_tar_members()`
 	# @used-by tests/1–20/16.py::T16::t11

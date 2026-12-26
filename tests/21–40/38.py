@@ -55,10 +55,11 @@ class T38(unittest.TestCase):
 			self.assertTrue(pol.is_path_allowed('.htaccess')[0] and pol.is_path_allowed('Gruntfile.js.sample')[0] and pol.is_path_allowed('Gruntfile.js')[0])
 			inv = {'core_version': '2.4.8-p5', 'estimated_allowlist_bytes': 128, 'estimated_allowlist_files': 3, 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
 			tr_ok = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda a, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=json.dumps(inv), stderr=''), stream_runner_fn=lambda a, input_bytes, on_chunk, timeout=60.0: (on_chunk(self._tar_gz({'./.htaccess': b'RewriteEngine on\n', './Gruntfile.js.sample': b'module.exports={};\n'})), (0, '', False))[1])
-			res_ok = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr_ok, local_versions_root=ref_root).pull_snapshot('production', target_dir=root / 'ok_snap', apply_win_adaptations=False, reconcile_gitignore=False)
+			# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+			res_ok = MagentoSnapshotReconciler(root, store_root=root / 'ok_snap', config=cfg, transport=tr_ok, local_versions_root=ref_root).pull_snapshot('production', apply_win_adaptations=False, reconcile_gitignore=False)
 			self.assertTrue(res_ok['valid'] and (root / 'ok_snap/.htaccess').is_file() and (root / 'ok_snap/Gruntfile.js.sample').is_file())
 			tr_bad = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda a, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=json.dumps(inv), stderr=''), stream_runner_fn=lambda a, input_bytes, on_chunk, timeout=60.0: (on_chunk(self._tar_gz({'../app/code/Evil.php': b'<?php\n'})), (0, '', False))[1])
-			res_bad = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr_bad, local_versions_root=ref_root).pull_snapshot('production', target_dir=root / 'bad_snap', apply_win_adaptations=False, reconcile_gitignore=False)
+			res_bad = MagentoSnapshotReconciler(root, store_root=root / 'bad_snap', config=cfg, transport=tr_bad, local_versions_root=ref_root).pull_snapshot('production', apply_win_adaptations=False, reconcile_gitignore=False)
 			self.assertTrue((not res_bad['valid']) and (not (root / 'bad_snap/app/code/Evil.php').exists()))
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :mod:`unittest`
@@ -70,7 +71,8 @@ class T38(unittest.TestCase):
 			seen: list[str] = []
 			inv = {'core_version': '2.4.8-p5', 'estimated_allowlist_bytes': 64, 'estimated_allowlist_files': 1, 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
 			tr = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda a, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=json.dumps(inv), stderr=''), stream_runner_fn=lambda a, input_bytes, on_chunk, timeout=60.0: (seen.append(input_bytes.decode('utf-8')), on_chunk(self._tar_gz({'./composer.lock': b'{}'})), (0, '', False))[2])
-			res = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr, local_versions_root=ref_root).pull_snapshot('production', target_dir=root / 's1', mode='delta', apply_win_adaptations=False, reconcile_gitignore=False)
+			# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+			res = MagentoSnapshotReconciler(root, store_root=root / 's1', config=cfg, transport=tr, local_versions_root=ref_root).pull_snapshot('production', mode='delta', apply_win_adaptations=False, reconcile_gitignore=False)
 			script = seen[0] if seen else ''
 			self.assertTrue(res['valid'] and ('__DF_BASE_EOF__' in script) and ('"$_DF_BASE"' in script) and ('_TAR_PRE=' in script) and ('|| nice -n 19 tar' not in script) and ('-iname' in script) and ('*.pem' in script) and ('id_rsa*' in script))
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986

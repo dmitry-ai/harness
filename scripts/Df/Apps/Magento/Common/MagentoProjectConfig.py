@@ -115,6 +115,7 @@ class MagentoProjectConfig:
 	# @used-by tests/21–40/32.py::T32::_seed_store
 	# @used-by tests/21–40/38.py::T38::_seed
 	# @used-by tests/21–40/40.py::T40::_seed
+	# @used-by tests/41–60/46.py::T46::_seed_store
 	@classmethod
 	def load(cls, project_root: Path | str, *, config_path: Path | str | None=None) -> MagentoProjectConfig:
 		root = Path(project_root).resolve()

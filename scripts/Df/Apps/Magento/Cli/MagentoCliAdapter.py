@@ -94,7 +94,8 @@ class MagentoCliAdapter:
 			from Df.Apps.Magento.Sync.SnapshotPolicySpecification import SnapshotPolicySpecification
 			r = rec.inspect_remote(env_name, policy=SnapshotPolicySpecification(extra_includes=inc, max_file_bytes=mfb, max_total_bytes=mtb, max_files=mf))
 		else:
-			r = rec.pull_snapshot(env_name, snapshot_name=str(getattr(args, 'snapshot', '')), target_dir=getattr(args, 'target_dir', None), mode=str(getattr(args, 'mode', 'delta')), apply_win_adaptations=not bool(getattr(args, 'no_win_adaptations', False)), reconcile_gitignore=not bool(getattr(args, 'no_reconcile_gitignore', False)), allow_anomalies=bool(getattr(args, 'allow_anomalies', False)), force=bool(getattr(args, 'force', False)), include_paths=inc, max_file_bytes=mfb, max_total_bytes=mtb, max_files=mf, dry_run=bool(getattr(args, 'dry_run', False)))
+			# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+			r = rec.pull_snapshot(env_name, mode=str(getattr(args, 'mode', 'delta')), apply_win_adaptations=not bool(getattr(args, 'no_win_adaptations', False)), reconcile_gitignore=not bool(getattr(args, 'no_reconcile_gitignore', False)), allow_anomalies=bool(getattr(args, 'allow_anomalies', False)), force=bool(getattr(args, 'force', False)), include_paths=inc, max_file_bytes=mfb, max_total_bytes=mtb, max_files=mf, dry_run=bool(getattr(args, 'dry_run', False)))
 		return r
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :meth:`MagentoCliAdapter.__resolve_store_root()`
@@ -236,6 +237,7 @@ class MagentoCliAdapter:
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by tests/1–20/16.py::T16::t13
 	# @used-by tests/21–40/38.py::T38::t4
+	# @used-by tests/41–60/46.py::T46::t5
 	@classmethod
 	def exec_sync(cls, args: Any, *, synchronizer_factory: Callable[..., Any] | None=None, reconciler_factory: Callable[..., Any] | None=None) -> dict[str, Any]:
 		action = str(getattr(args, 'action', '') or '').strip().lower()
