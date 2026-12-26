@@ -116,6 +116,7 @@ class ComposerModuleLocator:
 			r = name not in _DOC_META_FILES and (not name.startswith('license')) and suf not in _DOC_META_SUFFIXES
 		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.resolve_owned_repo()`
 	# @used-by tests/1–20/12.py::T12::t2
 	@classmethod
 	def locate_owned(cls, project_root: Path | str, magento_root: Path | str, config: MagentoProjectConfig) -> dict[str, dict[str, Any]]:
@@ -133,6 +134,7 @@ class ComposerModuleLocator:
 			out[pkg] = {'exists': None is not repo_p and repo_p.is_dir(), 'git_repo': None is not repo_p and (repo_p / '.git').exists(), 'package': pkg, 'path': repo_p.as_posix() if None is not repo_p else '', 'scope': scope, 'vendor_rel': f'vendor/{pkg}'}
 		return out
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Deploy.ComposerBypassEvaluator.ComposerBypassEvaluator.__eval_one()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__max_ancestor_semver()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__validate_descriptor()`
 	# @used-by tests/1–20/12.py::T12::t2
@@ -150,6 +152,7 @@ class ComposerModuleLocator:
 	# @used-by :meth:`ComposerModuleLocator.__filter_single()`
 	# @used-by :meth:`ComposerModuleLocator.is_magento_composer_module()`
 	# @used-by :meth:`ComposerModuleLocator.locate_owned()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_owned_touches()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__validate_descriptor()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.read_composer_manifest()`
 	@staticmethod

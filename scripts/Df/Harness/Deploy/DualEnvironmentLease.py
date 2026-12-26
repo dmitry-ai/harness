@@ -120,6 +120,7 @@ class DualEnvironmentLease:
 			res = self.__try_acquire_locked(env_name, owner=owner, env_kind=env_kind, ttl=ttl, pid=pid, keep_queued=True)
 		return res
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t3
 	# @used-by tests/1–20/7.py::T7::t8
@@ -138,6 +139,7 @@ class DualEnvironmentLease:
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__quarantine_timeout()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__verify_and_finalize()`
+	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/7.py::T7::t3
 	def quarantine(self, env_name: str, *, owner: str, reason: str, metadata: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		qfile = self.__quarantine_file(env_name)
@@ -146,6 +148,7 @@ class DualEnvironmentLease:
 			replace_bytes(qfile, (json.dumps(doc, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 		return doc
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_locked()`
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t3
@@ -159,6 +162,7 @@ class DualEnvironmentLease:
 				r = {**rel, 'env': env_name, 'quarantined': False}
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/1–20/7.py::T7::t8

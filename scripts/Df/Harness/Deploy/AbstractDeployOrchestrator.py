@@ -17,6 +17,7 @@ import uuid
 # 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 class AbstractDeployOrchestrator(ABC):
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__init__()`
 	# @used-by tests/1–20/7.py::T7::_make_orchestrator
 	def __init__(self, project_root: Path | str, *, registry: EnvironmentRegistry | None=None, receipts: DeployReceiptStore | None=None, leases: DualEnvironmentLease | None=None, transport: SshPosixTransport | None=None, verifier: StorefrontVerifier | None=None, purger: EdgeCachePurger | None=None) -> None:
 		self._project_root = Path(project_root).resolve()
@@ -140,6 +141,7 @@ class AbstractDeployOrchestrator(ABC):
 	def _validate_payload(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any]) -> list[str]:
 		raise NotImplementedError
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.deploy()`
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13
 	# @used-by tests/1–20/7.py::T7::t7
@@ -161,6 +163,8 @@ class AbstractDeployOrchestrator(ABC):
 			r = self.__run_locked(env_cfg, workspace, context, dry_run=dry_run, wait=wait, timeout=timeout, ttl=ttl)
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
+	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/1–20/7.py::T7::t8
@@ -168,6 +172,9 @@ class AbstractDeployOrchestrator(ABC):
 	def leases(self) -> DualEnvironmentLease:
 		return self.__leases
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
+	# @used-by tests/1–20/15.py::T15::t10
+	# @used-by tests/1–20/15.py::T15::t14
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13
 	# @used-by tests/1–20/7.py::T7::t7
@@ -177,11 +184,17 @@ class AbstractDeployOrchestrator(ABC):
 	def receipts(self) -> DeployReceiptStore:
 		return self.__receipts
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__resolve_store_root()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
 	# @used-by tests/1–20/7.py::T7::t14
 	@property
 	def registry(self) -> EnvironmentRegistry:
 		return self.__registry
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__capture_remote_preflight()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._execute_plan()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
 	# @used-by tests/1–20/7.py::T7::t14
 	@property
 	def transport(self) -> SshPosixTransport:

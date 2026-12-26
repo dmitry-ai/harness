@@ -59,6 +59,7 @@ class XmlDomClassifier:
 		mod_changed = bad or om != nm or seq_changed
 		return (seq_changed, mod_changed, bad)
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
+	# @used-by :meth:`Df.Apps.Magento.Deploy.DeployGoalResolver.DeployGoalResolver.__analyze_xml()`
 	# @used-by tests/1–20/14.py::T14::t3
 	@classmethod
 	def analyze_change(cls, rel_path: str, old_xml: str | None, new_xml: str | None) -> dict[str, Any]:

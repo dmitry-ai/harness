@@ -63,6 +63,7 @@ class PayloadWorkspace:
 					out[rel] = resolved
 		return out
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
 	# @used-by tests/1–20/7.py::T7::t4
 	def build_rollback_payload(self, run_id: str, target_dir: Path | str) -> Path:
 		manifest = self.load_rollback_manifest(run_id)
@@ -82,12 +83,27 @@ class PayloadWorkspace:
 		replace_bytes(out_dir / 'delete.json', (json.dumps(sorted(deletes), ensure_ascii=False, indent='\t') + '\n').encode('utf-8'))
 		return out_dir
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_owned_touches()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__capture_remote_preflight()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__save_preflight_rollback()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.validate_workspace()`
 	# @used-by tests/1–20/7.py::T7::t4
 	@property
 	def delete_paths(self) -> tuple[str, ...]:
 		return self.__delete_paths
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
+	# @used-by tests/1–20/15.py::T15::t10
+	# @used-by tests/1–20/15.py::T15::t11
+	# @used-by tests/1–20/15.py::T15::t12
+	# @used-by tests/1–20/15.py::T15::t13
+	# @used-by tests/1–20/15.py::T15::t14
+	# @used-by tests/1–20/15.py::T15::t2
+	# @used-by tests/1–20/15.py::T15::t3
+	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13
 	# @used-by tests/1–20/7.py::T7::t14
@@ -122,6 +138,9 @@ class PayloadWorkspace:
 				pass
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.VendorOverlayRestorer.VendorOverlayRestorer.__parse_gitignore_inversions()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.VendorOverlayRestorer.VendorOverlayRestorer.list_whitelisted_overlays()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.VendorOverlayRestorer.VendorOverlayRestorer.load_overlay_bytes()`
 	# @used-by :meth:`Df.Harness.Deploy.SshPosixTransport.SshPosixTransport.assert_relative_target()`
 	# @used-by :meth:`PayloadWorkspace.__load_delete_paths()`
 	# @used-by :meth:`PayloadWorkspace.__scan_uploads()`
@@ -145,6 +164,11 @@ class PayloadWorkspace:
 		return self.__payload_dir
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
+	# @used-by tests/1–20/15.py::T15::t10
+	# @used-by tests/1–20/15.py::T15::t12
+	# @used-by tests/1–20/15.py::T15::t13
+	# @used-by tests/1–20/15.py::T15::t14
+	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13
 	# @used-by tests/1–20/7.py::T7::t7
@@ -163,6 +187,7 @@ class PayloadWorkspace:
 		raw = self.__uploads[rel].read_bytes()
 		return raw if self.__is_binary_bytes(rel, raw) else raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__save_preflight_rollback()`
 	# @used-by tests/1–20/7.py::T7::t4
 	def save_rollback_blob(self, run_id: str, rel_path: str, content_bytes: bytes, *, existed: bool=True) -> dict[str, Any]:
 		rel = self.normalize_rel_path(rel_path)
@@ -183,6 +208,14 @@ class PayloadWorkspace:
 			replace_bytes(mfile, (json.dumps(manifest, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 		return manifest['blobs'][rel]
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.stage_payload()`
+	# @used-by tests/1–20/15.py::T15::t10
+	# @used-by tests/1–20/15.py::T15::t11
+	# @used-by tests/1–20/15.py::T15::t13
+	# @used-by tests/1–20/15.py::T15::t14
+	# @used-by tests/1–20/15.py::T15::t2
+	# @used-by tests/1–20/15.py::T15::t3
+	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/7.py::T7::t14
 	@staticmethod
 	def stage_files(target_dir: Path | str, files: dict[str, bytes], delete_paths: Sequence[str]=()) -> Path:
@@ -198,10 +231,17 @@ class PayloadWorkspace:
 		replace_bytes(out / 'delete.json', (json.dumps(norm_del, ensure_ascii=False, indent='\t') + '\n').encode('utf-8'))
 		return out
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_owned_touches()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.validate_workspace()`
 	# @used-by tests/1–20/7.py::T7::t14
 	def upload_map(self) -> dict[str, bytes]:
 		return {rel: self.read_upload_bytes(rel) for rel in self.upload_paths}
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__capture_remote_preflight()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__save_preflight_rollback()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
 	# @used-by :meth:`PayloadWorkspace.payload_sha256()`
 	# @used-by :meth:`PayloadWorkspace.upload_map()`
 	# @used-by tests/1–20/7.py::T7::t4

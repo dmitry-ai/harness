@@ -15,6 +15,7 @@ class CleanCoreReferenceProvider:
 	__PRODUCT_PKGS = ('magento/product-community-edition', 'magento/product-enterprise-edition', 'magento/magento2-base')
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.local_core_version()`
 	# @used-by tests/1–20/12.py::T12::t14
 	# @used-by tests/1–20/12.py::T12::t15
 	# @used-by tests/1–20/12.py::T12::t16
@@ -231,6 +232,7 @@ class CleanCoreReferenceProvider:
 			r = f'{next(iter(roots))}/' if 1 == len(roots) else ''
 		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.local_core_version()`
 	# @used-by tests/1–20/12.py::T12::t15
 	# @used-by tests/1–20/12.py::T12::t8
 	@property

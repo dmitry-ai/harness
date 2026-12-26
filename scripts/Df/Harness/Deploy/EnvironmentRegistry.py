@@ -154,11 +154,15 @@ class EnvironmentRegistry:
 	def direct_upstreams(self, name: str) -> tuple[str, ...]:
 		return tuple(self.get(name)['requires_receipt_from'])
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__resolve_store_root()`
 	# @used-by :meth:`EnvironmentRegistry.get()`
 	# @used-by tests/1–20/7.py::T7::t1
 	def env_names(self) -> tuple[str, ...]:
 		return tuple(sorted(self.__envs))
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__resolve_store_root()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
 	# @used-by :meth:`EnvironmentRegistry.direct_upstreams()`
 	# @used-by :meth:`EnvironmentRegistry.upstream_chain()`

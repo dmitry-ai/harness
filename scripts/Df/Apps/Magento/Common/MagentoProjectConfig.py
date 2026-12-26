@@ -99,8 +99,10 @@ class MagentoProjectConfig:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.evaluate()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__init__()`
 	# @used-by tests/1–20/12.py::T12::t1
 	# @used-by tests/1–20/12.py::T12::t15
+	# @used-by tests/1–20/15.py::T15::_seed_project
 	@classmethod
 	def load(cls, project_root: Path | str, *, config_path: Path | str | None=None) -> MagentoProjectConfig:
 		root = Path(project_root).resolve()
@@ -136,6 +138,7 @@ class MagentoProjectConfig:
 	def shared_modules(self) -> tuple[str, ...]:
 		return tuple(sorted((k for k, v in self.__owned_modules.items() if 'shared' == v)))
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.__init__()`
 	# @used-by tests/1–20/12.py::T12::t1
 	def to_dict(self) -> dict[str, Any]:
 		return {'config_path': self.__config_path.as_posix(), 'default_branch': self.__default_branch, 'owned_modules': {k: {'scope': v} for k, v in self.__owned_modules.items()}, 'project_root': self.__project_root.as_posix(), 'reference_policy': self.reference_policy, 'schema_version': 1}

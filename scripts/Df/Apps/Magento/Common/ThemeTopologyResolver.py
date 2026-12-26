@@ -150,9 +150,12 @@ class ThemeTopologyResolver:
 					ids.add(sid)
 		return sorted(ids)
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__parse_preflight_json()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._capture_preflight()`
 	# @used-by tests/1–20/14.py::T14::t15
 	# @used-by tests/1–20/14.py::T14::t4
 	# @used-by tests/1–20/14.py::T14::t9
+	# @used-by tests/1–20/15.py::T15::_topology
 	@classmethod
 	def resolve(cls, *, theme_rows: Sequence[Mapping[str, Any]]=(), store_configs: Sequence[Mapping[str, Any]]=(), admin_locales: Sequence[str]=(), theme_xml_map: Mapping[str, str] | None=None, magento_root: Path | str | None=None, stores: Sequence[Mapping[str, Any]]=()) -> dict[str, Any]:
 		m_root = Path(magento_root).resolve() if None is not magento_root else None

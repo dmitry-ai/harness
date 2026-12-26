@@ -313,6 +313,7 @@ class PhpAstAbiExtractor:
 	def __visibility(mods: set[str]) -> str:
 		return 'private' if 'private' in mods else ('protected' if 'protected' in mods else 'public')
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
+	# @used-by :meth:`Df.Apps.Magento.Deploy.DeployGoalResolver.DeployGoalResolver.__php_abi_changed()`
 	# @used-by tests/1–20/14.py::T14::t1
 	# @used-by tests/1–20/14.py::T14::t15
 	# @used-by tests/1–20/14.py::T14::t2
@@ -326,6 +327,7 @@ class PhpAstAbiExtractor:
 		changed = incomplete or old_a['abi_sha256'] != new_a['abi_sha256']
 		return {'abi_changed': changed, 'new_sha256': new_a['abi_sha256'], 'old_sha256': old_a['abi_sha256'], 'parse_incomplete': incomplete, 'types_added': sorted(new_names - old_names), 'types_removed': sorted(old_names - new_names)}
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
+	# @used-by :meth:`Df.Apps.Magento.Deploy.DeployGoalResolver.DeployGoalResolver.__php_abi_changed()`
 	# @used-by :meth:`PhpAstAbiExtractor.diff_abi()`
 	# @used-by tests/1–20/14.py::T14::t15
 	# @used-by tests/1–20/14.py::T14::t2

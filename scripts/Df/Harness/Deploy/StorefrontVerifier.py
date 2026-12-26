@@ -11,7 +11,13 @@ class StorefrontVerifier:
 	__ERROR_MARKERS = ('Fatal error:', 'Parse error:', 'Uncaught Error', 'Warning</b>:', 'Notice</b>:', 'Exception #0', 'Failed to open stream', '503 Service Temporarily Unavailable')
 	__LOOPBACK_HOSTS = frozenset({'127.0.0.1', '::1', 'localhost', 'localhost.com'})
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__init__()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
+	# @used-by tests/1–20/15.py::T15::t10
+	# @used-by tests/1–20/15.py::T15::t12
+	# @used-by tests/1–20/15.py::T15::t13
+	# @used-by tests/1–20/15.py::T15::t14
+	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/7.py::T7::_make_orchestrator
 	# @used-by tests/1–20/7.py::T7::t15
 	# @used-by tests/1–20/7.py::T7::t6
@@ -54,6 +60,7 @@ class StorefrontVerifier:
 				errors.append(f'SERVER_ERROR_MARKER: {url} returned HTTP 200 containing {hit!r}')
 		return {'bytes': len(body_bytes), 'errors': errors, 'ok': 200 == int(status) and (not errors), 'status': int(status), 'url': url}
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__verify_and_finalize()`
 	# @used-by tests/1–20/7.py::T7::t15
 	# @used-by tests/1–20/7.py::T7::t6

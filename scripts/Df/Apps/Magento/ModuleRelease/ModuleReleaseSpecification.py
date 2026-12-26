@@ -16,6 +16,7 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 class ModuleReleaseSpecification:
 	__release_lookup_fn: Callable[[str, str], dict[str, Any] | None] | None = None
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.__init__()`
 	# @used-by tests/1–20/12.py::T12::t10
 	# @used-by tests/1–20/12.py::T12::t11
 	# @used-by tests/1–20/12.py::T12::t7
@@ -239,6 +240,7 @@ class ModuleReleaseSpecification:
 	def discover_modules(self, target: Path, *, module_filters: Sequence[str]=()) -> list[Path]:
 		return ComposerModuleLocator.discover(target, module_filters=module_filters)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.validate_workspace()`
 	# @used-by :meth:`ModuleReleaseSpecification.evaluate_target()`
 	# @used-by :meth:`ModuleReleaseSpecification.verify_release_error()`
 	# @used-by tests/1–20/12.py::T12::t7
