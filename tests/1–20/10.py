@@ -1,0 +1,184 @@
+# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from Df.Harness.Journal.LivenessProbe import LivenessProbe
+from Df.Harness.Journal.TurnSanitizer import TurnSanitizer
+from Df.Harness.lib.cli_registry_defs import REGISTRY, dfh_ensure_builtin_plugins
+from Df.Harness.lib.journal_core import TURN_RESERVATIONS_FILE, dfh_state_dir
+import importlib
+import json
+import os
+import tempfile
+import unittest
+importlib.import_module('Df.Harness.lib.path_resolve').dfh_load_registry()
+# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+class T10(unittest.TestCase):
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`T10.t1()`
+	# @used-by :meth:`T10.t2()`
+	# @used-by :meth:`T10.t3()`
+	# @used-by :meth:`T10.t4()`
+	# @used-by :meth:`T10.t5()`
+	# @used-by :meth:`T10.t6()`
+	@staticmethod
+	def _seed_project(root: Path) -> tuple[Path, Path]:
+		tdir, jdir = (root / '\ua616/data/turns', root / '\ua66e')
+		tdir.mkdir(parents=True, exist_ok=True)
+		(jdir / '\u227b/1\u201320').mkdir(parents=True, exist_ok=True)
+		(jdir / '\u227a/1\u201320').mkdir(parents=True, exist_ok=True)
+		return (tdir, jdir)
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`T10.t2()`
+	# @used-by :meth:`T10.t5()`
+	@staticmethod
+	def _seed_quota(tdir: Path, mtime: float, *, with_inst: bool=False) -> Path:
+		sc = tdir / 'subagent-concurrency'
+		sc.mkdir(parents=True, exist_ok=True)
+		(sc / 'quota-cache.json').write_text('{}', encoding='utf-8')
+		os.utime(sc / 'quota-cache.json', (mtime, mtime))
+		if with_inst:
+			(sc / 'quota-cache-A7.json').write_text('{}', encoding='utf-8')
+		return sc
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`T10.t3()`
+	# @used-by :meth:`T10.t4()`
+	@staticmethod
+	def _write_ctx(tdir: Path, cid: str, payload: dict, mtime: float | None=None) -> Path:
+		fp = tdir / f'{cid}-active-context.json'
+		fp.write_text(json.dumps({'conversation_id': cid, **payload}), encoding='utf-8')
+		if None is not mtime:
+			os.utime(fp, (mtime, mtime))
+		return fp
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`T10.t2()`
+	# @used-by :meth:`T10.t5()`
+	@staticmethod
+	def _write_res(jdir: Path, entries: dict) -> Path:
+		res_p = dfh_state_dir(jdir) / TURN_RESERVATIONS_FILE
+		res_p.parent.mkdir(parents=True, exist_ok=True)
+		res_p.write_text(json.dumps({'reservations': entries}, indent=2), encoding='utf-8')
+		return res_p
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`T10.t1()`
+	# @used-by :meth:`T10.t2()`
+	# @used-by :meth:`T10.t3()`
+	# @used-by :meth:`T10.t4()`
+	# @used-by :meth:`T10.t5()`
+	@staticmethod
+	def _write_turn(tdir: Path, key: str, cid: str, status: str, ts_iso: str, *, steps: list[int] | None=None) -> Path:
+		fp = tdir / f'{key}.json'
+		doc = {'conversation_id': cid, 'key': key, 'platform': 'antigravity', 'started_at': ts_iso, 'status': status, 'updated_at': ts_iso}
+		if None is not steps:
+			doc['reserved_journal_steps'] = steps
+		fp.write_text(json.dumps(doc), encoding='utf-8')
+		return fp
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir, _ = T10._seed_project(root)
+			old_iso, fresh_iso = ('2026-12-20T00:00:00+00:00', '2026-12-25T23:00:00+00:00')
+			f_conf = T10._write_turn(tdir, 'k-conf', '11111111-1111-1111-1111-111111111111', 'conflict', old_iso)
+			f_old = T10._write_turn(tdir, 'k-old', '22222222-2222-2222-2222-222222222222', 'open', old_iso)
+			T10._write_turn(tdir, 'k-live', '33333333-3333-3333-3333-333333333333', 'open', old_iso)
+			T10._write_turn(tdir, 'k-fresh', '44444444-4444-4444-4444-444444444444', 'open', fresh_iso)
+			T10._write_turn(tdir, 'k-excl', '55555555-5555-5555-5555-555555555555', 'open', old_iso)
+			T10._write_turn(tdir, 'k-db', '66666666-6666-6666-6666-666666666666', 'open', old_iso)
+			T10._write_turn(tdir, 'k-done', '77777777-7777-7777-7777-777777777777', 'open', old_iso)
+			lv_map = {'33333333-3333-3333-3333-333333333333': LivenessProbe.STATE_RUNNING_LIVE, '66666666-6666-6666-6666-666666666666': LivenessProbe.STATE_SUMMARY_DB_UNAVAILABLE, '77777777-7777-7777-7777-777777777777': LivenessProbe.STATE_IDLE_HAS_COMPLETED}
+			with patch.object(LivenessProbe, 'classify_platform_liveness', side_effect=lambda _s, c: lv_map.get(c, LivenessProbe.STATE_IDLE_NO_COMPLETED)):
+				rep = TurnSanitizer(root, min_age_hours=24.0, apply=False, exclude_cids=('55555555-5555-5555-5555-555555555555',), now_ts=1798243200.0).run()
+			self.assertEqual(['k-conf', 'k-old'], sorted(rep['abandoned_turns']))
+			self.assertEqual('conflict', json.loads(f_conf.read_text(encoding='utf-8'))['status'])
+			self.assertEqual('open', json.loads(f_old.read_text(encoding='utf-8'))['status'])
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir, jdir = T10._seed_project(root)
+			now_ts, old_iso, fresh_iso = (1798243200.0, '2026-12-20T00:00:00+00:00', '2026-12-25T23:00:00+00:00')
+			f_conf = T10._write_turn(tdir, 'k-conf', '11111111-1111-1111-1111-111111111111', 'conflict', old_iso, steps=[299])
+			T10._write_turn(tdir, 'k-fresh', '44444444-4444-4444-4444-444444444444', 'open', fresh_iso, steps=[553])
+			res_p = T10._write_res(jdir, {'k-conf': {'conversation_id': '11111111-1111-1111-1111-111111111111', 'status': 'released_conflict', 'steps': [299]}, 'k-fresh': {'conversation_id': '44444444-4444-4444-4444-444444444444', 'status': 'open', 'steps': [553]}, 'k-orphan': {'conversation_id': '99999999-9999-9999-9999-999999999999', 'status': 'open', 'steps': [424]}})
+			sc = T10._seed_quota(tdir, now_ts - 600.0, with_inst=True)
+			with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_IDLE_NO_COMPLETED):
+				dry = TurnSanitizer(root, min_age_hours=24.0, apply=False, journal_directory=jdir, now_ts=now_ts).run()
+				rep = TurnSanitizer(root, min_age_hours=24.0, apply=True, journal_directory=jdir, now_ts=now_ts).run()
+			self.assertTrue(rep['valid'] and rep['applied'])
+			self.assertEqual(dry['pruned_reservations'], rep['pruned_reservations'])
+			self.assertEqual('abandoned', json.loads(f_conf.read_text(encoding='utf-8'))['status'])
+			self.assertEqual(['k-fresh'], list(json.loads(res_p.read_text(encoding='utf-8'))['reservations']))
+			self.assertFalse((sc / 'quota-cache.json').exists())
+			self.assertTrue((sc / 'quota-cache-A7.json').is_file())
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir, _ = T10._seed_project(root)
+			now_ts = 1798243200.0
+			T10._write_turn(tdir, 'k-open', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'open', '2026-12-25T23:30:00+00:00')
+			p_keep = T10._write_ctx(tdir, 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', {'role': 'primary', 'turn_key': 'k-open'})
+			p_dead = T10._write_ctx(tdir, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', {'role': 'primary', 'turn_key': 'k-gone'})
+			p_child_old = T10._write_ctx(tdir, 'cccccccc-cccc-cccc-cccc-cccccccccccc', {'role': 'child'}, now_ts - 7200.0)
+			p_child_new = T10._write_ctx(tdir, 'dddddddd-dddd-dddd-dddd-dddddddddddd', {'role': 'child'}, now_ts - 60.0)
+			with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_IDLE_NO_COMPLETED):
+				rep = TurnSanitizer(root, min_age_hours=24.0, apply=True, now_ts=now_ts).run()
+			self.assertTrue(p_keep.is_file() and p_child_new.is_file())
+			self.assertFalse(p_dead.exists() or p_child_old.exists())
+			self.assertEqual(2, len(rep['removed_active_contexts']))
+		dfh_ensure_builtin_plugins(target_cmd='turn-sanitize')
+		self.assertIn('turn-sanitize', REGISTRY)
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			root, target = (base / 'launcher', base / 'target')
+			tdir, _ = T10._seed_project(root)
+			t_tdir, _ = T10._seed_project(target)
+			now_ts = 1798243200.0
+			T10._write_turn(tdir, 'k-prep', '11111111-1111-1111-1111-111111111111', 'prepared', '2026-12-20T00:00:00+00:00')
+			T10._write_turn(t_tdir, 'k-h', '22222222-2222-2222-2222-222222222222', 'open', '2026-12-25T23:30:00+00:00')
+			p_prep = T10._write_ctx(tdir, '11111111-1111-1111-1111-111111111111', {'role': 'primary', 'turn_key': 'k-prep'})
+			p_hand = T10._write_ctx(tdir, '22222222-2222-2222-2222-222222222222', {'handoff_target_root': str(target), 'role': 'primary', 'turn_key': 'k-h'})
+			p_child_live = T10._write_ctx(tdir, '33333333-3333-3333-3333-333333333333', {'role': 'child'}, now_ts - 7200.0)
+			with patch.object(LivenessProbe, 'classify_platform_liveness', return_value=LivenessProbe.STATE_RUNNING_LIVE):
+				rep = TurnSanitizer(root, min_age_hours=0.0, apply=True, now_ts=now_ts).run()
+			self.assertEqual([], rep['removed_active_contexts'])
+			self.assertTrue(p_prep.is_file() and p_hand.is_file() and p_child_live.is_file())
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir, jdir = T10._seed_project(root)
+			now_ts = 1798243200.0
+			T10._write_turn(tdir, 'k-fresh-conf', '11111111-1111-1111-1111-111111111111', 'conflict', '2026-12-25T23:30:00+00:00')
+			res_p = T10._write_res(jdir, {'k-fresh-conf': {'conversation_id': '11111111-1111-1111-1111-111111111111', 'status': 'released_conflict', 'steps': [555]}})
+			sc = T10._seed_quota(tdir, now_ts - 7200.0, with_inst=False)
+			fresh_tmp, old_chk = (tdir / '.inflight.tmp', tdir / 'k-dead-checkpoint-recovery.json')
+			fresh_tmp.write_text('x', encoding='utf-8')
+			old_chk.write_text('{}', encoding='utf-8')
+			os.utime(fresh_tmp, (now_ts - 10.0, now_ts - 10.0))
+			os.utime(old_chk, (now_ts - 90000.0, now_ts - 90000.0))
+			dry = TurnSanitizer(root, min_age_hours=24.0, apply=False, now_ts=now_ts).run()
+			rep = TurnSanitizer(root, min_age_hours=24.0, apply=True, now_ts=now_ts).run()
+			self.assertEqual(['k-dead-checkpoint-recovery.json'], dry['expired_sidecars'])
+			self.assertEqual(dry['expired_sidecars'], rep['expired_sidecars'])
+			self.assertTrue(fresh_tmp.is_file() and (sc / 'quota-cache.json').is_file() and (not old_chk.exists()))
+			self.assertIn('k-fresh-conf', json.loads(res_p.read_text(encoding='utf-8'))['reservations'])
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		dfh_ensure_builtin_plugins(target_cmd='turn-sanitize')
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			T10._seed_project(root)
+			rep = REGISTRY['turn-sanitize']['handler'](SimpleNamespace(apply=False, exclude_conversation=[], journal=None, min_age_hours=24.0, project=str(root)))
+			self.assertTrue(rep['valid'])
+			self.assertFalse(rep['applied'])

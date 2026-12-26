@@ -127,6 +127,7 @@ class TurnSidecarCleaner:
 			r['tmp_files'] = cls.__cleanup_turn_tmps(folder, key)
 		return r
 	# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__mark_one_turn_abandoned()`
+	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
 	@classmethod
 	def on_turn_abandoned(cls, turns_dir: Path, cid: str, turn_key: str) -> None:
 		clean_cid = str(cid or '').strip()

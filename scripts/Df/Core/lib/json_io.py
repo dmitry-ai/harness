@@ -19,6 +19,12 @@ def df_json_bytes(value: Any, *, indent: int | str | None=None) -> bytes:
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_terminal_conflict_reservations()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_turn_index_for_project()`
 # @used-by :func:`agent_tools.project_drift._load_json_dict()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__handoff_target_live()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_journal_reservations()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_turns()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__sidecar_is_stale()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.run()`
 # @used-by :meth:`Df.Harness.Project.DriftAuditor.DriftAuditor.__title_mismatches()`
 # @used-by :meth:`Df.Harness.Project.DriftAuditor.DriftAuditor.audit()`
 # @used-by :meth:`Df.Harness.Project.FinalizeDriftGuard.FinalizeDriftGuard.require()`

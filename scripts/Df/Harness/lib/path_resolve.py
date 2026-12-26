@@ -136,6 +136,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.__discover_meta_roots()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__init__()`
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__init__()`
 # @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__init__()`
 # @used-by :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.__init__()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__init__()`
@@ -209,6 +210,8 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__finalize_codex_receipt()`
 # @used-by :meth:`Df.Harness.Grounding.ContinuationBlockerSpecification.ContinuationBlockerSpecification.active_blocker_prose()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.audit_saved_turns()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__handoff_target_live()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.run()`
 # @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.__open_turn_files()`
 # @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__build_project_report()`
 # @used-by :meth:`Df.Harness.Path.SimilarProjectAuditor.SimilarProjectAuditor.__eval_overlay_peers()`

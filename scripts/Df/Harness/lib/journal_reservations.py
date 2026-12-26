@@ -126,6 +126,7 @@ def _valid_candidate_steps(directory: Path, cand_entry: dict, request_ids: list[
 # @used-by :func:`dfh_read_turn_reservations()`
 # @used-by :func:`dfh_reserve_turn_steps()`
 # @used-by :func:`dfh_trim_turn_reservation()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_journal_reservations()`
 def dfh_is_released_conflict(entry: Any) -> bool:
 	return isinstance(entry, dict) and RELEASED_CONFLICT_STATUS == entry.get('status')
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
@@ -136,6 +137,7 @@ def dfh_is_released_conflict(entry: Any) -> bool:
 # @used-by :func:`Df.Harness.lib.journal_sync_ops.dfh_reconcile_foreign_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_stale_open_reservations()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_journal_reservations()`
 def dfh_iter_turn_reservations(directory: Path, *, include_released: bool=False) -> dict[str, dict]:
 	return dfh_read_turn_reservations(directory, include_released=include_released)
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501
@@ -211,6 +213,7 @@ def dfh_read_turn_reservations(directory: Path, *, include_released: bool=False)
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops._prune_one_conflict_reservation()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_finalize_conflict_turn()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_journal_reservations()`
 def dfh_release_turn_steps(directory: Path, turn_key: str, *, request_ids: list[str] | None=None) -> bool:
 	eff = Path(directory).resolve()
 	journal_state = dfh_state_dir(eff)

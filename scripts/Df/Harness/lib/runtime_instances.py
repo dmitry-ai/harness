@@ -245,6 +245,8 @@ def dfh_platform_active(platform: str, *, config: dict | None=None, settings_fn:
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_platform_liveness()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.is_conversation_running_live()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.route_sync_outcome()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__child_sidecar_stale()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__is_turn_stale()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__is_antigravity_active()`
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__check_arch_auditor_role()`
 def dfh_platform_adapter_name(platform: str, plat_cfg: dict | None=None, *, config: dict | None=None, settings_fn: Any=None) -> str:

@@ -256,6 +256,7 @@ def dfh_read_index_doc(turns_dir: Path) -> dict[str, Any] | None:
 			r = None
 	return r
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.run()`
 # @used-by :mod:`agent_tools.journal_pending_index`
 def dfh_rebuild_pending_index(root: Path, *, folder_fn: Any, read_fn: Any) -> dict[str, dict[str, Any]]:
 	turns_dir = folder_fn(root)

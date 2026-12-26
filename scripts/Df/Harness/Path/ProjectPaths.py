@@ -668,6 +668,8 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.issue_target_for_path()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.__load_exemptions()`
 	# @used-by :meth:`Df.Harness.Issue.PendingPeerFinder.PendingPeerFinder.find()`
+	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__handoff_target_live()`
+	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.run()`
 	# @used-by :meth:`Df.Harness.Magento.DeployGuard.DeployGuard.__open_turn_files()`
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.__turn_state_platform()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__find_issue_state_pair()`

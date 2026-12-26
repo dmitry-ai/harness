@@ -186,6 +186,11 @@ def dfh_exec_tdd_exempt_mechanical(args: Any) -> dict:
 def dfh_exec_test_watchdog(args: Any) -> dict:
 	from agent_tools.watchdog_runner import run_watchdog_cli
 	return run_watchdog_cli(args)
+# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+# @used-by unused
+def dfh_exec_turn_sanitize(args: Any) -> dict:
+	from Df.Harness.Journal.TurnSanitizer import TurnSanitizer
+	return TurnSanitizer(args.project, min_age_hours=float(args.min_age_hours), apply=bool(args.apply), exclude_cids=tuple(args.exclude_conversation or ()), journal_directory=getattr(args, 'journal', None)).run()
 # @used-by unused
 def dfh_exec_wait_repo(args: Any) -> dict:
 	from agent_tools.repo_wait import wait_for_repo
