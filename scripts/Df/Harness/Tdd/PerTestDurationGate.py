@@ -7,6 +7,9 @@ from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.TestRunner.ProcessTree import ProcessTree
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
+# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+from Df.Harness.TestRunner.UnittestDurationRunner import UnittestDurationRunner
+import importlib.util
 import json
 import os
 import subprocess
@@ -40,13 +43,18 @@ class PerTestDurationGate:
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationGate.__confirm_candidates()`
 	# @used-by tests/1–20/4.py::T4::t6
+	# @used-by tests/1–20/4.py::T4::t7
 	@staticmethod
 	def __confirm_batch(tests_dir: Path, nodeids: Sequence[str]) -> dict[str, dict[str, float]]:
 		run_cwd = TestLayoutSpecification.resolve_repo_root(tests_dir)
 		with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
 			conf_dir = Path(td)
-			cmd = [sys.executable, '-m', 'pytest', '-q', '--no-header', '-o', 'addopts=', '-o', f'python_classes={TestLayoutSpecification.PYTEST_CLASSES_GLOB}', '-o', f'python_files={TestLayoutSpecification.PYTEST_FILES_GLOB}', '-o', f'python_functions={TestLayoutSpecification.PYTEST_FUNCTIONS_GLOB}', '-p', 'no:cacheprovider', *list(nodeids)]
+			# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+			has_pytest = None is not importlib.util.find_spec('pytest')
+			cmd = [sys.executable, '-m', 'pytest', '-q', '--no-header', '-o', 'addopts=', '-o', f'python_classes={TestLayoutSpecification.PYTEST_CLASSES_GLOB}', '-o', f'python_files={TestLayoutSpecification.PYTEST_FILES_GLOB}', '-o', f'python_functions={TestLayoutSpecification.PYTEST_FUNCTIONS_GLOB}', '-p', 'no:cacheprovider', *list(nodeids)] if has_pytest else UnittestDurationRunner.build_confirm_cmd(tests_dir, nodeids)
 			env = {'HARNESS_TEST_NO_FSYNC': '1', **PytestWorkstealRunner.strip_host_env(os.environ), 'HARNESS_TEST_IN_WORKER': '1', 'PYTHONUNBUFFERED': '1', 'PYTHONUTF8': '1', 'GIT_OPTIONAL_LOCKS': '0', PerTestDurationPlugin.SHARDS_DIR_ENV: str(conf_dir)}
+			if not has_pytest:
+				env['PYTHONPATH'] = UnittestDurationRunner.worker_pythonpath(tests_dir, str(env.get('PYTHONPATH') or ''))
 			proc = subprocess.Popen(cmd, cwd=str(run_cwd), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, **ProcessTree.normal_popen_kwargs())
 			try:
 				rc = proc.wait(timeout=max(15.0, float(len(nodeids)) * 2.0))
@@ -124,6 +132,10 @@ class PerTestDurationGate:
 	# @used-by :meth:`PerTestDurationGate.__confirm_batch()`
 	# @used-by :meth:`PerTestDurationGate.evaluate()`
 	# @used-by tests/1–20/4.py::T4::t1
+	# @used-by tests/1–20/4.py::T4::t12
+	# @used-by tests/1–20/4.py::T4::t7
+	# @used-by tests/1–20/4.py::T4::t8
+	# @used-by tests/1–20/4.py::T4::t9
 	@staticmethod
 	def load_shards(shards_dir: Path | None) -> dict[str, dict[str, float]]:
 		out: dict[str, dict[str, float]] = {}

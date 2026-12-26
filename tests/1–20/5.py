@@ -13,6 +13,8 @@ from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 from Df.Harness.TestRunner.ParallelRunner import ParallelRunner
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.TestRunner.SuiteRunner import SuiteRunner
+# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+import conftest
 import contextlib
 import json
 import tempfile
@@ -152,3 +154,33 @@ class T5(unittest.TestCase):
 			self.assertTrue(ok_cov)
 			self.assertFalse(cov['valid'])
 			self.assertNotIn('failure_stage', res_cov)
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir = root / 'tests'
+			(tdir / '1\u201320').mkdir(parents=True)
+			mod_p = tdir / '1\u201320/1.py'
+			mod_p.write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
+			cmd = ParallelRunner._ParallelRunner__build_worker_cmd(mod_p, tdir, failfast=True, buffer_output=True)
+			self.assertIn('Df.Harness.TestRunner.UnittestDurationRunner', cmd)
+			# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+			# @used-by :meth:`T5.t8()`
+			def _fake_ut(_b, _o, *, env_extra=None, **_kw):
+				sdir = Path((env_extra or {})[PerTestDurationPlugin.SHARDS_DIR_ENV])
+				(sdir / 'u0.json').write_text(json.dumps({'tests/1\u201320/1.py::T1::t1': {'call': 0.22, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.22}}), encoding='utf-8')
+				return [{'elapsed': 0.22, 'module': '1\u201320/1.py', 'output': 'Ran 1 test in 0.220s\nOK', 'returncode': 0, 'skipped': 0, 'status': 'passed', 'tests': 1}]
+			with patch.object(PytestWorkstealRunner, 'resolve_runner_mode', return_value='unittest'), patch.object(SuiteRunner, '_SuiteRunner__run_unittest_suite', side_effect=_fake_ut), patch('Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate._PerTestDurationGate__confirm_batch', return_value={'tests/1\u201320/1.py::T1::t1': {'call': 0.22, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.22}}), patch.object(SuiteRunner, '_SuiteRunner__emit_receipt'):
+				rep = SuiteRunner(tdir, workers=1, runner='unittest', slot_budget_fn=lambda req: contextlib.nullcontext({'granted': req})).run()
+			self.assertFalse(rep['ok'])
+			self.assertEqual('duration_ratchet', rep['failure_stage'])
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		s_dir, t_dir = (str(conftest.SCRIPTS_DIR), str(conftest.TESTS_DIR))
+		for init_p in ([], [s_dir], [t_dir, s_dir], [t_dir, t_dir, s_dir], ['/x', s_dir], ['/x', t_dir, '/y', s_dir]):
+			p = list(init_p)
+			conftest.configure_test_environment(sys_path=p, env={})
+			self.assertEqual(1, p.count(t_dir), init_p)
+			self.assertLess(p.index(s_dir), p.index(t_dir), init_p)

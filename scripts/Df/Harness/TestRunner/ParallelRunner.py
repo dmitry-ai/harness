@@ -9,11 +9,12 @@ from Df.Harness.Tdd.NarrowPytestFlagSpecification import NarrowPytestFlagSpecifi
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.TestRunner.ProcessTree import ProcessTree
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
+# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+from Df.Harness.TestRunner.UnittestDurationRunner import UnittestDurationRunner
 from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
 import os
 import re
 import subprocess
-import sys
 import threading
 import time
 import uuid
@@ -71,16 +72,12 @@ class ParallelRunner:
 			results = ParallelRunner.__run_unittest_modules(root, mod_list, eff_workers=eff_workers, failfast=self.__failfast, buffer_output=self.__buffer_output, module_timeout=self.__module_timeout, env_extra=self.__env_extra)
 			summary = ParallelRunner.__summarize_results(results, total_modules=len(mod_list), workers=eff_workers, elapsed=time.monotonic() - started)
 		return summary
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :meth:`ParallelRunner.__spawn_and_wait_module()`
+	# @used-by tests/1–20/5.py::T5::t8
 	@staticmethod
-	def __build_worker_cmd(module: Path, *, failfast: bool, buffer_output: bool) -> list[str]:
-		cmd = [sys.executable, '-m', 'unittest']
-		if failfast:
-			cmd.append('-f')
-		if buffer_output:
-			cmd.append('-b')
-		cmd.append(module.stem)
-		return cmd
+	def __build_worker_cmd(module: Path, tests_dir: Path, *, failfast: bool, buffer_output: bool) -> list[str]:
+		return UnittestDurationRunner.build_worker_cmd(module, tests_dir, failfast=failfast, buffer_output=buffer_output)
 	# @used-by :meth:`ParallelRunner.__read_proc_output()`
 	@staticmethod
 	def __close_proc_pipes(proc: subprocess.Popen) -> None:
@@ -160,10 +157,11 @@ class ParallelRunner:
 	@staticmethod
 	def __spawn_and_wait_module(module: Path, tests_dir: Path, *, failfast: bool, buffer_output: bool, timeout: float, stop_event: threading.Event, active_procs: set, active_lock: threading.Lock, env_extra: dict[str, str] | None) -> dict:
 		started = time.monotonic()
-		cmd = ParallelRunner.__build_worker_cmd(module, failfast=failfast, buffer_output=buffer_output)
+		# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+		cmd = ParallelRunner.__build_worker_cmd(module, tests_dir, failfast=failfast, buffer_output=buffer_output)
 		# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
-		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
-		pp = TestLayoutSpecification.unittest_pythonpath(tests_dir, str((env_extra or {}).get('PYTHONPATH') or os.environ.get('PYTHONPATH') or ''))
+		# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+		pp = UnittestDurationRunner.worker_pythonpath(tests_dir, str((env_extra or {}).get('PYTHONPATH') or os.environ.get('PYTHONPATH') or ''))
 		env = {'HARNESS_TEST_NO_FSYNC': '1', **PytestWorkstealRunner.strip_host_env(os.environ), 'HARNESS_TEST_IN_WORKER': '1', 'PYTHONUTF8': '1', 'PYTHONDONTWRITEBYTECODE': '1', 'GIT_OPTIONAL_LOCKS': '0', **(env_extra or {}), 'PYTHONPATH': pp}
 		proc = subprocess.Popen(cmd, cwd=str(module.parent), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', env=env, **ProcessTree.POPEN_TREE_KWARGS)
 		with active_lock:

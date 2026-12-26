@@ -6,7 +6,16 @@ from unittest.mock import patch
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
 from Df.Harness.Tdd.PerTestDurationGate import PerTestDurationGate
+# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+from Df.Harness.TestRunner.UnittestDurationRunner import UnittestDurationRunner
+import ast
+import importlib.util
+# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+import io
 import json
+# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+import os
+import sys
 import tempfile
 import unittest
 # 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
@@ -142,3 +151,102 @@ class T4(unittest.TestCase):
 			self.assertFalse(ok_z)
 			self.assertIn('-z', seen_args[0])
 			self.assertTrue(any(('SLOW_TEST_ADDED_OR_EDITED' in m for m in v_z)))
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		pl_path = Path(PerTestDurationPlugin.__module__.replace('.', '/') + '.py')
+		full_pl = Path(__file__).resolve().parents[2] / 'scripts' / pl_path
+		tree = ast.parse(full_pl.read_text(encoding='utf-8'))
+		top_imps = {a.name for n in tree.body if isinstance(n, ast.Import) for a in n.names} | {str(n.module or '') for n in tree.body if isinstance(n, ast.ImportFrom)}
+		self.assertNotIn('pytest', top_imps)
+		with tempfile.TemporaryDirectory() as td:
+			sdir = Path(td).resolve()
+			written = PerTestDurationPlugin.write_records_shard(sdir, {'tests/1\u201320/4.py::T4::t1': {'call': 0.02, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.02}}, worker='u1')
+			self.assertIsNotNone(written)
+			self.assertAlmostEqual(0.02, PerTestDurationGate.load_shards(sdir)['tests/1\u201320/4.py::T4::t1']['total'], places=6)
+			seen_cmds: list[list[str]] = []
+			fake_popen = lambda cmd, **_kw: (seen_cmds.append(list(cmd)) or SimpleNamespace(wait=lambda **_w: 1))
+			with patch.object(importlib.util, 'find_spec', return_value=None), patch('subprocess.Popen', side_effect=fake_popen):
+				PerTestDurationGate._PerTestDurationGate__confirm_batch(sdir / 'tests', ['tests/1\u201320/4.py::T4::t1'])
+		self.assertIn('Df.Harness.TestRunner.UnittestDurationRunner', seen_cmds[0])
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir, sdir = (root / 'tests', root / 'shards')
+			(tdir / '1\u201320').mkdir(parents=True)
+			mod_p = tdir / '1\u201320/9.py'
+			mod_p.write_text('import unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n\tdef t2(self):\n\t\tself.assertEqual(1, 1)\n', encoding='utf-8')
+			ticks = iter((1.0, 1.02, 2.0, 2.15))
+			rc = UnittestDurationRunner.run_module(mod_p, tdir, shards_dir=sdir, perf_counter_fn=lambda: next(ticks))
+			self.assertEqual(0, rc)
+			loaded = PerTestDurationGate.load_shards(sdir)
+			self.assertAlmostEqual(0.02, loaded['tests/1\u201320/9.py::T9::t1']['total'], places=4)
+			self.assertAlmostEqual(0.15, loaded['tests/1\u201320/9.py::T9::t2']['total'], places=4)
+			ticks2 = iter((1.0, 1.15))
+			rc_slow = UnittestDurationRunner.run_nodeids(tdir, ['tests/1\u201320/9.py::T9::t1'], shards_dir=None, perf_counter_fn=lambda: next(ticks2))
+			self.assertNotEqual(0, rc_slow)
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			bdir, sdir = (root / 'tests/1\u201320', root / 'shards')
+			bdir.mkdir(parents=True)
+			(root / 'scripts').mkdir()
+			pp = UnittestDurationRunner.worker_pythonpath(root / 'tests').split(os.pathsep)
+			self.assertEqual(str(root / 'scripts'), pp[0])
+			self.assertIn(str(Path(__file__).resolve().parents[2] / 'scripts'), pp)
+			mod_p = bdir / '7.py'
+			mod_p.write_text('import unittest\nclass T7(unittest.TestCase):\n\tdef t1(self):\n\t\twith self.subTest(k=1):\n\t\t\tself.fail("boom")\n\tdef t2(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
+			ticks = iter((1.0, 1.02, 2.0, 2.03))
+			orig_loader = unittest.TestLoader.getTestCaseNames
+			with patch.object(unittest.TestLoader, 'getTestCaseNames', lambda s, c: [n for n in dir(c) if n.startswith('test')]):
+				self.assertEqual(1, UnittestDurationRunner.run_module(mod_p, bdir, failfast=False, shards_dir=sdir, perf_counter_fn=lambda: next(ticks)))
+				self.assertIsNot(orig_loader, unittest.TestLoader.getTestCaseNames) or self.assertFalse(PerTestDurationGate.load_shards(sdir)['tests/1\u201320/7.py::T7::t1']['passed'])
+			self.assertFalse(PerTestDurationGate.load_shards(sdir)['tests/1\u201320/7.py::T7::t1']['passed'])
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			bdir, sdir = (root / 'tests/1\u201320', root / 'shards')
+			bdir.mkdir(parents=True)
+			mod_p = bdir / '8.py'
+			mod_p.write_text('import unittest\nclass T8(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n\tdef t2(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
+			with patch.object(UnittestDurationRunner, '_UnittestDurationRunner__load_module', wraps=UnittestDurationRunner._UnittestDurationRunner__load_module) as m_ld:
+				UnittestDurationRunner.run_nodeids(bdir, ['tests/1\u201320/8.py::T8::t1', 'tests/1\u201320/8.py::T8::t2'], shards_dir=sdir, perf_counter_fn=lambda: 1.0)
+			self.assertEqual(1, m_ld.call_count)
+			t_ff = iter((1.0, 1.15, 2.0, 2.01))
+			self.assertEqual(1, UnittestDurationRunner.run_nodeids(bdir, ['tests/1\u201320/8.py::T8::t1', 'tests/1\u201320/8.py::T8::t2'], failfast=True, shards_dir=None, perf_counter_fn=lambda: next(t_ff)))
+			self.assertEqual(2.0, next(t_ff))
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		seen_h: list[bool] = []
+		fake_pt = SimpleNamespace(hookimpl=lambda **kw: (seen_h.append(bool(kw.get('hookwrapper'))) or (lambda fn: fn)))
+		orig_fn = PerTestDurationPlugin.pytest_runtest_makereport
+		plain_fn = lambda s, i, c: orig_fn(s, i, c)
+		with patch.dict(sys.modules, {'pytest': None}), patch.object(PerTestDurationPlugin, 'pytest_runtest_makereport', plain_fn):
+			PerTestDurationPlugin()
+			self.assertEqual([], seen_h)
+		with patch.dict(sys.modules, {'pytest': fake_pt}), patch.object(PerTestDurationPlugin, 'pytest_runtest_makereport', plain_fn):
+			PerTestDurationPlugin()
+			self.assertEqual([True], seen_h)
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir, sdir = (root / 'tests', root / 'shards')
+			(tdir / '1\u201320').mkdir(parents=True)
+			mod_p = tdir / '1\u201320/6.py'
+			mod_p.write_text('import unittest\nclass T6(unittest.TestCase):\n\tdef t1(self):\n\t\tself.fail("f")\n\t@unittest.expectedFailure\n\tdef t2(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
+			env = {PerTestDurationPlugin.SHARDS_DIR_ENV: str(sdir)}
+			with patch.dict(os.environ, env), patch('sys.stderr', io.StringIO()):
+				self.assertEqual(1, UnittestDurationRunner.main(['--tests-dir', str(tdir), '--module', str(mod_p)]))
+				self.assertEqual(2, UnittestDurationRunner.main(['--tests-dir', str(tdir)]))
+			loaded = PerTestDurationGate.load_shards(sdir)
+			self.assertFalse(loaded['tests/1\u201320/6.py::T6::t1']['passed'])
+			self.assertFalse(loaded['tests/1\u201320/6.py::T6::t2']['passed'])

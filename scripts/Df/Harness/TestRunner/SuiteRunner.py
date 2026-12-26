@@ -13,12 +13,13 @@ from Df.Harness.Tdd.PerTestDurationGate import PerTestDurationGate
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.TestRunner.ProcessTree import ProcessTree
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
+# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+from Df.Harness.TestRunner.UnittestDurationRunner import UnittestDurationRunner
 from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
 from Df.Harness.lib.cli import dfh_default_workers
 import os
 import re
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -32,6 +33,7 @@ class SuiteRunner:
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :func:`agent_tools.suite_runner.run_test_suite()`
 	# @used-by tests/1–20/5.py::T5::t5
+	# @used-by tests/1–20/5.py::T5::t8
 	def __init__(self, tests_dir: Path | str | None=None, *, workers: int | None=None, module_timeout: float=300.0, failfast: bool=True, pattern: str=TestLayoutSpecification.DEFAULT_PATTERN, modules: list[str] | tuple[str, ...] | None=None, runner: str='auto', slot_budget_fn=None, timings_file: Path | None=None, low_priority: bool=True, suite_timeout: float | None=None, no_module_cache: bool=False) -> None:
 		self.__tests_dir = tests_dir
 		self.__workers = workers
@@ -46,6 +48,7 @@ class SuiteRunner:
 		self.__suite_timeout = suite_timeout
 	# @used-by :func:`agent_tools.suite_runner.run_test_suite()`
 	# @used-by tests/1–20/5.py::T5::t5
+	# @used-by tests/1–20/5.py::T5::t8
 	def run(self) -> dict:
 		base_probe = SuiteRunner.__resolve_tests_dir(self.__tests_dir)
 		# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
@@ -80,16 +83,17 @@ class SuiteRunner:
 		passed = int(report.get('total_tests') or 0) if report.get('ok') else 0
 		failed = 0 if report.get('ok') else max(1, int(report.get('failed_modules') or 0) + int(report.get('timed_out_modules') or 0))
 		ExecutionReceiptRepository.record('test_run', {'runner': str(report.get('runner') or 'unittest'), 'scope_root': str(scope), 'is_full_suite': not narrow, 'exit_code': int(report.get('exit_code', 1)), 'passed': passed, 'failed': failed, 'skipped': int(report.get('skipped_tests') or 0), 'targets': [str(base)], 'run_id': run_id, 'elapsed': float(report.get('elapsed') or 0.0)}, target_path=scope, from_runner=True)
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :meth:`SuiteRunner.__run_module_worker()`
 	@staticmethod
-	def __execute_module_proc(mod_path: Path, top_dir: Path, rel: str, *, failfast: bool, module_timeout: float, stop_event: threading.Event, active_lock: threading.Lock, active_procs: set[subprocess.Popen]) -> dict:
+	def __execute_module_proc(mod_path: Path, top_dir: Path, rel: str, *, failfast: bool, module_timeout: float, stop_event: threading.Event, active_lock: threading.Lock, active_procs: set[subprocess.Popen], env_extra: dict[str, str] | None=None) -> dict:
 		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
-		cmd = [sys.executable, '-m', 'unittest', '-b'] + (['-f'] if failfast else []) + [mod_path.stem]
-		pp = TestLayoutSpecification.unittest_pythonpath(top_dir, str(os.environ.get('PYTHONPATH') or ''))
+		cmd = UnittestDurationRunner.build_worker_cmd(mod_path, top_dir, failfast=failfast, buffer_output=True)
+		pp = UnittestDurationRunner.worker_pythonpath(top_dir, str((env_extra or {}).get('PYTHONPATH') or os.environ.get('PYTHONPATH') or ''))
 		started = time.monotonic()
 		with tempfile.TemporaryFile() as out_file:
 			# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
-			proc = subprocess.Popen(cmd, cwd=str(mod_path.parent), stdin=subprocess.DEVNULL, stdout=out_file, stderr=subprocess.STDOUT, env={'HARNESS_TEST_NO_FSYNC': '1', **PytestWorkstealRunner.strip_host_env(os.environ), 'HARNESS_TEST_IN_WORKER': '1', 'PYTHONPATH': pp}, **ProcessTree.POPEN_TREE_KWARGS)
+			proc = subprocess.Popen(cmd, cwd=str(mod_path.parent), stdin=subprocess.DEVNULL, stdout=out_file, stderr=subprocess.STDOUT, env={'HARNESS_TEST_NO_FSYNC': '1', **PytestWorkstealRunner.strip_host_env(os.environ), 'HARNESS_TEST_IN_WORKER': '1', **(env_extra or {}), 'PYTHONPATH': pp}, **ProcessTree.POPEN_TREE_KWARGS)
 			with active_lock:
 				active_procs.add(proc)
 			try:
@@ -107,17 +111,17 @@ class SuiteRunner:
 	def __execute_suite_targets(self, base: Path, ordered: list[Path], started: float) -> dict:
 		req_w = min(max(1, int(self.__workers)) if None is not self.__workers else SuiteRunner.default_workers(), len(ordered))
 		budget_fn = self.__slot_budget_fn if None is not self.__slot_budget_fn else WorkerSemaphore.slot_budget
-		with budget_fn(req_w) as lease:
-			eff_w = min(max(1, int(lease['granted'])), len(ordered))
+		# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+		with budget_fn(req_w) as lease, tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dur_td:
+			eff_w, dur_dir = (min(max(1, int(lease['granted'])), len(ordered)), Path(dur_td))
+			dur_env = {PerTestDurationPlugin.SHARDS_DIR_ENV: str(dur_dir)}
 			if 'pytest' == PytestWorkstealRunner.resolve_runner_mode(self.__runner):
-				with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dur_td:
-					dur_dir = Path(dur_td)
-					r = PytestWorkstealRunner.run_for_suite(base, ordered, workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra={PerTestDurationPlugin.SHARDS_DIR_ENV: str(dur_dir)}, low_priority=self.__low_priority, suite_timeout=self.__suite_timeout)
-					if r['ok']:
-						r = SuiteRunner.__apply_duration_gate(base, dur_dir, r)
+				r = PytestWorkstealRunner.run_for_suite(base, ordered, workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra=dur_env, low_priority=self.__low_priority, suite_timeout=self.__suite_timeout)
 			else:
-				results = SuiteRunner.__run_unittest_suite(base, ordered, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout)
+				results = SuiteRunner.__run_unittest_suite(base, ordered, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra=dur_env)
 				r = SuiteRunner.__summarize_suite(base, ordered, results, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, elapsed=round(time.monotonic() - started, 3))
+			if r['ok']:
+				r = SuiteRunner.__apply_duration_gate(base, dur_dir, r)
 		r['total_modules'] = len(ordered)
 		return r
 	# @used-by :meth:`SuiteRunner.format_text()`
@@ -177,22 +181,24 @@ class SuiteRunner:
 		if sub_tests.is_dir() and (not TestLayoutSpecification.is_tests_root_dir(base)):
 			base = sub_tests.resolve()
 		return base
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :meth:`SuiteRunner.__run_unittest_suite()`
 	@staticmethod
-	def __run_module_worker(mod_path: Path, top_dir: Path, *, failfast: bool, module_timeout: float, stop_event: threading.Event, active_lock: threading.Lock, active_procs: set[subprocess.Popen]) -> dict:
+	def __run_module_worker(mod_path: Path, top_dir: Path, *, failfast: bool, module_timeout: float, stop_event: threading.Event, active_lock: threading.Lock, active_procs: set[subprocess.Popen], env_extra: dict[str, str] | None=None) -> dict:
 		rel = mod_path.relative_to(top_dir).as_posix()
 		if stop_event.is_set():
 			r = {'module': rel, 'status': 'cancelled', 'returncode': None, 'elapsed': 0.0, 'tests': 0, 'skipped': 0, 'output': ''}
 		else:
-			r = SuiteRunner.__execute_module_proc(mod_path, top_dir, rel, failfast=failfast, module_timeout=module_timeout, stop_event=stop_event, active_lock=active_lock, active_procs=active_procs)
+			r = SuiteRunner.__execute_module_proc(mod_path, top_dir, rel, failfast=failfast, module_timeout=module_timeout, stop_event=stop_event, active_lock=active_lock, active_procs=active_procs, env_extra=env_extra)
 		return r
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :meth:`SuiteRunner.__execute_suite_targets()`
 	@staticmethod
-	def __run_unittest_suite(base: Path, ordered: list[Path], *, eff_workers: int, failfast: bool, module_timeout: float) -> list[dict]:
+	def __run_unittest_suite(base: Path, ordered: list[Path], *, eff_workers: int, failfast: bool, module_timeout: float, env_extra: dict[str, str] | None=None) -> list[dict]:
 		stop_event, active_lock, active_procs, results, aborted = (threading.Event(), threading.Lock(), set(), [], False)
 		executor = ThreadPoolExecutor(max_workers=eff_workers)
 		try:
-			pending = {executor.submit(SuiteRunner.__run_module_worker, mod, base, failfast=failfast, module_timeout=float(module_timeout), stop_event=stop_event, active_lock=active_lock, active_procs=active_procs): mod for mod in ordered}
+			pending = {executor.submit(SuiteRunner.__run_module_worker, mod, base, failfast=failfast, module_timeout=float(module_timeout), stop_event=stop_event, active_lock=active_lock, active_procs=active_procs, env_extra=env_extra): mod for mod in ordered}
 			while pending and (not aborted):
 				done, pending = wait(pending, return_when=FIRST_COMPLETED)
 				for fut in done:

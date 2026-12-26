@@ -4,7 +4,8 @@ from pathlib import Path
 from typing import Any
 import json
 import os
-import pytest
+# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+import sys
 import uuid
 # 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 class PerTestDurationPlugin:
@@ -13,8 +14,11 @@ class PerTestDurationPlugin:
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationPlugin.from_env()`
 	# @used-by tests/1–20/4.py::T4::t1
+	# @used-by tests/1–20/4.py::T4::t11
 	# @used-by tests/1–20/4.py::T4::t2
 	def __init__(self, *, shards_dir: Path | None=None, max_seconds: float=HARD_MAX_TEST_SECONDS) -> None:
+		# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+		PerTestDurationPlugin.__ensure_pytest_hookimpl()
 		self.__shards_dir = Path(shards_dir).resolve() if None is not shards_dir else None
 		self.__max_seconds = float(max_seconds)
 		self.__records: dict[str, dict[str, float]] = {}
@@ -26,20 +30,23 @@ class PerTestDurationPlugin:
 			self.__failed_nodes.add(nid)
 			rep.outcome = 'failed'
 			rep.longrepr = f"PER-TEST-DURATION-GATE: {nid} took {entry['total']:.4f}s (setup={entry['setup']:.4f}s, call={entry['call']:.4f}s, teardown={entry['teardown']:.4f}s), exceeding hard limit {self.__max_seconds:.3f}s (0 waivers)"
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+	# @used-by :meth:`PerTestDurationPlugin.__init__()`
+	@classmethod
+	def __ensure_pytest_hookimpl(cls) -> None:
+		pt = sys.modules.get('pytest')
+		fn = cls.pytest_runtest_makereport
+		if None is not pt and (not getattr(fn, '_df_hookimpl_attached', False)):
+			wrapped = pt.hookimpl(hookwrapper=True)(fn)
+			wrapped._df_hookimpl_attached = True
+			cls.pytest_runtest_makereport = wrapped
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationPlugin.pytest_sessionfinish()`
 	# @used-by tests/1–20/4.py::T4::t1
 	def flush(self) -> Path | None:
-		r: Path | None = None
-		if None is not self.__shards_dir and self.__records:
-			self.__shards_dir.mkdir(parents=True, exist_ok=True)
-			worker = str(os.environ.get('PYTEST_XDIST_WORKER') or 'main').strip()
-			dest = self.__shards_dir / f'dur-{worker}-{os.getpid()}-{uuid.uuid4().hex[:8]}.json'
-			tmp = dest.with_suffix('.tmp')
-			tmp.write_text(json.dumps(self.__records, sort_keys=True), encoding='utf-8')
-			os.replace(tmp, dest)
-			r = dest
-		return r
+		worker = str(os.environ.get('PYTEST_XDIST_WORKER') or 'main').strip()
+		# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+		return PerTestDurationPlugin.write_records_shard(self.__shards_dir, self.__records, worker=worker)
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :func:`conftest.pytest_configure()`
 	@classmethod
@@ -47,8 +54,9 @@ class PerTestDurationPlugin:
 		raw = str(os.environ.get(cls.SHARDS_DIR_ENV) or '').strip()
 		return cls(shards_dir=Path(raw) if raw else None)
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
+	# @used-by :meth:`PerTestDurationPlugin.__ensure_pytest_hookimpl()`
 	# @used-by pytest
-	@pytest.hookimpl(hookwrapper=True)
+	# @used-by tests/1–20/4.py::T4::t11
 	def pytest_runtest_makereport(self, item: Any, call: Any):
 		outcome = yield
 		self.record_report(outcome.get_result())
@@ -72,3 +80,19 @@ class PerTestDurationPlugin:
 				entry['passed'] = False
 			if None is self.__shards_dir:
 				self.__enforce_local_report(rep, nid, when, entry)
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+	# @used-by :meth:`Df.Harness.TestRunner.UnittestDurationRunner.UnittestDurationRunner.__execute_suite()`
+	# @used-by :meth:`PerTestDurationPlugin.flush()`
+	# @used-by tests/1–20/4.py::T4::t7
+	@staticmethod
+	def write_records_shard(shards_dir: Path | None, records: dict[str, dict[str, Any]], *, worker: str='main') -> Path | None:
+		r: Path | None = None
+		if None is not shards_dir and records:
+			target_dir = Path(shards_dir).resolve()
+			target_dir.mkdir(parents=True, exist_ok=True)
+			dest = target_dir / f'dur-{worker}-{os.getpid()}-{uuid.uuid4().hex[:8]}.json'
+			tmp = dest.with_suffix('.tmp')
+			tmp.write_text(json.dumps(records, sort_keys=True), encoding='utf-8')
+			os.replace(tmp, dest)
+			r = dest
+		return r

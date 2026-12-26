@@ -154,6 +154,7 @@ class TestLayoutSpecification:
 		return None is not parsed and TestLayoutSpecification.expected_class_name(parsed[1]) == str(class_name or '') and TestLayoutSpecification.is_test_method_name(method_name)
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :func:`conftest.install_numbered_test_loader()`
+	# @used-by :meth:`Df.Harness.TestRunner.UnittestDurationRunner.UnittestDurationRunner.__numbered_case_names()`
 	# @used-by tests/1–20/1.py::T1::t2
 	@staticmethod
 	def is_test_class_name(name: str) -> bool:
@@ -162,6 +163,7 @@ class TestLayoutSpecification:
 	# @used-by :func:`Df.Harness.lib.env_isolation_ops._audit_test_function()`
 	# @used-by :func:`conftest.install_numbered_test_loader()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.__check_methods()`
+	# @used-by :meth:`Df.Harness.TestRunner.UnittestDurationRunner.UnittestDurationRunner.__numbered_case_names()`
 	# @used-by :meth:`TestLayoutSpecification.is_numbered_test_method()`
 	# @used-by :meth:`TestLayoutSpecification.is_valid_method_name()`
 	# @used-by tests/1–20/1.py::T1::t2
@@ -225,6 +227,8 @@ class TestLayoutSpecification:
 	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.run()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__apply_duration_gate()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__emit_receipt()`
+	# @used-by :meth:`Df.Harness.TestRunner.UnittestDurationRunner.UnittestDurationRunner.run_module()`
+	# @used-by :meth:`Df.Harness.TestRunner.UnittestDurationRunner.UnittestDurationRunner.run_nodeids()`
 	# @used-by :meth:`TestLayoutSpecification.unittest_pythonpath()`
 	@staticmethod
 	def resolve_repo_root(tests_or_sub_dir: Path) -> Path:
@@ -272,8 +276,7 @@ class TestLayoutSpecification:
 			r = None
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
-	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__spawn_and_wait_module()`
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_module_proc()`
+	# @used-by :meth:`Df.Harness.TestRunner.UnittestDurationRunner.UnittestDurationRunner.worker_pythonpath()`
 	# @used-by tests/1–20/1.py::T1::t9
 	@staticmethod
 	def unittest_pythonpath(tests_dir: Path, base_pp: str='') -> str:

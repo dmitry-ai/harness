@@ -15,11 +15,16 @@ _ORIG_GET_TEST_CASE_NAMES = unittest.TestLoader.getTestCaseNames
 # https://github.com/dmitry-ai/harness/issues/178
 # 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 # @used-by :mod:`conftest`
+# @used-by tests/1–20/5.py::T5::t9
 def configure_test_environment(*, sys_path: list[str] | None=None, env: MutableMapping[str, str] | None=None) -> None:
 	target_path = sys.path if None is sys_path else sys_path
-	for entry in (str(TESTS_DIR), str(SCRIPTS_DIR)):
-		if entry not in target_path:
-			target_path.insert(0, entry)
+	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+	s_dir, t_dir = (str(SCRIPTS_DIR), str(TESTS_DIR))
+	if s_dir not in target_path:
+		target_path.insert(0, s_dir)
+	while t_dir in target_path:
+		target_path.remove(t_dir)
+	target_path.insert(target_path.index(s_dir) + 1, t_dir)
 	target_env = os.environ if None is env else env
 	target_env.setdefault('GIT_OPTIONAL_LOCKS', '0')
 	target_env.setdefault('HARNESS_TEST_NO_FSYNC', '1')
