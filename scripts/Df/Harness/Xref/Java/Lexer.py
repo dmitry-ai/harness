@@ -144,6 +144,7 @@ class Lexer:
 			i += 1
 		return (params, is_varargs)
 	# @used-by :func:`agent_tools.xref.java_lex.match_delim()`
+	# @used-by :meth:`Df.Harness.Gate.NonPySymbolScanner.NonPySymbolScanner.__java_type_span()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Graph.Graph.__record_java_call()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__extract_type_spec()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__find_decl_end()`

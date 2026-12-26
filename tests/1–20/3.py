@@ -134,3 +134,48 @@ class T3(unittest.TestCase):
 		self.assertTrue(any(('MISSING_NEW_SYMBOL_ISSUE_COMMENT' in e and 'P.y' in e for e in IssueCommentChecker('scripts/a.py', split_hdr, baseline_source=b_prop).check())))
 		_, ctx_empty = StageAdapter.for_git_staged('scripts/a.py', '# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\ndef added():\n\treturn 1\n', surface='code_file')
 		self.assertEqual((), StagedIssueCommentCheck().evaluate(ctx_empty))
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		base_py = '# 2026-11-10 Dmitrii Fediuk https://github.com/dmitrii-fediuk\ndef f(x):\n\ta = x + 1\n\tb = a + 2\n\tc = b + 3\n\treturn c\n'
+		bad_full = '# 2026-11-10 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# 2026-12-26 "Fix": https://github.com/o/r/issues/9\ndef f(x):\n\ta = x + 10\n\tb = a + 20\n\tc = b + 30\n\treturn c + 1\n'
+		self.assertTrue(any(('MISPLACED_ISSUE_COMMENT' in e for e in IssueCommentChecker('scripts/m.py', bad_full, baseline_source=base_py).check())))
+		base_js = '// 2026-11-10 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nexport class Box {\n\told() {\n\t\treturn 1;\n\t}\n}\n'
+		miss_js = base_js + 'export function added(x) {\n\treturn x + 1;\n}\n'
+		errs_js = IssueCommentChecker('web/app.js', miss_js, baseline_source=base_js).check()
+		self.assertTrue(any(('MISSING_NEW_SYMBOL_ISSUE_COMMENT' in e and 'added' in e for e in errs_js)), errs_js)
+		ok_js = base_js + '// 2026-12-26 "Add": https://github.com/o/r/issues/9\nexport function added(x) {\n\treturn x + 1;\n}\n'
+		self.assertEqual([], IssueCommentChecker('web/app.js', ok_js, baseline_source=base_js).check())
+		bad_js_hdr = '// 2026-11-10 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nexport class Box {\n\t// 2026-12-26 "Fix": https://github.com/o/r/issues/9\n\told() {\n\t\treturn 2;\n\t}\n}\n'
+		self.assertTrue(any(('MISPLACED_ISSUE_COMMENT' in e for e in IssueCommentChecker('web/app.ts', bad_js_hdr, baseline_source=base_js).check())))
+		bad_js_cls = '// 2026-11-10 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n// 2026-12-26 "Fix": https://github.com/o/r/issues/9\nexport class Box {\n\told() {\n\t\treturn 2;\n\t}\n}\n'
+		self.assertTrue(any(('MISPLACED_ISSUE_COMMENT' in e for e in IssueCommentChecker('web/app.js', bad_js_cls, baseline_source=base_js).check())))
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		base_java = '// 2026-11-10 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n@p.Ann\npublic class Box {\n\t@Override\n\tpublic int run() {\n\t\treturn 1;\n\t}\n}\n'
+		miss_java = base_java[:-2] + '\tpublic int added() {\n\t\treturn 2;\n\t}\n}\n'
+		errs_j = IssueCommentChecker('src/Box.java', miss_java, baseline_source=base_java).check()
+		self.assertTrue(any(('MISSING_NEW_SYMBOL_ISSUE_COMMENT' in e and 'added' in e for e in errs_j)), errs_j)
+		bad_j_hdr = '// 2026-11-10 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n@p.Ann\npublic class Box {\n\t// 2026-12-26 "Fix": https://github.com/o/r/issues/9\n\t@Override\n\tpublic int run() {\n\t\treturn 2;\n\t}\n}\n'
+		self.assertTrue(any(('MISPLACED_ISSUE_COMMENT' in e for e in IssueCommentChecker('src/Box.java', bad_j_hdr, baseline_source=base_java).check())))
+		base_php = "<?php\n// 2026-11-10 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nclass Box {\n\t#[Attr]\n\tpublic function old(): int {\n\t\t$c = Foo::class;\n\t\t$s = <<<EOT\nfunction fake() {}\nEOT;\n\t\treturn 1;\n\t}\n}\n"
+		miss_php = base_php[:-2] + "\tpublic function added(): int {\n\t\treturn 2;\n\t}\n}\n"
+		errs_p = IssueCommentChecker('app/Box.php', miss_php, baseline_source=base_php).check()
+		self.assertTrue(any(('MISSING_NEW_SYMBOL_ISSUE_COMMENT' in e and 'Box.added' in e for e in errs_p)), errs_p)
+		ok_php = base_php[:-2] + "\t// 2026-12-26 \"Add\": https://github.com/o/r/issues/9\n\t#[Attr]\n\tpublic function added(): int {\n\t\treturn 2;\n\t}\n}\n"
+		self.assertEqual([], IssueCommentChecker('app/Box.php', ok_php, baseline_source=base_php).check())
+		bad_php_hdr = "<?php\n// 2026-11-10 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nclass Box {\n\t// 2026-12-26 \"Fix\": https://github.com/o/r/issues/9\n\t#[Attr]\n\tpublic function old(): int {\n\t\t$c = Foo::class;\n\t\t$s = <<<EOT\nfunction fake() {}\nEOT;\n\t\treturn 2;\n\t}\n}\n"
+		self.assertTrue(any(('MISPLACED_ISSUE_COMMENT' in e for e in IssueCommentChecker('app/Box.php', bad_php_hdr, baseline_source=base_php).check())))
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		base_php = "<?php\n// 2026-11-10 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nclass Box {\n\tpublic const Enum DEFAULT_MODE = 1;\n\tpublic function old(): int {\n\t\t$a = new readonly class extends Base {};\n\t\t$b = new #[Attr] class implements Foo {};\n\t\treturn $a instanceof Enum and $b ? 1 : 0;\n\t}\n}\n"
+		with_use = base_php.replace('class Box {', 'use MyCLabs\\Enum\\Enum as BaseEnum;\nclass Box {')
+		self.assertEqual([], IssueCommentChecker('app/Box.php', with_use, baseline_source=base_php).check())
+		bad_cls = with_use.replace('class Box {', '// 2026-12-26 "Fix": https://github.com/o/r/issues/9\nclass Box {').replace('? 1 : 0', '? 2 : 0')
+		self.assertTrue(any(('MISPLACED_ISSUE_COMMENT' in e for e in IssueCommentChecker('app/Box.php', bad_cls, baseline_source=with_use).check())))
+		ts_dec = '// 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n// 2026-12-26 "Add": https://github.com/o/r/issues/9\n@Injectable()\nexport class Added {}\n'
+		self.assertEqual([], IssueCommentChecker('web/svc.ts', ts_dec, baseline_source=None).check())
+		ns_php = "<?php\n// 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nnamespace App;\n// 2026-12-26 \"Add\": https://github.com/o/r/issues/9\nfunction helper(): string {\n\treturn 'ok';\n}\n"
+		self.assertEqual([], IssueCommentChecker('app/h.php', ns_php, baseline_source=None).check())

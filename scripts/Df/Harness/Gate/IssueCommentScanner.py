@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Core.lib.fs import df_path_suffix
 from Df.Core.lib.git import df_git_root
+# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+from Df.Harness.Gate.NonPySymbolScanner import NonPySymbolScanner
 from agent_tools.shell_audit import _GITHUB_ISSUE_URL_RE, normalize_host_path
 import ast
 import re
@@ -16,6 +18,8 @@ class IssueCommentScanner:
 		'.java', '.js', '.jsx', '.kt', '.kts', '.less', '.mjs', '.php', '.phtml', '.pl', '.ps1', '.psd1', '.psm1', '.py',
 		'.pyi', '.rb', '.scss', '.sh', '.sql', '.ts', '.tsx', '.vbs', '.xml', '.zsh',
 	})
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	SYMBOL_SUFFIXES = frozenset({'.py', '.pyi'}) | NonPySymbolScanner.SUPPORTED_SUFFIXES
 	XML_SUFFIXES = frozenset({'.html', '.xml'})
 	__AUTHOR_RE = re.compile(r'Dmitrii\s+Fediuk\s+https://github\.com/dmitrii-fediuk', re.I)
 	__BAT_CMT_RE = re.compile(r'^(?:rem\b|::)', re.I)
@@ -188,7 +192,7 @@ class IssueCommentScanner:
 						break
 		return (start_line, end_line, kind)
 	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
-	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.check()`
+	# @used-by :meth:`IssueCommentScanner.build_symbol_info()`
 	@staticmethod
 	def build_py_ast_info(source: str) -> dict:
 		spans: dict[int, tuple[int, int, str]] = {}
@@ -205,11 +209,17 @@ class IssueCommentScanner:
 			for node in ast.walk(tree):
 				IssueCommentScanner.__record_py_node(node, spans, class_methods, func_header_end, src_lines)
 		return {'class_methods': class_methods, 'func_header_end': func_header_end, 'spans': spans, 'symbols': symbols}
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.check()`
+	@staticmethod
+	def build_symbol_info(rel_label: str, source: str, suffix: str) -> dict:
+		return IssueCommentScanner.build_py_ast_info(source) if suffix in ('.py', '.pyi') else NonPySymbolScanner.build_info(rel_label, source, suffix)
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.__check_body_placement()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.__check_header_placement()`
 	@staticmethod
 	def construct_span(lines: list[str], start_line: int, suffix: str, py_spans: dict[int, tuple[int, int, str]]) -> tuple[int, int, str]:
-		if suffix in ('.py', '.pyi') and start_line in py_spans:
+		# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+		if start_line in py_spans:
 			r = py_spans[start_line]
 		elif suffix in IssueCommentScanner.XML_SUFFIXES:
 			r = IssueCommentScanner.__xml_span(lines, start_line)

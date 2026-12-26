@@ -11,6 +11,7 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 class RepoHealthChecker:
 	# @used-by :func:`agent_tools.polyglot_land.run_repo_health_check()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__post_merge_checks()`
+	# @used-by tests/1–20/19.py::T19::t2
 	def __init__(self, code_repo: Path, *, slug: str | None=None, spec: dict[str, Any] | None=None, force: bool=False, run_fn=None) -> None:
 		self.__code_repo = code_repo
 		self.__slug = slug
@@ -46,6 +47,7 @@ class RepoHealthChecker:
 		return r
 	# @used-by :func:`agent_tools.polyglot_land.run_repo_health_check()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__post_merge_checks()`
+	# @used-by tests/1–20/19.py::T19::t2
 	def check(self) -> dict[str, Any]:
 		eff = self.__spec if None is not self.__spec else VerificationSpecResolver(self.__code_repo, slug=self.__slug).resolve()
 		if None is eff or (not eff.get('health_command')):

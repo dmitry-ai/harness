@@ -122,6 +122,7 @@ class PythonIntegrity:
 				errs.extend(CodeSizeChecker(rel, fpath.read_text(encoding='utf-8', errors='replace'), baseline_source=Enforcement.git_head_text(repo, rel)).check())
 		return errs
 	# @used-by :func:`agent_tools.python_integrity.verify_worktree_python_changes()`
+	# @used-by tests/1–20/19.py::T19::t4
 	# @used-by tests/1–20/6.py::T6::t4
 	@staticmethod
 	def verify_worktree(wt_path: Path, target_branch: str) -> list[str]:

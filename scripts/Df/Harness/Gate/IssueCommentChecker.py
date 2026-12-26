@@ -14,9 +14,12 @@ class IssueCommentChecker:
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
 	# @used-by tests/1–20/3.py::T3::t1
+	# @used-by tests/1–20/3.py::T3::t10
+	# @used-by tests/1–20/3.py::T3::t11
 	# @used-by tests/1–20/3.py::T3::t2
 	# @used-by tests/1–20/3.py::T3::t3
 	# @used-by tests/1–20/3.py::T3::t8
+	# @used-by tests/1–20/3.py::T3::t9
 	def __init__(self, path: str | Path, source: str, *, baseline_source: str | None=None, require_new_symbol_comment: bool=True) -> None:
 		self.__path = Path(path)
 		self.__source = source or ''
@@ -92,12 +95,12 @@ class IssueCommentChecker:
 		if CommentDiff.is_comment_only(rel_label, '\n'.join(base_lines), source):
 			diff_info = {**diff_info, 'changed_code': set(), 'comment_only': True, 'del_anchors': set()}
 		base_urls = {u for urls in base_scan['issue_lines'].values() for u in urls}
-		if 0.70 > len(diff_info['changed_code']) / max(1, len(cur_scan['code_lines'])):
-			for ln in sorted(diff_info['added_issue']):
-				if any((u not in base_urls for u in cur_scan['issue_lines'][ln])):
-					err = IssueCommentChecker.__check_added_issue_line(rel_label, ln, cur_lines, cur_scan, diff_info, py_ast, suffix)
-					if None is not err:
-						errs.append(err)
+		# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+		for ln in sorted(diff_info['added_issue']):
+			if any((u not in base_urls for u in cur_scan['issue_lines'][ln])):
+				err = IssueCommentChecker.__check_added_issue_line(rel_label, ln, cur_lines, cur_scan, diff_info, py_ast, suffix)
+				if None is not err:
+					errs.append(err)
 		return errs
 	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
 	# @used-by :meth:`IssueCommentChecker.__check_body_placement()`
@@ -192,9 +195,12 @@ class IssueCommentChecker:
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
 	# @used-by tests/1–20/3.py::T3::t1
+	# @used-by tests/1–20/3.py::T3::t10
+	# @used-by tests/1–20/3.py::T3::t11
 	# @used-by tests/1–20/3.py::T3::t2
 	# @used-by tests/1–20/3.py::T3::t3
 	# @used-by tests/1–20/3.py::T3::t8
+	# @used-by tests/1–20/3.py::T3::t9
 	def check(self) -> list[str]:
 		suffix = df_path_suffix(self.__path)
 		errs: list[str] = []
@@ -206,11 +212,12 @@ class IssueCommentChecker:
 			base_scan = IssueCommentScanner(base_lines, suffix).scan() if None is not base_lines else None
 			errs.extend(IssueCommentChecker.__check_author_headers(rel_label, cur_scan, base_scan))
 			# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
-			is_py = suffix in ('.py', '.pyi')
-			cur_ast = IssueCommentScanner.build_py_ast_info(self.__source) if is_py else {'class_methods': {}, 'func_header_end': {}, 'spans': {}, 'symbols': {}}
+			# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+			has_syms = suffix in IssueCommentScanner.SYMBOL_SUFFIXES
+			cur_ast = IssueCommentScanner.build_symbol_info(rel_label, self.__source, suffix) if has_syms else {'class_methods': {}, 'func_header_end': {}, 'spans': {}, 'symbols': {}}
 			diff_info = IssueCommentChecker.__compute_diff(base_lines, cur_lines, base_scan, cur_scan)
-			if is_py and self.__require_new_symbol:
-				base_ast = IssueCommentScanner.build_py_ast_info(self.__baseline_source) if None is not self.__baseline_source else None
+			if has_syms and self.__require_new_symbol:
+				base_ast = IssueCommentScanner.build_symbol_info(rel_label, self.__baseline_source, suffix) if None is not self.__baseline_source else None
 				errs.extend(IssueCommentChecker.__check_new_symbols(rel_label, cur_scan, cur_ast, base_ast, diff_info))
 			if None is not diff_info and None is not base_lines and None is not base_scan:
 				errs.extend(IssueCommentChecker.__check_diff_issue_lines(rel_label, self.__source, base_lines, cur_lines, base_scan, cur_scan, cur_ast, suffix, diff_info))

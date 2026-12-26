@@ -1,0 +1,133 @@
+# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from Df.Harness.Completion.EnvIsolationAuditor import EnvIsolationAuditor
+from Df.Harness.Gate.PythonIntegrity import PythonIntegrity
+from Df.Harness.Gate.XrefWorktreeGate import XrefWorktreeGate
+from Df.Harness.Git.PolyglotTestRunner import PolyglotTestRunner
+from Df.Harness.Git.RepoHealthChecker import RepoHealthChecker
+from Df.Harness.Grounding.Doc5ReplayAuditor import Doc5ReplayAuditor
+from Df.Harness.lib.env_isolation_ops import WORKTREE_LAND_GATE_CONTRACTS, dfh_audit_metadata_test_env_isolation, dfh_audit_worktree_land_gate_contracts
+import sys
+import tempfile
+import unittest
+# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+class T19(unittest.TestCase):
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :meth:`T19.t1()`
+	@staticmethod
+	def _mut_watched(path: Path) -> SimpleNamespace:
+		path.write_text('{"state": "dirty"}', encoding='utf-8')
+		return SimpleNamespace(returncode=0, stdout='ok', stderr='')
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :meth:`T19.t1()`
+	# @used-by :meth:`T19.t2()`
+	@staticmethod
+	def _raise_err(exc: BaseException) -> SimpleNamespace:
+		raise exc
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		to_cls = sys.modules[PolyglotTestRunner.__module__].subprocess.TimeoutExpired
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			watched = root / 'state.json'
+			watched.write_text('{"state": "ok"}', encoding='utf-8')
+			spec = {'test_command': ['fake'], 'timeout_seconds': 5, 'watch_host_files': [str(watched)]}
+			ok, res = PolyglotTestRunner(root, root, spec=spec, run_fn=lambda *a, **kw: SimpleNamespace(returncode=0, stdout='ok', stderr='')).run()
+			self.assertTrue(ok)
+			self.assertEqual(0, res['exit_code'])
+			ok_m, res_m = PolyglotTestRunner(root, root, spec=spec, run_fn=lambda *a, **kw: T19._mut_watched(watched)).run()
+			self.assertFalse(ok_m)
+			self.assertEqual('host_mutation', res_m['failure_stage'])
+			ok_t, res_t = PolyglotTestRunner(root, root, spec=spec, run_fn=lambda *a, **kw: T19._raise_err(to_cls(['fake'], 5))).run()
+			self.assertFalse(ok_t)
+			self.assertTrue(res_t['timed_out'])
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			spec = {'health_command': ['fake-health'], 'health_ok_exit_codes': [0], 'health_skip_exit_codes': [2], 'health_skip_states': ['unavailable']}
+			ok_r = RepoHealthChecker(root, spec=spec, force=True, run_fn=lambda *a, **kw: SimpleNamespace(returncode=0, stdout='{"state": "ready"}', stderr='')).check()
+			self.assertTrue(ok_r['ok'])
+			self.assertEqual('ready', ok_r['state'])
+			sk_r = RepoHealthChecker(root, spec=spec, force=True, run_fn=lambda *a, **kw: SimpleNamespace(returncode=2, stdout='{"state": "unavailable"}', stderr='')).check()
+			self.assertTrue(sk_r['ok'] and sk_r['skipped'])
+			err_r = RepoHealthChecker(root, spec=spec, force=True, run_fn=lambda *a, **kw: T19._raise_err(OSError('health timeout'))).check()
+			self.assertFalse(err_r['ok'])
+			self.assertEqual(-1, err_r['exit_code'])
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			wt = Path(td).resolve()
+			(wt / 'tests/fixtures/feature_turns').mkdir(parents=True, exist_ok=True)
+			with patch('Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor._Doc5ReplayAuditor__changed_files_in_worktree', return_value=['README.md']):
+				sk = Doc5ReplayAuditor(wt, 'main', subprocess_runner=lambda *_a: {'valid': False}).verify_worktree()
+			self.assertTrue(sk['valid'] and sk['skipped'])
+			gate_rel = next(iter(sorted(Doc5ReplayAuditor.ANSWER_GATE_PATHS)))
+			with patch('Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor._Doc5ReplayAuditor__changed_files_in_worktree', return_value=[gate_rel]):
+				bad = Doc5ReplayAuditor(wt, 'main', subprocess_runner=lambda *_a: {'valid': False, 'error': 'timeout', 'false_positives': ['a.json'], 'false_negatives': []}).verify_worktree()
+			self.assertFalse(bad['valid'])
+			self.assertEqual([gate_rel], bad['touched_gates'])
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			wt = Path(td).resolve()
+			(wt / 'scripts').mkdir(parents=True, exist_ok=True)
+			(wt / 'scripts/bad.py').write_text('def f():\n\treturn missing_name\n', encoding='utf-8')
+			with patch('Df.Harness.Gate.PythonIntegrity.df_git_read_text', return_value='scripts/bad.py\x00'):
+				with patch('Df.Harness.Gate.PythonIntegrity.GitBatchBlobReader.read_batch_text', return_value={}):
+					errs = PythonIntegrity.verify_worktree(wt, 'main')
+			self.assertTrue(any(('Undefined global' in e and 'missing_name' in e for e in errs)), errs)
+			(wt / 'scripts/bad.py').write_text('def f():\n\treturn 1\n', encoding='utf-8')
+			with patch('Df.Harness.Gate.PythonIntegrity.df_git_read_text', return_value='scripts/bad.py\x00'):
+				with patch('Df.Harness.Gate.PythonIntegrity.GitBatchBlobReader.read_batch_text', return_value={}):
+					self.assertEqual([], PythonIntegrity.verify_worktree(wt, 'main'))
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			wt = Path(td).resolve()
+			(wt / 'scripts').mkdir(parents=True, exist_ok=True)
+			(wt / 'scripts/mod.py').write_text('def f():\n\treturn 1\n', encoding='utf-8')
+			with patch('Df.Harness.Gate.XrefWorktreeGate.df_git_read_text', return_value='scripts/mod.py\n'):
+				with patch('Df.Harness.Gate.XrefWorktreeGate.GitBatchBlobReader.read_batch_text', return_value={}):
+					with patch('Df.Harness.Gate.XrefWorktreeGate.XrefChecker.is_governed_repo', return_value=True):
+						with patch('Df.Harness.Gate.XrefWorktreeGate.XrefChecker.is_repo_lang_synced', return_value=False):
+							errs = XrefWorktreeGate(wt, 'main').verify()
+			self.assertTrue(any(('XREF-GATE' in e or '@used-by' in e for e in errs)), errs)
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		repo = Path(__file__).resolve().parents[2]
+		scripts_dir, tests_dir = (repo / 'scripts', repo / 'tests')
+		expected = {'run_parallel_tests', 'run_polyglot_land_tests', 'run_repo_health_check', 'verify_worktree_answer_gate_corpus', 'verify_worktree_python_changes', 'verify_worktree_xref_changes'}
+		self.assertEqual(expected, set(WORKTREE_LAND_GATE_CONTRACTS))
+		self.assertEqual([], EnvIsolationAuditor(tests_dir, scripts_dir=scripts_dir).run())
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			sdir, tdir = (root / 'scripts/agent_tools', root / 'tests/1\u201320')
+			sdir.mkdir(parents=True, exist_ok=True)
+			tdir.mkdir(parents=True, exist_ok=True)
+			(tdir / '1.py').write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertEqual(1, len([1]))\n', encoding='utf-8')
+			(sdir / 'worktree_flow.py').write_text('def _rebase_and_test():\n\treturn 1\n', encoding='utf-8')
+			empty_e = dfh_audit_worktree_land_gate_contracts(root / 'scripts', root / 'tests', registry={'run_parallel_tests': {'timeout_tests': (('1\u201320/1.py', 'T1.t1'),)}})
+			self.assertTrue(any(('No worktree-land gates' in e for e in empty_e)), empty_e)
+			(sdir / 'worktree_flow.py').write_text("def worktree_land_batch():\n\tcfg = {'health_fn': p.run_repo_health_check}\n\treturn cfg\n", encoding='utf-8')
+			stale_e = dfh_audit_worktree_land_gate_contracts(root / 'scripts', root / 'tests', registry={'run_parallel_tests': {'timeout_tests': (('1\u201320/1.py', 'T1.t1'),)}, 'run_repo_health_check': {'timeout_tests': (('1\u201320/1.py', 'T1.t1'),)}})
+			self.assertTrue(any(('Stale worktree-land gate' in e and 'run_parallel_tests' in e for e in stale_e)), stale_e)
+			self.assertEqual([], dfh_audit_worktree_land_gate_contracts(root / 'scripts', root / 'tests', registry={'run_repo_health_check': {'timeout_tests': (('1\u201320/1.py', 'T1.t1'),)}}))
+			(tdir / '2.py').write_text("import os, unittest\nfrom unittest.mock import patch\nclass T2(unittest.TestCase):\n\t@patch.dict(os.environ, {'ANTIGRAVITY_ACCOUNT': ''})\n\tdef t1(self):\n\t\tself.assertEqual(1, len([1]))\n", encoding='utf-8')
+			dec_e = dfh_audit_metadata_test_env_isolation(root / 'tests')
+			self.assertTrue(any(('partial os.environ patch' in e and 'T2' not in e and 't1' in e for e in dec_e)), dec_e)
+			(tdir / '3.py').write_text('"""doc"""\nimport os, unittest\nfrom unittest.mock import patch\nclass T3(unittest.TestCase):\n\t@patch.dict(os.environ, {\'ANTIGRAVITY_ACCOUNT\': \'\'})\n\tdef t1(self):\n\t\tself.assertEqual(1, len([1]))\n', encoding='utf-8')
+			fb_e = dfh_audit_metadata_test_env_isolation(root / 'tests')
+			self.assertEqual(2, sum(('partial os.environ patch' in e and 't1' in e for e in fb_e)), fb_e)

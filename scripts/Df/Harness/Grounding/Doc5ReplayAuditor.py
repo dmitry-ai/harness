@@ -75,6 +75,7 @@ class Doc5ReplayAuditor:
 		'scripts/agent_tools/verification_observability.py',
 	})
 	# @used-by :func:`agent_tools.doc5_replay_audit.verify_worktree_answer_gate_corpus()`
+	# @used-by tests/1–20/19.py::T19::t3
 	def __init__(self, wt_path: Path, target_branch: str, *, subprocess_runner=None) -> None:
 		self.__wt_path = Path(wt_path)
 		self.__target_branch = target_branch
@@ -259,6 +260,7 @@ class Doc5ReplayAuditor:
 				pass
 		return r
 	# @used-by :func:`agent_tools.doc5_replay_audit.verify_worktree_answer_gate_corpus()`
+	# @used-by tests/1–20/19.py::T19::t3
 	def verify_worktree(self) -> dict[str, Any]:
 		changed = set(Doc5ReplayAuditor.__changed_files_in_worktree(self.__wt_path, self.__target_branch))
 		touched_gates = sorted(changed & Doc5ReplayAuditor.ANSWER_GATE_PATHS)

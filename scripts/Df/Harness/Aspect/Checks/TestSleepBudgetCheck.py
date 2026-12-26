@@ -12,7 +12,9 @@ import re
 class TestSleepBudgetCheck:
 	ASPECT_ID = 'code4.test_sleep_budget'
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
-	MAX_SLEEP_SECONDS = 0.02
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	MAX_SLEEP_SECONDS = 0.0
+	MAX_WATCHDOG_SECONDS = 0.02
 	RULE_REF = 'CODE-4'
 	__CANARY_FUNCS = frozenset({'CanaryProbe', 'dfh_run_large_transcript_latency_canary', 'promote_runtime_snapshot'})
 	__SETUP_METHODS = frozenset({'setUp', 'setUpClass'})
@@ -38,10 +40,11 @@ class TestSleepBudgetCheck:
 		out: list[Violation] = []
 		if name in cls.__CANARY_FUNCS:
 			val = cls.__kw_number(node, 'hang_timeout_seconds')
-			if None is not val and cls.MAX_SLEEP_SECONDS < val:
-				out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-4 ({rel}:{node.lineno}): {name}(hang_timeout_seconds={val}) exceeds {cls.MAX_SLEEP_SECONDS}s test budget', line=node.lineno, fingerprint=f'hang_timeout_hi:{name}:{val}'))
+			# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+			if None is not val and (0.0 >= val or cls.MAX_WATCHDOG_SECONDS < val):
+				out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-4 ({rel}:{node.lineno}): {name}(hang_timeout_seconds={val}) must be in (0, {cls.MAX_WATCHDOG_SECONDS}s] test budget', line=node.lineno, fingerprint=f'hang_timeout_hi:{name}:{val}'))
 			elif None is val and None is not stub_line and stub_line <= int(getattr(node, 'lineno', 0)):
-				out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-4 ({rel}:{node.lineno}): {name}() with sleeping stub must set hang_timeout_seconds <= {cls.MAX_SLEEP_SECONDS}', line=node.lineno, fingerprint=f'hang_timeout_missing:{name}'))
+				out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-4 ({rel}:{node.lineno}): {name}() with sleeping stub must set hang_timeout_seconds in (0, {cls.MAX_WATCHDOG_SECONDS}]', line=node.lineno, fingerprint=f'hang_timeout_missing:{name}'))
 		return out
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# @used-by :meth:`TestSleepBudgetCheck.__check_scope_nodes()`
@@ -75,7 +78,8 @@ class TestSleepBudgetCheck:
 		if is_func and cls.MAX_SLEEP_SECONDS < round(total_sleep, 6) and (not any((v.fingerprint.startswith('sleep:') for v in out))):
 			out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-4 ({rel}:{scope_line}): cumulative test sleep {total_sleep:.4f}s exceeds {cls.MAX_SLEEP_SECONDS}s hard budget', line=scope_line, fingerprint=f'sleep_sum:{total_sleep:.4f}'))
 		if None is not stub_line and cls.__uses_hook_runner_subprocess(nodes) and (not wd_ok):
-			out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-4 ({rel}:{scope_line}): harness_hook_runner test with sleeping stub must set HARNESS_HOOK_WATCHDOG_SECONDS <= {cls.MAX_SLEEP_SECONDS}', line=scope_line, fingerprint='watchdog_env_missing:harness_hook_runner'))
+			# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+			out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-4 ({rel}:{scope_line}): harness_hook_runner test with sleeping stub must set HARNESS_HOOK_WATCHDOG_SECONDS in (0, {cls.MAX_WATCHDOG_SECONDS}]', line=scope_line, fingerprint='watchdog_env_missing:harness_hook_runner'))
 		return out
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# @used-by :meth:`TestSleepBudgetCheck.evaluate()`
@@ -83,8 +87,9 @@ class TestSleepBudgetCheck:
 	def __check_watchdog_env_values(cls, nodes: Sequence[ast.AST], rel: str) -> list[Violation]:
 		out: list[Violation] = []
 		for ln, val in cls.__iter_watchdog_env_values(nodes):
-			if cls.MAX_SLEEP_SECONDS < val:
-				out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-4 ({rel}:{ln}): HARNESS_HOOK_WATCHDOG_SECONDS={val} exceeds {cls.MAX_SLEEP_SECONDS}s test budget', line=ln, fingerprint=f'watchdog_env_hi:{val}'))
+			# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+			if 0.0 >= val or cls.MAX_WATCHDOG_SECONDS < val:
+				out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-4 ({rel}:{ln}): HARNESS_HOOK_WATCHDOG_SECONDS={val} must be in (0, {cls.MAX_WATCHDOG_SECONDS}s] test budget', line=ln, fingerprint=f'watchdog_env_hi:{val}'))
 		return out
 	# @used-by :meth:`TestSleepBudgetCheck.__walk_scope()`
 	@classmethod
@@ -154,7 +159,8 @@ class TestSleepBudgetCheck:
 	# @used-by :meth:`TestSleepBudgetCheck.__walk_scope()`
 	@classmethod
 	def __has_valid_watchdog_env(cls, nodes: Sequence[ast.AST]) -> bool:
-		return any((0.0 < val <= cls.MAX_SLEEP_SECONDS for _, val in cls.__iter_watchdog_env_values(nodes)))
+		# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+		return any((0.0 < val <= cls.MAX_WATCHDOG_SECONDS for _, val in cls.__iter_watchdog_env_values(nodes)))
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# @used-by :meth:`TestSleepBudgetCheck.__is_real_sleep_call()`
 	@staticmethod
@@ -284,6 +290,7 @@ class TestSleepBudgetCheck:
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__python_code_style_specs()`
 	# @used-by tests/1–20/2.py::T2::t1
+	# @used-by tests/1–20/2.py::T2::t12
 	# @used-by tests/1–20/2.py::T2::t6
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		out: list[Violation] = []

@@ -326,6 +326,7 @@ class Model:
 				out.append((rel, src))
 		return out
 	# @used-by :func:`agent_tools.xref.js_model.index_js_file()`
+	# @used-by :meth:`Df.Harness.Gate.NonPySymbolScanner.NonPySymbolScanner.__build_js()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.check_file_local()`
 	# @used-by :meth:`Model.build_repo_index()`
 	@staticmethod

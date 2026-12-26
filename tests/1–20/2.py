@@ -35,15 +35,16 @@ class T2(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		chk = TestSleepBudgetCheck()
-		self.assertEqual(0.02, TestSleepBudgetCheck.MAX_SLEEP_SECONDS)
-		ok_src = 'import time, unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\ttime.sleep(0.01)\n'
+		# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+		self.assertEqual(0.0, TestSleepBudgetCheck.MAX_SLEEP_SECONDS)
+		ok_src = 'import time, unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\ttime.sleep(0)\n'
 		self.assertEqual((), chk.evaluate(T2._ctx('tests/1\u201320/9.py', ok_src)))
-		hi_src = 'import time, unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\ttime.sleep(0.021)\n'
+		hi_src = 'import time, unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\ttime.sleep(0.001)\n'
 		self.assertTrue(bool(chk.evaluate(T2._ctx('tests/1\u201320/9.py', hi_src))))
 		self.assertTrue(bool(chk.evaluate(T2._ctx('tests/live/9.py', hi_src))))
-		dyn_src = 'import time, unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\tx = 0.01\n\t\ttime.sleep(x)\n'
+		dyn_src = 'import time, unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\tx = 0.0\n\t\ttime.sleep(x)\n'
 		self.assertTrue(bool(chk.evaluate(T2._ctx('tests/1\u201320/9.py', dyn_src))))
-		sum_src = 'import time, unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\ttime.sleep(0.015)\n\t\ttime.sleep(0.015)\n'
+		sum_src = 'import time, unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\ttime.sleep(0.01)\n\t\ttime.sleep(0.01)\n'
 		self.assertTrue(bool(chk.evaluate(T2._ctx('tests/1\u201320/9.py', sum_src))))
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# @used-by :mod:`unittest`
@@ -114,9 +115,9 @@ class T2(unittest.TestCase):
 			(sdir / 'worktree_flow.py').write_text('def _rebase_and_test():\n\trun_parallel_tests()\n', encoding='utf-8')
 			c_errs = dfh_audit_worktree_land_gate_contracts(root / 'scripts', root / 'tests', registry={'run_parallel_tests': {'timeout_tests': (('1\u201320/1.py', 'T1.t1'),)}})
 			self.assertEqual([], c_errs)
-		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
-		# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
-		self.assertEqual({}, WORKTREE_LAND_GATE_CONTRACTS)
+		# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+		self.assertTrue(bool(WORKTREE_LAND_GATE_CONTRACTS))
+		self.assertIn('run_parallel_tests', WORKTREE_LAND_GATE_CONTRACTS)
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
@@ -126,8 +127,9 @@ class T2(unittest.TestCase):
 		slp = TestSleepBudgetCheck()
 		fake_src = 'from git_fixture_cache import FakeClock\nclock = FakeClock()\nclock.sleep(5.0)\n'
 		self.assertEqual((), slp.evaluate(T2._ctx('tests/1\u201320/9.py', fake_src)))
-		self.assertEqual((), slp.evaluate(T2._ctx('tests/1\u201320/9.py', 'import asyncio\nasync def f():\n\tawait asyncio.sleep(delay=0.01)\n')))
-		for s_bad in ('import asyncio\nasync def f():\n\tawait asyncio.sleep(delay=0.5)\n', 'from time import sleep as s\ns(10)\n', 'from asyncio import sleep as a\nasync def f():\n\tawait a(10)\n', 'from asyncio.tasks import sleep\nasync def f():\n\tawait sleep(5.0)\n', 'import asyncio.tasks\nasync def f():\n\tawait asyncio.tasks.sleep(5.0)\n', 'from time import *\nsleep(5.0)\n', 'import importlib\nimportlib.import_module("time").sleep(5.0)\n'):
+		# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+		self.assertEqual((), slp.evaluate(T2._ctx('tests/1\u201320/9.py', 'import asyncio\nasync def f():\n\tawait asyncio.sleep(delay=0.0)\n')))
+		for s_bad in ('import asyncio\nasync def f():\n\tawait asyncio.sleep(delay=0.01)\n', 'from time import sleep as s\ns(10)\n', 'from asyncio import sleep as a\nasync def f():\n\tawait a(10)\n', 'from asyncio.tasks import sleep\nasync def f():\n\tawait sleep(5.0)\n', 'import asyncio.tasks\nasync def f():\n\tawait asyncio.tasks.sleep(5.0)\n', 'from time import *\nsleep(5.0)\n', 'import importlib\nimportlib.import_module("time").sleep(5.0)\n'):
 			self.assertTrue(bool(slp.evaluate(T2._ctx('/repo/tests/1\u201320/9.py', s_bad))))
 		self.assertEqual('1\u201320/1.py', TestLayoutSpecification.test_tail('/repo/tests/1\u201320/1.py', repo_root='/repo'))
 		self.assertEqual('1\u201320/1.py', TestLayoutSpecification.test_tail('/repo/tests/1\u201320/1.py'))
@@ -203,6 +205,13 @@ class T2(unittest.TestCase):
 		from Df.Harness.Aspect.Checks.TestStructureHeaderCheck import TestStructureHeaderCheck
 		from Df.Harness.Gate.CodeStyleChecker import CodeStyleChecker
 		from Df.Harness.Runtime.CanaryProbeScripts import CanaryProbeScripts
+		# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+		slp = TestSleepBudgetCheck()
+		self.assertEqual(0.02, TestSleepBudgetCheck.MAX_WATCHDOG_SECONDS)
+		ok_wd = "import subprocess\nenv = {'HARNESS_HOOK_WATCHDOG_SECONDS': '0.01'}\nstub = 'sleep(5)'\nsubprocess.run(['harness_hook_runner'], env=env)\nCanaryProbe(hang_timeout_seconds=0.01)\n"
+		self.assertEqual((), slp.evaluate(T2._ctx('tests/1\u201320/9.py', ok_wd)))
+		for bad_wd in ("env = {'HARNESS_HOOK_WATCHDOG_SECONDS': '0.0'}\n", "env = {'HARNESS_HOOK_WATCHDOG_SECONDS': '0.05'}\n", 'CanaryProbe(hang_timeout_seconds=0.0)\n', 'CanaryProbe(hang_timeout_seconds=0.05)\n'):
+			self.assertTrue(bool(slp.evaluate(T2._ctx('tests/1\u201320/9.py', bad_wd))), bad_wd)
 		raw = CanaryProbeScripts.CANARY_PROBE
 		m_s = raw.index("'Content': '# 2026-12-25") + 12
 		snippet = raw[m_s:raw.index("'}}}", m_s)].replace('\\n', '\n').replace('\\t', '\t').replace('\\"', '"')

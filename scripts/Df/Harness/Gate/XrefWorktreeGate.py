@@ -8,6 +8,7 @@ from Df.Harness.Gate.XrefChecker import XrefChecker
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class XrefWorktreeGate:
 	# @used-by :func:`agent_tools.xref_gate.verify_worktree_xref_changes()`
+	# @used-by tests/1–20/19.py::T19::t5
 	# @used-by tests/1–20/6.py::T6::t9
 	def __init__(self, wt_path: Path, target_branch: str, *, strict: bool=False) -> None:
 		self.__wt = Path(wt_path).resolve()
@@ -20,6 +21,7 @@ class XrefWorktreeGate:
 		return sorted({ln.strip().replace('\\', '/') for ln in raw.splitlines() if ln.strip()})
 	# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
 	# @used-by :func:`agent_tools.xref_gate.verify_worktree_xref_changes()`
+	# @used-by tests/1–20/19.py::T19::t5
 	# @used-by tests/1–20/6.py::T6::t9
 	def verify(self) -> list[str]:
 		changed = self.__git_changed_paths()
