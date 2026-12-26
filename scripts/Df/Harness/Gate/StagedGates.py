@@ -7,7 +7,6 @@ from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Aspect.AspectRegistry import AspectRegistry
 from Df.Harness.Aspect.GateEngine import GateEngine
-from Df.Harness.Aspect.Polarity import Polarity
 from Df.Harness.Aspect.Stage import Stage
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
@@ -26,45 +25,57 @@ from Df.Harness.Gate.XrefStagedGate import XrefStagedGate
 from Df.Harness.Tdd.DiffContract import DiffContract
 from Df.Harness.Tdd.Enforcement import Enforcement
 from agent_tools.arch.enforcement import verify_staged_arch_audit
-import os
 import sys
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 # 2026-12-24 "Route StagedGates per-file checks through GateEngine GIT_STAGED pipeline": https://github.com/dmitry-ai/harness/issues/890
 class StagedGates:
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	__STAGED_AGGREGATE_MAP = {'staged.ast_guards': 'gate.command_regex_ban', 'staged.issue_comment': 'gate.issue_comment', 'staged.subprocess_hygiene': 'gate.subprocess_hygiene'}
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
 	# @used-by tests/21–40/22.py::T22::t3
 	# @used-by tests/21–40/22.py::T22::t6
 	# @used-by tests/21–40/23.py::T23::t7
+	# @used-by tests/21–40/37.py::T37::t1
+	# @used-by tests/21–40/37.py::T37::t12
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, policy: TurnAspectPolicy | None=None) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 		self.__staged_paths = list(staged_paths or ())
 		self.__use_index = use_index
 		self.__policy = policy
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`StagedGates.__expand_aggregate_policy()`
+	@classmethod
+	def __aggregate_gate_for(cls, aspect_id: str, app_ids: frozenset[str]) -> str:
+		if aspect_id in app_ids:
+			r = 'gate.app_aspects'
+		elif aspect_id.startswith(('code1.', 'code2.', 'code3.', 'code4.')):
+			r = 'gate.code_style'
+		else:
+			r = cls.__STAGED_AGGREGATE_MAP.get(aspect_id, '')
+		return r
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`StagedGates.verify_per_file()`
+	@classmethod
+	def __expand_aggregate_policy(cls, policy: TurnAspectPolicy, reg: AspectRegistry, app_specs: tuple) -> TurnAspectPolicy:
+		if policy.is_unrestricted() or (not policy.grants):
+			r = policy
+		else:
+			app_ids = frozenset((s.id for s in app_specs))
+			eff_grants = dict(policy.grants)
+			changed = False
+			for spec in reg.all_specs():
+				agg = cls.__aggregate_gate_for(spec.id, app_ids)
+				if agg and agg in policy.grants:
+					eff_grants[spec.id] = eff_grants.get(spec.id, frozenset()) | policy.grants[agg]
+					changed = True
+			r = TurnAspectPolicy(grants=eff_grants, restrictions=policy.restrictions, presets=policy.presets, policy_sha256=policy.policy_sha256, policy_verification_required=policy.policy_verification_required, pending_retry=policy.pending_retry) if changed else policy
+		return r
 	# @used-by :meth:`StagedGates.__is_per_file_target()`
 	# @used-by :meth:`StagedGates.verify_per_file()`
 	@staticmethod
 	def __is_code_style_target(rel: str) -> bool:
 		return rel.lower().endswith('.py') or NonPyCodeStyleSpecification.is_supported_rel(rel)
-	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
-	# @used-by :meth:`StagedGates.__load_live_turn_policy()`
-	@staticmethod
-	def __is_live_turn(tdir: Path, tk: str) -> bool:
-		from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
-		import json
-		p = tdir / f'{tk}.json'
-		if not p.is_file():
-			r = True
-		elif HookWorkspaceLocator.is_link(p):
-			r = False
-		else:
-			try:
-				st = json.loads(p.read_text(encoding='utf-8'))
-			except (OSError, ValueError):
-				r = False
-			else:
-				r = isinstance(st, dict) and str(st.get('status') or '').strip().lower() not in ('abandoned', 'delivered', 'handed_off')
-		return r
 	# @used-by :meth:`StagedGates.verify_per_file()`
 	@classmethod
 	def __is_per_file_target(cls, rel: str) -> bool:
@@ -73,20 +84,6 @@ class StagedGates:
 	@staticmethod
 	def __is_spec_target(rel: str) -> bool:
 		return HookStartupBudgetSpecification.is_target(rel) or HookManifestOverlapSpecification.is_target(rel) or TurnBeginCommandSpecification.is_target(rel) or CommandRegexBanSpecification.is_target(rel) or SingleCodecAstVisitor.is_target(rel) or GatePolicyInvariantSpecification.is_target(rel)
-	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
-	# @used-by :meth:`StagedGates.__resolve_staged_policy()`
-	def __load_live_turn_policy(self, cid: str) -> TurnAspectPolicy | None:
-		from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
-		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
-		owner = RepoOwnerResolver.resolve_repo_owner(self.__repo_root, allow_registry_scan=False, standalone_fallback=True)
-		tdir = self.__turns_dir_for_root(owner) if None is not owner else None
-		ptr = ActiveTurnPointer.read(tdir, cid) if None is not tdir else None
-		h_raw = str(ptr.get('handoff_target_root') or '').strip() if isinstance(ptr, dict) else ''
-		if h_raw:
-			tdir = self.__turns_dir_for_root(Path(h_raw))
-			ptr = ActiveTurnPointer.read(tdir, cid) if None is not tdir else None
-		tk = str(ptr.get('turn_key') or '').strip() if isinstance(ptr, dict) and 'child' != str(ptr.get('role') or '').strip().lower() else ''
-		return StageAdapter.resolve_policy(turns_dir=tdir, conversation_id=cid, turn_key=tk) if None is not tdir and tk and self.__is_live_turn(tdir, tk) else None
 	# @used-by :meth:`StagedGates.__is_per_file_target()`
 	# @used-by :meth:`StagedGates.verify_per_file()`
 	@staticmethod
@@ -109,16 +106,11 @@ class StagedGates:
 			r = fp.read_text(encoding='utf-8', errors='replace') if fp.is_file() else None
 		return r
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`StagedGates.verify()`
 	# @used-by :meth:`StagedGates.verify_per_file()`
-	def __resolve_staged_policy(self, app_specs: tuple) -> TurnAspectPolicy | None:
-		if None is not self.__policy:
-			r: TurnAspectPolicy | None = self.__policy
-		elif not any((s.waivable and Polarity.HARD_INVARIANT != s.polarity for s in app_specs)):
-			r = None
-		else:
-			cid = next((str(os.environ.get(k) or '').strip() for k in ('ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_TRAJECTORY_ID', 'CODEX_THREAD_ID', 'OPENCODE_SESSION_ID') if str(os.environ.get(k) or '').strip()), '')
-			r = self.__load_live_turn_policy(cid) if cid else None
-		return r
+	def __resolve_staged_policy(self) -> TurnAspectPolicy:
+		return self.__policy if None is not self.__policy else StageAdapter.resolve_live_policy(self.__repo_root)
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`StagedGates.verify_per_file()`
 	def __staged_registry(self) -> tuple[AspectRegistry, tuple]:
@@ -133,14 +125,6 @@ class StagedGates:
 				merged.register(spec)
 			r = (merged, app_specs)
 		return r
-	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
-	# @used-by :meth:`StagedGates.__load_live_turn_policy()`
-	@staticmethod
-	def __turns_dir_for_root(root: Path) -> Path | None:
-		from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
-		from Df.Harness.lib import journal as dfh_journal
-		found = HookWorkspaceLocator.fast_turns_dir(root)
-		return found[1] if None is not found else dfh_journal.dfh_turns_dir(root, explicit_only=True)
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedGatePolicyCheck.StagedGatePolicyCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
@@ -157,23 +141,33 @@ class StagedGates:
 	# @used-by tests/21–40/22.py::T22::t3
 	# @used-by tests/21–40/22.py::T22::t6
 	# @used-by tests/21–40/23.py::T23::t7
+	# @used-by tests/21–40/37.py::T37::t1
 	def verify(self) -> list[str]:
-		violations = self.verify_per_file()
-		violations.extend(RulesAuditor.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
-		violations.extend(RepoLinkGate().verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
-		violations.extend(XrefStagedGate(self.__repo_root, self.__staged_paths, use_index=self.__use_index).verify())
-		violations.extend(verify_staged_arch_audit(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+		pol = self.__resolve_staged_policy()
+		violations = self.verify_per_file(policy=pol)
+		if not GateEnforcementPolicy.allows_staged_gate('rules_audit', pol):
+			violations.extend(RulesAuditor.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
+		if not GateEnforcementPolicy.allows_staged_gate('repo_link', pol):
+			violations.extend(RepoLinkGate().verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
+		if not GateEnforcementPolicy.allows_staged_gate('xref', pol):
+			violations.extend(XrefStagedGate(self.__repo_root, self.__staged_paths, use_index=self.__use_index).verify())
+		if not GateEnforcementPolicy.allows_staged_gate('arch_audit', pol):
+			violations.extend(verify_staged_arch_audit(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		warn = DiffContract.check_staged_mixed_commit_warning(self.__repo_root, self.__staged_paths, use_index=self.__use_index)
 		if None is not warn:
 			sys.stderr.write(f"WARNING: {warn['message']}\n")
 		return violations
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`StagedGates.verify()`
-	def verify_per_file(self) -> list[str]:
+	# @used-by tests/21–40/37.py::T37::t12
+	def verify_per_file(self, *, policy: TurnAspectPolicy | None=None) -> list[str]:
 		reg, app_specs = self.__staged_registry()
 		eng, has_app_staged = (GateEngine(reg), bool(app_specs))
 		has_app_ratchet = any((bool(s.ratchet_legacy) for s in app_specs))
-		policy = self.__resolve_staged_policy(app_specs)
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+		eff_pol = self.__expand_aggregate_policy(policy if None is not policy else self.__resolve_staged_policy(), reg, app_specs)
 		repo_str = str(self.__repo_root)
 		violations: list[str] = []
 		for rel in self.__normalized_paths():
@@ -183,7 +177,7 @@ class StagedGates:
 			if None is not text:
 				base = Enforcement.git_head_text(self.__repo_root, rel) if (has_app_ratchet or self.__needs_head_baseline(rel)) else None
 				surf = 'code_file' if self.__is_code_style_target(rel) else None
-				tgt, ctx = StageAdapter.for_git_staged(rel, text, baseline_text=base, repo_root=repo_str, surface=surf, policy=policy)
+				tgt, ctx = StageAdapter.for_git_staged(rel, text, baseline_text=base, repo_root=repo_str, surface=surf, policy=eff_pol)
 				res = eng.evaluate(Stage.GIT_STAGED, tgt, ctx)
 				violations.extend((v.message for v in res['violations']))
 		return violations

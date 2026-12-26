@@ -67,11 +67,20 @@ class TurnAspectPolicy:
 	# @used-by tests/21–40/36.py::T36::t14
 	# @used-by tests/21–40/36.py::T36::t3
 	# @used-by tests/21–40/36.py::T36::t4
+	# @used-by tests/21–40/37.py
+	# @used-by tests/21–40/37.py::T37::t1
+	# @used-by tests/21–40/37.py::T37::t10
+	# @used-by tests/21–40/37.py::T37::t11
+	# @used-by tests/21–40/37.py::T37::t12
+	# @used-by tests/21–40/37.py::T37::t2
+	# @used-by tests/21–40/37.py::T37::t6
+	# @used-by tests/21–40/37.py::T37::t8
 	@classmethod
 	def empty(cls) -> TurnAspectPolicy:
 		return cls()
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__retry_pending_policy()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_policy()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__resolve_policy()`
 	# @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.read_policy()`
 	# @used-by tests/1–20/20.py::T20::t9
@@ -108,6 +117,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Gate.BrowserMcpGate.BrowserMcpGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
+	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by tests/21–40/36.py::T36::t10
 	# @used-by tests/21–40/36.py::T36::t4
 	def grants_aspect(self, aspect_id: str, surface: str='any') -> bool:
@@ -129,6 +139,8 @@ class TurnAspectPolicy:
 		return r
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__expand_aggregate_policy()`
+	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
 	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`
 	# @used-by :meth:`TurnAspectPolicy.is_active()`

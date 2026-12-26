@@ -169,7 +169,6 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__follow_fast_handoff()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fast()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__resolve_turns_dir()`
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__turns_dir_for_root()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__scan_parent_open_turn()`
 	# @used-by :meth:`HookWorkspaceLocator.resolve_payload_workspace()`
 	@classmethod
@@ -191,7 +190,6 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__read_budget_snapshot()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__atomic_write_json()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.read()`
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__is_live_turn()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__collect_cid_turns()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__prior_candidate()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__read_json_dict()`

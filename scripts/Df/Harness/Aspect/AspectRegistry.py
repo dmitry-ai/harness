@@ -25,6 +25,7 @@ class AspectRegistry:
 	# @used-by :meth:`AspectRegistry.waivable_specs()`
 	# @used-by :meth:`Df.Harness.App.AppRegistry.AppRegistry.merged_registry_for_root()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__expand_aggregate_policy()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	# @used-by tests/21–40/36.py::T36::t3
 	def all_specs(self) -> tuple[AspectSpec, ...]:

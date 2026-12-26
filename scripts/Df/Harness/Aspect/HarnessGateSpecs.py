@@ -148,6 +148,7 @@ class HarnessGateSpecs:
 	def aspect_ids_for_answer(cls, gate_id: str | None) -> tuple[str, ...]:
 		return cls.ANSWER_MAP.get(str(gate_id or '').strip(), ())
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by tests/21–40/36.py::T36::t2
 	@staticmethod
 	def aspect_ids_for_duration() -> tuple[str, ...]:

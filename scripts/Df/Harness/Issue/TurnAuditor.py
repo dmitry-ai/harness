@@ -29,18 +29,14 @@ class TurnAuditor:
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
 	# @used-by tests/1–20/17.py::T17::t10
 	# @used-by tests/21–40/29.py::T29::t11
+	# @used-by tests/21–40/37.py::T37::t11
+	# @used-by tests/21–40/37.py::T37::t7
 	def __init__(self, root: Path, turn: dict, turn_state: dict | None=None, response=None, *, workspace: EvidenceWorkspace | None=None, linter: Linter | None=None) -> None:
 		self.root, self.turn, self.turn_state, self.response = (Path(root).resolve(), turn, turn_state, response)
 		self.workspace = workspace if None is not workspace else EvidenceWorkspace()
 		self.linter = linter if None is not linter else Linter()
-		self.violations: list[str] = []
-		self.warnings: list[str] = []
-		self.checked_issues: list[dict] = []
-		self.checked_urls: set[str] = set()
-		self.repo_touched: dict[Path, set[str]] = {}
-		self.candidate_repos: list[Path] = []
-		self.workspace_code_repos: set[Path] = set()
-		self.turn_issues: dict[str, dict] = {}
+		self.violations, self.warnings, self.checked_issues, self.checked_urls = ([], [], [], set())
+		self.repo_touched, self.candidate_repos, self.workspace_code_repos, self.turn_issues = ({}, [], set(), {})
 		self.git_cache = ReadCache()
 	# @used-by :func:`agent_tools.issue_lifecycle._check_multi_subtask_decomposition()`
 	def __getattr__(self, name: str):
@@ -53,10 +49,14 @@ class TurnAuditor:
 	# 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :meth:`TurnAuditor.__check_repo_commits_and_files()`
+	# @used-by tests/21–40/37.py::T37::t7
 	def __audit_magento_module_release(self, code_repo: Path, rel_paths: list[str]) -> None:
 		if (code_repo / 'composer.json').is_file():
-			from Df.Harness.App.AppRegistry import AppRegistry
-			self.violations.extend(AppRegistry.load_symbol('magento', 'module_release_spec')().audit_turn_repo(code_repo, rel_paths))
+			# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+			from Df.Harness.Aspect.StageAdapter import StageAdapter
+			if not StageAdapter.allows_aspect_for_turn('magento.module_release', 'any', policy=self.__resolve_policy()):
+				from Df.Harness.App.AppRegistry import AppRegistry
+				self.violations.extend(AppRegistry.load_symbol('magento', 'module_release_spec')().audit_turn_repo(code_repo, rel_paths))
 	# 2026-12-02 "Check not_planned state_reason in TurnAuditor.__bind_issue_repos": https://github.com/dmitry-ai/harness/issues/534
 	# @used-by :meth:`TurnAuditor.__collect_repos_and_issues()`
 	def __bind_issue_repos(self) -> tuple[dict[Path, set[str]], dict[str, Path]]:
@@ -244,11 +244,22 @@ class TurnAuditor:
 	def __requires_close_commit(self, info: dict) -> bool:
 		rec = dfh_load_issue_record(self.workspace.evidence_issue_files(self.root, info['repo'], f"issue-{int(info['number'])}.json", self.candidate_repos)) if 'close' == info.get('last_action') else None
 		return 'close' == info.get('last_action') and 'not_planned' != str((rec or {}).get('state_reason') or info.get('state_reason') or '').strip().lower()
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`TurnAuditor.__audit_magento_module_release()`
+	# @used-by :meth:`TurnAuditor.__verify_close_ready()`
+	def __resolve_policy(self):
+		from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+		return PlanDeliverableSpecification.resolve_answer_policy(root=self.root, turn=self.turn, turn_state=self.turn_state)
 	# 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 	# @used-by :meth:`TurnAuditor.__verify_required_repo_issues()`
+	# @used-by tests/21–40/37.py::T37::t11
 	def __verify_close_ready(self, code_repo: Path, slug: str, num: int) -> dict:
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+		from Df.Harness.Git.IssueCloseVerifier import IssueCloseVerifier
 		vfn = type(self).__verify_fn
-		return vfn(code_repo, slug, num, project_root=self.root, git_cache=self.git_cache) if None is not vfn else RepoGate(code_repo, strict=True).verify_issue_ready_for_close(slug, num, project_root=self.root, git_cache=self.git_cache)
+		with IssueCloseVerifier.scoped_policy(self.__resolve_policy()):
+			r = vfn(code_repo, slug, num, project_root=self.root, git_cache=self.git_cache) if None is not vfn else RepoGate(code_repo, strict=True).verify_issue_ready_for_close(slug, num, project_root=self.root, git_cache=self.git_cache)
+		return r
 	# @used-by :meth:`TurnAuditor.audit()`
 	def __verify_required_repo_issues(self, code_repo: Path, req_set: set[str]) -> None:
 		for issue_url in sorted(req_set):

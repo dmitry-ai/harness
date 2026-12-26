@@ -11,7 +11,7 @@ from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
 # 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
 from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
-from Df.Harness.lib.blocked_report_ops import dfh_audit_runner_workflow_scope, dfh_evaluate_runner_code_hygiene, dfh_prepare_and_sync_authorized_workflow, dfh_record_blocked_report_entry
+from Df.Harness.lib.blocked_report_ops import dfh_audit_runner_workflow_scope, dfh_evaluate_runner_code_hygiene, dfh_pending_workflow_alignment_issues, dfh_prepare_and_sync_authorized_workflow, dfh_record_blocked_report_entry, dfh_sync_authorized_workflow_requests
 from Df.Harness.lib.completion_checks import dfh_factual_kb_note_issues, dfh_intermediate_or_language_issues, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_tdd_status
 from Df.Harness.lib.completion_compaction import dfh_compact_compaction_check, dfh_find_evicted_cited_files, dfh_write_compaction_index_file
 from Df.Harness.lib.completion_core import dfh_hash, dfh_json, dfh_now, dfh_persist, dfh_recorded, dfh_sync_antigravity_conversation_title, dfh_turns_folder
@@ -27,33 +27,36 @@ class AnswerPreparer:
 	# @used-by tests/21–40/33.py::T33::t4
 	# @used-by tests/21–40/33.py::T33::t6
 	# @used-by tests/21–40/33.py::T33::t8
+	# @used-by tests/21–40/37.py::T37::_make_preparer
+	# @used-by tests/21–40/37.py::T37::t9
 	def __init__(self, root: str | Path, response: str, result: dict, native: dict, turn: dict, *, blocked_report: bool=False, response_path: Path | str | None=None, _ops: dict[str, Any] | None=None) -> None:
-		self.__ops = _ops or {}
-		self.pp = dfh_project_paths(root, exact_root=True)
+		self.__ops, self.pp = (_ops or {}, dfh_project_paths(root, exact_root=True))
 		self.root, self.blocked_report, self.response_path = (self.pp.root, bool(blocked_report), response_path)
 		self.result, self.native, self.turn = (result, native, turn)
 		self.__init_composite(response)
 		state_fn = self.__ops.get('state') or (lambda r, n, t: dfh_load_turn_state(r, n, t, ops=self.__ops))
 		self.path, self.value = state_fn(self.root, native, turn)
-		self.allow_reprepare, self.workflow_path = (False, self.pp.workflow_json)
-		self.wf_state, self.admission_check = (None, None)
-		self.wf_identifiers, self.wf_covered = (set(), set())
-		self.is_finalized, self.has_substantive_hm = (False, False)
+		self.allow_reprepare, self.workflow_path, self.wf_state, self.admission_check = (False, self.pp.workflow_json, None, None)
+		self.wf_identifiers, self.wf_covered, self.is_finalized, self.has_substantive_hm = (set(), set(), False, False)
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-		self.__lite_deferred: dict[str, list[str]] = {}
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+		self.__lite_deferred, self.__policy = ({}, None)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerPreparer.__is_gate_waived()`
 	# @used-by :meth:`AnswerPreparer.__mark_lite_prepared()`
-	# @used-by :meth:`AnswerPreparer.__persist_lite_diagnostics()`
 	# @used-by :meth:`AnswerPreparer._fail_gate()`
 	def __active_lite_lease(self) -> dict[str, Any] | None:
-		turns_dir = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
-		cid, tk = self.__lite_owner()
-		body_sha = self.__clean_body_sha()
+		turns_dir, (cid, tk), body_sha = ((self.__ops.get('folder') or dfh_turns_folder)(self.root), self.__lite_owner(), self.__clean_body_sha())
 		prep = self.value.get('prepared')
 		same_prep = isinstance(prep, dict) and (dfh_matches_recorded_response(prep, self.response, self.sha, ops=self.__ops) or body_sha == prep.get('body_sha256'))
-		allow_prep = self.allow_reprepare or same_prep
-		req_sha = None if self.allow_reprepare else body_sha
-		return GateEnforcementPolicy.load_active_lease(turns_dir, cid, tk, allow_prepared=allow_prep, response_sha256=req_sha)
+		return GateEnforcementPolicy.load_active_lease(turns_dir, cid, tk, allow_prepared=self.allow_reprepare or same_prep, response_sha256=None if self.allow_reprepare else body_sha)
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`AnswerPreparer.__is_gate_waived()`
+	def __active_policy(self) -> Any:
+		if None is self.__policy:
+			turns_dir = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
+			self.__policy = PlanDeliverableSpecification.resolve_answer_policy(root=self.root, turns_dir=turns_dir, turn=self.turn, native=self.native, turn_state=self.value)
+		return self.__policy
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __audit_workflow_scope(self) -> None:
 		if self.workflow_path.exists():
@@ -62,7 +65,14 @@ class AnswerPreparer:
 			self.wf_identifiers = {req['id'] for req in self.turn['requests']}
 			self.wf_covered = {req['id'] for req in self.wf_state['requests']} & self.wf_identifiers
 			self.is_finalized = 'complete' == self.wf_state.get('stages', {}).get('finalize', {}).get('status')
-		dfh_audit_runner_workflow_scope(self, factual_kb_fn=dfh_factual_kb_note_issues, is_deliv_fn=dfh_is_client_deliverable_path)
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+		try:
+			dfh_audit_runner_workflow_scope(self, factual_kb_fn=dfh_factual_kb_note_issues, is_deliv_fn=dfh_is_client_deliverable_path)
+		except ValueError as exc:
+			if 'Adopt all exact current requests' in str(exc):
+				self._fail_gate('workflow', str(exc), cause=exc)
+			else:
+				raise
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __authorize_and_sync_workflow(self) -> None:
 		now_fn = self.__ops.get('now') or dfh_now
@@ -74,15 +84,21 @@ class AnswerPreparer:
 			self.__post_finalize_workflow(now_fn)
 		else:
 			from agent_tools.review import authorize
+			# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+			approval = None
 			try:
 				approval = authorize(self.root, self.wf_state, response=self.response, request_ids=self.wf_identifiers)
 			except (OSError, ValueError) as exc:
 				self._fail_gate('review_authorize', str(exc), cause=exc)
-			dfh_prepare_and_sync_authorized_workflow(self, approval, now_fn)
+			if None is approval:
+				self._record_journal_entry()
+			else:
+				self.__sync_authorized_workflow(approval, now_fn)
 	# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
 	# @used-by :meth:`AnswerPreparer.__finalize_prepared_state()`
 	def __build_prepared_result(self, title_sync: Any) -> dict[str, Any]:
-		r = {**self.result, 'compaction_check': dfh_compact_compaction_check(self.value['compaction_check']), **self.value['prepared'], 'ready': True, 'status': 'prepared', 'delivery_verified': False, 'admission_verification': self.admission_check}
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+		r = {**self.result, 'compaction_check': dfh_compact_compaction_check(self.value['compaction_check']), **(self.value.get('prepared') or {}), 'ready': True, 'status': 'prepared', 'delivery_verified': False, 'admission_verification': self.admission_check}
 		if None is not title_sync:
 			r['conversation_title_sync'] = title_sync
 		if self.value.get('lite_deferred_diagnostics'):
@@ -177,8 +193,7 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.__mark_lite_prepared()`
 	def __clean_body_sha(self) -> str:
 		from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
-		clean = HeaderRenderer.strip_leading(self.raw_chat_response or '')
-		return (self.__ops.get('hash') or dfh_hash)(clean.encode('utf-8'))
+		return (self.__ops.get('hash') or dfh_hash)(HeaderRenderer.strip_leading(self.raw_chat_response or '').encode('utf-8'))
 	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
 	# @used-by :meth:`AnswerPreparer.__init__()`
 	def __init_composite(self, response: str) -> None:
@@ -191,6 +206,12 @@ class AnswerPreparer:
 			else:
 				self.turn.pop('embedded_artifacts', None)
 		self.sha = (self.__ops.get('hash') or dfh_hash)(eff_resp.encode('utf-8'))
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`AnswerPreparer.__sync_authorized_workflow()`
+	# @used-by :meth:`AnswerPreparer._fail_gate()`
+	# @used-by :meth:`AnswerPreparer._record_journal_entry()`
+	def __is_gate_waived(self, gate_id: str) -> bool:
+		return GateEnforcementPolicy.allows_answer_gate(gate_id, self.__active_policy()) or GateEnforcementPolicy.is_unrestricted_lease(self.__active_lite_lease())
 	# @used-by :meth:`AnswerPreparer.run()`
 	# @used-by tests/21–40/33.py::T33::t4
 	def __finalize_prepared_state(self) -> dict[str, Any]:
@@ -230,7 +251,8 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer._record_journal_entry()`
 	def __persist_lite_diagnostics(self) -> None:
 		persist_fn = self.__ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=self.__ops))
-		if None is self.__active_lite_lease() or (not self.__lite_deferred):
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+		if not self.__lite_deferred:
 			if None is not self.value.pop('lite_deferred_diagnostics', None):
 				persist_fn(self.path, self.value)
 		else:
@@ -286,6 +308,23 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __seal_primary_deliverables(self) -> None:
 		PrimaryDeliverableCheckpoint.seal_turn_state(self.value, self.turn, sealed_at=(self.__ops.get('now') or dfh_now)())
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`AnswerPreparer.__authorize_and_sync_workflow()`
+	# @used-by tests/21–40/37.py::T37::t9
+	def __sync_authorized_workflow(self, approval: dict, now_fn) -> None:
+		if not (self.__is_gate_waived('review_authorize') or self.__is_gate_waived('workflow') or self.__is_gate_waived('journal_admission')):
+			dfh_prepare_and_sync_authorized_workflow(self, approval, now_fn)
+		else:
+			align_errs = dfh_pending_workflow_alignment_issues(self.wf_state, self.native['conversation_id'], self.wf_identifiers, response_sha=self.sha, allow_reprepare=self.allow_reprepare)
+			if align_errs:
+				self._fail_gate('review_authorize', '; '.join(align_errs))
+			self._record_journal_entry()
+			if isinstance(self.value.get('prepared'), dict):
+				try:
+					dfh_sync_authorized_workflow_requests(self, approval, now_fn)
+				except ValueError:
+					if not (self.__is_gate_waived('review_authorize') or self.__is_gate_waived('workflow')):
+						raise
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __verify_delivered_fast_path(self) -> dict[str, Any] | None:
 		if 'delivered' != self.value['status']:
@@ -302,6 +341,7 @@ class AnswerPreparer:
 			r = {**self.result, **recorded, 'ready': True, 'status': 'delivered', 'delivery_verified': True, 'preparation_verified': self.value['delivery'].get('preparation_verified', False), 'admission_verification': admission_check}
 		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`AnswerPreparer.__audit_workflow_scope()`
 	# @used-by :meth:`AnswerPreparer.__authorize_and_sync_workflow()`
 	# @used-by :meth:`AnswerPreparer.__check_aa_partial_read()`
 	# @used-by :meth:`AnswerPreparer.__check_blocked_report_input()`
@@ -311,12 +351,17 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.__check_source_grounding()`
 	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
 	# @used-by :meth:`AnswerPreparer.__check_violation_gates()`
+	# @used-by :meth:`AnswerPreparer.__sync_authorized_workflow()`
 	# @used-by :meth:`AnswerPreparer._record_journal_entry()`
 	# @used-by :meth:`AnswerPreparer.run()`
 	# @used-by tests/21–40/33.py::T33::t6
+	# @used-by tests/21–40/37.py::T37::t3
 	def _fail_gate(self, gate_id: str, detail: str, *, admission_failed: bool=False, status: str | None=None, extra: dict | None=None, cause: BaseException | None=None) -> None:
 		eff_detail = PlanDeliverableSpecification.annotate_detail(self.response, detail, self.embedded_artifacts) if self.embedded_artifacts else detail
-		if not (GateEnforcementPolicy.can_defer_answer_gate(gate_id) and None is not self.__active_lite_lease()):
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+		lease = self.__active_lite_lease()
+		waived = self.__is_gate_waived(gate_id)
+		if not (waived or (None is not lease and GateEnforcementPolicy.can_defer_answer_gate(gate_id))):
 			self.__record_and_raise_gate_failure(gate_id, eff_detail, admission_failed=admission_failed, status=status, extra=extra, cause=cause)
 		else:
 			bucket = self.__lite_deferred.setdefault(gate_id, [])
@@ -324,10 +369,14 @@ class AnswerPreparer:
 				bucket.append(eff_detail)
 	# @used-by :meth:`AnswerPreparer.__authorize_and_sync_workflow()`
 	# @used-by :meth:`AnswerPreparer.__post_finalize_workflow()`
+	# @used-by :meth:`AnswerPreparer.__sync_authorized_workflow()`
+	# @used-by tests/21–40/37.py::T37::t9
 	def _record_journal_entry(self) -> None:
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 		self.__persist_lite_diagnostics()
-		record_fn = self.__ops.get('record') or (lambda r_p, n, t, resp, d, **kw: dfh_record(r_p, n, t, resp, d, ops=self.__ops, **kw))
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+		rec_ops = {**self.__ops, 'lang_issues': lambda _reqs, _resp: []} if self.__is_gate_waived('language_and_stub') else self.__ops
+		record_fn = self.__ops.get('record') or (lambda r_p, n, t, resp, d, **kw: dfh_record(r_p, n, t, resp, d, ops=rec_ops, **kw))
 		try:
 			self.value['prepared'], self.admission_check = record_fn(self.root, self.native, self.turn, self.response, self.value['journal'], existing=None if self.allow_reprepare else dfh_recorded(self.value), allow_reprepare=self.allow_reprepare)
 		except (OSError, ValueError) as exc:

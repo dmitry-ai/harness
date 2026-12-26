@@ -209,11 +209,14 @@ class PlanDeliverableSpecification:
 	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 	# @used-by :func:`Df.Harness.lib.completion_commands._resolve_answer_policy()`
-	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__doc4_messages()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__active_policy()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_policy()`
+	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.evaluate_blocked_report()`
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__resolve_policy()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.analysis_gate_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__init__()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__resolve_policy()`
 	# @used-by :meth:`PlanDeliverableSpecification.__check_answer_doc4()`
 	@staticmethod
 	def resolve_answer_policy(*, root: Any=None, turns_dir: Any=None, conversation_id: str | None=None, turn_key: str | None=None, turn_state: dict[str, Any] | None=None, turn: dict[str, Any] | None=None, native: dict[str, Any] | None=None) -> Any:

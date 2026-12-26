@@ -514,6 +514,7 @@ def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None
 # @used-by :func:`dfh_turn_lock()`
 # @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.resolve_active_turn_consent()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__active_lite_lease()`
+# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__active_policy()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__mark_lite_prepared()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__finalize_delivered_sidecars()`

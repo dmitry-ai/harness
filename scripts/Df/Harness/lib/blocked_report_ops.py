@@ -343,6 +343,7 @@ def dfh_evaluate_runner_code_hygiene(runner: Any, *, issue_first_fn, lifecycle_f
 		_fail_hygiene_gates(runner, if_chk, lc_chk, tdd_chk)
 # @used-by :func:`_authorize_workflow_errors()`
 # @used-by :func:`dfh_prepare_and_sync_authorized_workflow()`
+# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__sync_authorized_workflow()`
 def dfh_pending_workflow_alignment_issues(wf_state: dict, conversation_id: str | None, wf_identifiers: set, *, response_sha: str | None=None, allow_reprepare: bool=False) -> list[str]:
 	errs: list[str] = []
 	reqs = wf_state.get('requests') or []
@@ -352,7 +353,7 @@ def dfh_pending_workflow_alignment_issues(wf_state: dict, conversation_id: str |
 	elif not pending and None is not response_sha and (not allow_reprepare) and any(((req.get('response_prepared') or {}).get('sha256') != response_sha for req in reqs if req['id'] in wf_identifiers)):
 		errs.append('Tracked analysis requests already have different prepared response bytes')
 	return errs
-# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__authorize_and_sync_workflow()`
+# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__sync_authorized_workflow()`
 def dfh_prepare_and_sync_authorized_workflow(runner: Any, approval: dict, now_fn) -> None:
 	align_errs = dfh_pending_workflow_alignment_issues(runner.wf_state, runner.native['conversation_id'], runner.wf_identifiers, response_sha=runner.sha, allow_reprepare=runner.allow_reprepare)
 	if align_errs:
@@ -366,6 +367,7 @@ def dfh_record_blocked_report_entry(runner: Any) -> None:
 	if isinstance(runner.value.get('prepared'), dict):
 		runner.value['prepared']['completion_kind'] = 'blocked_report'
 # @used-by :func:`dfh_prepare_and_sync_authorized_workflow()`
+# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__sync_authorized_workflow()`
 def dfh_sync_authorized_workflow_requests(runner: Any, approval: dict, now_fn) -> None:
 	pending = _pending_workflow_ids(runner.wf_state, runner.native['conversation_id'], runner.wf_identifiers)
 	if pending:

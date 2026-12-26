@@ -190,6 +190,7 @@ class RefusalBannerSpecification:
 					errs.append(f'FILE-6 refusal banner: Passport line {idx + 1} must start with "{hdr}" followed by a non-empty technical value.')
 		return errs
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_blocked_report_issues()`
+	# @used-by tests/21–40/37.py::T37::t5
 	@classmethod
 	def evaluate_blocked_report(cls, root: Path | None, response: str, turn: Mapping[str, Any] | None, turn_state: Mapping[str, Any] | None, *, timing_repo: Any=None) -> list[str]:
 		r: list[str] = []
@@ -198,8 +199,11 @@ class RefusalBannerSpecification:
 			from Df.Harness.Aspect.GateEngine import GateEngine
 			from Df.Harness.Aspect.Stage import Stage
 			from Df.Harness.Aspect.StageAdapter import StageAdapter
+			# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+			pol = PlanDeliverableSpecification.resolve_answer_policy(root=root, turn=dict(turn) if isinstance(turn, Mapping) else None, turn_state=dict(turn_state) if isinstance(turn_state, Mapping) else None)
 			eng = GateEngine(AspectCatalog.sub_registry(AspectCatalog.REFUSAL_BANNER_ASPECT_IDS))
-			r = [v.message for v in eng.evaluate(Stage.ANSWER_PREPARE, *StageAdapter.for_answer_prepare(response or '', extra={'refusal_context': True}))['violations']]
+			r = [v.message for v in eng.evaluate(Stage.ANSWER_PREPARE, *StageAdapter.for_answer_prepare(response or '', extra={'refusal_context': True}, policy=pol))['violations']]
 		return r
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__check_item()`
 	# @used-by :meth:`RefusalBannerSpecification.validate_ask_question()`

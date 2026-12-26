@@ -81,11 +81,9 @@ class StopChecksGate:
 	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
 	@staticmethod
 	def __check_ephemeral_artifact_links(state: dict, *, receipt_ver: dict | None=None) -> dict | None:
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 		issues = [] if StopChecksGate.__receipt_covers(state, 'ephemeral_artifact_link', receipt_ver=receipt_ver) else StopChecksGate.__audit_prepared_ephemeral_links(state)
-		pdc = state.get('plan_deliverable_check') if isinstance(state.get('plan_deliverable_check'), dict) else {}
-		if False is pdc.get('verified') and (not StopChecksGate.__is_blocked_report(state)):
-			issues.extend([str(v) for v in (pdc.get('violations') or ())] or ['PLAN-DELIVERABLE check failed'])
-		return None if not issues else {'decision': 'continue', 'reason': f"LINK-EPHEMERAL / PLAN-DELIVERABLE Stop Gate: {'; '.join(issues)}. Re-run harness.py answer-prepare to ingest user-facing artifacts into the composite journal envelope."}
+		return None if not issues else {'decision': 'continue', 'reason': f"LINK-EPHEMERAL Stop Gate: {'; '.join(issues)}. Re-run harness.py answer-prepare to ingest user-facing artifacts into the composite journal envelope."}
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# @used-by :meth:`StopChecksGate.run()`
@@ -109,6 +107,18 @@ class StopChecksGate:
 		else:
 			detail = '; '.join((str(v) for v in (ifc.get('violations') or ()))) or 'Issue-First verification failed (parent GitHub issue required before tests and code)'
 			r = {'decision': 'continue', 'reason': f'EXEC-5 Stop Gate (ISSUE-FIRST): {detail}. Establish a parent GitHub issue via df_github_issue.py before tests/code and re-run harness.py answer-prepare.'}
+		return r
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`StopChecksGate.run()`
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
+	@staticmethod
+	def __check_plan_deliverable(state: dict) -> dict | None:
+		pdc = state.get('plan_deliverable_check') if isinstance(state.get('plan_deliverable_check'), dict) else {}
+		if False is not pdc.get('verified') or StopChecksGate.__is_blocked_report(state):
+			r = None
+		else:
+			detail = '; '.join((str(v) for v in (pdc.get('violations') or ()))) or 'PLAN-DELIVERABLE check failed'
+			r = {'decision': 'continue', 'reason': f'PLAN-DELIVERABLE Stop Gate: {detail}. Re-run harness.py answer-prepare to ingest user-facing artifacts into the composite journal envelope.'}
 		return r
 	# @used-by :meth:`StopChecksGate.run()`
 	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
@@ -170,8 +180,8 @@ class StopChecksGate:
 		return r
 	# 2026-12-02 "Defer StopChecksGate hygiene checks on blocked_report turns": https://github.com/dmitry-ai/harness/issues/530
 	# @used-by :meth:`StopChecksGate.__check_code_lifecycle()`
-	# @used-by :meth:`StopChecksGate.__check_ephemeral_artifact_links()`
 	# @used-by :meth:`StopChecksGate.__check_issue_first()`
+	# @used-by :meth:`StopChecksGate.__check_plan_deliverable()`
 	# @used-by :meth:`StopChecksGate.__check_tdd()`
 	@staticmethod
 	def __is_blocked_report(state: dict) -> bool:
@@ -199,6 +209,19 @@ class StopChecksGate:
 		prep = state.get('prepared') if isinstance(state.get('prepared'), dict) else {}
 		body_sha = str(prep.get('body_sha256') or '').strip()
 		return GateEnforcementPolicy.load_active_lease(eff_dir, cid, tk, allow_prepared=bool(body_sha), response_sha256=body_sha or None) if None is not eff_dir and cid and tk else None
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`StopChecksGate.run()`
+	@staticmethod
+	def __resolve_policy(state: dict, turns_dir: Path | None):
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		from Df.Harness.lib import journal as dfh_journal
+		ap = state.get('aspect_policy') if isinstance(state.get('aspect_policy'), dict) else None
+		if None is not ap:
+			r = StageAdapter.resolve_policy(policy_doc=ap)
+		else:
+			eff_dir = Path(turns_dir) if None is not turns_dir else (dfh_journal.dfh_turns_dir(Path(str(state['project_root']))) if state.get('project_root') else None)
+			r = StageAdapter.resolve_policy(turns_dir=eff_dir, conversation_id=str(state.get('conversation_id') or '').strip() or None, turn_key=str(state.get('key') or '').strip() or None)
+		return r
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# @used-by :meth:`StopChecksGate.__check_receipt()`
 	# @used-by :meth:`StopChecksGate.__receipt_covers()`
@@ -222,15 +245,19 @@ class StopChecksGate:
 		(38, 'heading_numbering', __check_heading_numbering),
 		# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
 		(39, 'ephemeral_artifact_link', __check_ephemeral_artifact_links),
-		(40, 'tdd', __check_tdd),
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+		(40, 'plan_deliverable', __check_plan_deliverable),
+		(45, 'tdd', __check_tdd),
 	)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.stop_checks.run_stop_gates()`
+	# @used-by tests/21–40/37.py::T37::t4
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_arch_audit()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_code_lifecycle()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_ephemeral_artifact_links()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_heading_numbering()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_issue_first()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_plan_deliverable()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_prepared()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_problem_report()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_receipt()`
@@ -238,12 +265,14 @@ class StopChecksGate:
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_tdd()`
 	def run(self, state: dict, *, turns_dir: Path | None=None) -> dict | None:
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-		lite_lease = StopChecksGate.__resolve_lite_lease(state, turns_dir)
+		lite_lease, pol = (StopChecksGate.__resolve_lite_lease(state, turns_dir), StopChecksGate.__resolve_policy(state, turns_dir))
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+		unr = GateEnforcementPolicy.is_unrestricted_lease(lite_lease)
 		# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 		receipt_ver = StopChecksGate.__verify_receipt(state)
 		r = None
 		for _, gate_id, fn in sorted(StopChecksGate.STOP_GATES, key=lambda item: item[0]):
-			if None is not lite_lease and GateEnforcementPolicy.can_defer_answer_gate(gate_id):
+			if unr or GateEnforcementPolicy.allows_answer_gate(gate_id, pol) or (None is not lite_lease and GateEnforcementPolicy.can_defer_answer_gate(gate_id)):
 				continue
 			hit = fn(state, receipt_ver=receipt_ver) if gate_id in StopChecksGate.__RECEIPT_AWARE_GATES else fn(state)
 			if None is not hit:

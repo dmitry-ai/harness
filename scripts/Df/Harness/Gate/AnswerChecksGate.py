@@ -3,6 +3,9 @@ from __future__ import annotations
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class AnswerChecksGate:
 	__BLOCKED_REPORT_DEFERRED_GATES = frozenset({'code_lifecycle', 'issue_first', 'tdd'})
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	__REVIEW_AUTH_PREFIXES = ('Align unanswered tracked requests', 'Complete current research questions/gaps', 'Tracked analysis requests already have different')
+	__REVIEW_AUTH_TOKENS = ('analysis.json', 'analysis schema 3', 'approval', 'authorize', 'before publication', 'package', 'prepare-review', 'quorum', 'review')
 	# @used-by :meth:`AnswerChecksGate.run()`
 	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
@@ -57,6 +60,21 @@ class AnswerChecksGate:
 			'source_grounding': not ctx['source_errs'], 'tdd': bool(ctx['tdd_chk'].get('verified', True)),
 			'verification_observability': bool((ctx.get('verification_observability_chk') or {}).get('verified', True)), 'workflow': not ctx['wf_errs'],
 		}
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`AnswerChecksGate.__wf_bucket_messages()`
+	@classmethod
+	def __classify_wf_err(cls, msg: str, *, blocked_report: bool) -> str:
+		if blocked_report:
+			r = 'blocked_report'
+		elif msg.startswith('KB-2 / DOC-1 violation in factual research note:'):
+			r = 'factual_kb_note'
+		elif msg.startswith(('Adopt all exact current requests', 'REVIEW-3 / REVIEW-4: Adopt current requests')):
+			r = 'workflow'
+		elif cls.__is_review_auth_err(msg):
+			r = 'review_authorize'
+		else:
+			r = 'workflow'
+		return r
 	# @used-by :meth:`AnswerChecksGate.run()`
 	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
@@ -85,10 +103,8 @@ class AnswerChecksGate:
 		if None is errs and None is not ctx.get('response'):
 			from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
-			pol = ctx.get('aspect_policy')
-			if None is pol:
-				pol = PlanDeliverableSpecification.resolve_answer_policy(root=ctx.get('root'), turns_dir=ctx.get('turns_dir'), conversation_id=ctx.get('conversation_id'), turn_key=ctx.get('turn_key'), turn=ctx.get('turn'), native=ctx.get('native'), turn_state=ctx.get('value'))
-			errs = PlanDeliverableSpecification.evaluate_answer_aspects(str(ctx.get('response') or ''), AspectCatalog.ANSWER_DOC4_ASPECT_IDS, policy=pol)
+			# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+			errs = PlanDeliverableSpecification.evaluate_answer_aspects(str(ctx.get('response') or ''), AspectCatalog.ANSWER_DOC4_ASPECT_IDS, policy=AnswerChecksGate.__resolve_policy(ctx))
 			ctx['doc4_errs'] = errs
 		return list(errs or ())
 	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
@@ -150,6 +166,19 @@ class AnswerChecksGate:
 			cmds = [cmd for item in chk.get('violations') or [] for cmd in item.get('commands', [])]
 			r = ['KB-3 / EXEC-1 violation in active turn (ad-hoc HTTP fetch in shell without persistent Evidence collection): ' + '; '.join(cmds)]
 		return r
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`AnswerChecksGate.run()`
+	@staticmethod
+	def __is_policy_waived(gate_id: str, pol, lite_lease: dict | None) -> bool:
+		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+		return GateEnforcementPolicy.is_unrestricted_lease(lite_lease) or GateEnforcementPolicy.allows_answer_gate(gate_id, pol)
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`AnswerChecksGate.__classify_wf_err()`
+	@classmethod
+	def __is_review_auth_err(cls, msg: str) -> bool:
+		low = msg.lower()
+		is_json_err = all((tok in low for tok in (': line ', ' column ', '(char ')))
+		return msg.startswith(cls.__REVIEW_AUTH_PREFIXES) or is_json_err or any((tok in low for tok in cls.__REVIEW_AUTH_TOKENS))
 	# @used-by :meth:`AnswerChecksGate.run()`
 	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
@@ -217,6 +246,21 @@ class AnswerChecksGate:
 		raw_resp = ctx.get('raw_chat_response') if None is not ctx.get('raw_chat_response') else ctx.get('response')
 		body_sha = dfh_hash(HeaderRenderer.strip_leading(str(raw_resp)).encode('utf-8')) if None is not raw_resp else str(ctx.get('body_sha256') or '').strip()
 		return GateEnforcementPolicy.load_active_lease(turns_dir, cid, tk, allow_prepared=bool(body_sha), response_sha256=body_sha or None) if None is not turns_dir and cid and tk else None
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`AnswerChecksGate.__doc4_messages()`
+	# @used-by :meth:`AnswerChecksGate.run()`
+	@staticmethod
+	def __resolve_policy(ctx: dict):
+		from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+		pol = ctx.get('aspect_policy')
+		if not isinstance(pol, TurnAspectPolicy):
+			if isinstance(pol, dict):
+				pol = TurnAspectPolicy.from_dict(pol)
+			else:
+				from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+				pol = PlanDeliverableSpecification.resolve_answer_policy(root=ctx.get('root'), turns_dir=ctx.get('turns_dir'), conversation_id=ctx.get('conversation_id'), turn_key=ctx.get('turn_key'), turn=ctx.get('turn'), native=ctx.get('native'), turn_state=ctx.get('value'))
+			ctx['aspect_policy'] = pol
+		return pol
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`AnswerChecksGate.run()`
 	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
@@ -253,6 +297,12 @@ class AnswerChecksGate:
 			chk = evaluate_verification_observability(ctx['root'], ctx.get('native'), ctx.get('turn') or ctx.get('turn_obj'), ctx.get('value') or ctx.get('value_obj'), ctx.get('response'))
 			ctx['verification_observability_chk'] = chk
 		return [] if (chk or {}).get('verified', True) else [str(chk.get('detail') or 'EXEC-2 / VERIFY-4 verification_observability_check: unresolved shadow-replay failure in active turn')]
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
+	@staticmethod
+	def __wf_bucket_messages(ctx: dict, bucket: str) -> list[str]:
+		blk = bool(ctx.get('blocked_report'))
+		return [m for m in (ctx.get('wf_errs') or ()) if isinstance(m, str) and bucket == AnswerChecksGate.__classify_wf_err(m, blocked_report=blk)]
 	ANSWER_GATES = (
 		# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 		('doc4', 'response.doc4', __doc4_messages),
@@ -282,10 +332,18 @@ class AnswerChecksGate:
 		('code_lifecycle', 'turn.code_lifecycle', __lifecycle_messages),
 		('scope_deferral', 'turn.scope_deferral', __scope_deferral_messages),
 		('tdd', 'turn.tdd', lambda c: [] if c['tdd_chk'].get('verified', True) else list(c['tdd_chk'].get('violations') or [])),
-		('workflow', 'turn.workflow', lambda c: list(c['wf_errs'])),
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+		('blocked_report', 'turn.blocked_report', lambda c: AnswerChecksGate.__wf_bucket_messages(c, 'blocked_report')),
+		('factual_kb_note', 'turn.factual_kb_note', lambda c: AnswerChecksGate.__wf_bucket_messages(c, 'factual_kb_note')),
+		('review_authorize', 'turn.review_authorize', lambda c: AnswerChecksGate.__wf_bucket_messages(c, 'review_authorize')),
+		('workflow', 'turn.workflow', lambda c: AnswerChecksGate.__wf_bucket_messages(c, 'workflow')),
 	)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.answer_checks.run_answer_gates()`
+	# @used-by tests/21–40/37.py
+	# @used-by tests/21–40/37.py::T37::t10
+	# @used-by tests/21–40/37.py::T37::t13
+	# @used-by tests/21–40/37.py::T37::t2
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__addon_observability_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__architecture_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__compaction_messages()`
@@ -306,12 +364,13 @@ class AnswerChecksGate:
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__verification_obs_messages()`
 	def run(self, ctx: dict) -> tuple[list[dict], dict[str, bool]]:
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-		issues: list[dict] = []
-		seen: set[str] = set()
-		lite_deferred: dict[str, list[str]] = {}
+		issues, seen, lite_deferred = ([], set(), {})
 		deferred = AnswerChecksGate.__BLOCKED_REPORT_DEFERRED_GATES if ctx.get('blocked_report') else frozenset()
-		lite_lease = AnswerChecksGate.__resolve_lite_lease(ctx)
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+		lite_lease, pol = (AnswerChecksGate.__resolve_lite_lease(ctx), AnswerChecksGate.__resolve_policy(ctx))
 		for gate_id, code, fn in AnswerChecksGate.ANSWER_GATES:
+			if AnswerChecksGate.__is_policy_waived(gate_id, pol, lite_lease):
+				continue
 			# 2026-12-14 "Block escaped blocked-report exits and enforce scoped blocked hygiene": https://github.com/dmitry-ai/harness/issues/734
 			msgs = AnswerChecksGate.__blocked_hygiene_messages(ctx, gate_id) if gate_id in deferred else fn(ctx)
 			if msgs and ctx.get('embedded_artifacts'):

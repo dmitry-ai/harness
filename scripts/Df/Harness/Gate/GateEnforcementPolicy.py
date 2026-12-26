@@ -114,6 +114,9 @@ class GateEnforcementPolicy:
 		from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
 		return WorkspaceContextFacade.resolve_hook_context(payload, backend_override=backend_override, settings_fn=settings_fn, allow_opencode=True)
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__is_gate_waived()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__is_policy_waived()`
+	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
 	# @used-by tests/21–40/36.py::T36::t11
 	# @used-by tests/21–40/36.py::T36::t15
 	@classmethod
@@ -139,6 +142,7 @@ class GateEnforcementPolicy:
 		aids = ('gate.journal_write',) if 'journal_write' == key else HarnessGateSpecs.aspect_ids_for_pre_tool(key)
 		return cls.__policy_allows(aids, policy, surface=surface)
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
 	# @used-by tests/21–40/36.py::T36::t11
 	@classmethod
 	def allows_staged_gate(cls, staged_id: str | None, policy: Any, *, surface: str='any') -> bool:
@@ -182,6 +186,9 @@ class GateEnforcementPolicy:
 			if None is not resolved and gates:
 				LiteOverrideStore.record_deferred_gates(resolved[0], resolved[1], resolved[2], gates)
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__is_gate_waived()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__is_policy_waived()`
+	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
 	# @used-by tests/21–40/36.py::T36::t11
 	@staticmethod
 	def is_unrestricted_lease(lease: dict[str, Any] | None) -> bool:

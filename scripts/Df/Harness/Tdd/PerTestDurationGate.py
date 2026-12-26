@@ -19,6 +19,18 @@ import tempfile
 class PerTestDurationGate:
 	HARD_MAX_TEST_SECONDS = 0.100
 	MAX_CONFIRM_CANDIDATES = 25
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`PerTestDurationGate.evaluate()`
+	@staticmethod
+	def __apply_policy_override(repo_root: Path, violations: list[str]) -> list[str]:
+		r = violations
+		if violations:
+			from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
+			from Df.Harness.Aspect.StageAdapter import StageAdapter
+			pol = StageAdapter.resolve_live_policy(repo_root)
+			if pol.is_unrestricted() or any((pol.grants_aspect(aid) for aid in HarnessGateSpecs.aspect_ids_for_duration())):
+				r = []
+		return r
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationGate.evaluate()`
 	@staticmethod
@@ -111,6 +123,7 @@ class PerTestDurationGate:
 	# @used-by tests/1–20/4.py::T4::t4
 	# @used-by tests/1–20/4.py::T4::t5
 	# @used-by tests/1–20/4.py::T4::t6
+	# @used-by tests/21–40/37.py::T37::t8
 	@staticmethod
 	def evaluate(repo_root: Path, tests_dir: Path, shards_dir: Path | None, *, total_tests: int, base_ref: str | None=None, confirm_fn: Callable | None=None, diff_files: Sequence[str] | None=None) -> tuple[bool, list[str], dict]:
 		records = PerTestDurationGate.load_shards(shards_dir)
@@ -127,6 +140,8 @@ class PerTestDurationGate:
 				if breaches:
 					changed, has_ctx = PerTestDurationGate.__changed_files(Path(repo_root).resolve(), base_ref, diff_files)
 					violations = [PerTestDurationGate.__format_violation(nid, rec, changed, has_diff_context=has_ctx) for nid, rec in sorted(breaches.items(), key=lambda kv: (-kv[1]['total'], kv[0]))]
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+		violations = PerTestDurationGate.__apply_policy_override(Path(repo_root).resolve(), violations)
 		return (0 == len(violations), violations, PerTestDurationGate.__build_telemetry(records, breaches))
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationGate.__confirm_batch()`
