@@ -110,9 +110,11 @@ def _verify_shadow_command_post(shadow_project: Path, final_dir: Path, pre_snap:
 		errors.extend(post_ver['errors'])
 # @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__build_report()`
 # @used-by :mod:`agent_tools.shadow_replay_command`
-def dfh_persist_shadow_replay_receipt(ws_root: Path, src_project: Path, report: dict, *, exec_rename_domain: str | None, command: str | None) -> str | None:
+# @used-by tests/1–20/9.py::T9::t3
+def dfh_persist_shadow_replay_receipt(ws_root: Path, src_project: Path, report: dict, *, exec_rename_domain: str | None, command: str | None, explicit_workspace: bool=False) -> str | None:
 	r: str | None = None
-	if ws_root.resolve() != src_project.resolve():
+	# 2026-12-26 "Fix Windows read-only shadow-replay cleanup and self-workspace receipt persistence": https://github.com/dmitry-ai/harness/issues/951
+	if explicit_workspace or ws_root.resolve() != src_project.resolve():
 		dest = dfh_project_paths(ws_root, exact_root=True).data_dir / 'shadow-replay-receipt.json'
 		mode = 'exec_rename_domain' if exec_rename_domain else ('command' if command else 'replay')
 		payload = {'command': command, 'errors': list(report.get('errors') or ()), 'exec_rename_domain': exec_rename_domain, 'exit_code': 0 if report.get('valid') else 2, 'mode': mode, 'project': str(src_project), 'recorded_at': df_utc_iso(), 'repo_head': _harness_repo_head(), 'schema_version': 1, 'stages_verified': list(report.get('stages_verified') or ()), 'valid': bool(report.get('valid'))}

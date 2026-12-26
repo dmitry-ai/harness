@@ -11,6 +11,8 @@ from Df.Harness.lib.shadow_hooks import SHADOW_JOURNAL_IDENTITY_HOOK, SHADOW_TIT
 import json
 import os
 import shutil
+import stat
+import sys
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # @used-by :func:`_remap_journal_data()`
 def _copy_file(src: Path, dst: Path, *, hardlink: bool) -> None:
@@ -24,6 +26,19 @@ def _copy_file(src: Path, dst: Path, *, hardlink: bool) -> None:
 			linked = False
 	if not linked:
 		shutil.copy2(src, dst)
+# 2026-12-26 "Fix Windows read-only shadow-replay cleanup and self-workspace receipt persistence": https://github.com/dmitry-ai/harness/issues/951
+# @used-by :func:`dfh_cleanup_shadow_root()`
+# @used-by tests/1–20/9.py::T9::t4
+def _handle_rmtree_readonly(func: Any, path: str, exc: Any) -> None:
+	err = exc[1] if isinstance(exc, tuple) else exc
+	if not (isinstance(err, PermissionError) and func in (os.unlink, os.rmdir, os.remove) and (not os.path.islink(path))):
+		raise err
+	try:
+		mode = os.lstat(path).st_mode | stat.S_IWRITE
+	except OSError:
+		mode = stat.S_IWRITE | stat.S_IREAD
+	os.chmod(path, mode)
+	func(path)
 # @used-by :func:`dfh_shadow_isolation_context()`
 def _journal_identity_hook(relocations: dict[Path, Path]):
 	mapped = {(dfh_path_key(Path(src).resolve() / '\ua66e'), dfh_path_key(Path(dst).resolve() / '\ua66e')) for src, dst in relocations.items()}
@@ -64,9 +79,12 @@ def dfh_build_stop_transcript(native_tx: Path, prepared_body: str, out_dir: Path
 	dest.write_text('\n'.join((json.dumps(row, ensure_ascii=False) for row in rows)) + '\n', encoding='utf-8')
 	return dest
 # @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.run()`
+# @used-by tests/1–20/9.py::T9::t2
 def dfh_cleanup_shadow_root(shadow_root: Path) -> bool:
 	if shadow_root.exists():
-		shutil.rmtree(shadow_root, ignore_errors=False)
+		# 2026-12-26 "Fix Windows read-only shadow-replay cleanup and self-workspace receipt persistence": https://github.com/dmitry-ai/harness/issues/951
+		kw: dict[str, Any] = {'onexc': _handle_rmtree_readonly} if (3, 12) <= sys.version_info else {'onerror': _handle_rmtree_readonly}
+		shutil.rmtree(shadow_root, ignore_errors=False, **kw)
 	parent = shadow_root.parent
 	if parent.is_dir() and (not any(parent.iterdir())):
 		parent.rmdir()

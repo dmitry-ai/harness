@@ -8,15 +8,14 @@ from Df.Core.lib.text.source import df_text_rewrite_pairs
 # Return True when a project-relative path should be skipped during Harness tree cloning.
 # @used-by :func:`agent_tools.shadow_replay_clone._is_skipped_rel()`
 # @used-by :meth:`Df.Harness.Shadow.WorkspaceCloner.WorkspaceCloner.run()`
+# @used-by tests/1–20/9.py::T9::t1
+# @used-by tests/1–20/9.py::T9::t4
 def dfh_is_skipped_rel(rel: Path) -> bool:
 	parts = rel.parts
-	if any((p.endswith('.lock') for p in parts)):
-		r = True
-	elif 3 <= len(parts) and '\ua616' == parts[0] and 'data' == parts[1] and parts[2] in ('scratch', '.journal'):
-		r = True
-	else:
-		r = False
-	return r
+	# 2026-12-26 "Fix Windows read-only shadow-replay cleanup and self-workspace receipt persistence": https://github.com/dmitry-ai/harness/issues/951
+	skip_data = ('scratch', '.journal', 'worktrees', 'runtime-snapshots', 'land-cache', 'test-impact', 'test-worker-slots')
+	nested_data = any(('\ua616' == parts[i] and 'data' == parts[i + 1] and parts[i + 2] in skip_data for i in range(max(0, len(parts) - 2))))
+	return nested_data or any((p.endswith('.lock') or p in ('.git', '__pycache__') for p in parts))
 # 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
 # Resolve the project root overview card, falling back to legacy readme.md only when .md is absent.
 # @used-by :meth:`Df.Harness.Analysis.RedFlagSyncer.RedFlagSyncer.sync()`

@@ -14,10 +14,13 @@ import uuid
 NOT_RUN_STAGES = ('live_llm_generation', 'live_upwork_browser_capture', 'live_antigravity_rpc_title_sync')
 class ReplayRunner:
 	# @used-by :func:`agent_tools.shadow_replay.run_shadow_replay()`
+	# @used-by tests/1–20/9.py::T9::t3
 	def __init__(self, project: str | Path, conversation_id: str | None=None, *, launcher: str | Path | None=None, workspace: str | Path | None=None, platform: str='antigravity', backend: str | Path | None=None, response_file: str | Path | None=None, keep: bool=False, exec_rename_domain: str | None=None, command: str | None=None, legacy_ctx: Any=None) -> None:
 		self.__src_project = Path(project).resolve()
 		self.__cid = str(conversation_id or '').strip().lower()
 		self.__launcher = launcher
+		# 2026-12-26 "Fix Windows read-only shadow-replay cleanup and self-workspace receipt persistence": https://github.com/dmitry-ai/harness/issues/951
+		self.__explicit_workspace = None is not workspace
 		self.__ws_root = Path(workspace).resolve() if None is not workspace else self.__src_project
 		self.__platform = platform
 		self.__backend = backend
@@ -27,9 +30,11 @@ class ReplayRunner:
 		self.__command = command
 		self.__legacy_ctx = legacy_ctx
 	# @used-by :meth:`ReplayRunner.run()`
+	# @used-by tests/1–20/9.py::T9::t3
 	def __build_report(self, src_launcher: Path | None, shadow_root: Path, cleaned: bool, verified: list[str], checks: dict, errors: list[str]) -> dict:
 		report = {'checks': checks, 'cleaned_up': cleaned, 'conversation_id': self.__cid, 'errors': errors, 'launcher': str(src_launcher) if None is not src_launcher else None, 'platform': self.__platform, 'project': str(self.__src_project), 'shadow_dir': str(shadow_root), 'stages_not_run': list(NOT_RUN_STAGES), 'stages_verified': verified, 'valid': not errors}
-		report['receipt_file'] = dfh_persist_shadow_replay_receipt(self.__ws_root, self.__src_project, report, exec_rename_domain=self.__exec_rename_domain, command=self.__command)
+		# 2026-12-26 "Fix Windows read-only shadow-replay cleanup and self-workspace receipt persistence": https://github.com/dmitry-ai/harness/issues/951
+		report['receipt_file'] = dfh_persist_shadow_replay_receipt(self.__ws_root, self.__src_project, report, exec_rename_domain=self.__exec_rename_domain, command=self.__command, explicit_workspace=self.__explicit_workspace)
 		return report
 	# @used-by :meth:`ReplayRunner.run()`
 	def __prepare_stage(self, src_launcher: Path | None, shadow_root: Path, command_mode: bool) -> tuple[Path, Path | None, dict[Path, Path], dict[str, Path], Path | None]:
