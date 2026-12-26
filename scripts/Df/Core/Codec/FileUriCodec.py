@@ -4,7 +4,8 @@ from urllib.parse import unquote, urlsplit
 import re
 _LOCAL_FILE_SCHEME_PREFIX_RE = re.compile(r'^file:///+(?=[A-Za-z]:/)', re.IGNORECASE)
 _WIN_DRIVE_HOST_RE = re.compile('[A-Za-z]:')
-_WIN_DRIVE_PREFIX_RE = re.compile('^/+([A-Za-z]:/)')
+# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
+_WIN_DRIVE_PREFIX_RE = re.compile(r'^/+([A-Za-z]:[\\/])')
 # 2026-12-08 "Introduce layered Core and Harness text codecs with initial consumer migration": https://github.com/dmitry-ai/harness/issues/622
 class FileUriCodec:
 	# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
@@ -19,8 +20,10 @@ class FileUriCodec:
 	# @used-by :meth:`Df.Harness.Codec.PathUriCodec.PathUriCodec.local_uri_to_path()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__fallback_disk_artifacts()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__infer_brain_dir()`
+	# @used-by :meth:`Df.Harness.Receipt.HermeticTestFirewall.HermeticTestFirewall.__sqlite_target_allowed()`
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.__resolve_local_path_text()`
 	# @used-by :meth:`Df.Harness.Tdd.OutcomeParser.OutcomeParser.uri_to_local_path()`
+	# @used-by tests/1–20/18.py::T18::t1
 	@staticmethod
 	def decode_file_uri(uri: str, *, decode_percent: bool=True) -> str:
 		parsed = urlsplit(uri)
@@ -38,11 +41,14 @@ class FileUriCodec:
 	# @used-by :func:`Df.Harness.lib.trace_common._strip_win_extended_prefix()`
 	# @used-by :func:`Df.Harness.lib.uri._strip_win_extended_prefix()`
 	# @used-by :meth:`Df.Harness.Codec.PathUriCodec.PathUriCodec.local_uri_to_path()`
+	# @used-by :meth:`Df.Harness.Receipt.HermeticTestFirewall.HermeticTestFirewall.__canon()`
+	# @used-by tests/1–20/18.py::T18::t1
 	@staticmethod
 	def strip_win_extended_prefix(text: str) -> str:
 		r = text
-		if text.startswith('\\\\?\\UNC\\'):
+		# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
+		if '\\\\?\\unc\\' == text[:8].lower():
 			r = '\\\\' + text[8:]
-		elif text.startswith('\\\\?\\'):
+		elif re.match(r'^\\\\\?\\[A-Za-z]:[\\/]', text):
 			r = text[4:]
 		return r

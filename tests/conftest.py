@@ -29,6 +29,9 @@ def configure_test_environment(*, sys_path: list[str] | None=None, env: MutableM
 	target_env.setdefault('GIT_OPTIONAL_LOCKS', '0')
 	target_env.setdefault('HARNESS_TEST_NO_FSYNC', '1')
 	install_numbered_test_loader()
+	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
+	from Df.Harness.Receipt.HermeticTestFirewall import HermeticTestFirewall
+	HermeticTestFirewall.install_unittest_hook(TESTS_DIR)
 # 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 # @used-by :func:`configure_test_environment()`
 # @used-by :func:`pytest_configure()`
@@ -55,6 +58,7 @@ def install_numbered_test_loader() -> None:
 # 2026-12-23 "Implement PEP 669 dynamic test impact recording and atomic index persistence": https://github.com/dmitry-ai/harness/issues/864
 # 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 # @used-by pytest
+# @used-by tests/1–20/18.py::T18::t12
 def pytest_configure(config) -> None:
 	install_numbered_test_loader()
 	is_worker = hasattr(config, 'workerinput') or bool(os.environ.get('PYTEST_XDIST_WORKER')) or '1' == os.environ.get('HARNESS_TEST_IN_WORKER') or '1' == os.environ.get('HARNESS_RECEIPT_SUPPRESS')
@@ -68,4 +72,8 @@ def pytest_configure(config) -> None:
 	if not config.pluginmanager.hasplugin('df_harness_duration_plugin'):
 		from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
 		config.pluginmanager.register(PerTestDurationPlugin.from_env(), 'df_harness_duration_plugin')
+	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
+	if not config.pluginmanager.hasplugin('df_harness_hermetic_firewall'):
+		from Df.Harness.Receipt.HermeticTestFirewall import HermeticTestFirewall
+		config.pluginmanager.register(HermeticTestFirewall.create_pytest_plugin(TESTS_DIR), 'df_harness_hermetic_firewall')
 configure_test_environment()

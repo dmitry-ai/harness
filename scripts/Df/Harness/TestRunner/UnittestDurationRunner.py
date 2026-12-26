@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, TextIO
+# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
+from Df.Harness.Receipt.HermeticTestFirewall import HermeticTestFirewall
 from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 import argparse
@@ -17,11 +19,11 @@ import unittest
 # 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 class UnittestDurationRunner:
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
 	# @used-by :meth:`UnittestDurationRunner.run_module()`
 	# @used-by :meth:`UnittestDurationRunner.run_nodeids()`
 	@staticmethod
-	def __bootstrap_conftest(tests_dir: Path, repo_root: Path) -> None:
-		t_root = (repo_root / 'tests').resolve() if (repo_root / 'tests').is_dir() else Path(tests_dir).resolve()
+	def __bootstrap_conftest(t_root: Path) -> None:
 		cf = t_root / 'conftest.py'
 		if cf.is_file():
 			if str(t_root) not in sys.path:
@@ -156,6 +158,12 @@ class UnittestDurationRunner:
 	def __on_unexpected(res: unittest.TextTestResult, test: unittest.TestCase) -> None:
 		res._df_failed.add(id(test))
 		unittest.TextTestResult.addUnexpectedSuccess(res, test)
+	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
+	# @used-by :meth:`UnittestDurationRunner.run_module()`
+	# @used-by :meth:`UnittestDurationRunner.run_nodeids()`
+	@staticmethod
+	def __resolve_tests_root(tests_dir: Path, repo_root: Path) -> Path:
+		return (repo_root / 'tests').resolve() if (repo_root / 'tests').is_dir() else Path(tests_dir).resolve()
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__confirm_batch()`
 	@staticmethod
@@ -198,25 +206,32 @@ class UnittestDurationRunner:
 		return r
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :meth:`UnittestDurationRunner.main()`
+	# @used-by tests/1–20/18.py::T18::t11
 	# @used-by tests/1–20/4.py::T4::t8
 	# @used-by tests/1–20/4.py::T4::t9
 	@staticmethod
 	def run_module(module_path: Path, tests_dir: Path, *, failfast: bool=True, buffer_output: bool=True, shards_dir: Path | None=None, perf_counter_fn: Callable[[], float] | None=None, stream: TextIO | None=None) -> int:
 		t_dir = Path(tests_dir).resolve()
 		repo_root = TestLayoutSpecification.resolve_repo_root(t_dir)
-		UnittestDurationRunner.__bootstrap_conftest(t_dir, repo_root)
+		# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
+		t_root = UnittestDurationRunner.__resolve_tests_root(t_dir, repo_root)
+		UnittestDurationRunner.__bootstrap_conftest(t_root)
 		mod = UnittestDurationRunner.__load_module(module_path)
 		suite = unittest.TestLoader().loadTestsFromModule(mod)
-		return UnittestDurationRunner.__execute_suite(suite, repo_root, failfast=failfast, buffer_output=buffer_output, shards_dir=shards_dir, worker=f'ut-{Path(module_path).stem}', perf_counter_fn=perf_counter_fn, stream=stream)
+		with HermeticTestFirewall.unittest_scope(t_root):
+			return UnittestDurationRunner.__execute_suite(suite, repo_root, failfast=failfast, buffer_output=buffer_output, shards_dir=shards_dir, worker=f'ut-{Path(module_path).stem}', perf_counter_fn=perf_counter_fn, stream=stream)
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :meth:`UnittestDurationRunner.main()`
+	# @used-by tests/1–20/18.py::T18::t11
 	# @used-by tests/1–20/4.py::T4::t10
 	# @used-by tests/1–20/4.py::T4::t8
 	@staticmethod
 	def run_nodeids(tests_dir: Path, nodeids: Sequence[str], *, failfast: bool=False, buffer_output: bool=True, shards_dir: Path | None=None, perf_counter_fn: Callable[[], float] | None=None, stream: TextIO | None=None) -> int:
 		t_dir = Path(tests_dir).resolve()
 		repo_root = TestLayoutSpecification.resolve_repo_root(t_dir)
-		UnittestDurationRunner.__bootstrap_conftest(t_dir, repo_root)
+		# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
+		t_root = UnittestDurationRunner.__resolve_tests_root(t_dir, repo_root)
+		UnittestDurationRunner.__bootstrap_conftest(t_root)
 		mods: dict[Path, Any] = {}
 		suite = unittest.TestSuite()
 		for nid in nodeids:
@@ -228,7 +243,8 @@ class UnittestDurationRunner:
 				cls = getattr(mods[fp], parts[1], None)
 				if isinstance(cls, type) and issubclass(cls, unittest.TestCase):
 					suite.addTest(cls(parts[2]))
-		return UnittestDurationRunner.__execute_suite(suite, repo_root, failfast=failfast, buffer_output=buffer_output, shards_dir=shards_dir, worker='ut-confirm', perf_counter_fn=perf_counter_fn, stream=stream)
+		with HermeticTestFirewall.unittest_scope(t_root):
+			return UnittestDurationRunner.__execute_suite(suite, repo_root, failfast=failfast, buffer_output=buffer_output, shards_dir=shards_dir, worker='ut-confirm', perf_counter_fn=perf_counter_fn, stream=stream)
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__confirm_batch()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__spawn_and_wait_module()`
