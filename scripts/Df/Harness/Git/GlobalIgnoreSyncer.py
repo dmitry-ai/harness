@@ -53,6 +53,27 @@ class GlobalIgnoreSyncer:
 			except (OSError, ValueError):
 				continue
 		return out
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :meth:`GlobalIgnoreSyncer.untrack_ignored_ephemeral()`
+	@staticmethod
+	def __has_real_git_repo(git_root: Path) -> bool:
+		dot_git = git_root / '.git'
+		return dot_git.is_file() or (dot_git / 'HEAD').is_file()
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :meth:`GlobalIgnoreSyncer.untrack_ignored_ephemeral()`
+	@staticmethod
+	def __list_tracked_ignored(git_bin: str, git_root: Path, rel_sub: str | None) -> list[str]:
+		cmd = [git_bin, '--no-optional-locks', '-C', str(git_root), 'ls-files', '-z', '-i', '-c', '--exclude-standard']
+		if rel_sub:
+			cmd.extend(['--', f':(literal){rel_sub}'])
+		env = {**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}
+		try:
+			proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, env=env, timeout=15, check=False, creationflags=_NO_WINDOW)
+		except (OSError, subprocess.SubprocessError):
+			r: list[str] = []
+		else:
+			r = sorted({p for p in proc.stdout.decode('utf-8', errors='replace').split('\x00') if p}) if 0 == proc.returncode else []
+		return r
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 	# @used-by :meth:`GlobalIgnoreSyncer.__configured_excludes_file()`
 	# @used-by :meth:`GlobalIgnoreSyncer.__resolve_path()`
@@ -98,6 +119,7 @@ class GlobalIgnoreSyncer:
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 	# @used-by :meth:`GlobalIgnoreSyncer.__discover_meta_roots()`
 	# @used-by :meth:`GlobalIgnoreSyncer.sync_project_gitignore()`
+	# @used-by :meth:`GlobalIgnoreSyncer.untrack_ignored_ephemeral()`
 	@staticmethod
 	def __resolve_project_git_root(project_root: Path) -> tuple[Path, str] | None:
 		meta = project_root / '_'
@@ -108,6 +130,34 @@ class GlobalIgnoreSyncer:
 			r = (project_root, pfx)
 		else:
 			r = None
+		return r
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :meth:`GlobalIgnoreSyncer.untrack_ignored_ephemeral()`
+	@staticmethod
+	def __resolve_subpath(git_root: Path, subdir: Path | str | None) -> tuple[bool, str | None]:
+		if None is subdir:
+			r: tuple[bool, str | None] = (True, None)
+		else:
+			sub_raw = Path(subdir)
+			is_junc = hasattr(sub_raw, 'is_junction') and sub_raw.is_junction()
+			if sub_raw.is_symlink() or is_junc:
+				r = (False, None)
+			else:
+				try:
+					rel = sub_raw.resolve().relative_to(git_root.resolve()).as_posix()
+					r = (True, None if '.' == rel else rel)
+				except (OSError, ValueError):
+					r = (False, None)
+		return r
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :meth:`GlobalIgnoreSyncer.untrack_ignored_ephemeral()`
+	@staticmethod
+	def __rm_cached_paths(git_bin: str, git_root: Path, paths: list[str]) -> bool:
+		try:
+			proc = subprocess.run([git_bin, '-C', str(git_root), 'rm', '--cached', '-f', '--ignore-unmatch', '--', *[f':(literal){p}' for p in paths]], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=False, creationflags=_NO_WINDOW)
+			r = 0 == proc.returncode
+		except (OSError, subprocess.SubprocessError):
+			r = False
 		return r
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 	# @used-by :meth:`GlobalIgnoreSyncer.__merge_block()`
@@ -198,4 +248,20 @@ class GlobalIgnoreSyncer:
 			git_root, pfx = found
 			eff = tuple((f'{pfx}{p}' if pfx and p.startswith('\ua616/') else p for p in patterns))
 			r = cls(check=check, ignore_path=git_root / '.gitignore', patterns=eff, strip_raw_duplicates=True).sync()
+		return r
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.run()`
+	# @used-by tests/1–20/8.py::T8::t8
+	@classmethod
+	def untrack_ignored_ephemeral(cls, project_root: Path | str, *, subdir: Path | str | None=None, apply: bool=False) -> list[str]:
+		found = cls.__resolve_project_git_root(Path(project_root).resolve())
+		r: list[str] = []
+		if None is not found and cls.__has_real_git_repo(found[0]):
+			git_root = found[0]
+			ok_sub, rel_sub = cls.__resolve_subpath(git_root, subdir)
+			if ok_sub:
+				from Df.Core.Git.SystemGitResolver import SystemGitResolver
+				git_bin = SystemGitResolver.resolve() or 'git'
+				paths = cls.__list_tracked_ignored(git_bin, git_root, rel_sub)
+				r = paths if (not apply) or (not paths) or cls.__rm_cached_paths(git_bin, git_root, paths) else []
 		return r

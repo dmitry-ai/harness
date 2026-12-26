@@ -278,6 +278,7 @@ class PivotDivergenceSpecification:
 	def total_executable_sloc(ast_manifest: Mapping[str, Any] | None) -> int:
 		return sum((int(v.get('file_sloc') or 0) for v in (ast_manifest or {}).values() if isinstance(v, Mapping))) if isinstance(ast_manifest, Mapping) else 0
 	# @used-by :meth:`PivotDivergenceSpecification.evaluate_prepare_state()`
+	# @used-by tests/1–20/11.py::T11::t10
 	# @used-by tests/1–20/11.py::T11::t4
 	# @used-by tests/1–20/11.py::T11::t5
 	# @used-by tests/1–20/11.py::T11::t8

@@ -273,6 +273,7 @@ def dfh_raw_state_dir(eff: Path, *, data_root: Path | None=None) -> Path:
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_stage_command_shadow_copies()`
 # @used-by :func:`agent_tools.completion._directory()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__all_rids_committed()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__step_one_turn()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.run()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__apply_issue_state_details()`
@@ -359,6 +360,7 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__resolve_issue_group_file()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__prepare_stage()`
+# @used-by tests/1–20/10.py::T10::_write_group
 # @used-by tests/1–20/10.py::T10::_write_res
 def dfh_state_dir(directory: Path) -> Path:
 	return dfh_raw_state_dir(dfh_canonicalize_journal_dir_identity(directory))

@@ -28,6 +28,7 @@ class T11(unittest.TestCase):
 		return r
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`T11.t1()`
+	# @used-by :meth:`T11.t10()`
 	# @used-by :meth:`T11.t2()`
 	# @used-by :meth:`T11.t3()`
 	# @used-by :meth:`T11.t4()`
@@ -49,9 +50,11 @@ class T11(unittest.TestCase):
 		doc = {'convergence_ledgers': {'code_diff:https://github.com/dmitry-ai/harness/issues/938': {'active_pivot_id': 'strat:1', 'pivot_recorded_at': '2026-12-26T00:00:00+00:00', 'state': 'PIVOT_BUILDER_REQUIRED'}}, 'packages': {'sha1': {'parent_id': parent_cid, 'subject_kind': 'pivot'}}, 'pivots': {'strat:1': {'package_sha256': 'sha1'}}}
 		idx_p.write_text(json.dumps(doc), encoding='utf-8')
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
+	# @used-by :meth:`T11.t10()`
 	# @used-by :meth:`T11.t4()`
 	# @used-by :meth:`T11.t5()`
 	# @used-by :meth:`T11.t8()`
+	# @used-by :meth:`T11.t9()`
 	@staticmethod
 	def _write_cache(root: Path, instance: str, fetched_at: float, data: dict) -> Path:
 		fp = root / f'\ua616/data/turns/subagent-concurrency/quota-cache-{instance}.json'
@@ -177,9 +180,8 @@ class T11(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
+			root, cid, piv_ts, now_ts = (Path(td).resolve(), '99999999-9999-9999-9999-999999999999', '2026-12-26T00:00:00+00:00', 1798329600.0)
 			(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
-			cid, piv_ts, now_ts = ('99999999-9999-9999-9999-999999999999', '2026-12-26T00:00:00+00:00', 1798329600.0)
 			p7 = T11._ag_payload(root, 'A7', cid)
 			tx = Path(p7['transcriptPath'])
 			tx.parent.mkdir(parents=True, exist_ok=True)
@@ -189,11 +191,13 @@ class T11(unittest.TestCase):
 			with patch('time.time', return_value=now_ts + 10.0):
 				self.assertIsNotNone(PivotDivergenceSpecification.verify_pivot_builder(root, {'pivot_recorded_at': piv_ts, 'state': 'PIVOT_BUILDER_REQUIRED'}, builder_id=cid, parent_id=cid, native_ctx={'instance': 'A7'}))
 			T11._seed_pivot_index(root, cid)
-			gate = SubagentConcurrencyPreToolGate(now_fn=lambda: now_ts + 100.0, quota_fn=lambda: T11._groups_quota(0.05, 0.40), running_fn=lambda _p, _c: 0)
-			self.assertIsNotNone(gate.check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'self'}, p7))
-			with patch('time.time', return_value=now_ts + 400.0):
+			self.assertIsNotNone(SubagentConcurrencyPreToolGate(now_fn=lambda: now_ts + 100.0, quota_fn=lambda: T11._groups_quota(0.05, 0.40), running_fn=lambda _p, _c: 0).check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'self'}, p7))
+			# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+			with patch('time.time', return_value=now_ts + 130.0):
 				self.assertIsNone(PivotDivergenceSpecification.verify_pivot_builder(root, {'pivot_recorded_at': piv_ts, 'state': 'PIVOT_BUILDER_REQUIRED'}, builder_id=cid, parent_id=cid, native_ctx={'instance': 'A7'}))
 				self.assertIsNotNone(PivotDivergenceSpecification.verify_pivot_builder(root, {'pivot_recorded_at': '2026-12-27T00:00:00+00:00', 'state': 'PIVOT_BUILDER_REQUIRED'}, builder_id=cid, parent_id=cid, native_ctx={'instance': 'A7'}))
+			with patch('time.time', return_value=now_ts + 170.0):
+				self.assertIsNotNone(PivotDivergenceSpecification.verify_pivot_builder(root, {'pivot_recorded_at': piv_ts, 'state': 'PIVOT_BUILDER_REQUIRED'}, builder_id=cid, parent_id=cid, native_ctx={'instance': 'A7'}))
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
@@ -210,7 +214,30 @@ class T11(unittest.TestCase):
 				self.assertIsNotNone(PivotDivergenceSpecification.verify_pivot_builder(root, {'pivot_recorded_at': piv_ts, 'state': 'PIVOT_BUILDER_REQUIRED'}, builder_id=cid, parent_id=cid, native_ctx={'instance': 'A7'}))
 			g_real = SubagentConcurrencyPreToolGate(now_fn=lambda: now_ts + 100.0, quota_fn=lambda: T11._groups_quota(0.05, 0.40), running_fn=lambda _p, _c: 0)
 			self.assertIsNotNone(g_real.check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'self'}, p7))
-			g_sib = SubagentConcurrencyPreToolGate(now_fn=lambda: now_ts + 250.0, quota_fn=lambda: T11._groups_quota(0.95, 0.95), running_fn=lambda _p, _c: 0)
-			self.assertIsNone(g_sib.check('invoke_subagent', {'Model': 'Gemini Neon (High)', 'TypeName': 'self'}, T11._ag_payload(root, 'A7', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')))
-			with patch('time.time', return_value=now_ts + 400.0):
-				self.assertIsNone(PivotDivergenceSpecification.verify_pivot_builder(root, {'pivot_recorded_at': piv_ts, 'state': 'PIVOT_BUILDER_REQUIRED'}, builder_id=cid, parent_id=cid, native_ctx={'instance': 'A7'}))
+			# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+			pb_fp = QuotaCachePolicy.pivot_breach_path(root / '\ua616/data/turns', cid)
+			self.assertTrue(pb_fp.is_file())
+			T11._write_cache(root, 'A7', now_ts + 120.0, T11._groups_quota(0.95, 0.95, 0.01, 0.01))
+			with patch('time.time', return_value=now_ts + 130.0):
+				self.assertIsNotNone(PivotDivergenceSpecification.verify_pivot_builder(root, {'pivot_recorded_at': piv_ts, 'state': 'PIVOT_BUILDER_REQUIRED'}, builder_id=cid, parent_id=cid, native_ctx={'instance': 'A7'}))
+			self.assertFalse(pb_fp.exists())
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir = root / '\ua616/data/turns'
+			tdir.mkdir(parents=True, exist_ok=True)
+			cid, piv_ts, now_ts = ('cccccccc-cccc-cccc-cccc-cccccccccccc', '2026-12-26T00:00:00+00:00', 1798329600.0)
+			entry = {'pivot_recorded_at': piv_ts, 'state': 'PIVOT_BUILDER_REQUIRED'}
+			QuotaCachePolicy.record_pivot_breach(tdir, cid, 'A7', pivot_recorded_at=piv_ts, parent_family='gemini', workers=[{'Model': 'inherit'}], data=T11._groups_quota(0.05, 0.40), now_ts=now_ts + 100.0)
+			pb_fp = QuotaCachePolicy.pivot_breach_path(tdir, cid)
+			T11._write_cache(root, 'A7', now_ts + 120.0, T11._groups_quota(0.06, 0.40))
+			with patch('time.time', return_value=now_ts + 130.0):
+				self.assertIsNone(PivotDivergenceSpecification.verify_pivot_builder(root, entry, builder_id=cid, parent_id=cid, native_ctx={'instance': 'A7'}))
+			self.assertTrue(pb_fp.is_file())
+			pb_doc = json.loads(pb_fp.read_text(encoding='utf-8'))
+			pb_doc.pop('recorded_at', None)
+			pb_fp.write_text(json.dumps(pb_doc), encoding='utf-8')
+			with patch('time.time', return_value=now_ts + 190.0):
+				self.assertIsNotNone(PivotDivergenceSpecification.verify_pivot_builder(root, entry, builder_id=cid, parent_id=cid, native_ctx={'instance': 'A7'}))

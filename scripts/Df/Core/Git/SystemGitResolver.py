@@ -74,6 +74,7 @@ class SystemGitResolver:
 	# @used-by :meth:`Df.Core.Git.GitBatchBlobReader.GitBatchBlobReader.__exec_batch_bytes()`
 	# @used-by :meth:`Df.Core.Git.ImmutableGitReadCache.ImmutableGitReadCache.__exec_git()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_system_git()`
+	# @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.untrack_ignored_ephemeral()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.run_read()`
 	# @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.__run_pre_tool_probe()`
 	@classmethod

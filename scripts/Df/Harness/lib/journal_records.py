@@ -120,6 +120,7 @@ def dfh_answer_groups(directory: str | Path, *, request_ids: Any=None) -> list[d
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps()`
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_stale_open_reservations()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__all_rids_committed()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__should_prune_reservation()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_statuses_and_journal()`
 def dfh_completed_request_group_index(directory: Path) -> dict[str, tuple[dict, int]]:

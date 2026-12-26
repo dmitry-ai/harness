@@ -4,6 +4,8 @@ from copy import deepcopy
 from typing import Any
 from Df.Harness.lib.path_discovery import dfh_derive_platform_system_paths
 from Df.Harness.lib.runtime_validate import dfh_exists_flag, dfh_expand_path, dfh_has_glob_wildcard
+# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+_CANONICAL_ADAPTERS = frozenset({'antigravity', 'codex', 'opencode'})
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # @used-by :func:`dfh_all_instances()`
 def _build_env_entry(plat_id: str, plat_cfg: dict, cfg_all: dict, include_disabled: bool, check_exists: bool, settings_fn: Any) -> dict:
@@ -246,12 +248,18 @@ def dfh_platform_active(platform: str, *, config: dict | None=None, settings_fn:
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.is_conversation_running_live()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.route_sync_outcome()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__child_sidecar_stale()`
-# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__is_turn_stale()`
+# @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__stale_turn_reason()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__is_antigravity_active()`
 # @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__check_arch_auditor_role()`
 def dfh_platform_adapter_name(platform: str, plat_cfg: dict | None=None, *, config: dict | None=None, settings_fn: Any=None) -> str:
-	pc = plat_cfg if None is not plat_cfg else (_load_cfg(config, settings_fn).get('platforms', {}).get(platform) or {})
-	return pc.get('adapter') or platform
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	norm = str(platform or '').strip().lower()
+	if None is plat_cfg and None is config and None is settings_fn and ((not norm) or norm in _CANONICAL_ADAPTERS):
+		r = norm if norm else platform
+	else:
+		pc = plat_cfg if None is not plat_cfg else (_load_cfg(config, settings_fn).get('platforms', {}).get(platform) or {})
+		r = pc.get('adapter') or platform
+	return r
 # @used-by :func:`_build_env_entry()`
 # @used-by :func:`agent_tools.runtime.platform_enabled()`
 # @used-by :func:`dfh_platform_active()`

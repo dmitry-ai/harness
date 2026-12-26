@@ -1,11 +1,14 @@
 # 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from collections.abc import Sequence
+# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from Df.Core.lib.json_io import df_json_dict_load
 from Df.Harness.Completion.TurnSidecarCleaner import TurnSidecarCleaner
+# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+from Df.Harness.Git.GlobalIgnoreSyncer import GlobalIgnoreSyncer
 from Df.Harness.Journal.LivenessProbe import LivenessProbe
 from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
 from Df.Harness.lib.journal_core import dfh_resolve_journal_dir
@@ -36,6 +39,8 @@ class TurnSanitizer:
 	# @used-by tests/1–20/10.py::T10::t4
 	# @used-by tests/1–20/10.py::T10::t5
 	# @used-by tests/1–20/10.py::T10::t7
+	# @used-by tests/1–20/10.py::T10::t8
+	# @used-by tests/1–20/10.py::T10::t9
 	def __init__(self, project_root: str | Path, *, min_age_hours: float=24.0, apply: bool=False, exclude_cids: Sequence[str]=(), journal_directory: Any=None, now_ts: float | None=None) -> None:
 		self.__root = dfh_canonicalize_root_dir(Path(project_root), dfh_load_registry())
 		self.__min_age_s = max(0.0, float(min_age_hours) * 3600.0)
@@ -43,6 +48,8 @@ class TurnSanitizer:
 		self.__excl = {str(c or '').strip().lower() for c in exclude_cids if str(c or '').strip()}
 		self.__journal_directory = journal_directory
 		self.__now = time.time() if None is now_ts else float(now_ts)
+		# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+		self.__committed_cache: dict[Path, set[str]] = {}
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`TurnSanitizer.__step_one_turn()`
 	def __abandon_turn(self, turns_dir: Path, tk: str) -> tuple[bool, Path | None]:
@@ -51,14 +58,29 @@ class TurnSanitizer:
 		if fp.is_file() and (not os.path.islink(fp)):
 			with dfh_locked(turns_dir / f'turn-{tk}.lock'):
 				cur = df_json_dict_load(fp)
-				if isinstance(cur, dict) and self.__is_turn_stale(fp, cur):
-					cur_status = str(cur.get('status') or 'open')
+				# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+				reason = self.__stale_turn_reason(fp, cur) if isinstance(cur, dict) else None
+				if None is not reason:
 					t_jdir = dfh_resolve_journal_dir(self.__root, cur.get('journal')) if cur.get('journal') else None
-					cur.update({'abandoned_at': datetime.fromtimestamp(self.__now, tz=timezone.utc).isoformat(), 'abandoned_reason': f'turn_sanitize_stale_{cur_status}', 'status': 'abandoned'})
+					cur.update({'abandoned_at': datetime.fromtimestamp(self.__now, tz=timezone.utc).isoformat(), 'abandoned_reason': reason, 'status': 'abandoned'})
 					cur.pop('reserved_journal_steps', None)
 					dfh_replace_bytes(fp, (json.dumps(cur, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
 					TurnSidecarCleaner.on_turn_abandoned(turns_dir, str(cur.get('conversation_id') or '').strip(), tk)
 					r = (True, t_jdir)
+		return r
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :meth:`TurnSanitizer.__liveness_stale_reason()`
+	def __all_rids_committed(self, st: Mapping[str, Any]) -> bool:
+		reqs = [req for req in (st.get('requests') or ()) if isinstance(req, Mapping)]
+		rids = [rid for req in reqs if (rid := str(req.get('id') or '').strip())]
+		if (not rids) or len(rids) != len(reqs):
+			r = False
+		else:
+			jdir = dfh_resolve_journal_dir(self.__root, st.get('journal') or self.__journal_directory).resolve()
+			if jdir not in self.__committed_cache:
+				self.__committed_cache[jdir] = set(dfh_completed_request_group_index(jdir))
+			committed = self.__committed_cache[jdir]
+			r = all((rid in committed for rid in rids))
 		return r
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`TurnSanitizer.__sidecar_is_stale()`
@@ -107,20 +129,18 @@ class TurnSanitizer:
 			except (OSError, ValueError):
 				r = True
 		return r
-	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
-	# @used-by :meth:`TurnSanitizer.__abandon_turn()`
-	# @used-by :meth:`TurnSanitizer.__step_one_turn()`
-	def __is_turn_stale(self, fp: Path, st: dict[str, Any]) -> bool:
-		status, cid = (st.get('status'), str(st.get('conversation_id') or '').strip())
-		if status not in ('conflict', 'open') or cid.lower() in self.__excl:
-			r = False
-		elif self.__now - self.__turn_timestamp(fp, st) < self.__min_age_s:
-			r = False
-		elif cid and dfh_platform_adapter_name(st.get('platform')) in self.__LIVENESS_PLATFORMS:
-			allowed = self.__DEAD_OPEN_STATES if 'open' == status else self.__DEAD_CONFLICT_STATES
-			r = LivenessProbe.classify_platform_liveness(st, cid) in allowed
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :meth:`TurnSanitizer.__stale_turn_reason()`
+	def __liveness_stale_reason(self, status: str, st: dict[str, Any], cid: str) -> str | None:
+		lv = LivenessProbe.classify_platform_liveness(st, cid)
+		if 'conflict' == status:
+			r: str | None = 'turn_sanitize_stale_conflict' if lv in self.__DEAD_CONFLICT_STATES else None
+		elif lv in self.__DEAD_OPEN_STATES:
+			r = 'turn_sanitize_stale_open'
+		elif LivenessProbe.STATE_IDLE_HAS_COMPLETED == lv and self.__all_rids_committed(st):
+			r = 'turn_sanitize_already_committed'
 		else:
-			r = True
+			r = None
 		return r
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`TurnSanitizer.__expired_entry_spec()`
@@ -262,11 +282,24 @@ class TurnSanitizer:
 			tk = str((obj or {}).get('turn_key') or '').strip()
 			r = (not tk) or tk not in live_keys
 		return r
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :meth:`TurnSanitizer.__abandon_turn()`
+	# @used-by :meth:`TurnSanitizer.__step_one_turn()`
+	def __stale_turn_reason(self, fp: Path, st: dict[str, Any]) -> str | None:
+		status, cid = (str(st.get('status') or ''), str(st.get('conversation_id') or '').strip())
+		if status not in ('conflict', 'open') or cid.lower() in self.__excl or self.__now - self.__turn_timestamp(fp, st) < self.__min_age_s:
+			r: str | None = None
+		elif cid and dfh_platform_adapter_name(st.get('platform')) in self.__LIVENESS_PLATFORMS:
+			r = self.__liveness_stale_reason(status, st, cid)
+		else:
+			r = f'turn_sanitize_stale_{status}'
+		return r
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`TurnSanitizer.__process_turns()`
 	def __step_one_turn(self, turns_dir: Path, fp: Path, st: dict[str, Any], abandoned: list[str], live_keys: set[str], live_cids: set[str], extra_jdirs: list[Path]) -> None:
 		tk, cid = (str(st.get('key') or fp.stem).strip(), str(st.get('conversation_id') or '').strip().lower())
-		if self.__is_turn_stale(fp, st):
+		# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+		if None is not self.__stale_turn_reason(fp, st):
 			ok, t_jdir = self.__abandon_turn(turns_dir, tk) if self.__apply else (True, dfh_resolve_journal_dir(self.__root, st.get('journal')) if st.get('journal') else None)
 			if not ok:
 				self.__record_live(tk, cid, live_keys, live_cids)
@@ -277,7 +310,7 @@ class TurnSanitizer:
 		elif st.get('status') in ('conflict', 'open', 'prepared') or cid in self.__excl:
 			self.__record_live(tk, cid, live_keys, live_cids)
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
-	# @used-by :meth:`TurnSanitizer.__is_turn_stale()`
+	# @used-by :meth:`TurnSanitizer.__stale_turn_reason()`
 	@staticmethod
 	def __turn_timestamp(fp: Path, st: dict[str, Any]) -> float:
 		r: float | None = None
@@ -298,6 +331,8 @@ class TurnSanitizer:
 	# @used-by tests/1–20/10.py::T10::t4
 	# @used-by tests/1–20/10.py::T10::t5
 	# @used-by tests/1–20/10.py::T10::t7
+	# @used-by tests/1–20/10.py::T10::t8
+	# @used-by tests/1–20/10.py::T10::t9
 	def run(self) -> dict[str, Any]:
 		turns_fn = lambda r: dfh_project_paths(r, exact_root=True).turns_dir
 		turns_dir, jdir = (turns_fn(self.__root), dfh_resolve_journal_dir(self.__root, self.__journal_directory))
@@ -306,6 +341,8 @@ class TurnSanitizer:
 		removed_ctx = self.__process_active_contexts(turns_dir, live_keys, live_cids) if turns_dir.is_dir() else []
 		legacy_q = self.__process_legacy_quota_cache(turns_dir) if turns_dir.is_dir() else False
 		expired_sc = self.__process_expired_sidecars(turns_dir, live_keys, live_cids | self.__excl) if turns_dir.is_dir() else []
+		# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+		untracked = GlobalIgnoreSyncer.untrack_ignored_ephemeral(self.__root, subdir=turns_dir, apply=self.__apply) if turns_dir.is_dir() else []
 		if self.__apply and turns_dir.is_dir():
 			dfh_rebuild_pending_index(self.__root, folder_fn=turns_fn, read_fn=df_json_dict_load)
-		return {'abandoned_turns': abandoned, 'applied': self.__apply, 'expired_sidecars': expired_sc, 'journal': str(jdir), 'legacy_quota_cache_removed': legacy_q, 'project': str(self.__root), 'pruned_reservations': pruned_res, 'removed_active_contexts': removed_ctx, 'valid': True}
+		return {'abandoned_turns': abandoned, 'applied': self.__apply, 'expired_sidecars': expired_sc, 'journal': str(jdir), 'legacy_quota_cache_removed': legacy_q, 'project': str(self.__root), 'pruned_reservations': pruned_res, 'removed_active_contexts': removed_ctx, 'untracked_ignored_files': untracked, 'valid': True}

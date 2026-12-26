@@ -1,5 +1,7 @@
 # 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -11,6 +13,8 @@ from Df.Harness.lib.journal_reservations import dfh_prune_stale_reservations_bat
 import importlib
 import json
 import os
+# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+import sqlite3
 import tempfile
 import unittest
 # 2026-12-26 "Batch reservation pruning in TurnSanitizer and warm up T10.t2 imports": https://github.com/dmitry-ai/harness/issues/959
@@ -27,6 +31,8 @@ class T10(unittest.TestCase):
 	# @used-by :meth:`T10.t5()`
 	# @used-by :meth:`T10.t6()`
 	# @used-by :meth:`T10.t7()`
+	# @used-by :meth:`T10.t8()`
+	# @used-by :meth:`T10.t9()`
 	@staticmethod
 	def _seed_project(root: Path) -> tuple[Path, Path]:
 		tdir, jdir = (root / '\ua616/data/turns', root / '\ua66e')
@@ -49,6 +55,8 @@ class T10(unittest.TestCase):
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`T10.t3()`
 	# @used-by :meth:`T10.t4()`
+	# @used-by :meth:`T10.t8()`
+	# @used-by :meth:`T10.t9()`
 	@staticmethod
 	def _write_ctx(tdir: Path, cid: str, payload: dict, mtime: float | None=None) -> Path:
 		fp = tdir / f'{cid}-active-context.json'
@@ -56,6 +64,14 @@ class T10(unittest.TestCase):
 		if None is not mtime:
 			os.utime(fp, (mtime, mtime))
 		return fp
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :meth:`T10.t8()`
+	@staticmethod
+	def _write_group(jdir: Path, turn_name: str, req_ids: list[str], steps: list[int]) -> Path:
+		gp = dfh_state_dir(jdir) / 'answer-groups' / f'{turn_name}.json'
+		gp.parent.mkdir(parents=True, exist_ok=True)
+		gp.write_text(json.dumps({'journal': str(jdir), 'request_ids': req_ids, 'status': 'complete', 'steps': steps, 'turn': turn_name}), encoding='utf-8')
+		return gp
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`T10.t2()`
 	# @used-by :meth:`T10.t5()`
@@ -67,16 +83,23 @@ class T10(unittest.TestCase):
 		res_p.write_text(json.dumps({'reservations': entries}, indent=2), encoding='utf-8')
 		return res_p
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
 	# @used-by :meth:`T10.t1()`
 	# @used-by :meth:`T10.t2()`
 	# @used-by :meth:`T10.t3()`
 	# @used-by :meth:`T10.t4()`
 	# @used-by :meth:`T10.t5()`
 	# @used-by :meth:`T10.t7()`
+	# @used-by :meth:`T10.t8()`
+	# @used-by :meth:`T10.t9()`
 	@staticmethod
-	def _write_turn(tdir: Path, key: str, cid: str, status: str, ts_iso: str, *, steps: list[int] | None=None) -> Path:
+	def _write_turn(tdir: Path, key: str, cid: str, status: str, ts_iso: str, *, backend: Path | None=None, platform: str='antigravity', requests: list[dict] | None=None, steps: list[int] | None=None) -> Path:
 		fp = tdir / f'{key}.json'
-		doc = {'conversation_id': cid, 'key': key, 'platform': 'antigravity', 'started_at': ts_iso, 'status': status, 'updated_at': ts_iso}
+		doc = {'conversation_id': cid, 'key': key, 'platform': platform, 'started_at': ts_iso, 'status': status, 'updated_at': ts_iso}
+		if None is not backend:
+			doc['native_backend'] = str(backend)
+		if None is not requests:
+			doc['requests'] = requests
 		if None is not steps:
 			doc['reserved_journal_steps'] = steps
 		fp.write_text(json.dumps(doc), encoding='utf-8')
@@ -207,3 +230,46 @@ class T10(unittest.TestCase):
 				rep_race = TurnSanitizer(root, min_age_hours=24.0, apply=True, journal_directory=jdir, now_ts=1798243200.0).run()
 			self.assertEqual([], rep_race['pruned_reservations'])
 			self.assertIn('k-race', json.loads(res_p.read_text(encoding='utf-8'))['reservations'])
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir, jdir = T10._seed_project(root)
+			old_iso, now_ts = ('2026-11-26T00:00:00+00:00', 1798243200.0)
+			f_comm = T10._write_turn(tdir, 'k-comm', '11111111-1111-1111-1111-111111111111', 'open', old_iso, requests=[{'id': 'c1-0'}, {'id': 'c1-1'}])
+			f_part = T10._write_turn(tdir, 'k-part', '22222222-2222-2222-2222-222222222222', 'open', old_iso, requests=[{'id': 'c2-0'}, {'id': 'c2-1'}])
+			f_live = T10._write_turn(tdir, 'k-live', '33333333-3333-3333-3333-333333333333', 'open', old_iso, requests=[{'id': 'c3-0'}])
+			f_un = T10._write_turn(tdir, 'k-un', '44444444-4444-4444-4444-444444444444', 'open', old_iso, requests=[{'id': 'c4-0'}])
+			p_ctx = T10._write_ctx(tdir, '11111111-1111-1111-1111-111111111111', {'role': 'primary', 'turn_key': 'k-comm'})
+			for g_name, g_rids, g_steps in (('native-k-comm', ['c1-0', 'c1-1'], [287, 288]), ('native-k-part', ['c2-0'], [289]), ('native-k-live', ['c3-0'], [290])):
+				T10._write_group(jdir, g_name, g_rids, g_steps)
+			lv_fn = lambda _s, c: LivenessProbe.STATE_RUNNING_LIVE if '33333333-3333-3333-3333-333333333333' == c else LivenessProbe.STATE_IDLE_HAS_COMPLETED
+			with patch.object(LivenessProbe, 'classify_platform_liveness', side_effect=lv_fn):
+				rep = TurnSanitizer(root, min_age_hours=24.0, apply=True, journal_directory=jdir, now_ts=now_ts).run()
+			self.assertEqual(['k-comm'], rep['abandoned_turns'])
+			comm_doc = json.loads(f_comm.read_text(encoding='utf-8'))
+			self.assertEqual(('abandoned', 'turn_sanitize_already_committed'), (comm_doc['status'], comm_doc['abandoned_reason']))
+			self.assertFalse(p_ctx.exists())
+			self.assertTrue(all(('open' == json.loads(fp.read_text(encoding='utf-8'))['status'] for fp in (f_part, f_live, f_un))))
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, now_ts, cid = (Path(td).resolve(), 1798243200.0, '11111111-1111-1111-1111-111111111111')
+			tdir, jdir = T10._seed_project(root)
+			be = root / 'be'
+			be.mkdir()
+			with closing(sqlite3.connect(be / 'conversation_summaries.db')) as conn:
+				conn.execute('CREATE TABLE conversation_summaries (conversation_id TEXT, status TEXT, not_fully_idle INTEGER, killed INTEGER)')
+				conn.execute('INSERT INTO conversation_summaries VALUES (?, ?, 0, 1)', (cid, 'CASCADE_RUN_STATUS_IDLE'))
+				conn.commit()
+			T10._write_turn(tdir, 'k-old', cid, 'open', '2026-12-20T00:00:00+00:00', backend=be, platform='Antigravity')
+			p_child = T10._write_ctx(tdir, '22222222-2222-2222-2222-222222222222', {'native_backend': str(be), 'platform': 'Antigravity', 'role': 'child'}, now_ts - 7200.0)
+			rel_ign = '\ua616/data/turns/subagent-concurrency/quota-cache.json'
+			with patch('Df.Harness.Runtime.SettingsLoader.SettingsLoader.run', side_effect=ValueError('Missing addons_profiles_json')), patch('Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.untrack_ignored_ephemeral', return_value=[rel_ign]) as m_untrack:
+				rep = TurnSanitizer(root, min_age_hours=24.0, apply=True, journal_directory=jdir, now_ts=now_ts).run()
+			self.assertEqual(['k-old'], rep['abandoned_turns'])
+			self.assertFalse(p_child.exists())
+			self.assertEqual([rel_ign], rep['untracked_ignored_files'])
+			self.assertEqual(1, m_untrack.call_count)

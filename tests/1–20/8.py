@@ -1,6 +1,8 @@
 # 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.Git.GlobalIgnoreSyncer import GIT_IGNORE_END, GIT_IGNORE_START, HARNESS_GLOBAL_IGNORE_PATTERNS, GlobalIgnoreSyncer
 from Df.Harness.Upwork.ConfigurationChecker import ConfigurationChecker
@@ -11,9 +13,11 @@ import importlib
 import json
 import tempfile
 import unittest
-for _mod in ('Df.Harness.App.AppRegistry', 'Df.Harness.Project.OnceFileWriter', 'Df.Harness.lib.journal_upgrade', 'Df.Harness.lib.path_resolve', 'Df.Harness.lib.project', 'agent_tools.journal', 'agent_tools.path_registry'):
+# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+for _mod in ('Df.Harness.App.AppRegistry', 'Df.Harness.Project.OnceFileWriter', 'Df.Harness.lib.journal_upgrade', 'Df.Harness.lib.markdown', 'Df.Harness.lib.path_resolve', 'Df.Harness.lib.project', 'agent_tools.journal', 'agent_tools.path_registry', 'markdown_it'):
 	importlib.import_module(_mod)
 importlib.import_module('Df.Harness.lib.path_resolve').dfh_load_registry()
+importlib.import_module('Df.Harness.lib.markdown').dfh_markdown_it_parser()
 # 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 class T8(unittest.TestCase):
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
@@ -23,6 +27,7 @@ class T8(unittest.TestCase):
 	# @used-by :meth:`T8.t5()`
 	# @used-by :meth:`T8.t6()`
 	# @used-by :meth:`T8.t7()`
+	# @used-by :meth:`T8.t8()`
 	@staticmethod
 	def _mk_git(path: Path) -> Path:
 		(path / '.git').mkdir(parents=True, exist_ok=True)
@@ -150,3 +155,23 @@ class T8(unittest.TestCase):
 			with patch('Df.Harness.lib.path_resolve.dfh_load_registry', return_value=fake_reg), patch('Df.Harness.lib.path_schema.dfh_discover_overlay_file', side_effect=ov_fn):
 				found = GlobalIgnoreSyncer._GlobalIgnoreSyncer__discover_meta_roots(None)
 			self.assertEqual([good_dir], found)
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			plain = base / 'plain'
+			plain.mkdir()
+			self.assertEqual([], GlobalIgnoreSyncer.untrack_ignored_ephemeral(plain, apply=True))
+			repo = T8._mk_git(base / 'meta')
+			(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
+			tdir = repo / '\ua616/data/turns'
+			tdir.mkdir(parents=True, exist_ok=True)
+			rel = '\ua616/data/turns/subagent-concurrency/quota-cache.json'
+			ls_ok = SimpleNamespace(returncode=0, stdout=rel.encode('utf-8') + b'\x00')
+			with patch('Df.Harness.Git.GlobalIgnoreSyncer.subprocess.run', side_effect=[ls_ok, ls_ok, SimpleNamespace(returncode=0, stdout=b''), ls_ok, SimpleNamespace(returncode=1, stdout=b'')]) as m_run:
+				self.assertEqual([rel], GlobalIgnoreSyncer.untrack_ignored_ephemeral(repo, subdir=tdir, apply=False))
+				self.assertEqual([rel], GlobalIgnoreSyncer.untrack_ignored_ephemeral(repo, subdir=tdir, apply=True))
+				self.assertIn('--cached', m_run.call_args[0][0])
+				self.assertTrue({'--ignore-unmatch', '-f'}.issubset(m_run.call_args[0][0]))
+				self.assertEqual([], GlobalIgnoreSyncer.untrack_ignored_ephemeral(repo, subdir=tdir, apply=True))
