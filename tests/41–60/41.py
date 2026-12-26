@@ -20,6 +20,8 @@ from Df.Harness.Gate.RulesAuditor import RulesAuditor
 from Df.Harness.lib import hook_budget_ops
 from agent_tools import links
 from agent_tools.gates import app_aspects
+# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+import importlib
 import json
 import tempfile
 import unittest
@@ -27,7 +29,8 @@ import unittest
 class T41(unittest.TestCase):
 	_EXPECTED_TOOLS = frozenset({'apply_patch', 'bash', 'edit', 'edit_file', 'exec_command', 'multi_replace_file_content', 'patch', 'replace_file_content', 'run_command', 'shell', 'write', 'write_file', 'write_to_file'})
 	_WT = Path(__file__).resolve().parents[2]
-	_WARM = (AppRegistry.aspect_specs_for_apps(('magento',), primary=_WT), PreToolRegistry.discover(tool_name='write_file'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), links.validate_file(_WT / 'rules/12-architecture.md', local_anchors=True, readable_links=True))
+	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+	_WARM = (AppRegistry.aspect_specs_for_apps(('magento',), primary=_WT), PreToolRegistry.discover(tool_name='write_file'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), links.validate_file(_WT / 'rules/12-architecture.md', local_anchors=True, readable_links=True), tuple((importlib.import_module(m) for m in ('Df.Apps.Magento.Common.ComposerModuleLocator', 'Df.Apps.Magento.Common.MagentoProjectConfig', 'Df.Apps.Magento.Common.VendorPathClassifier', 'Df.Apps.Magento.Common.WinAdaptationCatalog', 'agent_tools.path_registry'))))
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :meth:`T41.t10()`
 	# @used-by :meth:`T41.t2()`
