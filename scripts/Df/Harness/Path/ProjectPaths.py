@@ -14,6 +14,7 @@ import json
 class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.path_discovery._scan_overlay_links()`
 	# @used-by :func:`Df.Harness.lib.path_resolve._build_or_fetch_project_paths()`
+	# @used-by :meth:`Df.Harness.Idea.ProjectContext.ProjectContext.__load_project_paths()`
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.__discover_overlays()`
 	def __init__(self, root: str | Path, *, registry: Any=None, env: dict[str, str] | None=None, _register_links: bool=True) -> None:
 		from Df.Harness.lib.path_resolve import dfh_load_registry
@@ -67,6 +68,8 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.is_issue_tracked()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__workspace_code_repos()`
 	# @used-by :meth:`Df.Harness.Git.WorktreePathResolver.WorktreePathResolver.__resolve_deleted()`
+	# @used-by :meth:`Df.Harness.Idea.ProjectContext.ProjectContext.__overlay_website_candidates()`
+	# @used-by :meth:`Df.Harness.Idea.ProjectContext.ProjectContext.scan()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.issue_target_for_path()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.meta_dir_for_project_root()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.peer_code_repo_candidates()`
