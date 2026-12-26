@@ -286,9 +286,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.default_path()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__lease_auth_path()`
-	# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.__init__()`
 	# @used-by :meth:`Df.Harness.Git.PolyglotTestRunner.PolyglotTestRunner.__sandbox_root()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_python_suite_with_cov()`
 	# @used-by :meth:`Df.Harness.Magento.DeployConfig.DeployConfig.load()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__load_turn_metas()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.telemetry_dir()`
@@ -304,8 +302,6 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.__sync_bare_urls()`
 	# @used-by :meth:`Df.Harness.Research.Collector.Collector.__persist_fresh()`
 	# @used-by :meth:`Df.Harness.Research.Collector.Collector.collect()`
-	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.default_path()`
-	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.default_path()`
 	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.default_slots_dir()`
 	# @used-by :meth:`Df.Harness.Text.ClaimRegistryStore.ClaimRegistryStore.save()`
 	# @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__find_snapshot()`

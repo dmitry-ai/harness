@@ -10,9 +10,11 @@ class TestPolicyInvariantSpecification:
 	__ENFORCEMENT_POLICY_PATH = 'scripts/Df/Harness/Gate/GateEnforcementPolicy.py'
 	__HARD_TEST_ASPECTS = ('code3.test_structure_header', 'code4.test_sleep_budget', 'code4.test_subprocess_guard')
 	__POLICY_PATHS = frozenset({__ASPECT_CATALOG_PATH, __CODE_SIZE_PATH, __DURATION_GATE_PATH, __DURATION_PLUGIN_PATH, __ENFORCEMENT_POLICY_PATH, 'scripts/Df/Harness/Aspect/Checks/StagedGatePolicyCheck.py', 'scripts/Df/Harness/Aspect/Checks/TestSleepBudgetCheck.py'})
-	__RETIRED_MODS = frozenset({'LandBootstrapPolicy', 'TestDurationRatchet'})
-	__RETIRED_PATHS = frozenset({'scripts/Df/Harness/Git/LandBootstrapPolicy.py', 'scripts/Df/Harness/Tdd/TestDurationRatchet.py'})
-	__RETIRED_TOKENS = ('LandBootstrapPolicy', 'TestDurationRatchet', 'targeted_bootstrap')
+	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+	__RETIRED_LITERALS = frozenset({'targeted_bootstrap', 'test-timings.json', 'tier2_live'})
+	__RETIRED_MODS = frozenset({'AstDiffImpactSelector', 'AstSymbolHasher', 'LandBootstrapPolicy', 'ModuleSubgraphCache', 'Phase1VerificationCache', 'TestDurationRatchet', 'TestImpactIndex', 'TestImpactRecorder'})
+	__RETIRED_PATHS = frozenset({'scripts/Df/Harness/Git/LandBootstrapPolicy.py', 'scripts/Df/Harness/Git/Phase1VerificationCache.py', 'scripts/Df/Harness/Tdd/AstDiffImpactSelector.py', 'scripts/Df/Harness/Tdd/AstSymbolHasher.py', 'scripts/Df/Harness/Tdd/ModuleSubgraphCache.py', 'scripts/Df/Harness/Tdd/TestDurationRatchet.py', 'scripts/Df/Harness/Tdd/TestImpactIndex.py', 'scripts/Df/Harness/Tdd/TestImpactRecorder.py'})
+	__RETIRED_TOKENS = ('AstDiffImpactSelector', 'AstSymbolHasher', 'LandBootstrapPolicy', 'ModuleSubgraphCache', 'Phase1VerificationCache', 'TestDurationRatchet', 'TestImpactIndex', 'TestImpactRecorder', 'targeted_bootstrap', 'test-timings.json', 'tier2_live')
 	__SELF_PATH = 'scripts/Df/Harness/Gate/TestPolicyInvariantSpecification.py'
 	__SLEEP_CHECK_PATH = 'scripts/Df/Harness/Aspect/Checks/TestSleepBudgetCheck.py'
 	__STAGED_CHECK_PATH = 'scripts/Df/Harness/Aspect/Checks/StagedGatePolicyCheck.py'
@@ -105,8 +107,10 @@ class TestPolicyInvariantSpecification:
 				errs.append(f'TEST-POLICY-INVARIANT ({rel}:{node.lineno}): Retired module import {node.module} is permanently forbidden')
 			elif isinstance(node, ast.Import) and any((any((m in a.name for m in TestPolicyInvariantSpecification.__RETIRED_MODS)) for a in node.names)):
 				errs.append(f'TEST-POLICY-INVARIANT ({rel}:{node.lineno}): Retired module import is permanently forbidden')
-			elif isinstance(node, ast.Constant) and 'targeted_bootstrap' == node.value:
-				errs.append(f'TEST-POLICY-INVARIANT ({rel}:{node.lineno}): Retired targeted_bootstrap mode is permanently forbidden')
+			# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+			elif isinstance(node, ast.Constant) and isinstance(node.value, str) and any((lit in node.value for lit in TestPolicyInvariantSpecification.__RETIRED_LITERALS)):
+				hit = next((lit for lit in TestPolicyInvariantSpecification.__RETIRED_LITERALS if lit in node.value))
+				errs.append(f'TEST-POLICY-INVARIANT ({rel}:{node.lineno}): Retired literal {hit!r} is permanently forbidden')
 		return errs
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`TestPolicyInvariantSpecification.__check_policy_file()`

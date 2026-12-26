@@ -72,7 +72,6 @@ class TestLayoutSpecification:
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__eval_test_file()`
 	# @used-by tests/1–20/1.py::T1::t9
 	@staticmethod
 	def classify_land_test_rel(rel_path: str | Path) -> tuple[str, str] | None:
@@ -83,9 +82,7 @@ class TestLayoutSpecification:
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :func:`Df.Harness.lib.env_isolation_ops.dfh_audit_metadata_test_env_isolation()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier1_anchor()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_added_cov_suite()`
-	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__collect_test_modules()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.select_targeted_test_modules()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.discover_modules()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.discover_modules()`
@@ -143,7 +140,7 @@ class TestLayoutSpecification:
 	@staticmethod
 	def is_infra_test_tail(tail: str | None) -> bool:
 		return str(tail or '') in TestLayoutSpecification.INFRA_TEST_TAILS
-	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__select_preflight_tests()`
+	# @used-by unused
 	@staticmethod
 	def is_live_test_path(cand: Path, tests_root: Path) -> bool:
 		res_c, res_t = (cand.resolve(), tests_root.resolve())
@@ -165,7 +162,6 @@ class TestLayoutSpecification:
 	# @used-by :func:`Df.Harness.lib.env_isolation_ops._audit_test_function()`
 	# @used-by :func:`conftest.install_numbered_test_loader()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.__check_methods()`
-	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__analyze_source()`
 	# @used-by :meth:`TestLayoutSpecification.is_numbered_test_method()`
 	# @used-by :meth:`TestLayoutSpecification.is_valid_method_name()`
 	# @used-by tests/1–20/1.py::T1::t2
@@ -208,15 +204,12 @@ class TestLayoutSpecification:
 			r = any((flt in (rel, name, stem) or rel.endswith('/' + flt) or flt.endswith('/' + rel) for flt in norm))
 		return r
 	# @used-by :func:`Df.Harness.lib.env_isolation_ops.dfh_audit_metadata_test_env_isolation()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_added_cov_suite()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
-	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__collect_test_modules()`
 	@staticmethod
 	def module_selector(mod_path: Path, tests_root: Path) -> str:
 		res_m, res_t = (mod_path.resolve(), tests_root.resolve())
 		return res_m.relative_to(res_t).as_posix() if res_m.is_relative_to(res_t) else mod_path.name
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Tdd.AstDiffImpactSelector.AstDiffImpactSelector.__add_nodeid()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.is_wildcard_target()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.match_target()`
 	# @used-by :meth:`TestLayoutSpecification.is_numbered_test_method()`
@@ -227,7 +220,6 @@ class TestLayoutSpecification:
 		if 2 == len(tail) and tail[1].endswith('.py') and TestLayoutSpecification.is_valid_bucket_pair(tail[0], tail[1][:-3]):
 			r = (tail[0], int(tail[1][:-3]))
 		return r
-	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.count_test_defs()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__confirm_batch()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__emit_test_receipt()`
 	# @used-by :meth:`Df.Harness.TestRunner.PytestWorkstealRunner.PytestWorkstealRunner.run()`
@@ -257,7 +249,6 @@ class TestLayoutSpecification:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSleepBudgetCheck.TestSleepBudgetCheck.__is_test_py()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSubprocessGuardCheck.TestSubprocessGuardCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.count_test_defs()`
 	# @used-by tests/1–20/2.py::T2::t6
 	@staticmethod
 	def test_tail(raw_path: str | Path, *, repo_root: str | Path | None=None) -> str | None:

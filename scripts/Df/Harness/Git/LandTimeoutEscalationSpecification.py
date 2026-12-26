@@ -6,11 +6,9 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Git.LandAttemptLedger import LandAttemptLedger
 from Df.Harness.Git.RepoGate import RepoGate
-from Df.Harness.Tdd.AstDiffImpactSelector import AstDiffImpactSelector
 from Df.Harness.Tdd.DiffCoverage import DiffCoverage
 # 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 from Df.Harness.Tdd.DiffExecutability import DiffExecutability
-from Df.Harness.Tdd.TestImpactIndex import TestImpactIndex
 from Df.Harness.lib.worktree import dfh_fail_land
 class LandTimeoutEscalationSpecification:
 	ESCALATION_STAGE = 'exec1_harness_defect_escalation'
@@ -38,17 +36,18 @@ class LandTimeoutEscalationSpecification:
 	def __changed_paths(wt_path: Path, target_branch: str) -> list[str]:
 		proc = RepoGate(wt_path).run_read(['diff', '--name-only', f'{target_branch}...HEAD'], check=False)
 		return [ln.strip().replace('\\', '/') for ln in proc.stdout.decode('utf-8', errors='replace').splitlines() if ln.strip()] if 0 == proc.returncode else []
+	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`LandTimeoutEscalationSpecification.check_preflight()`
+	# @used-by tests/1–20/1.py::T1::t4
 	@classmethod
-	def __collect_scope(cls, main_repo: Path, worktrees: Sequence[Path], target_branch: str, impact_index_path: Path | None) -> tuple[list[str], set[str]]:
-		idx_p = Path(impact_index_path) if None is not impact_index_path else TestImpactIndex.default_path(main_repo)
-		idx_data = TestImpactIndex.load(idx_p)
+	def __collect_scope(cls, main_repo: Path, worktrees: Sequence[Path], target_branch: str) -> tuple[list[str], set[str]]:
+		_ = main_repo
 		changed_all: list[str] = []
 		related_all: set[str] = set()
 		for wt in worktrees:
 			ch = cls.__changed_paths(wt, target_branch)
 			changed_all.extend(ch)
-			related_all.update(cls.__related_test_stems(wt, target_branch, ch, idx_p, idx_data))
+			related_all.update(cls.__related_test_stems(wt, target_branch, ch))
 		return (changed_all, related_all)
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__landed_row_paths()`
@@ -112,14 +111,12 @@ class LandTimeoutEscalationSpecification:
 		if (not r) and raw_wt and Path(raw_wt).is_dir():
 			r = cls.__changed_paths(Path(raw_wt), target_branch)
 		return r
+	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__collect_scope()`
+	# @used-by tests/1–20/1.py::T1::t4
 	@staticmethod
-	def __related_test_stems(wt_path: Path, target_branch: str, changed: list[str], idx_p: Path, idx_data: dict[str, Any] | None) -> set[str]:
+	def __related_test_stems(wt_path: Path, target_branch: str, changed: list[str]) -> set[str]:
 		stems = {Path(p).stem for p in changed if p.startswith('tests/') and p.endswith('.py')}
-		sel = AstDiffImpactSelector.select(wt_path, target_branch, index_path=idx_p)
-		stems.update((Path(m).stem for m in (*sel.tier1_modules, *sel.live_modules)))
-		if None is not idx_data and sel.changed_aspects:
-			stems.update((Path(n.split('::', 1)[0]).stem for n in TestImpactIndex.tests_for_aspects(idx_data, set(sel.changed_aspects))))
 		prod_py = [p for p in changed if p.endswith('.py') and (not p.startswith('tests/'))]
 		if prod_py:
 			stems.update((p.stem for p in DiffCoverage.select_targeted_test_modules(wt_path, prod_py, base_ref=target_branch, include_working_tree=False)))
@@ -131,26 +128,28 @@ class LandTimeoutEscalationSpecification:
 		raw = (*(row.get('worktrees') or ()), row.get('worktree'))
 		return {Path(str(w)).resolve().as_posix() for w in raw if isinstance(w, (str, Path)) and str(w).strip()}
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
+	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`LandTimeoutEscalationSpecification.run_guarded()`
 	@classmethod
-	def check_preflight(cls, main_repo: Path, wt_path: Path, branch: str, *, target_branch: str, workers: int | None, ledger_path: Path | None=None, turn_key: str | None=None, extra_worktrees: Sequence[Path]=(), impact_index_path: Path | None=None) -> dict[str, Any] | None:
+	def check_preflight(cls, main_repo: Path, wt_path: Path, branch: str, *, target_branch: str, workers: int | None, ledger_path: Path | None=None, turn_key: str | None=None, extra_worktrees: Sequence[Path]=()) -> dict[str, Any] | None:
 		_ = turn_key
 		rows = LandAttemptLedger.read_recent(main_repo, ledger_path=ledger_path, limit=LandAttemptLedger.MAX_ENTRIES)
 		target_wts = {Path(w).resolve().as_posix() for w in (wt_path, *extra_worktrees)}
 		streak = cls.__active_failure_streak(main_repo, rows, target_wts, target_branch)
 		r: dict[str, Any] | None = None
 		if streak:
-			changed, related = cls.__collect_scope(main_repo, (wt_path, *extra_worktrees), target_branch, impact_index_path)
+			changed, related = cls.__collect_scope(main_repo, (wt_path, *extra_worktrees), target_branch)
 			unrelated = [row for row in streak if not (row.get('failed_module') and Path(str(row['failed_module'])).stem in related)]
 			timed_stems = {Path(str(row['failed_module'])).stem for row in unrelated if row.get('failed_module')}
 			if unrelated and (not cls.__is_repair_worktree(changed, timed_stems)):
 				r = cls.__evaluate_unrelated(main_repo, wt_path, branch, unrelated, workers)
 		return r
+	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.land()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
 	@classmethod
-	def run_guarded(cls, main_repo: Path, wt_path: Path, branch: str, *, target_branch: str, workers: int | None, run_fn: Callable[[], dict[str, Any]], ledger_path: Path | None=None, turn_key: str | None=None, extra_fail_fields: dict[str, Any] | None=None, extra_worktrees: Sequence[Path]=(), impact_index_path: Path | None=None) -> dict[str, Any]:
-		pre_err = cls.check_preflight(main_repo, wt_path, branch, target_branch=target_branch, workers=workers, ledger_path=ledger_path, turn_key=turn_key, extra_worktrees=extra_worktrees, impact_index_path=impact_index_path)
+	def run_guarded(cls, main_repo: Path, wt_path: Path, branch: str, *, target_branch: str, workers: int | None, run_fn: Callable[[], dict[str, Any]], ledger_path: Path | None=None, turn_key: str | None=None, extra_fail_fields: dict[str, Any] | None=None, extra_worktrees: Sequence[Path]=()) -> dict[str, Any]:
+		pre_err = cls.check_preflight(main_repo, wt_path, branch, target_branch=target_branch, workers=workers, ledger_path=ledger_path, turn_key=turn_key, extra_worktrees=extra_worktrees)
 		if None is not pre_err:
 			r: dict[str, Any] = {**pre_err, **(extra_fail_fields or {})}
 		else:

@@ -10,8 +10,6 @@ from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.TestRunner.ProcessTree import ProcessTree
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
-from agent_tools.storage import replace_bytes
-import json
 import os
 import re
 import subprocess
@@ -24,8 +22,8 @@ class ParallelRunner:
 	__RAN_RE = re.compile(r'(?m)^Ran\s+(\d+)\s+tests?\s+in\s+')
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# @used-by :func:`agent_tools.parallel_runner.run_parallel_tests()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier2_live()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
+	# @used-by tests/1–20/5.py::T5::t6
 	def __init__(self, tests_dir: Path | str, *, workers: int | None=None, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, failfast: bool=True, buffer_output: bool=True, module_timeout: float=300.0, timings_file: Path | None=None, runner: str='auto', env_extra: dict[str, str] | None=None, slot_budget_fn=None, emit_receipt: bool=True, low_priority: bool=True, suite_timeout: float | None=None) -> None:
 		self.__tests_dir = tests_dir
 		self.__workers = workers
@@ -34,7 +32,8 @@ class ParallelRunner:
 		self.__failfast = failfast
 		self.__buffer_output = buffer_output
 		self.__module_timeout = module_timeout
-		self.__timings_file = timings_file
+		# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+		_ = timings_file
 		self.__runner = runner
 		self.__env_extra = env_extra
 		self.__slot_budget_fn = slot_budget_fn
@@ -43,12 +42,12 @@ class ParallelRunner:
 		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 		self.__suite_timeout = suite_timeout
 	# @used-by :func:`agent_tools.parallel_runner.run_parallel_tests()`
-	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__run_tier2_live()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
+	# @used-by tests/1–20/5.py::T5::t6
 	def run(self) -> dict:
 		root = Path(self.__tests_dir).resolve()
-		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-		mod_list = ParallelRunner.discover_modules(root, pattern=self.__pattern, modules=self.__modules, timings=ParallelRunner.load_timings(self.__timings_file))
+		# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+		mod_list = ParallelRunner.discover_modules(root, pattern=self.__pattern, modules=self.__modules)
 		if not mod_list:
 			raise ValueError(f'No test modules matched {self.__pattern!r} in {root}')
 		req_workers = max(1, int(self.__workers)) if None is not self.__workers else ParallelRunner.default_worker_count(len(mod_list))
@@ -71,9 +70,6 @@ class ParallelRunner:
 		else:
 			results = ParallelRunner.__run_unittest_modules(root, mod_list, eff_workers=eff_workers, failfast=self.__failfast, buffer_output=self.__buffer_output, module_timeout=self.__module_timeout, env_extra=self.__env_extra)
 			summary = ParallelRunner.__summarize_results(results, total_modules=len(mod_list), workers=eff_workers, elapsed=time.monotonic() - started)
-		# 2026-12-23 "Implement PEP 669 dynamic test impact recording and atomic index persistence": https://github.com/dmitry-ai/harness/issues/864
-		if summary['ok'] and (not ParallelRunner.has_partial_node_targets(self.__modules)):
-			ParallelRunner.save_timings_map(self.__timings_file, summary.get('module_durations') or {})
 		return summary
 	# @used-by :meth:`ParallelRunner.__spawn_and_wait_module()`
 	@staticmethod
@@ -207,6 +203,7 @@ class ParallelRunner:
 		return max(1, min(max(1, int(module_count)), WorkerSemaphore.default_max_slots()))
 	# @used-by :func:`agent_tools.parallel_runner.discover_test_modules()`
 	# @used-by :meth:`ParallelRunner.run()`
+	# @used-by tests/1–20/5.py::T5::t6
 	@staticmethod
 	def discover_modules(tests_dir: Path | str, *, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, timings: dict[str, float] | None=None) -> list[Path]:
 		root = Path(tests_dir).resolve()
@@ -216,48 +213,14 @@ class ParallelRunner:
 		found = TestLayoutSpecification.discover_test_files(root, pattern=pattern)
 		if modules:
 			found = [p for p in found if TestLayoutSpecification.matches_module_filters(p, root, modules)]
-		t_map = timings or {}
+		# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+		_ = timings
 		# @used-by :meth:`ParallelRunner.discover_modules()`
-		def _sort_key(path: Path) -> tuple[float, int, str]:
+		def _sort_key(path: Path) -> tuple[int, int, str]:
 			try:
 				size = path.stat().st_size
 			except OSError:
 				size = 0
-			return (-float(t_map.get(path.stem, -1.0)), -size, path.stem)
+			num = int(path.stem) if path.stem.isdigit() else 0
+			return (-size, num, path.relative_to(root).as_posix())
 		return sorted(found, key=_sort_key)
-	# 2026-12-23 "Implement PEP 669 dynamic test impact recording and atomic index persistence": https://github.com/dmitry-ai/harness/issues/864
-	# @used-by :meth:`ParallelRunner.__execute_selected_runner()`
-	@staticmethod
-	def has_partial_node_targets(modules: list[str] | tuple[str, ...] | None) -> bool:
-		return any(('::' in str(m) for m in (modules or ())))
-	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-	# @used-by :meth:`ParallelRunner.run()`
-	# @used-by :meth:`ParallelRunner.save_timings_map()`
-	@staticmethod
-	def load_timings(cache_path: Path | None) -> dict[str, float]:
-		r: dict[str, float] = {}
-		if None is not cache_path and cache_path.is_file():
-			try:
-				raw = json.loads(cache_path.read_text(encoding='utf-8'))
-				if isinstance(raw, dict):
-					r = {str(k): float(v) for k, v in raw.items() if isinstance(v, (int, float))}
-			except (OSError, ValueError):
-				r = {}
-		return r
-	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
-	# 2026-12-23 "Implement PEP 669 dynamic test impact recording and atomic index persistence": https://github.com/dmitry-ai/harness/issues/864
-	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
-	# @used-by :meth:`ParallelRunner.__execute_selected_runner()`
-	@staticmethod
-	def save_timings_map(cache_path: Path | None, durations: dict[str, float], *, partial_modules: set[str] | None=None, allow_increase: bool=False, allow_increase_keys: set[str] | frozenset[str] | None=None) -> None:
-		if None is not cache_path and durations:
-			existing = ParallelRunner.load_timings(cache_path)
-			skip, up_keys = (partial_modules or set(), allow_increase_keys or frozenset())
-			for mod, dur in durations.items():
-				key, val = (str(mod), float(dur))
-				if '::' not in key and key not in skip:
-					existing[key] = val if (allow_increase or key in up_keys or key not in existing) else min(float(existing[key]), val)
-			try:
-				replace_bytes(cache_path, (json.dumps(existing, ensure_ascii=False, indent=2, sort_keys=True) + '\n').encode('utf-8'))
-			except OSError:
-				pass

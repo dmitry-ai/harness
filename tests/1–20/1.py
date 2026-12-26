@@ -5,16 +5,16 @@ from types import SimpleNamespace
 from unittest.mock import patch
 # 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
 from Df.Harness.Git.BatchWorktreeLander import BatchWorktreeLander
+# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
 from Df.Harness.Git.RepoGate import RepoGate
 # 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
 from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
 from Df.Harness.Runtime.CanaryProbeScripts import CanaryProbeScripts
-from Df.Harness.Tdd.AstDiffImpactSelector import AstDiffImpactSelector
 # 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
 from Df.Harness.Tdd.CommentDiff import CommentDiff
 from Df.Harness.Tdd.DiffCoverage import DiffCoverage
 from Df.Harness.Tdd.RatchetGuard import RatchetGuard
-from Df.Harness.Tdd.TestImpactIndex import TestImpactIndex
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.Xref.Python.Graph import Graph
@@ -118,21 +118,19 @@ class T1(unittest.TestCase):
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
+		# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
-			for idx in (1, 2, 3):
-				tf = base / f'tests/1\u201320/{idx}.py'
-				tf.parent.mkdir(parents=True, exist_ok=True)
-				tf.write_text(f'import unittest\nclass T{idx}(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertEqual({idx}, {idx})\n', encoding='utf-8')
-			idx_p = base / 'idx.json'
-			TestImpactIndex.save(idx_p, {'anchor_commit_sha': 'a' * 40, 'aspect_to_tests': {'sym:scripts/m.py::f': ['tests/1\u201320/1.py']}, 'selective_commits_since_anchor': 0})
-			# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
-			with patch.object(RepoGate, 'run_read', T1._fake_git_read(b'M\x00tests/1\xe2\x80\x9320/1.py\x00')):
-				plan = AstDiffImpactSelector.select(base, 'main', index_path=idx_p)
-			self.assertEqual(('impact_subset', None, ('1\u201320/1.py',), ()), (plan.mode, plan.fallback_reason, plan.tier1_modules, plan.live_modules))
-			with patch.object(RepoGate, 'run_read', T1._fake_git_read(b'M\x00tests/foo/tests/1\xe2\x80\x9320/1.py\x00')):
-				bad_plan = AstDiffImpactSelector.select(base, 'main', index_path=idx_p)
-			self.assertEqual('global_infra_changed', bad_plan.fallback_reason)
+			t1 = base / 'tests/1\u201320/1.py'
+			t1.parent.mkdir(parents=True, exist_ok=True)
+			t1.write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertEqual(1, 1)\n', encoding='utf-8')
+			with patch.object(DiffCoverage, 'select_targeted_test_modules', return_value=[base / 'tests/1\u201320/2.py']):
+				stems = LandTimeoutEscalationSpecification._LandTimeoutEscalationSpecification__related_test_stems(base, 'main', ['tests/1\u201320/1.py', 'scripts/m.py'])
+			self.assertEqual({'1', '2'}, stems)
+			with patch.object(RepoGate, 'run_read', T1._fake_git_read(b'tests/1\xe2\x80\x9320/1.py\n')):
+				ch, rel = LandTimeoutEscalationSpecification._LandTimeoutEscalationSpecification__collect_scope(base, (base,), 'main')
+			self.assertEqual(['tests/1\u201320/1.py'], ch)
+			self.assertIn('1', rel)
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:

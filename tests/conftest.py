@@ -59,12 +59,8 @@ def pytest_configure(config) -> None:
 		from Df.Harness.Receipt.PytestReceiptPlugin import PytestReceiptPlugin
 		config.pluginmanager.register(PytestReceiptPlugin(target_path=TESTS_DIR.parent), 'df_harness_receipt_plugin')
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
+	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	if not config.pluginmanager.hasplugin('df_harness_duration_plugin'):
 		from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
 		config.pluginmanager.register(PerTestDurationPlugin.from_env(), 'df_harness_duration_plugin')
-	impact_dir = str(os.environ.get('HARNESS_IMPACT_DIR') or '').strip()
-	if '1' == os.environ.get('HARNESS_RECORD_IMPACT') and impact_dir and (not os.environ.get('HARNESS_IMPACT_NODEID')) and (not config.pluginmanager.hasplugin('df_harness_impact_plugin')):
-		from Df.Harness.Tdd.TestImpactRecorder import TestImpactRecorder
-		impact_repo = Path(os.environ.get('HARNESS_IMPACT_REPO') or str(TESTS_DIR.parent)).resolve()
-		config.pluginmanager.register(TestImpactRecorder.pytest_plugin(repo_root=impact_repo, shards_dir=Path(impact_dir)), 'df_harness_impact_plugin')
 configure_test_environment()

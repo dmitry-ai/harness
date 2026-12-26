@@ -8,7 +8,6 @@ from Df.Harness.Aspect.Polarity import Polarity
 from Df.Harness.Aspect.Stage import Stage
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-from Df.Harness.Tdd.ModuleSubgraphCache import ModuleSubgraphCache
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.lib.env_isolation_ops import WORKTREE_LAND_GATE_CONTRACTS, dfh_audit_metadata_test_env_isolation, dfh_audit_worktree_land_gate_contracts
 import tempfile
@@ -103,15 +102,14 @@ class T2(unittest.TestCase):
 			tf.write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tbuild_answer_metadata()\n\t\tself.assertTrue(True)\n', encoding='utf-8')
 			errs = dfh_audit_metadata_test_env_isolation(root / 'tests')
 			self.assertTrue(any(('build_answer_metadata' in e for e in errs)))
-			self.assertEqual(1, ModuleSubgraphCache.count_test_defs([tf]))
 			sdir = root / 'scripts/agent_tools'
 			sdir.mkdir(parents=True, exist_ok=True)
 			(sdir / 'worktree_flow.py').write_text('def _rebase_and_test():\n\trun_parallel_tests()\n', encoding='utf-8')
 			c_errs = dfh_audit_worktree_land_gate_contracts(root / 'scripts', root / 'tests', registry={'run_parallel_tests': {'timeout_tests': (('1\u201320/1.py', 'T1.t1'),)}})
 			self.assertEqual([], c_errs)
 		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+		# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 		self.assertEqual({}, WORKTREE_LAND_GATE_CONTRACTS)
-		self.assertEqual(2, ModuleSubgraphCache.SCHEMA_VERSION)
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:

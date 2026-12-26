@@ -70,8 +70,6 @@ def journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.release()`
 # @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__clear_lease_auth()`
 # @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__write_lease_auth()`
-# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.lookup()`
-# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.store()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__update_single_turn_locked()`
 # @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.__clear_hold_file()`
 # @used-by :meth:`Df.Harness.Magento.DeployStateStore.DeployStateStore.__write_json()`
@@ -144,8 +142,6 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__save()`
 # @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__write_lease_auth()`
-# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.__read_valid_locked()`
-# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.store()`
 # @used-by :meth:`Df.Harness.Git.WorktreeExcludeManager.WorktreeExcludeManager.__append_pattern()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__update_single_turn_locked()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.persist_issue_evidence()`
@@ -173,11 +169,7 @@ def read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=False, e
 # @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__write_cached()`
 # @used-by :meth:`Df.Harness.Review.MerkleCacheUpdater.MerkleCacheUpdater.update()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.record_exemption()`
-# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__save_disk_ast_cache()`
-# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.record_passed()`
 # @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.prune_wildcard_receipts()`
-# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.save()`
-# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.save_timings_map()`
 # @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__renew_browser_lease()`
 # @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__try_reserve_browser()`
 # @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__try_reserve_once()`

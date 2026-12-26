@@ -4,8 +4,6 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 from Df.Harness.Git.DirtyMainChecker import DirtyMainChecker
-# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
-from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 # 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
 from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
 from Df.Harness.Git.LandingLease import LandingLease
@@ -38,11 +36,8 @@ class WorktreeLander:
 		res['optimistic_retries'] = optimistic_retries
 		res['test_runs'] = total_test_runs
 		tr = res.get('test_result')
-		if isinstance(tr, dict):
-			if tr.get('selection_mode'):
-				res['selection_mode'] = tr['selection_mode']
-			if tr.get('impact_proof_sha256'):
-				res['impact_proof_sha256'] = tr['impact_proof_sha256']
+		if isinstance(tr, dict) and tr.get('selection_mode'):
+			res['selection_mode'] = tr['selection_mode']
 		return res
 	# @used-by :meth:`WorktreeLander.__phase2_commit()`
 	# @used-by :meth:`WorktreeLander.__run_optimistic_loop()`
@@ -51,12 +46,12 @@ class WorktreeLander:
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`WorktreeLander.__record_land_receipt()`
 	def __build_land_receipt_payload(self, tr: dict, test_runs: int, started_ts: str | None) -> dict:
-		payload: dict = {'main_repo': str(self.__main_repo), 'worktree_path': str(self.__wt_path), 'branch': self.__branch, 'ok': True, 'phase1_cached': bool(tr.get('phase1_cached')), 'test_runs': test_runs, 'exit_code': 0}
+		# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+		payload: dict = {'main_repo': str(self.__main_repo), 'worktree_path': str(self.__wt_path), 'branch': self.__branch, 'ok': True, 'test_runs': test_runs, 'exit_code': 0}
 		if started_ts:
 			payload['started_ts'] = started_ts
-		for k in ('selection_mode', 'impact_proof_sha256'):
-			if tr.get(k):
-				payload[k] = tr[k]
+		if tr.get('selection_mode'):
+			payload['selection_mode'] = tr['selection_mode']
 		return payload
 	# @used-by :meth:`WorktreeLander.__run_optimistic_loop()`
 	def __fifo_fallback(self, *, prior_test_runs: int, plan: dict | None=None) -> dict:
@@ -82,12 +77,10 @@ class WorktreeLander:
 		elif DirtyMainChecker(self.__main_repo, self.__branch).find_blocking():
 			r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'dirty_main', 'Main checkout has uncommitted changes')
 		else:
-			# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
-			# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
-			err, test_runs, test_res, plan = WorktreeRebaseVerifier(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=cfg['run_tests'], workers=cfg['workers'], no_tests_reason=cfg['no_tests_reason'], git_exec_fn=cfg.get('git_exec_fn'), polyglot_test_fn=cfg.get('polyglot_test_fn'), force_full_anchor=bool(cfg.get('force_full_anchor')), impact_index_path=cfg.get('impact_index_path'), record_impact=bool(cfg.get('record_impact', False)), suite_timeout=cfg.get('suite_timeout')).verify()
+			# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+			err, test_runs, test_res, plan = WorktreeRebaseVerifier(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=cfg['run_tests'], workers=cfg['workers'], no_tests_reason=cfg['no_tests_reason'], git_exec_fn=cfg.get('git_exec_fn'), polyglot_test_fn=cfg.get('polyglot_test_fn'), suite_timeout=cfg.get('suite_timeout')).verify()
 			eff_health = bool(plan['should_run_post_health']) if None is not plan else cfg['run_tests']
 			r = err if None is not err else WorktreeMerger(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=eff_health, push=cfg['push'], remove=cfg['remove'], test_runs=test_runs, test_res=test_res, post_merge_fn=cfg['post_merge_fn'], promote_snapshot=cfg['promote_snapshot'], snapshot_store=cfg['snapshot_store'], tag=cfg['tag'], plan=plan, git_exec_fn=cfg.get('git_exec_fn'), cleanup_fn=cfg.get('cleanup_fn'), health_fn=cfg.get('health_fn')).merge()
-			LandSuiteRunner.finalize_landed_impact_index(self.__main_repo, r, impact_index_path=cfg.get('impact_index_path'))
 		return r
 	# @used-by :meth:`WorktreeLander.__run_optimistic_loop()`
 	def __phase2_commit(self, *, tested_sha: str, attempt: int, total_test_runs: int, test_res: dict | None, plan: dict | None=None) -> tuple[bool, dict | None]:
@@ -103,8 +96,8 @@ class WorktreeLander:
 					r = (True, None)
 				else:
 					eff_health = bool(plan['should_run_post_health']) if None is not plan else cfg['run_tests']
+					# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 					merged = WorktreeMerger(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=eff_health, push=cfg['push'], remove=cfg['remove'], test_runs=total_test_runs, test_res=test_res, post_merge_fn=cfg['post_merge_fn'], promote_snapshot=cfg['promote_snapshot'], snapshot_store=cfg['snapshot_store'], tag=cfg['tag'], plan=plan, git_exec_fn=cfg.get('git_exec_fn'), cleanup_fn=cfg.get('cleanup_fn'), health_fn=cfg.get('health_fn')).merge()
-					LandSuiteRunner.finalize_landed_impact_index(self.__main_repo, merged, impact_index_path=cfg.get('impact_index_path'))
 					r = (False, self.__annotate(merged, land_mode='optimistic', optimistic_retries=attempt, total_test_runs=total_test_runs))
 			finally:
 				LandingLease(self.__main_repo, owner=lease['owner'], leases_dir=cfg['leases_dir']).release()
@@ -125,9 +118,8 @@ class WorktreeLander:
 		cfg = self.__cfg
 		for attempt in range(self.__retries):
 			tested_sha = self.__branch_sha()
-			# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
-			# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
-			err, runs, test_res, plan = WorktreeRebaseVerifier(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=cfg['run_tests'], workers=cfg['workers'], no_tests_reason=cfg['no_tests_reason'], git_exec_fn=cfg.get('git_exec_fn'), polyglot_test_fn=cfg.get('polyglot_test_fn'), force_full_anchor=bool(cfg.get('force_full_anchor')), impact_index_path=cfg.get('impact_index_path'), record_impact=bool(cfg.get('record_impact', False)), suite_timeout=cfg.get('suite_timeout')).verify()
+			# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+			err, runs, test_res, plan = WorktreeRebaseVerifier(self.__main_repo, self.__wt_path, self.__branch, cfg['target_branch'], run_tests=cfg['run_tests'], workers=cfg['workers'], no_tests_reason=cfg['no_tests_reason'], git_exec_fn=cfg.get('git_exec_fn'), polyglot_test_fn=cfg.get('polyglot_test_fn'), suite_timeout=cfg.get('suite_timeout')).verify()
 			last_plan = plan
 			total_runs += runs
 			if None is not err:
@@ -151,7 +143,8 @@ class WorktreeLander:
 				r = self.__annotate(dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'tdd_parity', '; '.join(parity['violations'][:3])), land_mode='optimistic', optimistic_retries=0, total_test_runs=0)
 			else:
 				# 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
-				r = LandTimeoutEscalationSpecification.run_guarded(self.__main_repo, self.__wt_path, self.__branch, target_branch=self.__cfg['target_branch'], workers=self.__cfg['workers'], run_fn=self.__run_optimistic_loop, ledger_path=self.__cfg.get('land_attempts_path'), turn_key=self.__cfg.get('turn_key'), impact_index_path=self.__cfg.get('impact_index_path'))
+				# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+				r = LandTimeoutEscalationSpecification.run_guarded(self.__main_repo, self.__wt_path, self.__branch, target_branch=self.__cfg['target_branch'], workers=self.__cfg['workers'], run_fn=self.__run_optimistic_loop, ledger_path=self.__cfg.get('land_attempts_path'), turn_key=self.__cfg.get('turn_key'))
 		# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 		# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
 		self.__record_land_receipt(r, started_ts=started_ts)

@@ -13,9 +13,6 @@ class WorktreeExcludeManager:
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_prepare_worktrees_base_dir()`
 	# @used-by :func:`agent_tools.git_ignore.ensure_worktree_dir_ignored()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`
-	# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.store()`
-	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__ensure_parent_excluded()`
-	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__ensure_parent_excluded()`
 	def __init__(self, base_dir: Path | str) -> None:
 		self.__target = HostPathNormalizer(str(base_dir)).normalize().resolve()
 	# @used-by :meth:`WorktreeExcludeManager.ensure()`
@@ -76,9 +73,6 @@ class WorktreeExcludeManager:
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_prepare_worktrees_base_dir()`
 	# @used-by :func:`agent_tools.git_ignore.ensure_worktree_dir_ignored()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.record()`
-	# @used-by :meth:`Df.Harness.Git.Phase1VerificationCache.Phase1VerificationCache.store()`
-	# @used-by :meth:`Df.Harness.Tdd.ModuleSubgraphCache.ModuleSubgraphCache.__ensure_parent_excluded()`
-	# @used-by :meth:`Df.Harness.Tdd.TestImpactIndex.TestImpactIndex.__ensure_parent_excluded()`
 	def ensure(self) -> dict:
 		self.__target.mkdir(parents=True, exist_ok=True)
 		enclosing = self.__detect_enclosing()

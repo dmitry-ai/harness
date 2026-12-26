@@ -8,10 +8,9 @@ from Df.Harness.Gate.TestPolicyInvariantSpecification import TestPolicyInvariant
 from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 from Df.Harness.Git.WorktreeMerger import WorktreeMerger
 from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
-from Df.Harness.Tdd.AstDiffImpactSelector import AstDiffImpactSelector
-from Df.Harness.Tdd.ModuleSubgraphCache import ModuleSubgraphCache
 from Df.Harness.Tdd.OutcomeParser import OutcomeParser
-from Df.Harness.Tdd.TestImpactIndex import TestImpactIndex
+# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+from Df.Harness.TestRunner.ParallelRunner import ParallelRunner
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.TestRunner.SuiteRunner import SuiteRunner
 import contextlib
@@ -76,18 +75,21 @@ class T5(unittest.TestCase):
 			tdir = root / 'tests'
 			(tdir / '1\u201320').mkdir(parents=True)
 			(tdir / '1\u201320/1.py').write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
-			runner = LandSuiteRunner(root, root, 'main', workers=1)
-			sel = AstDiffImpactSelector.Plan(mode='full_anchor', fallback_reason='force_full_anchor', tier1_modules=(), live_modules=(), run_live_tier=False, changed_aspects=(), impact_proof_sha256='b' * 64, browser_subgraph_sha256='')
+			runner = LandSuiteRunner(root, 'main', workers=1)
+			# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+			self.assertFalse(hasattr(LandSuiteRunner, 'finalize_landed_impact_index'))
+			self.assertFalse(hasattr(LandSuiteRunner, 'select_plan'))
 			# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 			# @used-by :meth:`T5.t4()`
-			def _fake_anchor(env: dict[str, str] | None, _mods=None):
+			def _fake_anchor(env: dict[str, str] | None):
 				sdir = Path((env or {})[PerTestDurationPlugin.SHARDS_DIR_ENV])
 				(sdir / 'w0.json').write_text(json.dumps({'tests/1\u201320/1.py::T1::t1': {'setup': 0.0, 'call': 0.25, 'teardown': 0.0, 'total': 0.25}}), encoding='utf-8')
 				return (True, 1, {'ok': True, 'total_tests': 1, 'module_durations': {'1': 0.25}}, {'valid': True})
 			with patch('Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate._PerTestDurationGate__confirm_batch', return_value={'tests/1\u201320/1.py::T1::t1': {'setup': 0.0, 'call': 0.25, 'teardown': 0.0, 'total': 0.25}}):
-				ok, _, res, _ = runner.run_suite(tdir, selection=sel, added={}, timings_path=None, anchor_fn=_fake_anchor)
+				ok, _, res, _ = runner.run_suite(tdir, anchor_fn=_fake_anchor)
 			self.assertFalse(ok)
 			self.assertEqual('duration_ratchet', res['failure_stage'])
+			self.assertEqual('full_anchor', res['selection_mode'])
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
@@ -114,38 +116,39 @@ class T5(unittest.TestCase):
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
+		# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+		self.assertFalse(hasattr(ParallelRunner, 'save_timings_map'))
+		self.assertFalse(hasattr(ParallelRunner, 'load_timings'))
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
-			tdir, cdir = (root / 'tests', root / 'cache')
+			tdir = root / 'tests'
 			(tdir / '1\u201320').mkdir(parents=True)
-			(root / 'scripts').mkdir()
-			(root / 'scripts/a.py').write_text('def f():\n\treturn 1\n', encoding='utf-8')
-			cdir.mkdir(parents=True)
-			tf = tdir / '1\u201320/1.py'
-			tf.write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
-			cache_p = cdir / 'module-verify-cache.json'
-			idx = {'anchor_commit_sha': 'a' * 40, 'aspect_to_tests': {'sym:scripts/a.py::f': ['tests/1\u201320/1.py']}}
-			unc, keys, hits = ModuleSubgraphCache.partition_modules(root, tdir, [tf], index_data=idx, cache_path=cache_p)
-			self.assertEqual(([tf], 0), (unc, hits))
-			ModuleSubgraphCache.record_passed(cache_p, ['1'], keys)
-			unc2, _, hits2 = ModuleSubgraphCache.partition_modules(root, tdir, [tf], index_data=idx, cache_path=cache_p)
-			self.assertEqual(([], 1), (unc2, hits2))
-			merged = TestImpactIndex.merge_incremental_shards(idx, None, repo_root=root, anchor_commit_sha='b' * 40, refreshed_stems=set(), active_t1_stems={'1'})
-			self.assertEqual('b' * 40, merged['anchor_commit_sha'])
+			f1 = tdir / '1\u201320/1.py'
+			f2 = tdir / '1\u201320/2.py'
+			f1.write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
+			f2.write_text('import unittest\nclass T2(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n\tdef t2(self):\n\t\tself.assertEqual(1, 1)\n', encoding='utf-8')
+			ordered = ParallelRunner.discover_modules(tdir)
+			self.assertEqual([f2.resolve(), f1.resolve()], ordered)
+			tp = root / 'test-timings.json'
+			fake_py = {'duration_seconds': 0.01, 'exit_code': 0, 'failed_module': None, 'failure_output': '', 'module_durations': {'1': 0.01, '2': 0.01}, 'ok': True, 'passed_modules': 2, 'runner': 'pytest', 'slowest_modules': [], 'summary': 'OK', 'timed_out': False, 'total_modules': 2, 'total_tests': 3, 'valid': True, 'workers': 1}
+			with patch.object(PytestWorkstealRunner, 'resolve_runner_mode', return_value='pytest'), patch.object(PytestWorkstealRunner, 'run_for_parallel', return_value=fake_py):
+				res = ParallelRunner(tdir, workers=1, timings_file=tp, emit_receipt=False, slot_budget_fn=lambda req: contextlib.nullcontext({'granted': req})).run()
+			self.assertTrue(res['ok'])
+			self.assertFalse(tp.exists())
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
-		for rel, src in (('scripts/Df/Harness/Git/X.py', 'from Df.Harness.Git import LandBootstrapPolicy\n'), ('scripts/Df/Harness/Git/X.py', 'from Df.Harness.Tdd import TestDurationRatchet\n'), ('scripts/Df/Harness/Tdd/PerTestDurationGate.py', 'class PerTestDurationGate:\n\tHARD_MAX_TEST_SECONDS = 10.0\n\tMAX_CONFIRM_CANDIDATES = 25\ndef _f():\n\tHARD_MAX_TEST_SECONDS = 0.100\n'), ('scripts/Df/Harness/Tdd/PerTestDurationGate.py', 'class PerTestDurationGate:\n\tHARD_MAX_TEST_SECONDS = 0.100\n\tHARD_MAX_TEST_SECONDS = 0.100 + 9.9\n\tMAX_CONFIRM_CANDIDATES = 25\n')):
+		# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+		mods = ('AstDiffImpactSelector', 'AstSymbolHasher', 'LandBootstrapPolicy', 'ModuleSubgraphCache', 'Phase1VerificationCache', 'TestDurationRatchet', 'TestImpactIndex', 'TestImpactRecorder')
+		cases = [('scripts/Df/Harness/Git/X.py', f'from Df.Harness.Tdd import {m}\n') for m in mods] + [('scripts/Df/Harness/Git/X.py', s) for s in ("X = 'targeted_bootstrap'\n", "X = 'data/test-timings.json'\n", "X = f'{d}/test-timings.json'\n", "X = 'suite:tier2_live'\n")] + [('scripts/Df/Harness/Git/Phase1VerificationCache.py', 'x = 1\n'), ('scripts/Df/Harness/Tdd/TestImpactRecorder.py', 'x = 1\n'), ('scripts/Df/Harness/Tdd/PerTestDurationGate.py', 'class PerTestDurationGate:\n\tHARD_MAX_TEST_SECONDS = 10.0\n\tMAX_CONFIRM_CANDIDATES = 25\ndef _f():\n\tHARD_MAX_TEST_SECONDS = 0.100\n'), ('scripts/Df/Harness/Tdd/PerTestDurationGate.py', 'class PerTestDurationGate:\n\tHARD_MAX_TEST_SECONDS = 0.100\n\tHARD_MAX_TEST_SECONDS = 0.100 + 9.9\n\tMAX_CONFIRM_CANDIDATES = 25\n')]
+		for rel, src in cases:
 			self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(src, rel_path=rel)), rel)
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			tdir = root / 'tests'
 			(tdir / '1\u201320').mkdir(parents=True)
-			runner = LandSuiteRunner(root, root, 'main', workers=1)
-			sel = AstDiffImpactSelector.Plan(mode='full_anchor', fallback_reason='force_full_anchor', tier1_modules=(), live_modules=(), run_live_tier=False, changed_aspects=(), impact_proof_sha256='b' * 64, browser_subgraph_sha256='')
-			ok_cov, _, res_cov, cov = runner.run_suite(tdir, selection=sel, added={'a.py': []}, timings_path=None, anchor_fn=lambda _e, _m=None: (True, 1, {'ok': True, 'total_tests': 1}, {'valid': False, 'uncovered': ['a.py:f']}))
+			runner = LandSuiteRunner(root, 'main', workers=1)
+			ok_cov, _, res_cov, cov = runner.run_suite(tdir, anchor_fn=lambda _e: (True, 1, {'ok': True, 'total_tests': 1}, {'valid': False, 'uncovered': ['a.py:f']}))
 			self.assertTrue(ok_cov)
 			self.assertFalse(cov['valid'])
 			self.assertNotIn('failure_stage', res_cov)
-			merged_live = LandSuiteRunner._LandSuiteRunner__merge_live_result({'ok': True, 'total_tests': 1, 'module_durations': {'1': 0.01}}, {'ok': True, 'total_tests': 2, 'phase1_cached': True})
-			self.assertEqual(2, merged_live['cached_live_tests'])
