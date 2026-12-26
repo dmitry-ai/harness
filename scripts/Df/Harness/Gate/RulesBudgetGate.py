@@ -46,6 +46,7 @@ class RulesBudgetGate:
 		return r
 	# @used-by :func:`agent_tools.gates.rules_budget.check()`
 	# @used-by tests/41–60/47.py::T47::t5
+	# @used-by tests/41–60/47.py::T47::t8
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		path = str(args.get('Path') or '')
 		normalized = path.replace('\\', '/').lower() if path else ''

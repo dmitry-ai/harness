@@ -27,6 +27,7 @@ class T47(unittest.TestCase):
 	# @used-by :meth:`T47.t4()`
 	# @used-by :meth:`T47.t5()`
 	# @used-by :meth:`T47.t6()`
+	# @used-by :meth:`T47.t8()`
 	@staticmethod
 	def _rule_md(trigger: str, body_len: int) -> str:
 		hdr = f'---\ntrigger: {trigger}\ndescription: "Synthetic rule fixture"\n---\n# Rule\n'
@@ -38,6 +39,7 @@ class T47(unittest.TestCase):
 	# @used-by :meth:`T47.t4()`
 	# @used-by :meth:`T47.t5()`
 	# @used-by :meth:`T47.t6()`
+	# @used-by :meth:`T47.t8()`
 	@staticmethod
 	def _seed_primary(base: Path) -> Path:
 		prim = base / 'prim'
@@ -163,3 +165,13 @@ class T47(unittest.TestCase):
 	def t7(self) -> None:
 		roots = [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]
 		self.assertEqual([], hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(self._WT, roots))
+	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			prim, gate = (self._seed_primary(Path(td).resolve()), RulesBudgetGate())
+			self.assertIsNone(gate.check('write_file', {'Content': self._rule_md('always_on', 400), 'Path': str(prim / 'rules/00-scope.md')}))
+			self.assertIsNone(gate.check('write_file', {'Content': self._rule_md('always_on', 400), 'Path': str(prim / 'apps/magento/rules/20-magento.md')}))
+			for idx in range(1, 7):
+				(prim / f'rules/0{idx}-r.md').write_text(self._rule_md('always_on', 4200), encoding='utf-8', newline='\n')
+			self.assertIn('AGGREGATE_ALWAYS_ON', str(gate.check('write_file', {'Content': self._rule_md('always_on', 400), 'Path': str(prim / 'apps/magento/rules/20-magento.md')}) or ''))
