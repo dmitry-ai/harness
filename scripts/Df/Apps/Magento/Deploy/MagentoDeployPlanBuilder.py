@@ -36,11 +36,12 @@ class MagentoDeployPlanBuilder:
 		lines.extend(cls.__hyva_build_commands(root_dir, conf, goal))
 		if goal.static:
 			lines.extend(cls.__scd_commands(goal))
-		lines.extend(cls.__opcache_commands(env_cfg, goal))
+		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+		lines.extend(cls.opcache_commands(env_cfg, required=goal.opcache_reset))
 		if goal.cache:
-			lines.append('php bin/magento cache:flush' if 'all' in goal.cache else f"php bin/magento cache:clean {' '.join(goal.cache)}")
+			lines.append('php -d memory_limit=-1 bin/magento cache:flush' if 'all' in goal.cache else f"php -d memory_limit=-1 bin/magento cache:clean {' '.join(goal.cache)}")
 		wrapped = SshPosixTransport.wrap_flock_script(lock_file, '\n'.join(lines), wait_seconds=int(env_cfg.get('lock_wait_seconds') or 900))
-		return {'goal': goal.to_dict(), 'maintenance': False, 'script': wrapped, 'strategy': 'HotOverlayPlan'}
+		return {'detached': False, 'goal': goal.to_dict(), 'maintenance': False, 'script': wrapped, 'strategy': 'HotOverlayPlan'}
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.build()`
 	@classmethod
@@ -48,27 +49,30 @@ class MagentoDeployPlanBuilder:
 		safe_id = ''.join((ch for ch in str(run_id or 'run') if ch.isalnum() or ch in ('-', '_'))) or 'run'
 		q_ip = SshPosixTransport.posix_quote(SshPosixTransport.assert_confined(f'{root_dir}/var/.maintenance.ip', conf))
 		q_bak = SshPosixTransport.posix_quote(SshPosixTransport.assert_confined(f'{root_dir}/var/.df_maint_ip_{safe_id}', conf))
-		lines = [f'cd {SshPosixTransport.posix_quote(root_dir)}', "trap '' HUP", 'unset DF_DEVELOPER', f'if [ -f {q_ip} ]; then mv -f {q_ip} {q_bak}; fi', 'php bin/magento maintenance:enable']
-		lines.extend(cls.__composer_step_lines(root_dir, conf, goal, uploads, deletes, overlay_bytes, run_id) if goal.composer else cls.__direct_upload_lines(root_dir, conf, goal, uploads, deletes, run_id))
+		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+		st_file = SshPosixTransport.assert_confined(f'{root_dir}/var/log/df-deploy-{safe_id}.json', conf)
+		lines = cls.__phase_preamble_lines(root_dir, lock_file, st_file, q_ip, q_bak, safe_id, int(env_cfg.get('lock_wait_seconds') or 900))
+		lines.extend(['_df_phase maintenance_enable 0 0', f'if [ -f {q_ip} ]; then mv -f {q_ip} {q_bak}; fi', 'php bin/magento maintenance:enable'])
+		lines.extend(['_df_phase composer 1 1', *cls.__composer_step_lines(root_dir, conf, goal, uploads, deletes, overlay_bytes, run_id)] if goal.composer else ['_df_phase files 1 0', *cls.__direct_upload_lines(root_dir, conf, goal, uploads, deletes, run_id)])
 		lines.extend(cls.__compile_and_scd_lines(root_dir, conf, goal))
-		lines.extend(cls.__pre_open_gate_lines(root_dir, conf, env_cfg, goal, topology))
-		lines.extend(['php bin/magento maintenance:disable', f'if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi', 'php bin/magento cache:flush'])
-		lines.extend(cls.__opcache_commands(env_cfg, goal))
-		trap_cmd = f'if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi'
-		wrapped = SshPosixTransport.wrap_flock_script(lock_file, '\n'.join(lines), wait_seconds=int(env_cfg.get('lock_wait_seconds') or 900), cleanup_trap=trap_cmd)
-		return {'goal': goal.to_dict(), 'maintenance': True, 'script': wrapped, 'strategy': 'GuardedMaintenancePlan'}
+		lines.extend(['_df_phase pre_open_gate 1 1', *cls.__pre_open_gate_lines(root_dir, conf, env_cfg, goal, topology), '_df_phase cache_and_opcache 1 0', 'php -d memory_limit=-1 bin/magento cache:flush'])
+		lines.extend(cls.opcache_commands(env_cfg, required=goal.opcache_reset or goal.composer or goal.di or goal.upgrade))
+		lines.extend(['_df_phase maintenance_disable 1 0', 'php bin/magento maintenance:disable', f'if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi', "_DF_PHASE='done'", '_df_write_state true 0 true'])
+		launcher, w_log = cls.__wrap_detached_launcher(root_dir, conf, '\n'.join(lines) + '\n', safe_id)
+		return {'detached': True, 'goal': goal.to_dict(), 'maintenance': True, 'script': launcher, 'status_file': st_file, 'strategy': 'GuardedMaintenancePlan', 'worker_log': w_log}
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@classmethod
 	def __compile_and_scd_lines(cls, root_dir: str, conf: str, goal: DeployGoalVector) -> list[str]:
 		lines: list[str] = []
+		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 		if goal.upgrade:
-			lines.append('php bin/magento setup:upgrade --keep-generated --no-interaction')
+			lines.extend(['_df_phase setup_upgrade 1 1', 'php -d memory_limit=-1 bin/magento setup:upgrade --keep-generated --no-interaction'])
 		if goal.di:
-			lines.append('php bin/magento setup:di:compile --no-interaction')
+			lines.extend(['_df_phase di_compile 1 1', 'rm -rf generated/code/* generated/metadata/*', 'php -d memory_limit=-1 bin/magento setup:di:compile --no-interaction'])
 		lines.extend(cls.__hyva_build_commands(root_dir, conf, goal))
 		if goal.static:
-			lines.extend(cls.__scd_commands(goal))
+			lines.extend(['_df_phase static_deploy 1 1', *cls.__scd_commands(goal)])
 		return lines
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
@@ -121,18 +125,13 @@ class MagentoDeployPlanBuilder:
 			q_tw = SshPosixTransport.posix_quote(tw_dir)
 			cmds.append(f'if [ -d {q_tw} ]; then (cd {q_tw} && npm run build-prod); fi')
 		return cmds
-	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`MagentoDeployPlanBuilder.__build_hot_overlay()`
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@staticmethod
-	def __opcache_commands(env_cfg: Mapping[str, Any], goal: DeployGoalVector) -> list[str]:
-		cmds: list[str] = []
-		if goal.opcache_reset:
-			cmds.append('php -r \'if (function_exists("opcache_reset")) { opcache_reset(); }\'')
-			extra_op = str((env_cfg.get('extra') or {}).get('opcache_reset_cmd') or '').strip()
-			if extra_op:
-				cmds.append(extra_op)
-		return cmds
+	def __phase_preamble_lines(root_dir: str, lock_file: str, st_file: str, q_ip: str, q_bak: str, safe_id: str, wait_seconds: int) -> list[str]:
+		q_lock, q_st, q_tmp = (SshPosixTransport.posix_quote(lock_file), SshPosixTransport.posix_quote(st_file), SshPosixTransport.posix_quote(f'{st_file}.tmp'))
+		q_id = SshPosixTransport.posix_quote(safe_id)
+		return [f'cd {SshPosixTransport.posix_quote(root_dir)}', "trap '' HUP", 'unset DF_DEVELOPER', 'mkdir -p var/log "$(dirname ' + q_lock + ')"', "_DF_PHASE='init'", '_DF_MUTATED=0', '_DF_IRREV=0', '_df_bool() { [ 1 -eq "$1" ] && echo true || echo false; }', f'_df_write_state() {{ printf \'{{"done":%s,"exit_code":%s,"irreversible":%s,"mutated":%s,"ok":%s,"phase":"%s","pid":%s,"run_id":"%s"}}\\n\' "$1" "$2" "$(_df_bool "$_DF_IRREV")" "$(_df_bool "$_DF_MUTATED")" "$3" "$_DF_PHASE" "$$" {q_id} > {q_tmp} && mv -f {q_tmp} {q_st}; }}', '_df_phase() { _DF_PHASE="$1"; if [ "1" = "${2:-0}" ]; then _DF_MUTATED=1; fi; if [ "1" = "${3:-0}" ]; then _DF_IRREV=1; fi; _df_write_state false 0 false; }', f'exec 9>{q_lock}', f"flock -w {max(1, int(wait_seconds))} 9 || {{ _DF_PHASE='flock_wait'; _df_write_state true 75 false; exit 75; }}", f'_df_on_exit() {{ rc=$?; if [ 0 -ne "$rc" ]; then if [ 0 -eq "$_DF_MUTATED" ] && [ 0 -eq "$_DF_IRREV" ]; then php bin/magento maintenance:disable || rm -f var/.maintenance.flag; if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi; fi; _df_write_state true "$rc" false; fi; }}', 'trap _df_on_exit EXIT']
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@classmethod
@@ -151,18 +150,33 @@ class MagentoDeployPlanBuilder:
 	# @used-by :meth:`MagentoDeployPlanBuilder.__compile_and_scd_lines()`
 	@staticmethod
 	def __scd_commands(goal: DeployGoalVector) -> list[str]:
-		cmds: list[str] = []
+		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+		cmds: list[str] = ['rm -rf var/view_preprocessed/pub/static/*'] if goal.affected_themes else []
 		for th in goal.affected_themes:
 			area = SshPosixTransport.posix_quote(str(th.get('area') or 'frontend'))
 			code = SshPosixTransport.posix_quote(str(th.get('code') or 'Magento/luma'))
 			locs = ' '.join((SshPosixTransport.posix_quote(str(l)) for l in (th.get('locales') or ('en_US',))))
-			cmds.append(f'php bin/magento setup:static-content:deploy -f --area={area} --theme={code} {locs}')
+			cmds.append(f'php -d memory_limit=-1 bin/magento setup:static-content:deploy -f --area={area} --theme={code} {locs}')
 		return cmds
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
+	@staticmethod
+	def __wrap_detached_launcher(root_dir: str, conf: str, wrapped: str, safe_id: str) -> tuple[str, str]:
+		log_dir = SshPosixTransport.assert_confined(f'{root_dir}/var/log', conf)
+		w_sh = SshPosixTransport.assert_confined(f'{root_dir}/var/log/df-deploy-{safe_id}.sh', conf)
+		w_log = SshPosixTransport.assert_confined(f'{root_dir}/var/log/df-deploy-{safe_id}.log', conf)
+		eof = f'DF_DEPLOY_WORKER_{safe_id}_EOF'
+		q_sh, q_log = (SshPosixTransport.posix_quote(w_sh), SshPosixTransport.posix_quote(w_log))
+		body = wrapped.rstrip('\n')
+		launcher = '\n'.join((f'mkdir -p {SshPosixTransport.posix_quote(log_dir)}', f"cat <<'{eof}' > {q_sh}", 'set -euo pipefail', body, eof, f'chmod 700 {q_sh}', f'nohup bash {q_sh} > {q_log} 2>&1 < /dev/null &', 'echo "DF_WORKER_PID=$!"')) + '\n'
+		return (launcher, w_log)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t8
+	# @used-by tests/21–40/30.py::T30::t4
+	# @used-by tests/21–40/30.py::T30::t8
 	@classmethod
 	def build(cls, env_cfg: Mapping[str, Any], goal: DeployGoalVector, *, uploads: Mapping[str, bytes], deletes: Sequence[str], overlay_bytes: Mapping[str, bytes], run_id: str, topology: Mapping[str, Any]) -> dict[str, Any]:
 		conf = str(env_cfg.get('confinement_prefix') or env_cfg.get('root_dir') or '')
@@ -172,4 +186,17 @@ class MagentoDeployPlanBuilder:
 			r = cls.__build_hot_overlay(root_dir, conf, lock_file, env_cfg, goal, uploads, deletes, run_id)
 		else:
 			r = cls.__build_maintenance_plan(root_dir, conf, lock_file, env_cfg, goal, uploads, deletes, overlay_bytes, run_id, topology)
+		return r
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
+	# @used-by :meth:`MagentoDeployPlanBuilder.__build_hot_overlay()`
+	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
+	# @used-by tests/21–40/30.py::T30::t7
+	@staticmethod
+	def opcache_commands(env_cfg: Mapping[str, Any], *, required: bool=True) -> list[str]:
+		if not required:
+			r: list[str] = []
+		else:
+			extra_op = str(env_cfg.get('opcache_reset_cmd') or (env_cfg.get('extra') or {}).get('opcache_reset_cmd') or '').strip()
+			r = [extra_op] if extra_op else ['if command -v cachetool >/dev/null 2>&1; then cachetool opcache:reset; elif _df_ct=$(command -v cachetool.phar 2>/dev/null) && [ -n "$_df_ct" ]; then php "$_df_ct" opcache:reset; elif [ -f cachetool.phar ]; then php cachetool.phar opcache:reset; fi']
 		return r

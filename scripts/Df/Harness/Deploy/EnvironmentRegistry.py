@@ -10,7 +10,8 @@ import posixpath
 class EnvironmentRegistry:
 	__ALLOWED_KINDS = frozenset({'local', 'remote'})
 	__DEFAULT_SSH_OPTS = ('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=accept-new', '-o', 'ConnectTimeout=30', '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=6')
-	__RESERVED_KEYS = frozenset({'confinement_prefix', 'critical_assets', 'deploy_key', 'edge_cache', 'env_vars', 'extra', 'kind', 'lock_wait_seconds', 'post_deploy_commands', 'remote_dir', 'requires_receipt_from', 'root_dir', 'ssh_options', 'ssh_target', 'url', 'verify_urls'})
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	__RESERVED_KEYS = frozenset({'confinement_prefix', 'critical_assets', 'deploy_key', 'edge_cache', 'env_vars', 'extra', 'kind', 'lock_wait_seconds', 'opcache_reset_cmd', 'post_deploy_commands', 'post_deploy_warm_commands', 'remote_dir', 'requires_receipt_from', 'root_dir', 'ssh_options', 'ssh_target', 'url', 'verify_urls'})
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`EnvironmentRegistry.load()`
 	def __init__(self, project_root: Path, config_path: Path, envs: dict[str, dict[str, Any]]) -> None:
@@ -87,7 +88,8 @@ class EnvironmentRegistry:
 		ec = dict(raw['edge_cache']) if isinstance(raw.get('edge_cache'), Mapping) else {'provider': 'none'}
 		ev = dict(raw['env_vars']) if isinstance(raw.get('env_vars'), Mapping) else {}
 		opts = cls.__expand_seq(raw.get('ssh_options'), None) or cls.__DEFAULT_SSH_OPTS
-		return {'confinement_prefix': conf_prefix, 'critical_assets': cls.__expand_seq(raw.get('critical_assets'), pp), 'deploy_key': cls.__expand_str(raw.get('deploy_key'), pp), 'edge_cache': ec, 'env_vars': ev, 'extra': cls.__collect_extra(raw, pp), 'kind': kind, 'lock_wait_seconds': max(1, int(raw.get('lock_wait_seconds') or 900)), 'name': name, 'post_deploy_commands': cls.__expand_seq(raw.get('post_deploy_commands'), None), 'requires_receipt_from': reqs, 'root_dir': root_dir, 'ssh_options': opts, 'ssh_target': cls.__expand_str(raw.get('ssh_target'), pp), 'url': url, 'verify_urls': cls.__expand_seq(v_src, pp)}
+		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+		return {'confinement_prefix': conf_prefix, 'critical_assets': cls.__expand_seq(raw.get('critical_assets'), pp), 'deploy_key': cls.__expand_str(raw.get('deploy_key'), pp), 'edge_cache': ec, 'env_vars': ev, 'extra': cls.__collect_extra(raw, pp), 'kind': kind, 'lock_wait_seconds': max(1, int(raw.get('lock_wait_seconds') or 900)), 'name': name, 'opcache_reset_cmd': cls.__expand_str(raw.get('opcache_reset_cmd'), None), 'post_deploy_commands': cls.__expand_seq(raw.get('post_deploy_commands'), None), 'post_deploy_warm_commands': cls.__expand_seq(raw.get('post_deploy_warm_commands'), None), 'requires_receipt_from': reqs, 'root_dir': root_dir, 'ssh_options': opts, 'ssh_target': cls.__expand_str(raw.get('ssh_target'), pp), 'url': url, 'verify_urls': cls.__expand_seq(v_src, pp)}
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`EnvironmentRegistry.load()`
 	@classmethod
@@ -177,6 +179,8 @@ class EnvironmentRegistry:
 	# @used-by :meth:`EnvironmentRegistry.direct_upstreams()`
 	# @used-by :meth:`EnvironmentRegistry.upstream_chain()`
 	# @used-by tests/1–20/7.py::T7::t9
+	# @used-by tests/21–40/30.py::T30::t14
+	# @used-by tests/21–40/30.py::T30::t7
 	def get(self, name: str) -> dict[str, Any]:
 		key = str(name or '').strip()
 		if key not in self.__envs:
@@ -193,6 +197,8 @@ class EnvironmentRegistry:
 	# @used-by tests/1–20/7.py::T7::t13
 	# @used-by tests/1–20/7.py::T7::t14
 	# @used-by tests/1–20/7.py::T7::t9
+	# @used-by tests/21–40/30.py::T30::t14
+	# @used-by tests/21–40/30.py::T30::t7
 	@classmethod
 	def load(cls, project_root: Path | str, *, config_path: Path | str | None=None) -> EnvironmentRegistry:
 		root = Path(project_root).resolve()

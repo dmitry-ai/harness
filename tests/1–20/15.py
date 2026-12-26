@@ -25,6 +25,7 @@ class T15(unittest.TestCase):
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`T15.t10()`
 	# @used-by :meth:`T15.t14()`
+	# @used-by :meth:`T15.t15()`
 	# @used-by :meth:`T15.t9()`
 	@staticmethod
 	def _fake_transport(log: list[str]) -> SshPosixTransport:
@@ -39,6 +40,7 @@ class T15(unittest.TestCase):
 	# @used-by :meth:`T15.t12()`
 	# @used-by :meth:`T15.t13()`
 	# @used-by :meth:`T15.t14()`
+	# @used-by :meth:`T15.t15()`
 	# @used-by :meth:`T15.t2()`
 	# @used-by :meth:`T15.t3()`
 	# @used-by :meth:`T15.t7()`
@@ -63,6 +65,7 @@ class T15(unittest.TestCase):
 	# @used-by :meth:`T15.t12()`
 	# @used-by :meth:`T15.t13()`
 	# @used-by :meth:`T15.t14()`
+	# @used-by :meth:`T15.t15()`
 	# @used-by :meth:`T15.t5()`
 	# @used-by :meth:`T15.t6()`
 	# @used-by :meth:`T15.t8()`
@@ -88,11 +91,8 @@ class T15(unittest.TestCase):
 			pdir = PayloadWorkspace.stage_files(root / 'stage', {'pub/media/banner.png': b'\x89PNG\r\n\x1a\n123'})
 			calls: list[str] = []
 			tr, ver = (self._fake_transport(calls), StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 0, 'errors': ['HTTP_STATUS: 500'], 'ok': False, 'status': 500, 'url': u}))
-			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: None, preflight_fn=lambda e, w, c: {'core_version': '2.4.8-p5', 'files': {}, 'installed_packages': {}, 'topology': self._topology()})
-			orch.receipts.save('local', repo_heads={'store': 'abc'}, non_git_digests={}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
-			res_mis = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'}, dry_run=True)
-			self.assertTrue((not res_mis['valid']) and any(('CORE_VERSION_MISMATCH' in e for e in res_mis['errors'])))
 			orch2 = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: None, preflight_fn=lambda e, w, c: {'core_version': '2.4.3', 'files': {'pub/media/banner.png': b'OLD'}, 'installed_packages': {}, 'topology': self._topology()})
+			orch2.receipts.save('local', repo_heads={'store': 'abc'}, non_git_digests={}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
 			res_rb = orch2.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'}, dry_run=False)
 			self.assertTrue((not res_rb['valid']) and res_rb['rollback']['ok'] and 2 == len(calls) and orch2.lease_action('status', 'production')['valid'])
 			orch2.leases.quarantine('production', owner='op', reason='ssh timeout')
@@ -173,7 +173,21 @@ class T15(unittest.TestCase):
 			res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=False)
 			rb_cmd = calls[-1]
 			self.assertTrue((not res['valid']) and res['rollback']['ok'] and ('flock -w' in rb_cmd))
-			self.assertTrue(rb_cmd.index("rm -f '/home/u/site/html/pub/media/new_bad.png'") < rb_cmd.index('opcache_reset') < rb_cmd.index('cache:clean'))
+			# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+			self.assertTrue(rb_cmd.index("rm -f '/home/u/site/html/pub/media/new_bad.png'") < rb_cmd.index('opcache:reset') < rb_cmd.index('cache:clean') and 'opcache_reset()' not in rb_cmd)
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store, cfg = self._seed_project(root, core_ver='2.4.3')
+			pdir = PayloadWorkspace.stage_files(root / 'stage', {'pub/media/banner.png': b'\x89PNG\r\n\x1a\n123'})
+			calls: list[str] = []
+			tr, ver = (self._fake_transport(calls), StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 0, 'errors': ['HTTP_STATUS: 500'], 'ok': False, 'status': 500, 'url': u}))
+			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: None, preflight_fn=lambda e, w, c: {'core_version': '2.4.8-p5', 'files': {}, 'installed_packages': {}, 'topology': self._topology()})
+			orch.receipts.save('local', repo_heads={'store': 'abc'}, non_git_digests={}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
+			res_mis = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'}, dry_run=True)
+			self.assertTrue((not res_mis['valid']) and any(('CORE_VERSION_MISMATCH' in e for e in res_mis['errors'])))
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:

@@ -104,6 +104,7 @@ class PayloadWorkspace:
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t14
+	# @used-by tests/1–20/15.py::T15::t15
 	# @used-by tests/1–20/15.py::T15::t2
 	# @used-by tests/1–20/15.py::T15::t3
 	# @used-by tests/1–20/15.py::T15::t9
@@ -114,6 +115,19 @@ class PayloadWorkspace:
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/1–20/7.py::T7::t8
 	# @used-by tests/1–20/7.py::T7::t9
+	# @used-by tests/21–40/30.py::T30::t10
+	# @used-by tests/21–40/30.py::T30::t11
+	# @used-by tests/21–40/30.py::T30::t12
+	# @used-by tests/21–40/30.py::T30::t13
+	# @used-by tests/21–40/30.py::T30::t14
+	# @used-by tests/21–40/30.py::T30::t15
+	# @used-by tests/21–40/30.py::T30::t2
+	# @used-by tests/21–40/30.py::T30::t3
+	# @used-by tests/21–40/30.py::T30::t5
+	# @used-by tests/21–40/30.py::T30::t6
+	# @used-by tests/21–40/30.py::T30::t7
+	# @used-by tests/21–40/30.py::T30::t8
+	# @used-by tests/21–40/30.py::T30::t9
 	@classmethod
 	def load(cls, project_root: Path | str, payload_dir: Path | str) -> PayloadWorkspace:
 		root = Path(project_root).resolve()
@@ -174,12 +188,26 @@ class PayloadWorkspace:
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t14
+	# @used-by tests/1–20/15.py::T15::t15
 	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/1–20/7.py::T7::t8
 	# @used-by tests/1–20/7.py::T7::t9
+	# @used-by tests/21–40/30.py::T30::t10
+	# @used-by tests/21–40/30.py::T30::t11
+	# @used-by tests/21–40/30.py::T30::t12
+	# @used-by tests/21–40/30.py::T30::t13
+	# @used-by tests/21–40/30.py::T30::t14
+	# @used-by tests/21–40/30.py::T30::t15
+	# @used-by tests/21–40/30.py::T30::t2
+	# @used-by tests/21–40/30.py::T30::t3
+	# @used-by tests/21–40/30.py::T30::t5
+	# @used-by tests/21–40/30.py::T30::t6
+	# @used-by tests/21–40/30.py::T30::t7
+	# @used-by tests/21–40/30.py::T30::t8
+	# @used-by tests/21–40/30.py::T30::t9
 	def payload_sha256(self) -> str:
 		entries = {rel: hashlib.sha256(self.read_upload_bytes(rel)).hexdigest() for rel in self.upload_paths}
 		raw = json.dumps({'delete': list(self.__delete_paths), 'upload': entries}, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
@@ -220,10 +248,13 @@ class PayloadWorkspace:
 	# @used-by tests/1–20/15.py::T15::t11
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t14
+	# @used-by tests/1–20/15.py::T15::t15
 	# @used-by tests/1–20/15.py::T15::t2
 	# @used-by tests/1–20/15.py::T15::t3
 	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/7.py::T7::t14
+	# @used-by tests/21–40/30.py::T30::_seed_magento
+	# @used-by tests/21–40/30.py::T30::_seed_simple
 	@staticmethod
 	def stage_files(target_dir: Path | str, files: dict[str, bytes], delete_paths: Sequence[str]=()) -> Path:
 		out = Path(target_dir).resolve()

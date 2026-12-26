@@ -18,12 +18,23 @@ class StorefrontVerifier:
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t14
+	# @used-by tests/1–20/15.py::T15::t15
 	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/17.py::T17::t13
 	# @used-by tests/1–20/17.py::T17::t14
 	# @used-by tests/1–20/7.py::T7::_make_orchestrator
 	# @used-by tests/1–20/7.py::T7::t15
 	# @used-by tests/1–20/7.py::T7::t6
+	# @used-by tests/21–40/30.py::T30::_make_stub_orch
+	# @used-by tests/21–40/30.py::T30::t10
+	# @used-by tests/21–40/30.py::T30::t11
+	# @used-by tests/21–40/30.py::T30::t12
+	# @used-by tests/21–40/30.py::T30::t13
+	# @used-by tests/21–40/30.py::T30::t5
+	# @used-by tests/21–40/30.py::T30::t6
+	# @used-by tests/21–40/30.py::T30::t7
+	# @used-by tests/21–40/30.py::T30::t8
+	# @used-by tests/21–40/30.py::T30::t9
 	def __init__(self, *, probe_fn: Callable[[str, float], dict[str, Any]] | None=None) -> None:
 		self.__probe = probe_fn if None is not probe_fn else self.__default_probe
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948

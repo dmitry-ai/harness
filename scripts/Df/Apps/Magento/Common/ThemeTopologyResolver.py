@@ -156,6 +156,14 @@ class ThemeTopologyResolver:
 	# @used-by tests/1–20/14.py::T14::t4
 	# @used-by tests/1–20/14.py::T14::t9
 	# @used-by tests/1–20/15.py::T15::_topology
+	# @used-by tests/21–40/30.py::T30::t10
+	# @used-by tests/21–40/30.py::T30::t12
+	# @used-by tests/21–40/30.py::T30::t13
+	# @used-by tests/21–40/30.py::T30::t4
+	# @used-by tests/21–40/30.py::T30::t5
+	# @used-by tests/21–40/30.py::T30::t6
+	# @used-by tests/21–40/30.py::T30::t8
+	# @used-by tests/21–40/30.py::T30::t9
 	@classmethod
 	def resolve(cls, *, theme_rows: Sequence[Mapping[str, Any]]=(), store_configs: Sequence[Mapping[str, Any]]=(), admin_locales: Sequence[str]=(), theme_xml_map: Mapping[str, str] | None=None, magento_root: Path | str | None=None, stores: Sequence[Mapping[str, Any]]=()) -> dict[str, Any]:
 		m_root = Path(magento_root).resolve() if None is not magento_root else None

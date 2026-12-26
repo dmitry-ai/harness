@@ -137,8 +137,10 @@ class DualEnvironmentLease:
 			r = {'cleared': existed, 'env': env_name, 'reason': clean_reason, 'valid': True}
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__finalize_failed_verify()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__handle_exec_failure()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__quarantine_timeout()`
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__verify_and_finalize()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_rollback_checked()`
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/17.py::T17::t4
 	# @used-by tests/1–20/7.py::T7::t3
@@ -167,6 +169,7 @@ class DualEnvironmentLease:
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/1–20/7.py::T7::t8
+	# @used-by tests/21–40/30.py::T30::t15
 	def status(self, env_name: str, *, env_kind: str | None=None) -> dict[str, Any]:
 		st = self.__lease_for(env_name, env_kind=env_kind).status()
 		q = self.__read_quarantine(env_name)

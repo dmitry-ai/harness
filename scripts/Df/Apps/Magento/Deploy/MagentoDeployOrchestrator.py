@@ -21,12 +21,15 @@ from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.Deploy.StorefrontVerifier import StorefrontVerifier
 import base64
 import json
+import re
+import time
 import uuid
 import xml.etree.ElementTree as ET
 # 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	__PREFLIGHT_PHP = r"""$r=getcwd();$l=@json_decode(@file_get_contents("$r/composer.lock"),true)?:[];$c=@json_decode(@file_get_contents("$r/composer.json"),true)?:[];$pkgs=[];foreach($l["packages"]??[] as $p){$n=strtolower($p["name"]??"");$v=ltrim($p["version"]??"","v");$mods=[];$pd="$r/vendor/$n";if(is_dir($pd)){$it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pd,FilesystemIterator::SKIP_DOTS));foreach($it as $fi){if($fi->isFile()&&"module.xml"===$fi->getFilename()&&"etc"===basename($fi->getPath())){$mxml=@file_get_contents($fi->getPathname());if($mxml&&preg_match('/<module\b[^>]*\bname=["\']([^"\']+)["\']/',$mxml,$mm)){$mods[]=$mm[1];}}}}$mods=array_values(array_unique($mods));sort($mods);$pkgs[$n]=["version"=>$v,"composer_json"=>@json_decode(@file_get_contents("$pd/composer.json"),true)?:[],"modules"=>$mods];}$cv=$pkgs["magento/product-community-edition"]["version"]??$pkgs["magento/product-enterprise-edition"]["version"]??$pkgs["magento/magento2-base"]["version"]??"";if(!$cv){foreach(["magento/product-community-edition","magento/product-enterprise-edition","magento/magento2-base"] as $k){if(!empty($c["require"][$k])){$cv=ltrim((string)$c["require"][$k],"^~>=< v");break;}}}$cm=is_file("$r/vendor/composer/autoload_classmap.php")?(array)@include "$r/vendor/composer/autoload_classmap.php":[];$cmf=[];$rp=$r."/";foreach($cm as $fp){if(is_string($fp)&&0===strpos($fp,$rp)){$cmf[]=substr($fp,strlen($rp));}}$fs=[];foreach(json_decode(base64_decode($argv[1]),true)?:[] as $rel){$fp="$r/$rel";if(is_file($fp)){$fs[$rel]=base64_encode(file_get_contents($fp));}}$tr=[];$sc=[];$st=[];$al=[];$dbe="";$env=is_file("$r/app/etc/env.php")?@include "$r/app/etc/env.php":null;$db=is_array($env)?($env["db"]["connection"]["default"]??null):null;if(is_array($db)){try{$pfx=$env["db"]["table_prefix"]??"";$h=trim((string)($db["host"]??"127.0.0.1"));$dn=(string)($db["dbname"]??"");if(!empty($db["unix_socket"])){$dsn="mysql:unix_socket=".$db["unix_socket"].";dbname=".$dn;}elseif(0===strpos($h,"/")){$dsn="mysql:unix_socket=".$h.";dbname=".$dn;}elseif(false!==strrpos($h,":")&&ctype_digit(substr($h,strrpos($h,":")+1))){$dsn="mysql:host=".trim(substr($h,0,strrpos($h,":")),"[]").";port=".substr($h,strrpos($h,":")+1).";dbname=".$dn;}else{$dsn="mysql:host=".$h.";dbname=".$dn;}$pdo=new PDO($dsn,(string)($db["username"]??""),(string)($db["password"]??""),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$tr=$pdo->query("SELECT theme_id,parent_id,theme_path AS code,area FROM {$pfx}theme")->fetchAll(PDO::FETCH_ASSOC)?:[];$sc=$pdo->query("SELECT scope,scope_id,path,value FROM {$pfx}core_config_data WHERE path IN ('design/theme/theme_id','general/locale/code','dev/js/minify_files','dev/css/minify_files','dev/static/sign')")->fetchAll(PDO::FETCH_ASSOC)?:[];$st=$pdo->query("SELECT store_id,website_id,is_active FROM {$pfx}store")->fetchAll(PDO::FETCH_ASSOC)?:[];$al=$pdo->query("SELECT DISTINCT interface_locale FROM {$pfx}admin_user WHERE is_active=1")->fetchAll(PDO::FETCH_COLUMN)?:[];}catch(\Throwable $e){$dbe=$e->getMessage();}}elseif(is_file("$r/app/etc/env.php")){$dbe="Missing db.connection.default in app/etc/env.php";}echo json_encode(["admin_locales"=>$al,"autoload_classmap_files"=>array_values(array_unique($cmf)),"classmap_authoritative"=>!empty($c["config"]["classmap-authoritative"]),"core_version"=>$cv,"db_error"=>$dbe,"files_b64"=>$fs,"installed_packages"=>$pkgs,"store_configs"=>$sc,"stores"=>$st,"theme_rows"=>$tr]);"""
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_run()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_stage()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_deploy_lease()`
@@ -35,15 +38,23 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t14
+	# @used-by tests/1–20/15.py::T15::t15
 	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/17.py::T17::t11
 	# @used-by tests/1–20/17.py::T17::t13
 	# @used-by tests/1–20/17.py::T17::t14
 	# @used-by tests/1–20/17.py::T17::t17
 	# @used-by tests/1–20/17.py::T17::t4
+	# @used-by tests/21–40/30.py::T30::t10
+	# @used-by tests/21–40/30.py::T30::t12
+	# @used-by tests/21–40/30.py::T30::t13
+	# @used-by tests/21–40/30.py::T30::t5
+	# @used-by tests/21–40/30.py::T30::t6
+	# @used-by tests/21–40/30.py::T30::t8
+	# @used-by tests/21–40/30.py::T30::t9
 	# @see :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
 	@override
-	def __init__(self, project_root: Path | str, *, store_root: Path | str | None=None, config: MagentoProjectConfig | None=None, registry: EnvironmentRegistry | None=None, receipts: DeployReceiptStore | None=None, leases: DualEnvironmentLease | None=None, transport: SshPosixTransport | None=None, verifier: StorefrontVerifier | None=None, purger: EdgeCachePurger | None=None, git_blob_fn: Callable[[Path, str], bytes | None] | None=None, release_spec: Any=None, preflight_fn: Callable[[dict[str, Any], PayloadWorkspace, dict[str, Any]], dict[str, Any]] | None=None) -> None:
+	def __init__(self, project_root: Path | str, *, store_root: Path | str | None=None, config: MagentoProjectConfig | None=None, registry: EnvironmentRegistry | None=None, receipts: DeployReceiptStore | None=None, leases: DualEnvironmentLease | None=None, transport: SshPosixTransport | None=None, verifier: StorefrontVerifier | None=None, purger: EdgeCachePurger | None=None, git_blob_fn: Callable[[Path, str], bytes | None] | None=None, release_spec: Any=None, preflight_fn: Callable[[dict[str, Any], PayloadWorkspace, dict[str, Any]], dict[str, Any]] | None=None, poll_interval: float=2.0, poll_max_seconds: float=1800.0, poll_sleep_fn: Callable[[float], None] | None=None) -> None:
 		super().__init__(project_root, registry=registry, receipts=receipts, leases=leases, transport=transport, verifier=verifier, purger=purger)
 		self.__config = config if None is not config else MagentoProjectConfig.load(self._project_root)
 		self.__store = self.__resolve_store_root(store_root)
@@ -51,6 +62,23 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		self.__validator = PayloadProvenanceValidator(self.__store, self.__config, project_root=self._project_root, git_blob_fn=git_blob_fn, release_spec=release_spec)
 		self.__preflight_fn = preflight_fn
 		self.__verifier = verifier if None is not verifier else StorefrontVerifier()
+		self.__poll_interval = max(0.01, float(poll_interval))
+		self.__poll_max_seconds = max(1.0, float(poll_max_seconds))
+		self.__poll_sleep = poll_sleep_fn if None is not poll_sleep_fn else time.sleep
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`MagentoDeployOrchestrator.__interpret_probe_payload()`
+	# @used-by :meth:`MagentoDeployOrchestrator.__recover_failed_launch()`
+	@staticmethod
+	def __build_done_result(st: Mapping[str, Any], pid: str, status_file: str) -> dict[str, Any]:
+		ok, ph = (bool(st.get('ok')), str(st.get('phase') or ''))
+		rc = int(st.get('exit_code') or (0 if ok else 1))
+		return {'detached': True, 'error': '' if ok else f'DETACHED_DEPLOY_FAILED: phase={ph} exit_code={rc}', 'exit_code': rc, 'irreversible': bool(st.get('irreversible')), 'mutated': bool(st.get('mutated', True)), 'ok': ok, 'phase': ph, 'pid': pid, 'status_file': status_file, 'timed_out': False}
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`MagentoDeployOrchestrator.__interpret_probe_payload()`
+	@staticmethod
+	def __build_killed_result(st: Mapping[str, Any] | None, pid: str, status_file: str) -> dict[str, Any]:
+		ph = str(st.get('phase') or 'killed') if None is not st else 'lost'
+		return {'detached': True, 'error': f'DETACHED_WORKER_KILLED: phase={ph}', 'exit_code': 137, 'irreversible': True, 'mutated': True, 'ok': False, 'phase': ph, 'pid': pid, 'status_file': status_file, 'timed_out': False}
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployOrchestrator._build_execution_plan()`
 	def __build_owned_touches(self, workspace: PayloadWorkspace, prov: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
@@ -62,6 +90,12 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			rel_ver = str(((prov.get('releases') or {}).get(pkg) or {}).get('version') or cj.get('version') or '').strip()
 			out[pkg] = {'deletes': tuple((d for d in deletes if d.lower().startswith(pref))), 'local_composer_json': cj, 'local_modules': self.__read_module_names(mrepo), 'released_version': rel_ver, 'uploads': {k: v for k, v in uploads.items() if k.lower().startswith(pref)}}
 		return out
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`MagentoDeployOrchestrator.__poll_detached_worker()`
+	# @used-by :meth:`MagentoDeployOrchestrator.__recover_failed_launch()`
+	@staticmethod
+	def __build_probe_script(q_st: str, pid: str) -> str:
+		return f"_st=''; if [ -f {q_st} ]; then _st=$(cat {q_st}); fi\n_p='{pid}'\nif [ -z \"$_p\" ] && [ -n \"$_st\" ]; then _p=$(printf '%s' \"$_st\" | sed -n 's/.*\"pid\":\\([0-9][0-9]*\\).*/\\1/p'); fi\nif [ -z \"$_p\" ]; then _alive=null; elif kill -0 \"$_p\" 2>/dev/null; then _alive=true; else _alive=false; if [ -f {q_st} ]; then _st=$(cat {q_st}); fi; fi\nprintf '{{\"alive\":%s,\"status\":%s}}\\n' \"$_alive\" \"${{_st:-null}}\"\n"
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployOrchestrator._capture_preflight()`
 	def __capture_remote_preflight(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace) -> dict[str, Any]:
@@ -73,6 +107,35 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			r: dict[str, Any] = {'core_version': '', 'errors': [f"PREFLIGHT_SSH_FAILED: {res.get('stderr') or res.get('exit_code')}"], 'files': {}, 'installed_packages': {}, 'topology': {}}
 		else:
 			r = self.__parse_preflight_json(str(res.get('stdout') or ''))
+		return r
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`MagentoDeployOrchestrator._execute_plan()`
+	def __execute_detached_plan(self, env_cfg: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any]:
+		st_file = str(plan.get('status_file') or '')
+		launch = self.transport.run_script(env_cfg['ssh_target'], str(plan['script']), confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], unset_vars=('DF_DEVELOPER',), ssh_options=env_cfg['ssh_options'], timeout=60.0)
+		if launch.get('timed_out'):
+			r: dict[str, Any] = {**launch, 'detached': True}
+		elif not launch.get('ok'):
+			r = self.__recover_failed_launch(env_cfg, st_file, launch)
+		else:
+			m = re.search(r'DF_WORKER_PID=(\d+)', str(launch.get('stdout') or ''))
+			r = self.__poll_detached_worker(env_cfg, st_file, m.group(1) if None is not m else '')
+		return r
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`MagentoDeployOrchestrator.__poll_detached_worker()`
+	@classmethod
+	def __interpret_probe_payload(cls, doc: Mapping[str, Any], pid: str, status_file: str) -> tuple[dict[str, Any] | None, Mapping[str, Any] | None]:
+		if 'alive' in doc and 'status' in doc:
+			raw_st = doc['status']
+			alive_val, st = (doc['alive'], raw_st if isinstance(raw_st, Mapping) else None)
+		else:
+			st, alive_val = (doc, not bool(doc.get('done')))
+		if None is not st and bool(st.get('done')):
+			r: tuple[dict[str, Any] | None, Mapping[str, Any] | None] = (cls.__build_done_result(st, pid, status_file), st)
+		elif False is alive_val:
+			r = (cls.__build_killed_result(st, pid, status_file), st)
+		else:
+			r = (None, st)
 		return r
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployOrchestrator.__capture_remote_preflight()`
@@ -90,6 +153,62 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 				files = {k: base64.b64decode(v) for k, v in (doc.get('files_b64') or {}).items()}
 				topo = doc.get('topology') or ThemeTopologyResolver.resolve(theme_rows=doc.get('theme_rows') or (), store_configs=doc.get('store_configs') or (), stores=doc.get('stores') or (), admin_locales=doc.get('admin_locales') or ())
 				r = {'autoload_classmap_files': set(doc.get('autoload_classmap_files') or ()), 'classmap_authoritative': bool(doc.get('classmap_authoritative')), 'core_version': str(doc.get('core_version') or ''), 'errors': errs, 'files': files, 'installed_packages': doc.get('installed_packages') or {}, 'topology': topo}
+		return r
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`MagentoDeployOrchestrator.__poll_detached_worker()`
+	# @used-by :meth:`MagentoDeployOrchestrator.__recover_failed_launch()`
+	@staticmethod
+	def __parse_worker_status(raw_stdout: str) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		for line in reversed(str(raw_stdout or '').splitlines()):
+			clean = line.strip()
+			if clean.startswith('{') and clean.endswith('}'):
+				try:
+					doc = json.loads(clean)
+				except ValueError:
+					continue
+				if isinstance(doc, Mapping):
+					r = dict(doc)
+					break
+		return r
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`MagentoDeployOrchestrator.__execute_detached_plan()`
+	# @used-by :meth:`MagentoDeployOrchestrator.__recover_failed_launch()`
+	def __poll_detached_worker(self, env_cfg: dict[str, Any], status_file: str, pid: str) -> dict[str, Any]:
+		q_st = SshPosixTransport.posix_quote(SshPosixTransport.assert_confined(status_file, env_cfg['confinement_prefix']))
+		deadline, max_polls, polls = (time.monotonic() + self.__poll_max_seconds, max(1, int(self.__poll_max_seconds / self.__poll_interval)), 0)
+		cur_pid, last_st, r = (pid, None, None)
+		while polls < max_polls and time.monotonic() <= deadline:
+			polls += 1
+			pr = self.transport.run_script(env_cfg['ssh_target'], self.__build_probe_script(q_st, cur_pid), confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'], timeout=30.0)
+			doc = self.__parse_worker_status(str(pr.get('stdout') or '')) if pr.get('ok') else None
+			if None is not doc:
+				res, st = self.__interpret_probe_payload(doc, cur_pid, status_file)
+				last_st = st if None is not st else last_st
+				if (not cur_pid) and isinstance(st, Mapping) and str(st.get('pid') or '').isdigit():
+					cur_pid = str(st['pid'])
+				if None is not res:
+					r = res
+					break
+			self.__poll_sleep(self.__poll_interval)
+		if None is r:
+			r = {'detached': True, 'exit_code': 124, 'irreversible': bool((last_st or {}).get('irreversible', True)), 'ok': False, 'phase': str((last_st or {}).get('phase') or 'timeout'), 'pid': cur_pid, 'status_file': status_file, 'stderr': 'Detached deploy worker poll timeout', 'timed_out': True}
+		return r
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`MagentoDeployOrchestrator.__execute_detached_plan()`
+	def __recover_failed_launch(self, env_cfg: dict[str, Any], status_file: str, launch: dict[str, Any]) -> dict[str, Any]:
+		q_st = SshPosixTransport.posix_quote(SshPosixTransport.assert_confined(status_file, env_cfg['confinement_prefix']))
+		pr = self.transport.run_script(env_cfg['ssh_target'], self.__build_probe_script(q_st, ''), confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'], timeout=30.0)
+		doc = self.__parse_worker_status(str(pr.get('stdout') or '')) if pr.get('ok') else None
+		st = doc.get('status') if isinstance(doc, Mapping) and 'status' in doc else doc
+		if isinstance(st, Mapping):
+			raw_pid = str(st.get('pid') or '')
+			rec_pid = raw_pid if raw_pid.isdigit() else ''
+			r = self.__build_done_result(st, rec_pid, status_file) if bool(st.get('done')) else self.__poll_detached_worker(env_cfg, status_file, rec_pid)
+		elif (not pr.get('ok')) or 255 == int(launch.get('exit_code') or 0):
+			r = {**launch, 'detached': True, 'irreversible': True, 'stderr': f"Ambiguous detached launch transport failure (exit={launch.get('exit_code')}): {launch.get('stderr')}", 'timed_out': True}
+		else:
+			r = {**launch, 'detached': True, 'mutated': False}
 		return r
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployOrchestrator.__build_owned_touches()`
@@ -172,6 +291,9 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			r: dict[str, Any] = {'error': '; '.join(plan.get('errors') or ('Blocked preflight',)), 'exit_code': 2, 'ok': False, 'timed_out': False}
 		elif 'local' == env_cfg['kind']:
 			r = {'exit_code': 0, 'ok': True, 'stdout': 'local_verified', 'timed_out': False}
+		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+		elif plan.get('detached'):
+			r = self.__execute_detached_plan(env_cfg, plan)
 		else:
 			r = self.transport.run_script(env_cfg['ssh_target'], str(plan['script']), confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], unset_vars=('DF_DEVELOPER',), ssh_options=env_cfg['ssh_options'])
 		return r
@@ -188,11 +310,11 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		else:
 			root_dir = SshPosixTransport.assert_confined(env_cfg['root_dir'], env_cfg['confinement_prefix'])
 			sw = SshPosixTransport.build_atomic_switch_script(root_dir, env_cfg['confinement_prefix'], rb_ws.upload_map(), rb_ws.delete_paths, run_id=f'{run_id}_rb')
-			extra_op = str((env_cfg.get('extra') or {}).get('opcache_reset_cmd') or '').strip()
-			post = [f'cd {SshPosixTransport.posix_quote(root_dir)}', 'php -r \'if (function_exists("opcache_reset")) { opcache_reset(); }\'']
-			if extra_op:
-				post.append(extra_op)
-			post.append('php bin/magento cache:clean')
+			# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+			safe_id = ''.join((ch for ch in str(run_id or 'run') if ch.isalnum() or ch in ('-', '_'))) or 'run'
+			q_ip = SshPosixTransport.posix_quote(SshPosixTransport.assert_confined(f'{root_dir}/var/.maintenance.ip', env_cfg['confinement_prefix']))
+			q_bak = SshPosixTransport.posix_quote(SshPosixTransport.assert_confined(f'{root_dir}/var/.df_maint_ip_{safe_id}', env_cfg['confinement_prefix']))
+			post = [f'cd {SshPosixTransport.posix_quote(root_dir)}', *MagentoDeployPlanBuilder.opcache_commands(env_cfg, required=True), 'php -d memory_limit=-1 bin/magento cache:clean', 'if [ -f var/.maintenance.flag ]; then php bin/magento maintenance:disable || rm -f var/.maintenance.flag; fi', f'if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi']
 			script = SshPosixTransport.wrap_flock_script(f'{root_dir}/var/.df_deploy.lock', sw + '\n'.join(post), wait_seconds=int(env_cfg.get('lock_wait_seconds', 900)))
 			r = self.transport.run_script(env_cfg['ssh_target'], script, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], unset_vars=('DF_DEVELOPER',), ssh_options=env_cfg['ssh_options'])
 		return r
@@ -210,7 +332,15 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t14
+	# @used-by tests/1–20/15.py::T15::t15
 	# @used-by tests/1–20/15.py::T15::t9
+	# @used-by tests/21–40/30.py::T30::t10
+	# @used-by tests/21–40/30.py::T30::t12
+	# @used-by tests/21–40/30.py::T30::t13
+	# @used-by tests/21–40/30.py::T30::t5
+	# @used-by tests/21–40/30.py::T30::t6
+	# @used-by tests/21–40/30.py::T30::t8
+	# @used-by tests/21–40/30.py::T30::t9
 	# @uses :meth:`MagentoDeployOrchestrator._build_execution_plan()`
 	# @uses :meth:`MagentoDeployOrchestrator._capture_preflight()`
 	# @uses :meth:`MagentoDeployOrchestrator._execute_plan()`

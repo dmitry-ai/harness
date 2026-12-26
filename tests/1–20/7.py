@@ -151,7 +151,8 @@ class T7(unittest.TestCase):
 		self.assertFalse(v.verify(('https://php/',))['valid'])
 		self.assertFalse(v.verify(('https://empty/font.woff2',))['valid'])
 		calls: list[str] = []
-		purger = EdgeCachePurger(http_fn=lambda url, **_kw: (calls.append(url) or (200, '{"success":true}')), command_fn=lambda cmd: (calls.append(cmd) or {'ok': True}))
+		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+		purger = EdgeCachePurger(http_fn=lambda url, **_kw: (calls.append(url) or (200, '{"status":1,"messages":["Cache cleared"]}' if 'sucuri' in url else '{"success":true}')), command_fn=lambda cmd: (calls.append(cmd) or {'ok': True}))
 		env_bk = {k: os.environ.get(k) for k in ('TEST_SUCURI_K', 'TEST_SUCURI_S', 'TEST_CF_TOK')}
 		os.environ.update({'TEST_CF_TOK': 'tok1', 'TEST_SUCURI_K': 'k1', 'TEST_SUCURI_S': 's1'})
 		try:

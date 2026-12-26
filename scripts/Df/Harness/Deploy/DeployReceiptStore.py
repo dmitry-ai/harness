@@ -57,6 +57,7 @@ class DeployReceiptStore:
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__verify_and_finalize()`
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t14
+	# @used-by tests/1–20/15.py::T15::t15
 	# @used-by tests/1–20/17.py::T17::t17
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13
@@ -64,6 +65,17 @@ class DeployReceiptStore:
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/1–20/7.py::T7::t8
 	# @used-by tests/1–20/7.py::T7::t9
+	# @used-by tests/21–40/30.py::T30::t10
+	# @used-by tests/21–40/30.py::T30::t12
+	# @used-by tests/21–40/30.py::T30::t13
+	# @used-by tests/21–40/30.py::T30::t14
+	# @used-by tests/21–40/30.py::T30::t15
+	# @used-by tests/21–40/30.py::T30::t2
+	# @used-by tests/21–40/30.py::T30::t3
+	# @used-by tests/21–40/30.py::T30::t5
+	# @used-by tests/21–40/30.py::T30::t6
+	# @used-by tests/21–40/30.py::T30::t8
+	# @used-by tests/21–40/30.py::T30::t9
 	def save(self, env_name: str, *, repo_heads: Mapping[str, str], valid: bool, checks: Sequence[Mapping[str, Any]]=(), non_git_digests: Mapping[str, str] | None=None, payload_sha256: str='', metadata: Mapping[str, Any] | None=None, conversation_id: str='', owner: str='') -> dict[str, Any]:
 		safe = self.__safe_env_name(env_name)
 		norm_heads = {str(k).strip(): str(v).strip() for k, v in sorted(repo_heads.items(), key=lambda kv: str(kv[0]).strip())}
