@@ -74,6 +74,8 @@ class PreToolRegistry:
 	__WRITE_CLASS_TOOLS = frozenset({'edit', 'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
 	# @used-by :meth:`PreToolRegistry.discover()`
+	# @used-by tests/1–20/19.py::T19::t10
+	# @used-by tests/1–20/19.py::T19::t11
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py::T36::t12
@@ -137,6 +139,13 @@ class PreToolRegistry:
 			else:
 				pending_deferrals['resolved'] = lease_box[0]
 				pending_deferrals.setdefault('gates', []).extend(deferred_mods)
+	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+	# @used-by :meth:`PreToolRegistry.__record_issue_first_receipt()`
+	@staticmethod
+	def __is_issue_first_meta_path(raw_p: str) -> bool:
+		parts = Path(raw_p).parts if raw_p else ()
+		wt = next((i + 4 for i in range(len(parts) - 3) if ('\ua616', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower())), 0)
+		return any((p in ('\ua616', '\ua66e', '.git') for p in parts[wt:]))
 	# @used-by :meth:`PreToolRegistry.__load_builtins()`
 	# @uses :func:`agent_tools.gates.app_aspects.check()`
 	# @uses :func:`agent_tools.gates.arch_audit.check()`
@@ -206,17 +215,22 @@ class PreToolRegistry:
 				if None is not entry and PreToolRegistry.__tool_matches(tool_name, entry['tools']):
 					out.append(entry)
 		return out
+	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+	# @used-by :meth:`PreToolRegistry.__record_issue_first_receipt()`
+	# @used-by :meth:`PreToolRegistry.__record_write_classification()`
+	@staticmethod
+	def __receipts_suppressed() -> bool:
+		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+		return ExecutionReceiptRepository.is_suppressed(from_runner=True)
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :meth:`PreToolRegistry.__record_post_allow()`
 	def __record_issue_first_receipt(self, call: tuple[str, dict], payload: dict, decision: dict, *, defer_shell: bool=False) -> None:
 		name, args = call
-		is_shell = name in PreToolRegistry.__SHELL_TOOLS
-		is_write = name in PreToolRegistry.__WRITE_CLASS_TOOLS
+		is_shell, is_write = (name in PreToolRegistry.__SHELL_TOOLS, name in PreToolRegistry.__WRITE_CLASS_TOOLS)
 		if 'allow' == decision.get('decision') and 'agent_tools.gates' == self.__pkg_name and (is_write or (is_shell and (not defer_shell))) and isinstance(payload, dict) and payload:
 			raw_p = str((args or {}).get('Path') or (args or {}).get('TargetFile') or (args or {}).get('AbsolutePath') or (args or {}).get('filePath') or (args or {}).get('file_path') or (args or {}).get('path') or '').strip() if is_write else ''
-			parts = Path(raw_p).parts if raw_p else ()
-			wt = next((i + 4 for i in range(len(parts) - 3) if ('\ua616', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower())), 0)
-			if is_shell or (raw_p and (not any((p in ('\ua616', '\ua66e', '.git') for p in parts[wt:])))):
+			# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+			if (is_shell or (raw_p and (not PreToolRegistry.__is_issue_first_meta_path(raw_p)))) and (not PreToolRegistry.__receipts_suppressed()):
 				from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
 				IssueFirstPreToolReceipt.record_allowed_call(name, args, payload, decision)
 	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
@@ -294,7 +308,8 @@ class PreToolRegistry:
 			raw_p = str((args or {}).get('Path') or (args or {}).get('TargetFile') or (args or {}).get('AbsolutePath') or (args or {}).get('path') or '').strip()
 			if raw_p:
 				p_obj = Path(raw_p)
-				if p_obj.suffix.lower() not in PreToolRegistry.__FAST_NON_CODE_EXTS or 'cmakelists.txt' == p_obj.name.lower():
+				# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+				if (p_obj.suffix.lower() not in PreToolRegistry.__FAST_NON_CODE_EXTS or 'cmakelists.txt' == p_obj.name.lower()) and (not PreToolRegistry.__receipts_suppressed()):
 					from Df.Harness.Tdd.WriteClassificationReceipt import WriteClassificationReceipt
 					WriteClassificationReceipt.record_allowed_write(name, args, payload, decision)
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
@@ -382,6 +397,8 @@ class PreToolRegistry:
 		return {**cls.__LAST_METRICS, 'gate_timings_ms': dict(cls.__LAST_METRICS['gate_timings_ms'])}
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
+	# @used-by tests/1–20/19.py::T19::t10
+	# @used-by tests/1–20/19.py::T19::t11
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py::T36::t12

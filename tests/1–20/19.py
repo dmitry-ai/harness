@@ -4,19 +4,32 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.Completion.EnvIsolationAuditor import EnvIsolationAuditor
+# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 from Df.Harness.Gate.PythonIntegrity import PythonIntegrity
+# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+from Df.Harness.Gate.RepoTouchLedger import RepoTouchLedger
+from Df.Harness.Gate.UnresolvedActionLedger import UnresolvedActionLedger
 from Df.Harness.Gate.XrefWorktreeGate import XrefWorktreeGate
 from Df.Harness.Git.PolyglotTestRunner import PolyglotTestRunner
 from Df.Harness.Git.RepoHealthChecker import RepoHealthChecker
 from Df.Harness.Grounding.Doc5ReplayAuditor import Doc5ReplayAuditor
 # 2026-12-27 "Prune bulk log and code-mirror directories in Tier0Index.__scan_base_dir": https://github.com/dmitry-ai/harness/issues/1027
 from Df.Harness.Grounding.Tier0Index import Tier0Index
-from Df.Harness.lib.env_isolation_ops import WORKTREE_LAND_GATE_CONTRACTS, dfh_audit_metadata_test_env_isolation, dfh_audit_worktree_land_gate_contracts
+# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
+from Df.Harness.Platform.OpenCode.PreToolSnapshotCache import PreToolSnapshotCache
+from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+from Df.Harness.Tdd.WriteClassificationReceipt import WriteClassificationReceipt
+from Df.Harness.lib.env_isolation_ops import WORKTREE_LAND_GATE_CONTRACTS, _has_env_audit_signal, dfh_audit_metadata_test_env_isolation, dfh_audit_worktree_land_gate_contracts
 import sys
 import tempfile
 import unittest
 # 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
 class T19(unittest.TestCase):
+	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+	_WARM = (ActiveTurnPointer, PreToolSnapshotCache, RepoTouchLedger)
 	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
 	# @used-by :meth:`T19.t1()`
 	@staticmethod
@@ -146,3 +159,46 @@ class T19(unittest.TestCase):
 			found = {p.relative_to(root).as_posix() for p in Tier0Index.for_root(root).candidate_files()}
 			Tier0Index._INDICES.pop(str(root), None)
 			self.assertEqual({'\u2c0f/\u227a/\U0001f582/mail.txt'}, found)
+	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		self.assertFalse(_has_env_audit_signal("with mock.patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': 'x'}): pass"))
+		self.assertTrue(_has_env_audit_signal("with mock.patch.dict(os.environ, {'CODEX_HOME': ''}): pass"))
+		self.assertTrue(_has_env_audit_signal('build_answer_metadata(root)'))
+		with tempfile.TemporaryDirectory() as td:
+			tdir = Path(td).resolve() / '1\u201320'
+			tdir.mkdir(parents=True, exist_ok=True)
+			(tdir / '1.py').write_text("import os, unittest\nfrom unittest.mock import patch\nclass T1(unittest.TestCase):\n\tdef setUp(self):\n\t\tpatch.dict(os.environ, {}, clear=True).start()\n\tdef t1(self):\n\t\tbuild_answer_metadata(None)\n", encoding='utf-8')
+			self.assertEqual([], dfh_audit_metadata_test_env_isolation(Path(td).resolve()))
+			(tdir / '2.py').write_text("import os, unittest\nfrom unittest.mock import patch\nclass T2(unittest.TestCase):\n\tdef t1(self):\n\t\twith patch.dict(os.environ, {'CODEX_HOME': ''}):\n\t\t\tpass\n", encoding='utf-8')
+			self.assertTrue(any(('partial os.environ patch' in e for e in dfh_audit_metadata_test_env_isolation(Path(td).resolve()))))
+	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			tdir = base / '\ua616/data/turns'
+			tdir.mkdir(parents=True, exist_ok=True)
+			pay = {'conversationId': '11111111-1111-4111-8111-111111111111', 'cwd': str(base)}
+			args = {'Path': str(base / 'x.conf')}
+			with patch.object(PreToolRegistry, 'discover', return_value=[]), patch.object(ExecutionReceiptRepository, 'is_suppressed', return_value=True), patch.object(WriteClassificationReceipt, 'record_allowed_write') as m_wc, patch.object(IssueFirstPreToolReceipt, 'record_allowed_call') as m_if, patch.object(UnresolvedActionLedger, '_UnresolvedActionLedger__resolve_targets') as m_rt:
+				res = PreToolRegistry().run('edit_file', args, pay, record_stall=False)
+			self.assertEqual('allow', res['decision'])
+			m_wc.assert_not_called()
+			m_if.assert_not_called()
+			m_rt.assert_not_called()
+	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			tdir = Path(td).resolve() / '\ua616/data/turns'
+			tdir.mkdir(parents=True, exist_ok=True)
+			cid, sub = ('11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222')
+			self.assertFalse(UnresolvedActionLedger._UnresolvedActionLedger__can_have_parent_binding(tdir, sub))
+			(tdir / 'tk-ho.json').write_text('{"status":"handed_off"}', encoding='utf-8')
+			self.assertTrue(UnresolvedActionLedger._UnresolvedActionLedger__can_have_parent_binding(tdir, sub))
+			(tdir / f'{cid}-active-context.json').write_text('{"role":"primary"}', encoding='utf-8')
+			self.assertFalse(UnresolvedActionLedger._UnresolvedActionLedger__can_have_parent_binding(tdir, cid))
+			with patch.object(PreToolRegistry, 'discover', return_value=[]), patch.object(ExecutionReceiptRepository, 'is_suppressed') as m_sup:
+				self.assertEqual('allow', PreToolRegistry().run('read_file', {'Path': str(tdir / 'a.md')}, {'cwd': str(tdir.parent)}, record_stall=False)['decision'])
+			m_sup.assert_not_called()

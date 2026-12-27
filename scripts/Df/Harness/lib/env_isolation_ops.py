@@ -195,10 +195,11 @@ def _find_test_method(tree: ast.Module, qualname: str) -> ast.FunctionDef | None
 # 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
 # @used-by :func:`_audit_file_slices()`
 # @used-by :func:`_node_has_env_token()`
-# @used-by :func:`_setup_iso_map()`
 # @used-by :func:`dfh_audit_metadata_test_env_isolation()`
+# @used-by tests/1–20/19.py::T19::t9
 def _has_env_audit_signal(text: str) -> bool:
-	return ('.dict' in text and 'environ' in text) or any((tok in text for tok in _ENV_AUDIT_TOKENS))
+	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+	return ('.dict' in text and 'environ' in text and any((v in text for v in HOST_PROFILE_ENV_VARS))) or any((tok in text for tok in _ENV_AUDIT_TOKENS))
 # @used-by :func:`_verify_contract_test_ref()`
 def _has_substantive_assertion(fn: ast.FunctionDef) -> bool:
 	return any((isinstance(n, ast.Assert) or (isinstance(n, ast.Call) and _call_name(n).startswith('assert')) for n in ast.walk(fn)))
@@ -292,7 +293,8 @@ def _scan_def_slices(src: str) -> list[tuple[str | None, str, str]] | None:
 def _setup_iso_map(slices: list[tuple[str | None, str, str]]) -> dict[str, bool] | None:
 	iso_map, ok = ({}, True)
 	for cls, fname, chunk in slices:
-		if None is not cls and 'setUp' == fname and _has_env_audit_signal(chunk):
+		# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+		if None is not cls and 'setUp' == fname and '.dict' in chunk and 'environ' in chunk:
 			if None is (fn := _parse_def_slice(chunk)):
 				ok = False
 				break
@@ -355,6 +357,7 @@ def _verify_gate_entry(tests_dir: Path, gate: str, entry: dict[str, tuple[tuple[
 # 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 # @used-by :meth:`Df.Harness.Completion.EnvIsolationAuditor.EnvIsolationAuditor.run()`
 # @used-by tests/1–20/19.py::T19::t7
+# @used-by tests/1–20/19.py::T19::t9
 # @used-by tests/1–20/2.py::T2::t5
 def dfh_audit_metadata_test_env_isolation(tests_dir: Path) -> list[str]:
 	errs, tdir = ([], Path(tests_dir))

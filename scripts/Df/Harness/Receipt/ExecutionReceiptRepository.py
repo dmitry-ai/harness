@@ -154,6 +154,7 @@ class ExecutionReceiptRepository:
 			if None is not tdir and tdir.is_dir():
 				r = any((run_id == rec.get('run_id') for rec in AtomicJsonlAppender(tdir / cls.RECEIPT_FILENAME).read_records()))
 		return r
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__receipts_suppressed()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.record_allowed_call()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.record_allowed_write()`
 	# @used-by :meth:`ExecutionReceiptRepository.record()`

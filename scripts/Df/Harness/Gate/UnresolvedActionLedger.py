@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 from Df.Core.lib.git import df_git_root
 from Df.Core.lib.state import df_is_windows
-from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
 import json
@@ -38,6 +37,15 @@ class UnresolvedActionLedger:
 	def __build_file_target(cls, full: Path) -> dict[str, str] | None:
 		repo = None if cls.__is_scratch_path(full) else df_git_root(full)
 		return None if cls.__is_scratch_path(full) else {'repo_root': cls.__norm_path(repo) if None is not repo else '', 'target_display': full.as_posix(), 'target_key': f'file:{cls.__norm_path(full)}'}
+	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+	# @used-by :meth:`UnresolvedActionLedger.__parent_binding()`
+	# @used-by tests/1–20/19.py::T19::t11
+	@classmethod
+	def __can_have_parent_binding(cls, turns_dir: Path, raw_cid: str) -> bool:
+		from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
+		p = turns_dir / f'{raw_cid.strip().lower()}-active-context.json'
+		is_prim = p.is_file() and (not HookWorkspaceLocator.is_link(p)) and 'primary' == str(cls.__read_raw(p).get('role') or '').strip().lower()
+		return turns_dir.is_dir() and any(turns_dir.glob('*.json')) and (not is_prim)
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.__resolve_file_targets()`
 	# @used-by :meth:`UnresolvedActionLedger.__resolve_shell_targets()`
@@ -99,6 +107,8 @@ class UnresolvedActionLedger:
 		elif inv.is_non_exec:
 			r = False
 		else:
+			# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+			from Df.Harness.Command.CommandParser import CommandParser
 			hit = CommandParser.classify_invocation(inv)
 			if None is not hit:
 				r = not (('harness' == hit[0] and hit[1] in cls.__HARNESS_READ_CMDS) or ('df_github_issue' == hit[0] and hit[1] in cls.__ISSUE_READ_CMDS) or 'validate_links' == hit[0])
@@ -164,7 +174,8 @@ class UnresolvedActionLedger:
 		from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 		raw_cid, _, t_path, found = HookWorkspaceLocator.resolve_payload_workspace(norm)
 		r: dict[str, Any] | None = None
-		if raw_cid and None is not found:
+		# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+		if raw_cid and None is not found and cls.__can_have_parent_binding(found[1], raw_cid):
 			be = HookWorkspaceLocator.active_backend(t_path, None)
 			prim = cls.__parent_cid(norm, raw_cid, t_path, be)
 			if prim and prim.lower() != raw_cid.lower():
@@ -203,6 +214,7 @@ class UnresolvedActionLedger:
 				minus = ''
 		return out
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
+	# @used-by :meth:`UnresolvedActionLedger.__can_have_parent_binding()`
 	# @used-by :meth:`UnresolvedActionLedger.__update_locked()`
 	# @used-by :meth:`UnresolvedActionLedger.read_unresolved()`
 	@staticmethod
@@ -256,6 +268,8 @@ class UnresolvedActionLedger:
 	# @used-by :meth:`UnresolvedActionLedger.__resolve_targets()`
 	@classmethod
 	def __resolve_shell_targets(cls, args: dict, payload: dict, verdict: str) -> list[dict[str, str]]:
+		# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+		from Df.Harness.Command.CommandParser import CommandParser
 		cmd = str(args.get('CommandLine') or args.get('command') or args.get('cmd') or '').strip()
 		cur, muts = (cls.__effective_cwd(args, payload), [])
 		for inv in (CommandParser.parse_all(cmd) if cmd else ()):
@@ -294,6 +308,8 @@ class UnresolvedActionLedger:
 	# @used-by :meth:`UnresolvedActionLedger.__shell_inv_target()`
 	@classmethod
 	def __shell_key(cls, inv: Any, scope: str, norm_cmd: str) -> str:
+		# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+		from Df.Harness.Command.CommandParser import CommandParser
 		hit = CommandParser.classify_invocation(inv)
 		if None is not hit:
 			sub = 'worktree-cleanup' if 'harness' == hit[0] and hit[1] in ('worktree-clean', 'worktree-cleanup') else hit[1]
@@ -376,12 +392,12 @@ class UnresolvedActionLedger:
 	def record_outcome(cls, name: str, args: dict, payload: dict | None, decision: dict) -> None:
 		verdict = str((decision or {}).get('decision') or '')
 		if verdict in ('allow', 'deny') and (name in cls.WRITE_TOOLS or name in cls.SHELL_TOOLS) and isinstance(payload, dict) and payload:
-			targets = cls.__resolve_targets(name, args or {}, payload, verdict)
-			binding = cls.__resolve_binding(payload) if targets else None
+			# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+			binding = cls.__resolve_binding(payload)
 			if None is not binding and binding.get('turn_key'):
 				tdir, tk = (Path(binding['turns_dir']), str(binding['turn_key']))
 				path = cls.ledger_path(tdir, tk)
-				if 'deny' == verdict or path.is_file():
+				if ('deny' == verdict or path.is_file()) and (targets := cls.__resolve_targets(name, args or {}, payload, verdict)):
 					reason = str((decision or {}).get('reason') or '')
 					gate = m.group(1).strip() if None is not (m := _GATE_RE.search(reason.strip())) else 'PRE-TOOL-GATE'
 					if not ('deny' == verdict and 'STALL-CIRCUIT-GATE' == gate):
