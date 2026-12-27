@@ -10,11 +10,17 @@ import argparse
 class IssueLintRunner:
 	# @used-by :func:`agent_tools.issues.repo_commands.run_lint()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_lint()`
+	# @used-by tests/61–80/80.py::T80::t4
 	def __init__(self, linter: Linter, args: argparse.Namespace) -> None:
 		self.__linter = linter
 		self.__args = args
+	# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
+	# @used-by :meth:`IssueLintRunner.run()`
+	def __read_body(self) -> str | None:
+		return self.__linter.read_utf8_no_bom_file(self.__args.body_file)[2] if self.__args.body_file else None
 	# @used-by :func:`agent_tools.issues.repo_commands.run_lint()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_lint()`
+	# @used-by tests/61–80/80.py::T80::t4
 	def run(self) -> int:
 		consumable: list = []
 		target_locale = getattr(self.__args, 'target_locale', 'en-US') or 'en-US'
@@ -29,7 +35,10 @@ class IssueLintRunner:
 		lint_policy = ReadOnlyTurnSpecification.workspace_issue_allowances(ws_root, conversation_id=getattr(self.__args, 'conversation', None)) if None is parent_num else {}
 		title = dfh_resolve_title(self.__args, consumable)
 		title_errors = self.__linter.lint(title, is_title=True, target_locale=target_locale) if None is not title else []
-		body_errors = self.__linter.lint(self.__linter.read_utf8_no_bom_file(self.__args.body_file)[2], is_title=False, target_locale=target_locale, parent_number=parent_num, repo=repo, workspace_root=ws_root, **lint_policy) if self.__args.body_file else []
+		# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
+		body_text = self.__read_body()
+		body_errors = self.__linter.lint(body_text, is_title=False, target_locale=target_locale, parent_number=parent_num, repo=repo, workspace_root=ws_root, **lint_policy) if None is not body_text else []
+		body_errors.extend(self.__linter.lint_issue_scope(title, body_text, {'allow_disk_write': False, 'conversation_id': getattr(self.__args, 'conversation', None), 'is_parent': None is parent_num, 'project_root': ws_root}))
 		valid = not title_errors and (not body_errors)
 		dump_json({'valid': valid, 'title_errors': title_errors, 'body_errors': body_errors})
 		return 0 if valid else 2

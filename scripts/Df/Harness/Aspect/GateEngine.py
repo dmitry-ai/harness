@@ -25,6 +25,7 @@ class GateEngine:
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
+	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.lint_issue_scope()`
 	# @used-by tests/1–20/14.py::T14::t7
 	# @used-by tests/1–20/2.py::T2::t4
 	# @used-by tests/1–20/20.py::T20::t8
@@ -94,6 +95,7 @@ class GateEngine:
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__eval_segment()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
+	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.lint_issue_scope()`
 	# @used-by tests/1–20/14.py::T14::t7
 	# @used-by tests/1–20/2.py::T2::t4
 	# @used-by tests/1–20/20.py::T20::t8

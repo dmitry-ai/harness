@@ -59,6 +59,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.evaluate_answer_aspects()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__resolve_policy()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
+	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__resolve_scope_policy()`
 	# @used-by :meth:`TurnAspectPolicy.from_dict()`
 	# @used-by :meth:`TurnAspectPolicy.from_digest()`
 	# @used-by tests/21–40/26.py::T26::t8
@@ -99,6 +100,7 @@ class TurnAspectPolicy:
 	# @used-by tests/61–80/78.py::T78::t3
 	# @used-by tests/61–80/78.py::T78::t4
 	# @used-by tests/61–80/79.py::T79::t4
+	# @used-by tests/61–80/80.py::T80::t2
 	@classmethod
 	def empty(cls) -> TurnAspectPolicy:
 		return cls()

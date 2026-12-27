@@ -237,6 +237,7 @@ class IssueAtomicityVerifier:
 	# @used-by tests/61–80/77.py::T77::t3
 	# @used-by tests/61–80/77.py::T77::t4
 	# @used-by tests/61–80/77.py::T77::t5
+	# @used-by tests/61–80/80.py::T80::t2
 	@classmethod
 	def clear_cache(cls) -> None:
 		cls._CACHE.clear()

@@ -21,6 +21,7 @@ Serialize repo landings via `land-acquire --wait` / `land-release` (or `swarm` /
 ## EXEC-5
 Mandatory `Issue-First`: open or register (`fetch`) a parent GitHub issue before tests/code/deliverables (`issue-first-check`).  
 Follow [df-github-issue](../skills/df-github-issue/SKILL.md) (read before issue actions) for `--body-file`, `--parent <N>` (`>= 2` subtasks only; never a sole child or bundled tasks), [issue-comments.md](../references/code-formatting/issue-comments.md), URL-only commits, `git push`, `repo-tag` (`YYYY-MM-DD`, [LINK-6](02-link-standards.md#link-6)), and `close` without `--no-verify`.  
+Enforce atomic scope via `Linter.lint_issue_scope` (`exec5.issue_atomic_scope`).  
 Isolate concurrent work—and all Harness edits—in linked worktrees (`worktree-begin --include-code-rules` / `worktree-land`), running `build-native` and `install-global` only on `main`; run read-only Git with `--no-optional-locks` (`git-read`).  
 Maintain `similar_projects` parity ([paths.json](../paths.json): update peer, file issue, or `similar-project-exempt`), and finish every turn via [turn-completion.md](../references/turn-completion.md#answer-preparation) (`answer-prepare`, `recover-checkpoint` if compacted).  
 ## EXEC-6

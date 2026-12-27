@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 from Df.Core.lib.text.n.normalize import df_normalize
@@ -11,7 +12,6 @@ _CODE_SPAN_RE = re.compile('```.*?```|`[^`\\r\\n]+`', re.S)
 _FENCED_RE = re.compile('```[\\s\\S]*?```')
 # 2026-12-24 "Reject backticked URLs and commit SHAs in GitHub issue linter": https://github.com/dmitry-ai/harness/issues/887
 _MD_LINK_SPAN_RE = re.compile('\\[[^\\]\\r\\n]+\\](?:\\([^\\)\\r\\n]+\\)|\\[[^\\]\\r\\n]*\\])')
-_M_SUBTASK_LINE_RE = re.compile('^(?:\\s*#{1,6}\\s+(?:\\d+(?:\\.\\d+)*\\.?\\s*)?|\\s*(?:[-*+]|\\d+[.)])\\s+)(?:\\*\\*|__|`|\\u00ab|"|\\\')*(?:(?i:implement|fix|add|enforce|update|resolve|subtask|method|\\u0440\\u0435\\u0430\\u043b\\u0438\\u0437\\u043e\\u0432\\u0430\\u0442\\u044c|\\u0438\\u0441\\u043f\\u0440\\u0430\\u0432\\u0438\\u0442\\u044c|\\u0434\\u043e\\u0431\\u0430\\u0432\\u0438\\u0442\\u044c|\\u043f\\u043e\\u0434\\u0437\\u0430\\u0434\\u0430\\u0447\\u0430|\\u043c\\u0435\\u0442\\u043e\\u0434)\\s+)?(?:\\*\\*|__|`|\\u00ab|"|\\\')*(?P<mid>M-(?:[A-Za-z]+-)*\\d+)[A-Za-z]?\\b', re.M)
 _PARENT_ARG_URL_RE = re.compile('^https://github\\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\\d+)/?$')
 _PARENT_DECL_RE = re.compile('(?im)^\\s*(?:[-*+]\\s+)?(?:\\*\\*|__)?(?:parent(?:\\s+issue)?|subtask\\s+of|child\\s+of|part\\s+of)(?:(?:\\*\\*|__)\\s*[:\\u2014-]|\\s*[:\\u2014-]\\s*(?:\\*\\*|__)?)\\s*(?:(?:\\[[^\\]]*\\]\\()?https://github\\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\\d+)\\)?|#(\\d+)\\b)')
 # 2026-12-16 "Linter rejects verbatim Mage2.PRO log stack traces in bare fenced blocks": https://github.com/dmitry-ai/harness/issues/768
@@ -33,14 +33,8 @@ _PATTERN_RULES = (
 	('no_fence_links', re.compile('(?i)(?:\\bcommits?\\b|\\b\\u043a\\u043e\\u043c\\u043c\\u0438\\u0442\\w*)(?:\\s+(?:sha|hash|\\u0445\\u0435\\u0448))?[*_:\\s]{0,6}`[0-9a-f]{7,40}`'), 'BACKTICKED_COMMIT_SHA', 'Contains a commit SHA wrapped in inline backticks, which disables GitHub commit auto-linking; write a bare SHA or a clickable commit URL instead'),
 )
 _PSEUDO_FENCE_RE = re.compile('^``[a-zA-Z]*$')
-_REF_ID_RE = re.compile('(?:#(\\d+)\\b|https://github\\.com/[^\\s)]+/issues/(\\d+)\\b)')
 _SLUG_PART_RE = re.compile('^[A-Za-z0-9_.-]+$')
 _TECH_MARKERS = ('app/code/', 'vendor/', '::', '### Problem', '## 1. Root Cause', '## Summary')
-_TITLE_INTRO_PREP_RE = re.compile('^(?:in|on|at|for|from|to|by|with|without|under|during|upon|inside|outside|across|via|through|per|\\u0432|\\u0432\\u043e|\\u043d\\u0430|\\u043f\\u0440\\u0438|\\u0431\\u0435\\u0437|\\u0434\\u043b\\u044f|\\u0438\\u0437|\\u043f\\u043e|\\u0447\\u0435\\u0440\\u0435\\u0437)\\s+(?:the\\s+)?[A-Za-z0-9_\\u0400-\\u04ff./:-]+(?:\\s+[A-Za-z0-9_\\u0400-\\u04ff./:-]+){0,6},\\s+', re.I)
-_TITLE_INTRO_SUBORD_RE = re.compile('^(?:when|if|unless|while|after|before|once|where|whenever|although|though|since|because|\\u0435\\u0441\\u043b\\u0438|\\u043a\\u043e\\u0433\\u0434\\u0430|\\u043f\\u043e\\u0441\\u043b\\u0435|\\u043f\\u043e\\u043a\\u0430)\\b[^,]*,\\s+', re.I)
-_TITLE_NON_OXFORD_TRIPLE_RE = re.compile('[^,;]+,\\s*(?!\\s*(?:and|or|&|\\u0438|\\u0438\\u043b\\u0438)\\b)[^,;]+?\\s+(?:and|or|&|\\u0438|\\u0438\\u043b\\u0438)\\s+\\S', re.I)
-_TITLE_OXFORD_TRIPLE_RE = re.compile('[^,;]+,\\s*[^,;]+,\\s*(?:and|or|&|\\u0438|\\u0438\\u043b\\u0438)(?:\\s|$)', re.I)
-_TITLE_PLUS_SLASH_TRIPLE_RE = re.compile('(?:\\S+\\s+\\+\\s+[^+;:,]+?\\s+\\+\\s+\\S+|\\S+\\s+/\\s+[^/;:,]+?\\s+/\\s+\\S+)')
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class Linter:
 	__normalize_fn = None
@@ -78,14 +72,10 @@ class Linter:
 		if None is not parent_number and (not Linter.body_references_parent(text, repo, parent_number)):
 			repo_hint = repo or '<owner>/<repo>'
 			out.append({'code': 'MISSING_PARENT_ISSUE_LINK', 'message': f'Child subtask issue body must explicitly link to parent issue #{parent_number} (e.g. "Parent: https://github.com/{repo_hint}/issues/{parent_number}")'})
-		if check_structure_policy:
-			m_roots = [] if Linter.__skip_m_subtask_bundle(text, parent_number, allow_design_draft) else Linter.extract_unlinked_m_subtasks(text, self_number=self_number, parent_number=parent_number)
-			if 2 <= len(m_roots):
-				joined_m = ', '.join(m_roots)
-				out.append({'code': 'BUNDLED_SUBTASKS_IN_SINGLE_ISSUE', 'message': f'Issue body bundles multiple autonomous remediation subtasks ({joined_m}); document the original problem in a parent issue and create a separate child issue (--parent <N>) with its own commit for each autonomous subtask'})
-			if None is parent_number:
-				# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-				Linter.check_arch_policy(text, out, repo=repo, workspace_root=workspace_root, allow_triage_only=allow_triage_only, allow_design_draft=allow_design_draft)
+		if check_structure_policy and None is parent_number:
+			# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+			# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
+			Linter.check_arch_policy(text, out, repo=repo, workspace_root=workspace_root, allow_triage_only=allow_triage_only, allow_design_draft=allow_design_draft)
 	# 2026-12-24 "Reject backticked URLs and commit SHAs in GitHub issue linter": https://github.com/dmitry-ai/harness/issues/887
 	# @used-by :meth:`Linter.__check_encoding_and_patterns()`
 	@staticmethod
@@ -109,45 +99,6 @@ class Linter:
 		for view_key, pat, code_name, msg in _PATTERN_RULES:
 			if pat.search(views[view_key]):
 				out.append({'code': code_name, 'message': msg})
-	# @used-by :meth:`Linter.has_enumerated_slop_title()`
-	@staticmethod
-	def __clause_has_triple_enumeration(clause: str) -> bool:
-		c = clause.strip()
-		if not c:
-			r = False
-		elif 2 <= c.count(';') or bool(_TITLE_PLUS_SLASH_TRIPLE_RE.search(c)):
-			r = True
-		else:
-			rest = _TITLE_INTRO_SUBORD_RE.sub('', c, count=1)
-			if rest == c:
-				rest = _TITLE_INTRO_PREP_RE.sub('', c, count=1)
-			r = 2 <= rest.count(',') or bool(_TITLE_OXFORD_TRIPLE_RE.search(rest)) or bool(_TITLE_NON_OXFORD_TRIPLE_RE.search(rest))
-		return r
-	# @used-by :meth:`Linter.extract_unlinked_m_subtasks()`
-	@staticmethod
-	def __collect_m_subtask_groups(clean: str) -> dict[str, list[str]]:
-		by_root: dict[str, list[str]] = {}
-		cur_root: str | None = None
-		for line in clean.splitlines():
-			m = _M_SUBTASK_LINE_RE.match(line)
-			if m:
-				cur_root = m.group('mid').upper()
-				by_root.setdefault(cur_root, []).append(line)
-			elif None is not cur_root and line[:1] in (' ', '\t') and line.strip() and (not re.match('^\\s*#{1,6}\\s+', line)):
-				by_root[cur_root].append(line)
-			else:
-				cur_root = None
-		return by_root
-	# @used-by :meth:`Linter.has_enumerated_slop_title()`
-	@staticmethod
-	def __has_backtick_enumeration(text: str) -> bool:
-		r = False
-		for m_bt in re.finditer('`([^`]+)`', text):
-			inner_bt = m_bt.group(1)
-			if 2 <= inner_bt.count(';') or bool(_TITLE_OXFORD_TRIPLE_RE.search(inner_bt)) or bool(_TITLE_NON_OXFORD_TRIPLE_RE.search(inner_bt)):
-				r = True
-				break
-		return r
 	# @used-by :meth:`Linter.parse_parent_arg()`
 	@staticmethod
 	def __parse_parent_str(s: str, repo: str | None, raw_parent) -> int:
@@ -163,6 +114,32 @@ class Linter:
 		if 0 >= val:
 			raise ValueError(f'Invalid --parent issue number: {raw_parent}')
 		return val
+	# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
+	# @used-by :meth:`Linter.lint_issue_scope()`
+	@staticmethod
+	def __resolve_scope_inputs(title: str | None, body: str | None, c: Mapping[str, Any]) -> tuple[str, str] | None:
+		mut = c.get('mutated')
+		vals = mut if None is not mut else (title, body)
+		if (not c.get('enabled', True)) or all((None is x for x in vals)):
+			r: tuple[str, str] | None = None
+		else:
+			ct = c.get('container_text')
+			first, _, rest = (ct if isinstance(ct, str) else '').partition('\n')
+			r = (first.strip() if None is title else title, rest.strip() if None is body else body)
+		return r
+	# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
+	# @used-by :meth:`Linter.lint_issue_scope()`
+	@staticmethod
+	def __resolve_scope_policy(c: Mapping[str, Any]) -> Any:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+		if None is not c.get('policy'):
+			r = c['policy']
+		else:
+			raw_pr = c.get('project_root') or c.get('workspace_root')
+			base = Path(str(raw_pr)).resolve() if None is not raw_pr and str(raw_pr).strip() else None
+			r = StageAdapter.resolve_live_policy(base, conversation_id=c.get('conversation_id')) if None is not base and base.is_dir() else TurnAspectPolicy.empty()
+		return r
 	# @used-by :mod:`agent_tools.issues.linter`
 	@classmethod
 	def bind_normalize_fn(cls, fn) -> None:
@@ -222,54 +199,6 @@ class Linter:
 		else:
 			r = int(m.group(2) or m.group(3))
 		return r
-	# @used-by :func:`agent_tools.github_issue.extract_unlinked_m_subtask_roots()`
-	# @used-by :meth:`Linter.__check_body_policy()`
-	@staticmethod
-	def extract_unlinked_m_subtasks(body: str, *, self_number: int | None=None, parent_number: int | None=None) -> list[str]:
-		by_root = Linter.__collect_m_subtask_groups(Linter.strip_fenced_blocks(body))
-		if 2 > len(by_root):
-			r: list[str] = []
-		else:
-			excluded = {int(n) for n in (self_number, parent_number) if None is not n}
-			unlinked: list[str] = []
-			all_child_refs: set[int] = set()
-			for root_id, root_lines in by_root.items():
-				refs = {int(rm.group(1) or rm.group(2)) for rm in _REF_ID_RE.finditer('\n'.join(root_lines))} - excluded
-				if not refs:
-					unlinked.append(root_id)
-				all_child_refs.update(refs)
-			distinct_slots = len(all_child_refs) + (1 if unlinked else 0)
-			r = unlinked if 2 <= len(unlinked) else list(by_root) if distinct_slots < len(by_root) else []
-		return r
-	# @used-by :func:`agent_tools.github_issue.has_enumerated_slop_title()`
-	# @used-by :meth:`Linter.lint()`
-	@staticmethod
-	def has_enumerated_slop_title(title: str) -> bool:
-		s = ' '.join((title or '').strip().split())
-		r = bool(s and Linter.__has_backtick_enumeration(s))
-		if s and (not r):
-			s = re.sub('(?<=\\d),(?=\\d{3}\\b)', '', re.sub('`[^`]+`', 'CODE', s))
-			while not r:
-				m = re.search('\\(([^()]*)\\)|\\[([^\\[\\]]*)\\]', s)
-				if not m:
-					break
-				inner = m.group(1) if None is not m.group(1) else m.group(2)
-				r = Linter.__clause_has_triple_enumeration(inner)
-				s = s[:m.start()] + 'GROUP' + s[m.end():]
-			if not r:
-				r = any((Linter.__clause_has_triple_enumeration(part) for part in re.split('\\s*(?::|\\u2014|--)\\s*', s)))
-		return r
-	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
-	# @used-by :meth:`Linter.__check_body_policy()`
-	@staticmethod
-	def __skip_m_subtask_bundle(text: str, parent_number: int | None, allow_design_draft: bool) -> bool:
-		r = False
-		if allow_design_draft and None is parent_number:
-			from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
-			r = TriageIssuePolicy.is_design_draft_text(text)
-		return r
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :func:`agent_tools.github_issue.lint_issue_markdown()`
 	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
@@ -284,18 +213,37 @@ class Linter:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
 	# @used-by tests/21–40/24.py::T24::t10
 	# @used-by tests/21–40/25.py::T25::t4
+	# @used-by tests/61–80/80.py::T80::t1
 	def lint(self, text: str, *, is_title: bool=False, target_locale: str='en-US', container_text: str | None=None, check_structure_policy: bool=True, parent_number: int | None=None, repo: str | None=None, self_number: int | None=None, workspace_root: Path | None=None, allow_triage_only: bool=False, allow_design_draft: bool=False) -> list[dict[str, Any]]:
 		from Df.Harness.Grounding.LocaleVerifier import LocaleVerifier
 		r: list[dict[str, Any]] = []
 		if not isinstance(text, str) or not text.strip():
 			r.append({'code': 'EMPTY_TEXT', 'message': 'Text is empty or whitespace-only'})
 		else:
-			if is_title and check_structure_policy and self.has_enumerated_slop_title(text):
-				r.append({'code': 'ENUMERATED_SLOP_TITLE', 'message': 'Issue title uses a multi-item enumeration ("X, Y, and Z"); state a single cohesive problem (parent issue) or a single autonomous subtask (child issue) instead of bundling multiple items'})
+			# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
 			self.__check_encoding_and_patterns(text, r)
 			if not is_title:
 				self.__check_body_blocks(text, r, check_structure_policy=check_structure_policy, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=workspace_root, allow_triage_only=allow_triage_only, allow_design_draft=allow_design_draft)
 			r.extend(LocaleVerifier(text, target_locale=target_locale, container_text=container_text, is_title=is_title).verify())
+		return r
+	# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
+	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__mutation_readback_check()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.run_verified_mutation()`
+	# @used-by tests/61–80/80.py::T80::t2
+	def lint_issue_scope(self, title: str | None, body: str | None, ctx: Mapping[str, Any] | None=None) -> list[dict[str, str]]:
+		c = ctx if isinstance(ctx, Mapping) else {}
+		pair = self.__resolve_scope_inputs(title, body, c)
+		r: list[dict[str, str]] = []
+		if None is not pair:
+			from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+			from Df.Harness.Aspect.GateEngine import GateEngine
+			from Df.Harness.Aspect.Stage import Stage
+			from Df.Harness.Aspect.StageAdapter import StageAdapter
+			pol = self.__resolve_scope_policy(c)
+			tgt, s_ctx = StageAdapter.for_answer_prepare(pair[1], surface='markdown_file', extra={**c, 'body': pair[1], 'title': pair[0]}, policy=pol)
+			dec = GateEngine(AspectCatalog.sub_registry(AspectCatalog.ISSUE_SCOPE_ASPECT_IDS)).evaluate(Stage.ANSWER_PREPARE, tgt, s_ctx, policy=pol)
+			r = [{'code': v.fingerprint or 'ISSUE_SCOPE_VIOLATION', 'message': v.message.partition(': ')[2] or v.message} for v in dec['violations']]
 		return r
 	# @used-by :func:`agent_tools.github_issue.normalize_newlines()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__mutation_readback_check()`
@@ -320,7 +268,7 @@ class Linter:
 		return r
 	# @used-by :func:`Df.Harness.lib.issue.dfh_resolve_title()`
 	# @used-by :func:`agent_tools.github_issue.read_utf8_no_bom_file()`
-	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
+	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.__read_body()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__parse_edit_inputs()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_comment()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_create()`
@@ -338,7 +286,6 @@ class Linter:
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__check_replacement_refs()`
 	# @used-by :meth:`Linter.body_references_parent()`
 	# @used-by :meth:`Linter.extract_parent_number()`
-	# @used-by :meth:`Linter.extract_unlinked_m_subtasks()`
 	@staticmethod
 	def strip_fenced_blocks(text: str) -> str:
 		return _FENCED_RE.sub('', text or '')

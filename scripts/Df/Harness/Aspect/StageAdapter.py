@@ -242,6 +242,7 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__run_banner_gate()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__eval_segment()`
+	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.lint_issue_scope()`
 	# @used-by tests/21–40/25.py::T25::t2
 	# @used-by tests/61–80/63.py::T63::t6
 	# @used-by tests/61–80/77.py::T77::t5
@@ -335,6 +336,7 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.__resolve_agent_policy()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_agent_staged()`
 	# @used-by :meth:`Df.Harness.Issue.AtomicIssueContractSpecification.AtomicIssueContractSpecification.is_scope_waived()`
+	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__resolve_scope_policy()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/36.py::T36::t10

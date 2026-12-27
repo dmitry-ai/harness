@@ -8,6 +8,7 @@ import argparse
 class RepoAuditor:
 	# @used-by :func:`agent_tools.issues.repo_commands.run_audit_repo()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_audit_repo()`
+	# @used-by tests/61–80/80.py::T80::t4
 	def __init__(self, api_fn, linter: Linter, args: argparse.Namespace) -> None:
 		self.__api = api_fn
 		self.__linter = linter
@@ -34,6 +35,7 @@ class RepoAuditor:
 		return (corrupted, containers)
 	# @used-by :func:`agent_tools.issues.repo_commands.run_audit_repo()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_audit_repo()`
+	# @used-by tests/61–80/80.py::T80::t4
 	def audit(self) -> int:
 		repo = self.__linter.validate_repo(self.__args.repo)
 		target_locale = getattr(self.__args, 'target_locale', 'en-US') or 'en-US'

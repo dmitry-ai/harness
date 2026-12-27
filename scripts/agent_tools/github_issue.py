@@ -135,16 +135,10 @@ def cmd_transfer_repo(args: argparse.Namespace) -> int:
 # @used-by :mod:`agent_tools.github_issue`
 def extract_parent_issue_number(body: str, repo: str | None=None) -> int | None:
 	return _LINTER.extract_parent_number(body, repo)
-# @used-by :mod:`agent_tools.github_issue`
-def extract_unlinked_m_subtask_roots(body: str, *, self_number: int | None=None, parent_number: int | None=None) -> list[str]:
-	return _LINTER.extract_unlinked_m_subtasks(body, self_number=self_number, parent_number=parent_number)
 find_local_code_repo = _find_local_code_repo
 # @used-by :mod:`agent_tools.github_issue`
 def find_tracked_child_issues(repo: str, parent_number: int, *, project_root: str | Path | None=None, code_repo: Path | None=None) -> list[dict[str, Any]]:
 	return _WORKSPACE.find_tracked_child_issues(repo, parent_number, project_root=project_root, code_repo=code_repo)
-# @used-by :mod:`agent_tools.github_issue`
-def has_enumerated_slop_title(title: str) -> bool:
-	return _LINTER.has_enumerated_slop_title(title)
 # 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 # 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 # @used-by :mod:`agent_tools.github_issue`
@@ -171,6 +165,7 @@ def parse_parent_issue_arg(raw_parent: str | int | None, repo: str | None=None) 
 # @used-by :mod:`agent_tools.github_issue`
 def read_utf8_no_bom_file(path_str: str) -> tuple[Path, bytes, str]:
 	return _LINTER.read_utf8_no_bom_file(path_str)
-__all__ = ('GitHubIssueService', 'HARNESS_META', 'IssueEvidenceWorkspace', 'IssueMarkdownLinter', 'REPO_RE', 'body_references_parent_issue', 'build_parser', 'cmd_audit_repo', 'cmd_close', 'cmd_comment', 'cmd_create', 'cmd_edit', 'cmd_fetch', 'cmd_lint', 'cmd_transfer_repo', 'extract_parent_issue_number', 'extract_unlinked_m_subtask_roots', 'find_local_code_repo', 'find_tracked_child_issues', 'has_enumerated_slop_title', 'is_issue_tracked_code_repo', 'lint_issue_markdown', 'main', 'normalize_newlines', 'parse_parent_issue_arg', 'read_utf8_no_bom_file', 'verify_repo_issue_ready_for_close')
+# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
+__all__ = ('GitHubIssueService', 'HARNESS_META', 'IssueEvidenceWorkspace', 'IssueMarkdownLinter', 'REPO_RE', 'body_references_parent_issue', 'build_parser', 'cmd_audit_repo', 'cmd_close', 'cmd_comment', 'cmd_create', 'cmd_edit', 'cmd_fetch', 'cmd_lint', 'cmd_transfer_repo', 'extract_parent_issue_number', 'find_local_code_repo', 'find_tracked_child_issues', 'is_issue_tracked_code_repo', 'lint_issue_markdown', 'main', 'normalize_newlines', 'parse_parent_issue_arg', 'read_utf8_no_bom_file', 'verify_repo_issue_ready_for_close')
 if '__main__' == __name__:
 	raise SystemExit(main())

@@ -30,6 +30,7 @@ class Service:
 	__verify_fn = None
 	# @used-by :func:`agent_tools.github_issue._service()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__close_bound_issue()`
+	# @used-by tests/61–80/80.py::T80::t3
 	def __init__(self, *, api_fn=None, linter: Linter | None=None, workspace: EvidenceWorkspace | None=None, conversation_id: str | None=None) -> None:
 		self.__api = api_fn if None is not api_fn else dfh_gh_api_call
 		self.linter = linter if None is not linter else Linter()
@@ -155,6 +156,8 @@ class Service:
 	def __mutation_readback_check(self, remote_title: str, remote_body: str, expected_title: str | None, eff_expected_body: str | None, target_locale: str, container_text: str | None, eff_struct: bool, parent_number: int | None, repo: str, eff_self: int | None, workspace_root: Path | None=None, *, lint_policy: dict[str, bool] | None=None, labels_ok: bool=True) -> tuple[bool, list, list]:
 		pt_errs = self.linter.lint(remote_title, is_title=True, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct) if None is not expected_title else []
 		pb_errs = self.linter.lint(remote_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=eff_self, workspace_root=workspace_root, **(lint_policy or {})) if None is not eff_expected_body else []
+		# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
+		pb_errs.extend(self.linter.lint_issue_scope(remote_title, remote_body, {'allow_disk_write': False, 'container_text': container_text, 'conversation_id': self.__conversation_id, 'enabled': eff_struct, 'is_parent': None is parent_number, 'mutated': (expected_title, eff_expected_body), 'project_root': workspace_root}))
 		exact = labels_ok and (None is expected_title or self.linter.normalize_newlines(remote_title) == self.linter.normalize_newlines(expected_title)) and (None is eff_expected_body or self.linter.normalize_newlines(remote_body) == self.linter.normalize_newlines(eff_expected_body))
 		return (exact, pt_errs, pb_errs)
 	# @used-by :meth:`Service.cmd_edit()`
@@ -323,6 +326,7 @@ class Service:
 	# @used-by :meth:`Service.__execute_create()`
 	# @used-by :meth:`Service.__execute_edit()`
 	# @used-by :meth:`Service.cmd_comment()`
+	# @used-by tests/61–80/80.py::T80::t3
 	def run_verified_mutation(self, *, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, expected_body: str | None, write_fn, read_fn, kind: str, id_key: str, consume_input: bool, project_root: str | Path | None, parent_number: int | None=None, self_number: int | None=None, check_structure_policy: bool=True, post_write_fn=None, expected_body_fn=None, expected_labels: list[str] | None=None) -> int:
 		eff_struct = check_structure_policy and ('comment' != kind)
 		# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
@@ -332,6 +336,8 @@ class Service:
 		t_errs = self.linter.lint(expected_title, is_title=True, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct) if None is not expected_title else []
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 		b_errs = self.linter.lint(expected_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=Path(project_root).resolve() if project_root else None, **lint_policy) if None is not expected_body else []
+		# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
+		b_errs.extend(self.linter.lint_issue_scope(expected_title, expected_body, {'allow_disk_write': True, 'container_text': container_text, 'conversation_id': self.__conversation_id, 'enabled': eff_struct, 'is_parent': None is parent_number, 'project_root': project_root}))
 		if t_errs or b_errs:
 			self.__dump({'ok': False, 'action': action, 'stage': 'pre_flight_lint', 'repo': repo, 'body_errors': b_errs, **({'title_errors': t_errs} if 'comment' != kind else {})})
 			r = 2

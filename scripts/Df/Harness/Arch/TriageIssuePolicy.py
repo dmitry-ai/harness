@@ -297,7 +297,6 @@ class TriageIssuePolicy:
 		return cls.__is_mode_record(record, 'design_draft', cls.__STATUS_DESIGN_DRAFT_RE)
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Df.Harness.Issue.AtomicIssueContractSpecification.AtomicIssueContractSpecification.__is_exempt_parent()`
-	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__skip_m_subtask_bundle()`
 	# @used-by :meth:`TriageIssuePolicy.deferred_design_lint_error()`
 	@classmethod
 	def is_design_draft_text(cls, text: str | None) -> bool:
