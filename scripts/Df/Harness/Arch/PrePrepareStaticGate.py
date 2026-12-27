@@ -12,6 +12,8 @@ from Df.Core.Git.ImmutableGitReadCache import ImmutableGitReadCache
 # 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
 from Df.Harness.App.AppBoundarySpecification import AppBoundarySpecification
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
+# 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
+from Df.Harness.Arch.DiffCohesionSpecification import DiffCohesionSpecification
 # 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 from Df.Harness.Arch.EvidenceMementoHydrator import EvidenceMementoHydrator
 from Df.Harness.Arch.ImpactManifestBuilder import ImpactManifestBuilder
@@ -86,7 +88,8 @@ class PrePrepareStaticGate:
 						blob_errs.extend(InlinePythonBlobSpecification.evaluate_source(src, rel_path=rel, baseline_source=base) if None is not base else ie)
 			if blob_errs and (not PrePrepareStaticGate.__is_aspect_waived(repo, root, ('gate.arch_audit', 'gate.command_regex_ban', 'staged.ast_guards'))):
 				errs.extend(blob_errs)
-			errs.extend(dfh_evaluate_hot_hook_transitive_budgets(repo_p, targets))
+			# 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
+			errs.extend((*dfh_evaluate_hot_hook_transitive_budgets(repo_p, targets), *DiffCohesionSpecification.check_preflight(repo_p, targets, {'base_texts': base_texts, 'root': root})))
 		return errs
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :meth:`PrePrepareStaticGate.check()`
@@ -249,6 +252,7 @@ class PrePrepareStaticGate:
 	# @used-by tests/21–40/31.py::T31::t11
 	# @used-by tests/21–40/31.py::T31::t2
 	# @used-by tests/21–40/31.py::T31::t7
+	# @used-by tests/61–80/78.py::T78::t3
 	@staticmethod
 	def check(kind: str, *, spec_text: str | None=None, repo: Path | None=None, target_rels: Sequence[str]=(), spec_validation: dict[str, Any] | None=None, root: Path | None=None, strict_paradigms: bool | None=None, unified_design: bool=False, require_unified_spec: bool=False, pivot_target_sloc_cap: int | None=None, banned_boundary_classes: Sequence[str]=(), base_texts: Mapping[str, str | None] | None=None) -> dict[str, Any]:
 		eff_spec = spec_validation if None is not spec_validation else (SpecValidator().validate(spec_text or '', require_full_fields=True) if 'design' == kind or ('code_diff' == kind and None is not spec_text) else None)

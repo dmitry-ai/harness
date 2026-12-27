@@ -217,6 +217,7 @@ class GitBatchBlobReader:
 			raise RuntimeError('git cat-file --batch failed or truncated')
 		return {s: parsed.get(s) for s in (specs or ())}
 	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
+	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.check_worktree()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__batch_base_texts()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_worktree()`
 	# @used-by :meth:`Df.Harness.Gate.RepoLinkGate.RepoLinkGate.verify_staged()`

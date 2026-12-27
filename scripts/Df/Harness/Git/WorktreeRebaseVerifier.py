@@ -1,6 +1,8 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
+from Df.Harness.Arch.DiffCohesionSpecification import DiffCohesionSpecification
 from Df.Harness.Git.PolyglotTestRunner import PolyglotTestRunner
 # 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 from Df.Harness.Tdd.DiffCoverage import DiffCoverage
@@ -30,6 +32,7 @@ class WorktreeRebaseVerifier:
 	# @used-by tests/1–20/1.py::T1::t8
 	# @used-by tests/1–20/5.py::T5::t11
 	# @used-by tests/61–80/70.py::T70::t8
+	# @used-by tests/61–80/78.py::T78::t4
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool, workers: int | None, no_tests_reason: str | None=None, git_exec_fn=None, polyglot_test_fn=None, suite_timeout: float | None=None) -> None:
 		self.__main_repo, self.__wt_path = (main_repo, wt_path)
 		self.__branch, self.__target_branch = (branch, target_branch)
@@ -225,6 +228,7 @@ class WorktreeRebaseVerifier:
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
 	# @used-by tests/61–80/70.py::T70::t8
+	# @used-by tests/61–80/78.py::T78::t4
 	def __run_land_checks(self) -> tuple[dict | None, int, dict | None, dict]:
 		from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 		from agent_tools.tdd.diff_executability import resolve_land_test_plan
@@ -234,6 +238,9 @@ class WorktreeRebaseVerifier:
 		# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
 		elif None is not (miss_err := self.__missing_regression_test_error(plan)):
 			r = (self.__fail_land('missing_regression_test', miss_err, plan=plan), 0, None, plan)
+		# 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
+		elif None is not (coh_err := DiffCohesionSpecification.check_worktree(self.__wt_path, self.__target_branch, {'project_root': project_paths(self.__main_repo).root})):
+			r = (self.__fail_land('diff_cohesion', coh_err, plan=plan), 0, None, plan)
 		else:
 			eff_run, tests_dir = (bool(plan['should_run_tests']), self.__wt_path / 'tests')
 			# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
