@@ -11,6 +11,11 @@ from Df.Apps.Magento.Deploy.DeployGoalVector import DeployGoalVector
 import json
 # 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 class DeployGoalResolver:
+	# 2026-12-27
+	# "Harden Magento remote Composer plan diffing and removal guard":
+	# https://github.com/dmitry-ai/harness/issues/1115
+	__COMPOSER_DEP_SECTIONS = ('replace', 'require', 'require-dev')
+	__COMPOSER_STRUCT_SECTIONS = ('config', 'extra', 'minimum-stability', 'prefer-stable', 'repositories')
 	__SETUP_PHP_NAMES = frozenset({'installdata.php', 'installschema.php', 'recurring.php', 'recurringdata.php', 'upgradedata.php', 'upgradeschema.php'})
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`DeployGoalResolver.__scan_one()`
@@ -41,7 +46,7 @@ class DeployGoalResolver:
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`DeployGoalResolver.__analyze_php()`
 	# @used-by :meth:`DeployGoalResolver.__analyze_xml()`
-	# @used-by :meth:`DeployGoalResolver.__composer_dep_map()`
+	# @used-by :meth:`DeployGoalResolver.__parse_composer_doc()`
 	@staticmethod
 	def __as_text(val: Any) -> str | None:
 		if None is val:
@@ -51,43 +56,68 @@ class DeployGoalResolver:
 		else:
 			r = str(val)
 		return r
-	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
-	# @used-by :meth:`DeployGoalResolver.__parse_dep_map()`
+	# 2026-12-27
+	# "Harden Magento remote Composer plan diffing and removal guard":
+	# https://github.com/dmitry-ai/harness/issues/1115
+	# @used-by :meth:`DeployGoalResolver.__diff_root_composer_manifest()`
 	@classmethod
-	def __composer_dep_map(cls, raw: Any) -> dict[str, str] | None:
-		txt = cls.__as_text(raw)
-		try:
-			doc = json.loads(txt) if txt else None
-		except ValueError:
-			doc = None
-		if not isinstance(doc, Mapping):
-			r: dict[str, str] | None = None
-		else:
-			r = {f'{sec}:{str(k).strip().lower()}': str(v or '').strip() for sec in ('replace', 'require') if isinstance(doc.get(sec), Mapping) for k, v in doc[sec].items() if '/' in str(k or '')}
-		return r
-	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
-	# @used-by :meth:`DeployGoalResolver.resolve()`
+	def __composer_sections(cls, doc: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, Any]]:
+		deps = {f'{sec}:{str(k).strip().lower()}': str(v or '').strip() for sec in cls.__COMPOSER_DEP_SECTIONS if isinstance(doc.get(sec), Mapping) for k, v in doc[sec].items() if '/' in str(k or '')}
+		struct = {sec: doc[sec] for sec in cls.__COMPOSER_STRUCT_SECTIONS if sec in doc}
+		return (deps, struct)
+	# 2026-12-27
+	# "Harden Magento remote Composer plan diffing and removal guard":
+	# https://github.com/dmitry-ai/harness/issues/1115
+	# @used-by :meth:`DeployGoalResolver.__eval_composer()`
 	@classmethod
-	def __diff_root_composer_packages(cls, uploads: Mapping[str, bytes], s_files: Mapping[str, Any], *, is_local: bool=False) -> tuple[str, ...]:
+	def __diff_root_composer_manifest(cls, uploads: Mapping[str, bytes], s_files: Mapping[str, Any], *, is_local: bool=False) -> tuple[tuple[str, ...], bool]:
 		loc_raw = cls.__find_composer_json(uploads)
 		if None is loc_raw:
-			r: tuple[str, ...] = ()
+			r: tuple[tuple[str, ...], bool] = ((), False)
 		else:
-			loc_m = cls.__parse_dep_map(loc_raw, 'LOCAL_COMPOSER_JSON_INVALID: staged composer.json must be a valid JSON object')
+			loc_d, loc_s = cls.__composer_sections(cls.__parse_composer_doc(loc_raw, 'LOCAL_COMPOSER_JSON_INVALID: staged composer.json must be a valid JSON object'))
 			rem_raw = cls.__find_composer_json(s_files)
 			if None is rem_raw:
-				if loc_m and (not is_local):
+				if (not is_local) and any((loc_d, loc_s)):
 					raise ValueError('REMOTE_COMPOSER_JSON_MISSING: cannot diff staged composer.json without remote composer.json')
-				r = ()
+				r = ((), False)
 			else:
-				rem_m = cls.__parse_dep_map(rem_raw, 'REMOTE_COMPOSER_JSON_INVALID: remote composer.json is not a valid JSON object')
-				r = tuple(sorted({k.split(':', 1)[1] for k in set(loc_m).union(rem_m) if loc_m.get(k) != rem_m.get(k)}))
+				rem_d, rem_s = cls.__composer_sections(cls.__parse_composer_doc(rem_raw, 'REMOTE_COMPOSER_JSON_INVALID: remote composer.json is not a valid JSON object'))
+				pkgs = tuple(sorted({k.split(':', 1)[1] for k in set(loc_d).union(rem_d) if loc_d.get(k) != rem_d.get(k)}))
+				r = (pkgs, loc_s != rem_s)
 		return r
+	# 2026-12-27
+	# "Harden Magento remote Composer plan diffing and removal guard":
+	# https://github.com/dmitry-ai/harness/issues/1115
+	# @used-by :meth:`DeployGoalResolver.resolve()`
+	@classmethod
+	def __eval_composer(cls, s_before: Mapping[str, Any], uploads: Mapping[str, bytes], all_paths: tuple[str, ...], ctx: tuple[Mapping[str, Mapping[str, Any]] | None, Sequence[str]]) -> tuple[dict[str, Any], list[str]]:
+		owned_touches, prior_deferred = ctx
+		lows = {p.replace('\\', '/').lstrip('/').lower() for p in all_paths}
+		diff_pkgs, struct_chg = cls.__diff_root_composer_manifest(uploads, s_before.get('files', {}), is_local='local' == s_before.get('env_kind'))
+		extra_pkgs = cls.__extra_composer_packages(s_before)
+		eff_def = tuple(dict.fromkeys((*prior_deferred, *diff_pkgs, *extra_pkgs)))
+		comp = ComposerBypassEvaluator.evaluate(owned_touches or {}, s_before, root_composer_changed=('composer.json' in lows) or bool(extra_pkgs), config_php_changed='app/etc/config.php' in lows, prior_deferred=eff_def)
+		reasons = list(comp['reasons'])
+		if struct_chg:
+			reasons.append('root_composer_structural_changed')
+		if extra_pkgs:
+			reasons.append('explicit_composer_packages')
+		return (comp, reasons)
+	# 2026-12-27
+	# "Harden Magento remote Composer plan diffing and removal guard":
+	# https://github.com/dmitry-ai/harness/issues/1115
+	# @used-by :meth:`DeployGoalResolver.__eval_composer()`
+	@staticmethod
+	def __extra_composer_packages(s_before: Mapping[str, Any]) -> tuple[str, ...]:
+		raw = s_before.get('composer_packages')
+		items = (raw,) if isinstance(raw, str) else (tuple(raw) if raw else ())
+		return tuple((str(p).strip().lower() for p in items if p and str(p).strip()))
 	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
-	# @used-by :meth:`DeployGoalResolver.__diff_root_composer_packages()`
+	# @used-by :meth:`DeployGoalResolver.__diff_root_composer_manifest()`
 	@staticmethod
 	def __find_composer_json(files: Mapping[str, Any]) -> Any:
-		return next((v for k, v in files.items() if 'composer.json' == str(k).lower()), None)
+		return next((v for k, v in (files or {}).items() if 'composer.json' == str(k).lower()), None)
 	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
 	# @used-by :meth:`DeployGoalResolver.__scan_one()`
 	# @used-by :meth:`DeployGoalResolver.resolve()`
@@ -95,14 +125,20 @@ class DeployGoalResolver:
 	def __is_test_path(low: str) -> bool:
 		parts = low.replace('\\', '/').lstrip('/').split('/')
 		return any((seg in ('test', 'tests') for seg in parts))
-	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
-	# @used-by :meth:`DeployGoalResolver.__diff_root_composer_packages()`
+	# 2026-12-27
+	# "Harden Magento remote Composer plan diffing and removal guard":
+	# https://github.com/dmitry-ai/harness/issues/1115
+	# @used-by :meth:`DeployGoalResolver.__diff_root_composer_manifest()`
 	@classmethod
-	def __parse_dep_map(cls, raw: Any, err_msg: str) -> dict[str, str]:
-		m = cls.__composer_dep_map(raw)
-		if None is m:
+	def __parse_composer_doc(cls, raw: Any, err_msg: str) -> Mapping[str, Any]:
+		txt = cls.__as_text(raw)
+		try:
+			doc = json.loads(txt) if txt else None
+		except ValueError:
+			doc = None
+		if not isinstance(doc, Mapping):
 			raise ValueError(err_msg)
-		return m
+		return doc
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`DeployGoalResolver.__analyze_php()`
 	@staticmethod
@@ -161,15 +197,16 @@ class DeployGoalResolver:
 	# @used-by tests/21–40/39.py::T39::t8
 	# @used-by tests/21–40/40.py::T40::t11
 	# @used-by tests/21–40/40.py::T40::t13
+	# @used-by tests/81–100/95.py::T95::t2
 	@classmethod
 	def resolve(cls, s_before: Mapping[str, Any], uploads: Mapping[str, bytes], deletes: Sequence[str], *, owned_touches: Mapping[str, Mapping[str, Any]] | None=None, hyva_css_hashes: Mapping[str, tuple[str, str]] | None=None, prior_deferred: Sequence[str]=(), i18n_js_impact: Mapping[str, bool] | None=None) -> DeployGoalVector:
 		all_paths = tuple(sorted(set(uploads).union(deletes)))
 		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
-		root_comp = any(('composer.json' == p.lower() for p in all_paths))
-		cfg_changed = any(('app/etc/config.php' == p.replace('\\', '/').lstrip('/').lower() for p in all_paths))
-		eff_def = tuple(dict.fromkeys((*prior_deferred, *cls.__diff_root_composer_packages(uploads, s_before.get('files') or {}, is_local='local' == s_before.get('env_kind')))))
-		comp = ComposerBypassEvaluator.evaluate(owned_touches or {}, s_before, root_composer_changed=root_comp, config_php_changed=cfg_changed, prior_deferred=eff_def)
-		reasons, caches = (list(comp['reasons']), set())
+		# 2026-12-27
+		# "Harden Magento remote Composer plan diffing and removal guard":
+		# https://github.com/dmitry-ai/harness/issues/1115
+		comp, reasons = cls.__eval_composer(s_before, uploads, all_paths, (owned_touches, prior_deferred))
+		caches: set[str] = set()
 		di, upg, opcache = cls.__scan_files(uploads, deletes, s_before.get('files') or {}, reasons, caches)
 		topo = s_before.get('topology') if isinstance(s_before.get('topology'), Mapping) else {}
 		non_test = tuple((p for p in all_paths if not cls.__is_test_path(p.replace('\\', '/').lstrip('/').lower())))
@@ -179,4 +216,4 @@ class DeployGoalResolver:
 		req_comp, req_st = (bool(comp['requires_composer']), bool(th['requires_static']))
 		maint = req_comp or upg or di or ('frontend' in th['static_areas'])
 		eff_cache = ('all',) if req_comp or upg or di or req_st else tuple(sorted(caches))
-		return DeployGoalVector(affected_themes=th['affected_themes'], cache=eff_cache, composer=req_comp, composer_packages=comp['composer_packages'], deferred_lock_sync=comp['deferred_lock_sync'], di=di, dump_autoload=bool(comp['dump_autoload']), hyva_build_themes=th['hyva_build_themes'], maintenance=maint, opcache_reset=opcache or req_comp or di, reasons=tuple(dict.fromkeys(reasons)), static=req_st, static_areas=th['static_areas'], upgrade=upg)
+		return DeployGoalVector(affected_themes=th['affected_themes'], allow_package_removal=bool(s_before.get('allow_package_removal')), cache=eff_cache, composer=req_comp, composer_packages=comp['composer_packages'], deferred_lock_sync=comp['deferred_lock_sync'], di=di, dump_autoload=bool(comp['dump_autoload']), hyva_build_themes=th['hyva_build_themes'], maintenance=maint, opcache_reset=opcache or req_comp or di, reasons=tuple(dict.fromkeys(reasons)), static=req_st, static_areas=th['static_areas'], upgrade=upg)

@@ -6,6 +6,10 @@ from typing import Any
 @dataclass(frozen=True)
 class DeployGoalVector:
 	affected_themes: tuple[dict[str, Any], ...] = ()
+	# 2026-12-27
+	# "Harden Magento remote Composer plan diffing and removal guard":
+	# https://github.com/dmitry-ai/harness/issues/1115
+	allow_package_removal: bool = False
 	cache: tuple[str, ...] = ()
 	composer: bool = False
 	composer_packages: tuple[str, ...] = ()
@@ -29,5 +33,9 @@ class DeployGoalVector:
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployPlanBuilder.MagentoDeployPlanBuilder.__build_hot_overlay()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployPlanBuilder.MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	# @used-by tests/1–20/15.py::T15::t1
+	# @used-by tests/81–100/95.py::T95::t2
 	def to_dict(self) -> dict[str, Any]:
-		return {'affected_themes': [dict(t) for t in self.affected_themes], 'cache': self.cache, 'composer': self.composer, 'composer_packages': self.composer_packages, 'deferred_lock_sync': self.deferred_lock_sync, 'di': self.di, 'dump_autoload': self.dump_autoload, 'hyva_build_themes': self.hyva_build_themes, 'maintenance': self.maintenance, 'opcache_reset': self.opcache_reset, 'reasons': self.reasons, 'static': self.static, 'static_areas': self.static_areas, 'upgrade': self.upgrade}
+		# 2026-12-27
+		# "Harden Magento remote Composer plan diffing and removal guard":
+		# https://github.com/dmitry-ai/harness/issues/1115
+		return {'affected_themes': [dict(t) for t in self.affected_themes], 'allow_package_removal': self.allow_package_removal, 'cache': self.cache, 'composer': self.composer, 'composer_packages': self.composer_packages, 'deferred_lock_sync': self.deferred_lock_sync, 'di': self.di, 'dump_autoload': self.dump_autoload, 'hyva_build_themes': self.hyva_build_themes, 'maintenance': self.maintenance, 'opcache_reset': self.opcache_reset, 'reasons': self.reasons, 'static': self.static, 'static_areas': self.static_areas, 'upgrade': self.upgrade}

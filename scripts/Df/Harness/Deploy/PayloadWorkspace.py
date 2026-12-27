@@ -145,6 +145,7 @@ class PayloadWorkspace:
 	# @used-by tests/21–40/40.py::T40::t2
 	# @used-by tests/21–40/40.py::T40::t7
 	# @used-by tests/21–40/40.py::T40::t8
+	# @used-by tests/81–100/95.py::T95::t5
 	@classmethod
 	def load(cls, project_root: Path | str, payload_dir: Path | str) -> PayloadWorkspace:
 		root = Path(project_root).resolve()
@@ -295,6 +296,7 @@ class PayloadWorkspace:
 	# @used-by tests/21–40/40.py::T40::t7
 	# @used-by tests/21–40/40.py::T40::t8
 	# @used-by tests/21–40/40.py::T40::t9
+	# @used-by tests/81–100/95.py::T95::t5
 	@staticmethod
 	def stage_files(target_dir: Path | str, files: dict[str, bytes], delete_paths: Sequence[str]=()) -> Path:
 		out = Path(target_dir).resolve()

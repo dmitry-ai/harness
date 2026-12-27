@@ -319,6 +319,7 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by tests/21–40/40.py::T40::t2
 	# @used-by tests/21–40/40.py::T40::t7
 	# @used-by tests/21–40/40.py::T40::t8
+	# @used-by tests/81–100/95.py::T95::t5
 	@property
 	def registry(self) -> EnvironmentRegistry:
 		return self.__registry

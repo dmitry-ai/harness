@@ -6,6 +6,10 @@ from urllib.parse import urlparse
 from Df.Apps.Magento.Deploy.DeployGoalVector import DeployGoalVector
 from Df.Apps.Magento.Deploy.VendorOverlayRestorer import VendorOverlayRestorer
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
+# 2026-12-27
+# "Harden Magento remote Composer plan diffing and removal guard":
+# https://github.com/dmitry-ai/harness/issues/1115
+import base64
 import re
 # 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 class MagentoDeployPlanBuilder:
@@ -53,6 +57,10 @@ class MagentoDeployPlanBuilder:
 		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 		st_file = SshPosixTransport.assert_confined(f'{root_dir}/var/log/df-deploy-{safe_id}.json', conf)
 		lines = cls.__phase_preamble_lines(root_dir, lock_file, st_file, q_ip, q_bak, safe_id, int(env_cfg.get('lock_wait_seconds') or 900))
+		# 2026-12-27
+		# "Harden Magento remote Composer plan diffing and removal guard":
+		# https://github.com/dmitry-ai/harness/issues/1115
+		lines.extend(cls.__composer_preflight_lines(goal, uploads, safe_id, env_cfg))
 		lines.extend(['_df_phase maintenance_enable 0 0', f'if [ -f {q_ip} ]; then mv -f {q_ip} {q_bak}; fi', 'php bin/magento maintenance:enable'])
 		lines.extend(['_df_phase composer 1 1', *cls.__composer_step_lines(root_dir, conf, goal, uploads, deletes, overlay_bytes, run_id, env_cfg=env_cfg)] if goal.composer else ['_df_phase files 1 0', *cls.__direct_upload_lines(root_dir, conf, goal, uploads, deletes, run_id)])
 		lines.extend(cls.__compile_and_scd_lines(goal))
@@ -94,19 +102,74 @@ class MagentoDeployPlanBuilder:
 		if rest_script:
 			lines.append(rest_script)
 		return lines
+	# 2026-12-27
+	# "Harden Magento remote Composer plan diffing and removal guard":
+	# https://github.com/dmitry-ai/harness/issues/1115
+	# @used-by :meth:`MagentoDeployPlanBuilder.__composer_invocation()`
+	@classmethod
+	def __composer_flags(cls, env_cfg: Mapping[str, Any] | None, dry_run: bool) -> str:
+		parts = ['--no-dev'] if cls.__composer_no_dev(env_cfg) else []
+		if dry_run:
+			parts.append('--dry-run')
+		parts.append('--no-interaction')
+		return ' '.join(parts)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
+	# 2026-12-27
+	# "Harden Magento remote Composer plan diffing and removal guard":
+	# https://github.com/dmitry-ai/harness/issues/1115
+	# @used-by :meth:`MagentoDeployPlanBuilder.__composer_preflight_lines()`
 	# @used-by :meth:`MagentoDeployPlanBuilder.__composer_step_lines()`
 	@classmethod
-	def __composer_invocation(cls, pkgs: Sequence[str], root_mf: Mapping[str, bytes], *, env_cfg: Mapping[str, Any] | None=None) -> str:
+	def __composer_invocation(cls, pkgs: Sequence[str], root_mf: Mapping[str, bytes], *, env_cfg: Mapping[str, Any] | None=None, dry_run: bool=False) -> str:
 		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
 		names = tuple(dict.fromkeys((p.split(':', 1)[0].strip() for p in pkgs if str(p or '').strip())))
+		# 2026-12-27
+		# "Harden Magento remote Composer plan diffing and removal guard":
+		# https://github.com/dmitry-ai/harness/issues/1115
+		flags = cls.__composer_flags(env_cfg, dry_run)
 		if names:
 			q_names = ' '.join((SshPosixTransport.posix_quote(n) for n in names))
-			cmd = f'composer update {q_names} --no-dev --no-interaction'
+			cmd = f'composer update {q_names} {flags}'
 		else:
-			cmd = 'composer update --lock --no-dev --no-interaction' if any(('composer.json' == k.lower() for k in root_mf)) else 'composer install --no-dev --no-interaction'
+			cmd = f'composer update --lock {flags}' if bool(root_mf) else f'composer install {flags}'
 		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 		return cls.__composer_ssh_prefix(env_cfg) + cmd
+	# 2026-12-27
+	# "Harden Magento remote Composer plan diffing and removal guard":
+	# https://github.com/dmitry-ai/harness/issues/1115
+	# @used-by :meth:`MagentoDeployPlanBuilder.__composer_flags()`
+	@staticmethod
+	def __composer_no_dev(env_cfg: Mapping[str, Any] | None) -> bool:
+		cfg = env_cfg if isinstance(env_cfg, Mapping) else {}
+		extra = cfg.get('extra') if isinstance(cfg.get('extra'), Mapping) else {}
+		raw = cfg['composer_no_dev'] if 'composer_no_dev' in cfg else extra.get('composer_no_dev')
+		if isinstance(raw, bool):
+			r = raw
+		else:
+			name = str(cfg.get('name') or '').strip().lower()
+			r = (not name) or 'production' == name
+		return r
+	# 2026-12-27
+	# "Harden Magento remote Composer plan diffing and removal guard":
+	# https://github.com/dmitry-ai/harness/issues/1115
+	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
+	@classmethod
+	def __composer_preflight_lines(cls, goal: DeployGoalVector, uploads: Mapping[str, bytes], safe_id: str, env_cfg: Mapping[str, Any]) -> list[str]:
+		if (not goal.composer) or goal.allow_package_removal:
+			r: list[str] = []
+		else:
+			pkgs = list(dict.fromkeys((*goal.composer_packages, *goal.deferred_lock_sync)))
+			root_mf = {k: v for k, v in uploads.items() if 'composer.json' == k.lower()}
+			cmd = cls.__composer_invocation(pkgs, root_mf, env_cfg=env_cfg, dry_run=True)
+			r = ['_df_phase composer_preflight 0 0']
+			if root_mf:
+				pf_j, pf_l = (f'.df_preflight_{safe_id}_composer.json', f'.df_preflight_{safe_id}_composer.lock')
+				b64 = base64.b64encode(next(iter(root_mf.values()))).decode('ascii')
+				r.extend([f"printf '%s' {SshPosixTransport.posix_quote(b64)} | base64 -d > {SshPosixTransport.posix_quote(pf_j)}", f'if [ -f composer.lock ]; then cp -f composer.lock {SshPosixTransport.posix_quote(pf_l)}; fi', f'_df_pf_rc=0; _df_pf_out=$(COMPOSER={SshPosixTransport.posix_quote(pf_j)} {cmd} 2>&1) || _df_pf_rc=$?', f'rm -f {SshPosixTransport.posix_quote(pf_j)} {SshPosixTransport.posix_quote(pf_l)}'])
+			else:
+				r.append(f'_df_pf_rc=0; _df_pf_out=$({cmd} 2>&1) || _df_pf_rc=$?')
+			r.extend(['if [ 0 -ne "$_df_pf_rc" ]; then printf \'%s\\n\' "$_df_pf_out" >&2; exit "$_df_pf_rc"; fi', "if grep -Eq '^[[:space:]]*-[[:space:]]+Removing[[:space:]]+' <<< \"$_df_pf_out\"; then printf 'COMPOSER_UNEXPECTED_REMOVAL_BLOCKED:\\n%s\\n' \"$_df_pf_out\" >&2; exit 42; fi"])
+		return r
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :meth:`MagentoDeployPlanBuilder.__composer_invocation()`
 	@staticmethod
@@ -138,7 +201,11 @@ class MagentoDeployPlanBuilder:
 	def __phase_preamble_lines(root_dir: str, lock_file: str, st_file: str, q_ip: str, q_bak: str, safe_id: str, wait_seconds: int) -> list[str]:
 		q_lock, q_st, q_tmp = (SshPosixTransport.posix_quote(lock_file), SshPosixTransport.posix_quote(st_file), SshPosixTransport.posix_quote(f'{st_file}.tmp'))
 		q_id = SshPosixTransport.posix_quote(safe_id)
-		return [f'cd {SshPosixTransport.posix_quote(root_dir)}', "trap '' HUP", 'unset DF_DEVELOPER', 'mkdir -p var/log "$(dirname ' + q_lock + ')"', "_DF_PHASE='init'", '_DF_MUTATED=0', '_DF_IRREV=0', '_df_bool() { [ 1 -eq "$1" ] && echo true || echo false; }', f'_df_write_state() {{ printf \'{{"done":%s,"exit_code":%s,"irreversible":%s,"mutated":%s,"ok":%s,"phase":"%s","pid":%s,"run_id":"%s"}}\\n\' "$1" "$2" "$(_df_bool "$_DF_IRREV")" "$(_df_bool "$_DF_MUTATED")" "$3" "$_DF_PHASE" "$$" {q_id} > {q_tmp} && mv -f {q_tmp} {q_st}; }}', '_df_phase() { _DF_PHASE="$1"; if [ "1" = "${2:-0}" ]; then _DF_MUTATED=1; fi; if [ "1" = "${3:-0}" ]; then _DF_IRREV=1; fi; _df_write_state false 0 false; }', f'exec 9>{q_lock}', f"flock -w {max(1, int(wait_seconds))} 9 || {{ _DF_PHASE='flock_wait'; _df_write_state true 75 false; exit 75; }}", f'_df_on_exit() {{ rc=$?; if [ 0 -ne "$rc" ]; then if [ 0 -eq "$_DF_MUTATED" ] && [ 0 -eq "$_DF_IRREV" ]; then php bin/magento maintenance:disable || rm -f var/.maintenance.flag; if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi; fi; _df_write_state true "$rc" false; fi; }}', 'trap _df_on_exit EXIT']
+		# 2026-12-27
+		# "Harden Magento remote Composer plan diffing and removal guard":
+		# https://github.com/dmitry-ai/harness/issues/1115
+		q_pf_j, q_pf_l = (SshPosixTransport.posix_quote(f'.df_preflight_{safe_id}_composer.json'), SshPosixTransport.posix_quote(f'.df_preflight_{safe_id}_composer.lock'))
+		return [f'cd {SshPosixTransport.posix_quote(root_dir)}', "trap '' HUP", 'unset DF_DEVELOPER', 'mkdir -p var/log "$(dirname ' + q_lock + ')"', "_DF_PHASE='init'", '_DF_MUTATED=0', '_DF_IRREV=0', '_df_bool() { [ 1 -eq "$1" ] && echo true || echo false; }', f'_df_write_state() {{ printf \'{{"done":%s,"exit_code":%s,"irreversible":%s,"mutated":%s,"ok":%s,"phase":"%s","pid":%s,"run_id":"%s"}}\\n\' "$1" "$2" "$(_df_bool "$_DF_IRREV")" "$(_df_bool "$_DF_MUTATED")" "$3" "$_DF_PHASE" "$$" {q_id} > {q_tmp} && mv -f {q_tmp} {q_st}; }}', '_df_phase() { _DF_PHASE="$1"; if [ "1" = "${2:-0}" ]; then _DF_MUTATED=1; fi; if [ "1" = "${3:-0}" ]; then _DF_IRREV=1; fi; _df_write_state false 0 false; }', f'exec 9>{q_lock}', f"flock -w {max(1, int(wait_seconds))} 9 || {{ _DF_PHASE='flock_wait'; _df_write_state true 75 false; exit 75; }}", f'_df_on_exit() {{ rc=$?; rm -f {q_pf_j} {q_pf_l}; if [ 0 -ne "$rc" ]; then if [ 0 -eq "$_DF_MUTATED" ] && [ 0 -eq "$_DF_IRREV" ]; then php bin/magento maintenance:disable || rm -f var/.maintenance.flag; if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi; fi; _df_write_state true "$rc" false; fi; }}', 'trap _df_on_exit EXIT', "trap 'exit 130' INT", "trap 'exit 143' TERM"]
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@classmethod
@@ -185,6 +252,8 @@ class MagentoDeployPlanBuilder:
 	# @used-by tests/21–40/30.py::T30::t4
 	# @used-by tests/21–40/30.py::T30::t8
 	# @used-by tests/21–40/40.py::T40::t11
+	# @used-by tests/81–100/95.py::T95::t3
+	# @used-by tests/81–100/95.py::T95::t4
 	@classmethod
 	def build(cls, env_cfg: Mapping[str, Any], goal: DeployGoalVector, *, uploads: Mapping[str, bytes], deletes: Sequence[str], overlay_bytes: Mapping[str, bytes], run_id: str, topology: Mapping[str, Any]) -> dict[str, Any]:
 		conf = str(env_cfg.get('confinement_prefix') or env_cfg.get('root_dir') or '')

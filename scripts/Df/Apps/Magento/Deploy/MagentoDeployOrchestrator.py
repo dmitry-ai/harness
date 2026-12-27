@@ -79,6 +79,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/21–40/40.py::T40::t9
 	# @used-by tests/61–80/67.py::T67::t5
 	# @used-by tests/61–80/67.py::T67::t6
+	# @used-by tests/81–100/95.py::T95::t5
 	# @see :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
 	@override
 	def __init__(self, project_root: Path | str, *, store_root: Path | str | None=None, config: MagentoProjectConfig | None=None, registry: EnvironmentRegistry | None=None, receipts: DeployReceiptStore | None=None, leases: DualEnvironmentLease | None=None, transport: SshPosixTransport | None=None, verifier: StorefrontVerifier | None=None, purger: EdgeCachePurger | None=None, git_blob_fn: Callable[[Path, str], bytes | None] | None=None, release_spec: Any=None, preflight_fn: Callable[[dict[str, Any], PayloadWorkspace, dict[str, Any]], dict[str, Any]] | None=None, hyva_builder_fn: Callable[[Path, str], Mapping[str, bytes]] | None=None, poll_interval: float=2.0, poll_max_seconds: float=1800.0, poll_sleep_fn: Callable[[float], None] | None=None) -> None:
@@ -292,6 +293,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/21–40/40.py::T40::t1
 	# @used-by tests/21–40/40.py::T40::t7
 	# @used-by tests/21–40/40.py::T40::t8
+	# @used-by tests/81–100/95.py::T95::t5
 	# @see :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator._build_execution_plan()`
 	@override
 	def _build_execution_plan(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, preflight: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
@@ -305,8 +307,11 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			# 2026-12-27
 			# "Enforce complete owned module release filesets in Composer bypass":
 			# https://github.com/dmitry-ai/harness/issues/1100
+			# 2026-12-27
+			# "Harden Magento remote Composer plan diffing and removal guard":
+			# https://github.com/dmitry-ai/harness/issues/1115
 			try:
-				goal = DeployGoalResolver.resolve({**preflight, 'env_kind': env_cfg['kind']}, up_map, workspace.delete_paths, owned_touches=self.__build_owned_touches(workspace, context.get('provenance') or {}, preflight.get('installed_packages') or {}), hyva_css_hashes=hyva_h, prior_deferred=tuple((ComposerBypassEvaluator.load_deferred_lock_sync(self._project_root).get(env_cfg['name']) or {}).values()))
+				goal = DeployGoalResolver.resolve({**preflight, 'allow_package_removal': bool(context.get('allow_package_removal')), 'composer_packages': context.get('composer_packages', ()), 'env_kind': env_cfg['kind']}, up_map, workspace.delete_paths, owned_touches=self.__build_owned_touches(workspace, context.get('provenance') or {}, preflight.get('installed_packages') or {}), hyva_css_hashes=hyva_h, prior_deferred=tuple((ComposerBypassEvaluator.load_deferred_lock_sync(self._project_root).get(env_cfg['name']) or {}).values()))
 			except ValueError as exc:
 				r = {'blocked': True, 'errors': [str(exc)], 'goal': {}, 'maintenance': False, 'script': '', 'strategy': 'BlockedPreflight'}
 			else:

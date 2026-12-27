@@ -210,6 +210,7 @@ class EnvironmentRegistry:
 	# @used-by tests/21–40/40.py::T40::t2
 	# @used-by tests/21–40/40.py::T40::t7
 	# @used-by tests/21–40/40.py::T40::t8
+	# @used-by tests/81–100/95.py::T95::t5
 	def get(self, name: str) -> dict[str, Any]:
 		key = str(name or '').strip()
 		if key not in self.__envs:
