@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
+from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
 from Df.Apps.Magento.Common.PhpAstAbiExtractor import PhpAstAbiExtractor
 from Df.Apps.Magento.Common.PhpLexer import PhpLexer
 from Df.Apps.Magento.Common.ThemeTopologyResolver import ThemeTopologyResolver
@@ -9,7 +11,9 @@ from Df.Apps.Magento.Common.WinAdaptationCatalog import WinAdaptationCatalog
 from Df.Apps.Magento.Deploy.AffectedThemeSelector import AffectedThemeSelector
 from Df.Apps.Magento.Deploy.ComposerBypassEvaluator import ComposerBypassEvaluator
 from Df.Apps.Magento.Deploy.DeployGoalResolver import DeployGoalResolver
+from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrchestrator
 from Df.Harness.Deploy.EnvironmentRegistry import EnvironmentRegistry
+from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 import json
 import sys
 import tempfile
@@ -156,3 +160,77 @@ class T39(unittest.TestCase):
 		fb_to = PhpAstAbiExtractor.extract_abi('<?php class To {}', php_tokenizer=lambda _s: (_ for _ in ()).throw(to_cls(['php'], 15)))
 		self.assertEqual((['To'], False), ([t['fqcn'] for t in fb_to['types']], fb_to['parse_incomplete']))
 		self.assertTrue(AffectedThemeSelector.classify_i18n_js_impact(('Place Order',), ("$t(\n  'Place Order'\n)",)))
+	# 2026-12-27
+	# "Enforce complete owned module release filesets in Composer bypass":
+	# https://github.com/dmitry-ai/harness/issues/1100
+	# @used-by :meth:`T39.t11()`
+	@staticmethod
+	def _seed_owned_store(root: Path) -> Path:
+		store = root / 'store'
+		for d in (root / '\ua616/apps/magento', store / 'vendor/ngp/core/etc'):
+			d.mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
+		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost/'}, 'production': {'confinement_prefix': '/srv/app', 'kind': 'remote', 'root_dir': '/srv/app/html', 'ssh_target': 'u@h'}}, 'schema_version': 1}), encoding='utf-8')
+		(store / 'vendor/ngp/core/composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '0.1.7'}), encoding='utf-8')
+		(store / 'vendor/ngp/core/etc/module.xml').write_text('<config><module name="Ngp_Core"/></config>', encoding='utf-8')
+		return store
+	# 2026-12-27
+	# "Enforce complete owned module release filesets in Composer bypass":
+	# https://github.com/dmitry-ai/harness/issues/1100
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			self.assertEqual((), ComposerBypassEvaluator.resolve_release_changed_files(repo, '1.0.0', '1.0.0'))
+			self.assertIsNone(ComposerBypassEvaluator.resolve_release_changed_files(repo, '1.0.0', '1.0.1'))
+			self.assertEqual(('A.php', 'view/frontend/web/js/c.js'), ComposerBypassEvaluator.resolve_release_changed_files(repo, '1.0.0', '1.0.1', diff_fn=lambda _r, _b: ('./A.php', 'view\\frontend\\web\\js\\c.js')))
+			self.assertIsNone(ComposerBypassEvaluator.resolve_release_changed_files(repo, '1.0.0', '1.0.1', diff_fn=lambda _r, _b: None))
+			(repo / '.git').mkdir()
+			fake_git = lambda _r, *a, **_kw: 'sha\n' if ('rev-parse', '--verify', 'refs/tags/v1.0.0') == a else ('A.php\x00composer.json\x00' if ('-c', 'core.quotepath=false', 'diff', '--no-renames', '--name-only', '-z', 'refs/tags/v1.0.0..HEAD') == a else None)
+			with patch('Df.Apps.Magento.Deploy.ComposerBypassEvaluator.df_git_read_text', side_effect=fake_git):
+				self.assertEqual(('A.php', 'composer.json'), ComposerBypassEvaluator.resolve_release_changed_files(repo, '1.0.0', '1.0.1'))
+		cj = {'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.0'}
+		sb = {'installed_packages': {'ngp/core': {'composer_json': cj, 'modules': ['Ngp_Core'], 'version': '1.0.0'}}}
+		base_i = {'deletes': (), 'local_composer_json': {**cj, 'version': '1.0.1'}, 'local_modules': ('Ngp_Core',), 'released_version': '1.0.1', 'uploads': {'vendor/ngp/core/A.php': b'<?php'}}
+		r_none = ComposerBypassEvaluator.evaluate({'ngp/core': {**base_i, 'release_changed_files': None}}, sb)
+		r_miss = ComposerBypassEvaluator.evaluate({'ngp/core': base_i}, sb)
+		self.assertTrue(r_none['requires_composer'] and any(('incomplete_release_fileset' in x for x in r_none['reasons'])))
+		self.assertTrue(r_miss['requires_composer'] and any(('incomplete_release_fileset' in x for x in r_miss['reasons'])))
+	# 2026-12-27
+	# "Enforce complete owned module release filesets in Composer bypass":
+	# https://github.com/dmitry-ai/harness/issues/1100
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store = self._seed_owned_store(root)
+			ws = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 'st', {'vendor/ngp/core/A.php': b'<?php\n'}))
+			pref = {'core_version': '2.4.7-p4', 'errors': [], 'files': {}, 'installed_packages': {'ngp/core': {'composer_json': {'name': 'ngp/core', 'type': 'magento2-module', 'version': '0.1.6'}, 'modules': ['Ngp_Core'], 'version': '0.1.6'}}, 'topology': ThemeTopologyResolver.resolve()}
+			orch = MagentoDeployOrchestrator(root, store_root=store, config=MagentoProjectConfig.load(root), git_blob_fn=lambda _r, _p: None)
+			env, ctx = (orch.registry.get('production'), {'dry_run': True, 'provenance': {'releases': {'ngp/core': {'version': '0.1.7'}}, 'touched_owned': ['ngp/core']}, 'run_id': 'r1'})
+			with patch.object(ComposerBypassEvaluator, 'resolve_release_changed_files', return_value=('A.php', 'view/frontend/web/js/carousel.js')):
+				p_part = orch._build_execution_plan(env, ws, pref, ctx)
+			with patch.object(ComposerBypassEvaluator, 'resolve_release_changed_files', return_value=None):
+				p_unres = orch._build_execution_plan(env, ws, pref, ctx)
+			with patch.object(ComposerBypassEvaluator, 'resolve_release_changed_files', return_value=('A.php',)):
+				p_ok = orch._build_execution_plan(env, ws, pref, ctx)
+			self.assertEqual(('GuardedMaintenancePlan', 'GuardedMaintenancePlan', 'HotOverlayPlan'), (p_part['strategy'], p_unres['strategy'], p_ok['strategy']))
+			self.assertTrue(any(('incomplete_release_fileset' in x for x in p_part['goal']['reasons'])) and any(('incomplete_release_fileset' in x for x in p_unres['goal']['reasons'])))
+	# 2026-12-27
+	# "Enforce complete owned module release filesets in Composer bypass":
+	# https://github.com/dmitry-ai/harness/issues/1100
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			(repo / '.git').mkdir()
+			diff_args = ('-c', 'core.quotepath=false', 'diff', '--no-renames', '--name-only', '-z', 'refs/tags/1.0.0..HEAD')
+			fake_git = lambda _r, *a, **_kw: 'sha\n' if ('rev-parse', '--verify', 'refs/tags/1.0.0') == a else ('Old.php\x00New.php\x00i18n/тест.csv\x00' if diff_args == a else None)
+			with patch('Df.Apps.Magento.Deploy.ComposerBypassEvaluator.df_git_read_text', side_effect=fake_git):
+				self.assertEqual(('New.php', 'Old.php', 'i18n/тест.csv'), ComposerBypassEvaluator.resolve_release_changed_files(repo, '1.0.0', '1.0.1'))
+		cj = {'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.0'}
+		sb = {'installed_packages': {'ngp/core': {'composer_json': cj, 'modules': ['Ngp_Core'], 'version': '1.0.0'}}}
+		base_i = {'deletes': (), 'local_composer_json': {**cj, 'version': '1.0.1'}, 'local_modules': ('Ngp_Core',), 'release_changed_files': ('New.php', 'Old.php'), 'released_version': '1.0.1', 'uploads': {'vendor/ngp/core/New.php': b'<?php'}}
+		r_miss = ComposerBypassEvaluator.evaluate({'ngp/core': base_i}, sb)
+		r_ok = ComposerBypassEvaluator.evaluate({'ngp/core': {**base_i, 'deletes': ('vendor/ngp/core/Old.php',)}}, sb)
+		self.assertTrue(r_miss['requires_composer'] and any(('incomplete_release_fileset' in x for x in r_miss['reasons'])) and (not r_ok['requires_composer']))

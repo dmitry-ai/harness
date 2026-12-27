@@ -155,7 +155,12 @@ class T40(unittest.TestCase):
 			# 2026-12-27
 			# "Encapsulate deploy options in Value Objects with per-path env config gating":
 			# https://github.com/dmitry-ai/harness/issues/1092
-			self.assertTrue(orch.deploy('production', payload_dir=p1, repo_heads={'s': '1'}, options=DeployRunOptions(skip_upstream_receipts=True, skip_verify=True))['valid'])
+			# 2026-12-27
+			# "Enforce complete owned module release filesets in Composer bypass":
+			# https://github.com/dmitry-ai/harness/issues/1100
+			# RATCHET-OK: Issue #1100 requires resolved release_changed_files on version bump 1.0.0->1.0.1 for HotOverlayPlan bypass
+			with patch.object(ComposerBypassEvaluator, 'resolve_release_changed_files', return_value=('A.php',)):
+				self.assertTrue(orch.deploy('production', payload_dir=p1, repo_heads={'s': '1'}, options=DeployRunOptions(skip_upstream_receipts=True, skip_verify=True))['valid'])
 			self.assertEqual({'ngp/core': 'ngp/core:1.0.1'}, ComposerBypassEvaluator.load_deferred_lock_sync(root).get('production'))
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :mod:`unittest`

@@ -67,6 +67,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/21–40/32.py::T32::t12
 	# @used-by tests/21–40/32.py::T32::t8
 	# @used-by tests/21–40/32.py::T32::t9
+	# @used-by tests/21–40/39.py::T39::t11
 	# @used-by tests/21–40/40.py::T40::_sync_orch
 	# @used-by tests/21–40/40.py::T40::t1
 	# @used-by tests/21–40/40.py::T40::t11
@@ -109,16 +110,20 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		return {'detached': True, 'error': f'DETACHED_WORKER_KILLED: phase={ph}', 'exit_code': 137, 'irreversible': True, 'mutated': True, 'ok': False, 'phase': ph, 'pid': pid, 'status_file': status_file, 'timed_out': False}
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployOrchestrator._build_execution_plan()`
-	def __build_owned_touches(self, workspace: PayloadWorkspace, prov: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+	def __build_owned_touches(self, workspace: PayloadWorkspace, prov: Mapping[str, Any], installed_pkgs: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
 		uploads, deletes, out = (workspace.upload_map(), workspace.delete_paths, {})
 		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 		touched = prov.get('touched_owned') or tuple(sorted({p for p in self.__config.owned_modules if any((x.lower().startswith(f'vendor/{p}/') for x in (*uploads, *deletes)))}))
 		for pkg in touched:
-			pref = f'vendor/{pkg}/'
-			mrepo = self.__validator.resolve_owned_repo(pkg)
+			pref, mrepo = (f'vendor/{pkg}/', self.__validator.resolve_owned_repo(pkg))
 			cj = ComposerModuleLocator.read_manifest(mrepo) or {}
 			rel_ver = str(((prov.get('releases') or {}).get(pkg) or {}).get('version') or cj.get('version') or '').strip()
-			out[pkg] = {'deletes': tuple((d for d in deletes if d.lower().startswith(pref))), 'local_composer_json': cj, 'local_modules': self.__read_module_names(mrepo), 'released_version': rel_ver, 'uploads': {k: v for k, v in uploads.items() if k.lower().startswith(pref)}}
+			# 2026-12-27
+			# "Enforce complete owned module release filesets in Composer bypass":
+			# https://github.com/dmitry-ai/harness/issues/1100
+			inst = installed_pkgs.get(pkg)
+			rem_ver = str(inst.get('version') or '').strip() if isinstance(inst, Mapping) else ''
+			out[pkg] = {'deletes': tuple((d for d in deletes if d.lower().startswith(pref))), 'local_composer_json': cj, 'local_modules': self.__read_module_names(mrepo), 'release_changed_files': ComposerBypassEvaluator.resolve_release_changed_files(mrepo, rem_ver, rel_ver), 'released_version': rel_ver, 'uploads': {k: v for k, v in uploads.items() if k.lower().startswith(pref)}}
 		return out
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`MagentoDeployOrchestrator.__poll_detached_worker()`
@@ -283,6 +288,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployOrchestrator.deploy()`
 	# @used-by tests/21–40/32.py::T32::t11
+	# @used-by tests/21–40/39.py::T39::t11
 	# @used-by tests/21–40/40.py::T40::t1
 	# @used-by tests/21–40/40.py::T40::t7
 	# @used-by tests/21–40/40.py::T40::t8
@@ -296,8 +302,11 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			hyva_h, hyva_up = HyvaLocalBuilder.build_changed_themes(self.__store, topo, up_map, workspace.delete_paths, builder_fn=self.__hyva_builder_fn, dry_run=bool(context.get('dry_run')), remote_files=preflight.get('files') or {})
 			# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 			# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+			# 2026-12-27
+			# "Enforce complete owned module release filesets in Composer bypass":
+			# https://github.com/dmitry-ai/harness/issues/1100
 			try:
-				goal = DeployGoalResolver.resolve({**preflight, 'env_kind': env_cfg['kind']}, up_map, workspace.delete_paths, owned_touches=self.__build_owned_touches(workspace, context.get('provenance') or {}), hyva_css_hashes=hyva_h, prior_deferred=tuple((ComposerBypassEvaluator.load_deferred_lock_sync(self._project_root).get(env_cfg['name']) or {}).values()))
+				goal = DeployGoalResolver.resolve({**preflight, 'env_kind': env_cfg['kind']}, up_map, workspace.delete_paths, owned_touches=self.__build_owned_touches(workspace, context.get('provenance') or {}, preflight.get('installed_packages') or {}), hyva_css_hashes=hyva_h, prior_deferred=tuple((ComposerBypassEvaluator.load_deferred_lock_sync(self._project_root).get(env_cfg['name']) or {}).values()))
 			except ValueError as exc:
 				r = {'blocked': True, 'errors': [str(exc)], 'goal': {}, 'maintenance': False, 'script': '', 'strategy': 'BlockedPreflight'}
 			else:

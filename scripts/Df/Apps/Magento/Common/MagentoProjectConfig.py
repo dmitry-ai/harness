@@ -114,6 +114,7 @@ class MagentoProjectConfig:
 	# @used-by tests/21–40/30.py::T30::_seed_magento
 	# @used-by tests/21–40/32.py::T32::_seed_store
 	# @used-by tests/21–40/38.py::T38::_seed
+	# @used-by tests/21–40/39.py::T39::t11
 	# @used-by tests/21–40/40.py::T40::_seed
 	# @used-by tests/41–60/46.py::T46::_seed_store
 	# @used-by tests/61–80/69.py::T69::_seed_monorepo

@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
 from Df.Apps.Magento.Common.ThemeTopologyResolver import ThemeTopologyResolver
 from Df.Apps.Magento.Deploy.AffectedThemeSelector import AffectedThemeSelector
@@ -163,7 +164,12 @@ class T15(unittest.TestCase):
 		# 2026-12-27
 		# "Encapsulate deploy options in Value Objects with per-path env config gating":
 		# https://github.com/dmitry-ai/harness/issues/1092
-		res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, options=DeployRunOptions(dry_run=True))
+		# 2026-12-27
+		# "Enforce complete owned module release filesets in Composer bypass":
+		# https://github.com/dmitry-ai/harness/issues/1100
+		# RATCHET-OK: Issue #1100 requires resolved release_changed_files on version bump 1.0.0->1.0.1 for HotOverlayPlan bypass
+		with patch.object(ComposerBypassEvaluator, 'resolve_release_changed_files', return_value=('A.php',)):
+			res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, options=DeployRunOptions(dry_run=True))
 		self.assertTrue(res['valid'] and ('HotOverlayPlan' == res['plan']['strategy']))
 		env_url = {'confinement_prefix': '/home/u/site/html', 'critical_assets': ['https://example.com/static/version12345/frontend/Smartwave/porto/en_GB/font/a.woff2'], 'extra': {'opcache_reset_cmd': 'cachetool opcache:reset'}, 'lock_wait_seconds': 300, 'name': 'production', 'root_dir': '/home/u/site/html'}
 		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
@@ -282,9 +288,13 @@ class T15(unittest.TestCase):
 	def t4(self) -> None:
 		base_cj = {'autoload': {'psr-4': {'Ngp\\Core\\': ''}}, 'name': 'ngp/core', 'require': {'php': '>=8.1'}, 'type': 'magento2-module', 'version': '1.0.0'}
 		sb = {'autoload_classmap_files': {'vendor/ngp/core/Old.php'}, 'classmap_authoritative': False, 'installed_packages': {'ngp/core': {'composer_json': base_cj, 'modules': ['Ngp_Core'], 'version': '1.0.0'}}}
-		r1 = ComposerBypassEvaluator.evaluate({'ngp/core': {'deletes': (), 'local_composer_json': {**base_cj, 'version': '1.0.1'}, 'local_modules': ('Ngp_Core',), 'released_version': '1.0.1', 'uploads': {'vendor/ngp/core/Model/A.php': b'<?php'}}}, sb)
+		# 2026-12-27
+		# "Enforce complete owned module release filesets in Composer bypass":
+		# https://github.com/dmitry-ai/harness/issues/1100
+		# RATCHET-OK: Issue #1100 fails closed when release_changed_files is omitted on owned module version bump 1.0.0->1.0.1
+		r1 = ComposerBypassEvaluator.evaluate({'ngp/core': {'deletes': (), 'local_composer_json': {**base_cj, 'version': '1.0.1'}, 'local_modules': ('Ngp_Core',), 'release_changed_files': ('Model/A.php',), 'released_version': '1.0.1', 'uploads': {'vendor/ngp/core/Model/A.php': b'<?php'}}}, sb)
 		self.assertEqual((False, ('ngp/core:1.0.1',), False), (r1['requires_composer'], r1['deferred_lock_sync'], r1['dump_autoload']))
-		r2 = ComposerBypassEvaluator.evaluate({'ngp/core': {'deletes': ('vendor/ngp/core/Old.php',), 'local_composer_json': {**base_cj, 'version': '1.0.1'}, 'local_modules': ('Ngp_Core',), 'released_version': '1.0.1', 'uploads': {}}}, sb)
+		r2 = ComposerBypassEvaluator.evaluate({'ngp/core': {'deletes': ('vendor/ngp/core/Old.php',), 'local_composer_json': {**base_cj, 'version': '1.0.1'}, 'local_modules': ('Ngp_Core',), 'release_changed_files': ('Old.php',), 'released_version': '1.0.1', 'uploads': {}}}, sb)
 		self.assertEqual((False, True), (r2['requires_composer'], r2['dump_autoload']))
 		r3 = ComposerBypassEvaluator.evaluate({'ngp/core': {'deletes': (), 'local_composer_json': {**base_cj, 'require': {'php': '>=8.2'}, 'version': '1.0.2'}, 'local_modules': ('Ngp_Core',), 'released_version': '1.0.2', 'uploads': {}}}, sb)
 		self.assertEqual((True, ('ngp/core:1.0.2',)), (r3['requires_composer'], r3['composer_packages']))

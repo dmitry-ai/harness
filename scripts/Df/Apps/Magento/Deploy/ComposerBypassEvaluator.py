@@ -1,9 +1,14 @@
 # 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from Df.Apps.Magento.Common.ComposerModuleLocator import ComposerModuleLocator
+# 2026-12-27
+# "Enforce complete owned module release filesets in Composer bypass":
+# https://github.com/dmitry-ai/harness/issues/1100
+from Df.Core.lib.git import df_git_read_text
+from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 from agent_tools.storage import locked, replace_bytes
 import json
 # 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
@@ -29,10 +34,13 @@ class ComposerBypassEvaluator:
 		mods_ok = isinstance(inst, Mapping) and cls.__modules_unchanged(info, inst)
 		proj_ok = isinstance(loc_cj, Mapping) and isinstance(rem_cj, Mapping) and cls.executable_projection(loc_cj) == cls.executable_projection(rem_cj)
 		# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
-		fs_ok = cls.__has_complete_release_fileset(pkg, info)
+		# 2026-12-27
+		# "Enforce complete owned module release filesets in Composer bypass":
+		# https://github.com/dmitry-ai/harness/issues/1100
+		rem_ver = str(inst.get('version') or '').strip().lstrip('v') if isinstance(inst, Mapping) else ''
+		fs_ok = cls.__has_complete_release_fileset(pkg, info, rem_ver, ver)
 		spec = f'{pkg}:{ver}' if ver else pkg
 		if all((mods_ok, proj_ok, ver_ok, fs_ok)):
-			rem_ver = str(inst.get('version') or '').strip().lstrip('v')
 			dump = cls.__classmap_needs_dump(info.get('uploads') or {}, info.get('deletes') or (), s_before)
 			r: dict[str, Any] = {'composer_pkg': '', 'deferred_pkg': spec if ver != rem_ver else '', 'dump_autoload': dump, 'reason': '', 'requires_composer': False}
 		else:
@@ -52,13 +60,17 @@ class ComposerBypassEvaluator:
 		return r
 	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
 	# @used-by :meth:`ComposerBypassEvaluator.__eval_one()`
-	@staticmethod
-	def __has_complete_release_fileset(pkg: str, info: Mapping[str, Any]) -> bool:
-		req_files = tuple((str(p).replace('\\', '/').lstrip('/') for p in (info.get('release_changed_files') or ()) if str(p or '').strip()))
+	@classmethod
+	def __has_complete_release_fileset(cls, pkg: str, info: Mapping[str, Any], rem_ver: str, tgt_ver: str) -> bool:
+		# 2026-12-27
+		# "Enforce complete owned module release filesets in Composer bypass":
+		# https://github.com/dmitry-ai/harness/issues/1100
+		raw_req = info.get('release_changed_files')
+		req_files = () if None is raw_req else cls.__normalize_release_paths(raw_req)
 		if not req_files:
-			r = True
+			r = bool(tgt_ver and rem_ver == tgt_ver)
 		else:
-			staged = {str(p).replace('\\', '/').lstrip('/').lower() for p in (*(info.get('uploads') or ()), *(info.get('deletes') or ()))}
+			staged = {PayloadWorkspace.normalize_rel_path(str(p).strip().replace('\\', '/').lstrip('/')).lower() for p in (*(info.get('uploads') or ()), *(info.get('deletes') or ())) if str(p or '').strip()}
 			pfx = f'vendor/{pkg}/'.lower()
 			expected = {f.lower() if f.lower().startswith(pfx) else f'{pfx}{f.lower()}' for f in req_files}
 			r = expected.issubset(staged)
@@ -86,6 +98,32 @@ class ComposerBypassEvaluator:
 		pkg_type = str(loc_cj.get('type') or rem_cj.get('type') or '').strip().lower()
 		pure_lib = (not loc_mods) and (not rem_mods) and ('magento2-module' != pkg_type)
 		return (pure_lib or (bool(rem_mods) and loc_mods == rem_mods)) and (not reg_del)
+	# 2026-12-27
+	# "Enforce complete owned module release filesets in Composer bypass":
+	# https://github.com/dmitry-ai/harness/issues/1100
+	# @used-by :meth:`ComposerBypassEvaluator.__has_complete_release_fileset()`
+	# @used-by :meth:`ComposerBypassEvaluator.resolve_release_changed_files()`
+	@staticmethod
+	def __normalize_release_paths(raw_paths: Sequence[str]) -> tuple[str, ...]:
+		cleaned: list[str] = []
+		for raw in raw_paths:
+			trimmed = str(raw or '').strip().replace('\\', '/').lstrip('/')
+			if trimmed:
+				cleaned.append(PayloadWorkspace.normalize_rel_path(trimmed))
+		return tuple(sorted(set(cleaned)))
+	# 2026-12-27
+	# "Enforce complete owned module release filesets in Composer bypass":
+	# https://github.com/dmitry-ai/harness/issues/1100
+	# @used-by :meth:`ComposerBypassEvaluator.resolve_release_changed_files()`
+	@staticmethod
+	def __resolve_git_tag_ref(module_repo: Path, installed_version: str) -> str | None:
+		r: str | None = None
+		for tag in (installed_version, f'v{installed_version}'):
+			ref = f'refs/tags/{tag}'
+			if str(df_git_read_text(module_repo, 'rev-parse', '--verify', ref) or '').strip():
+				r = ref
+				break
+		return r
 	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
 	# @used-by :meth:`ComposerBypassEvaluator.load_deferred_lock_sync()`
 	# @used-by :meth:`ComposerBypassEvaluator.record_deferred_lock_sync()`
@@ -95,6 +133,8 @@ class ComposerBypassEvaluator:
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.DeployGoalResolver.DeployGoalResolver.resolve()`
 	# @used-by tests/1–20/15.py::T15::t4
+	# @used-by tests/21–40/39.py::T39::t10
+	# @used-by tests/21–40/39.py::T39::t12
 	# @used-by tests/21–40/39.py::T39::t2
 	# @used-by tests/21–40/39.py::T39::t6
 	@classmethod
@@ -161,3 +201,24 @@ class ComposerBypassEvaluator:
 			data[env] = dict(sorted(cur.items()))
 			replace_bytes(p, (json.dumps({'environments': dict(sorted(data.items())), 'schema_version': 1}, ensure_ascii=False, indent='\t') + '\n').encode('utf-8'))
 		return data[env]
+	# 2026-12-27
+	# "Enforce complete owned module release filesets in Composer bypass":
+	# https://github.com/dmitry-ai/harness/issues/1100
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_owned_touches()`
+	# @used-by tests/21–40/39.py::T39::t10
+	# @used-by tests/21–40/39.py::T39::t12
+	@classmethod
+	def resolve_release_changed_files(cls, module_repo: Path, installed_version: str, target_version: str, *, diff_fn: Callable[[Path, str], Sequence[str] | None] | None=None) -> tuple[str, ...] | None:
+		rem_v, tgt_v = (str(installed_version or '').strip().lstrip('v'), str(target_version or '').strip().lstrip('v'))
+		if (not tgt_v) or rem_v == tgt_v:
+			r: tuple[str, ...] | None = ()
+		elif None is not diff_fn:
+			raw = diff_fn(module_repo, rem_v)
+			r = None if None is raw else cls.__normalize_release_paths(raw)
+		elif (not rem_v) or (not (module_repo / '.git').exists()):
+			r = None
+		else:
+			base_ref = cls.__resolve_git_tag_ref(module_repo, rem_v)
+			out = None if None is base_ref else df_git_read_text(module_repo, '-c', 'core.quotepath=false', 'diff', '--no-renames', '--name-only', '-z', f'{base_ref}..HEAD')
+			r = None if None is out else cls.__normalize_release_paths(out.split('\x00'))
+		return r

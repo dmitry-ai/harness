@@ -136,6 +136,7 @@ class PayloadWorkspace:
 	# @used-by tests/21–40/32.py::T32::t11
 	# @used-by tests/21–40/32.py::T32::t5
 	# @used-by tests/21–40/32.py::T32::t7
+	# @used-by tests/21–40/39.py::T39::t11
 	# @used-by tests/21–40/40.py::T40::t1
 	# @used-by tests/21–40/40.py::T40::t10
 	# @used-by tests/21–40/40.py::T40::t13
@@ -173,6 +174,8 @@ class PayloadWorkspace:
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__read_staged_files()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.ComposerBypassEvaluator.ComposerBypassEvaluator.__has_complete_release_fileset()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.ComposerBypassEvaluator.ComposerBypassEvaluator.__normalize_release_paths()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.VendorOverlayRestorer.VendorOverlayRestorer.__overlay_package()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.VendorOverlayRestorer.VendorOverlayRestorer.__parse_gitignore_inversions()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.VendorOverlayRestorer.VendorOverlayRestorer.list_whitelisted_overlays()`
@@ -281,6 +284,7 @@ class PayloadWorkspace:
 	# @used-by tests/21–40/32.py::T32::t11
 	# @used-by tests/21–40/32.py::T32::t5
 	# @used-by tests/21–40/32.py::T32::t7
+	# @used-by tests/21–40/39.py::T39::t11
 	# @used-by tests/21–40/40.py::T40::t1
 	# @used-by tests/21–40/40.py::T40::t10
 	# @used-by tests/21–40/40.py::T40::t13

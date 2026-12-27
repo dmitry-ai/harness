@@ -202,6 +202,7 @@ class ThemeTopologyResolver:
 	# @used-by tests/21–40/30.py::T30::t6
 	# @used-by tests/21–40/30.py::T30::t8
 	# @used-by tests/21–40/30.py::T30::t9
+	# @used-by tests/21–40/39.py::T39::t11
 	# @used-by tests/21–40/39.py::T39::t5
 	# @used-by tests/21–40/39.py::T39::t6
 	# @used-by tests/21–40/39.py::T39::t8
