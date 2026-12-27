@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
 from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecification
+from Df.Harness.Gate.ActivePivotIndexReader import ActivePivotIndexReader
 from Df.Harness.Gate.EpistemicConvergenceGate import EpistemicConvergenceGate
 from Df.Harness.Gate.QuotaCachePolicy import QuotaCachePolicy
 from Df.Harness.Gate.SubagentConcurrencyPreToolGate import SubagentConcurrencyPreToolGate
@@ -14,6 +15,7 @@ import unittest
 class T11(unittest.TestCase):
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`T11.t1()`
+	# @used-by :meth:`T11.t11()`
 	# @used-by :meth:`T11.t2()`
 	# @used-by :meth:`T11.t3()`
 	# @used-by :meth:`T11.t6()`
@@ -29,6 +31,7 @@ class T11(unittest.TestCase):
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`T11.t1()`
 	# @used-by :meth:`T11.t10()`
+	# @used-by :meth:`T11.t11()`
 	# @used-by :meth:`T11.t2()`
 	# @used-by :meth:`T11.t3()`
 	# @used-by :meth:`T11.t4()`
@@ -40,6 +43,7 @@ class T11(unittest.TestCase):
 	def _groups_quota(g5: float, gwk: float, p5: float=0.9, pwk: float=0.9, *, reset_iso: str='2026-12-31T00:00:00Z') -> dict:
 		return {'quota_summary': {'response': {'groups': [{'buckets': [{'bucketId': 'gemini-5h', 'remainingFraction': g5, 'resetTime': reset_iso, 'window': '5h'}, {'bucketId': 'gemini-weekly', 'remainingFraction': gwk, 'resetTime': reset_iso, 'window': 'weekly'}], 'label': 'Gemini Models'}, {'buckets': [{'bucketId': '3p-5h', 'remainingFraction': p5, 'resetTime': reset_iso, 'window': '5h'}, {'bucketId': '3p-weekly', 'remainingFraction': pwk, 'resetTime': reset_iso, 'window': 'weekly'}], 'label': 'Claude and GPT models'}]}}}
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
+	# @used-by :meth:`T11.t11()`
 	# @used-by :meth:`T11.t3()`
 	# @used-by :meth:`T11.t8()`
 	# @used-by :meth:`T11.t9()`
@@ -241,3 +245,38 @@ class T11(unittest.TestCase):
 			pb_fp.write_text(json.dumps(pb_doc), encoding='utf-8')
 			with patch('time.time', return_value=now_ts + 190.0):
 				self.assertIsNotNone(PivotDivergenceSpecification.verify_pivot_builder(root, entry, builder_id=cid, parent_id=cid, native_ctx={'instance': 'A7'}))
+	# 2026-12-27 "Check Harness arch-reviews index in QuotaCachePolicy.active_pivot_recorded_at for cross-project pivots": https://github.com/dmitry-ai/harness/issues/1034
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			client, harness_rt = (Path(td).resolve() / 'client', Path(td).resolve() / 'harness')
+			(client / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+			cid, other = ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee')
+			T11._seed_pivot_index(harness_rt, cid)
+			p_own = T11._ag_payload(client, 'A6', cid, model='gemini-4-neon')
+			p_oth = T11._ag_payload(client, 'A6', other, model='gemini-4-neon')
+			gate = SubagentConcurrencyPreToolGate(now_fn=lambda: 1798329600.0, quota_fn=lambda: T11._groups_quota(0.95, 0.30, reset_iso='2027-01-01T00:00:00Z'), running_fn=lambda _p, _c: 0)
+			with patch.object(ActivePivotIndexReader, 'harness_root', return_value=harness_rt):
+				self.assertIsNone(gate.check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'self'}, p_own))
+				self.assertIsNotNone(gate.check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'self'}, p_oth))
+				self.assertIsNone(QuotaCachePolicy.active_pivot_recorded_at(client / '\ua616/data/turns', '', [{'TypeName': 'self'}]))
+			self.assertIsNone(QuotaCachePolicy.active_pivot_recorded_at(client / '\ua616/data/turns', cid, [{'TypeName': 'self'}]))
+	# 2026-12-27 "Check Harness arch-reviews index in QuotaCachePolicy.active_pivot_recorded_at for cross-project pivots": https://github.com/dmitry-ai/harness/issues/1034
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			client, harness_rt = (Path(td).resolve() / 'client', Path(td).resolve() / 'harness')
+			for d in (client / '\ua616/data/turns', harness_rt / '\ua616/data/turns'):
+				d.mkdir(parents=True, exist_ok=True)
+			idx_p = harness_rt / '\ua616/data/arch-reviews/index.json'
+			idx_p.parent.mkdir(parents=True, exist_ok=True)
+			idx_p.write_text(json.dumps({'convergence_ledgers': {'k': {'pivot_recorded_at': '2026-12-27T00:00:00+00:00', 'state': 'PIVOT_BUILDER_REQUIRED'}}}), encoding='utf-8')
+			cid = 'ffffffff-ffff-ffff-ffff-ffffffffffff'
+			with patch.object(ActivePivotIndexReader, 'harness_root', return_value=harness_rt):
+				self.assertIsNone(ActivePivotIndexReader.find_active_pivot(client / '\ua616/data/turns', cid))
+				with patch('json.loads', side_effect=AssertionError('must skip json.loads')) as m_loads:
+					self.assertIsNone(ActivePivotIndexReader.find_active_pivot(client / '\ua616/data/turns', cid))
+					idx_p.write_text('{"convergence_ledgers":{}}', encoding='utf-8')
+					self.assertIsNone(ActivePivotIndexReader.find_active_pivot(harness_rt / '\ua616/data/turns', cid))
+					m_loads.assert_not_called()
+			self.assertIsNotNone(ActivePivotIndexReader.harness_root())

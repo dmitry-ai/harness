@@ -143,17 +143,6 @@ class QuotaCachePolicy:
 			if isinstance(obj, dict) and 'PLANNER_RESPONSE' == obj.get('type') and isinstance(obj.get('model'), str) and obj['model'].strip():
 				r = obj['model'].strip()
 		return r
-	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
-	# @used-by :meth:`QuotaCachePolicy.active_pivot_recorded_at()`
-	@staticmethod
-	def __pivot_owner_matches(idx: Mapping[str, Any], entry: Mapping[str, Any], cid: str) -> bool:
-		r, piv_id = (True, str(entry.get('active_pivot_id') or '').strip())
-		pivots, pkgs = (idx.get('pivots') if isinstance(idx.get('pivots'), Mapping) else {}, idx.get('packages') if isinstance(idx.get('packages'), Mapping) else {})
-		if cid and piv_id and isinstance(pivots.get(piv_id), Mapping):
-			pkg = pkgs.get(str(pivots[piv_id].get('package_sha256') or ''))
-			owner = str(pkg.get('parent_id') or '').strip().lower() if isinstance(pkg, Mapping) else ''
-			r = (not owner) or cid.lower() == owner
-		return r
 	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
 	# @used-by :meth:`QuotaCachePolicy.__latest_cache_snapshot()`
 	@classmethod
@@ -230,6 +219,7 @@ class QuotaCachePolicy:
 		return r
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__evaluate_quota_payload()`
+	# @used-by tests/1–20/11.py::T11::t11
 	@classmethod
 	def active_pivot_recorded_at(cls, turns_dir: Path | None, cid: str, workers: Sequence[Mapping[str, Any]], *, tool_name: str='invoke_subagent') -> str | None:
 		r: str | None = None
@@ -237,9 +227,9 @@ class QuotaCachePolicy:
 			from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
 			plat = 'opencode' if 'subagent' == tool_name else 'antigravity'
 			if all((WorkerRoleClassifier.is_builder_agent(str(w.get('TypeName') or w.get('subagent_type') or w.get('agent') or '').strip(), platform=plat) for w in workers)):
-				idx = cls.read_json_dict(turns_dir.parent / 'arch-reviews/index.json')
-				leds = idx.get('convergence_ledgers') if isinstance(idx.get('convergence_ledgers'), Mapping) else {}
-				r = next((str(e['pivot_recorded_at']).strip() for e in leds.values() if isinstance(e, Mapping) and 'PIVOT_BUILDER_REQUIRED' == e.get('state') and str(e.get('pivot_recorded_at') or '').strip() and cls.__pivot_owner_matches(idx, e, cid)), None)
+				# 2026-12-27 "Check Harness arch-reviews index in QuotaCachePolicy.active_pivot_recorded_at for cross-project pivots": https://github.com/dmitry-ai/harness/issues/1034
+				from Df.Harness.Gate.ActivePivotIndexReader import ActivePivotIndexReader
+				r = ActivePivotIndexReader.find_active_pivot(turns_dir, cid)
 		return r
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__load_quota()`
@@ -336,7 +326,6 @@ class QuotaCachePolicy:
 	# @used-by :meth:`QuotaCachePolicy.__load_policy_defaults()`
 	# @used-by :meth:`QuotaCachePolicy.__read_cache_entry()`
 	# @used-by :meth:`QuotaCachePolicy.__resolve_fallback_context()`
-	# @used-by :meth:`QuotaCachePolicy.active_pivot_recorded_at()`
 	@classmethod
 	def read_json_dict(cls, fp: Path) -> dict[str, Any]:
 		r: dict[str, Any] = {}

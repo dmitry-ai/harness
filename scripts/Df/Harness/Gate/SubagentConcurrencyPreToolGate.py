@@ -33,6 +33,7 @@ class SubagentConcurrencyPreToolGate:
 	__SAFE_ID_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 	# @used-by :func:`agent_tools.gates.subagent_concurrency.check()`
 	# @used-by tests/1–20/11.py::T11::t1
+	# @used-by tests/1–20/11.py::T11::t11
 	# @used-by tests/1–20/11.py::T11::t2
 	# @used-by tests/1–20/11.py::T11::t3
 	# @used-by tests/1–20/11.py::T11::t6
@@ -305,6 +306,7 @@ class SubagentConcurrencyPreToolGate:
 		return r
 	# @used-by :func:`agent_tools.gates.subagent_concurrency.check()`
 	# @used-by tests/1–20/11.py::T11::t1
+	# @used-by tests/1–20/11.py::T11::t11
 	# @used-by tests/1–20/11.py::T11::t2
 	# @used-by tests/1–20/11.py::T11::t3
 	# @used-by tests/1–20/11.py::T11::t6
