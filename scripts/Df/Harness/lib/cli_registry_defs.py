@@ -14,6 +14,8 @@ ARCH_COMMANDS = frozenset({'arch-abort-dispatch', 'arch-check', 'arch-dispatch',
 IDEA_COMMANDS = frozenset({'idea-apply', 'idea-audit', 'idea-detect'})
 LITE_COMMANDS = frozenset({'lite-disable', 'lite-enable', 'lite-status'})
 REGISTRY: dict[str, dict] = {}
+# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
+WAF_COMMANDS = frozenset({'sucuri-waf'})
 _LOADED_GROUPS: set[str] = set()
 # @used-by :func:`_register_analysis_builtins()`
 def _exec_cli_docs(_args) -> dict:
@@ -36,7 +38,7 @@ def _handler(name: str) -> Callable:
 		from Df.Harness.lib import cli_registry_handlers
 		return getattr(cli_registry_handlers, name)(*args, **kwargs)
 	return _invoke
-# @used-by :func:`_register_builtins()`
+# @used-by :func:`_register_lazy_group()`
 def _register_analysis_builtins() -> None:
 	dfh_register_command('analysis-check', 'Validate multi-hypothesis /df-analysis structure and Markdown table ban', (('project', {'type': Path}), ('--response-file', {'type': Path, 'required': True, 'help': 'UTF-8 candidate Markdown file, or - for stdin'}), ('--mode', {'choices': ('auto', 'general', 'problem'), 'default': 'auto', 'help': 'Validation mode (default: auto)'})), _handler('dfh_exec_analysis_check'), exit_code_fn=lambda res: 0 if res.get('valid') else 2)
 	dfh_register_command('cli-docs', 'Render Markdown command index directly from registered CLI commands', (), _exec_cli_docs)
@@ -68,7 +70,7 @@ def _register_analysis_builtins() -> None:
 	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 	dfh_register_command('runtime-promote', 'Export, validate, and atomically activate an immutable HEAD runtime snapshot with LKG fallback', (('--primary', {'type': Path, 'help': 'Optional Harness code repository path (default: PRIMARY)'}), ('--store-dir', {'type': Path, 'help': 'Optional runtime snapshot store directory'}), ('--keep', {'type': int, 'default': 2, 'help': 'Number of recent releases to retain (default: 2)'})), _handler('dfh_exec_runtime_promote'))
 # 2026-12-24 "Add sanctioned Chrome profile settings sync command": https://github.com/dmitry-ai/harness/issues/882
-# @used-by :func:`_register_builtins()`
+# @used-by :func:`_register_lazy_group()`
 def _register_browser_builtins() -> None:
 	# 2026-12-14 "Add sanctioned Chrome unpacked extension installer command": https://github.com/dmitry-ai/harness/issues/746
 	dfh_register_command('chrome-install-ext', 'Install unpacked Chrome MV3 extensions across user profiles via CDP Extensions.loadUnpacked', (('--check', {'action': 'store_true', 'help': 'Preview discovered profiles, lock state, and installation plan without launching Chrome'}), ('--user-data-dir', {'type': Path, 'help': 'Override Chrome --user-data-dir (default: runtime.json primary profile path)'}), ('--chrome', {'type': Path, 'help': 'Override chrome.exe path (default: paths.json CHROME_EXE)'}), ('--profile', {'action': 'append', 'default': [], 'help': 'Target Chrome profile directory (repeatable; default: all discovered profiles)'}), ('--extension', {'action': 'append', 'default': [], 'help': 'Unpacked extension directory to install (repeatable; default: Df in all profiles, Harness in Default)'})), _handler('dfh_exec_chrome_install_ext'), exit_code_fn=_exit_if_valid)
@@ -79,28 +81,34 @@ def _register_browser_builtins() -> None:
 # @used-by :func:`dfh_ensure_builtin_plugins()`
 def _register_builtins(group: str | None=None) -> None:
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-	groups = ('core', 'arch', 'idea', 'lite') if None is group else (group,)
+	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
+	groups = ('core', 'arch', 'idea', 'lite', 'waf') if None is group else (group,)
 	for g in groups:
-		if g in _LOADED_GROUPS:
-			continue
-		_LOADED_GROUPS.add(g)
-		if 'core' == g:
-			_register_analysis_builtins()
-			_register_browser_builtins()
-			_register_magento_builtins()
-			_register_runtime_builtins()
-		elif 'arch' == g:
-			from agent_tools.arch.review_cli import register_arch_commands
-			register_arch_commands(dfh_register_command)
-		elif 'idea' == g:
-			from Df.Harness.Idea.IdeaCli import IdeaCli
-			IdeaCli().register(dfh_register_command)
-		elif 'lite' == g:
-			# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
-			from Df.Harness.Gate.LiteOverrideCli import LiteOverrideCli
-			LiteOverrideCli.register_commands(dfh_register_command)
-# 2026-12-17 "Add serialized Magento build and deploy CLI orchestrator": https://github.com/dmitry-ai/harness/issues/781
+		if g not in _LOADED_GROUPS:
+			_LOADED_GROUPS.add(g)
+			_register_lazy_group(g)
+# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
 # @used-by :func:`_register_builtins()`
+def _register_lazy_group(g: str) -> None:
+	if 'core' == g:
+		_register_analysis_builtins()
+		_register_browser_builtins()
+		_register_magento_builtins()
+		_register_runtime_builtins()
+	elif 'arch' == g:
+		from agent_tools.arch.review_cli import register_arch_commands
+		register_arch_commands(dfh_register_command)
+	elif 'idea' == g:
+		from Df.Harness.Idea.IdeaCli import IdeaCli
+		IdeaCli().register(dfh_register_command)
+	elif 'lite' == g:
+		from Df.Harness.Gate.LiteOverrideCli import LiteOverrideCli
+		LiteOverrideCli.register_commands(dfh_register_command)
+	elif 'waf' == g:
+		from Df.Harness.Deploy.SucuriWafClient import SucuriWafClient
+		SucuriWafClient.register_commands(dfh_register_command)
+# 2026-12-17 "Add serialized Magento build and deploy CLI orchestrator": https://github.com/dmitry-ai/harness/issues/781
+# @used-by :func:`_register_lazy_group()`
 def _register_magento_builtins() -> None:
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
@@ -111,7 +119,7 @@ def _register_magento_builtins() -> None:
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	dfh_register_command('magento-sync', 'Reconcile Magento .gitignore against clean core references, audit remote drift, inspect remote layout, or pull confined remote snapshots in place', (('action', {'choices': ('reconcile-gitignore', 'audit-drift', 'inspect-remote', 'pull-snapshot'), 'help': 'Sync action (reconcile-gitignore, audit-drift, inspect-remote, or pull-snapshot)'}), ('project', {'type': Path}), ('--env', {'help': 'Target remote environment name from environments.json (required for audit-drift, inspect-remote, and pull-snapshot)'}), ('--check', {'action': 'store_true', 'help': 'Dry-run parity check for reconcile-gitignore without writing .gitignore'}), ('--store-root', {'type': Path, 'help': 'Optional explicit local Magento store directory override'}), ('--m2-versions-root', {'type': Path, 'help': 'Optional local clean Magento versions root override'}), ('--path', {'action': 'append', 'default': [], 'help': 'Additional store-relative path to include in audit-drift (repeatable)'}), ('--mode', {'choices': ('delta', 'full'), 'default': 'delta', 'help': 'Snapshot transfer mode (default: delta over local clean core reference)'}), ('--allow-anomalies', {'action': 'store_true', 'help': 'Proceed with pull-snapshot even when inspect-remote detects server anomalies (SCOPE-1)'}), ('--force', {'action': 'store_true', 'help': 'Force pull-snapshot past preflight anomaly warnings (SCOPE-1)'}), ('--include-path', {'action': 'append', 'default': [], 'help': 'Additional store-relative path or directory to allowlist in pull-snapshot or inspect-remote (repeatable)'}), ('--max-file-bytes', {'type': int, 'default': 10485760, 'help': 'Per-file decompressed size limit in bytes (0 = unlimited; default: 10485760)'}), ('--max-total-bytes', {'type': int, 'default': 536870912, 'help': 'Total decompressed archive budget in bytes (0 = unlimited; default: 536870912)'}), ('--max-files', {'type': int, 'default': 150000, 'help': 'Maximum file count budget in archive (0 = unlimited; default: 150000)'}), ('--no-win-adaptations', {'action': 'store_true', 'help': 'Skip canonical Windows core adaptations during pull-snapshot'}), ('--no-reconcile-gitignore', {'action': 'store_true', 'help': 'Skip .gitignore reconciliation during pull-snapshot'}), ('--dry-run', {'action': 'store_true', 'help': 'Verify remote manifest and core version without writing to disk'}), ('--format', {'choices': ('json', 'text'), 'default': 'json', 'help': 'Output format (default: json)'})), _handler('dfh_exec_magento_sync'), exit_code_fn=_exit_if_valid, text_fn=_handler('dfh_format_magento_deploy'))
 	dfh_register_command('magento-verify-local', 'Verify local Magento storefront and persist commit-bound verification receipt required before remote deploy', (('project', {'type': Path}), ('--env', {'default': 'local', 'help': 'Local environment key in environments.json (default: local)'}), ('--payload-dir', {'type': Path, 'help': 'Optional staged payload directory whose payload_sha256 binds the receipt'}), ('--store-root', {'type': Path, 'help': 'Optional explicit local Magento store directory override'}), ('--url', {'action': 'append', 'default': [], 'help': 'Localhost URL override to probe (repeatable)'}), ('--asset-url', {'action': 'append', 'default': [], 'help': 'Critical static asset URL override to probe (repeatable)'}), ('--http-timeout', {'type': float, 'default': 30.0, 'help': 'Per-URL HTTP timeout in seconds (default: 30)'}), ('--owner', {'help': 'Optional lease owner identifier'}), ('--conversation', {'help': 'Active native conversation UUID'}), ('--format', {'choices': ('json', 'text'), 'default': 'json', 'help': 'Output format (default: json)'})), _handler('dfh_exec_magento_verify_local'), exit_code_fn=lambda res: int(res.get('exit_code', 0 if res.get('valid') else 2)), text_fn=_handler('dfh_format_magento_deploy'))
-# @used-by :func:`_register_builtins()`
+# @used-by :func:`_register_lazy_group()`
 def _register_runtime_builtins() -> None:
 	# 2026-12-21 "Implement backfill-telemetry CLI and clean ephemeral artifacts in H.Meta": https://github.com/dmitry-ai/harness/issues/813
 	dfh_register_command('backfill-telemetry', 'Idempotently backfill historical transcripts and hook timings into telemetry digests and timelines', (('project', {'type': Path}), ('--dry-run', {'action': 'store_true', 'help': 'Preview backfill counts without writing telemetry files'}), ('--limit', {'type': int, 'default': 0, 'help': 'Optional maximum number of historical turns to process (0 = all)'}), ('--timing-store', {'type': Path, 'help': 'Optional runtime-snapshots directory containing hook-timings.jsonl'})), _handler('dfh_exec_backfill_telemetry'), exit_code_fn=_exit_if_valid)
@@ -148,6 +156,7 @@ def _register_runtime_builtins() -> None:
 # @used-by tests/41–60/46.py::T46::t5
 # @used-by tests/41–60/55.py::T55::t5
 # @used-by tests/61–80/64.py::T64::t6
+# @used-by tests/61–80/65.py::T65::t8
 def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 	dfh_ensure_builtin_plugins(target_cmd=target_cmd)
 	if None is not target_cmd:
@@ -177,11 +186,12 @@ def dfh_ensure_builtin_plugins(target_cmd: str | None=None) -> None:
 		_register_builtins()
 	elif target_cmd not in REGISTRY:
 		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-		grp = 'arch' if target_cmd in ARCH_COMMANDS else ('idea' if target_cmd in IDEA_COMMANDS else ('lite' if target_cmd in LITE_COMMANDS else 'core'))
+		# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
+		grp = 'arch' if target_cmd in ARCH_COMMANDS else ('idea' if target_cmd in IDEA_COMMANDS else ('lite' if target_cmd in LITE_COMMANDS else ('waf' if target_cmd in WAF_COMMANDS else 'core')))
 		_register_builtins(grp)
 # @used-by :func:`_register_analysis_builtins()`
 # @used-by :func:`_register_browser_builtins()`
-# @used-by :func:`_register_builtins()`
+# @used-by :func:`_register_lazy_group()`
 # @used-by :func:`_register_magento_builtins()`
 # @used-by :func:`_register_runtime_builtins()`
 def dfh_register_command(name: str, help_text: str, specs: tuple | list, handler: Callable, *, exit_code_fn: Callable | None=None, text_fn: Callable | None=None) -> None:

@@ -195,6 +195,7 @@ class EnvironmentRegistry:
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.inspect_remote()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.pull_snapshot()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
+	# @used-by :meth:`Df.Harness.Deploy.SucuriWafClient.SucuriWafClient.from_project()`
 	# @used-by :meth:`EnvironmentRegistry.direct_upstreams()`
 	# @used-by :meth:`EnvironmentRegistry.upstream_chain()`
 	# @used-by tests/1–20/7.py::T7::t9
@@ -218,6 +219,7 @@ class EnvironmentRegistry:
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__local_env_store()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__init__()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
+	# @used-by :meth:`Df.Harness.Deploy.SucuriWafClient.SucuriWafClient.from_project()`
 	# @used-by tests/1–20/7.py::T7::t1
 	# @used-by tests/1–20/7.py::T7::t11
 	# @used-by tests/1–20/7.py::T7::t13
