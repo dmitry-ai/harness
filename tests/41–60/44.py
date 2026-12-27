@@ -50,10 +50,13 @@ class T44(unittest.TestCase):
 	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
+		# 2026-12-27
+		# "Harden Python CODE-4 parameter taxonomy for overload, unittest patch, and override":
+		# https://github.com/dmitry-ai/harness/issues/1080
 		ok = (
-			'from typing import override\nclass Sub:\n\t@override\n\tdef run(self, a, b, c, d, e, f):\n\t\treturn a\n',
-			'import typing as t\nclass Sub:\n\t@t.override\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n',
-			'from typing_extensions import override as ov\nclass Sub:\n\t@ov\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n',
+			'from typing import override\nclass Sub(Base):\n\t@override\n\tdef run(self, a, b, c, d, e, f):\n\t\treturn a\n',
+			'import typing as t\nclass Sub(Base):\n\t@t.override\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n',
+			'from typing_extensions import override as ov\nclass Sub(Base):\n\t@ov\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n',
 			'from dataclasses import dataclass\n@dataclass(frozen=True)\nclass Spec:\n\ta: int\n\tb: int\n\tc: int\n\td: int\n\te: int\n\tf: int\n',
 		)
 		for src in ok:
@@ -92,7 +95,10 @@ class T44(unittest.TestCase):
 		self.assertTrue(any(('ratchet' in e.lower() for e in code_params_ops.dfh_check_python_params('scripts/old.py', base.replace(', f)', ', f, g)'), baseline_source=base))))
 		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/old.py', base.replace('compact(a, b, c, d)', 'compact(a, b, c, d, e)'), baseline_source=base))
 		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/old.py', base + 'def fresh(a, b, c, d, e):\n\treturn a\n', baseline_source=base))
-		base_ov = 'from typing import override\nclass Sub:\n\t@override\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n'
+		# 2026-12-27
+		# "Harden Python CODE-4 parameter taxonomy for overload, unittest patch, and override":
+		# https://github.com/dmitry-ai/harness/issues/1080
+		base_ov = 'from typing import override\nclass Sub(Base):\n\t@override\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n'
 		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/old.py', 'class Sub:\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n', baseline_source=base_ov))
 	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
 	# @used-by :mod:`unittest`
@@ -137,3 +143,52 @@ class T44(unittest.TestCase):
 		)
 		for src in bad_lams:
 			self.assertTrue(code_params_ops.dfh_check_python_params('scripts/lam2.py', src), src)
+	# 2026-12-27
+	# "Harden Python CODE-4 parameter taxonomy for overload, unittest patch, and override":
+	# https://github.com/dmitry-ai/harness/issues/1080
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		ov_ok = 'from typing import TYPE_CHECKING, overload, override\nclass Sub(Base):\n\tif TYPE_CHECKING:\n\t\t@overload\n\t\tdef run(self, a, b, c, d, e: int) -> int: ...\n\t@overload\n\tdef run(self, a, b, c, d, e: str) -> str: ...\n\t@override\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n'
+		self.assertEqual([], code_params_ops.dfh_check_python_params('scripts/ovl.py', ov_ok))
+		base_leg = 'def leg(a, b, c, d, e):\n\treturn a\n'
+		ovl_leg = 'from typing import overload\n@overload\ndef leg(a, b, c, d, e: int) -> int: ...\n@overload\ndef leg(a, b, c, d, e: str) -> str: ...\ndef leg(a, b, c, d, e):\n\treturn a\n'
+		self.assertEqual([], code_params_ops.dfh_check_python_params('scripts/leg.py', ovl_leg, baseline_source=base_leg))
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/leg.py', ovl_leg.replace('e: int', 'e: int, f: int'), baseline_source=base_leg))
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/smug.py', 'from typing import overload\n@overload\ndef f(a, b, c, d, e: int) -> int: ...\ndef f(*args):\n\treturn args\n'))
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/stub.pyi', 'from typing_extensions import overload\n@overload\ndef s(a, b, c, d, e: int) -> int: ...\n'))
+	# 2026-12-27
+	# "Harden Python CODE-4 parameter taxonomy for overload, unittest patch, and override":
+	# https://github.com/dmitry-ai/harness/issues/1080
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		ok = (
+			"from unittest.mock import patch\nclass T:\n\t@patch('a.b')\n\t@patch.object(Obj, 'fn')\n\tdef t1(self, m1, m2, a, b, c, d):\n\t\treturn a\n",
+			"from unittest import mock\nimport unittest.mock as um\n@mock.patch('a.b')\n@um.patch.object(Obj, 'fn')\ndef test_x(m1, m2, a, b, c, d):\n\treturn a\n",
+		)
+		for src in ok:
+			self.assertEqual([], code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', src, is_test=True), src)
+		bad = (
+			"from unittest.mock import patch\n@patch('a.b', new=1)\ndef test_n(a, b, c, d, e):\n\treturn a\n",
+			"from unittest.mock import patch\n@patch('a.b', 1)\ndef test_p(a, b, c, d, e):\n\treturn a\n",
+			"from unittest.mock import patch\n@patch.object(Obj, 'fn', 1)\ndef test_po(a, b, c, d, e):\n\treturn a\n",
+			"from unittest.mock import patch\n@patch.dict(env, {})\ndef test_d(a, b, c, d, e):\n\treturn a\n",
+			"from unittest.mock import patch\n@patch('a.b')\ndef test_kw(*, a, b, c, d, e):\n\treturn a\n",
+		)
+		for src in bad:
+			self.assertTrue(code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', src, is_test=True), src)
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/prod.py', ok[0], is_test=False))
+	# 2026-12-27
+	# "Harden Python CODE-4 parameter taxonomy for overload, unittest patch, and override":
+	# https://github.com/dmitry-ai/harness/issues/1080
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		bad = (
+			'from typing import override\nclass NoBase:\n\t@override\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n',
+			'from typing import override\nclass ObjOnly(object):\n\t@override\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n',
+			'from typing import override\nclass Sub(Base):\n\t@override\n\tdef __priv(self, a, b, c, d, e):\n\t\treturn a\n',
+			'from typing import override\nclass Outer(Base):\n\tclass Inner:\n\t\t@override\n\t\tdef run(self, a, b, c, d, e):\n\t\t\treturn a\n',
+		)
+		for src in bad:
+			self.assertTrue(code_params_ops.dfh_check_python_params('scripts/ag.py', src), src)
+		dunder_ok = 'from typing import override\nclass Sub(Base):\n\t@override\n\tdef __call__(self, a, b, c, d, e):\n\t\treturn a\n'
+		self.assertEqual([], code_params_ops.dfh_check_python_params('scripts/ag.py', dunder_ok))
