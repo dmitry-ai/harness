@@ -15,6 +15,7 @@ def _collect_ag_issue_ctx(environ: dict[str, str], active_cid: str) -> dict[str,
 def _detect_env_platform(environ: dict[str, str]) -> tuple[str | None, str | None, int | None]:
 	return Builders.detect_env_platform(environ)
 # @used-by :meth:`Df.Harness.Cleanup.AuditLogger.AuditLogger.run()`
+# @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.__remote_or_built_meta()`
 # @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.prepend()`
 # @used-by :mod:`agent_tools.meta`
 # @used-by :mod:`agent_tools.metadata`

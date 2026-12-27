@@ -102,6 +102,7 @@ class TurnAspectPolicy:
 	# @used-by tests/61–80/79.py::T79::t4
 	# @used-by tests/61–80/80.py::T80::t2
 	# @used-by tests/81–100/82.py
+	# @used-by tests/81–100/82.py::T82::_edit_scope_ctx
 	# @used-by tests/81–100/82.py::T82::t3
 	# @used-by tests/81–100/82.py::T82::t4
 	@classmethod

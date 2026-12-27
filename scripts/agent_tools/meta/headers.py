@@ -17,16 +17,27 @@ def _is_harness_metadata_obj(obj: Any) -> bool:
 	return HeaderRenderer.is_harness_metadata_obj(obj)
 # @used-by :func:`Df.Harness.lib.cleanup_lifecycle_ops._step_response_time()`
 # @used-by :func:`Df.Harness.lib.completion_record._maybe_prepend_journal_metadata()`
+# @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.__remote_or_built_meta()`
+# @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.__saved_issue_meta()`
+# @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.decorate_edit_body()`
 # @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.prepend()`
 # @used-by :mod:`agent_tools.meta`
 # @used-by :mod:`agent_tools.metadata`
+# @used-by tests/81–100/82.py
+# @used-by tests/81–100/82.py::T82::t6
+# @used-by tests/81–100/82.py::T82::t7
+# @used-by tests/81–100/82.py::T82::t8
 def extract_leading_metadata_header(text: str) -> tuple[dict[str, Any] | None, str]:
 	return HeaderRenderer.extract_leading(text)
 # @used-by :func:`Df.Harness.lib.completion_record._maybe_prepend_journal_metadata()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._build_emergency_response()`
+# @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.decorate_edit_body()`
 # @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.prepend()`
 # @used-by :mod:`agent_tools.meta`
 # @used-by :mod:`agent_tools.metadata`
+# @used-by tests/81–100/82.py::T82::t6
+# @used-by tests/81–100/82.py::T82::t7
+# @used-by tests/81–100/82.py::T82::t8
 def prepend_metadata_header(body: str, data: dict[str, Any]) -> str:
 	return HeaderRenderer.prepend(body, data)
 # @used-by :func:`Df.Harness.lib.cleanup_audit_ops.dfh_record_cleanup_answer_log()`

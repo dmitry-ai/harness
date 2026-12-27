@@ -13,6 +13,10 @@ from Df.Harness.Completion.TurnTelemetryRepository import TurnTelemetryRepositor
 from Df.Harness.Issue.AtomicIssueContractSpecification import AtomicIssueContractSpecification
 from Df.Harness.Issue.IssueAtomicityVerifier import IssueAtomicityVerifier
 from Df.Harness.Issue.IssueLintRunner import IssueLintRunner
+# 2026-12-27
+# "Preserve leading JSON metadata header during df_github_issue edit":
+# https://github.com/dmitry-ai/harness/issues/1068
+from Df.Harness.Issue.IssueMetadataPrepender import IssueMetadataPrepender as _warm_imp
 from Df.Harness.Issue.IssueScopeContextResolver import IssueScopeContextResolver
 from Df.Harness.Issue.Linter import Linter
 from Df.Harness.Issue.Service import Service
@@ -20,6 +24,11 @@ from Df.Harness.Platform.Antigravity.DaemonPolicyAdapter import DaemonPolicyAdap
 from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection as _warm_app
 from Df.Harness.Policy.TurnPolicyRepository import TurnPolicyRepository as _warm_tpr
 from agent_tools import github_issue
+# 2026-12-27
+# "Preserve leading JSON metadata header during df_github_issue edit":
+# https://github.com/dmitry-ai/harness/issues/1068
+from agent_tools.metadata import extract_leading_metadata_header, prepend_metadata_header
+from agent_tools.path_registry import project_paths as _warm_pp
 import atexit
 import json
 import os
@@ -31,8 +40,42 @@ import unittest
 class T82(unittest.TestCase):
 	_GOOD_LEAF = 'Parent: #1\nScope Kind: `executable_code`\nTarget Slice: `scripts/a.py`\nAcceptance Invariant: Validates live CLI context binding for atomic scope.\n'
 	_TMP_ROOT = Path(tempfile.mkdtemp(prefix='df_t82_')).resolve()
-	_WARM = (AspectCatalog.sub_registry(AspectCatalog.ISSUE_SCOPE_ASPECT_IDS), IssueScopeContextResolver.resolve({'env': {}}), Linter().lint('Warm issue body text.\n', is_title=False, parent_number=1), Linter().lint_issue_scope('Warm title', _GOOD_LEAF, {'env': {}, 'policy': TurnAspectPolicy.empty()}), TurnTelemetryRepository.sync_active_pointer(_TMP_ROOT, _TMP_ROOT, 'w', 'w', native_start_step=0, backend=_TMP_ROOT), _warm_ro.workspace_issue_allowances(None), _warm_app.read_digest(_TMP_ROOT, 'warm', 'warm'), _warm_tpr.read_policy(_TMP_ROOT, 'warm'), StageAdapter.resolve_policy(), WorktreeAuditPolicy.logical_unit_count(_TMP_ROOT, ['scripts/a.py']), github_issue.build_parser())
+	_WARM = (AspectCatalog.sub_registry(AspectCatalog.ISSUE_SCOPE_ASPECT_IDS), IssueScopeContextResolver.resolve({'env': {}}), Linter().lint('Warm issue body text.\n', is_title=False, parent_number=1), Linter().lint_issue_scope('Warm title', _GOOD_LEAF, {'env': {}, 'policy': TurnAspectPolicy.empty()}), TurnTelemetryRepository.sync_active_pointer(_TMP_ROOT, _TMP_ROOT, 'w', 'w', native_start_step=0, backend=_TMP_ROOT), _warm_ro.workspace_issue_allowances(None), _warm_app.read_digest(_TMP_ROOT, 'warm', 'warm'), _warm_tpr.read_policy(_TMP_ROOT, 'warm'), StageAdapter.resolve_policy(), WorktreeAuditPolicy.logical_unit_count(_TMP_ROOT, ['scripts/a.py']), github_issue.build_parser(), extract_leading_metadata_header('plain'), _warm_pp(_TMP_ROOT), _warm_imp)
 	atexit.register(shutil.rmtree, _TMP_ROOT, True)
+	# 2026-12-27
+	# "Preserve leading JSON metadata header during df_github_issue edit":
+	# https://github.com/dmitry-ai/harness/issues/1068
+	# @used-by :meth:`T82.t6()`
+	# @used-by :meth:`T82.t7()`
+	# @used-by :meth:`T82.t8()`
+	@staticmethod
+	def _edit_args(bf: Path, root: Path, no_meta: bool=False) -> SimpleNamespace:
+		return SimpleNamespace(body_file=str(bf), consume_input=False, conversation=None, issue=5, label=None, no_metadata=no_meta, parent=None, project_root=str(root), repo='acme/demo', repo_root=str(root), state=None, target_locale='en-US', title=None, title_file=None)
+	# 2026-12-27
+	# "Preserve leading JSON metadata header during df_github_issue edit":
+	# https://github.com/dmitry-ai/harness/issues/1068
+	# @used-by :meth:`T82.t6()`
+	# @used-by :meth:`T82.t7()`
+	# @used-by :meth:`T82.t8()`
+	@staticmethod
+	def _edit_scope_ctx(root: Path) -> tuple[list[tuple[Path, Path]], dict]:
+		return ([(root / '\ua616/KB/Evidence/GitHub', root / '\ua616/data/turns')], {'backend': None, 'code_repo': root, 'conversation_id': None, 'env': {}, 'instance': None, 'platform': None, 'policy': TurnAspectPolicy.empty(), 'project_root': root, 'turn_key': None, 'turns_dir': None})
+	# 2026-12-27
+	# "Preserve leading JSON metadata header during df_github_issue edit":
+	# https://github.com/dmitry-ai/harness/issues/1068
+	# @used-by :meth:`T82.t6()`
+	# @used-by :meth:`T82.t7()`
+	# @used-by :meth:`T82.t8()`
+	@staticmethod
+	def _fake_edit_api(store: dict[str, str], patches: list[dict]):
+		# @used-by :meth:`T82._fake_edit_api()`
+		def _api(endpoint: str, *, method: str='GET', payload: dict | None=None, paginate: bool=False):
+			if 'PATCH' == method and isinstance(payload, dict):
+				patches.append(dict(payload))
+				if 'body' in payload:
+					store['body'] = str(payload['body'])
+			return {'body': store['body'], 'html_url': 'https://github.com/acme/demo/issues/5', 'id': 500, 'number': 5, 'state': 'open', 'title': 'Fix metadata edit'}
+		return _api
 	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
 	# @used-by :meth:`T82.t1()`
 	# @used-by :meth:`T82.t4()`
@@ -46,6 +89,9 @@ class T82(unittest.TestCase):
 	# @used-by :meth:`T82.t1()`
 	# @used-by :meth:`T82.t2()`
 	# @used-by :meth:`T82.t3()`
+	# @used-by :meth:`T82.t6()`
+	# @used-by :meth:`T82.t7()`
+	# @used-by :meth:`T82.t8()`
 	@classmethod
 	def _seed_ws(cls, name: str, body_text: str, *, slug: str='acme/demo') -> tuple[Path, Path, Path]:
 		root = cls._TMP_ROOT / name
@@ -55,7 +101,10 @@ class T82(unittest.TestCase):
 		(root / '.git').mkdir(exist_ok=True)
 		(root / '.git/config').write_text(f'[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
 		bf = sc / 'body.md'
-		bf.write_text(body_text, encoding='utf-8')
+		# 2026-12-27
+		# "Preserve leading JSON metadata header during df_github_issue edit":
+		# https://github.com/dmitry-ai/harness/issues/1068
+		bf.write_text(body_text, encoding='utf-8', newline='\n')
 		return (root, tdir, bf)
 	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
 	# @used-by :mod:`unittest`
@@ -139,5 +188,60 @@ class T82(unittest.TestCase):
 		res_j = IssueAtomicityVerifier.verify('BadJson A', self._GOOD_LEAF, {'extractor': j_ext})
 		self.assertEqual((True, False, 2, 1, 1), (res_r['available'], res_r['atomic'], n_r[0], n_t[0], n_j[0]))
 		self.assertTrue(bool(res_t.get('verifier_unavailable_reason')) and 'invalid_verifier_json' == res_j.get('verifier_unavailable_reason'))
+	# 2026-12-27
+	# "Preserve leading JSON metadata header during df_github_issue edit":
+	# https://github.com/dmitry-ai/harness/issues/1068
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		meta = {'Agent': {'Model': 'test', 'System': 'Antigravity'}, 'Issue': 'https://github.com/acme/demo/issues/5', 'Project': {'Name': 'Demo', 'Path': 'C:/demo'}, 'Time': '2026-12-27 10:00:00 UTC+3'}
+		orig = prepend_metadata_header(self._GOOD_LEAF, meta)
+		upd = 'Parent: #1\nScope Kind: `executable_code`\nTarget Slice: `scripts/a.py`\nAcceptance Invariant: Updated edit preserves leading JSON metadata block.\n'
+		root, _, bf = self._seed_ws('edit_preserve_ev', upd)
+		ev_p = root / '\ua616/KB/Evidence/GitHub/acme__demo/issue-5.json'
+		ev_p.parent.mkdir(parents=True, exist_ok=True)
+		ev_p.write_text(json.dumps({'issue': {'body': orig, 'html_url': 'https://github.com/acme/demo/issues/5', 'number': 5, 'parent_number': 1, 'state': 'open', 'title': 'Fix metadata edit'}, 'parent_number': 1}), encoding='utf-8')
+		store, patches, out = ({'body': orig}, [], [])
+		svc = Service(api_fn=self._fake_edit_api(store, patches), linter=Linter())
+		tgts, sc_ctx = self._edit_scope_ctx(root)
+		with patch.dict(os.environ, {}, clear=True), patch.object(Service, '_Service__dump', side_effect=out.append), patch.object(IssueScopeContextResolver, 'resolve', return_value=sc_ctx), patch.object(svc.workspace, 'resolve_issue_targets', return_value=tgts), patch('Df.Harness.Issue.Service.ExecutionReceiptRepository.record_issue_action'):
+			rc = svc.cmd_edit(self._edit_args(bf, root))
+		self.assertEqual((0, 1, True), (rc, len(patches), out[-1]['verified']))
+		self.assertEqual((meta, upd.strip()), (extract_leading_metadata_header(patches[0]['body'])[0], extract_leading_metadata_header(patches[0]['body'])[1].strip()))
+		saved = json.loads(ev_p.read_text(encoding='utf-8'))
+		self.assertEqual(meta, extract_leading_metadata_header((saved.get('issue') or saved).get('body'))[0])
+	# 2026-12-27
+	# "Preserve leading JSON metadata header during df_github_issue edit":
+	# https://github.com/dmitry-ai/harness/issues/1068
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		meta = {'Agent': {'Model': 'test', 'System': 'Antigravity'}, 'Issue': 'https://github.com/acme/demo/issues/5', 'Project': {'Name': 'Demo', 'Path': 'C:/demo'}, 'Time': '2026-12-27 10:00:00 UTC+3'}
+		with_meta = prepend_metadata_header(self._GOOD_LEAF, meta)
+		root, _, bf = self._seed_ws('edit_idempotent', with_meta)
+		store, patches, out = ({'body': with_meta}, [], [])
+		svc = Service(api_fn=self._fake_edit_api(store, patches), linter=Linter())
+		tgts, sc_ctx = self._edit_scope_ctx(root)
+		with patch.dict(os.environ, {}, clear=True), patch.object(Service, '_Service__dump', side_effect=out.append), patch.object(IssueScopeContextResolver, 'resolve', return_value=sc_ctx), patch.object(svc.workspace, 'resolve_issue_targets', return_value=tgts), patch('Df.Harness.Issue.Service.ExecutionReceiptRepository.record_issue_action'):
+			rc1 = svc.cmd_edit(self._edit_args(bf, root))
+			bf.write_text(self._GOOD_LEAF, encoding='utf-8', newline='\n')
+			rc2 = svc.cmd_edit(self._edit_args(bf, root))
+		self.assertEqual((0, 0, 1), (rc1, rc2, patches[0]['body'].count('```json')))
+		self.assertEqual((1, meta), (patches[1]['body'].count('```json'), extract_leading_metadata_header(patches[1]['body'])[0]))
+	# 2026-12-27
+	# "Preserve leading JSON metadata header during df_github_issue edit":
+	# https://github.com/dmitry-ai/harness/issues/1068
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		meta = {'Agent': {'Model': 'test', 'System': 'Antigravity'}, 'Issue': 'https://github.com/acme/demo/issues/5', 'Project': {'Name': 'Demo', 'Path': 'C:/demo'}, 'Time': '2026-12-27 10:00:00 UTC+3'}
+		root, _, bf = self._seed_ws('edit_remote_and_nometa', self._GOOD_LEAF)
+		self.assertTrue(github_issue.build_parser().parse_args(['edit', '-R', 'acme/demo', '-i', '5', '--no-metadata']).no_metadata)
+		s_rem, p_rem, s_new, p_new, s_no, p_no = ({'body': prepend_metadata_header(self._GOOD_LEAF, meta)}, [], {'body': self._GOOD_LEAF}, [], {'body': prepend_metadata_header(self._GOOD_LEAF, meta)}, [])
+		tgts, sc_ctx = self._edit_scope_ctx(root)
+		with patch.dict(os.environ, {}, clear=True), patch.object(Service, '_Service__dump'), patch.object(IssueScopeContextResolver, 'resolve', return_value=sc_ctx), patch('Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.resolve_issue_targets', return_value=tgts), patch('Df.Harness.Issue.Service.ExecutionReceiptRepository.record_issue_action'), patch('agent_tools.metadata.build_github_issue_metadata', return_value=meta):
+			rc_rem = Service(api_fn=self._fake_edit_api(s_rem, p_rem), linter=Linter()).cmd_edit(self._edit_args(bf, root))
+			(root / '\ua616/KB/Evidence/GitHub/acme__demo/issue-5.json').unlink(missing_ok=True)
+			rc_new = Service(api_fn=self._fake_edit_api(s_new, p_new), linter=Linter()).cmd_edit(self._edit_args(bf, root))
+			rc_no = Service(api_fn=self._fake_edit_api(s_no, p_no), linter=Linter()).cmd_edit(self._edit_args(bf, root, no_meta=True))
+		self.assertEqual((0, 0, 0), (rc_rem, rc_new, rc_no))
+		self.assertEqual((meta, meta, None), (extract_leading_metadata_header(p_rem[0]['body'])[0], extract_leading_metadata_header(p_new[0]['body'])[0], extract_leading_metadata_header(p_no[0]['body'])[0]))
 if '__main__' == __name__:
 	unittest.main()

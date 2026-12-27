@@ -33,6 +33,9 @@ class Service:
 	# @used-by tests/61–80/80.py::T80::t3
 	# @used-by tests/81–100/82.py::T82::t1
 	# @used-by tests/81–100/82.py::T82::t2
+	# @used-by tests/81–100/82.py::T82::t6
+	# @used-by tests/81–100/82.py::T82::t7
+	# @used-by tests/81–100/82.py::T82::t8
 	def __init__(self, *, api_fn=None, linter: Linter | None=None, workspace: EvidenceWorkspace | None=None, conversation_id: str | None=None) -> None:
 		self.__api = api_fn if None is not api_fn else dfh_gh_api_call
 		self.linter = linter if None is not linter else Linter()
@@ -100,18 +103,21 @@ class Service:
 		no_meta = bool(getattr(args, 'no_metadata', False))
 		return self.run_verified_mutation(action='create', repo=repo, consumable=consumable, target_locale=target_locale, container_text=None, expected_title=title, expected_body=body, expected_body_fn=lambda _i: state['body'], write_fn=lambda: self.__write_created_issue(repo, payload, body, eff_parent, no_meta, consumable, project_root, state), read_fn=lambda num: self.__api(f'repos/{repo}/issues/{num}', method='GET'), kind='issue', id_key='number', consume_input=args.consume_input, project_root=project_root, parent_number=eff_parent, post_write_fn=lambda _i, fetched: self.__after_create(repo, eff_parent, state, fetched))
 	# 2026-12-16 "Add --label support to df_github_issue.py edit": https://github.com/dmitry-ai/harness/issues/762
+	# 2026-12-27
+	# "Preserve leading JSON metadata header during df_github_issue edit":
+	# https://github.com/dmitry-ai/harness/issues/1068
 	# @used-by :meth:`Service.cmd_edit()`
-	def __execute_edit(self, args: argparse.Namespace, repo: str, number: int, title: str | None, body: str | None, parent_num: int | None, active_parent: int | None, eff_parent: int | None, consumable: list[tuple[Path, bytes]], target_locale: str, project_root: str | Path | None, *, labels: list[str] | None=None) -> int:
+	def __execute_edit(self, ctx: dict[str, Any]) -> int:
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-		b_errs = self.__lint_remote_body_for_parent(repo, number, parent_num, target_locale, project_root=project_root) if None is not parent_num and None is body else []
+		b_errs = self.__lint_remote_body_for_parent(ctx['repo'], ctx['number'], ctx['parent_num'], ctx['target_locale'], project_root=ctx['project_root']) if None is not ctx['parent_num'] and None is ctx['body'] else []
 		if b_errs:
-			self.__dump({'ok': False, 'action': 'edit', 'stage': 'pre_flight_lint', 'repo': repo, 'number': number, 'body_errors': b_errs})
+			self.__dump({'ok': False, 'action': 'edit', 'stage': 'pre_flight_lint', 'repo': ctx['repo'], 'number': ctx['number'], 'body_errors': b_errs})
 			r = 2
 		else:
-			container_text = self.workspace.load_saved_issue_container_text(consumable, repo, number, project_root=project_root)
-			payload = dfh_build_edit_payload(title, body, args.state, labels)
-			after = (lambda _i, fetched: {'sub_issue_linked': self.try_link_sub_issue(repo, active_parent, fetched.get('id'))}) if None is not active_parent else None
-			r = self.run_verified_mutation(action='edit', repo=repo, consumable=consumable, target_locale=target_locale, container_text=container_text, expected_title=title, expected_body=body, write_fn=lambda: self.__write_edited_issue(repo, number, active_parent, payload, consumable, project_root), read_fn=lambda num: self.__api(f'repos/{repo}/issues/{num}', method='GET'), kind='issue', id_key='number', consume_input=args.consume_input, project_root=project_root, parent_number=eff_parent, self_number=number, post_write_fn=after, expected_labels=labels if labels else None)
+			container_text, state = (self.workspace.load_saved_issue_container_text(ctx['consumable'], ctx['repo'], ctx['number'], project_root=ctx['project_root']), {'body': ctx['body']})
+			ctx = {**ctx, 'payload': dfh_build_edit_payload(ctx['title'], ctx['body'], ctx['args'].state, ctx['labels'])}
+			after = (lambda _i, fetched: {'sub_issue_linked': self.try_link_sub_issue(ctx['repo'], ctx['active_parent'], fetched.get('id'))}) if None is not ctx['active_parent'] else None
+			r = self.run_verified_mutation(action='edit', repo=ctx['repo'], consumable=ctx['consumable'], target_locale=ctx['target_locale'], container_text=container_text, expected_title=ctx['title'], expected_body=ctx['body'], expected_body_fn=lambda _i: state['body'], write_fn=lambda: self.__write_edited_issue(ctx, state), read_fn=lambda num: self.__api(f"repos/{ctx['repo']}/issues/{num}", method='GET'), kind='issue', id_key='number', consume_input=ctx['args'].consume_input, project_root=ctx['project_root'], parent_number=ctx['eff_parent'], self_number=ctx['number'], post_write_fn=after, expected_labels=ctx['labels'] if ctx['labels'] else None)
 		return r
 	# @used-by :meth:`Service.cmd_close()`
 	def __finalize_close(self, args: argparse.Namespace, repo: str, number: int, comment_id: int | None, code_repo: Path | None, consumable: list[tuple[Path, bytes]], project_root: str | Path | None) -> int:
@@ -239,13 +245,17 @@ class Service:
 		if not no_meta:
 			IssueMetadataPrepender(self.workspace, self.__api).prepend(repo, num, created, body, project_root, consumable, state)
 		return num
+	# 2026-12-27
+	# "Preserve leading JSON metadata header during df_github_issue edit":
+	# https://github.com/dmitry-ai/harness/issues/1068
 	# @used-by :meth:`Service.__execute_edit()`
-	def __write_edited_issue(self, repo: str, number: int, active_parent: int | None, payload: dict[str, Any], consumable: list[tuple[Path, bytes]], project_root: str | Path | None) -> int:
-		if None is not active_parent:
+	def __write_edited_issue(self, ctx: dict[str, Any], state: dict[str, Any]) -> int:
+		if None is not ctx['active_parent']:
 			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-			self.verify_and_persist_parent_issue(consumable, repo, active_parent, self_number=number, project_root=project_root, require_design_ready=True)
-		self.__api(f'repos/{repo}/issues/{number}', method='PATCH', payload=payload)
-		return number
+			self.verify_and_persist_parent_issue(ctx['consumable'], ctx['repo'], ctx['active_parent'], self_number=ctx['number'], project_root=ctx['project_root'], require_design_ready=True)
+		payload, state['body'] = IssueMetadataPrepender(self.workspace, self.__api).prepare_edit_payload(IssueMetadataPrepender.EditMetadataRequest(body=ctx['body'], consumable=tuple(ctx['consumable']), no_metadata=bool(getattr(ctx['args'], 'no_metadata', False)), number=ctx['number'], project_root=ctx['project_root'], repo=ctx['repo']), ctx['payload']) if None is not ctx['body'] else (ctx['payload'], None)
+		self.__api(f"repos/{ctx['repo']}/issues/{ctx['number']}", method='PATCH', payload=payload)
+		return ctx['number']
 	# @used-by :mod:`agent_tools.issues.service`
 	@classmethod
 	def bind_runtime_hooks(cls, *, verify_fn=None, dump_fn=None) -> None:
@@ -305,6 +315,9 @@ class Service:
 			r = self.__execute_create(args, repo, title, body, eff_parent, consumable, target_locale, project_root)
 		return r
 	# @used-by :func:`agent_tools.github_issue.cmd_edit()`
+	# @used-by tests/81–100/82.py::T82::t6
+	# @used-by tests/81–100/82.py::T82::t7
+	# @used-by tests/81–100/82.py::T82::t8
 	def cmd_edit(self, args: argparse.Namespace) -> int:
 		repo, number, consumable = (self.linter.validate_repo(args.repo), args.issue, [])
 		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
@@ -319,7 +332,10 @@ class Service:
 		if None is title and None is body and (None is args.state) and (None is not parent_num) and (not labels):
 			r = self.__edit_parent_only(repo, number, parent_num, target_locale, consumable, project_root)
 		else:
-			r = self.__execute_edit(args, repo, number, title, body, parent_num, active_parent, eff_parent, consumable, target_locale, project_root, labels=labels)
+			# 2026-12-27
+			# "Preserve leading JSON metadata header during df_github_issue edit":
+			# https://github.com/dmitry-ai/harness/issues/1068
+			r = self.__execute_edit({'active_parent': active_parent, 'args': args, 'body': body, 'consumable': consumable, 'eff_parent': eff_parent, 'labels': labels, 'number': number, 'parent_num': parent_num, 'project_root': project_root, 'repo': repo, 'target_locale': target_locale, 'title': title})
 		return r
 	# @used-by :func:`agent_tools.github_issue.cmd_fetch()`
 	def cmd_fetch(self, args: argparse.Namespace) -> int:

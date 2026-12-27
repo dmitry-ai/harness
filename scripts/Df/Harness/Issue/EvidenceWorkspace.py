@@ -361,6 +361,7 @@ class EvidenceWorkspace:
 	# @used-by :func:`agent_tools.github_issue._resolve_issue_targets()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__persist_evidence()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__release_evidence_files()`
+	# @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.__saved_issue_meta()`
 	# @used-by :meth:`Df.Harness.Issue.PendingPeerFinder.PendingPeerFinder.find()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__load_cached_parent_issue()`
 	# @used-by :meth:`EvidenceWorkspace.find_existing_issue_comments()`
