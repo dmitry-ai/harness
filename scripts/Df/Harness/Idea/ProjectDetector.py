@@ -102,6 +102,9 @@ class ProjectDetector:
 			'vcs_roots': self.collect_vcs_roots(ctx, active),
 		}
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.__find_enclosing_workspace()`
+	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.__map_to_m_latest()`
+	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.resolve_context()`
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.audit()`
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.apply()`
 	# @used-by :meth:`ProjectDetector.detect()`

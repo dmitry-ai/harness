@@ -107,6 +107,14 @@ def dfh_exec_magento_deploy_lease(args: Any) -> dict:
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	from Df.Harness.App.AppRegistry import AppRegistry
 	return AppRegistry.load_symbol('magento', 'cli_adapter').exec_deploy_lease(args)
+# 2026-12-27
+# "Implement IdeaPhpInspectionRunner CLI verifier":
+# https://github.com/dmitry-ai/harness/issues/1094
+# @used-by tests/81–100/94.py::T94::t1
+# @uses :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.exec_cli()`
+def dfh_exec_magento_idea_inspect(args: Any) -> dict:
+	from Df.Harness.App.AppRegistry import AppRegistry
+	return AppRegistry.load_symbol('magento', 'idea_php_inspection_runner').exec_cli(args)
 # 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
 # @used-by tests/1–20/17.py::T17::t6
 def dfh_exec_magento_module_release_check(args: Any) -> dict:
@@ -296,6 +304,18 @@ def dfh_format_magento_deploy(res: dict, args: Any) -> str | None:
 		# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 		from Df.Harness.App.AppRegistry import AppRegistry
 		r = AppRegistry.load_symbol('magento', 'cli_adapter').format_deploy_text(res, args)
+	return r
+# 2026-12-27
+# "Implement IdeaPhpInspectionRunner CLI verifier":
+# https://github.com/dmitry-ai/harness/issues/1094
+# @used-by tests/81–100/94.py::T94::t1
+# @uses :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.format_text()`
+def dfh_format_magento_idea_inspect(res: dict, args: Any) -> str | None:
+	if 'json' == args.format:
+		r = None
+	else:
+		from Df.Harness.App.AppRegistry import AppRegistry
+		r = AppRegistry.load_symbol('magento', 'idea_php_inspection_runner').format_text(res, args)
 	return r
 # 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
 # @used-by tests/1–20/17.py::T17::t6

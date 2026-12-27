@@ -312,11 +312,13 @@ class AppRegistry:
 		return next((s for s in cls.aspect_specs_for_apps(app_ids, primary=primary) if aspect_id == s.id), None)
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy_lease()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_idea_inspect()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_module_release_check()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_phpunit_check()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_sync()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_verify_local()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_deploy()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_idea_inspect()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_module_release_check()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_phpunit_check()`
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__is_canonical_win_file()`
@@ -331,6 +333,7 @@ class AppRegistry:
 	# @used-by tests/1–20/17.py::T17::t8
 	# @used-by tests/61–80/71.py
 	# @used-by tests/81–100/92.py::T92::t1
+	# @used-by tests/81–100/94.py::T94::t1
 	@classmethod
 	def load_symbol(cls, app_id: str, entrypoint_key: str, *, primary: Path | str | None=None) -> Any:
 		eps = cls.__load_manifest(app_id, primary).get('entrypoints')

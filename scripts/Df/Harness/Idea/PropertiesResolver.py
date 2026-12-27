@@ -68,6 +68,8 @@ class PropertiesResolver:
 		if not isinstance(value, str) or '\n' in value or '\r' in value:
 			raise ValueError(f'Invalid .properties macro value for {name!r}')
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.__expand_problem_file()`
+	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.__resolve_magento_dir()`
 	# @used-by :meth:`Df.Harness.Idea.JvmMacroVerifier.JvmMacroVerifier.__validate_jvm_macros()`
 	# @used-by :meth:`Df.Harness.Idea.MagentoHelper.MagentoHelper.audit_project()`
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.__audit_iml_content()`

@@ -159,6 +159,7 @@ class ComposerModuleLocator:
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_owned_touches()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__validate_descriptor()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.read_composer_manifest()`
+	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.__find_mage2pro_pkg()`
 	@staticmethod
 	def read_manifest(repo: Path) -> dict[str, Any] | None:
 		p = Path(repo).resolve() / 'composer.json'
