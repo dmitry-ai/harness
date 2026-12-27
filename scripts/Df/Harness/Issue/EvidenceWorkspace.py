@@ -143,6 +143,7 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_evidence()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_single_url()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__load_evidence_info()`
+	# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.__is_deferred_design_parent()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__evidence_files()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.__find_peer_issue()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
@@ -175,6 +176,7 @@ class EvidenceWorkspace:
 	# @used-by :func:`Df.Harness.lib.issue_turn.dfh_resolve_issue_state()`
 	# @used-by :func:`agent_tools.issue_lifecycle.evidence_issue_state()`
 	# @used-by :meth:`Df.Harness.Grounding.ScopeDeferralEvaluator.ScopeDeferralEvaluator.__is_closed_in_evidence()`
+	# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.find_orphan_open_issues()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_turn_issue_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_required_repo_issues()`
 	# @used-by :meth:`Df.Harness.Issue.TurnIssueDisclosureSpecification.TurnIssueDisclosureSpecification.validate()`
@@ -208,6 +210,7 @@ class EvidenceWorkspace:
 	# @used-by :func:`agent_tools.github_issue._find_local_code_repo()`
 	# @used-by :meth:`Df.Harness.Issue.DirtyIssueFirstScanner.DirtyIssueFirstScanner.scan()`
 	# @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.resolve_project_root()`
+	# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.__is_governed_repo()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__finalize_close()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__bind_issue_repos()`
 	# @used-by :meth:`EvidenceWorkspace.resolve_issue_targets()`
@@ -293,9 +296,11 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.evaluate_repo()`
 	# @used-by :meth:`Df.Harness.Gate.RepoOwnershipSpecification.RepoOwnershipSpecification.origin_slug()`
 	# @used-by :meth:`Df.Harness.Git.BlobUrlBuilder.BlobUrlBuilder.build()`
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__cwd_matching_repo_root()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__inspect_repo()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_tracked_evidence()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.resolve()`
+	# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.__touched_repo_slugs()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.similar_project_repo_slugs()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__bind_issue_repos()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_diagnostic_audit_filing()`
@@ -353,6 +358,7 @@ class EvidenceWorkspace:
 		return RepoLocator.repo_matches_slug(code_repo, repo)
 	# @used-by :func:`agent_tools.github_issue._resolve_issue_targets()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__persist_evidence()`
+	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__release_evidence_files()`
 	# @used-by :meth:`Df.Harness.Issue.PendingPeerFinder.PendingPeerFinder.find()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__load_cached_parent_issue()`
 	# @used-by :meth:`EvidenceWorkspace.find_existing_issue_comments()`

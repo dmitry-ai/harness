@@ -29,6 +29,7 @@ class Service:
 	__dump_fn = None
 	__verify_fn = None
 	# @used-by :func:`agent_tools.github_issue._service()`
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__close_bound_issue()`
 	def __init__(self, *, api_fn=None, linter: Linter | None=None, workspace: EvidenceWorkspace | None=None, conversation_id: str | None=None) -> None:
 		self.__api = api_fn if None is not api_fn else dfh_gh_api_call
 		self.linter = linter if None is not linter else Linter()
@@ -249,6 +250,7 @@ class Service:
 	def cmd_audit_repo(self, args: argparse.Namespace) -> int:
 		return RepoAuditor(self.__api, self.linter, args).audit()
 	# @used-by :func:`agent_tools.github_issue.cmd_close()`
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__close_bound_issue()`
 	def cmd_close(self, args: argparse.Namespace) -> int:
 		repo, number, consumable = (self.linter.validate_repo(args.repo), args.issue, [])
 		target_locale, project_root = (getattr(args, 'target_locale', 'en-US') or 'en-US', getattr(args, 'project_root', None))

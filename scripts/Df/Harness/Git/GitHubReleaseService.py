@@ -11,7 +11,11 @@ from Df.Harness.Issue.SessionDetector import SessionDetector
 from Df.Harness.lib.cli_input import dfh_consume_unchanged_files, dfh_verify_scratch_input_path
 from Df.Harness.lib.worktree import dfh_git_config_file
 from agent_tools.storage import replace_bytes
+# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+from contextlib import redirect_stdout
+import argparse
 import configparser
+import io
 import json
 import os
 import re
@@ -21,18 +25,59 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 _SAFE_TAG_RE = re.compile(r'[^A-Za-z0-9._-]+')
 _SLUG_RE = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
 class GitHubReleaseService:
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
 	# @used-by tests/1–20/17.py::T17::t7
-	def __init__(self, *, gh_runner: Callable[..., Any] | None=None) -> None:
-		self.__gh_runner = gh_runner
+	# @used-by tests/61–80/73.py::T73::t6
+	# @used-by tests/61–80/73.py::T73::t7
+	def __init__(self, *, gh_runner: Callable[..., Any] | None=None, issue_number: int | None=None, close_issue: bool=False, close_fn: Callable[..., int] | None=None) -> None:
+		if None is not issue_number and (int is not type(issue_number) or 0 >= issue_number):
+			raise ValueError('--issue must be a positive integer')
+		if close_issue and None is issue_number:
+			raise ValueError('--close-issue requires --issue <number>')
+		self.__gh_runner, self.__issue_number, self.__close_issue, self.__close_fn = (gh_runner, issue_number, bool(close_issue), close_fn)
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`GitHubReleaseService.__finalize_result()`
+	def __close_bound_issue(self, slug: str, project_root: Path | None, resolved: Path | None) -> dict[str, Any]:
+		close_args = argparse.Namespace(comment_file=None, consume_input=False, issue=self.__issue_number, no_verify=False, project_root=project_root, reason='completed', repo=slug, repo_root=resolved, target_locale='en-US')
+		raw_out = ''
+		if None is not self.__close_fn:
+			rc = int(self.__close_fn(close_args))
+		else:
+			from Df.Harness.Issue.Service import Service
+			buf = io.StringIO()
+			with redirect_stdout(buf):
+				rc = int(Service().cmd_close(close_args))
+			raw_out = buf.getvalue().strip()
+		if 0 != rc:
+			raise RuntimeError(f"Failed to close bound issue {slug}#{self.__issue_number}: {raw_out or f'exit {rc}'}")
+		return {'issue_closed': True}
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`GitHubReleaseService.create()`
+	# @used-by :meth:`GitHubReleaseService.edit()`
+	def __finalize_result(self, action: str, slug: str, fetched: dict[str, Any], ctx: tuple[str, Path | None, Path | None]) -> dict[str, Any]:
+		eff_tag, project_root, resolved = ctx
+		ev_path = self.__persist_evidence(slug, eff_tag, action, fetched, project_root=project_root, repo_root=resolved)
+		extra: dict[str, Any] = {'issue_number': self.__issue_number, 'issue_url': f'https://github.com/{slug}/issues/{self.__issue_number}'} if None is not self.__issue_number else {}
+		if self.__close_issue:
+			extra.update(self.__close_bound_issue(slug, project_root, resolved))
+		return {'action': action, 'body': fetched.get('body'), 'draft': fetched.get('draft'), 'evidence': ev_path, 'html_url': fetched.get('html_url'), 'id': fetched.get('id'), 'name': fetched.get('name'), 'ok': True, 'prerelease': fetched.get('prerelease'), 'repo': slug, 'tag_name': fetched.get('tag_name'), 'verified': True, **extra}
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`GitHubReleaseService.execute_cli()`
+	@staticmethod
+	def __cwd_matching_repo_root(req_repo: str | None) -> Path | None:
+		cwd = Path.cwd().resolve()
+		git_root = next((anc for anc in (cwd, *cwd.parents) if (anc / '.git').exists()), None)
+		slug = str(EvidenceWorkspace.origin_repo_slug(git_root) or '').strip() if None is not git_root else ''
+		want = str(req_repo or '').strip()
+		return git_root if slug and ((not want) or slug.lower() == want.lower()) else None
 	# @used-by :meth:`GitHubReleaseService.__fetch_release_by_id()`
 	# @used-by :meth:`GitHubReleaseService.__find_release_for_edit()`
 	# @used-by :meth:`GitHubReleaseService.__find_release_paginated()`
 	def __fetch_json(self, endpoint: str, label: str) -> tuple[int, Any, str]:
 		proc = self.__run_gh(['api', endpoint])
 		if 0 != proc.returncode:
-			detail = (proc.stderr or proc.stdout or '').strip()
-			r: tuple[int, Any, str] = (int(proc.returncode), None, detail)
+			r: tuple[int, Any, str] = (int(proc.returncode), None, (proc.stderr or proc.stdout or '').strip())
 		else:
 			try:
 				r = (0, json.loads(proc.stdout), '')
@@ -43,10 +88,8 @@ class GitHubReleaseService:
 	# @used-by :meth:`GitHubReleaseService.edit()`
 	def __fetch_release_by_id(self, slug: str, rid: int) -> dict[str, Any]:
 		rc, data, detail = self.__fetch_json(f'repos/{slug}/releases/{rid}', f'{slug} release {rid}')
-		if 0 != rc:
-			raise RuntimeError(f'GitHub release read failed for {slug} release {rid}: {detail}')
-		if not isinstance(data, dict):
-			raise RuntimeError(f'GitHub release read returned invalid payload for {slug} release {rid}')
+		if 0 != rc or (not isinstance(data, dict)):
+			raise RuntimeError(f"GitHub release read failed for {slug} release {rid}: {detail or 'invalid payload'}")
 		return data
 	# @used-by :meth:`GitHubReleaseService.edit()`
 	def __find_release_for_edit(self, slug: str, tag: str) -> dict[str, Any]:
@@ -75,6 +118,7 @@ class GitHubReleaseService:
 			raise RuntimeError(f'GitHub release {slug} tag {tag} not found ({last_err})')
 		return found
 	# @used-by :meth:`GitHubReleaseService.__verify_repo_tag()`
+	# @used-by :meth:`GitHubReleaseService.resolve_pushed_tag_sha()`
 	@staticmethod
 	def __git_read(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
 		env = {**os.environ, 'GIT_OPTIONAL_LOCKS': '0', 'GIT_TERMINAL_PROMPT': '0'}
@@ -102,6 +146,7 @@ class GitHubReleaseService:
 		from Df.Harness.App.AppRegistry import AppRegistry
 		return AppRegistry.load_symbol('magento', 'module_release_spec')
 	# @used-by :meth:`GitHubReleaseService.__verify_repo_tag()`
+	# @used-by :meth:`GitHubReleaseService.resolve_pushed_tag_sha()`
 	@staticmethod
 	def __parse_refs(raw: str, *, local: bool) -> dict[str, str]:
 		direct, peeled = ({}, {})
@@ -116,14 +161,14 @@ class GitHubReleaseService:
 				else:
 					direct[ref] = parts[0].strip()
 		return {name: peeled.get(name, sha) for name, sha in direct.items() if peeled.get(name, sha)}
-	# @used-by :meth:`GitHubReleaseService.create()`
-	# @used-by :meth:`GitHubReleaseService.edit()`
-	@staticmethod
-	def __persist_evidence(slug: str, tag: str, action: str, fetched: dict[str, Any], *, project_root: Path | None, repo_root: Path | None) -> str | None:
+	# @used-by :meth:`GitHubReleaseService.__finalize_result()`
+	def __persist_evidence(self, slug: str, tag: str, action: str, fetched: dict[str, Any], *, project_root: Path | None, repo_root: Path | None) -> str | None:
 		_, cid = SessionDetector().detect()
 		safe_repo = slug.replace('/', '__')
 		safe_tag = _SAFE_TAG_RE.sub('_', tag).strip('_') or 'unknown'
-		record = {'action': action, 'api_url': fetched.get('url'), 'body': fetched.get('body'), 'conversation_id': cid or None, 'draft': fetched.get('draft'), 'html_url': fetched.get('html_url'), 'id': fetched.get('id'), 'kind': 'release', 'name': fetched.get('name'), 'prerelease': fetched.get('prerelease'), 'published_at': fetched.get('published_at'), 'raw': fetched, 'repo': slug, 'tag_name': fetched.get('tag_name'), 'target_commitish': fetched.get('target_commitish'), 'turn_key': os.environ.get('HARNESS_TURN_KEY') or None, 'url': fetched.get('html_url')}
+		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+		iss_extra = {'issue_number': self.__issue_number, 'issue_url': f'https://github.com/{slug}/issues/{self.__issue_number}'} if None is not self.__issue_number else {}
+		record = {'action': action, 'api_url': fetched.get('url'), 'body': fetched.get('body'), 'conversation_id': cid or None, 'draft': fetched.get('draft'), 'html_url': fetched.get('html_url'), 'id': fetched.get('id'), 'kind': 'release', 'name': fetched.get('name'), 'prerelease': fetched.get('prerelease'), 'published_at': fetched.get('published_at'), 'raw': fetched, 'repo': slug, 'tag_name': fetched.get('tag_name'), 'target_commitish': fetched.get('target_commitish'), 'turn_key': os.environ.get('HARNESS_TURN_KEY') or None, 'url': fetched.get('html_url'), 'verified': True, **iss_extra}
 		payload_bytes = (json.dumps(record, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
 		primary: str | None = None
 		for gh_root, _ in EvidenceWorkspace().resolve_issue_targets([], slug, project_root=project_root, code_repo=repo_root):
@@ -133,6 +178,7 @@ class GitHubReleaseService:
 				primary = str(target)
 		return primary
 	# @used-by :meth:`GitHubReleaseService.__verify_repo_tag()`
+	# @used-by :meth:`GitHubReleaseService.resolve_pushed_tag_sha()`
 	@staticmethod
 	def __read_origin_target(repo: Path) -> str:
 		cfg_file = dfh_git_config_file(repo)
@@ -181,23 +227,15 @@ class GitHubReleaseService:
 		if None is not self.__gh_runner:
 			r: Any = self.__gh_runner(argv, input_text=input_text)
 		else:
-			gh_exe = shutil.which('gh') or 'gh'
-			env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0'}
-			kw: dict[str, Any] = {'capture_output': True, 'check': False, 'creationflags': _NO_WINDOW, 'encoding': 'utf-8', 'env': env, 'errors': 'replace', 'text': True, 'timeout': 30}
-			if None is not input_text:
-				kw['input'] = input_text
-			else:
-				kw['stdin'] = subprocess.DEVNULL
-			r = subprocess.run([gh_exe, *argv], **kw)
+			io_kw: dict[str, Any] = {'input': input_text} if None is not input_text else {'stdin': subprocess.DEVNULL}
+			r = subprocess.run([shutil.which('gh') or 'gh', *argv], capture_output=True, check=False, creationflags=_NO_WINDOW, encoding='utf-8', env={**os.environ, 'GIT_TERMINAL_PROMPT': '0'}, errors='replace', text=True, timeout=30, **io_kw)
 		return r
 	# @used-by :meth:`GitHubReleaseService.create()`
 	# @used-by :meth:`GitHubReleaseService.edit()`
 	def __send_mutation(self, method: str, endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
-		encoded = json.dumps(payload, ensure_ascii=False)
-		proc = self.__run_gh(['api', '--method', method, endpoint, '--input', '-'], input_text=encoded)
+		proc = self.__run_gh(['api', '--method', method, endpoint, '--input', '-'], input_text=json.dumps(payload, ensure_ascii=False))
 		if 0 != proc.returncode:
-			detail = (proc.stderr or proc.stdout or '').strip()
-			raise RuntimeError(f'GitHub release {method} {endpoint} failed: {detail}')
+			raise RuntimeError(f"GitHub release {method} {endpoint} failed: {(proc.stderr or proc.stdout or '').strip()}")
 		try:
 			data = json.loads(proc.stdout)
 		except ValueError as exc:
@@ -224,15 +262,9 @@ class GitHubReleaseService:
 	# @used-by :meth:`GitHubReleaseService.edit()`
 	@staticmethod
 	def __verify_readback(fetched: dict[str, Any], payload: dict[str, Any]) -> None:
-		mismatches: list[str] = []
-		for key in ('tag_name', 'name', 'body', 'draft', 'prerelease'):
-			exp, act = (payload[key], fetched.get(key))
-			same = (exp is act) if isinstance(exp, bool) else (exp == act)
-			if not same:
-				mismatches.append(f'{key}: expected {exp!r}, got {act!r}')
-		if mismatches:
-			detail = ', '.join(mismatches)
-			raise RuntimeError(f'GitHub release read-back mismatch ({detail})')
+		bad = [f'{k}: expected {payload[k]!r}, got {fetched.get(k)!r}' for k in ('tag_name', 'name', 'body', 'draft', 'prerelease') if not ((payload[k] is fetched.get(k)) if isinstance(payload[k], bool) else (payload[k] == fetched.get(k)))]
+		if bad:
+			raise RuntimeError(f"GitHub release read-back mismatch ({', '.join(bad)})")
 	# @used-by :meth:`GitHubReleaseService.__resolve_target()`
 	@classmethod
 	def __verify_repo_tag(cls, resolved: Path, eff_tag: str) -> str:
@@ -244,15 +276,15 @@ class GitHubReleaseService:
 		local_p = cls.__git_read(resolved, 'for-each-ref', '--format=%(objectname)\t%(*objectname)\t%(refname:short)', 'refs/tags')
 		if not head_sha or 0 != local_p.returncode or head_sha != cls.__parse_refs(local_p.stdout, local=True).get(eff_tag):
 			raise RuntimeError(f'HEAD in {resolved} is not tagged with {eff_tag!r}')
-		origin = cls.__read_origin_target(resolved)
-		if not origin:
+		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+		if not cls.__read_origin_target(resolved):
 			raise RuntimeError(f'Repository {resolved} has no origin remote configured')
-		is_bare = Path(origin).is_dir()
-		rem_p = cls.__git_read(Path(origin), 'for-each-ref', '--format=%(objectname)\t%(*objectname)\t%(refname:short)', 'refs/tags') if is_bare else cls.__git_read(resolved, 'ls-remote', '--tags', 'origin')
-		if 0 != rem_p.returncode or head_sha != cls.__parse_refs(rem_p.stdout, local=is_bare).get(eff_tag):
+		if head_sha.lower() != str(cls.resolve_pushed_tag_sha(resolved, eff_tag) or '').lower():
 			raise RuntimeError(f'Release tag {eff_tag!r} in {resolved} is not pushed to origin matching HEAD')
 		return head_sha
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
+	# @used-by tests/61–80/73.py::T73::t6
+	# @used-by tests/61–80/73.py::T73::t7
 	def create(self, *, repo_root: Path | None=None, repo: str | None=None, tag: str | None=None, title: str='', body: str='', draft: bool=False, prerelease: bool=False, project_root: Path | None=None) -> dict[str, Any]:
 		slug, eff_tag, head_sha, resolved, is_magento = self.__resolve_target(repo_root, repo, tag, verify_git=None is not repo_root)
 		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
@@ -268,8 +300,8 @@ class GitHubReleaseService:
 			raise RuntimeError(f'GitHub release POST {slug} response lacks numeric id')
 		fetched = self.__fetch_release_by_id(slug, rid)
 		self.__verify_readback(fetched, payload)
-		ev_path = self.__persist_evidence(slug, eff_tag, 'create', fetched, project_root=project_root, repo_root=resolved)
-		return {'action': 'create', 'body': fetched.get('body'), 'draft': fetched.get('draft'), 'evidence': ev_path, 'html_url': fetched.get('html_url'), 'id': rid, 'name': fetched.get('name'), 'ok': True, 'prerelease': fetched.get('prerelease'), 'repo': slug, 'tag_name': fetched.get('tag_name'), 'verified': True}
+		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+		return self.__finalize_result('create', slug, fetched, (eff_tag, project_root, resolved))
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
 	# @used-by tests/1–20/17.py::T17::t7
 	def edit(self, *, repo: str | None=None, repo_root: Path | None=None, tag: str | None=None, title: str='', body: str='', draft: bool=False, prerelease: bool=False, project_root: Path | None=None) -> dict[str, Any]:
@@ -283,21 +315,50 @@ class GitHubReleaseService:
 		self.__send_mutation('PATCH', f'repos/{slug}/releases/{rid}', payload)
 		fetched = self.__fetch_release_by_id(slug, rid)
 		self.__verify_readback(fetched, payload)
-		ev_path = self.__persist_evidence(slug, eff_tag, 'edit', fetched, project_root=project_root, repo_root=resolved)
-		return {'action': 'edit', 'body': fetched.get('body'), 'draft': fetched.get('draft'), 'evidence': ev_path, 'html_url': fetched.get('html_url'), 'id': rid, 'name': fetched.get('name'), 'ok': True, 'prerelease': fetched.get('prerelease'), 'repo': slug, 'tag_name': fetched.get('tag_name'), 'verified': True}
+		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+		return self.__finalize_result('edit', slug, fetched, (eff_tag, project_root, resolved))
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_github_release()`
+	# @used-by tests/61–80/73.py::T73::t11
+	# @used-by tests/61–80/73.py::T73::t8
 	@classmethod
 	def execute_cli(cls, args: Any) -> dict[str, Any]:
 		consume = bool(getattr(args, 'consume_input', False))
 		proj_root = getattr(args, 'project_root', None)
-		repo_root = getattr(args, 'repo_root', None)
+		repo_arg = getattr(args, 'repo', None)
+		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+		repo_root = getattr(args, 'repo_root', None) or cls.__cwd_matching_repo_root(repo_arg)
 		scratch_root = proj_root if None is not proj_root else repo_root
 		title, t_item = cls.__read_text_arg('title', getattr(args, 'title', None), getattr(args, 'title_file', None), consume_input=consume, scratch_root=scratch_root)
 		body, n_item = cls.__read_text_arg('notes', getattr(args, 'notes', None), getattr(args, 'notes_file', None), consume_input=consume, scratch_root=scratch_root)
-		svc = cls()
-		common = {'body': body, 'draft': bool(getattr(args, 'draft', False)), 'prerelease': bool(getattr(args, 'prerelease', False)), 'project_root': proj_root, 'repo': getattr(args, 'repo', None), 'repo_root': repo_root, 'tag': getattr(args, 'tag', None), 'title': title}
+		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+		svc = cls(issue_number=getattr(args, 'issue', None), close_issue=bool(getattr(args, 'close_issue', False)))
+		common = {'body': body, 'draft': bool(getattr(args, 'draft', False)), 'prerelease': bool(getattr(args, 'prerelease', False)), 'project_root': proj_root, 'repo': repo_arg, 'repo_root': repo_root, 'tag': getattr(args, 'tag', None), 'title': title}
 		res = svc.create(**common) if 'create' == args.action else svc.edit(**common)
 		pending = [item for item in (t_item, n_item) if None is not item]
 		if pending:
 			res['consumed_files'] = dfh_consume_unchanged_files(pending)
 		return res
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_release_or_raise()`
+	# @used-by :meth:`GitHubReleaseService.__verify_repo_tag()`
+	# @used-by tests/61–80/73.py::T73::t10
+	# @used-by tests/61–80/73.py::T73::t12
+	@classmethod
+	def resolve_pushed_tag_sha(cls, repo: Path, tag_name: str) -> str | None:
+		res_repo = Path(repo).resolve()
+		origin = cls.__read_origin_target(res_repo)
+		r: str | None = None
+		if origin and tag_name:
+			from Df.Harness.Git.LocalTagRefReader import LocalTagRefReader
+			local_dir = LocalTagRefReader.resolve_local_origin_dir(res_repo, origin)
+			if None is local_dir:
+				rem_p = cls.__git_read(res_repo, 'ls-remote', '--tags', 'origin')
+				r = cls.__parse_refs(rem_p.stdout, local=False).get(tag_name) if 0 == rem_p.returncode else None
+			else:
+				oid, needs_pack = LocalTagRefReader.resolve_tag_oid(local_dir, tag_name)
+				if not needs_pack:
+					r = oid
+				else:
+					loc_p = cls.__git_read(local_dir, 'for-each-ref', '--format=%(objectname)\t%(*objectname)\t%(refname:short)', f'refs/tags/{tag_name}')
+					r = cls.__parse_refs(loc_p.stdout, local=True).get(tag_name) if 0 == loc_p.returncode else None
+		return r

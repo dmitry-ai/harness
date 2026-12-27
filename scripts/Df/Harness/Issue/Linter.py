@@ -207,6 +207,7 @@ class Linter:
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__parse_parent()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__extract_evidence_parent()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__evidence_parent_number()`
+	# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.__resolve_parent()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__extract_parent_from_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__build_mutation_success_payload()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_create()`

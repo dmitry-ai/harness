@@ -46,6 +46,39 @@ class RepoOwnershipSpecification:
 		if loaded:
 			out = [RepoOwnershipSpecification.__item_repo_slug(item, default_slug) or '' for item in items if isinstance(item, dict)]
 		return (loaded, out)
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`RepoOwnershipSpecification.__resolve_release_tag()`
+	@staticmethod
+	def __extract_tag_arg(args: tuple[str, ...]) -> str | None:
+		r: str | None = None
+		idx = 0
+		while idx < len(args):
+			tok = args[idx]
+			if '--tag' == tok and idx + 1 < len(args):
+				r, idx = (args[idx + 1].strip(), idx + 2)
+			elif tok.startswith('--tag='):
+				r, idx = (tok.partition('=')[2].strip(), idx + 1)
+			else:
+				idx += 1
+		return r
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`RepoOwnershipSpecification.evaluate()`
+	@classmethod
+	def __is_commitless_tagged_release(cls, slug: str, inv_args: tuple[str, ...], payload: dict | None, owned_owners: frozenset[str] | None=None) -> bool:
+		r = False
+		if cls.is_owned_repo(slug, owned_owners=owned_owners):
+			_, repo_root_raw, has_rr, _, _ = cls.__scan_args_for_repo(inv_args)
+			base = cls.__resolve_flag_dir(repo_root_raw, payload) if has_rr else cls.__resolve_flag_dir(str((payload or {}).get('cwd') or ''), None)
+			git_root = next((anc for anc in (base, *base.parents) if (anc / '.git').exists()), None) if None is not base else None
+			if None is not git_root:
+				local_slug = cls.__origin_slug_from_dir(git_root)
+				eff_tag = cls.__resolve_release_tag(git_root, inv_args)
+				if local_slug and local_slug.lower() == slug.lower() and eff_tag:
+					from Df.Core.Git.ImmutableGitReadCache import ImmutableGitReadCache
+					from Df.Harness.Git.LocalTagRefReader import LocalTagRefReader
+					head_oid = ImmutableGitReadCache.read_head_oid(git_root).strip().lower()
+					r = 40 == len(head_oid) and head_oid == LocalTagRefReader.read_peeled_tag_oid(git_root, eff_tag)
+		return r
 	# @used-by :meth:`RepoOwnershipSpecification._normalize_repo_slug()`
 	@staticmethod
 	def __is_valid_slug_part(part: str) -> bool:
@@ -55,6 +88,7 @@ class RepoOwnershipSpecification:
 	def __item_repo_slug(item: dict, default_slug: str | None) -> str | None:
 		raw = str(item.get('repo') or item.get('url') or item.get('issue') or '').strip()
 		return RepoOwnershipSpecification._normalize_repo_slug(raw) if raw else default_slug
+	# @used-by :meth:`RepoOwnershipSpecification.__is_commitless_tagged_release()`
 	# @used-by :meth:`RepoOwnershipSpecification.__resolve_origin_fallback()`
 	@staticmethod
 	def __origin_slug_from_dir(dir_path: Path) -> str | None:
@@ -102,7 +136,23 @@ class RepoOwnershipSpecification:
 		elif (not (sep and head in RepoOwnershipSpecification.__NON_REPO_VALUE_FLAGS)) and ('github.com/' in tok.lower() or ('#' in tok and '/' in tok)):
 			pos_slug = RepoOwnershipSpecification._normalize_repo_slug(tok)
 		return (rr, sf, pos_slug, step)
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`RepoOwnershipSpecification.__is_commitless_tagged_release()`
+	@classmethod
+	def __resolve_release_tag(cls, git_root: Path, inv_args: tuple[str, ...]) -> str:
+		tag = cls.__extract_tag_arg(inv_args)
+		if tag:
+			r = tag
+		else:
+			comp = git_root / 'composer.json'
+			try:
+				data = json.loads(comp.read_text(encoding='utf-8')) if comp.is_file() else {}
+			except (OSError, ValueError):
+				data = {}
+			r = str(data.get('version') or '').strip() if isinstance(data, dict) else ''
+		return r
 	# @used-by :meth:`RepoOwnershipSpecification.__extract_spec_file_repos()`
+	# @used-by :meth:`RepoOwnershipSpecification.__is_commitless_tagged_release()`
 	# @used-by :meth:`RepoOwnershipSpecification.__resolve_origin_fallback()`
 	@staticmethod
 	def __resolve_flag_dir(raw: str, payload: dict | None) -> Path | None:
@@ -127,6 +177,7 @@ class RepoOwnershipSpecification:
 			cwd_raw = str((payload or {}).get('cwd') or '').strip()
 			r = RepoOwnershipSpecification.__origin_slug_from_dir(Path(cwd_raw).resolve()) if cwd_raw else None
 		return r
+	# @used-by :meth:`RepoOwnershipSpecification.__is_commitless_tagged_release()`
 	# @used-by :meth:`RepoOwnershipSpecification.resolve_target_repo()`
 	# @used-by :meth:`RepoOwnershipSpecification.resolve_target_repos()`
 	@staticmethod
@@ -191,6 +242,9 @@ class RepoOwnershipSpecification:
 					r = f'{owner.lower()}/{repo.lower()}'
 		return r
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__check_facade_write()`
+	# @used-by tests/61–80/73.py::T73::t11
+	# @used-by tests/61–80/73.py::T73::t4
+	# @used-by tests/61–80/73.py::T73::t5
 	@classmethod
 	def evaluate(cls, facade_kind: str, tool_label: str, inv_args: tuple[str, ...], turn_records: list[dict], *, payload: dict | None=None, owned_owners: frozenset[str] | None=None) -> str | None:
 		slugs = cls.resolve_target_repos(inv_args, payload=payload, facade_label=tool_label)
@@ -200,6 +254,9 @@ class RepoOwnershipSpecification:
 				r = f'SCOPE-2 / EXEC-5: Target GitHub repository could not be resolved for {tool_label}; pass --repo <owner>/<repo> or run inside a git repository (unresolvable targets are default-deny).'
 				break
 			hit = cls.__evaluate_slug(slug, facade_kind, tool_label, turn_records, owned_owners=owned_owners)
+			# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+			if None is not hit and 'release' == facade_kind and cls.__is_commitless_tagged_release(slug, inv_args, payload, owned_owners):
+				hit = None
 			if None is not hit:
 				r = hit
 				break
@@ -217,7 +274,9 @@ class RepoOwnershipSpecification:
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_actions()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_dict()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_receipt()`
+	# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.__is_governed_repo()`
 	# @used-by :meth:`RepoOwnershipSpecification.__evaluate_slug()`
+	# @used-by :meth:`RepoOwnershipSpecification.__is_commitless_tagged_release()`
 	@staticmethod
 	def is_owned_repo(slug: str | None, *, owned_owners: frozenset[str] | None=None) -> bool:
 		r = False
