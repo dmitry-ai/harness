@@ -38,6 +38,7 @@ class T58(unittest.TestCase):
 	# @used-by :meth:`T58.t1()`
 	# @used-by :meth:`T58.t2()`
 	# @used-by :meth:`T58.t3()`
+	# @used-by :meth:`T58.t6()`
 	# @used-by tests/41–60/58.py
 	@classmethod
 	def _seed_fixture(cls, name: str, *, minimal_roles: bool=False) -> tuple[Path, Path, Path]:
@@ -137,6 +138,21 @@ class T58(unittest.TestCase):
 		_, prim, proj = self._T5_FIXTURE
 		res_c = self._run_builder(prim, proj, self._T5_PP, check=True)
 		self.assertTrue(res_c['valid'], res_c)
+	# 2026-12-27
+	# "Mandate git --no-optional-locks in read-only architecture subagent protocols and manifests":
+	# https://github.com/dmitry-ai/harness/issues/1072
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		base, prim, _ = self._seed_fixture('t6')
+		canon = base / 'canon'
+		ag_cfg = {'roles': {'ARCH': {'agent': 'arch-auditor'}, 'STRATEGIST': {'agent': 'arch-strategist'}}, 'subagents': {'selection': 'parent'}}
+		oc_cfg = json.loads((prim / 'runtime.json').read_text(encoding='utf-8'))['platforms']['opencode']
+		ag_out: dict[Path, str] = {}
+		oc_out: dict[Path, str] = {}
+		NativeRole().populate_antigravity(ag_out, prim, canon, ag_cfg)
+		NativeRole.populate_opencode(oc_out, prim, canon, oc_cfg)
+		for rel, out_map in (('agents/arch-auditor.md', ag_out), ('agents/arch-strategist.md', ag_out), ('platforms/opencode/agents/arch-auditor.md', oc_out), ('platforms/opencode/agents/arch-strategist.md', oc_out)):
+			self.assertIn('--no-optional-locks', out_map[prim / rel], rel)
 T58._T4_FIXTURE = T58._seed_fixture('t4', minimal_roles=True)
 T58._T4_PP = importlib.import_module('Df.Harness.lib.path_resolve').dfh_project_paths(T58._T4_FIXTURE[2], exact_root=True)
 T58._T5_FIXTURE = T58._seed_fixture('t5', minimal_roles=True)

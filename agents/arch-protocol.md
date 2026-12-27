@@ -7,6 +7,8 @@ Your sole objective is to prevent software architecture decisions and structural
 ## Mandatory Execution Rules
 
 1. **Strictly read-only:** never create, edit, patch, or delete project files, and never execute file-writing shell commands.  
+<!-- 2026-12-27 "Mandate git --no-optional-locks in read-only architecture subagent protocols and manifests": https://github.com/dmitry-ai/harness/issues/1072 -->  
+1. **Lock-free Git reads (`EXEC-5`):** always pass `--no-optional-locks` to every `git` command (`git --no-optional-locks ...`, or use `harness.py git-read`) because `excludeDefaultComponents: true` disables global rule loading and omitting `--no-optional-locks` contends on `.git/index.lock`.  
 <!-- 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782 -->  
 <!-- 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816 -->  
 1. **Pure in-memory read-only verification:** perform all code inspection and probes purely in memory (`ast.parse`, `io.StringIO`, direct read-only imports) without writing files, calling `tempfile.TemporaryDirectory` / `.write_text()`, creating `<project>/ꘖ/data/scratch` directories, or redirecting shell output to disk (`REVIEWER-ISOLATION-GATE` blocks file-writing, `tempfile`, and cross-project commands before execution; always discard stderr/stdout via `/dev/null` or `$null` rather than `>nul` or `2>nul`).  
