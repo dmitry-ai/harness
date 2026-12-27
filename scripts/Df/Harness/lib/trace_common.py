@@ -5,6 +5,10 @@ from pathlib import Path
 from typing import Any
 # 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
 from Df.Core.Codec.FileUriCodec import FileUriCodec
+# 2026-12-27
+# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+# https://github.com/dmitry-ai/harness/issues/1102
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 import json
 import os
 # 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
@@ -184,6 +188,7 @@ def dfh_parse_tool_args(raw) -> dict:
 # @used-by tests/81–100/93.py::T93::t1
 # @used-by tests/81–100/93.py::T93::t2
 # @used-by tests/81–100/93.py::T93::t3
+# @used-by tests/81–100/99.py::T99::t3
 def dfh_read_jsonl_objects(source, *, partial_error=None) -> list:
 	hook = PRE_FLUSH_READER_HOOK[0]
 	if None is not hook:
@@ -192,11 +197,8 @@ def dfh_read_jsonl_objects(source, *, partial_error=None) -> list:
 		# 2026-12-27
 		# "Split JSONL records strictly on LF in dfh_read_jsonl_objects":
 		# https://github.com/dmitry-ai/harness/issues/1082
-		text = (source if isinstance(source, (bytes, bytearray)) else Path(source).read_bytes()).decode('utf-8')
-		try:
-			r = [json.loads(line) for line in text.split('\n') if line.strip(' \t\r')]
-		except ValueError as exc:
-			if None is not partial_error:
-				raise ValueError(partial_error) from exc
-			raise
+		# 2026-12-27
+		# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+		# https://github.com/dmitry-ai/harness/issues/1102
+		r = JsonlLineCodec.parse_jsonl_objects(source, partial_error=partial_error)
 	return r

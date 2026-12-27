@@ -3,6 +3,10 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+# 2026-12-27
+# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+# https://github.com/dmitry-ai/harness/issues/1102
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.Hook.ActiveSegmentCache import ActiveSegmentCache
 from Df.Harness.Hook.LazyTranscriptRowProxy import LazyTranscriptRowProxy
 from Df.Harness.Hook.TraceStepJournal import TraceStepJournal
@@ -40,7 +44,7 @@ def _conversation_id_for(t_path: Path) -> str:
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 # @used-by :func:`_hydrate_index_rows()`
-# @used-by :func:`_parse_line_proxy()`
+# @used-by :func:`_parse_jsonl_prefix()`
 # @used-by :func:`_to_index_entry()`
 def _extract_meta(src: Mapping[str, Any]) -> dict[str, Any]:
 	meta = {k: src[k] for k in _META_KEYS if k in src}
@@ -99,22 +103,16 @@ def _is_valid_span(lo: Any, ll: Any, offset: int) -> bool:
 # @used-by :func:`_hydrate_index_rows()`
 def _make_field_reader(t_path: Path, field: str) -> Callable[[int, int], Any]:
 	return TranscriptSpanReader.make_loader(t_path, field)
-# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+# 2026-12-27
+# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+# https://github.com/dmitry-ai/harness/issues/1102
+# @used-by :func:`_read_full_file()`
+# @used-by :func:`_read_incremental_tail()`
 # @used-by :func:`dfh_parse_jsonl_bytes()`
-def _parse_line_proxy(line_bytes: bytes, line_offset: int) -> tuple[bool, LazyTranscriptRowProxy | None]:
-	stripped = line_bytes.strip()
-	r: tuple[bool, LazyTranscriptRowProxy | None] = (True, None)
-	if stripped:
-		try:
-			obj = json.loads(stripped.decode('utf-8', errors='replace'))
-		except ValueError:
-			r = (False, None)
-		else:
-			if isinstance(obj, dict):
-				meta = _extract_meta(obj)
-				has_c = 'content' in obj
-				r = (True, LazyTranscriptRowProxy(meta, line_offset=line_offset, line_len=len(line_bytes), has_content=has_c, content=obj['content'] if has_c else None, hydrated=True))
-	return r
+def _parse_jsonl_prefix(raw: bytes, *, base_offset: int=0) -> tuple[list[LazyTranscriptRowProxy], int, bool]:
+	entries, consumed, truncated = JsonlLineCodec.parse_bytes_prefix(raw, base_offset=base_offset)
+	rows = [LazyTranscriptRowProxy(_extract_meta(obj), line_offset=lo, line_len=ll, has_content='content' in obj, content=obj['content'] if 'content' in obj else None, hydrated=True) for lo, ll, obj in entries]
+	return (rows, consumed, truncated)
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :func:`_validate_disk_index()`
 def _parse_saved_bounds(saved: dict | None, source: str, total_bytes: int) -> tuple[int, int, int] | None:
@@ -129,29 +127,28 @@ def _parse_saved_bounds(saved: dict | None, source: str, total_bytes: int) -> tu
 	return r
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # @used-by :func:`_read_with_handle()`
-def _read_full_file(fh, source: str, total_bytes: int, idx_path: Path | None) -> tuple[list[LazyTranscriptRowProxy], int]:
+def _read_full_file(fh, source: str, total_bytes: int, idx_path: Path | None) -> tuple[list[LazyTranscriptRowProxy], int, bool]:
 	fh.seek(0)
 	raw = fh.read()
-	parsed = dfh_parse_jsonl_bytes(raw, base_offset=0)
-	if None is parsed:
-		r: list[LazyTranscriptRowProxy] = []
-	else:
-		r = parsed
-		_save_disk_index(idx_path, fh, source, total_bytes, r)
-	return (r, len(raw))
+	# 2026-12-27
+	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+	# https://github.com/dmitry-ai/harness/issues/1102
+	rows, consumed, truncated = _parse_jsonl_prefix(raw, base_offset=0)
+	_save_disk_index(idx_path, fh, source, consumed, rows)
+	return (rows, len(raw), truncated)
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 # @used-by :func:`_read_with_handle()`
-def _read_incremental_tail(fh, saved_rows: list[LazyTranscriptRowProxy], offset: int, source: str, total_bytes: int, idx_path: Path | None, *, prior_delta_rows: int=0) -> tuple[list[LazyTranscriptRowProxy], int]:
+def _read_incremental_tail(fh, saved_rows: list[LazyTranscriptRowProxy], offset: int, source: str, total_bytes: int, idx_path: Path | None, *, prior_delta_rows: int=0) -> tuple[list[LazyTranscriptRowProxy], int, bool]:
 	fh.seek(offset)
 	tail_raw = fh.read()
-	added = dfh_parse_jsonl_bytes(tail_raw, base_offset=offset)
-	if None is added:
-		r: list[LazyTranscriptRowProxy] = []
-	else:
-		r = [*saved_rows, *added]
-		TraceStepJournal.append_delta(idx_path, fh, source, offset, total_bytes, r, added, prior_delta_rows, to_entry=_to_index_entry, read_slice_sha256=_read_slice_sha256, replace_bytes=dfh_replace_bytes)
-	return (r, len(tail_raw))
+	# 2026-12-27
+	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+	# https://github.com/dmitry-ai/harness/issues/1102
+	added, consumed, truncated = _parse_jsonl_prefix(tail_raw, base_offset=offset)
+	r = [*saved_rows, *added]
+	TraceStepJournal.append_delta(idx_path, fh, source, offset, offset + consumed, r, added, prior_delta_rows, to_entry=_to_index_entry, read_slice_sha256=_read_slice_sha256, replace_bytes=dfh_replace_bytes)
+	return (r, len(tail_raw), truncated)
 # @used-by :func:`_read_incremental_tail()`
 # @used-by :func:`_save_disk_index()`
 # @used-by :func:`_validate_disk_index()`
@@ -194,6 +191,8 @@ def _validate_disk_index(fh, saved: dict | None, source: str, total_bytes: int, 
 	return r
 # @used-by :mod:`agent_tools.trace_event_cache`
 # @used-by tests/21–40/36.py::T36::t18
+# @used-by tests/81–100/99.py::T99::t4
+# @used-by tests/81–100/99.py::T99::t5
 def dfh_clear_in_process_trace_cache() -> None:
 	with MEM_LOCK:
 		MEM_CACHE.clear()
@@ -217,53 +216,57 @@ def _load_base_disk_index(idx_path: Path | None) -> dict | None:
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__load_ag_rows()`
 # @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__index_hashes()`
 # @used-by :mod:`agent_tools.trace_event_cache`
+# @used-by tests/81–100/99.py::T99::t4
 def dfh_load_disk_index(idx_path: Path | None) -> dict | None:
 	return TraceStepJournal.load_combined(idx_path, _load_base_disk_index(idx_path))[0]
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
-# @used-by :func:`_read_full_file()`
-# @used-by :func:`_read_incremental_tail()`
 # @used-by :mod:`agent_tools.trace_event_cache`
 # @used-by tests/41–60/51.py::T51::t11
 def dfh_parse_jsonl_bytes(raw: bytes, *, base_offset: int=0) -> list[LazyTranscriptRowProxy] | None:
-	rows: list[LazyTranscriptRowProxy] = []
-	ok, pos = (True, base_offset)
-	for line_bytes in raw.splitlines(keepends=True):
-		line_ok, proxy = _parse_line_proxy(line_bytes, pos)
-		pos += len(line_bytes)
-		if not line_ok:
-			ok = False
-			break
-		if None is not proxy:
-			rows.append(proxy)
-	return rows if ok else None
+	# 2026-12-27
+	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+	# https://github.com/dmitry-ai/harness/issues/1102
+	try:
+		rows, _, truncated = _parse_jsonl_prefix(raw, base_offset=base_offset)
+		r: list[LazyTranscriptRowProxy] | None = None if truncated else rows
+	except ValueError:
+		r = None
+	return r
 # 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 # @used-by :func:`dfh_read_from_disk()`
-def _read_with_handle(fh, saved: dict | None, delta_rows: int, source: str, total_bytes: int, idx_path: Path | None, t_path: Path) -> tuple[list[LazyTranscriptRowProxy], bool, int]:
+def _read_with_handle(fh, saved: dict | None, delta_rows: int, source: str, total_bytes: int, idx_path: Path | None, t_path: Path) -> tuple[list[LazyTranscriptRowProxy], bool, int, bool]:
 	matched = _validate_disk_index(fh, saved, source, total_bytes, t_path)
+	# 2026-12-27
+	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+	# https://github.com/dmitry-ai/harness/issues/1102
 	if None is matched:
-		rows, parsed_bytes = _read_full_file(fh, source, total_bytes, idx_path)
+		rows, parsed_bytes, truncated = _read_full_file(fh, source, total_bytes, idx_path)
 		hit = False
 	else:
 		hit = True
 		saved_rows, offset = matched
-		rows, parsed_bytes = (list(saved_rows), 0) if offset == total_bytes else _read_incremental_tail(fh, saved_rows, offset, source, total_bytes, idx_path, prior_delta_rows=delta_rows)
-	return (rows, hit, parsed_bytes)
+		rows, parsed_bytes, truncated = (list(saved_rows), 0, False) if offset == total_bytes else _read_incremental_tail(fh, saved_rows, offset, source, total_bytes, idx_path, prior_delta_rows=delta_rows)
+	return (rows, hit, parsed_bytes, truncated)
 # 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 # 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 # @used-by :meth:`Df.Harness.Hook.TraceEventCache.TraceEventCache.run()`
 # @used-by :mod:`agent_tools.trace_event_cache`
-def dfh_read_from_disk(t_path: Path, source: str, total_bytes: int, idx_path: Path | None) -> tuple[list[LazyTranscriptRowProxy], bool, int]:
+# @used-by tests/81–100/99.py::T99::t5
+def dfh_read_from_disk(t_path: Path, source: str, total_bytes: int, idx_path: Path | None) -> tuple[list[LazyTranscriptRowProxy], bool, int, bool]:
 	saved, delta_rows = TraceStepJournal.load_combined(idx_path, _load_base_disk_index(idx_path))
+	# 2026-12-27
+	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+	# https://github.com/dmitry-ai/harness/issues/1102
 	try:
 		shared = TranscriptSpanReader.get_session_handle(t_path)
 		if None is not shared:
-			r = _read_with_handle(shared, saved, delta_rows, source, total_bytes, idx_path, t_path)
+			rows, hit, parsed_bytes, truncated = _read_with_handle(shared, saved, delta_rows, source, total_bytes, idx_path, t_path)
 		else:
 			with open(t_path, 'rb') as fh:
-				r = _read_with_handle(fh, saved, delta_rows, source, total_bytes, idx_path, t_path)
-	except OSError:
-		r = ([], False, 0)
-	return r
+				rows, hit, parsed_bytes, truncated = _read_with_handle(fh, saved, delta_rows, source, total_bytes, idx_path, t_path)
+	except (OSError, ValueError):
+		rows, hit, parsed_bytes, truncated = ([], False, 0, True)
+	return (rows, hit, parsed_bytes, truncated)
 # @used-by :meth:`Df.Harness.Hook.TraceEventCache.TraceEventCache.run()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__resolve_cp_path()`
 # @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__resolve_cp_path()`

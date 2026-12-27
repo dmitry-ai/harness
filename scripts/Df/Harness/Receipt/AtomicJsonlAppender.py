@@ -2,6 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-27
+# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+# https://github.com/dmitry-ai/harness/issues/1102
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 import json
 import os
 import threading
@@ -15,6 +19,7 @@ class AtomicJsonlAppender:
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.has_run_id()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.record()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__receipts_sig()`
+	# @used-by tests/81–100/99.py::T99::t6
 	def __init__(self, path: Path | str, *, max_bytes: int=DEFAULT_MAX_BYTES) -> None:
 		self.__path = Path(path)
 		self.__max_bytes = max(1, int(max_bytes))
@@ -58,11 +63,14 @@ class AtomicJsonlAppender:
 	def __read_single(path: Path) -> list[dict[str, Any]]:
 		r: list[dict[str, Any]] = []
 		if path.is_file():
+			# 2026-12-27
+			# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+			# https://github.com/dmitry-ai/harness/issues/1102
 			try:
-				raw = path.read_text(encoding='utf-8', errors='replace')
+				raw = path.read_bytes().decode('utf-8-sig', errors='replace')
 			except OSError:
 				raw = ''
-			for line in raw.splitlines():
+			for line in JsonlLineCodec.split_lines(raw):
 				if line.strip():
 					try:
 						obj = json.loads(line)
@@ -92,6 +100,7 @@ class AtomicJsonlAppender:
 		except OSError:
 			pass
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.record()`
+	# @used-by tests/81–100/99.py::T99::t6
 	def append_line(self, record: dict[str, Any]) -> bool:
 		r = False
 		if self.__path.parent.is_dir():
@@ -111,5 +120,6 @@ class AtomicJsonlAppender:
 		return self.__path.with_name(self.__path.name + '.1')
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__read_records_cached()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.has_run_id()`
+	# @used-by tests/81–100/99.py::T99::t6
 	def read_records(self) -> list[dict[str, Any]]:
 		return AtomicJsonlAppender.__read_single(self.backup_path()) + AtomicJsonlAppender.__read_single(self.__path)

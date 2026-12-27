@@ -2,6 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Core.lib.array.first import df_last
+# 2026-12-27
+# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+# https://github.com/dmitry-ai/harness/issues/1102
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 import json
 import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
@@ -44,23 +48,6 @@ def _is_matching_session_turn(data: dict, cid: str, allowed: tuple[str, ...]) ->
 	same_cid = cid == str(data.get('conversation_id') or '').strip().lower()
 	is_primary = 'child' != str(data.get('role') or 'primary').strip().lower()
 	return same_cid and is_primary and str(data.get('status') or '').strip().lower() in allowed
-# 2026-12-27
-# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
-# https://github.com/dmitry-ai/harness/issues/1109
-# @used-by :func:`dfh_read_jsonl_dicts()`
-def _parse_jsonl_dicts(raw: bytes, *, strict: bool=False) -> list[dict]:
-	rows: list[dict] = []
-	data = raw[3:] if raw.startswith(b'\xef\xbb\xbf') else raw
-	for chunk in data.split(b'\n'):
-		body = chunk.rstrip(b'\r')
-		line = body.decode('utf-8') if strict else body.decode('utf-8', errors='replace')
-		if line.strip(' \t\r'):
-			obj = json.loads(line)
-			if isinstance(obj, dict):
-				rows.append(obj)
-			elif strict:
-				raise ValueError('JSONL record must be a JSON object')
-	return rows
 # @used-by :func:`_dispatch_doc4_line()`
 def _scan_hook_line(idx: int, line: str, stripped: str, lines: list[str], issues: list[str]) -> None:
 	cleaned = _clean_doc4_line(line, ignore_case=True)
@@ -140,21 +127,15 @@ def dfh_iter_turn_state_files(turns_dir: Path, *, exclude_hyphen: bool=False) ->
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__probe_saved_transcript_error()`
 # @used-by :mod:`agent_tools.hook_runtime`
 # @used-by tests/81–100/97.py::T97::t1
+# @used-by tests/81–100/99.py::T99::t3
 def dfh_read_jsonl_dicts(path: Path, *, strict: bool=False) -> list[dict]:
-	rows: list[dict] = []
-	if path.is_file():
-		# 2026-12-27
-		# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
-		# https://github.com/dmitry-ai/harness/issues/1109
-		try:
-			rows = _parse_jsonl_dicts(path.read_bytes(), strict=strict)
-		except OSError:
-			rows = []
-		except ValueError:
-			if strict:
-				raise
-			rows = []
-	return rows
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	# 2026-12-27
+	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+	# https://github.com/dmitry-ai/harness/issues/1102
+	return JsonlLineCodec.read_jsonl_dicts(path, strict=strict)
 # @used-by :meth:`Df.Harness.Gate.BulkSourceReadGate.BulkSourceReadGate.recent_segment_rows()`
 # @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`

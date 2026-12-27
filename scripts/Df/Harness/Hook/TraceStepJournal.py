@@ -4,6 +4,10 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+# 2026-12-27
+# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+# https://github.com/dmitry-ai/harness/issues/1102
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.lib.storage import dfh_locked
 import json
 class TraceStepJournal:
@@ -18,7 +22,10 @@ class TraceStepJournal:
 		rows, offset = (list(base['rows']), int(base['offset']))
 		tlen, tsha, delta_count, corrupt, valid_bytes = (base.get('tail_len', 0), base.get('tail_sha256', ''), 0, False, 0)
 		try:
-			raw_lines = jpath.read_bytes().splitlines(keepends=True)
+			# 2026-12-27
+			# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+			# https://github.com/dmitry-ai/harness/issues/1102
+			raw_lines = JsonlLineCodec.split_bytes_keepends(jpath.read_bytes())
 		except OSError:
 			raw_lines = []
 		for raw_ln in raw_lines:
@@ -118,11 +125,13 @@ class TraceStepJournal:
 	# @used-by :meth:`TraceStepJournal.__write_delta_locked()`
 	# @used-by :meth:`TraceStepJournal.__write_full_locked()`
 	# @used-by :meth:`TraceStepJournal.load_combined()`
+	# @used-by tests/81–100/99.py::T99::t6
 	@staticmethod
 	def journal_path(idx_path: Path) -> Path:
 		return idx_path.with_name(f'{idx_path.stem}.journal.jsonl')
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache.dfh_load_disk_index()`
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache.dfh_read_from_disk()`
+	# @used-by tests/81–100/99.py::T99::t6
 	@classmethod
 	def load_combined(cls, idx_path: Path | None, base: dict[str, Any] | None) -> tuple[dict[str, Any] | None, int]:
 		r: tuple[dict[str, Any] | None, int] = (base, 0)

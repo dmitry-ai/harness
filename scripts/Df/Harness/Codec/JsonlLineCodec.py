@@ -1,0 +1,125 @@
+# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from typing import Any
+import json
+# 2026-12-27
+# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+# https://github.com/dmitry-ai/harness/issues/1102
+class JsonlLineCodec:
+	# 2026-12-27
+	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+	# https://github.com/dmitry-ai/harness/issues/1102
+	# @used-by :meth:`JsonlLineCodec.parse_bytes_prefix()`
+	@staticmethod
+	def __bom_len(line_bytes: bytes, *, at_start: bool) -> int:
+		return 3 if at_start and line_bytes.startswith(b'\xef\xbb\xbf') else 0
+	# 2026-12-27
+	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+	# https://github.com/dmitry-ai/harness/issues/1102
+	# @used-by :meth:`JsonlLineCodec.read_jsonl_dicts()`
+	@classmethod
+	def __parse_dict_lines(cls, text: str, *, strict: bool) -> list[dict[str, Any]]:
+		rows: list[dict[str, Any]] = []
+		for line in cls.split_lines(text):
+			if line.strip(' \t\r'):
+				obj = json.loads(line)
+				if isinstance(obj, dict):
+					rows.append(obj)
+				elif strict:
+					raise ValueError('JSONL record must be a JSON object')
+		return rows
+	# 2026-12-27
+	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+	# https://github.com/dmitry-ai/harness/issues/1102
+	# @used-by :func:`Df.Harness.lib.hook_trace_cache._parse_jsonl_prefix()`
+	# @used-by tests/81–100/99.py::T99::t2
+	@classmethod
+	def parse_bytes_prefix(cls, raw: bytes, *, base_offset: int=0) -> tuple[list[tuple[int, int, dict[str, Any]]], int, bool]:
+		entries: list[tuple[int, int, dict[str, Any]]] = []
+		pos, consumed, truncated = (0, 0, False)
+		for lb in cls.split_bytes_keepends(raw):
+			bom = cls.__bom_len(lb, at_start=0 == base_offset + pos)
+			trimmed = lb[bom:].decode('utf-8', errors='replace').strip(' \t\r\n')
+			if trimmed:
+				try:
+					obj = json.loads(trimmed)
+				except ValueError:
+					if lb.endswith(b'\n'):
+						raise
+					truncated = True
+					break
+				if isinstance(obj, dict):
+					entries.append((base_offset + pos + bom, len(lb) - bom, obj))
+			pos += len(lb)
+			consumed = pos
+		return (entries, consumed, truncated)
+	# 2026-12-27
+	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+	# https://github.com/dmitry-ai/harness/issues/1102
+	# @used-by :func:`Df.Harness.lib.trace_common.dfh_read_jsonl_objects()`
+	@classmethod
+	def parse_jsonl_objects(cls, source: bytes | bytearray | Path | str, *, partial_error: str | None=None) -> list[Any]:
+		raw = bytes(source) if isinstance(source, (bytes, bytearray)) else Path(source).read_bytes()
+		lines = cls.split_lines(raw.decode('utf-8-sig'))
+		try:
+			r = [json.loads(line) for line in lines if line.strip(' \t\r')]
+		except ValueError as exc:
+			if None is not partial_error:
+				raise ValueError(partial_error) from exc
+			raise
+		return r
+	# 2026-12-27
+	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+	# https://github.com/dmitry-ai/harness/issues/1102
+	# @used-by :func:`Df.Harness.lib.hook_runtime_ops.dfh_read_jsonl_dicts()`
+	# @used-by tests/81–100/99.py::T99::t3
+	@classmethod
+	def read_jsonl_dicts(cls, path: Path | str, *, strict: bool=False) -> list[dict[str, Any]]:
+		fp, r = (Path(path), [])
+		if fp.is_file():
+			try:
+				raw = fp.read_bytes()
+				r = cls.__parse_dict_lines(raw.decode('utf-8-sig') if strict else raw.decode('utf-8-sig', errors='replace'), strict=strict)
+			except OSError:
+				r = []
+			except ValueError:
+				if strict:
+					raise
+				r = []
+		return r
+	# 2026-12-27
+	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+	# https://github.com/dmitry-ai/harness/issues/1102
+	# @used-by :meth:`Df.Harness.Arch.RoundProofSliceSpecification.RoundProofSliceSpecification.slice_ag_raw_bytes()`
+	# @used-by :meth:`Df.Harness.Arch.RoundProofSliceSpecification.RoundProofSliceSpecification.slice_codex_raw_bytes()`
+	# @used-by :meth:`Df.Harness.Hook.TraceStepJournal.TraceStepJournal.__apply_journal_lines()`
+	# @used-by :meth:`JsonlLineCodec.parse_bytes_prefix()`
+	# @used-by tests/81–100/99.py::T99::t1
+	@staticmethod
+	def split_bytes_keepends(raw: bytes) -> list[bytes]:
+		r: list[bytes] = []
+		if raw:
+			parts = raw.split(b'\n')
+			last = len(parts) - 1
+			r = [p + b'\n' for p in parts[:last]]
+			if parts[last]:
+				r.append(parts[last])
+		return r
+	# 2026-12-27
+	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+	# https://github.com/dmitry-ai/harness/issues/1102
+	# @used-by :meth:`Df.Harness.Receipt.AtomicJsonlAppender.AtomicJsonlAppender.__read_single()`
+	# @used-by :meth:`JsonlLineCodec.__parse_dict_lines()`
+	# @used-by :meth:`JsonlLineCodec.parse_jsonl_objects()`
+	# @used-by tests/81–100/99.py::T99::t1
+	@staticmethod
+	def split_lines(text: str) -> list[str]:
+		r: list[str] = []
+		if text:
+			src = text[1:] if text.startswith('\ufeff') else text
+			parts = src.split('\n')
+			if src.endswith('\n'):
+				parts = parts[:-1]
+			r = [p[:-1] if p.endswith('\r') else p for p in parts]
+		return r

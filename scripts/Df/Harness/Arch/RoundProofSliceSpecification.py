@@ -2,6 +2,10 @@
 # 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 from __future__ import annotations
 from typing import Any
+# 2026-12-27
+# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+# https://github.com/dmitry-ai/harness/issues/1102
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.lib.trace_review import dfh_finalize_executor_checks
 import json
 import re
@@ -75,10 +79,14 @@ class RoundProofSliceSpecification:
 			r['expected_package_sha256'] = str(expected_package_sha256).strip()
 		return r
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__slice_round()`
+	# @used-by tests/81–100/99.py::T99::t6
 	@staticmethod
 	def slice_ag_raw_bytes(raw: bytes, *, round_start_step: int | None=None, final_step: int | None=None, legacy_full_raw: bool=False) -> bytes:
-		lines = raw.splitlines(keepends=True)
-		parsed = [(line, json.loads(line.decode('utf-8')).get('step_index')) for line in lines if line.strip()]
+		# 2026-12-27
+		# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+		# https://github.com/dmitry-ai/harness/issues/1102
+		lines = JsonlLineCodec.split_bytes_keepends(raw)
+		parsed = [(line, json.loads(line.decode('utf-8-sig')).get('step_index')) for line in lines if line.strip()]
 		last_idx = max((idx for _, idx in parsed if isinstance(idx, int)), default=None)
 		if legacy_full_raw and None is round_start_step and (None is final_step or (None is not last_idx and final_step >= last_idx)):
 			r = raw
@@ -92,12 +100,16 @@ class RoundProofSliceSpecification:
 	def slice_ag_rows(rows: list[dict[str, Any]], *, round_start_step: int | None=None, final_step: int | None=None) -> list[dict[str, Any]]:
 		return [row for row in rows if isinstance(row, dict) and isinstance(row.get('step_index'), int) and (None is round_start_step or row['step_index'] > round_start_step) and (None is final_step or row['step_index'] <= final_step)]
 	# @used-by :meth:`Df.Harness.Platform.Codex.ReviewProver.ReviewProver.run()`
+	# @used-by tests/81–100/99.py::T99::t6
 	@staticmethod
 	def slice_codex_raw_bytes(raw: bytes, *, round_start_step: int | None=None, final_step: int | None=None, last_parsed_step: int | None=None, legacy_full_raw: bool=False) -> bytes:
 		if legacy_full_raw and None is round_start_step and (None is final_step or (None is not last_parsed_step and final_step >= last_parsed_step)):
 			r = raw
 		else:
-			r = b''.join((line for idx, line in enumerate(raw.splitlines(keepends=True)) if (None is round_start_step or idx > round_start_step) and (None is final_step or idx <= final_step)))
+			# 2026-12-27
+			# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
+			# https://github.com/dmitry-ai/harness/issues/1102
+			r = b''.join((line for idx, line in enumerate(JsonlLineCodec.split_bytes_keepends(raw)) if (None is round_start_step or idx > round_start_step) and (None is final_step or idx <= final_step)))
 		return r
 	# @used-by :func:`Df.Harness.lib.codex_metadata.dfh_codex_review_inputs()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__trace_response_texts()`

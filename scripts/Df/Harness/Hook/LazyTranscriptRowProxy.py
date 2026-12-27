@@ -7,7 +7,7 @@ class LazyTranscriptRowProxy(Mapping[str, Any]):
 	# 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._hydrate_index_rows()`
-	# @used-by :func:`Df.Harness.lib.hook_trace_cache._parse_line_proxy()`
+	# @used-by :func:`Df.Harness.lib.hook_trace_cache._parse_jsonl_prefix()`
 	def __init__(self, meta: dict[str, Any], *, line_offset: int, line_len: int, has_content: bool, content: Any=None, hydrated: bool=False, content_loader: Callable[[int, int], Any] | None=None, has_compacted_calls: bool=False, calls_loader: Callable[[int, int], Any] | None=None, compaction_checked: bool=False) -> None:
 		self.__meta = meta
 		self.__line_offset = line_offset
