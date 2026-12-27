@@ -18,8 +18,8 @@ class DiffContract:
 	MIXED_COMMIT_COMMENT_THRESHOLD = 20
 	__SNAPSHOT_CONFIG_FILES = frozenset({'paths.json', 'runtime.json'})
 	# @used-by :func:`agent_tools.tdd.diff_contract.check_staged_mixed_commit_warning()`
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
 	# @used-by tests/1–20/6.py::T6::t7
+	# @used-by tests/61–80/79.py::T79::t4
 	@staticmethod
 	def check_staged_mixed_commit_warning(repo_root: Path, staged_paths: list[str], *, use_index: bool=True, threshold: int=MIXED_COMMIT_COMMENT_THRESHOLD) -> dict[str, Any] | None:
 		paths = list(staged_paths or ())

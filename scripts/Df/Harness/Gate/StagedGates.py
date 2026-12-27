@@ -22,10 +22,10 @@ from Df.Harness.Gate.SingleCodecAstVisitor import SingleCodecAstVisitor
 from Df.Harness.Gate.SubprocessHygieneChecker import SubprocessHygieneChecker
 from Df.Harness.Gate.TurnBeginCommandSpecification import TurnBeginCommandSpecification
 from Df.Harness.Gate.XrefStagedGate import XrefStagedGate
-from Df.Harness.Tdd.DiffContract import DiffContract
+# 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
+from Df.Harness.Git.DiffPlanePuritySpecification import DiffPlanePuritySpecification
 from Df.Harness.Tdd.Enforcement import Enforcement
 from agent_tools.arch.enforcement import verify_staged_arch_audit
-import sys
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 # 2026-12-24 "Route StagedGates per-file checks through GateEngine GIT_STAGED pipeline": https://github.com/dmitry-ai/harness/issues/890
 class StagedGates:
@@ -43,6 +43,7 @@ class StagedGates:
 	# @used-by tests/41–60/50.py
 	# @used-by tests/41–60/50.py::T50::t5
 	# @used-by tests/41–60/50.py::T50::t7
+	# @used-by tests/61–80/79.py::T79::t4
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, policy: TurnAspectPolicy | None=None) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 		self.__staged_paths = list(staged_paths or ())
@@ -151,6 +152,7 @@ class StagedGates:
 	# @used-by tests/41–60/50.py
 	# @used-by tests/41–60/50.py::T50::t5
 	# @used-by tests/41–60/50.py::T50::t7
+	# @used-by tests/61–80/79.py::T79::t4
 	def verify(self) -> list[str]:
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
@@ -167,9 +169,9 @@ class StagedGates:
 			violations.extend(XrefStagedGate(self.__repo_root, self.__staged_paths, use_index=self.__use_index).verify())
 		if not GateEnforcementPolicy.allows_staged_gate('arch_audit', pol):
 			violations.extend(verify_staged_arch_audit(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
-		warn = DiffContract.check_staged_mixed_commit_warning(self.__repo_root, self.__staged_paths, use_index=self.__use_index)
-		if None is not warn:
-			sys.stderr.write(f"WARNING: {warn['message']}\n")
+		# 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
+		if not GateEnforcementPolicy.allows_staged_gate('diff_plane_purity', pol):
+			violations.extend(DiffPlanePuritySpecification.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		return violations
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`StagedGates.verify()`
