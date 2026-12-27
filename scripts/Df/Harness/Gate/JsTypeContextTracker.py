@@ -197,6 +197,7 @@ class JsTypeContextTracker:
 	# 2026-12-27
 	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
 	# https://github.com/dmitry-ai/harness/issues/1088
+	# @used-by :meth:`Df.Harness.Gate.JsOverrideContextResolver.JsOverrideContextResolver.__typed_lhs_var()`
 	# @used-by :meth:`Df.Harness.Gate.JsOverrideContextResolver.JsOverrideContextResolver.is_amd_callback()`
 	# @used-by :meth:`Df.Harness.Gate.JsOverrideContextResolver.JsOverrideContextResolver.step_back_decorator()`
 	# @used-by :meth:`JsTypeContextTracker.__is_type_alias_eq()`
@@ -216,7 +217,7 @@ class JsTypeContextTracker:
 	# 2026-12-27
 	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
 	# https://github.com/dmitry-ai/harness/issues/1088
-	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.extract()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__init_state()`
 	@classmethod
 	def collect_type_parens(cls, toks: list[tuple[str, str, int]]) -> set[int]:
 		out, i, n = (set(), 0, len(toks))
@@ -325,8 +326,6 @@ class JsTypeContextTracker:
 	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
 	# https://github.com/dmitry-ai/harness/issues/1088
 	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__count_params()`
-	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__record_function()`
-	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__record_method()`
 	@classmethod
 	def split_param_segs(cls, toks: list[tuple[str, str, int]], open_p: int, close_p: int, seen_parens: set[int]) -> list[tuple[int, int]]:
 		segs, seg_s, mode = ([], open_p + 1, 0)

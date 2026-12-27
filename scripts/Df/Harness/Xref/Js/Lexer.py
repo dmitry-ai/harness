@@ -187,12 +187,17 @@ class Lexer:
 		return r
 	# @used-by :func:`agent_tools.xref.js_lex.match_delim()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.__match_member_fn()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__ambient_brace()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__fn_header_paren()`
 	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__is_di_or_prop_param()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__method_header_paren()`
 	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__record_arrow()`
 	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__record_function()`
 	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__record_method()`
+	# @used-by :meth:`Df.Harness.Gate.JsOverrideContextResolver.JsOverrideContextResolver.__iife_body_brace()`
 	# @used-by :meth:`Df.Harness.Gate.JsOverrideContextResolver.JsOverrideContextResolver.__iife_factory_arg_idx()`
 	# @used-by :meth:`Df.Harness.Gate.JsOverrideContextResolver.JsOverrideContextResolver.__top_call_arg_spans()`
+	# @used-by :meth:`Df.Harness.Gate.JsOverrideContextResolver.JsOverrideContextResolver.__wrapper_dep_index()`
 	# @used-by :meth:`Df.Harness.Gate.JsOverrideContextResolver.JsOverrideContextResolver.scan_class_header()`
 	# @used-by :meth:`Df.Harness.Gate.JsTypeContextTracker.JsTypeContextTracker.__is_balanced_generic()`
 	# @used-by :meth:`Df.Harness.Gate.JsTypeContextTracker.JsTypeContextTracker.collect_type_parens()`

@@ -388,3 +388,75 @@ class T45(unittest.TestCase):
 		)
 		for src in bad:
 			self.assertTrue(PolyglotFuncParamsAnalyzer.check('web/bad20.ts', src), src)
+	# 2026-12-27
+	# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+	# https://github.com/dmitry-ai/harness/issues/1120
+	# @used-by :mod:`unittest`
+	def t21(self) -> None:
+		ok = (
+			"define(['mage/utils/wrapper'], function (w) {\n\tconst fn = function (orig, a, b, c, d) { return orig(a, b, c, d); };\n\treturn function (t) { t.send = w.wrap(t.send, fn); };\n});\n",
+			"const w = require('mage/utils/wrapper');\ntarget.run = w.wrapSuper(target.run, (orig, a, b, c, d) => orig(a, b, c, d));\n",
+			"import w from 'mage/utils/wrapper';\ntarget.run = w.wrap(target.run, (orig, a, b, c, d) => orig(a, b, c, d));\n",
+			"((root, factory) => {\n\tdefine(['a', 'b', 'c', 'd', 'e'], factory);\n})(this, (a, b, c, d, e) => a);\n",
+			"const factory = (a, b, c, d, e) => a;\ndefine(['a', 'b', 'c', 'd', 'e'], factory);\n",
+			"let factory = function (a, b, c, d, e) { return a; };\ndefine(['a', 'b', 'c', 'd', 'e'], factory);\n",
+		)
+		for src in ok:
+			self.assertEqual([], PolyglotFuncParamsAnalyzer.check('web/ok21.js', src), src)
+		bad = (
+			'const wrapper = { wrap: (_, f) => f };\nwrapper.wrap(obj, function (a, b, c, d, e) { return a; });\n',
+			"define(['mage/utils/wrapper'], function (wrapper) {\n\treturn function (t) { t.send = wrapper.wrap(t.send, function (orig, a, b, c, d, e) { return orig(a, b, c, d, e); }); };\n});\n",
+			"define(['mage/utils/wrapper'], function (w) {\n\tother.wrap(x, function (a, b, c, d, e) { return a; });\n});\n",
+			"define(['mage/utils/wrapper'], function (w) {\n\tfunction myWrap(orig, a, b, c, d, e) { return orig(a, b, c, d, e); }\n\tt.send = w.wrap(t.send, myWrap);\n});\n",
+		)
+		for src in bad:
+			self.assertTrue(PolyglotFuncParamsAnalyzer.check('web/bad21.js', src), src)
+	# 2026-12-27
+	# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+	# https://github.com/dmitry-ai/harness/issues/1120
+	# @used-by :mod:`unittest`
+	def t22(self) -> None:
+		ok = (
+			'function parse(a: string, b: number, c: boolean, d: string): void;\nfunction parse(...args: unknown[]): void {}\n',
+			'interface SubApi extends BaseApi {\n\t/** @override */\n\tonEvent(a: number, b: number, c: number, d: number, e: number): void;\n}\n',
+			'abstract class SubBase extends Base {\n\tabstract override run(a: number, b: number, c: number, d: number, e: number): void;\n}\n',
+			'interface Clean { cb(a: (x1: number, x2: number, x3: number, x4: number, x5: number) => void, b: number): void; }\n',
+			'class Sub extends Base {\n\toverride parse(a: string, b: number, c: boolean, d: string, e: number): void;\n\toverride parse(...args: unknown[]): void {}\n}\n',
+		)
+		for src in ok:
+			self.assertEqual([], PolyglotFuncParamsAnalyzer.check('web/ok22.ts', src), src)
+		bad = (
+			'function parse(a: string, b: number, c: boolean, d: string, e: number): void;\nfunction parse(...args: unknown[]): void {}\n',
+			'class Svc {\n\tparse(a: string, b: number, c: boolean, d: string, e: number): void;\n\tparse(...args: unknown[]): void {}\n}\n',
+			'interface Api {\n\tonEvent(a: number, b: number, c: number, d: number, e: number): void;\n}\n',
+			'abstract class Base {\n\tabstract run(a: number, b: number, c: number, d: number, e: number): void;\n}\n',
+			'interface LocalApi { run(a: number, b: number, c: number, d: number, e: number, f: number): void; }\nclass Svc implements LocalApi { override run(a: number, b: number, c: number, d: number, e: number, f: number): void {} }\n',
+		)
+		for src in bad:
+			self.assertTrue(PolyglotFuncParamsAnalyzer.check('web/bad22.ts', src), src)
+	# 2026-12-27
+	# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+	# https://github.com/dmitry-ai/harness/issues/1120
+	# @used-by :mod:`unittest`
+	def t23(self) -> None:
+		ok = (
+			'declare class Ext { constructor(a: number, b: number, c: number, d: number, e: number); run(a: number, b: number, c: number, d: number, e: number): void; }\n',
+			'declare abstract class BaseExt { abstract run(a: number, b: number, c: number, d: number, e: number): void; }\n',
+			"declare module 'ext' { export function call(a: number, b: number, c: number, d: number, e: number): void; }\n",
+			'declare global { interface Window { onExt(a: number, b: number, c: number, d: number, e: number): void; } }\n',
+			'class Dto {\n\tconstructor(a: string, b: number, c: boolean, d: string, e: number);\n\tconstructor(public a: string, public b: number, public c: boolean, public d: string, public e: number) {}\n}\n',
+			'class Sub extends Base {\n\t/** @override */\n\trun(a: string, b: number, c: boolean, d: string, e: number): void;\n\trun(...args: unknown[]): void {}\n}\n',
+			"define(['mage/utils/wrapper'], w => {\n\tfunction wrapFn(orig: any, a: number, b: number, c: number, d: number): void;\n\tfunction wrapFn(orig: any, ...args: any[]): void {}\n\tt.send = w.wrap(t.send, wrapFn);\n});\n",
+			"const w: Wrapper = require('mage/utils/wrapper');\nt.run = w.wrap(t.run, (orig, a, b, c, d) => orig(a, b, c, d));\n",
+			"const factory: FactoryFn = (a, b, c, d, e) => a;\ndefine(['a', 'b', 'c', 'd', 'e'], factory);\n",
+			"(function umd(root, factory) { define(['a', 'b', 'c', 'd', 'e'], factory); })(this, function (a, b, c, d, e) { return a; });\n",
+		)
+		for src in ok:
+			self.assertEqual([], PolyglotFuncParamsAnalyzer.check('web/ok23.ts', src), src)
+		bad = (
+			'interface Foo { run(a: number, b: number, c: number, d: number, e: number): void; }\nclass Foo { run(a: number): void {} }\n',
+			"define(['a', 'b', 'c', 'd', 'e'], factory);\nfunction top(factory = (a, b, c, d, e) => a) {}\n",
+			"const bad: factory = (a, b, c, d, e) => a;\ndefine(['a', 'b', 'c', 'd', 'e'], factory);\n",
+		)
+		for src in bad:
+			self.assertTrue(PolyglotFuncParamsAnalyzer.check('web/bad23.ts', src), src)

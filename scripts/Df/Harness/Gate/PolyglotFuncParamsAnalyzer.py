@@ -217,6 +217,9 @@ class PolyglotFuncParamsAnalyzer:
 	# @used-by tests/41–60/45.py::T45::t19
 	# @used-by tests/41–60/45.py::T45::t2
 	# @used-by tests/41–60/45.py::T45::t20
+	# @used-by tests/41–60/45.py::T45::t21
+	# @used-by tests/41–60/45.py::T45::t22
+	# @used-by tests/41–60/45.py::T45::t23
 	# @used-by tests/41–60/45.py::T45::t3
 	# @used-by tests/41–60/45.py::T45::t4
 	# @used-by tests/41–60/45.py::T45::t5

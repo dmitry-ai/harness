@@ -13,6 +13,27 @@ class JsOverrideContextResolver:
 	__MOD_KWS = frozenset({'*', 'abstract', 'async', 'get', 'override', 'private', 'protected', 'public', 'readonly', 'set', 'static'})
 	__OVERRIDE_DOC_RE = re.compile(r'(?:@override\b|\{?@inheritdoc\b)', re.I)
 	# 2026-12-27
+	# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+	# https://github.com/dmitry-ai/harness/issues/1120
+	# @used-by :meth:`JsOverrideContextResolver.__record_amd_wrapper_alias()`
+	@classmethod
+	def __cb_param_at(cls, toks: list[tuple[str, str, int]], start: int, pos: int) -> str:
+		j, n, r = (start, len(toks), '')
+		if j < n and 'async' == toks[j][1]:
+			j += 1
+		if 0 == pos and j + 1 < n and 'word' == toks[j][0] and '=>' == toks[j + 1][1]:
+			r = toks[j][1]
+		else:
+			if j < n and 'function' == toks[j][1]:
+				j += 1
+				while j < n and ('*' == toks[j][1] or 'word' == toks[j][0]):
+					j += 1
+			if j < n and '(' == toks[j][1]:
+				p_spans = cls.__top_call_arg_spans(toks, j)
+				if pos < len(p_spans) and 'word' == toks[p_spans[pos][0]][0]:
+					r = toks[p_spans[pos][0]][1]
+		return r
+	# 2026-12-27
 	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
 	# https://github.com/dmitry-ai/harness/issues/1088
 	# @used-by :meth:`JsOverrideContextResolver.collect_umd_factories()`
@@ -27,23 +48,31 @@ class JsOverrideContextResolver:
 						names.add(toks[s][1])
 		return names
 	# 2026-12-27
-	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
-	# https://github.com/dmitry-ai/harness/issues/1088
-	# @used-by :meth:`JsOverrideContextResolver.is_wrapper_mixin_cb()`
-	@staticmethod
-	def __find_enclosing_paren(toks: list[tuple[str, str, int]], start: int) -> int:
-		depth, i, r = (0, start, -1)
-		while 0 <= i:
-			t = toks[i][1]
-			if t in (')', ']', '}'):
-				depth += 1
-			elif t in ('(', '[', '{'):
-				if 0 == depth:
-					r = i if '(' == t else -1
-					break
-				depth -= 1
-			i -= 1
-		return r
+	# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+	# https://github.com/dmitry-ai/harness/issues/1120
+	# @used-by :meth:`JsOverrideContextResolver.collect_wrapper_context()`
+	@classmethod
+	def __collect_amd_wrapper_aliases(cls, toks: list[tuple[str, str, int]], out: set[str]) -> None:
+		n = len(toks)
+		for i, (kind, txt, _) in enumerate(toks):
+			if 'word' == kind and txt in cls.__AMD_CALLEES and (0 == i or '.' != toks[i - 1][1]) and i + 1 < n and '(' == toks[i + 1][1]:
+				cls.__record_amd_wrapper_alias(toks, i + 1, out)
+	# 2026-12-27
+	# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+	# https://github.com/dmitry-ai/harness/issues/1120
+	# @used-by :meth:`JsOverrideContextResolver.collect_wrapper_context()`
+	@classmethod
+	def __collect_req_imp_wrapper_aliases(cls, toks: list[tuple[str, str, int]], out: set[str]) -> None:
+		n = len(toks)
+		for i, (kind, txt, _) in enumerate(toks):
+			if 'word' == kind and 'require' == txt and (0 == i or '.' != toks[i - 1][1]) and i + 3 < n and '(' == toks[i + 1][1] and 'str' == toks[i + 2][0] and 'mage/utils/wrapper' in toks[i + 2][1] and ')' == toks[i + 3][1]:
+				nm = cls.assigned_var_name(toks, i)
+				if nm:
+					out.add(nm)
+			elif 'word' == kind and 'import' == txt:
+				nm = cls.__import_wrapper_alias(toks, i)
+				if nm:
+					out.add(nm)
 	# 2026-12-27
 	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
 	# https://github.com/dmitry-ai/harness/issues/1088
@@ -59,6 +88,21 @@ class JsOverrideContextResolver:
 				st -= 1
 			if 0 <= st and lines[st].strip().startswith('/**'):
 				r = bool(cls.__OVERRIDE_DOC_RE.search('\n'.join(lines[st:end_idx + 1])))
+		return r
+	# 2026-12-27
+	# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+	# https://github.com/dmitry-ai/harness/issues/1120
+	# @used-by :meth:`JsOverrideContextResolver.__iife_factory_arg_idx()`
+	@staticmethod
+	def __iife_body_brace(toks: list[tuple[str, str, int]], idx: int) -> tuple[int, int]:
+		n, is_fn, r = (len(toks), 'function' == toks[idx][1], (-1, -1))
+		op = (idx + 2 if idx + 2 < n and 'word' == toks[idx + 1][0] else idx + 1) if is_fn else idx
+		if op < n and '(' == toks[op][1]:
+			cl = JsLexer.match_delim(toks, op, '(', ')')
+			if is_fn and cl + 1 < n and '{' == toks[cl + 1][1]:
+				r = (op, cl + 1)
+			elif (not is_fn) and cl + 2 < n and '=>' == toks[cl + 1][1] and '{' == toks[cl + 2][1]:
+				r = (op, cl + 2)
 		return r
 	# 2026-12-27
 	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
@@ -82,16 +126,31 @@ class JsOverrideContextResolver:
 	# @used-by :meth:`JsOverrideContextResolver.collect_umd_factories()`
 	@classmethod
 	def __iife_factory_arg_idx(cls, toks: list[tuple[str, str, int]], fn_i: int, amd_names: set[str]) -> tuple[int, str]:
-		n, r = (len(toks), (-1, ''))
-		if fn_i + 1 < n and '(' == toks[fn_i + 1][1]:
-			p_close = JsLexer.match_delim(toks, fn_i + 1, '(', ')')
-			params = [toks[s][1] for s, _ in cls.__top_call_arg_spans(toks, fn_i + 1) if 'word' == toks[s][0]]
+		r = (-1, '')
+		# 2026-12-27
+		# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+		# https://github.com/dmitry-ai/harness/issues/1120
+		op, br = cls.__iife_body_brace(toks, fn_i)
+		if -1 != br:
+			params = [toks[s][1] for s, _ in cls.__top_call_arg_spans(toks, op) if 'word' == toks[s][0]]
 			match_pos = next((k for k, nm in enumerate(params) if nm in amd_names), -1)
-			if -1 != match_pos and p_close + 1 < n and '{' == toks[p_close + 1][1]:
-				b_end = JsLexer.match_delim(toks, p_close + 1, '{', '}')
-				if any(('word' == toks[k][0] and 'define' == toks[k][1] for k in range(p_close + 2, b_end))):
+			if -1 != match_pos:
+				b_end = JsLexer.match_delim(toks, br, '{', '}')
+				if any(('word' == toks[k][0] and 'define' == toks[k][1] for k in range(br + 1, b_end))):
 					r = (cls.__iife_call_arg(toks, b_end, match_pos), params[match_pos])
 		return r
+	# 2026-12-27
+	# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+	# https://github.com/dmitry-ai/harness/issues/1120
+	# @used-by :meth:`JsOverrideContextResolver.__collect_req_imp_wrapper_aliases()`
+	@staticmethod
+	def __import_wrapper_alias(toks: list[tuple[str, str, int]], idx: int) -> str:
+		n, alias, j = (len(toks), '', idx)
+		if idx + 3 < n and '*' == toks[idx + 1][1] and 'as' == toks[idx + 2][1] and 'word' == toks[idx + 3][0]:
+			alias, j = (toks[idx + 3][1], idx + 4)
+		elif idx + 1 < n and 'word' == toks[idx + 1][0]:
+			alias, j = (toks[idx + 1][1], idx + 2)
+		return alias if alias and j + 1 < n and 'from' == toks[j][1] and 'str' == toks[j + 1][0] and 'mage/utils/wrapper' in toks[j + 1][1] else ''
 	# 2026-12-27
 	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
 	# https://github.com/dmitry-ai/harness/issues/1088
@@ -102,13 +161,43 @@ class JsOverrideContextResolver:
 			if idx >= start_arg and '{' == toks[s][1]:
 				out[s] = ('ext_obj', '', False, True)
 	# 2026-12-27
+	# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+	# https://github.com/dmitry-ai/harness/issues/1120
+	# @used-by :meth:`JsOverrideContextResolver.__collect_amd_wrapper_aliases()`
+	@classmethod
+	def __record_amd_wrapper_alias(cls, toks: list[tuple[str, str, int]], open_p: int, out: set[str]) -> None:
+		args = cls.__top_call_arg_spans(toks, open_p)
+		for idx, (s, _) in enumerate(args):
+			if '[' == toks[s][1] and idx + 1 < len(args):
+				dep_pos = cls.__wrapper_dep_index(toks, s)
+				if -1 != dep_pos:
+					alias = cls.__cb_param_at(toks, args[idx + 1][0], dep_pos)
+					if alias:
+						out.add(alias)
+	# 2026-12-27
+	# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+	# https://github.com/dmitry-ai/harness/issues/1120
+	# @used-by :meth:`JsOverrideContextResolver.collect_wrapper_context()`
+	@staticmethod
+	def __record_wrapper_target(toks: list[tuple[str, str, int]], span: tuple[int, int], cb_idxs: set[int], fn_names: set[str]) -> None:
+		s, e = span
+		if s + 1 < e and 'async' == toks[s][1]:
+			s += 1
+		if toks[s][1] in ('(', 'function'):
+			cb_idxs.add(s)
+		elif s + 1 == e and 'word' == toks[s][0]:
+			fn_names.add(toks[s][1])
+	# 2026-12-27
 	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
 	# https://github.com/dmitry-ai/harness/issues/1088
+	# @used-by :meth:`JsOverrideContextResolver.__cb_param_at()`
 	# @used-by :meth:`JsOverrideContextResolver.__collect_amd_factory_names()`
 	# @used-by :meth:`JsOverrideContextResolver.__iife_call_arg()`
 	# @used-by :meth:`JsOverrideContextResolver.__iife_factory_arg_idx()`
 	# @used-by :meth:`JsOverrideContextResolver.__mark_call_obj_args()`
+	# @used-by :meth:`JsOverrideContextResolver.__record_amd_wrapper_alias()`
 	# @used-by :meth:`JsOverrideContextResolver.collect_ext_braces()`
+	# @used-by :meth:`JsOverrideContextResolver.collect_wrapper_context()`
 	@staticmethod
 	def __top_call_arg_spans(toks: list[tuple[str, str, int]], open_p: int) -> list[tuple[int, int]]:
 		close_p = JsLexer.match_delim(toks, open_p, '(', ')')
@@ -125,9 +214,60 @@ class JsOverrideContextResolver:
 				depth -= 1
 		return spans
 	# 2026-12-27
+	# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+	# https://github.com/dmitry-ai/harness/issues/1120
+	# @used-by :meth:`JsOverrideContextResolver.assigned_var_name()`
+	@staticmethod
+	def __typed_lhs_var(toks: list[tuple[str, str, int]], eq_i: int) -> str | None:
+		close_ops = {')': '(', '>': '<', ']': '[', '}': '{'}
+		j, r = (eq_i - 1, None)
+		while 0 <= j and None is r:
+			t = toks[j][1]
+			if t in ('(', ',', ';', '=', 'const', 'let', 'var', '{'):
+				break
+			if t in close_ops:
+				j = JsTypeContextTracker.back_match_delim(toks, j, close_ops[t], t) - 1
+			elif ':' == t:
+				v = j - 2 if 1 <= j and '!' == toks[j - 1][1] else j - 1
+				r = toks[v][1] if 1 <= v and 'word' == toks[v][0] and toks[v - 1][1] in ('const', 'let', 'var') else ''
+			else:
+				j -= 1
+		return r
+	# 2026-12-27
+	# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+	# https://github.com/dmitry-ai/harness/issues/1120
+	# @used-by :meth:`JsOverrideContextResolver.__record_amd_wrapper_alias()`
+	@staticmethod
+	def __wrapper_dep_index(toks: list[tuple[str, str, int]], open_sq: int) -> int:
+		close_sq = JsLexer.match_delim(toks, open_sq, '[', ']')
+		pos, r = (0, -1)
+		for k in range(open_sq + 1, close_sq):
+			kind, txt, _ = toks[k]
+			if ',' == txt:
+				pos += 1
+			elif 'str' == kind and 'mage/utils/wrapper' in txt:
+				r = pos
+				break
+		return r
+	# 2026-12-27
+	# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+	# https://github.com/dmitry-ai/harness/issues/1120
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__is_fn_exempt()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__is_wrapper_fn()`
+	# @used-by :meth:`JsOverrideContextResolver.__collect_req_imp_wrapper_aliases()`
+	@classmethod
+	def assigned_var_name(cls, toks: list[tuple[str, str, int]], start_idx: int) -> str:
+		k = start_idx - 1 if 0 < start_idx and 'async' == toks[start_idx - 1][1] else start_idx
+		if 2 <= k and '=' == toks[k - 1][1]:
+			typed = cls.__typed_lhs_var(toks, k - 1)
+			r = typed if None is not typed else (toks[k - 2][1] if 'word' == toks[k - 2][0] and (3 > k or '.' != toks[k - 3][1]) else '')
+		else:
+			r = ''
+		return r
+	# 2026-12-27
 	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
 	# https://github.com/dmitry-ai/harness/issues/1088
-	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.extract()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__init_state()`
 	@classmethod
 	def collect_ext_braces(cls, toks: list[tuple[str, str, int]]) -> dict[int, tuple[str, str, bool, bool]]:
 		out, n = ({}, len(toks))
@@ -166,14 +306,17 @@ class JsOverrideContextResolver:
 	# 2026-12-27
 	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
 	# https://github.com/dmitry-ai/harness/issues/1088
-	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.extract()`
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__init_state()`
 	@classmethod
 	def collect_umd_factories(cls, toks: list[tuple[str, str, int]]) -> tuple[frozenset[str], frozenset[int]]:
 		amd_names = cls.__collect_amd_factory_names(toks)
 		umd_idxs, iife_bound = (set(), set())
 		if amd_names:
 			for i, (kind, txt, _) in enumerate(toks):
-				if 'word' == kind and 'function' == txt:
+				# 2026-12-27
+				# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+				# https://github.com/dmitry-ai/harness/issues/1120
+				if ('word' == kind and 'function' == txt) or ('punct' == kind and '(' == txt):
 					f_idx, bound_nm = cls.__iife_factory_arg_idx(toks, i, amd_names)
 					if bound_nm:
 						iife_bound.add(bound_nm)
@@ -181,12 +324,22 @@ class JsOverrideContextResolver:
 						umd_idxs.add(f_idx)
 		return (frozenset(amd_names - iife_bound), frozenset(umd_idxs))
 	# 2026-12-27
-	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
-	# https://github.com/dmitry-ai/harness/issues/1088
-	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.extract()`
-	@staticmethod
-	def has_wrapper_import(toks: list[tuple[str, str, int]]) -> bool:
-		return any(('str' == k and 'mage/utils/wrapper' in t for k, t, _ in toks))
+	# "Harden JS/TS CODE-4 wrapper arity, UMD factories, and bodyless signatures":
+	# https://github.com/dmitry-ai/harness/issues/1120
+	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__init_state()`
+	@classmethod
+	def collect_wrapper_context(cls, toks: list[tuple[str, str, int]]) -> tuple[frozenset[int], frozenset[str]]:
+		aliases: set[str] = set()
+		cls.__collect_amd_wrapper_aliases(toks, aliases)
+		cls.__collect_req_imp_wrapper_aliases(toks, aliases)
+		cb_idxs, fn_names, n = (set(), set(), len(toks))
+		if aliases:
+			for i, (kind, txt, _) in enumerate(toks):
+				if 'word' == kind and txt in ('wrap', 'wrapSuper') and 2 <= i and '.' == toks[i - 1][1] and toks[i - 2][1] in aliases and (3 > i or '.' != toks[i - 3][1]) and i + 1 < n and '(' == toks[i + 1][1]:
+					args = cls.__top_call_arg_spans(toks, i + 1)
+					if 2 <= len(args):
+						cls.__record_wrapper_target(toks, args[1], cb_idxs, fn_names)
+		return (frozenset(cb_idxs), frozenset(fn_names))
 	# 2026-12-27
 	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
 	# https://github.com/dmitry-ai/harness/issues/1088
@@ -230,20 +383,6 @@ class JsOverrideContextResolver:
 				j -= 1
 			if has_proto and j + 1 < k:
 				r = cls.__has_jsdoc_override(lines, toks[j + 1][2])
-		return r
-	# 2026-12-27
-	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
-	# https://github.com/dmitry-ai/harness/issues/1088
-	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__is_fn_exempt()`
-	@classmethod
-	def is_wrapper_mixin_cb(cls, toks: list[tuple[str, str, int]], fn_idx: int, has_wrapper_imp: bool) -> bool:
-		k = fn_idx - 1 if 0 < fn_idx and 'async' == toks[fn_idx - 1][1] else fn_idx
-		r = False
-		if 1 <= k and ',' == toks[k - 1][1]:
-			op = cls.__find_enclosing_paren(toks, k - 2)
-			if 1 <= op and toks[op - 1][1] in ('wrap', 'wrapSuper'):
-				is_named_wrapper = 3 <= op and '.' == toks[op - 2][1] and 'wrapper' == toks[op - 3][1]
-				r = is_named_wrapper or has_wrapper_imp
 		return r
 	# 2026-12-27
 	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
