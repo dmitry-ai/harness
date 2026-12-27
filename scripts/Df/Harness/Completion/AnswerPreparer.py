@@ -29,6 +29,7 @@ class AnswerPreparer:
 	# @used-by tests/21–40/33.py::T33::t8
 	# @used-by tests/21–40/37.py::T37::_make_preparer
 	# @used-by tests/21–40/37.py::T37::t9
+	# @used-by tests/61–80/66.py::T66::_mk_preparer
 	def __init__(self, root: str | Path, response: str, result: dict, native: dict, turn: dict, *, blocked_report: bool=False, response_path: Path | str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops, self.pp = (_ops or {}, dfh_project_paths(root, exact_root=True))
 		self.root, self.blocked_report, self.response_path = (self.pp.root, bool(blocked_report), response_path)
@@ -51,6 +52,7 @@ class AnswerPreparer:
 		same_prep = isinstance(prep, dict) and (dfh_matches_recorded_response(prep, self.response, self.sha, ops=self.__ops) or body_sha == prep.get('body_sha256'))
 		return GateEnforcementPolicy.load_active_lease(turns_dir, cid, tk, allow_prepared=self.allow_reprepare or same_prep, response_sha256=None if self.allow_reprepare else body_sha)
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`AnswerPreparer.__check_unfinished_work_banner()`
 	# @used-by :meth:`AnswerPreparer.__is_gate_waived()`
 	def __active_policy(self) -> Any:
 		if None is self.__policy:
@@ -101,24 +103,22 @@ class AnswerPreparer:
 		r = {**self.result, 'compaction_check': dfh_compact_compaction_check(self.value['compaction_check']), **(self.value.get('prepared') or {}), 'ready': True, 'status': 'prepared', 'delivery_verified': False, 'admission_verification': self.admission_check}
 		if None is not title_sync:
 			r['conversation_title_sync'] = title_sync
-		if self.value.get('lite_deferred_diagnostics'):
-			r['lite_deferred_diagnostics'] = dict(self.value['lite_deferred_diagnostics'])
-		if self.value.get('primary_deliverables_sealed'):
-			r['primary_deliverables_sealed'] = dict(self.value['primary_deliverables_sealed'])
+		# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+		for k in ('lite_deferred_diagnostics', 'primary_deliverables_sealed'):
+			if self.value.get(k):
+				r[k] = dict(self.value[k])
 		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
 	def __check_aa_partial_read(self) -> None:
-		aa_part_errs = self.value['delegation_check'].get('aa_partial_read_violations') or []
-		if aa_part_errs:
+		if aa_part_errs := self.value['delegation_check'].get('aa_partial_read_violations') or []:
 			self._fail_gate('aa_partial_read', 'REVIEW-3 / REVIEW-4: Independent A.A reviewer subagent performed a partial/truncated read of the candidate response: ' + '; '.join(aa_part_errs))
 	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __check_blocked_report_input(self) -> None:
 		if self.blocked_report:
 			from Df.Harness.Completion.BlockedReportInputSpecification import BlockedReportInputSpecification
-			err = BlockedReportInputSpecification(self.pp).issue(self.response_path)
-			if None is not err:
+			if None is not (err := BlockedReportInputSpecification(self.pp).issue(self.response_path)):
 				self._fail_gate('blocked_report', err)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`AnswerPreparer.run()`
@@ -130,10 +130,8 @@ class AnswerPreparer:
 			self._fail_gate('causal_probability', 'Unsupported causal probability basis: ' + '; '.join(issues))
 	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
 	def __check_evicted_citations(self) -> None:
-		unreread_cited = dfh_find_evicted_cited_files(self.root, self.pp, self.result['turn_key'], self.value['compaction_check'], self.response)
-		if unreread_cited:
-			detail = 'COMPACT-1 / KB-3 violation in active turn: primary source file(s) read before CHECKPOINT were evicted from context and cited in response without re-reading after checkpoint: ' + ', '.join(unreread_cited)
-			self._fail_gate('evicted_citations', detail, extra={'cited_files': unreread_cited})
+		if unreread_cited := dfh_find_evicted_cited_files(self.root, self.pp, self.result['turn_key'], self.value['compaction_check'], self.response):
+			self._fail_gate('evicted_citations', 'COMPACT-1 / KB-3 violation in active turn: primary source file(s) read before CHECKPOINT were evicted from context and cited in response without re-reading after checkpoint: ' + ', '.join(unreread_cited), extra={'cited_files': unreread_cited})
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __check_scatter_banner(self) -> None:
@@ -163,8 +161,8 @@ class AnswerPreparer:
 		self.__check_evicted_citations()
 		if not self.value['delegation_check']['verified']:
 			dc = self.value['delegation_check']
-			detail = f"REVIEW-1 / KB-3 violation in active turn: bulk primary-agent research (tool_steps={dc['tool_step_count']}, max_streak={dc.get('max_unpersisted_step_streak', 0)} > {dc['max_unpersisted_steps']}, or unpersisted_source_reads={dc.get('max_unpersisted_source_reads', 0)} >= {dc.get('max_allowed_unpersisted_source_reads', 10)}) executed without A.F/A.A subagent delegation or incremental \ua616/KB persistence"
-			self._fail_gate('delegation', detail)
+			# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+			self._fail_gate('delegation', f"REVIEW-1 / KB-3 violation in active turn: bulk primary-agent research (tool_steps={dc['tool_step_count']}, max_streak={dc.get('max_unpersisted_step_streak', 0)} > {dc['max_unpersisted_steps']}, or unpersisted_source_reads={dc.get('max_unpersisted_source_reads', 0)} >= {dc.get('max_allowed_unpersisted_source_reads', 10)}) executed without A.F/A.A subagent delegation or incremental \ua616/KB persistence")
 		lc_fn = self.__ops.get('code_lifecycle_status')
 		if None is lc_fn:
 			from agent_tools.issue_lifecycle import code_and_issue_lifecycle_status
@@ -176,6 +174,17 @@ class AnswerPreparer:
 			self._fail_gate('language_and_stub', '; '.join(lang_issues))
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 		self.__check_aa_partial_read()
+		# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+		self.__check_unfinished_work_banner()
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
+	def __check_unfinished_work_banner(self) -> None:
+		from Df.Harness.Gate.RefusalBannerSpecification import RefusalBannerSpecification
+		tdir = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
+		res = RefusalBannerSpecification.evaluate_unfinished_work({'blocked_report': self.blocked_report, 'native': self.native, 'ops': self.__ops, 'policy': self.__active_policy(), 'response': self.response or '', 'root': self.root, 'scope_deferral_chk': self.value.get('scope_deferral_check'), 'turn': self.turn, 'turn_key': self.value.get('key') or self.result.get('turn_key'), 'turn_state': self.value, 'turns_dir': tdir})
+		self.value['unfinished_work_banner_check'] = res
+		if not res.get('verified', True):
+			self._fail_gate('unfinished_work_banner', '; '.join((str(v) for v in (res.get('violations') or ()))) or 'FILE-6 unfinished-work refusal banner missing')
 	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
 	def __check_violation_gates(self) -> None:
 		if not self.value['exec5_check']['verified']:
@@ -350,6 +359,7 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.__check_scatter_banner()`
 	# @used-by :meth:`AnswerPreparer.__check_source_grounding()`
 	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
+	# @used-by :meth:`AnswerPreparer.__check_unfinished_work_banner()`
 	# @used-by :meth:`AnswerPreparer.__check_violation_gates()`
 	# @used-by :meth:`AnswerPreparer.__sync_authorized_workflow()`
 	# @used-by :meth:`AnswerPreparer._record_journal_entry()`
@@ -384,6 +394,7 @@ class AnswerPreparer:
 		self.value.pop('admission_failure', None)
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
 	# @used-by tests/21–40/33.py::T33::t8
+	# @used-by tests/61–80/66.py::T66::t5
 	def run(self) -> dict[str, Any]:
 		delivered = self.__verify_delivered_fast_path()
 		if None is not delivered:

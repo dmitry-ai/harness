@@ -7,7 +7,8 @@ from typing import Any
 import hashlib
 import json
 class AnswerPrepareReceipt:
-	CANONICAL_GATES = ('ephemeral_artifact_link', 'heading_numbering', 'plan_deliverable', 'scatter_banner')
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	CANONICAL_GATES = ('ephemeral_artifact_link', 'heading_numbering', 'plan_deliverable', 'scatter_banner', 'unfinished_work_banner')
 	SCHEMA_VERSION = 1
 	__NON_EMPTY_STR_KEYS = ('body_sha256', 'receipt_sha256', 'response_sha256', 'turn_key')
 	__PREFIX = 'df-ap-receipt:v1:'
@@ -105,6 +106,7 @@ class AnswerPrepareReceipt:
 		return {'body_sha256': body_sha, 'completed_gates': list(completed), 'policy_sha256': pol_sha, 'receipt_sha256': digest, 'response_sha256': resp_sha, 'schema_version': cls.SCHEMA_VERSION, 'turn_key': turn_key}
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
 	# @used-by tests/61–80/64.py::T64::t10
+	# @used-by tests/61–80/66.py::T66::t6
 	@classmethod
 	def stamp_prepared(cls, state: dict[str, Any], *, deferred_gates: Collection[str]=()) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None

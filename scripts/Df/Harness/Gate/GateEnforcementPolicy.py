@@ -25,8 +25,9 @@ class GateEnforcementPolicy:
 	})
 	# 2026-12-20 "Implement transactional ArtifactBackfillReconciler and journal-backfill-artifacts CLI": https://github.com/dmitry-ai/harness/issues/792
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
 	NON_WAIVABLE_ANSWER_GATES = frozenset({
-		'answer_prepare_receipt', 'blocked_report', 'ephemeral_artifact_link', 'factual_kb_note', 'journal_admission', 'language_and_stub', 'plan_deliverable', 'prepared', 'review_authorize', 'scatter_banner', 'turn_unchanged', 'workflow', 'workflow_adoption',
+		'answer_prepare_receipt', 'blocked_report', 'ephemeral_artifact_link', 'factual_kb_note', 'journal_admission', 'language_and_stub', 'plan_deliverable', 'prepared', 'review_authorize', 'scatter_banner', 'turn_unchanged', 'unfinished_work_banner', 'workflow', 'workflow_adoption',
 	})
 	NON_WAIVABLE_HOOK_GATES = frozenset({'test_failfast'})
 	# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573

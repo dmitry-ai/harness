@@ -57,7 +57,8 @@ class AnswerChecksGate:
 			# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 			'scatter_banner': bool((ctx.get('scatter_banner_chk') or {}).get('valid', True)),
 			'scope_deferral': bool((ctx.get('scope_deferral_chk') or {}).get('verified', True)),
-			'source_grounding': not ctx['source_errs'], 'tdd': bool(ctx['tdd_chk'].get('verified', True)),
+			# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+			'source_grounding': not ctx['source_errs'], 'tdd': bool(ctx['tdd_chk'].get('verified', True)), 'unfinished_work_banner': bool((ctx.get('unfinished_work_banner_chk') or {}).get('verified', True)),
 			'verification_observability': bool((ctx.get('verification_observability_chk') or {}).get('verified', True)), 'workflow': not ctx['wf_errs'],
 		}
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
@@ -248,6 +249,7 @@ class AnswerChecksGate:
 		return GateEnforcementPolicy.load_active_lease(turns_dir, cid, tk, allow_prepared=bool(body_sha), response_sha256=body_sha or None) if None is not turns_dir and cid and tk else None
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :meth:`AnswerChecksGate.__doc4_messages()`
+	# @used-by :meth:`AnswerChecksGate.__unfinished_work_banner_messages()`
 	# @used-by :meth:`AnswerChecksGate.run()`
 	@staticmethod
 	def __resolve_policy(ctx: dict):
@@ -261,6 +263,17 @@ class AnswerChecksGate:
 				pol = PlanDeliverableSpecification.resolve_answer_policy(root=ctx.get('root'), turns_dir=ctx.get('turns_dir'), conversation_id=ctx.get('conversation_id'), turn_key=ctx.get('turn_key'), turn=ctx.get('turn'), native=ctx.get('native'), turn_state=ctx.get('value'))
 			ctx['aspect_policy'] = pol
 		return pol
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	# @used-by :meth:`AnswerChecksGate.__scope_deferral_messages()`
+	# @used-by :meth:`AnswerChecksGate.__unfinished_work_banner_messages()`
+	@staticmethod
+	def __resolve_scope_deferral(ctx: dict) -> dict:
+		chk = ctx.get('scope_deferral_chk')
+		if None is chk:
+			from agent_tools.scope_deferral import evaluate_scope_deferral
+			chk = evaluate_scope_deferral(ctx.get('turn'), ctx.get('value'), ctx.get('lifecycle_chk'), ctx.get('response'), blocked_report=bool(ctx.get('blocked_report')), project_root=ctx.get('root'))
+			ctx['scope_deferral_chk'] = chk
+		return chk
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`AnswerChecksGate.run()`
 	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
@@ -281,12 +294,22 @@ class AnswerChecksGate:
 	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
 	def __scope_deferral_messages(ctx: dict) -> list[str]:
-		chk = ctx.get('scope_deferral_chk')
-		if None is chk:
-			from agent_tools.scope_deferral import evaluate_scope_deferral
-			chk = evaluate_scope_deferral(ctx.get('turn'), ctx.get('value'), ctx.get('lifecycle_chk'), ctx.get('response'), blocked_report=bool(ctx.get('blocked_report')), project_root=ctx.get('root'))
-			ctx['scope_deferral_chk'] = chk
-		return [] if chk.get('verified', True) else list(chk.get('violations') or ())
+		# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+		return [] if (chk := AnswerChecksGate.__resolve_scope_deferral(ctx)).get('verified', True) else list(chk.get('violations') or ())
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
+	@staticmethod
+	def __unfinished_work_banner_messages(ctx: dict) -> list[str]:
+		chk = ctx.get('unfinished_work_banner_chk')
+		if None is chk and 'primary' == ctx.get('role') and None is not ctx.get('root') and None is not ctx.get('response'):
+			from Df.Harness.Gate.RefusalBannerSpecification import RefusalBannerSpecification
+			ops = ctx.get('ops') if isinstance(ctx.get('ops'), dict) else {}
+			tdir = ctx.get('turns_dir') or (ops['folder'](ctx['root']) if callable(ops.get('folder')) else None)
+			chk = RefusalBannerSpecification.evaluate_unfinished_work({'blocked_report': bool(ctx.get('blocked_report')), 'classifier_extractor': ctx.get('classifier_extractor'), 'native': ctx.get('native'), 'ops': ops, 'policy': AnswerChecksGate.__resolve_policy(ctx), 'response': str(ctx.get('response') or ''), 'root': ctx.get('root'), 'scope_deferral_chk': AnswerChecksGate.__resolve_scope_deferral(ctx), 'turn': ctx.get('turn'), 'turn_key': ctx.get('turn_key'), 'turn_state': ctx.get('value'), 'turns_dir': tdir})
+			ctx['unfinished_work_banner_chk'] = chk
+			if isinstance(ctx.get('value'), dict):
+				ctx['value']['unfinished_work_banner_check'] = chk
+		return [] if (chk or {}).get('verified', True) else list((chk or {}).get('violations') or [])
 	# @used-by :meth:`AnswerChecksGate.run()`
 	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
 	@staticmethod
@@ -331,6 +354,8 @@ class AnswerChecksGate:
 		('issue_first', 'turn.issue_first', lambda c: [] if c['issue_first_chk'].get('verified', True) else list(c['issue_first_chk'].get('violations') or [])),
 		('code_lifecycle', 'turn.code_lifecycle', __lifecycle_messages),
 		('scope_deferral', 'turn.scope_deferral', __scope_deferral_messages),
+		# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+		('unfinished_work_banner', 'response.file6', __unfinished_work_banner_messages),
 		('tdd', 'turn.tdd', lambda c: [] if c['tdd_chk'].get('verified', True) else list(c['tdd_chk'].get('violations') or [])),
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 		('blocked_report', 'turn.blocked_report', lambda c: AnswerChecksGate.__wf_bucket_messages(c, 'blocked_report')),
@@ -344,6 +369,13 @@ class AnswerChecksGate:
 	# @used-by tests/21–40/37.py::T37::t10
 	# @used-by tests/21–40/37.py::T37::t13
 	# @used-by tests/21–40/37.py::T37::t2
+	# @used-by tests/61–80/66.py::T66::t1
+	# @used-by tests/61–80/66.py::T66::t10
+	# @used-by tests/61–80/66.py::T66::t2
+	# @used-by tests/61–80/66.py::T66::t3
+	# @used-by tests/61–80/66.py::T66::t4
+	# @used-by tests/61–80/66.py::T66::t7
+	# @used-by tests/61–80/66.py::T66::t8
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__addon_observability_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__architecture_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__compaction_messages()`

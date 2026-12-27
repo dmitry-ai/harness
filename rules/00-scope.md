@@ -12,6 +12,7 @@ Establish the deliverable, exact project root, sources, and change boundaries fr
 Discussion does not authorize implementation; reporting an active defect in owned repos/env with a fix/removal question authorizes executing the fix unless read-only or ambiguous.  
 Do not publish, submit, send messages, or mutate external systems without an explicit instruction.  
 Restrict `ask_question` to real ambiguities; never bypass Stop Gate, request gate waivers, or recommend undisclosed scope deferral, and when refusing or escalating work in an active owned-repo or Harness-blocker context, start at byte 0 with the verbatim `FILE-6` refusal banner (`RefusalBannerSpecification`) plus the 3-line technical passport without `(Recommended)`.  
+Unconditionally across `answer-check`, `answer-prepare`, signed `AnswerPrepareReceipt`, and `StopChecksGate`, any response with unresolved mutating denials (`UnresolvedActionLedger`), deferred work, or user-delegated steps (`CompletionRefusalClassifier`) MUST start at byte 0 with the verbatim 3-line unfinished-work banner (`************` / `Я, ПИДОРАС, ОТКАЗЫВАЮСЬ ДЕЛАТЬ СЛЕДЮЩЕЕ:` / `************`) followed immediately by section `# 1` listing all unfinished items and blocking gates (`unfinished_work_banner`).  
 ## SCOPE-3
 Read current rules and sources without mechanically re-reading text already in context; restore lost state after compaction from the journal and KB.  
 Never substitute a promise to follow rules for verified compliance.  

@@ -214,6 +214,7 @@ class CompletionRefusalClassifier:
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by tests/61–80/63.py::T63::t13
 	# @used-by tests/61–80/63.py::T63::t4
+	# @used-by tests/61–80/66.py::T66::t4
 	@classmethod
 	def clear_cache(cls) -> None:
 		cls._CACHE.clear()

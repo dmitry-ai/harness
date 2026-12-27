@@ -334,6 +334,7 @@ class UnresolvedActionLedger:
 		return Path(turns_dir) / f'{cls.__safe_key(turn_key)}{cls.SUFFIX}'
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.evaluate_unfinished_work()`
+	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_unfinished_work_banner()`
 	# @used-by tests/61–80/63.py::T63::t1
 	# @used-by tests/61–80/63.py::T63::t12
 	# @used-by tests/61–80/63.py::T63::t14
@@ -342,6 +343,7 @@ class UnresolvedActionLedger:
 	# @used-by tests/61–80/63.py::T63::t2
 	# @used-by tests/61–80/63.py::T63::t3
 	# @used-by tests/61–80/63.py::T63::t8
+	# @used-by tests/61–80/66.py::T66::t6
 	@classmethod
 	def read_unresolved(cls, turns_dir: Path | None, turn_key: str | None, *, conversation_id: str | None=None) -> list[dict[str, Any]]:
 		out: list[dict[str, Any]] = []
@@ -369,6 +371,7 @@ class UnresolvedActionLedger:
 	# @used-by tests/61–80/63.py::T63::t2
 	# @used-by tests/61–80/63.py::T63::t6
 	# @used-by tests/61–80/63.py::T63::t8
+	# @used-by tests/61–80/66.py::T66::_seed_denial
 	@classmethod
 	def record_outcome(cls, name: str, args: dict, payload: dict | None, decision: dict) -> None:
 		verdict = str((decision or {}).get('decision') or '')

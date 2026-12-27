@@ -53,6 +53,37 @@ class StopChecksGate:
 				except OSError:
 					r = []
 		return r
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	# @used-by :meth:`StopChecksGate.__check_unfinished_work_banner()`
+	@staticmethod
+	def __audit_prepared_unfinished_banner(state: dict, eff_dir: Path | None, live_unresolved: list[dict]) -> list[str]:
+		prep = state.get('prepared')
+		raw_file = str(prep.get('response_file') or '').strip() if isinstance(prep, dict) else ''
+		rf = Path(raw_file) if raw_file else None
+		if None is rf or (not rf.is_file()):
+			r = ['FILE-6 unfinished-work refusal banner: unresolved mutating denials remain without a verified prepared response'] if live_unresolved else []
+		else:
+			try:
+				from Df.Harness.Gate.RefusalBannerSpecification import RefusalBannerSpecification
+				clean_ts = {k: v for k, v in state.items() if k not in ('backend', 'instance', 'native_backend')}
+				root = Path(str(state['project_root'])) if state.get('project_root') else None
+				res = RefusalBannerSpecification.evaluate_unfinished_work({'blocked_report': StopChecksGate.__is_blocked_report(state), 'response': rf.read_text(encoding='utf-8', errors='replace'), 'root': root, 'scope_deferral_chk': state.get('scope_deferral_check'), 'turn_key': state.get('key'), 'turn_state': clean_ts, 'turns_dir': eff_dir})
+				r = list(res.get('violations') or ())
+			except OSError:
+				r = []
+		return r
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	# @used-by :meth:`StopChecksGate.run()`
+	@staticmethod
+	def __call_stop_gate(gate_id: str, fn, state: dict, extra: tuple) -> dict | None:
+		receipt_ver, turns_dir = extra
+		if 'unfinished_work_banner' == gate_id:
+			r = fn(state, receipt_ver=receipt_ver, turns_dir=turns_dir)
+		elif gate_id in StopChecksGate.__RECEIPT_AWARE_GATES:
+			r = fn(state, receipt_ver=receipt_ver)
+		else:
+			r = fn(state)
+		return r
 	# @used-by :meth:`StopChecksGate.run()`
 	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
 	@staticmethod
@@ -178,7 +209,22 @@ class StopChecksGate:
 			detail = '; '.join((str(v) for v in (tddc.get('violations') or ()))) or 'TDD Red-First / Full-Suite-Green verification failed'
 			r = {'decision': 'continue', 'reason': f'EXEC-2 Stop Gate: {detail}. Resolve TDD violations, run the full test suite to GREEN, and re-run harness.py answer-prepare.'}
 		return r
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
+	@staticmethod
+	def __check_unfinished_work_banner(state: dict, *, receipt_ver: dict | None=None, turns_dir: Path | None=None) -> dict | None:
+		uwb = state.get('unfinished_work_banner_check') if isinstance(state.get('unfinished_work_banner_check'), dict) else None
+		if None is not uwb and False is uwb.get('verified'):
+			issues = [str(v) for v in (uwb.get('violations') or ())] or ['FILE-6 unfinished-work refusal banner missing']
+		else:
+			from Df.Harness.Gate.UnresolvedActionLedger import UnresolvedActionLedger
+			from Df.Harness.lib import journal as dfh_journal
+			eff_dir = Path(turns_dir) if None is not turns_dir else (dfh_journal.dfh_turns_dir(Path(str(state['project_root']))) if state.get('project_root') else None)
+			live = UnresolvedActionLedger.read_unresolved(eff_dir, state.get('key'), conversation_id=state.get('conversation_id'))
+			issues = [] if StopChecksGate.__is_uwb_fast_ok(state, uwb, live, receipt_ver) else StopChecksGate.__audit_prepared_unfinished_banner(state, eff_dir, live)
+		return None if not issues else {'decision': 'continue', 'reason': f"FILE-6 / UNFINISHED-WORK Stop Gate: {'; '.join(issues)}. Start the response at byte 0 with the verbatim 3-line unfinished-work banner and section # 1 listing all unfinished items, then re-run harness.py answer-prepare."}
 	# 2026-12-02 "Defer StopChecksGate hygiene checks on blocked_report turns": https://github.com/dmitry-ai/harness/issues/530
+	# @used-by :meth:`StopChecksGate.__audit_prepared_unfinished_banner()`
 	# @used-by :meth:`StopChecksGate.__check_code_lifecycle()`
 	# @used-by :meth:`StopChecksGate.__check_issue_first()`
 	# @used-by :meth:`StopChecksGate.__check_plan_deliverable()`
@@ -189,10 +235,22 @@ class StopChecksGate:
 		rc = state.get('readiness_check')
 		kind = state.get('completion_kind') or (prep.get('completion_kind') if isinstance(prep, dict) else None)
 		return state.get('status') in ('prepared', 'delivered') and isinstance(prep, dict) and isinstance(rc, dict) and (True is rc.get('verified')) and ('blocked_report' == kind)
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	# @used-by :meth:`StopChecksGate.__check_unfinished_work_banner()`
+	@staticmethod
+	def __is_uwb_fast_ok(state: dict, uwb: dict | None, live: list[dict], receipt_ver: dict | None) -> bool:
+		sig = lambda a: (str(a.get('target_key') or ''), str(a.get('gate_name') or ''), str(a.get('denied_at') or ''))
+		audited = {sig(a) for a in ((uwb or {}).get('unresolved_actions') or ()) if isinstance(a, dict)}
+		has_new = any((sig(a) not in audited for a in live))
+		ver = receipt_ver if None is not receipt_ver else StopChecksGate.__verify_receipt(state)
+		uwb_ok = isinstance(uwb, dict) and True is uwb.get('verified')
+		covered = StopChecksGate.__receipt_covers(state, 'unfinished_work_banner', receipt_ver=ver)
+		return (not has_new) and ((covered and (None is uwb or uwb_ok)) if ver['present'] else uwb_ok)
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# @used-by :meth:`StopChecksGate.__check_ephemeral_artifact_links()`
 	# @used-by :meth:`StopChecksGate.__check_heading_numbering()`
 	# @used-by :meth:`StopChecksGate.__check_scatter_banner()`
+	# @used-by :meth:`StopChecksGate.__is_uwb_fast_ok()`
 	@staticmethod
 	def __receipt_covers(state: dict, gate_id: str, *, receipt_ver: dict | None=None) -> bool:
 		ver = receipt_ver if None is not receipt_ver else StopChecksGate.__verify_receipt(state)
@@ -224,19 +282,23 @@ class StopChecksGate:
 		return r
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# @used-by :meth:`StopChecksGate.__check_receipt()`
+	# @used-by :meth:`StopChecksGate.__is_uwb_fast_ok()`
 	# @used-by :meth:`StopChecksGate.__receipt_covers()`
 	# @used-by :meth:`StopChecksGate.run()`
 	@staticmethod
 	def __verify_receipt(state: dict) -> dict:
 		from Df.Harness.Aspect.AnswerPrepareReceipt import AnswerPrepareReceipt
 		return AnswerPrepareReceipt.verify(state)
-	__RECEIPT_AWARE_GATES = frozenset({'answer_prepare_receipt', 'ephemeral_artifact_link', 'heading_numbering', 'scatter_banner'})
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	__RECEIPT_AWARE_GATES = frozenset({'answer_prepare_receipt', 'ephemeral_artifact_link', 'heading_numbering', 'scatter_banner', 'unfinished_work_banner'})
 	STOP_GATES = (
 		(10, 'prepared', __check_prepared),
 		# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 		(12, 'answer_prepare_receipt', __check_receipt),
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 		(15, 'scatter_banner', __check_scatter_banner),
+		# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+		(16, 'unfinished_work_banner', __check_unfinished_work_banner),
 		(20, 'issue_first', __check_issue_first),
 		(30, 'code_lifecycle', __check_code_lifecycle),
 		(35, 'arch_audit', __check_arch_audit),
@@ -252,6 +314,8 @@ class StopChecksGate:
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.stop_checks.run_stop_gates()`
 	# @used-by tests/21–40/37.py::T37::t4
+	# @used-by tests/61–80/66.py::T66::t6
+	# @used-by tests/61–80/66.py::T66::t7
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_arch_audit()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_code_lifecycle()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_ephemeral_artifact_links()`
@@ -274,7 +338,8 @@ class StopChecksGate:
 		for _, gate_id, fn in sorted(StopChecksGate.STOP_GATES, key=lambda item: item[0]):
 			if unr or GateEnforcementPolicy.allows_answer_gate(gate_id, pol) or (None is not lite_lease and GateEnforcementPolicy.can_defer_answer_gate(gate_id)):
 				continue
-			hit = fn(state, receipt_ver=receipt_ver) if gate_id in StopChecksGate.__RECEIPT_AWARE_GATES else fn(state)
+			# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+			hit = StopChecksGate.__call_stop_gate(gate_id, fn, state, (receipt_ver, turns_dir))
 			if None is not hit:
 				r = hit
 				break

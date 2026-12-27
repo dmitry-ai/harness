@@ -36,6 +36,8 @@ class HarnessGateSpecs:
 		'source_grounding': ('gate.source_grounding',),
 		'tdd': ('gate.tdd',),
 		'turn_unchanged': ('file3.journal_required',),
+		# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+		'unfinished_work_banner': ('file6.refusal_banner',),
 		'verification_observability': ('gate.verification_observability',),
 		'workflow': ('gate.workflow',),
 		'workflow_adoption': ('gate.workflow',),
@@ -154,6 +156,7 @@ class HarnessGateSpecs:
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.allows_answer_gate()`
 	# @used-by tests/21–40/36.py::T36::t2
+	# @used-by tests/61–80/66.py::T66::t7
 	@classmethod
 	def aspect_ids_for_answer(cls, gate_id: str | None) -> tuple[str, ...]:
 		return cls.ANSWER_MAP.get(str(gate_id or '').strip(), ())

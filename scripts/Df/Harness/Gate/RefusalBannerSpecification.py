@@ -258,6 +258,9 @@ class RefusalBannerSpecification:
 		# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 		return cls.__run_banner_gate({'root': root, 'turn': turn, 'turn_state': turn_state}, response, {'refusal_context': True}) if cls.is_harness_refusal_context(root, turn, turn_state, timing_repo=timing_repo) else []
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
+	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_unfinished_work_banner()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__unfinished_work_banner_messages()`
+	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_unfinished_banner()`
 	# @used-by tests/61–80/63.py::T63::t11
 	# @used-by tests/61–80/63.py::T63::t6
 	@classmethod
