@@ -293,6 +293,7 @@ class CoreModificationAuditor:
 	# @used-by :meth:`CoreModificationAuditor.__audit_one()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__collect_baseline_b64()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__local_confined_hashes()`
+	# @used-by tests/41–60/46.py::T46::t11
 	@classmethod
 	def sha256_lf(cls, rel_path: str, raw: bytes) -> str:
 		# 2026-12-28

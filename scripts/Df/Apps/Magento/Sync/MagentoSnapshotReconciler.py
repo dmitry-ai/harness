@@ -6,6 +6,10 @@ from typing import Any
 from Df.Apps.Magento.Common.CleanCoreReferenceProvider import CleanCoreReferenceProvider
 from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
 from Df.Apps.Magento.Common.WinAdaptationCatalog import WinAdaptationCatalog
+# 2026-12-27
+# "Separate expected environment config diffs in MagentoSnapshotReconciler.audit_drift":
+# https://github.com/dmitry-ai/harness/issues/1130
+from Df.Apps.Magento.Deploy.PayloadProvenanceValidator import PayloadProvenanceValidator
 from Df.Apps.Magento.Sync.CoreModificationAuditor import CoreModificationAuditor
 from Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer import GitignoreRegistrySynchronizer
 from Df.Apps.Magento.Sync.SnapshotPolicySpecification import SnapshotPolicySpecification
@@ -40,6 +44,8 @@ class MagentoSnapshotReconciler:
 	# @used-by tests/21–40/38.py::T38::t2
 	# @used-by tests/21–40/38.py::T38::t4
 	# @used-by tests/41–60/46.py::T46::t1
+	# @used-by tests/41–60/46.py::T46::t11
+	# @used-by tests/41–60/46.py::T46::t12
 	# @used-by tests/41–60/46.py::T46::t2
 	# @used-by tests/41–60/46.py::T46::t3
 	# @used-by tests/41–60/46.py::T46::t4
@@ -96,17 +102,18 @@ class MagentoSnapshotReconciler:
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`MagentoSnapshotReconciler.audit_drift()`
 	@staticmethod
-	def __compare_drift(env_name: str, local_ver: str, local_hashes: Mapping[str, str], remote_doc: Mapping[str, Any]) -> dict[str, Any]:
-		rem_ver = str(remote_doc.get('core_version') or '').strip()
-		rem_hashes = remote_doc.get('hashes') if isinstance(remote_doc.get('hashes'), Mapping) else {}
-		modified, missing = ([], [])
+	def __compare_drift(env_ctx: tuple[str, frozenset[str]], local_ver: str, local_hashes: Mapping[str, str], remote_doc: Mapping[str, Any]) -> dict[str, Any]:
+		# 2026-12-27
+		# "Separate expected environment config diffs in MagentoSnapshotReconciler.audit_drift":
+		# https://github.com/dmitry-ai/harness/issues/1130
+		(env_name, exp_env), rem_ver, rem_hashes, modified, missing, env_spec = (env_ctx, str(remote_doc.get('core_version') or '').strip(), remote_doc.get('hashes') if isinstance(remote_doc.get('hashes'), Mapping) else {}, [], [], [])
 		for rel, l_sha in sorted(local_hashes.items()):
 			if rel not in rem_hashes:
 				missing.append(rel)
 			elif str(rem_hashes[rel]) != l_sha:
-				modified.append(rel)
+				(env_spec if rel.lower() in exp_env else modified).append(rel)
 		ver_ok = bool(local_ver and rem_ver and local_ver == rem_ver)
-		return {'core_version_match': ver_ok, 'env': env_name, 'errors': [], 'local_core_version': local_ver, 'missing_remote': tuple(missing), 'modified_files': tuple(modified), 'remote_core_version': rem_ver, 'valid': ver_ok and (not modified) and (not missing)}
+		return {'core_version_match': ver_ok, 'env': env_name, 'env_specific_files': tuple(env_spec), 'errors': [], 'local_core_version': local_ver, 'missing_remote': tuple(missing), 'modified_files': tuple(modified), 'remote_core_version': rem_ver, 'valid': ver_ok and (not modified) and (not missing)}
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`MagentoSnapshotReconciler.__build_stream_script()`
 	@staticmethod
@@ -123,6 +130,18 @@ class MagentoSnapshotReconciler:
 	# @used-by :meth:`MagentoSnapshotReconciler.__resolve_roots()`
 	def __env_local_store(self) -> Path | None:
 		return Path(self.__registry.get('local')['root_dir']).resolve() if 'local' in self.__registry.env_names() and self.__registry.get('local').get('root_dir') else None
+	# 2026-12-27
+	# "Separate expected environment config diffs in MagentoSnapshotReconciler.audit_drift":
+	# https://github.com/dmitry-ai/harness/issues/1130
+	# @used-by :meth:`MagentoSnapshotReconciler.audit_drift()`
+	# @used-by tests/41–60/46.py::T46::t12
+	@staticmethod
+	def __expected_env_drift_set(env_cfg: Mapping[str, Any]) -> frozenset[str]:
+		raw = env_cfg.get('expected_env_drift', (env_cfg.get('extra') if isinstance(env_cfg.get('extra'), Mapping) else {}).get('expected_env_drift'))
+		items = () if None is raw else ((raw,) if isinstance(raw, str) else (tuple(raw) if isinstance(raw, (list, tuple, set, frozenset)) else None))
+		if None is items or any((not isinstance(p, str) for p in items)):
+			raise ValueError(f'Invalid expected_env_drift: {raw!r}')
+		return PayloadProvenanceValidator.ENV_SENSITIVE_EXACT | frozenset((n for p in items if (n := WinAdaptationCatalog.normalize_path(p).lower())))
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :meth:`MagentoSnapshotReconciler.__finalize_pulled()`
@@ -325,23 +344,25 @@ class MagentoSnapshotReconciler:
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by tests/1–20/16.py::T16::t3
 	# @used-by tests/1–20/16.py::T16::t7
+	# @used-by tests/41–60/46.py::T46::t11
+	# @used-by tests/41–60/46.py::T46::t12
 	def audit_drift(self, env_name: str, *, extra_paths: Sequence[str]=()) -> dict[str, Any]:
+		# 2026-12-27
+		# "Separate expected environment config diffs in MagentoSnapshotReconciler.audit_drift":
+		# https://github.com/dmitry-ai/harness/issues/1130
 		env_cfg = self.__registry.get(env_name)
-		root_dir = SshPosixTransport.assert_confined(env_cfg['root_dir'], env_cfg['confinement_prefix'])
-		local_ver = CleanCoreReferenceProvider.for_project(self.__project_root, self.__store, config=self.__config, local_versions_root=self.__m2v).core_version
-		local_hashes = self.__local_confined_hashes(root_dir, env_cfg['confinement_prefix'], extra_paths)
-		paths_b64 = base64.b64encode(json.dumps(sorted(local_hashes)).encode('utf-8')).decode('ascii')
-		script = f'cd {SshPosixTransport.posix_quote(root_dir)}\nphp -r {SshPosixTransport.posix_quote(self.__DRIFT_PHP)} {SshPosixTransport.posix_quote(paths_b64)}\n'
+		root_dir, exp_env = (SshPosixTransport.assert_confined(env_cfg['root_dir'], env_cfg['confinement_prefix']), self.__expected_env_drift_set(env_cfg))
+		local_ver, local_hashes = (CleanCoreReferenceProvider.for_project(self.__project_root, self.__store, config=self.__config, local_versions_root=self.__m2v).core_version, self.__local_confined_hashes(root_dir, env_cfg['confinement_prefix'], extra_paths))
+		script = f"cd {SshPosixTransport.posix_quote(root_dir)}\nphp -r {SshPosixTransport.posix_quote(self.__DRIFT_PHP)} {SshPosixTransport.posix_quote(base64.b64encode(json.dumps(sorted(local_hashes)).encode('utf-8')).decode('ascii'))}\n"
 		res = self.__transport.run_script(env_cfg['ssh_target'], script, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'])
-		if not res.get('ok'):
-			r: dict[str, Any] = {'core_version_match': False, 'env': env_name, 'errors': [f"DRIFT_SSH_FAILED: {res.get('stderr') or res.get('exit_code')}"], 'local_core_version': local_ver, 'missing_remote': (), 'modified_files': (), 'remote_core_version': '', 'valid': False}
-		else:
+		doc, err = (None, f"DRIFT_SSH_FAILED: {res.get('stderr') or res.get('exit_code')}" if not res.get('ok') else '')
+		if not err:
 			try:
 				doc = json.loads(str(res.get('stdout') or ''))
-				r = self.__compare_drift(env_name, local_ver, local_hashes, doc) if isinstance(doc, Mapping) else {'core_version_match': False, 'env': env_name, 'errors': ['DRIFT_JSON_INVALID: expected object'], 'local_core_version': local_ver, 'missing_remote': (), 'modified_files': (), 'remote_core_version': '', 'valid': False}
 			except ValueError as exc:
-				r = {'core_version_match': False, 'env': env_name, 'errors': [f'DRIFT_JSON_INVALID: {exc}'], 'local_core_version': local_ver, 'missing_remote': (), 'modified_files': (), 'remote_core_version': '', 'valid': False}
-		return r
+				err = f'DRIFT_JSON_INVALID: {exc}'
+			err = err or ('' if isinstance(doc, Mapping) else 'DRIFT_JSON_INVALID: expected object')
+		return {'core_version_match': False, 'env': env_name, 'env_specific_files': (), 'errors': [err], 'local_core_version': local_ver, 'missing_remote': (), 'modified_files': (), 'remote_core_version': '', 'valid': False} if err else self.__compare_drift((env_name, exp_env), local_ver, local_hashes, doc)
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`MagentoSnapshotReconciler.pull_snapshot()`
 	# @used-by tests/1–20/16.py::T16::t12

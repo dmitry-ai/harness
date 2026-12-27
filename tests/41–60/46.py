@@ -5,6 +5,10 @@ from types import SimpleNamespace
 from Df.Apps.Magento.Cli.MagentoCliAdapter import MagentoCliAdapter
 from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
 # 2026-12-27
+# "Separate expected environment config diffs in MagentoSnapshotReconciler.audit_drift":
+# https://github.com/dmitry-ai/harness/issues/1130
+from Df.Apps.Magento.Sync.CoreModificationAuditor import CoreModificationAuditor
+# 2026-12-27
 # "Add confined remote log pruning to magento-sync":
 # https://github.com/dmitry-ai/harness/issues/1116
 from Df.Apps.Magento.Sync.MagentoLogPruner import MagentoLogPruner
@@ -47,6 +51,8 @@ class T46(unittest.TestCase):
 		return items
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :meth:`T46.t1()`
+	# @used-by :meth:`T46.t11()`
+	# @used-by :meth:`T46.t12()`
 	# @used-by :meth:`T46.t2()`
 	# @used-by :meth:`T46.t3()`
 	# @used-by :meth:`T46.t4()`
@@ -65,6 +71,8 @@ class T46(unittest.TestCase):
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :meth:`T46.t1()`
 	# @used-by :meth:`T46.t10()`
+	# @used-by :meth:`T46.t11()`
+	# @used-by :meth:`T46.t12()`
 	# @used-by :meth:`T46.t2()`
 	# @used-by :meth:`T46.t3()`
 	# @used-by :meth:`T46.t4()`
@@ -263,3 +271,50 @@ class T46(unittest.TestCase):
 		for bad_out in ({}, {'deleted_files': 'var/log/mage2.pro/a.log', 'missing_files': [], 'rejected_files': []}, {'deleted_files': [1], 'missing_files': [], 'rejected_files': []}, {'deleted_files': ['var/log/mage2.pro/a.log'], 'missing_files': [], 'rejected_files': []}, {'deleted_files': ['var/log/mage2.pro/a.log'], 'missing_files': ['var/log/mage2.pro/a.log'], 'rejected_files': []}):
 			bad_p = MagentoLogPruner(Path('.'), registry=reg, transport=self._transport(bad_out, b''))
 			self.assertFalse(bad_p.prune_logs('production', paths, dry_run=False)['valid'], bad_out)
+	# 2026-12-27
+	# "Separate expected environment config diffs in MagentoSnapshotReconciler.audit_drift":
+	# https://github.com/dmitry-ai/harness/issues/1130
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store, ref_root, cfg = self._seed_store(root, local_ver='2.4.7-p4', ref_ver='2.4.7-p4')
+			env_p = root / '\ua616/environments.json'
+			envs = json.loads(env_p.read_text(encoding='utf-8'))
+			envs['environments']['production']['expected_env_drift'] = ['pub/custom.ini']
+			env_p.write_text(json.dumps(envs), encoding='utf-8')
+			(store / 'pub').mkdir(parents=True, exist_ok=True)
+			(store / '.gitignore').write_text('*\n!*/\n!/pub/.htaccess\n!/pub/custom.ini\n!/pub/get.php', encoding='utf-8', newline='\n')
+			for rel, body in (('pub/.htaccess', 'local-ht\n'), ('pub/custom.ini', 'local-ini\n'), ('pub/get.php', '<?php\n')):
+				(store / rel).write_text(body, encoding='utf-8', newline='\n')
+			get_sha = CoreModificationAuditor.sha256_lf('pub/get.php', b'<?php\n')
+			ok_res = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport({'core_version': '2.4.7-p4', 'hashes': {'pub/.htaccess': 'r1', 'pub/custom.ini': 'r2', 'pub/get.php': get_sha}}, b''), local_versions_root=ref_root).audit_drift('production')
+			self.assertEqual((True, ('pub/.htaccess', 'pub/custom.ini'), (), ()), (ok_res['valid'], ok_res['env_specific_files'], ok_res['modified_files'], ok_res['missing_remote']))
+			bad_res = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport({'core_version': '2.4.7-p4', 'hashes': {'pub/custom.ini': 'r2', 'pub/get.php': 'diff'}}, b''), local_versions_root=ref_root).audit_drift('production')
+			self.assertEqual((False, ('pub/custom.ini',), ('pub/get.php',), ('pub/.htaccess',)), (bad_res['valid'], bad_res['env_specific_files'], bad_res['modified_files'], bad_res['missing_remote']))
+			err_res = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=SshPosixTransport(ssh_exe='ssh', runner_fn=lambda *a, **k: SimpleNamespace(returncode=255, stdout='', stderr='down')), local_versions_root=ref_root).audit_drift('production')
+			self.assertEqual((False, ()), (err_res['valid'], err_res['env_specific_files']))
+	# 2026-12-27
+	# "Separate expected environment config diffs in MagentoSnapshotReconciler.audit_drift":
+	# https://github.com/dmitry-ai/harness/issues/1130
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store, ref_root, cfg = self._seed_store(root, local_ver='2.4.7-p4', ref_ver='2.4.7-p4')
+			env_p = root / '\ua616/environments.json'
+			base_envs = json.loads(env_p.read_text(encoding='utf-8'))
+			for bad_val in (['../bad'], ['pub/dir/'], {'a': 1}, 123, [123]):
+				envs = json.loads(json.dumps(base_envs))
+				envs['environments']['production']['expected_env_drift'] = bad_val
+				env_p.write_text(json.dumps(envs), encoding='utf-8')
+				calls: list[str] = []
+				rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport({'core_version': '2.4.7-p4', 'hashes': {}}, b'', calls), local_versions_root=ref_root)
+				with self.assertRaises(ValueError):
+					rec.audit_drift('production')
+				self.assertEqual([], calls, bad_val)
+			envs = json.loads(json.dumps(base_envs))
+			envs['environments']['production']['expected_env_drift'] = ['/', './', 'pub/custom.ini']
+			env_p.write_text(json.dumps(envs), encoding='utf-8')
+			exp = MagentoSnapshotReconciler._MagentoSnapshotReconciler__expected_env_drift_set({'expected_env_drift': ['/', './', 'pub/custom.ini']})
+			self.assertTrue('' not in exp and 'pub/custom.ini' in exp)
