@@ -182,7 +182,8 @@ class ConvergenceLedger:
 	@staticmethod
 	def __warm_rewrite_ratio(prev_h: Mapping[str, str], cur_h: Mapping[str, str]) -> float:
 		union = set(prev_h) | set(cur_h)
-		return sum((1 for k in union if prev_h.get(k) != cur_h.get(k))) / len(union) if union else 0.0
+		# 2026-12-27 "Relax small-branch warm delta threshold in ConvergenceLedger": https://github.com/dmitry-ai/harness/issues/1061
+		return sum((1 for k in union if prev_h.get(k) != cur_h.get(k))) / max(4, len(union)) if union else 0.0
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`ConvergenceLedger.__warm_reset_reason()`
 	@staticmethod
@@ -217,6 +218,7 @@ class ConvergenceLedger:
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.prepare_pivot()`
 	# @used-by tests/61–80/70.py::T70::_seed_store_round1
 	# @used-by tests/61–80/70.py::T70::t3
+	# @used-by tests/81–100/84.py::T84::_eval
 	@staticmethod
 	def artifact_key(issue_url: str | None, kind: str, *, target_repo: str | None=None) -> str:
 		norm_iss = str(issue_url or '').strip().lower()
@@ -326,6 +328,7 @@ class ConvergenceLedger:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__prepare_convergence_guard()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__validate_dispatch_target()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__warm_block_reason()`
+	# @used-by tests/81–100/84.py::T84::_eval
 	@staticmethod
 	def evaluate_warm_continuation(index: Mapping[str, Any], *, issue_url: str | None, kind: str, target_repo: str | None=None, module_hashes: Mapping[str, str] | None=None, now_iso: str | None=None, reviewer_compacted: bool=False) -> dict[str, Any]:
 		key = ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)
