@@ -140,15 +140,11 @@ class UnresolvedActionLedger:
 	# @used-by :meth:`UnresolvedActionLedger.read_unresolved()`
 	@classmethod
 	def __landed_repo_times(cls, turns_dir: Path, cid: str, entries: Mapping[str, Any]) -> dict[str, float]:
-		times: dict[str, float] = {}
-		for td in cls.__receipt_turns_dirs(turns_dir, entries):
-			for rec in ExecutionReceiptRepository.query(turns_dir=td, kind='worktree_land', conversation_id=cid or None):
-				ts = ExecutionReceiptRepository.parse_iso_ts(rec.get('ts')) if True is rec.get('ok') else None
-				if None is not ts:
-					for raw in (str(rec.get(k) or '').strip() for k in ('main_repo', 'worktree_path') if str(rec.get(k) or '').strip()):
-						nk = cls.__norm_path(raw)
-						times[nk] = max(times.get(nk, -1.0), ts)
-		return times
+		# 2026-12-28
+		# "Resolve clean non-tested worktree landings in UnresolvedActionLedger":
+		# https://github.com/dmitry-ai/harness/issues/1135
+		from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResolutionSpecification
+		return LandedRepoResolutionSpecification.resolve_landed_times(cls.__receipt_turns_dirs(turns_dir, entries), cid, cls.__norm_path)
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.__build_file_target()`
 	# @used-by :meth:`UnresolvedActionLedger.__extract_git_repo()`
@@ -360,6 +356,8 @@ class UnresolvedActionLedger:
 	# @used-by tests/61–80/63.py::T63::t14
 	# @used-by tests/61–80/63.py::T63::t16
 	# @used-by tests/61–80/63.py::T63::t17
+	# @used-by tests/61–80/63.py::T63::t18
+	# @used-by tests/61–80/63.py::T63::t19
 	# @used-by tests/61–80/63.py::T63::t2
 	# @used-by tests/61–80/63.py::T63::t3
 	# @used-by tests/61–80/63.py::T63::t8
@@ -391,6 +389,8 @@ class UnresolvedActionLedger:
 	# @used-by tests/61–80/63.py::T63::t12
 	# @used-by tests/61–80/63.py::T63::t16
 	# @used-by tests/61–80/63.py::T63::t17
+	# @used-by tests/61–80/63.py::T63::t18
+	# @used-by tests/61–80/63.py::T63::t19
 	# @used-by tests/61–80/63.py::T63::t2
 	# @used-by tests/61–80/63.py::T63::t6
 	# @used-by tests/61–80/63.py::T63::t8

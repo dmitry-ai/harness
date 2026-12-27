@@ -19,6 +19,7 @@ from Df.Harness.lib.worktree import dfh_attach_land_telemetry, dfh_fail_land
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorktreeLander:
 	# @used-by :func:`agent_tools.worktree_land_flow.execute_optimistic_worktree_land()`
+	# @used-by tests/61–80/63.py::T63::t18
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, cfg: dict, *, max_optimistic_retries: int=2) -> None:
 		self.__main_repo = main_repo
 		self.__wt_path = wt_path
@@ -105,13 +106,19 @@ class WorktreeLander:
 	# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`WorktreeLander.land()`
+	# @used-by tests/61–80/63.py::T63::t18
 	def __record_land_receipt(self, res: dict, *, started_ts: str | None=None) -> None:
 		# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
-		if OutcomeParser.is_verified_land_result(res):
+		# 2026-12-28
+		# "Resolve clean non-tested worktree landings in UnresolvedActionLedger":
+		# https://github.com/dmitry-ai/harness/issues/1135
+		verified = OutcomeParser.is_verified_land_result(res)
+		if verified or (isinstance(res, dict) and True is res.get('valid') and True is res.get('landed')):
 			target_p = self.__wt_path if None is not ExecutionReceiptRepository.resolve_turns_dir(self.__wt_path) else self.__main_repo
+			kind = ExecutionReceiptRepository.WORKTREE_LAND_KIND if verified else ExecutionReceiptRepository.WORKTREE_MERGE_KIND
 			# 2026-12-23 "Implement tree-addressed Phase1VerificationCache preserving TDD-FULL-GATE receipts (WT-5)": https://github.com/dmitry-ai/harness/issues/841
 			# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
-			ExecutionReceiptRepository.record('worktree_land', self.__build_land_receipt_payload(res['test_result'], int(res.get('test_runs') or 0), started_ts), target_path=target_p, from_runner=True)
+			ExecutionReceiptRepository.record(kind, self.__build_land_receipt_payload(res['test_result'] if verified else {}, int(res.get('test_runs') or 0), started_ts), target_path=target_p, from_runner=True)
 	# @used-by :meth:`WorktreeLander.land()`
 	def __run_optimistic_loop(self) -> dict:
 		total_runs, r, last_plan = (0, None, None)

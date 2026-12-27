@@ -1,5 +1,6 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -15,7 +16,9 @@ from Df.Harness.Gate.NlParserBanSpecification import NlParserBanSpecification
 from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 from Df.Harness.Gate.RefusalBannerSpecification import RefusalBannerSpecification
 from Df.Harness.Gate.UnresolvedActionLedger import UnresolvedActionLedger
+from Df.Harness.Git.WorktreeLander import WorktreeLander
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 from Df.Harness.lib import hook_budget_ops, hook_runtime_ops
 import json
 import tempfile
@@ -38,6 +41,8 @@ class T63(unittest.TestCase):
 	# @used-by :meth:`T63.t14()`
 	# @used-by :meth:`T63.t16()`
 	# @used-by :meth:`T63.t17()`
+	# @used-by :meth:`T63.t18()`
+	# @used-by :meth:`T63.t19()`
 	# @used-by :meth:`T63.t2()`
 	# @used-by :meth:`T63.t3()`
 	# @used-by :meth:`T63.t6()`
@@ -297,3 +302,50 @@ class T63(unittest.TestCase):
 		bp = CompletionRefusalClassifier.build_prompt(CompletionRefusalClassifier.Input(candidate_response='ok', clarifications=({'answers': [{'id': 'A1', 'text': 'go'}], 'questions': ['Q1?', 'Q2?']}, {'answers': [], 'questions': ['Stop?'], 'raw_output': 'yes stop now'})))
 		cl = json.loads(bp['prompt'].split('INPUT_JSON:\n', 1)[1])['clarifications']
 		self.assertEqual([{'answers': 'A1: go', 'questions': 'Q1?; Q2?'}, {'answers': 'yes stop now', 'questions': 'Stop?'}], cl)
+	# 2026-12-28
+	# "Resolve clean non-tested worktree landings in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1135
+	# @used-by :mod:`unittest`
+	def t18(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base, cid = (Path(td).resolve(), 'dddddddd-dddd-4ddd-8ddd-dddddddddddd')
+			tdir, pay, bind = self._seed_turn(base, cid=cid, tk='tk18')
+			r1, r2, wt1, wt2 = (base / 'r1', base / 'r2', base / 'wt1', base / 'wt2')
+			for d in (r1 / '.git', r2 / '.git', wt1, wt2):
+				d.mkdir(parents=True)
+			deny = {'decision': 'deny', 'reason': 'REJECTED (EXEC-5-MAIN-CHECKOUT-GIT-GATE): blocked'}
+			with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind):
+				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': f'git -C "{r1}" pull --ff-only'}, pay, deny)
+				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': f'git -C "{r2}" merge --ff-only origin/main'}, pay, deny)
+			with patch.object(ExecutionReceiptRepository, 'is_suppressed', return_value=False), patch.object(ExecutionReceiptRepository, 'resolve_turns_dir', return_value=tdir), patch.object(ExecutionReceiptRepository, '_ExecutionReceiptRepository__resolve_session_identity', return_value=('antigravity', cid, cid)):
+				wl = WorktreeLander(r1, wt1, 'task/s1', {})
+				wl._WorktreeLander__record_land_receipt({'valid': False, 'landed': False, 'test_runs': 0}, started_ts='2026-12-28T00:00:00+00:00')
+				self.assertEqual(2, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk18', conversation_id=cid)))
+				wl._WorktreeLander__record_land_receipt({'valid': True, 'landed': True, 'test_runs': 0, 'test_result': None}, started_ts='2026-12-28T00:00:01+00:00')
+				WorktreeLander(r2, wt2, 'task/s2', {})._WorktreeLander__record_land_receipt({'valid': True, 'landed': True, 'test_runs': 0, 'test_result': None}, started_ts='2026-12-28T00:00:02+00:00')
+			self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, 'tk18', conversation_id=cid))
+			self.assertEqual([], ReceiptEventAdapter.load_tdd_receipts(turns_dir=tdir, conversation_id=cid))
+	# 2026-12-28
+	# "Resolve clean non-tested worktree landings in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1135
+	# @used-by :mod:`unittest`
+	def t19(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base, cid, other = (Path(td).resolve(), 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'ffffffff-ffff-4fff-8fff-ffffffffffff')
+			tdir, pay, bind = self._seed_turn(base, cid=cid, tk='tk19')
+			r1, r2, gd2 = (base / 'r1', base / 'r2', base / 'r2_gitdir')
+			for d in (r1 / '.git/logs', gd2 / 'logs', r2):
+				d.mkdir(parents=True)
+			(r2 / '.git').write_text(f'gitdir: {gd2.as_posix()}\n', encoding='utf-8')
+			with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind):
+				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': f'git -C "{r1}" pull --ff-only'}, pay, {'decision': 'deny', 'reason': 'REJECTED (EXEC-5-MAIN-CHECKOUT-GIT-GATE): b'})
+				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': f'git -C "{r2}" merge --ff-only origin/main'}, pay, {'decision': 'deny', 'reason': 'REJECTED (EXEC-5-MAIN-CHECKOUT-GIT-GATE): b'})
+			now_i, s1, s2 = (int(datetime.now(timezone.utc).timestamp()), 'a' * 40, 'b' * 40)
+			(r1 / '.git/logs/HEAD').write_text(f'{s1} {s1} U <u@x> {now_i + 1} +0000\tmerge task/ok: Fast-forward\n{s1} {s2} U <u@x> {now_i - 60} +0000\tmerge task/ok: Fast-forward\n{s1} {s2} U <u@x> {now_i + 1} +0000\tmerge task/ok2: Fast-forward\n{s1} {s2} U <u@x> {now_i + 30} +0000\tmerge task/ok: Fast-forward\n', encoding='utf-8')
+			ExecutionReceiptRepository.record('worktree_cleanup', {'branch': 'task/ok', 'main_repo': str(r1), 'ok': True, 'worktree_path': str(base / 'wt1')}, turns_dir=tdir, conversation_id=cid, skip_session_lookup=True)
+			ExecutionReceiptRepository.record('worktree_cleanup', {'branch': 'task/ok2', 'main_repo': str(r1), 'ok': True, 'worktree_path': str(base / 'wt1b')}, turns_dir=tdir, conversation_id=other, skip_session_lookup=True)
+			self.assertEqual(2, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk19', conversation_id=cid)))
+			(r1 / '.git/logs/HEAD').write_text(f'{s1} {s2} U <u@x> {now_i + 1} +0000\tmerge task/ok: Fast-forward\n', encoding='utf-8')
+			(gd2 / 'logs/HEAD').write_text(f'{s1} {s2} U <u@x> {now_i + 1} +0000\tmerge task/g2: Fast-forward\n', encoding='utf-8')
+			ExecutionReceiptRepository.record('worktree_cleanup', {'branch': 'task/g2', 'main_repo': str(r2), 'ok': True, 'worktree_path': str(base / 'wt2')}, turns_dir=tdir, conversation_id=cid, skip_session_lookup=True)
+			self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, 'tk19', conversation_id=cid))

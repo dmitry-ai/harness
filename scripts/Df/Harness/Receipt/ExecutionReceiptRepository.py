@@ -13,6 +13,11 @@ import sys
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 class ExecutionReceiptRepository:
 	RECEIPT_FILENAME = 'execution-receipts.jsonl'
+	# 2026-12-28
+	# "Resolve clean non-tested worktree landings in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1135
+	WORKTREE_LAND_KIND = 'worktree_land'
+	WORKTREE_MERGE_KIND = 'worktree_merge'
 	# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
 	__SCOPED_READ_CACHE: ContextVar[dict[str, tuple[tuple[tuple[int, int] | None, tuple[int, int] | None], list[dict[str, Any]]]] | None] = ContextVar('df_harness_execution_receipt_read_cache', default=None)
 	__SUPPRESS: ContextVar[bool] = ContextVar('df_harness_execution_receipt_suppress', default=False)
@@ -21,7 +26,10 @@ class ExecutionReceiptRepository:
 	@staticmethod
 	def __enrich_test_started_ts(kind: str, data: dict[str, Any], env: Mapping[str, str], now_dt: datetime) -> dict[str, Any]:
 		r = dict(data)
-		if kind in ('test_run', 'worktree_land') and (not str(r.get('started_ts') or '').strip()):
+		# 2026-12-28
+		# "Resolve clean non-tested worktree landings in UnresolvedActionLedger":
+		# https://github.com/dmitry-ai/harness/issues/1135
+		if kind in ('test_run', ExecutionReceiptRepository.WORKTREE_LAND_KIND, ExecutionReceiptRepository.WORKTREE_MERGE_KIND) and (not str(r.get('started_ts') or '').strip()):
 			env_ts = str(env.get('HARNESS_RECEIPT_STARTED_TS') or '').strip()
 			if env_ts:
 				r['started_ts'] = env_ts
@@ -167,7 +175,7 @@ class ExecutionReceiptRepository:
 			in_test_mod = (not from_runner) and ('unittest' in sys.modules)
 			r = bool(cls.__SUPPRESS.get() or '1' == str(eff_env.get('HARNESS_RECEIPT_SUPPRESS') or '').strip() or '1' == str(eff_env.get('HARNESS_TEST_IN_WORKER') or '').strip() or str(eff_env.get('PYTEST_CURRENT_TEST') or '').strip() or str(eff_env.get('PYTEST_XDIST_WORKER') or '').strip() or in_test_mod)
 		return r
-	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__landed_repo_times()`
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__record_ts()`
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.read_unresolved()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__receipts_require_replay()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__dp_match()`
@@ -199,9 +207,9 @@ class ExecutionReceiptRepository:
 			except ValueError:
 				r = None
 		return r
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.resolve_landed_times()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_receipt()`
 	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__has_open_harness_issue()`
-	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__landed_repo_times()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__antigravity_receipt_turn()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__build_call_data()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.load_and_apply()`
@@ -242,6 +250,7 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
 	# @used-by :meth:`ExecutionReceiptRepository.record_issue_action()`
 	# @used-by tests/61–80/63.py::T63::t14
+	# @used-by tests/61–80/63.py::T63::t19
 	# @used-by tests/61–80/63.py::T63::t2
 	@classmethod
 	def record(cls, kind: str, data: dict[str, Any], *, target_path: str | Path | None=None, turns_dir: str | Path | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, platform: str | None=None, turn_key: str | None=None, env: Mapping[str, str] | None=None, from_runner: bool=False, skip_session_lookup: bool=False) -> dict[str, Any] | None:
