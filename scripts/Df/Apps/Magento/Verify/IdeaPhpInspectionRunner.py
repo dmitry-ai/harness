@@ -32,6 +32,7 @@ class IdeaPhpInspectionRunner:
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.exec_cli()`
+	# @used-by tests/81–100/94.py::T94::t11
 	# @used-by tests/81–100/94.py::T94::t5
 	# @used-by tests/81–100/94.py::T94::t6
 	# @used-by tests/81–100/94.py::T94::t7
@@ -85,8 +86,12 @@ class IdeaPhpInspectionRunner:
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.__run_locked()`
 	def __exec_runner(self, plan: dict[str, Any], ctx: dict[str, Any], min_severity: str, timeout: float) -> dict[str, Any]:
-		cmd = [str(plan['inspect_bat']), str(ctx['instance_dir']), str(plan['php_profile']), str(plan['out_dir']), '-d', str(ctx['scope_dir']), '-v2']
-		env = {**os.environ, 'IDEA_PROPERTIES': plan['properties_file'].as_posix()}
+		# 2026-12-27
+		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+		# https://github.com/dmitry-ai/harness/issues/1124
+		exe = plan['inspect_bat']
+		cmd = [*([str(exe), 'inspect'] if 'idea.exe' == exe.name.lower() else [str(exe)]), str(ctx['instance_dir']), str(plan['php_profile']), str(plan['out_dir']), '-d', str(ctx['scope_dir']), '-v2']
+		env = {**os.environ, 'IDEA_PROPERTIES': plan['properties_file'].as_posix(), 'IDEA_VM_OPTIONS': (plan['properties_file'].parent / 'idea64.exe.vmoptions').as_posix()}
 		try:
 			proc = self.__runner(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=timeout, check=False)
 		except (subprocess.TimeoutExpired, TimeoutError) as exc:
@@ -369,11 +374,15 @@ class IdeaPhpInspectionRunner:
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.__resolve_tool_paths()`
+	# @used-by tests/81–100/94.py::T94::t11
 	# @used-by tests/81–100/94.py::T94::t4
 	@classmethod
 	def find_inspect_bat(cls, jb_base: Path | str | None=None) -> Path | None:
 		base = Path(cls.DEFAULT_JB_BASE if None is jb_base else jb_base).resolve()
-		cands = [d / 'bin/inspect.bat' for d in base.glob('IntelliJ IDEA*') if d.is_dir() and (d / 'bin/inspect.bat').is_file()] if base.is_dir() else []
+		# 2026-12-27
+		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+		# https://github.com/dmitry-ai/harness/issues/1124
+		cands = [d / 'bin/idea.exe' if (d / 'bin/idea.exe').is_file() else d / 'bin/inspect.bat' for d in base.glob('IntelliJ IDEA*') if d.is_dir() and ((d / 'bin/idea.exe').is_file() or (d / 'bin/inspect.bat').is_file())] if base.is_dir() else []
 		cands.sort(key=lambda p: (tuple((int(t) for t in cls.__VER_RE.findall(p.parents[1].name))), p.parents[1].name), reverse=True)
 		return cands[0] if cands else None
 	# 2026-12-27
@@ -410,6 +419,7 @@ class IdeaPhpInspectionRunner:
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.exec_cli()`
+	# @used-by tests/81–100/94.py::T94::t11
 	# @used-by tests/81–100/94.py::T94::t5
 	# @used-by tests/81–100/94.py::T94::t6
 	# @used-by tests/81–100/94.py::T94::t7
@@ -434,5 +444,9 @@ class IdeaPhpInspectionRunner:
 		for sub in ('config', 'log', 'output', 'system'):
 			(base / sub).mkdir(parents=True, exist_ok=True)
 		lines = [f"idea.config.path={(base / 'config').as_posix()}", f"idea.system.path={(base / 'system').as_posix()}", f"idea.log.path={(base / 'log').as_posix()}", f'idea.plugins.path={Path(plugins_dir).resolve().as_posix()}', 'idea.max.intellisense.filesize=999999', *([f'plugin.path={Path(df_idea_jar).resolve().as_posix()}'] if None is not df_idea_jar and Path(df_idea_jar).is_file() else ())]
+		# 2026-12-27
+		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+		# https://github.com/dmitry-ai/harness/issues/1124
+		(base / 'idea64.exe.vmoptions').write_text('-Xmx4096m\n', encoding='utf-8')
 		(prop_p := base / 'idea.properties').write_text('\n'.join(lines) + '\n', encoding='utf-8')
 		return prop_p

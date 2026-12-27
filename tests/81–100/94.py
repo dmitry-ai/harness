@@ -8,6 +8,10 @@ from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Idea.JvmMacroVerifier import JvmMacroVerifier
 from Df.Harness.lib import cli_registry_defs, cli_registry_handlers
 import argparse
+# 2026-12-27
+# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+# https://github.com/dmitry-ai/harness/issues/1124
+import atexit
 import json
 import tempfile
 import unittest
@@ -17,18 +21,32 @@ import xml.etree.ElementTree as ET
 # https://github.com/dmitry-ai/harness/issues/1094
 class T94(unittest.TestCase):
 	_PROFILE_XML = "<profile version='1.0'><option name='myName' value='dfediuk'/><inspection_tool class='PhpUndefinedMethodInspection' enabled='true' level='WARNING' enabled_by_default='true'/><inspection_tool class='AnnotationNamingConvention' enabled='true' level='WARNING' enabled_by_default='true'/><inspection_tool class='PhpUnusedLocalVariableInspection' enabled='false' level='WARNING' enabled_by_default='false'/></profile>"
+	_SHARED: dict[str, Path] | None = None
 	_WT = Path(__file__).resolve().parents[2]
 	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
+	# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+	# https://github.com/dmitry-ai/harness/issues/1124
 	# @used-by :meth:`T94.t1()`
 	# @used-by :meth:`T94.t10()`
+	# @used-by :meth:`T94.t11()`
 	# @used-by :meth:`T94.t4()`
 	# @used-by :meth:`T94.t5()`
 	# @used-by :meth:`T94.t6()`
 	# @used-by :meth:`T94.t7()`
 	# @used-by :meth:`T94.t8()`
 	# @used-by :meth:`T94.t9()`
+	@classmethod
+	def _env(cls) -> dict[str, Path]:
+		if None is cls._SHARED:
+			td = tempfile.TemporaryDirectory()
+			atexit.register(td.cleanup)
+			cls._SHARED = cls._seed_env(Path(td.name).resolve())
+		return cls._SHARED
+	# 2026-12-27
+	# "Implement IdeaPhpInspectionRunner CLI verifier":
+	# https://github.com/dmitry-ai/harness/issues/1094
+	# @used-by :meth:`T94._env()`
+	# @used-by :meth:`T94.t4()`
 	@classmethod
 	def _seed_env(cls, root: Path, *, v2_unicode: bool=False) -> dict[str, Path]:
 		ml = root / 'm_latest'
@@ -57,17 +75,19 @@ class T94(unittest.TestCase):
 		sub = p.add_subparsers(dest='cmd')
 		self.assertTrue(cli_registry_defs.dfh_add_registered_parsers(sub, target_cmd='magento-idea-inspect'))
 		self.assertEqual(124, cli_registry_defs.REGISTRY['magento-idea-inspect']['exit_code_fn']({'exit_code': 124, 'valid': False}))
-		with tempfile.TemporaryDirectory() as td:
-			env = self._seed_env(Path(td).resolve())
-			ns = p.parse_args(['magento-idea-inspect', str(env['ml_core'] / 'Method.php'), '--inspect-bat', str(env['jb'] / 'IntelliJ IDEA 2026.3/bin/inspect.bat'), '--profile-xml', str(env['appdata'] / 'JetBrains/IntelliJIdea2026.3/inspection/dfediuk.xml'), '--plugins-dir', str(env['appdata'] / 'JetBrains/IntelliJIdea2026.3/plugins'), '--df-idea-jar', str(env['jar']), '--m-latest', str(env['ml']), '--format', 'text'])
-			# @used-by :meth:`T94.t1()`
-			def _ok(cmd, **_k):
-				(Path(cmd[3]) / '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
-				return SimpleNamespace(returncode=0, stdout='', stderr='')
-			with patch.object(IdeaPhpInspectionRunner, 'DEFAULT_RUNNER', staticmethod(_ok)):
-				res = cli_registry_handlers.dfh_exec_magento_idea_inspect(ns)
-			txt = cli_registry_handlers.dfh_format_magento_idea_inspect(res, ns)
-			self.assertTrue(res['valid'] and 0 == res['problem_count'] and None is not txt and 'PASS' in txt)
+		# 2026-12-27
+		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+		# https://github.com/dmitry-ai/harness/issues/1124
+		env = self._env()
+		ns = p.parse_args(['magento-idea-inspect', str(env['ml_core'] / 'Method.php'), '--inspect-bat', str(env['jb'] / 'IntelliJ IDEA 2026.3/bin/inspect.bat'), '--profile-xml', str(env['appdata'] / 'JetBrains/IntelliJIdea2026.3/inspection/dfediuk.xml'), '--plugins-dir', str(env['appdata'] / 'JetBrains/IntelliJIdea2026.3/plugins'), '--df-idea-jar', str(env['jar']), '--m-latest', str(env['ml']), '--format', 'text'])
+		# @used-by :meth:`T94.t1()`
+		def _ok(cmd, **_k):
+			(Path(cmd[3]) / '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
+			return SimpleNamespace(returncode=0, stdout='', stderr='')
+		with patch.object(IdeaPhpInspectionRunner, 'DEFAULT_RUNNER', staticmethod(_ok)):
+			res = cli_registry_handlers.dfh_exec_magento_idea_inspect(ns)
+		txt = cli_registry_handlers.dfh_format_magento_idea_inspect(res, ns)
+		self.assertTrue(res['valid'] and 0 == res['problem_count'] and None is not txt and 'PASS' in txt)
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
@@ -110,134 +130,168 @@ class T94(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			env = self._seed_env(root, v2_unicode=True)
-			sa, cl = (root / 'sa/core', root / 'acme')
-			sa.mkdir(parents=True)
-			(sa / 'composer.json').write_text('{"name":"mage2pro/core","type":"magento2-module"}', encoding='utf-8')
-			(sa / 'Method.php').write_text('<?php\n', encoding='utf-8')
-			ctx_sa, e1 = IdeaPhpInspectionRunner.resolve_context(sa / 'Method.php', m_latest_root=env['ml'])
-			self.assertTrue((not e1) and None is not ctx_sa and 'm-latest--1' == ctx_sa['instance_dir'].name and (env['ml_core'] / 'Method.php').resolve() == ctx_sa['target_files'][0])
-			(cl / '.idea/acme--1/.idea').mkdir(parents=True)
-			(cl / 'Mod.php').write_text('<?php\n', encoding='utf-8')
-			ctx_cl, e2 = IdeaPhpInspectionRunner.resolve_context(cl / 'Mod.php', m_latest_root=env['ml'])
-			self.assertTrue((not e2) and None is not ctx_cl and 'acme--1' == ctx_cl['instance_dir'].name)
-			(env['jb'] / 'IntelliJ IDEA 2026.10/bin').mkdir(parents=True)
-			(env['jb'] / 'IntelliJ IDEA 2026.10/bin/inspect.bat').write_bytes(b'')
-			self.assertIn('2026.10', str(IdeaPhpInspectionRunner.find_inspect_bat(env['jb'])))
+		# 2026-12-27
+		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+		# https://github.com/dmitry-ai/harness/issues/1124
+		root = self._env()['ml'].parent / 't4_uni'
+		env = self._seed_env(root, v2_unicode=True)
+		sa, cl = (root / 'sa/core', root / 'acme')
+		sa.mkdir(parents=True, exist_ok=True)
+		(sa / 'composer.json').write_text('{"name":"mage2pro/core","type":"magento2-module"}', encoding='utf-8')
+		(sa / 'Method.php').write_text('<?php\n', encoding='utf-8')
+		ctx_sa, e1 = IdeaPhpInspectionRunner.resolve_context(sa / 'Method.php', m_latest_root=env['ml'])
+		self.assertTrue((not e1) and None is not ctx_sa and 'm-latest--1' == ctx_sa['instance_dir'].name and (env['ml_core'] / 'Method.php').resolve() == ctx_sa['target_files'][0])
+		(cl / '.idea/acme--1/.idea').mkdir(parents=True, exist_ok=True)
+		(cl / 'Mod.php').write_text('<?php\n', encoding='utf-8')
+		ctx_cl, e2 = IdeaPhpInspectionRunner.resolve_context(cl / 'Mod.php', m_latest_root=env['ml'])
+		self.assertTrue((not e2) and None is not ctx_cl and 'acme--1' == ctx_cl['instance_dir'].name)
+		(env['jb'] / 'IntelliJ IDEA 2026.10/bin').mkdir(parents=True, exist_ok=True)
+		(env['jb'] / 'IntelliJ IDEA 2026.10/bin/inspect.bat').write_bytes(b'')
+		self.assertIn('2026.10', str(IdeaPhpInspectionRunner.find_inspect_bat(env['jb'])))
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			env = self._seed_env(Path(td).resolve())
-			seen: dict[str, object] = {}
-			# @used-by :meth:`T94.t5()`
-			def _run(cmd, **kw):
-				seen['cmd'], seen['env'] = (list(cmd), dict(kw.get('env') or {}))
-				out_d = Path(cmd[3])
-				(out_d / '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
-				(out_d / 'PhpUndefinedMethodInspection.xml').write_text("<problems><problem><file>file://$df.m$/vendor/mage2pro/core/Method.php</file><line>12</line><problem_class severity='WARNING'>Undefined method</problem_class><description>Method foo not found</description></problem><problem><file>file://$df.m$/vendor/mage2pro/core/Method.php</file><line>14</line><problem_class severity='WEAK_WARNING'>Weak</problem_class><description>Ignore weak</description></problem><problem><file>file://$df.m$/vendor/mage2pro/core/Other.php</file><line>9</line><problem_class severity='ERROR'>Other</problem_class><description>Other file</description></problem></problems>", encoding='utf-8')
-				return SimpleNamespace(returncode=0, stdout='', stderr='')
-			opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
-			res = IdeaPhpInspectionRunner(opts=opts, runner_fn=_run).run_target(env['ml_core'] / 'Method.php')
-			self.assertTrue((not res['valid']) and 2 == res['exit_code'] and 0 == res['idea_exit_code'] and 1 == res['problem_count'])
-			self.assertIn('idea-inspect', str(seen['env'].get('IDEA_PROPERTIES', '')))
-			self.assertEqual(12, res['problems'][0]['line'])
+		# 2026-12-27
+		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+		# https://github.com/dmitry-ai/harness/issues/1124
+		env = self._env()
+		seen: dict[str, object] = {}
+		# @used-by :meth:`T94.t5()`
+		def _run(cmd, **kw):
+			seen['cmd'], seen['env'] = (list(cmd), dict(kw.get('env') or {}))
+			out_d = Path(cmd[3])
+			(out_d / '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
+			(out_d / 'PhpUndefinedMethodInspection.xml').write_text("<problems><problem><file>file://$df.m$/vendor/mage2pro/core/Method.php</file><line>12</line><problem_class severity='WARNING'>Undefined method</problem_class><description>Method foo not found</description></problem><problem><file>file://$df.m$/vendor/mage2pro/core/Method.php</file><line>14</line><problem_class severity='WEAK_WARNING'>Weak</problem_class><description>Ignore weak</description></problem><problem><file>file://$df.m$/vendor/mage2pro/core/Other.php</file><line>9</line><problem_class severity='ERROR'>Other</problem_class><description>Other file</description></problem></problems>", encoding='utf-8')
+			return SimpleNamespace(returncode=0, stdout='', stderr='')
+		opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
+		res = IdeaPhpInspectionRunner(opts=opts, runner_fn=_run).run_target(env['ml_core'] / 'Method.php')
+		self.assertTrue((not res['valid']) and 2 == res['exit_code'] and 0 == res['idea_exit_code'] and 1 == res['problem_count'])
+		self.assertIn('idea-inspect', str(seen['env'].get('IDEA_PROPERTIES', '')))
+		self.assertEqual(12, res['problems'][0]['line'])
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			env = self._seed_env(Path(td).resolve())
-			opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
-			# @used-by :meth:`T94.t6()`
-			def _run_json(cmd, **_kw):
-				Path(cmd[3], '.descriptions.json').write_text('{}', encoding='utf-8')
-				Path(cmd[3], 'php.json').write_text(json.dumps({'problems': [{'description': 'Static call', 'file': 'file://$df.m$/vendor/mage2pro/core/Method.php', 'line': 5, 'problem_class': {'id': 'PhpStatic', 'severity': 'ERROR'}}]}), encoding='utf-8')
-				return SimpleNamespace(returncode=0, stdout='', stderr='')
-			res_j = IdeaPhpInspectionRunner(opts=opts, runner_fn=_run_json).run_target(env['ml_core'] / 'Method.php')
-			txt = IdeaPhpInspectionRunner.format_text(res_j)
-			self.assertTrue((not res_j['valid']) and 'FAIL' in txt and 'Static call' in txt)
+		# 2026-12-27
+		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+		# https://github.com/dmitry-ai/harness/issues/1124
+		env = self._env()
+		opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
+		# @used-by :meth:`T94.t6()`
+		def _run_json(cmd, **_kw):
+			Path(cmd[3], '.descriptions.json').write_text('{}', encoding='utf-8')
+			Path(cmd[3], 'php.json').write_text(json.dumps({'problems': [{'description': 'Static call', 'file': 'file://$df.m$/vendor/mage2pro/core/Method.php', 'line': 5, 'problem_class': {'id': 'PhpStatic', 'severity': 'ERROR'}}]}), encoding='utf-8')
+			return SimpleNamespace(returncode=0, stdout='', stderr='')
+		res_j = IdeaPhpInspectionRunner(opts=opts, runner_fn=_run_json).run_target(env['ml_core'] / 'Method.php')
+		txt = IdeaPhpInspectionRunner.format_text(res_j)
+		self.assertTrue((not res_j['valid']) and 'FAIL' in txt and 'Static call' in txt)
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			env = self._seed_env(Path(td).resolve())
-			opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
-			# @used-by :meth:`T94.t7()`
-			def _to(_cmd, **_kw):
-				raise TimeoutError('idea timed out')
-			res_to = IdeaPhpInspectionRunner(opts=opts, runner_fn=_to).run_target(env['ml_core'] / 'Method.php', timeout=5.0)
-			self.assertTrue((not res_to['valid']) and 124 == res_to['exit_code'])
-			res_missing = IdeaPhpInspectionRunner(opts={**opts, 'jb_base': Path(td) / 'empty_jb'}).run_target(env['ml_core'] / 'Method.php')
-			self.assertTrue((not res_missing['valid']) and any(('inspect.bat' in e for e in res_missing['errors'])))
+		# 2026-12-27
+		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+		# https://github.com/dmitry-ai/harness/issues/1124
+		env = self._env()
+		opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
+		# @used-by :meth:`T94.t7()`
+		def _to(_cmd, **_kw):
+			raise TimeoutError('idea timed out')
+		res_to = IdeaPhpInspectionRunner(opts=opts, runner_fn=_to).run_target(env['ml_core'] / 'Method.php', timeout=5.0)
+		self.assertTrue((not res_to['valid']) and 124 == res_to['exit_code'])
+		res_missing = IdeaPhpInspectionRunner(opts={**opts, 'jb_base': env['jb'].parent / 'empty_jb'}).run_target(env['ml_core'] / 'Method.php')
+		self.assertTrue((not res_missing['valid']) and any(('inspect.bat' in e for e in res_missing['errors'])))
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			env = self._seed_env(root)
-			cl_core, cl_al = (root / 'acme/vendor/mage2pro/core', root / 'acme/vendor/mage2pro/alignet')
-			(root / 'acme/.idea/acme--1/.idea').mkdir(parents=True)
-			cl_core.mkdir(parents=True)
-			cl_al.mkdir(parents=True)
-			(cl_core / 'composer.json').write_text('{"name":"mage2pro/core"}', encoding='utf-8')
-			(cl_core / 'Method.php').write_text('<?php\n', encoding='utf-8')
-			(cl_al / 'composer.json').write_text('{"name":"mage2pro/alignet"}', encoding='utf-8')
-			(cl_al / 'Resp.php').write_text('<?php\n', encoding='utf-8')
-			ctx_c, e1 = IdeaPhpInspectionRunner.resolve_context(cl_core, m_latest_root=env['ml'], file_filters=('Method.php',))
-			self.assertTrue((not e1) and None is not ctx_c and 'm-latest--1' == ctx_c['instance_dir'].name and (env['ml_core'] / 'Method.php').resolve() == ctx_c['target_files'][0])
-			ctx_a, e2 = IdeaPhpInspectionRunner.resolve_context(cl_al / 'Resp.php', m_latest_root=env['ml'])
-			self.assertTrue((not e2) and None is not ctx_a and 'acme--1' == ctx_a['instance_dir'].name)
-			(cl_core / 'Method.php').write_text('<?php // changed\n', encoding='utf-8')
-			ctx_diff, e_diff = IdeaPhpInspectionRunner.resolve_context(cl_core / 'Method.php', m_latest_root=env['ml'])
-			self.assertTrue(None is ctx_diff and any(('differs from m/latest mirror' in e for e in e_diff)))
+		# 2026-12-27
+		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+		# https://github.com/dmitry-ai/harness/issues/1124
+		env = self._env()
+		root = env['ml'].parent / 't8_cl'
+		cl_core, cl_al = (root / 'acme/vendor/mage2pro/core', root / 'acme/vendor/mage2pro/alignet')
+		(root / 'acme/.idea/acme--1/.idea').mkdir(parents=True, exist_ok=True)
+		cl_core.mkdir(parents=True, exist_ok=True)
+		cl_al.mkdir(parents=True, exist_ok=True)
+		(cl_core / 'composer.json').write_text('{"name":"mage2pro/core"}', encoding='utf-8')
+		(cl_core / 'Method.php').write_text('<?php\n', encoding='utf-8')
+		(cl_al / 'composer.json').write_text('{"name":"mage2pro/alignet"}', encoding='utf-8')
+		(cl_al / 'Resp.php').write_text('<?php\n', encoding='utf-8')
+		ctx_c, e1 = IdeaPhpInspectionRunner.resolve_context(cl_core, m_latest_root=env['ml'], file_filters=('Method.php',))
+		self.assertTrue((not e1) and None is not ctx_c and 'm-latest--1' == ctx_c['instance_dir'].name and (env['ml_core'] / 'Method.php').resolve() == ctx_c['target_files'][0])
+		ctx_a, e2 = IdeaPhpInspectionRunner.resolve_context(cl_al / 'Resp.php', m_latest_root=env['ml'])
+		self.assertTrue((not e2) and None is not ctx_a and 'acme--1' == ctx_a['instance_dir'].name)
+		(cl_core / 'Method.php').write_text('<?php // changed\n', encoding='utf-8')
+		ctx_diff, e_diff = IdeaPhpInspectionRunner.resolve_context(cl_core / 'Method.php', m_latest_root=env['ml'])
+		self.assertTrue(None is ctx_diff and any(('differs from m/latest mirror' in e for e in e_diff)))
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
 		self.assertIsNone(IdeaPhpInspectionRunner.find_appdata_idea_dir(''))
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			env = self._seed_env(root)
-			acme = root / 'acme'
-			(acme / '.idea/acme--1/.idea').mkdir(parents=True)
-			(acme / 'Mod.php').write_text('<?php\n', encoding='utf-8')
-			opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
-			# @used-by :meth:`T94.t9()`
-			def _xml(cmd, **_k):
-				Path(cmd[3], '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
-				Path(cmd[3], 'P.xml').write_text('<problems><problem><file>file://$MODULE_DIR$/Mod.php</file><line>3</line><problem_class>NoSev</problem_class><description>Warn</description></problem><problem><file>file://$MODULE_DIR$/composer.json</file><line>1</line><problem_class severity="ERROR">J</problem_class><description>Skip</description></problem><problem><file>file://$BAD$/x.php</file><line>1</line><problem_class severity="ERROR">B</problem_class><description>Bad</description></problem></problems>', encoding='utf-8')
-				return SimpleNamespace(returncode=0, stdout='', stderr='')
-			r1 = IdeaPhpInspectionRunner(opts=opts, runner_fn=_xml).run_target(acme)
-			self.assertTrue((not r1['valid']) and 1 == r1['problem_count'] and 'WARNING' == r1['problems'][0]['severity'] and any(('Unresolvable' in e for e in r1['errors'])))
-			r2 = IdeaPhpInspectionRunner(opts=opts, runner_fn=lambda *_a, **_k: SimpleNamespace(returncode=0, stdout='', stderr='')).run_target(env['ml_core'] / 'Method.php')
-			self.assertTrue((not r2['valid']) and any(('.descriptions' in e for e in r2['errors'])))
-			r3 = IdeaPhpInspectionRunner(opts={**opts, 'df_idea_jar': root / 'missing.jar'}).run_target(env['ml_core'] / 'Method.php')
-			self.assertTrue((not r3['valid']) and any(('df-idea.jar' in e for e in r3['errors'])))
+		# 2026-12-27
+		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+		# https://github.com/dmitry-ai/harness/issues/1124
+		env = self._env()
+		acme = env['ml'].parent / 'acme_t9'
+		(acme / '.idea/acme--1/.idea').mkdir(parents=True, exist_ok=True)
+		(acme / 'Mod.php').write_text('<?php\n', encoding='utf-8')
+		opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
+		# @used-by :meth:`T94.t9()`
+		def _xml(cmd, **_k):
+			Path(cmd[3], '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
+			Path(cmd[3], 'P.xml').write_text('<problems><problem><file>file://$MODULE_DIR$/Mod.php</file><line>3</line><problem_class>NoSev</problem_class><description>Warn</description></problem><problem><file>file://$MODULE_DIR$/composer.json</file><line>1</line><problem_class severity="ERROR">J</problem_class><description>Skip</description></problem><problem><file>file://$BAD$/x.php</file><line>1</line><problem_class severity="ERROR">B</problem_class><description>Bad</description></problem></problems>', encoding='utf-8')
+			return SimpleNamespace(returncode=0, stdout='', stderr='')
+		r1 = IdeaPhpInspectionRunner(opts=opts, runner_fn=_xml).run_target(acme)
+		self.assertTrue((not r1['valid']) and 1 == r1['problem_count'] and 'WARNING' == r1['problems'][0]['severity'] and any(('Unresolvable' in e for e in r1['errors'])))
+		r2 = IdeaPhpInspectionRunner(opts=opts, runner_fn=lambda *_a, **_k: SimpleNamespace(returncode=0, stdout='', stderr='')).run_target(env['ml_core'] / 'Method.php')
+		self.assertTrue((not r2['valid']) and any(('.descriptions' in e for e in r2['errors'])))
+		r3 = IdeaPhpInspectionRunner(opts={**opts, 'df_idea_jar': env['ml'].parent / 'missing.jar'}).run_target(env['ml_core'] / 'Method.php')
+		self.assertTrue((not r3['valid']) and any(('df-idea.jar' in e for e in r3['errors'])))
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			env = self._seed_env(root)
-			sa = root / 'sa/core'
-			sa.mkdir(parents=True)
-			(sa / 'composer.json').write_text('{"name":"mage2pro/core"}', encoding='utf-8')
-			(sa / 'Method.php').write_text('<?php\n', encoding='utf-8')
-			ctx_ok, e_ok = IdeaPhpInspectionRunner.resolve_context(sa, m_latest_root=env['ml'])
-			self.assertTrue((not e_ok) and None is not ctx_ok and 'm-latest--1' == ctx_ok['instance_dir'].name)
-			(sa / 'Extra.php').write_text('<?php\n', encoding='utf-8')
-			ctx_bad, e_bad = IdeaPhpInspectionRunner.resolve_context(sa, m_latest_root=env['ml'])
-			self.assertTrue(None is ctx_bad and any(('differs from m/latest mirror' in e for e in e_bad)))
+		# 2026-12-27
+		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+		# https://github.com/dmitry-ai/harness/issues/1124
+		env = self._env()
+		sa = env['ml'].parent / 't10_sa/core'
+		sa.mkdir(parents=True, exist_ok=True)
+		(sa / 'composer.json').write_text('{"name":"mage2pro/core"}', encoding='utf-8')
+		(sa / 'Method.php').write_text('<?php\n', encoding='utf-8')
+		ctx_ok, e_ok = IdeaPhpInspectionRunner.resolve_context(sa, m_latest_root=env['ml'])
+		self.assertTrue((not e_ok) and None is not ctx_ok and 'm-latest--1' == ctx_ok['instance_dir'].name)
+		(sa / 'Extra.php').write_text('<?php\n', encoding='utf-8')
+		ctx_bad, e_bad = IdeaPhpInspectionRunner.resolve_context(sa, m_latest_root=env['ml'])
+		self.assertTrue(None is ctx_bad and any(('differs from m/latest mirror' in e for e in e_bad)))
+	# 2026-12-27
+	# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+	# https://github.com/dmitry-ai/harness/issues/1124
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		env = self._env()
+		idea_exe = env['jb'] / 'IntelliJ IDEA 2026.3/bin/idea.exe'
+		idea_exe.write_bytes(b'')
+		try:
+			self.assertEqual(idea_exe.resolve(), IdeaPhpInspectionRunner.find_inspect_bat(env['jb']))
+			seen: dict[str, object] = {}
+			# @used-by :meth:`T94.t11()`
+			def _run(cmd, **kw):
+				seen['cmd'], seen['env'] = (list(cmd), dict(kw.get('env') or {}))
+				Path(cmd[4], '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
+				return SimpleNamespace(returncode=0, stdout='', stderr='')
+			opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
+			res = IdeaPhpInspectionRunner(opts=opts, runner_fn=_run).run_target(env['ml_core'] / 'Method.php')
+			vm_p = Path(str(seen['env'].get('IDEA_VM_OPTIONS', '')))
+			self.assertTrue(res['valid'] and 'inspect' == seen['cmd'][1] and vm_p.is_file() and '-Xmx4096m' in vm_p.read_text(encoding='utf-8'))
+		finally:
+			idea_exe.unlink(missing_ok=True)
