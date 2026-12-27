@@ -3,12 +3,18 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
+# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+from Df.Harness.Aspect.Checks.StagedAstGuardsCheck import StagedAstGuardsCheck
+from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Gate.CodeSizeChecker import CodeSizeChecker
 from Df.Harness.Gate.CodeSizePreToolGate import CodeSizePreToolGate
 from Df.Harness.Gate.CodeSizeStagedGate import CodeSizeStagedGate
 from Df.Harness.Gate.CodeStylePreToolGate import CodeStylePreToolGate
+from Df.Harness.Gate.CommandRegexBanPreToolGate import CommandRegexBanPreToolGate
+from Df.Harness.Gate.InlinePythonBlobSpecification import InlinePythonBlobSpecification
 from Df.Harness.Gate.IssueCommentPreToolGate import IssueCommentPreToolGate
 from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
+from Df.Harness.Gate.PythonIntegrity import PythonIntegrity
 from Df.Harness.Gate.XrefChecker import XrefChecker
 from Df.Harness.Gate.XrefPreToolGate import XrefPreToolGate
 from Df.Harness.Gate.XrefStagedGate import XrefStagedGate
@@ -27,6 +33,7 @@ class T21(unittest.TestCase):
 	_B_DROPPED = '# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# @used-by unused\ndef run() -> int:\n\treturn 2\n'
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :meth:`T21.t1()`
+	# @used-by :meth:`T21.t13()`
 	# @used-by :meth:`T21.t2()`
 	# @used-by :meth:`T21.t3()`
 	# @used-by :meth:`T21.t9()`
@@ -199,3 +206,104 @@ class T21(unittest.TestCase):
 				self.assertEqual([], XrefStagedGate(leg, ['scripts/o1.py'], use_index=False).verify())
 				(leg / 'scripts/o1.py').write_text('def o1():\n\treturn 9\ndef added_bad():\n\treturn 0\n', encoding='utf-8')
 				self.assertTrue(XrefStagedGate(leg, ['scripts/o1.py'], use_index=False).verify())
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			fp = Path(td).resolve() / 'm.py'
+			fp.write_text('a = 1\nb = 2\na = 1\n', encoding='utf-8')
+			_, ok_txt, _, _ = Enforcement.compute_edited_content('edit_file', {'Edits': [{'Replacement': 'a = 9', 'Target': 'a = 1'}, {'Replacement': 'b = 8', 'Target': 'b = 2'}], 'Path': str(fp)}, fp)
+			self.assertEqual('a = 9\nb = 8\na = 9\n', ok_txt)
+			_, fb_txt, _, _ = Enforcement.compute_edited_content('edit_file', {'Edits': [], 'Path': str(fp), 'Replacement': 'b = 7', 'Target': 'b = 2'}, fp)
+			self.assertEqual('a = 1\nb = 7\na = 1\n', fb_txt)
+			for bad_edits in ([], [{'Replacement': 'x', 'Target': ''}], [{'Replacement': 'x', 'Target': 'missing'}], [{'Replacement': 'X', 'Target': 'a = 1\nb'}, {'Replacement': 'Y', 'Target': 'b = 2'}]):
+				self.assertIsNone(Enforcement.compute_edited_content('edit_file', {'Edits': bad_edits, 'Path': str(fp)}, fp)[1])
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		big_fn, legacy_undef, rename_src = (T21._make_func('giant', 25), 'def f():\n\treturn OLD_UNDEF\n', 'def old_fn():\n\treturn 1\ndef caller():\n\treturn old_fn()\n')
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			(repo / '.git').mkdir()
+			fp, gate = (repo / 'scripts/mod.py', CodeSizePreToolGate())
+			fp.parent.mkdir(parents=True)
+			fp.write_text(big_fn, encoding='utf-8')
+			with patch.object(Enforcement, 'git_head_text', return_value=big_fn):
+				self.assertIn('ratchet', str(gate.check('edit_file', {'Path': str(fp), 'Replacement': 'x = x + 0\n\tx = x + 99', 'Target': 'x = x + 0'}, {'cwd': str(repo)}) or '').lower())
+			fp.write_text(legacy_undef, encoding='utf-8')
+			with patch.object(Enforcement, 'git_head_text', return_value=legacy_undef):
+				self.assertIsNone(gate.check('edit_file', {'Path': str(fp), 'Replacement': 'return OLD_UNDEF + 0', 'Target': 'return OLD_UNDEF'}, {'cwd': str(repo)}))
+				self.assertIn('NEW_UNDEF', str(gate.check('edit_file', {'Path': str(fp), 'Replacement': 'return NEW_UNDEF', 'Target': 'return OLD_UNDEF'}, {'cwd': str(repo)}) or ''))
+			fp.write_text(rename_src, encoding='utf-8')
+			with patch.object(Enforcement, 'git_head_text', return_value=rename_src):
+				self.assertIsNone(gate.check('edit_file', {'Path': str(fp), 'Replacement': 'def new_fn():', 'Target': 'def old_fn():'}, {'cwd': str(repo)}))
+				self.assertIn('old_fn', str(gate.check('edit_file', {'Edits': [{'Replacement': 'def new_fn():', 'Target': 'def old_fn():'}], 'Path': str(fp)}, {'cwd': str(repo)}) or ''))
+		self.assertEqual([], PythonIntegrity.check('scripts/x.py', 'def c():\n\treturn old_fn()\n', prior_source='def old_fn():\n\treturn 1\n'))
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		rel = 'scripts/Df/Harness/Runtime/Demo.py'
+		self.assertTrue(InlinePythonBlobSpecification.is_target(rel))
+		self.assertFalse(InlinePythonBlobSpecification.is_target('tests/21\u201340/21.py'))
+		self.assertFalse(InlinePythonBlobSpecification.is_target('scripts/Df/Harness/Gate/InlinePythonBlobSpecification.py'))
+		bad = ("import subprocess, sys\nsubprocess.run([sys.executable, '-I', '-c', 'import sys\\nprint(1)\\n'])\n", "import subprocess\nsubprocess.run(['python3', '-c', 'import os; print(os.getcwd())'])\n", "import subprocess, sys\nCODE = 'print(1)'\nsubprocess.run([sys.executable, '-c', CODE])\n", "def run(s):\n\texec(s)\n")
+		for src in bad:
+			self.assertTrue(InlinePythonBlobSpecification.evaluate_source(src, rel_path=rel), src)
+		good = ("import subprocess\nsubprocess.run([shell, '-e', '-o', 'pipefail', '-c', cmd])\n", "import subprocess\nsubprocess.run(['git', '-c', 'core.quotepath=false', 'status'])\n", "import subprocess, sys\nsubprocess.run([sys.executable, '-I', 'runner.py'])\n")
+		for src in good:
+			self.assertEqual([], InlinePythonBlobSpecification.evaluate_source(src, rel_path=rel), src)
+		self.assertEqual([], InlinePythonBlobSpecification.evaluate_source(bad[0] + 'X = 1\n', rel_path=rel, baseline_source=bad[0]))
+		self.assertTrue(InlinePythonBlobSpecification.evaluate_source(bad[0] + bad[3], rel_path=rel, baseline_source=bad[0]))
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		rel = 'scripts/Df/Harness/Runtime/Demo.py'
+		bad = "import subprocess, sys\nsubprocess.run([sys.executable, '-I', '-c', 'import sys\\nprint(1)\\n'])\n"
+		clean = 'X = 1\n'
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			(repo / '.git').mkdir()
+			fp = repo / rel
+			fp.parent.mkdir(parents=True)
+			fp.write_text(clean, encoding='utf-8')
+			gate = CommandRegexBanPreToolGate()
+			with patch.object(Enforcement, 'git_head_text', return_value=clean):
+				self.assertIn('InlinePythonBlobSpecification', str(gate.check('edit_file', {'Edits': [{'Replacement': bad, 'Target': clean}], 'Path': str(fp)}, {'cwd': str(repo)}) or ''))
+			with patch.object(Enforcement, 'git_head_text', return_value=bad):
+				fp.write_text(bad, encoding='utf-8')
+				self.assertIsNone(gate.check('edit_file', {'Path': str(fp), 'Replacement': bad + 'Y = 2\n', 'Target': bad}, {'cwd': str(repo)}))
+		_, ctx_bad = StageAdapter.for_git_staged(rel, bad, baseline_text=clean)
+		self.assertTrue(any(('InlinePythonBlobSpecification' in v.message for v in StagedAstGuardsCheck().evaluate(ctx_bad))))
+		_, ctx_ok = StageAdapter.for_git_staged(rel, bad + 'Y = 2\n', baseline_text=bad)
+		self.assertEqual((), StagedAstGuardsCheck().evaluate(ctx_ok))
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		head_src = 'def old_fn(x):\n\treturn x\ndef c1():\n\treturn old_fn(1)\ndef c2():\n\treturn old_fn(2)\n'
+		step1_src = head_src.replace('def old_fn(x):', 'def new_fn(x):')
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			(repo / '.git').mkdir()
+			fp, gate = (repo / 'scripts/mod.py', CodeSizePreToolGate())
+			fp.parent.mkdir(parents=True)
+			fp.write_text(step1_src, encoding='utf-8')
+			with patch.object(Enforcement, 'git_head_text', return_value=head_src):
+				self.assertIsNone(gate.check('edit_file', {'Path': str(fp), 'Replacement': 'return new_fn(1)', 'Target': 'return old_fn(1)'}, {'cwd': str(repo)}))
+				self.assertIn('BRAND_NEW', str(gate.check('edit_file', {'Path': str(fp), 'Replacement': 'return BRAND_NEW', 'Target': 'return old_fn(1)'}, {'cwd': str(repo)}) or ''))
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		rel = 'scripts/Df/Harness/Runtime/Edge.py'
+		bad = (
+			"import subprocess, sys\nsubprocess.run([sys.executable, '-Ic', 'print(1)'])\n",
+			"import subprocess, sys\nsubprocess.run([sys.executable, '-cprint(1)'])\n",
+			"import subprocess, sys\nsubprocess.run([sys.executable, '-I', '-cprint(1)'])\n",
+			"import subprocess\nsubprocess.run(['pythonw.exe', '-c', 'print(1)'])\n",
+			"from sys import executable as py_ex\nimport subprocess\nsubprocess.run([py_ex, '-c', 'print(1)'])\n",
+			"from builtins import exec as run_exec\nrun_exec('x = 1')\n",
+			"import sys\ndef run(argv=(sys.executable, '-c', 'print(1)')):\n\treturn argv\n",
+			"@dec(exec('x = 1'))\ndef fn():\n\treturn 1\n",
+			"class Box(metaclass=exec('x = 1')):\n\tpass\n",
+		)
+		for src in bad:
+			self.assertTrue(InlinePythonBlobSpecification.evaluate_source(src, rel_path=rel), src)

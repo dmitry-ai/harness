@@ -177,7 +177,7 @@ class CommandRegexBanSpecification:
 	# @used-by :meth:`CommandRegexBanSpecification.scan_tree()`
 	# @used-by :meth:`CommandRegexBanSpecification.verify_staged()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.__evaluate_all()`
 	# @used-by tests/21–40/22.py::T22::t5
 	# @used-by tests/41–60/55.py::T55::t7
 	@classmethod
@@ -197,7 +197,7 @@ class CommandRegexBanSpecification:
 	# @used-by :meth:`CommandRegexBanSpecification.scan_tree()`
 	# @used-by :meth:`CommandRegexBanSpecification.verify_staged()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.__is_any_target()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__is_spec_target()`
 	@classmethod
 	def is_target(cls, rel_path: str) -> bool:

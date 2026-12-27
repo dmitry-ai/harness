@@ -163,6 +163,7 @@ class GateEnforcementPolicy:
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
 	# @used-by tests/21–40/23.py
+	# @used-by tests/21–40/31.py::T31::t10
 	# @used-by tests/21–40/36.py::T36::t11
 	# @used-by tests/21–40/37.py
 	@classmethod

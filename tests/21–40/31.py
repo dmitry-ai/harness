@@ -5,8 +5,13 @@ from unittest.mock import patch
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecification
 from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
+# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+from Df.Harness.Arch.SingleClassModuleSpecification import SingleClassModuleSpecification
 from Df.Harness.Arch.WorktreeAuditPolicy import WorktreeAuditPolicy
 from Df.Harness.Arch.WorktreePivotResetter import WorktreePivotResetter
+from Df.Harness.Aspect.StageAdapter import StageAdapter
+from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Tdd.Enforcement import Enforcement as TddEnforcement
 from Df.Harness.lib.code_size_ops import dfh_build_ast_module_manifest
 import tempfile
@@ -152,3 +157,62 @@ class T31(unittest.TestCase):
 				self.assertIsNone(PivotDivergenceSpecification.apply_needs_changes_divergence(e2, {'ast_manifest': {'a.py': {'diff_sloc': ds, 'file_sloc': 100 + ds}}, 'target_repo': 'C:/wt'}, meta, self._findings(blk), ()))
 			div2 = PivotDivergenceSpecification.apply_needs_changes_divergence(e2, {'ast_manifest': {'a.py': {'diff_sloc': 140, 'file_sloc': 240}}, 'target_repo': 'C:/wt'}, meta, self._findings(1), ())
 			self.assertTrue(None is not div2 and 0 == e2['pivot_base_sloc'] and 'r3_cegis_sloc_inflation' in div2['reasons'])
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		rel = 'scripts/Df/Harness/Runtime/Bag.py'
+		bag = "class Bag:\n\tBLOB = 'import os\\nprint(1)\\n'\n"
+		self.assertTrue(any(('METHODLESS_CLASS_VIOLATION' in e for e in SingleClassModuleSpecification.evaluate_source(bag, rel_path=rel)[0])))
+		self.assertEqual(([], False), SingleClassModuleSpecification.evaluate_source(bag, rel_path=rel, baseline_source=bag))
+		self.assertTrue(any(('SINGLE_CLASS_MODULE_VIOLATION' in e for e in SingleClassModuleSpecification.evaluate_source('class Wrong:\n\tdef run(self):\n\t\treturn 1\n', rel_path=rel)[0])))
+		allowed = (
+			('scripts/Df/Harness/Runtime/Kind.py', 'from enum import Enum\nclass Kind(Enum):\n\tA = 1\n'),
+			('scripts/Df/Harness/Runtime/Port.py', 'from typing import Protocol\nclass Port(Protocol):\n\tx: int\n'),
+			('scripts/Df/Harness/Runtime/Row.py', 'from typing import TypedDict\nclass Row(TypedDict):\n\tx: int\n'),
+			('scripts/Df/Harness/Runtime/BoomError.py', 'class BoomError(Exception):\n\tpass\n'),
+			('scripts/Df/Harness/Runtime/Box.py', 'from dataclasses import dataclass\n@dataclass(frozen=True)\nclass Box:\n\tx: int\n'),
+			('scripts/Df/Harness/Arch/DemoContract.py', "class DemoContract:\n\tFIELDS = ('a', 'b')\n\tKEYS = frozenset({'x'})\n\tMAP = {'f': list(FIELDS)}\n"),
+		)
+		for p, src in allowed:
+			self.assertEqual(([], False), SingleClassModuleSpecification.evaluate_source(src, rel_path=p), p)
+		bad_contract = "class BadContract:\n\tCODE = 'import os\\nprint(1)\\n'\n"
+		self.assertTrue(any(('METHODLESS_CLASS_VIOLATION' in e for e in SingleClassModuleSpecification.evaluate_source(bad_contract, rel_path='scripts/Df/Harness/Arch/BadContract.py')[0])))
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			bag_rel, blob_rel = ('scripts/Df/Harness/Runtime/Bag.py', 'scripts/Df/Harness/Runtime/Runner.py')
+			bag_src = "class Bag:\n\tX = 'a'\n"
+			blob_src = "import subprocess, sys\nclass Runner:\n\tdef run(self):\n\t\tsubprocess.run([sys.executable, '-c', 'import os\\nprint(1)\\n'])\n"
+			for rel, src in ((bag_rel, bag_src), (blob_rel, blob_src)):
+				fp = root / rel
+				fp.parent.mkdir(parents=True, exist_ok=True)
+				fp.write_text(src, encoding='utf-8')
+			with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+				chk = PrePrepareStaticGate.check('code_diff', repo=root, target_rels=[bag_rel, blob_rel])
+			self.assertTrue(any(('METHODLESS_CLASS_VIOLATION' in v for v in chk['violations'])) and any(('InlinePythonBlobSpecification' in v for v in chk['violations'])))
+			rat = PrePrepareStaticGate.check('code_diff', repo=root, target_rels=[bag_rel, blob_rel], base_texts={bag_rel: bag_src, blob_rel: blob_src})
+			self.assertEqual([], rat['violations'])
+			waive = TurnAspectPolicy(grants={'gate.arch_audit': frozenset({'code_file'})}, policy_sha256='w1')
+			self.assertTrue(GateEnforcementPolicy.allows_staged_gate('arch_audit', waive, surface='code_file'))
+			with patch.object(StageAdapter, 'resolve_live_policy', return_value=waive):
+				ok_w = PrePrepareStaticGate.check('code_diff', repo=root, root=root, target_rels=[bag_rel, blob_rel])
+			self.assertEqual([], ok_w['violations'])
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			bag_rel, blob_rel = ('scripts/Df/Harness/Runtime/Bag.py', 'scripts/Df/Harness/Runtime/Runner.py')
+			bag_src = "class Bag:\n\tX = 'a'\n"
+			blob_src = "import subprocess, sys\nclass Runner:\n\tdef run(self):\n\t\tsubprocess.run([sys.executable, '-c', 'import os\\nprint(1)\\n'])\n"
+			for rel, src in ((bag_rel, bag_src), (blob_rel, blob_src)):
+				fp = root / rel
+				fp.parent.mkdir(parents=True, exist_ok=True)
+				fp.write_text(src, encoding='utf-8')
+			for aid in ('gate.command_regex_ban', 'staged.ast_guards'):
+				pol = TurnAspectPolicy(grants={aid: frozenset({'code_file'})}, policy_sha256='w2')
+				with patch.object(StageAdapter, 'resolve_live_policy', return_value=pol):
+					res = PrePrepareStaticGate.check('code_diff', repo=root, root=root, target_rels=[bag_rel, blob_rel])
+				self.assertTrue(any(('METHODLESS_CLASS_VIOLATION' in v for v in res['violations'])) and (not any(('InlinePythonBlobSpecification' in v for v in res['violations']))), aid)

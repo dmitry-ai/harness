@@ -14,6 +14,8 @@ class PythonIntegrity:
 	# 2026-11-28 "Allow Python 3.15 PEP 649 annotation globals in PythonIntegrity": https://github.com/dmitry-ai/harness/issues/432
 	__BUILTIN_NAMES = frozenset(dir(builtins)) | frozenset({'__all__', '__annotate__', '__annotate_func__', '__annotations__', '__builtins__', '__cached__', '__class__', '__conditional_annotations__', '__doc__', '__file__', '__loader__', '__module__', '__name__', '__package__', '__path__', '__qualname__', '__spec__', '__warningregistry__'})
 	__SKIP_PARTS = frozenset({'.git', '__pycache__', 'node_modules', '\ua616', '\ua66e'})
+	# @used-by :meth:`PythonIntegrity.__defined_in_source()`
+	# @used-by :meth:`PythonIntegrity.__undefined_in_source()`
 	# @used-by :meth:`PythonIntegrity.check()`
 	@staticmethod
 	def __collect_defined_globals(tree: ast.AST, top_table: symtable.SymbolTable) -> set[str]:
@@ -29,6 +31,7 @@ class PythonIntegrity:
 				if '*' != alias.name:
 					defined.add(alias.asname or alias.name.split('.')[0])
 		return defined
+	# @used-by :meth:`PythonIntegrity.__undefined_in_source()`
 	# @used-by :meth:`PythonIntegrity.check()`
 	@staticmethod
 	def __collect_undefined_globals(table: symtable.SymbolTable, defined: set[str], out: set[str]) -> None:
@@ -37,6 +40,31 @@ class PythonIntegrity:
 				out.add(sym.get_name())
 		for child in table.get_children():
 			PythonIntegrity.__collect_undefined_globals(child, defined, out)
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :meth:`PythonIntegrity.__filter_undefined()`
+	@staticmethod
+	def __defined_in_source(label: str, source: str | None) -> set[str]:
+		r: set[str] = set()
+		if None is not source:
+			try:
+				tree = ast.parse(source, filename=label)
+				top_table = symtable.symtable(source, label, 'exec')
+			except (SyntaxError, ValueError):
+				tree, top_table = (None, None)
+			if None is not tree and None is not top_table:
+				r = PythonIntegrity.__collect_defined_globals(tree, top_table)
+		return r
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :meth:`PythonIntegrity.check()`
+	@staticmethod
+	def __filter_undefined(rel_label: str, undef: set[str], baseline_source: str | None, prior_source: str | None) -> set[str]:
+		r = set(undef)
+		if r and None is not baseline_source:
+			r -= PythonIntegrity.__undefined_in_source(rel_label, baseline_source)
+		if r and None is not prior_source:
+			r -= PythonIntegrity.__defined_in_source(rel_label, prior_source) | PythonIntegrity.__undefined_in_source(rel_label, prior_source)
+		return r
+	# @used-by :meth:`PythonIntegrity.__undefined_in_source()`
 	# @used-by :meth:`PythonIntegrity.check()`
 	@staticmethod
 	def __has_wildcard_import(tree: ast.AST) -> bool:
@@ -52,13 +80,29 @@ class PythonIntegrity:
 			elif isinstance(child, (ast.If, ast.Try, ast.With, ast.AsyncWith)) or (hasattr(ast, 'TryStar') and isinstance(child, ast.TryStar)):
 				out.extend(PythonIntegrity.__iter_module_level_imports(child))
 		return out
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :meth:`PythonIntegrity.__filter_undefined()`
+	@staticmethod
+	def __undefined_in_source(label: str, source: str | None) -> set[str]:
+		r: set[str] = set()
+		if None is not source:
+			try:
+				tree = ast.parse(source, filename=label)
+				top_table = symtable.symtable(source, label, 'exec')
+			except (SyntaxError, ValueError):
+				tree, top_table = (None, None)
+			if None is not tree and None is not top_table and (not PythonIntegrity.__has_wildcard_import(tree)):
+				defined = PythonIntegrity.__collect_defined_globals(tree, top_table)
+				PythonIntegrity.__collect_undefined_globals(top_table, defined, r)
+		return r
 	# @used-by :func:`agent_tools.python_integrity.check_python_integrity()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizePreToolGate.CodeSizePreToolGate.__evaluate_content()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeStagedGate.CodeSizeStagedGate.verify()`
 	# @used-by :meth:`PythonIntegrity.verify_directory()`
 	# @used-by :meth:`PythonIntegrity.verify_file()`
+	# @used-by tests/21–40/21.py::T21::t13
 	@staticmethod
-	def check(path: str | Path, source: str) -> list[str]:
+	def check(path: str | Path, source: str, *, baseline_source: str | None=None, prior_source: str | None=None) -> list[str]:
 		rel_label = Path(path).as_posix()
 		text = source or ''
 		errs: list[str] = []
@@ -73,9 +117,9 @@ class PythonIntegrity:
 				defined = PythonIntegrity.__collect_defined_globals(tree, top_table)
 				undef: set[str] = set()
 				PythonIntegrity.__collect_undefined_globals(top_table, defined, undef)
-				if undef:
-					joined = ', '.join(sorted(undef)[:8])
-					errs.append(f'CODE-4: Undefined global symbol(s) in {rel_label}: {joined}')
+				# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+				if (rem := PythonIntegrity.__filter_undefined(rel_label, undef, baseline_source, prior_source)):
+					errs.append(f"CODE-4: Undefined global symbol(s) in {rel_label}: {', '.join(sorted(rem)[:8])}")
 		return errs
 	# @used-by :func:`agent_tools.python_integrity.verify_directory_python_integrity()`
 	@staticmethod

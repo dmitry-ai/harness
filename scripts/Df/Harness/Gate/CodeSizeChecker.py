@@ -29,7 +29,7 @@ class CodeSizeChecker:
 		self.__path = path
 		self.__source = source
 		self.__baseline_source = baseline_source
-	# @used-by :meth:`Df.Harness.Gate.CodeSizePreToolGate.CodeSizePreToolGate.__evaluate_content()`
+	# @used-by unused
 	@staticmethod
 	def is_legacy_oversized_baseline(path: str | Path, baseline_source: str | None) -> bool:
 		return dfh_is_legacy_oversized_baseline(baseline_source, is_test=CodeClassifier.is_test_file(path))
@@ -45,6 +45,6 @@ class CodeSizeChecker:
 	def check(self) -> list[str]:
 		return dfh_check_python_budget(self.__path, self.__source, baseline_source=self.__baseline_source, is_test=CodeClassifier.is_test_file(self.__path))
 	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
-	# @used-by :meth:`Df.Harness.Gate.CodeSizePreToolGate.CodeSizePreToolGate.__evaluate_content()`
+	# @used-by unused
 	def check_params(self) -> list[str]:
 		return dfh_check_python_params(self.__path, self.__source, baseline_source=self.__baseline_source, is_test=CodeClassifier.is_test_file(self.__path))

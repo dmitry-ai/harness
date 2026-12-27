@@ -4,7 +4,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
-import ast
 import subprocess
 # 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
@@ -18,6 +17,8 @@ from Df.Harness.Arch.EvidenceMementoHydrator import EvidenceMementoHydrator
 from Df.Harness.Arch.ImpactManifestBuilder import ImpactManifestBuilder
 # 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
+# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+from Df.Harness.Arch.SingleClassModuleSpecification import SingleClassModuleSpecification
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 from Df.Harness.Arch.SingleCodecAstChecker import SingleCodecAstChecker
 # 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
@@ -25,6 +26,8 @@ from Df.Harness.Arch.SpecScopeShrinkageSpecification import SpecScopeShrinkageSp
 from Df.Harness.Arch.SpecValidator import SpecValidator
 # 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 from Df.Harness.Arch.SymbolContractVerifier import SymbolContractVerifier
+# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+from Df.Harness.Gate.InlinePythonBlobSpecification import InlinePythonBlobSpecification
 # 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 # 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
@@ -34,25 +37,21 @@ from Df.Harness.lib.code_size_ops import dfh_build_ast_module_manifest, dfh_chec
 from Df.Harness.lib.hook_budget_ops import dfh_evaluate_hook_source, dfh_evaluate_hot_hook_transitive_budgets
 class PrePrepareStaticGate:
 	__EMPTY_MANIFEST: dict[str, Any] = {'targets': [], 'direct_consumers': [], 'transitive_consumers': [], 'dependency_order': [], 'cycle_nodes': [], 'unmentioned_direct_consumers': [], 'breaking_symbol_changes': [], 'omitted_breaking_consumers': [], 'allowed_cross_imports': []}
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :meth:`PrePrepareStaticGate.__filter_code_budgets()`
 	# @used-by :meth:`PrePrepareStaticGate.__filter_python_modules()`
 	@staticmethod
-	def __check_python_file(repo_p: Path, rel: str) -> tuple[str | None, bool]:
-		fpath = repo_p / rel
-		err: str | None = None
-		syntax_err = False
-		if rel.endswith('.py') and fpath.is_file():
-			try:
-				tree = ast.parse(fpath.read_text(encoding='utf-8', errors='replace'), filename=rel)
-			except SyntaxError as exc:
-				syntax_err = True
-				err = f'AST_SYNTAX_ERROR: {rel}:{exc.lineno or 0} {exc.msg}'
-			else:
-				if PrePrepareStaticGate.__requires_single_class(rel):
-					classes = [n.name for n in tree.body if isinstance(n, ast.ClassDef)]
-					stem = Path(rel).stem
-					if [stem] != classes:
-						err = f'SINGLE_CLASS_MODULE_VIOLATION: {rel} must define exactly one top-level class named {stem}, found {classes}'
-		return (err, syntax_err)
+	def __is_aspect_waived(repo: Path | None, root: Path | None, aspect_ids: tuple[str, ...]) -> bool:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		tgt = root if None is not root else repo
+		pol = StageAdapter.resolve_live_policy(tgt) if None is not tgt else None
+		return None is not pol and (bool(pol.is_unrestricted()) or any((pol.grants_aspect(aid, 'code_file') for aid in aspect_ids)))
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :meth:`PrePrepareStaticGate.__filter_code_budgets()`
+	# @used-by :meth:`PrePrepareStaticGate.__filter_python_modules()`
+	@staticmethod
+	def __resolve_base(repo_p: Path, rel: str, base_texts: Mapping[str, str | None] | None) -> str | None:
+		return base_texts[rel] if None is not base_texts and rel in base_texts else TddEnforcement.git_head_text(repo_p, rel)
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 	# @used-by :meth:`PrePrepareStaticGate.check()`
@@ -68,24 +67,25 @@ class PrePrepareStaticGate:
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 	# @used-by :meth:`PrePrepareStaticGate.check()`
 	@staticmethod
-	def __filter_code_budgets(kind: str, repo: Path | None, targets: list[str], has_syntax_err: bool) -> list[str]:
+	def __filter_code_budgets(kind: str, repo: Path | None, targets: list[str], opts: tuple[bool, Mapping[str, str | None] | None, Path | None]) -> list[str]:
+		has_syntax_err, base_texts, root = opts
 		errs: list[str] = []
 		if 'code_diff' == kind and (not has_syntax_err) and None is not repo:
-			repo_p = Path(repo).resolve()
+			repo_p, blob_errs = (Path(repo).resolve(), [])
 			for rel in targets:
 				fp = repo_p / rel
 				if rel.endswith('.py') and fp.is_file():
-					src = fp.read_text(encoding='utf-8', errors='replace')
-					is_test = CodeClassifier.is_test_file(rel)
+					src, is_test = (fp.read_text(encoding='utf-8', errors='replace'), CodeClassifier.is_test_file(rel))
 					b_errs = dfh_check_python_budget(rel, src, baseline_source=None, is_test=is_test)
-					if b_errs:
-						base = TddEnforcement.git_head_text(repo_p, rel)
-						b_errs = dfh_check_python_budget(rel, src, baseline_source=base, is_test=is_test) if None is not base else b_errs
-					errs.extend(b_errs)
-					errs.extend(dfh_evaluate_hook_source(rel, src))
-					# 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
-					# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
-					errs.extend((*AppBoundarySpecification.evaluate_source(src, rel_path=rel), *SingleCodecAstChecker.evaluate_source(src, rel_path=rel)))
+					if b_errs and None is not (base := PrePrepareStaticGate.__resolve_base(repo_p, rel, base_texts)):
+						b_errs = dfh_check_python_budget(rel, src, baseline_source=base, is_test=is_test)
+					errs.extend((*b_errs, *dfh_evaluate_hook_source(rel, src), *AppBoundarySpecification.evaluate_source(src, rel_path=rel), *SingleCodecAstChecker.evaluate_source(src, rel_path=rel)))
+					# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+					if InlinePythonBlobSpecification.is_target(rel) and (ie := InlinePythonBlobSpecification.evaluate_source(src, rel_path=rel)):
+						base = PrePrepareStaticGate.__resolve_base(repo_p, rel, base_texts)
+						blob_errs.extend(InlinePythonBlobSpecification.evaluate_source(src, rel_path=rel, baseline_source=base) if None is not base else ie)
+			if blob_errs and (not PrePrepareStaticGate.__is_aspect_waived(repo, root, ('gate.arch_audit', 'gate.command_regex_ban', 'staged.ast_guards'))):
+				errs.extend(blob_errs)
 			errs.extend(dfh_evaluate_hot_hook_transitive_budgets(repo_p, targets))
 		return errs
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
@@ -107,18 +107,23 @@ class PrePrepareStaticGate:
 		return r
 	# @used-by :meth:`PrePrepareStaticGate.check()`
 	@staticmethod
-	def __filter_python_modules(repo: Path | None, targets: list[str]) -> tuple[list[str], bool]:
-		errs: list[str] = []
-		has_syntax = False
+	def __filter_python_modules(repo: Path | None, targets: list[str], base_texts: Mapping[str, str | None] | None=None, root: Path | None=None) -> tuple[list[str], bool]:
+		# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+		syn_errs, mod_errs, has_syntax = ([], [], False)
 		if None is not repo:
 			repo_p = Path(repo).resolve()
 			for rel in targets:
-				err, syn = PrePrepareStaticGate.__check_python_file(repo_p, rel)
-				if None is not err:
-					errs.append(err)
-				if syn:
-					has_syntax = True
-		return (errs, has_syntax)
+				fp = repo_p / rel
+				if rel.endswith('.py') and fp.is_file():
+					src = fp.read_text(encoding='utf-8', errors='replace')
+					f_errs, syn = SingleClassModuleSpecification.evaluate_source(src, rel_path=rel)
+					if f_errs and (not syn) and None is not (base := PrePrepareStaticGate.__resolve_base(repo_p, rel, base_texts)):
+						f_errs, syn = SingleClassModuleSpecification.evaluate_source(src, rel_path=rel, baseline_source=base)
+					(syn_errs if syn else mod_errs).extend(f_errs)
+					has_syntax = has_syntax or syn
+			if mod_errs and PrePrepareStaticGate.__is_aspect_waived(repo, root, ('gate.arch_audit',)):
+				mod_errs = []
+		return (syn_errs + mod_errs, has_syntax)
 	# @used-by :meth:`PrePrepareStaticGate.check()`
 	@staticmethod
 	def __filter_spec(kind: str, spec_text: str | None, spec_validation: dict[str, Any] | None) -> list[str]:
@@ -197,12 +202,6 @@ class PrePrepareStaticGate:
 			blobs = PrePrepareStaticGate.__batch_base_texts(repo_p, base_ref, [rel for rel in py_rels if None is prefetched or rel not in prefetched])
 			r = {rel: (prefetched[rel] if None is not prefetched and rel in prefetched else blobs.get(f'{base_ref}:{rel}')) for rel in py_rels}
 		return r
-	# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
-	# @used-by :meth:`PrePrepareStaticGate.__check_python_file()`
-	@staticmethod
-	def __requires_single_class(rel: str) -> bool:
-		parts = Path(rel).parts
-		return rel.startswith(('Df/Apps/', 'Df/Harness/', 'scripts/Df/Apps/', 'scripts/Df/Harness/')) and 'lib' not in parts and '__init__.py' != Path(rel).name
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 	# @used-by :meth:`PrePrepareStaticGate.artifact_extras()`
 	@staticmethod
@@ -246,6 +245,8 @@ class PrePrepareStaticGate:
 	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`
 	# @used-by :meth:`PrePrepareStaticGate.validate()`
+	# @used-by tests/21–40/31.py::T31::t10
+	# @used-by tests/21–40/31.py::T31::t11
 	# @used-by tests/21–40/31.py::T31::t2
 	# @used-by tests/21–40/31.py::T31::t7
 	@staticmethod
@@ -257,18 +258,17 @@ class PrePrepareStaticGate:
 			violations.append('MISSING_UNIFIED_DESIGN_SPEC: Structural linked-worktree code_diff requires an architectural specification (pass --spec-file, add ## Architecture to issue-<N>.json, or record an approved design receipt)')
 		sel_src = SpecValidator.selected_spec_markdown(spec_text) if spec_text else None
 		targets = PrePrepareStaticGate.__effective_targets(kind, repo, target_rels, sel_src)
-		mod_errs, has_syntax = PrePrepareStaticGate.__filter_python_modules(repo, targets)
-		violations.extend(mod_errs)
-		if not has_syntax:
-			violations.extend(SymbolContractVerifier.verify(repo, sel_src, spec_validation=eff_spec, kind=kind, unified_design=unified_design))
-		violations.extend(PrePrepareStaticGate.__filter_code_budgets(kind, repo, targets, has_syntax))
+		# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+		resolved_bases = PrePrepareStaticGate.__manifest_base_texts(kind, repo, targets, base_texts)
+		mod_errs, has_syntax = PrePrepareStaticGate.__filter_python_modules(repo, targets, resolved_bases, root)
+		violations.extend((*mod_errs, *(SymbolContractVerifier.verify(repo, sel_src, spec_validation=eff_spec, kind=kind, unified_design=unified_design) if not has_syntax else ()), *PrePrepareStaticGate.__filter_code_budgets(kind, repo, targets, (has_syntax, resolved_bases, root))))
 		declared = list((eff_spec or {}).get('participants') or ())
 		paradigm = ParadigmInvariantSpecification.evaluate(kind, spec_text, target_rels=targets, declared_participants=declared, repo=repo, workspace_root=root, strict=strict_paradigms, unified_design=unified_design)
 		violations.extend(paradigm['violations'])
 		imp_errs, manifest = PrePrepareStaticGate.__filter_impact_consumers(repo, targets, sel_src, has_syntax, declared_participants=declared)
 		violations.extend(imp_errs)
 		# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
-		ast_man = dfh_build_ast_module_manifest(repo, targets, base_texts=PrePrepareStaticGate.__manifest_base_texts(kind, repo, targets, base_texts)) if not has_syntax else {}
+		ast_man = dfh_build_ast_module_manifest(repo, targets, base_texts=resolved_bases) if not has_syntax else {}
 		# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
 		violations.extend(PrePrepareStaticGate.__check_pivot_constraints(spec_text, ast_man, pivot_target_sloc_cap, banned_boundary_classes))
 		return {'valid': not violations, 'violations': violations, 'impact_manifest': manifest, 'paradigm': paradigm, 'ast_manifest': ast_man}

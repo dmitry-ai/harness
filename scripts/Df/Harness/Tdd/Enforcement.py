@@ -92,6 +92,43 @@ class Enforcement:
 				events = self.__event_extractor(Path(t_raw), cwd=cwd, payload=payload) if self.__event_extractor is extract_antigravity_tdd_events else self.__event_extractor(Path(t_raw), cwd=cwd)
 			r = Evaluator(events, require_final_full_green=False, project_root=cwd).evaluate()
 		return r
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :meth:`Enforcement.__resolve_new_text()`
+	@staticmethod
+	def __apply_multi_edits(old_disk: str, edits: object) -> str | None:
+		spans = Enforcement.__collect_edit_spans(old_disk, edits)
+		r: str | None = None
+		if None is not spans:
+			spans.sort(key=lambda item: (item[0], item[1]))
+			if all((spans[i - 1][1] <= spans[i][0] for i in range(1, len(spans)))):
+				parts: list[str] = []
+				pos = 0
+				for start, end, repl in spans:
+					parts.append(old_disk[pos:start])
+					parts.append(repl)
+					pos = end
+				parts.append(old_disk[pos:])
+				r = ''.join(parts)
+		return r
+	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+	# @used-by :meth:`Enforcement.__apply_multi_edits()`
+	@staticmethod
+	def __collect_edit_spans(old_disk: str, edits: object) -> list[tuple[int, int, str]] | None:
+		spans: list[tuple[int, int, str]] | None = [] if isinstance(edits, (list, tuple)) and edits else None
+		if None is not spans:
+			for item in edits:
+				tgt, repl = (item.get('Target'), item.get('Replacement')) if isinstance(item, dict) else (None, None)
+				if not (isinstance(tgt, str) and tgt and isinstance(repl, str)):
+					spans = None
+					break
+				pos, found = (0, False)
+				while -1 != (idx := old_disk.find(tgt, pos)):
+					spans.append((idx, idx + len(tgt), repl))
+					pos, found = (idx + len(tgt), True)
+				if not found:
+					spans = None
+					break
+		return spans
 	# @used-by :meth:`Enforcement.__verify_staged_test_file()`
 	# @used-by :meth:`Enforcement.compute_edited_content()`
 	@staticmethod
@@ -195,11 +232,15 @@ class Enforcement:
 		if 'write_file' == name:
 			cand = args.get('Content')
 			r = cand if isinstance(cand, str) else None
-		elif 'edit_file' == name:
-			target_str = args.get('Target')
-			repl_str = args.get('Replacement')
-			if None is not old_disk and isinstance(target_str, str) and isinstance(repl_str, str) and target_str in old_disk:
-				r = old_disk.replace(target_str, repl_str)
+		elif 'edit_file' == name and None is not old_disk:
+			# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+			edits = args.get('Edits')
+			if edits or (None is not edits and None is args.get('Target')):
+				r = Enforcement.__apply_multi_edits(old_disk, edits)
+			else:
+				target_str, repl_str = (args.get('Target'), args.get('Replacement'))
+				if isinstance(target_str, str) and target_str and isinstance(repl_str, str) and target_str in old_disk:
+					r = old_disk.replace(target_str, repl_str)
 		return r
 	# @used-by :meth:`Enforcement.verify_staged_diff()`
 	@staticmethod
@@ -252,6 +293,7 @@ class Enforcement:
 	# @used-by :meth:`Df.Harness.Gate.XrefPreToolGate.XrefPreToolGate.check()`
 	# @used-by :meth:`Enforcement.__eval_pre_code_write()`
 	# @used-by :meth:`Enforcement.__eval_pre_test_write()`
+	# @used-by tests/21–40/21.py::T21::t12
 	@staticmethod
 	def compute_edited_content(name: str, args: dict, target_path: Path) -> tuple[str | None, str | None, list[str], set[int]]:
 		old_disk = target_path.read_text(encoding='utf-8', errors='replace') if target_path.is_file() else None
@@ -265,11 +307,12 @@ class Enforcement:
 	# @used-by :func:`agent_tools.tdd.enforcement._git_head_text()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__read_gitignore_baseline()`
 	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.__breaking_changes()`
-	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__resolve_base()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizePreToolGate.CodeSizePreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeStagedGate.CodeSizeStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_python()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
+	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.__evaluate_inline_py()`
 	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.__evaluate_nl()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`

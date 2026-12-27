@@ -260,6 +260,7 @@ class StageAdapter:
 	# @used-by tests/1–20/3.py::T3::t6
 	# @used-by tests/1–20/3.py::T3::t8
 	# @used-by tests/1–20/5.py::T5::t2
+	# @used-by tests/21–40/21.py::T21::t15
 	# @used-by tests/41–60/43.py::T43::t6
 	@staticmethod
 	def for_git_staged(rel_path: str, staged_text: str, *, baseline_text: str | None=None, repo_root: str='', surface: str | None=None, extra: dict[str, Any] | None=None, policy: TurnAspectPolicy | None=None) -> tuple[TargetDescriptor, StageContext]:
@@ -322,6 +323,7 @@ class StageAdapter:
 				r = 'code_file' if ext else 'any'
 		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__is_aspect_waived()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__resolve_staged_policy()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_commit_msg()`
