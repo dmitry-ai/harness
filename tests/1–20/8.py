@@ -28,6 +28,7 @@ class T8(unittest.TestCase):
 	# @used-by :meth:`T8.t6()`
 	# @used-by :meth:`T8.t7()`
 	# @used-by :meth:`T8.t8()`
+	# @used-by :meth:`T8.t9()`
 	@staticmethod
 	def _mk_git(path: Path) -> Path:
 		(path / '.git').mkdir(parents=True, exist_ok=True)
@@ -175,3 +176,21 @@ class T8(unittest.TestCase):
 				self.assertIn('--cached', m_run.call_args[0][0])
 				self.assertTrue({'--ignore-unmatch', '-f'}.issubset(m_run.call_args[0][0]))
 				self.assertEqual([], GlobalIgnoreSyncer.untrack_ignored_ephemeral(repo, subdir=tdir, apply=True))
+	# 2026-12-27
+	# "Add ephemeral deploy staging and rollback directories to GlobalIgnoreSyncer":
+	# https://github.com/dmitry-ai/harness/issues/1096
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		expected = ('\u2c0f/\u227b/\u2659/deploy/', '\ua616/data/deploy/dry-run-stage/', '\ua616/data/deploy/rollback-blobs/', '\ua616/data/deploy/rollback-stage/')
+		self.assertTrue(all((p in HARNESS_GLOBAL_IGNORE_PATTERNS for p in expected)))
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			repo = T8._mk_git(root / 'meta')
+			res = GlobalIgnoreSyncer.sync_project_gitignore(repo)
+			body = (repo / '.gitignore').read_text(encoding='utf-8')
+			self.assertTrue(res['valid'] and all((p in body for p in expected)))
+			dual = T8._mk_git(root / 'dual_top')
+			(dual / '_/\ua616').mkdir(parents=True, exist_ok=True)
+			GlobalIgnoreSyncer.sync_project_gitignore(dual)
+			d_body = (dual / '.gitignore').read_text(encoding='utf-8')
+			self.assertTrue('\u2c0f/\u227b/\u2659/deploy/' in d_body and '_/\ua616/data/deploy/rollback-blobs/' in d_body)

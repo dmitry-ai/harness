@@ -11,7 +11,10 @@ GIT_IGNORE_END = '# <<< harness:ephemeral-ignore:end <<<'
 GIT_IGNORE_START = '# >>> harness:ephemeral-ignore:start >>>'
 # 2026-12-24 "Isolate TestImpactIndex in dedicated test-impact cache with module-level interning": https://github.com/dmitry-ai/harness/issues/904
 # 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
-HARNESS_GLOBAL_IGNORE_PATTERNS = ('**/*.lock', '\ua616/data/.test-impact-staged-*.json', '\ua616/data/arch-reviews/backups/', '\ua616/data/arch-reviews/blobs/', '\ua616/data/arch-reviews/packages/', '\ua616/data/arch-reviews/worktree-edits/', '\ua616/data/browser-locks/', '\ua616/data/land-attempts/', '\ua616/data/land-cache/', '\ua616/data/repo-leases/', '\ua616/data/runtime-snapshots/', '\ua616/data/scratch/', '\ua616/data/test-impact/', '\ua616/data/test-impact-index.json', '\ua616/data/test-worker-slots/', '\ua616/data/turns/*-recovery/', '\ua616/data/turns/*-trace-index.journal.jsonl', '\ua616/data/turns/*-trace-index.json', '\ua616/data/turns/*.tmp', '\ua616/data/turns/.*', '\ua616/data/turns/subagent-concurrency/', '\ua616/data/worktrees/')
+# 2026-12-27
+# "Add ephemeral deploy staging and rollback directories to GlobalIgnoreSyncer":
+# https://github.com/dmitry-ai/harness/issues/1096
+HARNESS_GLOBAL_IGNORE_PATTERNS = ('**/*.lock', '\u2c0f/\u227b/\u2659/deploy/', '\ua616/data/.test-impact-staged-*.json', '\ua616/data/arch-reviews/backups/', '\ua616/data/arch-reviews/blobs/', '\ua616/data/arch-reviews/packages/', '\ua616/data/arch-reviews/worktree-edits/', '\ua616/data/browser-locks/', '\ua616/data/deploy/dry-run-stage/', '\ua616/data/deploy/rollback-blobs/', '\ua616/data/deploy/rollback-stage/', '\ua616/data/land-attempts/', '\ua616/data/land-cache/', '\ua616/data/repo-leases/', '\ua616/data/runtime-snapshots/', '\ua616/data/scratch/', '\ua616/data/test-impact/', '\ua616/data/test-impact-index.json', '\ua616/data/test-worker-slots/', '\ua616/data/turns/*-recovery/', '\ua616/data/turns/*-trace-index.journal.jsonl', '\ua616/data/turns/*-trace-index.json', '\ua616/data/turns/*.tmp', '\ua616/data/turns/.*', '\ua616/data/turns/subagent-concurrency/', '\ua616/data/worktrees/')
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class GlobalIgnoreSyncer:
@@ -239,6 +242,7 @@ class GlobalIgnoreSyncer:
 	# @used-by tests/1–20/8.py::T8::t1
 	# @used-by tests/1–20/8.py::T8::t2
 	# @used-by tests/1–20/8.py::T8::t6
+	# @used-by tests/1–20/8.py::T8::t9
 	@classmethod
 	def sync_project_gitignore(cls, project_root: Path | str, *, check: bool=False, patterns: tuple[str, ...]=HARNESS_GLOBAL_IGNORE_PATTERNS) -> dict:
 		found = cls.__resolve_project_git_root(Path(project_root).resolve())
