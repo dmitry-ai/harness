@@ -36,6 +36,10 @@ def evaluate_pre_tool_use_code_size(name: str, args: dict, payload: dict) -> str
 	return CodeSizePreToolGate().check(name, args, payload)
 # @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_code_size_ratchet()`
 # @used-by :mod:`agent_tools.code_size_gate`
-def verify_staged_code_size_ratchet(repo_root: Path, staged_paths: list[str], *, use_index: bool=True) -> list[str]:
-	return CodeSizeStagedGate(repo_root, staged_paths, use_index=use_index).verify()
+# @used-by tests/81–100/89.py::T89::t8
+def verify_staged_code_size_ratchet(repo_root: Path, staged_paths: list[str], *, use_index: bool=True, policy=None) -> list[str]:
+	# 2026-12-27
+	# "Forward explicit TurnAspectPolicy from RepoGate into CodeSizeStagedGate":
+	# https://github.com/dmitry-ai/harness/issues/1086
+	return CodeSizeStagedGate(repo_root, staged_paths, use_index=use_index, policy=policy).verify()
 __all__ = ['PROD_FILE_SLOC_LIMIT', 'PROD_FUNC_SLOC_LIMIT', 'PROD_MCCABE_LIMIT', 'TEST_FILE_SLOC_LIMIT', 'TEST_FUNC_SLOC_LIMIT', 'TEST_MCCABE_LIMIT', '_find_git_root', '_iter_functions', '_resolve_python_target', 'analyze_python_source', 'check_python_size_violations', 'evaluate_pre_tool_use_code_size', 'verify_staged_code_size_ratchet']

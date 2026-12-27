@@ -112,6 +112,7 @@ class RepoGate:
 	# @used-by tests/21–40/37.py::T37::t17
 	# @used-by tests/21–40/37.py::T37::t18
 	# @used-by tests/61–80/71.py::T71::t2
+	# @used-by tests/81–100/89.py::T89::t8
 	def __init__(self, root: Path, *, strict: bool=False) -> None:
 		self.root = HostPathNormalizer(root).normalize().resolve(strict=strict)
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.verify()`
@@ -366,6 +367,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.CommitVerifier.CommitVerifier.verify()`
 	# @used-by tests/21–40/37.py::T37::t14
 	# @used-by tests/21–40/37.py::T37::t17
+	# @used-by tests/81–100/89.py::T89::t8
 	# @uses :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
 	def verify_agent_staged(self, relative: list[str], *, message: str | None=None, use_index: bool=True, policy=None) -> None:
 		from Df.Harness.Aspect.StageAdapter import StageAdapter
@@ -378,14 +380,20 @@ class RepoGate:
 			self.verify_tdd_commit(unw_tdd, message=message, agent_context=True, use_index=use_index)
 		unw_size = self.filter_unwaived_paths(pol, 'code_size', relative)
 		if unw_size:
-			self.verify_code_size_ratchet(unw_size, agent_context=True, use_index=use_index)
+			# 2026-12-27
+			# "Forward explicit TurnAspectPolicy from RepoGate into CodeSizeStagedGate":
+			# https://github.com/dmitry-ai/harness/issues/1086
+			self.verify_code_size_ratchet(unw_size, agent_context=True, use_index=use_index, policy=pol)
 		if not pol.is_unrestricted():
 			self.__run_staged_gate('staged_gates', 'verify_staged_extra_gates', self.root, relative, use_index=use_index, policy=pol)
 	# @used-by :meth:`RepoGate.verify_agent_staged()`
 	# @uses :func:`agent_tools.code_size_gate.verify_staged_code_size_ratchet()`
-	def verify_code_size_ratchet(self, relative: list[str], *, agent_context: bool=True, use_index: bool=True) -> None:
+	def verify_code_size_ratchet(self, relative: list[str], *, agent_context: bool=True, use_index: bool=True, policy=None) -> None:
 		if agent_context and relative:
-			self.__run_staged_gate('code_size_gate', 'verify_staged_code_size_ratchet', self.root, relative, use_index=use_index)
+			# 2026-12-27
+			# "Forward explicit TurnAspectPolicy from RepoGate into CodeSizeStagedGate":
+			# https://github.com/dmitry-ai/harness/issues/1086
+			self.__run_staged_gate('code_size_gate', 'verify_staged_code_size_ratchet', self.root, relative, use_index=use_index, policy=policy)
 	# @used-by :func:`agent_tools.git_gate.verify_repo_issue_ready_for_close()`
 	# @used-by :meth:`Df.Harness.Issue.AcceptanceGate.AcceptanceGate.__verify_repo_close()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_close_ready()`

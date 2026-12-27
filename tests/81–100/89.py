@@ -12,8 +12,14 @@ from Df.Harness.Gate.CodeSizeChecker import CodeSizeChecker
 from Df.Harness.Gate.CodeSizePreToolGate import CodeSizePreToolGate
 from Df.Harness.Gate.CodeSizeStagedGate import CodeSizeStagedGate
 from Df.Harness.Gate.PythonIntegrity import PythonIntegrity
+# 2026-12-27
+# "Forward explicit TurnAspectPolicy from RepoGate into CodeSizeStagedGate":
+# https://github.com/dmitry-ai/harness/issues/1086
+from Df.Harness.Gate.StagedGates import StagedGates
+from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Tdd.Enforcement import Enforcement
 from Df.Harness.lib import code_size_ops, hook_budget_ops
+from agent_tools.code_size_gate import verify_staged_code_size_ratchet
 import tempfile
 import unittest
 # 2026-12-27
@@ -156,5 +162,23 @@ class T89(unittest.TestCase):
 	def t7(self) -> None:
 		all_roots = [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]
 		self.assertEqual([], hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(self._WT, all_roots))
+	# 2026-12-27
+	# "Forward explicit TurnAspectPolicy from RepoGate into CodeSizeStagedGate":
+	# https://github.com/dmitry-ai/harness/issues/1086
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		p_waive = TurnAspectPolicy(grants={'code4.func_params': frozenset({'code_file'})}, policy_sha256='rg1')
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			(repo / '.git').mkdir()
+			(repo / 'scripts').mkdir()
+			(repo / 'scripts/p6.py').write_text(self._P6_FN, encoding='utf-8')
+			(repo / 'scripts/big.py').write_text(self._BIG_FN, encoding='utf-8')
+			rg = RepoGate(repo)
+			with patch.object(Enforcement, 'git_head_text', return_value=None), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch.object(rg, 'verify_issue_workflow'), patch.object(rg, 'verify_tdd_commit'), patch.object(StagedGates, 'verify', return_value=[]):
+				self.assertEqual([], verify_staged_code_size_ratchet(repo, ['scripts/p6.py'], use_index=False, policy=p_waive))
+				rg.verify_agent_staged(['scripts/p6.py'], use_index=False, policy=p_waive)
+				with self.assertRaises(ValueError):
+					rg.verify_agent_staged(['scripts/big.py'], use_index=False, policy=p_waive)
 if '__main__' == __name__:
 	unittest.main()
