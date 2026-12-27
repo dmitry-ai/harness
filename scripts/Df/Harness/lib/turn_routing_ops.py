@@ -101,6 +101,7 @@ def dfh_read_optional_transcript_rows(brain_dir: Path, conversation_id: str, t_p
 # @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_routed_fallback()`
 # @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_routed_binding()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__sync_handed_off_pointer()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_segment_turn_state()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__find_reply_path()`
 def dfh_resolve_active_turn_state(t_dir: Path, session_id: str, last_user_step: int, *, rows: list[dict] | None=None, user_text: str | None=None) -> dict | None:
 	sid = str(session_id or '').strip().lower()

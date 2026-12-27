@@ -18,6 +18,7 @@ from Df.Harness.lib.storage import dfh_locked
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class JournalReconciler:
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
+	# @used-by tests/41–60/51.py::T51::t5
 	def __init__(self, root: str | Path, conversation: str | None=None, *, platform: str | None=None, backend: Any=None, from_step: int=0, journal_directory: Any=None, adopt_conflict: bool=False, preloaded_native: dict | None=None, _ops: dict[str, Any] | None=None) -> None:
 		if int is not type(from_step) or 0 > from_step:
 			raise ValueError('Native from-step must be a nonnegative integer')
@@ -267,6 +268,7 @@ class JournalReconciler:
 			r = self.__complete_turn_delivery(path, value, turn, recorded, sha, admission_check)
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
+	# @used-by tests/41–60/51.py::T51::t5
 	def run(self) -> dict[str, Any]:
 		if not self.native['primary']:
 			raise ValueError('A child executor has no primary user journal to synchronize')

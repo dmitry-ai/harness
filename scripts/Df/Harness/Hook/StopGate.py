@@ -14,6 +14,9 @@ class StopGate:
 	# @used-by :func:`check_stop_gate.evaluate_stop_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_stop_gate()`
 	# @used-by tests/21–40/26.py::T26::t2
+	# @used-by tests/41–60/51.py::T51::t15
+	# @used-by tests/41–60/51.py::T51::t2
+	# @used-by tests/41–60/51.py::T51::t7
 	def __init__(self, payload: dict, *, backend_override: Path | None=None, settings_fn=None) -> None:
 		self.__payload = payload
 		self.__backend_override = backend_override
@@ -46,8 +49,12 @@ class StopGate:
 	def __evaluate_matched_state(self, ctx: dict, state_ctx: dict) -> dict:
 		from agent_tools.gates import run_stop_gates
 		matched_state = state_ctx['matched_state']
-		emergency_ctx = {'backend': ctx['backend'], 'last_planner_text': state_ctx['last_planner_text'], 'log_file': state_ctx['log_file'], 'platform': ctx.get('platform', 'antigravity'), 'root': ctx['canon_root'], 'rows': state_ctx['rows']}
-		if None is matched_state:
+		# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+		active_bg = bool(state_ctx.get('active_background_work'))
+		emergency_ctx = None if active_bg else {'backend': ctx['backend'], 'last_planner_text': state_ctx['last_planner_text'], 'log_file': state_ctx['log_file'], 'platform': ctx.get('platform', 'antigravity'), 'root': ctx['canon_root'], 'rows': state_ctx['rows']}
+		if active_bg and (not (matched_state and matched_state.get('prepared'))):
+			decision = {'decision': 'continue', 'reason': 'FILE-3 / EXEC-4 Stop Gate: Active subagent or background work is still running; wait silently without emitting interim prose until it finishes, or run answer-prepare once all work is complete.'}
+		elif None is matched_state:
 			decision = {'decision': 'continue', 'reason': 'FILE-3 / SCOPE-3 Stop Gate: Active turn has no turn-begin / answer-prepare record. Run turn-begin and answer-prepare (or answer-prepare --blocked-report after saving continuation.md for a pre-finalize blocker) before finishing the response.'}
 		else:
 			# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
@@ -67,7 +74,8 @@ class StopGate:
 				rows, last_u = (seg_info['rows'], seg_info['last_user_step'])
 				matched_state = dfh_find_turn_state(t_dir, ctx['session_id'], last_u, rows=rows)
 				if not dfh_is_journal_opt_out(self.__payload, rows, last_u, matched_state):
-					r = {'last_planner_text': seg_info['last_planner_text'], 'last_user_step': last_u, 'log_file': ctx.get('db_path'), 'matched_state': matched_state, 'rows': rows, 'segment': seg_info['segment'], 't_dir': t_dir}
+					# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+					r = {'active_background_work': bool(seg_info['has_active_work']), 'last_planner_text': seg_info['last_planner_text'], 'last_user_step': last_u, 'log_file': ctx.get('db_path'), 'matched_state': matched_state, 'rows': rows, 'segment': seg_info['segment'], 't_dir': t_dir}
 		return r
 	# @used-by :meth:`StopGate.__load_state_context()`
 	def __load_ag_state_context(self, ctx: dict) -> dict | None:
@@ -81,12 +89,14 @@ class StopGate:
 			if None is not last_user_step:
 				sub_state = dfh_extract_segment_subagent_state(segment)
 				# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
-				silent_wait = (not str(sub_state.get('post_subagent_planner_text') or '').strip()) and SubagentChecker(sub_state, ctx['session_id'], ctx['conversations_db']).run()
-				if not silent_wait:
+				# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+				has_sub = SubagentChecker(sub_state, ctx['session_id'], ctx['conversations_db']).run()
+				fully_idle = self.__payload.get('fullyIdle')
+				if not SubagentChecker.is_silent_wait(segment, sub_state, has_sub, fully_idle):
 					t_dir = dfh_journal.dfh_turns_dir(ctx['canon_root'])
 					matched_state = dfh_find_turn_state(t_dir, ctx['session_id'], last_user_step, rows=rows)
 					if not dfh_is_journal_opt_out(self.__payload, rows, last_user_step, matched_state):
-						r = {'last_planner_text': sub_state['last_planner_text'], 'last_user_step': last_user_step, 'log_file': log_file, 'matched_state': matched_state, 'rows': rows, 'segment': segment, 't_dir': t_dir}
+						r = {'active_background_work': has_sub or False is fully_idle, 'last_planner_text': sub_state['last_planner_text'], 'last_user_step': last_user_step, 'log_file': log_file, 'matched_state': matched_state, 'rows': rows, 'segment': segment, 't_dir': t_dir}
 		return r
 	# @used-by :meth:`StopGate.run()`
 	def __load_state_context(self, ctx: dict) -> dict | None:
@@ -95,12 +105,16 @@ class StopGate:
 	# @used-by :meth:`StopGate.run()`
 	def __resolve_tracked_context(self) -> dict | None:
 		r: dict | None = None
-		if isinstance(self.__payload, dict) and 'NO_TOOL_CALL' == self.__payload.get('terminationReason') and (not bool(self.__payload.get('error'))) and False is not self.__payload.get('fullyIdle'):
+		# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+		if isinstance(self.__payload, dict) and 'NO_TOOL_CALL' == self.__payload.get('terminationReason') and (not bool(self.__payload.get('error'))):
 			r = WorkspaceContextFacade.resolve_hook_context(self.__payload, backend_override=self.__backend_override, settings_fn=self.__settings_fn, allow_opencode=True)
 		return r
 	# @used-by :func:`check_stop_gate.evaluate_stop_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_stop_gate()`
 	# @used-by tests/21–40/26.py::T26::t2
+	# @used-by tests/41–60/51.py::T51::t15
+	# @used-by tests/41–60/51.py::T51::t2
+	# @used-by tests/41–60/51.py::T51::t7
 	def run(self) -> dict:
 		r = {'decision': 'allow'}
 		ctx = self.__resolve_tracked_context()

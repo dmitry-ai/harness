@@ -47,6 +47,7 @@ class OutcomeParser:
 	# @used-by :func:`agent_tools.tdd.outcomes.parse_command_outcome()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__inspect_cmd()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__record_bg_hit()`
+	# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__is_passing_prepare_output()`
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__collect_bg_promo_hits()`
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__inspect_row_call()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__record_bg_task_completion()`
@@ -61,6 +62,7 @@ class OutcomeParser:
 	# @used-by :func:`agent_tools.tdd.outcomes.parse_command_outcome()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__inspect_cmd()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__record_bg_hit()`
+	# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__is_passing_prepare_output()`
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__collect_bg_promo_hits()`
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__inspect_row_call()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__record_bg_task_completion()`
@@ -224,7 +226,7 @@ class OutcomeParser:
 			or (re.search(r'[\u2139i]\s+fail\s+0\b', text) and re.search(r'[\u2139i]\s+tests\s+[1-9]\d*\b', text))
 		)
 	# @used-by :func:`agent_tools.tdd.outcomes.extract_bg_task_ids()`
-	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__track_bg_command_outputs()`
+	# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__scan_bg_calls()`
 	# @used-by :meth:`OutcomeParser.__extract_bg_meta()`
 	@staticmethod
 	def extract_bg_task_ids(text: str) -> list[str]:

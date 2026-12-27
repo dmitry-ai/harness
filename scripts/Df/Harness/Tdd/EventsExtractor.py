@@ -15,10 +15,7 @@ import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 # @used-by :mod:`agent_tools.tdd.events`
 class EventsExtractor:
-	__BG_ENDED_RE = re.compile(r'Task\s+id\s+"([^"]+)"\s+(?:finished|canceled|cancelled|terminated|killed)\b', re.IGNORECASE)
-	__BG_SENDER_RE = re.compile(r'\bsender=([A-Za-z0-9_./:-]+/task-\d+)\b', re.IGNORECASE)
 	__DENIED_WRITE_OUT_RE = re.compile(r'Encountered error in (?:tool|step) execution:|tool call denied by pre-tool hook:', re.IGNORECASE)
-	__SUBAGENT_DONE_RE = re.compile(r'<SYSTEM_MESSAGE>.*(?:\bSubagent\b.*\bcompleted\b|\[Message\]\s+timestamp=[^\n]+\bsender=[0-9a-f]{8}-[0-9a-f]{4}-)', re.S | re.I)
 	__WRITE_TOOL_NAMES = frozenset({'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write_file', 'write_to_file'})
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :func:`agent_tools.tdd.events.extract_antigravity_tdd_events()`
@@ -67,12 +64,6 @@ class EventsExtractor:
 			if 'non_code' != ev['classification']:
 				events.append(ev)
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
-	# @used-by :meth:`EventsExtractor.antigravity_segment_is_interrupted()`
-	@staticmethod
-	def __collect_command_outputs(rows: Sequence[Mapping[str, Any]], pos: int, calls: list[dict]) -> list[str]:
-		return EventsExtractor.__collect_following_outputs(rows, pos) if any(('run_command' == c.get('name') for c in calls)) else []
-	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
-	# @used-by :meth:`EventsExtractor.__collect_command_outputs()`
 	# @used-by :meth:`EventsExtractor.__process_segment_calls()`
 	@staticmethod
 	def __collect_following_outputs(rows: Sequence[Mapping[str, Any]], pos: int) -> list[str]:
@@ -159,67 +150,20 @@ class EventsExtractor:
 			cand = normalize_host_path(raw_p)
 			full = cand.resolve() if cand.is_absolute() else ((Path(cwd).resolve() / cand).resolve() if None is not cwd else cand.resolve())
 			denied_writes.append((int(step_idx), full.as_posix().lower(), ''))
-	# @used-by :meth:`EventsExtractor.antigravity_segment_is_interrupted()`
-	@staticmethod
-	def __scan_segment_calls(calls: list[dict], outs: list[str], active_bg: set[str]) -> tuple[int, bool]:
-		spawned, prepared = (0, False)
-		for c_pos, call in enumerate(calls):
-			cname = str(call.get('name') or '')
-			cargs = EventsExtractor.normalize_args_dict(call.get('args', {}))
-			if 'invoke_subagent' == cname:
-				spawned += 1
-			elif 'run_command' == cname:
-				from Df.Harness.Command.CommandParser import CommandParser
-				hit = CommandParser.classify_harness_tool(str(cargs.get('CommandLine') or ''))
-				if None is not hit and 'answer-prepare' == hit[1]:
-					prepared = True
-				EventsExtractor.__track_bg_command_outputs(c_pos, outs, active_bg)
-			elif 'manage_task' == cname and 'kill' == str(cargs.get('Action') or '').strip().lower():
-				kill_tid = str(cargs.get('TaskId') or '').strip()
-				if kill_tid:
-					active_bg.discard(kill_tid)
-		return (spawned, prepared)
-	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
-	# @used-by :meth:`EventsExtractor.antigravity_segment_is_interrupted()`
-	@staticmethod
-	def __scan_segment_status_row(row: Mapping[str, Any], active_bg: set[str], pending_subs: bool) -> int:
-		r = 0
-		if (active_bg or pending_subs) and row.get('type') in ('SYSTEM_MESSAGE', 'EPHEMERAL_MESSAGE', 'GENERIC') and row.get('content'):
-			c_str = str(row.get('content'))
-			if EventsExtractor.__SUBAGENT_DONE_RE.search(c_str):
-				r = 1
-			for m_e in EventsExtractor.__BG_ENDED_RE.finditer(c_str):
-				active_bg.discard(m_e.group(1).strip())
-			for m_s in EventsExtractor.__BG_SENDER_RE.finditer(c_str):
-				active_bg.discard(m_s.group(1).strip())
-		return r
-	# @used-by :meth:`EventsExtractor.__scan_segment_calls()`
-	@staticmethod
-	def __track_bg_command_outputs(c_pos: int, outs: list[str], active_bg: set[str]) -> None:
-		matched = [outs[c_pos]] if c_pos < len(outs) else outs
-		for out_s in matched:
-			active_bg.update(OutcomeParser.extract_bg_task_ids(out_s))
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :func:`agent_tools.tdd.events._antigravity_segment_is_interrupted()`
 	# @used-by :meth:`Df.Harness.Hook.ActiveSegmentCache.ActiveSegmentCache.__compute_segment()`
+	# @used-by tests/41–60/51.py::T51::t10
+	# @used-by tests/41–60/51.py::T51::t11
+	# @used-by tests/41–60/51.py::T51::t12
+	# @used-by tests/41–60/51.py::T51::t13
+	# @used-by tests/41–60/51.py::T51::t14
+	# @used-by tests/41–60/51.py::T51::t6
 	@staticmethod
 	def antigravity_segment_is_interrupted(seg_rows: Sequence[Mapping[str, Any]]) -> bool:
-		from agent_tools.platforms.trace_common import is_waiting_status_stub
-		active_bg: set[str] = set()
-		spawned_subs, completed_subs, prepared = (0, 0, False)
-		for pos, row in enumerate(seg_rows):
-			if isinstance(row, Mapping):
-				completed_subs += EventsExtractor.__scan_segment_status_row(row, active_bg, completed_subs < spawned_subs)
-				calls = [c for c in (row.get('tool_calls') or ()) if isinstance(c, dict)]
-				if calls:
-					outs = EventsExtractor.__collect_command_outputs(seg_rows, pos, calls)
-					sub_delta, saw_prep = EventsExtractor.__scan_segment_calls(calls, outs, active_bg)
-					spawned_subs += sub_delta
-					prepared = prepared or saw_prep
-		last = seg_rows[-1] if seg_rows else {}
-		has_final_text = isinstance(last, Mapping) and 'PLANNER_RESPONSE' == last.get('type') and (not last.get('tool_calls')) and bool(str(last.get('content') or '').strip())
-		last_text = str(last.get('content') or '') if isinstance(last, Mapping) else ''
-		return (not prepared) and (bool(active_bg) or completed_subs < spawned_subs or (not has_final_text) or is_waiting_status_stub(last_text))
+		# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+		from Df.Harness.Hook.SubagentChecker import SubagentChecker
+		return SubagentChecker.is_segment_deferred(seg_rows, {'has_next_user': True})
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
 	# @used-by :func:`agent_tools.tdd.events.build_command_tdd_event()`
 	# @used-by :meth:`EventsExtractor.__append_command_tool_event()`
@@ -329,7 +273,6 @@ class EventsExtractor:
 		return (segment, start_ts)
 	# @used-by :func:`agent_tools.tdd.events._normalize_args_dict()`
 	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`
-	# @used-by :meth:`EventsExtractor.__scan_segment_calls()`
 	@staticmethod
 	def normalize_args_dict(raw_args) -> dict:
 		parsed = raw_args

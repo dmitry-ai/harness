@@ -4,6 +4,8 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Codec.PathUriCodec import PathUriCodec
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
+# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+from Df.Harness.Hook.SubagentChecker import SubagentChecker
 from Df.Harness.Platform.Antigravity.TurnArtifactAdapter import TurnArtifactAdapter
 # 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
 from Df.Harness.Platform.SubagentAnchorResolver import SubagentAnchorResolver
@@ -15,15 +17,14 @@ from Df.Harness.lib.clarifications_ops import dfh_build_segment_metadata, dfh_me
 from Df.Harness.lib.journal_core import dfh_journal_pair_dirs, dfh_resolve_journal_dir, dfh_step_file
 from Df.Harness.lib.journal_records import dfh_completed_request_group_index
 from Df.Harness.lib.request_binding import dfh_completion_project_id
-from Df.Harness.lib.trace_common import dfh_is_waiting_status_stub, dfh_open_readonly_sqlite, dfh_parse_tool_args, dfh_read_jsonl_objects
+from Df.Harness.lib.trace_common import dfh_open_readonly_sqlite, dfh_parse_tool_args, dfh_read_jsonl_objects
 from Df.Harness.lib.trace_effects import dfh_collect_subagent_bfs, dfh_init_turn_accumulator, dfh_merge_turn_accumulators, dfh_record_normalized_tool_effects
 import json
 import re
 import sqlite3
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-_BG_TASK_ENDED_RE = re.compile(r'Task\s+id\s+"([^"]+)"\s+(?:finished|canceled|cancelled|terminated|killed)\b', re.IGNORECASE)
-_BG_TASK_SENDER_RE = re.compile(r'\bsender=([A-Za-z0-9_./:-]+/task-\d+)\b', re.IGNORECASE)
-_SEGMENT_TRANSIENT_KEYS = {'spawned_subagents', 'completed_subagents', 'answer_prepared_in_segment', 'bg_tdd_index', 'active_bg_tasks'}
+# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+_SEGMENT_TRANSIENT_KEYS = {'bg_tdd_index'}
 class TurnScanner:
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._diagnose_no_active_turn()`
@@ -79,7 +80,8 @@ class TurnScanner:
 	def __finalize_segment(self, start: int, end, segment: list, seg: dict, visited_cids: set, seg_models=()) -> dict[str, Any]:
 		last = segment[-1] if segment else {}
 		final_step = last.get('step_index')
-		completed, resp_text = self.__resolve_segment_completion(start, end, last, seg)
+		# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+		completed, resp_text = self.__resolve_segment_completion(start, end, segment, seg)
 		start_row = self.__row_by_step.get(start)
 		req_ts = start_row.get('created_at') if isinstance(start_row, dict) and isinstance(start_row.get('created_at'), str) and start_row['created_at'].strip() else None
 		resp_ts = last.get('created_at') if completed and isinstance(last.get('created_at'), str) and last['created_at'].strip() else None
@@ -90,6 +92,8 @@ class TurnScanner:
 	def __group_segments(self) -> list[dict[str, Any]]:
 		grouped, pending = ([], [])
 		for position, start in enumerate(self.__boundaries):
+			# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+			self.__pending_start = pending[0]['start_step'] if pending else None
 			turn = self.__scan_segment(position, start)
 			if pending and pending[-1]['owned'] != turn['owned']:
 				pending = []
@@ -107,12 +111,6 @@ class TurnScanner:
 	def __handle_system_message(self, c_str: str, step_idx, seg: dict) -> None:
 		from agent_tools.issue_first_bg import handle_antigravity_bg_task_message
 		from agent_tools.tdd_gate import parse_command_outcome
-		if re.search('<SYSTEM_MESSAGE>.*(?:\\bSubagent\\b.*\\bcompleted\\b|\\[Message\\]\\s+timestamp=[^\\n]+\\bsender=[0-9a-f]{8}-[0-9a-f]{4}-)', c_str, re.S | re.I):
-			seg['completed_subagents'] += 1
-		for m_end in _BG_TASK_ENDED_RE.finditer(c_str):
-			seg['active_bg_tasks'].discard(m_end.group(1).strip())
-		for m_snd in _BG_TASK_SENDER_RE.finditer(c_str):
-			seg['active_bg_tasks'].discard(m_snd.group(1).strip())
 		handle_antigravity_bg_task_message(c_str, step_idx, seg, parse_command_outcome)
 	# @used-by :meth:`TurnScanner.__init__()`
 	def __init_scan_state(self) -> None:
@@ -131,6 +129,8 @@ class TurnScanner:
 		self.__expected_job_id: str | None = None
 		self.__workspace_root: str | None = None
 		self.__row_by_step: dict = {}
+		# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+		self.__pending_start: int | None = None
 	# @used-by :meth:`TurnScanner.__resolve_segment_completion()`
 	def __is_final_idle(self, start: int, last: dict) -> tuple[bool, bool]:
 		final_step = last.get('step_index')
@@ -160,6 +160,20 @@ class TurnScanner:
 		selected, self.__scope_active, self.__scope_binding = dfh_request_scope(self.__root, self.__conversation_id, self.__backend, inputs=raw_inputs, identifier=self.__expected_job_id, paths=self.__paths, contexts=ws_contexts, settings_fn=self.__ops.get('settings'))
 		self.__requests = {index: {'id': f'{self.__conversation_id}-{index}', 'text': text, 'native_step': index, 'project_binding': binding} for index, text, binding in selected}
 		self.__load_statuses_and_journal()
+	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+	# @used-by :meth:`TurnScanner.__should_defer_segment()`
+	def __load_segment_turn_state(self, start: int) -> dict[str, Any] | None:
+		from Df.Harness.lib import journal as dfh_journal
+		from Df.Harness.lib.hook_pre_invocation_ops import dfh_expected_turn_key
+		from Df.Harness.lib.turn_routing_ops import dfh_resolve_active_turn_state
+		backend = getattr(self, '_TurnScanner__backend', None)
+		t_dir = dfh_journal.dfh_turns_dir(self.__root_p)
+		pending_s = getattr(self, '_TurnScanner__pending_start', None)
+		cands = (start,) if None is pending_s or pending_s == start else (start, pending_s)
+		r = next((st_d for st in (cands if None is not backend else ()) if None is not (st_d := SubagentChecker.load_turn_state_json(t_dir / f'{dfh_expected_turn_key(backend, self.__conversation_id, st)}.json'))), None)
+		if None is r and t_dir.is_dir():
+			r = dfh_resolve_active_turn_state(t_dir, self.__conversation_id, start)
+		return r
 	# @used-by :meth:`TurnScanner.__load_context()`
 	def __load_statuses_and_journal(self) -> None:
 		with dfh_open_readonly_sqlite(dfh_conversation_db_path(self.__backend, self.__conversation_id, paths=self.__paths)) as conn:
@@ -193,7 +207,6 @@ class TurnScanner:
 		raw_args = call.get('args', {})
 		args = dfh_parse_tool_args(raw_args)
 		args_text = json.dumps(args, ensure_ascii=False) if args or isinstance(raw_args, dict) else str(raw_args)
-		self.__update_bg_tasks(cname, args, matched, seg)
 		cev = dfh_record_normalized_tool_effects(self.__root_p, step_idx, cname, raw_args, args_text, seg, track_turn_steps=True, cmd_outputs=matched, sub_step=sub_step, shell_violations_fn=self.__ops.get('shell_violations_fn'))
 		if cev and cev.get('outcome', {}).get('background_task_id') and 'bg_tdd_index' in seg:
 			seg['bg_tdd_index'][cev['outcome']['background_task_id']] = cev
@@ -239,13 +252,18 @@ class TurnScanner:
 			self.__record_one_tool_call(step_idx, call, matched, seg, sub_step=0)
 		for act_item in IssueActionExtractor.extract_for_calls(calls, outputs, bg_index=seg.get('bg_tdd_index')):
 			seg['issue_actions'].append({**act_item, 'step': step_idx})
+	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :meth:`TurnScanner.__finalize_segment()`
-	def __resolve_segment_completion(self, start: int, end, last: dict, seg: dict) -> tuple[bool, str | None]:
+	# @used-by tests/41–60/51.py::T51::t14
+	# @used-by tests/41–60/51.py::T51::t4
+	# @used-by tests/41–60/51.py::T51::t8
+	def __resolve_segment_completion(self, start: int, end, segment: list, seg: dict) -> tuple[bool, str | None]:
+		last = segment[-1] if segment else {}
 		final, idle = self.__is_final_idle(start, last)
 		req_id = f'{self.__conversation_id}-{start}'
 		j_entry = self.__journal_groups.get(req_id)
 		# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
-		if TurnScanner.__should_defer_segment(end, seg, j_entry, req_id, last):
+		if self.__should_defer_segment(start, end, segment, seg):
 			r = (False, None)
 		elif None is not j_entry and (not final):
 			completed = None is not end or idle
@@ -279,7 +297,8 @@ class TurnScanner:
 	def __scan_segment(self, position: int, start: int) -> dict[str, Any]:
 		end = self.__boundaries[position + 1] if position + 1 < len(self.__boundaries) else None
 		segment = [row for row in self.__rows if row.get('step_index', -1) > start and (None is end or row.get('step_index', -1) < end)]
-		seg = dfh_init_turn_accumulator(extra={'issue_actions': [], 'spawned_subagents': 0, 'completed_subagents': 0, 'answer_prepared_in_segment': False, 'bg_tdd_index': {}, 'active_bg_tasks': set()})
+		# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+		seg = dfh_init_turn_accumulator(extra={'issue_actions': [], 'bg_tdd_index': {}})
 		seg_models: list[str] = []
 		for pos, row in enumerate(segment):
 			if isinstance(row, dict):
@@ -303,23 +322,14 @@ class TurnScanner:
 		if calls and isinstance(step_idx, int):
 			self.__record_tool_calls(step_idx, calls, self.__collect_outputs(segment, pos, step_idx=step_idx, file_reads=seg['file_reads']), seg)
 	# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
+	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :meth:`TurnScanner.__resolve_segment_completion()`
-	@staticmethod
-	def __should_defer_segment(end, seg: dict, j_entry, req_id: str, last: dict) -> bool:
-		req_ids = j_entry[0].get('request_ids', []) if None is not j_entry else ()
-		has_single = 1 == len(req_ids)
-		pending_work = seg['completed_subagents'] < seg['spawned_subagents'] or bool(seg.get('active_bg_tasks')) or dfh_is_waiting_status_stub(str(last.get('content') or ''))
-		return (bool(req_ids) and req_id != req_ids[-1]) or (None is not end and (not seg['answer_prepared_in_segment']) and (not has_single) and pending_work)
-	# @used-by :meth:`TurnScanner.__record_one_tool_call()`
-	def __update_bg_tasks(self, cname: str, args: dict, matched: list[str], seg: dict) -> None:
-		from agent_tools.tdd.outcomes import extract_bg_task_ids
-		if 'run_command' == cname and 'active_bg_tasks' in seg:
-			for out_s in matched:
-				seg['active_bg_tasks'].update(extract_bg_task_ids(out_s))
-		elif 'manage_task' == cname and 'kill' == str(args.get('Action') or '').strip().lower() and 'active_bg_tasks' in seg:
-			kill_tid = str(args.get('TaskId') or '').strip()
-			if kill_tid:
-				seg['active_bg_tasks'].discard(kill_tid)
+	def __should_defer_segment(self, start: int, end, segment: list, seg: dict) -> bool:
+		req_id = f'{self.__conversation_id}-{start}'
+		j_entry = self.__journal_groups.get(req_id)
+		turn_state = self.__load_segment_turn_state(start) if None is j_entry else None
+		ctx = {'conversations_db': self.__paths['conversations_db'], 'has_next_user': None is not end, 'journal_entry': j_entry, 'req_id': req_id, 'session_id': self.__conversation_id, 'turn_state': turn_state}
+		return SubagentChecker.is_segment_deferred(segment, ctx)
 	# @used-by :meth:`TurnScanner.__record_subagent_calls()`
 	def __visit_subagent_row(self, child_cid: str, c_rows: list, c_pos: int, c_ev: dict, anchor_step: int, seg: dict, sub_bg: dict[str, dict], sub_ord: list[int] | None=None) -> None:
 		from agent_tools.tdd_gate import _BG_TASK_FINISHED_RE, parse_command_outcome

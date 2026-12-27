@@ -13,7 +13,6 @@ from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths, df
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir, dfh_is_app_only_project_json
 from Df.Harness.lib.runtime_context import dfh_default_user_locale
 from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
-from Df.Harness.lib.trace_common import dfh_is_waiting_status_stub
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 GATE_SPECS = (
 	('exec5', ('EXEC-5 violation in active turn (git read',), lambda root_p, turn, value, rc: bool(value.get('exec5_check', {}).get('verified'))),
@@ -244,16 +243,13 @@ def dfh_instruction_snapshot(root: str | Path, native: dict[str, Any], *, stage:
 # @used-by :func:`Df.Harness.lib.completion_record._validate_record_preconditions()`
 # @used-by :func:`agent_tools.completion._intermediate_or_language_issues()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
+# @used-by tests/41–60/51.py::T51::t1
 def dfh_intermediate_or_language_issues(requests: Any, response: str, *, ops: dict[str, Any] | None=None) -> list[str]:
 	from agent_tools.source_grounding import verify_target_locale
 	settings_fn = (ops or {}).get('settings')
-	r: list[str] = []
-	if dfh_is_waiting_status_stub(response or ''):
-		r.append('FILE-3 / REVIEW-1: Response is an intermediate subagent/task waiting status stub rather than a complete final response')
+	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	req_raw = '\n'.join((req.get('text', '') if isinstance(req, dict) else str(req) for req in requests or []))
-	for err in verify_target_locale(response or '', target_locale='und', container_text=req_raw, allow_explicit_english_request=True, min_target_ratio=0.01, min_alpha=20, default_locale=dfh_default_user_locale(settings_fn=settings_fn)):
-		r.append(err['message'])
-	return r
+	return [err['message'] for err in verify_target_locale(response or '', target_locale='und', container_text=req_raw, allow_explicit_english_request=True, min_target_ratio=0.01, min_alpha=20, default_locale=dfh_default_user_locale(settings_fn=settings_fn))]
 # @used-by :func:`Df.Harness.lib.completion_commands._child_check_value()`
 # @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._build_dry_run_checkpoint()`

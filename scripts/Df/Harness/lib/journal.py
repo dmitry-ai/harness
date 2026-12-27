@@ -29,7 +29,9 @@ def dfh_strip_local_file_scheme(text: str) -> str:
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_handoff()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_opencode_state_context()`
+# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__turn_state_from_obj()`
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_lite_override()`
+# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_segment_turn_state()`
 def dfh_turns_dir(root: Path, *, explicit_only: bool=False) -> Path:
 	try:
 		# 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383

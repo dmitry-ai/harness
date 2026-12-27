@@ -222,6 +222,7 @@ def dfh_load_disk_index(idx_path: Path | None) -> dict | None:
 # @used-by :func:`_read_full_file()`
 # @used-by :func:`_read_incremental_tail()`
 # @used-by :mod:`agent_tools.trace_event_cache`
+# @used-by tests/41–60/51.py::T51::t11
 def dfh_parse_jsonl_bytes(raw: bytes, *, base_offset: int=0) -> list[LazyTranscriptRowProxy] | None:
 	rows: list[LazyTranscriptRowProxy] = []
 	ok, pos = (True, base_offset)

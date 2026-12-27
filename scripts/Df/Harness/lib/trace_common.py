@@ -7,16 +7,11 @@ from typing import Any
 from Df.Core.Codec.FileUriCodec import FileUriCodec
 import json
 import os
-import re
+# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 import sqlite3
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 PRE_FLUSH_READER_HOOK: list[Any] = [None]
 UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-_WAIT_STUB_EN_RE = re.compile(r'(?i)(?:^|\n|\.\s+)\s*waiting\s+for\s+(?:the\s+)?(?:remaining\s+)?(?:\d+\s+)?(?:subagents?|background\s+tasks?|tasks?|commands?|test\s+runs?|tests?|suites?)\b[^\n]{0,140}\bto\s+(?:complete|finish)\b')
-_WAIT_STUB_FENCE_RE = re.compile(r'```[\s\S]*?```')
-_WAIT_STUB_QUOTE_RE = re.compile(r'\u00ab[^\u00bb]{0,400}\u00bb')
-_WAIT_STUB_RU_BG_RE = re.compile(r'(?i)(?:^|\n)\s*(?:\u043f\u043e\u043b\u043d\u044b\u0439\s+\u043f\u0440\u043e\u0433\u043e\u043d|\u043f\u0440\u043e\u0433\u043e\u043d\s+\u0442\u0435\u0441\u0442\u043e\u0432|\u0444\u043e\u043d\u043e\u0432\u0430\u044f\s+\u0437\u0430\u0434\u0430\u0447\u0430|\u0437\u0430\u0434\u0430\u0447\u0430|\u043a\u043e\u043c\u0430\u043d\u0434\u0430)\b[^\n]{0,160}\b\u0437\u0430\u043f\u0443\u0449\u0435\u043d[\u0430\u043e]?\s+\u0432\s+\u0444\u043e\u043d\u0435\b')
-_WAIT_STUB_RU_RE = re.compile(r'(?i)(?:^|\n|[.;]\s*)\s*(?:\u043e\u0436\u0438\u0434\u0430\u044e|\u0436\u0434\u0443)\s+(?:\u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u0438[\u044f\u044e]|\u043e\u043a\u043e\u043d\u0447\u0430\u043d\u0438[\u044f\u044e]|\u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438[\u044f\u044e]|\u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442(?:\u0430|\u043e\u0432)?)\s+(?:\u043e\u0441\u0442\u0430\u0432\u0448\w*\s+|\u0444\u043e\u043d\u043e\u0432\w*\s+|\u043f\u043e\u043b\u043d\w*\s+)?(?:\d+\s+)?(?:\u0441\u0443\u0431-?\u0430\u0433\u0435\u043d\u0442\w*|\u0437\u0430\u0434\u0430\u0447\w*|\u043a\u043e\u043c\u0430\u043d\u0434\w*|\u043f\u0440\u043e\u0433\u043e\u043d\w*|\u0442\u0435\u0441\u0442\w*|\u043f\u0440\u043e\u0432\u0435\u0440\u043a\w*)')
 # 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
 # @used-by :func:`dfh_local_uri_to_path()`
 def _strip_win_extended_prefix(text: str) -> str:
@@ -32,17 +27,6 @@ def dfh_extract_resource_uri(res) -> str | None:
 		cand = res.get('folderUri') or (res.get('gitFolder') or {}).get('folderUri') or (res.get('folder') or {}).get('folderUri')
 		if isinstance(cand, str) and cand.strip():
 			r = cand
-	return r
-# @used-by :func:`Df.Harness.lib.completion_checks.dfh_intermediate_or_language_issues()`
-# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__should_defer_segment()`
-# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.antigravity_segment_is_interrupted()`
-def dfh_is_waiting_status_stub(text: str) -> bool:
-	r = False
-	raw = (text or '').strip()
-	if raw:
-		cleaned = _WAIT_STUB_QUOTE_RE.sub('', _WAIT_STUB_FENCE_RE.sub('', raw)).strip()
-		if cleaned and (not re.search(r'(?m)^#{1,3}\s+', cleaned)) and 600 >= len(cleaned):
-			r = bool(_WAIT_STUB_EN_RE.search(cleaned) or _WAIT_STUB_RU_RE.search(cleaned) or _WAIT_STUB_RU_BG_RE.search(cleaned))
 	return r
 # @used-by :func:`Df.Harness.lib.ag_inputs._match_event_subagents()`
 # @used-by :func:`Df.Harness.lib.trace_effects._track_invoke_subagent()`
