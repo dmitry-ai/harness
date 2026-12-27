@@ -207,7 +207,8 @@ class T16(unittest.TestCase):
 		ids = tuple((s.id for s in specs))
 		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 		# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
-		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown', 'magento.module_release', 'magento.php_test_hygiene'), ids)
+		# 2026-12-27 "Magento DI/ABI compatibility": https://github.com/dmitry-ai/harness/issues/1084
+		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown', 'magento.module_release', 'magento.php_test_hygiene', 'magento.php_di_abi_compatibility'), ids)
 		expected = {'core_modification_auditor': CoreModificationAuditor, 'deploy_orchestrator': MagentoDeployOrchestrator, 'gitignore_synchronizer': GitignoreRegistrySynchronizer, 'module_release_spec': ModuleReleaseSpecification, 'snapshot_reconciler': MagentoSnapshotReconciler}
 		for ep, cls_obj in expected.items():
 			self.assertIs(cls_obj, AppRegistry.load_symbol('magento', ep, primary=wt_root))

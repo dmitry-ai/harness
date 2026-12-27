@@ -293,6 +293,7 @@ class AppRegistry:
 	# @used-by tests/41–60/41.py::T41::t1
 	# @used-by tests/41–60/47.py
 	# @used-by tests/41–60/57.py::T57::t1
+	# @used-by tests/81–100/91.py::T91::t1
 	@classmethod
 	def aspect_specs_for_apps(cls, app_ids: Sequence[str], *, primary: Path | str | None=None) -> tuple[Any, ...]:
 		specs: list[Any] = []

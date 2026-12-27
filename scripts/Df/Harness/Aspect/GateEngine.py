@@ -39,6 +39,7 @@ class GateEngine:
 	# @used-by tests/61–80/77.py::T77::t5
 	# @used-by tests/81–100/83.py::T83::t3
 	# @used-by tests/81–100/83.py::T83::t4
+	# @used-by tests/81–100/91.py::T91::t1
 	def __init__(self, registry: AspectRegistry, *, mutators: Sequence[Any]=(), observers: Sequence[Any]=()) -> None:
 		self.__registry = registry
 		self.__mutators = tuple(mutators)
@@ -112,6 +113,7 @@ class GateEngine:
 	# @used-by tests/61–80/77.py::T77::t5
 	# @used-by tests/81–100/83.py::T83::t3
 	# @used-by tests/81–100/83.py::T83::t4
+	# @used-by tests/81–100/91.py::T91::t1
 	def evaluate(self, stage: Stage, target: TargetDescriptor, ctx: StageContext, policy: TurnAspectPolicy | None=None) -> dict[str, Any]:
 		# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 		eff_pol = (ctx.policy if None is not ctx.policy else TurnAspectPolicy.empty()) if None is policy else policy
