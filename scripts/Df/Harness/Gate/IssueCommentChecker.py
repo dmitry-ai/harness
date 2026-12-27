@@ -21,6 +21,7 @@ class IssueCommentChecker:
 	# @used-by tests/1–20/3.py::T3::t8
 	# @used-by tests/1–20/3.py::T3::t9
 	# @used-by tests/61–80/72.py::T72::t1
+	# @used-by tests/81–100/83.py::T83::t1
 	def __init__(self, path: str | Path, source: str, *, baseline_source: str | None=None, require_new_symbol_comment: bool=True) -> None:
 		self.__path = Path(path)
 		self.__source = source or ''
@@ -149,7 +150,10 @@ class IssueCommentChecker:
 				if cand not in auth_set:
 					hdr_lns.append(cand)
 				cand -= 1
-			if not any((ln in cur_scan['date_lines'] and ln in cur_scan['issue_lines'] for ln in hdr_lns)):
+			# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+			has_date = any((ln in cur_scan['date_lines'] for ln in hdr_lns))
+			has_url = any((ln in cur_scan['issue_lines'] for ln in hdr_lns))
+			if not (has_date and has_url):
 				errs.append(f'ISSUE-COMMENT-GATE (MISSING_NEW_SYMBOL_ISSUE_COMMENT): Newly added {kind} {qname} at {rel_label}:{def_ln} must carry a YYYY-MM-DD and GitHub issue URL comment in its header')
 		return errs
 	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
@@ -203,6 +207,7 @@ class IssueCommentChecker:
 	# @used-by tests/1–20/3.py::T3::t8
 	# @used-by tests/1–20/3.py::T3::t9
 	# @used-by tests/61–80/72.py::T72::t1
+	# @used-by tests/81–100/83.py::T83::t1
 	def check(self) -> list[str]:
 		suffix = df_path_suffix(self.__path)
 		errs: list[str] = []

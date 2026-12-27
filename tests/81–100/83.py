@@ -1,0 +1,140 @@
+# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from unittest.mock import patch
+from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+from Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck import Code3BlockCommentContinuityCheck
+from Df.Harness.Aspect.Checks.Code3IssueCommentWrapCheck import Code3IssueCommentWrapCheck
+from Df.Harness.Aspect.Checks.TestStructureHeaderCheck import TestStructureHeaderCheck
+from Df.Harness.Aspect.GateEngine import GateEngine
+from Df.Harness.Aspect.Stage import Stage
+from Df.Harness.Aspect.StageAdapter import StageAdapter
+from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+from Df.Harness.Gate.IssueCommentChecker import IssueCommentChecker
+from Df.Harness.Gate.IssueCommentPreToolGate import IssueCommentPreToolGate
+from Df.Harness.Gate.StagedGates import StagedGates
+from Df.Harness.Git.RepoGate import RepoGate
+from Df.Harness.Tdd.Enforcement import Enforcement
+import tempfile
+import unittest
+# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+class T83(unittest.TestCase):
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		php_ok = "<?php\n/**\n * 2026-12-27\n * \"Guard null quote and order in Method::setInfoInstance()\":\n * https://github.com/mage2pro/core/issues/490\n */\nclass Method {\n\t/**\n\t * 2026-12-27\n\t * \"Add helper\":\n\t * https://github.com/mage2pro/core/issues/490\n\t */\n\tpublic function t01():void {}\n}\n"
+		self.assertEqual([], IssueCommentChecker('Payment/Method.php', php_ok, require_new_symbol_comment=True).check())
+		py_ok = '# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# 2026-12-27\n# "Add wrapped helper":\n# https://github.com/o/r/issues/9\ndef helper() -> int:\n\treturn 1\n'
+		self.assertEqual([], IssueCommentChecker('scripts/h.py', py_ok, require_new_symbol_comment=True).check())
+		js_ok = '// 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n// 2026-12-27\n// "Add JS helper":\n// https://github.com/o/r/issues/9\nexport function run() {\n\treturn 1;\n}\n'
+		self.assertEqual([], IssueCommentChecker('web/h.js', js_ok, require_new_symbol_comment=True).check())
+		py_no_date = '# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# https://github.com/o/r/issues/9\ndef helper() -> int:\n\treturn 1\n'
+		errs = IssueCommentChecker('scripts/h.py', py_no_date, require_new_symbol_comment=True).check()
+		self.assertTrue(any(('MISSING_NEW_SYMBOL_ISSUE_COMMENT' in e for e in errs)), errs)
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		chk = TestStructureHeaderCheck()
+		ok = '# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nimport unittest\n# 2026-12-27\n# "Long test class header wrapped cleanly":\n# https://github.com/dmitry-ai/harness/issues/1059\nclass T9(unittest.TestCase):\n\t# 2026-12-27\n\t# "Long test method header wrapped cleanly":\n\t# https://github.com/dmitry-ai/harness/issues/1059\n\tdef t1(self) -> None:\n\t\tself.assertEqual(1, len("a"))\n'
+		self.assertEqual((), chk.evaluate(StageAdapter.for_git_staged('tests/1\u201320/9.py', ok, surface='code_file')[1]))
+		bad = '# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# https://github.com/dmitry-ai/harness/issues/1059\nclass T9(unittest.TestCase):\n\t# 2026-12-27 "Ok": https://github.com/dmitry-ai/harness/issues/1059\n\tdef t1(self) -> None:\n\t\tself.assertEqual(1, len("a"))\n'
+		viols = chk.evaluate(StageAdapter.for_git_staged('tests/1\u201320/9.py', bad, surface='code_file')[1])
+		self.assertTrue(any(('cls_hdr:T9' == v.fingerprint for v in viols)), viols)
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		chk = Code3IssueCommentWrapCheck()
+		php_long = '<?php\n\t/** 2026-12-27 "Guard null quote and order in Df\\Payment\\Method::setInfoInstance()": https://github.com/mage2pro/core/issues/490 */\n\t$x = 1;\n'
+		self.assertTrue(any(('code3.issue_comment_wrap' == v.aspect_id for v in chk.evaluate(StageAdapter.for_git_staged('Payment/Method.php', php_long, surface='code_file')[1]))))
+		py_long = '# 2026-12-27 "This single-line Python issue comment intentionally exceeds one hundred body chars": https://github.com/o/r/issues/9\nx = 1\n'
+		self.assertTrue(bool(chk.evaluate(StageAdapter.for_git_staged('scripts/a.py', py_long, surface='code_file')[1])))
+		py_str = 's = \'# 2026-12-27 "String literal must not be flagged as long comment even over 115 chars": https://github.com/o/r/issues/9\'\n'
+		self.assertEqual((), chk.evaluate(StageAdapter.for_git_staged('scripts/a.py', py_str, surface='code_file')[1]))
+		py_wrap = '# 2026-12-27\n# "Long title cleanly wrapped across three lines":\n# https://github.com/some-very-long-organization-name/some-very-long-repository-name-for-tests/issues/999999\nx = 1\n'
+		self.assertEqual((), chk.evaluate(StageAdapter.for_git_staged('scripts/a.py', py_wrap, surface='code_file')[1]))
+		eng = GateEngine(AspectCatalog.sub_registry({'code3.issue_comment_wrap'}))
+		tgt, ctx = StageAdapter.for_git_staged('scripts/a.py', 'y = 0\n' + py_long, baseline_text=py_long, surface='code_file')
+		self.assertEqual((), eng.evaluate(Stage.GIT_STAGED, tgt, ctx)['violations'])
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		chk = Code3BlockCommentContinuityCheck()
+		php_after = "<?php\n/**\n * 2017-03-14 Note.\n */\n# 2026-12-27 \"Fix\": https://github.com/mage2pro/core/issues/490\nif ($a) {}\n"
+		self.assertTrue(any(('code3.block_comment_continuity' == v.aspect_id for v in chk.evaluate(StageAdapter.for_git_staged('Payment/Method.php', php_after, surface='code_file')[1]))))
+		js_before = '// 2026-12-27 "Fix": https://github.com/o/r/issues/2\n/**\n * 2018-01-01 Legacy.\n * @used-by foo\n */\nfunction run() {}\n'
+		self.assertTrue(bool(chk.evaluate(StageAdapter.for_git_staged('web/a.js', js_before, surface='code_file')[1])))
+		php_ok = "<?php\n// 2026-11-10 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n/**\n * 2017-03-14 Note.\n */\n#[Attr]\nfunction f() {\n\t$q = self::createStub(Q::class); /** @var Q $q */\n\t# 2026-12-27 \"Ok\": https://github.com/o/r/issues/1\n\treturn $q;\n}\n"
+		self.assertEqual((), chk.evaluate(StageAdapter.for_git_staged('Payment/Method.php', php_ok, surface='code_file')[1]))
+		eng = GateEngine(AspectCatalog.sub_registry({'code3.block_comment_continuity'}))
+		tgt, ctx = StageAdapter.for_git_staged('Payment/Method.php', '<?php\n$z = 1;\n' + php_after[6:], baseline_text=php_after, surface='code_file')
+		self.assertEqual((), eng.evaluate(Stage.GIT_STAGED, tgt, ctx)['violations'])
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		reg = AspectCatalog.build_registry()
+		self.assertEqual(frozenset({'code3.block_comment_continuity', 'code3.issue_comment_wrap'}), AspectCatalog.ISSUE_COMMENT_STYLE_ASPECT_IDS)
+		for aid in AspectCatalog.ISSUE_COMMENT_STYLE_ASPECT_IDS:
+			self.assertIn(aid, AspectCatalog.GIT_STAGED_ASPECT_IDS)
+			spec = reg.get(aid)
+			self.assertIsNotNone(spec)
+			self.assertEqual(('CODE-3', True, True), (spec.rule_ref, spec.waivable, spec.ratchet_legacy))
+			self.assertEqual(frozenset({Stage.PRE_TOOL, Stage.GIT_STAGED}), spec.stages)
+			self.assertEqual(frozenset({'any', 'code_file'}), spec.allowed_surfaces)
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		bad_php = "<?php\n/**\n * 2017-03-14 Note.\n */\n# 2026-12-27 \"Guard null quote and order in Df\\Payment\\Method::setInfoInstance()\": https://github.com/mage2pro/core/issues/490\nif ($a) {}\n"
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			fp = root / 'Payment/Method.php'
+			fp.parent.mkdir(parents=True, exist_ok=True)
+			fp.write_text(bad_php, encoding='utf-8')
+			with patch('Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.resolve_target', return_value=(root, fp, 'Payment/Method.php')), patch.object(Enforcement, 'git_head_text', return_value=None), patch.object(RepoGate, 'is_issue_tracked', return_value=False):
+				err = IssueCommentPreToolGate().check('write_file', {'Path': str(fp), 'Content': bad_php}, {'cwd': str(root)})
+				self.assertIn('code3.', str(err or '').lower() + ' ' + ('code3.' if 'wrap' in str(err or '').lower() else ''))
+				self.assertTrue('wrap' in str(err or '').lower() or 'block' in str(err or '').lower(), err)
+			with patch.object(Enforcement, 'git_head_text', return_value=None), patch.object(RepoGate, 'is_issue_tracked', return_value=False):
+				style_only = TurnAspectPolicy(grants={'gate.code_style': frozenset({'any', 'code_file'})}, policy_sha256='cs-1')
+				errs_cs = StagedGates(root, ['Payment/Method.php'], use_index=False, policy=style_only).verify_per_file()
+				self.assertTrue(any(('wrap' in e.lower() or 'block' in e.lower() for e in errs_cs)), errs_cs)
+				ic_grant = TurnAspectPolicy(grants={'gate.issue_comment': frozenset({'any', 'code_file'})}, policy_sha256='ic-1')
+				self.assertEqual([], StagedGates(root, ['Payment/Method.php'], use_index=False, policy=ic_grant).verify_per_file())
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		chk = Code3BlockCommentContinuityCheck()
+		js_xref = '// 2026-12-27 "Add": https://github.com/o/r/issues/9\n/**\n * @used-by foo\n */\nexport function f() {}\n'
+		java_xref = '// 2026-12-27 "Add": https://github.com/o/r/issues/9\n/**\n * - @used-by foo\n */\nvoid f() {}\n'
+		inline_doc = '/** @type {number} */ const x = 1;\n// next statement\nconst y = 2;\n'
+		php_hd = "<?php\n$s = <<<EOT\n/**\n * 2017-01-01 Note.\n */\n# 2026-12-27 \"Fix\": https://github.com/o/r/issues/1\nEOT;\n"
+		js_tpl = 'const s = `/**\n * 2017-01-01 Note.\n */\n// 2026-12-27 "Fix": https://github.com/o/r/issues/1\n`;\n'
+		for rel, src in (('web/a.js', js_xref), ('src/A.java', java_xref), ('web/b.js', inline_doc), ('app/A.php', php_hd), ('web/c.js', js_tpl)):
+			self.assertEqual((), chk.evaluate(StageAdapter.for_git_staged(rel, src, surface='code_file')[1]), rel)
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		wchk, bchk = (Code3IssueCommentWrapCheck(), Code3BlockCommentContinuityCheck())
+		py_tqs = 's = """\n/* unclosed glob\n# 2026-12-27 "Inside triple-quoted string over 100 chars must never trigger wrap check": https://github.com/o/r/issues/9\n"""\nx = "https://github.com/o/r/issues/9 " + "a" * 120\n'
+		sh_glob = 'echo /*\nurl="2026-12-27 long non-comment shell line over 115 chars https://github.com/o/r/issues/9 aaaaaaaaaaaaaaaaaaaaaaaaaa"\n'
+		ratchet = '# RATCHET-OK: long audited justification exceeding one hundred chars referencing https://github.com/o/r/issues/9 for test\nx = 1\n'
+		see_tag = '<?php\n/**\n * @see https://github.com/o/r/issues/9 long reference exceeding one hundred body characters for explanation\n */\n'
+		for rel, src in (('scripts/a.py', py_tqs), ('bin/a.sh', sh_glob), ('tests/1\u201320/9.py', ratchet), ('app/A.php', see_tag)):
+			self.assertEqual((), wchk.evaluate(StageAdapter.for_git_staged(rel, src, surface='code_file')[1]), rel)
+		long_py = '# 2026-12-27 "Long single-line comment exceeding 100 body chars for PRE_TOOL path normalization test": https://github.com/o/r/issues/9\nx = 1\n'
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			_, ctx_int = StageAdapter.for_pre_tool({'cwd': str(root), 'toolCall': {'name': 'write_file', 'args': {'Path': str(root / '\ua616/data/scratch/tmp.py')}}}, raw_text=long_py, surface='code_file', allow_disk_baseline=False)
+			self.assertEqual((), wchk.evaluate(ctx_int))
+			self.assertEqual((), bchk.evaluate(ctx_int))
+			_, ctx_rel = StageAdapter.for_pre_tool({'cwd': str(root), 'toolCall': {'name': 'write_file', 'args': {'Path': str(root / 'scripts/a.py')}}}, raw_text=long_py, surface='code_file', allow_disk_baseline=False)
+			viols = wchk.evaluate(ctx_rel)
+			self.assertTrue(viols and '(scripts/a.py:1)' in viols[0].message, viols)
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		bchk = Code3BlockCommentContinuityCheck()
+		phtml_bad = "<p>Don't break</p>\n<?php\n/**\n * 2017-01-01 Note.\n */\n# 2026-12-27 \"Fix\": https://github.com/o/r/issues/1\necho $a;\n?>\n<?= $b ?>\n"
+		viols = bchk.evaluate(StageAdapter.for_git_staged('view/a.phtml', phtml_bad, surface='code_file')[1])
+		self.assertTrue(any(('after_docblock:' in v.fingerprint for v in viols)), viols)
+		phtml_ok = "<p>Don't break</p>\n<?= $b ?>\n<?php\n/**\n * 2017-01-01 Note.\n * 2026-12-27 \"Fix\": https://github.com/o/r/issues/1\n */\necho $a;\n?>\n"
+		self.assertEqual((), bchk.evaluate(StageAdapter.for_git_staged('view/a.phtml', phtml_ok, surface='code_file')[1]))

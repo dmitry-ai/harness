@@ -10,6 +10,9 @@ import ast
 import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class IssueCommentScanner:
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	BLOCK_DOC_SUFFIXES = frozenset({'.c', '.cc', '.cjs', '.cpp', '.cs', '.css', '.cxx', '.h', '.hpp', '.hxx', '.java', '.js', '.jsx', '.kt', '.kts', '.less', '.mjs', '.php', '.phtml', '.scss', '.ts', '.tsx'})
+	C_BLOCK_SUFFIXES = BLOCK_DOC_SUFFIXES | frozenset({'.sql'})
 	HASH_SUFFIXES = frozenset({'.awk', '.bash', '.pl', '.ps1', '.psd1', '.psm1', '.py', '.pyi', '.rb', '.sh', '.zsh'})
 	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
 	ISO_DATE_RE = re.compile(r'\b20\d{2}-\d{2}-\d{2}\b')
@@ -66,35 +69,6 @@ class IssueCommentScanner:
 				if s and (not s.startswith('#')):
 					r = ln
 					break
-		return r
-	# @used-by :meth:`IssueCommentScanner.__is_pure_comment_line()`
-	@staticmethod
-	def __is_line_comment_prefix(s: str, suffix: str) -> bool:
-		if suffix in IssueCommentScanner.HASH_SUFFIXES:
-			r = s.startswith('#')
-		elif suffix in ('.php', '.phtml'):
-			r = (s.startswith('#') and (not s.startswith('#['))) or s.startswith('//')
-		elif suffix in ('.cmd', '.bat'):
-			r = bool(IssueCommentScanner.__BAT_CMT_RE.match(s))
-		elif '.vbs' == suffix:
-			r = bool(IssueCommentScanner.__VBS_CMT_RE.match(s))
-		elif '.sql' == suffix:
-			r = s.startswith('--')
-		else:
-			r = s.startswith('//') and '.css' != suffix and suffix not in IssueCommentScanner.XML_SUFFIXES
-		return r
-	# @used-by :meth:`IssueCommentScanner.scan()`
-	@staticmethod
-	def __is_pure_comment_line(line: str, suffix: str, in_block: bool) -> tuple[bool, bool]:
-		s = line.lstrip('\ufeff').strip()
-		if in_block:
-			r = (True, ('-->' if suffix in IssueCommentScanner.XML_SUFFIXES else '*/') not in s)
-		elif suffix in IssueCommentScanner.XML_SUFFIXES and s.startswith('<!--'):
-			r = (True, '-->' not in s)
-		elif s.startswith('/*') and suffix not in IssueCommentScanner.XML_SUFFIXES:
-			r = (True, '*/' not in s)
-		else:
-			r = (IssueCommentScanner.__is_line_comment_prefix(s, suffix), False)
 		return r
 	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
 	# @used-by :meth:`IssueCommentScanner.__collect_py_symbols()`
@@ -214,6 +188,21 @@ class IssueCommentScanner:
 	@staticmethod
 	def build_symbol_info(rel_label: str, source: str, suffix: str) -> dict:
 		return IssueCommentScanner.build_py_ast_info(source) if suffix in ('.py', '.pyi') else NonPySymbolScanner.build_info(rel_label, source, suffix)
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3IssueCommentWrapCheck.Code3IssueCommentWrapCheck.__iter_comment_lines()`
+	# @used-by :meth:`IssueCommentScanner.scan()`
+	@staticmethod
+	def classify_comment_line(line: str, suffix: str, in_block: bool) -> tuple[bool, bool]:
+		s = line.lstrip('\ufeff').strip()
+		if in_block:
+			r = (True, ('-->' if suffix in IssueCommentScanner.XML_SUFFIXES else '*/') not in s)
+		elif suffix in IssueCommentScanner.XML_SUFFIXES and s.startswith('<!--'):
+			r = (True, '-->' not in s)
+		elif s.startswith('/*') and suffix in IssueCommentScanner.C_BLOCK_SUFFIXES:
+			r = (True, '*/' not in s)
+		else:
+			r = (IssueCommentScanner.is_line_comment(s, suffix), False)
+		return r
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.__check_body_placement()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.__check_header_placement()`
 	@staticmethod
@@ -228,6 +217,39 @@ class IssueCommentScanner:
 		else:
 			r = (start_line, start_line, 'stmt')
 		return r
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck.Code3BlockCommentContinuityCheck.__is_splitting_line_comment()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3IssueCommentWrapCheck.Code3IssueCommentWrapCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.__has_date_issue_header()`
+	@staticmethod
+	def is_author_line(line: str) -> bool:
+		return None is not IssueCommentScanner.__AUTHOR_RE.search(line)
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck.Code3BlockCommentContinuityCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3IssueCommentWrapCheck.Code3IssueCommentWrapCheck.evaluate()`
+	@staticmethod
+	def is_governed_rel(rel: str) -> bool:
+		parts = Path(str(rel or '').replace('\\', '/')).parts
+		return df_path_suffix(rel) in IssueCommentScanner.SUPPORTED_SUFFIXES and (not any((p.casefold() in ('\ua616', '\ua66e', '.git') for p in parts)))
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck.Code3BlockCommentContinuityCheck.__is_splitting_line_comment()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck.Code3BlockCommentContinuityCheck.iter_c_comment_lines()`
+	# @used-by :meth:`IssueCommentScanner.classify_comment_line()`
+	@staticmethod
+	def is_line_comment(s: str, suffix: str) -> bool:
+		if suffix in IssueCommentScanner.HASH_SUFFIXES:
+			r = s.startswith('#')
+		elif suffix in ('.php', '.phtml'):
+			r = (s.startswith('#') and (not s.startswith('#['))) or s.startswith('//')
+		elif suffix in ('.cmd', '.bat'):
+			r = bool(IssueCommentScanner.__BAT_CMT_RE.match(s))
+		elif '.vbs' == suffix:
+			r = bool(IssueCommentScanner.__VBS_CMT_RE.match(s))
+		elif '.sql' == suffix:
+			r = s.startswith('--')
+		else:
+			r = s.startswith('//') and '.css' != suffix and suffix not in IssueCommentScanner.XML_SUFFIXES
+		return r
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.__check_added_issue_line()`
 	@staticmethod
 	def next_code_line(start_ln: int, code_lines: set[int], total: int) -> int | None:
@@ -236,6 +258,23 @@ class IssueCommentScanner:
 			if cand in code_lines:
 				r = cand
 				break
+		return r
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck.Code3BlockCommentContinuityCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3IssueCommentWrapCheck.Code3IssueCommentWrapCheck.evaluate()`
+	@staticmethod
+	def rel_for_context(ctx) -> str:
+		raw_p = str(ctx.target.path or '').strip()
+		raw_r = str(ctx.target.repo_root or '').strip()
+		if raw_p and raw_r:
+			p = Path(raw_p)
+			if p.is_absolute():
+				rp, p_res = (Path(raw_r).resolve(), p.resolve())
+				r = p_res.relative_to(rp).as_posix() if p_res.is_relative_to(rp) else p.as_posix()
+			else:
+				r = p.as_posix()
+		else:
+			r = Path(raw_p).as_posix() if raw_p else ''
 		return r
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.check()`
 	@staticmethod
@@ -259,7 +298,8 @@ class IssueCommentScanner:
 		in_block = False
 		for idx, raw in enumerate(self.__lines, 1):
 			s = raw.lstrip('\ufeff').strip()
-			is_cmt, in_block = IssueCommentScanner.__is_pure_comment_line(raw, self.__suffix, in_block) if s else (False, in_block)
+			# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+			is_cmt, in_block = IssueCommentScanner.classify_comment_line(raw, self.__suffix, in_block) if s else (False, in_block)
 			if is_cmt:
 				IssueCommentScanner.__scan_record_comment(st, idx, raw)
 			elif s:

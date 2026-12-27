@@ -4,6 +4,8 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Aspect.StageContext import StageContext
 from Df.Harness.Aspect.Violation import Violation
+# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+from Df.Harness.Gate.IssueCommentScanner import IssueCommentScanner
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from agent_tools.shell_audit import _GITHUB_ISSUE_URL_RE
 import ast
@@ -106,14 +108,15 @@ class TestStructureHeaderCheck:
 	def __has_date_issue_header(cls, lines: list[str], node: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
 		decs = [int(d.lineno) for d in node.decorator_list]
 		idx = (min(decs) if decs else int(node.lineno)) - 2
-		r = False
+		# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+		has_date, has_url = (False, False)
 		while 0 <= idx and idx < len(lines) and lines[idx].lstrip().startswith('#'):
 			line = lines[idx]
-			if None is not cls.__DATE_RE.search(line) and None is not _GITHUB_ISSUE_URL_RE.search(line):
-				r = True
-				break
+			if not IssueCommentScanner.is_author_line(line):
+				has_date = has_date or None is not cls.__DATE_RE.search(line)
+				has_url = has_url or None is not _GITHUB_ISSUE_URL_RE.search(line)
 			idx -= 1
-		return r
+		return has_date and has_url
 	# @used-by :meth:`TestStructureHeaderCheck.__check_dynamic_cross_import()`
 	@classmethod
 	def __is_forbidden_dynamic_target(cls, raw_target: str) -> bool:
@@ -145,6 +148,7 @@ class TestStructureHeaderCheck:
 	# @used-by tests/1–20/2.py::T2::t12
 	# @used-by tests/1–20/2.py::T2::t3
 	# @used-by tests/1–20/2.py::T2::t7
+	# @used-by tests/81–100/83.py::T83::t2
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		tail = TestLayoutSpecification.test_tail(ctx.target.path, repo_root=getattr(ctx.target, 'repo_root', None))
 		out: list[Violation] = []

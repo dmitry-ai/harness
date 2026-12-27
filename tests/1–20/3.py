@@ -130,8 +130,12 @@ class T3(unittest.TestCase):
 		b_prop = '# 2026-11-10 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nclass P:\n\t@property\n\tdef x(self):\n\t\treturn 1\n'
 		c_prop = b_prop + '\t@x.setter\n\tdef x(self, v):\n\t\tself._v = v\n'
 		self.assertTrue(any(('MISSING_NEW_SYMBOL_ISSUE_COMMENT' in e and 'P.x' in e for e in IssueCommentChecker('scripts/a.py', c_prop, baseline_source=b_prop).check())))
+		# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+		# RATCHET-OK: #1059 enables multiline wrapped date+URL symbol headers per c58ee59b while keeping undated URL rejection
 		split_hdr = b_prop + '\t# 2026-12-26 note\n\t# https://github.com/o/r/issues/3\n\tdef y(self):\n\t\treturn 2\n'
-		self.assertTrue(any(('MISSING_NEW_SYMBOL_ISSUE_COMMENT' in e and 'P.y' in e for e in IssueCommentChecker('scripts/a.py', split_hdr, baseline_source=b_prop).check())))
+		self.assertEqual([], IssueCommentChecker('scripts/a.py', split_hdr, baseline_source=b_prop).check())
+		undated_hdr = b_prop + '\t# https://github.com/o/r/issues/3\n\tdef z(self):\n\t\treturn 3\n'
+		self.assertTrue(any(('MISSING_NEW_SYMBOL_ISSUE_COMMENT' in e and 'P.z' in e for e in IssueCommentChecker('scripts/a.py', undated_hdr, baseline_source=b_prop).check())))
 		_, ctx_empty = StageAdapter.for_git_staged('scripts/a.py', '# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\ndef added():\n\treturn 1\n', surface='code_file')
 		self.assertEqual((), StagedIssueCommentCheck().evaluate(ctx_empty))
 	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968

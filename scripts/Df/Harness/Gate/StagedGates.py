@@ -30,7 +30,8 @@ from agent_tools.arch.enforcement import verify_staged_arch_audit
 # 2026-12-24 "Route StagedGates per-file checks through GateEngine GIT_STAGED pipeline": https://github.com/dmitry-ai/harness/issues/890
 class StagedGates:
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
-	__STAGED_AGGREGATE_MAP = {'staged.ast_guards': 'gate.command_regex_ban', 'staged.issue_comment': 'gate.issue_comment', 'staged.subprocess_hygiene': 'gate.subprocess_hygiene'}
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	__STAGED_AGGREGATE_MAP = {'code3.block_comment_continuity': 'gate.issue_comment', 'code3.issue_comment_wrap': 'gate.issue_comment', 'staged.ast_guards': 'gate.command_regex_ban', 'staged.issue_comment': 'gate.issue_comment', 'staged.subprocess_hygiene': 'gate.subprocess_hygiene'}
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
 	# @used-by tests/21–40/22.py::T22::t3
@@ -44,6 +45,7 @@ class StagedGates:
 	# @used-by tests/41–60/50.py::T50::t5
 	# @used-by tests/41–60/50.py::T50::t7
 	# @used-by tests/61–80/79.py::T79::t4
+	# @used-by tests/81–100/83.py::T83::t6
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, policy: TurnAspectPolicy | None=None) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 		self.__staged_paths = list(staged_paths or ())
@@ -53,12 +55,15 @@ class StagedGates:
 	# @used-by :meth:`StagedGates.__expand_aggregate_policy()`
 	@classmethod
 	def __aggregate_gate_for(cls, aspect_id: str, app_ids: frozenset[str]) -> str:
+		# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 		if aspect_id in app_ids:
 			r = 'gate.app_aspects'
+		elif aspect_id in cls.__STAGED_AGGREGATE_MAP:
+			r = cls.__STAGED_AGGREGATE_MAP[aspect_id]
 		elif aspect_id.startswith(('code1.', 'code2.', 'code3.', 'code4.')):
 			r = 'gate.code_style'
 		else:
-			r = cls.__STAGED_AGGREGATE_MAP.get(aspect_id, '')
+			r = ''
 		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :meth:`StagedGates.verify_per_file()`
@@ -177,6 +182,7 @@ class StagedGates:
 	# @used-by :meth:`StagedGates.verify()`
 	# @used-by tests/21–40/37.py::T37::t12
 	# @used-by tests/41–60/45.py::T45::t8
+	# @used-by tests/81–100/83.py::T83::t6
 	def verify_per_file(self, *, policy: TurnAspectPolicy | None=None) -> list[str]:
 		reg, app_specs = self.__staged_registry()
 		eng, has_app_staged = (GateEngine(reg), bool(app_specs))
