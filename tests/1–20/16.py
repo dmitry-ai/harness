@@ -13,6 +13,7 @@ from Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer import GitignoreRegistry
 from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconciler
 from Df.Apps.Magento.Sync.SnapshotPolicySpecification import SnapshotPolicySpecification
 from Df.Harness.App.AppRegistry import AppRegistry
+from Df.Harness.Deploy.EnvironmentRegistry import EnvironmentRegistry
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.lib import cli_registry_defs, completion_checks, path_schema, request_binding, runtime_snapshot_ops
 from Df.Harness.lib.path_resolve import dfh_load_registry
@@ -34,7 +35,7 @@ class T16(unittest.TestCase):
 	# 2026-12-27
 	# "Pre-seed module fixtures for slow unit test cases":
 	# https://github.com/dmitry-ai/harness/issues/1128
-	_T4_FIX: tuple[Path, Path, Path, MagentoProjectConfig, bytes, bytes] | None = None
+	_T4_FIX: tuple[Path, Path, Path, MagentoProjectConfig, EnvironmentRegistry, bytes, bytes] | None = None
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`T16.t6()`
@@ -64,6 +65,7 @@ class T16(unittest.TestCase):
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`T16.t12()`
 	# @used-by :meth:`T16.t13()`
+	# @used-by :meth:`T16.t15()`
 	# @used-by :meth:`T16.t4()`
 	@staticmethod
 	def _stream_transport(preflight_doc: dict, tar_bytes: bytes, *, seen: list[str] | None=None) -> SshPosixTransport:
@@ -107,10 +109,11 @@ class T16(unittest.TestCase):
 	# 2026-12-27
 	# "Pre-seed module fixtures for slow unit test cases":
 	# https://github.com/dmitry-ai/harness/issues/1128
+	# @used-by :meth:`T16.t15()`
 	# @used-by :meth:`T16.t4()`
 	# @used-by tests/1–20/16.py
 	@classmethod
-	def _seed_t4_fix(cls) -> tuple[Path, Path, Path, MagentoProjectConfig, bytes, bytes]:
+	def _seed_t4_fix(cls) -> tuple[Path, Path, Path, MagentoProjectConfig, EnvironmentRegistry, bytes, bytes]:
 		root = cls._tmp_root('t4')
 		store, ref_root, cfg = cls._seed_store(root, core_ver='2.4.8-p5')
 		clean_get = "<?php\n$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n"
@@ -118,7 +121,7 @@ class T16(unittest.TestCase):
 		tar_gz = cls._make_tar_gz({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './pub/get.php': clean_get.encode('utf-8')})
 		evil_tar = cls._make_tar_gz({'./good.txt': b'ok', '../escape.txt': b'bad'})
 		project_paths(root)
-		return (root, store, ref_root, cfg, tar_gz, evil_tar)
+		return (root, store, ref_root, cfg, EnvironmentRegistry.load(root), tar_gz, evil_tar)
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in remaining duration-gate tests": https://github.com/dmitry-ai/harness/issues/1022
 	# @used-by :meth:`T16._seed_t4_fix()`
 	# @used-by :meth:`T16.t1()`
@@ -177,11 +180,13 @@ class T16(unittest.TestCase):
 		syncer = GitignoreRegistrySynchronizer(store, cfg, reference_provider=prov)
 		chk = syncer.sync(check=True)
 		self.assertEqual((False, False, ('lib/web/u.js',), ('vendor/magento/module-email/S.php',)), (chk['valid'], chk['in_sync'], chk['added'], chk['removed']))
+		# 2026-12-28
+		# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+		# https://github.com/dmitry-ai/harness/issues/1140
+		orig_gi = (store / '.gitignore').read_text(encoding='utf-8')
 		app = syncer.sync(check=False)
-		txt = (store / '.gitignore').read_text(encoding='utf-8')
-		self.assertTrue(app['valid'] and app['changed'] and (not txt.endswith('\n')))
-		self.assertTrue('# keep comment' in txt and '!/vendor/amasty/x/Keep.php' in txt and '!/lib/web/u.js' in txt and '!/vendor/magento/module-email/S.php' not in txt)
-		self.assertTrue(syncer.sync(check=True)['valid'])
+		self.assertTrue((not app['valid']) and (not app['changed']) and app['read_only'] and orig_gi == (store / '.gitignore').read_text(encoding='utf-8'))
+		self.assertEqual((('lib/web/u.js',), ('vendor/magento/module-email/S.php',)), (app['added'], app['removed']))
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
@@ -204,20 +209,15 @@ class T16(unittest.TestCase):
 		# 2026-12-27
 		# "Pre-seed module fixtures for slow unit test cases":
 		# https://github.com/dmitry-ai/harness/issues/1128
-		root, store, ref_root, cfg, tar_gz, evil_tar = self._T4_FIX if None is not self._T4_FIX else self._seed_t4_fix()
+		root, store, ref_root, cfg, reg, tar_gz, evil_tar = self._T4_FIX if None is not self._T4_FIX else self._seed_t4_fix()
 		inv = {'core_version': '2.4.8-p5', 'estimated_allowlist_bytes': 1024, 'estimated_allowlist_files': 2, 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': [{'bytes': 0, 'name': 'pub', 'type': 'dir'}]}
 		tr = self._stream_transport(inv, tar_gz)
-		rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr, local_versions_root=ref_root)
+		rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, registry=reg, transport=tr, local_versions_root=ref_root)
 		# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 		dry = rec.pull_snapshot('production', dry_run=True)
 		self.assertTrue(dry['valid'] and dry['dry_run'] and ('/home/u/site/html' in dry['remote_script']) and ('-xdev' in dry['remote_script']) and ('base64' not in dry['remote_script']))
 		pulled = rec.pull_snapshot('production', dry_run=False)
 		self.assertTrue(pulled['valid'] and ('pub/get.php' in pulled['win_adaptations']['applied']) and ('pub/get.php' in pulled['gitignore_sync']['audit']['win_adaptations']))
-		pulled_fb = MagentoSnapshotReconciler(root, store_root=root / 'snap_fb', config=cfg, transport=tr, local_versions_root=root / 'empty_m2v').pull_snapshot('production', dry_run=False)
-		self.assertTrue((not pulled_fb['valid']) and any(('CLEAN_REFERENCE_MISSING:2.4.8-p5' in e for e in pulled_fb['errors'])) and (not (root / 'snap_fb/.gitignore').exists()))
-		evil_tr = self._stream_transport(inv, evil_tar)
-		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
-		self.assertTrue((not MagentoSnapshotReconciler(root, store_root=root / 'snap2', config=cfg, transport=evil_tr, local_versions_root=ref_root).pull_snapshot('production')['valid']) and (not (root / 'snap2/good.txt').exists()))
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
@@ -265,9 +265,12 @@ class T16(unittest.TestCase):
 		(ref_v / 'pub/static/.htaccess').write_text('Options +FollowSymLinks\n', encoding='utf-8', newline='\n')
 		(store / 'pub/static/.htaccess').write_text('Options -Indexes\n', encoding='utf-8', newline='\n')
 		prov = CleanCoreReferenceProvider(store, config=cfg, local_versions_root=ref_root)
+		# 2026-12-28
+		# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+		# https://github.com/dmitry-ai/harness/issues/1140
 		res = GitignoreRegistrySynchronizer(store, cfg, reference_provider=prov).sync(check=False)
-		gi_txt = (store / '.gitignore').read_text(encoding='utf-8')
-		self.assertTrue(res['valid'] and gi_txt.startswith('*\n!*/\n') and '!/app/bootstrap.php' in gi_txt and '!/pub/static/.htaccess' in gi_txt)
+		self.assertTrue((not res['valid']) and (not res['changed']) and res['read_only'] and (not (store / '.gitignore').exists()))
+		self.assertEqual(('app/bootstrap.php', 'pub/static/.htaccess'), res['added'])
 		tr_json_err = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout='not-json', stderr=''))
 		rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr_json_err, local_versions_root=ref_root)
 		self.assertFalse(rec.audit_drift('production')['valid'])
@@ -379,6 +382,17 @@ class T16(unittest.TestCase):
 		ns_s = p.parse_args(['magento-sync', 'pull-snapshot', 'proj', '--env', 'production', '--mode', 'full', '--allow-anomalies', '--force', '--include-path', 'custom', '--max-total-bytes', '0'])
 		ns_i = p.parse_args(['magento-sync', 'inspect-remote', 'proj', '--env', 'production', '--include-path', 'custom', '--max-file-bytes', '0'])
 		self.assertTrue(ns_s.allow_anomalies and ns_s.force and ('full' == ns_s.mode) and (0 == ns_s.max_total_bytes) and ('custom' in ns_i.include_path) and (0 == ns_i.max_file_bytes))
+	# 2026-12-28
+	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+	# https://github.com/dmitry-ai/harness/issues/1140
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		root, _, ref_root, cfg, reg, tar_gz, evil_tar = self._T4_FIX if None is not self._T4_FIX else self._seed_t4_fix()
+		inv = {'core_version': '2.4.8-p5', 'estimated_allowlist_bytes': 1024, 'estimated_allowlist_files': 2, 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': [{'bytes': 0, 'name': 'pub', 'type': 'dir'}]}
+		pulled_fb = MagentoSnapshotReconciler(root, store_root=root / 'snap_fb', config=cfg, registry=reg, transport=self._stream_transport(inv, tar_gz), local_versions_root=root / 'empty_m2v').pull_snapshot('production', dry_run=False)
+		self.assertTrue((not pulled_fb['valid']) and any(('CLEAN_REFERENCE_MISSING:2.4.8-p5' in e for e in pulled_fb['errors'])) and (not (root / 'snap_fb/.gitignore').exists()))
+		evil_tr = self._stream_transport(inv, evil_tar)
+		self.assertTrue((not MagentoSnapshotReconciler(root, store_root=root / 'snap2', config=cfg, registry=reg, transport=evil_tr, local_versions_root=ref_root).pull_snapshot('production')['valid']) and (not (root / 'snap2/good.txt').exists()))
 # 2026-12-27
 # "Pre-seed module fixtures for slow unit test cases":
 # https://github.com/dmitry-ai/harness/issues/1128

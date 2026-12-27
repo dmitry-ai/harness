@@ -23,6 +23,7 @@ class VendorPathClassifier:
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.__init__()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.compute_non_git_digests()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.VendorOverlayRestorer.VendorOverlayRestorer.list_whitelisted_overlays()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.__prepare_gitignore()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__init__()`
 	# @used-by tests/1–20/12.py::T12::t12
 	# @used-by tests/1–20/12.py::T12::t6

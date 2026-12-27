@@ -26,6 +26,7 @@ class MagentoMonorepoPathMapper:
 	__SKIP_DIRS = frozenset({'.git', 'node_modules', 'var', 'vendor'})
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`MagentoMonorepoPathMapper.from_manifests()`
+	# @used-by tests/101–120/104.py::T104::t1
 	# @used-by tests/61–80/69.py::T69::t16
 	# @used-by tests/61–80/69.py::T69::t17
 	def __init__(self, pkg_to_dir: Mapping[str, str], component_pairs: Sequence[tuple[str, str]]=(), pkg_versions: Mapping[str, str] | None=None) -> None:
@@ -198,6 +199,7 @@ class MagentoMonorepoPathMapper:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__prewarm_mono_git()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__try_monorepo_git()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.is_package_version_matched()`
 	# @used-by tests/1–20/12.py::T12::t9
 	@classmethod
 	def from_git_tag(cls, git_dir: Path | str, tag: str, *, list_manifests_fn: Callable[[Path, str], Mapping[str, Mapping[str, Any]]] | None=None) -> MagentoMonorepoPathMapper:
@@ -249,6 +251,7 @@ class MagentoMonorepoPathMapper:
 		return bool(low) and (low in cls.__MONOREPO_CORE_EXACT or is_pub_php or low.startswith(cls.__MONOREPO_CORE_PREFIXES))
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__try_monorepo_git()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.is_package_version_matched()`
 	# @used-by tests/1–20/12.py::T12::t13
 	def package_version(self, package_name: str) -> str:
 		return self.__pkg_versions.get(str(package_name or '').strip().lower(), '')
@@ -311,6 +314,7 @@ class MagentoMonorepoPathMapper:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__prewarm_mono_git()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__try_monorepo_git()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.is_package_version_matched()`
 	# @used-by tests/1–20/12.py::T12::t13
 	# @used-by tests/1–20/12.py::T12::t16
 	# @used-by tests/1–20/12.py::T12::t4

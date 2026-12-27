@@ -224,6 +224,7 @@ class EnvironmentRegistry:
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__init__()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
 	# @used-by :meth:`Df.Harness.Deploy.SucuriWafClient.SucuriWafClient.from_project()`
+	# @used-by tests/1–20/16.py::T16::_seed_t4_fix
 	# @used-by tests/1–20/7.py::T7::t1
 	# @used-by tests/1–20/7.py::T7::t11
 	# @used-by tests/1–20/7.py::T7::t13

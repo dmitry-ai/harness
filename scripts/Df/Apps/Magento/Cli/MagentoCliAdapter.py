@@ -8,6 +8,10 @@ from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrches
 # 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 from Df.Apps.Magento.Deploy.PayloadProvenanceValidator import PayloadProvenanceValidator
 from Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification import ModuleReleaseSpecification
+# 2026-12-28
+# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+# https://github.com/dmitry-ai/harness/issues/1140
+from Df.Apps.Magento.Sync.CoreBaselineStager import CoreBaselineStager
 from Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer import GitignoreRegistrySynchronizer
 # 2026-12-27
 # "Add confined remote log pruning to magento-sync":
@@ -105,6 +109,14 @@ class MagentoCliAdapter:
 		except (FileNotFoundError, OSError, ValueError) as exc:
 			r = {'errors': [str(exc)], 'exit_code': 2, 'valid': False}
 		return r
+	# 2026-12-28
+	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+	# https://github.com/dmitry-ai/harness/issues/1140
+	# @used-by :meth:`MagentoCliAdapter.exec_sync()`
+	@staticmethod
+	def __exec_stage_baseline(args: Any, store: Any, m2v: Any) -> dict[str, Any]:
+		stager = CoreBaselineStager.for_project(args.project, store_root=store, local_versions_root=m2v)
+		return stager.stage_baseline(tuple(getattr(args, 'file', None) or ()), sort_gitignore=bool(getattr(args, 'sort_gitignore', False)))
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`MagentoCliAdapter.exec_sync()`
 	@staticmethod
@@ -278,6 +290,7 @@ class MagentoCliAdapter:
 		spec = spec_factory() if None is not spec_factory else ModuleReleaseSpecification()
 		return spec.evaluate_target(args.target, module_filters=args.module or (), offline=bool(args.offline))
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+	# @used-by tests/101–120/104.py::T104::t11
 	# @used-by tests/1–20/16.py::T16::t13
 	# @used-by tests/21–40/38.py::T38::t4
 	# @used-by tests/41–60/46.py::T46::t5
@@ -288,7 +301,12 @@ class MagentoCliAdapter:
 		store, m2v = (getattr(args, 'store_root', None), getattr(args, 'm2_versions_root', None))
 		if 'reconcile-gitignore' == action:
 			sync = synchronizer_factory(args.project, store_root=store, local_versions_root=m2v) if None is not synchronizer_factory else GitignoreRegistrySynchronizer.for_project(args.project, store_root=store, local_versions_root=m2v)
-			r: dict[str, Any] = sync.sync(check=bool(getattr(args, 'check', False)))
+			# 2026-12-28
+			# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+			# https://github.com/dmitry-ai/harness/issues/1140
+			r: dict[str, Any] = sync.sync(check=True)
+		elif 'stage-core-baseline' == action:
+			r = cls.__exec_stage_baseline(args, store, m2v)
 		# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 		# 2026-12-27
 		# "Add confined remote log pruning to magento-sync":

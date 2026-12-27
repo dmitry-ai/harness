@@ -109,8 +109,10 @@ class MagentoProjectConfig:
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.collect_non_git_digests()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.for_project()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__init__()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.for_project()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.for_project()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__init__()`
+	# @used-by tests/101–120/104.py::T104::_seed
 	# @used-by tests/1–20/12.py::T12::t1
 	# @used-by tests/1–20/12.py::T12::t15
 	# @used-by tests/1–20/15.py::T15::_seed_project
@@ -155,7 +157,7 @@ class MagentoProjectConfig:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__find_store_and_m2v()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__init__()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__resolve_project_m2v()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__resolve_project_store()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.resolve_project_store()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__resolve_roots()`
 	# @used-by :meth:`MagentoProjectConfig.to_dict()`
 	@property
@@ -167,6 +169,7 @@ class MagentoProjectConfig:
 		return tuple(sorted((k for k, v in self.__owned_modules.items() if 'shared' == v)))
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.__init__()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__hygiene_violations()`
 	# @used-by tests/1–20/12.py::T12::t1
 	def to_dict(self) -> dict[str, Any]:
 		return {'config_path': self.__config_path.as_posix(), 'default_branch': self.__default_branch, 'owned_modules': {k: {'scope': v} for k, v in self.__owned_modules.items()}, 'project_root': self.__project_root.as_posix(), 'reference_policy': self.reference_policy, 'schema_version': 1}

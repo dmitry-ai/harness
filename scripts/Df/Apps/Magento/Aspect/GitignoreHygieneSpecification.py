@@ -128,6 +128,7 @@ class GitignoreHygieneSpecification:
 			segs.append({'kind': 'raw', 'lines': tuple(pcmts)})
 		return segs
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.__prepare_gitignore()`
 	# @used-by :meth:`GitignoreHygieneSpecification.validate()`
 	# @used-by tests/81–100/100.py::T100::t2
 	@classmethod
@@ -147,6 +148,7 @@ class GitignoreHygieneSpecification:
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.audit_repository()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__validate_file()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.__prepare_gitignore()`
 	# @used-by tests/81–100/100.py::T100::t1
 	# @used-by tests/81–100/100.py::T100::t19
 	# @used-by tests/81–100/100.py::T100::t2
@@ -158,6 +160,7 @@ class GitignoreHygieneSpecification:
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.audit_repository()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__validate_code_file()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.__prepare_gitignore()`
 	@classmethod
 	def whitelist_paths(cls, text: str) -> dict[str, str]:
 		return {rel.lower(): rel for line in reversed(str(text or '').splitlines()) if None is not (rel := cls.__parse_inversion(line))}

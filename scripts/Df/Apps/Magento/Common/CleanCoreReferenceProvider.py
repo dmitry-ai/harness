@@ -22,7 +22,21 @@ class CleanCoreReferenceProvider:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.audit_repository()`
 	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationCatalog.WinAdaptationCatalog.__fallback_reference_provider()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.local_core_version()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.__init__()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__init__()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__init__()`
+	# @used-by tests/101–120/104.py::T104::t1
+	# @used-by tests/101–120/104.py::T104::t10
+	# @used-by tests/101–120/104.py::T104::t11
+	# @used-by tests/101–120/104.py::T104::t13
+	# @used-by tests/101–120/104.py::T104::t14
+	# @used-by tests/101–120/104.py::T104::t2
+	# @used-by tests/101–120/104.py::T104::t3
+	# @used-by tests/101–120/104.py::T104::t4
+	# @used-by tests/101–120/104.py::T104::t5
+	# @used-by tests/101–120/104.py::T104::t7
+	# @used-by tests/101–120/104.py::T104::t8
+	# @used-by tests/101–120/104.py::T104::t9
 	# @used-by tests/1–20/12.py::T12::t14
 	# @used-by tests/1–20/12.py::T12::t15
 	# @used-by tests/1–20/12.py::T12::t16
@@ -76,6 +90,7 @@ class CleanCoreReferenceProvider:
 		return hit if hit else cls.__read_composer_version(store)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.__try_local_dist()`
+	# @used-by :meth:`CleanCoreReferenceProvider.is_package_version_matched()`
 	def __dist_pkg_version(self, dist_dir: Path, pkg: str) -> str:
 		if None is self.__dist_versions:
 			self.__dist_versions = self.__load_dist_versions(dist_dir)
@@ -109,6 +124,7 @@ class CleanCoreReferenceProvider:
 	# @used-by :meth:`CleanCoreReferenceProvider.__prewarm_mono_git()`
 	# @used-by :meth:`CleanCoreReferenceProvider.__try_monorepo_git()`
 	# @used-by :meth:`CleanCoreReferenceProvider.has_reference_source()`
+	# @used-by :meth:`CleanCoreReferenceProvider.is_package_version_matched()`
 	def __mono_has_tag(self) -> bool:
 		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
 		if None is self.__mono_tag_ok:
@@ -303,6 +319,7 @@ class CleanCoreReferenceProvider:
 		return f'{next(iter(roots))}/' if 1 == len(roots) else ''
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.local_core_version()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.__resolve_clean_blobs()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.audit()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__dry_run_summary()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.audit_drift()`
@@ -315,6 +332,7 @@ class CleanCoreReferenceProvider:
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__get_ref_provider()`
 	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationCatalog.WinAdaptationCatalog.__build_reference_provider()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.for_project()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.for_project()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__dry_run_summary()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__finalize_pulled()`
@@ -332,6 +350,7 @@ class CleanCoreReferenceProvider:
 		return cls(store_root, config=cfg, local_versions_root=m2v, monorepo_git_dir=monorepo_git_dir, composer_cache_dir=cc)
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.__resolve_clean()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.__resolve_clean_blobs()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.audit()`
 	# @used-by tests/1–20/16.py::T16::t10
 	# @used-by tests/21–40/38.py::T38::t3
@@ -341,13 +360,32 @@ class CleanCoreReferenceProvider:
 		has_arch = None is not self.__archive_fn or (None is not self.__ccache and (self.__ccache / 'magento').is_dir())
 		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
 		return MagentoMonorepoPathMapper.is_monorepo_checkout(self.__store) or (bool(self.__version) and any((None is not self.local_dist_dir, has_mono, has_arch)))
+	# 2026-12-28
+	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+	# https://github.com/dmitry-ai/harness/issues/1140
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__audit_unmatched()`
+	# @used-by tests/101–120/104.py::T104::t1
+	# @used-by tests/101–120/104.py::T104::t14
+	def is_package_version_matched(self, package_name: str) -> bool:
+		pkg = str(package_name or '').strip().lower()
+		pkg_ver = (self.__locked_meta.get(pkg) or {}).get('version', '') if pkg else ''
+		dist = self.local_dist_dir if pkg_ver else None
+		r = None is not dist and (dist / 'vendor' / pkg).is_dir() and self.__dist_pkg_version(dist, pkg) == pkg_ver
+		if pkg_ver and (not r):
+			has_mono = bool(self.__version) and (self.__mono_has_tag() or None is not self.__git_blob_fn)
+			if has_mono and None is self.__mapper and None is not self.__mono_git:
+				self.__mapper = MagentoMonorepoPathMapper.from_git_tag(self.__mono_git, self.__version)
+			r = has_mono and None is not self.__mapper and None is not self.__mapper.to_monorepo_path(f'vendor/{pkg}') and self.__mapper.package_version(pkg) == pkg_ver
+		return r
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`CleanCoreReferenceProvider.has_reference_source()`
+	# @used-by :meth:`CleanCoreReferenceProvider.is_package_version_matched()`
 	# @used-by :meth:`CleanCoreReferenceProvider.prewarm()`
 	@property
 	def local_dist_dir(self) -> Path | None:
 		return self.resolve_dist_dir_for_version(self.__version)
 	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.__resolve_clean_blobs()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.audit()`
 	def prewarm(self, rel_paths: Sequence[str]) -> None:
 		dist = self.local_dist_dir
@@ -368,6 +406,7 @@ class CleanCoreReferenceProvider:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.__resolve_clean()`
 	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.__resolve_clean()`
 	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationCatalog.WinAdaptationCatalog.matches_store_adaptation()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.__resolve_clean_blobs()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__audit_one()`
 	# @used-by tests/1–20/12.py::T12::t14
 	# @used-by tests/1–20/12.py::T12::t16

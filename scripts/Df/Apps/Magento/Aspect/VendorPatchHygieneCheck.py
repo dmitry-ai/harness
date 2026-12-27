@@ -132,6 +132,7 @@ class VendorPatchHygieneCheck:
 	def __validate_file(cls, proj: Path, repo: Path, rel: str, ctx: StageContext) -> tuple[Violation, ...]:
 		return tuple((Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=m) for m in GitignoreHygieneSpecification.validate(ctx.raw_text(), VendorPathClassifier(MagentoProjectConfig.load(proj))))) if '.gitignore' == rel.lower() else cls.__validate_code_file(proj, repo, rel, ctx)
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__hygiene_violations()`
 	# @used-by tests/81–100/100.py::T100::t10
 	@classmethod
 	def audit_repository(cls, repo_root: Path | str, *, config: MagentoProjectConfig | None=None, project_root: Path | str | None=None, reference_provider: CleanCoreReferenceProvider | None=None) -> dict[str, Any]:

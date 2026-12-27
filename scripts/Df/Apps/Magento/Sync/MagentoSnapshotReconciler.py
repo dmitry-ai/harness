@@ -27,8 +27,10 @@ class MagentoSnapshotReconciler:
 	__INSPECT_PHP = r"""$r=getcwd();$rr=realpath($r)?:$r;$l=@json_decode(@file_get_contents("$rr/composer.lock"),true)?:[];$c=@json_decode(@file_get_contents("$rr/composer.json"),true)?:[];$pkgs=[];foreach($l["packages"]??[] as $p){$n=strtolower($p["name"]??"");$v=ltrim($p["version"]??"","v");if($n){$pkgs[$n]=$v;}}$cv=$pkgs["magento/product-community-edition"]??$pkgs["magento/product-enterprise-edition"]??$pkgs["magento/magento2-base"]??"";if(!$cv){foreach(["magento/product-community-edition","magento/product-enterprise-edition","magento/magento2-base"] as $k){if(!empty($c["require"][$k])){$cv=ltrim((string)$c["require"][$k],"^~>=< v");break;}}}$top=[];$junk=[];$sec=[];$big=[];$est_f=0;$est_b=0;$max_f=(int)($argv[1]??10485760);$dd=json_decode($argv[2]??"[]",true)?:[".git",".idea","node_modules","bin"];$jsuf=[".sql",".sql.gz",".tar",".tar.gz",".tgz",".zip",".7z",".rar",".bak",".backup",".old",".orig",".log",".dump",".dmp"];foreach(@scandir($rr)?:[] as $e){if("."===$e||".."===$e){continue;}$fp="$rr/$e";$isd=is_dir($fp)&&!is_link($fp);$sz=$isd?0:(int)(@filesize($fp)?:0);$top[]=["name"=>$e,"type"=>$isd?"dir":(is_link($fp)?"link":"file"),"bytes"=>$sz];$el=strtolower($e);if(!$isd){foreach($jsuf as $sf){if(substr($el,-strlen($sf))===$sf){$junk[]=$e;break;}}}}foreach(["app/etc/env.php","auth.json",".env"] as $sp){if(is_file("$rr/$sp")){$sec[]=$sp;}}$rd=@stat($rr);$dev=$rd?$rd["dev"]:null;foreach(["app","bin","lib","phpserver","setup","vendor","pub/errors"] as $ar){$ap="$rr/$ar";if(!is_dir($ap)||is_link($ap)){continue;}$it=new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(new RecursiveDirectoryIterator($ap,FilesystemIterator::SKIP_DOTS),function($cur)use($dev,$dd){if($cur->isLink()){return false;}$nm=strtolower($cur->getFilename());if($cur->isDir()){if(in_array($nm,$dd,true)){return false;}$st=@stat($cur->getPathname());if(null!==$dev&&$st&&$st["dev"]!==$dev){return false;}}return true;}));foreach($it as $fi){if(!$fi->isFile()){continue;}$est_f++;$sz=(int)$fi->getSize();$est_b+=$sz;if($max_f>0&&$sz>$max_f&&count($big)<50){$big[]=["path"=>ltrim(substr($fi->getPathname(),strlen($rr)),"/"),"bytes"=>$sz];}}}echo json_encode(["core_version"=>$cv,"top_level"=>$top,"junk_hits"=>$junk,"secret_hits"=>$sec,"large_files"=>$big,"estimated_allowlist_files"=>$est_f,"estimated_allowlist_bytes"=>$est_b]);"""
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_sync()`
+	# @used-by tests/101–120/104.py::T104::t6
 	# @used-by tests/1–20/16.py::T16::t12
 	# @used-by tests/1–20/16.py::T16::t13
+	# @used-by tests/1–20/16.py::T16::t15
 	# @used-by tests/1–20/16.py::T16::t3
 	# @used-by tests/1–20/16.py::T16::t4
 	# @used-by tests/1–20/16.py::T16::t7
@@ -156,7 +158,10 @@ class MagentoSnapshotReconciler:
 		else:
 			prov = CleanCoreReferenceProvider.for_project(self.__project_root, dest, config=self.__config, local_versions_root=self.__m2v)
 			win_res = self.__apply_adaptations(dest, prov) if apply_win else {'applied': [], 'missing': [], 'store_root': dest.as_posix()}
-			gi_res = GitignoreRegistrySynchronizer(dest, self.__config, reference_provider=prov).sync(check=False, extra_whitelist=win_res['applied']) if reconcile_gi else None
+			# 2026-12-28
+			# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+			# https://github.com/dmitry-ai/harness/issues/1140
+			gi_res = GitignoreRegistrySynchronizer(dest, self.__config, reference_provider=prov).sync(check=True, extra_whitelist=win_res['applied']) if reconcile_gi else None
 			errs = list(gi_res.get('errors') or ()) if isinstance(gi_res, Mapping) else []
 			r = {'dry_run': False, 'env': env_name, 'errors': errs, 'extracted_files': cnt, 'gitignore_sync': gi_res, 'mode': eff_mode, 'preflight': preflight, 'pruned_files': pruned, 'seeded_files': seeded, 'target_dir': dest.as_posix(), 'valid': not errs, 'win_adaptations': win_res}
 		return r
@@ -362,8 +367,10 @@ class MagentoSnapshotReconciler:
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# @used-by tests/101–120/104.py::T104::t6
 	# @used-by tests/1–20/16.py::T16::t12
 	# @used-by tests/1–20/16.py::T16::t13
+	# @used-by tests/1–20/16.py::T16::t15
 	# @used-by tests/1–20/16.py::T16::t4
 	# @used-by tests/1–20/16.py::T16::t7
 	# @used-by tests/1–20/16.py::T16::t8

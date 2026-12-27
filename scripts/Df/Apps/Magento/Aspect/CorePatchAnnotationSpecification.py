@@ -22,6 +22,7 @@ class CorePatchAnnotationSpecification:
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__validate_code_file()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.audit_repository()`
+	# @used-by tests/101–120/104.py::T104::t7
 	# @used-by tests/81–100/100.py::T100::t16
 	# @used-by tests/81–100/100.py::T100::t18
 	# @used-by tests/81–100/100.py::T100::t3
@@ -228,6 +229,7 @@ class CorePatchAnnotationSpecification:
 		return {'checked_files': tuple(checked), 'gitignore_violations': gi_errs, 'patch_violations': p_tup, 'store_root': store.as_posix(), 'valid': (not gi_errs) and (not p_tup), 'violations': (*gi_errs, *p_tup)}
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__validate_code_file()`
+	# @used-by tests/101–120/104.py::T104::t7
 	# @used-by tests/81–100/100.py::T100::t16
 	# @used-by tests/81–100/100.py::T100::t18
 	# @used-by tests/81–100/100.py::T100::t3
