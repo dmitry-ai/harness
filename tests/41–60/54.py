@@ -2,11 +2,12 @@
 from __future__ import annotations
 from contextlib import nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.Completion.JournalReconciler import JournalReconciler
 from Df.Harness.lib.completion_core import dfh_hash, dfh_turn_key
 from Df.Harness.lib.journal_core import TURN_RESERVATIONS_FILE, dfh_journal_pair_dirs, dfh_same_journal_identity, dfh_state_dir, dfh_step_file
-from Df.Harness.lib.journal_integrity_ops import SEQUENCE_RECOVERY_FILE, dfh_collect_conversation_journal_steps
+from Df.Harness.lib.journal_integrity_ops import SEQUENCE_RECOVERY_FILE, dfh_check_project_journal_problems, dfh_collect_conversation_journal_steps
 from Df.Harness.lib.journal_records import dfh_iter_answer_group_records
 from Df.Harness.lib.journal_reservations import dfh_iter_turn_reservations
 from Df.Harness.lib.path_resolve import dfh_load_registry
@@ -16,7 +17,7 @@ import json
 import tempfile
 import unittest
 # 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
-for _mod in ('Df.Harness.Completion.NarrowReconciler', 'Df.Harness.Completion.TurnSidecarCleaner', 'Df.Harness.Gate.ActiveTurnPointer', 'Df.Harness.Gate.LiteOverrideStore', 'Df.Harness.Journal.ConflictReconcileCompatibility', 'Df.Harness.Journal.Publisher', 'Df.Harness.Meta.HeaderRenderer', 'Df.Harness.Perf.AntigravitySqliteTimelineAdapter', 'Df.Harness.Perf.TelemetryDigestWriter', 'Df.Harness.Perf.TimesheetCommon', 'Df.Harness.Runtime.SettingsLoader', 'Df.Harness.lib.admission_ops', 'Df.Harness.lib.artifact_envelope_ops', 'Df.Harness.lib.completion_checks', 'Df.Harness.lib.completion_compaction', 'Df.Harness.lib.completion_record', 'Df.Harness.lib.completion_state', 'Df.Harness.lib.journal_sync_ops', 'Df.Harness.lib.journal_upgrade', 'Df.Harness.lib.request_binding', 'Df.Harness.lib.runtime_instances', 'agent_tools.issue_lifecycle', 'agent_tools.metadata', 'agent_tools.text_workflow'):
+for _mod in ('Df.Harness.Completion.NarrowReconciler', 'Df.Harness.Completion.TurnSidecarCleaner', 'Df.Harness.Gate.ActiveTurnPointer', 'Df.Harness.Gate.LiteOverrideStore', 'Df.Harness.Journal.ConflictReconcileCompatibility', 'Df.Harness.Journal.IntegrityAuditor', 'Df.Harness.Journal.Publisher', 'Df.Harness.Meta.HeaderRenderer', 'Df.Harness.Perf.AntigravitySqliteTimelineAdapter', 'Df.Harness.Perf.TelemetryDigestWriter', 'Df.Harness.Perf.TimesheetCommon', 'Df.Harness.Runtime.SettingsLoader', 'Df.Harness.lib.admission_ops', 'Df.Harness.lib.artifact_envelope_ops', 'Df.Harness.lib.completion_checks', 'Df.Harness.lib.completion_compaction', 'Df.Harness.lib.completion_record', 'Df.Harness.lib.completion_state', 'Df.Harness.lib.journal_sync_ops', 'Df.Harness.lib.journal_upgrade', 'Df.Harness.lib.request_binding', 'Df.Harness.lib.runtime_instances', 'agent_tools.diagnostics', 'agent_tools.issue_lifecycle', 'agent_tools.metadata', 'agent_tools.text_workflow'):
 	importlib.import_module(_mod)
 importlib.import_module('Df.Harness.lib.path_resolve').dfh_project_paths(Path(__file__).resolve().parents[2])
 importlib.import_module('Df.Harness.Runtime.SettingsLoader').SettingsLoader().run()
@@ -74,6 +75,8 @@ class T54(unittest.TestCase):
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`T54._seed_delivered_suffix()`
 	# @used-by :meth:`T54.t1()`
+	# @used-by :meth:`T54.t11()`
+	# @used-by :meth:`T54.t12()`
 	# @used-by :meth:`T54.t2()`
 	# @used-by :meth:`T54.t3()`
 	# @used-by :meth:`T54.t8()`
@@ -109,6 +112,8 @@ class T54(unittest.TestCase):
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
 	# @used-by :meth:`T54.t1()`
 	# @used-by :meth:`T54.t10()`
+	# @used-by :meth:`T54.t11()`
+	# @used-by :meth:`T54.t12()`
 	# @used-by :meth:`T54.t2()`
 	# @used-by :meth:`T54.t3()`
 	# @used-by :meth:`T54.t4()`
@@ -145,6 +150,8 @@ class T54(unittest.TestCase):
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`T54._seed_delivered_suffix()`
 	# @used-by :meth:`T54.t1()`
+	# @used-by :meth:`T54.t11()`
+	# @used-by :meth:`T54.t12()`
 	# @used-by :meth:`T54.t2()`
 	# @used-by :meth:`T54.t8()`
 	@staticmethod
@@ -290,3 +297,50 @@ class T54(unittest.TestCase):
 		self.assertTrue(res['valid'])
 		self.assertEqual('handed_off', res['turns'][0]['status'])
 		self.assertEqual('handed_off', json.loads(k0_p.read_text(encoding='utf-8'))['status'])
+	# 2026-12-27
+	# "Exclude active parallel reservations from check-project journal step gaps":
+	# https://github.com/dmitry-ai/harness/issues/1123
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		root = self._tmp_root('t11')
+		tdir, jdir = self._seed_dirs(root)
+		for st in (1, 3):
+			(jdir / f'\u227b/1\u201320/{st}.md').write_bytes(b'q')
+			(jdir / f'\u227a/1\u201320/{st}.md').write_bytes(b'a')
+		(tdir / 'k_live.json').write_text(json.dumps({'conversation_id': self._OTHER, 'journal': str(jdir), 'key': 'k_live', 'native_start_step': 0, 'platform': 'antigravity', 'status': 'open'}), encoding='utf-8')
+		pp = SimpleNamespace(journal_dir=jdir, rel_to_root=lambda p: Path(p).as_posix(), root=root)
+		with patch('Df.Harness.lib.journal_core.dfh_journal_data_dir_for', return_value=root / '\ua616/data'), patch('Df.Harness.lib.journal_core.dfh_canonicalize_journal_dir_identity', return_value=jdir):
+			self._write_res(jdir, {'k_live': {'conversation_id': self._OTHER, 'request_ids': [f'{self._OTHER}-1'], 'steps': [2]}})
+			with patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_platform_liveness', return_value='running_live'):
+				self.assertEqual([], dfh_check_project_journal_problems(pp))
+				(jdir / '\u227b/1\u201320/5.md').write_bytes(b'q')
+				(jdir / '\u227a/1\u201320/5.md').write_bytes(b'a')
+				probs = dfh_check_project_journal_problems(pp)
+			self.assertTrue(['journal.step_gap'] == [p['code'] for p in probs] and ': 4 (' in probs[0]['message'] and '2' not in probs[0]['message'])
+			with patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_platform_liveness', return_value='idle_no_completed_turns'):
+				self.assertEqual(['journal.orphaned_reservation', 'journal.step_gap'], sorted((p['code'] for p in dfh_check_project_journal_problems(pp))))
+	# 2026-12-27
+	# "Exclude active parallel reservations from check-project journal step gaps":
+	# https://github.com/dmitry-ai/harness/issues/1123
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		root = self._tmp_root('t12')
+		tdir, jdir = self._seed_dirs(root)
+		for st in (1, 3):
+			(jdir / f'\u227b/1\u201320/{st}.md').write_bytes(b'q')
+			(jdir / f'\u227a/1\u201320/{st}.md').write_bytes(b'a')
+		for tk in ('k_live', 'k_hi'):
+			(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': self._OTHER, 'journal': str(jdir), 'key': tk, 'native_start_step': 0, 'platform': 'antigravity', 'status': 'open'}), encoding='utf-8')
+		pp = SimpleNamespace(journal_dir=jdir, rel_to_root=lambda p: Path(p).as_posix(), root=root)
+		# @used-by :meth:`T54.t12()`
+		def _commit_5(*_a):
+			(jdir / '\u227b/1\u201320/5.md').write_bytes(b'q')
+			(jdir / '\u227a/1\u201320/5.md').write_bytes(b'a')
+			return 'running_live'
+		with patch('Df.Harness.lib.journal_core.dfh_journal_data_dir_for', return_value=root / '\ua616/data'), patch('Df.Harness.lib.journal_core.dfh_canonicalize_journal_dir_identity', return_value=jdir):
+			self._write_res(jdir, {'k_live': {'conversation_id': self._OTHER, 'request_ids': [f'{self._OTHER}-1'], 'steps': [2]}, 'k_hi': {'conversation_id': self._OTHER, 'request_ids': [f'{self._OTHER}-2'], 'steps': [4]}})
+			with patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_platform_liveness', return_value='summary_db_unavailable'):
+				probs_u = dfh_check_project_journal_problems(pp)
+			with patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_platform_liveness', side_effect=_commit_5):
+				probs_race = dfh_check_project_journal_problems(pp)
+		self.assertTrue(['journal.step_gap'] == [p['code'] for p in probs_u] and ': 2 (' in probs_u[0]['message'] and [] == probs_race)

@@ -141,17 +141,25 @@ def dfh_acknowledged_sequence_gaps(jdir: Path) -> set[int]:
 		r = {s for s in (data.get('acknowledged_gaps') or ()) if int is type(s) and 1 <= s}
 	return r
 # @used-by :func:`dfh_finalize_project_check()`
+# @used-by tests/41–60/54.py::T54::t11
+# @used-by tests/41–60/54.py::T54::t12
 def dfh_check_project_journal_problems(pp: Any) -> list[dict]:
+	# 2026-12-27
+	# "Exclude active parallel reservations from check-project journal step gaps":
+	# https://github.com/dmitry-ai/harness/issues/1123
+	from Df.Harness.Journal.IntegrityAuditor import IntegrityAuditor
 	from agent_tools.diagnostics import problem
 	r: list[dict] = []
 	jdir = pp.journal_dir
 	if jdir.is_dir():
-		missing = dfh_missing_contiguous_steps(jdir, dfh_get_existing_step_ids(jdir))
+		auditor = IntegrityAuditor(jdir, project_root=pp.root)
+		audit = auditor.run()
+		live = {s for item in audit['active_parallel'] if 'active_parallel_reservation' == item.get('classification') for s in item.get('steps', ())}
+		missing = sorted(set(dfh_missing_contiguous_steps(jdir, auditor.existing_ids)) - live)
 		if missing:
-			nums = ', '.join((str(s) for s in missing))
-			r.append(problem('journal.step_gap', pp.rel_to_root(jdir), f'Missing contiguous journal steps: {nums} (recover missing pairs or document {SEQUENCE_RECOVERY_FILE})', file=jdir))
+			r.append(problem('journal.step_gap', pp.rel_to_root(jdir), f"Missing contiguous journal steps: {', '.join(map(str, missing))} (recover missing pairs or document {SEQUENCE_RECOVERY_FILE})", file=jdir))
 		res_file = dfh_state_dir(jdir) / TURN_RESERVATIONS_FILE
-		for msg in dfh_orphaned_reservation_issues(jdir, project_root=pp.root):
+		for msg in audit['orphaned']:
 			r.append(problem('journal.orphaned_reservation', pp.rel_to_root(res_file), msg, file=res_file))
 	return r
 # 2026-12-09 "Implement TurnTelemetryRepository and four-state Antigravity stale reservation pruning": https://github.com/dmitry-ai/harness/issues/641
@@ -233,7 +241,6 @@ def dfh_journal_validation_errors(jdir: Path, *, project_root: Path | None=None,
 # @used-by :func:`dfh_validate_finalize_journal()`
 def dfh_missing_contiguous_steps(jdir: Path, ids: set[int]) -> list[int]:
 	return sorted((set(range(1, max(ids) + 1)) - set(ids)) - dfh_acknowledged_sequence_gaps(jdir)) if ids else []
-# @used-by :func:`dfh_check_project_journal_problems()`
 # @used-by :func:`dfh_journal_validation_errors()`
 # @used-by :func:`dfh_validate_finalize_journal()`
 def dfh_orphaned_reservation_issues(jdir: Path, *, project_root: Path | None=None, conversation_ids: set[str] | None=None, require_empty_for_cids: bool=False) -> list[str]:

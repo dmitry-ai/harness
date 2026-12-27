@@ -141,7 +141,6 @@ def dfh_find_orphan_or_overwritten_steps(directory: Path, requests: list[str], r
 		norm_reqs = [dfh_norm_journal_text(req) for req in requests]
 		r = _scan_orphan_candidates(eff, req_dir, res_dir, norm_reqs, dfh_norm_journal_response_text(response), native_ids)
 	return r
-# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_check_project_journal_problems()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_finalize_conflict_turn()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_journal_validation_errors()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_prune_terminal_conflict_reservations()`

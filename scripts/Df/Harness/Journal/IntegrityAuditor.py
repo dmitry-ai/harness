@@ -7,6 +7,7 @@ from Df.Harness.lib.journal_records import dfh_completed_request_group_index, df
 from Df.Harness.lib.journal_reservations import dfh_iter_turn_reservations
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class IntegrityAuditor:
+	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_check_project_journal_problems()`
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_orphaned_reservation_issues()`
 	# @used-by :func:`agent_tools.journal_integrity.classify_reservations()`
 	def __init__(self, jdir: Path, *, project_root: Path | None=None, conversation_ids: set[str] | None=None, require_empty_for_cids: bool=False) -> None:
@@ -14,13 +15,22 @@ class IntegrityAuditor:
 		self.__project_root = project_root
 		self.__cids = conversation_ids
 		self.__require_empty = require_empty_for_cids
+		# 2026-12-27
+		# "Exclude active parallel reservations from check-project journal step gaps":
+		# https://github.com/dmitry-ai/harness/issues/1123
+		self.existing_ids: set[int] = set()
+	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_check_project_journal_problems()`
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_orphaned_reservation_issues()`
 	# @used-by :func:`agent_tools.journal_integrity.classify_reservations()`
 	def run(self) -> dict[str, list]:
 		reservations = dfh_iter_turn_reservations(self.__jdir)
+		# 2026-12-27
+		# "Exclude active parallel reservations from check-project journal step gaps":
+		# https://github.com/dmitry-ai/harness/issues/1123
+		self.existing_ids = dfh_get_existing_step_ids(self.__jdir)
 		orphaned, active_parallel = ([], [])
 		if reservations:
-			max_existing = max(dfh_get_existing_step_ids(self.__jdir), default=0)
+			max_existing = max(self.existing_ids, default=0)
 			committed_rids = set(dfh_completed_request_group_index(self.__jdir))
 			by_key, max_start_by_cid = dfh_turn_index_for_project(self.__project_root)
 			for r_key, entry in sorted(reservations.items()):
