@@ -3,17 +3,22 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Xref.Java.Syncer import Syncer as JavaSyncer
 from Df.Harness.Xref.Js.Syncer import Syncer as JsSyncer
+# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+from Df.Harness.Xref.Php.Syncer import Syncer as PhpSyncer
 from Df.Harness.Xref.Python.Syncer import Syncer as PythonSyncer
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class Engine:
 	# @used-by :func:`agent_tools.xref.run_xref_check()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.run_repo_check()`
+	# @used-by tests/81–100/85.py::T85::t5
 	def __init__(self, repo_root: Path | str) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 	# @used-by :func:`agent_tools.xref.run_xref_check()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.run_repo_check()`
+	# @used-by tests/81–100/85.py::T85::t5
 	def check(self, *, lang: str='all', files: list[str] | None=None, overrides_map: dict[str, str] | None=None) -> dict:
-		runners = {'java': JavaSyncer.check_repo, 'js': JsSyncer.check_repo, 'python': PythonSyncer.check_repo}
+		# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+		runners = {'java': JavaSyncer.check_repo, 'js': JsSyncer.check_repo, 'php': PhpSyncer.check_repo, 'python': PythonSyncer.check_repo}
 		file_count, issues = (0, [])
 		for name in Engine.__selected_langs(lang):
 			sub = runners[name](self.__repo_root, files=files, overrides_map=overrides_map)
@@ -25,11 +30,12 @@ class Engine:
 	@staticmethod
 	def __selected_langs(lang: str) -> tuple[str, ...]:
 		norm = str(lang or 'all').strip().lower()
+		# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
 		if 'all' == norm:
-			r: tuple[str, ...] = ('python', 'js', 'java')
+			r: tuple[str, ...] = ('python', 'js', 'java', 'php')
 		elif norm in ('javascript', 'js', 'ts', 'typescript'):
 			r = ('js',)
-		elif norm in ('java', 'python'):
+		elif norm in ('java', 'php', 'python'):
 			r = (norm,)
 		else:
 			r = ()
@@ -45,9 +51,11 @@ class Engine:
 		return '\n'.join(lines) + '\n'
 	# @used-by :func:`agent_tools.xref.run_xref_sync()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__sync_combined_xref()`
+	# @used-by tests/81–100/85.py::T85::t5
 	@staticmethod
 	def sync_repo(repo: Path, *, lang: str='all', apply: bool=True, files: list[str] | None=None) -> dict:
-		runners = {'java': JavaSyncer, 'js': JsSyncer, 'python': PythonSyncer}
+		# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+		runners = {'java': JavaSyncer, 'js': JsSyncer, 'php': PhpSyncer, 'python': PythonSyncer}
 		root = Path(repo).resolve()
 		# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
 		file_count, changed, warnings = (0, [], [])

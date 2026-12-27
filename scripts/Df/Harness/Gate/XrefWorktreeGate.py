@@ -12,6 +12,7 @@ class XrefWorktreeGate:
 	# @used-by tests/1–20/6.py::T6::t9
 	# @used-by tests/21–40/21.py::T21::t10
 	# @used-by tests/21–40/21.py::T21::t8
+	# @used-by tests/81–100/85.py::T85::t5
 	def __init__(self, wt_path: Path, target_branch: str, *, strict: bool=False) -> None:
 		self.__wt = Path(wt_path).resolve()
 		self.__target_branch = target_branch
@@ -27,11 +28,13 @@ class XrefWorktreeGate:
 	# @used-by tests/1–20/6.py::T6::t9
 	# @used-by tests/21–40/21.py::T21::t10
 	# @used-by tests/21–40/21.py::T21::t8
+	# @used-by tests/81–100/85.py::T85::t5
 	def verify(self) -> list[str]:
 		changed = self.__git_changed_paths()
 		changed_set = set(changed)
 		self_hosted = XrefChecker.has_xref_engine_paths(changed_set)
-		langs = ['java', 'js', 'python'] if self_hosted else sorted({lg for rel in changed for lg in (XrefChecker.lang_for_rel(rel),) if None is not lg})
+		# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+		langs = sorted(XrefChecker.LANG_EXTS) if self_hosted else sorted({lg for rel in changed for lg in (XrefChecker.lang_for_rel(rel),) if None is not lg})
 		errs: list[str] = []
 		if langs and (self.__strict or XrefChecker.is_governed_repo(self.__wt, changed)):
 			for lang in langs:

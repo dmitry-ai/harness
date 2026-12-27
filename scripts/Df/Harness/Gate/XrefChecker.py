@@ -9,6 +9,8 @@ from Df.Core.lib.git import df_git_read_text, df_git_root
 from Df.Harness.Xref.Engine import Engine
 from Df.Harness.Xref.Java.Syncer import Syncer as JavaSyncer
 from Df.Harness.Xref.Js.Syncer import Syncer as JsSyncer
+# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+from Df.Harness.Xref.Php.Syncer import Syncer as PhpSyncer
 from Df.Harness.Xref.Python.Syncer import Syncer as PythonSyncer
 from agent_tools.shell_audit import normalize_host_path
 import json
@@ -22,6 +24,8 @@ class XrefChecker:
 	DEF_HINT_RE = {
 		'java': re.compile(r'\)\s*(?:throws\b[^{;]*)?\{'),
 		'js': re.compile(r'\bfunction\b|=>|\)\s*\{'),
+		# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+		'php': re.compile(r'\bfunction\s+[A-Za-z_]\w*\s*\(', re.I),
 		'python': re.compile(r'^\s*(?:async\s+)?def\s+\w+', re.M),
 	}
 	EXT_TO_LANG = {
@@ -30,6 +34,9 @@ class XrefChecker:
 		'.js': 'js',
 		'.jsx': 'js',
 		'.mjs': 'js',
+		# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+		'.php': 'php',
+		'.phtml': 'php',
 		'.py': 'python',
 		'.ts': 'js',
 		'.tsx': 'js',
@@ -37,9 +44,12 @@ class XrefChecker:
 	LANG_EXTS = {
 		'java': ('.java',),
 		'js': ('.cjs', '.js', '.jsx', '.mjs', '.ts', '.tsx'),
+		# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+		'php': ('.php', '.phtml'),
 		'python': ('.py',),
 	}
-	SKIP_PARTS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'out', 'target', 'venv', '\ua616', '\ua66e'})
+	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+	SKIP_PARTS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'generated', 'node_modules', 'out', 'pub', 'target', 'var', 'vendor', 'venv', '\ua616', '\ua66e'})
 	# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
 	XREF_ENGINE_PREFIX = 'scripts/Df/Harness/Xref/'
 	__SELF_HOST_CODE = 'import json, pathlib, sys\np = json.load(sys.stdin)\nroots = [s for s in (p["overlay_scripts"], p["repo_scripts"], p["host_scripts"]) if s]\nfor s in reversed(roots):\n\tif s in sys.path:\n\t\tsys.path.remove(s)\n\tsys.path.insert(0, s)\nimport Df\ndf_dirs = [str(pathlib.Path(s) / "Df") for s in roots if (pathlib.Path(s) / "Df").is_dir()]\nDf.__path__ = df_dirs\nif hasattr(Df, "DotPyFinder"):\n\tsys.meta_path[:] = [*(Df.DotPyFinder("Df", pathlib.Path(d)) for d in df_dirs), *(f for f in sys.meta_path if not isinstance(f, Df.DotPyFinder))]\nfrom Df.Harness.Xref.Engine import Engine\nsys.stdout.write(json.dumps(Engine(pathlib.Path(p["repo"])).check(lang=p["lang"], files=p["files"], overrides_map=p["overrides"])))\n'
@@ -47,6 +57,7 @@ class XrefChecker:
 	# @used-by :meth:`Df.Harness.Gate.XrefPreToolGate.XrefPreToolGate.check()`
 	# @used-by :meth:`XrefChecker.verify_legacy_changed_files()`
 	# @used-by tests/21–40/21.py::T21::t4
+	# @used-by tests/81–100/85.py::T85::t2
 	def __init__(self, path: str | Path, source: str, *, baseline_source: str | None=None) -> None:
 		self.__path = path
 		self.__source = source or ''
@@ -179,24 +190,31 @@ class XrefChecker:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.XrefStagedGate.XrefStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.XrefWorktreeGate.XrefWorktreeGate.verify()`
+	# @used-by tests/81–100/85.py::T85::t4
 	@staticmethod
 	def is_repo_lang_synced(repo: Path, lang: str, changed_rels: set[str]) -> bool:
-		pat = XrefChecker.DEF_HINT_RE[lang]
-		total, annotated = (0, 0)
-		for rel, fp in XrefChecker.__iter_repo_source_files(repo, XrefChecker.LANG_EXTS[lang]):
-			if rel in changed_rels:
-				continue
-			txt = fp.read_text(encoding='utf-8', errors='replace')
-			if pat.search(txt):
-				total += 1
-				if XrefChecker.has_xref_marker(txt):
-					annotated += 1
-		return 0 == total or annotated == total or ((not XrefChecker.__is_in_tempdir(repo)) and annotated * 10 >= total * 9)
+		# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+		if 'php' == lang:
+			r = False
+		else:
+			pat = XrefChecker.DEF_HINT_RE[lang]
+			total, annotated = (0, 0)
+			for rel, fp in XrefChecker.__iter_repo_source_files(repo, XrefChecker.LANG_EXTS[lang]):
+				if rel in changed_rels:
+					continue
+				txt = fp.read_text(encoding='utf-8', errors='replace')
+				if pat.search(txt):
+					total += 1
+					if XrefChecker.has_xref_marker(txt):
+						annotated += 1
+			r = 0 == total or annotated == total or ((not XrefChecker.__is_in_tempdir(repo)) and annotated * 10 >= total * 9)
+		return r
 	# @used-by :meth:`Df.Harness.Gate.XrefStagedGate.XrefStagedGate.__staged_overrides()`
 	# @used-by :meth:`Df.Harness.Gate.XrefStagedGate.XrefStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.XrefWorktreeGate.XrefWorktreeGate.verify()`
 	# @used-by :meth:`XrefChecker.check()`
 	# @used-by :meth:`XrefChecker.verify_legacy_changed_files()`
+	# @used-by tests/81–100/85.py::T85::t4
 	@staticmethod
 	def lang_for_rel(rel: str) -> str | None:
 		return None if XrefChecker.__is_skipped_rel(rel) else XrefChecker.EXT_TO_LANG.get(df_path_suffix(rel))
@@ -238,13 +256,15 @@ class XrefChecker:
 	# @used-by :meth:`Df.Harness.Gate.XrefPreToolGate.XrefPreToolGate.check()`
 	# @used-by :meth:`XrefChecker.verify_legacy_changed_files()`
 	# @used-by tests/21–40/21.py::T21::t4
+	# @used-by tests/81–100/85.py::T85::t2
 	def check(self) -> list[str]:
 		rel = Path(self.__path).as_posix()
 		lang = XrefChecker.lang_for_rel(rel)
 		if None is lang:
 			r: list[str] = []
 		else:
-			checker = {'java': JavaSyncer.check_file_local, 'js': JsSyncer.check_file_local, 'python': PythonSyncer.check_file_local}[lang]
-			strict_existing = None is self.__baseline_source or XrefChecker.has_xref_marker(self.__baseline_source)
+			# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+			checker = {'java': JavaSyncer.check_file_local, 'js': JsSyncer.check_file_local, 'php': PhpSyncer.check_file_local, 'python': PythonSyncer.check_file_local}[lang]
+			strict_existing = (None is self.__baseline_source) if 'php' == lang else (None is self.__baseline_source or XrefChecker.has_xref_marker(self.__baseline_source))
 			r = [XrefChecker.format_error(e) for e in checker(rel, self.__source, baseline_source=self.__baseline_source, strict_existing=strict_existing)]
 		return r

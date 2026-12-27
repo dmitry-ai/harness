@@ -40,6 +40,11 @@ def df_path_posix(path: str | Path) -> str:
 # @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__iter_untracked_files()`
 # @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.dirty_referencing_issue()`
 # @used-by :meth:`Df.Harness.Tdd.CommentDiff.CommentDiff.detect_language()`
+# @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.__apply_overrides()`
+# @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.__iter_repo_php_files()`
+# @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.__walk_repo_php_files()`
+# @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.check_file_local()`
+# @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.sync_source()`
 def df_path_suffix(path: str | Path) -> str:
 	p = Path(path)
 	return p.suffix.lower() or (p.name.lower() if p.name.startswith('.') else '')
