@@ -198,7 +198,10 @@ class PhpFuncParamsScanner:
 			# 2026-12-27
 			# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 			# https://github.com/dmitry-ai/harness/issues/1083
-			has_attr, has_doc, is_priv = PhpHeaderContextScanner.collect_leading(toks, idx, st['ov_aliases'])
+			# 2026-12-28
+			# "Scope PHP Override aliases per namespace block in CODE-4":
+			# https://github.com/dmitry-ai/harness/issues/1144
+			has_attr, has_doc, is_priv = PhpHeaderContextScanner.collect_leading(toks, idx, PhpHeaderContextScanner.aliases_at(st['ov_ranges'], idx))
 			valid_ov = (has_attr or has_doc) and st['stack'][-1][2] and (not is_priv) if in_cls else False
 			exempt = in_cls and (valid_ov or '__construct' == name.lower() or cls.__is_plugin_method(st['rel_l'], cls_name, name, first_var))
 			qname = f'{cls_name}.{name}' if cls_name else name
@@ -245,7 +248,10 @@ class PhpFuncParamsScanner:
 		# 2026-12-27
 		# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 		# https://github.com/dmitry-ai/harness/issues/1083
-		st: dict[str, Any] = {'body_opens': {}, 'functions': {}, 'lambdas': {}, 'ov_aliases': PhpHeaderContextScanner.collect_override_aliases(toks), 'rel_l': rel_path.replace('\\', '/').lower(), 'seen': {}, 'stack': []}
+		# 2026-12-28
+		# "Scope PHP Override aliases per namespace block in CODE-4":
+		# https://github.com/dmitry-ai/harness/issues/1144
+		st: dict[str, Any] = {'body_opens': {}, 'functions': {}, 'lambdas': {}, 'ov_ranges': PhpHeaderContextScanner.collect_override_alias_ranges(toks), 'rel_l': rel_path.replace('\\', '/').lower(), 'seen': {}, 'stack': []}
 		for i, (kind, txt, _) in enumerate(toks):
 			if 'punct' == kind and '{' == txt:
 				st['stack'].append(st['body_opens'].get(i, ('block', '', False)))

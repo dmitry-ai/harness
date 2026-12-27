@@ -1,5 +1,6 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from typing import Any
 import re
 # 2026-12-27
 # "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
@@ -14,10 +15,36 @@ class PhpHeaderContextScanner:
 	# 2026-12-27
 	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 	# https://github.com/dmitry-ai/harness/issues/1083
-	# @used-by :meth:`PhpHeaderContextScanner.collect_override_aliases()`
+	# @used-by :meth:`PhpHeaderContextScanner.__is_ns_decl()`
+	# @used-by :meth:`PhpHeaderContextScanner.__is_use_decl()`
 	@staticmethod
 	def __at_stmt_boundary(toks: list[tuple[str, str, int]], i: int) -> bool:
 		return 0 == i or toks[i - 1][1] in (';', '{', '}') or 'doc' == toks[i - 1][0]
+	# 2026-12-28
+	# "Scope PHP Override aliases per namespace block in CODE-4":
+	# https://github.com/dmitry-ai/harness/issues/1144
+	# @used-by :meth:`PhpHeaderContextScanner.collect_override_alias_ranges()`
+	@classmethod
+	def __consume_ns_decl(cls, toks: list[tuple[str, str, int]], i: int, st: dict[str, Any]) -> int:
+		if st['seg_s'] < i:
+			st['ranges'].append((st['seg_s'], i, cls.__finalize_ns_aliases(st['has_ns'], st['aliases'], st['shadowed'])))
+		ns_named, bs, be, nxt = cls.__parse_ns_header(toks, i)
+		if -1 == be:
+			st.update({'aliases': set(), 'has_ns': ns_named, 'seg_s': i, 'shadowed': set()})
+		else:
+			st['ranges'].append((i, nxt, cls.__scan_ns_body(toks, bs, be, ns_named)))
+			st.update({'aliases': set(), 'has_ns': False, 'seg_s': nxt, 'shadowed': set()})
+		return nxt
+	# 2026-12-28
+	# "Scope PHP Override aliases per namespace block in CODE-4":
+	# https://github.com/dmitry-ai/harness/issues/1144
+	# @used-by :meth:`PhpHeaderContextScanner.__consume_ns_decl()`
+	# @used-by :meth:`PhpHeaderContextScanner.__scan_ns_body()`
+	# @used-by :meth:`PhpHeaderContextScanner.collect_override_alias_ranges()`
+	@staticmethod
+	def __finalize_ns_aliases(has_ns: bool, aliases: set[str], shadowed: set[str]) -> frozenset[str]:
+		base = {'\\override'} | (set() if (has_ns or 'override' in shadowed) else {'override'})
+		return frozenset(base | aliases)
 	# 2026-12-27
 	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 	# https://github.com/dmitry-ai/harness/issues/1083
@@ -35,6 +62,13 @@ class PhpHeaderContextScanner:
 			else:
 				i += 1
 		return r
+	# 2026-12-28
+	# "Scope PHP Override aliases per namespace block in CODE-4":
+	# https://github.com/dmitry-ai/harness/issues/1144
+	# @used-by :meth:`PhpHeaderContextScanner.collect_override_alias_ranges()`
+	@classmethod
+	def __is_ns_decl(cls, toks: list[tuple[str, str, int]], i: int, low: str) -> bool:
+		return 'namespace' == low and cls.__at_stmt_boundary(toks, i) and i + 1 < len(toks) and ('word' == toks[i + 1][0] or '{' == toks[i + 1][1])
 	# 2026-12-27
 	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 	# https://github.com/dmitry-ai/harness/issues/1083
@@ -54,12 +88,37 @@ class PhpHeaderContextScanner:
 	# 2026-12-27
 	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 	# https://github.com/dmitry-ai/harness/issues/1083
-	# @used-by :meth:`PhpHeaderContextScanner.collect_override_aliases()`
+	# @used-by :meth:`PhpHeaderContextScanner.__scan_ns_body()`
+	# @used-by :meth:`PhpHeaderContextScanner.collect_override_alias_ranges()`
 	@classmethod
 	def __is_scoped_decl(cls, toks: list[tuple[str, str, int]], i: int, low: str) -> bool:
 		prev = toks[i - 1][1].lower() if 0 < i else ''
 		nxt = toks[i + 1][1] if i + 1 < len(toks) else ''
 		return cls.is_class_decl(toks, i) or ('function' == low and prev not in ('->', '?->', '::', '\\') and '\\' != nxt)
+	# 2026-12-28
+	# "Scope PHP Override aliases per namespace block in CODE-4":
+	# https://github.com/dmitry-ai/harness/issues/1144
+	# @used-by :meth:`PhpHeaderContextScanner.__scan_ns_body()`
+	# @used-by :meth:`PhpHeaderContextScanner.collect_override_alias_ranges()`
+	@classmethod
+	def __is_use_decl(cls, toks: list[tuple[str, str, int]], i: int, end: int) -> bool:
+		return 'word' == toks[i][0] and 'use' == toks[i][1].lower() and cls.__at_stmt_boundary(toks, i) and i + 1 < end and ('word' == toks[i + 1][0] or '\\' == toks[i + 1][1])
+	# 2026-12-28
+	# "Scope PHP Override aliases per namespace block in CODE-4":
+	# https://github.com/dmitry-ai/harness/issues/1144
+	# @used-by :meth:`PhpHeaderContextScanner.__consume_ns_decl()`
+	@classmethod
+	def __parse_ns_header(cls, toks: list[tuple[str, str, int]], i: int) -> tuple[bool, int, int, int]:
+		j, n, has_ns = (i + 1, len(toks), False)
+		while j < n and toks[j][1] not in ('{', ';'):
+			has_ns = has_ns or 'word' == toks[j][0]
+			j += 1
+		if j >= n or '{' != toks[j][1]:
+			r = (has_ns, j + 1, -1, j + 1 if j < n else n)
+		else:
+			cl = cls.match_delim(toks, j, '{', '}')
+			r = (has_ns, j + 1, cl, cl + 1)
+		return r
 	# 2026-12-27
 	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 	# https://github.com/dmitry-ai/harness/issues/1083
@@ -87,7 +146,8 @@ class PhpHeaderContextScanner:
 	# 2026-12-27
 	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 	# https://github.com/dmitry-ai/harness/issues/1083
-	# @used-by :meth:`PhpHeaderContextScanner.collect_override_aliases()`
+	# @used-by :meth:`PhpHeaderContextScanner.__scan_ns_body()`
+	# @used-by :meth:`PhpHeaderContextScanner.collect_override_alias_ranges()`
 	@classmethod
 	def __parse_use_stmt(cls, toks: list[tuple[str, str, int]], start: int, aliases: set[str], shadowed: set[str]) -> int:
 		i, n = (start, len(toks))
@@ -108,6 +168,38 @@ class PhpHeaderContextScanner:
 				else:
 					i = cls.__parse_use_clause(toks, i, (',', ';'), ('', aliases, shadowed))
 		return i + 1 if i < n and ';' == toks[i][1] else i
+	# 2026-12-28
+	# "Scope PHP Override aliases per namespace block in CODE-4":
+	# https://github.com/dmitry-ai/harness/issues/1144
+	# @used-by :meth:`PhpHeaderContextScanner.__consume_ns_decl()`
+	@classmethod
+	def __scan_ns_body(cls, toks: list[tuple[str, str, int]], start: int, end: int, has_ns: bool) -> frozenset[str]:
+		aliases, shadowed, i = (set(), set(), start)
+		while i < end:
+			low = toks[i][1].lower() if 'word' == toks[i][0] else ''
+			if cls.__is_scoped_decl(toks, i, low):
+				i = cls.__skip_scoped_decl(toks, i)
+			elif cls.__is_use_decl(toks, i, end):
+				i = cls.__parse_use_stmt(toks, i + 1, aliases, shadowed)
+			else:
+				i += 1
+		return cls.__finalize_ns_aliases(has_ns, aliases, shadowed)
+	# 2026-12-28
+	# "Scope PHP Override aliases per namespace block in CODE-4":
+	# https://github.com/dmitry-ai/harness/issues/1144
+	# @used-by :meth:`PhpHeaderContextScanner.__scan_ns_body()`
+	# @used-by :meth:`PhpHeaderContextScanner.collect_override_alias_ranges()`
+	@classmethod
+	def __skip_scoped_decl(cls, toks: list[tuple[str, str, int]], i: int) -> int:
+		br = cls.find_body_brace(toks, i + 1)
+		return cls.match_delim(toks, br, '{', '}') + 1 if -1 != br else i + 1
+	# 2026-12-28
+	# "Scope PHP Override aliases per namespace block in CODE-4":
+	# https://github.com/dmitry-ai/harness/issues/1144
+	# @used-by :meth:`Df.Harness.Gate.PhpFuncParamsScanner.PhpFuncParamsScanner.__store_fn()`
+	@staticmethod
+	def aliases_at(ranges: list[tuple[int, int, frozenset[str]]], idx: int) -> frozenset[str]:
+		return next((al for start, end, al in ranges if start <= idx < end), frozenset({'\\override'}))
 	# 2026-12-27
 	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 	# https://github.com/dmitry-ai/harness/issues/1083
@@ -146,27 +238,27 @@ class PhpHeaderContextScanner:
 				break
 			j -= 1
 		return (has_attr, has_doc, is_priv)
-	# 2026-12-27
-	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
-	# https://github.com/dmitry-ai/harness/issues/1083
+	# 2026-12-28
+	# "Scope PHP Override aliases per namespace block in CODE-4":
+	# https://github.com/dmitry-ai/harness/issues/1144
 	# @used-by :meth:`Df.Harness.Gate.PhpFuncParamsScanner.PhpFuncParamsScanner.extract()`
 	@classmethod
-	def collect_override_aliases(cls, toks: list[tuple[str, str, int]]) -> frozenset[str]:
-		aliases, shadowed, has_ns, i, n = (set(), set(), False, 0, len(toks))
+	def collect_override_alias_ranges(cls, toks: list[tuple[str, str, int]]) -> list[tuple[int, int, frozenset[str]]]:
+		st: dict[str, Any] = {'aliases': set(), 'has_ns': False, 'ranges': [], 'seg_s': 0, 'shadowed': set()}
+		i, n = (0, len(toks))
 		while i < n:
 			low = toks[i][1].lower() if 'word' == toks[i][0] else ''
 			if cls.__is_scoped_decl(toks, i, low):
-				br = cls.find_body_brace(toks, i + 1)
-				i = cls.match_delim(toks, br, '{', '}') + 1 if -1 != br else i + 1
-			elif 'namespace' == low and cls.__at_stmt_boundary(toks, i):
-				has_ns = has_ns or (i + 1 < n and 'word' == toks[i + 1][0])
-				i += 1
-			elif 'use' == low and cls.__at_stmt_boundary(toks, i) and i + 1 < n and ('word' == toks[i + 1][0] or '\\' == toks[i + 1][1]):
-				i = cls.__parse_use_stmt(toks, i + 1, aliases, shadowed)
+				i = cls.__skip_scoped_decl(toks, i)
+			elif cls.__is_ns_decl(toks, i, low):
+				i = cls.__consume_ns_decl(toks, i, st)
+			elif cls.__is_use_decl(toks, i, n):
+				i = cls.__parse_use_stmt(toks, i + 1, st['aliases'], st['shadowed'])
 			else:
 				i += 1
-		base = {'\\override'} | (set() if (has_ns or 'override' in shadowed) else {'override'})
-		return frozenset(base | aliases)
+		if st['seg_s'] < n or (not st['ranges']):
+			st['ranges'].append((st['seg_s'], n, cls.__finalize_ns_aliases(st['has_ns'], st['aliases'], st['shadowed'])))
+		return st['ranges']
 	# 2026-12-27
 	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 	# https://github.com/dmitry-ai/harness/issues/1083
@@ -186,7 +278,7 @@ class PhpHeaderContextScanner:
 	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 	# https://github.com/dmitry-ai/harness/issues/1083
 	# @used-by :meth:`Df.Harness.Gate.PhpFuncParamsScanner.PhpFuncParamsScanner.__store_fn()`
-	# @used-by :meth:`PhpHeaderContextScanner.collect_override_aliases()`
+	# @used-by :meth:`PhpHeaderContextScanner.__skip_scoped_decl()`
 	# @used-by :meth:`PhpHeaderContextScanner.scan_class_header()`
 	@classmethod
 	def find_body_brace(cls, toks: list[tuple[str, str, int]], start: int) -> int:
@@ -224,9 +316,10 @@ class PhpHeaderContextScanner:
 	# https://github.com/dmitry-ai/harness/issues/1083
 	# @used-by :meth:`Df.Harness.Gate.PhpFuncParamsScanner.PhpFuncParamsScanner.__record_fn()`
 	# @used-by :meth:`PhpHeaderContextScanner.__header_has_super()`
+	# @used-by :meth:`PhpHeaderContextScanner.__parse_ns_header()`
 	# @used-by :meth:`PhpHeaderContextScanner.__parse_use_stmt()`
+	# @used-by :meth:`PhpHeaderContextScanner.__skip_scoped_decl()`
 	# @used-by :meth:`PhpHeaderContextScanner.class_has_trait()`
-	# @used-by :meth:`PhpHeaderContextScanner.collect_override_aliases()`
 	# @used-by :meth:`PhpHeaderContextScanner.find_body_brace()`
 	@staticmethod
 	def match_delim(toks: list[tuple[str, str, int]], start: int, op: str, cl: str) -> int:

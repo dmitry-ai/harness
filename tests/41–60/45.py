@@ -460,3 +460,24 @@ class T45(unittest.TestCase):
 		)
 		for src in bad:
 			self.assertTrue(PolyglotFuncParamsAnalyzer.check('web/bad23.ts', src), src)
+	# 2026-12-28
+	# "Scope PHP Override aliases per namespace block in CODE-4":
+	# https://github.com/dmitry-ai/harness/issues/1144
+	# @used-by :mod:`unittest`
+	# @uses :class:`Df.Harness.Gate.PhpFuncParamsScanner.PhpFuncParamsScanner`
+	# @uses :class:`Df.Harness.Gate.PhpHeaderContextScanner.PhpHeaderContextScanner`
+	def t24(self) -> None:
+		ok = (
+			'<?php\nnamespace First { class A {} }\nnamespace { class B extends Base { #[Override] public function f($a, $b, $c, $d, $e) {} } }\n',
+			'<?php\nnamespace First { use Other\\Override; class A {} }\nnamespace { class B extends Base { #[Override] public function f($a, $b, $c, $d, $e) {} } }\n',
+			'<?php\nnamespace A;\nuse Other\\Fake as Override;\nclass X {}\nnamespace B;\nuse Override;\nclass Y extends Base { #[Override] public function g($a, $b, $c, $d, $e) {} }\n',
+		)
+		for src in ok:
+			self.assertEqual([], PolyglotFuncParamsAnalyzer.check('app/NsOk.php', src), src)
+		bad = (
+			'<?php\nnamespace First { use Override as Ov; class A extends Base { #[Ov] public function f($a, $b, $c, $d, $e) {} } }\nnamespace Second { class B extends Base { #[Ov] public function g($a, $b, $c, $d, $e) {} } }\n',
+			'<?php\nnamespace First { class A {} }\nnamespace { use Other\\Override; class B extends Base { #[Override] public function f($a, $b, $c, $d, $e) {} } }\n',
+			'<?php\nnamespace A;\nuse Override as Ov;\nclass X extends Base { #[Ov] public function f($a, $b, $c, $d, $e) {} }\nnamespace B;\nclass Y extends Base { #[Ov] public function g($a, $b, $c, $d, $e) {} }\n',
+		)
+		for src in bad:
+			self.assertTrue(PolyglotFuncParamsAnalyzer.check('app/NsBad.php', src), src)
