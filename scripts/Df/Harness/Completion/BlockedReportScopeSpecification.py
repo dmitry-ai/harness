@@ -291,10 +291,15 @@ class BlockedReportScopeSpecification:
 	# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
 	# @used-by :func:`Df.Harness.lib.completion_commands._build_check_result()`
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__record_and_raise_gate_failure()`
+	# @used-by tests/21–40/33.py::T33::t11
 	# @used-by tests/21–40/33.py::T33::t5
 	@staticmethod
-	def sealed_primary_summary(turn_state: Mapping[str, Any] | None, turn: Mapping[str, Any] | None=None, *, response: str='') -> dict[str, Any]:
-		ev = PrimaryDeliverableCheckpoint.evaluate(turn_state, turn)
+	def sealed_primary_summary(turn_state: Mapping[str, Any] | None, turn: Mapping[str, Any] | None=None, *, response: str='', lifecycle_chk: Mapping[str, Any] | None=None) -> dict[str, Any]:
+		# 2026-12-27
+		# "Close orphan open issue blind spot in touched repositories":
+		# https://github.com/dmitry-ai/harness/issues/1081
+		eff_state = {**turn_state, 'code_lifecycle_check': lifecycle_chk} if isinstance(turn_state, Mapping) and isinstance(lifecycle_chk, Mapping) else turn_state
+		ev = PrimaryDeliverableCheckpoint.evaluate(eff_state, turn, response=response)
 		doc_urls = BlockedReportScopeSpecification.__extract_json_fence_issue_urls(response) if response else set()
 		open_urls = ev['open_auxiliary_urls']
 		doc_open = [u for u in open_urls if u.lower() in doc_urls]

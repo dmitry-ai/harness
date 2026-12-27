@@ -129,6 +129,7 @@ class ScopeDeferralEvaluator:
 				violations.append(f'SCOPE-2 deferral disclosure violation: response leaves open deferred child issue(s) ({urls_str}) without explicitly stating the deferral rationale and citing user confirmation or blocker')
 		return {'verified': not violations, 'deferred_children': deferred, 'stop_consent': consent, 'violations': violations}
 	# @used-by :func:`agent_tools.scope_deferral.find_explicit_stop_consent()`
+	# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.__deferred_exempt_urls()`
 	# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.check()`
 	# @used-by :meth:`ScopeDeferralEvaluator.evaluate()`
 	@classmethod

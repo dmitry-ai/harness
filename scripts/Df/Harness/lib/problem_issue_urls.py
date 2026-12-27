@@ -31,7 +31,7 @@ def _parse_unique_issue_urls(raw_urls: list[str]) -> list[str]:
 # @used-by :func:`Df.Harness.lib.blocked_report_ops._section_issue_urls()`
 # @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.effective_problem_issue_urls()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__extract_json_fence_issue_urls()`
-# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.__metadata_fence_issue_urls()`
+# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.metadata_fence_issue_urls()`
 # @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__classify_block()`
 # @used-by tests/21–40/33.py
 def dfh_extract_metadata_issue_urls(meta: Mapping[str, Any] | None) -> list[str]:

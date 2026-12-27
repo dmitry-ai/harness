@@ -9,15 +9,36 @@ from Df.Harness.Gate.RepoOwnershipSpecification import RepoOwnershipSpecificatio
 from Df.Harness.Git.GitHubReleaseService import GitHubReleaseService
 from Df.Harness.Git.IssueCloseVerifier import IssueCloseVerifier
 from Df.Harness.Git.LocalTagRefReader import LocalTagRefReader
+# 2026-12-27
+# "Close orphan open issue blind spot in touched repositories":
+# https://github.com/dmitry-ai/harness/issues/1081
+from Df.Harness.Git.RepoGate import RepoGate
+from Df.Harness.Git.WorktreePathResolver import WorktreePathResolver
 from Df.Harness.Grounding.LocalSourceAuditor import LocalSourceAuditor
+# 2026-12-27
+# "Close orphan open issue blind spot in touched repositories":
+# https://github.com/dmitry-ai/harness/issues/1081
+from Df.Harness.Grounding.ScopeDeferralEvaluator import ScopeDeferralEvaluator
 from Df.Harness.Issue.CompetingTurnChecker import CompetingTurnChecker
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.Linter import Linter
 from Df.Harness.Issue.OrphanTurnIssueSpecification import OrphanTurnIssueSpecification
 from Df.Harness.Issue.ParityAuditor import ParityAuditor
+# 2026-12-27
+# "Close orphan open issue blind spot in touched repositories":
+# https://github.com/dmitry-ai/harness/issues/1081
+from Df.Harness.Issue.ProblemBlockTargetResolver import ProblemBlockTargetResolver
 from Df.Harness.Issue.ReadCache import ReadCache
+# 2026-12-27
+# "Close orphan open issue blind spot in touched repositories":
+# https://github.com/dmitry-ai/harness/issues/1081
+from Df.Harness.Issue.ScopeCompletenessChecker import ScopeCompletenessChecker
 from Df.Harness.Issue.TurnAuditor import TurnAuditor
 from Df.Harness.Issue.TurnIssueDisclosureSpecification import TurnIssueDisclosureSpecification
+# 2026-12-27
+# "Close orphan open issue blind spot in touched repositories":
+# https://github.com/dmitry-ai/harness/issues/1081
+from Df.Harness.Issue.TurnProvenanceRepository import TurnProvenanceRepository
 from Df.Harness.lib import cli_registry_defs
 from agent_tools import path_registry, repo_tag_gate
 import argparse
@@ -32,7 +53,7 @@ import zlib
 # 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 class T73(unittest.TestCase):
 	_TMP_ROOT = Path(tempfile.mkdtemp(prefix='df_t73_')).resolve()
-	_WARM = (CompetingTurnChecker, Linter, LocalSourceAuditor, LocalTagRefReader, ParityAuditor, ReadCache, ReadOnlyTurnSpecification, SpecValidator, TurnIssueDisclosureSpecification, markdown_it, path_registry.project_paths(_TMP_ROOT), repo_tag_gate)
+	_WARM = (CompetingTurnChecker, Linter, LocalSourceAuditor, LocalTagRefReader, ParityAuditor, ProblemBlockTargetResolver, ReadCache, ReadOnlyTurnSpecification, ScopeCompletenessChecker, ScopeDeferralEvaluator, SpecValidator, TurnIssueDisclosureSpecification, TurnProvenanceRepository, WorktreePathResolver, markdown_it, path_registry.project_paths(_TMP_ROOT), repo_tag_gate)
 	atexit.register(shutil.rmtree, _TMP_ROOT, True)
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`T73._make_git_repo()`
@@ -40,6 +61,8 @@ class T73(unittest.TestCase):
 	# @used-by :meth:`T73.t10()`
 	# @used-by :meth:`T73.t12()`
 	# @used-by :meth:`T73.t13()`
+	# @used-by :meth:`T73.t14()`
+	# @used-by :meth:`T73.t15()`
 	# @used-by :meth:`T73.t2()`
 	# @used-by :meth:`T73.t3()`
 	# @used-by :meth:`T73.t6()`
@@ -50,6 +73,23 @@ class T73(unittest.TestCase):
 		d = cls._TMP_ROOT / name
 		d.mkdir(parents=True, exist_ok=True)
 		return d
+	# 2026-12-27
+	# "Close orphan open issue blind spot in touched repositories":
+	# https://github.com/dmitry-ai/harness/issues/1081
+	# @used-by :meth:`T73.t14()`
+	# @used-by :meth:`T73.t15()`
+	@staticmethod
+	def _ev_files(*args: object) -> list[Path]:
+		p = Path(str(args[1])) / '\ua616/KB/Evidence/GitHub' / str(args[2]).replace('/', '__') / str(args[3])
+		return [p] if p.is_file() else []
+	# 2026-12-27
+	# "Close orphan open issue blind spot in touched repositories":
+	# https://github.com/dmitry-ai/harness/issues/1081
+	# @used-by :meth:`T73.t14()`
+	# @used-by :meth:`T73.t15()`
+	@staticmethod
+	def _fast_pp(root: Path) -> SimpleNamespace:
+		return SimpleNamespace(agent_dir=root / '\ua616', code_repos=(), evidence_dir=root / '\ua616/KB/Evidence', fs_version=2, grounding_cache_json=root / '\ua616/data/grounding-cache.json', has_overlay=False, journal_dir=root / '\ua66e', kb_dir=root / '\ua616/KB', root=root, turns_dir=root / '\ua616/data/turns')
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`T73.t11()`
 	# @used-by :meth:`T73.t13()`
@@ -69,6 +109,8 @@ class T73(unittest.TestCase):
 		return repo
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`T73.t1()`
+	# @used-by :meth:`T73.t14()`
+	# @used-by :meth:`T73.t15()`
 	# @used-by :meth:`T73.t2()`
 	# @used-by :meth:`T73.t3()`
 	@staticmethod
@@ -117,9 +159,15 @@ class T73(unittest.TestCase):
 		ti = {'https://github.com/dmitry-ai/touched/issues/10': {'actions': ['create'], 'last_action': 'create', 'number': 10, 'repo': 'dmitry-ai/touched', 'state': 'open'}, 'https://github.com/dmitry-ai/draft/issues/11': {'actions': ['create'], 'last_action': 'create', 'number': 11, 'repo': 'dmitry-ai/draft', 'state': 'open'}, 'https://github.com/dmitry-ai/blocker/issues/12': {'actions': ['create'], 'last_action': 'create', 'number': 12, 'repo': 'dmitry-ai/blocker', 'state': 'open'}, 'https://github.com/dmitry-ai/child_draft/issues/13': {'actions': ['create'], 'last_action': 'create', 'number': 13, 'repo': 'dmitry-ai/child_draft', 'state': 'open'}}
 		resp = '```json\n{"Issue": "https://github.com/dmitry-ai/blocker/issues/12"}\n```\nMention https://github.com/dmitry-ai/child_draft/issues/13 in prose.'
 		with mock.patch.object(RepoOwnershipSpecification, 'is_owned_repo', return_value=True):
-			errs = OrphanTurnIssueSpecification(root, ws).find_orphan_open_issues(ti, {repo_t: {'a.py'}}, resp)
-		self.assertEqual(1, len(errs))
-		self.assertIn('https://github.com/dmitry-ai/child_draft/issues/13', errs[0])
+			# 2026-12-27
+			# "Close orphan open issue blind spot in touched repositories":
+			# https://github.com/dmitry-ai/harness/issues/1081
+			spec = OrphanTurnIssueSpecification(root, ws)
+			errs = spec.find_orphan_open_issues(ti, {repo_t: {'a.py'}}, resp)
+			urls_ex, errs_ex = spec.evaluate(ti, {'exempt_urls': {'https://github.com/dmitry-ai/touched/issues/10'}, 'repo_touched': {repo_t: {'a.py'}}, 'response': resp})
+		self.assertEqual(2, len(errs))
+		self.assertTrue(any(('dmitry-ai/touched/issues/10' in e for e in errs)) and any(('dmitry-ai/child_draft/issues/13' in e for e in errs)))
+		self.assertEqual((['https://github.com/dmitry-ai/child_draft/issues/13'], 1), (urls_ex, len(errs_ex)))
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
@@ -294,3 +342,37 @@ class T73(unittest.TestCase):
 			with mock.patch.object(GitHubReleaseService, 'resolve_pushed_tag_sha', return_value=sha):
 				out = ver.verify('dmitry-ai/mod', 9, project_root=root, git_cache=fake_cache)
 		self.assertEqual((True, sha, '1.0.0'), (out['verified'], out['commit_sha'], out['release_tag']))
+	# 2026-12-27
+	# "Close orphan open issue blind spot in touched repositories":
+	# https://github.com/dmitry-ai/harness/issues/1081
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		root, repo = (self._case_dir('touched_orphan_auditor'), self._case_dir('touched_orphan_repo'))
+		(repo / '.git').mkdir(exist_ok=True)
+		self._write_issue_ev(root, 'dmitry-ai/alpha', 1, {'body': '# Problem\n\nDone.\n', 'state': 'closed'})
+		self._write_issue_ev(root, 'dmitry-ai/alpha', 2, {'body': '# Problem\n\nOrphan.\n', 'state': 'open'})
+		u1, u2 = ('https://github.com/dmitry-ai/alpha/issues/1', 'https://github.com/dmitry-ai/alpha/issues/2')
+		ts = {'conversation_id': 'c1', 'github_issues': {u1: {'actions': ['create', 'close'], 'last_action': 'close', 'number': 1, 'repo': 'dmitry-ai/alpha', 'state': 'closed', 'url': u1}, u2: {'actions': ['create'], 'last_action': 'create', 'number': 2, 'repo': 'dmitry-ai/alpha', 'state': 'open', 'url': u2}}, 'platform': 'antigravity'}
+		lin = SimpleNamespace(extract_parent_number=lambda *a, **k: None, lint=lambda *a, **k: [])
+		with mock.patch.object(path_registry, 'project_paths', side_effect=lambda p, **_k: self._fast_pp(Path(p).resolve())), mock.patch.object(path_registry, 'workspace_override', return_value=None), mock.patch.object(RepoGate, 'is_issue_tracked', new=lambda g: g.root.resolve() == repo), mock.patch.object(RepoOwnershipSpecification, 'is_owned_repo', return_value=True), mock.patch.object(EvidenceWorkspace, 'evidence_issue_files', new=self._ev_files), mock.patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=repo), mock.patch.object(EvidenceWorkspace, 'origin_repo_slug', return_value='dmitry-ai/alpha'), mock.patch('Df.Harness.Issue.TurnAuditor.LocalSourceAuditor', return_value=SimpleNamespace(run=lambda: [])), mock.patch.object(CompetingTurnChecker, 'has_competing', return_value=False), mock.patch.object(ParityAuditor, 'audit', return_value={}), mock.patch.object(ReadOnlyTurnSpecification, 'turn_lint_kwargs', return_value={}), mock.patch.object(TurnIssueDisclosureSpecification, 'validate', return_value=[]), mock.patch.object(TurnProvenanceRepository, 'unparented_multi_commit_urls', return_value=[]), mock.patch.object(ScopeCompletenessChecker, 'check'), mock.patch.object(TurnAuditor, '_TurnAuditor__check_repo_commits_and_files', return_value={u1}), mock.patch.object(TurnAuditor, '_TurnAuditor__verify_required_repo_issues'):
+			res = TurnAuditor(root, {'touched_files': [str(repo / 'app.py')]}, ts, f'Closed {u1} and opened {u2}', linter=lin).audit()
+		self.assertIn(str(repo), res['touched_repos'])
+		self.assertFalse(res['verified'])
+		self.assertEqual([u2], res['orphan_open_urls'])
+		self.assertTrue(any(('ORPHAN_OPEN_TURN_ISSUE' in v and u2 in v for v in res['violations'])))
+	# 2026-12-27
+	# "Close orphan open issue blind spot in touched repositories":
+	# https://github.com/dmitry-ai/harness/issues/1081
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		root, repo = (self._case_dir('mixed_case_parent_exempt'), self._case_dir('mixed_case_repo'))
+		(repo / '.git').mkdir(exist_ok=True)
+		self._write_issue_ev(root, 'AcmeOrg/CoreApp', 10, {'body': '# Problem\n\nParent.\n', 'state': 'open'})
+		u10, u11 = ('https://github.com/AcmeOrg/CoreApp/issues/10', 'https://github.com/AcmeOrg/CoreApp/issues/11')
+		ts = {'conversation_id': 'c1', 'github_issues': {u10: {'actions': ['create'], 'last_action': 'create', 'number': 10, 'repo': 'AcmeOrg/CoreApp', 'state': 'open', 'url': u10}, u11: {'actions': ['create', 'close'], 'last_action': 'close', 'number': 11, 'parent_number': 10, 'repo': 'AcmeOrg/CoreApp', 'state': 'closed', 'url': u11}}, 'platform': 'antigravity'}
+		lin = SimpleNamespace(extract_parent_number=lambda *a, **k: None, lint=lambda *a, **k: [])
+		with mock.patch.object(path_registry, 'project_paths', side_effect=lambda p, **_k: self._fast_pp(Path(p).resolve())), mock.patch.object(path_registry, 'workspace_override', return_value=None), mock.patch.object(RepoGate, 'is_issue_tracked', new=lambda g: g.root.resolve() == repo), mock.patch.object(RepoOwnershipSpecification, 'is_owned_repo', return_value=True), mock.patch.object(EvidenceWorkspace, 'evidence_issue_files', new=self._ev_files), mock.patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=repo), mock.patch.object(EvidenceWorkspace, 'origin_repo_slug', return_value='AcmeOrg/CoreApp'), mock.patch('Df.Harness.Issue.TurnAuditor.LocalSourceAuditor', return_value=SimpleNamespace(run=lambda: [])), mock.patch.object(CompetingTurnChecker, 'has_competing', return_value=False), mock.patch.object(ParityAuditor, 'audit', return_value={}), mock.patch.object(ReadOnlyTurnSpecification, 'turn_lint_kwargs', return_value={}), mock.patch.object(TurnIssueDisclosureSpecification, 'validate', return_value=[]), mock.patch.object(TurnProvenanceRepository, 'unparented_multi_commit_urls', return_value=[]), mock.patch.object(ScopeCompletenessChecker, 'check'), mock.patch.object(TurnAuditor, '_TurnAuditor__check_repo_commits_and_files', return_value={u11}), mock.patch.object(TurnAuditor, '_TurnAuditor__verify_required_repo_issues'):
+			res = TurnAuditor(root, {'touched_files': [str(repo / 'app.py')]}, ts, f'Closed {u11}', linter=lin).audit()
+		self.assertIn(str(repo), res['touched_repos'])
+		self.assertEqual([], res['orphan_open_urls'])
+		self.assertFalse(any(('ORPHAN_OPEN_TURN_ISSUE' in v for v in res['violations'])))

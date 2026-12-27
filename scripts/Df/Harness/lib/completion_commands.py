@@ -109,13 +109,17 @@ def _build_begin_result(root: Path, path: Path, value: dict[str, Any], turn: dic
 	return r
 # 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
 # @used-by :func:`dfh_check_answer()`
+# @used-by tests/21–40/33.py::T33::t11
 # @used-by tests/21–40/33.py::T33::t8
 def _build_check_result(role: str, turn_key: str | None, sha: str, all_issues: list[str], checks: dict[str, bool], payload: dict[str, Any], response: str) -> dict[str, Any]:
 	from Df.Harness.Completion.BlockedReportScopeSpecification import BlockedReportScopeSpecification
 	r: dict[str, Any] = {'valid': not all_issues, 'read_only': True, 'role': role, 'turn_key': turn_key, 'response_sha256': sha, 'issue_count': len(all_issues), 'issues': all_issues, 'checks': checks}
 	if payload.get('lite_deferred_diagnostics'):
 		r['lite_deferred_diagnostics'] = payload['lite_deferred_diagnostics']
-	if 'primary' == role and (sealed := BlockedReportScopeSpecification.sealed_primary_summary(payload.get('value'), payload.get('turn'), response=response))['has_sealed_primary']:
+	# 2026-12-27
+	# "Close orphan open issue blind spot in touched repositories":
+	# https://github.com/dmitry-ai/harness/issues/1081
+	if 'primary' == role and (sealed := BlockedReportScopeSpecification.sealed_primary_summary(payload.get('value'), payload.get('turn'), response=str(payload.get('response') or response), lifecycle_chk=payload.get('lifecycle_chk')))['has_sealed_primary']:
 		r['sealed_primary_summary'] = sealed
 	return r
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556

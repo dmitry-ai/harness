@@ -34,6 +34,8 @@ class TurnAuditor:
 	# @used-by tests/21–40/37.py
 	# @used-by tests/21–40/37.py::T37::t11
 	# @used-by tests/21–40/37.py::T37::t7
+	# @used-by tests/61–80/73.py::T73::t14
+	# @used-by tests/61–80/73.py::T73::t15
 	# @used-by tests/61–80/73.py::T73::t3
 	def __init__(self, root: Path, turn: dict, turn_state: dict | None=None, response=None, *, workspace: EvidenceWorkspace | None=None, linter: Linter | None=None) -> None:
 		self.root, self.turn, self.turn_state, self.response = (Path(root).resolve(), turn, turn_state, response)
@@ -285,6 +287,8 @@ class TurnAuditor:
 					self.violations.append(f'GitHub issue {issue_url} remains {eff_state}; close it via df_github_issue.py close after git push before answer-prepare')
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
 	# @used-by tests/1–20/17.py::T17::t10
+	# @used-by tests/61–80/73.py::T73::t14
+	# @used-by tests/61–80/73.py::T73::t15
 	# @used-by tests/61–80/73.py::T73::t3
 	def audit(self) -> dict:
 		required_by_repo, repo_by_url = self.__collect_repos_and_issues()
@@ -299,9 +303,12 @@ class TurnAuditor:
 		# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 		self.violations.extend(TurnIssueDisclosureSpecification(self.turn_issues, self.response, root=self.root, candidate_repos=self.candidate_repos).validate())
 		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-		self.violations.extend(OrphanTurnIssueSpecification(self.root, self.workspace, self.candidate_repos).find_orphan_open_issues(self.turn_issues, self.repo_touched, self.response))
+		# 2026-12-27
+		# "Close orphan open issue blind spot in touched repositories":
+		# https://github.com/dmitry-ai/harness/issues/1081
 		self.check_multi_subtask_decomposition(committed_by_repo, required_by_repo)
-		return {'verified': not self.violations, 'touched_repos': {str(k): sorted(v) for k, v in self.repo_touched.items()}, 'issues': self.checked_issues, 'similar_projects': sim_status, 'violations': self.violations, 'warnings': self.warnings, **({'deferred_children': getattr(self, 'deferred_children', [])} if getattr(self, 'deferred_children', None) else {})}
+		orphans = OrphanTurnIssueSpecification(self.root, self.workspace, self.candidate_repos).audit_turn(self, committed_by_repo)
+		return {'verified': not self.violations, 'touched_repos': {str(k): sorted(v) for k, v in self.repo_touched.items()}, 'issues': self.checked_issues, 'similar_projects': sim_status, 'violations': self.violations, 'warnings': self.warnings, 'orphan_open_urls': orphans, **({'deferred_children': getattr(self, 'deferred_children', [])} if getattr(self, 'deferred_children', None) else {})}
 	# 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 	# @used-by :mod:`agent_tools.issues.auditor`
 	@classmethod

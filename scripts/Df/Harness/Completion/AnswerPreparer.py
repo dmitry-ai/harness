@@ -25,6 +25,7 @@ class AnswerPreparer:
 	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
 	# @used-by tests/21–40/26.py::T26::t11
+	# @used-by tests/21–40/33.py::T33::t11
 	# @used-by tests/21–40/33.py::T33::t3
 	# @used-by tests/21–40/33.py::T33::t4
 	# @used-by tests/21–40/33.py::T33::t6
@@ -144,6 +145,7 @@ class AnswerPreparer:
 		if source_issues:
 			self._fail_gate('source_grounding', '; '.join(source_issues))
 	# @used-by :meth:`AnswerPreparer.run()`
+	# @used-by tests/21–40/33.py::T33::t11
 	# @used-by tests/21–40/33.py::T33::t3
 	def __check_turn_hygiene(self) -> None:
 		# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
@@ -157,11 +159,13 @@ class AnswerPreparer:
 			dc = self.value['delegation_check']
 			# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
 			self._fail_gate('delegation', f"REVIEW-1 / KB-3 violation in active turn: bulk primary-agent research (tool_steps={dc['tool_step_count']}, max_streak={dc.get('max_unpersisted_step_streak', 0)} > {dc['max_unpersisted_steps']}, or unpersisted_source_reads={dc.get('max_unpersisted_source_reads', 0)} >= {dc.get('max_allowed_unpersisted_source_reads', 10)}) executed without A.F/A.A subagent delegation or incremental \ua616/KB persistence")
-		lc_fn = self.__ops.get('code_lifecycle_status')
-		if None is lc_fn:
+		# 2026-12-27
+		# "Close orphan open issue blind spot in touched repositories":
+		# https://github.com/dmitry-ai/harness/issues/1081
+		if None is (lc_fn := self.__ops.get('code_lifecycle_status')):
 			from agent_tools.issue_lifecycle import code_and_issue_lifecycle_status
 			lc_fn = code_and_issue_lifecycle_status
-		dfh_evaluate_runner_code_hygiene(self, issue_first_fn=self.__ops.get('issue_first_status') or dfh_issue_first_status, lifecycle_fn=lc_fn, tdd_fn=self.__ops.get('tdd_status') or dfh_tdd_status)
+		dfh_evaluate_runner_code_hygiene(self, issue_first_fn=self.__ops.get('issue_first_status') or dfh_issue_first_status, lifecycle_fn=PrimaryDeliverableCheckpoint.wrap_lifecycle_sealer(lc_fn, self.value, self.__seal_primary_deliverables), tdd_fn=self.__ops.get('tdd_status') or dfh_tdd_status)
 		lang_issues = (self.__ops.get('lang_issues') or (lambda reqs, resp: dfh_intermediate_or_language_issues(reqs, resp, ops=self.__ops)))(self.turn['requests'], self.response)
 		self.value['language_and_stub_check'] = {'verified': not lang_issues, 'issues': lang_issues}
 		if lang_issues:
@@ -312,7 +316,10 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.__check_turn_hygiene()`
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __seal_primary_deliverables(self) -> None:
-		PrimaryDeliverableCheckpoint.seal_turn_state(self.value, self.turn, sealed_at=(self.__ops.get('now') or dfh_now)())
+		# 2026-12-27
+		# "Close orphan open issue blind spot in touched repositories":
+		# https://github.com/dmitry-ai/harness/issues/1081
+		PrimaryDeliverableCheckpoint.seal_turn_state(self.value, self.turn, sealed_at=(self.__ops.get('now') or dfh_now)(), response=self.response)
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :meth:`AnswerPreparer.__authorize_and_sync_workflow()`
 	# @used-by tests/21–40/37.py::T37::t9
