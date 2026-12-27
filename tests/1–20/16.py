@@ -16,6 +16,10 @@ from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.lib import cli_registry_defs, completion_checks, path_schema, request_binding, runtime_snapshot_ops
 from Df.Harness.lib.path_resolve import dfh_load_registry
+# 2026-12-27
+# "Pre-seed module fixtures for slow unit test cases":
+# https://github.com/dmitry-ai/harness/issues/1128
+from agent_tools.path_registry import project_paths
 import argparse
 import atexit
 import io
@@ -27,6 +31,10 @@ import unittest
 class T16(unittest.TestCase):
 	_REG = dfh_load_registry()
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in remaining duration-gate tests": https://github.com/dmitry-ai/harness/issues/1022
+	# 2026-12-27
+	# "Pre-seed module fixtures for slow unit test cases":
+	# https://github.com/dmitry-ai/harness/issues/1128
+	_T4_FIX: tuple[Path, Path, Path, MagentoProjectConfig, bytes, bytes] | None = None
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`T16.t6()`
@@ -41,9 +49,9 @@ class T16(unittest.TestCase):
 		(empty_p / '\ua616/project.json').write_text(json.dumps({'apps': ['']}), encoding='utf-8')
 		return (app_p, up_p, bad_p, empty_p)
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`T16._seed_t4_fix()`
 	# @used-by :meth:`T16.t12()`
 	# @used-by :meth:`T16.t13()`
-	# @used-by :meth:`T16.t4()`
 	@staticmethod
 	def _make_tar_gz(files: dict[str, bytes]) -> bytes:
 		buf = io.BytesIO()
@@ -72,13 +80,13 @@ class T16(unittest.TestCase):
 			return (0, '', False)
 		return SshPosixTransport(ssh_exe='ssh', runner_fn=_run, stream_runner_fn=_stream)
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`T16._seed_t4_fix()`
 	# @used-by :meth:`T16.t1()`
 	# @used-by :meth:`T16.t10()`
 	# @used-by :meth:`T16.t12()`
 	# @used-by :meth:`T16.t13()`
 	# @used-by :meth:`T16.t2()`
 	# @used-by :meth:`T16.t3()`
-	# @used-by :meth:`T16.t4()`
 	# @used-by :meth:`T16.t7()`
 	# @used-by :meth:`T16.t8()`
 	# @used-by :meth:`T16.t9()`
@@ -96,14 +104,29 @@ class T16(unittest.TestCase):
 		for base in (store, ref_v):
 			(base / 'composer.lock').write_text(json.dumps(lock_doc), encoding='utf-8')
 		return (store, ref_root, MagentoProjectConfig.load(root))
+	# 2026-12-27
+	# "Pre-seed module fixtures for slow unit test cases":
+	# https://github.com/dmitry-ai/harness/issues/1128
+	# @used-by :meth:`T16.t4()`
+	# @used-by tests/1–20/16.py
+	@classmethod
+	def _seed_t4_fix(cls) -> tuple[Path, Path, Path, MagentoProjectConfig, bytes, bytes]:
+		root = cls._tmp_root('t4')
+		store, ref_root, cfg = cls._seed_store(root, core_ver='2.4.8-p5')
+		clean_get = "<?php\n$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n"
+		(ref_root / '2.4.8-p5/pub/get.php').write_text(clean_get, encoding='utf-8', newline='\n')
+		tar_gz = cls._make_tar_gz({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './pub/get.php': clean_get.encode('utf-8')})
+		evil_tar = cls._make_tar_gz({'./good.txt': b'ok', '../escape.txt': b'bad'})
+		project_paths(root)
+		return (root, store, ref_root, cfg, tar_gz, evil_tar)
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in remaining duration-gate tests": https://github.com/dmitry-ai/harness/issues/1022
+	# @used-by :meth:`T16._seed_t4_fix()`
 	# @used-by :meth:`T16.t1()`
 	# @used-by :meth:`T16.t10()`
 	# @used-by :meth:`T16.t12()`
 	# @used-by :meth:`T16.t13()`
 	# @used-by :meth:`T16.t2()`
 	# @used-by :meth:`T16.t3()`
-	# @used-by :meth:`T16.t4()`
 	# @used-by :meth:`T16.t6()`
 	# @used-by :meth:`T16.t7()`
 	# @used-by :meth:`T16.t8()`
@@ -178,14 +201,11 @@ class T16(unittest.TestCase):
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in remaining duration-gate tests": https://github.com/dmitry-ai/harness/issues/1022
-		root = self._tmp_root('t4')
-		store, ref_root, cfg = self._seed_store(root, core_ver='2.4.8-p5')
-		clean_get = "<?php\n$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n"
-		(ref_root / '2.4.8-p5/pub/get.php').write_text(clean_get, encoding='utf-8', newline='\n')
-		# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		root, store, ref_root, cfg, tar_gz, evil_tar = self._T4_FIX if None is not self._T4_FIX else self._seed_t4_fix()
 		inv = {'core_version': '2.4.8-p5', 'estimated_allowlist_bytes': 1024, 'estimated_allowlist_files': 2, 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': [{'bytes': 0, 'name': 'pub', 'type': 'dir'}]}
-		tar_gz = self._make_tar_gz({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './pub/get.php': clean_get.encode('utf-8')})
 		tr = self._stream_transport(inv, tar_gz)
 		rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr, local_versions_root=ref_root)
 		# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
@@ -195,7 +215,7 @@ class T16(unittest.TestCase):
 		self.assertTrue(pulled['valid'] and ('pub/get.php' in pulled['win_adaptations']['applied']) and ('pub/get.php' in pulled['gitignore_sync']['audit']['win_adaptations']))
 		pulled_fb = MagentoSnapshotReconciler(root, store_root=root / 'snap_fb', config=cfg, transport=tr, local_versions_root=root / 'empty_m2v').pull_snapshot('production', dry_run=False)
 		self.assertTrue((not pulled_fb['valid']) and any(('CLEAN_REFERENCE_MISSING:2.4.8-p5' in e for e in pulled_fb['errors'])) and (not (root / 'snap_fb/.gitignore').exists()))
-		evil_tr = self._stream_transport(inv, self._make_tar_gz({'./good.txt': b'ok', '../escape.txt': b'bad'}))
+		evil_tr = self._stream_transport(inv, evil_tar)
 		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 		self.assertTrue((not MagentoSnapshotReconciler(root, store_root=root / 'snap2', config=cfg, transport=evil_tr, local_versions_root=ref_root).pull_snapshot('production')['valid']) and (not (root / 'snap2/good.txt').exists()))
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
@@ -359,3 +379,7 @@ class T16(unittest.TestCase):
 		ns_s = p.parse_args(['magento-sync', 'pull-snapshot', 'proj', '--env', 'production', '--mode', 'full', '--allow-anomalies', '--force', '--include-path', 'custom', '--max-total-bytes', '0'])
 		ns_i = p.parse_args(['magento-sync', 'inspect-remote', 'proj', '--env', 'production', '--include-path', 'custom', '--max-file-bytes', '0'])
 		self.assertTrue(ns_s.allow_anomalies and ns_s.force and ('full' == ns_s.mode) and (0 == ns_s.max_total_bytes) and ('custom' in ns_i.include_path) and (0 == ns_i.max_file_bytes))
+# 2026-12-27
+# "Pre-seed module fixtures for slow unit test cases":
+# https://github.com/dmitry-ai/harness/issues/1128
+T16._T4_FIX = T16._seed_t4_fix()

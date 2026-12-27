@@ -15,22 +15,38 @@ from Df.Harness.Tdd.Enforcement import Enforcement
 from Df.Harness.Xref.Js.Lexer import Lexer as JsLexer
 from agent_tools.code_style_gate import check_python_style_violations
 from git_fixture_cache import clone_template_git_repo
+# 2026-12-27
+# "Pre-seed module fixtures for slow unit test cases":
+# https://github.com/dmitry-ai/harness/issues/1128
+import atexit
 import json
 import sys
 import tempfile
 import unittest
 # 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 class T20(unittest.TestCase):
+	# 2026-12-27
+	# "Pre-seed module fixtures for slow unit test cases":
+	# https://github.com/dmitry-ai/harness/issues/1128
+	_WARM = (CodeStyleChecker('scripts/w.py', 'x = 1\n').check(),)
+	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
-	# @used-by :meth:`T20.t4()`
-	# @used-by :meth:`T20.t5()`
-	# @used-by :meth:`T20.t6()`
-	# @used-by :meth:`T20.t9()`
+	# @used-by tests/1–20/20.py
 	@staticmethod
 	def _make_magento_repo(repo: Path) -> Path:
 		clone_template_git_repo(repo)
 		(repo / 'composer.json').write_text(json.dumps({'type': 'magento2-module'}), encoding='utf-8')
 		return repo
+	# 2026-12-27
+	# "Pre-seed module fixtures for slow unit test cases":
+	# https://github.com/dmitry-ai/harness/issues/1128
+	# @used-by tests/1–20/20.py
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		return Path(cls._td.name).resolve() / name
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -55,18 +71,20 @@ class T20(unittest.TestCase):
 	def t3(self) -> None:
 		bad_src = 'def demo(v):\n\tif v == 1:\n\t\treturn "x"\n\treturn "y"\n'
 		good_src = 'def demo(v):\n\treturn 1 if 1 == v else 0\n'
-		with tempfile.TemporaryDirectory() as td:
-			repo = clone_template_git_repo(Path(td).resolve() / 'r')
-			bad_p = repo / 'scripts/bad.py'
-			bad_p.parent.mkdir(parents=True, exist_ok=True)
-			with patch.object(Enforcement, 'git_head_text', return_value=None):
-				err = CodeStylePreToolGate().check('write_file', {'Path': str(bad_p), 'Content': bad_src}, {'cwd': str(repo)})
-				self.assertIsNotNone(err)
-				self.assertIsNone(CodeStylePreToolGate().check('write_file', {'Path': str(bad_p), 'Content': good_src}, {'cwd': str(repo)}))
-				bad_p.write_text(bad_src, encoding='utf-8')
-				self.assertTrue(CodeStyleStagedGate(repo, ['scripts/bad.py'], use_index=False).verify())
-				with patch.object(Enforcement, 'git_index_text', return_value=good_src):
-					self.assertEqual([], CodeStyleStagedGate(repo, ['scripts/bad.py'], use_index=True).verify())
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		repo = self._T3_REPO
+		bad_p = repo / 'scripts/bad.py'
+		bad_p.parent.mkdir(parents=True, exist_ok=True)
+		with patch.object(Enforcement, 'git_head_text', return_value=None):
+			err = CodeStylePreToolGate().check('write_file', {'Path': str(bad_p), 'Content': bad_src}, {'cwd': str(repo)})
+			self.assertIsNotNone(err)
+			self.assertIsNone(CodeStylePreToolGate().check('write_file', {'Path': str(bad_p), 'Content': good_src}, {'cwd': str(repo)}))
+			bad_p.write_text(bad_src, encoding='utf-8')
+			self.assertTrue(CodeStyleStagedGate(repo, ['scripts/bad.py'], use_index=False).verify())
+			with patch.object(Enforcement, 'git_index_text', return_value=good_src):
+				self.assertEqual([], CodeStyleStagedGate(repo, ['scripts/bad.py'], use_index=True).verify())
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
@@ -81,28 +99,30 @@ class T20(unittest.TestCase):
 			('composer.json', '{"type":"magento2-module"}\n'),
 		)
 		gate = CodeStylePreToolGate()
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			m_repo = T20._make_magento_repo(root / 'm')
-			for rel, body in samples:
-				self.assertTrue(NonPyCodeStyleSpecification(m_repo, rel, body).violations(), rel)
-				self.assertEqual([], NonPyCodeStyleSpecification(m_repo, rel, body.rstrip('\n')).violations(), rel)
-			self.assertIsNotNone(gate.check('write_file', {'Path': str(m_repo / 'Block/Item.php'), 'Content': '<?php\n$a = 1;\n'}, {'cwd': str(m_repo)}))
-			self.assertIsNone(gate.check('write_file', {'Path': str(m_repo / 'Block/Item.php'), 'Content': '<?php\n$a = 1;'}, {'cwd': str(m_repo)}))
-			g_repo = clone_template_git_repo(root / 'g')
-			self.assertIsNone(gate.check('write_file', {'Path': str(g_repo / 'app/ok.js'), 'Content': 'function _h() { return 1; }\nexport function f() {\n\treturn 1;\n}\n'}, {'cwd': str(g_repo)}))
-			self.assertIsNone(gate.check('write_file', {'Path': str(g_repo / 'app/ok.php'), 'Content': '<?php\nreturn 1;\n'}, {'cwd': str(g_repo)}))
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		m_repo, g_repo = (self._T4_M, self._T4_G)
+		for rel, body in samples:
+			self.assertTrue(NonPyCodeStyleSpecification(m_repo, rel, body).violations(), rel)
+			self.assertEqual([], NonPyCodeStyleSpecification(m_repo, rel, body.rstrip('\n')).violations(), rel)
+		self.assertIsNotNone(gate.check('write_file', {'Path': str(m_repo / 'Block/Item.php'), 'Content': '<?php\n$a = 1;\n'}, {'cwd': str(m_repo)}))
+		self.assertIsNone(gate.check('write_file', {'Path': str(m_repo / 'Block/Item.php'), 'Content': '<?php\n$a = 1;'}, {'cwd': str(m_repo)}))
+		self.assertIsNone(gate.check('write_file', {'Path': str(g_repo / 'app/ok.js'), 'Content': 'function _h() { return 1; }\nexport function f() {\n\treturn 1;\n}\n'}, {'cwd': str(g_repo)}))
+		self.assertIsNone(gate.check('write_file', {'Path': str(g_repo / 'app/ok.php'), 'Content': '<?php\nreturn 1;\n'}, {'cwd': str(g_repo)}))
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
 		gate = CodeStylePreToolGate()
 		bad = '<?php\nuse Magento\\Framework\\UrlInterface;\n$u = 1;'
 		good = '<?php\nuse Magento\\Framework\\UrlInterface as U;\n$u = 1;'
-		with tempfile.TemporaryDirectory() as td:
-			repo = T20._make_magento_repo(Path(td).resolve() / 'm')
-			for rel in ('Block/A.php', 'view/frontend/templates/a.phtml'):
-				self.assertIsNotNone(gate.check('write_file', {'Path': str(repo / rel), 'Content': bad}, {'cwd': str(repo)}), rel)
-				self.assertIsNone(gate.check('write_file', {'Path': str(repo / rel), 'Content': good}, {'cwd': str(repo)}), rel)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		repo = self._T5_REPO
+		for rel in ('Block/A.php', 'view/frontend/templates/a.phtml'):
+			self.assertIsNotNone(gate.check('write_file', {'Path': str(repo / rel), 'Content': bad}, {'cwd': str(repo)}), rel)
+			self.assertIsNone(gate.check('write_file', {'Path': str(repo / rel), 'Content': good}, {'cwd': str(repo)}), rel)
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
@@ -114,15 +134,17 @@ class T20(unittest.TestCase):
 			"/* function _commented() {} */\ndefine(['jquery'], ($) => {\n\t/** @private */\n\tfunction _inner() { return 1; }\n\t/** Public */\n\tfunction init() {\n\t\t_helper(function() { return 2; });\n\t\treturn _inner();\n\t}\n});",
 		)
 		good_js = "/* function _commented() {} */\ndefine(['jquery'], ($) => {\n\tconst a = {\n\t\t/** Pub a */\n\t\trun: function() { return 1; },\n\t\t/** @private */\n\t\t_sub: function() { return 2; }\n\t};\n\tconst b = {\n\t\t/** Pub b */\n\t\trun: function() { return _helper(function() { return a; }); }\n\t};\n\treturn {a, b};\n});"
-		with tempfile.TemporaryDirectory() as td:
-			repo = T20._make_magento_repo(Path(td).resolve() / 'm')
-			fp = repo / 'view/frontend/web/js/widget.js'
-			for bad in bad_cases:
-				self.assertIsNotNone(gate.check('write_file', {'Path': str(fp), 'Content': bad}, {'cwd': str(repo)}), bad)
-			self.assertIsNone(gate.check('write_file', {'Path': str(fp), 'Content': good_js}, {'cwd': str(repo)}))
-			fp.parent.mkdir(parents=True, exist_ok=True)
-			fp.write_text(bad_cases[2] + '\n', encoding='utf-8')
-			self.assertGreaterEqual(len(CodeStyleStagedGate(repo, ['view/frontend/web/js/widget.js'], use_index=False).verify()), 2)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		repo = self._T6_REPO
+		fp = repo / 'view/frontend/web/js/widget.js'
+		for bad in bad_cases:
+			self.assertIsNotNone(gate.check('write_file', {'Path': str(fp), 'Content': bad}, {'cwd': str(repo)}), bad)
+		self.assertIsNone(gate.check('write_file', {'Path': str(fp), 'Content': good_js}, {'cwd': str(repo)}))
+		fp.parent.mkdir(parents=True, exist_ok=True)
+		fp.write_text(bad_cases[2] + '\n', encoding='utf-8')
+		self.assertGreaterEqual(len(CodeStyleStagedGate(repo, ['view/frontend/web/js/widget.js'], use_index=False).verify()), 2)
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
@@ -174,18 +196,20 @@ class T20(unittest.TestCase):
 	def t9(self) -> None:
 		php_src = '<?php\nuse Magento\\Framework\\UrlInterface;\n'
 		gate = CodeStylePreToolGate()
-		with tempfile.TemporaryDirectory() as td:
-			repo = T20._make_magento_repo(Path(td).resolve() / 'm')
-			fp = repo / 'Block/A.php'
-			self.assertIsNotNone(gate.check('write_file', {'Path': str(fp), 'Content': php_src}, {'cwd': str(repo)}))
-			pol_eof = TurnAspectPolicy.from_dict({'effective': {'grants': {'code1.magento_eof_newline': ['code_file']}, 'restrictions': {}}, 'policy_sha256': 'e'})
-			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=pol_eof):
-				err_part = str(gate.check('write_file', {'Path': str(fp), 'Content': php_src}, {'cwd': str(repo)}) or '')
-			self.assertNotIn('CODE-1', err_part)
-			self.assertIn('CODE-2', err_part)
-			pol_both = TurnAspectPolicy.from_dict({'effective': {'grants': {'code1.magento_eof_newline': ['code_file'], 'code2.php_use_alias': ['code_file']}, 'restrictions': {}}, 'policy_sha256': 'b'})
-			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=pol_both):
-				self.assertIsNone(gate.check('write_file', {'Path': str(fp), 'Content': php_src}, {'cwd': str(repo)}))
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		repo = self._T9_REPO
+		fp = repo / 'Block/A.php'
+		self.assertIsNotNone(gate.check('write_file', {'Path': str(fp), 'Content': php_src}, {'cwd': str(repo)}))
+		pol_eof = TurnAspectPolicy.from_dict({'effective': {'grants': {'code1.magento_eof_newline': ['code_file']}, 'restrictions': {}}, 'policy_sha256': 'e'})
+		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=pol_eof):
+			err_part = str(gate.check('write_file', {'Path': str(fp), 'Content': php_src}, {'cwd': str(repo)}) or '')
+		self.assertNotIn('CODE-1', err_part)
+		self.assertIn('CODE-2', err_part)
+		pol_both = TurnAspectPolicy.from_dict({'effective': {'grants': {'code1.magento_eof_newline': ['code_file'], 'code2.php_use_alias': ['code_file']}, 'restrictions': {}}, 'policy_sha256': 'b'})
+		with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=pol_both):
+			self.assertIsNone(gate.check('write_file', {'Path': str(fp), 'Content': php_src}, {'cwd': str(repo)}))
 	# 2026-12-27
 	# "Propagate live TurnAspectPolicy and gate.code_style grants in CodeStyleStagedGate":
 	# https://github.com/dmitry-ai/harness/issues/1087
@@ -208,3 +232,11 @@ class T20(unittest.TestCase):
 				self.assertEqual(2, len(CodeStyleStagedGate(repo, ['scripts/bad.py', 'scripts/p6.php'], use_index=False, policy=pol_md).verify()))
 				with patch.object(StageAdapter, 'resolve_live_policy', return_value=pol_p4):
 					self.assertEqual([], CodeStyleStagedGate(repo, ['scripts/p6.php'], use_index=False).verify())
+# 2026-12-27
+# "Pre-seed module fixtures for slow unit test cases":
+# https://github.com/dmitry-ai/harness/issues/1128
+T20._T3_REPO = clone_template_git_repo(T20._tmp_root('t3') / 'r')
+T20._T4_M, T20._T4_G = (T20._make_magento_repo(T20._tmp_root('t4') / 'm'), clone_template_git_repo(T20._tmp_root('t4') / 'g'))
+T20._T5_REPO = T20._make_magento_repo(T20._tmp_root('t5') / 'm')
+T20._T6_REPO = T20._make_magento_repo(T20._tmp_root('t6') / 'm')
+T20._T9_REPO = T20._make_magento_repo(T20._tmp_root('t9') / 'm')

@@ -154,18 +154,8 @@ class T64(unittest.TestCase):
 		st_f.write_bytes(json.dumps({'conversation_id': cid, 'delivery': dict(rec), 'journal': str(jdir), 'journal_record': dict(rec), 'key': tk, 'native_backend': 'C:/be-a6', 'native_start_step': start, 'native_turn_id': f'ag-{cid}-{start}', 'platform': 'antigravity', 'prepared': dict(rec), 'project_root': str(root), 'requests': reqs, 'status': 'delivered'}, ensure_ascii=False, indent=2).encode('utf-8'))
 		return (tk, st_f, g_file, rec['body_sha256'])
 	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`T64.t1()`
-	# @used-by :meth:`T64.t10()`
-	# @used-by :meth:`T64.t11()`
-	# @used-by :meth:`T64.t12()`
-	# @used-by :meth:`T64.t2()`
-	# @used-by :meth:`T64.t3()`
 	# @used-by :meth:`T64.t4()`
-	# @used-by :meth:`T64.t5()`
-	# @used-by :meth:`T64.t6()`
-	# @used-by :meth:`T64.t7()`
-	# @used-by :meth:`T64.t8()`
-	# @used-by :meth:`T64.t9()`
+	# @used-by tests/61–80/64.py
 	@classmethod
 	def _seed_scenario(cls, root: Path, res_status: str=RELEASED_CONFLICT_STATUS) -> dict:
 		jdir, j_state = (root / '\ua66e', dfh_state_dir(root / '\ua66e'))
@@ -177,7 +167,10 @@ class T64(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		root = self._mk_root('t1')
-		sc = self._seed_scenario(root)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		sc = self._SC['t1']
 		_, res_dir = dfh_journal_pair_dirs(sc['jdir'])
 		sib3 = dfh_step_file(res_dir, 3, directory=sc['jdir'])
 		pre_sib3, pre_sf = (sib3.read_bytes(), sc['sf'].read_bytes())
@@ -191,7 +184,10 @@ class T64(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
 		root = self._mk_root('t2')
-		sc = self._seed_scenario(root)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		sc = self._SC['t2']
 		u_c, u_x = ('https://github.com/dmitry-ai/harness/issues/971', 'https://github.com/dmitry-ai/harness/issues/972')
 		out = ConflictStepRestorer(root, sc['tk'], self._RESP_RU, {'issues_closed': [u_x], 'issues_created': [u_c, u_x], 'journal_directory': sc['jdir']}).run()
 		self.assertTrue(out['valid'] and (not out['dry_run']))
@@ -210,7 +206,10 @@ class T64(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
 		root = self._mk_root('t3')
-		sc = self._seed_scenario(root)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		sc = self._SC['t3']
 		req_dir, res_dir = dfh_journal_pair_dirs(sc['jdir'])
 		res_f, sib3 = (dfh_state_dir(sc['jdir']) / TURN_RESERVATIONS_FILE, dfh_step_file(res_dir, 3, directory=sc['jdir']))
 		pre = {p: p.read_bytes() for p in (sc['sf'], sc['sib_sf'], sc['sib_gf'], res_f, sib3)}
@@ -248,7 +247,10 @@ class T64(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
 		root = self._mk_root('t5')
-		sc = self._seed_scenario(root)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		sc = self._SC['t5']
 		with self.assertRaisesRegex(ValueError, 'empty'):
 			ConflictStepRestorer(root, sc['tk'], '   \n', {'journal_directory': sc['jdir']}).run()
 		with self.assertRaisesRegex(ValueError, 'TEXT-1|CYRILLIC|script'):
@@ -262,11 +264,12 @@ class T64(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
 		root = self._mk_root('t6')
-		sc = self._seed_scenario(root)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		sc, scratch_f = (self._SC['t6'], root / '\ua616/data/scratch/restore-2.md')
 		p = argparse.ArgumentParser()
 		self.assertTrue(dfh_add_registered_parsers(p.add_subparsers(dest='command'), target_cmd='journal-restore-conflict'))
-		scratch_f = root / '\ua616/data/scratch/restore-2.md'
-		scratch_f.write_text(self._RESP_RU, encoding='utf-8')
 		ns_dry = p.parse_args(['journal-restore-conflict', str(root), '--turn-key', sc['tk'], '--response-file', str(scratch_f), '--journal', str(sc['jdir']), '--dry-run', '--consume-input'])
 		res_dry = dfh_exec_journal_restore_conflict(ns_dry)
 		self.assertTrue(res_dry['valid'] and res_dry['dry_run'] and scratch_f.exists())
@@ -278,7 +281,10 @@ class T64(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
 		root = self._mk_root('t7')
-		sc = self._seed_scenario(root)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		sc = self._SC['t7']
 		seen: list[tuple[str, str]] = []
 		# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
 		# @used-by :meth:`T64.t7()`
@@ -294,7 +300,10 @@ class T64(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
 		root = self._mk_root('t8')
-		sc = self._seed_scenario(root)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		sc = self._SC['t8']
 		raw_st = json.loads(sc['sf'].read_text(encoding='utf-8'))
 		raw_st.update({'admission_failure': {'detail': 'old'}, 'readiness_check': {'verified': False}})
 		sc['sf'].write_text(json.dumps(raw_st, ensure_ascii=False, indent=2), encoding='utf-8')
@@ -313,7 +322,10 @@ class T64(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
 		root, locks, other_tk = (self._mk_root('t9'), [], '3' * 40)
-		sc, orig_lk, orig_run, calls = (self._seed_scenario(root), _REST_MOD.dfh_locked, Publisher.run, [0])
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		sc, orig_lk, orig_run, calls = (self._SC['t9'], _REST_MOD.dfh_locked, Publisher.run, [0])
 		# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
 		# @used-by :meth:`T64.t9()`
 		def _rec_lk(p):
@@ -336,7 +348,10 @@ class T64(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
 		root, crlf_body = (self._mk_root('t10'), '# 1. Итог\r\n\r\nЗавершено полностью.  \r\n')
-		sc = self._seed_scenario(root)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		sc = self._SC['t10']
 		_, res_dir = dfh_journal_pair_dirs(sc['jdir'])
 		sib_full = self._hdr_text(root, [3, 4], '3, 4', crlf_body)
 		for st_n in (3, 4):
@@ -356,7 +371,10 @@ class T64(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t11(self) -> None:
 		root, other_tk, orig_run = (self._mk_root('t11'), '3' * 40, Publisher.run)
-		sc = self._seed_scenario(root)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		sc = self._SC['t11']
 		# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
 		# @used-by :meth:`T64.t11()`
 		def _steal(pub_self):
@@ -369,7 +387,10 @@ class T64(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t12(self) -> None:
 		root, other_tk, orig_run = (self._mk_root('t12'), '4' * 40, Publisher.run)
-		sc = self._seed_scenario(root)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		sc = self._SC['t12']
 		req_d, res_d = dfh_journal_pair_dirs(sc['jdir'])
 		req2, res2, other_gf = (dfh_step_file(req_d, 2, directory=sc['jdir']), dfh_step_file(res_d, 2, directory=sc['jdir']), sc['j_state'] / 'answer-groups' / f'native-{other_tk}.json')
 		# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
@@ -382,5 +403,8 @@ class T64(unittest.TestCase):
 		with patch.object(Publisher, 'run', _commit_other), self.assertRaises(ValueError):
 			ConflictStepRestorer(root, sc['tk'], self._RESP_RU, {'journal_directory': sc['jdir']}).run()
 		self.assertEqual((req2.read_bytes(), res2.read_bytes(), other_gf.is_file(), sc['tk'] in dfh_iter_turn_reservations(sc['jdir'], include_released=True)), (b'other-req', b'other-res', True, False))
-if '__main__' == __name__:
-	unittest.main()
+# 2026-12-27
+# "Pre-seed module fixtures for slow unit test cases":
+# https://github.com/dmitry-ai/harness/issues/1128
+T64._SC = {n: T64._seed_scenario(_TD_ROOT / n) for n in ('t1', 't2', 't3', 't5', 't6', 't7', 't8', 't9', 't10', 't11', 't12')}
+(_TD_ROOT / 't6/\ua616/data/scratch/restore-2.md').write_text(T64._RESP_RU, encoding='utf-8')

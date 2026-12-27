@@ -307,9 +307,8 @@ def clone_template_committed_pair(work_dest: Path, bare_dest: Path, *, key: str,
 	_append_origin_remote(work_t / '.git/config', bare_pos if None is remote_url else remote_url, None if None is remote_url else bare_pos, instead_of=remote_url if use_instead_of and None is not remote_url else None)
 	return (work_t, bare_t)
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
+# @used-by tests/1–20/20.py
 # @used-by tests/1–20/20.py::T20::_make_magento_repo
-# @used-by tests/1–20/20.py::T20::t3
-# @used-by tests/1–20/20.py::T20::t4
 # @used-by tests/1–20/8.py::T8::t1
 # @used-by tests/21–40/21.py::T21::_seed_ab_repo
 # @used-by tests/21–40/21.py::T21::t10

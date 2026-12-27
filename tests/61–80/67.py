@@ -25,16 +25,9 @@ class T67(unittest.TestCase):
 	_WARM = (dfh_load_registry(), project_paths, hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]))
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
-	# @used-by :meth:`T67.t1()`
-	# @used-by :meth:`T67.t10()`
-	# @used-by :meth:`T67.t11()`
-	# @used-by :meth:`T67.t12()`
-	# @used-by :meth:`T67.t13()`
 	# @used-by :meth:`T67.t2()`
-	# @used-by :meth:`T67.t3()`
-	# @used-by :meth:`T67.t4()`
 	# @used-by :meth:`T67.t5()`
-	# @used-by :meth:`T67.t6()`
+	# @used-by tests/61–80/67.py
 	@staticmethod
 	def _seed_vhost_env(root: Path, *, apache_doc_root: str | None=None, nginx_root: str | None=None) -> dict[str, Path]:
 		clients = root / 'clients'
@@ -57,17 +50,10 @@ class T67(unittest.TestCase):
 		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
 		return {'apache_conf': ap_conf, 'apache_sites_dir': ap_sites, 'nginx_conf': ng_conf, 'nginx_sites_dir': ng_sites, 'project': proj, 'store': store}
 	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
-	# @used-by :meth:`T67.t1()`
-	# @used-by :meth:`T67.t10()`
-	# @used-by :meth:`T67.t11()`
-	# @used-by :meth:`T67.t12()`
-	# @used-by :meth:`T67.t13()`
 	# @used-by :meth:`T67.t2()`
-	# @used-by :meth:`T67.t3()`
-	# @used-by :meth:`T67.t4()`
 	# @used-by :meth:`T67.t5()`
-	# @used-by :meth:`T67.t6()`
 	# @used-by :meth:`T67.t7()`
+	# @used-by tests/61–80/67.py
 	@classmethod
 	def _tmp_root(cls, name: str) -> Path:
 		if None is cls._td:
@@ -79,7 +65,10 @@ class T67(unittest.TestCase):
 	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
-		s = self._seed_vhost_env(self._tmp_root('t1'))
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		s = self._SEEDS['t1']
 		ec = {'kind': 'local', 'root_dir': s['store'].as_posix(), 'url': 'https://localhost.com:2190/'}
 		res = MagentoLocalVhostCheck.evaluate(s['project'], ec, vhost_overrides={'apache_conf': s['apache_conf'], 'nginx_conf': s['nginx_conf']})
 		self.assertTrue(res['valid'] and (not res['skipped']) and 2 == len(res['checks']))
@@ -99,7 +88,10 @@ class T67(unittest.TestCase):
 	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		s = self._seed_vhost_env(self._tmp_root('t3'))
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		s = self._SEEDS['t3']
 		(s['nginx_sites_dir'] / '12190-decoy.conf').write_text('# listen 2190;\nserver {\n\tlisten 12190 ssl;\n\troot "C:/wrong";\n}\n', encoding='utf-8')
 		ec = {'kind': 'local', 'root_dir': s['store'].as_posix(), 'url': 'https://localhost.com:2190/'}
 		res = MagentoLocalVhostCheck.evaluate(s['project'], ec, vhost_overrides={'apache_sites_dir': s['apache_sites_dir'], 'nginx_sites_dir': s['nginx_sites_dir']})
@@ -108,7 +100,10 @@ class T67(unittest.TestCase):
 	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		s = self._seed_vhost_env(self._tmp_root('t4'))
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		s = self._SEEDS['t4']
 		ec = {'kind': 'local', 'root_dir': s['store'].as_posix(), 'url': 'https://localhost.com:2190/'}
 		miss = MagentoLocalVhostCheck.evaluate(s['project'], ec, vhost_overrides={'apache_conf': s['apache_sites_dir'] / 'missing.conf'})
 		self.assertTrue((not miss['valid']) and any(('VHOST_CONFIG_MISSING' in e for e in miss['errors'])))
@@ -142,7 +137,10 @@ class T67(unittest.TestCase):
 	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
-		s = self._seed_vhost_env(self._tmp_root('t6'))
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		s = self._SEEDS['t6']
 		ok_ver = StorefrontVerifier(probe_fn=lambda u, _t: {'bytes': 64, 'errors': [], 'ok': True, 'status': 200, 'url': u})
 		orch = MagentoDeployOrchestrator(s['project'], store_root=s['store'], verifier=ok_ver)
 		fake_pp = SimpleNamespace(code_repos=(), overlay={}, paths_str={'apache_vhost_conf': s['apache_conf'].as_posix(), 'nginx_vhost_conf': s['nginx_conf'].as_posix()}, registry=None, var=lambda _k: '')
@@ -198,22 +196,23 @@ class T67(unittest.TestCase):
 	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
-		s = self._seed_vhost_env(self._tmp_root('t10'))
-		(s['store'] / 'pub').mkdir(parents=True, exist_ok=True)
-		ng_mage = s['nginx_sites_dir'] / 'mage-set.conf'
-		ng_mage.write_text(f"server {{ listen [::]:2195 ssl; server_name shop.local; proxy_set_header X-Root foo; rewrite ^/root /other last; set $MAGE_ROOT {s['store'].as_posix()}; root $MAGE_ROOT/pub; }}\n", encoding='utf-8')
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		s, ng_bad = (self._SEEDS['t10'], self._SEEDS['t10']['nginx_sites_dir'] / 'mage-bad.conf')
 		res_ok = MagentoLocalVhostCheck.evaluate(s['project'], {'kind': 'local', 'root_dir': s['store'].as_posix(), 'url': 'https://shop.local/'}, vhost_overrides={'nginx_sites_dir': s['nginx_sites_dir']})
 		self.assertTrue(res_ok['valid'] and 1 == len(res_ok['checks']))
 		res_v6 = MagentoLocalVhostCheck.evaluate(s['project'], {'kind': 'local', 'root_dir': s['store'].as_posix(), 'url': 'https://localhost.com:2195/'}, vhost_overrides={'nginx_sites_dir': s['nginx_sites_dir']})
 		self.assertTrue(res_v6['valid'] and 1 == len(res_v6['checks']))
-		ng_bad = s['nginx_sites_dir'] / 'mage-bad.conf'
-		ng_bad.write_text('server {\n\troot $MISSING_ROOT/pub;\n}\n', encoding='utf-8')
 		res_bad = MagentoLocalVhostCheck.evaluate(s['project'], {'kind': 'local', 'root_dir': s['store'].as_posix(), 'url': 'https://shop.local/'}, vhost_overrides={'nginx_conf': ng_bad})
 		self.assertTrue((not res_bad['valid']) and any(('VHOST_VAR_UNRESOLVED' in e for e in res_bad['errors'])))
 	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 	# @used-by :mod:`unittest`
 	def t11(self) -> None:
-		s = self._seed_vhost_env(self._tmp_root('t11'))
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		s = self._SEEDS['t11']
 		ap_reg = s['apache_sites_dir'] / '12199-reg.conf'
 		ap_reg.write_text('Listen [::1]:12199\n<VirtualHost *:12199>\n\tDocumentRoot "${OV_STORE_ROOT}"\n</VirtualHost>\n', encoding='utf-8')
 		ap_glob = s['apache_sites_dir'] / '12198-glob.conf'
@@ -229,7 +228,10 @@ class T67(unittest.TestCase):
 	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 	# @used-by :mod:`unittest`
 	def t12(self) -> None:
-		s = self._seed_vhost_env(self._tmp_root('t12'))
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		s = self._SEEDS['t12']
 		(s['store'] / 'pub').mkdir(parents=True, exist_ok=True)
 		store_p = s['store'].as_posix()
 		ng_br = s['nginx_sites_dir'] / 'braced.conf'
@@ -247,7 +249,10 @@ class T67(unittest.TestCase):
 	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 	# @used-by :mod:`unittest`
 	def t13(self) -> None:
-		s = self._seed_vhost_env(self._tmp_root('t13'))
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		s = self._SEEDS['t13']
 		store_p = s['store'].as_posix()
 		(s['nginx_sites_dir'] / '0000-regex.conf').write_text('server {\n\tlisten 2199 ssl;\n\tserver_name ~^[a-z0-9-]+\\.example\\.com$ broken[host;\n\troot "C:/wrong";\n}\n', encoding='utf-8')
 		(s['nginx_sites_dir'] / '3000-multi.conf').write_text(f'server {{\n\tserver_name first.local\n\t\tsecond.local;\n\troot "{store_p}";\n}}\n', encoding='utf-8')
@@ -257,3 +262,10 @@ class T67(unittest.TestCase):
 		self.assertTrue(res_port['valid'] and 2 == len(res_port['checks']))
 		self.assertTrue(res_m1['valid'] and 1 == len(res_m1['checks']))
 		self.assertTrue(res_m2['valid'] and 1 == len(res_m2['checks']))
+# 2026-12-27
+# "Pre-seed module fixtures for slow unit test cases":
+# https://github.com/dmitry-ai/harness/issues/1128
+T67._SEEDS = {n: T67._seed_vhost_env(T67._tmp_root(n)) for n in ('t1', 't3', 't4', 't6', 't10', 't11', 't12', 't13')}
+(T67._SEEDS['t10']['store'] / 'pub').mkdir(parents=True, exist_ok=True)
+(T67._SEEDS['t10']['nginx_sites_dir'] / 'mage-set.conf').write_text(f"server {{ listen [::]:2195 ssl; server_name shop.local; proxy_set_header X-Root foo; rewrite ^/root /other last; set $MAGE_ROOT {T67._SEEDS['t10']['store'].as_posix()}; root $MAGE_ROOT/pub; }}\n", encoding='utf-8')
+(T67._SEEDS['t10']['nginx_sites_dir'] / 'mage-bad.conf').write_text('server {\n\troot $MISSING_ROOT/pub;\n}\n', encoding='utf-8')

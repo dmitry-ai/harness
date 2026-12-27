@@ -74,10 +74,10 @@ class T54(unittest.TestCase):
 			return JournalReconciler(root, cls._CID, journal_directory=jdir, preloaded_native=native, _ops=ops).run()
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`T54._seed_delivered_suffix()`
+	# @used-by :meth:`T54._seed_t2()`
 	# @used-by :meth:`T54.t1()`
 	# @used-by :meth:`T54.t11()`
 	# @used-by :meth:`T54.t12()`
-	# @used-by :meth:`T54.t2()`
 	# @used-by :meth:`T54.t3()`
 	# @used-by :meth:`T54.t8()`
 	@staticmethod
@@ -88,12 +88,7 @@ class T54(unittest.TestCase):
 		(jdir / '\u227a/1\u201320').mkdir(parents=True, exist_ok=True)
 		return (tdir, jdir)
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
-	# @used-by :meth:`T54.t10()`
-	# @used-by :meth:`T54.t4()`
-	# @used-by :meth:`T54.t5()`
-	# @used-by :meth:`T54.t6()`
-	# @used-by :meth:`T54.t7()`
-	# @used-by :meth:`T54.t9()`
+	# @used-by tests/41–60/54.py
 	@classmethod
 	def _seed_delivered_suffix(cls, root: Path, disk_resp: str) -> tuple[Path, Path, dict, str, str]:
 		tdir, jdir = cls._seed_dirs(root)
@@ -109,12 +104,32 @@ class T54(unittest.TestCase):
 		(tdir / f'{ks}.json').write_text(json.dumps({**base_chk, 'conversation_id': cls._CID, 'delivery': {**rec, 'completion_provenance': 'prepared', 'completion_step': 900, 'exec5_check': {'verified': True, 'violations': []}, 'final_step': 900, 'native_response_sha256': dfh_hash(disk_resp.encode('utf-8')), 'preparation_verified': True, 'source_file': 'C:/be/t.jsonl', 'verified': True}, 'journal': str(jdir), 'journal_record': rec, 'key': ks, 'native_backend': 'C:/be', 'native_start_step': 521, 'native_turn_id': f'ag-{cls._CID}-521', 'platform': 'antigravity', 'prepared': rec, 'project_root': str(root), 'recovered_after_delivery': False, 'requests': reqs[1:], 'status': 'delivered'}), encoding='utf-8')
 		cls._write_res(jdir, {k0: {'conversation_id': cls._CID, 'request_ids': [reqs[0]['id']], 'status': 'released_conflict', 'steps': [558]}})
 		return (tdir, jdir, {'reqs': reqs}, k0, ks)
+	# 2026-12-27
+	# "Pre-seed module fixtures for slow unit test cases":
+	# https://github.com/dmitry-ai/harness/issues/1128
+	# @used-by tests/41–60/54.py
+	@classmethod
+	def _seed_t2(cls) -> tuple[Path, Path]:
+		tdir, jdir = cls._seed_dirs(cls._tmp_root('t2'))
+		cls._write_group(jdir, 'native-other', [(551, f'{cls._OTHER}-0', 'Чужой')])
+		cls._write_group(jdir, 'native-comm', [(554, f'{cls._CID}-10', 'Свой')])
+		req_dir, res_dir = dfh_journal_pair_dirs(jdir)
+		for side in (req_dir, res_dir):
+			p = dfh_step_file(side, 553, directory=jdir)
+			p.parent.mkdir(parents=True, exist_ok=True)
+			p.write_text('x', encoding='utf-8')
+		(dfh_state_dir(jdir) / SEQUENCE_RECOVERY_FILE).write_text(json.dumps({'acknowledged_gaps': [550], 'reason': 'gap'}), encoding='utf-8')
+		for tk in ('k-ack', 'k-grp', 'k-act', 'k-disk', 'k-rid', 'k-ok'):
+			(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cls._CID, 'journal': str(jdir), 'key': tk, 'status': 'conflict'}), encoding='utf-8')
+		(tdir / 'k-ab.json').write_text(json.dumps({'conversation_id': cls._CID, 'journal': str(jdir), 'key': 'k-ab', 'status': 'abandoned'}), encoding='utf-8')
+		cls._write_res(jdir, {'k-ack': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-1'], 'status': 'released_conflict', 'steps': [550]}, 'k-grp': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-2'], 'status': 'released_conflict', 'steps': [551]}, 'k-act': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-3'], 'status': 'released_conflict', 'steps': [552]}, 'k-other-act': {'conversation_id': cls._OTHER, 'request_ids': [f'{cls._OTHER}-1'], 'steps': [552]}, 'k-disk': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-4'], 'status': 'released_conflict', 'steps': [553]}, 'k-rid': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-10'], 'status': 'released_conflict', 'steps': [555]}, 'k-ab': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-5'], 'status': 'released_conflict', 'steps': [556]}, 'k-ok': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-6'], 'status': 'released_conflict', 'steps': [557]}})
+		return (tdir, jdir)
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+	# @used-by :meth:`T54._seed_t2()`
 	# @used-by :meth:`T54.t1()`
 	# @used-by :meth:`T54.t10()`
 	# @used-by :meth:`T54.t11()`
 	# @used-by :meth:`T54.t12()`
-	# @used-by :meth:`T54.t2()`
 	# @used-by :meth:`T54.t3()`
 	# @used-by :meth:`T54.t4()`
 	# @used-by :meth:`T54.t5()`
@@ -122,6 +137,7 @@ class T54(unittest.TestCase):
 	# @used-by :meth:`T54.t7()`
 	# @used-by :meth:`T54.t8()`
 	# @used-by :meth:`T54.t9()`
+	# @used-by tests/41–60/54.py
 	@classmethod
 	def _tmp_root(cls, name: str) -> Path:
 		if None is cls._td:
@@ -132,8 +148,8 @@ class T54(unittest.TestCase):
 		return root
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`T54._seed_delivered_suffix()`
+	# @used-by :meth:`T54._seed_t2()`
 	# @used-by :meth:`T54.t1()`
-	# @used-by :meth:`T54.t2()`
 	@staticmethod
 	def _write_group(jdir: Path, turn_name: str, entries: list[tuple[int, str, str]], resp: str='Ответ готов.') -> Path:
 		req_dir, res_dir = dfh_journal_pair_dirs(jdir)
@@ -149,10 +165,10 @@ class T54(unittest.TestCase):
 		return gp
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`T54._seed_delivered_suffix()`
+	# @used-by :meth:`T54._seed_t2()`
 	# @used-by :meth:`T54.t1()`
 	# @used-by :meth:`T54.t11()`
 	# @used-by :meth:`T54.t12()`
-	# @used-by :meth:`T54.t2()`
 	# @used-by :meth:`T54.t8()`
 	@staticmethod
 	def _write_res(jdir: Path, entries: dict) -> Path:
@@ -176,20 +192,10 @@ class T54(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
-		root = self._tmp_root('t2')
-		tdir, jdir = self._seed_dirs(root)
-		self._write_group(jdir, 'native-other', [(551, f'{self._OTHER}-0', 'Чужой')])
-		self._write_group(jdir, 'native-comm', [(554, f'{self._CID}-10', 'Свой')])
-		req_dir, res_dir = dfh_journal_pair_dirs(jdir)
-		for side in (req_dir, res_dir):
-			p = dfh_step_file(side, 553, directory=jdir)
-			p.parent.mkdir(parents=True, exist_ok=True)
-			p.write_text('x', encoding='utf-8')
-		(dfh_state_dir(jdir) / SEQUENCE_RECOVERY_FILE).write_text(json.dumps({'acknowledged_gaps': [550], 'reason': 'gap'}), encoding='utf-8')
-		for tk in ('k-ack', 'k-grp', 'k-act', 'k-disk', 'k-rid', 'k-ok'):
-			(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': self._CID, 'journal': str(jdir), 'key': tk, 'status': 'conflict'}), encoding='utf-8')
-		(tdir / 'k-ab.json').write_text(json.dumps({'conversation_id': self._CID, 'journal': str(jdir), 'key': 'k-ab', 'status': 'abandoned'}), encoding='utf-8')
-		self._write_res(jdir, {'k-ack': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-1'], 'status': 'released_conflict', 'steps': [550]}, 'k-grp': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-2'], 'status': 'released_conflict', 'steps': [551]}, 'k-act': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-3'], 'status': 'released_conflict', 'steps': [552]}, 'k-other-act': {'conversation_id': self._OTHER, 'request_ids': [f'{self._OTHER}-1'], 'steps': [552]}, 'k-disk': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-4'], 'status': 'released_conflict', 'steps': [553]}, 'k-rid': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-10'], 'status': 'released_conflict', 'steps': [555]}, 'k-ab': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-5'], 'status': 'released_conflict', 'steps': [556]}, 'k-ok': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-6'], 'status': 'released_conflict', 'steps': [557]}})
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		tdir, jdir = self._T2_DIRS
 		steps = dfh_collect_conversation_journal_steps(tdir, jdir, self._CID, iter_groups_fn=dfh_iter_answer_group_records, iter_res_fn=dfh_iter_turn_reservations, read_fn=lambda p: json.loads(p.read_text(encoding='utf-8')), same_j_fn=dfh_same_journal_identity)
 		self.assertEqual([554, 557], steps)
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
@@ -205,9 +211,11 @@ class T54(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
-		root = self._tmp_root('t4')
-		resp = 'Итоговый ответ по задачам.'
-		tdir, jdir, meta, k0, ks = self._seed_delivered_suffix(root, resp)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		root, resp = (self._tmp_root('t4'), 'Итоговый ответ по задачам.')
+		tdir, jdir, meta, k0, ks = self._SFX['t4']
 		merged = self._mk_turn(self._CID, 0, meta['reqs'], resp)
 		synced_titles: list[str] = []
 		res = self._run_rec(root, self._mk_native(self._CID, [merged]), jdir, self._mk_ops(tdir, jdir, synced_titles))
@@ -219,8 +227,11 @@ class T54(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
 		root = self._tmp_root('t5')
-		tdir, jdir, meta, _, ks = self._seed_delivered_suffix(root, 'Исходный ответ.')
+		tdir, jdir, meta, _, ks = self._SFX['t5']
 		tampered = self._mk_turn(self._CID, 0, meta['reqs'], 'Подменённый ответ.')
 		res_t = self._run_rec(root, self._mk_native(self._CID, [tampered]), jdir, self._mk_ops(tdir, jdir))
 		self.assertFalse(res_t['valid'])
@@ -230,10 +241,11 @@ class T54(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
-		root = self._tmp_root('t6')
-		body = 'Итоговый ответ с шапкой.'
-		disk_resp = '```json\n' + json.dumps({'Journal': {'Step': '560, 561'}, 'Project': {'Path': str(root)}}, indent='\t') + '\n```\n\n' + body
-		tdir, jdir, meta, _, ks = self._seed_delivered_suffix(root, disk_resp)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		root, body = (self._tmp_root('t6'), 'Итоговый ответ с шапкой.')
+		tdir, jdir, meta, _, ks = self._SFX['t6']
 		merged = self._mk_turn(self._CID, 0, meta['reqs'], body)
 		res = self._run_rec(root, self._mk_native(self._CID, [merged]), jdir, self._mk_ops(tdir, jdir))
 		self.assertTrue(res['valid'])
@@ -242,8 +254,11 @@ class T54(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
 		root = self._tmp_root('t7')
-		tdir, jdir, meta, _, _ = self._seed_delivered_suffix(root, 'Исходный ответ.')
+		tdir, jdir, meta, _, _ = self._SFX['t7']
 		uncov_reqs = [*meta['reqs'][1:], {'id': f'{self._CID}-700', 'native_step': 700, 'text': 'Новый запрос'}]
 		uncov = self._mk_turn(self._CID, 521, uncov_reqs, 'Исходный ответ.')
 		res_u = self._run_rec(root, self._mk_native(self._CID, [uncov]), jdir, self._mk_ops(tdir, jdir))
@@ -271,9 +286,11 @@ class T54(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
-		root = self._tmp_root('t9')
-		resp = 'Подготовленный ответ.'
-		tdir, jdir, meta, _, ks = self._seed_delivered_suffix(root, resp)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		root, resp = (self._tmp_root('t9'), 'Подготовленный ответ.')
+		tdir, jdir, meta, _, ks = self._SFX['t9']
 		st_p = tdir / f'{ks}.json'
 		st = json.loads(st_p.read_text(encoding='utf-8'))
 		st['status'], st['delivery'] = ('prepared', None)
@@ -286,8 +303,11 @@ class T54(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
 		root = self._tmp_root('t10')
-		tdir, jdir, meta, k0, _ = self._seed_delivered_suffix(root, 'Исходный ответ.')
+		tdir, jdir, meta, k0, _ = self._SFX['t10']
 		k0_p = tdir / f'{k0}.json'
 		st0 = json.loads(k0_p.read_text(encoding='utf-8'))
 		st0['status'], st0['handed_off_to'] = ('handed_off', {'project_root': str(root / 'other')})
@@ -344,3 +364,8 @@ class T54(unittest.TestCase):
 			with patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_platform_liveness', side_effect=_commit_5):
 				probs_race = dfh_check_project_journal_problems(pp)
 		self.assertTrue(['journal.step_gap'] == [p['code'] for p in probs_u] and ': 2 (' in probs_u[0]['message'] and [] == probs_race)
+# 2026-12-27
+# "Pre-seed module fixtures for slow unit test cases":
+# https://github.com/dmitry-ai/harness/issues/1128
+T54._T2_DIRS = T54._seed_t2()
+T54._SFX = {k: T54._seed_delivered_suffix(T54._tmp_root(k), v) for k, v in (('t4', 'Итоговый ответ по задачам.'), ('t5', 'Исходный ответ.'), ('t6', '```json\n' + json.dumps({'Journal': {'Step': '560, 561'}, 'Project': {'Path': str(T54._tmp_root('t6'))}}, indent='\t') + '\n```\n\nИтоговый ответ с шапкой.'), ('t7', 'Исходный ответ.'), ('t9', 'Подготовленный ответ.'), ('t10', 'Исходный ответ.'))}

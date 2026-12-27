@@ -21,7 +21,6 @@ WorkspaceAuditor.default_registry()
 class T59(unittest.TestCase):
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-	# @used-by :meth:`T59.t2()`
 	# @used-by :meth:`T59.t4()`
 	# @used-by :meth:`T59.t5()`
 	# @used-by :meth:`T59.t6()`
@@ -46,7 +45,6 @@ class T59(unittest.TestCase):
 		(root / '.agents/rules/90-project.md').write_text('# P\n', encoding='utf-8')
 		return m_root
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-	# @used-by :meth:`T59.t2()`
 	# @used-by :meth:`T59.t4()`
 	# @used-by :meth:`T59.t5()`
 	# @used-by :meth:`T59.t6()`
@@ -79,8 +77,10 @@ class T59(unittest.TestCase):
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
-		root = self._tmp_root('ngp')
-		self._seed_v2_magento(root)
+		# 2026-12-27
+		# "Pre-seed module fixtures for slow unit test cases":
+		# https://github.com/dmitry-ai/harness/issues/1128
+		root = self._T2_ROOT
 		gen = WorkspaceGenerator(idea_running_fn=lambda: [])
 		blocked = gen.apply(root, IdeaModels.ApplyOptions(instances=3))
 		self.assertFalse(blocked['valid'])
@@ -225,6 +225,11 @@ class T59(unittest.TestCase):
 		joined = '\n'.join(bad['errors'])
 		self.assertIn('<content url="file://$MODULE_DIR$">', joined)
 		self.assertIn('missing or empty <content url>', joined)
+# 2026-12-27
+# "Pre-seed module fixtures for slow unit test cases":
+# https://github.com/dmitry-ai/harness/issues/1128
+T59._T2_ROOT = T59._tmp_root('ngp')
+T59._seed_v2_magento(T59._T2_ROOT)
 # 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
 T59._T3_ROOT = T59._tmp_root('latest')
 T59._seed_v2_magento(T59._T3_ROOT)

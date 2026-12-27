@@ -209,8 +209,8 @@ def dfh_journal_bucket_name(step: int, bucket_size: int=JOURNAL_BUCKET_SIZE) -> 
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.__load_latest_reply()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
 # @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
+# @used-by tests/41–60/54.py::T54::_seed_t2
 # @used-by tests/41–60/54.py::T54::_write_group
-# @used-by tests/41–60/54.py::T54::t2
 # @used-by tests/41–60/54.py::T54::t8
 # @used-by tests/61–80/64.py::T64::t1
 # @used-by tests/61–80/64.py::T64::t10
@@ -392,9 +392,9 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by tests/1–20/10.py::T10::_write_group
 # @used-by tests/1–20/10.py::T10::_write_res
 # @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
+# @used-by tests/41–60/54.py::T54::_seed_t2
 # @used-by tests/41–60/54.py::T54::_write_group
 # @used-by tests/41–60/54.py::T54::_write_res
-# @used-by tests/41–60/54.py::T54::t2
 # @used-by tests/41–60/54.py::T54::t8
 # @used-by tests/61–80/64.py
 # @used-by tests/61–80/64.py::T64::_inject_res
@@ -434,8 +434,8 @@ def dfh_state_dir(directory: Path) -> Path:
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.__load_latest_reply()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
 # @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
+# @used-by tests/41–60/54.py::T54::_seed_t2
 # @used-by tests/41–60/54.py::T54::_write_group
-# @used-by tests/41–60/54.py::T54::t2
 # @used-by tests/41–60/54.py::T54::t8
 # @used-by tests/61–80/64.py::T64::t1
 # @used-by tests/61–80/64.py::T64::t10
