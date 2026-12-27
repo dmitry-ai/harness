@@ -293,7 +293,8 @@ class QuotaCachePolicy:
 		explicit = {fam for w in workers if None is not (fam := cls.classify_model_family(w.get('Model') or w.get('model')))}
 		return (not explicit) or (None is not parent_family and {parent_family} == explicit)
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
-	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__active_turn_start_ts()`
+	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__resolve_pointer_turn()`
+	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__scan_open_turn()`
 	# @used-by :meth:`QuotaCachePolicy.extract_buckets()`
 	@staticmethod
 	def parse_iso_ts(raw: Any) -> float | None:
@@ -318,7 +319,8 @@ class QuotaCachePolicy:
 	def present_bucket_families(cls, q: Mapping[str, Any]) -> set[str]:
 		return {fam for b, lbl in cls.__iter_quota_buckets(q) if None is not (fam := cls.__bucket_family(b, lbl))}
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
-	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__active_turn_start_ts()`
+	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__resolve_pointer_turn()`
+	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__scan_open_turn()`
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__load_policy()`
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__load_quota()`
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__update_ramp_file()`

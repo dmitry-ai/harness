@@ -7,6 +7,10 @@ from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecific
 from Df.Harness.Gate.ActivePivotIndexReader import ActivePivotIndexReader
 from Df.Harness.Gate.EpistemicConvergenceGate import EpistemicConvergenceGate
 from Df.Harness.Gate.QuotaCachePolicy import QuotaCachePolicy
+# 2026-12-27
+# "Expand Harness self-repair pacing bypass to active gate blockers":
+# https://github.com/dmitry-ai/harness/issues/1108
+from Df.Harness.Gate.SelfRepairContextSpecification import SelfRepairContextSpecification
 from Df.Harness.Gate.SubagentConcurrencyPreToolGate import SubagentConcurrencyPreToolGate
 import json
 import tempfile
@@ -16,6 +20,8 @@ class T11(unittest.TestCase):
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`T11.t1()`
 	# @used-by :meth:`T11.t11()`
+	# @used-by :meth:`T11.t13()`
+	# @used-by :meth:`T11.t14()`
 	# @used-by :meth:`T11.t2()`
 	# @used-by :meth:`T11.t3()`
 	# @used-by :meth:`T11.t6()`
@@ -32,6 +38,8 @@ class T11(unittest.TestCase):
 	# @used-by :meth:`T11.t1()`
 	# @used-by :meth:`T11.t10()`
 	# @used-by :meth:`T11.t11()`
+	# @used-by :meth:`T11.t13()`
+	# @used-by :meth:`T11.t14()`
 	# @used-by :meth:`T11.t2()`
 	# @used-by :meth:`T11.t3()`
 	# @used-by :meth:`T11.t4()`
@@ -280,3 +288,61 @@ class T11(unittest.TestCase):
 					self.assertIsNone(ActivePivotIndexReader.find_active_pivot(harness_rt / '\ua616/data/turns', cid))
 					m_loads.assert_not_called()
 			self.assertIsNotNone(ActivePivotIndexReader.harness_root())
+	# 2026-12-27
+	# "Expand Harness self-repair pacing bypass to active gate blockers":
+	# https://github.com/dmitry-ai/harness/issues/1108
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			cli, hrn = (Path(td).resolve() / 'client/\ua616/data/turns', Path(td).resolve() / 'harness/\ua616/data/turns')
+			for d in (cli, hrn):
+				d.mkdir(parents=True)
+			cid, tk = ('99999999-1111-4111-8111-111111111111', 'a' * 40)
+			(cli / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'key': tk, 'started_at': '2026-12-27T00:00:00+00:00', 'status': 'open'}), encoding='utf-8')
+			(hrn / 'execution-receipts.jsonl').write_text(json.dumps({'action': 'create', 'conversation_id': cid, 'kind': 'issue_action', 'number': 999, 'repo': 'dmitry-ai/harness', 'state': 'open', 'ts': '2026-12-27T00:01:00+00:00'}) + '\n', encoding='utf-8')
+			(cli / f'{tk}-unresolved-actions.json').write_text(json.dumps({'conversation_id': cid, 'entries': {'file:x': {'denied_at': '2026-12-27T00:02:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'resolved': False}}, 'turn_key': tk}), encoding='utf-8')
+			with patch.object(SelfRepairContextSpecification, 'harness_turns_dir', return_value=hrn):
+				self.assertTrue(SelfRepairContextSpecification.has_self_repair_context(cid, cli, {'self_repair_repo': 'dmitry-ai/harness'}))
+				gate = SubagentConcurrencyPreToolGate(now_fn=lambda: 1798329600.0, quota_fn=lambda: T11._groups_quota(0.90, 0.20, reset_iso='2027-01-01T00:00:00Z'), running_fn=lambda _p, _c: 0)
+				self.assertIsNone(gate.check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'self'}, T11._ag_payload(Path(td) / 'client', 'A6', cid, model='gemini-4-neon')))
+	# 2026-12-27
+	# "Expand Harness self-repair pacing bypass to active gate blockers":
+	# https://github.com/dmitry-ai/harness/issues/1108
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			cli, hrn = (Path(td).resolve() / 'client/\ua616/data/turns', Path(td).resolve() / 'harness/\ua616/data/turns')
+			for d in (cli, hrn):
+				d.mkdir(parents=True)
+			cid, tk = ('88888888-1111-4111-8111-111111111111', 'b' * 40)
+			(cli / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'key': tk, 'started_at': '2026-12-27T00:00:00+00:00', 'status': 'open'}), encoding='utf-8')
+			rec = {'action': 'create', 'conversation_id': cid, 'kind': 'issue_action', 'number': 998, 'repo': 'dmitry-ai/harness', 'state': 'open', 'ts': '2026-12-27T00:01:00+00:00'}
+			(hrn / 'execution-receipts.jsonl').write_text(json.dumps(rec) + '\n', encoding='utf-8')
+			(cli / f'{tk}-unresolved-actions.json').write_text(json.dumps({'conversation_id': cid, 'entries': {'file:x': {'denied_at': '2026-12-27T00:02:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'resolved': False}}, 'turn_key': tk}), encoding='utf-8')
+			with patch.dict('os.environ', {'HARNESS_RUNTIME_STORE': str(Path(td) / 'rt')}), patch.object(SelfRepairContextSpecification, 'harness_turns_dir', return_value=hrn):
+				low = SubagentConcurrencyPreToolGate(now_fn=lambda: 1798329600.0, quota_fn=lambda: T11._groups_quota(0.90, 0.04, reset_iso='2027-01-01T00:00:00Z'), running_fn=lambda _p, _c: 0)
+				self.assertIsNotNone(low.check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'self'}, T11._ag_payload(Path(td) / 'client', 'A6', cid, model='gemini-4-neon')))
+				(cli / f'{tk}-unresolved-actions.json').write_text(json.dumps({'conversation_id': cid, 'entries': {'file:x': {'denied_at': '2026-12-27T00:02:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'resolved': True}}, 'turn_key': tk}), encoding='utf-8')
+				self.assertFalse(SelfRepairContextSpecification.has_self_repair_context(cid, cli, {'self_repair_repo': 'dmitry-ai/harness'}))
+				(cli / f'{tk}-unresolved-actions.json').write_text(json.dumps({'conversation_id': cid, 'entries': {'file:x': {'denied_at': '2026-12-27T00:02:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'resolved': False}}, 'turn_key': tk}), encoding='utf-8')
+				(hrn / 'execution-receipts.jsonl').write_text(json.dumps(rec) + '\n' + json.dumps({**rec, 'action': 'close', 'state': 'closed', 'ts': '2026-12-27T00:03:00+00:00'}) + '\n', encoding='utf-8')
+				self.assertFalse(SelfRepairContextSpecification.has_self_repair_context(cid, cli, {'self_repair_repo': 'dmitry-ai/harness'}))
+	# 2026-12-27
+	# "Expand Harness self-repair pacing bypass to active gate blockers":
+	# https://github.com/dmitry-ai/harness/issues/1108
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			l_t, t_root, h_meta = (base / 'launch/\ua616/data/turns', base / 'target', base / 'hmeta')
+			t_t, h_t = (t_root / '\ua616/data/turns', h_meta / '\ua616/data/turns')
+			for d in (l_t, t_t, h_t):
+				d.mkdir(parents=True)
+			cid, tk = ('77777777-1111-4111-8111-111111111111', 'c' * 40)
+			(l_t / f'{cid}-active-context.json').write_text(json.dumps({'conversation_id': cid, 'handoff_target_root': str(t_root), 'role': 'primary', 'turn_key': tk}), encoding='utf-8')
+			(t_t / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'key': tk, 'started_at': '2026-12-27T00:00:00+00:00', 'status': 'open'}), encoding='utf-8')
+			(t_t / f'{tk}-unresolved-actions.json').write_text(json.dumps({'conversation_id': cid, 'entries': {'file:y': {'denied_at': '2026-12-27T00:02:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'resolved': False}}, 'turn_key': tk}), encoding='utf-8')
+			(h_t / 'execution-receipts.jsonl').write_text(json.dumps({'action': 'create', 'conversation_id': cid, 'kind': 'issue_action', 'number': 997, 'repo': 'dmitry-ai/harness', 'state': 'open', 'ts': '2026-12-27T00:01:00+00:00'}) + '\n', encoding='utf-8')
+			with patch('Df.Harness.Gate.SelfRepairContextSpecification.__file__', str(base / 'relocated/spec.py')), patch('Df.Harness.lib.path_resolve.dfh_var_value', return_value=str(h_meta)):
+				self.assertEqual(h_t.resolve(), SelfRepairContextSpecification.harness_turns_dir())
+				self.assertTrue(SelfRepairContextSpecification.has_self_repair_context(cid, l_t, {'self_repair_repo': 'dmitry-ai/harness'}))

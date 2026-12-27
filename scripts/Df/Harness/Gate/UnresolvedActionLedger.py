@@ -353,6 +353,7 @@ class UnresolvedActionLedger:
 		return Path(turns_dir) / f'{cls.__safe_key(turn_key)}{cls.SUFFIX}'
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.evaluate_unfinished_work()`
+	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__has_active_blocker()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_unfinished_work_banner()`
 	# @used-by tests/61–80/63.py::T63::t1
 	# @used-by tests/61–80/63.py::T63::t12
