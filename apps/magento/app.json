@@ -131,6 +131,7 @@
 		"deploy_orchestrator": "Df.Apps.Magento.Deploy.MagentoDeployOrchestrator:MagentoDeployOrchestrator",
 		"gitignore_synchronizer": "Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer:GitignoreRegistrySynchronizer",
 		"idea_php_inspection_runner": "Df.Apps.Magento.Verify.IdeaPhpInspectionRunner:IdeaPhpInspectionRunner",
+		"mage2pro_workspace_synchronizer": "Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer:Mage2ProWorkspaceSynchronizer",
 		"module_release_spec": "Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification:ModuleReleaseSpecification",
 		"phpunit_duration_gate": "Df.Apps.Magento.Verify.PhpUnitDurationGate:PhpUnitDurationGate",
 		"snapshot_reconciler": "Df.Apps.Magento.Sync.MagentoSnapshotReconciler:MagentoSnapshotReconciler",

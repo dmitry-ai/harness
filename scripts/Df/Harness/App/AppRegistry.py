@@ -305,16 +305,19 @@ class AppRegistry:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_module_release_check()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_phpunit_check()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_sync()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_sync_mage2pro()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_verify_local()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_deploy()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_idea_inspect()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_module_release_check()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_phpunit_check()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_sync_mage2pro()`
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__is_canonical_win_file()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__magento_spec()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__audit_magento_module_release()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__is_canonical_win_adaptation()`
+	# @used-by tests/101–120/101.py::T101::t1
 	# @used-by tests/1–20/16.py::T16::t5
 	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/17.py::T17::t1

@@ -289,6 +289,8 @@ class PhpTestAnalyzer:
 		return out
 	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__locate_package()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.__check_php_compat()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.__detect_store_php()`
 	@classmethod
 	def parse_min_php(cls, constraint: str, pkg_name: str) -> tuple[int, int] | None:
 		lows = [b for br in re.split(r'\|\|?', constraint or '') if None is not (b := cls.__parse_branch_min(br))]

@@ -134,6 +134,14 @@ def dfh_exec_magento_phpunit_check(args: Any) -> dict:
 def dfh_exec_magento_sync(args: Any) -> dict:
 	from Df.Harness.App.AppRegistry import AppRegistry
 	return AppRegistry.load_symbol('magento', 'cli_adapter').exec_sync(args)
+# 2026-12-27
+# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+# https://github.com/dmitry-ai/harness/issues/1101
+# @used-by tests/101–120/101.py::T101::t1
+# @uses :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.exec_cli()`
+def dfh_exec_magento_sync_mage2pro(args: Any) -> dict:
+	from Df.Harness.App.AppRegistry import AppRegistry
+	return AppRegistry.load_symbol('magento', 'mage2pro_workspace_synchronizer').exec_cli(args)
 # 2026-12-17 "Add serialized Magento build and deploy CLI orchestrator": https://github.com/dmitry-ai/harness/issues/781
 # @used-by tests/1–20/17.py::T17::t13
 def dfh_exec_magento_verify_local(args: Any) -> dict:
@@ -338,6 +346,18 @@ def dfh_format_magento_phpunit_check(res: dict, args: Any) -> str | None:
 	else:
 		from Df.Harness.App.AppRegistry import AppRegistry
 		r = AppRegistry.load_symbol('magento', 'phpunit_duration_gate').format_text(res, args)
+	return r
+# 2026-12-27
+# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+# https://github.com/dmitry-ai/harness/issues/1101
+# @used-by tests/101–120/101.py::T101::t1
+# @uses :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.format_text()`
+def dfh_format_magento_sync_mage2pro(res: dict, args: Any) -> str | None:
+	if 'json' == args.format:
+		r = None
+	else:
+		from Df.Harness.App.AppRegistry import AppRegistry
+		r = AppRegistry.load_symbol('magento', 'mage2pro_workspace_synchronizer').format_text(res, args)
 	return r
 # @used-by unused
 def dfh_format_perf_profile_tests(res: dict, args: Any) -> str | None:
