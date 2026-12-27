@@ -182,3 +182,74 @@ class T43(unittest.TestCase):
 		self.assertTrue(NlParserBanSpecification.evaluate_source(scoped_bad, rel_path=self._REL))
 		self.assertTrue(NlParserBanSpecification.evaluate_source("import re\ndef f(ok, t):\n\tif ok:\n\t\treturn re.search(r'\u0440\u0430\u0437\u0440\u0435\u0448', t)\n\treturn None\n", rel_path=self._REL))
 		self.assertEqual([], NlParserBanSpecification.evaluate_source('from .pattern import SomeHelper\n', rel_path=self._REL))
+	# 2026-12-27
+	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
+	# https://github.com/dmitry-ai/harness/issues/1085
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		bad = (
+			"import re\nclass G:\n\t__PAT = r'\u0434\u0430\u0432\u0430\u0439|\u0441\u0434\u0435\u043b\u0430\u0439'\n\t@classmethod\n\tdef run(cls, t):\n\t\treturn re.search(cls.__PAT, t)\n",
+			"import re\nclass G:\n\t__PAT = r'\u0440\u0430\u0437\u0440\u0435\u0448|\u043e\u0442\u043a\u043b\u044e\u0447'\n\tdef run(self, t):\n\t\treturn re.search(self.__PAT, t)\n",
+			"import re\nclass G:\n\t__PAT = r'\u043f\u0440\u043e\u043f\u0443\u0441\u0442'\ndef run(t):\n\treturn re.search(G.__PAT, t)\n",
+			"import re\nA, B = (r'\u0440\u0430\u0437\u0440\u0435\u0448|\u043e\u0442\u043a\u043b\u044e\u0447', 1)\n_P = re.compile(A)\n",
+			"import re\n_P = re.compile('|'.join(['\u0434\u0430\u0432\u0430\u0439', '\u0441\u0434\u0435\u043b\u0430\u0439']))\n",
+			"import re\ndef f(t, pat=r'\u043f\u0440\u043e\u043f\u0443\u0441\u0442\u0438\\s+\u0433\u0435\u0439\u0442'):\n\treturn re.search(pat, t)\n",
+			"import re\n@dec(re.compile(r'\u043e\u0442\u043a\u043b\u044e\u0447\u0438\\s+\u0433\u0435\u0439\u0442'))\ndef f():\n\treturn 1\n",
+			"import regex as rx\ndef f(t):\n\treturn rx.search(r'\u0440\u0430\u0437\u0440\u0435\u0448|\u043e\u0442\u043a\u043b\u044e\u0447', t)\n",
+			"import re\nclass G:\n\tdef __init__(self):\n\t\tself._consent_re = re.compile(r'^ok$')\n",
+		)
+		for src in bad:
+			self.assertTrue(NlParserBanSpecification.evaluate_source(src, rel_path=self._REL), src)
+	# 2026-12-27
+	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
+	# https://github.com/dmitry-ai/harness/issues/1085
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		bad = (
+			"WORDS = ['\u0434\u0435\u043b\u0430\u0439', '\u0438\u0441\u043f\u0440\u0430\u0432\u044c']\ndef f(t):\n\treturn any((w in t for w in WORDS))\n",
+			"class G:\n\t__W = ('\u0441\u0434\u0435\u043b\u0430\u0439 ', '\u0434\u0430\u0432\u0430\u0439 ')\n\tdef f(self, t):\n\t\treturn t.startswith(self.__W)\n",
+			"def f(t):\n\treturn t.startswith(('\u0441\u0434\u0435\u043b\u0430\u0439 ', '\u0434\u0430\u0432\u0430\u0439 '))\n",
+			"def f(t):\n\treturn t.endswith(('\u0431\u0435\u0437 \u0433\u0435\u0439\u0442\u043e\u0432', '\u0431\u0435\u0437 \u0436\u0443\u0440\u043d\u0430\u043b\u0430'))\n",
+		)
+		for src in bad:
+			self.assertTrue(NlParserBanSpecification.evaluate_source(src, rel_path=self._REL), src)
+		ok = (
+			"def f(log):\n\treturn log.startswith(('\u041e\u0448\u0438\u0431\u043a\u0430:', '\u041f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u0435:'))\n",
+			"LABELS = ('\u0421\u0442\u0430\u0442\u0443\u0441 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438', '\u0421\u0431\u043e\u0440\u043a\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u0430')\ndef f(log):\n\treturn any((lbl in log for lbl in LABELS))\n",
+		)
+		for src in ok:
+			self.assertEqual([], NlParserBanSpecification.evaluate_source(src, rel_path=self._REL), src)
+	# 2026-12-27
+	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
+	# https://github.com/dmitry-ai/harness/issues/1085
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		good = (
+			"import re\ndef f(log_text):\n\treturn re.search(r'\u0421\u0442\u0430\u0442\u0443\u0441 \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0438', log_text)\n",
+			"import re\n_OK = re.compile(r'\u0421\u0431\u043e\u0440\u043a\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u0430:\\s+\\d+')\n",
+		)
+		for src in good:
+			self.assertEqual([], NlParserBanSpecification.evaluate_source(src, rel_path=self._REL), src)
+		resolver_rel = 'scripts/Df/Harness/Gate/NlPatternResolver.py'
+		self.assertEqual([], NlParserBanSpecification.evaluate_source((self._WT / resolver_rel).read_text(encoding='utf-8'), rel_path=resolver_rel))
+	# 2026-12-27
+	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
+	# https://github.com/dmitry-ai/harness/issues/1085
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		iso_ok = "import re\nclass G:\n\tdef helper(self):\n\t\tp = r'\u0434\u0430\u0432\u0430\u0439|\u0441\u0434\u0435\u043b\u0430\u0439'\n\t\treturn p\n\tdef set_pat(self, p: str):\n\t\tself._pat = p\n\tdef run(self, t):\n\t\treturn re.search(self._pat, t)\n"
+		self.assertEqual([], NlParserBanSpecification.evaluate_source(iso_ok, rel_path=self._REL))
+		bad = (
+			"import re\nclass G:\n\t_pat: str | None = None\n\tdef run(self, t):\n\t\treturn re.search(self._pat, t)\n\tdef __init__(self):\n\t\tself._pat = r'\u0434\u0430\u0432\u0430\u0439|\u0441\u0434\u0435\u043b\u0430\u0439'\n",
+			"import re\nclass G:\n\t__PAT = r'\u0434\u0430\u0432\u0430\u0439|\u0441\u0434\u0435\u043b\u0430\u0439'\n\tdef __init__(self, pat=None):\n\t\tif pat:\n\t\t\tself.__PAT = pat\n\tdef run(self, t):\n\t\treturn re.search(self.__PAT, t)\n",
+			"import re\nclass G:\n\t__PAT = r'\u0434\u0430\u0432\u0430\u0439|\u0441\u0434\u0435\u043b\u0430\u0439'\n\tdef run(self, t, pat=__PAT):\n\t\treturn re.search(pat, t)\n",
+			"import re\nclass G:\n\t__PAT = r'\u0434\u0430\u0432\u0430\u0439|\u0441\u0434\u0435\u043b\u0430\u0439'\n\tdef run(self, t, rx=re.compile(__PAT)):\n\t\treturn rx.search(t)\n",
+			"import re\nif True:\n\t_PAT = r'\u0434\u0430\u0432\u0430\u0439|\u0441\u0434\u0435\u043b\u0430\u0439'\n\tdef run(t):\n\t\treturn re.search(_PAT, t)\n",
+			"import re\nclass G:\n\tif True:\n\t\t__PAT = r'\u0434\u0430\u0432\u0430\u0439|\u0441\u0434\u0435\u043b\u0430\u0439'\n\tdef run(self, t):\n\t\treturn re.search(self.__PAT, t)\n",
+			"import re\n_CONSENT_RE, _X = (re.compile(r'^ok$'), 1)\n",
+			"_INTENT_PHRASES, _X = (('skip gate', 'disable gate'), 1)\n",
+			"import re\n_X = _CONSENT_RE = re.compile(r'^ok$')\n",
+			"import re\nclass G:\n\tpass\nG.__PAT = r'\u0434\u0430\u0432\u0430\u0439|\u0441\u0434\u0435\u043b\u0430\u0439'\ndef run(t):\n\treturn re.search(G.__PAT, t)\n",
+		)
+		for src in bad:
+			self.assertTrue(NlParserBanSpecification.evaluate_source(src, rel_path=self._REL), src)
