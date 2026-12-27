@@ -155,6 +155,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.mark_prepared()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.record_deferred_gates()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.revoke()`
+# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_rule_read()`
 # @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.record_allowed_write()`
 # @used-by :meth:`Df.Harness.Gate.StallCircuitState.StallCircuitState.record_denial()`
 # @used-by :meth:`Df.Harness.Gate.StallCircuitState.StallCircuitState.record_progress()`
@@ -174,6 +175,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.activate_staged()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.run()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.snapshot()`
+# @used-by tests/41–60/55.py::T55::t8
 @contextmanager
 def dfh_locked(path: Path, timeout: float=15, *, create: bool=True):
 	if create:
@@ -223,6 +225,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__commit()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__write_backups_and_planned()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.__persist_lease()`
+# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_rule_read()`
 # @used-by :meth:`Df.Harness.Gate.QuotaCachePolicy.QuotaCachePolicy.record_pivot_breach()`
 # @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.__update_locked()`
 # @used-by :meth:`Df.Harness.Gate.StallCircuitState.StallCircuitState.__write_state()`

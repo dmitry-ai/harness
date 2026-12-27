@@ -317,6 +317,8 @@ class ActiveTurnPointer:
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__follow_handoff()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__load_pointer_turn_state()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.__resolve_turns_dir_key()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__find_active_pointer()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__follow_handoff_ptr()`
 	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.__sync_single()`
 	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.read_digest()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__active_cid_turn_file()`
@@ -327,6 +329,8 @@ class ActiveTurnPointer:
 		with suppress(OSError, ValueError):
 			data = json.loads(p.read_text(encoding='utf-8')) if (p := cls.pointer_path(turns_dir, norm_cid)).is_file() and (not HookWorkspaceLocator.is_link(p)) else None
 		return data if isinstance(data, dict) and norm_cid == str(data.get('conversation_id') or '').strip().lower() else None
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.check_pre_tool()`
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_allowed_read()`
 	# @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.__parent_binding()`
 	# @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.__resolve_binding()`
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
@@ -372,6 +376,8 @@ class ActiveTurnPointer:
 	# @used-by tests/41–60/42.py::T42::t4
 	# @used-by tests/41–60/42.py::T42::t5
 	# @used-by tests/41–60/42.py::T42::t6
+	# @used-by tests/41–60/55.py::T55::_seed_handoff
+	# @used-by tests/41–60/55.py::T55::_seed_workspace
 	@classmethod
 	def write(cls, turns_dir: Path | str, conversation_id: str, payload: Mapping[str, Any]) -> Path | None:
 		raw_cid = str(conversation_id or '').strip()

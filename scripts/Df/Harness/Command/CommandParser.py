@@ -242,6 +242,7 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__runs_record_step()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__shell_mutates_journal()`
 	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.__scan_command()`
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__is_harness_deploy_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ServerHygieneGate.ServerHygieneGate.__is_remote_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_command()`
 	# @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.__is_inline_exec()`

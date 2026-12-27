@@ -276,6 +276,7 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.violations()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__allowed_by_policy()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
+	# @used-by tests/41–60/55.py
 	@staticmethod
 	def for_pre_tool(payload: dict[str, Any], *, raw_text: str | None=None, baseline_text: str | None=None, surface: str | None=None, extra: dict[str, Any] | None=None, allow_disk_baseline: bool | None=None, policy: TurnAspectPolicy | None=None) -> tuple[TargetDescriptor, StageContext]:
 		tc = payload.get('toolCall') if isinstance(payload.get('toolCall'), dict) else {}

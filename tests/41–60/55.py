@@ -1,0 +1,258 @@
+# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
+from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
+from Df.Harness.Aspect.Polarity import Polarity
+from Df.Harness.Aspect.StageAdapter import StageAdapter
+from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+from Df.Harness.Gate.CommandRegexBanSpecification import CommandRegexBanSpecification
+from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+from Df.Harness.Gate.NlParserBanSpecification import NlParserBanSpecification
+from Df.Harness.Gate.OnDemandRuleReadGate import OnDemandRuleReadGate
+from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
+from Df.Harness.Git.WorktreeCreator import WorktreeCreator
+from Df.Harness.lib import cli_registry_defs, hook_budget_ops
+import argparse
+import atexit
+import importlib
+import json
+import sqlite3
+import tempfile
+import unittest
+# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+class T55(unittest.TestCase):
+	_CID = '11111111-2222-4333-8444-555555555555'
+	_WT = Path(__file__).resolve().parents[2]
+	_TD = tempfile.TemporaryDirectory()
+	_TD_REG = atexit.register(_TD.cleanup)
+	_ONLY_GATE = [g for g in PreToolRegistry.discover(tool_name='write_file') if 'agent_tools.gates.on_demand_rule_read' == g['module']]
+	_WARM = (AspectCatalog.build_registry(), StageAdapter.for_pre_tool({'toolCall': {'args': {'Path': 'a.py'}, 'name': 'write_file'}}), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), tuple((importlib.import_module(m) for m in ('Df.Core.Codec.FileUriCodec', 'Df.Harness.App.AppRegistry', 'Df.Harness.Arch.WorktreeAuditPolicy', 'Df.Harness.Command.CommandParser', 'Df.Harness.Completion.CompactionHashVerifier', 'Df.Harness.Gate.HookWorkspaceLocator', 'Df.Harness.Gate.RepoTouchLedger', 'Df.Harness.Hook.TraceEventCache', 'Df.Harness.Platform.OpenCode.PreToolSnapshotCache', 'Df.Harness.Receipt.ExecutionReceiptRepository', 'Df.Harness.Tdd.CodeClassifier', 'Df.Harness.Tdd.Enforcement', 'Df.Harness.Tdd.WriteClassificationReceipt', 'Df.Harness.lib.storage', 'agent_tools.gates.on_demand_rule_read'))), importlib.import_module('Df.Harness.App.AppRegistry').AppRegistry.resolve_apps_and_root_for_paths([Path(__file__)]), importlib.import_module('Df.Harness.Command.CommandParser').CommandParser.parse_all('python harness.py magento-deploy'), importlib.import_module('Df.Harness.Tdd.CodeClassifier').CodeClassifier.is_software_code_file(Path('a.py')))
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :meth:`T55.t8()`
+	@classmethod
+	def _seed_handoff(cls, base: Path) -> tuple[Path, Path, Path, Path, str]:
+		proj, prim, _ = cls._seed_workspace(base)
+		tgt = base / 'handoff_proj'
+		t_turns = tgt / '\ua616/data/turns'
+		t_turns.mkdir(parents=True)
+		t_tk, t_log = ('c' * 40, base / 'transcript.jsonl')
+		t_log.write_text('{"step_index": 1, "type": "USER_INPUT"}\n{"step_index": 77, "type": "CHECKPOINT"}\n', encoding='utf-8')
+		ActiveTurnPointer.write(proj / '\ua616/data/turns', cls._CID, {'canon_root': str(proj), 'conversation_id': cls._CID, 'handoff_target_root': str(tgt), 'role': 'primary', 't_path': str(t_log), 'turn_key': 'a' * 40, 'turns_dir': str(t_turns)})
+		ActiveTurnPointer.write(t_turns, cls._CID, {'canon_root': str(tgt), 'conversation_id': cls._CID, 'role': 'primary', 't_path': str(t_log), 'turn_key': t_tk, 'turns_dir': str(t_turns)})
+		return (proj, prim, tgt, t_turns, t_tk)
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :meth:`T55._seed_handoff()`
+	# @used-by :meth:`T55.t10()`
+	# @used-by :meth:`T55.t2()`
+	# @used-by :meth:`T55.t3()`
+	# @used-by :meth:`T55.t4()`
+	# @used-by :meth:`T55.t5()`
+	# @used-by :meth:`T55.t6()`
+	# @used-by :meth:`T55.t9()`
+	@classmethod
+	def _seed_workspace(cls, base: Path, *, with_magento: bool=False) -> tuple[Path, Path, dict]:
+		proj, prim = (base / 'proj', base / 'prim')
+		tdir = proj / '\ua616/data/turns'
+		for d in (tdir, prim / 'rules', prim / 'apps/magento/rules', proj / 'scripts'):
+			d.mkdir(parents=True, exist_ok=True)
+		(prim / 'rules/11-code-formatting.md').write_text('---\ntrigger: model_decision\ndescription: "Code"\n---\n# Code\n## CODE-1\nTabs.\n', encoding='utf-8', newline='\n')
+		(prim / 'apps/magento/app.json').write_text(json.dumps({'aspects': [], 'entrypoints': {}, 'id': 'magento', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
+		(prim / 'apps/magento/rules/20-magento-boundaries.md').write_text('---\ntrigger: model_decision\ndescription: "Magento"\n---\n# Magento\n', encoding='utf-8', newline='\n')
+		(prim / 'apps/magento/rules/21-magento-deploy-lockdown.md').write_text('---\ntrigger: model_decision\ndescription: "Deploy"\n---\n# Deploy\n', encoding='utf-8', newline='\n')
+		if with_magento:
+			(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		tk = 'a' * 40
+		(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cls._CID, 'key': tk, 'status': 'open'}), encoding='utf-8')
+		ActiveTurnPointer.write(tdir, cls._CID, {'canon_root': str(proj), 'conversation_id': cls._CID, 'role': 'primary', 'turn_key': tk, 'turns_dir': str(tdir)})
+		binding = {'canon_root': proj, 'log_file': None, 'rows': [], 'session_id': cls._CID, 'turn_id': f'ag-{cls._CID}-1', 'turn_key': tk, 'turns_dir': tdir}
+		return (proj, prim, binding)
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :meth:`T55.t1()`
+	# @used-by :meth:`T55.t10()`
+	# @used-by :meth:`T55.t2()`
+	# @used-by :meth:`T55.t3()`
+	# @used-by :meth:`T55.t4()`
+	# @used-by :meth:`T55.t5()`
+	# @used-by :meth:`T55.t6()`
+	# @used-by :meth:`T55.t8()`
+	# @used-by :meth:`T55.t9()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		root = Path(cls._TD.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		self.assertEqual('rules/11-code-formatting.md', OnDemandRuleReadGate.canonical_rule_id('C:/repo/rules/11-code-formatting.md'))
+		self.assertEqual('rules/11-code-formatting.md', OnDemandRuleReadGate.canonical_rule_id('C:/proj/\ua616/data/worktrees/w1/rules/11-code-formatting.md'))
+		self.assertEqual('apps/magento/rules/20-magento-boundaries.md', OnDemandRuleReadGate.canonical_rule_id('C:/repo/apps/magento/rules/20-magento-boundaries.md'))
+		self.assertIsNone(OnDemandRuleReadGate.canonical_rule_id('C:/proj/.agents/rules/90-project.md'))
+		self.assertIsNone(OnDemandRuleReadGate.canonical_rule_id('C:/proj/docs/readme.md'))
+		tdir, tk = (self._tmp_root('t1') / 'turns', 'b' * 40)
+		tdir.mkdir()
+		self.assertFalse(OnDemandRuleReadGate.has_rule_read(tdir, tk, 'rules/11-code-formatting.md', watermark=0))
+		OnDemandRuleReadGate.record_rule_read(tdir, tk, 'rules/11-code-formatting.md', watermark=0)
+		self.assertTrue(OnDemandRuleReadGate.has_rule_read(tdir, tk, 'rules/11-code-formatting.md', watermark=0))
+		self.assertFalse(OnDemandRuleReadGate.has_rule_read(tdir, tk, 'rules/11-code-formatting.md', watermark=5))
+		OnDemandRuleReadGate.record_rule_read(tdir, tk, 'rules/11-code-formatting.md', watermark=5)
+		self.assertTrue(OnDemandRuleReadGate.has_rule_read(tdir, tk, 'rules/11-code-formatting.md', watermark=5))
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		from agent_tools.gates import on_demand_rule_read as odr_gate
+		base = self._tmp_root('t10')
+		proj, prim, binding = self._seed_workspace(base, with_magento=True)
+		other, oc_patch, oc_pay = (base / 'other_repo', '*** Begin Patch\n*** Update File: scripts/rel.py\n@@\n+x = 1\n*** End Patch\n', {'sessionId': 'ses_demo1', 'workspacePaths': [proj.as_uri()]})
+		(other / 'scripts').mkdir(parents=True)
+		self.assertTrue(odr_gate._should_delegate('patch', {'patchText': oc_patch}, oc_pay))
+		self.assertTrue(odr_gate._should_delegate('write', {'file_path': 'scripts/rel.py'}, oc_pay))
+		with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=binding):
+			self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('patch', {'patchText': oc_patch}, oc_pay, primary=prim) or ''))
+			gnu_diff = '--- a/scripts/rel.py\t2026-12-27 00:00:00 +0000\n+++ b/scripts/rel.py\t2026-12-27 00:01:00 +0000\n@@ -1 +1 @@\n+x = 1\n'
+			self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('patch', {'diff': gnu_diff}, oc_pay, primary=prim) or ''))
+			self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('write', {'file_path': 'scripts/rel.py', 'workdir': str(other)}, {'sessionId': 'ses_demo1'}, primary=prim) or ''))
+			OnDemandRuleReadGate.record_allowed_read(str(prim / 'rules/11-code-formatting.md'), {'ByteOffset': 12}, oc_pay)
+			self.assertFalse(OnDemandRuleReadGate.has_rule_read(binding['turns_dir'], binding['turn_key'], 'rules/11-code-formatting.md', watermark=0))
+			OnDemandRuleReadGate.record_allowed_read(str(prim / 'rules/11-code-formatting.md'), {'EndLine': 100, 'StartLine': 1}, oc_pay)
+			self.assertTrue(OnDemandRuleReadGate.has_rule_read(binding['turns_dir'], binding['turn_key'], 'rules/11-code-formatting.md', watermark=0))
+			self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(other / 'scripts/ok.py')}, {'conversationId': self._CID, 'cwd': str(proj)}, primary=prim))
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		from agent_tools.gates import on_demand_rule_read as odr_gate
+		with patch.object(OnDemandRuleReadGate, 'check_pre_tool') as m_chk:
+			self.assertIsNone(odr_gate.check('write_file', {'Path': 'C:/p/a.py', 'Content': 'x=1\n'}, {}))
+			self.assertIsNone(odr_gate.check('write_file', {'Path': 'C:/p/notes.md', 'Content': 'hi\n'}, {'conversationId': self._CID}))
+			self.assertIsNone(odr_gate.check('run_command', {'CommandLine': 'pytest -x'}, {'conversationId': self._CID}))
+			self.assertFalse(m_chk.called)
+		proj, prim, binding = self._seed_workspace(self._tmp_root('t2'))
+		pay = {'conversationId': self._CID, 'cwd': str(proj)}
+		with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=binding):
+			self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/app.py'), 'Content': 'x = 1\n'}, pay, primary=prim) or ''))
+			wt_py = proj / '\ua616/data/worktrees/w1/scripts/app.py'
+			self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(wt_py), 'Content': 'x = 1\n'}, pay, primary=prim) or ''))
+			self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / '\ua616/data/state.json'), 'Content': '{}'}, pay, primary=prim))
+			OnDemandRuleReadGate.record_allowed_read(str(prim / 'rules/11-code-formatting.md'), {'EndLine': 5, 'StartLine': 1}, pay)
+			self.assertIsNotNone(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/app.py'), 'Content': 'x = 1\n'}, pay, primary=prim))
+			OnDemandRuleReadGate.record_allowed_read(str(prim / 'rules/11-code-formatting.md'), {}, pay)
+			self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/app.py'), 'Content': 'x = 1\n'}, pay, primary=prim))
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		proj, prim, binding = self._seed_workspace(self._tmp_root('t3'), with_magento=True)
+		pay = {'conversationId': self._CID, 'cwd': str(proj)}
+		with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=binding):
+			OnDemandRuleReadGate.record_allowed_read(str(prim / 'rules/11-code-formatting.md'), {}, pay)
+			self.assertIn('20-magento-boundaries.md', str(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/mod.php'), 'Content': '<?php\n'}, pay, primary=prim) or ''))
+			OnDemandRuleReadGate.record_allowed_read(str(prim / 'apps/magento/rules/20-magento-boundaries.md'), {}, pay)
+			self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/mod.php'), 'Content': '<?php\n'}, pay, primary=prim))
+			self.assertIn('21-magento-deploy-lockdown.md', str(OnDemandRuleReadGate.check_pre_tool('run_command', {'CommandLine': 'python harness.py magento-deploy run proj'}, pay, primary=prim) or ''))
+			self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('run_command', {'CommandLine': 'echo magento-deploy'}, pay, primary=prim))
+			OnDemandRuleReadGate.record_allowed_read(str(prim / 'apps/magento/rules/21-magento-deploy-lockdown.md'), {}, pay)
+			self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('run_command', {'CommandLine': 'python harness.py magento-sync pull-snapshot proj'}, pay, primary=prim))
+			(binding['turns_dir'] / f"{binding['turn_key']}-checkpoint-recovery.json").write_text(json.dumps({'covered_checkpoint_step': 42}), encoding='utf-8')
+			self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/mod.php'), 'Content': '<?php\n'}, pay, primary=prim) or ''))
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		proj, prim, binding = self._seed_workspace(self._tmp_root('t4'))
+		pay = {'conversationId': self._CID, 'cwd': str(proj)}
+		reg = PreToolRegistry()
+		with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=binding), patch.object(PreToolRegistry, 'discover', return_value=self._ONLY_GATE), patch.object(GateEnforcementPolicy, 'resolve_pre_tool_lease', return_value=None):
+			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
+				d_blk = reg.run('write_file', {'Path': str(proj / 'scripts/a.py'), 'Content': 'x = 1\n'}, pay, record_stall=False)
+				self.assertEqual('deny', d_blk['decision'])
+				self.assertIn('ON-DEMAND-RULE-READ-GATE', d_blk['reason'])
+			grant = TurnAspectPolicy(grants={'gate.on_demand_rule_read': frozenset({'code_file'})}, policy_sha256='g-odr')
+			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=grant):
+				self.assertEqual('allow', reg.run('write_file', {'Path': str(proj / 'scripts/a.py'), 'Content': 'x = 1\n'}, pay, record_stall=False)['decision'])
+		with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=binding), patch.object(PreToolRegistry, 'discover', return_value=[]):
+			self.assertEqual('allow', reg.run('read_file', {'Path': str(prim / 'rules/11-code-formatting.md')}, pay, record_stall=False)['decision'])
+		with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=binding), patch.object(PreToolRegistry, 'discover', return_value=self._ONLY_GATE), patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
+			self.assertEqual('allow', reg.run('write_file', {'Path': str(proj / 'scripts/a.py'), 'Content': 'x = 1\n'}, pay, record_stall=False)['decision'])
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		parser = argparse.ArgumentParser()
+		sub = parser.add_subparsers(dest='cmd')
+		self.assertTrue(cli_registry_defs.dfh_add_registered_parsers(sub, target_cmd='worktree-begin'))
+		parsed = parser.parse_args(['worktree-begin', 'C:/repo', '--task', 't1', '--include-code-rules'])
+		self.assertTrue(parsed.include_code_rules)
+		proj, prim, binding = self._seed_workspace(self._tmp_root('t5'))
+		res = {'branch': 'task/t1', 'main_repo': str(proj), 'valid': True, 'worktree': str(proj / '\ua616/data/worktrees/t1')}
+		out = WorktreeCreator.attach_code_rules(res, include_code_rules=True, primary=prim, conversation_id=self._CID)
+		self.assertEqual('rules/11-code-formatting.md', out['code_rules_digest']['rule_id'])
+		self.assertIn('CODE-1', out['code_rules_digest']['content'])
+		self.assertTrue(out['code_rules_precredited'])
+		self.assertTrue(OnDemandRuleReadGate.has_rule_read(binding['turns_dir'], binding['turn_key'], 'rules/11-code-formatting.md', watermark=0))
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		proj, prim, binding = self._seed_workspace(self._tmp_root('t6'))
+		pay = {'conversationId': self._CID, 'cwd': str(proj)}
+		with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=binding):
+			self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('edit_file', {'Path': 'scripts/rel.py', 'Replacement': 'x=2', 'Target': 'x=1'}, pay, primary=prim) or ''))
+			patch_py = '*** Begin Patch\n*** Update File: scripts/rel.py\n@@\n+x = 1\n*** End Patch\n'
+			self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('apply_patch', {'input': patch_py}, pay, primary=prim) or ''))
+			patch_md = '*** Begin Patch\n*** Update File: README.md\n@@\n+hi\n*** End Patch\n'
+			self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('apply_patch', {'input': patch_md}, pay, primary=prim))
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		reg = AspectCatalog.build_registry()
+		spec = reg.get('gate.on_demand_rule_read')
+		self.assertIsNotNone(spec)
+		self.assertEqual(('SCOPE-4', Polarity.DEFAULT_ENFORCED, True), (spec.rule_ref, spec.polarity, spec.waivable))
+		self.assertEqual(('gate.on_demand_rule_read',), HarnessGateSpecs.aspect_ids_for_pre_tool('on_demand_rule_read'))
+		self.assertIn('on_demand_rule_read', PreToolRegistry.BUILTIN_TOOLS_MANIFEST)
+		self.assertTrue(GateEnforcementPolicy.can_defer_pre_tool_module('on_demand_rule_read'))
+		rel = 'scripts/Df/Harness/Gate/OnDemandRuleReadGate.py'
+		src = (self._WT / rel).read_text(encoding='utf-8')
+		self.assertEqual([], CommandRegexBanSpecification.evaluate_source(src, rel_path=rel))
+		self.assertEqual([], NlParserBanSpecification.evaluate_source(src, rel_path=rel))
+		roots = [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]
+		self.assertEqual([], hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(self._WT, roots))
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		from Df.Harness.lib import storage
+		proj, prim, tgt, t_turns, t_tk = self._seed_handoff(self._tmp_root('t8'))
+		seen_to: list[float] = []
+		orig_lock = storage.dfh_locked
+		with patch.object(storage, 'dfh_locked', side_effect=lambda p, timeout=30.0: (seen_to.append(float(timeout)), orig_lock(p, timeout=timeout))[1]):
+			out = WorktreeCreator.attach_code_rules({'main_repo': str(proj), 'valid': True}, include_code_rules=True, primary=prim, conversation_id=self._CID)
+		self.assertTrue(out['code_rules_precredited'])
+		self.assertTrue(seen_to and 0.0 < seen_to[0])
+		self.assertTrue(OnDemandRuleReadGate.has_rule_read(t_turns, t_tk, 'rules/11-code-formatting.md', watermark=77))
+		with patch('Df.Harness.lib.path_resolve.dfh_var_value', return_value=str(prim)), patch.object(OnDemandRuleReadGate, 'resolve_primary', return_value=prim):
+			out2 = WorktreeCreator.attach_code_rules({'main_repo': str(tgt), 'valid': True}, include_code_rules=True, conversation_id=self._CID)
+		self.assertEqual('rules/11-code-formatting.md', out2['code_rules_digest']['rule_id'])
+		other = tgt.parent / 'other_with_turns'
+		(other / '\ua616/data/turns').mkdir(parents=True)
+		with patch.object(Path, 'cwd', return_value=tgt):
+			out3 = WorktreeCreator.attach_code_rules({'main_repo': str(other), 'valid': True}, include_code_rules=True, primary=prim, conversation_id=self._CID)
+		self.assertTrue(out3['code_rules_precredited'])
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		base = self._tmp_root('t9')
+		proj, prim, binding = self._seed_workspace(base)
+		tp_pay = {'cwd': str(proj), 'transcriptPath': str(base / f'{self._CID}/transcript.jsonl')}
+		reg = PreToolRegistry()
+		with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=binding), patch.object(PreToolRegistry, 'discover', return_value=[]):
+			self.assertEqual('allow', reg.run('read', {'file_path': str(prim / 'rules/11-code-formatting.md')}, tp_pay, record_stall=False)['decision'])
+		self.assertTrue(OnDemandRuleReadGate.has_rule_read(binding['turns_dir'], binding['turn_key'], 'rules/11-code-formatting.md', watermark=0))
+		oc_db = base / 'opencode.db'
+		with closing(sqlite3.connect(oc_db)) as conn:
+			conn.execute('CREATE TABLE session_message (session_id TEXT, type TEXT, seq INTEGER)')
+			conn.executemany('INSERT INTO session_message VALUES (?, ?, ?)', [('ses_demo1', 'user', 1), ('ses_demo1', 'compaction', 19)])
+			conn.commit()
+		oc_bind = {**binding, 'db_path': oc_db, 'native_start_step': 1, 'platform': 'opencode', 'rows': [{'content': 'hi', 'step_index': 1, 'type': 'USER_INPUT'}], 'session_id': 'ses_demo1'}
+		self.assertEqual(19, OnDemandRuleReadGate.current_watermark(binding['turns_dir'], binding['turn_key'], binding=oc_bind))
+		with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=oc_bind):
+			self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('write', {'file_path': str(proj / 'scripts/x.py')}, {'sessionId': 'ses_demo1', 'cwd': str(proj)}, primary=prim) or ''))

@@ -19,8 +19,9 @@ class GateEnforcementPolicy:
 	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 	# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	DEFERRABLE_PRE_TOOL_MODULES = frozenset({
-		'app_aspects', 'arch_audit', 'bulk_source_read', 'code_size', 'code_style', 'issue_comment', 'issue_first', 'markdown_slop', 'rules_budget', 'stall_circuit', 'tdd', 'xref',
+		'app_aspects', 'arch_audit', 'bulk_source_read', 'code_size', 'code_style', 'issue_comment', 'issue_first', 'markdown_slop', 'on_demand_rule_read', 'rules_budget', 'stall_circuit', 'tdd', 'xref',
 	})
 	# 2026-12-20 "Implement transactional ArtifactBackfillReconciler and journal-backfill-artifacts CLI": https://github.com/dmitry-ai/harness/issues/792
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
@@ -166,6 +167,7 @@ class GateEnforcementPolicy:
 	# @used-by :meth:`GateEnforcementPolicy.can_defer_pre_tool_violation()`
 	# @used-by tests/21–40/22.py::T22::t6
 	# @used-by tests/41–60/50.py::T50::t6
+	# @used-by tests/41–60/55.py::T55::t7
 	@staticmethod
 	def can_defer_pre_tool_module(mod_key: str | None) -> bool:
 		return str(mod_key or '').strip() in GateEnforcementPolicy.DEFERRABLE_PRE_TOOL_MODULES

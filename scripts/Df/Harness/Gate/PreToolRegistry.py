@@ -35,6 +35,8 @@ class PreToolRegistry:
 		'main_checkout_git_mutation': frozenset({'run_command'}),
 		# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
 		'markdown_slop': frozenset({'edit_file', 'write_file'}),
+		# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+		'on_demand_rule_read': frozenset({'apply_patch', 'bash', 'edit', 'edit_file', 'exec_command', 'multi_replace_file_content', 'patch', 'replace_file_content', 'run_command', 'shell', 'write', 'write_file', 'write_to_file'}),
 		# 2026-12-08 "Implement leaf review contracts and non-waivable ReviewPromptPreToolGate": https://github.com/dmitry-ai/harness/issues/632
 		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 		'review_prompt': frozenset({'invoke_subagent', 'send_message', 'subagent'}),
@@ -75,6 +77,8 @@ class PreToolRegistry:
 	# @used-by tests/41–60/42.py::T42::t5
 	# @used-by tests/41–60/50.py::T50::t4
 	# @used-by tests/41–60/53.py::T53::t7
+	# @used-by tests/41–60/55.py::T55::t4
+	# @used-by tests/41–60/55.py::T55::t9
 	def __init__(self, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> None:
 		self.__pkg_name = pkg_name
 		self.__pkg_dir = Path(pkg_dir) if None is not pkg_dir else Path(__file__).resolve().parents[3] / 'agent_tools/gates'
@@ -144,6 +148,7 @@ class PreToolRegistry:
 	# @uses :func:`agent_tools.gates.legacy_powershell.check()`
 	# @uses :func:`agent_tools.gates.main_checkout_git_mutation.check()`
 	# @uses :func:`agent_tools.gates.markdown_slop.check()`
+	# @uses :func:`agent_tools.gates.on_demand_rule_read.check()`
 	# @uses :func:`agent_tools.gates.review_prompt.check()`
 	# @uses :func:`agent_tools.gates.reviewer_isolation.check()`
 	# @uses :func:`agent_tools.gates.rules_budget.check()`
@@ -202,11 +207,16 @@ class PreToolRegistry:
 	# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
 	# @used-by :meth:`PreToolRegistry.__record_post_allow()`
 	def __record_read_digest(self, name: str, args: dict, payload: dict, decision: dict) -> None:
-		if 'allow' == decision.get('decision') and 'agent_tools.gates' == self.__pkg_name and 'read_file' == name and isinstance(payload, dict) and any((payload.get(k) for k in ('conversationId', 'conversation_id', 'sessionId', 'session_id'))):
-			raw_p = str((args or {}).get('Path') or (args or {}).get('AbsolutePath') or (args or {}).get('path') or '').strip()
+		# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+		if 'allow' == decision.get('decision') and 'agent_tools.gates' == self.__pkg_name and name in ('read', 'read_file') and isinstance(payload, dict) and any((payload.get(k) for k in ('conversationId', 'conversation_id', 'sessionId', 'session_id', 'transcriptPath'))):
+			raw_p = next((str((args or {}).get(k) or '').strip() for k in ('Path', 'AbsolutePath', 'filePath', 'file_path', 'path') if str((args or {}).get(k) or '').strip()), '')
 			if raw_p:
 				from Df.Harness.Completion.CompactionHashVerifier import CompactionHashVerifier
 				CompactionHashVerifier.record_pre_read_digest(raw_p, payload)
+				norm_r = f"/{raw_p.replace('\\', '/').lower().lstrip('/')}"
+				if norm_r.endswith('.md') and ('/rules/' in norm_r) and ('/.agents/rules/' not in norm_r):
+					from Df.Harness.Gate.OnDemandRuleReadGate import OnDemandRuleReadGate
+					OnDemandRuleReadGate.record_allowed_read(raw_p, args, payload)
 	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
 	# @used-by :meth:`PreToolRegistry.__record_post_allow()`
 	def __record_repo_touch(self, name: str, args: dict, payload: dict, decision: dict) -> None:
@@ -321,6 +331,7 @@ class PreToolRegistry:
 	# @used-by tests/41–60/42.py
 	# @used-by tests/41–60/42.py::T42::t5
 	# @used-by tests/41–60/50.py::T50::t4
+	# @used-by tests/41–60/55.py
 	@staticmethod
 	def discover(*, tool_name: str | None=None, extra_dirs: list[Path] | tuple[Path, ...] | None=None, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> list[dict]:
 		reg = PreToolRegistry(pkg_name=pkg_name, pkg_dir=pkg_dir)
@@ -344,6 +355,8 @@ class PreToolRegistry:
 	# @used-by tests/41–60/42.py::T42::t5
 	# @used-by tests/41–60/50.py::T50::t4
 	# @used-by tests/41–60/53.py::T53::t7
+	# @used-by tests/41–60/55.py::T55::t4
+	# @used-by tests/41–60/55.py::T55::t9
 	def run(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True, pending_deferrals: dict | None=None) -> dict:
 		if not ('agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and isinstance(payload, dict) and payload):
 			r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)

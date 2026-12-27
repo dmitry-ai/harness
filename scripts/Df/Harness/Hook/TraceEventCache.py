@@ -8,6 +8,7 @@ from Df.Harness.lib.hook_trace_cache import MEM_CACHE, MEM_LOCK, dfh_read_from_d
 class TraceEventCache:
 	# @used-by :func:`agent_tools.trace_event_cache.load_transcript_rows_cached()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fallback()`
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__trace_checkpoint_step()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBudgetCounter.TurnBudgetCounter.__checkpoint_steps()`
 	def __init__(self, transcript_path: Path, *, cwd: Path | None=None, return_stats: bool=False) -> None:
 		self.__transcript_path = transcript_path
@@ -16,6 +17,7 @@ class TraceEventCache:
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :func:`agent_tools.trace_event_cache.load_transcript_rows_cached()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fallback()`
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__trace_checkpoint_step()`
 	# @used-by :meth:`Df.Harness.Gate.TurnBudgetCounter.TurnBudgetCounter.__checkpoint_steps()`
 	def run(self) -> list[Mapping[str, Any]] | tuple[list[Mapping[str, Any]], dict[str, Any]]:
 		t_path = dfh_resolve_effective_transcript(self.__transcript_path)

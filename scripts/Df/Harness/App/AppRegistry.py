@@ -355,6 +355,7 @@ class AppRegistry:
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__fallback_native_db_apps()`
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__probe_turns_pointer()`
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.resolve_payload_apps()`
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__required_for_writes()`
 	@classmethod
 	def resolve_apps_and_root_for_paths(cls, paths: Sequence[Path | str]) -> tuple[tuple[str, ...], Path | None, tuple[Path, ...]]:
 		found: dict[str, None] = {}
@@ -377,6 +378,7 @@ class AppRegistry:
 	# @used-by :func:`Df.Harness.lib.config_codex._run_codex_project_publish()`
 	# @used-by :func:`Df.Harness.lib.config_codex.dfh_project_rule_paths()`
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.run()`
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__required_for_writes()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__iter_workspace_rule_specs()`
 	# @used-by tests/41–60/47.py
 	@classmethod

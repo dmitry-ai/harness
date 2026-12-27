@@ -64,6 +64,8 @@ class HarnessGateSpecs:
 		'legacy_powershell': ('gate.legacy_powershell',),
 		'main_checkout_git_mutation': ('gate.main_checkout_git_mutation',),
 		'markdown_slop': ('gate.markdown_slop',),
+		# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+		'on_demand_rule_read': ('gate.on_demand_rule_read',),
 		'review_prompt': ('gate.review_prompt',),
 		'reviewer_isolation': ('gate.reviewer_isolation',),
 		'rules_budget': ('gate.rules_budget',),
@@ -120,6 +122,8 @@ class HarnessGateSpecs:
 		('gate.links', 'LINK-5', 'Link readability and target validation gate'),
 		('gate.main_checkout_git_mutation', 'EXEC-5', 'Main-checkout Git mutation isolation gate'),
 		('gate.markdown_slop', 'DOC-4', 'Markdown formatting and anti-slop gate'),
+		# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+		('gate.on_demand_rule_read', 'SCOPE-4', 'Just-in-time on-demand model_decision and active app rule read gate'),
 		('gate.plan_deliverable', 'FILE-3', 'Composite plan deliverable completion gate'),
 		('gate.problem_report', 'DOC-5', 'Four-track problem report structure gate'),
 		('gate.repo_link', 'LINK-6', 'Staged repository link format gate'),
@@ -169,6 +173,7 @@ class HarnessGateSpecs:
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.allows_pre_tool_module()`
 	# @used-by tests/21–40/36.py::T36::t2
 	# @used-by tests/41–60/50.py::T50::t6
+	# @used-by tests/41–60/55.py::T55::t7
 	@classmethod
 	def aspect_ids_for_pre_tool(cls, mod_key: str | None) -> tuple[str, ...]:
 		return cls.PRE_TOOL_MAP.get(str(mod_key or '').strip(), ())

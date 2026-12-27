@@ -119,7 +119,8 @@ def _register_runtime_builtins() -> None:
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	dfh_register_command('turn-sanitize', 'Safely retire stale dead open/conflict turns, orphaned step reservations, and expired active-context sidecars', (('project', {'type': Path}), ('--min-age-hours', {'type': float, 'default': 24.0, 'help': 'Minimum age in hours before retiring dead open/conflict turns (default: 24)'}), ('--apply', {'action': 'store_true', 'help': 'Apply state transitions and deletions (default: dry-run preview)'}), ('--exclude-conversation', {'action': 'append', 'default': [], 'help': 'Conversation UUID to exclude unconditionally; repeatable'}), ('--journal', {'type': Path, 'help': 'Optional explicit journal directory'})), _handler('dfh_exec_turn_sanitize'), exit_code_fn=_exit_if_valid)
 	dfh_register_command('wait-repo', 'Wait reactively in foreground until a Git repository lease is free and/or working tree is clean', (('repo', {'type': Path}), ('--clean', {'action': 'store_true', 'help': 'Wait until git status --porcelain is empty'}), ('--lease-free', {'action': 'store_true', 'help': 'Wait until FIFO landing lease is free (with PID liveness checks)'}), ('--timeout', {'type': float, 'default': 180.0, 'help': 'Maximum wait seconds before timing out (default: 180)'}), ('--poll', {'type': float, 'default': 1.0, 'help': 'Polling interval in seconds (default: 1.0)'})), _handler('dfh_exec_wait_repo'))
-	dfh_register_command('worktree-begin', 'Create an isolated linked git worktree and task branch', (('repo', {'type': Path}), ('--task', {'required': True}), ('--base', {'default': 'main'}), ('--worktrees-dir', {'type': Path})), _handler('dfh_exec_worktree_begin'))
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	dfh_register_command('worktree-begin', 'Create an isolated linked git worktree and task branch', (('repo', {'type': Path}), ('--task', {'required': True}), ('--base', {'default': 'main'}), ('--worktrees-dir', {'type': Path}), ('--include-code-rules', {'action': 'store_true', 'help': 'Attach rules/11-code-formatting.md digest and pre-credit OnDemandRuleReadGate for the active turn'})), _handler('dfh_exec_worktree_begin'))
 	dfh_register_command('worktree-cleanup', 'Remove a linked git worktree and its merged task branch', (('repo', {'type': Path}), ('target', {'type': Path}), ('--force', {'action': 'store_true'})), _handler('dfh_exec_worktree_cleanup'))
 	# 2026-12-21 "Implement CommentDiff-aware BatchWorktreeLander for parallel DAG worktrees": https://github.com/dmitry-ai/harness/issues/799
 	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
@@ -135,6 +136,7 @@ def _register_runtime_builtins() -> None:
 # @used-by tests/1–20/17.py::T17::_build_parser
 # @used-by tests/21–40/40.py::T40::t5
 # @used-by tests/41–60/46.py::T46::t5
+# @used-by tests/41–60/55.py::T55::t5
 def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 	dfh_ensure_builtin_plugins(target_cmd=target_cmd)
 	if None is not target_cmd:

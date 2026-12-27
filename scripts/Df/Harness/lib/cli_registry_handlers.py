@@ -205,7 +205,12 @@ def dfh_exec_wait_repo(args: Any) -> dict:
 # @used-by unused
 def dfh_exec_worktree_begin(args: Any) -> dict:
 	from agent_tools.worktree_flow import worktree_begin
-	return worktree_begin(args.repo, args.task, base_ref=args.base, worktrees_dir=args.worktrees_dir)
+	res = worktree_begin(args.repo, args.task, base_ref=args.base, worktrees_dir=args.worktrees_dir)
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	if bool(getattr(args, 'include_code_rules', False)):
+		from Df.Harness.Git.WorktreeCreator import WorktreeCreator
+		res = WorktreeCreator.attach_code_rules(res, include_code_rules=True)
+	return res
 # @used-by unused
 def dfh_exec_worktree_cleanup(args: Any) -> dict:
 	from agent_tools.worktree_flow import worktree_cleanup

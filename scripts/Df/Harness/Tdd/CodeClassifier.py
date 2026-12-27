@@ -234,6 +234,7 @@ class CodeClassifier:
 	# @used-by :func:`agent_tools.tdd.classifier.is_software_code_file()`
 	# @used-by :meth:`CodeClassifier.classify()`
 	# @used-by :meth:`CodeClassifier.is_test_file()`
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__is_governed_code_path()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__classify_existing_git_path()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__classify_last_commit_path()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__classify_modified_entry()`
