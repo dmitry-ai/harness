@@ -39,6 +39,9 @@ class StagedGates:
 	# @used-by tests/21–40/37.py::T37::t1
 	# @used-by tests/21–40/37.py::T37::t12
 	# @used-by tests/41–60/45.py::T45::t8
+	# @used-by tests/41–60/50.py
+	# @used-by tests/41–60/50.py::T50::t5
+	# @used-by tests/41–60/50.py::T50::t7
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, policy: TurnAspectPolicy | None=None) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 		self.__staged_paths = list(staged_paths or ())
@@ -143,6 +146,9 @@ class StagedGates:
 	# @used-by tests/21–40/22.py::T22::t6
 	# @used-by tests/21–40/23.py::T23::t7
 	# @used-by tests/21–40/37.py::T37::t1
+	# @used-by tests/41–60/50.py
+	# @used-by tests/41–60/50.py::T50::t5
+	# @used-by tests/41–60/50.py::T50::t7
 	def verify(self) -> list[str]:
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
@@ -150,6 +156,9 @@ class StagedGates:
 		violations = self.verify_per_file(policy=pol)
 		if not GateEnforcementPolicy.allows_staged_gate('rules_audit', pol):
 			violations.extend(RulesAuditor.verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
+		# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
+		if not GateEnforcementPolicy.allows_staged_gate('rules_semantic_ratchet', pol, surface='rule_file'):
+			violations.extend(RulesAuditor.verify_staged_semantic_ratchet(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		if not GateEnforcementPolicy.allows_staged_gate('repo_link', pol):
 			violations.extend(RepoLinkGate().verify_staged(self.__repo_root, self.__staged_paths, use_index=self.__use_index))
 		if not GateEnforcementPolicy.allows_staged_gate('xref', pol):

@@ -67,6 +67,8 @@ class HarnessGateSpecs:
 		'review_prompt': ('gate.review_prompt',),
 		'reviewer_isolation': ('gate.reviewer_isolation',),
 		'rules_budget': ('gate.rules_budget',),
+		# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
+		'rules_semantic_ratchet': ('gate.rules_semantic_ratchet',),
 		'schedule_gate': ('gate.schedule',),
 		'send_message_gate': ('gate.send_message',),
 		'server_hygiene': ('gate.server_hygiene',),
@@ -81,6 +83,8 @@ class HarnessGateSpecs:
 		'arch_audit': ('gate.arch_audit',),
 		'repo_link': ('gate.repo_link',),
 		'rules_audit': ('gate.rules_audit',),
+		# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
+		'rules_semantic_ratchet': ('gate.rules_semantic_ratchet',),
 		'xref': ('gate.xref',),
 	}
 	__SPEC_ROWS: tuple[tuple[str, str, str], ...] = (
@@ -124,6 +128,8 @@ class HarnessGateSpecs:
 		('gate.reviewer_isolation', 'REVIEW-1', 'Read-only reviewer isolation gate'),
 		('gate.rules_audit', 'SCOPE-4', 'Rules always-on byte budget and formatting audit'),
 		('gate.rules_budget', 'SCOPE-4', 'PreTool rules byte budget gate'),
+		# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
+		('gate.rules_semantic_ratchet', 'SCOPE-4', 'Rule semantic preservation ratchet against silent anchor deletion and sibling shrinkage'),
 		('gate.schedule', 'EXEC-4', 'Prohibition on active-task schedule timers'),
 		('gate.scope_deferral', 'SCOPE-2', 'Undisclosed scope deferral completion gate'),
 		('gate.send_message', 'REVIEW-1', 'Inter-agent send_message guard'),
@@ -162,12 +168,14 @@ class HarnessGateSpecs:
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.allows_pre_tool_module()`
 	# @used-by tests/21–40/36.py::T36::t2
+	# @used-by tests/41–60/50.py::T50::t6
 	@classmethod
 	def aspect_ids_for_pre_tool(cls, mod_key: str | None) -> tuple[str, ...]:
 		return cls.PRE_TOOL_MAP.get(str(mod_key or '').strip(), ())
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.allows_staged_gate()`
 	# @used-by tests/21–40/36.py::T36::t2
+	# @used-by tests/41–60/50.py::T50::t6
 	@classmethod
 	def aspect_ids_for_staged(cls, staged_id: str | None) -> tuple[str, ...]:
 		return cls.STAGED_MAP.get(str(staged_id or '').strip(), ())

@@ -37,8 +37,9 @@ class GateEnforcementPolicy:
 	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
 	NON_WAIVABLE_PRE_TOOL_MODULES = frozenset({
-		'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'command_regex_ban', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'legacy_powershell', 'main_checkout_git_mutation', 'review_prompt', 'reviewer_isolation', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subagent_concurrency', 'subprocess_hygiene', 'worktree_isolation',
+		'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'command_regex_ban', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'legacy_powershell', 'main_checkout_git_mutation', 'review_prompt', 'reviewer_isolation', 'rules_semantic_ratchet', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subagent_concurrency', 'subprocess_hygiene', 'worktree_isolation',
 	})
 	# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
 	# @used-by :meth:`GateEnforcementPolicy.__load_if_present()`
@@ -164,6 +165,7 @@ class GateEnforcementPolicy:
 		return str(hook_gate_id or '').strip() in GateEnforcementPolicy.DEFERRABLE_HOOK_GATES
 	# @used-by :meth:`GateEnforcementPolicy.can_defer_pre_tool_violation()`
 	# @used-by tests/21–40/22.py::T22::t6
+	# @used-by tests/41–60/50.py::T50::t6
 	@staticmethod
 	def can_defer_pre_tool_module(mod_key: str | None) -> bool:
 		return str(mod_key or '').strip() in GateEnforcementPolicy.DEFERRABLE_PRE_TOOL_MODULES

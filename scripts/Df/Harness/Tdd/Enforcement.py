@@ -275,6 +275,9 @@ class Enforcement:
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__git_head_resolver()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_touched()`
+	# @used-by :meth:`Df.Harness.Gate.RuleSemanticRatchet.RuleSemanticRatchet.__read_target_head()`
+	# @used-by :meth:`Df.Harness.Gate.RuleSemanticRatchet.RuleSemanticRatchet.evaluate_staged()`
+	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__resolve_ratchet_baseline()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify_per_file()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_write()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneStagedGate.SubprocessHygieneStagedGate.verify()`
@@ -297,7 +300,9 @@ class Enforcement:
 	# @used-by :meth:`Df.Harness.Gate.HookManifestOverlapSpecification.HookManifestOverlapSpecification.__read_repo_text()`
 	# @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.__read_target_text()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
+	# @used-by :meth:`Df.Harness.Gate.RuleSemanticRatchet.RuleSemanticRatchet.__read_target_current()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__read_staged_overrides()`
+	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.verify_staged_semantic_ratchet()`
 	# @used-by :meth:`Df.Harness.Gate.SingleCodecAstVisitor.SingleCodecAstVisitor.__read_target_text()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__read_staged_text()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneStagedGate.SubprocessHygieneStagedGate.verify()`
@@ -311,6 +316,9 @@ class Enforcement:
 		return GitBatchBlobReader.read_cached_index(repo_root, rel_posix)
 	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_touched()`
+	# @used-by :meth:`Df.Harness.Gate.RuleSemanticRatchet.RuleSemanticRatchet.__collect_migration_diffs()`
+	# @used-by :meth:`Df.Harness.Gate.RuleSemanticRatchet.RuleSemanticRatchet.evaluate_staged()`
+	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.verify_staged_semantic_ratchet()`
 	# @used-by :meth:`Enforcement.verify_staged_diff()`
 	# @used-by tests/1–20/6.py::T6::t2
 	@staticmethod

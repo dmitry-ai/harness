@@ -96,6 +96,7 @@ class RulesAuditor:
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :meth:`RulesAuditor.__read_staged_overrides()`
 	# @used-by :meth:`RulesAuditor.__touches_audit_surface()`
+	# @used-by :meth:`RulesAuditor.verify_staged_semantic_ratchet()`
 	@staticmethod
 	def __is_staged_rule_path(norm: str) -> bool:
 		return norm.endswith('.md') and (norm.startswith('rules/') or (norm.startswith('apps/') and '/rules/' in norm))
@@ -144,6 +145,7 @@ class RulesAuditor:
 		return out
 	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 	# @used-by :meth:`RulesAuditor.check_shared_rule_edit()`
+	# @used-by :meth:`RulesAuditor.check_shared_rule_semantic_ratchet()`
 	@staticmethod
 	def __is_managed_rule_target(target: Path) -> bool:
 		parent = target.parent.parent
@@ -175,6 +177,7 @@ class RulesAuditor:
 				dirs.append(shared_dir)
 		return [sib for rdir in dirs if rdir.is_dir() for sib in sorted(rdir.glob('*.md')) if sib.resolve() != resolved_target]
 	# @used-by :meth:`RulesAuditor.check_shared_rule_edit()`
+	# @used-by :meth:`RulesAuditor.check_shared_rule_semantic_ratchet()`
 	@staticmethod
 	def __prospective_rule_text(name: str, args: dict, target: Path) -> str | None:
 		r = None
@@ -202,6 +205,35 @@ class RulesAuditor:
 				if None is not raw:
 					r[fp] = raw
 		return r
+	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
+	# @used-by :meth:`RulesAuditor.check_shared_rule_semantic_ratchet()`
+	@staticmethod
+	def __resolve_pre_tool_rule_target(args: dict, payload: dict | None) -> Path | None:
+		r: Path | None = None
+		raw_path = str(args.get('Path') or '').strip()
+		if raw_path:
+			cwd = str((payload or {}).get('cwd') or '').strip() if isinstance(payload, dict) else ''
+			cand = Path(raw_path)
+			target = (Path(cwd) / cand).resolve() if cwd and (not cand.is_absolute()) else cand
+			norm = target.as_posix()
+			if ('/.agents/rules/' not in norm.lower()) and RulesAuditor.__SHARED_RULE_PATH_RE.search(norm):
+				r = target
+		return r
+	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
+	# @used-by :meth:`RulesAuditor.check_shared_rule_semantic_ratchet()`
+	@staticmethod
+	def __resolve_ratchet_baseline(target: Path) -> tuple[Path | None, str | None]:
+		from Df.Core.lib.git import df_git_root
+		res_t = target.resolve()
+		parent = res_t.parent.parent
+		is_app = (parent / 'app.json').is_file() and 'apps' == parent.parent.name.lower()
+		repo = df_git_root(res_t.parent) or (parent.parent.parent if is_app else parent)
+		if None is not repo and (repo / '.git').exists() and res_t.is_relative_to(repo):
+			from Df.Harness.Tdd.Enforcement import Enforcement
+			base = Enforcement.git_head_text(repo, res_t.relative_to(repo).as_posix())
+		else:
+			base = res_t.read_text(encoding='utf-8-sig', errors='replace') if res_t.is_file() else None
+		return (repo, base)
 	# @used-by :meth:`RulesAuditor.verify_staged()`
 	@staticmethod
 	def __touches_audit_surface(staged_paths: list[str]) -> bool:
@@ -247,6 +279,21 @@ class RulesAuditor:
 			if None is not new_text and (RulesAuditor.__is_managed_rule_target(target) or bool(RulesManifest.parse_frontmatter(new_text).get('trigger'))):
 				r = RulesAuditor.__check_shared_rule_content(target, new_text)
 		return r
+	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
+	# @used-by :meth:`Df.Harness.Gate.RuleSemanticRatchet.RuleSemanticRatchet.check_pre_tool()`
+	@staticmethod
+	def check_shared_rule_semantic_ratchet(name: str, args: dict, *, payload: dict | None=None) -> str | None:
+		r: str | None = None
+		target = RulesAuditor.__resolve_pre_tool_rule_target(args, payload)
+		if None is not target:
+			new_text = RulesAuditor.__prospective_rule_text(name, args, target)
+			if None is not new_text and (RulesAuditor.__is_managed_rule_target(target) or bool(RulesManifest.parse_frontmatter(new_text).get('trigger'))):
+				repo, base = RulesAuditor.__resolve_ratchet_baseline(target)
+				if None is not base:
+					from Df.Harness.Gate.RuleSemanticRatchet import RuleSemanticRatchet
+					res = RuleSemanticRatchet(target, base, new_text, repo_root=repo).evaluate(use_index=False)
+					r = res['message'] if not res['valid'] else None
+		return r
 	# @used-by :func:`agent_tools.rules_audit.format_rules_audit_text()`
 	@staticmethod
 	def format_text(report: dict) -> str:
@@ -270,6 +317,27 @@ class RulesAuditor:
 			overrides = RulesAuditor.__read_staged_overrides(repo, staged_paths, use_index)
 			rep = RulesAuditor(repo, workspace=repo, overrides=overrides).audit()
 			r = [f"RULES-AUDIT ({item['code']}): {item['file']} — {item['detail']}" for item in rep['issues']]
+		return r
+	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
+	# @used-by tests/41–60/50.py::T50::t11
+	# @used-by tests/41–60/50.py::T50::t8
+	@staticmethod
+	def verify_staged_semantic_ratchet(repo_root: Path, staged_paths: list[str], *, use_index: bool=True) -> list[str]:
+		r: list[str] = []
+		repo = Path(repo_root).resolve()
+		rels = sorted({norm for raw in staged_paths if RulesAuditor.__is_staged_rule_path(norm := raw.replace('\\', '/'))})
+		if rels and (repo / 'rules').is_dir():
+			from Df.Harness.Gate.RuleSemanticRatchet import RuleSemanticRatchet
+			from Df.Harness.Tdd.Enforcement import Enforcement
+			if (repo / '.git').exists():
+				Enforcement.prewarm_staged(repo, rels, use_index=use_index)
+			candidates: dict[Path, str] = {}
+			for rel in rels:
+				fp = (repo / rel).resolve()
+				txt = Enforcement.git_index_text(repo, rel) if use_index else (fp.read_text(encoding='utf-8-sig', errors='replace') if fp.is_file() else None)
+				candidates[fp] = txt if None is not txt else ''
+			r = RuleSemanticRatchet.evaluate_staged(repo, candidates, use_index=use_index)
 		return r
 	# @used-by :func:`agent_tools.rules_audit.audit_rules()`
 	# @used-by :meth:`Df.Harness.Gate.RulesManifest.RulesManifest.__build_doctor_rule_meta()`

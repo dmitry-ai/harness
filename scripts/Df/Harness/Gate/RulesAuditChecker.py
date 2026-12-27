@@ -83,6 +83,7 @@ class RulesAuditChecker:
 				r.append(norm)
 		return r
 	# @used-by :meth:`RulesAuditChecker.check_links_and_blind_references()`
+	# @used-by :meth:`RulesAuditChecker.is_blind_reference_line()`
 	@staticmethod
 	def __is_blind_reference_line(raw_line: str) -> bool:
 		r = False
@@ -263,6 +264,12 @@ class RulesAuditChecker:
 				if ln in skill_lines:
 					r.append(RulesAuditChecker.__issue('SKILL_LEAKAGE_DUPLICATE', label, f'Duplicated procedure line also defined in {skill_lines[ln]}: {ln[:80]}'))
 		return r
+	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
+	# @used-by :meth:`Df.Harness.Gate.RuleSemanticRatchet.RuleSemanticRatchet.__linked_targets_in()`
+	# @used-by tests/41–60/50.py::T50::t1
+	@staticmethod
+	def is_blind_reference_line(raw_line: str) -> bool:
+		return RulesAuditChecker.__is_blind_reference_line(raw_line)
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__inspect_workspace_auto_files()`
 	# @used-by :meth:`RulesAuditChecker.check_budget_smells()`

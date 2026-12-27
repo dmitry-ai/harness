@@ -36,6 +36,7 @@ class AspectRegistry:
 	# @used-by tests/21–40/25.py::T25::t1
 	# @used-by tests/21–40/36.py::T36::t3
 	# @used-by tests/21–40/36.py::T36::t4
+	# @used-by tests/41–60/50.py::T50::t6
 	def get(self, aspect_id: str) -> AspectSpec | None:
 		return self.__specs.get(aspect_id)
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`

@@ -41,6 +41,8 @@ class PreToolRegistry:
 		# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
 		'reviewer_isolation': frozenset({'edit_file', 'read_file', 'run_command', 'write_file'}),
 		'rules_budget': frozenset({'write_file', 'edit_file'}),
+		# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
+		'rules_semantic_ratchet': frozenset({'edit_file', 'write_file'}),
 		'schedule_gate': frozenset({'schedule'}),
 		'send_message_gate': frozenset({'send_message'}),
 		'server_hygiene': frozenset({'run_command', 'write_file', 'edit_file'}),
@@ -71,6 +73,7 @@ class PreToolRegistry:
 	# @used-by tests/21–40/36.py::T36::t12
 	# @used-by tests/21–40/36.py::T36::t16
 	# @used-by tests/41–60/42.py::T42::t5
+	# @used-by tests/41–60/50.py::T50::t4
 	def __init__(self, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> None:
 		self.__pkg_name = pkg_name
 		self.__pkg_dir = Path(pkg_dir) if None is not pkg_dir else Path(__file__).resolve().parents[3] / 'agent_tools/gates'
@@ -143,6 +146,7 @@ class PreToolRegistry:
 	# @uses :func:`agent_tools.gates.review_prompt.check()`
 	# @uses :func:`agent_tools.gates.reviewer_isolation.check()`
 	# @uses :func:`agent_tools.gates.rules_budget.check()`
+	# @uses :func:`agent_tools.gates.rules_semantic_ratchet.check()`
 	# @uses :func:`agent_tools.gates.schedule_gate.check()`
 	# @uses :func:`agent_tools.gates.send_message_gate.check()`
 	# @uses :func:`agent_tools.gates.server_hygiene.check()`
@@ -303,6 +307,7 @@ class PreToolRegistry:
 	# @used-by tests/41–60/41.py::T41::t1
 	# @used-by tests/41–60/42.py
 	# @used-by tests/41–60/42.py::T42::t5
+	# @used-by tests/41–60/50.py::T50::t4
 	@staticmethod
 	def discover(*, tool_name: str | None=None, extra_dirs: list[Path] | tuple[Path, ...] | None=None, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> list[dict]:
 		reg = PreToolRegistry(pkg_name=pkg_name, pkg_dir=pkg_dir)
@@ -324,6 +329,7 @@ class PreToolRegistry:
 	# @used-by tests/21–40/36.py::T36::t12
 	# @used-by tests/21–40/36.py::T36::t16
 	# @used-by tests/41–60/42.py::T42::t5
+	# @used-by tests/41–60/50.py::T50::t4
 	def run(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True, pending_deferrals: dict | None=None) -> dict:
 		if not ('agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and isinstance(payload, dict) and payload):
 			r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)

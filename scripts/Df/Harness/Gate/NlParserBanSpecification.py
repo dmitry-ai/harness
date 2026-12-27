@@ -354,6 +354,7 @@ class NlParserBanSpecification:
 	# @used-by tests/41–60/43.py::T43::t5
 	# @used-by tests/41–60/43.py::T43::t8
 	# @used-by tests/41–60/43.py::T43::t9
+	# @used-by tests/41–60/50.py::T50::t6
 	@classmethod
 	def evaluate_source(cls, source: str, *, rel_path: str, baseline_source: str | None=None) -> list[str]:
 		rel = cls.__norm_rel(rel_path)

@@ -89,6 +89,7 @@ class RulesManifest:
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__check_shared_rule_content()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__prospective_always_on_totals()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.check_shared_rule_edit()`
+	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.check_shared_rule_semantic_ratchet()`
 	# @used-by :meth:`Df.Harness.Gate.RulesBudgetGate.RulesBudgetGate.__check_local_rule()`
 	# @used-by :meth:`RulesManifest.__split_codex_rule_paths()`
 	# @used-by :meth:`RulesManifest.inspect_rule()`
