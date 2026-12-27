@@ -217,6 +217,7 @@ class ConvergenceLedger:
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__failed_boundary_class()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.prepare_pivot()`
 	# @used-by tests/61–80/70.py::T70::_seed_store_round1
+	# @used-by tests/61–80/70.py::T70::t16
 	# @used-by tests/61–80/70.py::T70::t3
 	# @used-by tests/81–100/84.py::T84::_eval
 	@staticmethod

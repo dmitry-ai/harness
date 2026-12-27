@@ -138,6 +138,7 @@ class AdrPrecedentStore:
 			out.append(tail)
 		return out
 	# @used-by :meth:`AdrPrecedentStore.record_precedent()`
+	# @used-by tests/61–80/70.py::T70::t14
 	@staticmethod
 	def build_precedent_key(target: str, symbol: str | None, violation_class: str) -> str:
 		norm_path, sym = FindingSignatureNormalizer.normalize_target_symbol(target, symbol)
@@ -163,6 +164,7 @@ class AdrPrecedentStore:
 		return [dict(f) for f in findings or () if isinstance(f, Mapping) and 'open' == f.get('status') and f.get('severity') in AdrPrecedentStore.__BLOCKING_SEVERITIES and str(f.get('violation_class') or '').strip().casefold() in AdrPrecedentStore.NORMATIVE_CLASSES]
 	# @used-by :meth:`AdrPrecedentStore.filter_uncovered_findings()`
 	# @used-by :meth:`Df.Harness.Arch.ScopedBoundaryRulingSpecification.ScopedBoundaryRulingSpecification.is_waived()`
+	# @used-by :meth:`Df.Harness.Arch.SpecScopeShrinkageSpecification.SpecScopeShrinkageSpecification.__is_adr_waived()`
 	@staticmethod
 	def is_covered_by_precedent(index: Mapping[str, Any] | None, finding: Mapping[str, Any]) -> bool:
 		precs = (index or {}).get('accepted_adr_precedents')
@@ -172,6 +174,7 @@ class AdrPrecedentStore:
 			r = FindingSignatureNormalizer.precedent_key(finding) in precs
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_adr_precedent()`
+	# @used-by tests/61–80/70.py::T70::t16
 	@staticmethod
 	def record_precedent(root: Path, *, artifact_key: str, target: str, symbol: str | None, violation_class: str, decision: str, issue_url: str | None=None, consent: Mapping[str, Any] | None=None, parent_id: str | None=None) -> dict[str, Any]:
 		if not isinstance(consent, Mapping) or True is not consent.get('authorized'):

@@ -14,6 +14,10 @@ from agent_tools.path_registry import project_paths
 from agent_tools.research import inside
 from agent_tools.storage import write_immutable_bytes
 class ModuleBlobStore:
+	# 2026-12-27
+	# "Harden SpecScopeShrinkageSpecification against scope-exclusion bypasses using frozen blobs":
+	# https://github.com/dmitry-ai/harness/issues/1093
+	STORAGE_ROOT_KEY = 'storage_root'
 	__SHA_RE = re.compile(r'^[0-9a-f]{64}$')
 	# @used-by :meth:`ModuleBlobStore.gc_unreferenced()`
 	# @used-by :meth:`ModuleBlobStore.read_blob_text()`
@@ -86,6 +90,13 @@ class ModuleBlobStore:
 				except OSError:
 					continue
 		return (removed, False)
+	# 2026-12-27
+	# "Harden SpecScopeShrinkageSpecification against scope-exclusion bypasses using frozen blobs":
+	# https://github.com/dmitry-ai/harness/issues/1093
+	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.persist_review_index()`
+	@staticmethod
+	def attach_storage_root(root: Path, pkg: Mapping[str, Any]) -> Mapping[str, Any]:
+		return pkg if pkg.get(ModuleBlobStore.STORAGE_ROOT_KEY) else {**pkg, ModuleBlobStore.STORAGE_ROOT_KEY: Path(root).resolve().as_posix()}
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__cleanup_worktree()`
 	@staticmethod
 	def gc_for_worktree(main_repo: Path, wt_path: Path) -> int:
@@ -108,6 +119,7 @@ class ModuleBlobStore:
 		return removed
 	# @used-by :meth:`Df.Harness.Arch.ReviewInputProjector.ReviewInputProjector.__build_code_diffs()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__build_inter_round_diffs()`
+	# @used-by :meth:`ModuleBlobStore.read_package_blob_text()`
 	@staticmethod
 	def read_blob_text(root: Path, digest: str) -> str | None:
 		tok = str(digest or '').strip().lower()
@@ -117,7 +129,20 @@ class ModuleBlobStore:
 			if fp.is_file():
 				r = fp.read_bytes().decode('utf-8', errors='replace')
 		return r
+	# 2026-12-27
+	# "Harden SpecScopeShrinkageSpecification against scope-exclusion bypasses using frozen blobs":
+	# https://github.com/dmitry-ai/harness/issues/1093
+	# @used-by :meth:`Df.Harness.Arch.SpecScopeShrinkageSpecification.SpecScopeShrinkageSpecification.__read_round1_source()`
+	# @used-by tests/61–80/70.py::T70::t15
+	@staticmethod
+	def read_package_blob_text(root: Path, pkg: Mapping[str, Any], rel: str) -> str | None:
+		hashes = pkg.get('module_hashes') if isinstance(pkg.get('module_hashes'), Mapping) else {}
+		raw_dig = hashes.get(rel)
+		if (not raw_dig) and isinstance((mods := pkg.get('modules')), Mapping) and isinstance(mods.get(rel), Mapping):
+			raw_dig = mods[rel].get('sha256')
+		return ModuleBlobStore.read_blob_text(root, str(raw_dig or '')) if raw_dig else None
 	# @used-by :meth:`ModuleBlobStore.store_repo_modules()`
+	# @used-by tests/61–80/70.py::T70::t15
 	@staticmethod
 	def store_blob(root: Path, raw: bytes, *, digest: str | None=None) -> Path:
 		actual = hashlib.sha256(raw).hexdigest()

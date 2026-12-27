@@ -7,6 +7,10 @@ from typing import Any
 from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
+# 2026-12-27
+# "Harden SpecScopeShrinkageSpecification against scope-exclusion bypasses using frozen blobs":
+# https://github.com/dmitry-ai/harness/issues/1093
+from Df.Harness.Arch.ModuleBlobStore import ModuleBlobStore
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
@@ -161,6 +165,7 @@ class ReviewLedgerWriter:
 				r = RepoReceiptSpecification.issue_slug(issue_url) or str(target_repo).casefold()
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
+	# @used-by tests/61–80/70.py::T70::t15
 	@staticmethod
 	def persist_review_index(root: Path, pkg: Mapping[str, Any], verdict: Mapping[str, Any], rev_entry: dict[str, Any]) -> dict[str, Any]:
 		# @used-by :meth:`ReviewLedgerWriter.persist_review_index()`
@@ -180,7 +185,10 @@ class ReviewLedgerWriter:
 				cached = ReviewLedgerWriter.__update_approved_state(root, index, pkg, verdict, rev_entry) if 'approved' == eff_res else []
 				if 'approved' != eff_res:
 					ReviewLedgerWriter.__update_rejected_state(index, pkg, kept_f, rev_entry, verdict)
-				conv = ConvergenceLedger.record_verdict(index, pkg, verdict, review_id=rev_entry['review_id'], package_sha256=rev_entry['package_sha256'], parent_id=str(rev_entry.get('parent_id') or pkg.get('parent_id') or ''), now_iso=rev_entry['recorded_at'], effective_result=eff_res, findings_override=kept_f)
+				# 2026-12-27
+				# "Harden SpecScopeShrinkageSpecification against scope-exclusion bypasses using frozen blobs":
+				# https://github.com/dmitry-ai/harness/issues/1093
+				conv = ConvergenceLedger.record_verdict(index, ModuleBlobStore.attach_storage_root(root, pkg), verdict, review_id=rev_entry['review_id'], package_sha256=rev_entry['package_sha256'], parent_id=str(rev_entry.get('parent_id') or pkg.get('parent_id') or ''), now_iso=rev_entry['recorded_at'], effective_result=eff_res, findings_override=kept_f)
 				res = ({'cached_modules': cached, 'open_findings': list(index.get('open_findings') or ()), 'convergence': conv, 'result': eff_res, 'raw_result': verdict['result'], 'approval_provenance': prov, 'advisory_backlog': stored_adv, 'audit_duration_ms': dur}, True)
 			return res
 		return ReviewIndexRepository.locked_update(root, _apply)

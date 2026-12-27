@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest import mock
+from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
 from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
 from Df.Harness.Arch.ConvergenceMetricsEvaluator import ConvergenceMetricsEvaluator
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
@@ -11,9 +12,11 @@ from Df.Harness.Arch.ImpactManifestBuilder import ImpactManifestBuilder
 from Df.Harness.Arch.ModuleBlobStore import ModuleBlobStore
 from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
 from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
+from Df.Harness.Arch.PreflightSourceGuards import PreflightSourceGuards
 from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 from Df.Harness.Arch.ReviewLedgerWriter import ReviewLedgerWriter
 from Df.Harness.Arch.ReviewStore import ReviewStore
+from Df.Harness.Arch.SpecScopeAnchorChecker import SpecScopeAnchorChecker
 from Df.Harness.Arch.SpecScopeShrinkageSpecification import SpecScopeShrinkageSpecification
 from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
@@ -21,6 +24,7 @@ from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from agent_tools.tdd import diff_executability
 import atexit
+import hashlib
 import json
 import shutil
 import tempfile
@@ -28,12 +32,15 @@ import unittest
 # 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
 class T70(unittest.TestCase):
 	_TMP_ROOT = Path(tempfile.mkdtemp(prefix='df_t70_')).resolve()
-	_WARM = (DeltaPinnedAudit, EvidenceMementoHydrator, EvidenceWorkspace, ImpactManifestBuilder, LandSuiteRunner, ModuleBlobStore, ParadigmInvariantSpecification, ReviewLedgerWriter, diff_executability)
+	_WARM = (AdrPrecedentStore, DeltaPinnedAudit, EvidenceMementoHydrator, EvidenceWorkspace, ImpactManifestBuilder, LandSuiteRunner, ModuleBlobStore, ParadigmInvariantSpecification.evaluate('design', '# Problem\n1. a\n', workspace_root=_TMP_ROOT), PrePrepareStaticGate.check('design', spec_text='# Problem\n1. a\n', root=_TMP_ROOT), PreflightSourceGuards.resolve_policy(_TMP_ROOT, _TMP_ROOT), ReviewLedgerWriter, SpecScopeAnchorChecker, diff_executability)
 	atexit.register(shutil.rmtree, _TMP_ROOT, True)
 	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
 	# @used-by :meth:`T70._seed_store_round1()`
 	# @used-by :meth:`T70.t11()`
 	# @used-by :meth:`T70.t12()`
+	# @used-by :meth:`T70.t14()`
+	# @used-by :meth:`T70.t15()`
+	# @used-by :meth:`T70.t16()`
 	# @used-by :meth:`T70.t3()`
 	# @used-by :meth:`T70.t5()`
 	# @used-by :meth:`T70.t6()`
@@ -63,6 +70,7 @@ class T70(unittest.TestCase):
 	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
 	# @used-by :meth:`T70._seed_store_round1()`
 	# @used-by :meth:`T70.t11()`
+	# @used-by :meth:`T70.t13()`
 	# @used-by :meth:`T70.t4()`
 	# @used-by :meth:`T70.t5()`
 	# @used-by :meth:`T70.t9()`
@@ -259,3 +267,86 @@ class T70(unittest.TestCase):
 		self.assertTrue(any(('ZERO_AST_REMEDIATION_DIFF' in e for e in errs_del)))
 		(repo / h_rel).write_text('class Bar:\n\tdef go(self) -> int:\n\t\treturn 3\n', encoding='utf-8')
 		self.assertEqual([], SpecScopeShrinkageSpecification.evaluate_round2('code_diff', None, entry, {'base_texts': {f_rel: base_f, h_rel: base_h}, 'modules': {h_rel: {'sha256': 'b3'}}, 'repo': repo, 'root': root}))
+	# 2026-12-27
+	# "Harden SpecScopeShrinkageSpecification against scope-exclusion bypasses using frozen blobs":
+	# https://github.com/dmitry-ai/harness/issues/1093
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		r1_spec = self._spec(('Track `cd`, `Set-Location`, and `Push-Location` in `ShellWriteTargetInspector`', 'Preserve deferred `TriageIssuePolicy` design parents'), ('Expand POSIX `for` loops in `CommandParser` and `LocalBindingResolver`',))
+		probs, acs = SpecScopeShrinkageSpecification.extract_section_items(r1_spec)
+		entry = {'issue_url': 'https://github.com/dmitry-ai/harness/issues/1093', 'round1_acceptance_items': acs, 'round1_problem_items': probs, 'total_rounds': 1}
+		ok_spec = self._spec(('Track `cd`, `Set-Location`, and `Push-Location` deterministically in `ShellWriteTargetInspector`', 'Preserve deferred `TriageIssuePolicy` design parents without self-lock'), ('Expand POSIX `for` loops cleanly in `CommandParser` and `LocalBindingResolver`',))
+		self.assertEqual([], SpecScopeShrinkageSpecification.evaluate_round2('design', ok_spec, entry, {}))
+		excl_spec = self._spec(('Track `cd`, `Set-Location`, and `Push-Location` in `ShellWriteTargetInspector`', 'Preserve deferred `TriageIssuePolicy` design parents'), ('POSIX `for` loops in `CommandParser` and `LocalBindingResolver` are not unrolled, excluded as orthogonal and deferred to follow-up issue',))
+		self.assertTrue(any(('SPEC_SCOPE_SHRINKAGE' in e for e in SpecScopeShrinkageSpecification.evaluate_round2('design', excl_spec, entry, {}))))
+		drop_anc = self._spec(('Track `cd` and `Set-Location` in `ShellWriteTargetInspector`', 'Preserve deferred `TriageIssuePolicy` design parents'), ('Expand POSIX `for` loops in `CommandParser` and `LocalBindingResolver`',))
+		self.assertTrue(any(('SPEC_SCOPE_SHRINKAGE' in e for e in SpecScopeShrinkageSpecification.evaluate_round2('design', drop_anc, entry, {}))))
+		self_waive = self._spec(('Track `cd` and `Set-Location` in `ShellWriteTargetInspector` ARCH_FINDING_WAIVER', 'Preserve deferred `TriageIssuePolicy` design parents'), ('Expand POSIX `for` loops in `CommandParser` and `LocalBindingResolver`',))
+		self.assertTrue(any(('SPEC_SCOPE_SHRINKAGE' in e for e in SpecScopeShrinkageSpecification.evaluate_round2('design', self_waive, entry, {}))))
+	# 2026-12-27
+	# "Harden SpecScopeShrinkageSpecification against scope-exclusion bypasses using frozen blobs":
+	# https://github.com/dmitry-ai/harness/issues/1093
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		root = self._case_dir('per_mod_and_tests')
+		repo = root / 'repo'
+		m1, m2, t_rel = ('scripts/Df/Harness/Arch/M1.py', 'scripts/Df/Harness/Arch/M2.py', 'tests/61–80/70.py')
+		for rel, txt in ((m1, '# comment only\nclass M1:\n\tdef a(self) -> int:\n\t\treturn 1\n'), (m2, 'class M2:\n\tdef b(self) -> int:\n\t\treturn 20\n'), (t_rel, 'class T:\n\tdef t1(self) -> None:\n\t\tassert 2 == 2\n')):
+			(repo / rel).parent.mkdir(parents=True, exist_ok=True)
+			(repo / rel).write_text(txt, encoding='utf-8')
+		b1, b2, bt = ('class M1:\n\tdef a(self) -> int:\n\t\treturn 1\n', 'class M2:\n\tdef b(self) -> int:\n\t\treturn 2\n', 'class T:\n\tdef t1(self) -> None:\n\t\tassert 1 == 1\n')
+		d1, d2 = (SpecScopeShrinkageSpecification.stripped_ast_digest(b1), SpecScopeShrinkageSpecification.stripped_ast_digest(b2))
+		e_test = {'issue_url': 'https://github.com/dmitry-ai/harness/issues/1093', 'round1_flagged_ast_digests': {m1: d1}, 'round1_flagged_modules': [m1], 'total_rounds': 1}
+		ctx_t = {'base_texts': {m1: b1, t_rel: bt}, 'modules': {m1: {'sha256': 'a'}, t_rel: {'sha256': 't'}}, 'repo': repo, 'root': root}
+		self.assertTrue(any(('ZERO_AST_REMEDIATION_DIFF' in e for e in SpecScopeShrinkageSpecification.evaluate_round2('code_diff', None, e_test, ctx_t))))
+		e_two = {'issue_url': 'https://github.com/dmitry-ai/harness/issues/1093', 'round1_findings': [{'id': 'F1', 'symbol': 'M1', 'target': m1, 'violation_class': 'overengineering'}, {'id': 'F2', 'symbol': 'M2', 'target': m2, 'violation_class': 'other'}], 'round1_flagged_ast_digests': {m1: d1, m2: d2}, 'round1_flagged_modules': [m1, m2], 'round1_module_ast_digests': {m1: d1, m2: d2}, 'total_rounds': 1}
+		ctx_two = {'base_texts': {m1: b1, m2: b2}, 'modules': {m1: {'sha256': 'a'}, m2: {'sha256': 'b'}}, 'repo': repo, 'root': root}
+		self.assertTrue(any(('ZERO_AST_REMEDIATION_DIFF' in e and m1 in e for e in SpecScopeShrinkageSpecification.evaluate_round2('code_diff', None, e_two, ctx_two))))
+		e_xfer = {**e_two, 'remediation_log': [{'id': 'F1', 'summary': f'Consolidated M1 logic into `{m2}`'}]}
+		self.assertEqual([], SpecScopeShrinkageSpecification.evaluate_round2('code_diff', None, e_xfer, ctx_two))
+		pkey = AdrPrecedentStore.build_precedent_key(m1, 'M1', 'overengineering')
+		ReviewIndexRepository.locked_update(root, lambda idx: (idx.setdefault('accepted_adr_precedents', {}).update({pkey: {'issue_url': 'https://github.com/dmitry-ai/harness/issues/1093', 'precedent_key': pkey, 'target': pkey.split('|', 1)[0]}}), True))
+		self.assertEqual([], SpecScopeShrinkageSpecification.evaluate_round2('code_diff', None, e_two, ctx_two))
+	# 2026-12-27
+	# "Harden SpecScopeShrinkageSpecification against scope-exclusion bypasses using frozen blobs":
+	# https://github.com/dmitry-ai/harness/issues/1093
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		root = self._case_dir('frozen_blob_r1')
+		repo = root / 'repo'
+		rel = 'scripts/Df/Harness/Arch/Foo.py'
+		(repo / rel).parent.mkdir(parents=True, exist_ok=True)
+		r1_src = 'class Foo:\n\tdef run(self) -> int:\n\t\treturn 1\n'
+		r1_sha = hashlib.sha256(r1_src.encode('utf-8')).hexdigest()
+		ModuleBlobStore.store_blob(root, r1_src.encode('utf-8'), digest=r1_sha)
+		(repo / rel).write_text('class Foo:\n\tdef run(self) -> int:\n\t\treturn 99\n', encoding='utf-8')
+		pkg = {'issue_url': 'https://github.com/dmitry-ai/harness/issues/1093', 'module_hashes': {rel: r1_sha}, 'modules': {rel: {'sha256': r1_sha}}, 'spec_text': '# Problem\n1. Check `Foo.run`\n# Acceptance Criteria\n1. Keep `Foo.run`\n', 'subject_kind': 'code_diff', 'subject_sha256': 'sub1', 'target_repo': repo.as_posix()}
+		self.assertEqual(r1_src, ModuleBlobStore.read_package_blob_text(root, pkg, rel))
+		self.assertIsNone(ModuleBlobStore.read_package_blob_text(root, pkg, 'scripts/Missing.py'))
+		verdict = {'findings': [{'description': 'Issue', 'id': 'F1', 'severity': 'significant', 'status': 'open', 'target': rel}], 'package': 'pkg.json', 'result': 'needs_changes'}
+		rev = {'package': 'pkg.json', 'package_sha256': 'pkgsha1', 'parent_id': 'p1', 'recorded_at': '2026-12-27T17:00:00+00:00', 'result': 'needs_changes', 'review_id': 'r1:abc', 'reviewer_id': 'r1'}
+		res = ReviewLedgerWriter.persist_review_index(root, pkg, verdict, rev)
+		self.assertEqual(SpecScopeShrinkageSpecification.stripped_ast_digest(r1_src), res['convergence']['round1_flagged_ast_digests'][rel])
+	# 2026-12-27
+	# "Harden SpecScopeShrinkageSpecification against scope-exclusion bypasses using frozen blobs":
+	# https://github.com/dmitry-ai/harness/issues/1093
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		root = self._case_dir('adr_snake_bipartite')
+		repo, m1, m2, iss = (root / 'repo', 'scripts/Df/Harness/Arch/M1.py', 'scripts/Df/Harness/Arch/M2.py', 'https://github.com/dmitry-ai/harness/issues/1093')
+		s1, s2 = ('class M1:\n\tdef a(self) -> int:\n\t\treturn 1\n', 'class M2:\n\tdef b(self) -> int:\n\t\treturn 2\n')
+		(repo / m1).parent.mkdir(parents=True, exist_ok=True)
+		(repo / m1).write_text('# c\n' + s1, encoding='utf-8')
+		(repo / m2).write_text('class M2:\n\tdef b(self) -> int:\n\t\treturn 9\n', encoding='utf-8')
+		d1, d2, akey = (SpecScopeShrinkageSpecification.stripped_ast_digest(s1), SpecScopeShrinkageSpecification.stripped_ast_digest(s2), ConvergenceLedger.artifact_key(iss, 'code_diff', target_repo=repo.as_posix()))
+		ReviewIndexRepository.locked_update(root, lambda idx: (idx.setdefault('convergence_ledgers', {}).update({akey: {'artifact_key': akey, 'issue_url': iss, 'state': 'CONVERGING', 'subject_kind': 'code_diff', 'target_repo': repo.as_posix(), 'total_rounds': 2}}), True))
+		AdrPrecedentStore.record_precedent(root, artifact_key=akey, target=m1, symbol='M1', violation_class='overengineering', decision='Approved compact M1 structure with explicit user ADR consent', issue_url=iss, consent={'authorized': True})
+		ctx = {'base_texts': {m1: s1, m2: s2}, 'modules': {m1: {'sha256': 'a'}, m2: {'sha256': 'b'}}, 'repo': repo, 'root': root}
+		e_ok = {'issue_url': iss, 'round1_findings': [{'id': 'F1', 'symbol': 'M1', 'target': m1, 'violation_class': 'overengineering'}, {'id': 'F2', 'symbol': 'M2', 'target': m2, 'violation_class': 'other'}], 'round1_flagged_ast_digests': {m1: d1, m2: d2}, 'round1_flagged_modules': [m1, m2], 'round1_module_ast_digests': {m1: d1, m2: d2}, 'total_rounds': 1}
+		self.assertEqual([], SpecScopeShrinkageSpecification.evaluate_round2('code_diff', None, e_ok, ctx))
+		e_unc = {**e_ok, 'round1_findings': [*e_ok['round1_findings'], {'id': 'F3', 'symbol': 'M1.a', 'target': m1, 'violation_class': 'other'}]}
+		self.assertTrue(bool(SpecScopeShrinkageSpecification.evaluate_round2('code_diff', None, {**e_unc, 'remediation_log': ['F1=No change', 'F2=Updated M2']}, ctx)))
+		self.assertTrue(bool(SpecScopeShrinkageSpecification.evaluate_round2('code_diff', None, {**e_unc, 'remediation_log': [{'finding_id': 'F1', 'summary': 'No change'}, {'finding_id': 'F2', 'summary': 'Updated M2'}]}, ctx)))
+		self.assertEqual([], SpecScopeShrinkageSpecification.evaluate_round2('code_diff', None, {**e_unc, 'remediation_log': ['F3=Moved M1 logic into M2.py', 'F2=Updated M2']}, ctx))
+		self.assertEqual([], SpecScopeAnchorChecker.unretained_items(['keep `foo.a`', 'keep `foo.a` and `foo.b`'], ['keep `foo.a` and `foo.b` using `excluded_vector_tags`', 'keep `foo.a` with `out_of_scope_paths`']))
+		self.assertTrue(bool(SpecScopeAnchorChecker.unretained_items(['keep `foo.a`'], ['keep `foo.a` in follow-up'])) and ['keep `foo.a` and `foo.b`'] == SpecScopeAnchorChecker.unretained_items(['keep `foo.a`', 'keep `foo.a` and `foo.b`'], ['keep `foo.a` cleanly', 'keep `foo.a` also']))

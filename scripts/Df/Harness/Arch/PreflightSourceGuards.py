@@ -145,6 +145,7 @@ class PreflightSourceGuards:
 	# https://github.com/dmitry-ai/harness/issues/1074
 	# @used-by :meth:`PreflightSourceGuards.evaluate_targets()`
 	# @used-by :meth:`PreflightSourceGuards.is_aspect_waived()`
+	# @used-by tests/61–80/70.py
 	@staticmethod
 	def resolve_policy(repo: Path | None, root: Path | None) -> TurnAspectPolicy:
 		tgt = root if None is not root else repo

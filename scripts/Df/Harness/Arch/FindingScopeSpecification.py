@@ -423,6 +423,8 @@ class FindingScopeSpecification:
 	# @used-by :meth:`Df.Harness.Arch.PivotSupersessionSpecification.PivotSupersessionSpecification.__matches_scope()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewInputProjector.ReviewInputProjector.__narrow_ast_manifest()`
 	# @used-by :meth:`Df.Harness.Arch.ScopedBoundaryRulingSpecification.ScopedBoundaryRulingSpecification.__finding_matches_ruling()`
+	# @used-by :meth:`Df.Harness.Arch.SpecScopeAnchorChecker.SpecScopeAnchorChecker.__matching_remediation_texts()`
+	# @used-by :meth:`Df.Harness.Arch.SpecScopeShrinkageSpecification.SpecScopeShrinkageSpecification.__is_adr_waived()`
 	# @used-by :meth:`FindingScopeSpecification.__is_rotation_remediating()`
 	# @used-by :meth:`FindingScopeSpecification.__target_matches_any()`
 	# @used-by :meth:`FindingScopeSpecification.applies_to_write()`

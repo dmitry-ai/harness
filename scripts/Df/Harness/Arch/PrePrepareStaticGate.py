@@ -214,6 +214,7 @@ class PrePrepareStaticGate:
 	# @used-by tests/21–40/31.py::T31::t11
 	# @used-by tests/21–40/31.py::T31::t2
 	# @used-by tests/21–40/31.py::T31::t7
+	# @used-by tests/61–80/70.py
 	# @used-by tests/61–80/78.py::T78::t3
 	# @used-by tests/81–100/89.py::T89::t5
 	# @used-by tests/81–100/89.py::T89::t6
