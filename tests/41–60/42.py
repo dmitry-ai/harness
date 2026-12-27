@@ -248,12 +248,14 @@ class T42(unittest.TestCase):
 	def t11(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			base = Path(td).resolve()
-			meta_f = base / '\U0001f56e/\ua66eM/\u227a/181\u2013200/191.md'
+			# 2026-12-27
+			# "Preserve document tail in whole-document journal reference excerpts":
+			# https://github.com/dmitry-ai/harness/issues/1122
+			meta_f, j_f = (base / '\U0001f56e/\ua66eM/\u227a/181\u2013200/191.md', base / '\ua66e/\u227a/541\u2013560/555.md')
 			meta_f.parent.mkdir(parents=True)
 			meta_f.write_text('```json\n{\n\t"Time": "2026-12-26"\n}\n```\n\n# 7. Fix\nGrant gate.issue_first and lite.\n## 7.1. Detail\nSubdetail.\n# 8. Other\nUnrelated.\n', encoding='utf-8', newline='\n')
-			j_f = base / '\ua66e/\u227a/541\u2013560/555.md'
 			j_f.parent.mkdir(parents=True)
-			j_f.write_text('# 1. Plan\n' + ('Z' * 5000), encoding='utf-8', newline='\n')
+			j_f.write_text('# 1. Plan\n' + ('Z' * 5000) + '\n# 5. Tail\nTAIL_END', encoding='utf-8', newline='\n')
 			clars = [{'answer_step': 4000, 'answers': [{'id': 'A1', 'text': 'Реализуй \ua66eM.191.7 и \ua66eM.191.99'}]}]
 			reqs = [{'native_step': 521, 'text': 'Реализуй \ua66e.555 и \ua66eM.191.7'}]
 			atts, sha = JournalReferenceAttachmentReader.load_for_turn(base, reqs, clars)
@@ -264,6 +266,7 @@ class T42(unittest.TestCase):
 			self.assertNotIn('Unrelated.', atts[1]['text'])
 			self.assertNotIn('"Time":', atts[1]['text'])
 			self.assertLessEqual(len(atts[0]['text']), JournalReferenceAttachmentReader.MAX_EXCERPT_CHARS)
+			self.assertTrue('# 1. Plan' in atts[0]['text'] and 'TAIL_END' in atts[0]['text'])
 			self.assertEqual(64, len(sha))
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :mod:`unittest`

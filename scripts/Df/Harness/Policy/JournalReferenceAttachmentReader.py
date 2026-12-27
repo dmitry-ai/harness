@@ -119,7 +119,10 @@ class JournalReferenceAttachmentReader:
 					raw = path.read_bytes()
 					body = HeaderRenderer.strip_leading(raw.decode('utf-8', errors='replace').lstrip('\ufeff')).strip()
 					text = cls.__extract_section(body, section_path) if section_path else body
-					r = text[:cls.MAX_EXCERPT_CHARS].strip()
+					# 2026-12-27
+					# "Preserve document tail in whole-document journal reference excerpts":
+					# https://github.com/dmitry-ai/harness/issues/1122
+					r = cls.__trim_excerpt(text, keep_tail=not section_path)
 			except OSError:
 				r = ''
 		return r
@@ -176,6 +179,21 @@ class JournalReferenceAttachmentReader:
 					break
 			if None is not r:
 				break
+		return r
+	# 2026-12-27
+	# "Preserve document tail in whole-document journal reference excerpts":
+	# https://github.com/dmitry-ai/harness/issues/1122
+	# @used-by :meth:`JournalReferenceAttachmentReader.__load_excerpt()`
+	@classmethod
+	def __trim_excerpt(cls, text: str, *, keep_tail: bool) -> str:
+		lim = cls.MAX_EXCERPT_CHARS
+		if (not keep_tail) or lim >= len(text):
+			r = text[:lim].strip()
+		else:
+			sep = '\n...\n'
+			head_len = (lim - len(sep)) // 3
+			tail_len = lim - len(sep) - head_len
+			r = (text[:head_len].rstrip() + sep + text[-tail_len:].lstrip()).strip()
 		return r
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalReferenceAttachmentReader.load_for_turn()`
