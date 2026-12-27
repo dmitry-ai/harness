@@ -4,6 +4,10 @@ from pathlib import Path
 from typing import Any
 # 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 from Df.Harness.Completion.TurnSidecarCleaner import TurnSidecarCleaner
+# 2026-12-27
+# "Guard unprepared intermediate segments from conflict release in JournalReconciler":
+# https://github.com/dmitry-ai/harness/issues/1073
+from Df.Harness.Hook.SubagentChecker import SubagentChecker
 # 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 from Df.Harness.Journal.ConflictReconcileCompatibility import ConflictReconcileCompatibility
 from Df.Harness.lib.completion_core import dfh_hash, dfh_journal_dir, dfh_journal_lock, dfh_native_scan, dfh_now, dfh_persist, dfh_read_meta, dfh_recorded, dfh_sync_antigravity_conversation_title, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
@@ -17,9 +21,15 @@ from Df.Harness.lib.journal_upgrade import dfh_ensure_project_journal_upgraded
 from Df.Harness.lib.path_resolve import dfh_load_registry
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir
 from Df.Harness.lib.storage import dfh_locked
+# 2026-12-27
+# "Guard unprepared intermediate segments from conflict release in JournalReconciler":
+# https://github.com/dmitry-ai/harness/issues/1073
+import json
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class JournalReconciler:
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
+	# @used-by tests/41–60/51.py::T51::t16
+	# @used-by tests/41–60/51.py::T51::t17
 	# @used-by tests/41–60/51.py::T51::t5
 	# @used-by tests/41–60/54.py::T54::_run_rec
 	# @used-by tests/61–80/64.py::T64::_run_jr
@@ -89,6 +99,18 @@ class JournalReconciler:
 		self.__finalize_delivered_sidecars(value, turn, skip_telemetry=was_delivered)
 		# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
 		return {'turn_key': value['key'], 'status': 'delivered', 'delivery_verified': True, 'journal_steps': recorded['journal_steps'], 'completion_provenance': provenance, 'preparation_verified': prep_verified, 'recovered_after_delivery': value['recovered_after_delivery'], 'exec5_check': value['exec5_check'], 'admission_verification': admission_check, **JournalReconciler.__delivery_timing_fields(value.get('delivery'))}
+	# 2026-12-27
+	# "Guard unprepared intermediate segments from conflict release in JournalReconciler":
+	# https://github.com/dmitry-ai/harness/issues/1073
+	# @used-by :meth:`JournalReconciler.__reconcile_turn()`
+	def __defer_unprepared_segment(self, value: dict, turn: dict) -> bool:
+		cur_s, active_tid = (turn.get('start_step'), self.native.get('active_turn_id'))
+		max_s = max((o['start_step'] for o in (self.native.get('turns') or ()) if isinstance(o, dict) and int is type(o.get('start_step'))), default=-1)
+		r = False
+		if 'antigravity' == self.native.get('platform') and (not self.adopt_conflict) and (not (active_tid and active_tid != turn.get('turn_id'))) and (not (int is type(cur_s) and cur_s < max_s)) and (not value.get('recovered_after_delivery')) and SubagentChecker.is_open_unprepared_turn_state(value) and None is dfh_matching_group_response((self.__ops.get('directory') or dfh_journal_dir)(self.root, value['journal']), [req['id'] for req in turn['requests']], turn['response']) and self.__has_intra_turn_steps_after(turn):
+			from Df.Harness.Journal.LivenessProbe import LivenessProbe
+			r = LivenessProbe.classify_antigravity_liveness(value, str(self.native.get('conversation_id') or '')) not in (LivenessProbe.STATE_IDLE_HAS_COMPLETED, LivenessProbe.STATE_MISSING_OR_KILLED)
+		return r
 	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
 	# @used-by :meth:`JournalReconciler.__complete_turn_delivery()`
 	# @used-by :meth:`JournalReconciler.__try_record_turn()`
@@ -128,6 +150,25 @@ class JournalReconciler:
 			if has_lease:
 				LiteOverrideStore.mark_consumed(folder, cid, tk)
 			ActiveTurnPointer.clear_if_turn_key(folder, cid, tk)
+	# 2026-12-27
+	# "Guard unprepared intermediate segments from conflict release in JournalReconciler":
+	# https://github.com/dmitry-ai/harness/issues/1073
+	# @used-by :meth:`JournalReconciler.__defer_unprepared_segment()`
+	def __has_intra_turn_steps_after(self, turn: dict) -> bool:
+		bound, src, saw, done = (turn.get('final_step') if int is type(turn.get('final_step')) else turn.get('completion_step'), Path(s) if (s := str(self.native.get('source_file') or '').strip()) else None, False, False)
+		if None is not src and '.jsonl' == src.suffix.lower() and int is type(bound):
+			try:
+				with src.open('rb') as fh:
+					pos, rem, scanned = (fh.seek(0, 2), b'', 0)
+					while 0 < pos and (not done) and 2097152 > scanned:
+						nxt = max(0, pos - 16384)
+						fh.seek(nxt)
+						lines = (fh.read(pos - nxt) + rem).split(b'\n')
+						pos, scanned, rem = (nxt, scanned + pos - nxt, lines[0] if 0 < nxt else b'')
+						saw, done = self.__scan_tail_chunk(lines[1:] if 0 < nxt else lines, bound, saw)
+			except OSError:
+				saw = False
+		return saw
 	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
 	# @used-by :meth:`JournalReconciler.__existing_terminal_conflict()`
 	@staticmethod
@@ -161,32 +202,33 @@ class JournalReconciler:
 		TurnSidecarCleaner.cleanup_turn_sidecars((self.__ops.get('folder') or dfh_turns_folder)(self.root), key)
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`JournalReconciler.run()`
-	def __reconcile_eligible(self, eligible: list[dict]) -> list[dict]:
-		results: list[dict] = []
+	def __reconcile_eligible(self, eligible: list[dict]) -> tuple[list[dict], list[str]]:
+		results, deferred = ([], [])
 		lock_fn, key_fn = (self.__ops.get('locked') or dfh_locked, self.__ops.get('key') or dfh_turn_key)
 		ctx = {'journal_directory': self.journal_directory, 'ops': self.__ops}
 		with lock_fn(dfh_journal_lock(self.root, ops=self.__ops)):
 			for turn in eligible:
 				eff_turn, suffix_err = ConflictReconcileCompatibility.resolve_delivered_suffix_turn(self.root, self.native, turn, ctx)
 				with lock_fn(dfh_turn_lock(self.root, key_fn(self.native, eff_turn), ops=self.__ops)):
-					results.append(self.__reconcile_turn(eff_turn, suffix_conflict=suffix_err))
-		return results
+					# 2026-12-27
+					# "Guard unprepared intermediate segments from conflict release in JournalReconciler":
+					# https://github.com/dmitry-ai/harness/issues/1073
+					rec = self.__reconcile_turn(eff_turn, suffix_conflict=suffix_err)
+					(deferred.append(str(eff_turn.get('turn_id') or '')) if None is rec else results.append(rec))
+		return (results, deferred)
 	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
 	# @used-by :meth:`JournalReconciler.__reconcile_eligible()`
-	def __reconcile_turn(self, turn: dict, *, suffix_conflict: str | None=None) -> dict[str, Any]:
+	def __reconcile_turn(self, turn: dict, *, suffix_conflict: str | None=None) -> dict[str, Any] | None:
 		state_fn = self.__ops.get('state') or (lambda r, n, t, **kw: dfh_load_turn_state(r, n, t, ops=self.__ops, **kw))
 		path, value = state_fn(self.root, self.native, turn, recovered=True, allow_extended=True, journal_directory=self.journal_directory)
 		response = turn['response']
 		sha = (self.__ops.get('hash') or dfh_hash)(response.encode('utf-8'))
 		pre = self.__precheck_reconcile_state(path, value, turn, response, sha)
 		# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
-		if None is not pre:
-			r = pre
-		elif None is not suffix_conflict:
-			r = self.__record_conflict(path, value, turn, response, suffix_conflict)
-		else:
-			r = self.__try_record_turn(path, value, turn, response, sha)
-		return r
+		# 2026-12-27
+		# "Guard unprepared intermediate segments from conflict release in JournalReconciler":
+		# https://github.com/dmitry-ai/harness/issues/1073
+		return pre if None is not pre else (self.__record_conflict(path, value, turn, response, suffix_conflict) if None is not suffix_conflict else (None if self.__defer_unprepared_segment(value, turn) else self.__try_record_turn(path, value, turn, response, sha)))
 	# @used-by :meth:`JournalReconciler.__precheck_reconcile_state()`
 	# @used-by :meth:`JournalReconciler.__reconcile_turn()`
 	# @used-by :meth:`JournalReconciler.__try_record_turn()`
@@ -254,6 +296,24 @@ class JournalReconciler:
 		else:
 			r = response
 		return r
+	# 2026-12-27
+	# "Guard unprepared intermediate segments from conflict release in JournalReconciler":
+	# https://github.com/dmitry-ai/harness/issues/1073
+	# @used-by :meth:`JournalReconciler.__has_intra_turn_steps_after()`
+	@staticmethod
+	def __scan_tail_chunk(chunk: list[bytes], bound: int, saw: bool) -> tuple[bool, bool]:
+		done = False
+		for raw in reversed(chunk):
+			try:
+				obj = json.loads(raw.decode('utf-8')) if raw.lstrip().startswith(b'{') else None
+			except (UnicodeDecodeError, ValueError):
+				continue
+			if isinstance(obj, dict) and int is type(obj.get('step_index')):
+				if obj['step_index'] <= bound or 'USER_INPUT' == obj.get('type'):
+					saw, done = (saw and 'USER_INPUT' != obj.get('type'), True)
+					break
+				saw = True
+		return (saw, done)
 	# @used-by :meth:`JournalReconciler.run()`
 	def __sync_delivered_title(self, results: list[dict]) -> None:
 		if any(('delivered' == item.get('status') for item in results)):
@@ -305,6 +365,8 @@ class JournalReconciler:
 			r = self.__record_conflict(path, value, turn, response, str(exc), retryable=isinstance(exc, OSError) and (not isinstance(exc, FileNotFoundError)))
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
+	# @used-by tests/41–60/51.py::T51::t16
+	# @used-by tests/41–60/51.py::T51::t17
 	# @used-by tests/41–60/51.py::T51::t5
 	# @used-by tests/41–60/54.py::T54::_run_rec
 	# @used-by tests/61–80/64.py::T64::_run_jr
@@ -319,7 +381,11 @@ class JournalReconciler:
 			r = {'valid': True, 'conversation_id': self.native['conversation_id'], 'source_file': self.native['source_file'], 'turns': [], 'pending_native_turn': self.native['active_turn_id'], 'private_reasoning_retained': False}
 		else:
 			# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
-			results = self.__reconcile_eligible(eligible)
+			# 2026-12-27
+			# "Guard unprepared intermediate segments from conflict release in JournalReconciler":
+			# https://github.com/dmitry-ai/harness/issues/1073
+			results, deferred = self.__reconcile_eligible(eligible)
 			self.__sync_delivered_title(results)
-			r = {'valid': not any(('conflict' == item['status'] for item in results)), 'conversation_id': self.native['conversation_id'], 'source_file': self.native['source_file'], 'turns': results, 'retryable': any((item.get('retryable') for item in results)), 'pending_native_turn': self.native['active_turn_id'], 'private_reasoning_retained': False}
+			pending = self.native['active_turn_id'] or (deferred[-1] if deferred else None)
+			r = {'valid': not any(('conflict' == item['status'] for item in results)), 'conversation_id': self.native['conversation_id'], 'source_file': self.native['source_file'], 'turns': results, 'retryable': any((item.get('retryable') for item in results)), 'pending_native_turn': pending, 'private_reasoning_retained': False, **({'deferred_unprepared_turns': deferred} if deferred else {})}
 		return r

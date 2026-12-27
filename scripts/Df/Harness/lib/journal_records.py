@@ -197,6 +197,7 @@ def dfh_iter_answer_group_records(directory: Path, *, ignore_errors: bool=False)
 				continue
 			r.append((path, val))
 	return r
+# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__defer_unprepared_segment()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_unprepared_response()`
 def dfh_matching_group_response(directory: Path, req_ids: list[str], response: str) -> str | None:
 	eff = Path(directory).resolve()

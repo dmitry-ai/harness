@@ -270,6 +270,7 @@ class SubagentChecker:
 			r = done < int(state.get('spawned') or 0)
 		return r
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__defer_unprepared_segment()`
 	# @used-by :meth:`SubagentChecker.__is_unrecorded_deferred()`
 	@classmethod
 	def is_open_unprepared_turn_state(cls, turn_state: Mapping[str, Any] | None) -> bool:

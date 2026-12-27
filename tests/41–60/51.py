@@ -275,3 +275,46 @@ class T51(unittest.TestCase):
 			self.assertEqual('allow', StopGate(p3, backend_override=b3, settings_fn=lambda: {}).run()['decision'])
 			_, b4, p4 = self._seed_stop_fixture(root / 'c3', [*bg, {'step_index': 2, 'type': 'PLANNER_RESPONSE', 'content': 'Running tests in background.'}], sub_running=False)
 			self.assertEqual('continue', StopGate(p4, backend_override=b4, settings_fn=lambda: {}).run()['decision'])
+	# 2026-12-27
+	# "Guard unprepared intermediate segments from conflict release in JournalReconciler":
+	# https://github.com/dmitry-ai/harness/issues/1073
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, tx = (Path(td).resolve(), Path(td).resolve() / 'tx.jsonl')
+			(root / '\ua66e').mkdir(parents=True)
+			tx.write_text('\n'.join((json.dumps({'step_index': 4, 'type': 'PLANNER_RESPONSE'}), json.dumps({'blob': 'x' * 70000, 'step_index': 7, 'type': 'CHECKPOINT'}), '{"step_index": 8, "broken')) + '\n', encoding='utf-8')
+			t0 = {'aborted': False, 'completed': True, 'completion_step': 4, 'final_step': 4, 'owned': True, 'requests': [{'id': f'{self._CID}-0', 'text': 'hi'}], 'response': 'interim', 'start_step': 0, 'turn_id': f'ag-{self._CID}-0'}
+			val = {'exec5_check': {'verified': True}, 'journal': str(root / '\ua66e'), 'journal_required': True, 'key': 'k-mid', 'prepared': None, 'recovered_after_delivery': False, 'status': 'open'}
+			calls: list[str] = []
+			ops = {'conflict': lambda *a, **k: (calls.append('c'), {'status': 'conflict', 'turn_key': 'k-mid'})[1], 'record': lambda *a, **k: (calls.append('r'), (_ for _ in ()).throw(ValueError('unprepared')))[1], 'state': lambda *a, **k: (root / 'k-mid.json', dict(val))}
+			nat = {'active_turn_id': None, 'conversation_id': self._CID, 'native_backend': str(root), 'platform': 'antigravity', 'primary': True, 'source_file': str(tx), 'turns': [t0]}
+			with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=root), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='running_live'):
+				r_tx = JournalReconciler(root, self._CID, preloaded_native=nat, _ops=ops).run()
+				r_end = JournalReconciler(root, self._CID, preloaded_native={**nat, 'source_file': str(root / 'missing.jsonl')}, _ops=ops).run()
+				r_adopt = JournalReconciler(root, self._CID, adopt_conflict=True, preloaded_native=nat, _ops=ops).run()
+			self.assertEqual((True, [], t0['turn_id'], [t0['turn_id']]), (r_tx['valid'], r_tx['turns'], r_tx['pending_native_turn'], r_tx['deferred_unprepared_turns']))
+			self.assertEqual((False, 'conflict', False, ['r', 'c', 'r', 'c']), (r_end['valid'], r_end['turns'][0]['status'], r_adopt['valid'], calls))
+	# 2026-12-27
+	# "Guard unprepared intermediate segments from conflict release in JournalReconciler":
+	# https://github.com/dmitry-ai/harness/issues/1073
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, tx, db_f, tx_live = (Path(td).resolve(), Path(td).resolve() / 'tx.jsonl', Path(td).resolve() / 'opencode.db', Path(td).resolve() / 'live.jsonl')
+			(root / '\ua66e').mkdir(parents=True)
+			tx.write_text('\n'.join((json.dumps({'step_index': 4, 'type': 'PLANNER_RESPONSE'}), json.dumps({'step_index': 5, 'type': 'USER_INPUT'}), json.dumps({'step_index': 6, 'type': 'PLANNER_RESPONSE'}))) + '\n', encoding='utf-8')
+			tx_live.write_text('\n'.join((json.dumps({'step_index': 4, 'type': 'PLANNER_RESPONSE'}), json.dumps({'step_index': 7, 'type': 'CHECKPOINT'}))) + '\n', encoding='utf-8')
+			db_f.write_bytes(b'SQLite format 3\x00' + b'{"step_index":9,"type":"CHECKPOINT"}\n')
+			t0 = {'aborted': False, 'completed': True, 'completion_step': 4, 'final_step': 4, 'owned': True, 'requests': [{'id': f'{self._CID}-0', 'text': 'hi'}], 'response': 'done', 'start_step': 0, 'turn_id': f'ag-{self._CID}-0'}
+			t1 = {'aborted': False, 'completed': False, 'completion_step': None, 'final_step': None, 'owned': True, 'requests': [{'id': f'{self._CID}-5', 'text': 'next'}], 'response': None, 'start_step': 5, 'turn_id': f'ag-{self._CID}-5'}
+			val = {'exec5_check': {'verified': True}, 'journal': str(root / '\ua66e'), 'journal_required': True, 'key': 'k-sup', 'prepared': None, 'recovered_after_delivery': False, 'status': 'open'}
+			ops = {'conflict': lambda *a, **k: {'status': 'conflict', 'turn_key': 'k-sup'}, 'record': lambda *a, **k: (_ for _ in ()).throw(ValueError('unprepared')), 'state': lambda *a, **k: (root / 'k-sup.json', dict(val))}
+			base = {'active_turn_id': None, 'conversation_id': self._CID, 'native_backend': str(root), 'platform': 'antigravity', 'primary': True, 'source_file': str(tx), 'turns': [t0]}
+			with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=root), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='running_live'):
+				r_ui, r_sup, r_oc = (JournalReconciler(root, self._CID, preloaded_native=base, _ops=ops).run(), JournalReconciler(root, self._CID, preloaded_native={**base, 'active_turn_id': t1['turn_id'], 'source_file': str(tx_live), 'turns': [t0, t1]}, _ops=ops).run(), JournalReconciler(root, self._CID, preloaded_native={**base, 'platform': 'opencode', 'source_file': str(db_f)}, _ops=ops).run())
+				with patch('Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn', return_value=(t0, 'tampered')):
+					r_suf = JournalReconciler(root, self._CID, preloaded_native={**base, 'source_file': str(tx_live)}, _ops=ops).run()
+			with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=root), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='idle_has_completed_turns'):
+				r_idle = JournalReconciler(root, self._CID, preloaded_native={**base, 'source_file': str(tx_live)}, _ops=ops).run()
+			self.assertEqual((False, False, False, False, False), (r_ui['valid'], r_sup['valid'], r_oc['valid'], r_suf['valid'], r_idle['valid']))
