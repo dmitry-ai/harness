@@ -99,6 +99,7 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__bootstrap_open_binding()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__primary_binding()`
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__resolve_ag_extractor()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.is_child_or_reviewer_payload()`
 	# @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.__parent_binding()`
 	# @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.__lookup_parent_binding()`
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__count_running()`
@@ -118,6 +119,7 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__bootstrap_opencode_binding()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__primary_binding()`
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__resolve_oc_extractor()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.__is_opencode_child_or_reviewer()`
 	# @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.__lookup_parent_binding()`
 	@staticmethod
 	def active_opencode_backend(payload: Mapping[str, Any] | None, backend_override: Path | None) -> tuple[Path | None, Path | None]:
@@ -240,6 +242,7 @@ class HookWorkspaceLocator:
 						r = ('primary', real_id, int(u_row[0]) if u_row and None is not u_row[0] else None)
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__resolve_turns_and_cid()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.__extract_payload_turns()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.is_payload_refusal_context()`
 	# @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.__parent_binding()`
 	# @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.__resolve_child_binding()`
@@ -256,6 +259,7 @@ class HookWorkspaceLocator:
 		return (raw_cid, raw_root, t_path, cls.fast_turns_dir(raw_root) if None is not raw_root else None)
 	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__bootstrap_open_binding()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.is_child_or_reviewer_payload()`
 	# @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.__parent_cid()`
 	# @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.__parent_cid()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__resolve_child_parent_cid()`

@@ -80,6 +80,7 @@ class PreToolRegistry:
 	__WRITE_CLASS_TOOLS = frozenset({'edit', 'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
 	# @used-by :meth:`PreToolRegistry.discover()`
+	# @used-by tests/101–120/103.py::T103::t7
 	# @used-by tests/1–20/19.py::T19::t10
 	# @used-by tests/1–20/19.py::T19::t11
 	# @used-by tests/21–40/23.py
@@ -159,6 +160,19 @@ class PreToolRegistry:
 		parts = Path(raw_p).parts if raw_p else ()
 		wt = next((i + 4 for i in range(len(parts) - 3) if ('\ua616', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower())), 0)
 		return any((p in ('\ua616', '\ua66e', '.git') for p in parts[wt:]))
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`PreToolRegistry.run()`
+	@staticmethod
+	def __is_priority0_emergency_cli(name: str, args: dict, payload: dict) -> bool:
+		r = False
+		if name in PreToolRegistry.__SHELL_TOOLS:
+			cmd = str((args or {}).get('CommandLine') or (args or {}).get('command') or (args or {}).get('cmd') or '')
+			if cmd and 'emergency-' in cmd:
+				from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+				r = (not EmergencyOverrideStore.is_child_or_reviewer_payload(payload)) and EmergencyOverrideStore.is_clean_emergency_cli(cmd)
+		return r
 	# @used-by :meth:`PreToolRegistry.__load_builtins()`
 	# @uses :func:`agent_tools.gates.app_aspects.check()`
 	# @uses :func:`agent_tools.gates.arch_audit.check()`
@@ -389,7 +403,14 @@ class PreToolRegistry:
 	def __try_defer_gate(self, gate: dict, payload: dict, lease_box: list, deferred_mods: list[str], *, policy_box: list | None=None, tool_name: str | None=None, tool_args: dict | None=None, reason: str='') -> bool:
 		mod_key = self.__builtin_mod_key(gate)
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
-		if self.__allowed_by_policy(payload, mod_key, policy_box if None is not policy_box else [], tool_name=tool_name, tool_args=tool_args):
+		# 2026-12-27
+		# "Implement core Emergency Mode store and PreToolUse filter bypass":
+		# https://github.com/dmitry-ai/harness/issues/1134
+		pbox = policy_box if None is not policy_box else []
+		if self.__allowed_by_policy(payload, mod_key, pbox, tool_name=tool_name, tool_args=tool_args):
+			if pbox and pbox[0][0].is_emergency():
+				from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+				EmergencyOverrideStore.record_bypassed_for_payload(payload, str(gate.get('name') or mod_key or 'gate'))
 			r = True
 		else:
 			r = False
@@ -429,6 +450,7 @@ class PreToolRegistry:
 		return {**cls.__LAST_METRICS, 'gate_timings_ms': dict(cls.__LAST_METRICS['gate_timings_ms'])}
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
+	# @used-by tests/101–120/103.py::T103::t7
 	# @used-by tests/1–20/19.py::T19::t10
 	# @used-by tests/1–20/19.py::T19::t11
 	# @used-by tests/21–40/23.py
@@ -448,8 +470,13 @@ class PreToolRegistry:
 	# @used-by tests/61–80/68.py::T68::t6
 	# @used-by tests/81–100/98.py::T98::t4
 	def run(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True, pending_deferrals: dict | None=None) -> dict:
+		# 2026-12-27
+		# "Implement core Emergency Mode store and PreToolUse filter bypass":
+		# https://github.com/dmitry-ai/harness/issues/1134
+		if PreToolRegistry.__is_priority0_emergency_cli(name, args, payload):
+			r = {'decision': 'allow'}
 		# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
-		if not ('agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.__SCOPED_TOOLS and isinstance(payload, dict) and payload):
+		elif not ('agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.__SCOPED_TOOLS and isinstance(payload, dict) and payload):
 			r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)
 		else:
 			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer

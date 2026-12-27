@@ -141,10 +141,13 @@ class StageAdapter:
 		cid = conversation_id or str(ts.get('conversation_id') or '').strip() or None
 		tk = turn_key or str(ts.get('key') or '').strip() or None
 		tdir = turns_dir
-		if None is pol_doc:
+		# 2026-12-27
+		# "Implement core Emergency Mode store and PreToolUse filter bypass":
+		# https://github.com/dmitry-ai/harness/issues/1134
+		if None is tdir or (not cid):
 			tdir, cid = cls.__resolve_turns_and_cid(tdir, cid, root, payload)
-			if not tk:
-				tdir, tk = cls.__resolve_inferred_turn(tdir, cid, payload, target_path)
+		if None is pol_doc and (not tk):
+			tdir, tk = cls.__resolve_inferred_turn(tdir, cid, payload, target_path)
 		return (tdir, cid, tk, pol_doc)
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`StageAdapter.__resolve_inferred_turn()`
@@ -181,7 +184,10 @@ class StageAdapter:
 			try:
 				from Df.Harness.Policy.PolicyCompilerService import PolicyCompilerService
 				retried = PolicyCompilerService.maybe_retry_pending(turns_dir, tk, conversation_id=str(conversation_id or '').strip() or None)
-				r = TurnAspectPolicy.from_dict(retried) if isinstance(retried, Mapping) else StageAdapter.resolve_policy(turns_dir=turns_dir, conversation_id=conversation_id, turn_key=tk)
+				# 2026-12-27
+				# "Implement core Emergency Mode store and PreToolUse filter bypass":
+				# https://github.com/dmitry-ai/harness/issues/1134
+				r = StageAdapter.resolve_policy(turns_dir=turns_dir, conversation_id=conversation_id, turn_key=tk, policy_doc=retried if isinstance(retried, Mapping) else None)
 			except (OSError, RuntimeError, TimeoutError, ValueError):
 				r = policy
 		return r
@@ -218,6 +224,7 @@ class StageAdapter:
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__audit_magento_module_release()`
+	# @used-by tests/101–120/103.py::T103::t10
 	# @used-by tests/21–40/36.py::T36::t10
 	@classmethod
 	def allows_aspect_for_turn(cls, aspect_id: str, surface: str, *, root: Path | str | None=None, turns_dir: Path | str | None=None, conversation_id: str | None=None, turn_key: str | None=None, turn_state: Mapping[str, Any] | None=None, payload: Mapping[str, Any] | None=None, policy: TurnAspectPolicy | None=None, target_path: str | None=None) -> bool:
@@ -352,6 +359,7 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Issue.AtomicIssueContractSpecification.AtomicIssueContractSpecification.is_scope_waived()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__resolve_scope_policy()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
+	# @used-by tests/101–120/103.py::T103::t4
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/36.py::T36::t10
 	# @used-by tests/41–60/42.py::T42::t6
@@ -366,8 +374,12 @@ class StageAdapter:
 				tdir = cls.__turns_dir_for_root(base)
 				if None is not tdir:
 					eff_tdir, tk = cls.__resolve_pointer_turn(tdir, cid)
-					if tk:
-						r = cls.resolve_policy(turns_dir=eff_tdir, conversation_id=cid, turn_key=tk)
+					# 2026-12-27
+					# "Implement core Emergency Mode store and PreToolUse filter bypass":
+					# https://github.com/dmitry-ai/harness/issues/1134
+					pol = cls.resolve_policy(turns_dir=eff_tdir, conversation_id=cid, turn_key=tk)
+					if tk or pol.is_emergency():
+						r = pol
 						break
 		return r
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
@@ -378,6 +390,7 @@ class StageAdapter:
 	# @used-by :meth:`StageAdapter.allows_aspect_for_turn()`
 	# @used-by :meth:`StageAdapter.resolve_live_policy()`
 	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
+	# @used-by tests/101–120/103.py::T103::t4
 	# @used-by tests/41–60/42.py::T42::t4
 	# @used-by tests/41–60/56.py::T56::t5
 	# @used-by tests/81–100/82.py
@@ -389,17 +402,18 @@ class StageAdapter:
 			r = TurnAspectPolicy.from_dict(policy_doc)
 		elif None is not turns_dir and str(turn_key or '').strip():
 			tk, cid = (str(turn_key).strip(), str(conversation_id or '').strip())
-			dig = None
-			if cid:
-				from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
-				dig = ActivePolicyProjection.read_digest(turns_dir, cid, tk)
-			if isinstance(dig, Mapping):
-				r = TurnAspectPolicy.from_digest(dig)
-			else:
-				from Df.Harness.Policy.TurnPolicyRepository import TurnPolicyRepository
-				r = TurnPolicyRepository.read_policy(turns_dir, tk)
+			from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
+			from Df.Harness.Policy.TurnPolicyRepository import TurnPolicyRepository
+			dig = ActivePolicyProjection.read_digest(turns_dir, cid, tk) if cid else None
+			r = TurnAspectPolicy.from_digest(dig) if isinstance(dig, Mapping) else TurnPolicyRepository.read_policy(turns_dir, tk)
 		else:
 			r = TurnAspectPolicy.empty()
+		# 2026-12-27
+		# "Implement core Emergency Mode store and PreToolUse filter bypass":
+		# https://github.com/dmitry-ai/harness/issues/1134
+		if None is not turns_dir and str(conversation_id or '').strip():
+			from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+			r = EmergencyOverrideStore.overlay_policy(r, turns_dir, str(conversation_id).strip())
 		return r
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__run_selected()`

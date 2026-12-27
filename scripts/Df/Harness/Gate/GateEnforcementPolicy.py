@@ -23,6 +23,11 @@ class GateEnforcementPolicy:
 	DEFERRABLE_PRE_TOOL_MODULES = frozenset({
 		'app_aspects', 'arch_audit', 'bulk_source_read', 'code_size', 'code_style', 'issue_comment', 'issue_first', 'markdown_slop', 'on_demand_rule_read', 'rules_budget', 'stall_circuit', 'tdd', 'xref',
 	})
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	EMERGENCY_IMMUNE_ANSWER_GATES = frozenset({'emergency_report'})
+	EMERGENCY_IMMUNE_PRE_TOOL_MODULES = frozenset({'epistemic_convergence', 'review_prompt', 'reviewer_isolation'})
 	# 2026-12-20 "Implement transactional ArtifactBackfillReconciler and journal-backfill-artifacts CLI": https://github.com/dmitry-ai/harness/issues/792
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
@@ -57,9 +62,13 @@ class GateEnforcementPolicy:
 			dig = ActivePolicyProjection.read_digest(turns_dir, cid, turn_key)
 			if isinstance(dig, dict):
 				# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
-				r = any((isinstance(p, str) and p.strip().lower() in ('lite', 'unrestricted') for p in (dig.get('presets') or ())))
+				# 2026-12-27
+				# "Implement core Emergency Mode store and PreToolUse filter bypass":
+				# https://github.com/dmitry-ai/harness/issues/1134
+				r = any((isinstance(p, str) and p.strip().lower() in ('emergency', 'lite', 'unrestricted') for p in (dig.get('presets') or ())))
 			else:
-				r = (Path(turns_dir) / f'{turn_key}.json').is_file()
+				from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+				r = (Path(turns_dir) / f'{turn_key}.json').is_file() or None is not EmergencyOverrideStore.load_active(turns_dir, cid)
 		return r
 	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
 	@classmethod
@@ -134,42 +143,77 @@ class GateEnforcementPolicy:
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__is_gate_waived()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__is_policy_waived()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
+	# @used-by :meth:`GateEnforcementPolicy.is_answer_gate_waived()`
+	# @used-by tests/101–120/103.py::T103::t5
 	# @used-by tests/21–40/36.py::T36::t11
 	# @used-by tests/21–40/36.py::T36::t15
 	@classmethod
 	def allows_answer_gate(cls, gate_name: str | None, policy: Any, *, surface: str='chat_reply') -> bool:
-		from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
-		return cls.__policy_allows(HarnessGateSpecs.aspect_ids_for_answer(gate_name), policy, surface=surface)
+		# 2026-12-27
+		# "Implement core Emergency Mode store and PreToolUse filter bypass":
+		# https://github.com/dmitry-ai/harness/issues/1134
+		if str(gate_name or '').strip() in cls.EMERGENCY_IMMUNE_ANSWER_GATES:
+			r = False
+		elif cls.is_emergency_policy(policy):
+			r = True
+		else:
+			from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
+			r = cls.__policy_allows(HarnessGateSpecs.aspect_ids_for_answer(gate_name), policy, surface=surface)
+		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
+	# @used-by tests/101–120/103.py::T103::t5
 	# @used-by tests/21–40/36.py::T36::t11
 	# @used-by tests/21–40/36.py::T36::t15
 	@classmethod
 	def allows_hook_gate(cls, hook_gate_id: str | None, policy: Any, *, surface: str='any') -> bool:
-		from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
-		return cls.__policy_allows(HarnessGateSpecs.aspect_ids_for_hook(hook_gate_id), policy, surface=surface)
+		# 2026-12-27
+		# "Implement core Emergency Mode store and PreToolUse filter bypass":
+		# https://github.com/dmitry-ai/harness/issues/1134
+		if cls.is_emergency_policy(policy):
+			r = True
+		else:
+			from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
+			r = cls.__policy_allows(HarnessGateSpecs.aspect_ids_for_hook(hook_gate_id), policy, surface=surface)
+		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__allowed_by_policy()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.filter_unwaived_paths()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.hook_policy_allows()`
+	# @used-by tests/101–120/103.py::T103::t5
 	# @used-by tests/21–40/36.py::T36::t11
 	# @used-by tests/21–40/36.py::T36::t15
 	@classmethod
 	def allows_pre_tool_module(cls, mod_key: str | None, policy: Any, *, surface: str='any') -> bool:
-		from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
 		key = str(mod_key or '').strip()
-		aids = ('gate.journal_write',) if 'journal_write' == key else HarnessGateSpecs.aspect_ids_for_pre_tool(key)
-		return cls.__policy_allows(aids, policy, surface=surface)
+		# 2026-12-27
+		# "Implement core Emergency Mode store and PreToolUse filter bypass":
+		# https://github.com/dmitry-ai/harness/issues/1134
+		if cls.is_emergency_policy(policy):
+			r = key not in cls.EMERGENCY_IMMUNE_PRE_TOOL_MODULES
+		else:
+			from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
+			aids = ('gate.journal_write',) if 'journal_write' == key else HarnessGateSpecs.aspect_ids_for_pre_tool(key)
+			r = cls.__policy_allows(aids, policy, surface=surface)
+		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
+	# @used-by tests/101–120/103.py::T103::t5
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/31.py::T31::t10
 	# @used-by tests/21–40/36.py::T36::t11
 	# @used-by tests/21–40/37.py
 	@classmethod
 	def allows_staged_gate(cls, staged_id: str | None, policy: Any, *, surface: str='any') -> bool:
-		from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
-		return cls.__policy_allows(HarnessGateSpecs.aspect_ids_for_staged(staged_id), policy, surface=surface)
+		# 2026-12-27
+		# "Implement core Emergency Mode store and PreToolUse filter bypass":
+		# https://github.com/dmitry-ai/harness/issues/1134
+		if cls.is_emergency_policy(policy):
+			r = True
+		else:
+			from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
+			r = cls.__policy_allows(HarnessGateSpecs.aspect_ids_for_staged(staged_id), policy, surface=surface)
+		return r
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._fail_gate()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.run()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
@@ -209,14 +253,36 @@ class GateEnforcementPolicy:
 			gates = list(pending.get('gates') or ())
 			if None is not resolved and gates:
 				LiteOverrideStore.record_deferred_gates(resolved[0], resolved[1], resolved[2], gates)
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by tests/101–120/103.py::T103::t5
+	@classmethod
+	def is_answer_gate_waived(cls, gate_name: str | None, policy: Any, lite_lease: dict[str, Any] | None, *, surface: str='chat_reply') -> bool:
+		return False if 'emergency_report' == str(gate_name or '').strip() else (cls.allows_answer_gate(gate_name, policy, surface=surface) or cls.is_unrestricted_lease(lite_lease))
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`GateEnforcementPolicy.allows_answer_gate()`
+	# @used-by :meth:`GateEnforcementPolicy.allows_hook_gate()`
+	# @used-by :meth:`GateEnforcementPolicy.allows_pre_tool_module()`
+	# @used-by :meth:`GateEnforcementPolicy.allows_staged_gate()`
+	# @used-by tests/101–120/103.py::T103::t5
+	@staticmethod
+	def is_emergency_policy(policy: Any) -> bool:
+		return None is not policy and hasattr(policy, 'is_emergency') and bool(policy.is_emergency())
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__is_gate_waived()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__is_policy_waived()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
+	# @used-by :meth:`GateEnforcementPolicy.is_answer_gate_waived()`
 	# @used-by tests/21–40/36.py::T36::t11
 	@staticmethod
 	def is_unrestricted_lease(lease: dict[str, Any] | None) -> bool:
-		return isinstance(lease, dict) and 'unrestricted' == str(lease.get('mode') or '').strip().lower()
+		# 2026-12-27
+		# "Implement core Emergency Mode store and PreToolUse filter bypass":
+		# https://github.com/dmitry-ai/harness/issues/1134
+		return isinstance(lease, dict) and str(lease.get('mode') or '').strip().lower() in ('emergency', 'unrestricted')
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__active_lite_lease()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_lite_lease()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__resolve_lite_lease()`

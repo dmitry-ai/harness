@@ -11,6 +11,14 @@ _LEASE_SCHEMA = 1
 _LEASE_STATUSES = frozenset({'active', 'consumed', 'prepared_for_delivery', 'revoked'})
 _SAFE_KEY_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 _V2_CODE_TAILS = (('\u2c0f', '\u227b', '\u2655', '\u26ef'), ('Artifacts', '\u227b', 'Deliverables', '\u26ef'))
+# 2026-12-27
+# "Implement core Emergency Mode store and PreToolUse filter bypass":
+# https://github.com/dmitry-ai/harness/issues/1134
+# @used-by :func:`dfh_resolve_turn_lite_lease()`
+def _emergency_store_lease(turns_dir: Path, cid_low: str, tk: str) -> dict[str, Any] | None:
+	from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+	rec = EmergencyOverrideStore.load_active(turns_dir, cid_low)
+	return {'conversation_id': cid_low, 'epoch': rec.get('epoch'), 'mode': 'emergency', 'reason': rec.get('reason'), 'schema_version': _LEASE_SCHEMA, 'source': 'emergency_override_store', 'status': 'active', 'trigger_source': rec.get('trigger_source'), 'turn_key': tk} if None is not rec else None
 # @used-by :func:`dfh_load_lite_lease()`
 # @used-by :func:`dfh_resolve_turn_lite_lease()`
 def _is_safe_turn_key(tk: str) -> bool:
@@ -154,6 +162,8 @@ def dfh_resolve_effective_turns_dir(project_root: Path | str, conversation_id: s
 	return dfh_follow_handoff_turns_dir(start_dir, conversation_id)
 # 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.load_effective_lease()`
+# @used-by tests/101–120/103.py::T103::t10
+# @used-by tests/101–120/103.py::T103::t5
 # @used-by tests/21–40/24.py::T24::t3
 # @used-by tests/21–40/36.py::T36::t11
 # @used-by tests/21–40/36.py::T36::t15
@@ -165,11 +175,15 @@ def dfh_resolve_turn_lite_lease(turns_dir: Path, conversation_id: str | None, tu
 		ok, st = _resolve_disk_turn_state(Path(turns_dir), cid_low, tk, allow_prepared=allow_prepared, require_on_disk_turn=require_on_disk_turn)
 		if ok:
 			# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
-			preset = _policy_preset_lite_lease(st, cid_low, tk, allow_prepared=allow_prepared, response_sha256=response_sha256)
-			if None is not preset and 'unrestricted' == preset.get('mode'):
-				r = preset
+			# 2026-12-27
+			# "Implement core Emergency Mode store and PreToolUse filter bypass":
+			# https://github.com/dmitry-ai/harness/issues/1134
+			em = _emergency_store_lease(Path(turns_dir), cid_low, tk)
+			if None is not em:
+				r = em
 			else:
-				r = _resolve_sidecar_or_preset(Path(turns_dir), cid_low, tk, preset, allow_prepared=allow_prepared, response_sha256=response_sha256)
+				preset = _policy_preset_lite_lease(st, cid_low, tk, allow_prepared=allow_prepared, response_sha256=response_sha256)
+				r = preset if None is not preset and 'unrestricted' == preset.get('mode') else _resolve_sidecar_or_preset(Path(turns_dir), cid_low, tk, preset, allow_prepared=allow_prepared, response_sha256=response_sha256)
 	return r
 # @used-by tests/21–40/24.py::T24::t3
 def dfh_same_turns_root(turns_dir: Path | str, project_root: Path | str, *, conversation_id: str | None=None) -> bool:

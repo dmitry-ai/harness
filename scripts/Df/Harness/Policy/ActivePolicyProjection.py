@@ -4,9 +4,55 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+import json
 # 2026-12-23 "Enforce turns state perimeter and locked ActiveTurnPointer policy projection": https://github.com/dmitry-ai/harness/issues/847
 class ActivePolicyProjection:
 	DIGEST_KEY = 'aspect_policy_digest'
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	__NON_PRIMARY_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'child', 'strategist'})
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`ActivePolicyProjection.__sync_emergency_single()`
+	@classmethod
+	def __is_primary_ptr(cls, ptr: Any) -> bool:
+		return isinstance(ptr, dict) and str(ptr.get('role') or '').strip().lower() not in cls.__NON_PRIMARY_ROLES and str(ptr.get('agent') or '').strip().lower() not in cls.__NON_PRIMARY_ROLES
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`ActivePolicyProjection.__sync_emergency_single()`
+	@classmethod
+	def __merge_emergency_digest(cls, ptr: dict[str, Any], active: bool, st_path: Path | None, sig: list[int] | None) -> tuple[dict[str, Any], bool]:
+		raw = ptr.get(cls.DIGEST_KEY)
+		fresh = isinstance(raw, dict) and None is not sig and sig == ptr.get('state_sig') and sig == raw.get('policy_state_sig')
+		if fresh:
+			dig, stamp = (dict(raw), True)
+		else:
+			ap = cls.__read_turn_aspect_policy(st_path)
+			dig, stamp = (cls.project_digest(ap), None is not sig and None is not ap)
+		presets = {str(p).strip().lower() for p in (dig.get('presets') or ()) if str(p).strip()}
+		presets.add('emergency') if active else presets.discard('emergency')
+		dig['presets'] = sorted(presets)
+		if stamp:
+			dig['policy_state_sig'] = sig
+		return (dig, stamp)
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`ActivePolicyProjection.__merge_emergency_digest()`
+	@staticmethod
+	def __read_turn_aspect_policy(st_path: Path | None) -> Mapping[str, Any] | None:
+		r: Mapping[str, Any] | None = None
+		if None is not st_path and st_path.is_file() and (not st_path.is_symlink()):
+			try:
+				doc = json.loads(st_path.read_text(encoding='utf-8'))
+				ap = doc.get('aspect_policy') if isinstance(doc, dict) else None
+				r = ap if isinstance(ap, Mapping) else {}
+			except (OSError, ValueError):
+				r = None
+		return r
 	# @used-by :meth:`ActivePolicyProjection.project_digest()`
 	@staticmethod
 	def __norm_map(raw: Any) -> dict[str, list[str]]:
@@ -20,6 +66,7 @@ class ActivePolicyProjection:
 					if clean:
 						out[aid] = clean
 		return out
+	# @used-by :meth:`ActivePolicyProjection.__sync_emergency_single()`
 	# @used-by :meth:`ActivePolicyProjection.read_digest()`
 	# @used-by :meth:`ActivePolicyProjection.sync()`
 	@staticmethod
@@ -30,6 +77,26 @@ class ActivePolicyProjection:
 		except OSError:
 			r = None
 		return r
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`ActivePolicyProjection.sync_emergency()`
+	@classmethod
+	def __sync_emergency_single(cls, target_dir: Path, cid: str, active: bool) -> tuple[Path | None, Path | None]:
+		ptr = ActiveTurnPointer.read(target_dir, cid)
+		written, launcher = (None, None)
+		if cls.__is_primary_ptr(ptr):
+			tk = str(ptr.get('turn_key') or '').strip()
+			st_p = Path(str(ptr.get('turns_dir') or target_dir)).resolve() / f'{tk}.json' if tk else None
+			sig = cls.__state_sig(st_p) if None is not st_p else None
+			dig, stamp = cls.__merge_emergency_digest(ptr, active, st_p, sig)
+			updated = {**ptr, cls.DIGEST_KEY: dig}
+			if stamp and None is not sig:
+				updated['state_sig'] = sig
+			written = ActiveTurnPointer.write(target_dir, cid, updated)
+			l_raw = str(ptr.get('launcher_turns_dir') or '').strip()
+			launcher = Path(l_raw).resolve() if l_raw else None
+		return (written, launcher)
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`ActivePolicyProjection.sync()`
 	@staticmethod
@@ -49,6 +116,7 @@ class ActivePolicyProjection:
 			launcher = Path(l_raw).resolve() if l_raw else None
 		return (written, launcher)
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
+	# @used-by :meth:`ActivePolicyProjection.__merge_emergency_digest()`
 	# @used-by :meth:`ActivePolicyProjection.sync()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.sync_begin_projection()`
@@ -72,6 +140,8 @@ class ActivePolicyProjection:
 		}
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__has_lite_candidate()`
+	# @used-by tests/101–120/103.py::T103::t10
+	# @used-by tests/101–120/103.py::T103::t11
 	# @used-by tests/81–100/82.py
 	@staticmethod
 	def read_digest(turns_dir: Path | str, conversation_id: str, turn_key: str) -> dict[str, Any] | None:
@@ -97,4 +167,19 @@ class ActivePolicyProjection:
 			r, launcher = ActivePolicyProjection.__sync_single(tdir, tdir, cid, tk, digest, sig)
 			if None is not launcher and launcher.is_dir() and launcher != tdir:
 				ActivePolicyProjection.__sync_single(launcher, tdir, cid, tk, digest, sig)
+		return r
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.__sync_projection()`
+	# @used-by tests/101–120/103.py::T103::t2
+	# @used-by tests/101–120/103.py::T103::t9
+	@staticmethod
+	def sync_emergency(turns_dir: Path | str, conversation_id: str, active: bool) -> Path | None:
+		tdir, cid = (Path(turns_dir).resolve(), str(conversation_id or '').strip().lower())
+		r: Path | None = None
+		if cid and tdir.is_dir():
+			r, launcher = ActivePolicyProjection.__sync_emergency_single(tdir, cid, active)
+			if None is not launcher and launcher.is_dir() and launcher != tdir:
+				ActivePolicyProjection.__sync_emergency_single(launcher, cid, active)
 		return r

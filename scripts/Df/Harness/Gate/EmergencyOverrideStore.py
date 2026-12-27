@@ -1,0 +1,415 @@
+# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from collections.abc import Mapping, Sequence
+from contextlib import closing
+from pathlib import Path
+from typing import Any
+from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+import hashlib
+import json
+import re
+import sqlite3
+# 2026-12-27
+# "Implement core Emergency Mode store and PreToolUse filter bypass":
+# https://github.com/dmitry-ai/harness/issues/1134
+class EmergencyOverrideStore:
+	EMERGENCY_CLI_SUBCMDS = frozenset({'emergency-disable', 'emergency-enable', 'emergency-status'})
+	SCHEMA_VERSION = 1
+	SLASH_TOKEN = '/df--emergency'
+	SUFFIX = '-emergency.json'
+	TRIGGER_SOURCES = frozenset({'agent_cli', 'slash_command', 'user_nl_directive'})
+	__NON_PRIMARY_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'child', 'strategist'})
+	__SAFE_ID_RE = re.compile(r'[^A-Za-z0-9_.-]+')
+	__UNQUOTED_META = frozenset(';&|<>(){}\n\r`')
+	__VALID_STATUSES = frozenset({'active', 'revoked'})
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.is_child_or_reviewer_payload()`
+	# @used-by :meth:`EmergencyOverrideStore.record_bypassed_for_payload()`
+	@staticmethod
+	def __extract_payload_turns(payload: Mapping[str, Any] | None) -> tuple[Path | None, str, Path | None, dict[str, Any]]:
+		r: tuple[Path | None, str, Path | None, dict[str, Any]] = (None, '', None, {})
+		if isinstance(payload, Mapping):
+			norm = dict(payload)
+			for dst, srcs in (('conversationId', ('conversation_id', 'trajectory_id')), ('dbPath', ('db_path',)), ('sessionId', ('session_id',)), ('transcriptPath', ('transcript_path',))):
+				norm.setdefault(dst, next((norm.get(s) for s in srcs if norm.get(s)), None))
+			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
+			cid, raw_root, t_path, found = HookWorkspaceLocator.resolve_payload_workspace(norm)
+			eff_cid = str(cid or norm.get('conversationId') or norm.get('sessionId') or '').strip().lower()
+			tdir = found[1] if None is not found else (raw_root / '\ua616/data/turns' if None is not raw_root and (raw_root / '\ua616/data/turns').is_dir() else None)
+			r = (tdir, eff_cid, t_path, norm)
+		return r
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.is_clean_emergency_cli()`
+	@classmethod
+	def __has_clean_shell_syntax(cls, raw: str) -> bool:
+		ok = bool(raw.strip()) and (not any((tok in raw for tok in ('$(', '`', '\\"', "\\'"))))
+		quote, n = ('', len(raw))
+		for idx, ch in enumerate(raw if ok else ''):
+			if quote:
+				quote = '' if ch == quote else quote
+			elif ch in ('"', "'"):
+				quote = ch
+			elif ch in cls.__UNQUOTED_META or ('\\' == ch and (idx + 1 >= n or raw[idx + 1] in ('"', "'", ' ', '\t', ';', '&', '|', '<', '>'))):
+				ok = False
+				break
+		return ok and (not quote)
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.is_child_or_reviewer_payload()`
+	# @used-by :meth:`EmergencyOverrideStore.overlay_policy()`
+	@classmethod
+	def __is_non_primary_ptr(cls, ptr: Mapping[str, Any] | None) -> bool:
+		return isinstance(ptr, Mapping) and (str(ptr.get('role') or '').strip().lower() in cls.__NON_PRIMARY_ROLES or str(ptr.get('agent') or '').strip().lower() in cls.__NON_PRIMARY_ROLES)
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.is_child_or_reviewer_payload()`
+	@classmethod
+	def __is_opencode_child_or_reviewer(cls, norm: Mapping[str, Any], ptr: Mapping[str, Any] | None, cid: str) -> bool:
+		db_raw = str((ptr or {}).get('db_path') or norm.get('dbPath') or '').strip()
+		be_raw = str((ptr or {}).get('backend') or norm.get('backend') or '').strip()
+		if db_raw:
+			db_p: Path | None = Path(db_raw)
+		elif be_raw and cid.startswith('ses_'):
+			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
+			_, db_p = HookWorkspaceLocator.active_opencode_backend(norm, Path(be_raw))
+		else:
+			db_p = None
+		r = False
+		if None is not db_p and db_p.is_file():
+			try:
+				with closing(sqlite3.connect(db_p.resolve().as_uri() + '?mode=ro', uri=True, timeout=0.5)) as conn:
+					row = conn.execute('SELECT parent_id, agent FROM session_v2 WHERE LOWER(id)=LOWER(?)', (cid,)).fetchone()
+					r = None is not row and (bool(str(row[0] or '').strip()) or str(row[1] or '').strip().lower() in cls.__NON_PRIMARY_ROLES)
+			except (OSError, sqlite3.Error):
+				r = False
+		return r
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.is_clean_emergency_cli()`
+	@staticmethod
+	def __is_trusted_harness_script(raw_target: str) -> bool:
+		norm = str(raw_target or '').strip().replace('\\', '/')
+		cf = norm.casefold()
+		tails = ('/\u2c0f/\u227b/\u2655/\u26ef/scripts/harness.py'.casefold(), '/artifacts/\u227b/deliverables/\u26ef/scripts/harness.py'.casefold())
+		trusted_suf = cf in ('harness.py', 'scripts/harness.py', './harness.py', './scripts/harness.py') or cf.endswith(tails) or (('/data/worktrees/' in cf or '/runtime-snapshots/' in cf) and cf.endswith('/scripts/harness.py'))
+		if trusted_suf:
+			r = True
+		else:
+			try:
+				r = Path(norm).resolve() == (Path(__file__).resolve().parents[3] / 'harness.py').resolve()
+			except OSError:
+				r = False
+		return r
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.enable()`
+	# @used-by :meth:`EmergencyOverrideStore.record_bypassed_gate()`
+	# @used-by :meth:`EmergencyOverrideStore.revoke()`
+	@classmethod
+	def __lock_path(cls, turns_dir: Path | str, conversation_id: str) -> Path:
+		return Path(turns_dir) / f'{cls.__safe_cid(conversation_id)}-emergency.lock'
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.enable()`
+	# @used-by :meth:`EmergencyOverrideStore.record_bypassed_gate()`
+	# @used-by :meth:`EmergencyOverrideStore.revoke()`
+	@classmethod
+	def __persist(cls, turns_dir: Path | str, conversation_id: str, doc: Mapping[str, Any]) -> None:
+		from Df.Harness.lib.storage import dfh_replace_bytes
+		path = cls.store_path(turns_dir, conversation_id)
+		path.parent.mkdir(parents=True, exist_ok=True)
+		dfh_replace_bytes(path, (json.dumps(doc, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.sync_nl_presets()`
+	# @used-by :meth:`EmergencyOverrideStore.try_slash_emergency()`
+	@staticmethod
+	def __revoked_blocks_step(existing: Mapping[str, Any] | None, step: int | None) -> bool:
+		rstep = existing.get('revoked_step') if isinstance(existing, Mapping) and 'revoked' == existing.get('status') else None
+		return int is type(rstep) and (None is step or step <= rstep)
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.__lock_path()`
+	# @used-by :meth:`EmergencyOverrideStore.store_path()`
+	@classmethod
+	def __safe_cid(cls, conversation_id: str) -> str:
+		safe = cls.__SAFE_ID_RE.sub('_', str(conversation_id or '').strip().lower()).strip('_')
+		if not safe or safe in ('.', '..'):
+			raise ValueError(f'Invalid conversation_id for EmergencyOverrideStore: {conversation_id!r}')
+		return safe
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.enable()`
+	# @used-by :meth:`EmergencyOverrideStore.revoke()`
+	@staticmethod
+	def __sync_projection(turns_dir: Path | str, conversation_id: str, active: bool) -> None:
+		from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
+		ActivePolicyProjection.sync_emergency(turns_dir, conversation_id, active)
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by tests/101–120/103.py::T103::t1
+	@classmethod
+	def build_journal_metadata(cls, project_root: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		cid = str(conversation_id or '').strip()
+		if None is not project_root and cid:
+			from Df.Harness.lib import journal as dfh_journal
+			rec = cls.load(dfh_journal.dfh_turns_dir(Path(project_root)), cid)
+			if None is not rec:
+				r = {'Activated At': rec.get('activated_at'), 'Bypassed Gates': list(rec.get('bypassed_gates') or ()), 'Epoch': rec.get('epoch'), 'Reason': rec.get('reason'), 'Status': rec.get('status'), 'Trigger': rec.get('trigger_source'), **({'Revoked At': rec['revoked_at']} if rec.get('revoked_at') else {})}
+		return r
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.sync_nl_presets()`
+	# @used-by :meth:`EmergencyOverrideStore.try_slash_emergency()`
+	# @used-by tests/101–120/103.py::T103::t1
+	# @used-by tests/101–120/103.py::T103::t10
+	# @used-by tests/101–120/103.py::T103::t11
+	# @used-by tests/101–120/103.py::T103::t4
+	# @used-by tests/101–120/103.py::T103::t5
+	# @used-by tests/101–120/103.py::T103::t7
+	@classmethod
+	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
+		from Df.Harness.lib.completion_core import dfh_now
+		from Df.Harness.lib.storage import dfh_locked
+		opts = options if isinstance(options, Mapping) else {}
+		cid, clean_reason, src, step = (str(conversation_id or '').strip().lower(), ' '.join(str(reason or '').strip().split()), str(opts.get('trigger_source') or 'agent_cli').strip(), opts.get('activated_step'))
+		if not cid or (not clean_reason) or src not in cls.TRIGGER_SOURCES:
+			raise ValueError('EmergencyOverrideStore.enable requires conversation_id, non-empty reason, and valid trigger_source')
+		tdir = Path(turns_dir)
+		with dfh_locked(cls.__lock_path(tdir, cid)):
+			prev = cls.load(tdir, cid)
+			now = dfh_now()
+			doc = {'activated_at': now, 'activated_step': step if int is type(step) else None, 'bypassed_gates': list(prev.get('bypassed_gates') or ()) if isinstance(prev, dict) and 'active' == prev.get('status') else [], 'conversation_id': cid, 'epoch': (int(prev.get('epoch') or 0) if isinstance(prev, dict) else 0) + 1, 'reason': clean_reason, 'revoked_at': None, 'revoked_reason': None, 'revoked_step': prev.get('revoked_step') if isinstance(prev, dict) else None, 'schema_version': cls.SCHEMA_VERSION, 'status': 'active', 'trigger_source': src, 'updated_at': now}
+			cls.__persist(tdir, cid, doc)
+		cls.__sync_projection(tdir, cid, True)
+		return doc
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.try_slash_emergency()`
+	# @used-by tests/101–120/103.py::T103::t8
+	@classmethod
+	def has_slash_emergency(cls, requests: Sequence[Mapping[str, Any]] | None) -> tuple[int, str] | None:
+		hit, tok = (None, cls.SLASH_TOKEN)
+		for idx, item in enumerate(requests or ()):
+			txt = str(item.get('text') or '').lstrip() if isinstance(item, Mapping) else ''
+			if txt == tok or (txt.startswith(tok) and txt[len(tok)].isspace()):
+				raw_s = item.get('native_step') if 'native_step' in item else item.get('step')
+				step = raw_s if int is type(raw_s) and 0 <= raw_s else idx
+				if None is hit or step >= hit[0]:
+					hit = (step, ' '.join(txt[len(tok):].strip().split()) or 'Explicit /df--emergency command')
+		return hit
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__is_priority0_emergency_cli()`
+	# @used-by tests/101–120/103.py::T103::t9
+	@classmethod
+	def is_child_or_reviewer_payload(cls, payload: Mapping[str, Any] | None) -> bool:
+		tdir, cid, t_path, norm = cls.__extract_payload_turns(payload)
+		if not cid:
+			r = True
+		else:
+			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
+			ptr = ActiveTurnPointer.read(tdir, cid) if None is not tdir else None
+			non_prim = cls.__is_non_primary_ptr(ptr) or cls.__is_opencode_child_or_reviewer(norm, ptr, cid)
+			be = None if non_prim else HookWorkspaceLocator.active_backend(t_path, None)
+			r = non_prim or (None is not be and bool(HookWorkspaceLocator.summary_parent_cid(be, cid)))
+		return r
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__is_priority0_emergency_cli()`
+	# @used-by tests/101–120/103.py::T103::t11
+	# @used-by tests/101–120/103.py::T103::t6
+	# @used-by tests/101–120/103.py::T103::t9
+	@classmethod
+	def is_clean_emergency_cli(cls, command: str) -> bool:
+		raw, r = (str(command or ''), False)
+		if cls.__has_clean_shell_syntax(raw):
+			from Df.Harness.lib.trace_inspection import CommandParser
+			invs = CommandParser.parse_all(raw)
+			if 1 == len(invs):
+				inv = invs[0]
+				hit = CommandParser.classify_invocation(inv)
+				r = None is not hit and 'harness' == hit[0] and hit[1] in cls.EMERGENCY_CLI_SUBCMDS and all(('word' == t.kind for t in inv.tokens)) and cls.__is_trusted_harness_script(inv.python_target) and (not inv.env_overrides) and (not inv.redirects) and (not inv.has_heredoc) and (not inv.wrappers) and (not inv.is_inside_loop) and (not inv.is_non_exec)
+		return r
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.build_journal_metadata()`
+	# @used-by :meth:`EmergencyOverrideStore.enable()`
+	# @used-by :meth:`EmergencyOverrideStore.load_active()`
+	# @used-by :meth:`EmergencyOverrideStore.overlay_policy()`
+	# @used-by :meth:`EmergencyOverrideStore.record_bypassed_gate()`
+	# @used-by :meth:`EmergencyOverrideStore.revoke()`
+	# @used-by :meth:`EmergencyOverrideStore.sync_nl_presets()`
+	# @used-by :meth:`EmergencyOverrideStore.try_slash_emergency()`
+	@classmethod
+	def load(cls, turns_dir: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
+		r, cid = (None, str(conversation_id or '').strip().lower())
+		if None is not turns_dir and cid:
+			try:
+				path = cls.store_path(turns_dir, cid)
+				data = json.loads(path.read_text(encoding='utf-8')) if path.is_file() and (not path.is_symlink()) else None
+			except (OSError, ValueError):
+				data = None
+			if isinstance(data, dict) and cls.SCHEMA_VERSION == data.get('schema_version') and data.get('status') in cls.__VALID_STATUSES and cid == str(data.get('conversation_id') or '').strip().lower():
+				r = data
+		return r
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :func:`Df.Harness.lib.lite_lease._emergency_store_lease()`
+	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__has_lite_candidate()`
+	# @used-by tests/101–120/103.py::T103::t1
+	# @used-by tests/101–120/103.py::T103::t10
+	# @used-by tests/101–120/103.py::T103::t7
+	@classmethod
+	def load_active(cls, turns_dir: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
+		rec = cls.load(turns_dir, conversation_id)
+		return rec if isinstance(rec, dict) and 'active' == rec.get('status') else None
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
+	@classmethod
+	def overlay_policy(cls, policy: Any, turns_dir: Path | str | None, conversation_id: str | None) -> Any:
+		r, cid = (policy, str(conversation_id or '').strip().lower())
+		if isinstance(policy, TurnAspectPolicy) and None is not turns_dir and cid:
+			try:
+				has_file = cls.store_path(turns_dir, cid).is_file()
+			except ValueError:
+				has_file = False
+			if has_file or policy.is_emergency():
+				from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+				is_non_prim = cls.__is_non_primary_ptr(ActiveTurnPointer.read(turns_dir, cid))
+				rec = None if is_non_prim else cls.load(turns_dir, cid)
+				r = policy.with_emergency(False) if is_non_prim else (policy.with_emergency(True) if isinstance(rec, dict) and 'active' == rec.get('status') else (policy.with_emergency(False) if isinstance(rec, dict) or policy.is_emergency() else policy))
+		return r
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_defer_gate()`
+	# @used-by tests/101–120/103.py::T103::t10
+	@classmethod
+	def record_bypassed_for_payload(cls, payload: Mapping[str, Any] | None, gate_name: str) -> None:
+		tdir, cid, _, _ = cls.__extract_payload_turns(payload)
+		if None is not tdir and cid and gate_name:
+			cls.record_bypassed_gate(tdir, cid, gate_name)
+			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+			ptr = ActiveTurnPointer.read(tdir, cid)
+			ho_raw = str(ptr.get('handoff_target_root') or '').strip() if isinstance(ptr, Mapping) else ''
+			ho_tdir = Path(ho_raw).resolve() / '\ua616/data/turns' if ho_raw else None
+			if None is not ho_tdir and ho_tdir != tdir.resolve() and ho_tdir.is_dir():
+				cls.record_bypassed_gate(ho_tdir, cid, gate_name)
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.record_bypassed_for_payload()`
+	# @used-by tests/101–120/103.py::T103::t1
+	@classmethod
+	def record_bypassed_gate(cls, turns_dir: Path | str, conversation_id: str, gate_name: str) -> None:
+		cid, clean = (str(conversation_id or '').strip().lower(), str(gate_name or '').strip())
+		if cid and clean and cls.store_path(turns_dir, cid).is_file():
+			from Df.Harness.lib.completion_core import dfh_now
+			from Df.Harness.lib.storage import dfh_locked
+			tdir = Path(turns_dir)
+			with dfh_locked(cls.__lock_path(tdir, cid)):
+				rec = cls.load(tdir, cid)
+				if isinstance(rec, dict) and 'active' == rec.get('status'):
+					gates = list(dict.fromkeys([*(str(g).strip() for g in (rec.get('bypassed_gates') or ()) if str(g).strip()), clean]))
+					if gates != rec.get('bypassed_gates'):
+						rec.update({'bypassed_gates': gates, 'updated_at': dfh_now()})
+						cls.__persist(tdir, cid, rec)
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by tests/101–120/103.py::T103::t1
+	# @used-by tests/101–120/103.py::T103::t10
+	# @used-by tests/101–120/103.py::T103::t11
+	# @used-by tests/101–120/103.py::T103::t4
+	# @used-by tests/101–120/103.py::T103::t8
+	@classmethod
+	def revoke(cls, turns_dir: Path | str, conversation_id: str, *, reason: str='', revoked_step: int | None=None) -> dict[str, Any] | None:
+		cid, r = (str(conversation_id or '').strip().lower(), None)
+		if cid and cls.store_path(turns_dir, cid).is_file():
+			from Df.Harness.lib.completion_core import dfh_now
+			from Df.Harness.lib.storage import dfh_locked
+			tdir = Path(turns_dir)
+			with dfh_locked(cls.__lock_path(tdir, cid)):
+				rec = cls.load(tdir, cid)
+				if isinstance(rec, dict) and 'active' == rec.get('status'):
+					now = dfh_now()
+					eff_step = revoked_step if int is type(revoked_step) else (rec.get('activated_step') if int is type(rec.get('activated_step')) else rec.get('revoked_step'))
+					rec.update({'epoch': int(rec.get('epoch') or 0) + 1, 'revoked_at': now, 'revoked_reason': ' '.join(str(reason or '').strip().split()) or None, 'revoked_step': eff_step, 'status': 'revoked', 'updated_at': now})
+					cls.__persist(tdir, cid, rec)
+					r = rec
+			if None is not r:
+				cls.__sync_projection(tdir, cid, False)
+		return r
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`EmergencyOverrideStore.__persist()`
+	# @used-by :meth:`EmergencyOverrideStore.load()`
+	# @used-by :meth:`EmergencyOverrideStore.overlay_policy()`
+	# @used-by :meth:`EmergencyOverrideStore.record_bypassed_gate()`
+	# @used-by :meth:`EmergencyOverrideStore.revoke()`
+	@classmethod
+	def store_path(cls, turns_dir: Path | str, conversation_id: str) -> Path:
+		return Path(turns_dir) / f'{cls.__safe_cid(conversation_id)}{cls.SUFFIX}'
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by tests/101–120/103.py::T103::t8
+	@classmethod
+	def sync_nl_presets(cls, ops: Mapping[str, Any] | None, prior_presets: Sequence[str], cur_presets: Sequence[str], user_step: int | None=None) -> list[str]:
+		tdir = (ops or {}).get('turns_dir') if isinstance(ops, Mapping) else None
+		cid = str((ops or {}).get('conversation_id') or '').strip().lower() if isinstance(ops, Mapping) else ''
+		em = TurnAspectPolicy.EMERGENCY_PRESET
+		merged = {str(p).strip().lower() for p in (*prior_presets, *cur_presets) if str(p).strip()} - {em}
+		if None is not tdir and cid:
+			existing = cls.load(tdir, cid)
+			wants = any((em == str(p).strip().lower() for p in cur_presets))
+			if wants and (not cls.__revoked_blocks_step(existing, user_step)):
+				if not (isinstance(existing, dict) and 'active' == existing.get('status')):
+					cls.enable(tdir, cid, reason='User natural-language emergency directive', options={'activated_step': user_step, 'trigger_source': 'user_nl_directive'})
+				merged.add(em)
+			elif isinstance(existing, dict) and 'active' == existing.get('status'):
+				merged.add(em)
+		return sorted(merged)
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by tests/101–120/103.py::T103::t8
+	@classmethod
+	def try_slash_emergency(cls, ops: Mapping[str, Any] | None, requests: Sequence[Mapping[str, Any]], base_ctx: Mapping[str, Any]) -> dict[str, Any] | None:
+		hit = cls.has_slash_emergency(requests)
+		tdir = (ops or {}).get('turns_dir') if isinstance(ops, Mapping) else None
+		cid = str((ops or {}).get('conversation_id') or '').strip().lower() if isinstance(ops, Mapping) else ''
+		r: dict[str, Any] | None = None
+		if None is not hit and None is not tdir and cid and (not cls.__revoked_blocks_step(existing := cls.load(tdir, cid), hit[0])):
+			if not (isinstance(existing, dict) and 'active' == existing.get('status') and hit[0] == existing.get('activated_step')):
+				cls.enable(tdir, cid, reason=hit[1], options={'activated_step': hit[0], 'trigger_source': 'slash_command'})
+			em, eff = (TurnAspectPolicy.EMERGENCY_PRESET, dict(base_ctx['prior_eff']))
+			presets = sorted({*(str(p).strip().lower() for p in (base_ctx.get('prior_presets') or ()) if str(p).strip()), em})
+			pol_sha = hashlib.sha256(json.dumps({'effective': eff, 'presets': presets}, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
+			r = {'circuit_key': base_ctx['circuit_key'], 'compiled_clarifications_count': int(base_ctx.get('clar_count') or 0), 'compiled_user_step': base_ctx.get('user_step'), 'conversation_deltas': list(base_ctx.get('prior_deltas') or ()), 'conversation_presets': [p for p in presets if em != p], 'deltas': [], 'effective': eff, 'latency_ms': 0, 'model': 'deterministic:/df--emergency', 'package_sha256': '', 'pending_retry': False, 'platform': str(base_ctx.get('platform') or ''), 'policy_sha256': pol_sha, 'policy_verification_required': False, 'presets': presets, 'registry_version': str(base_ctx.get('reg_ver') or ''), 'retry_attempts': 0, 'schema_version': 1}
+		return r
