@@ -16,6 +16,12 @@ _TIER0_TEXT_SUFFIXES = {'.md', '.txt', '.json', '.yaml', '.yml', '.xml', '.csv',
 class Tier0Index:
 	CACHE_SCHEMA_VERSION = 2
 	_INDICES: dict[str, Tier0Index] = {}
+	# 2026-12-27
+	# "Scope Tier0Index directory pruning to candidate root context":
+	# https://github.com/dmitry-ai/harness/issues/1097
+	__ALWAYS_PRUNE_DIRS = frozenset({'.git', 'node_modules'})
+	__ARTIFACTS_IN_PRUNE_DIRS = frozenset({'logs', 'vendor', '\u26ef', '\ua66e'})
+	__EVIDENCE_TOP_PRUNE_DIRS = frozenset({'github', 'reviews'})
 	# @used-by :meth:`Tier0Index.for_root()`
 	# @uses :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.grounding_cache_json()`
 	def __init__(self, root: Path) -> None:
@@ -114,6 +120,19 @@ class Tier0Index:
 				self.cache_file.write_text(json.dumps({'version': self.CACHE_SCHEMA_VERSION, 'files': self.entries}, ensure_ascii=False) + '\n', encoding='utf-8')
 			except OSError:
 				pass
+	# 2026-12-27
+	# "Scope Tier0Index directory pruning to candidate root context":
+	# https://github.com/dmitry-ai/harness/issues/1097
+	# @used-by :meth:`Tier0Index.__scan_base_dir()`
+	def __prune_names(self, base: Path, dpath: Path) -> frozenset[str]:
+		art_in = self.pp.path('artifacts_in_dir')
+		if None is not art_in and base == art_in:
+			r = self.__ALWAYS_PRUNE_DIRS | self.__ARTIFACTS_IN_PRUNE_DIRS
+		elif base == self.pp.evidence_dir and dpath == base:
+			r = self.__ALWAYS_PRUNE_DIRS | self.__EVIDENCE_TOP_PRUNE_DIRS
+		else:
+			r = self.__ALWAYS_PRUNE_DIRS
+		return r
 	# @used-by :meth:`Tier0Index.__entry_from_disk()`
 	def __read_and_index_entry(self, rp: Path, rel: str, stat_key: tuple[str, int, int], mtime_ns: int, size: int) -> tuple[str, dict | None, bool]:
 		try:
@@ -154,9 +173,13 @@ class Tier0Index:
 	# @used-by :meth:`Tier0Index.candidate_files()`
 	def __scan_base_dir(self, base: Path, seen: set[Path], out: list[Path]) -> None:
 		for dirpath, dirs, filenames in os.walk(base):
-			# 2026-12-27 "Prune bulk log and code-mirror directories in Tier0Index.__scan_base_dir": https://github.com/dmitry-ai/harness/issues/1027
-			dirs[:] = sorted((d for d in dirs if d.lower() not in ('.git', 'github', 'http', 'logs', 'node_modules', 'reviews', 'vendor', '\u26ef')))
 			dpath = Path(dirpath)
+			# 2026-12-27 "Prune bulk log and code-mirror directories in Tier0Index.__scan_base_dir": https://github.com/dmitry-ai/harness/issues/1027
+			# 2026-12-27
+			# "Scope Tier0Index directory pruning to candidate root context":
+			# https://github.com/dmitry-ai/harness/issues/1097
+			skip_dirs = self.__prune_names(base, dpath)
+			dirs[:] = sorted((d for d in dirs if d.lower() not in skip_dirs))
 			for fname in sorted(filenames):
 				p = dpath / fname
 				if p.suffix.lower() in _TIER0_TEXT_SUFFIXES and (not fname.lower().startswith('extracted-')) and ('observation.json' != fname.lower()):
@@ -179,6 +202,7 @@ class Tier0Index:
 		return (rp, stat_key, *cls.__read_raw_for_stat(rp, stat_key))
 	# @used-by :func:`agent_tools.source_grounding._tier0_candidate_files()`
 	# @used-by :meth:`Tier0Index.load_index()`
+	# @used-by tests/1–20/19.py::T19::t12
 	# @used-by tests/1–20/19.py::T19::t8
 	def candidate_files(self, tickets: list[str] | tuple[str, ...]=()) -> list[Path]:
 		r: list[Path] = []
@@ -232,6 +256,7 @@ class Tier0Index:
 	# @used-by :func:`agent_tools.source_grounding.discover_entity_tier0_sources()`
 	# @used-by :func:`agent_tools.source_grounding.sync_fact_ledger()`
 	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__init__()`
+	# @used-by tests/1–20/19.py::T19::t12
 	# @used-by tests/1–20/19.py::T19::t8
 	@classmethod
 	def for_root(cls, root: Path) -> Tier0Index:

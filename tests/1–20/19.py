@@ -202,3 +202,20 @@ class T19(unittest.TestCase):
 			with patch.object(PreToolRegistry, 'discover', return_value=[]), patch.object(ExecutionReceiptRepository, 'is_suppressed') as m_sup:
 				self.assertEqual('allow', PreToolRegistry().run('read_file', {'Path': str(tdir / 'a.md')}, {'cwd': str(tdir.parent)}, record_stall=False)['decision'])
 			m_sup.assert_not_called()
+	# 2026-12-27
+	# "Scope Tier0Index directory pruning to candidate root context":
+	# https://github.com/dmitry-ai/harness/issues/1097
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			keep = ('\ua616/KB/Evidence/HTTP/abc/notes.txt', '\ua616/KB/Evidence/Logs/audit.txt', 'tickets/http/source.md', 'source/logs/raw.txt', 'source/vendor/notes.txt', 'source/github/report.md', 'source/reviews/feedback.txt', '\U0001f56e/Project.md')
+			drop = ('\ua616/KB/Evidence/HTTP/abc/observation.json', '\ua616/KB/Evidence/HTTP/abc/extracted-html.json', '\ua616/KB/Evidence/HTTP/abc/response.bin', '\ua616/KB/Evidence/GitHub/issue-1.json', '\ua616/KB/Evidence/Reviews/r.txt', 'source/.git/config', 'source/node_modules/a.json', '\u2c0f/\u227a/\ua66e/1.md')
+			for rel in (*keep, *drop):
+				fp = root / rel
+				fp.parent.mkdir(parents=True, exist_ok=True)
+				fp.write_text('sample 123\n', encoding='utf-8')
+			Tier0Index._INDICES.pop(str(root), None)
+			found = {p.relative_to(root).as_posix() for p in Tier0Index.for_root(root).candidate_files()}
+			Tier0Index._INDICES.pop(str(root), None)
+			self.assertEqual(set(keep), found)
