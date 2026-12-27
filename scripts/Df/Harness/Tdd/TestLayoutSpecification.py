@@ -1,8 +1,9 @@
 # 2026-12-25 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
 from __future__ import annotations
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 import os
 import re
 class TestLayoutSpecification:
@@ -207,6 +208,20 @@ class TestLayoutSpecification:
 			rel = mod_path.resolve().relative_to(base_dir.resolve()).as_posix().lower()
 			name, stem = (mod_path.name.lower(), mod_path.stem.lower())
 			r = any((flt in (rel, name, stem) or rel.endswith('/' + flt) or flt.endswith('/' + rel) for flt in norm))
+		return r
+	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__missing_regression_test_error()`
+	# @used-by tests/61–80/70.py::T70::t11
+	@staticmethod
+	def missing_harness_regression_test_error(main_repo: Path, wt_path: Path, plan: Mapping[str, Any]) -> str | None:
+		r: str | None = None
+		if plan.get('should_run_tests') and (wt_path / 'tests').is_dir():
+			from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
+			if 'dmitry-ai/harness' == str(EvidenceWorkspace.origin_repo_slug(main_repo) or '').strip().lower():
+				exec_files = list((plan.get('diff_info') or {}).get('executable_files') or ())
+				prod_scripts = [p for p in exec_files if p.startswith('scripts/')]
+				if prod_scripts and (not any((p.startswith('tests/') for p in exec_files))):
+					r = f"Executable production diff under scripts/ in dmitry-ai/harness ({', '.join(prod_scripts[:5])}) adds or updates zero executable tests under tests/; add a regression test before landing."
 		return r
 	# @used-by :func:`Df.Harness.lib.env_isolation_ops.dfh_audit_metadata_test_env_isolation()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`

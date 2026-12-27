@@ -20,6 +20,8 @@ from Df.Harness.Arch.ImpactManifestBuilder import ImpactManifestBuilder
 from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 from Df.Harness.Arch.SingleCodecAstChecker import SingleCodecAstChecker
+# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
+from Df.Harness.Arch.SpecScopeShrinkageSpecification import SpecScopeShrinkageSpecification
 from Df.Harness.Arch.SpecValidator import SpecValidator
 # 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 from Df.Harness.Arch.SymbolContractVerifier import SymbolContractVerifier
@@ -184,6 +186,7 @@ class PrePrepareStaticGate:
 		return r
 	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 	# @used-by :meth:`PrePrepareStaticGate.check()`
+	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`
 	@staticmethod
 	def __manifest_base_texts(kind: str, repo: Path | None, targets: Sequence[str], prefetched: Mapping[str, str | None] | None=None) -> dict[str, str | None] | None:
 		py_rels = sorted({str(t).strip().replace('\\', '/').lstrip('./') for t in targets if str(t).strip().endswith('.py')}) if 'code_diff' == kind else []
@@ -368,6 +371,7 @@ class PrePrepareStaticGate:
 		return prefetched
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
 	# @used-by tests/21–40/31.py::T31::t7
+	# @used-by tests/61–80/70.py::T70::t9
 	@staticmethod
 	def prepare_artifacts(kind: str, *, spec_text: str | None, response_text: str | None, repo: Path | None, modules: dict[str, dict[str, Any]], root: Path | None=None, unified_design: bool=False, require_unified_spec: bool=False, strict_code_diff_files: bool=False, remediation_errors: Sequence[str]=(), ledger_entry: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
@@ -378,6 +382,9 @@ class PrePrepareStaticGate:
 		chk = PrePrepareStaticGate.check(kind, spec_text=check_spec, repo=repo, target_rels=list(modules), spec_validation=spec_res if need_spec else None, root=root, unified_design=unified_design, require_unified_spec=require_unified_spec, pivot_target_sloc_cap=(ledger_entry or {}).get('pivot_target_sloc_cap'), banned_boundary_classes=(ledger_entry or {}).get('banned_boundary_classes') or (), base_texts=prefetched)
 		if not chk['valid']:
 			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(chk['violations']))
+		# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
+		if (scope_errs := SpecScopeShrinkageSpecification.evaluate_round2(kind, check_spec, ledger_entry, {'base_texts': PrePrepareStaticGate.__manifest_base_texts(kind, repo, (*modules, *((ledger_entry or {}).get('round1_flagged_modules') or ())), prefetched) or prefetched, 'modules': modules, 'repo': repo, 'root': root})):
+			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(scope_errs))
 		impact_manifest = chk['impact_manifest']
 		sel_memento = SpecValidator.selected_spec_markdown(check_spec) if check_spec else None
 		spec_errs, excerpts = EvidenceMementoHydrator.hydrate(root, sel_memento, repo=repo, kind=kind, unified_design=unified_design)

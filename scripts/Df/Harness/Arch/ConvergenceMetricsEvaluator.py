@@ -12,6 +12,8 @@ from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
 from Df.Harness.Arch.FindingSignatureNormalizer import FindingSignatureNormalizer
 # 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 from Df.Harness.Arch.ScopedBoundaryRulingSpecification import ScopedBoundaryRulingSpecification
+# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
+from Df.Harness.Arch.SpecScopeShrinkageSpecification import SpecScopeShrinkageSpecification
 class ConvergenceMetricsEvaluator:
 	LOW_NOVELTY_RATIO = 0.98
 	MAX_BONUS_ROUNDS = 1
@@ -96,6 +98,7 @@ class ConvergenceMetricsEvaluator:
 		active_sigs = all_sigs - late_sigs
 		return (all_sigs, active_sigs, bool(all_sigs) and (not active_sigs))
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__apply_needs_changes()`
+	# @used-by tests/61–80/70.py::T70::t3
 	@staticmethod
 	def update_cycle_baseline(entry: dict[str, Any], round_idx: int, pkg: Mapping[str, Any], pkg_sha: str, findings: Sequence[Mapping[str, Any]]) -> None:
 		all_targets = DeltaPinnedAudit.package_targets(pkg)
@@ -105,6 +108,8 @@ class ConvergenceMetricsEvaluator:
 			entry['round1_module_hashes'] = dict(pkg.get('module_hashes') or {})
 			entry['round1_flagged_modules'] = sorted(flagged)
 			entry['round1_findings'] = [DeltaPinnedAudit.compact_finding(f) for f in findings or () if isinstance(f, Mapping) and 'open' == f.get('status')]
+			# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
+			entry.update(SpecScopeShrinkageSpecification.capture_round1_baseline(pkg, entry['round1_flagged_modules']))
 		entry['cycle_flagged_modules'] = sorted(set(entry.get('cycle_flagged_modules') or ()) | flagged)
 		entry['cycle_open_sigs'] = sorted(set(entry.get('cycle_open_sigs') or ()) | FindingSignatureNormalizer.normalize_findings(findings or (), only_open=True))
 		entry['last_spec_text'] = str(pkg.get('spec_text') or pkg.get('response_text') or '')

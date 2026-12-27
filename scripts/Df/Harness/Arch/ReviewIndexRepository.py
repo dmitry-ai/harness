@@ -30,6 +30,8 @@ class ReviewIndexRepository:
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__select_unlinked_store()`
 	# @used-by :meth:`ReviewIndexRepository.load()`
 	# @used-by :meth:`ReviewIndexRepository.locked_update()`
+	# @used-by tests/61–80/70.py::T70::t10
+	# @used-by tests/61–80/70.py::T70::t7
 	@staticmethod
 	def index_path(root: Path) -> Path:
 		return ReviewIndexRepository.arch_dir(root) / 'index.json'
@@ -69,6 +71,7 @@ class ReviewIndexRepository:
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__register_pivot_package()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__apply_pivot_commit()`
 	# @used-by tests/21–40/24.py::T24::t4
+	# @used-by tests/61–80/70.py::T70::_seed_store_round1
 	@staticmethod
 	def locked_update(root: Path, mutator: Callable[[dict[str, Any]], tuple[Any, bool]]) -> Any:
 		idx_path = ReviewIndexRepository.index_path(root)

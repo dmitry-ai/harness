@@ -358,6 +358,8 @@ class ReviewStore:
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :func:`agent_tools.arch.review_store.prepare_arch_package()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare()`
+	# @used-by tests/61–80/70.py::T70::t10
+	# @used-by tests/61–80/70.py::T70::t7
 	@staticmethod
 	def prepare_package(root: Path, parent_id: str, *, kind: str, response_text: str | None=None, spec_text: str | None=None, repo: Path | None=None, files: list[str] | None=None, issue_url: str | None=None, platform: str | None=None, instance: str | None=None, backend: Path | None=None, delta_context: dict[str, Any] | None=None, compaction_count: int=0, remediation_log: Sequence[Any] | None=None, strict_code_diff_files: bool=False, require_remediation: bool=False, pivot_builder_id: str | None=None) -> dict[str, Any]:
 		if kind not in ReviewStore.__VALID_KINDS:
@@ -370,7 +372,8 @@ class ReviewStore:
 		spec_text, unified, require_unified = ReviewStore.__resolve_spec_context(kind, spec_text, issue_url, merged_idx, idx_roots, sess_root, store_root, eff_repo, modules)
 		# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 		# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
-		art = PrePrepareStaticGate.prepare_artifacts(kind, spec_text=spec_text, response_text=response_text, repo=eff_repo, modules=modules, root=store_root, unified_design=unified, require_unified_spec=require_unified, strict_code_diff_files=strict_code_diff_files, remediation_errors=ReviewStore.__remediation_errors(store_root, kind=kind, issue_url=issue_url, target_repo=target_repo, remediation_log=remediation_log, require_remediation=require_remediation), ledger_entry=(ReviewIndexRepository.load(store_root).get('convergence_ledgers') or {}).get(ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)))
+		# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
+		art = PrePrepareStaticGate.prepare_artifacts(kind, spec_text=spec_text, response_text=response_text, repo=eff_repo, modules=modules, root=store_root, unified_design=unified, require_unified_spec=require_unified, strict_code_diff_files=strict_code_diff_files, remediation_errors=ReviewStore.__remediation_errors(store_root, kind=kind, issue_url=issue_url, target_repo=target_repo, remediation_log=remediation_log, require_remediation=require_remediation), ledger_entry={**((ReviewIndexRepository.load(store_root).get('convergence_ledgers') or {}).get(ConvergenceLedger.artifact_key(issue_url, kind, target_repo=target_repo)) or {}), 'issue_url': issue_url, 'remediation_log': list(remediation_log or ()), 'scoped_boundary_ruling': ScopedBoundaryRulingSpecification.ruling_for_artifact(merged_idx, issue_url=issue_url, kind=kind, target_repo=target_repo)})
 		# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 		precs, ruling = (AdrPrecedentStore.scoped_precedents(merged_idx, targets=list(modules) or list(art['cluster_candidates']), issue_url=issue_url), ScopedBoundaryRulingSpecification.ruling_for_artifact(merged_idx, issue_url=issue_url, kind=kind, target_repo=target_repo))
 		subj_sha = ReviewStore.__subject_digest(kind, response_text, spec_text, modules, issue_url, target_repo=target_repo, precedents=precs, scoped_boundary_ruling=ruling)

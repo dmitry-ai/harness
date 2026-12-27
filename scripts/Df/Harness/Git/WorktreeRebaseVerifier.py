@@ -29,6 +29,7 @@ class WorktreeRebaseVerifier:
 	# @used-by tests/1–20/1.py::T1::t7
 	# @used-by tests/1–20/1.py::T1::t8
 	# @used-by tests/1–20/5.py::T5::t11
+	# @used-by tests/61–80/70.py::T70::t8
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool, workers: int | None, no_tests_reason: str | None=None, git_exec_fn=None, polyglot_test_fn=None, suite_timeout: float | None=None) -> None:
 		self.__main_repo, self.__wt_path = (main_repo, wt_path)
 		self.__branch, self.__target_branch = (branch, target_branch)
@@ -132,6 +133,11 @@ class WorktreeRebaseVerifier:
 				r = hit
 				break
 		return r
+	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
+	# @used-by tests/61–80/70.py::T70::t8
+	def __missing_regression_test_error(self, plan: dict) -> str | None:
+		return TestLayoutSpecification.missing_harness_regression_test_error(self.__main_repo, self.__wt_path, plan)
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__walk_xref_callers()`
 	def __process_xref_node(self, tests_dir: Path, node: tuple[Path, int | None, str | None], seen_files: set[Path], seen_syms: set[tuple[Path, str]], hits: dict[Path, Path], queue: list[tuple[Path, int | None, str | None]]) -> bool:
@@ -218,12 +224,16 @@ class WorktreeRebaseVerifier:
 	# 2026-12-23 "Implement tree-addressed Phase1VerificationCache preserving TDD-FULL-GATE receipts (WT-5)": https://github.com/dmitry-ai/harness/issues/841
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
+	# @used-by tests/61–80/70.py::T70::t8
 	def __run_land_checks(self) -> tuple[dict | None, int, dict | None, dict]:
 		from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 		from agent_tools.tdd.diff_executability import resolve_land_test_plan
 		plan = resolve_land_test_plan(self.__wt_path, self.__target_branch, run_tests=self.__run_tests, no_tests_reason=self.__no_tests_reason, project_root=project_paths(self.__main_repo).root)
 		if plan['blocked_error']:
 			r = (self.__fail_land('no_tests_blocked', str(plan['blocked_error']), plan=plan), 0, None, plan)
+		# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
+		elif None is not (miss_err := self.__missing_regression_test_error(plan)):
+			r = (self.__fail_land('missing_regression_test', miss_err, plan=plan), 0, None, plan)
 		else:
 			eff_run, tests_dir = (bool(plan['should_run_tests']), self.__wt_path / 'tests')
 			# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955

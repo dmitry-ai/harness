@@ -139,6 +139,7 @@ class EvidenceWorkspace:
 			entry.update(parent_number=parent_num, parent_url=f'https://github.com/{repo}/issues/{parent_num}')
 		gh_issues[issue_url] = entry
 	# @used-by :func:`agent_tools.issue_lifecycle.evidence_issue_files()`
+	# @used-by :meth:`Df.Harness.Arch.SpecScopeShrinkageSpecification.SpecScopeShrinkageSpecification.__read_issue_ev()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_evidence()`
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_single_url()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__load_evidence_info()`
@@ -305,6 +306,7 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_diagnostic_audit_filing()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.check_multi_subtask_decomposition()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.inspect_touched_code_file()`
+	# @used-by :meth:`Df.Harness.Tdd.TestLayoutSpecification.TestLayoutSpecification.missing_harness_regression_test_error()`
 	@staticmethod
 	def origin_repo_slug(code_repo: Path) -> str | None:
 		return RepoLocator().origin_repo_slug(code_repo)
