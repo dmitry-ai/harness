@@ -13,6 +13,10 @@ from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrches
 from Df.Apps.Magento.Deploy.MagentoDeployPlanBuilder import MagentoDeployPlanBuilder
 from Df.Apps.Magento.Deploy.PayloadProvenanceValidator import PayloadProvenanceValidator
 from Df.Apps.Magento.Deploy.VendorOverlayRestorer import VendorOverlayRestorer
+# 2026-12-27
+# "Encapsulate deploy options in Value Objects with per-path env config gating":
+# https://github.com/dmitry-ai/harness/issues/1092
+from Df.Harness.Deploy.DeployRunOptions import DeployRunOptions
 from Df.Harness.Deploy.EdgeCachePurger import EdgeCachePurger
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
@@ -117,7 +121,10 @@ class T15(unittest.TestCase):
 		tr, ver = (self._fake_transport(calls), StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 0, 'errors': ['HTTP_STATUS: 500'], 'ok': False, 'status': 500, 'url': u}))
 		orch2 = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: None, preflight_fn=lambda e, w, c: {'core_version': '2.4.3', 'files': {'pub/media/banner.png': b'OLD'}, 'installed_packages': {}, 'topology': self._topology()})
 		orch2.receipts.save('local', repo_heads={'store': 'abc'}, non_git_digests={}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
-		res_rb = orch2.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'}, dry_run=False)
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		res_rb = orch2.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'})
 		self.assertTrue((not res_rb['valid']) and res_rb['rollback']['ok'] and 2 == len(calls) and orch2.lease_action('status', 'production')['valid'])
 		orch2.leases.quarantine('production', owner='op', reason='ssh timeout')
 		self.assertFalse(orch2.lease_action('clear-quarantine', 'production', force=False, reason='checked')['valid'])
@@ -153,7 +160,10 @@ class T15(unittest.TestCase):
 		orch = MagentoDeployOrchestrator(root, config=cfg, transport=tr, verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 10, 'errors': [], 'ok': True, 'status': 200, 'url': u}), git_blob_fn=lambda r, p: b'<?php\n' if (mod, 'A.php') == (r, p) else None, release_spec=rel_ok)
 		pdir = orch.stage_payload({'vendor/ngp/core/A.php': b'<?php\n'})
 		orch.verify_local(repo_heads={'store': 'h'}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256())
-		res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=True)
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, options=DeployRunOptions(dry_run=True))
 		self.assertTrue(res['valid'] and ('HotOverlayPlan' == res['plan']['strategy']))
 		env_url = {'confinement_prefix': '/home/u/site/html', 'critical_assets': ['https://example.com/static/version12345/frontend/Smartwave/porto/en_GB/font/a.woff2'], 'extra': {'opcache_reset_cmd': 'cachetool opcache:reset'}, 'lock_wait_seconds': 300, 'name': 'production', 'root_dir': '/home/u/site/html'}
 		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
@@ -180,7 +190,10 @@ class T15(unittest.TestCase):
 		self.assertEqual(store / 'vendor/ngp/core', PayloadProvenanceValidator(store, cfg).resolve_owned_repo('ngp/core'))
 		pdir = PayloadWorkspace.stage_files(root / 'sl', {'pub/media/x.png': b'\x89PNG'})
 		orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 10, 'errors': [], 'ok': True, 'status': 200, 'url': u}), git_blob_fn=lambda r, p: None)
-		self.assertEqual('LocalVerifyPlan', orch.deploy('local', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=True)['plan']['strategy'])
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		self.assertEqual('LocalVerifyPlan', orch.deploy('local', payload_dir=pdir, repo_heads={'store': 'h'}, options=DeployRunOptions(dry_run=True))['plan']['strategy'])
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t14(self) -> None:
@@ -194,7 +207,10 @@ class T15(unittest.TestCase):
 		calls: list[str] = []
 		orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=self._fake_transport(calls), verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 0, 'errors': ['HTTP_STATUS: 500'], 'ok': False, 'status': 500, 'url': u}), purger=EdgeCachePurger(), git_blob_fn=lambda r, p: None, preflight_fn=lambda e, w, c: {'core_version': '2.4.7-p4', 'files': {'pub/media/old.png': b'OLD'}, 'installed_packages': {}, 'topology': self._topology()})
 		orch.receipts.save('local', repo_heads={'store': 'h'}, non_git_digests={}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
-		res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=False)
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'})
 		rb_cmd = calls[-1]
 		self.assertTrue((not res['valid']) and res['rollback']['ok'] and ('flock -w' in rb_cmd))
 		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
@@ -210,7 +226,10 @@ class T15(unittest.TestCase):
 		tr, ver = (self._fake_transport(calls), StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 0, 'errors': ['HTTP_STATUS: 500'], 'ok': False, 'status': 500, 'url': u}))
 		orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: None, preflight_fn=lambda e, w, c: {'core_version': '2.4.8-p5', 'files': {}, 'installed_packages': {}, 'topology': self._topology()})
 		orch.receipts.save('local', repo_heads={'store': 'abc'}, non_git_digests={}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
-		res_mis = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'}, dry_run=True)
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		res_mis = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'}, options=DeployRunOptions(dry_run=True))
 		self.assertTrue((not res_mis['valid']) and any(('CORE_VERSION_MISMATCH' in e for e in res_mis['errors'])))
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by :mod:`unittest`
@@ -222,7 +241,10 @@ class T15(unittest.TestCase):
 		tr_bad = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout='{"db_error":"Access denied","core_version":"2.4.7-p4"}', stderr=''))
 		orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr_bad, verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 10, 'errors': [], 'ok': True, 'status': 200, 'url': u}), git_blob_fn=lambda r, p: None)
 		orch.verify_local(repo_heads={'store': 'h'}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256())
-		res_db = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=True)
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		res_db = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, options=DeployRunOptions(dry_run=True))
 		self.assertTrue((not res_db['valid']) and any(('PREFLIGHT_DB_ERROR' in e for e in res_db['errors'])))
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
@@ -338,5 +360,8 @@ class T15(unittest.TestCase):
 		orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: b'<?php\necho 1;\n' if (store, 'pub/get.php') == (r, p) else None, preflight_fn=lambda e, w, c: {'core_version': '2.4.7-p4', 'files': {'pub/get.php': '<?php\necho 0;\n'}, 'installed_packages': {}, 'topology': self._topology()})
 		vloc = orch.verify_local(repo_heads={'store': 'abc'}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256())
 		self.assertTrue(vloc['valid'])
-		res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'}, dry_run=False)
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'})
 		self.assertEqual((True, 'HotOverlayPlan', 1), (res['valid'], res['plan']['strategy'], len(ran)))

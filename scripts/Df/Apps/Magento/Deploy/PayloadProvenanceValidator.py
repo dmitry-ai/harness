@@ -10,15 +10,23 @@ from Df.Apps.Magento.Common.VendorPathClassifier import VendorPathClassifier
 from Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification import ModuleReleaseSpecification
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
+# 2026-12-27
+# "Encapsulate deploy options in Value Objects with per-path env config gating":
+# https://github.com/dmitry-ai/harness/issues/1092
+from Df.Harness.Deploy.ProvenanceValidationOptions import ProvenanceValidationOptions
 import hashlib
 # 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 class PayloadProvenanceValidator:
+	# 2026-12-27
+	# "Encapsulate deploy options in Value Objects with per-path env config gating":
+	# https://github.com/dmitry-ai/harness/issues/1092
+	ENV_SENSITIVE_EXACT = frozenset({'.htaccess', '.user.ini', 'app/etc/config.php', 'php.ini', 'pub/.htaccess', 'pub/.user.ini', 'pub/robots.txt', 'robots.txt'})
 	__BINARY_SUFFIXES = frozenset({'.avif', '.bmp', '.eot', '.gif', '.gz', '.ico', '.jpeg', '.jpg', '.otf', '.pdf', '.png', '.tar', '.ttf', '.webp', '.woff', '.woff2', '.zip'})
+	__DENY_BASENAMES = frozenset({'.env', 'auth.json', 'composer.lock', 'composer.phar'})
 	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
 	__DENY_EXACT = frozenset({'.env', 'app/etc/env.php', 'auth.json', 'composer.lock', 'vendor/autoload.php'})
 	__DENY_PREFIXES = ('.git/', 'generated/', 'pub/static/', 'var/', 'vendor/bin/', 'vendor/composer/')
 	__DENY_SECRET_SUFFIXES = ('.kdbx', '.key', '.p12', '.pem', '.pfx')
-	__ENV_SENSITIVE_EXACT = frozenset({'.htaccess', '.user.ini', 'app/etc/config.php', 'php.ini', 'pub/.htaccess', 'pub/.user.ini', 'pub/robots.txt', 'robots.txt'})
 	__NON_GIT_BLOCK_EXTS = frozenset({'.htaccess', '.ini', '.phar', '.php', '.phtml'})
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	__NON_GIT_BLOCK_NAMES = frozenset({'.htaccess', '.user.ini'})
@@ -32,6 +40,7 @@ class PayloadProvenanceValidator:
 	# @used-by tests/21–40/40.py::T40::t10
 	# @used-by tests/21–40/40.py::T40::t13
 	# @used-by tests/21–40/40.py::T40::t14
+	# @used-by tests/21–40/40.py::T40::t15
 	def __init__(self, store_root: Path | str, config: MagentoProjectConfig, *, project_root: Path | str | None=None, git_blob_fn: Callable[[Path, str], bytes | None] | None=None, release_spec: Any=None) -> None:
 		self.__store = Path(store_root).resolve()
 		self.__config = config
@@ -58,9 +67,12 @@ class PayloadProvenanceValidator:
 	# @used-by :meth:`PayloadProvenanceValidator.validate_safety()`
 	# @used-by :meth:`PayloadProvenanceValidator.validate_workspace()`
 	@classmethod
-	def __check_env_sensitive(cls, rel: str, *, allow_env_config: bool, target_kind: str) -> str | None:
-		if 'remote' == target_kind and rel.lower() in cls.__ENV_SENSITIVE_EXACT and (not allow_env_config):
-			r: str | None = f"ENV_SENSITIVE_FILE_BLOCKED: Environment-specific config '{rel}' cannot be transferred across environments without explicit --allow-env-config"
+	def __check_env_sensitive(cls, rel: str, options: ProvenanceValidationOptions) -> str | None:
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		if 'remote' == options.target_kind and rel.lower() in cls.ENV_SENSITIVE_EXACT and (not options.is_env_path_allowed(rel)):
+			r: str | None = f"ENV_SENSITIVE_FILE_BLOCKED: Environment-specific config '{rel}' cannot be transferred across environments without explicit --allow-env-path '{rel}'"
 		else:
 			r = None
 		return r
@@ -91,13 +103,16 @@ class PayloadProvenanceValidator:
 				errors.append(f"GIT_HEAD_MISMATCH: Uploaded file '{label}' differs from committed HEAD of {repo}")
 	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
 	# @used-by :meth:`PayloadProvenanceValidator.validate_safety()`
-	def __check_safety_upload(self, rel: str, data: bytes, whitelist: set[str], opts: dict[str, Any]) -> str | None:
+	def __check_safety_upload(self, rel: str, data: bytes, whitelist: set[str], options: ProvenanceValidationOptions) -> str | None:
 		low = rel.lower()
 		if None is not (blk := self.__check_blocked_path(rel, low, is_delete=False)):
 			r: str | None = blk
 		elif low.startswith('patches/') or low.endswith(('.diff', '.patch')) or ('composer.json' == low and VendorPathClassifier.CORE_OR_VENDOR_MODIFICATION == self.__clf.classify(rel, candidate_text=data.decode('utf-8', errors='replace'))['classification']):
 			r = f"PATCH_ARTIFACT_FORBIDDEN: '{rel}' cannot be deployed; track whole modified files"
-		elif None is not (env_err := self.__check_env_sensitive(rel, allow_env_config=bool(opts.get('allow_env_config')), target_kind=str(opts.get('target_kind') or 'remote'))):
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		elif None is not (env_err := self.__check_env_sensitive(rel, options)):
 			r = env_err
 		elif None is not (fv := self.__check_foreign_vendor(rel, whitelist, is_delete=False)):
 			r = fv
@@ -123,7 +138,11 @@ class PayloadProvenanceValidator:
 		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
 		parts = low.split('/')
 		base = parts[-1]
-		return any((low in cls.__DENY_EXACT, '.git' in parts, any((low.startswith(p) for p in cls.__DENY_PREFIXES)), base in ('.env', 'auth.json'), base.startswith(('.env.', 'id_rsa', 'id_ed25519')), low.endswith(cls.__DENY_SECRET_SUFFIXES)))
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		env_bak = low.startswith('app/etc/env.') or base.startswith(('env.php.', 'env.php~')) or ('env.php' != base and base.startswith('env.') and base.endswith('.php'))
+		return any((low in cls.__DENY_EXACT, '.git' in parts, any((low.startswith(p) for p in cls.__DENY_PREFIXES)), base in cls.__DENY_BASENAMES, base.startswith(('.env.', 'id_rsa', 'id_ed25519')), env_bak, low.endswith(cls.__DENY_SECRET_SUFFIXES)))
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`PayloadProvenanceValidator.__validate_delete()`
 	# @used-by :meth:`PayloadProvenanceValidator.__validate_upload()`
@@ -255,10 +274,14 @@ class PayloadProvenanceValidator:
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._validate_payload_safety()`
 	# @used-by tests/21–40/40.py::T40::t10
 	# @used-by tests/21–40/40.py::T40::t13
-	def validate_safety(self, workspace: PayloadWorkspace, *, allow_env_config: bool=False, target_kind: str='remote') -> list[str]:
+	# @used-by tests/21–40/40.py::T40::t15
+	def validate_safety(self, workspace: PayloadWorkspace, options: ProvenanceValidationOptions | None=None) -> list[str]:
 		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		opts = options if None is not options else ProvenanceValidationOptions()
 		errors, whitelist = ([], self.__read_gitignore_whitelist())
-		opts = {'allow_env_config': allow_env_config, 'target_kind': target_kind}
 		for rel, data in sorted(workspace.upload_map().items()):
 			if None is not (err := self.__check_safety_upload(rel, data, whitelist, opts)):
 				errors.append(err)
@@ -266,7 +289,7 @@ class PayloadProvenanceValidator:
 			low = rel.lower()
 			if None is not (blk := self.__check_blocked_path(rel, low, is_delete=True)):
 				errors.append(blk)
-			elif None is not (env_err := self.__check_env_sensitive(rel, allow_env_config=allow_env_config, target_kind=target_kind)):
+			elif None is not (env_err := self.__check_env_sensitive(rel, opts)):
 				errors.append(env_err)
 			elif None is not (fv := self.__check_foreign_vendor(rel, whitelist, is_delete=True)):
 				errors.append(fv)
@@ -280,21 +303,26 @@ class PayloadProvenanceValidator:
 	# @used-by tests/21–40/40.py::T40::t10
 	# @used-by tests/21–40/40.py::T40::t13
 	# @used-by tests/21–40/40.py::T40::t14
-	def validate_workspace(self, workspace: PayloadWorkspace, *, allow_env_config: bool=False, offline: bool=False, target_kind: str='remote') -> dict[str, Any]:
+	# @used-by tests/21–40/40.py::T40::t15
+	def validate_workspace(self, workspace: PayloadWorkspace, options: ProvenanceValidationOptions | None=None) -> dict[str, Any]:
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		opts = options if None is not options else ProvenanceValidationOptions()
 		errors, non_git, touched_owned = ([], [], {})
 		whitelist = self.__read_gitignore_whitelist()
 		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
 		for rel, data in sorted(workspace.upload_map().items()):
-			if None is not (env_err := self.__check_env_sensitive(rel, allow_env_config=allow_env_config, target_kind=target_kind)):
+			if None is not (env_err := self.__check_env_sensitive(rel, opts)):
 				errors.append(env_err)
 			self.__validate_upload(rel, data, whitelist, touched_owned, non_git, errors)
 		for rel in workspace.delete_paths:
-			if None is not (env_err := self.__check_env_sensitive(rel, allow_env_config=allow_env_config, target_kind=target_kind)):
+			if None is not (env_err := self.__check_env_sensitive(rel, opts)):
 				errors.append(env_err)
 			self.__validate_delete(rel, whitelist, touched_owned, non_git, errors)
 		rel_info: dict[str, dict[str, Any]] = {}
 		for pkg, mrepo in sorted(touched_owned.items()):
-			ev = self.__rel_spec.evaluate_repo(mrepo, offline=offline)
+			ev = self.__rel_spec.evaluate_repo(mrepo, offline=opts.offline)
 			rel_info[pkg] = ev
 			if not ev.get('released'):
 				errs = '; '.join(ev.get('errors') or ('unreleased',))

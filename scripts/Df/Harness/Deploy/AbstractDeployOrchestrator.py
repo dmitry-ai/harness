@@ -6,6 +6,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from Df.Harness.Deploy.DeployReceiptStore import DeployReceiptStore
+# 2026-12-27
+# "Encapsulate deploy options in Value Objects with per-path env config gating":
+# https://github.com/dmitry-ai/harness/issues/1092
+from Df.Harness.Deploy.DeployRunOptions import DeployRunOptions
 from Df.Harness.Deploy.DualEnvironmentLease import DualEnvironmentLease
 from Df.Harness.Deploy.EdgeCachePurger import EdgeCachePurger
 from Df.Harness.Deploy.EnvironmentRegistry import EnvironmentRegistry
@@ -103,8 +107,11 @@ class AbstractDeployOrchestrator(ABC):
 		return (doc, True)
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`AbstractDeployOrchestrator.deploy()`
-	def __run_locked(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any], *, dry_run: bool, wait: bool, timeout: float, ttl: float) -> dict[str, Any]:
-		lease = self.__leases.acquire(env_cfg['name'], owner=context['owner'], env_kind=env_cfg['kind'], wait=wait, timeout=timeout, ttl=ttl)
+	def __run_locked(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any], options: DeployRunOptions) -> dict[str, Any]:
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		lease = self.__leases.acquire(env_cfg['name'], owner=context['owner'], env_kind=env_cfg['kind'], wait=options.wait, timeout=options.timeout, ttl=options.ttl)
 		if not lease['acquired']:
 			r: dict[str, Any] = {'env': env_cfg['name'], 'errors': list(lease.get('errors') or (f"ENV_LEASE_BUSY: {env_cfg['name']}",)), 'exit_code': 2, 'lease': lease, 'quarantined': bool(lease.get('quarantined')), 'retryable': bool(lease.get('retryable')), 'run_id': context['run_id'], 'valid': False}
 		else:
@@ -112,7 +119,7 @@ class AbstractDeployOrchestrator(ABC):
 			try:
 				preflight = self._capture_preflight(env_cfg, workspace, context)
 				plan = self._build_execution_plan(env_cfg, workspace, preflight, context)
-				if dry_run:
+				if options.dry_run:
 					# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 					# 2026-12-26 "Sanitize MagentoDeployOrchestrator dry-run preflight sets and bytes for JSON output": https://github.com/dmitry-ai/harness/issues/990
 					r = {'dry_run': True, 'env': env_cfg['name'], 'errors': [], 'exit_code': 0, 'lease': lease, 'plan': plan, 'preflight': self.__sanitize_json(preflight), 'quarantined': False, 'retryable': False, 'run_id': context['run_id'], 'valid': True, 'warnings': list(context.get('preflight_warnings') or ())}
@@ -239,18 +246,22 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by tests/21–40/30.py::T30::t15
 	# @used-by tests/21–40/30.py::T30::t2
 	# @used-by tests/21–40/30.py::T30::t3
-	def deploy(self, env_name: str, *, payload_dir: Path | str, repo_heads: Mapping[str, str], non_git_digests: Mapping[str, str] | None=None, owner: str | None=None, conversation_id: str='', dry_run: bool=False, wait: bool=False, timeout: float=600.0, ttl: float=1800.0, run_id: str | None=None, skip_edge_cache: bool=False, skip_provenance: bool=False, skip_upstream_receipts: bool=False, skip_verify: bool=False, extra_context: Mapping[str, Any] | None=None) -> dict[str, Any]:
+	def deploy(self, env_name: str, payload_dir: Path | str, repo_heads: Mapping[str, str], options: DeployRunOptions | None=None) -> dict[str, Any]:
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		opts = options if None is not options else DeployRunOptions()
 		env_cfg = self.__registry.get(env_name)
 		workspace = PayloadWorkspace.load(self._project_root, payload_dir)
-		eff_run = str(run_id).strip() if run_id else f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
-		eff_owner = self.__default_owner(owner, conversation_id, eff_run)
+		eff_run = str(opts.run_id).strip() if opts.run_id else f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
+		eff_owner = self.__default_owner(opts.owner, opts.conversation_id, eff_run)
 		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-		context: dict[str, Any] = {'conversation_id': str(conversation_id or ''), 'dry_run': bool(dry_run), 'non_git_digests': dict(non_git_digests or {}), 'owner': eff_owner, 'payload_sha256': workspace.payload_sha256(), 'repo_heads': dict(repo_heads), 'run_id': eff_run, 'skip_edge_cache': bool(skip_edge_cache), 'skip_provenance': bool(skip_provenance), 'skip_upstream_receipts': bool(skip_upstream_receipts), 'skip_verify': bool(skip_verify), **dict(extra_context or {})}
+		context = opts.to_context(eff_owner, eff_run, workspace.payload_sha256(), repo_heads)
 		all_pre_errs, dag_res = self.__build_pre_checks(env_cfg, workspace, context)
 		if all_pre_errs:
-			r: dict[str, Any] = {'dry_run': dry_run, 'env': env_cfg['name'], 'errors': all_pre_errs, 'exit_code': 2, 'quarantined': False, 'retryable': False, 'run_id': eff_run, 'upstream_check': dag_res, 'valid': False}
+			r: dict[str, Any] = {'dry_run': opts.dry_run, 'env': env_cfg['name'], 'errors': all_pre_errs, 'exit_code': 2, 'quarantined': False, 'retryable': False, 'run_id': eff_run, 'upstream_check': dag_res, 'valid': False}
 		else:
-			r = self.__run_locked(env_cfg, workspace, context, dry_run=dry_run, wait=wait, timeout=timeout, ttl=ttl)
+			r = self.__run_locked(env_cfg, workspace, context, opts)
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`

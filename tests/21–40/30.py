@@ -9,6 +9,10 @@ from Df.Apps.Magento.Deploy.DeployGoalVector import DeployGoalVector
 from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrchestrator
 from Df.Apps.Magento.Deploy.MagentoDeployPlanBuilder import MagentoDeployPlanBuilder
 from Df.Harness.Deploy.AbstractDeployOrchestrator import AbstractDeployOrchestrator
+# 2026-12-27
+# "Encapsulate deploy options in Value Objects with per-path env config gating":
+# https://github.com/dmitry-ai/harness/issues/1092
+from Df.Harness.Deploy.DeployRunOptions import DeployRunOptions
 from Df.Harness.Deploy.EdgeCachePurger import EdgeCachePurger
 from Df.Harness.Deploy.EnvironmentRegistry import EnvironmentRegistry
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
@@ -95,7 +99,10 @@ class T30(unittest.TestCase):
 			events, rbs, heads = ([], [], {'store': 'a' * 40})
 			orch = self._make_stub_orch(root, exec_res={'exit_code': 0, 'ok': True, 'timed_out': False}, events=events, rollbacks=rbs)
 			orch.receipts.save('local', repo_heads=heads, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
-			pre_fail = orch.deploy('production', payload_dir=pdir, repo_heads=heads, dry_run=True)
+			# 2026-12-27
+			# "Encapsulate deploy options in Value Objects with per-path env config gating":
+			# https://github.com/dmitry-ai/harness/issues/1092
+			pre_fail = orch.deploy('production', payload_dir=pdir, repo_heads=heads, options=DeployRunOptions(dry_run=True))
 			self.assertTrue((not pre_fail['valid']) and 0 == len(events) and any(('SUCURI_CREDENTIALS_MISSING' in e for e in pre_fail['errors'])))
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :mod:`unittest`

@@ -140,6 +140,7 @@ class PayloadWorkspace:
 	# @used-by tests/21–40/40.py::T40::t10
 	# @used-by tests/21–40/40.py::T40::t13
 	# @used-by tests/21–40/40.py::T40::t14
+	# @used-by tests/21–40/40.py::T40::t15
 	# @used-by tests/21–40/40.py::T40::t2
 	# @used-by tests/21–40/40.py::T40::t7
 	# @used-by tests/21–40/40.py::T40::t8
@@ -176,6 +177,7 @@ class PayloadWorkspace:
 	# @used-by :meth:`Df.Apps.Magento.Deploy.VendorOverlayRestorer.VendorOverlayRestorer.__parse_gitignore_inversions()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.VendorOverlayRestorer.VendorOverlayRestorer.list_whitelisted_overlays()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.VendorOverlayRestorer.VendorOverlayRestorer.load_overlay_bytes()`
+	# @used-by :meth:`Df.Harness.Deploy.ProvenanceValidationOptions.ProvenanceValidationOptions.normalize_env_path()`
 	# @used-by :meth:`Df.Harness.Deploy.SshPosixTransport.SshPosixTransport.assert_relative_target()`
 	# @used-by :meth:`PayloadWorkspace.__load_delete_paths()`
 	# @used-by :meth:`PayloadWorkspace.__scan_uploads()`
@@ -283,6 +285,7 @@ class PayloadWorkspace:
 	# @used-by tests/21–40/40.py::T40::t10
 	# @used-by tests/21–40/40.py::T40::t13
 	# @used-by tests/21–40/40.py::T40::t14
+	# @used-by tests/21–40/40.py::T40::t15
 	# @used-by tests/21–40/40.py::T40::t2
 	# @used-by tests/21–40/40.py::T40::t4
 	# @used-by tests/21–40/40.py::T40::t7

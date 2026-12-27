@@ -13,6 +13,10 @@ from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconc
 # 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 from Df.Apps.Magento.Verify.MagentoLocalVhostCheck import MagentoLocalVhostCheck
 from Df.Core.lib.git import df_git_read_text
+# 2026-12-27
+# "Encapsulate deploy options in Value Objects with per-path env config gating":
+# https://github.com/dmitry-ai/harness/issues/1092
+from Df.Harness.Deploy.DeployRunOptions import DeployRunOptions
 from Df.Harness.Deploy.EnvironmentRegistry import EnvironmentRegistry
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 from Df.Harness.Deploy.StorefrontVerifier import StorefrontVerifier
@@ -74,7 +78,10 @@ class MagentoCliAdapter:
 					ng = cls.collect_non_git_digests(args.project, pdir, config=orch.config if hasattr(orch, 'config') else None)
 					# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 					# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
-					r = orch.deploy(env_name, payload_dir=pdir, repo_heads=heads, non_git_digests=ng, owner=getattr(args, 'owner', None), conversation_id=str(getattr(args, 'conversation', '') or ''), dry_run=bool(getattr(args, 'dry_run', False)), wait=bool(getattr(args, 'wait', False)), timeout=float(getattr(args, 'timeout', 600.0)), ttl=float(getattr(args, 'ttl', 1800.0)), run_id=getattr(args, 'run_id', None), allow_core_mismatch=bool(getattr(args, 'allow_core_mismatch', False)), allow_env_config=bool(getattr(args, 'allow_env_config', False)), skip_edge_cache=bool(getattr(args, 'skip_edge_cache', False)), skip_provenance=bool(getattr(args, 'skip_provenance', False)), skip_upstream_receipts=bool(getattr(args, 'skip_upstream_receipts', False)), skip_verify=bool(getattr(args, 'skip_verify', False)))
+					# 2026-12-27
+					# "Encapsulate deploy options in Value Objects with per-path env config gating":
+					# https://github.com/dmitry-ai/harness/issues/1092
+					r = orch.deploy(env_name, payload_dir=pdir, repo_heads=heads, options=DeployRunOptions.from_cli_args(args, non_git_digests=ng))
 				finally:
 					if None is not ephem:
 						shutil.rmtree(ephem, ignore_errors=True)

@@ -15,10 +15,18 @@ from Df.Apps.Magento.Deploy.PayloadProvenanceValidator import PayloadProvenanceV
 from Df.Apps.Magento.Deploy.VendorOverlayRestorer import VendorOverlayRestorer
 from Df.Harness.Deploy.AbstractDeployOrchestrator import AbstractDeployOrchestrator
 from Df.Harness.Deploy.DeployReceiptStore import DeployReceiptStore
+# 2026-12-27
+# "Encapsulate deploy options in Value Objects with per-path env config gating":
+# https://github.com/dmitry-ai/harness/issues/1092
+from Df.Harness.Deploy.DeployRunOptions import DeployRunOptions
 from Df.Harness.Deploy.DualEnvironmentLease import DualEnvironmentLease
 from Df.Harness.Deploy.EdgeCachePurger import EdgeCachePurger
 from Df.Harness.Deploy.EnvironmentRegistry import EnvironmentRegistry
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
+# 2026-12-27
+# "Encapsulate deploy options in Value Objects with per-path env config gating":
+# https://github.com/dmitry-ai/harness/issues/1092
+from Df.Harness.Deploy.ProvenanceValidationOptions import ProvenanceValidationOptions
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.Deploy.StorefrontVerifier import StorefrontVerifier
 import base64
@@ -369,7 +377,10 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	@override
 	def _validate_payload(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any]) -> list[str]:
 		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
-		prov = self.__validator.validate_workspace(workspace, allow_env_config=bool(context.get('allow_env_config')), offline='local' == env_cfg['kind'], target_kind=str(env_cfg.get('kind') or 'remote'))
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		prov = self.__validator.validate_workspace(workspace, ProvenanceValidationOptions.from_context(context, env_cfg))
 		context['provenance'] = prov
 		return list(prov['errors'])
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
@@ -378,7 +389,10 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	@override
 	def _validate_payload_safety(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any]) -> list[str]:
 		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
-		return self.__validator.validate_safety(workspace, allow_env_config=bool(context.get('allow_env_config')), target_kind=str(env_cfg.get('kind') or 'remote'))
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		return self.__validator.validate_safety(workspace, ProvenanceValidationOptions.from_context(context, env_cfg))
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_run()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
@@ -415,19 +429,20 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @uses :meth:`MagentoDeployOrchestrator._validate_payload_safety()`
 	# @see :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
 	@override
-	def deploy(self, env_name: str, *, payload_dir: Path | str, repo_heads: Mapping[str, str], non_git_digests: Mapping[str, str] | None=None, owner: str | None=None, conversation_id: str='', dry_run: bool=False, wait: bool=False, timeout: float=600.0, ttl: float=1800.0, run_id: str | None=None, allow_core_mismatch: bool=False, allow_env_config: bool=False, skip_edge_cache: bool=False, skip_provenance: bool=False, skip_upstream_receipts: bool=False, skip_verify: bool=False) -> dict[str, Any]:
+	def deploy(self, env_name: str, payload_dir: Path | str, repo_heads: Mapping[str, str], options: DeployRunOptions | None=None) -> dict[str, Any]:
 		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
-		res = super().deploy(env_name, payload_dir=payload_dir, repo_heads=repo_heads, non_git_digests=non_git_digests, owner=owner, conversation_id=conversation_id, dry_run=dry_run, wait=wait, timeout=timeout, ttl=ttl, run_id=run_id, skip_edge_cache=skip_edge_cache, skip_provenance=skip_provenance, skip_upstream_receipts=skip_upstream_receipts, skip_verify=skip_verify, extra_context={'allow_core_mismatch': bool(allow_core_mismatch), 'allow_env_config': bool(allow_env_config)})
+		# 2026-12-27
+		# "Encapsulate deploy options in Value Objects with per-path env config gating":
+		# https://github.com/dmitry-ai/harness/issues/1092
+		res = super().deploy(env_name, payload_dir, repo_heads, options)
 		plan = res.get('plan')
 		if isinstance(plan, Mapping) and plan.get('blocked'):
 			res = {**res, 'errors': list(plan.get('errors') or ('Blocked preflight',)), 'exit_code': 2, 'valid': False}
-		elif (not dry_run) and res.get('valid') and isinstance(plan, Mapping) and 'LocalVerifyPlan' != plan.get('strategy'):
+		elif (None is options or (not options.dry_run)) and res.get('valid') and isinstance(plan, Mapping) and 'LocalVerifyPlan' != plan.get('strategy'):
 			g = plan.get('goal') or {}
-			if g.get('composer'):
-				ComposerBypassEvaluator.record_deferred_lock_sync(self._project_root, str(res.get('env') or env_name), (), cleared=True)
-			elif g.get('deferred_lock_sync'):
-				ComposerBypassEvaluator.record_deferred_lock_sync(self._project_root, str(res.get('env') or env_name), g['deferred_lock_sync'])
+			if g.get('composer') or g.get('deferred_lock_sync'):
+				ComposerBypassEvaluator.record_deferred_lock_sync(self._project_root, str(res.get('env') or env_name), () if g.get('composer') else g['deferred_lock_sync'], cleared=bool(g.get('composer')))
 		return res
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_deploy_lease()`

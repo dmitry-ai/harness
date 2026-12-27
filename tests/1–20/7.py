@@ -6,6 +6,10 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 from Df.Harness.Deploy.AbstractDeployOrchestrator import AbstractDeployOrchestrator
 from Df.Harness.Deploy.DeployReceiptStore import DeployReceiptStore
+# 2026-12-27
+# "Encapsulate deploy options in Value Objects with per-path env config gating":
+# https://github.com/dmitry-ai/harness/issues/1092
+from Df.Harness.Deploy.DeployRunOptions import DeployRunOptions
 from Df.Harness.Deploy.DualEnvironmentLease import DualEnvironmentLease
 from Df.Harness.Deploy.EdgeCachePurger import EdgeCachePurger
 from Df.Harness.Deploy.EnvironmentRegistry import EnvironmentRegistry
@@ -172,11 +176,14 @@ class T7(unittest.TestCase):
 			root, pdir = self._seed_project(Path(td).resolve())
 			heads = {'store': '1' * 40}
 			orch = self._make_orchestrator(root, exec_res={'exit_code': 0, 'ok': True, 'timed_out': False})
-			blocked = orch.deploy('staging', payload_dir=pdir, repo_heads=heads, owner='o1')
+			# 2026-12-27
+			# "Encapsulate deploy options in Value Objects with per-path env config gating":
+			# https://github.com/dmitry-ai/harness/issues/1092
+			blocked = orch.deploy('staging', payload_dir=pdir, repo_heads=heads, options=DeployRunOptions(owner='o1'))
 			self.assertFalse(blocked['valid'])
 			self.assertTrue(any(('local' in e for e in blocked['errors'])))
 			orch.receipts.save('local', repo_heads=heads, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True, checks=[{'ok': True}])
-			ok_res = orch.deploy('staging', payload_dir=pdir, repo_heads=heads, owner='o1')
+			ok_res = orch.deploy('staging', payload_dir=pdir, repo_heads=heads, options=DeployRunOptions(owner='o1'))
 			self.assertTrue(ok_res['valid'])
 			self.assertTrue(orch.leases.status('staging')['free'])
 			self.assertTrue(orch.receipts.verify('staging', repo_heads=heads)[0])
@@ -188,14 +195,17 @@ class T7(unittest.TestCase):
 			heads = {'store': '2' * 40}
 			orch_to = self._make_orchestrator(root, exec_res={'exit_code': 124, 'ok': False, 'stderr': 'ssh timeout', 'timed_out': True})
 			orch_to.receipts.save('local', repo_heads=heads, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True, checks=[{'ok': True}])
-			res_to = orch_to.deploy('staging', payload_dir=pdir, repo_heads=heads, owner='o1')
+			# 2026-12-27
+			# "Encapsulate deploy options in Value Objects with per-path env config gating":
+			# https://github.com/dmitry-ai/harness/issues/1092
+			res_to = orch_to.deploy('staging', payload_dir=pdir, repo_heads=heads, options=DeployRunOptions(owner='o1'))
 			self.assertFalse(res_to['valid'])
 			self.assertTrue(res_to['quarantined'])
 			self.assertTrue(orch_to.leases.status('staging')['quarantined'])
 			orch_to.leases.clear_quarantine('staging', reason='cleared', force=True)
 			rbs: list[str] = []
 			orch_rb = self._make_orchestrator(root, exec_res={'exit_code': 0, 'ok': True, 'timed_out': False}, probe_ok=False, rollbacks=rbs)
-			res_rb = orch_rb.deploy('staging', payload_dir=pdir, repo_heads=heads, owner='o2')
+			res_rb = orch_rb.deploy('staging', payload_dir=pdir, repo_heads=heads, options=DeployRunOptions(owner='o2'))
 			self.assertFalse(res_rb['valid'])
 			self.assertEqual(1, len(rbs))
 			self.assertFalse(orch_rb.leases.status('staging')['quarantined'])
