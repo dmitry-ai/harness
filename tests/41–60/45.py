@@ -150,7 +150,10 @@ class T45(unittest.TestCase):
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
-		ok_ts = 'type Cb = (a: number, b: number, c: number, d: number, e: number) => void;\ninterface Api { cb: (a: number, b: number, c: number, d: number, e: number) => void; }\nlet ref: Promise<(a: number, b: number, c: number, d: number, e: number) => void>;\nlet mapCb: Record<string, (a: number, b: number, c: number, d: number, e: number) => void>;\nlet directCb: (a: number, b: number, c: number, d: number, e: number) => void;\nconst x = fn as (a: number, b: number, c: number, d: number, e: number) => void;\n@Injectable()\nexport default class Svc { cb: (a: number, b: number, c: number, d: number, e: number) => void; constructor(a, b, c, d, e) {} override make(a, b, c, d, e): (x: number) => void { return fn; } }\nfunction f(a = new Map<string, number>(), b = 1, c = 2, d = 3) {}\n'
+		# 2026-12-27
+		# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
+		# https://github.com/dmitry-ai/harness/issues/1088
+		ok_ts = 'type Cb = (a: number, b: number, c: number, d: number, e: number) => void;\ninterface Api { cb: (a: number, b: number, c: number, d: number, e: number) => void; }\nlet ref: Promise<(a: number, b: number, c: number, d: number, e: number) => void>;\nlet mapCb: Record<string, (a: number, b: number, c: number, d: number, e: number) => void>;\nlet directCb: (a: number, b: number, c: number, d: number, e: number) => void;\nconst x = fn as (a: number, b: number, c: number, d: number, e: number) => void;\n@Injectable()\nexport default class Svc extends Base { cb: (a: number, b: number, c: number, d: number, e: number) => void; constructor(a, b, c, d, e) {} override make(a, b, c, d, e): (x: number) => void { return fn; } }\nfunction f(a = new Map<string, number>(), b = 1, c = 2, d = 3) {}\n'
 		self.assertEqual([], PolyglotFuncParamsAnalyzer.check('web/ok.ts', ok_ts))
 		self.assertTrue(PolyglotFuncParamsAnalyzer.check('web/bad.ts', 'const make = (a, b, c, d, e): { x: number } => ({ x: a });\n'))
 		ok_java = 'public class Sw { int f(Object o) { return switch (o) { case UserRec(String a, int b, boolean c, String d, long e) -> 1; case Order x when isValid(a, b, c, d, e) -> 2; default -> 0; }; } }\n'
@@ -235,3 +238,153 @@ class T45(unittest.TestCase):
 		)
 		for src in bad_java:
 			self.assertTrue(PolyglotFuncParamsAnalyzer.check('src/main/java/Bad.java', src), src)
+	# 2026-12-27
+	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
+	# https://github.com/dmitry-ai/harness/issues/1088
+	# @used-by :mod:`unittest`
+	# @uses :class:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner`
+	def t14(self) -> None:
+		base_js = 'class Svc {\n\trun() {\n\t\tconst f = (a, b, c, d, e) => a;\n\t}\n}\n'
+		wrap_js = 'class Svc {\n\trun() {\n\t\tif (ok) {\n\t\t\ttry {\n\t\t\t\tconst f = (a, b, c, d, e) => a;\n\t\t\t} catch (e) {}\n\t\t}\n\t}\n}\n'
+		self.assertEqual([], PolyglotFuncParamsAnalyzer.check('web/svc.js', wrap_js, baseline_source=base_js))
+		self.assertTrue(PolyglotFuncParamsAnalyzer.check('web/svc.js', wrap_js.replace('e) =>', 'e, f) =>'), baseline_source=base_js))
+		ok_m2 = (
+			'return Component.extend({\n\t/** @override */\n\tinitialize(a, b, c, d, e) { return a; },\n\t/** @inheritdoc */\n\trender: function (a, b, c, d, e) { return a; }\n});\n',
+			"$.widget('mage.cart', {\n\t/** @override */\n\t_create: function (a, b, c, d, e) { return a; }\n});\n",
+			'/** @override */\nFoo.prototype.bar = function (a, b, c, d, e) { return a; };\nObject.assign(Foo.prototype, {\n\t/** @override */\n\tbaz(a, b, c, d, e) { return a; }\n});\n',
+			"define(['mage/utils/wrapper'], function (wrapper) {\n\treturn function (target) {\n\t\ttarget.send = wrapper.wrap(target.send, function (orig, a, b, c, d) { return orig(a, b, c, d); });\n\t};\n});\n",
+			"(function (root, factory) {\n\tif (typeof define === 'function' && define.amd) { define(['a', 'b', 'c', 'd', 'e'], factory); }\n}(this, function (a, b, c, d, e) {\n\treturn { ok(x) { return x; } };\n}));\n",
+		)
+		for src in ok_m2:
+			self.assertEqual([], PolyglotFuncParamsAnalyzer.check('web/m2.js', src), src)
+	# 2026-12-27
+	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
+	# https://github.com/dmitry-ai/harness/issues/1088
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		ok_ts = (
+			'type ApiSpec = { onEvent: (a: number, b: number, c: number, d: number, e: number) => void; nested: { cb: (a: A, b: B, c: C, d: D, e: E) => void } };\n',
+			'interface Outer { inner: { cb: (a: number, b: number, c: number, d: number, e: number) => void }; }\n',
+			'type TupleFn = [(a: number, b: number, c: number, d: number, e: number) => void];\n',
+			'class Box { api: { cb: (a: number, b: number, c: number, d: number, e: number) => void }; }\n',
+			'declare function ext(a: number, b: number, c: number, d: number, e: number): void;\n',
+		)
+		for src in ok_ts:
+			self.assertEqual([], PolyglotFuncParamsAnalyzer.check('web/types.ts', src), src)
+		base_ovl = 'function parse(a: any, b: any, c: any, d: any, e: any): void {\n\treturn;\n}\n'
+		with_ovl = 'function parse(a: string, b: number, c: boolean, d: string, e: number): void;\nfunction parse(a: number, b: number, c: boolean, d: string, e: number): void;\n' + base_ovl
+		self.assertEqual([], PolyglotFuncParamsAnalyzer.check('web/ovl.ts', with_ovl, baseline_source=base_ovl))
+		self.assertTrue(PolyglotFuncParamsAnalyzer.check('web/ovl.ts', with_ovl.replace('e: any)', 'e: any, f: any)'), baseline_source=base_ovl))
+	# 2026-12-27
+	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
+	# https://github.com/dmitry-ai/harness/issues/1088
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		bad = (
+			('web/plain.js', 'const plain = {\n\t/** @override */\n\tbad(a, b, c, d, e) { return a; }\n};\n'),
+			('web/plain2.js', 'const plain = {\n\t/** @override */\n\tbad: function (a, b, c, d, e) { return a; }\n};\n'),
+			('web/no_base.ts', 'class Plain {\n\toverride bad(a: number, b: number, c: number, d: number, e: number): void {}\n}\n'),
+			('web/priv.ts', 'class Sub extends Base {\n\tprivate override bad(a: number, b: number, c: number, d: number, e: number): void {}\n}\n'),
+			('web/hash.js', 'class Sub extends Base {\n\t/** @override */\n\t#secret(a, b, c, d, e) { return a; }\n}\n'),
+			('web/umd_bad.js', "(function (root, factory) {\n\tdefine(['a', 'b', 'c', 'd', 'e'], factory);\n}(this, function (a, b, c, d, e) {\n\tfunction innerBad(x1, x2, x3, x4, x5) { return x1; }\n}));\n"),
+			('web/var_bad.ts', 'const x: { cb: (a: number, b: number, c: number, d: number, e: number) => void } = { cb: (a, b, c, d, e) => a };\n'),
+		)
+		for rel, src in bad:
+			self.assertTrue(PolyglotFuncParamsAnalyzer.check(rel, src), src)
+	# 2026-12-27
+	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
+	# https://github.com/dmitry-ai/harness/issues/1088
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		ok = (
+			'function register(cb: (a: number, b: number, c: number, d: number, e: number) => void): void;\nfunction register(cb: any): void {}\n',
+			'declare function onEvent(cb: (a: number, b: number, c: number, d: number, e: number) => void): void;\n',
+			'type Api<T> = T extends Base ? { onEvent: (a: number, b: number, c: number, d: number, e: number) => void } : never;\n',
+			'class Sub extends Mixin(Base, { x: 1 }) {\n\t/** @override */\n\trun(a, b, c, d, e) { return a; }\n}\n',
+		)
+		for src in ok:
+			self.assertEqual([], PolyglotFuncParamsAnalyzer.check('web/ok17.ts', src), src)
+		base_no_semi = 'function parse(a: any, b: any, c: any, d: any, e: any): void { return; }\n'
+		ovl_no_semi = 'function parse(a: string, b: number, c: boolean, d: string, e: number): void\n' + base_no_semi
+		self.assertEqual([], PolyglotFuncParamsAnalyzer.check('web/ns.ts', ovl_no_semi, baseline_source=base_no_semi))
+		bad = (
+			'class Svc { run = (a: number) => { const bad = (p1, p2, p3, p4, p5) => p1; return bad; }; }\n',
+			'class Svc { cfg = flag ? null : { cb: (a, b, c, d, e) => a }; }\n',
+			'abstract class A { abstract f(a: number): void\n\tbad(a: number, b: number, c: number, d: number, e: number): void { return; } }\n',
+			'function f(type) { return type\n\tfoo = (a, b, c, d, e) => a; }\n',
+			'class Sub extends Base { mode = this.override\n\tbad(a, b, c, d, e) { return a; } }\n',
+			"(function (root, factory) { define(['a', 'b', 'c', 'd', 'e'], factory); }(this, function (a, b, c, d, e) { return a; }));\nfunction factory(x1, x2, x3, x4, x5) { return x1; }\n",
+		)
+		for src in bad:
+			self.assertTrue(PolyglotFuncParamsAnalyzer.check('web/bad17.ts', src), src)
+	# 2026-12-27
+	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
+	# https://github.com/dmitry-ai/harness/issues/1088
+	# @used-by :mod:`unittest`
+	def t18(self) -> None:
+		ok = (
+			'class A {\n\tf(cb: (a: number, b: number, c: number, d: number, e: number) => void): void;\n\tf(cb: any): void {}\n}\n',
+			'class A {\n\tprivate readonly [SYM]?: (a: number, b: number, c: number, d: number, e: number) => void;\n}\n',
+		)
+		for src in ok:
+			self.assertEqual([], PolyglotFuncParamsAnalyzer.check('web/ok18.ts', src), src)
+		bad = (
+			'class Svc { static handle = (req: Req, res: Res): void => { const bad = (a, b, c, d, e) => a; }; }\n',
+			'class Svc { x = init(flag ? a : b, (p1, p2, p3, p4, p5) => p1); }\n',
+			'class Svc { run(a: number, @Dec((p1, p2, p3, p4, p5) => p1) b: string) {} }\n',
+			'class Svc { x = flag ? getVal() : (p1, p2, p3, p4, p5) => p1; }\n',
+			'const t = flag ? (a) : (p1, p2, p3, p4, p5) => p1;\n',
+			'class Svc { x = flag ? a : foo(ok ? 1 : (a, b, c, d, e) => a); }\n',
+			'class Svc { cb: (a: number, b: number, c: number, d: number, e: number) => void = (p1, p2, p3, p4, p5) => p1; }\n',
+			'class P { parse(a: string, b: number): void\n\tparse(a: any, b: any, c: any, d: any, e: any): void { return; } }\n',
+			'abstract class P { abstract f(): Promise<void>\n\tbad(a: number, b: number, c: number, d: number, e: number): void { return; } }\n',
+		)
+		for src in bad:
+			self.assertTrue(PolyglotFuncParamsAnalyzer.check('web/bad18.ts', src), src)
+	# 2026-12-27
+	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
+	# https://github.com/dmitry-ai/harness/issues/1088
+	# @used-by :mod:`unittest`
+	def t19(self) -> None:
+		ok = (
+			"define(['a'], function () { class Svc { cb: (a: number, b: number, c: number, d: number, e: number) => void; } });\n",
+			'class Svc { count = 0\n\tcb: (a: number, b: number, c: number, d: number, e: number) => void\n}\n',
+		)
+		for src in ok:
+			self.assertEqual([], PolyglotFuncParamsAnalyzer.check('web/ok19.ts', src), src)
+		bad = (
+			"define(['jquery'], function ($) { class Svc { bad(a, b, c, d, e) { return a; } } return Svc; });\n",
+			"(function () { class Svc { bad(a, b, c, d, e) { return a; } } })();\n",
+			"define(['a'], function (a) { return class C { constructor(p1, p2, p3, p4, p5) {} }; });\n",
+			"describe('x', () => { class Svc { bad(a, b, c, d, e) {} } });\n",
+			'register(class Svc { bad(a, b, c, d, e) {} });\n',
+			'class Svc { count = 0\n\tbad(a: number, b: number, c: number, d: number, e: number): void { return; } }\n',
+			'class Svc { rate = 1.5\n\tbad(a, b, c, d, e) { return a; } }\n',
+			'class Svc { re = /abc/g\n\tbad(a, b, c, d, e) { return a; } }\n',
+		)
+		for src in bad:
+			self.assertTrue(PolyglotFuncParamsAnalyzer.check('web/bad19.ts', src), src)
+	# 2026-12-27
+	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
+	# https://github.com/dmitry-ai/harness/issues/1088
+	# @used-by :mod:`unittest`
+	def t20(self) -> None:
+		ok = (
+			'const make = (a: number): (x1: number, x2: number, x3: number, x4: number, x5: number) => void => existingFn;\n',
+			'const makeG = (a: number): <T>(x1: T, x2: T, x3: T, x4: T, x5: T) => void => existingFn;\n',
+		)
+		for src in ok:
+			self.assertEqual([], PolyglotFuncParamsAnalyzer.check('web/ok20.ts', src), src)
+		bad = (
+			'const make = (a: number, b: number, c: number, d: number, e: number): (x: number, y: number) => void => existingFn;\n',
+			'const t1 = flag ? (a) : async (p1, p2, p3, p4, p5) => p1;\n',
+			'const t2 = flag ? (a) : (p1, p2, p3, p4, p5): number => p1;\n',
+			'const t3 = flag ? (a) : <T>(p1: T, p2: T, p3: T, p4: T, p5: T) => p1;\n',
+			'const t4 = flag ? obj[k]() : async (p1, p2, p3, p4, p5) => p1;\n',
+			'const t5 = flag ? (a) : (p1, p2, p3, p4, p5) => (x) => p1;\n',
+			'const t6 = flag ? (a, b, c, d, e): number => a : null;\n',
+			'{ type X = number } function f() {\n\tconst bad = (a, b, c, d, e) => a;\n}\n',
+			'if (ok) { let x: number } function f() {\n\tconst bad = (a, b, c, d, e) => a;\n}\n',
+		)
+		for src in bad:
+			self.assertTrue(PolyglotFuncParamsAnalyzer.check('web/bad20.ts', src), src)
