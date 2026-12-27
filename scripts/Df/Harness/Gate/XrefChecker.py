@@ -58,6 +58,9 @@ class XrefChecker:
 	# @used-by :meth:`XrefChecker.verify_legacy_changed_files()`
 	# @used-by tests/21–40/21.py::T21::t4
 	# @used-by tests/81–100/85.py::T85::t2
+	# @used-by tests/81–100/87.py::T87::t1
+	# @used-by tests/81–100/87.py::T87::t2
+	# @used-by tests/81–100/87.py::T87::t3
 	def __init__(self, path: str | Path, source: str, *, baseline_source: str | None=None) -> None:
 		self.__path = path
 		self.__source = source or ''
@@ -257,6 +260,9 @@ class XrefChecker:
 	# @used-by :meth:`XrefChecker.verify_legacy_changed_files()`
 	# @used-by tests/21–40/21.py::T21::t4
 	# @used-by tests/81–100/85.py::T85::t2
+	# @used-by tests/81–100/87.py::T87::t1
+	# @used-by tests/81–100/87.py::T87::t2
+	# @used-by tests/81–100/87.py::T87::t3
 	def check(self) -> list[str]:
 		rel = Path(self.__path).as_posix()
 		lang = XrefChecker.lang_for_rel(rel)

@@ -154,6 +154,7 @@ class Syncer:
 					errs.append(f'XREF: {rel}:{ln} unresolved @uses target {rval}')
 	# @used-by :func:`agent_tools.xref.js_sync.check_js_file_local()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.check()`
+	# @used-by tests/81–100/87.py::T87::t1
 	@staticmethod
 	def check_file_local(rel_posix: str, source: str, *, baseline_source: str | None=None, strict_existing: bool=False) -> list[str]:
 		finfo = Model.index_file(rel_posix, source)
@@ -166,9 +167,11 @@ class Syncer:
 			hdr = Tags(finfo['lines'], dinfo['lineno'], rel_posix).parse_jsdoc_block()
 			errs.extend(hdr['syntax_errors'])
 			ln, qn = (dinfo['lineno'], dinfo['qualname'])
-			if not hdr['used_by'] and (strict_existing or qn not in base_missing):
+			# 2026-12-27 "Enforce override @used-by triad": https://github.com/dmitry-ai/harness/issues/1070
+			is_ov = hdr['has_jsdoc_override'] or dinfo['has_ts_override']
+			if not hdr['used_by'] and (strict_existing or is_ov or qn not in base_missing):
 				errs.append(f'XREF: {rel_posix}:{ln} function/method {qn} missing @used-by')
-			if (hdr['has_jsdoc_override'] or dinfo['has_ts_override']) and (not hdr['see']):
+			if is_ov and (not hdr['see']):
 				errs.append(f'XREF: {rel_posix}:{ln} overriding method {qn} missing @see reference')
 		return errs
 	# @used-by :func:`agent_tools.xref.js_sync.check_js_repo()`

@@ -135,6 +135,7 @@ class Syncer:
 					errs.append(f'XREF: {rel}:{ln} unresolved - @uses target {rval}')
 	# @used-by :func:`agent_tools.xref.java_sync.check_java_file_local()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.check()`
+	# @used-by tests/81–100/87.py::T87::t3
 	@staticmethod
 	def check_file_local(rel_posix: str, source: str, *, baseline_source: str | None=None, strict_existing: bool=False) -> list[str]:
 		finfo = Model.index_file(rel_posix, source)
@@ -147,7 +148,8 @@ class Syncer:
 			hdr = Tags(finfo['lines'], dinfo['doc_anchor_line'], rel_posix).parse_javadoc_block()
 			errs.extend(hdr['syntax_errors'])
 			ln, sig = (dinfo['lineno'], dinfo['sig'])
-			if not hdr['used_by'] and (strict_existing or dinfo['symbol_key'] not in base_missing):
+			# 2026-12-27 "Enforce override @used-by triad": https://github.com/dmitry-ai/harness/issues/1070
+			if not hdr['used_by'] and (strict_existing or dinfo['has_override'] or dinfo['symbol_key'] not in base_missing):
 				errs.append(f'XREF: {rel_posix}:{ln} Java method/constructor {sig} missing - @used-by')
 			if dinfo['has_override'] and (not hdr['see']):
 				errs.append(f'XREF: {rel_posix}:{ln} @Override method {sig} missing @see reference')
