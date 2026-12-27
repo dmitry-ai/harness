@@ -91,6 +91,7 @@ class IdeaModels:
 			r = 'P'
 		return r
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect_existing_title_prefix()`
 	# @used-by tests/41–60/48.py::T48::t1
 	@staticmethod
 	def extract_title_prefix(name_text: str, slot1_suffix: str | None=None) -> str:
@@ -103,6 +104,7 @@ class IdeaModels:
 			r = m.group('prefix').strip() if None is not m else ''
 		return r
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.InstanceXmlBuilder.InstanceXmlBuilder.render_name_file()`
 	# @used-by tests/41–60/48.py::T48::t1
 	@staticmethod
 	def format_instance_title(prefix: str, index: int, slot1_suffix: str=SLOT1_DEFAULT) -> str:

@@ -66,12 +66,14 @@ class ServerProfile(BaseProfile):
 		used.add(key)
 		return key
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect_profiles()`
 	# @used-by tests/41–60/48.py::T48::t4
 	# @see :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.detect()`
 	@override
 	def detect(self, ctx: ProjectContext) -> bool:
 		return bool(ServerProfile.__active_servers(ctx))
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.collect_macros()`
 	# @used-by tests/41–60/48.py::T48::t4
 	# @see :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.macros()`
 	@override
@@ -86,6 +88,7 @@ class ServerProfile(BaseProfile):
 					r[f'df.s.{key}'] = f'${{df.s}}/{rel}'
 		return r
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.collect_module_specs()`
 	# @used-by tests/41–60/48.py::T48::t9
 	# @see :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.module_specs()`
 	@override
@@ -97,12 +100,14 @@ class ServerProfile(BaseProfile):
 			r.append({'name': name, 'macro': macro, 'excludes': [], 'sources': []})
 		return r
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.collect_root_excludes()`
 	# @used-by tests/41–60/48.py::T48::t9
 	# @see :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.root_excludes()`
 	@override
 	def root_excludes(self, ctx: ProjectContext) -> list[str]:
 		return ['\u2c0f/\u227b/\u2655/\u26ef/\U0001d412'] if ServerProfile.__active_servers(ctx) else []
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.collect_vcs_roots()`
 	# @used-by tests/41–60/48.py::T48::t4
 	# @see :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.vcs_roots()`
 	@override

@@ -12,6 +12,7 @@ class ProfileRegistry:
 	def __init__(self) -> None:
 		self.__profiles: dict[str, BaseProfile] = {}
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.__init__()`
 	# @used-by tests/41–60/48.py::T48::t6
 	# @used-by tests/41–60/48.py::T48::t9
 	# @uses :class:`Df.Harness.Idea.Profile.GenericProfile.GenericProfile`
@@ -29,15 +30,18 @@ class ProfileRegistry:
 					reg.register(obj())
 		return reg
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect_profiles()`
 	# @used-by :meth:`ProfileRegistry.describe()`
 	# @used-by :meth:`ProfileRegistry.profile_ids()`
 	def all_profiles(self) -> list[BaseProfile]:
 		return sorted(self.__profiles.values(), key=lambda p: (p.priority, p.profile_id))
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect()`
 	# @used-by tests/41–60/48.py::T48::t9
 	def describe(self) -> list[dict[str, Any]]:
 		return [{'doc': p.doc_ref, 'id': p.profile_id, 'name': p.display_name, 'priority': p.priority} for p in self.all_profiles()]
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect_profiles()`
 	# @used-by tests/41–60/48.py::T48::t6
 	def get(self, profile_id: str) -> BaseProfile:
 		if profile_id not in self.__profiles:

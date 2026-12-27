@@ -22,14 +22,15 @@ class BaseProfile(ABC):
 	def audit_project(self, ctx: ProjectContext, macros: dict[str, str]) -> tuple[list[str], list[str]]:
 		return ([], [])
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
-	# @used-by unused
+	# @used-by :meth:`Df.Harness.Idea.V2LayoutAuditor.V2LayoutAuditor.audit()`
 	def audit_v2_layout(self, ctx: ProjectContext) -> tuple[list[str], list[str]]:
 		return ([], [])
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
-	# @used-by unused
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceXmlBuilder.WorkspaceXmlBuilder.build()`
 	def customize_workspace(self, ctx: ProjectContext, root_el: ET.Element, index: int) -> None:
 		return None
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect_profiles()`
 	# @used-by tests/41–60/48.py::T48::t8
 	@abstractmethod
 	def detect(self, ctx: ProjectContext) -> bool:
@@ -39,18 +40,18 @@ class BaseProfile(ABC):
 	def instance_files(self, ctx: ProjectContext, index: int, macros: dict[str, str]) -> dict[str, str]:
 		return {}
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
-	# @used-by unused
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.collect_macros()`
 	def macros(self, ctx: ProjectContext) -> dict[str, str]:
 		return {}
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
-	# @used-by unused
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.collect_module_specs()`
 	def module_specs(self, ctx: ProjectContext) -> list[dict[str, Any]]:
 		return []
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
-	# @used-by unused
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.collect_root_excludes()`
 	def root_excludes(self, ctx: ProjectContext) -> list[str]:
 		return []
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
-	# @used-by unused
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.collect_vcs_roots()`
 	def vcs_roots(self, ctx: ProjectContext) -> list[str]:
 		return []

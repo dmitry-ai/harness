@@ -166,27 +166,39 @@ class ProjectContext:
 			cands.extend((repo for repo in ppaths.code_repos if '\u26ef' == repo.name and repo.is_relative_to(w_res)))
 		return cands
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.MagentoHelper.MagentoHelper.__json_schema_paths()`
+	# @used-by :meth:`Df.Harness.Idea.MagentoHelper.MagentoHelper.audit_v2_layout()`
 	# @used-by tests/41–60/48.py::T48::t3
 	def app_config(self, app_id: str) -> dict[str, Any]:
 		return self.app_configs.get(app_id, {})
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`Df.Harness.Idea.Profile.GenericProfile.GenericProfile.module_specs()`
 	# @used-by :meth:`Df.Harness.Idea.Profile.ServerProfile.ServerProfile.module_specs()`
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect()`
 	@property
 	def project_name(self) -> str:
 		return self.root.name
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.Profile.MagentoProfile.MagentoProfile.macros()`
+	# @used-by :meth:`Df.Harness.Idea.Profile.MagentoProfile.MagentoProfile.root_excludes()`
 	# @used-by :meth:`Df.Harness.Idea.Profile.ServerProfile.ServerProfile.macros()`
 	# @used-by tests/41–60/48.py::T48::t7
 	def rel_posix(self, path: Path) -> str:
 		return Path(path).resolve().relative_to(self.root).as_posix()
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect_context()`
 	# @used-by tests/41–60/48.py::T48::t3
 	# @used-by tests/41–60/48.py::T48::t4
 	# @used-by tests/41–60/48.py::T48::t5
 	# @used-by tests/41–60/48.py::T48::t7
 	# @used-by tests/41–60/48.py::T48::t8
 	# @used-by tests/41–60/48.py::T48::t9
+	# @used-by tests/41–60/49.py::T49::t1
+	# @used-by tests/41–60/49.py::T49::t2
+	# @used-by tests/41–60/49.py::T49::t3
+	# @used-by tests/41–60/49.py::T49::t6
+	# @used-by tests/41–60/49.py::T49::t8
+	# @used-by tests/41–60/49.py::T49::t9
 	@classmethod
 	def scan(cls, root: str | Path) -> ProjectContext:
 		root_p = Path(root).resolve()
