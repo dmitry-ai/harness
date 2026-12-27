@@ -3,6 +3,10 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
+# 2026-12-27
+# "Strip comments from DiffPlanePuritySpecification contract tokens"
+# https://github.com/dmitry-ai/harness/issues/1060
+from Df.Harness.Git.DiffContractTokenExtractor import DiffContractTokenExtractor
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 from Df.Harness.Tdd.CommentDiff import CommentDiff
 from Df.Harness.Tdd.DiffContract import DiffContract
@@ -11,12 +15,7 @@ import re
 # 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
 class DiffPlanePuritySpecification:
 	NORMATIVE_PREFIXES = ('agents/', 'platforms/', 'references/', 'rules/', 'skills/')
-	__DOTTED_IDENT_RE = re.compile(r'[A-Za-z][A-Za-z0-9_.:-]{2,}[A-Za-z0-9_]')
 	__PATCH_STR_RE = re.compile(r"""['"]([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+)['"]""")
-	__PLAIN_IDENT_RE = re.compile(r'\b[A-Za-z_][A-Za-z0-9_]{3,}\b')
-	__STOP_IDENTS = frozenset({
-		'False', 'None', 'Path', 'True', 'bool', 'dict', 'elif', 'else', 'from', 'import', 'isinstance', 'list', 'pass', 'return', 'self', 'tuple', 'with',
-	})
 	__XREF_TAG_RE = re.compile(r'#\s*@(?:used-by|uses)\s+:(?:class|func|meth|mod):`([^`]+)`')
 	# 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
 	# @used-by :meth:`DiffPlanePuritySpecification.__check_tests()`
@@ -31,23 +30,16 @@ class DiffPlanePuritySpecification:
 				out.append(dotted)
 		return tuple(out)
 	# 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
-	# @used-by :meth:`DiffPlanePuritySpecification.__check_docs()`
-	# @used-by :meth:`DiffPlanePuritySpecification.__prod_contract_tokens()`
-	@staticmethod
-	def __changed_text(old_txt: str | None, new_txt: str | None) -> str:
-		if None is old_txt:
-			r = new_txt or ''
-		else:
-			r = '\n'.join(sorted(set((new_txt or '').splitlines()) ^ set(old_txt.splitlines())))
-		return r
-	# 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
 	# @used-by :meth:`DiffPlanePuritySpecification.verify_staged()`
 	@classmethod
 	def __check_docs(cls, exec_prod: Sequence[tuple[str, str | None, str | None]], norm_docs: Sequence[tuple[str, str | None, str | None]]) -> list[str]:
 		r: list[str] = []
 		if exec_prod and norm_docs:
 			prod_tokens = cls.__prod_contract_tokens(exec_prod)
-			bad = [rel for rel, old_t, new_t in norm_docs if not (cls.__extract_tokens(cls.__changed_text(old_t, new_t)) & prod_tokens)]
+			# 2026-12-27
+			# "Strip comments from DiffPlanePuritySpecification contract tokens"
+			# https://github.com/dmitry-ai/harness/issues/1060
+			bad = [rel for rel, old_t, new_t in norm_docs if not (cls.__extract_doc_tokens(old_t, new_t) & prod_tokens)]
 			if bad:
 				r.append(f"UNRELATED_NORMATIVE_DOC_DIFF: Staged normative Markdown file(s) ({', '.join(bad[:6])}) do not reference any identifier changed in staged production code; split unrelated doc edits into a separate issue.")
 		return r
@@ -94,13 +86,16 @@ class DiffPlanePuritySpecification:
 			else:
 				r = 'exec_test' if CodeClassifier.is_test_file(rel, content=eff) else 'exec_prod'
 		return r
-	# 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
+	# 2026-12-27
+	# "Strip comments from DiffPlanePuritySpecification contract tokens"
+	# https://github.com/dmitry-ai/harness/issues/1060
 	# @used-by :meth:`DiffPlanePuritySpecification.__check_docs()`
-	# @used-by :meth:`DiffPlanePuritySpecification.__prod_contract_tokens()`
-	@classmethod
-	def __extract_tokens(cls, text: str) -> set[str]:
-		raw = {m.group(0) for m in cls.__DOTTED_IDENT_RE.finditer(text)} | {m.group(0) for m in cls.__PLAIN_IDENT_RE.finditer(text)}
-		return {tok for tok in raw if tok not in cls.__STOP_IDENTS}
+	@staticmethod
+	def __extract_doc_tokens(old_txt: str | None, new_txt: str | None) -> set[str]:
+		old_clean = DiffContractTokenExtractor.strip_doc_noise(old_txt) if None is not old_txt else None
+		new_clean = DiffContractTokenExtractor.strip_doc_noise(new_txt) if None is not new_txt else None
+		_, _, changed = DiffContractTokenExtractor.diff_line_spans(old_clean, new_clean)
+		return DiffContractTokenExtractor.extract_contract_tokens(changed, include_backticks=True)
 	# 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
 	# @used-by :meth:`DiffPlanePuritySpecification.__classify_one()`
 	@classmethod
@@ -136,14 +131,22 @@ class DiffPlanePuritySpecification:
 		return out
 	# 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
 	# @used-by :meth:`DiffPlanePuritySpecification.__check_docs()`
-	@classmethod
-	def __prod_contract_tokens(cls, exec_prod: Sequence[tuple[str, str | None, str | None]]) -> set[str]:
+	@staticmethod
+	def __prod_contract_tokens(exec_prod: Sequence[tuple[str, str | None, str | None]]) -> set[str]:
 		toks: set[str] = set()
 		for rel, old_t, new_t in exec_prod:
-			stem = Path(rel).stem
-			if 4 <= len(stem) and stem not in cls.__STOP_IDENTS:
+			# 2026-12-27
+			# "Strip comments from DiffPlanePuritySpecification contract tokens"
+			# https://github.com/dmitry-ai/harness/issues/1060
+			stem = DiffContractTokenExtractor.stem_token(Path(rel).stem)
+			if None is not stem:
 				toks.add(stem)
-			toks.update(cls.__extract_tokens(cls.__changed_text(old_t, new_t)))
+			s_old, is_py_o = DiffContractTokenExtractor.strip_code_comments(rel, old_t)
+			s_new, is_py_n = DiffContractTokenExtractor.strip_code_comments(rel, new_t)
+			old_idx, new_idx, changed = DiffContractTokenExtractor.diff_line_spans(s_old, s_new)
+			toks.update(DiffContractTokenExtractor.extract_contract_tokens(changed))
+			if is_py_o or is_py_n:
+				toks.update(DiffContractTokenExtractor.ast_defs_on_lines(s_old or '', old_idx), DiffContractTokenExtractor.ast_defs_on_lines(s_new or '', new_idx))
 		return toks
 	# 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
 	# @used-by :meth:`DiffPlanePuritySpecification.__test_references_prod()`
@@ -182,6 +185,15 @@ class DiffPlanePuritySpecification:
 	# @used-by tests/61–80/79.py::T79::t1
 	# @used-by tests/61–80/79.py::T79::t2
 	# @used-by tests/61–80/79.py::T79::t3
+	# @used-by tests/81–100/86.py::T86::t1
+	# @used-by tests/81–100/86.py::T86::t2
+	# @used-by tests/81–100/86.py::T86::t3
+	# @used-by tests/81–100/86.py::T86::t4
+	# @used-by tests/81–100/86.py::T86::t5
+	# @used-by tests/81–100/86.py::T86::t6
+	# @used-by tests/81–100/86.py::T86::t7
+	# @used-by tests/81–100/86.py::T86::t8
+	# @used-by tests/81–100/86.py::T86::t9
 	@classmethod
 	def verify_staged(cls, repo_root: Path, staged_paths: Sequence[str], *, use_index: bool=True) -> list[str]:
 		paths = cls.__norm_paths(staged_paths)

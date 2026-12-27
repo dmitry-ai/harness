@@ -1,0 +1,155 @@
+# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from unittest.mock import patch
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
+from Df.Harness.Git.DiffPlanePuritySpecification import DiffPlanePuritySpecification
+import atexit
+import shutil
+import tempfile
+import unittest
+# 2026-12-27
+# "Strip comments from DiffPlanePuritySpecification contract tokens"
+# https://github.com/dmitry-ai/harness/issues/1060
+# @used-by :mod:`unittest`
+class T86(unittest.TestCase):
+	_TMP_ROOT = Path(tempfile.mkdtemp(prefix='df_t86_')).resolve()
+	_REPO = _TMP_ROOT / 'repo'
+	_REPO.mkdir(parents=True, exist_ok=True)
+	(_REPO / '.git').mkdir(exist_ok=True)
+	atexit.register(shutil.rmtree, _TMP_ROOT, True)
+	# 2026-12-27
+	# "Strip comments from DiffPlanePuritySpecification contract tokens"
+	# https://github.com/dmitry-ai/harness/issues/1060
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		prod, doc = ('scripts/Df/Harness/Alpha/AlphaGate.py', 'rules/03-language-lexicon.md')
+		hdr = '2026-12-27 "Update AlphaGate only when file must check": https://github.com/dmitry-ai/harness/issues/1060'
+		p_old = 'class AlphaGate:\n\tdef run_check(self) -> bool:\n\t\treturn False\n'
+		p_new = f'# {hdr}\nclass AlphaGate:\n\tdef run_check(self) -> bool:\n\t\t# only when file must check\n\t\treturn True\n'
+		d_old = '# Lexicon\nUse single terms.\n'
+		d_new = f'<!-- {hdr} -->\n# Lexicon\nApply guillemets only when file must check [ref](https://github.com/dmitry-ai/harness/issues/1060).\n'
+		blobs = {f'HEAD:{prod}': p_old, f':{prod}': p_new, f'HEAD:{doc}': d_old, f':{doc}': d_new}
+		with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
+			errs = DiffPlanePuritySpecification.verify_staged(self._REPO, [prod, doc], use_index=True)
+		self.assertEqual(1, len(errs))
+		self.assertIn('UNRELATED_NORMATIVE_DOC_DIFF', errs[0])
+	# 2026-12-27
+	# "Strip comments from DiffPlanePuritySpecification contract tokens"
+	# https://github.com/dmitry-ai/harness/issues/1060
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		prod, doc = ('scripts/Df/Harness/Alpha/common.py', 'rules/03-language-lexicon.md')
+		p_old = "URL = 'https://github.com/dmitry-ai/harness/issues/1059'\nMSG = 'only when file must pass'\n"
+		p_new = "URL = 'https://github.com/dmitry-ai/harness/issues/1060'\nMSG = 'only when file must fail'\n"
+		d_old = '# Lexicon\nKeep prose concise.\n'
+		d_new = '# Lexicon\nSee https://github.com/dmitry-ai/harness/issues/1060 only when file must fail in common prose.\n'
+		blobs = {f'HEAD:{prod}': p_old, f':{prod}': p_new, f'HEAD:{doc}': d_old, f':{doc}': d_new}
+		with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
+			errs = DiffPlanePuritySpecification.verify_staged(self._REPO, [prod, doc], use_index=True)
+		self.assertEqual(1, len(errs))
+		self.assertIn('UNRELATED_NORMATIVE_DOC_DIFF', errs[0])
+	# 2026-12-27
+	# "Strip comments from DiffPlanePuritySpecification contract tokens"
+	# https://github.com/dmitry-ai/harness/issues/1060
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		prod, doc = ('scripts/Df/Harness/Alpha/Parser.py', 'skills/df-github-issue/SKILL.md')
+		p_old = "class Parser:\n\tdef check_scope(self) -> str:\n\t\treturn 'OLD_ERR'\n"
+		p_new = "class Parser:\n\tdef check_scope(self) -> str:\n\t\treturn 'NEW_SCOPE_ERR'\n"
+		d_old = '# Skill\nBaseline docs.\n'
+		for d_new in ('# Skill\nDocument `Parser` contract.\n', '# Skill\nHandle `NEW_SCOPE_ERR` cleanly.\n', '# Skill\nInvoke `Parser.check_scope` on input.\n'):
+			blobs = {f'HEAD:{prod}': p_old, f':{prod}': p_new, f'HEAD:{doc}': d_old, f':{doc}': d_new}
+			with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
+				self.assertEqual([], DiffPlanePuritySpecification.verify_staged(self._REPO, [prod, doc], use_index=True), d_new)
+	# 2026-12-27
+	# "Strip comments from DiffPlanePuritySpecification contract tokens"
+	# https://github.com/dmitry-ai/harness/issues/1060
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		prod, doc = ('scripts/Df/Harness/Gate/AlphaGate.py', 'rules/03-language-lexicon.md')
+		p_old = "from Df.Harness.Gate.BaseGate import BaseGate\nMSG = 'ok'\n"
+		p_new = "from Df.Harness.Gate.AlphaHelper import AlphaHelper\nMSG = 'read-only non-empty utf-8'\n"
+		d_old = '# Lexicon\nBaseline.\n'
+		d_new = '# Lexicon\nKeep Harness read-only non-empty utf-8 prose consistent.\n'
+		blobs = {f'HEAD:{prod}': p_old, f':{prod}': p_new, f'HEAD:{doc}': d_old, f':{doc}': d_new}
+		with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
+			errs = DiffPlanePuritySpecification.verify_staged(self._REPO, [prod, doc], use_index=True)
+		self.assertEqual(1, len(errs))
+		self.assertIn('UNRELATED_NORMATIVE_DOC_DIFF', errs[0])
+	# 2026-12-27
+	# "Strip comments from DiffPlanePuritySpecification contract tokens"
+	# https://github.com/dmitry-ai/harness/issues/1060
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		cases = (
+			('scripts/Df/Harness/Arch/Evaluator.py', 'class Evaluator:\n\tdef evaluate_gate(self) -> bool:\n\t\tr = True\n\t\tif self:\n\t\t\tr = False\n\t\treturn r\n', 'class Evaluator:\n\tdef evaluate_gate(self) -> bool:\n\t\tr = True\n\t\treturn r\n', 'skills/df-architecture/SKILL.md', '# Arch\nOld.\n', '# Arch\nUpdate `evaluate_gate()`.\n'),
+			('scripts/Df/Harness/Issue/Service.py', 'class Service:\n\tdef run(self) -> int:\n\t\treturn 1\n', 'class Service:\n\tdef run(self) -> int:\n\t\treturn 2\n', 'skills/df-github-issue/SKILL.md', '# Issue\nOld.\n', '# Issue\nCall `Service` directly.\n'),
+			('scripts/Df/Harness/Arch/Enforcement.py', 'class Enforcement:\n\tdef ok(self) -> bool:\n\t\tr = True\n\t\tr = False\n\t\treturn r\n', 'class Enforcement:\n\tdef ok(self) -> bool:\n\t\tr = True\n\t\tr = True\n\t\treturn r\n', 'references/code-formatting/issue-comments.md', '# Ref\nUse `<!--` spans.\n', '# Ref\nUse `<!--` spans.\nSee [Enforcement](../scripts/Df/Harness/Arch/Enforcement.py) and `Enforcement()`.\n<!-- 2026-12-27 "x": https://github.com/dmitry-ai/harness/issues/1060 -->\n'),
+		)
+		for prod, p_old, p_new, doc, d_old, d_new in cases:
+			blobs = {f'HEAD:{prod}': p_old, f':{prod}': p_new, f'HEAD:{doc}': d_old, f':{doc}': d_new}
+			with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
+				self.assertEqual([], DiffPlanePuritySpecification.verify_staged(self._REPO, [prod, doc], use_index=True), prod)
+	# 2026-12-27
+	# "Strip comments from DiffPlanePuritySpecification contract tokens"
+	# https://github.com/dmitry-ai/harness/issues/1060
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		prod, doc = ('scripts/shim/launcher.js', 'rules/03-language-lexicon.md')
+		hdr = '2026-12-27 "Update AlphaGate only": https://github.com/dmitry-ai/harness/issues/1060'
+		blobs = {f'HEAD:{prod}': 'const x = 1;\n', f':{prod}': f'// {hdr}\nconst x = 2;\n', f'HEAD:{doc}': '# Lexicon\nOld.\n', f':{doc}': f'<!-- {hdr} -->\n# Lexicon\nUpdated prose only.\n'}
+		with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
+			errs = DiffPlanePuritySpecification.verify_staged(self._REPO, [prod, doc], use_index=True)
+		self.assertEqual(1, len(errs))
+		self.assertIn('UNRELATED_NORMATIVE_DOC_DIFF', errs[0])
+	# 2026-12-27
+	# "Strip comments from DiffPlanePuritySpecification contract tokens"
+	# https://github.com/dmitry-ai/harness/issues/1060
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		prod, doc = ('scripts/Df/Harness/Alpha/AlphaGate.py', 'references/code-formatting/programming/python.md')
+		hdr = '2026-12-27 "Update AlphaGate only": https://github.com/dmitry-ai/harness/issues/1060'
+		p_old = 'class AlphaGate:\n\tdef run(self) -> int:\n\t\treturn 1\n'
+		p_new = f'# {hdr}\nclass AlphaGate:\n\tdef run(self) -> int:\n\t\treturn 2\n'
+		d_old = 'Example `# @used-by :mod:`unittest`` and \\`code\\`.\nKeep prose tidy.\n'
+		d_new = f'Example `# @used-by :mod:`unittest`` and \\`code\\`.\n<!-- {hdr} -->\nKeep unrelated prose tidy `ok`.\n'
+		blobs = {f'HEAD:{prod}': p_old, f':{prod}': p_new, f'HEAD:{doc}': d_old, f':{doc}': d_new}
+		with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
+			errs = DiffPlanePuritySpecification.verify_staged(self._REPO, [prod, doc], use_index=True)
+		self.assertEqual(1, len(errs))
+		self.assertIn('UNRELATED_NORMATIVE_DOC_DIFF', errs[0])
+	# 2026-12-27
+	# "Strip comments from DiffPlanePuritySpecification contract tokens"
+	# https://github.com/dmitry-ai/harness/issues/1060
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		cs_old = 'class Launcher {\n\tstatic string ResolvePython() { return @"C:\\py"; }\n\tconst int MaxShimDepth = 4;\n}\n'
+		cs_new = 'class Launcher {\n\tstatic string ResolvePython() { return @"C:\\py"; }\n\tconst int MaxShimDepth = 5;\n}\n'
+		doc = 'rules/03-language-lexicon.md'
+		blobs = {'HEAD:scripts/shim/launcher.cs': cs_old, ':scripts/shim/launcher.cs': cs_new, f'HEAD:{doc}': '# R\nOld.\n', f':{doc}': '# R\nMentions `ResolvePython` unrelatedly.\n'}
+		with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
+			errs = DiffPlanePuritySpecification.verify_staged(self._REPO, ['scripts/shim/launcher.cs', doc], use_index=True)
+		self.assertEqual(1, len(errs))
+		self.assertIn('UNRELATED_NORMATIVE_DOC_DIFF', errs[0])
+		sh_old = '#!/usr/bin/env bash\npython harness.py\n'
+		sh_new = '#!/usr/bin/env bash\n# 2026-12-27 "Update": https://github.com/dmitry-ai/harness/issues/1060\npython harness.py --strict-mode\n'
+		blobs_ok = {'HEAD:scripts/git_hooks/pre-commit': sh_old, ':scripts/git_hooks/pre-commit': sh_new, f'HEAD:{doc}': '# R\nOld.\n', f':{doc}': '# R\nPass `--strict-mode` to hook.\n'}
+		with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs_ok):
+			self.assertEqual([], DiffPlanePuritySpecification.verify_staged(self._REPO, ['scripts/git_hooks/pre-commit', doc], use_index=True))
+	# 2026-12-27
+	# "Strip comments from DiffPlanePuritySpecification contract tokens"
+	# https://github.com/dmitry-ai/harness/issues/1060
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		cases = (
+			('scripts/Df/Harness/Alpha/Cli.py', "FLAG = '--old'\n", "FLAG = '--pivot-builder'\n", 'skills/df-architecture/SKILL.md', '# S\nOld.\n', '# S\nPass `--pivot-builder`.\n'),
+			('scripts/Df/Harness/Alpha/Gate.py', 'def _private_gate() -> int:\n\treturn 1\n', 'def _private_gate() -> int:\n\treturn 2\n', 'skills/df-architecture/SKILL.md', '# S\nOld.\n', '# S\nCalls `_private_gate`.\n'),
+			('scripts/validate_links.py', 'X = 1\n', 'X = 2\n', 'rules/02-link-standards.md', '# L\nOld.\n', '# L\nRun [validate_links.py](../scripts/validate_links.py).\n'),
+		)
+		for prod, p_old, p_new, doc, d_old, d_new in cases:
+			blobs = {f'HEAD:{prod}': p_old, f':{prod}': p_new, f'HEAD:{doc}': d_old, f':{doc}': d_new}
+			with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
+				self.assertEqual([], DiffPlanePuritySpecification.verify_staged(self._REPO, [prod, doc], use_index=True), prod)
+if '__main__' == __name__:
+	unittest.main()

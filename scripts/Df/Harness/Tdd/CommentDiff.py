@@ -153,6 +153,7 @@ class CommentDiff:
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_diff.detect_comment_language()`
 	# @used-by :meth:`CommentDiff.classify()`
+	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.strip_code_comments()`
 	@staticmethod
 	def detect_language(path: str | Path, *, content: str | None=None) -> str | None:
 		p = Path(str(path))

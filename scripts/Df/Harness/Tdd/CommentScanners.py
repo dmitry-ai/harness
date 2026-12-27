@@ -69,6 +69,7 @@ class CommentScanners:
 			out.append('\n')
 		return tuple(out)
 	# @used-by :func:`agent_tools.tdd.comment_scanners.scan_block_comment()`
+	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.__scan_comment_start()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_comment_step()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__php_code_step()`
 	# @used-by :meth:`Df.Harness.Tdd.ExtCommentLexer.ExtCommentLexer.__fsharp_step()`
@@ -172,6 +173,7 @@ class CommentScanners:
 			i = line_end
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_scanners.scan_line_comment()`
+	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.__scan_comment_start()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_comment_step()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__php_code_step()`
 	# @used-by :meth:`Df.Harness.Tdd.ExtCommentLexer.ExtCommentLexer.__cmake_step()`
@@ -211,6 +213,7 @@ class CommentScanners:
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_scanners.scan_quoted()`
 	# @used-by :meth:`CommentScanners.scan_css_url()`
+	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.__scan_polyglot_step()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_prefix_string()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_string_step()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__php_code_step()`
