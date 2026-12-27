@@ -9,6 +9,8 @@ from Df.Harness.Gate.XrefWorktreeGate import XrefWorktreeGate
 from Df.Harness.Git.PolyglotTestRunner import PolyglotTestRunner
 from Df.Harness.Git.RepoHealthChecker import RepoHealthChecker
 from Df.Harness.Grounding.Doc5ReplayAuditor import Doc5ReplayAuditor
+# 2026-12-27 "Prune bulk log and code-mirror directories in Tier0Index.__scan_base_dir": https://github.com/dmitry-ai/harness/issues/1027
+from Df.Harness.Grounding.Tier0Index import Tier0Index
 from Df.Harness.lib.env_isolation_ops import WORKTREE_LAND_GATE_CONTRACTS, dfh_audit_metadata_test_env_isolation, dfh_audit_worktree_land_gate_contracts
 import sys
 import tempfile
@@ -131,3 +133,16 @@ class T19(unittest.TestCase):
 			(tdir / '3.py').write_text('"""doc"""\nimport os, unittest\nfrom unittest.mock import patch\nclass T3(unittest.TestCase):\n\t@patch.dict(os.environ, {\'ANTIGRAVITY_ACCOUNT\': \'\'})\n\tdef t1(self):\n\t\tself.assertEqual(1, len([1]))\n', encoding='utf-8')
 			fb_e = dfh_audit_metadata_test_env_isolation(root / 'tests')
 			self.assertEqual(2, sum(('partial os.environ patch' in e and 't1' in e for e in fb_e)), fb_e)
+	# 2026-12-27 "Prune bulk log and code-mirror directories in Tier0Index.__scan_base_dir": https://github.com/dmitry-ai/harness/issues/1027
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			for rel in ('\u2c0f/\u227a/\U0001f582/mail.txt', '\u2c0f/\u227a/Logs/magento.log', '\u2c0f/\u227a/\u26ef/mod/composer.json', '\u2c0f/\u227a/vendor/pkg/a.json', '\u2c0f/\u227a/node_modules/pkg/a.json', '\u2c0f/\u227a/.git/config'):
+				fp = root / rel
+				fp.parent.mkdir(parents=True, exist_ok=True)
+				fp.write_text('sample 123\n', encoding='utf-8')
+			Tier0Index._INDICES.pop(str(root), None)
+			found = {p.relative_to(root).as_posix() for p in Tier0Index.for_root(root).candidate_files()}
+			Tier0Index._INDICES.pop(str(root), None)
+			self.assertEqual({'\u2c0f/\u227a/\U0001f582/mail.txt'}, found)

@@ -154,7 +154,8 @@ class Tier0Index:
 	# @used-by :meth:`Tier0Index.candidate_files()`
 	def __scan_base_dir(self, base: Path, seen: set[Path], out: list[Path]) -> None:
 		for dirpath, dirs, filenames in os.walk(base):
-			dirs[:] = sorted((d for d in dirs if d.lower() not in ('http', 'reviews', 'github')))
+			# 2026-12-27 "Prune bulk log and code-mirror directories in Tier0Index.__scan_base_dir": https://github.com/dmitry-ai/harness/issues/1027
+			dirs[:] = sorted((d for d in dirs if d.lower() not in ('.git', 'github', 'http', 'logs', 'node_modules', 'reviews', 'vendor', '\u26ef')))
 			dpath = Path(dirpath)
 			for fname in sorted(filenames):
 				p = dpath / fname
@@ -178,6 +179,7 @@ class Tier0Index:
 		return (rp, stat_key, *cls.__read_raw_for_stat(rp, stat_key))
 	# @used-by :func:`agent_tools.source_grounding._tier0_candidate_files()`
 	# @used-by :meth:`Tier0Index.load_index()`
+	# @used-by tests/1–20/19.py::T19::t8
 	def candidate_files(self, tickets: list[str] | tuple[str, ...]=()) -> list[Path]:
 		r: list[Path] = []
 		seen: set[Path] = set()
@@ -230,6 +232,7 @@ class Tier0Index:
 	# @used-by :func:`agent_tools.source_grounding.discover_entity_tier0_sources()`
 	# @used-by :func:`agent_tools.source_grounding.sync_fact_ledger()`
 	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__init__()`
+	# @used-by tests/1–20/19.py::T19::t8
 	@classmethod
 	def for_root(cls, root: Path) -> Tier0Index:
 		resolved = Path(root).resolve()
