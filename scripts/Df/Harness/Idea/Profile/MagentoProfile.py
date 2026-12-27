@@ -14,12 +14,14 @@ class MagentoProfile(BaseProfile):
 	profile_id = 'magento'
 	slot1_suffix = MagentoHelper.SLOT1_SUFFIX
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.__audit_instance()`
 	# @used-by tests/41–60/49.py::T49::t3
 	# @see :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.audit_instance()`
 	@override
 	def audit_instance(self, ctx: ProjectContext, inst_dir: Path, index: int, macros: dict[str, str]) -> tuple[list[str], list[str]]:
 		return MagentoHelper.audit_instance(ctx, inst_dir, index, macros)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.__audit_all_instances()`
 	# @used-by tests/41–60/49.py::T49::t2
 	# @used-by tests/41–60/49.py::T49::t9
 	# @see :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.audit_project()`
@@ -48,6 +50,7 @@ class MagentoProfile(BaseProfile):
 	def detect(self, ctx: ProjectContext) -> bool:
 		return bool(MagentoHelper.find_magento_roots(ctx))
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance_extras()`
 	# @used-by tests/41–60/49.py::T49::t1
 	# @used-by tests/41–60/49.py::T49::t2
 	# @see :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.instance_files()`

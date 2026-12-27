@@ -10,6 +10,8 @@ import argparse
 # 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 # 2026-12-22 "Implement sterile strategic pivot packaging and atomic worktree rollback": https://github.com/dmitry-ai/harness/issues/826
 ARCH_COMMANDS = frozenset({'arch-abort-dispatch', 'arch-check', 'arch-dispatch', 'arch-pivot-builder-prompt', 'arch-pivot-input', 'arch-prepare', 'arch-prepare-pivot', 'arch-record-adr-precedent', 'arch-record-pivot', 'arch-record-review', 'arch-review-input', 'arch-verify-factual-claim'})
+# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+IDEA_COMMANDS = frozenset({'idea-apply', 'idea-audit', 'idea-detect'})
 LITE_COMMANDS = frozenset({'lite-disable', 'lite-enable', 'lite-status'})
 REGISTRY: dict[str, dict] = {}
 _LOADED_GROUPS: set[str] = set()
@@ -76,7 +78,8 @@ def _register_browser_builtins() -> None:
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`dfh_ensure_builtin_plugins()`
 def _register_builtins(group: str | None=None) -> None:
-	groups = ('core', 'arch', 'lite') if None is group else (group,)
+	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+	groups = ('core', 'arch', 'idea', 'lite') if None is group else (group,)
 	for g in groups:
 		if g in _LOADED_GROUPS:
 			continue
@@ -89,6 +92,9 @@ def _register_builtins(group: str | None=None) -> None:
 		elif 'arch' == g:
 			from agent_tools.arch.review_cli import register_arch_commands
 			register_arch_commands(dfh_register_command)
+		elif 'idea' == g:
+			from Df.Harness.Idea.IdeaCli import IdeaCli
+			IdeaCli().register(dfh_register_command)
 		elif 'lite' == g:
 			# 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
 			from Df.Harness.Gate.LiteOverrideCli import LiteOverrideCli
@@ -159,13 +165,15 @@ def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 # @used-by tests/1–20/10.py::T10::t3
 # @used-by tests/1–20/10.py::T10::t6
 # @used-by tests/1–20/17.py
+# @used-by tests/41–60/59.py::T59::t6
 def dfh_ensure_builtin_plugins(target_cmd: str | None=None) -> None:
 	if not REGISTRY:
 		_LOADED_GROUPS.clear()
 	if None is target_cmd:
 		_register_builtins()
 	elif target_cmd not in REGISTRY:
-		grp = 'arch' if target_cmd in ARCH_COMMANDS else ('lite' if target_cmd in LITE_COMMANDS else 'core')
+		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+		grp = 'arch' if target_cmd in ARCH_COMMANDS else ('idea' if target_cmd in IDEA_COMMANDS else ('lite' if target_cmd in LITE_COMMANDS else 'core'))
 		_register_builtins(grp)
 # @used-by :func:`_register_analysis_builtins()`
 # @used-by :func:`_register_browser_builtins()`

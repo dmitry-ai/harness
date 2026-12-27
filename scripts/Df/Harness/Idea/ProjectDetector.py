@@ -10,11 +10,16 @@ from Df.Harness.Idea.ProjectContext import ProjectContext
 # 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 class ProjectDetector:
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.IdeaCli.IdeaCli.__exec_detect()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.__init__()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__init__()`
 	# @used-by tests/41–60/49.py::T49::t7
 	# @used-by tests/41–60/49.py::T49::t9
 	def __init__(self, registry: ProfileRegistry | None=None) -> None:
 		self.registry = ProfileRegistry.default() if None is registry else registry
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.__load_macros()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__collect_plan()`
 	# @used-by :meth:`ProjectDetector.detect()`
 	# @uses :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.macros()`
 	# @uses :meth:`Df.Harness.Idea.Profile.GenericProfile.GenericProfile.macros()`
@@ -27,6 +32,7 @@ class ProjectDetector:
 			r.update(prof.macros(ctx))
 		return r
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__collect_plan()`
 	# @used-by :meth:`ProjectDetector.detect()`
 	# @uses :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.module_specs()`
 	# @uses :meth:`Df.Harness.Idea.Profile.GenericProfile.GenericProfile.module_specs()`
@@ -39,6 +45,8 @@ class ProjectDetector:
 			r.extend(prof.module_specs(ctx))
 		return r
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.audit()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__collect_plan()`
 	# @used-by :meth:`ProjectDetector.detect()`
 	# @uses :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.root_excludes()`
 	# @uses :meth:`Df.Harness.Idea.Profile.GenericProfile.GenericProfile.root_excludes()`
@@ -55,6 +63,7 @@ class ProjectDetector:
 					r.append(ex)
 		return sorted(r)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__collect_plan()`
 	# @used-by :meth:`ProjectDetector.detect()`
 	# @uses :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.vcs_roots()`
 	# @uses :meth:`Df.Harness.Idea.Profile.GenericProfile.GenericProfile.vcs_roots()`
@@ -70,6 +79,7 @@ class ProjectDetector:
 					r.append(vr)
 		return r
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.IdeaCli.IdeaCli.__exec_detect()`
 	# @used-by tests/41–60/49.py::T49::t7
 	# @uses :meth:`Df.Harness.Idea.ProfileRegistry.ProfileRegistry.describe()`
 	def detect(self, root: str | Path, *, requested: Sequence[str] | None=None) -> dict[str, Any]:
@@ -92,12 +102,16 @@ class ProjectDetector:
 			'vcs_roots': self.collect_vcs_roots(ctx, active),
 		}
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.audit()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.apply()`
 	# @used-by :meth:`ProjectDetector.detect()`
 	# @used-by tests/41–60/49.py::T49::t7
 	@staticmethod
 	def detect_context(root: str | Path) -> ProjectContext:
 		return ProjectContext.scan(root)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.__audit_all_instances()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__resolve_title_prefix()`
 	# @used-by :meth:`ProjectDetector.detect()`
 	@staticmethod
 	def detect_existing_title_prefix(ctx: ProjectContext, slot1_suffix: str=IdeaModels.SLOT1_DEFAULT) -> str:
@@ -109,6 +123,8 @@ class ProjectDetector:
 				break
 		return r
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.audit()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.apply()`
 	# @used-by :meth:`ProjectDetector.detect()`
 	# @used-by tests/41–60/49.py::T49::t7
 	# @used-by tests/41–60/49.py::T49::t9
@@ -129,6 +145,10 @@ class ProjectDetector:
 				r = [p for p in self.registry.all_profiles() if 100 <= p.priority and p.detect(ctx)]
 		return r
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.__audit_all_instances()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__apply_rename_only()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.apply()`
 	# @used-by :meth:`ProjectDetector.detect()`
 	@staticmethod
 	def resolve_slot1_suffix(profiles: Sequence[BaseProfile]) -> str:

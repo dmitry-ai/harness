@@ -78,6 +78,7 @@ class IdeaModels:
 		project_dir: Path | None = None
 		props_dir: Path | None = None
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__resolve_title_prefix()`
 	# @used-by tests/41–60/48.py::T48::t1
 	@staticmethod
 	def derive_auto_prefix(project_name: str) -> str:
@@ -93,6 +94,7 @@ class IdeaModels:
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect_existing_title_prefix()`
 	# @used-by tests/41–60/48.py::T48::t1
+	# @used-by tests/41–60/59.py::T59::t1
 	@staticmethod
 	def extract_title_prefix(name_text: str, slot1_suffix: str | None=None) -> str:
 		clean = str(name_text or '').strip()
@@ -105,12 +107,16 @@ class IdeaModels:
 		return r
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`Df.Harness.Idea.InstanceXmlBuilder.InstanceXmlBuilder.render_name_file()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.__audit_all_instances()`
 	# @used-by tests/41–60/48.py::T48::t1
+	# @used-by tests/41–60/59.py::T59::t1
 	@staticmethod
 	def format_instance_title(prefix: str, index: int, slot1_suffix: str=SLOT1_DEFAULT) -> str:
 		clean = str(prefix or '').strip()
 		if not clean:
 			raise ValueError('Instance title prefix must be non-empty')
-		fixed = {1: slot1_suffix or IdeaModels.SLOT1_DEFAULT, 2: 'Plans', 3: '\ua66e \u227a', 4: '\ua66e \u227b', 5: '\ua66eM \u227a', 6: '\ua66eM \u227b', 7: '\U0001f56e 1', 8: '\U0001f56e 2', 9: '\U0001f56e 3'}
+		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+		s1 = str(slot1_suffix or '').strip() or IdeaModels.SLOT1_DEFAULT
+		fixed = {1: s1, 2: 'Plans', 3: '\ua66e \u227a', 4: '\ua66e \u227b', 5: '\ua66eM \u227a', 6: '\ua66eM \u227b', 7: '\U0001f56e 1', 8: '\U0001f56e 2', 9: '\U0001f56e 3'}
 		suffix = fixed.get(index, str(index))
 		return f'{clean} {suffix}'

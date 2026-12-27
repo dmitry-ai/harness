@@ -13,6 +13,7 @@ class ProfileRegistry:
 		self.__profiles: dict[str, BaseProfile] = {}
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.__init__()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.default_registry()`
 	# @used-by tests/41–60/48.py::T48::t6
 	# @used-by tests/41–60/48.py::T48::t9
 	# @uses :class:`Df.Harness.Idea.Profile.GenericProfile.GenericProfile`

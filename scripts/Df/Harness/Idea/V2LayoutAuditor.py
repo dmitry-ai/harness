@@ -44,6 +44,7 @@ class V2LayoutAuditor:
 				errors.append(f'\ua616/paths.json journal_version={j_v} (expected 3 for \ua668)')
 		return is_v2
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.audit()`
 	# @used-by tests/41–60/49.py::T49::t7
 	# @uses :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.audit_v2_layout()`
 	# @uses :meth:`Df.Harness.Idea.Profile.MagentoProfile.MagentoProfile.audit_v2_layout()`

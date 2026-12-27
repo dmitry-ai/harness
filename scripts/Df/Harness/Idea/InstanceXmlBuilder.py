@@ -71,6 +71,7 @@ class InstanceXmlBuilder:
 				r = None
 		return r
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance()`
 	# @used-by tests/41–60/49.py::T49::t4
 	@staticmethod
 	def render_external_dependencies() -> str:
@@ -78,6 +79,7 @@ class InstanceXmlBuilder:
 		ET.SubElement(ET.SubElement(proj, 'component', {'name': 'ExternalDependencies'}), 'plugin', {'id': 'df.idea'})
 		return InstanceXmlBuilder.__serialize(proj)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance()`
 	# @used-by tests/41–60/49.py::T49::t5
 	@staticmethod
 	def render_misc_xml(existing_misc: Path | None=None) -> str:
@@ -94,6 +96,7 @@ class InstanceXmlBuilder:
 					prm.attrib.pop(attr, None)
 		return InstanceXmlBuilder.__serialize(root_el)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance()`
 	# @used-by tests/41–60/49.py::T49::t4
 	# @used-by tests/41–60/49.py::T49::t8
 	@staticmethod
@@ -104,6 +107,7 @@ class InstanceXmlBuilder:
 		extra_ex, extra_src = InstanceXmlBuilder.__preserved_entries(existing_iml, base_url, set(default_ex), {s['url'] for s in default_src})
 		return InstanceXmlBuilder.__build_iml_xml(base_url, sorted({*default_ex, *extra_ex}), [*default_src, *extra_src])
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance()`
 	# @used-by tests/41–60/49.py::T49::t4
 	@staticmethod
 	def render_modules_xml(module_names: list[str]) -> str:
@@ -114,11 +118,14 @@ class InstanceXmlBuilder:
 		ET.SubElement(mods, 'module', {'fileurl': 'file://$PROJECT_DIR$/../_.iml', 'filepath': '$PROJECT_DIR$/../_.iml'})
 		return InstanceXmlBuilder.__serialize(proj)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_rename_names()`
 	# @used-by tests/41–60/49.py::T49::t5
 	@staticmethod
 	def render_name_file(prefix: str, index: int, slot1_suffix: str=IdeaModels.SLOT1_DEFAULT) -> str:
 		return IdeaModels.format_instance_title(prefix, index, slot1_suffix)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance()`
 	# @used-by tests/41–60/49.py::T49::t4
 	@staticmethod
 	def render_profiles_settings() -> str:
@@ -128,6 +135,7 @@ class InstanceXmlBuilder:
 		ET.SubElement(st, 'option', {'name': 'USE_PROJECT_PROFILE', 'value': 'false'})
 		return InstanceXmlBuilder.__serialize(comp, xml_decl=False)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_project_files()`
 	# @used-by tests/41–60/49.py::T49::t4
 	@staticmethod
 	def render_root_iml(excludes: list[str], existing_iml: Path | None=None) -> str:
@@ -136,6 +144,7 @@ class InstanceXmlBuilder:
 		extra_ex, extra_src = InstanceXmlBuilder.__preserved_entries(existing_iml, base_url, set(default_ex), set())
 		return InstanceXmlBuilder.__build_iml_xml(base_url, sorted({*default_ex, *extra_ex}), extra_src)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance()`
 	# @used-by tests/41–60/49.py::T49::t5
 	@staticmethod
 	def render_vcs_xml(vcs_roots: list[str], *, include_root_git: bool=True) -> str:

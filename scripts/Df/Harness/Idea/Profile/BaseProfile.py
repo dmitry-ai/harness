@@ -14,11 +14,11 @@ class BaseProfile(ABC):
 	profile_id: str = ''
 	slot1_suffix: str = IdeaModels.SLOT1_DEFAULT
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
-	# @used-by unused
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.__audit_instance()`
 	def audit_instance(self, ctx: ProjectContext, inst_dir: Path, index: int, macros: dict[str, str]) -> tuple[list[str], list[str]]:
 		return ([], [])
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
-	# @used-by unused
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.__audit_all_instances()`
 	def audit_project(self, ctx: ProjectContext, macros: dict[str, str]) -> tuple[list[str], list[str]]:
 		return ([], [])
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
@@ -36,7 +36,7 @@ class BaseProfile(ABC):
 	def detect(self, ctx: ProjectContext) -> bool:
 		raise NotImplementedError
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
-	# @used-by unused
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance_extras()`
 	def instance_files(self, ctx: ProjectContext, index: int, macros: dict[str, str]) -> dict[str, str]:
 		return {}
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005

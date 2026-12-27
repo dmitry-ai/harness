@@ -78,6 +78,7 @@ class WorkspaceXmlBuilder:
 		found = root_el.find(f"./component[@name='{name}']")
 		return found if None is not found else ET.SubElement(root_el, 'component', {'name': name})
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance()`
 	# @used-by tests/41–60/49.py::T49::t6
 	# @used-by tests/41–60/49.py::T49::t8
 	# @uses :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.customize_workspace()`

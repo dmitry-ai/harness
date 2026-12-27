@@ -2,10 +2,12 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 from Df.Harness.Idea.PropertiesResolver import PropertiesResolver
 from Df.Harness.Path.ProjectPaths import ProjectPaths
+from Df.Harness.lib.path_resolve import dfh_load_registry
 import json
+import os
 import re
 # 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 @dataclass(frozen=True)
@@ -24,6 +26,8 @@ class ProjectContext:
 	software_repo: Path | None = None
 	website_roots: tuple[Path, ...] = ()
 	__INSTANCE_RE = re.compile(r'^.+--(\d+)$')
+	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+	__PATHS_CACHE: ClassVar[dict[tuple[int, str, str, int, int], ProjectPaths]] = {}
 	__SKIP_DIRS = frozenset({'.git', 'generated', 'node_modules', 'pub', 'snapshots', 'var', 'vendor'})
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`ProjectContext.__find_website_roots()`
@@ -58,12 +62,13 @@ class ProjectContext:
 		found: list[Path] = []
 		if s_dir.is_dir():
 			for child in sorted(s_dir.iterdir()):
+				# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 				if ProjectContext.__is_server_node(child):
-					found.append(child.resolve())
+					found.append(child)
 				elif child.is_dir() and (not child.name.startswith('.')):
-					found.extend((sub.resolve() for sub in sorted(child.iterdir()) if ProjectContext.__is_server_node(sub)))
+					found.extend((sub for sub in sorted(child.iterdir()) if ProjectContext.__is_server_node(sub)))
 			if not found and (s_dir / '.git').exists():
-				found.append(s_dir.resolve())
+				found.append(s_dir)
 		return tuple(found)
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`ProjectContext.__find_website_roots()`
@@ -71,11 +76,12 @@ class ProjectContext:
 	def __find_site_leaf(site_dir: Path) -> list[Path]:
 		found: list[Path] = []
 		direct_code = site_dir / '\u26ef'
+		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 		if direct_code.is_dir():
-			found.append(direct_code.resolve())
+			found.append(direct_code)
 		for child in sorted(site_dir.iterdir(), reverse=True):
 			if child.is_dir() and child.name not in ProjectContext.__SKIP_DIRS and (child / '\u26ef').is_dir():
-				found.append((child / '\u26ef').resolve())
+				found.append(child / '\u26ef')
 		return found
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`ProjectContext.scan()`
@@ -84,8 +90,9 @@ class ProjectContext:
 		found = ProjectContext.__declared_website_roots(root, ppaths, w_dir)
 		if w_dir.is_dir():
 			direct = w_dir / '\u26ef'
-			if direct.is_dir() and direct.resolve() not in found:
-				found.append(direct.resolve())
+			# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+			if direct.is_dir() and direct not in found:
+				found.append(direct)
 			for site_dir in sorted(w_dir.iterdir()):
 				if site_dir.is_dir() and '\u26ef' != site_dir.name and site_dir.name not in ProjectContext.__SKIP_DIRS:
 					for leaf in ProjectContext.__find_site_leaf(site_dir):
@@ -144,11 +151,20 @@ class ProjectContext:
 	# @used-by :meth:`ProjectContext.scan()`
 	@staticmethod
 	def __load_project_paths(root: Path) -> ProjectPaths | None:
-		has_ov = any(((root / rel).is_file() for rel in ('\ua616/paths.json', '.agents/paths.json', '_/\ua616/paths.json')))
+		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+		ov_file = next((root / rel for rel in ('\ua616/paths.json', '.agents/paths.json', '_/\ua616/paths.json') if (root / rel).is_file()), None)
 		r: ProjectPaths | None = None
-		if has_ov:
+		if None is not ov_file:
 			try:
-				r = ProjectPaths(root, _register_links=False)
+				reg = dfh_load_registry()
+				st = ov_file.stat()
+				key = (id(reg), root.as_posix(), ov_file.as_posix(), st.st_mtime_ns, st.st_size)
+				r = ProjectContext.__PATHS_CACHE.get(key)
+				if None is r:
+					r = ProjectPaths(root, registry=reg, _register_links=False)
+					if 64 <= len(ProjectContext.__PATHS_CACHE):
+						ProjectContext.__PATHS_CACHE.clear()
+					ProjectContext.__PATHS_CACHE[key] = r
 			except (OSError, ValueError):
 				r = None
 		return r
@@ -175,6 +191,8 @@ class ProjectContext:
 	# @used-by :meth:`Df.Harness.Idea.Profile.GenericProfile.GenericProfile.module_specs()`
 	# @used-by :meth:`Df.Harness.Idea.Profile.ServerProfile.ServerProfile.module_specs()`
 	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__resolve_slug_prefix()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__resolve_title_prefix()`
 	@property
 	def project_name(self) -> str:
 		return self.root.name
@@ -184,7 +202,8 @@ class ProjectContext:
 	# @used-by :meth:`Df.Harness.Idea.Profile.ServerProfile.ServerProfile.macros()`
 	# @used-by tests/41–60/48.py::T48::t7
 	def rel_posix(self, path: Path) -> str:
-		return Path(path).resolve().relative_to(self.root).as_posix()
+		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+		return Path(os.path.abspath(path)).relative_to(self.root).as_posix()
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect_context()`
 	# @used-by tests/41–60/48.py::T48::t3
@@ -199,12 +218,15 @@ class ProjectContext:
 	# @used-by tests/41–60/49.py::T49::t6
 	# @used-by tests/41–60/49.py::T49::t8
 	# @used-by tests/41–60/49.py::T49::t9
+	# @used-by tests/41–60/59.py::T59::t5
+	# @used-by tests/41–60/59.py::T59::t8
 	@classmethod
 	def scan(cls, root: str | Path) -> ProjectContext:
 		root_p = Path(root).resolve()
 		soft_dir = root_p / '\u2c0f/\u227b/\u2655/\u26ef'
+		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 		ppaths = cls.__load_project_paths(root_p)
-		overlay = dict(ppaths.overlay) if None is not ppaths and ppaths.overlay else cls.__load_json_first(root_p, ('\ua616/paths.json', '.agents/paths.json'))
+		overlay = dict(ppaths.overlay) if None is not ppaths and ppaths.overlay else cls.__load_json_first(root_p, ('\ua616/paths.json', '.agents/paths.json', '_/\ua616/paths.json'))
 		instances, names = cls.__find_instances(root_p / '.idea')
 		sw_repo = soft_dir if (soft_dir / '.git').exists() else None
 		code_repos = ppaths.code_repos if None is not ppaths else ()
