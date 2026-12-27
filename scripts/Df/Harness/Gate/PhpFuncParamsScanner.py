@@ -1,30 +1,23 @@
 # 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from typing import Any
+# 2026-12-27
+# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+# https://github.com/dmitry-ai/harness/issues/1083
+from Df.Harness.Gate.PhpHeaderContextScanner import PhpHeaderContextScanner
 import re
 # 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 class PhpFuncParamsScanner:
-	__ATTR_STR_RE = re.compile(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"")
 	__CLASS_KWS = frozenset({'class', 'enum', 'interface', 'trait'})
-	__MOD_KWS = frozenset({'abstract', 'final', 'private', 'protected', 'public', 'readonly', 'static'})
-	__OVERRIDE_DOC_RE = re.compile(r'(?:@override\b|\{?@inheritdoc\b)', re.I)
 	__PLUGIN_PFX = ('after', 'around', 'before')
 	__WORD_RE = re.compile(r'[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*')
-	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
+	# 2026-12-27
+	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+	# https://github.com/dmitry-ai/harness/issues/1083
 	# @used-by :meth:`PhpFuncParamsScanner.__store_fn()`
-	@classmethod
-	def __collect_leading(cls, toks: list[tuple[str, str, int]], idx: int) -> tuple[bool, bool]:
-		has_attr, has_doc, j = (False, False, idx - 1)
-		while 0 <= j:
-			kind, txt, _ = toks[j]
-			if 'attr' == kind:
-				has_attr = has_attr or cls.__is_override_attr(txt)
-			elif 'doc' == kind:
-				has_doc = has_doc or bool(cls.__OVERRIDE_DOC_RE.search(txt))
-			elif not (('word' == kind and txt.lower() in cls.__MOD_KWS) or '&' == txt):
-				break
-			j -= 1
-		return (has_attr, has_doc)
+	@staticmethod
+	def __closest_scope(stack: list[tuple[str, str, bool]]) -> str:
+		return next((name for _, name, _ in reversed(stack) if name), '<module>')
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# @used-by :meth:`PhpFuncParamsScanner.__record_fn()`
 	@classmethod
@@ -36,39 +29,14 @@ class PhpFuncParamsScanner:
 				cnt += 1 if has_tok else 0
 				has_tok = False
 			else:
-				depth += cls.__depth_delta(t, depth)
+				# 2026-12-27
+				# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+				# https://github.com/dmitry-ai/harness/issues/1083
+				depth += PhpHeaderContextScanner.depth_delta(t, depth)
 				if 0 == cnt and (not first_var) and 'var' == kind:
 					first_var = t.lower()
 				has_tok = True
 		return (cnt + (1 if has_tok else 0), first_var)
-	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
-	# @used-by :meth:`PhpFuncParamsScanner.__count_params()`
-	# @used-by :meth:`PhpFuncParamsScanner.__has_arrow_after()`
-	# @used-by :meth:`PhpFuncParamsScanner.__is_override_attr()`
-	@staticmethod
-	def __depth_delta(tok: str, depth: int) -> int:
-		if tok in ('(', '[', '{'):
-			r = 1
-		elif tok in (')', ']', '}') and 0 < depth:
-			r = -1
-		else:
-			r = 0
-		return r
-	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
-	# @used-by :meth:`PhpFuncParamsScanner.__mark_class_body()`
-	# @used-by :meth:`PhpFuncParamsScanner.__store_fn()`
-	@classmethod
-	def __find_body_brace(cls, toks: list[tuple[str, str, int]], start: int) -> int:
-		i, n, r = (start, len(toks), -1)
-		while i < n:
-			t = toks[i][1]
-			if '{' == t:
-				r = i
-				break
-			if ';' == t:
-				break
-			i = cls.__match_delim(toks, i, '(', ')') + 1 if '(' == t else i + 1
-		return r
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# @used-by :meth:`PhpFuncParamsScanner.__record_fn()`
 	@classmethod
@@ -81,22 +49,11 @@ class PhpFuncParamsScanner:
 				break
 			if 0 == depth and t in (';', '{', '}', ',', ')'):
 				break
-			depth += cls.__depth_delta(t, depth)
+			# 2026-12-27
+			# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+			# https://github.com/dmitry-ai/harness/issues/1083
+			depth += PhpHeaderContextScanner.depth_delta(t, depth)
 			i += 1
-		return r
-	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
-	# @used-by :meth:`PhpFuncParamsScanner.__collect_leading()`
-	@classmethod
-	def __is_override_attr(cls, raw: str) -> bool:
-		inner = cls.__ATTR_STR_RE.sub('', raw[2:].rstrip(']'))
-		depth, seg, r = (0, [], False)
-		for ch in f'{inner},':
-			if ',' == ch and 0 == depth:
-				r = r or ''.join(seg).split('(', 1)[0].strip().lower() in ('override', '\\override')
-				seg = []
-			else:
-				depth += cls.__depth_delta(ch, depth)
-				seg.append(ch)
 		return r
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# @used-by :meth:`PhpFuncParamsScanner.__store_fn()`
@@ -110,28 +67,13 @@ class PhpFuncParamsScanner:
 	# @used-by :meth:`PhpFuncParamsScanner.extract()`
 	@classmethod
 	def __mark_class_body(cls, st: dict[str, Any], toks: list[tuple[str, str, int]], idx: int) -> None:
-		prev = toks[idx - 1][1].lower() if 0 < idx else ''
-		if prev not in ('&', '->', '?->', '::', 'const', 'function'):
-			j = idx + 1
-			is_nm = j < len(toks) and 'word' == toks[j][0] and toks[j][1].lower() not in ('extends', 'implements')
-			cname = toks[j][1] if is_nm else '<anon>'
-			brace_i = cls.__find_body_brace(toks, j)
-			if -1 != brace_i:
-				st['body_opens'][brace_i] = ('class', cname)
-	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
-	# @used-by :meth:`PhpFuncParamsScanner.__find_body_brace()`
-	# @used-by :meth:`PhpFuncParamsScanner.__record_fn()`
-	@staticmethod
-	def __match_delim(toks: list[tuple[str, str, int]], start: int, op: str, cl: str) -> int:
-		depth, i, n = (0, start, len(toks))
-		while i < n:
-			t = toks[i][1]
-			if 'punct' == toks[i][0]:
-				depth += 1 if op == t else (-1 if cl == t else 0)
-				if 0 == depth:
-					break
-			i += 1
-		return i if i < n else n - 1
+		# 2026-12-27
+		# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+		# https://github.com/dmitry-ai/harness/issues/1083
+		if PhpHeaderContextScanner.is_class_decl(toks, idx):
+			cname, brace_i, has_super = PhpHeaderContextScanner.scan_class_header(toks, idx)
+			if -1 != brace_i and brace_i not in st['body_opens']:
+				st['body_opens'][brace_i] = ('class', cname, has_super)
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# @used-by :meth:`PhpFuncParamsScanner.extract()`
 	@classmethod
@@ -143,7 +85,10 @@ class PhpFuncParamsScanner:
 			name = toks[j][1] if 'function' == fn_kw and j < n and 'word' == toks[j][0] else ''
 			p_open = j + 1 if name else j
 			if p_open < n and '(' == toks[p_open][1]:
-				p_close = cls.__match_delim(toks, p_open, '(', ')')
+				# 2026-12-27
+				# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+				# https://github.com/dmitry-ai/harness/issues/1083
+				p_close = PhpHeaderContextScanner.match_delim(toks, p_open, '(', ')')
 				if 'function' == fn_kw or cls.__has_arrow_after(toks, p_close + 1):
 					cnt, first_var = cls.__count_params(toks, p_open, p_close)
 					cls.__store_fn(st, toks, idx, (name, fn_kw, p_close, cnt, first_var))
@@ -161,19 +106,6 @@ class PhpFuncParamsScanner:
 				depth += 1 if '[' == ch else (-1 if ']' == ch else 0)
 				j += 1
 		return (('attr', src[i:j], line), j, ln)
-	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
-	# @used-by :meth:`PhpFuncParamsScanner.__scan_php_value()`
-	@staticmethod
-	def __scan_heredoc(src: str, i: int, line: int) -> tuple[int, int]:
-		m = re.match(r"<<<[ \t]*['\"]?([A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)['\"]?[ \t]*\r?\n", src[i:])
-		if None is m:
-			r = (i + 3, line)
-		else:
-			end_re = re.compile(rf'(?m)^[ \t]*{re.escape(m.group(1))}\b')
-			em = end_re.search(src, i + m.end())
-			end = em.end() if None is not em else len(src)
-			r = (end, line + src[i:end].count('\n'))
-		return r
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# @used-by :meth:`PhpFuncParamsScanner.__tokenize()`
 	@classmethod
@@ -202,7 +134,10 @@ class PhpFuncParamsScanner:
 	def __scan_php_value(cls, src: str, i: int, line: int, toks: list[tuple[str, str, int]]) -> tuple[int, int]:
 		ch = src[i]
 		if src.startswith('<<<', i):
-			r = cls.__scan_heredoc(src, i, line)
+			# 2026-12-27
+			# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+			# https://github.com/dmitry-ai/harness/issues/1083
+			r = PhpHeaderContextScanner.scan_heredoc(src, i, line)
 		elif ch in ("'", '"'):
 			nxt, ln = cls.__scan_quoted(src, i, ch, line)
 			toks.append(('str', '""', line))
@@ -260,20 +195,27 @@ class PhpFuncParamsScanner:
 		in_cls = bool(st['stack']) and 'class' == st['stack'][-1][0]
 		cls_name = st['stack'][-1][1] if in_cls else ''
 		if name:
-			has_attr, has_doc = cls.__collect_leading(toks, idx)
-			exempt = in_cls and (has_attr or has_doc or '__construct' == name.lower() or cls.__is_plugin_method(st['rel_l'], cls_name, name, first_var))
+			# 2026-12-27
+			# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+			# https://github.com/dmitry-ai/harness/issues/1083
+			has_attr, has_doc, is_priv = PhpHeaderContextScanner.collect_leading(toks, idx, st['ov_aliases'])
+			valid_ov = (has_attr or has_doc) and st['stack'][-1][2] and (not is_priv) if in_cls else False
+			exempt = in_cls and (valid_ov or '__construct' == name.lower() or cls.__is_plugin_method(st['rel_l'], cls_name, name, first_var))
 			qname = f'{cls_name}.{name}' if cls_name else name
 			seq = st['seen'].get(qname, 0) + 1
 			st['seen'][qname] = seq
 			key = qname if 1 == seq else f'{qname}#{seq}'
 			st['functions'][key] = {'exempt': exempt, 'lineno': toks[idx][2], 'params': cnt}
 		else:
-			key = st['stack'][-1][1] if st['stack'] and st['stack'][-1][1] else '<module>'
+			# 2026-12-27
+			# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+			# https://github.com/dmitry-ai/harness/issues/1083
+			key = cls.__closest_scope(st['stack'])
 			st['lambdas'].setdefault(key, []).append((cnt, toks[idx][2]))
 		if 'function' == fn_kw:
-			brace_i = cls.__find_body_brace(toks, p_close + 1)
+			brace_i = PhpHeaderContextScanner.find_body_brace(toks, p_close + 1)
 			if -1 != brace_i:
-				st['body_opens'][brace_i] = ('fn', key)
+				st['body_opens'][brace_i] = ('fn', key, False)
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# @used-by :meth:`PhpFuncParamsScanner.extract()`
 	@classmethod
@@ -300,10 +242,13 @@ class PhpFuncParamsScanner:
 	@classmethod
 	def extract(cls, rel_path: str, source: str) -> dict[str, Any]:
 		toks = cls.__tokenize(source or '')
-		st: dict[str, Any] = {'body_opens': {}, 'functions': {}, 'lambdas': {}, 'rel_l': rel_path.replace('\\', '/').lower(), 'seen': {}, 'stack': []}
+		# 2026-12-27
+		# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+		# https://github.com/dmitry-ai/harness/issues/1083
+		st: dict[str, Any] = {'body_opens': {}, 'functions': {}, 'lambdas': {}, 'ov_aliases': PhpHeaderContextScanner.collect_override_aliases(toks), 'rel_l': rel_path.replace('\\', '/').lower(), 'seen': {}, 'stack': []}
 		for i, (kind, txt, _) in enumerate(toks):
 			if 'punct' == kind and '{' == txt:
-				st['stack'].append(st['body_opens'].get(i, ('block', '')))
+				st['stack'].append(st['body_opens'].get(i, ('block', '', False)))
 			elif 'punct' == kind and '}' == txt and st['stack']:
 				st['stack'].pop()
 			elif 'word' == kind:

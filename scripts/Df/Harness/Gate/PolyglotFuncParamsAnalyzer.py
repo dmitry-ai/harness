@@ -13,9 +13,17 @@ import re
 class PolyglotFuncParamsAnalyzer:
 	JS_EXTS = frozenset({'.cjs', '.js', '.jsx', '.mjs', '.ts', '.tsx'})
 	PROD_FUNC_PARAMS_LIMIT = 4
-	__JAVA_DI_ANNS = frozenset({'Autowired', 'Bean', 'Inject', 'Provides'})
+	# 2026-12-27
+	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+	# https://github.com/dmitry-ai/harness/issues/1083
+	__JAVA_DI_ANNS = frozenset({'Autowired', 'Bean', 'ConstructorProperties', 'Inject', 'JsonCreator', 'Produces', 'Provides'})
 	__JAVA_DOC_OV_RE = re.compile(r'(?:@override\b|\{@inheritdoc\b)', re.I)
 	__JAVA_LAMBDA_PREV = frozenset({'(', ')', ',', ':', '=', '?', '{', 'return', 'yield'})
+	# 2026-12-27
+	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+	# https://github.com/dmitry-ai/harness/issues/1083
+	__JAVA_OBJ_BASES = frozenset({'Object', 'java.lang.Object'})
+	__JAVA_TEST_ANNS = frozenset({'ParameterizedTest'})
 	__PHP_EXTS = frozenset({'.php', '.phtml'})
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# @used-by :meth:`PolyglotFuncParamsAnalyzer.check_analyzed()`
@@ -112,33 +120,47 @@ class PolyglotFuncParamsAnalyzer:
 	# @used-by :meth:`PolyglotFuncParamsAnalyzer.__extract_java()`
 	@classmethod
 	def __is_java_exempt(cls, finfo: dict[str, Any], dinfo: dict[str, Any], p_open: int) -> bool:
-		tkind = finfo['types'].get(dinfo['type_fqn'], {}).get('kind', '')
-		if dinfo['has_override'] or ('record' == tkind and dinfo['is_ctor']):
-			r = True
-		elif cls.__has_javadoc_override(finfo['lines'], dinfo['doc_anchor_line']):
-			r = True
-		else:
-			r = cls.__java_header_ann_exempt(finfo['tokens'], p_open)
-		return r
-	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
+		# 2026-12-27
+		# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+		# https://github.com/dmitry-ai/harness/issues/1083
+		tinfo = finfo['types'].get(dinfo['type_fqn'], {})
+		has_ov_ann, has_di_ann, has_test_ann, is_priv = cls.__java_header_info(finfo['tokens'], p_open)
+		has_super = any((b not in cls.__JAVA_OBJ_BASES for b in tinfo.get('bases', ())))
+		can_ov = has_super and (not is_priv)
+		ov_ok = can_ov and (dinfo['has_override'] or has_ov_ann or cls.__has_javadoc_override(finfo['lines'], dinfo['doc_anchor_line']))
+		test_ok = has_test_ann and cls.__is_java_test_path(finfo['rel_path'])
+		return ov_ok or ('record' == tinfo.get('kind', '') and dinfo['is_ctor']) or has_di_ann or test_ok
+	# 2026-12-27
+	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+	# https://github.com/dmitry-ai/harness/issues/1083
+	# @used-by :meth:`PolyglotFuncParamsAnalyzer.__is_java_exempt()`
+	@staticmethod
+	def __is_java_test_path(rel_path: str) -> bool:
+		from Df.Harness.Tdd.CodeClassifier import CodeClassifier
+		return CodeClassifier.is_test_file(rel_path)
+	# 2026-12-27
+	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+	# https://github.com/dmitry-ai/harness/issues/1083
 	# @used-by :meth:`PolyglotFuncParamsAnalyzer.__is_java_exempt()`
 	@classmethod
-	def __java_header_ann_exempt(cls, toks: list[tuple[str, str, int]], p_open: int) -> bool:
-		i, r = (cls.__java_header_start(toks, p_open), False)
+	def __java_header_info(cls, toks: list[tuple[str, str, int]], p_open: int) -> tuple[bool, bool, bool, bool]:
+		i, has_ov, has_di, has_test, is_priv = (cls.__java_header_start(toks, p_open), False, False, False, False)
 		while i < p_open:
 			if '@' == toks[i][1] and i + 1 < p_open and 'word' == toks[i + 1][0]:
 				j = i + 1
 				while j + 2 < p_open and '.' == toks[j + 1][1] and 'word' == toks[j + 2][0]:
 					j += 2
-				if 'Override' == toks[j][1] or toks[j][1] in cls.__JAVA_DI_ANNS:
-					r = True
-					break
+				ann = toks[j][1]
+				has_ov = has_ov or 'Override' == ann
+				has_di = has_di or ann in cls.__JAVA_DI_ANNS
+				has_test = has_test or ann in cls.__JAVA_TEST_ANNS
 				i = JavaLexer.skip_annotation(toks, i, p_open)
 			else:
+				is_priv = is_priv or ('word' == toks[i][0] and 'private' == toks[i][1])
 				i += 1
-		return r
+		return (has_ov, has_di, has_test, is_priv)
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
-	# @used-by :meth:`PolyglotFuncParamsAnalyzer.__java_header_ann_exempt()`
+	# @used-by :meth:`PolyglotFuncParamsAnalyzer.__java_header_info()`
 	@staticmethod
 	def __java_header_start(toks: list[tuple[str, str, int]], p_open: int) -> int:
 		start, pdepth = (p_open - 1, 0)
@@ -184,6 +206,9 @@ class PolyglotFuncParamsAnalyzer:
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# @used-by tests/41–60/45.py::T45::t1
 	# @used-by tests/41–60/45.py::T45::t10
+	# @used-by tests/41–60/45.py::T45::t11
+	# @used-by tests/41–60/45.py::T45::t12
+	# @used-by tests/41–60/45.py::T45::t13
 	# @used-by tests/41–60/45.py::T45::t2
 	# @used-by tests/41–60/45.py::T45::t3
 	# @used-by tests/41–60/45.py::T45::t4

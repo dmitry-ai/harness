@@ -155,7 +155,83 @@ class T45(unittest.TestCase):
 		self.assertTrue(PolyglotFuncParamsAnalyzer.check('web/bad.ts', 'const make = (a, b, c, d, e): { x: number } => ({ x: a });\n'))
 		ok_java = 'public class Sw { int f(Object o) { return switch (o) { case UserRec(String a, int b, boolean c, String d, long e) -> 1; case Order x when isValid(a, b, c, d, e) -> 2; default -> 0; }; } }\n'
 		self.assertEqual([], PolyglotFuncParamsAnalyzer.check('src/Sw.java', ok_java))
-		ok_php = "<?php\n$obj->function($a, $b, $c, $d, $e);\nFoo::function($a, $b, $c, $d, $e);\nif ($obj->class) { $x = 1; }\n$h = <<<'EOT'\nfunction ignored($a, $b, $c, $d, $e) {}\nEOT;\nclass Sub { #[\\Override]\n/** doc */\npublic function render($a, $b, $c, $d, $e) {} }\n"
+		# 2026-12-27
+		# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+		# https://github.com/dmitry-ai/harness/issues/1083
+		ok_php = "<?php\n$obj->function($a, $b, $c, $d, $e);\nFoo::function($a, $b, $c, $d, $e);\nif ($obj->class) { $x = 1; }\n$h = <<<'EOT'\nfunction ignored($a, $b, $c, $d, $e) {}\nEOT;\nclass Sub extends Base { #[\\Override]\n/** doc */\npublic function render($a, $b, $c, $d, $e) {} }\n"
 		self.assertEqual([], PolyglotFuncParamsAnalyzer.check('app/Ok.php', ok_php))
 		self.assertTrue(PolyglotFuncParamsAnalyzer.check('app/Bad.php', '<?php\nclass Bad { #[SomeAttr(1, Override::class)]\npublic function m($a, $b, $c, $d, $e) {} }\n'))
 		self.assertTrue(PolyglotFuncParamsAnalyzer.check('app/Bad2.php', '<?php\n$f = fn($a, $b, $c, $d, $e): (A&B)|null => $a;\n'))
+	# 2026-12-27
+	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+	# https://github.com/dmitry-ai/harness/issues/1083
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		base_cl = '<?php\nclass Svc { public function run() { $f = function ($a, $b, $c, $d, $e) { return $a; }; } }\n'
+		wrap_cl = '<?php\nclass Svc { public function run() { if ($ok) { try { $f = function ($a, $b, $c, $d, $e) { return $a; }; } catch (\\Throwable $t) {} } } }\n'
+		self.assertEqual([], PolyglotFuncParamsAnalyzer.check('app/Svc.php', wrap_cl, baseline_source=base_cl))
+		self.assertTrue(PolyglotFuncParamsAnalyzer.check('app/Svc.php', wrap_cl.replace('$e)', '$e, $f)'), baseline_source=base_cl))
+		ok_php = (
+			'<?php\nnamespace App;\nuse Override as Ov;\nclass Sub extends \\App\\Enum\\Base {\n\t#[Ov]\n\tpublic function render($a, $b, $c, $d, $e) {}\n}\n',
+			'<?php\nnamespace App\\Enum {\n\tuse \\Override as O;\n\tclass Sub implements \\App\\Interface\\Api {\n\t\t#[O]\n\t\tpublic function render($a, $b, $c, $d, $e) {}\n\t}\n}\n',
+			'<?php\nnamespace App;\nuse Override;\nclass Sub extends Base {\n\t#[Override]\n\tpublic function render($a, $b, $c, $d, $e) {}\n}\n',
+			"<?php\n$h = <<<HTML\nHTML is invalid\nfunction ignored($a, $b, $c, $d, $e) {}\nHTML;\n$arr = [<<<SQL\nfunction ignored2($a, $b, $c, $d, $e) {}\nSQL, fn($x) => $x];\nfoo(<<<EOD\nfunction ignored3($a, $b, $c, $d, $e) {}\nEOD);\n",
+		)
+		for src in ok_php:
+			self.assertEqual([], PolyglotFuncParamsAnalyzer.check('app/Ok.php', src), src)
+		self.assertTrue(PolyglotFuncParamsAnalyzer.check('app/BadHd.php', '<?php\n$arr = [<<<SQL\nSQL\nSQL, fn($a, $b, $c, $d, $e) => $a];\n'))
+		self.assertTrue(PolyglotFuncParamsAnalyzer.check('app/BadHd2.php', '<?php\n$arr = [<<<SQL\nSELECT 1\nSQL, fn($a, $b, $c, $d, $e) => $a];\n'))
+		enum_base = '<?php\nclass Svc { public function run(\\App\\Enum\\Mode $m) { $f = function ($a, $b, $c, $d, $e) { return $a; }; } }\n'
+		self.assertEqual([], PolyglotFuncParamsAnalyzer.check('app/Svc.php', enum_base.replace('$f =', 'if ($m) { $f =') + '}', baseline_source=enum_base))
+		match_base = '<?php\nclass Svc { public function run($v) { $f = fn($a, $b, $c, $d, $e) => $a; } }\n'
+		match_cur = '<?php\nclass Svc { public function run($v) { Enum::$m = match ($v) { default => fn($a, $b, $c, $d, $e) => $a }; } }\n'
+		self.assertEqual([], PolyglotFuncParamsAnalyzer.check('app/Svc.php', match_cur, baseline_source=match_base))
+	# 2026-12-27
+	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+	# https://github.com/dmitry-ai/harness/issues/1083
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		ok = (
+			'<?php\nclass WithTrait {\n\tuse MyTrait;\n\t#[\\Override]\n\tpublic function run($a, $b, $c, $d, $e) {}\n}\n',
+			'<?php\ntrait MyTrait {\n\t/** @override */\n\tprotected function run($a, $b, $c, $d, $e) {}\n}\n',
+		)
+		for src in ok:
+			self.assertEqual([], PolyglotFuncParamsAnalyzer.check('app/Ok.php', src), src)
+		bad = (
+			'<?php\nclass Plain {\n\t#[\\Override]\n\tpublic function run($a, $b, $c, $d, $e) {}\n}\n',
+			'<?php\nclass Sub extends Base {\n\t#[\\Override]\n\tprivate function secret($a, $b, $c, $d, $e) {}\n}\n',
+			'<?php\nclass Sub extends Base {\n\t/** @inheritdoc */\n\tprivate function secret($a, $b, $c, $d, $e) {}\n}\n',
+			'<?php\nnamespace App;\nuse Other\\Override as Ov;\nclass Sub extends Base {\n\t#[Ov]\n\tpublic function run($a, $b, $c, $d, $e) {}\n}\n',
+			'<?php\nnamespace App;\nuse Other\\Fake as Override;\nclass Sub extends Base {\n\t#[Override]\n\tpublic function run($a, $b, $c, $d, $e) {}\n}\n',
+			'<?php\nnamespace App;\nuse Foo\\Bar\\{Baz, Override as Ov};\nclass Sub extends Base {\n\t#[Ov]\n\tpublic function run($a, $b, $c, $d, $e) {}\n}\n',
+			'<?php\nnamespace App;\nclass Sub extends Base {\n\t#[Override]\n\tpublic function fake($a, $b, $c, $d, $e) {}\n}\n',
+			'<?php\nclass FakeTrait {\n\tpublic const USE = 1;\n\tpublic function helper(\\App\\Use\\Cfg $c, $x = self::USE) {}\n\t#[\\Override]\n\tpublic function fake($a, $b, $c, $d, $e) {}\n}\n',
+			'<?php\nenum E {\n\tcase USE;\n\t#[\\Override]\n\tpublic function fake($a, $b, $c, $d, $e) {}\n}\n',
+			'<?php\n/** Copyright */\nnamespace Magento\\Catalog\\Model;\nclass Product extends AbstractModel {\n\t#[Override]\n\tpublic function fake($a, $b, $c, $d, $e) {}\n}\n',
+			'<?php\nnamespace App;\n$a = [Foo::USE, Override::class];\nclass Sub extends Base {\n\t#[Override]\n\tpublic function fake($a, $b, $c, $d, $e) {}\n}\n',
+		)
+		for src in bad:
+			self.assertTrue(PolyglotFuncParamsAnalyzer.check('app/Bad.php', src), src)
+	# 2026-12-27
+	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
+	# https://github.com/dmitry-ai/harness/issues/1083
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		ok_main = (
+			'public class Dto {\n\t@JsonCreator\n\tpublic Dto(int a, int b, int c, int d, int e) {}\n\t@ConstructorProperties({"a","b","c","d","e"})\n\tpublic Dto(String a, int b, int c, int d, int e) {}\n\t@Produces\n\tpublic Svc build(A a, B b, C c, D d, E e) { return null; }\n}\n',
+			'public class Holder {\n\tApi make() { return new Api() {\n\t\t@Override\n\t\tpublic void call(int a, int b, int c, int d, int e) {}\n\t}; }\n}\n',
+		)
+		for src in ok_main:
+			self.assertEqual([], PolyglotFuncParamsAnalyzer.check('src/main/java/Dto.java', src), src)
+		pt_src = 'public class CalcTest {\n\t@ParameterizedTest\n\tvoid t1(int a, int b, int c, int d, int e) {}\n}\n'
+		self.assertEqual([], PolyglotFuncParamsAnalyzer.check('src/test/java/CalcTest.java', pt_src))
+		self.assertTrue(PolyglotFuncParamsAnalyzer.check('src/main/java/Prod.java', pt_src))
+		bad_java = (
+			'public class Plain {\n\t@Override\n\tpublic void m(int a, int b, int c, int d, int e) {}\n}\n',
+			'public class PlainObj extends Object {\n\t@Override\n\tpublic void m(int a, int b, int c, int d, int e) {}\n}\n',
+			'public class Sub extends Base {\n\t@Override\n\tprivate void m(int a, int b, int c, int d, int e) {}\n}\n',
+			'public class Sub extends Base {\n\t/** {@inheritdoc} */\n\tprivate void m(int a, int b, int c, int d, int e) {}\n}\n',
+			'public class Holder {\n\tObject make() { return new Object() {\n\t\t@Override\n\t\tpublic void fake(int a, int b, int c, int d, int e) {}\n\t}; }\n}\n',
+		)
+		for src in bad_java:
+			self.assertTrue(PolyglotFuncParamsAnalyzer.check('src/main/java/Bad.java', src), src)
