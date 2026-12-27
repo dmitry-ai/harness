@@ -359,7 +359,7 @@ class Enforcement:
 		return GitBatchBlobReader.read_cached_index(repo_root, rel_posix)
 	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.verify_touched()`
-	# @used-by :meth:`Df.Harness.Gate.RuleSemanticRatchet.RuleSemanticRatchet.__collect_migration_diffs()`
+	# @used-by :meth:`Df.Harness.Gate.RuleSemanticRatchet.RuleSemanticRatchet.__prewarm_targets()`
 	# @used-by :meth:`Df.Harness.Gate.RuleSemanticRatchet.RuleSemanticRatchet.evaluate_staged()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.verify_staged_semantic_ratchet()`
 	# @used-by :meth:`Enforcement.verify_staged_diff()`

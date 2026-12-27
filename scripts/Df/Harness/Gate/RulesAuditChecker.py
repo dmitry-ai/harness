@@ -266,7 +266,7 @@ class RulesAuditChecker:
 					r.append(RulesAuditChecker.__issue('SKILL_LEAKAGE_DUPLICATE', label, f'Duplicated procedure line also defined in {skill_lines[ln]}: {ln[:80]}'))
 		return r
 	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
-	# @used-by :meth:`Df.Harness.Gate.RuleSemanticRatchet.RuleSemanticRatchet.__linked_targets_in()`
+	# @used-by :meth:`Df.Harness.Gate.RuleRatchetAnchorExtractor.RuleRatchetAnchorExtractor.__line_is_blind()`
 	# @used-by tests/41–60/50.py::T50::t1
 	@staticmethod
 	def is_blind_reference_line(raw_line: str) -> bool:

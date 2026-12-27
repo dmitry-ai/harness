@@ -88,6 +88,7 @@ class PreToolRegistry:
 	# @used-by tests/21–40/36.py::T36::t16
 	# @used-by tests/21–40/36.py::T36::t17
 	# @used-by tests/41–60/42.py::T42::t5
+	# @used-by tests/41–60/50.py
 	# @used-by tests/41–60/50.py::T50::t4
 	# @used-by tests/41–60/53.py::T53::t7
 	# @used-by tests/41–60/55.py::T55::t4
@@ -406,7 +407,7 @@ class PreToolRegistry:
 	# @used-by tests/41–60/41.py::T41::t1
 	# @used-by tests/41–60/42.py
 	# @used-by tests/41–60/42.py::T42::t5
-	# @used-by tests/41–60/50.py::T50::t4
+	# @used-by tests/41–60/50.py
 	# @used-by tests/41–60/55.py
 	@staticmethod
 	def discover(*, tool_name: str | None=None, extra_dirs: list[Path] | tuple[Path, ...] | None=None, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> list[dict]:
@@ -432,6 +433,7 @@ class PreToolRegistry:
 	# @used-by tests/21–40/36.py::T36::t16
 	# @used-by tests/21–40/36.py::T36::t17
 	# @used-by tests/41–60/42.py::T42::t5
+	# @used-by tests/41–60/50.py
 	# @used-by tests/41–60/50.py::T50::t4
 	# @used-by tests/41–60/53.py::T53::t7
 	# @used-by tests/41–60/55.py::T55::t4

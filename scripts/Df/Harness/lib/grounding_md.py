@@ -251,6 +251,9 @@ def dfh_markdown_table_issues(text: str) -> list[str]:
 # @used-by :meth:`Df.Harness.Gate.EphemeralArtifactLinkSpecification.EphemeralArtifactLinkSpecification.__iter_unmasked_uris()`
 # @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.__block_line_spans()`
 # @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.__has_structured_inline_plan()`
+# @used-by :meth:`Df.Harness.Gate.RuleRatchetAnchorExtractor.RuleRatchetAnchorExtractor.extract_target_section()`
+# @used-by :meth:`Df.Harness.Gate.RuleRatchetAnchorExtractor.RuleRatchetAnchorExtractor.split_prose_and_fences()`
+# @used-by :meth:`Df.Harness.Gate.RuleRatchetAnchorExtractor.RuleRatchetAnchorExtractor.split_sections()`
 # @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.strip_doc_noise()`
 # @used-by :meth:`Df.Harness.Grounding.CandidateAdmissibilitySpecification.CandidateAdmissibilitySpecification.__extract_prohibitions()`
 # @used-by :meth:`Df.Harness.Grounding.CandidateAdmissibilitySpecification.CandidateAdmissibilitySpecification.evaluate_aux_sections()`
