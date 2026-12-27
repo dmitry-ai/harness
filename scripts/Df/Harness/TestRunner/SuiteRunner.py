@@ -31,10 +31,14 @@ class SuiteRunner:
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
+	# 2026-12-27
+	# "Run duration-gated PytestWorkstealRunner workers at normal priority":
+	# https://github.com/dmitry-ai/harness/issues/1127
 	# @used-by :func:`agent_tools.suite_runner.run_test_suite()`
+	# @used-by tests/1–20/5.py::T5::t12
 	# @used-by tests/1–20/5.py::T5::t5
 	# @used-by tests/1–20/5.py::T5::t8
-	def __init__(self, tests_dir: Path | str | None=None, *, workers: int | None=None, module_timeout: float=300.0, failfast: bool=True, pattern: str=TestLayoutSpecification.DEFAULT_PATTERN, modules: list[str] | tuple[str, ...] | None=None, runner: str='auto', slot_budget_fn=None, timings_file: Path | None=None, low_priority: bool=True, suite_timeout: float | None=None, no_module_cache: bool=False) -> None:
+	def __init__(self, tests_dir: Path | str | None=None, *, workers: int | None=None, module_timeout: float=300.0, failfast: bool=True, pattern: str=TestLayoutSpecification.DEFAULT_PATTERN, modules: list[str] | tuple[str, ...] | None=None, runner: str='auto', slot_budget_fn=None, timings_file: Path | None=None, low_priority: bool=False, suite_timeout: float | None=None, no_module_cache: bool=False) -> None:
 		self.__tests_dir = tests_dir
 		self.__workers = workers
 		self.__module_timeout = module_timeout
@@ -47,6 +51,7 @@ class SuiteRunner:
 		# 2026-12-24 "Forward --suite-timeout through run-tests CLI and SuiteRunner": https://github.com/dmitry-ai/harness/issues/907
 		self.__suite_timeout = suite_timeout
 	# @used-by :func:`agent_tools.suite_runner.run_test_suite()`
+	# @used-by tests/1–20/5.py::T5::t12
 	# @used-by tests/1–20/5.py::T5::t5
 	# @used-by tests/1–20/5.py::T5::t8
 	def run(self) -> dict:

@@ -226,3 +226,27 @@ class T5(unittest.TestCase):
 			self.assertTrue(bool(pre_dir) and str(dur_dir) != pre_dir and '1' == seen_pre[0].get('EXTRA_LAND_KEY'))
 			self.assertTrue(bool(seen_pre[1].get(PerTestDurationPlugin.SHARDS_DIR_ENV, '')))
 			self.assertEqual(dur_env, seen_post[0])
+	# 2026-12-27
+	# "Run duration-gated PytestWorkstealRunner workers at normal priority":
+	# https://github.com/dmitry-ai/harness/issues/1127
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir = root / 'tests'
+			t1 = tdir / '1\u201320/1.py'
+			t1.parent.mkdir(parents=True)
+			t1.write_text('import unittest\n', encoding='utf-8')
+			seen, pr_low, sr_low = ([], [], [])
+			fake_exec = lambda _c, _w, _e, **kw: (seen.append(bool(kw.get('low_priority'))) or (0, False, '1 passed in 0.01s\n'))
+			with patch.object(PytestWorkstealRunner, '_PytestWorkstealRunner__execute_pytest', side_effect=fake_exec):
+				with patch.dict('os.environ', {PerTestDurationPlugin.SHARDS_DIR_ENV: ''}):
+					PytestWorkstealRunner(tdir, [t1], workers=2).run()
+				with patch.dict('os.environ', {PerTestDurationPlugin.SHARDS_DIR_ENV: str(root / 'outer')}):
+					PytestWorkstealRunner(tdir, [t1], workers=2, env_extra={PerTestDurationPlugin.SHARDS_DIR_ENV: str(root / 's')}, low_priority=True).run()
+			self.assertEqual([False, True], seen)
+			slot = lambda req: contextlib.nullcontext({'granted': req})
+			with patch.object(PytestWorkstealRunner, 'resolve_runner_mode', return_value='pytest'), patch.object(PytestWorkstealRunner, 'run_for_parallel', side_effect=lambda *_a, **kw: (pr_low.append(bool(kw.get('low_priority'))) or {'ok': True, 'total_tests': 1})), patch.object(PytestWorkstealRunner, 'run_for_suite', side_effect=lambda *_a, **kw: (sr_low.append(bool(kw.get('low_priority'))) or {'ok': True, 'total_tests': 1, 'results': []})), patch.object(SuiteRunner, '_SuiteRunner__apply_duration_gate', side_effect=lambda _b, _d, r: r), patch.object(SuiteRunner, '_SuiteRunner__emit_receipt'):
+				ParallelRunner(tdir, workers=1, emit_receipt=False, slot_budget_fn=slot).run()
+				SuiteRunner(tdir, workers=1, slot_budget_fn=slot).run()
+			self.assertEqual(([False], [False]), (pr_low, sr_low))

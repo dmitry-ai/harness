@@ -24,10 +24,14 @@ class PytestWorkstealRunner:
 	__PASSED_RE = re.compile(r'\b(\d+)\s+passed\b')
 	__SKIPPED_RE = re.compile(r'\b(\d+)\s+skipped\b')
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
+	# 2026-12-27
+	# "Run duration-gated PytestWorkstealRunner workers at normal priority":
+	# https://github.com/dmitry-ai/harness/issues/1127
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_worksteal()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
-	def __init__(self, tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=True) -> None:
+	# @used-by tests/1–20/5.py::T5::t12
+	def __init__(self, tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=False) -> None:
 		self.__tests_dir = tests_dir
 		self.__modules = modules
 		self.__workers = workers
@@ -38,6 +42,7 @@ class PytestWorkstealRunner:
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_worksteal()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
+	# @used-by tests/1–20/5.py::T5::t12
 	def run(self) -> dict:
 		# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
 		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
@@ -90,11 +95,14 @@ class PytestWorkstealRunner:
 		return cmd
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
+	# 2026-12-27
+	# "Run duration-gated PytestWorkstealRunner workers at normal priority":
+	# https://github.com/dmitry-ai/harness/issues/1127
 	# @used-by :meth:`PytestWorkstealRunner.run()`
 	# @uses :meth:`Df.Harness.TestRunner.ProcessTree.ProcessTree.normal_popen_kwargs()`
 	# @uses :meth:`Df.Harness.TestRunner.ProcessTree.ProcessTree.worker_popen_kwargs()`
 	@staticmethod
-	def __execute_pytest(cmd: list[str], run_cwd: Path, env: dict[str, str], *, timeout: float, failfast: bool, low_priority: bool=True) -> tuple[int, bool, str]:
+	def __execute_pytest(cmd: list[str], run_cwd: Path, env: dict[str, str], *, timeout: float, failfast: bool, low_priority: bool=False) -> tuple[int, bool, str]:
 		with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
 			log_path = Path(td) / 'pytest.log'
 			with open(log_path, 'wb') as out_file:
@@ -227,10 +235,13 @@ class PytestWorkstealRunner:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 		return 'pytest' if req in ('auto', 'pytest') and PytestWorkstealRunner.xdist_available() else 'unittest'
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
+	# 2026-12-27
+	# "Run duration-gated PytestWorkstealRunner workers at normal priority":
+	# https://github.com/dmitry-ai/harness/issues/1127
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_for_parallel()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__execute_selected_runner()`
 	@staticmethod
-	def run_for_parallel(tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=True, suite_timeout: float | None=None) -> dict:
+	def run_for_parallel(tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=False, suite_timeout: float | None=None) -> dict:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 		eff_timeout = PytestWorkstealRunner.compute_suite_timeout(module_timeout, len(modules), suite_timeout=suite_timeout)
@@ -241,10 +252,13 @@ class PytestWorkstealRunner:
 		status_line = f"Ran {raw['total_tests']} tests in {raw['elapsed']:.3f}s\n" + ('OK' if ok else 'FAILED')
 		return {'duration_seconds': raw['elapsed'], 'exit_code': 0 if ok else 1, 'failed_module': raw.get('failed_module'), 'failure_output': '' if ok else PytestWorkstealRunner.__extract_failure_output(raw['output']), 'module_durations': mod_durs, 'ok': ok, 'passed_modules': len(modules) if ok else 0, 'runner': 'pytest', 'slowest_modules': slowest, 'summary': status_line, 'timed_out': raw['timed_out'], 'total_modules': len(modules), 'total_tests': raw['total_tests'], 'valid': ok, 'workers': workers}
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
+	# 2026-12-27
+	# "Run duration-gated PytestWorkstealRunner workers at normal priority":
+	# https://github.com/dmitry-ai/harness/issues/1127
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_for_suite()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_suite_targets()`
 	@staticmethod
-	def run_for_suite(base: Path, ordered: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=True, suite_timeout: float | None=None) -> dict:
+	def run_for_suite(base: Path, ordered: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=False, suite_timeout: float | None=None) -> dict:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 		eff_timeout = PytestWorkstealRunner.compute_suite_timeout(module_timeout, len(ordered), suite_timeout=suite_timeout)

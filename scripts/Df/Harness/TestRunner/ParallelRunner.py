@@ -22,10 +22,14 @@ import uuid
 class ParallelRunner:
 	__RAN_RE = re.compile(r'(?m)^Ran\s+(\d+)\s+tests?\s+in\s+')
 	# 2026-12-23 "Isolate live browser tests into tests/live tier with runner priority control": https://github.com/dmitry-ai/harness/issues/863
+	# 2026-12-27
+	# "Run duration-gated PytestWorkstealRunner workers at normal priority":
+	# https://github.com/dmitry-ai/harness/issues/1127
 	# @used-by :func:`agent_tools.parallel_runner.run_parallel_tests()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
+	# @used-by tests/1–20/5.py::T5::t12
 	# @used-by tests/1–20/5.py::T5::t6
-	def __init__(self, tests_dir: Path | str, *, workers: int | None=None, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, failfast: bool=True, buffer_output: bool=True, module_timeout: float=300.0, timings_file: Path | None=None, runner: str='auto', env_extra: dict[str, str] | None=None, slot_budget_fn=None, emit_receipt: bool=True, low_priority: bool=True, suite_timeout: float | None=None) -> None:
+	def __init__(self, tests_dir: Path | str, *, workers: int | None=None, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, failfast: bool=True, buffer_output: bool=True, module_timeout: float=300.0, timings_file: Path | None=None, runner: str='auto', env_extra: dict[str, str] | None=None, slot_budget_fn=None, emit_receipt: bool=True, low_priority: bool=False, suite_timeout: float | None=None) -> None:
 		self.__tests_dir = tests_dir
 		self.__workers = workers
 		self.__pattern = pattern
@@ -44,6 +48,7 @@ class ParallelRunner:
 		self.__suite_timeout = suite_timeout
 	# @used-by :func:`agent_tools.parallel_runner.run_parallel_tests()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
+	# @used-by tests/1–20/5.py::T5::t12
 	# @used-by tests/1–20/5.py::T5::t6
 	def run(self) -> dict:
 		root = Path(self.__tests_dir).resolve()
