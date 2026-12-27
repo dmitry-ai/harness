@@ -19,6 +19,7 @@ class DaemonPolicyAdapter:
 	__LOOPBACK_HOSTS = frozenset({'127.0.0.1', '::1', 'localhost'})
 	# @used-by :meth:`Df.Harness.Completion.CompletionRefusalClassifier.CompletionRefusalClassifier.__resolve_extractor()`
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__resolve_oc_extractor()`
+	# @used-by :meth:`Df.Harness.Issue.IssueAtomicityVerifier.IssueAtomicityVerifier.__resolve_extractor()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__resolve_extractor()`
 	def __init__(self, *, service: Mapping[str, Any] | None=None, backend: Any=None, instance: Any=None, paths: Mapping[str, Any] | None=None, model: Mapping[str, str] | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__service = service

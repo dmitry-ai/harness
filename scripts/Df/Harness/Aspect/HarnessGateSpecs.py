@@ -85,6 +85,8 @@ class HarnessGateSpecs:
 	}
 	STAGED_MAP: dict[str, tuple[str, ...]] = {
 		'arch_audit': ('gate.arch_audit',),
+		# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
+		'diff_plane_purity': ('exec5.issue_atomic_scope', 'gate.arch_audit'),
 		'repo_link': ('gate.repo_link',),
 		'rules_audit': ('gate.rules_audit',),
 		# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
@@ -184,6 +186,7 @@ class HarnessGateSpecs:
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.allows_staged_gate()`
 	# @used-by tests/21–40/36.py::T36::t2
 	# @used-by tests/41–60/50.py::T50::t6
+	# @used-by tests/61–80/77.py::T77::t1
 	@classmethod
 	def aspect_ids_for_staged(cls, staged_id: str | None) -> tuple[str, ...]:
 		return cls.STAGED_MAP.get(str(staged_id or '').strip(), ())

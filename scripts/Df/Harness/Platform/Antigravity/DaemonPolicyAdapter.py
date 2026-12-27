@@ -19,6 +19,7 @@ class DaemonPolicyAdapter:
 	__SERVICE = '/exa.language_server_pb.LanguageServerService'
 	# @used-by :meth:`Df.Harness.Completion.CompletionRefusalClassifier.CompletionRefusalClassifier.__resolve_extractor()`
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__resolve_ag_extractor()`
+	# @used-by :meth:`Df.Harness.Issue.IssueAtomicityVerifier.IssueAtomicityVerifier.__resolve_extractor()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__resolve_extractor()`
 	def __init__(self, daemon: Mapping[str, Any] | None=None, *, backend: Any=None, instance: Any=None, paths: Any=None, model: str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__daemon = daemon

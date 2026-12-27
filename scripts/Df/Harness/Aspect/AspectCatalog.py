@@ -22,6 +22,8 @@ class AspectCatalog:
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code1.magento_eof_newline', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code3.test_structure_header', 'code4.func_params', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
+	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
+	ISSUE_SCOPE_ASPECT_IDS: frozenset[str] = frozenset({'exec5.issue_atomic_scope'})
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	MARKDOWN_ASPECT_IDS: frozenset[str] = frozenset({'doc4.hard_break', 'doc4.markdown_table', 'doc4.markdown_table.rule_file', 'doc4.single_sentence', 'link6.repo_blob', 'verify1.local_numbers'})
 	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
@@ -84,6 +86,14 @@ class AspectCatalog:
 			# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 			AspectSpec(id='file6.scatter_banner', rule_ref='FILE-6', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=210, module_path='Df.Harness.Aspect.Checks.File6ScatterBannerCheck', class_name='File6ScatterBannerCheck'),
 			AspectSpec(id='doc4.heading_numbering', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=surfs, default_lifetime='turn', priority=215, module_path='Df.Harness.Aspect.Checks.Doc4HeadingNumberingCheck', class_name='Doc4HeadingNumberingCheck'),
+		)
+	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
+	# @used-by :meth:`AspectCatalog.build_registry()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Exec5IssueAtomicScopeCheck.Exec5IssueAtomicScopeCheck.evaluate()`
+	@staticmethod
+	def __issue_scope_specs() -> tuple[AspectSpec, ...]:
+		return (
+			AspectSpec(id='exec5.issue_atomic_scope', rule_ref='EXEC-5', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'any', 'chat_reply', 'markdown_file'}), default_lifetime='conversation', priority=202, module_path='Df.Harness.Aspect.Checks.Exec5IssueAtomicScopeCheck', class_name='Exec5IssueAtomicScopeCheck'),
 		)
 	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
 	# @used-by :meth:`AspectCatalog.build_registry()`
@@ -225,6 +235,7 @@ class AspectCatalog:
 	# @used-by tests/41–60/56.py::T56::t6
 	# @used-by tests/41–60/56.py::T56::t8
 	# @used-by tests/61–80/63.py
+	# @used-by tests/61–80/77.py::T77::t1
 	@classmethod
 	def build_registry(cls) -> AspectRegistry:
 		reg = AspectRegistry()
@@ -235,7 +246,8 @@ class AspectCatalog:
 		# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
 		# 2026-12-24 "Route StagedGates per-file checks through GateEngine GIT_STAGED pipeline": https://github.com/dmitry-ai/harness/issues/890
 		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
-		for spec in (*cls.__wave1_specs(), *cls.__refusal_banner_specs(), *cls.__cdp_browser_specs(), *cls.__response_auditor_specs(), *cls.__df_analysis_specs(), *cls.__python_code_style_specs(), *cls.__non_py_code_style_specs(), *cls.__staged_hard_specs(), *HarnessGateSpecs.specs()):
+		# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
+		for spec in (*cls.__wave1_specs(), *cls.__refusal_banner_specs(), *cls.__cdp_browser_specs(), *cls.__response_auditor_specs(), *cls.__df_analysis_specs(), *cls.__issue_scope_specs(), *cls.__python_code_style_specs(), *cls.__non_py_code_style_specs(), *cls.__staged_hard_specs(), *HarnessGateSpecs.specs()):
 			reg.register(spec)
 		return reg
 	# @used-by :meth:`AspectCatalog.sub_registry()`
@@ -274,6 +286,7 @@ class AspectCatalog:
 	# @used-by tests/41–60/50.py
 	# @used-by tests/61–80/63.py::T63::t6
 	# @used-by tests/61–80/66.py
+	# @used-by tests/61–80/77.py::T77::t5
 	@classmethod
 	def sub_registry(cls, aspect_ids: Collection[str]) -> AspectRegistry:
 		key = frozenset(aspect_ids)

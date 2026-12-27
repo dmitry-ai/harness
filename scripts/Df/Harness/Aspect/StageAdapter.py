@@ -244,6 +244,7 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__eval_segment()`
 	# @used-by tests/21–40/25.py::T25::t2
 	# @used-by tests/61–80/63.py::T63::t6
+	# @used-by tests/61–80/77.py::T77::t5
 	@staticmethod
 	def for_answer_prepare(raw_text: str, *, surface: str='chat_reply', path: str='', segment_id: str | None=None, extra: dict[str, Any] | None=None, policy: TurnAspectPolicy | None=None) -> tuple[TargetDescriptor, StageContext]:
 		ext = Path(path).suffix.lower() if path else '.md'

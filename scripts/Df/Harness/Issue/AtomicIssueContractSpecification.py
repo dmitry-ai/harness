@@ -213,6 +213,7 @@ class AtomicIssueContractSpecification:
 	# @used-by :meth:`AtomicIssueContractSpecification.is_decomposition_required_text()`
 	# @used-by :meth:`AtomicIssueContractSpecification.parse_leaf_passport()`
 	# @used-by :meth:`AtomicIssueContractSpecification.validate_leaf_passport()`
+	# @used-by :meth:`Df.Harness.Issue.IssueAtomicityVerifier.IssueAtomicityVerifier.build_prompt()`
 	# @used-by tests/61–80/76.py::T76::t1
 	@classmethod
 	def strip_leading_metadata(cls, body: str | None) -> str:
@@ -228,6 +229,7 @@ class AtomicIssueContractSpecification:
 				r = raw[m.end():].lstrip('\r\n')
 		return r
 	# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Exec5IssueAtomicScopeCheck.Exec5IssueAtomicScopeCheck.evaluate()`
 	# @used-by tests/61–80/76.py::T76::t1
 	# @used-by tests/61–80/76.py::T76::t2
 	# @used-by tests/61–80/76.py::T76::t3
