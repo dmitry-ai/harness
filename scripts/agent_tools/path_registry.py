@@ -296,11 +296,12 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :meth:`Df.Harness.Workflow.StatusSnapshotBuilder.StatusSnapshotBuilder.__init__()`
 # @used-by :meth:`Df.Harness.Workflow.WorkflowResumer.WorkflowResumer.resume()`
 # @used-by tests/1–20/14.py
-# @used-by tests/1–20/14.py::T14::t14
 # @used-by tests/1–20/16.py::T16::_seed_t4_fix
 # @used-by tests/61–80/67.py
 # @used-by tests/61–80/68.py
 # @used-by tests/61–80/73.py
+# @used-by tests/81–100/100.py
+# @used-by tests/81–100/100.py::T100::_build_store
 # @used-by tests/81–100/82.py
 def project_paths(path_or_root: str | Path, *, registry: PathRegistry | None=None, env: dict[str, str] | None=None, exact_root: bool=False) -> ProjectPaths:
 	return dfh_project_paths(path_or_root, registry=registry, env=env, exact_root=exact_root, journal_sig_fn=_journal_cache_sig)

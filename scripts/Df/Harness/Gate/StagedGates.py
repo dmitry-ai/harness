@@ -48,6 +48,7 @@ class StagedGates:
 	# @used-by tests/41–60/50.py::T50::t5
 	# @used-by tests/41–60/50.py::T50::t7
 	# @used-by tests/61–80/79.py::T79::t4
+	# @used-by tests/81–100/100.py::T100::t20
 	# @used-by tests/81–100/83.py::T83::t10
 	# @used-by tests/81–100/83.py::T83::t6
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, policy: TurnAspectPolicy | None=None) -> None:
@@ -217,6 +218,7 @@ class StagedGates:
 	# @used-by :meth:`StagedGates.verify()`
 	# @used-by tests/21–40/37.py::T37::t12
 	# @used-by tests/41–60/45.py::T45::t8
+	# @used-by tests/81–100/100.py::T100::t20
 	# @used-by tests/81–100/83.py::T83::t10
 	# @used-by tests/81–100/83.py::T83::t6
 	def verify_per_file(self, *, policy: TurnAspectPolicy | None=None) -> list[str]:

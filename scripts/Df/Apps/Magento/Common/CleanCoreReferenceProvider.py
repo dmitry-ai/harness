@@ -18,6 +18,8 @@ class CleanCoreReferenceProvider:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.for_project()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__get_ref_provider()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.audit_repository()`
 	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationCatalog.WinAdaptationCatalog.__fallback_reference_provider()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.local_core_version()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__init__()`
@@ -38,6 +40,7 @@ class CleanCoreReferenceProvider:
 	# @used-by tests/61–80/69.py::T69::t16
 	# @used-by tests/61–80/69.py::T69::t17
 	# @used-by tests/61–80/69.py::T69::t3
+	# @used-by tests/81–100/100.py::T100::_build_store
 	def __init__(self, magento_root: Path | str, *, config: MagentoProjectConfig | None=None, local_versions_root: Path | str | None=None, monorepo_git_dir: Path | str | None=None, monorepo_mapper: MagentoMonorepoPathMapper | None=None, composer_cache_dir: Path | str | None=None, git_blob_fn: Callable[[str, str], bytes | None] | None=None, archive_lookup_fn: Callable[[str, str, str], bytes | None] | None=None) -> None:
 		self.__store = Path(magento_root).resolve()
 		self.__ref_policy = config.reference_policy if None is not config else {}
@@ -310,6 +313,7 @@ class CleanCoreReferenceProvider:
 	def core_version(self) -> str:
 		return self.__version
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__get_ref_provider()`
 	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationCatalog.WinAdaptationCatalog.__build_reference_provider()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.for_project()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__dry_run_summary()`
@@ -317,6 +321,7 @@ class CleanCoreReferenceProvider:
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__prepare_delta()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.audit_drift()`
 	# @used-by tests/1–20/16.py::T16::t10
+	# @used-by tests/81–100/100.py::T100::t15
 	@classmethod
 	def for_project(cls, project_root: Path | str, store_root: Path | str, *, config: MagentoProjectConfig | None=None, local_versions_root: Path | str | None=None, monorepo_git_dir: Path | str | None=None, composer_cache_dir: Path | str | None=None) -> CleanCoreReferenceProvider:
 		proj = Path(project_root).resolve()
@@ -326,6 +331,7 @@ class CleanCoreReferenceProvider:
 		cc = Path(composer_cache_dir).resolve() if None is not composer_cache_dir else (Path(raw_cc).resolve() if raw_cc and Path(raw_cc).is_dir() else None)
 		return cls(store_root, config=cfg, local_versions_root=m2v, monorepo_git_dir=monorepo_git_dir, composer_cache_dir=cc)
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.__resolve_clean()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.audit()`
 	# @used-by tests/1–20/16.py::T16::t10
 	# @used-by tests/21–40/38.py::T38::t3
@@ -359,6 +365,7 @@ class CleanCoreReferenceProvider:
 		return res['bytes'].decode('utf-8', errors='replace') if res['found'] and isinstance(res['bytes'], bytes) else None
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.read_clean_text()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.__resolve_clean()`
 	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.__resolve_clean()`
 	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationCatalog.WinAdaptationCatalog.matches_store_adaptation()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__audit_one()`

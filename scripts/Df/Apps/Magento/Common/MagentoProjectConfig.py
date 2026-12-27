@@ -11,6 +11,7 @@ class MagentoProjectConfig:
 	__ALLOWED_SCOPES = frozenset({'dedicated', 'shared'})
 	__DEFAULT_REF_POLICY = {'local_versions_root_var': 'M2_VERSIONS_ROOT', 'official_git_repo': 'https://github.com/magento/magento2.git'}
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.audit_repository()`
 	# @used-by :meth:`MagentoProjectConfig.load()`
 	# @used-by tests/1–20/12.py::T12::t12
 	# @used-by tests/1–20/12.py::T12::t15
@@ -101,7 +102,9 @@ class MagentoProjectConfig:
 		return None is not self.module_scope(package_name)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
-	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.evaluate()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__validate_code_file()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__validate_file()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.audit_repository()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__collect_candidate_repos()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.collect_non_git_digests()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.for_project()`
@@ -120,6 +123,7 @@ class MagentoProjectConfig:
 	# @used-by tests/21–40/40.py::T40::_seed
 	# @used-by tests/41–60/46.py::T46::_seed_store
 	# @used-by tests/61–80/69.py::T69::_seed_monorepo
+	# @used-by tests/81–100/100.py::T100::_build_store
 	# @used-by tests/81–100/95.py::T95::t5
 	@classmethod
 	def load(cls, project_root: Path | str, *, config_path: Path | str | None=None) -> MagentoProjectConfig:

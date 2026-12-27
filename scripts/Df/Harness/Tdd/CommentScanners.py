@@ -69,6 +69,10 @@ class CommentScanners:
 			out.append('\n')
 		return tuple(out)
 	# @used-by :func:`agent_tools.tdd.comment_scanners.scan_block_comment()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_css()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_js()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_markup()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_php_block()`
 	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.__scan_comment_start()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_comment_step()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__php_code_step()`
@@ -111,6 +115,7 @@ class CommentScanners:
 			r = -1 if -1 == idx else idx + len(end_marker)
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_scanners.scan_css_url()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_css()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_special_step()`
 	# @used-by :meth:`Df.Harness.Tdd.ExtCommentLexer.ExtCommentLexer.__sass_step()`
 	@staticmethod
@@ -126,6 +131,7 @@ class CommentScanners:
 			r = CommentScanners.__scan_until_paren(src, i)
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_scanners.scan_heredoc()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_php_heredoc()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__php_code_step()`
 	# @used-by :meth:`Df.Harness.Tdd.ExtCommentLexer.ExtCommentLexer.__hcl_step()`
 	# @used-by :meth:`Df.Harness.Tdd.ScriptCommentLexer.ScriptCommentLexer.__hash_here_or_regex()`
@@ -141,6 +147,7 @@ class CommentScanners:
 			r = -1 if -1 == nl else CommentScanners.__find_heredoc_end(src, nl + 1, tag, php=php)
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_scanners.scan_js_regex()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_js_token()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_special_step()`
 	# @used-by :meth:`Df.Harness.Tdd.ScriptCommentLexer.ScriptCommentLexer.__hash_here_or_regex()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Lexer.Lexer.__tokenize_js_atom()`
@@ -173,6 +180,10 @@ class CommentScanners:
 			i = line_end
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_scanners.scan_line_comment()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_css()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_hash()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_js()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_php_block()`
 	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.__scan_comment_start()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_comment_step()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__php_code_step()`
@@ -213,6 +224,11 @@ class CommentScanners:
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_scanners.scan_quoted()`
 	# @used-by :meth:`CommentScanners.scan_css_url()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_css()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_hash()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_js_token()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_php_block()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.LayeredCommentProjector.LayeredCommentProjector.__scan_tag()`
 	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.__scan_polyglot_step()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_prefix_string()`
 	# @used-by :meth:`Df.Harness.Tdd.CLikeCommentLexer.CLikeCommentLexer.__c_like_string_step()`

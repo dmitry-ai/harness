@@ -29,9 +29,9 @@ class T14(unittest.TestCase):
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`T14.t10()`
-	# @used-by :meth:`T14.t14()`
 	# @used-by :meth:`T14.t6()`
 	# @used-by :meth:`T14.t7()`
+	# @used-by tests/1–20/14.py
 	@staticmethod
 	def _seed_store(root: Path) -> tuple[Path, str]:
 		store = root / 'store'
@@ -44,13 +44,14 @@ class T14(unittest.TestCase):
 		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
 		clean_get = "<?php\n$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n"
 		(m2v / '2.4.7-p4/pub/get.php').write_text(clean_get, encoding='utf-8', newline='\n')
-		(store / '.gitignore').write_text('*\n!*/\n!/pub/get.php\n', encoding='utf-8', newline='\n')
+		# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+		(store / '.gitignore').write_text('*\n!*/\n# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# https://mage2.pro/t/6415\n!/pub/get.php\n', encoding='utf-8', newline='\n')
 		return (store, clean_get)
 	# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
 	# @used-by :meth:`T14.t10()`
-	# @used-by :meth:`T14.t14()`
 	# @used-by :meth:`T14.t6()`
 	# @used-by :meth:`T14.t7()`
+	# @used-by tests/1–20/14.py
 	@classmethod
 	def _tmp_root(cls, name: str) -> Path:
 		if None is cls._td:
@@ -117,18 +118,11 @@ class T14(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t14(self) -> None:
 		# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
-		base = self._tmp_root('t14')
-		root, ext = (base / 'proj', base / 'ext_store')
-		self._seed_store(root)
-		wt = root / '\ua616/data/worktrees/wt1'
-		for d in (wt / 'app/etc', wt / 'vendor/third/pkg', wt / 'vendor/ngp/core', ext / 'app/etc', ext / 'vendor/third/pkg'):
-			d.mkdir(parents=True, exist_ok=True)
+		# 2026-12-28 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+		root, ext, wt = self._T14_FIX
 		chk, hyg = (ForeignVendorPatchCheck(), VendorPatchHygieneCheck())
 		self.assertEqual(1, len(chk.evaluate(StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=(wt / 'vendor/third/pkg/B.php').as_posix(), tool_name='write_file', repo_root=wt.as_posix()), raw_text='<?php'))))
 		self.assertEqual((), chk.evaluate(StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=(wt / 'vendor/ngp/core/A.php').as_posix(), tool_name='write_file', repo_root=wt.as_posix()), raw_text='<?php')))
-		(root / '\ua616/paths.json').write_text(json.dumps({'code_repos': [ext.as_posix()], 'paths': {'client_code_dir': ext.as_posix()}, 'version': 1}), encoding='utf-8')
-		(ext / '.gitignore').write_text('*\n!*/\n!pub/get.php\n! /pub/other.php\n', encoding='utf-8', newline='\n')
-		project_paths(root)
 		self.assertEqual(1, len(hyg.evaluate(StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path='pub/get.php', repo_root=ext.as_posix()), raw_text='<?php'))))
 		self.assertEqual(1, len(hyg.evaluate(StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path='vendor/third/pkg/B.php', repo_root=ext.as_posix()), raw_text='<?php'))))
 		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'CUSTOM_M2_ROOT'}, 'schema_version': 1}), encoding='utf-8')
@@ -239,9 +233,10 @@ class T14(unittest.TestCase):
 	def t7(self) -> None:
 		# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
 		root = self._tmp_root('t7')
-		store, _ = self._seed_store(root)
+		# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+		store, clean_get = self._seed_store(root)
 		hyg = VendorPatchHygieneCheck()
-		mk_st = lambda rel: StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path=rel, repo_root=store.as_posix()), raw_text='<?php')
+		mk_st = lambda rel: StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path=rel, repo_root=store.as_posix()), raw_text=clean_get)
 		self.assertEqual((), hyg.evaluate(mk_st('pub/get.php')))
 		self.assertEqual(1, len(hyg.evaluate(mk_st('vendor/third/pkg/Block.php'))))
 		self.assertEqual((), hyg.evaluate(mk_st('vendor/ngp/core/Plugin/A.php')))
@@ -272,3 +267,14 @@ class T14(unittest.TestCase):
 		self.assertFalse(MagentoCommandClassifier.classify('ssh u@h "git -C /html status && composer show && php -l index.php && find /html/pub -name x"')['blocked'])
 		self.assertTrue(MagentoCommandClassifier.classify('ssh u@h "find /html/pub -delete"')['blocked'])
 		self.assertTrue(MagentoCommandClassifier.classify('rsync -az a/ u@h:/html/')['blocked'])
+# 2026-12-28 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+_t14_b = T14._tmp_root('t14')
+_t14_r, _t14_e = (_t14_b / 'proj', _t14_b / 'ext_store')
+T14._seed_store(_t14_r)
+_t14_w = _t14_r / '\ua616/data/worktrees/wt1'
+for _d in (_t14_w / 'app/etc', _t14_w / 'vendor/third/pkg', _t14_w / 'vendor/ngp/core', _t14_e / 'app/etc', _t14_e / 'vendor/third/pkg'):
+	_d.mkdir(parents=True, exist_ok=True)
+(_t14_r / '\ua616/paths.json').write_text(json.dumps({'code_repos': [_t14_e.as_posix()], 'paths': {'client_code_dir': _t14_e.as_posix()}, 'version': 1}), encoding='utf-8')
+(_t14_e / '.gitignore').write_text('*\n!*/\n!pub/get.php\n! /pub/other.php\n', encoding='utf-8', newline='\n')
+project_paths(_t14_r)
+T14._T14_FIX = (_t14_r, _t14_e, _t14_w)

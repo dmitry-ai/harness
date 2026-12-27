@@ -250,6 +250,11 @@ class NlParserBanSpecification:
 	# @used-by tests/61–80/63.py::T63::t7
 	# @used-by tests/61–80/63.py::T63::t9
 	# @used-by tests/61–80/67.py::T67::t8
+	# @used-by tests/81–100/100.py
+	# @used-by tests/81–100/100.py::T100::t11
+	# @used-by tests/81–100/100.py::T100::t12
+	# @used-by tests/81–100/100.py::T100::t13
+	# @used-by tests/81–100/100.py::T100::t14
 	# @used-by tests/81–100/98.py
 	# @used-by tests/81–100/98.py::T98::t5
 	# @used-by tests/81–100/98.py::T98::t8

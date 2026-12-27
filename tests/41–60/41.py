@@ -4,6 +4,8 @@ from pathlib import Path
 from unittest.mock import patch
 from Df.Apps.Magento.Aspect.ForeignVendorPatchCheck import ForeignVendorPatchCheck
 from Df.Apps.Magento.Aspect.MagentoDeployLockdownCheck import MagentoDeployLockdownCheck
+# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+from Df.Apps.Magento.Aspect.VendorPatchHygieneCheck import VendorPatchHygieneCheck
 from Df.Harness.App.AppAspectPreToolGate import AppAspectPreToolGate
 from Df.Harness.App.AppBoundarySpecification import AppBoundarySpecification
 from Df.Harness.App.AppRegistry import AppRegistry
@@ -118,11 +120,13 @@ class T41(unittest.TestCase):
 			tgt_bad = TargetDescriptor(surface='code_file', path='vendor/third/pkg/B.php', repo_root=store.as_posix())
 			ctx_bad = StageContext(stage=Stage.GIT_STAGED, target=tgt_bad, raw_text='<?php')
 			self.assertEqual('deny', eng.evaluate(Stage.GIT_STAGED, tgt_bad, ctx_bad)['decision'])
-			pol_grant = TurnAspectPolicy(grants={ForeignVendorPatchCheck.ASPECT_ID: frozenset({'any'}), 'magento.vendor_patch_hygiene': frozenset({'any'})})
+			# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+			pol_grant = TurnAspectPolicy(grants={ForeignVendorPatchCheck.ASPECT_ID: frozenset({'any'}), VendorPatchHygieneCheck.ASPECT_ID: frozenset({'any'})})
 			self.assertEqual('allow', eng.evaluate(Stage.GIT_STAGED, tgt_bad, ctx_bad, policy=pol_grant)['decision'])
 			self.assertEqual('allow', eng.evaluate(Stage.GIT_STAGED, tgt_bad, ctx_bad, policy=TurnAspectPolicy(presets=frozenset({'unrestricted'}), policy_sha256='u1'))['decision'])
 			tgt_gi = TargetDescriptor(surface='code_file', path='.gitignore', repo_root=store.as_posix())
-			base_gi = '*\n!*/\n!/vendor/legacy/kept.php\n'
+			# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+			base_gi = '*\n!*/\n# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# https://mage2.pro/t/6229\n!/lib/legacy/kept.php\n'
 			self.assertEqual('allow', eng.evaluate(Stage.GIT_STAGED, tgt_gi, StageContext(stage=Stage.GIT_STAGED, target=tgt_gi, raw_text=base_gi + '!/pub/get.php\n', baseline_text=base_gi))['decision'])
 			self.assertEqual('deny', eng.evaluate(Stage.GIT_STAGED, tgt_gi, StageContext(stage=Stage.GIT_STAGED, target=tgt_gi, raw_text=base_gi + '!/vendor/third/pkg/B.php\n', baseline_text=base_gi))['decision'])
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
