@@ -12,6 +12,7 @@ class SingleCodecAstVisitor(SingleCodecAstChecker):
 	def __read_target_text(repo: Path, rel: str, use_index: bool) -> str | None:
 		return Enforcement.git_index_text(repo, rel) if use_index else ((repo / rel).read_text(encoding='utf-8', errors='replace') if (repo / rel).is_file() else None)
 	# @used-by tests/21–40/22.py::T22::t3
+	# @used-by tests/21–40/22.py::T22::t8
 	@classmethod
 	def verify_staged(cls, repo_root: Path, staged_paths: Sequence[str], *, use_index: bool=True) -> list[str]:
 		repo = Path(repo_root).resolve()

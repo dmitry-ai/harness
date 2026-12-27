@@ -33,6 +33,7 @@ class T22(unittest.TestCase):
 	# @used-by :meth:`T22.t5()`
 	# @used-by :meth:`T22.t6()`
 	# @used-by :meth:`T22.t7()`
+	# @used-by :meth:`T22.t8()`
 	@classmethod
 	def _tmp_root(cls, name: str) -> Path:
 		if None is cls._td:
@@ -139,9 +140,6 @@ class T22(unittest.TestCase):
 			self.assertTrue(any(('SingleCodecAstVisitor' in e for e in StagedGates(repo, [rel], use_index=True).verify())))
 		fp.write_text(bad, encoding='utf-8')
 		self.assertTrue(any(('SingleCodecAstVisitor' in e for e in SingleCodecAstVisitor.scan_tree(repo))))
-		with patch.object(Enforcement, 'git_index_text', return_value=clean), patch.object(Enforcement, 'git_head_text', return_value=clean):
-			self.assertEqual([], SingleCodecAstVisitor.verify_staged(repo, [rel], use_index=True))
-			self.assertEqual([], [e for e in StagedGates(repo, [rel], use_index=True).verify() if 'SingleCodecAstVisitor' in e])
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
@@ -215,3 +213,16 @@ class T22(unittest.TestCase):
 		self.assertEqual([], TurnBeginCommandSpecification.evaluate_message(pay, expected_turn_key=tk, expected_conversation_id=cid))
 		bad_pay = {'injectSteps': [{'systemMessage': {'systemMessage': msg.replace('answer_prepare_cmd=python ', 'answer_prepare_cmd=python -X lazy_imports=all ')}}]}
 		self.assertTrue(any(('-X' in e for e in TurnBeginCommandSpecification.evaluate_message(bad_pay, expected_turn_key=tk, expected_conversation_id=cid))))
+	# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		rel = 'scripts/Df/Harness/SampleGuardTarget.py'
+		clean = '# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# @used-by unused\ndef ok(v: str) -> str:\n\treturn v\n'
+		bad = '# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# @used-by unused\ndef _unquote(t: str) -> str:\n\treturn t[1:-1]\n'
+		repo = self._tmp_root('t8')
+		fp = repo / rel
+		fp.parent.mkdir(parents=True, exist_ok=True)
+		fp.write_text(bad, encoding='utf-8')
+		with patch.object(Enforcement, 'git_index_text', return_value=clean), patch.object(Enforcement, 'git_head_text', return_value=clean):
+			self.assertEqual([], SingleCodecAstVisitor.verify_staged(repo, [rel], use_index=True))
+			self.assertEqual([], [e for e in StagedGates(repo, [rel], use_index=True).verify() if 'SingleCodecAstVisitor' in e])

@@ -22,11 +22,11 @@ class T59(unittest.TestCase):
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`T59.t2()`
-	# @used-by :meth:`T59.t3()`
 	# @used-by :meth:`T59.t4()`
 	# @used-by :meth:`T59.t5()`
 	# @used-by :meth:`T59.t6()`
 	# @used-by :meth:`T59.t9()`
+	# @used-by tests/41–60/59.py
 	@staticmethod
 	def _seed_v2_magento(root: Path, *, dated: bool=False) -> Path:
 		for rel in ('\ua616/data', '\ua616/apps/magento', '\ua66e/\u227b', '\ua66e/\u227a', '\U0001f56e', '.agents/rules'):
@@ -47,13 +47,13 @@ class T59(unittest.TestCase):
 		return m_root
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`T59.t2()`
-	# @used-by :meth:`T59.t3()`
 	# @used-by :meth:`T59.t4()`
 	# @used-by :meth:`T59.t5()`
 	# @used-by :meth:`T59.t6()`
 	# @used-by :meth:`T59.t7()`
 	# @used-by :meth:`T59.t8()`
 	# @used-by :meth:`T59.t9()`
+	# @used-by tests/41–60/59.py
 	@classmethod
 	def _tmp_root(cls, name: str) -> Path:
 		if None is cls._td:
@@ -68,6 +68,14 @@ class T59(unittest.TestCase):
 				PropertiesResolver.render_properties({bad_key: 'val'})
 		self.assertEqual('NGP \u26ef', IdeaModels.format_instance_title('NGP', 1, '   '))
 		self.assertEqual('NGP', IdeaModels.extract_title_prefix(IdeaModels.format_instance_title('NGP', 1, '   ')))
+	# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		root = self._T10_ROOT
+		gen = WorkspaceGenerator(idea_running_fn=lambda: [])
+		re_res = gen.apply(root, IdeaModels.ApplyOptions(instances=2))
+		self.assertTrue(re_res['valid'] and (root / '.idea/m-latest--2/.idea/icon.svg').is_file())
+		self.assertEqual('ML', re_res['title_prefix'])
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
@@ -89,8 +97,8 @@ class T59(unittest.TestCase):
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		root = self._tmp_root('latest')
-		self._seed_v2_magento(root)
+		# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
+		root = self._T3_ROOT
 		gen = WorkspaceGenerator(idea_running_fn=lambda: [])
 		self.assertFalse(gen.apply(root, IdeaModels.ApplyOptions(rename_only=True, title_prefix='ML'))['valid'])
 		icon_p = root / 'src.svg'
@@ -103,9 +111,6 @@ class T59(unittest.TestCase):
 		self.assertTrue(ren['valid'], ren.get('errors'))
 		self.assertEqual(ws_before, (root / '.idea/m-latest--1/.idea/workspace.xml').read_bytes())
 		self.assertEqual('ML \u26ef \U0001d40c', (root / '.idea/m-latest--1/.idea/.name').read_text(encoding='utf-8'))
-		re_res = gen.apply(root, IdeaModels.ApplyOptions(instances=2))
-		self.assertTrue(re_res['valid'] and (root / '.idea/m-latest--2/.idea/icon.svg').is_file())
-		self.assertEqual('ML', re_res['title_prefix'])
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
@@ -220,5 +225,12 @@ class T59(unittest.TestCase):
 		joined = '\n'.join(bad['errors'])
 		self.assertIn('<content url="file://$MODULE_DIR$">', joined)
 		self.assertIn('missing or empty <content url>', joined)
+# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
+T59._T3_ROOT = T59._tmp_root('latest')
+T59._seed_v2_magento(T59._T3_ROOT)
+T59._T10_ROOT = T59._tmp_root('latest-reapply')
+T59._seed_v2_magento(T59._T10_ROOT)
+(T59._T10_ROOT / 'src.svg').write_bytes(b'<svg/>')
+WorkspaceGenerator(idea_running_fn=lambda: []).apply(T59._T10_ROOT, IdeaModels.ApplyOptions(icon_path=T59._T10_ROOT / 'src.svg', instances=2, name_prefix='m-latest', title_prefix='ML'))
 if '__main__' == __name__:
 	unittest.main()

@@ -19,11 +19,21 @@ class T58(unittest.TestCase):
 	_WARM = (tuple((importlib.import_module(m) for m in ('Df.Harness.App.AppRegistry', 'Df.Harness.Config.NativeProfile.Applier', 'Df.Harness.Config.NativeProfile.ManagedLink', 'Df.Harness.Config.NativeProfile.Plan', 'Df.Harness.Config.ProjectionPublisher', 'Df.Harness.Path.CacheStore', 'Df.Harness.Path.ProjectPaths', 'Df.Harness.Path.Registry', 'Df.Harness.Runtime.LauncherRenderer', 'Df.Harness.Runtime.SettingsLoader', 'Df.Harness.lib.config_blocks', 'Df.Harness.lib.config_codex', 'Df.Harness.lib.native_ag_plan', 'Df.Harness.lib.native_codex_plan', 'Df.Harness.lib.native_codex_roles', 'Df.Harness.lib.native_links', 'Df.Harness.lib.native_opencode_plan', 'Df.Harness.lib.path_resolve', 'Df.Harness.lib.runtime_context', 'Df.Harness.lib.runtime_instances', 'Df.Harness.lib.runtime_launcher_templates', 'Df.Harness.lib.storage', 'agent_tools.arch.native_role', 'agent_tools.path_registry', 'agent_tools.rules_manifest', 'tomllib'))), importlib.import_module('Df.Harness.lib.path_resolve').dfh_project_paths(_WT))
 	_REG = importlib.import_module('Df.Harness.lib.path_resolve').dfh_load_registry()
 	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
-	# @used-by :meth:`T58.t4()`
+	# @used-by :meth:`T58._run_builder()`
 	@staticmethod
 	def _fast_write(path: Path, data: bytes) -> None:
 		path.parent.mkdir(parents=True, exist_ok=True)
 		path.write_bytes(data)
+	# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
+	# @used-by :meth:`T58.t4()`
+	# @used-by :meth:`T58.t5()`
+	# @used-by tests/41–60/58.py
+	@classmethod
+	def _run_builder(cls, prim: Path, proj: Path, pp, *, check: bool) -> dict:
+		rt = json.loads((prim / 'runtime.json').read_text(encoding='utf-8'))
+		with patch('Df.Harness.Config.NativeBuilder.dfh_project_paths', return_value=pp), patch('Df.Harness.lib.config_codex.dfh_project_paths', return_value=pp), patch('Df.Harness.Config.ProjectionPublisher.dfh_project_paths', return_value=pp), patch('Df.Harness.lib.config_codex.dfh_relocated_harness_code_dirs', return_value=[]), patch('Df.Harness.Config.ProjectionPublisher.dfh_has_linked_ancestor', return_value=False), patch('Df.Harness.Config.NativeProfile.Applier.dfh_has_linked_ancestor', return_value=False), patch('Df.Harness.lib.native_ag_plan.dfh_has_linked_ancestor', return_value=False), patch('Df.Harness.lib.native_opencode_plan.dfh_has_linked_ancestor', return_value=False), patch('Df.Harness.Config.ProjectionPublisher.dfh_locked', lambda _p: nullcontext()), patch('Df.Harness.Config.ProjectionPublisher.dfh_replace_bytes', cls._fast_write), patch('Df.Harness.Config.NativeProfile.Applier.dfh_replace_bytes', cls._fast_write), patch('Df.Harness.lib.native_ag_plan.dfh_relocated_primaries', return_value=()), patch('Df.Harness.lib.native_opencode_plan.dfh_relocated_primaries', return_value=()), patch('Df.Harness.lib.native_codex_roles.dfh_relocated_primaries', return_value=()), patch('Df.Harness.lib.native_ag_plan.CacheStore') as m_cs, patch('Df.Harness.lib.native_codex_plan.dfh_locked', lambda _p: nullcontext()), patch('Df.Harness.lib.native_codex_plan.dfh_data_dir_for', return_value=proj / '\ua616/data'), patch('Df.Harness.lib.native_links.dfh_data_dir_for', return_value=proj / '\ua616/data'), patch('Df.Harness.Config.NativeProfile.Applier.dfh_data_dir_for', return_value=proj / '\ua616/data'):
+			m_cs.return_value.run.return_value = prim
+			return NativeBuilder(proj, prim, check=check, settings_fn=lambda _p=None: rt).run()
 	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
 	# @used-by :meth:`T58.t1()`
 	# @used-by :meth:`T58.t2()`
@@ -109,14 +119,10 @@ class T58(unittest.TestCase):
 	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
+		# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
 		_, prim, proj = self._T4_FIXTURE
-		rt = json.loads((prim / 'runtime.json').read_text(encoding='utf-8'))
-		with patch('Df.Harness.Config.NativeBuilder.dfh_project_paths', return_value=self._T4_PP), patch('Df.Harness.lib.config_codex.dfh_project_paths', return_value=self._T4_PP), patch('Df.Harness.Config.ProjectionPublisher.dfh_project_paths', return_value=self._T4_PP), patch('Df.Harness.lib.config_codex.dfh_relocated_harness_code_dirs', return_value=[]), patch('Df.Harness.Config.ProjectionPublisher.dfh_has_linked_ancestor', return_value=False), patch('Df.Harness.Config.NativeProfile.Applier.dfh_has_linked_ancestor', return_value=False), patch('Df.Harness.lib.native_ag_plan.dfh_has_linked_ancestor', return_value=False), patch('Df.Harness.lib.native_opencode_plan.dfh_has_linked_ancestor', return_value=False), patch('Df.Harness.Config.ProjectionPublisher.dfh_locked', lambda _p: nullcontext()), patch('Df.Harness.Config.ProjectionPublisher.dfh_replace_bytes', self._fast_write), patch('Df.Harness.Config.NativeProfile.Applier.dfh_replace_bytes', self._fast_write), patch('Df.Harness.lib.native_ag_plan.dfh_relocated_primaries', return_value=()), patch('Df.Harness.lib.native_opencode_plan.dfh_relocated_primaries', return_value=()), patch('Df.Harness.lib.native_codex_roles.dfh_relocated_primaries', return_value=()), patch('Df.Harness.lib.native_ag_plan.CacheStore') as m_cs, patch('Df.Harness.lib.native_codex_plan.dfh_locked', lambda _p: nullcontext()), patch('Df.Harness.lib.native_codex_plan.dfh_data_dir_for', return_value=proj / '\ua616/data'), patch('Df.Harness.lib.native_links.dfh_data_dir_for', return_value=proj / '\ua616/data'), patch('Df.Harness.Config.NativeProfile.Applier.dfh_data_dir_for', return_value=proj / '\ua616/data'):
-			m_cs.return_value.run.return_value = prim
-			res_w = NativeBuilder(proj, prim, check=False, settings_fn=lambda _p=None: rt).run()
-			self.assertTrue(res_w['valid'], res_w)
-			res_c = NativeBuilder(proj, prim, check=True, settings_fn=lambda _p=None: rt).run()
-			self.assertTrue(res_c['valid'], res_c)
+		res_w = self._run_builder(prim, proj, self._T4_PP, check=False)
+		self.assertTrue(res_w['valid'], res_w)
 		agents_md = (proj / 'AGENTS.md').read_text(encoding='utf-8')
 		head, _, tail = agents_md.partition('On-demand ')
 		self.assertNotIn('20-magento-boundaries.md', head)
@@ -125,5 +131,14 @@ class T58(unittest.TestCase):
 		worker_md = (self._WT / 'agents/worker.md').read_text(encoding='utf-8')
 		self.assertIn('rules/11-code-formatting.md', worker_md)
 		self.assertIn('apps/<app>/rules/*.md', worker_md)
+	# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		_, prim, proj = self._T5_FIXTURE
+		res_c = self._run_builder(prim, proj, self._T5_PP, check=True)
+		self.assertTrue(res_c['valid'], res_c)
 T58._T4_FIXTURE = T58._seed_fixture('t4', minimal_roles=True)
 T58._T4_PP = importlib.import_module('Df.Harness.lib.path_resolve').dfh_project_paths(T58._T4_FIXTURE[2], exact_root=True)
+T58._T5_FIXTURE = T58._seed_fixture('t5', minimal_roles=True)
+T58._T5_PP = importlib.import_module('Df.Harness.lib.path_resolve').dfh_project_paths(T58._T5_FIXTURE[2], exact_root=True)
+T58._run_builder(T58._T5_FIXTURE[1], T58._T5_FIXTURE[2], T58._T5_PP, check=False)

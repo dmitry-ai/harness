@@ -35,6 +35,7 @@ class StagedGates:
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
 	# @used-by tests/21–40/22.py::T22::t3
 	# @used-by tests/21–40/22.py::T22::t6
+	# @used-by tests/21–40/22.py::T22::t8
 	# @used-by tests/21–40/23.py::T23::t7
 	# @used-by tests/21–40/37.py::T37::t1
 	# @used-by tests/21–40/37.py::T37::t12
@@ -144,6 +145,7 @@ class StagedGates:
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
 	# @used-by tests/21–40/22.py::T22::t3
 	# @used-by tests/21–40/22.py::T22::t6
+	# @used-by tests/21–40/22.py::T22::t8
 	# @used-by tests/21–40/23.py::T23::t7
 	# @used-by tests/21–40/37.py::T37::t1
 	# @used-by tests/41–60/50.py

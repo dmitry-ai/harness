@@ -18,11 +18,15 @@ from Df.Harness.Aspect.StageContext import StageContext
 from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from agent_tools.path_registry import project_paths
+import atexit
 import json
 import tempfile
 import unittest
 # 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 class T14(unittest.TestCase):
+	# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
+	_WARM = (project_paths(Path(__file__).resolve().parents[2]),)
+	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`T14.t10()`
 	# @used-by :meth:`T14.t14()`
@@ -42,6 +46,19 @@ class T14(unittest.TestCase):
 		(m2v / '2.4.7-p4/pub/get.php').write_text(clean_get, encoding='utf-8', newline='\n')
 		(store / '.gitignore').write_text('*\n!*/\n!/pub/get.php\n', encoding='utf-8', newline='\n')
 		return (store, clean_get)
+	# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
+	# @used-by :meth:`T14.t10()`
+	# @used-by :meth:`T14.t14()`
+	# @used-by :meth:`T14.t6()`
+	# @used-by :meth:`T14.t7()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -55,13 +72,13 @@ class T14(unittest.TestCase):
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, _ = self._seed_store(root)
-			hyg = VendorPatchHygieneCheck()
-			st_p = StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path='patches/fix.patch', repo_root=store.as_posix()), raw_text='--- a')
-			st_c = StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path='composer.json', repo_root=store.as_posix()), raw_text='{"extra":{"patches":{"a/b":{"k":"p.patch"}}}}')
-			self.assertEqual((1, 1), (len(hyg.evaluate(st_p)), len(hyg.evaluate(st_c))))
+		# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
+		root = self._tmp_root('t10')
+		store, _ = self._seed_store(root)
+		hyg = VendorPatchHygieneCheck()
+		st_p = StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path='patches/fix.patch', repo_root=store.as_posix()), raw_text='--- a')
+		st_c = StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path='composer.json', repo_root=store.as_posix()), raw_text='{"extra":{"patches":{"a/b":{"k":"p.patch"}}}}')
+		self.assertEqual((1, 1), (len(hyg.evaluate(st_p)), len(hyg.evaluate(st_c))))
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :mod:`unittest`
 	def t11(self) -> None:
@@ -99,22 +116,23 @@ class T14(unittest.TestCase):
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :mod:`unittest`
 	def t14(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root, ext = (Path(td).resolve() / 'proj', Path(td).resolve() / 'ext_store')
-			self._seed_store(root)
-			wt = root / '\ua616/data/worktrees/wt1'
-			for d in (wt / 'app/etc', wt / 'vendor/third/pkg', wt / 'vendor/ngp/core', ext / 'app/etc', ext / 'vendor/third/pkg'):
-				d.mkdir(parents=True, exist_ok=True)
-			chk, hyg = (ForeignVendorPatchCheck(), VendorPatchHygieneCheck())
-			self.assertEqual(1, len(chk.evaluate(StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=(wt / 'vendor/third/pkg/B.php').as_posix(), tool_name='write_file', repo_root=wt.as_posix()), raw_text='<?php'))))
-			self.assertEqual((), chk.evaluate(StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=(wt / 'vendor/ngp/core/A.php').as_posix(), tool_name='write_file', repo_root=wt.as_posix()), raw_text='<?php')))
-			(root / '\ua616/paths.json').write_text(json.dumps({'code_repos': [ext.as_posix()], 'paths': {'client_code_dir': ext.as_posix()}, 'version': 1}), encoding='utf-8')
-			(ext / '.gitignore').write_text('*\n!*/\n!pub/get.php\n! /pub/other.php\n', encoding='utf-8', newline='\n')
-			project_paths(root)
-			self.assertEqual(1, len(hyg.evaluate(StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path='pub/get.php', repo_root=ext.as_posix()), raw_text='<?php'))))
-			self.assertEqual(1, len(hyg.evaluate(StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path='vendor/third/pkg/B.php', repo_root=ext.as_posix()), raw_text='<?php'))))
-			(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'CUSTOM_M2_ROOT'}, 'schema_version': 1}), encoding='utf-8')
-			self.assertEqual(1, len(chk.evaluate(StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=(ext / 'vendor/third/pkg/B.php').as_posix(), tool_name='write_file', repo_root=ext.as_posix()), raw_text='<?php'))))
+		# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
+		base = self._tmp_root('t14')
+		root, ext = (base / 'proj', base / 'ext_store')
+		self._seed_store(root)
+		wt = root / '\ua616/data/worktrees/wt1'
+		for d in (wt / 'app/etc', wt / 'vendor/third/pkg', wt / 'vendor/ngp/core', ext / 'app/etc', ext / 'vendor/third/pkg'):
+			d.mkdir(parents=True, exist_ok=True)
+		chk, hyg = (ForeignVendorPatchCheck(), VendorPatchHygieneCheck())
+		self.assertEqual(1, len(chk.evaluate(StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=(wt / 'vendor/third/pkg/B.php').as_posix(), tool_name='write_file', repo_root=wt.as_posix()), raw_text='<?php'))))
+		self.assertEqual((), chk.evaluate(StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=(wt / 'vendor/ngp/core/A.php').as_posix(), tool_name='write_file', repo_root=wt.as_posix()), raw_text='<?php')))
+		(root / '\ua616/paths.json').write_text(json.dumps({'code_repos': [ext.as_posix()], 'paths': {'client_code_dir': ext.as_posix()}, 'version': 1}), encoding='utf-8')
+		(ext / '.gitignore').write_text('*\n!*/\n!pub/get.php\n! /pub/other.php\n', encoding='utf-8', newline='\n')
+		project_paths(root)
+		self.assertEqual(1, len(hyg.evaluate(StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path='pub/get.php', repo_root=ext.as_posix()), raw_text='<?php'))))
+		self.assertEqual(1, len(hyg.evaluate(StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path='vendor/third/pkg/B.php', repo_root=ext.as_posix()), raw_text='<?php'))))
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'CUSTOM_M2_ROOT'}, 'schema_version': 1}), encoding='utf-8')
+		self.assertEqual(1, len(chk.evaluate(StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=(ext / 'vendor/third/pkg/B.php').as_posix(), tool_name='write_file', repo_root=ext.as_posix()), raw_text='<?php'))))
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :mod:`unittest`
 	def t15(self) -> None:
@@ -204,38 +222,38 @@ class T14(unittest.TestCase):
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, clean_get = self._seed_store(root)
-			chk = ForeignVendorPatchCheck()
-			good_get = WinAdaptationCatalog.apply_to_text('pub/get.php', clean_get)
-			mk = lambda rel, txt: StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=(store / rel).as_posix(), tool_name='write_file', repo_root=root.as_posix()), raw_text=txt)
-			self.assertEqual((), chk.evaluate(mk('vendor/ngp/core/Plugin/A.php', '<?php')))
-			self.assertEqual((), chk.evaluate(mk('vendor/mage2pro/core/lib/A.php', '<?php')))
-			self.assertEqual((), chk.evaluate(mk('pub/get.php', good_get)))
-			self.assertEqual(1, len(chk.evaluate(mk('pub/get.php', good_get + '$evil = 1;\n'))))
-			self.assertEqual(1, len(chk.evaluate(mk('vendor/third/pkg/Block.php', '<?php'))))
-			self.assertEqual(1, len(chk.evaluate(mk('patches/csp.patch', '--- a'))))
+		# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
+		root = self._tmp_root('t6')
+		store, clean_get = self._seed_store(root)
+		chk = ForeignVendorPatchCheck()
+		good_get = WinAdaptationCatalog.apply_to_text('pub/get.php', clean_get)
+		mk = lambda rel, txt: StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='code_file', path=(store / rel).as_posix(), tool_name='write_file', repo_root=root.as_posix()), raw_text=txt)
+		self.assertEqual((), chk.evaluate(mk('vendor/ngp/core/Plugin/A.php', '<?php')))
+		self.assertEqual((), chk.evaluate(mk('vendor/mage2pro/core/lib/A.php', '<?php')))
+		self.assertEqual((), chk.evaluate(mk('pub/get.php', good_get)))
+		self.assertEqual(1, len(chk.evaluate(mk('pub/get.php', good_get + '$evil = 1;\n'))))
+		self.assertEqual(1, len(chk.evaluate(mk('vendor/third/pkg/Block.php', '<?php'))))
+		self.assertEqual(1, len(chk.evaluate(mk('patches/csp.patch', '--- a'))))
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, _ = self._seed_store(root)
-			hyg = VendorPatchHygieneCheck()
-			mk_st = lambda rel: StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path=rel, repo_root=store.as_posix()), raw_text='<?php')
-			self.assertEqual((), hyg.evaluate(mk_st('pub/get.php')))
-			self.assertEqual(1, len(hyg.evaluate(mk_st('vendor/third/pkg/Block.php'))))
-			self.assertEqual((), hyg.evaluate(mk_st('vendor/ngp/core/Plugin/A.php')))
-			self.assertEqual((), hyg.evaluate(mk_st('vendor/mage2pro/core/lib/A.php')))
-			spec = AspectSpec(id=ForeignVendorPatchCheck.ASPECT_ID, rule_ref='MAGENTO-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), module_path='Df.Apps.Magento.Aspect.ForeignVendorPatchCheck', class_name='ForeignVendorPatchCheck')
-			reg = AspectRegistry()
-			reg.register(spec)
-			tgt = TargetDescriptor(surface='code_file', path=(store / 'vendor/third/pkg/Block.php').as_posix(), tool_name='write_file', repo_root=root.as_posix())
-			ctx = StageContext(stage=Stage.PRE_TOOL, target=tgt, raw_text='<?php')
-			self.assertEqual(1, len(GateEngine(reg).evaluate(Stage.PRE_TOOL, tgt, ctx)['violations']))
-			pol = TurnAspectPolicy(grants={ForeignVendorPatchCheck.ASPECT_ID: frozenset({'any'})})
-			self.assertEqual((), GateEngine(reg).evaluate(Stage.PRE_TOOL, tgt, ctx, policy=pol)['violations'])
+		# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
+		root = self._tmp_root('t7')
+		store, _ = self._seed_store(root)
+		hyg = VendorPatchHygieneCheck()
+		mk_st = lambda rel: StageContext(stage=Stage.GIT_STAGED, target=TargetDescriptor(surface='code_file', path=rel, repo_root=store.as_posix()), raw_text='<?php')
+		self.assertEqual((), hyg.evaluate(mk_st('pub/get.php')))
+		self.assertEqual(1, len(hyg.evaluate(mk_st('vendor/third/pkg/Block.php'))))
+		self.assertEqual((), hyg.evaluate(mk_st('vendor/ngp/core/Plugin/A.php')))
+		self.assertEqual((), hyg.evaluate(mk_st('vendor/mage2pro/core/lib/A.php')))
+		spec = AspectSpec(id=ForeignVendorPatchCheck.ASPECT_ID, rule_ref='MAGENTO-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), module_path='Df.Apps.Magento.Aspect.ForeignVendorPatchCheck', class_name='ForeignVendorPatchCheck')
+		reg = AspectRegistry()
+		reg.register(spec)
+		tgt = TargetDescriptor(surface='code_file', path=(store / 'vendor/third/pkg/Block.php').as_posix(), tool_name='write_file', repo_root=root.as_posix())
+		ctx = StageContext(stage=Stage.PRE_TOOL, target=tgt, raw_text='<?php')
+		self.assertEqual(1, len(GateEngine(reg).evaluate(Stage.PRE_TOOL, tgt, ctx)['violations']))
+		pol = TurnAspectPolicy(grants={ForeignVendorPatchCheck.ASPECT_ID: frozenset({'any'})})
+		self.assertEqual((), GateEngine(reg).evaluate(Stage.PRE_TOOL, tgt, ctx, policy=pol)['violations'])
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:

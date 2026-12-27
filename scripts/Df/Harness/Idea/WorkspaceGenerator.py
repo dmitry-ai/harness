@@ -17,6 +17,8 @@ import subprocess
 class WorkspaceGenerator:
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`Df.Harness.Idea.IdeaCli.IdeaCli.__exec_apply()`
+	# @used-by tests/41–60/59.py
+	# @used-by tests/41–60/59.py::T59::t10
 	# @used-by tests/41–60/59.py::T59::t2
 	# @used-by tests/41–60/59.py::T59::t3
 	# @used-by tests/41–60/59.py::T59::t4
@@ -193,6 +195,8 @@ class WorkspaceGenerator:
 				path.write_bytes(raw)
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`Df.Harness.Idea.IdeaCli.IdeaCli.__exec_apply()`
+	# @used-by tests/41–60/59.py
+	# @used-by tests/41–60/59.py::T59::t10
 	# @used-by tests/41–60/59.py::T59::t2
 	# @used-by tests/41–60/59.py::T59::t3
 	# @used-by tests/41–60/59.py::T59::t4
