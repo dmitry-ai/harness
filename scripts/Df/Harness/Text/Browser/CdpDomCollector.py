@@ -6,6 +6,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urldefrag, urlsplit
 from Df.Harness.Text.Browser.CdpSession import CdpSession
+# 2026-12-27
+# "Isolate CDP agent targets in dedicated Chrome windows":
+# https://github.com/dmitry-ai/harness/issues/1103
+from Df.Harness.Text.Browser.DedicatedWindowTargetCreator import DedicatedWindowTargetCreator
 from Df.Harness.Text.Browser.DomPoller import DomPoller
 from Df.Harness.Text.Browser.GuardedCdp import GuardedCdp
 from Df.Harness.Text.Browser.HeadlessDomCollector import HeadlessDomCollector
@@ -19,6 +23,7 @@ class CdpDomCollector:
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__lazy_headless_fetch()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__open_batch()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.__read_dom()`
+	# @used-by tests/81–100/88.py::T88::t7
 	def __init__(self, root, url, *, cdp_port=None, session_id=None, chrome_profile=None, profile_directory=None, browser_context_id=None, timeout=15, config=None, http_get=None, cdp_call=None, headless_shell=None):
 		self.__root = root
 		self.__url = url
@@ -33,13 +38,16 @@ class CdpDomCollector:
 		self.__cdp_call = cdp_call
 		self.__shell = headless_shell
 	# @used-by :meth:`CdpDomCollector.__collect_direct_port()`
+	# @used-by tests/81–100/88.py::T88::t7
 	def __capture_via_cdp(self, browser_ws: str, endpoint: str, existing_ids: set, get, cfg: dict) -> tuple[object, str, bool]:
 		single_pass = None is not self.__cdp_call
 		with CdpSession(browser_ws, cfg, cdp_call=self.__cdp_call) as mux:
-			created_res = mux.send('Target.createTarget', {'url': self.__url, 'background': True, 'hidden': True})
-			target_id = created_res.get('targetId') if isinstance(created_res, dict) else None
-			if not isinstance(target_id, str) or not target_id or target_id in existing_ids:
-				raise RuntimeError('Browser did not return a distinct created hidden target ID')
+			# 2026-12-27
+			# "Isolate CDP agent targets in dedicated Chrome windows":
+			# https://github.com/dmitry-ai/harness/issues/1103
+			target_id = DedicatedWindowTargetCreator.create_direct_window(mux, self.__url)
+			if target_id in existing_ids:
+				raise RuntimeError('Browser did not return a distinct created dedicated window target ID')
 			closed = False
 			try:
 				fb_ws = self.__fallback_ws(endpoint, target_id, get) if single_pass else None
@@ -77,8 +85,11 @@ class CdpDomCollector:
 			data, target_id, closed = self.__capture_via_cdp(browser_ws, endpoint, existing_ids, get, cfg)
 			if not isinstance(data, dict) or not isinstance(data.get('html'), str) or (not data['html'].strip()):
 				raise RuntimeError('CDP DOM capture returned empty or invalid HTML')
-			id_ref, id_hash = dfh_save_cdp_identity(root_path, {'schema_version': 1, 'observed_at': datetime.now(timezone.utc).isoformat(timespec='microseconds'), 'endpoint': endpoint, 'browser': version.get('Browser'), 'browser_websocket': browser_ws, 'target_id': target_id, 'target_mode': 'hidden_session_target', 'closed_after_capture': closed, 'profile': profile_info})
-			r = {'url': data.get('url') or self.__url, 'html': data['html'], 'title': data.get('title') or '', 'target_id': target_id, 'target_mode': 'hidden_session_target', 'closed_after_capture': closed, 'cdp_identity': id_ref, 'cdp_identity_sha256': id_hash, 'endpoint': endpoint}
+			# 2026-12-27
+			# "Isolate CDP agent targets in dedicated Chrome windows":
+			# https://github.com/dmitry-ai/harness/issues/1103
+			id_ref, id_hash = dfh_save_cdp_identity(root_path, {'schema_version': 1, 'observed_at': datetime.now(timezone.utc).isoformat(timespec='microseconds'), 'endpoint': endpoint, 'browser': version.get('Browser'), 'browser_websocket': browser_ws, 'target_id': target_id, 'target_mode': DedicatedWindowTargetCreator.TARGET_MODE, 'closed_after_capture': closed, 'profile': profile_info})
+			r = {'url': data.get('url') or self.__url, 'html': data['html'], 'title': data.get('title') or '', 'target_id': target_id, 'target_mode': DedicatedWindowTargetCreator.TARGET_MODE, 'closed_after_capture': closed, 'cdp_identity': id_ref, 'cdp_identity_sha256': id_hash, 'endpoint': endpoint}
 		return r
 	# @used-by :meth:`CdpDomCollector.__capture_via_cdp()`
 	def __fallback_ws(self, endpoint: str, target_id: str, get) -> str | None:

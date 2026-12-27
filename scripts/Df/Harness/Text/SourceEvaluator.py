@@ -4,6 +4,10 @@ from datetime import timezone
 from pathlib import Path
 from urllib.parse import urldefrag
 from Df.Harness.Research.Collector import Collector
+# 2026-12-27
+# "Isolate CDP agent targets in dedicated Chrome windows":
+# https://github.com/dmitry-ai/harness/issues/1103
+from Df.Harness.Text.Browser.DedicatedWindowTargetCreator import DedicatedWindowTargetCreator
 from Df.Harness.Text.IntakeSourceEvaluator import IntakeSourceEvaluator
 from Df.Harness.lib.research import dfh_inside, dfh_readable_reference
 from Df.Harness.lib.text_claims import dfh_evidence_inputs, dfh_text_digest
@@ -48,11 +52,15 @@ class SourceEvaluator:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
 	# @used-by :meth:`SourceEvaluator.__verify_dom_identity()`
+	# @used-by tests/81–100/88.py::T88::t10
 	@staticmethod
 	def __dom_mode_auth(data: dict, meta: dict, reported_ctx: dict, identity: str, raw_sha: str) -> bool:
 		sid, req_scope = (data.get('session_id'), meta.get('request_scope') or '')
 		tp, mode = (data.get('target_profile'), data.get('target_mode'))
-		mode_ok = mode in ('hidden_session_target', 'm2a_extension_background_tab') or ('default_opener_tab' == mode and (not (isinstance(tp, dict) and True is tp.get('secondary_profile'))))
+		# 2026-12-27
+		# "Isolate CDP agent targets in dedicated Chrome windows":
+		# https://github.com/dmitry-ai/harness/issues/1103
+		mode_ok = mode in (DedicatedWindowTargetCreator.TARGET_MODE, 'hidden_session_target', 'm2a_extension_background_tab') or ('default_opener_tab' == mode and (not (isinstance(tp, dict) and True is tp.get('secondary_profile'))))
 		base_ok = isinstance(sid, str) and bool(sid) and reported_ctx.get('session_id') == sid and mode_ok and meta.get('cdp_identity') == identity and meta.get('cdp_identity_sha256') in (None, raw_sha) and SourceEvaluator.__dom_context_matches_profile(reported_ctx, tp, meta)
 		if not base_ok:
 			r = False
@@ -69,11 +77,15 @@ class SourceEvaluator:
 		return r
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :meth:`SourceEvaluator.__verify_dom_identity()`
+	# @used-by tests/81–100/88.py::T88::t10
 	@staticmethod
 	def __dom_mode_public(data: dict, meta: dict, reported_ctx: dict, identity: str, raw_sha: str) -> bool:
 		req_scope = meta.get('request_scope') or ''
 		no_prof = None is reported_ctx.get('chrome_profile') and None is reported_ctx.get('browser_context_id') and None is data.get('target_profile') and (not req_scope.startswith('CDP-profile:'))
-		return None is data.get('session_id') and None is reported_ctx.get('session_id') and bool(req_scope) and (not req_scope.startswith('CDP-session:')) and no_prof and data.get('target_mode') in ('ephemeral_headless_context', 'hidden_session_target') and meta.get('cdp_identity') == identity and meta.get('cdp_identity_sha256') in (None, raw_sha)
+		# 2026-12-27
+		# "Isolate CDP agent targets in dedicated Chrome windows":
+		# https://github.com/dmitry-ai/harness/issues/1103
+		return None is data.get('session_id') and None is reported_ctx.get('session_id') and bool(req_scope) and (not req_scope.startswith('CDP-session:')) and no_prof and data.get('target_mode') in (DedicatedWindowTargetCreator.TARGET_MODE, 'ephemeral_headless_context', 'hidden_session_target') and meta.get('cdp_identity') == identity and meta.get('cdp_identity_sha256') in (None, raw_sha)
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :meth:`SourceEvaluator.__verify_dom_identity()`
 	@staticmethod

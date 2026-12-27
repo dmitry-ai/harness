@@ -3,8 +3,17 @@ from __future__ import annotations
 from agent_tools.runtime import HARNESS_META, settings
 from agent_tools.text_browser import UPWORK_PAGE_STATE_EXPR, USER_AGENT_EXPR
 from datetime import datetime, timezone
+# 2026-12-27
+# "Isolate CDP agent targets in dedicated Chrome windows":
+# https://github.com/dmitry-ai/harness/issues/1103
+from Df.Harness.Text.Browser.AnchorExtensionJunction import AnchorExtensionJunction
+from Df.Harness.Text.Browser.DedicatedWindowTargetCreator import DedicatedWindowTargetCreator
 # 2026-12-24 "Resolve per-profile Harness extension anchors and enable secondary-profile M-2A tab brokering": https://github.com/dmitry-ai/harness/issues/894
 from Df.Harness.Text.Browser.ExtensionAnchorResolver import ExtensionAnchorResolver
+# 2026-12-27
+# "Isolate CDP agent targets in dedicated Chrome windows":
+# https://github.com/dmitry-ai/harness/issues/1103
+from Df.Harness.Text.Browser.OpenerTabCreator import OpenerTabCreator
 from Df.Harness.Upwork.AttachmentDownloader import AttachmentDownloader
 from Df.Harness.Upwork.ClientMetadataExtractor import ClientMetadataExtractor
 from Df.Harness.Upwork.JobUrlParser import JobUrlParser
@@ -22,6 +31,7 @@ class JobExtractor:
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.upwork_extract.extract_upwork_job()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_inspect()`
+	# @used-by tests/81–100/88.py::T88::t8
 	def __init__(self, url_or_id: str, cdp_port: int | None=9222, fetch_related: bool=True, attachments_dir=None, tab_id: str | None=None, *, session_id: str | None=None, chrome_profile: str | None=None, profile_directory: str | None=None, browser_context_id: str | None=None, config: dict | None=None, http_get=None, cdp_call=None) -> None:
 		sel = dfh_validate_profile_selector_args(chrome_profile=chrome_profile, profile_directory=profile_directory, browser_context_id=browser_context_id)
 		self.__url_or_id = url_or_id
@@ -59,20 +69,19 @@ class JobExtractor:
 		return (details, related, failures, assets, asset_failures)
 	# 2026-12-10 "Route every authenticated tab creation through the fallback chain": https://github.com/dmitry-ai/harness/issues/669
 	# @used-by :meth:`JobExtractor.__resolve_target()`
+	# @used-by tests/81–100/88.py::T88::t8
 	def __create_temp_tab(self, guard, mux, in_default: bool, anchor_tid, verified_ctx, target_url: str, endpoint: str) -> tuple[str, str | None]:
-		params = {'url': target_url, 'background': True, 'hidden': True}
-		if verified_ctx:
-			params['browserContextId'] = verified_ctx
-		ext_tab_id = None
+		# 2026-12-27
+		# "Isolate CDP agent targets in dedicated Chrome windows":
+		# https://github.com/dmitry-ai/harness/issues/1103
+		ctx = {'anchor_tid': anchor_tid, 'background': True, 'in_default': in_default, 'verified_ctx': verified_ctx}
+		cbs = {'broker': lambda: guard._broker_create_tab(mux, anchor_tid, verified_ctx, target_url, endpoint), 'opener': lambda: OpenerTabCreator(mux, guard.get, verified_ctx, target_url, endpoint).create(), 'restore_anchor': lambda: AnchorExtensionJunction.restore(guard.session.get('profile'))}
 		try:
-			res = mux.send('Target.createTarget', params)
-			target_id = res.get('targetId') if isinstance(res, dict) else None
+			target_id, ext_tab_id, _ = DedicatedWindowTargetCreator.create_isolated_target(mux, target_url, ctx, callbacks=cbs)
 		except RuntimeError as exc:
 			if not verified_ctx:
 				raise PermissionError('No open Upwork job tab in target profile and no verified browser context to open a background tab in') from exc
-			target_id, ext_tab_id, _ = guard.create_tab_chain(mux, verified_ctx, in_default, anchor_tid, target_url, endpoint, exc)
-		if not isinstance(target_id, str) or not target_id:
-			raise RuntimeError('Failed to open temporary Upwork tab in verified Chrome profile')
+			raise
 		return (target_id, ext_tab_id)
 	# @used-by :meth:`JobExtractor.__capture_on_page()`
 	def __download_assets(self, mux, page_sid: str, job: dict) -> tuple[list, list]:

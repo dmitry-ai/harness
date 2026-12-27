@@ -116,8 +116,8 @@ class ExtensionAnchorResolver:
 		legacy_default = 1 == len(by_ctx) and 1 == len(unbound)
 		return {'extension_id': ext_id.strip(), 'anchors_by_context': anchors_by_ctx, 'by_profile': by_profile, 'duplicates': duplicates, 'unbound_contexts': unbound, 'legacy_default': legacy_default}
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__batch_capture()`
+	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__create_auth_target()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__create_target_id()`
-	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__fallback_create_tab()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.authenticated_batch()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.capture_authenticated_dom()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__run_mux()`

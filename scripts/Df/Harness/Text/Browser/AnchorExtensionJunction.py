@@ -44,6 +44,7 @@ class AnchorExtensionJunction:
 	# 2026-12-10 "Restore the stable M-2A extension path from the anchor diagnostics": https://github.com/dmitry-ai/harness/issues/671
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__restore_anchor_path()`
 	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__restore_anchor()`
+	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__create_temp_tab()`
 	@staticmethod
 	def restore(profile) -> dict | None:
 		junction, r = (AnchorExtensionJunction.from_profile(profile), None)
