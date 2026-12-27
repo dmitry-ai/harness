@@ -20,6 +20,7 @@ Derived from `mage2pro/core` (`765` `.php` files).
 1. Omit the redundant `public` keyword on public methods and class constants (`function file():string`, `const KEY = 'value';`); always write `protected` and `private` explicitly.  
 1. Prefer `private` properties over `protected` or `public`, prefixing non-public property names with a leading underscore (`private $_a;`).  
 1. Order class methods by visibility (public/implicit, then `protected`, then `private`) and alphabetically within each visibility group; order standalone functions in a file alphabetically.  
+1. In multi-member PHP classes (`mage2pro` *lex specialis* `II/A.1.3`), separate consecutive class members (constants, properties, methods) with exactly one blank line while keeping zero blank lines inside method bodies and zero trailing newline at EOF.  
 
 ## Functions, Return Types, Closures, and Casts
 
@@ -38,6 +39,23 @@ Derived from `mage2pro/core` (`765` `.php` files).
 1. Use strict comparisons (`===`, `!==`) with constants on the left (`null === $r`, `false === $pos`, `0 === count($a)`), concise ternary (`? :`) and Elvis (`?:`) expressions, single return point with `$r`, and `}\nelse {` with the shorter branch first.  
 1. Keep single-statement `try`, `catch`, and `finally` blocks compact on single lines when clear (`try {$r = run();}\ncatch (Th $th) {$r = $fallback;}`).  
 1. When a single-line comment is explicitly required (such as an [EXEC-5](../../../rules/08-execution-and-tools.md#exec-5) GitHub Issue URL) or already present, use `#` rather than `//`.  
+
+## PHPDoc Cross-Reference Annotations (PHP)
+
+Follow `Ⰿ/≻/♙/Coding Conventions/mage2pro/General.md` (`5.4`) and `Programming/PHP.md` (`5.5`) together with [CODE-3](../../../rules/11-code-formatting.md#code-3); verify with `harness.py xref-check <repo> --lang php` and normalize local PHPDoc blocks with `harness.py xref-sync <repo> --lang php`.  
+
+1. Every new or modified PHP function and method (exempting `@test` unit-test entry points) must carry a complete `@used-by` list ordered in four canonical `mage2pro` tiers: (1) `self::...`, (2) bare procedural functions `df_*()`, (3) `\FQN` / `Class::method()`, and (4) non-PHP paths or external callers.  
+1. Every overriding method must carry the full triad: `@override` (or PHP 8.3+ `#[\Override]`), `@see` referencing the exact overridden parent method, and `@used-by` naming its caller or framework dispatcher (for example `@used-by \PHPUnit\Framework\TestCase::runBare()` on `setUp()` / `tearDown()`), enforced unconditionally even on legacy-ratcheted files.  
+1. Place dated issue URLs and five-element [Forensic Proof Blocks](../issue-comments.md#forensic-proof-block) chronologically inside existing `/** ... */` blocks (`code3.block_comment_continuity`), wrapping single-line dated issue comments over `100` body / `115` visual characters into three lines (`code3.issue_comment_wrap`).  
+
+## Unit Testing Standards (mage2pro)
+
+1. Name test classes after the tested entity without a redundant `*Test` suffix (for example `Df\Payment\Test\Method`, not `MethodTest`), inheriting `\Df\Core\TestCase` (direct or aliased as `_P`).  
+1. Name test methods with short zero-padded numbers (`t00():void {}`, `t01():void`, `t02():void`, matching `^t\d{2,}$`) paired with an explicit `@test` PHPDoc tag; never use verbose `testSomethingWhenY()` method names.  
+1. Call static PHPUnit helpers strictly via `self::` (`self::createStub`, `self::createConfiguredStub`, `self::assertSame`, `self::assertNull`, `self::assertTrue`, `self::once`), never dynamically via `$this->`.  
+1. Preserve mock/stub interfaces in trailing `@var` annotations via PHPStan/IDEA intersection types (`/** @var OP&Stub $op */`, `/** @var IAdapter&MockObject $conn */`); never overwrite `Stub`/`MockObject` with bare `/** @var OP $op */`.  
+1. Never call deprecated `ReflectionProperty::setAccessible()`, never write `source-grep` tests reading `.php` files as strings, and never scan live `var/log/mage2.pro` with `glob()`.  
+1. Override `protected function setUp():void {}` (with `@override`, `@see \Df\Core\TestCase::setUp()`, and `@used-by \PHPUnit\Framework\TestCase::runBare()`) in pure stub/mock unit tests that do not call `df_om()`, `ObjectManager`, or DB APIs so every test method finishes in `<= 0.100s` (`harness.py magento-phpunit-check`) with zero PHP `dfediuk` inspection warnings (`harness.py magento-idea-inspect`).  
 
 ## Illustrative Example
 

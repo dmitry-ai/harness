@@ -22,13 +22,32 @@ Derived from the author's production convention in `mage2pro/core` (`925` of `92
 
 ## Format, Chronology, and Historical Survival
 
-1. Omit the author name and profile URL from issue comments; write the ISO date, optional quoted issue title, and exact GitHub Issue URL on one line when concise or wrapped across consecutive comment lines when long:  
+1. Omit the author name and profile URL from issue comments; write the ISO date, optional quoted issue title, and exact GitHub Issue URL on one line when concise (`<= 100` comment body characters and `<= 115` visual line characters counting tabs as 4 columns) or wrapped across three consecutive comment lines when exceeding that threshold (`code3.issue_comment_wrap`):  
    - Single-line form: `# 2026-11-26 "Short title": https://github.com/<owner>/<repo>/issues/<N>`  
-   - Wrapped form: `# 2026-11-26` followed by `# "<Title>":` and `# https://github.com/<owner>/<repo>/issues/<N>`  
+   - Wrapped form (`#`, `//`, `<!-- ... -->`): `# 2026-11-26` followed by `# "<Title>":` and `# https://github.com/<owner>/<repo>/issues/<N>`  
+   - Wrapped docblock form (`/** ... */`, canonical `c58ee59b` style for PHP/JS/TS/Java):  
+     ```php
+     	/**
+     	 * 2026-12-27
+     	 * "Guard null quote and order in Df\Payment\Method::setInfoInstance()":
+     	 * https://github.com/mage2pro/core/issues/490
+     	 */
+     ```
+1. **Block-comment continuity (`code3.block_comment_continuity`):** in languages supporting `/** ... */` docblocks (PHP, PHTML, JavaScript/TypeScript, Java, CSS/LESS), never insert a line comment (`#` or `//`) immediately after closing `*/` (between a docblock and its target declaration/statement) or immediately before an existing chronological `/** ... */` belonging to the same construct; append new `YYYY-MM-DD` entries chronologically (oldest-first) inside the existing `/** ... */` before `*/`.  
 1. When multiple issues affect the same block, function, or class, order them chronologically **oldest-first** (ascending by date, then issue number).  
 1. When backfilling historical commits in reverse chronological order and an older commit's original lines no longer exist verbatim in current code:  
    - If the code changed completely while the underlying idea survived, place the historical issue comment on the surviving block, function, or class that implements that idea so the original motivation remains traceable.  
    - If both the code and the underlying idea were completely replaced, omit the obsolete issue comment.  
+
+## Forensic Proof Block
+
+Non-obvious workarounds for external framework/runtime bugs, DI parameter-name preservation, return-type widenings, and defensive `null` guards (for example in Magento 2, jQuery, PHP, or Windows) MUST document their proof inside a five-element Forensic Proof Block, which is explicitly exempt from the no-agent-comments prohibition in [CODE-1](../../rules/11-code-formatting.md#code-1):  
+
+1. **ISO date (`YYYY-MM-DD`)** placed chronologically (oldest-first) inside the existing `/** ... */` docblock (or `<!-- ... -->` in XML).  
+1. **Exact error message quote** (in `«...»` or `"..."`) together with links to the package issue and, when triggered from a store or stand, the triggering client/stand issue.  
+1. **Exact affected version** of the framework, runtime, or library (such as `Magento 2.4-develop`, `jQuery 4.0.0`, or `PHP 8.4`).  
+1. **Primary root-cause provenance** citing concrete core classes, methods, and lines (`@see \Magento\...::method()`, `@used-by`) or the regressing commit/tagged GitHub blob URL (`blob/<tag_or_sha>/...#L<N>`).  
+1. **Numbered logical chain (`1)`, `2)`, `3)`)** explaining why the runtime state occurs and why the chosen contract must not be refactored away by future maintainers or agents.  
 
 ## Language Comment Syntax
 
