@@ -2,6 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-27
+# "Escape C1 and line-separator characters in CLI JSON output":
+# https://github.com/dmitry-ai/harness/issues/1106
+from Df.Harness.Codec.JsonControlCharEscaper import JsonControlCharEscaper
 from Df.Harness.lib.path_resolve import dfh_project_paths
 from Df.Harness.lib.storage import dfh_data_dir_for
 import hashlib
@@ -88,8 +92,12 @@ def dfh_consume_unchanged_files(files: list[tuple[Path, bytes]]) -> list[str]:
 # @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.findings_output()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.run()`
 # @used-by :mod:`agent_tools.issues.service`
+# @used-by tests/81–100/96.py::T96::t2
 def dfh_dump_json(payload: Any, *, stream: Any=None) -> None:
-	print(json.dumps(payload, ensure_ascii=False, indent=2), file=stream or sys.stdout)
+	# 2026-12-27
+	# "Escape C1 and line-separator characters in CLI JSON output":
+	# https://github.com/dmitry-ai/harness/issues/1106
+	print(JsonControlCharEscaper.dumps(payload, indent=2), file=stream or sys.stdout)
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._load_consumed()`
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_prepare_review()`
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_record_answer()`
