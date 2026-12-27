@@ -193,6 +193,7 @@ def _validate_disk_index(fh, saved: dict | None, source: str, total_bytes: int, 
 				r = (proxies, offset)
 	return r
 # @used-by :mod:`agent_tools.trace_event_cache`
+# @used-by tests/21–40/36.py::T36::t18
 def dfh_clear_in_process_trace_cache() -> None:
 	with MEM_LOCK:
 		MEM_CACHE.clear()

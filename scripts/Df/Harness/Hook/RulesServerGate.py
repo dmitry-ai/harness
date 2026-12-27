@@ -6,12 +6,13 @@ class RulesServerGate:
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
+	# @used-by tests/21–40/36.py::T36::t17
 	# @used-by tests/61–80/68.py
 	# @used-by tests/61–80/68.py::T68::t8
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
 	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
-	# @used-by :meth:`RulesServerGate.run()`
+	# @used-by :meth:`RulesServerGate.__run_pipeline()`
 	@staticmethod
 	def __apply_failfast(name: str, args: dict, decision: dict, cwd: str | None=None, *, payload: dict | None=None) -> dict:
 		r = decision
@@ -33,7 +34,7 @@ class RulesServerGate:
 			eff_args = {**args, **decision['overwrite']} if isinstance(decision.get('overwrite'), dict) else args
 			IssueFirstPreToolReceipt.record_allowed_call(name, eff_args, self.__payload, decision)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-	# @used-by :meth:`RulesServerGate.run()`
+	# @used-by :meth:`RulesServerGate.__run_pipeline()`
 	@staticmethod
 	def __flush_pending_deferrals(decision: dict, pending_deferrals: dict) -> None:
 		if 'allow' == decision.get('decision') and pending_deferrals.get('gates'):
@@ -41,40 +42,47 @@ class RulesServerGate:
 			GateEnforcementPolicy.flush_deferred_pre_tools(pending_deferrals)
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
-	# @used-by :meth:`RulesServerGate.run()`
+	# @used-by :meth:`RulesServerGate.__run_pipeline()`
 	def __flush_telemetry(self, name: str, args: dict, decision: dict) -> None:
 		if 'allow' == decision.get('decision') and name in ('edit_file', 'invoke_subagent', 'run_command', 'write_file'):
 			from Df.Harness.Gate.TurnTelemetryRecorder import TurnTelemetryRecorder
 			TurnTelemetryRecorder.record_allowed_telemetry(name, args, self.__payload)
 		# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 		self.__flush_issue_first_receipt(name, args, decision)
+	# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
+	# @used-by :meth:`RulesServerGate.run()`
+	def __run_pipeline(self, name: str, args: dict, pending: dict) -> dict:
+		from agent_tools.gates import run_pre_tool_gates
+		# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+		# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+		r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending), cwd=self.__payload.get('cwd'), payload=self.__payload)
+		self.__flush_pending_deferrals(r, pending)
+		self.__flush_telemetry(name, args, r)
+		return r
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
+	# @used-by tests/21–40/36.py::T36::t17
 	# @used-by tests/61–80/68.py
 	# @used-by tests/61–80/68.py::T68::t8
 	def run(self) -> dict:
 		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
-		from agent_tools.gates import run_pre_tool_gates
+		# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
+		from Df.Harness.Hook.TranscriptSpanReader import TranscriptSpanReader
 		tool_call = self.__payload.get('toolCall', {})
 		name, args = (tool_call.get('name', ''), tool_call.get('args', {}))
 		pending: dict = {}
-		if name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit']:
+		if name not in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit']:
+			with TranscriptSpanReader.session():
+				r = self.__run_pipeline(name, args, pending)
+		else:
 			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 			from Df.Harness.Gate.StallCircuitGate import StallCircuitGate
-			with ActiveTurnPointer.scoped_turn_context():
-				# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
-				# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
-				# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
-				r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending), cwd=self.__payload.get('cwd'), payload=self.__payload)
-				self.__flush_pending_deferrals(r, pending)
-				self.__flush_telemetry(name, args, r)
+			with ActiveTurnPointer.scoped_turn_context(), TranscriptSpanReader.session():
+				r = self.__run_pipeline(name, args, pending)
 				StallCircuitGate().record_outcome(name, args, self.__payload, r, denied_gate=StallCircuitGate.extract_denied_gate(r.get('reason')), denied_reason=r.get('reason'))
-		else:
-			r = self.__apply_failfast(name, args, run_pre_tool_gates(name, args, self.__payload, record_stall=False, pending_deferrals=pending), cwd=self.__payload.get('cwd'), payload=self.__payload)
-			self.__flush_pending_deferrals(r, pending)
-			self.__flush_telemetry(name, args, r)
 		return r

@@ -18,20 +18,28 @@ from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 from Df.Harness.Gate.TestPolicyInvariantSpecification import TestPolicyInvariantSpecification
 from Df.Harness.Grounding.DfAnalysisValidator import DfAnalysisValidator
 from Df.Harness.Hook.RulesServerGate import RulesServerGate
+# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
+from Df.Harness.Hook.TranscriptSpanReader import TranscriptSpanReader
+from Df.Harness.Issue.IssueFirstPreToolEvaluator import IssueFirstPreToolEvaluator
 from Df.Harness.Policy.PolicyPromptBuilder import PolicyPromptBuilder
 from Df.Harness.Policy.PolicyReportValidator import PolicyReportValidator
+from Df.Harness.lib.hook_trace_cache import dfh_clear_in_process_trace_cache
 from Df.Harness.lib.lite_lease import dfh_resolve_turn_lite_lease
 # 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
 from agent_tools import failfast_gate
+# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
+import importlib
 import json
 import markdown_it
+import os
 import tempfile
 import unittest
 # 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 class T36(unittest.TestCase):
 	_W_GATES = tuple((g for g in PreToolRegistry.discover(tool_name='write_file') if g['module'] in ('agent_tools.gates.journal_write', 'agent_tools.gates.markdown_slop')))
 	# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
-	_WARM = (DfAnalysisValidator('# 1. W\nOk.  \n', mode='auto').validate(), tuple((g['check']('write_file', {'Content': 'Ok.  \n', 'Path': 'x.md'}, {}) for g in _W_GATES)), PreToolRegistry.discover(tool_name='run_command'), failfast_gate.evaluate_pre_tool_use_test_failfast('run_command', {'CommandLine': 'echo ok'}), RulesServerGate({'toolCall': {'args': {'CommandLine': 'echo ok'}, 'name': 'run_command'}}).run())
+	# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
+	_WARM = (DfAnalysisValidator('# 1. W\nOk.  \n', mode='auto').validate(), tuple((g['check']('write_file', {'Content': 'Ok.  \n', 'Path': 'x.md'}, {}) for g in _W_GATES)), PreToolRegistry.discover(tool_name='run_command'), failfast_gate.evaluate_pre_tool_use_test_failfast('run_command', {'CommandLine': 'echo ok'}), RulesServerGate({'toolCall': {'args': {'CommandLine': 'echo ok'}, 'name': 'run_command'}}).run(), *(importlib.import_module(m) for m in ('agent_tools.trace_event_cache', 'Df.Harness.Gate.RepoOwnershipSpecification', 'Df.Harness.Git.RepoGate', 'Df.Harness.Hook.ActiveSegmentCache', 'Df.Harness.Issue.IssueFirstBgScanner', 'Df.Harness.Issue.IssueFirstCheckpointStore', 'Df.Harness.Issue.IssueFirstPreToolReceipt', 'Df.Harness.Receipt.ExecutionReceiptRepository', 'Df.Harness.Tdd.CodeClassifier')))
 	_WT = Path(__file__).resolve().parents[2]
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :mod:`unittest`
@@ -280,3 +288,43 @@ class T36(unittest.TestCase):
 				self.assertEqual('deny', PreToolRegistry().run('write_file', w_args, w_pay, record_stall=False)['decision'])
 				(tdir / 'tk-scratch-1.json').write_text(json.dumps({'aspect_policy': {'effective': {'grants': {'gate.markdown_slop': ['chat_reply']}, 'restrictions': {}}, 'policy_sha256': 's1'}, 'key': 'tk-scratch-1', 'status': 'open'}), encoding='utf-8')
 				self.assertEqual('allow', PreToolRegistry().run('write_file', w_args, w_pay, record_stall=False)['decision'])
+	# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			tx = (Path(td).resolve() / 'transcript_full.jsonl')
+			tx.write_text('{"step_index":0,"type":"USER_INPUT","content":"hi"}\n', encoding='utf-8')
+			seen: list = []
+			gate = lambda name, args, pay: (seen.append(TranscriptSpanReader.get_session_handle(tx)) and None)
+			gates = [{'check': gate, 'module': 'x.g1', 'name': 'G1', 'priority': 1, 'tools': None}, {'check': gate, 'module': 'x.g2', 'name': 'G2', 'priority': 2, 'tools': None}]
+			pay = {'cwd': str(Path(td).resolve()), 'transcriptPath': str(tx)}
+			with patch.object(PreToolRegistry, 'discover', return_value=gates):
+				self.assertEqual('allow', PreToolRegistry().run('write_file', {'Path': str(Path(td) / 'a.py')}, pay, record_stall=False)['decision'])
+				self.assertEqual('allow', PreToolRegistry().run('bash', {'command': 'echo ok'}, pay, record_stall=False)['decision'])
+				with patch('Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_telemetry', side_effect=lambda *_a, **_k: seen.append(TranscriptSpanReader.get_session_handle(tx))):
+					self.assertEqual('allow', RulesServerGate({**pay, 'toolCall': {'args': {'Path': str(Path(td) / 'a.py')}, 'name': 'write_file'}}).run()['decision'])
+			self.assertTrue(None is not seen[0] and seen[0] is seen[1] and seen[0].closed)
+			self.assertTrue(None is not seen[2] and seen[2] is seen[3] and seen[2].closed)
+			self.assertTrue(None is not seen[4] and seen[4] is seen[5] and seen[4] is seen[6] and seen[4].closed)
+			self.assertIsNone(TranscriptSpanReader.get_session_handle(tx))
+	# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
+	# @used-by :mod:`unittest`
+	def t18(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, cid = (Path(td).resolve(), '11111111-1111-4111-8111-111111111118')
+			repo, turns, tx = (root / 'repo', root / '\ua616/data/turns', root / f'ag/brain/{cid}/.system_generated/logs/transcript_full.jsonl')
+			for d in (repo / '.git/refs/heads', turns, tx.parent):
+				d.mkdir(parents=True)
+			(repo / '.git/config').write_text('[remote "origin"]\n\turl = https://github.com/acme/demo.git\n', encoding='utf-8')
+			tx.write_text('\n'.join((json.dumps(r) for r in ({'content': 'go', 'created_at': '2026-12-27T01:00:00+00:00', 'step_index': 0, 'type': 'USER_INPUT'}, {'created_at': '2026-12-27T01:00:01+00:00', 'step_index': 1, 'tool_calls': [{'args': {'Content': 'x = 1', 'Path': str(repo / 'a.py')}, 'name': 'write_file'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'ok', 'step_index': 2, 'type': 'GENERIC'}))) + '\n', encoding='utf-8')
+			(turns / 'execution-receipts.jsonl').write_text(json.dumps({'actor_conversation_id': cid, 'conversation_id': cid, 'kind': 'issue_first_pretool', 'resolved_targets': [{'classification': 'production', 'path': str(repo / 'a.py'), 'rel_path': 'a.py', 'repo_root': str(repo), 'repo_slug': 'acme/demo'}], 'target_path': str(repo / 'a.py'), 'tool': 'write_file', 'ts': '2026-12-27T01:00:01+00:00', 'turn_key': 'tk-s'}) + '\n', encoding='utf-8')
+			pay, opens, norm_tx, real_open = ({'conversationId': cid, 'cwd': str(root), 'transcriptPath': str(tx), 'turn_key': 'tk-s'}, [0], os.path.normcase(str(tx.resolve())), open)
+			cnt_open = lambda p, *a, **k: (opens.__setitem__(0, opens[0] + (1 if os.path.normcase(str(Path(p).resolve())) == norm_tx else 0)) or real_open(p, *a, **k))
+			with patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns)}), patch('Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.resolve_turn_binding', return_value=(cid, turns, 'tk-s')):
+				IssueFirstPreToolEvaluator.extract_antigravity_events(tx, cwd=root, payload=pay, turn_key='tk-s', turns_dir=turns)
+				tx.write_text(tx.read_text(encoding='utf-8') + json.dumps({'step_index': 3, 'tool_calls': [{'args': {'Path': str(repo / 'a.py')}, 'name': 'read_file'}], 'type': 'PLANNER_RESPONSE'}) + '\n' + json.dumps({'content': 'r', 'step_index': 4, 'type': 'GENERIC'}) + '\n', encoding='utf-8')
+				dfh_clear_in_process_trace_cache()
+				with patch('Df.Harness.Hook.TranscriptSpanReader.open', side_effect=cnt_open, create=True), patch('Df.Harness.lib.hook_trace_cache.open', side_effect=cnt_open, create=True):
+					evs, _ = IssueFirstPreToolEvaluator.extract_antigravity_events(tx, cwd=root, payload=pay, turn_key='tk-s', turns_dir=turns)
+			self.assertEqual((1, 1), (len(evs), opens[0]))
+			self.assertIsNone(TranscriptSpanReader.get_session_handle(tx))

@@ -30,9 +30,8 @@ class IssueFirstPreToolEvaluator:
 	# @used-by tests/61–80/71.py::T71::t11
 	# @used-by tests/61–80/71.py::T71::t3
 	def __init__(self, name: str, args: dict, payload: dict) -> None:
-		self.__name = name
-		self.__args = args
-		self.__payload = payload
+		# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
+		self.__name, self.__args, self.__payload = (name, args, payload)
 		cwd_raw = str(payload.get('cwd') or '').strip()
 		self.__cwd = Path(cwd_raw).resolve() if cwd_raw else None
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
@@ -377,17 +376,21 @@ class IssueFirstPreToolEvaluator:
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 	# @used-by :func:`agent_tools.issue_first_gate.extract_antigravity_issue_first_events()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__evaluate_with_payload()`
+	# @used-by tests/21–40/36.py::T36::t18
 	# @used-by tests/61–80/68.py::T68::t13
 	# @used-by tests/61–80/68.py::T68::t14
 	# @used-by tests/61–80/68.py::T68::t7
 	@classmethod
 	def extract_antigravity_events(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None, pending_repo_inits: Sequence[Mapping[str, Any]]=()) -> tuple[list[dict], list[dict]]:
+		# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
+		from Df.Harness.Hook.TranscriptSpanReader import TranscriptSpanReader
 		# 2026-12-24 "Memoize WorktreeScope extraction and scope caches in PreToolUse TDD path": https://github.com/dmitry-ai/harness/issues/877
 		from Df.Harness.Issue.IssueFirstCheckpointStore import IssueFirstCheckpointStore
 		# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
-		events, requests = IssueFirstCheckpointStore.extract_incremental(transcript_path, cwd=cwd, payload=payload, turn_key=turn_key, turns_dir=turns_dir, pending_repo_inits=pending_repo_inits)
-		if any(('code_write' == e.get('kind') for e in events)) and None is not (scoped := cls.__antigravity_receipt_turn(transcript_path, cwd, payload or {}, (turn_key, turns_dir))):
-			events = IssueFirstPreToolReceipt.load_and_apply(events, cwd or Path(transcript_path).parent, scoped[0], scoped[1])
+		with TranscriptSpanReader.session():
+			events, requests = IssueFirstCheckpointStore.extract_incremental(transcript_path, cwd=cwd, payload=payload, turn_key=turn_key, turns_dir=turns_dir, pending_repo_inits=pending_repo_inits)
+			if any(('code_write' == e.get('kind') for e in events)) and None is not (scoped := cls.__antigravity_receipt_turn(transcript_path, cwd, payload or {}, (turn_key, turns_dir))):
+				events = IssueFirstPreToolReceipt.load_and_apply(events, cwd or Path(transcript_path).parent, scoped[0], scoped[1])
 		return (events, requests)
 	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835

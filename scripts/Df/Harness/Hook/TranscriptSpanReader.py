@@ -28,6 +28,8 @@ class TranscriptSpanReader:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__with_handle()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__with_handle()`
 	# @used-by :meth:`TranscriptSpanReader.read_field()`
+	# @used-by tests/21–40/36.py::T36::t17
+	# @used-by tests/21–40/36.py::T36::t18
 	@classmethod
 	def get_session_handle(cls, t_path: Path) -> Any:
 		pool = cls.__SESSION_HANDLES.get()
@@ -62,7 +64,10 @@ class TranscriptSpanReader:
 			except OSError:
 				r = None
 		return r
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.run()`
+	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.extract_incremental_with_stats()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.extract()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.evaluate_pre_tool_with_stats()`
 	@classmethod

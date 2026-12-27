@@ -66,6 +66,8 @@ class PreToolRegistry:
 	__LAST_METRICS: dict = {'culprit_elapsed_ms': 0.0, 'culprit_gate': None, 'gate_timings_ms': {}}
 	__MODULE_ENTRY_CACHE: dict[str, dict | None] = {}
 	__NON_PRE_TOOL_MODULES = frozenset({'answer_checks', 'stop_checks'})
+	# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
+	__SCOPED_TOOLS = BUILTIN_TOOLS_MANIFEST['on_demand_rule_read'] | BUILTIN_TOOLS_MANIFEST['stall_circuit']
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	__SHELL_TOOLS = frozenset({'bash', 'exec_command', 'run_command', 'shell'})
 	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
@@ -76,6 +78,7 @@ class PreToolRegistry:
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py::T36::t12
 	# @used-by tests/21–40/36.py::T36::t16
+	# @used-by tests/21–40/36.py::T36::t17
 	# @used-by tests/41–60/42.py::T42::t5
 	# @used-by tests/41–60/50.py::T50::t4
 	# @used-by tests/41–60/53.py::T53::t7
@@ -383,6 +386,7 @@ class PreToolRegistry:
 	# @used-by tests/21–40/23.py::T23::t4
 	# @used-by tests/21–40/36.py::T36::t12
 	# @used-by tests/21–40/36.py::T36::t16
+	# @used-by tests/21–40/36.py::T36::t17
 	# @used-by tests/41–60/42.py::T42::t5
 	# @used-by tests/41–60/50.py::T50::t4
 	# @used-by tests/41–60/53.py::T53::t7
@@ -393,13 +397,16 @@ class PreToolRegistry:
 	# @used-by tests/61–80/68.py::T68::t12
 	# @used-by tests/61–80/68.py::T68::t6
 	def run(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True, pending_deferrals: dict | None=None) -> dict:
-		if not ('agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and isinstance(payload, dict) and payload):
+		# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
+		if not ('agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.__SCOPED_TOOLS and isinstance(payload, dict) and payload):
 			r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)
 		else:
 			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+			# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
+			from Df.Harness.Hook.TranscriptSpanReader import TranscriptSpanReader
 			# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
 			from Df.Harness.Platform.OpenCode.PreToolSnapshotCache import PreToolSnapshotCache
 			from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
-			with ActiveTurnPointer.scoped_turn_context(), ExecutionReceiptRepository.scoped_read_cache(), PreToolSnapshotCache.scoped_cache():
+			with ActiveTurnPointer.scoped_turn_context(), ExecutionReceiptRepository.scoped_read_cache(), PreToolSnapshotCache.scoped_cache(), TranscriptSpanReader.session():
 				r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)
 		return r
