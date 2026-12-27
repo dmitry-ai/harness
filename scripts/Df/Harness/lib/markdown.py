@@ -103,13 +103,19 @@ def dfh_iter_inline_segments(tokens, *, include_images: bool=True):
 # @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.references()`
 # @used-by :meth:`Df.Harness.Research.MarkdownHeadingParser.MarkdownHeadingParser.__collect_rows()`
 # @used-by :meth:`Df.Harness.Text.Article.LinkStyleAuditor.LinkStyleAuditor.audit()`
+# @used-by tests/101–120/108.py
+# @used-by tests/101–120/108.py::T108::t1
+# @used-by tests/101–120/108.py::T108::t2
 def dfh_markdown_it_parser(*, preserve_links: bool=False, allow_file_links: bool=False, html: bool=True):
 	try:
 		from markdown_it import MarkdownIt
 	except ImportError as exc:
 		requirements = Path(__file__).resolve().parents[3] / 'requirements-agent-tools.txt'
 		raise RuntimeError(f'Install {requirements} with this Python interpreter') from exc
-	r = MarkdownIt('commonmark', {'html': True}) if html else MarkdownIt('commonmark')
+	# 2026-12-27
+	# "Enforce html=False option in dfh_markdown_it_parser":
+	# https://github.com/dmitry-ai/harness/issues/1121
+	r = MarkdownIt('commonmark', {'html': bool(html)})
 	if preserve_links:
 		r.normalizeLink = lambda value: value
 		r.validateLink = lambda value: True

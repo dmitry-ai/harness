@@ -14,12 +14,17 @@ class MarkdownHeadingParser:
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.__validate_target_fragment()`
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.validate_content()`
 	# @used-by :meth:`Df.Harness.Research.MarkdownExtractor.MarkdownExtractor.extract()`
+	# @used-by tests/101–120/108.py
+	# @used-by tests/101–120/108.py::T108::t3
 	def __init__(self, content: str) -> None:
 		self.__content = content
 	# @used-by :meth:`MarkdownHeadingParser.parse()`
 	@staticmethod
 	def __collect_rows(body_text: str, line_offset: int) -> tuple[list[tuple[int, str, str | None, str, int]], Counter]:
-		tokens = dfh_markdown_it_parser(html=False).parse(body_text)
+		# 2026-12-27
+		# "Enforce html=False option in dfh_markdown_it_parser":
+		# https://github.com/dmitry-ai/harness/issues/1121
+		tokens = dfh_markdown_it_parser(html=True).parse(body_text)
 		explicit_counts: Counter = Counter()
 		rows: list[tuple[int, str, str | None, str, int]] = []
 		for index, token in enumerate(tokens):
@@ -81,6 +86,8 @@ class MarkdownHeadingParser:
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.__validate_target_fragment()`
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.validate_content()`
 	# @used-by :meth:`Df.Harness.Research.MarkdownExtractor.MarkdownExtractor.extract()`
+	# @used-by tests/101–120/108.py
+	# @used-by tests/101–120/108.py::T108::t3
 	def parse(self) -> tuple[list[dict], set[str], set[str], str]:
 		fm_title, body_text, line_offset = self.__extract_frontmatter()
 		rows, explicit_counts = self.__collect_rows(body_text, line_offset)
