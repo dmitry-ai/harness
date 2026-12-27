@@ -108,6 +108,7 @@ class AppBoundarySpecification(ast.NodeVisitor):
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.__check_python()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by tests/1–20/17.py::T17::t1
+	# @used-by tests/41–60/41.py::T41::t11
 	# @used-by tests/41–60/41.py::T41::t7
 	# @uses :meth:`AppBoundarySpecification.visit_Call()`
 	# @uses :meth:`AppBoundarySpecification.visit_Import()`

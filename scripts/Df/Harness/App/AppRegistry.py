@@ -6,6 +6,10 @@ from pathlib import Path
 from typing import Any
 # 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 from Df.Core.Codec.FileUriCodec import FileUriCodec
+# 2026-12-27
+# "Extract AppManifestCatalog to expose declared app deploy rules in AppRegistry":
+# https://github.com/dmitry-ai/harness/issues/1104
+from Df.Harness.App.AppManifestCatalog import AppManifestCatalog
 import importlib
 import json
 import os
@@ -13,9 +17,7 @@ import sys
 import tempfile
 import time
 class AppRegistry:
-	__ALLOWED_SLUG_CHARS = frozenset('abcdefghijklmnopqrstuvwxyz0123456789_-')
 	__BOUNDARY_CACHE: dict[str, Path] = {}
-	__MANIFEST_CACHE: dict[tuple[str, str], tuple[tuple[int, int], dict[str, Any]]] = {}
 	__PATH_ARG_KEYS = ('Path', 'TargetFile', 'AbsolutePath', 'path', 'Cwd', 'DirectoryPath', 'workdir')
 	__PROJECT_APPS_CACHE: dict[str, tuple[int, tuple[int, int], tuple[str, ...]]] = {}
 	__STAT_TTL_NS = 25_000_000
@@ -29,7 +31,10 @@ class AppRegistry:
 		if app_ids:
 			aroot = cls.apps_root(primary)
 			for aid in app_ids:
-				cdir = cls.__confined_app_subdir(aroot, aid, str(cls.__load_manifest(aid, primary).get(key) or default).strip())
+				# 2026-12-27
+				# "Extract AppManifestCatalog to expose declared app deploy rules in AppRegistry":
+				# https://github.com/dmitry-ai/harness/issues/1104
+				cdir = AppManifestCatalog.confined_app_subdir(aroot, aid, str(AppManifestCatalog.load_manifest(aroot, aid).get(key) or default).strip())
 				if None is not cdir:
 					out.append(cdir)
 		return tuple(out)
@@ -50,28 +55,6 @@ class AppRegistry:
 				break
 			out.append(anc)
 		return out
-	# @used-by :meth:`AppRegistry.aspect_specs_for_apps()`
-	@staticmethod
-	def __build_aspect_spec(item: Mapping[str, Any]) -> Any:
-		from Df.Harness.Aspect.AspectSpec import AspectSpec
-		from Df.Harness.Aspect.Polarity import Polarity
-		from Df.Harness.Aspect.Stage import Stage
-		raw_tools, raw_surfs = (item.get('tool_selector'), item.get('allowed_surfaces'))
-		tools = frozenset((str(t).strip() for t in raw_tools if str(t).strip())) if isinstance(raw_tools, Sequence) and (not isinstance(raw_tools, (bytes, str))) else None
-		stages, surfs = (frozenset((Stage(str(s).strip().upper()) for s in (item.get('stages') or ()) if str(s).strip())), frozenset({'any'}) if None is raw_surfs else frozenset((str(s).strip() for s in raw_surfs if str(s).strip())))
-		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
-		aid, pol, waivable = (str(item['id']).strip(), Polarity(str(item['polarity']).strip().upper()), bool(item.get('waivable', False)))
-		if Polarity.HARD_INVARIANT == pol or (not waivable):
-			raise ValueError(f'App aspect {aid!r} must be waivable and non-HARD_INVARIANT (SCOPE-1)')
-		return AspectSpec(allowed_surfaces=surfs, class_name=str(item['class_name']).strip(), default_lifetime=str(item.get('default_lifetime') or 'turn').strip(), description=str(item.get('description') or '').strip(), id=aid, module_path=str(item['module_path']).strip(), polarity=pol, priority=int(item.get('priority', 100)), ratchet_legacy=bool(item.get('ratchet_legacy', False)), rule_ref=str(item['rule_ref']).strip(), stages=stages, tool_selector=tools, waivable=waivable)
-	# @used-by :meth:`AppRegistry.__app_subdirs()`
-	@staticmethod
-	def __confined_app_subdir(aroot: Path, app_id: str, rel_raw: str) -> Path | None:
-		app_base = (aroot / app_id).resolve()
-		cand = (app_base / rel_raw).resolve()
-		if not cand.is_relative_to(app_base):
-			raise ValueError(f'Application {app_id!r} path {rel_raw!r} escapes {app_base}')
-		return cand if cand.is_dir() else None
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`AppRegistry.__extract_payload_paths()`
 	@staticmethod
@@ -115,33 +98,6 @@ class AppRegistry:
 	def __is_inside_agent_worktree(anc: Path) -> bool:
 		parts = anc.parts
 		return any((('\ua616', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower()) for i in range(len(parts) - 3)))
-	# @used-by :meth:`AppRegistry.__load_manifest()`
-	# @used-by :meth:`AppRegistry.__read_apps_tuple()`
-	# @used-by :meth:`AppRegistry.find_aspect_spec()`
-	@classmethod
-	def __is_valid_app_id(cls, raw: Any) -> bool:
-		s = str(raw).strip() if isinstance(raw, str) else ''
-		return bool(s) and s[0].isalnum() and all((ch in cls.__ALLOWED_SLUG_CHARS for ch in s))
-	# @used-by :meth:`AppRegistry.__app_subdirs()`
-	# @used-by :meth:`AppRegistry.aspect_specs_for_apps()`
-	# @used-by :meth:`AppRegistry.load_symbol()`
-	@classmethod
-	def __load_manifest(cls, app_id: str, primary: Path | str | None) -> dict[str, Any]:
-		r: dict[str, Any] = {}
-		if cls.__is_valid_app_id(app_id):
-			aroot = cls.apps_root(primary)
-			mpath = aroot / app_id / 'app.json'
-			if mpath.is_file():
-				st = mpath.stat()
-				sig, key = ((st.st_mtime_ns, st.st_size), (aroot.as_posix(), app_id))
-				cached = cls.__MANIFEST_CACHE.get(key)
-				if None is not cached and sig == cached[0]:
-					r = cached[1]
-				else:
-					doc = json.loads(mpath.read_text(encoding='utf-8'))
-					r = doc if isinstance(doc, dict) else {}
-					cls.__MANIFEST_CACHE[key] = (sig, r)
-		return r
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`AppRegistry.__resolve_repo_apps_and_root()`
 	@classmethod
@@ -179,7 +135,10 @@ class AppRegistry:
 		try:
 			doc = json.loads(Path(p_str).read_text(encoding='utf-8'))
 			raw = doc.get('apps') if isinstance(doc, Mapping) else None
-			r = tuple(dict.fromkeys((s.strip() for s in raw if cls.__is_valid_app_id(s)))) if isinstance(raw, list) else ()
+			# 2026-12-27
+			# "Extract AppManifestCatalog to expose declared app deploy rules in AppRegistry":
+			# https://github.com/dmitry-ai/harness/issues/1104
+			r = tuple(dict.fromkeys((s.strip() for s in raw if AppManifestCatalog.is_valid_app_id(s)))) if isinstance(raw, list) else ()
 			cls.__PROJECT_APPS_CACHE[p_str] = (now_ns, sig, r)
 		except (OSError, ValueError):
 			r = ()
@@ -261,6 +220,7 @@ class AppRegistry:
 	def active_app_ids_for_payload(cls, payload: Mapping[str, Any] | None) -> tuple[str, ...]:
 		return cls.resolve_apps_and_root_for_paths(cls.__extract_payload_paths(payload))[0]
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
+	# @used-by :meth:`AppRegistry.deploy_rule_files_for_root()`
 	# @used-by :meth:`AppRegistry.find_aspect_spec()`
 	# @used-by :meth:`AppRegistry.merged_registry_for_root()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
@@ -268,8 +228,12 @@ class AppRegistry:
 	def active_app_ids_for_repo(cls, repo: Path | str | None) -> tuple[str, ...]:
 		return cls.__resolve_repo_apps_and_root(repo)[0]
 	# @used-by :meth:`AppRegistry.__app_subdirs()`
-	# @used-by :meth:`AppRegistry.__load_manifest()`
+	# @used-by :meth:`AppRegistry.aspect_specs_for_apps()`
+	# @used-by :meth:`AppRegistry.deploy_rule_files_for_root()`
+	# @used-by :meth:`AppRegistry.deploy_rules_for_subcommand()`
+	# @used-by :meth:`AppRegistry.deploy_subcommands()`
 	# @used-by :meth:`AppRegistry.find_aspect_spec()`
+	# @used-by :meth:`AppRegistry.load_symbol()`
 	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__sync_manifests()`
 	@classmethod
 	def apps_root(cls, primary: Path | str | None=None) -> Path:
@@ -289,18 +253,38 @@ class AppRegistry:
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	# @used-by tests/1–20/16.py::T16::t5
 	# @used-by tests/21–40/36.py::T36::t5
-	# @used-by tests/41–60/41.py
 	# @used-by tests/41–60/41.py::T41::t1
 	# @used-by tests/41–60/57.py::T57::t1
 	# @used-by tests/81–100/91.py::T91::t1
 	@classmethod
 	def aspect_specs_for_apps(cls, app_ids: Sequence[str], *, primary: Path | str | None=None) -> tuple[Any, ...]:
-		specs: list[Any] = []
-		for aid in dict.fromkeys(app_ids):
-			for item in cls.__load_manifest(aid, primary).get('aspects') or ():
-				if isinstance(item, Mapping):
-					specs.append(cls.__build_aspect_spec(item))
-		return tuple(specs)
+		aroot = cls.apps_root(primary)
+		# 2026-12-27
+		# "Extract AppManifestCatalog to expose declared app deploy rules in AppRegistry":
+		# https://github.com/dmitry-ai/harness/issues/1104
+		return tuple((AppManifestCatalog.build_aspect_spec(item) for aid in dict.fromkeys(app_ids) for item in (AppManifestCatalog.load_manifest(aroot, aid).get('aspects') or ()) if isinstance(item, Mapping)))
+	# 2026-12-27
+	# "Extract AppManifestCatalog to expose declared app deploy rules in AppRegistry":
+	# https://github.com/dmitry-ai/harness/issues/1104
+	# @used-by tests/41–60/41.py::T41::t11
+	@classmethod
+	def deploy_rule_files_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
+		app_ids = cls.active_app_ids_for_repo(root)
+		return AppManifestCatalog.deploy_rule_files(cls.apps_root(primary), app_ids) if app_ids else ()
+	# 2026-12-27
+	# "Extract AppManifestCatalog to expose declared app deploy rules in AppRegistry":
+	# https://github.com/dmitry-ai/harness/issues/1104
+	# @used-by tests/41–60/41.py::T41::t11
+	@classmethod
+	def deploy_rules_for_subcommand(cls, subcommand: str, *, primary: Path | str | None=None, app_ids: Sequence[str] | None=None) -> tuple[Path, ...]:
+		return AppManifestCatalog.deploy_rules_for_subcommand(cls.apps_root(primary), subcommand, app_ids=app_ids)
+	# 2026-12-27
+	# "Extract AppManifestCatalog to expose declared app deploy rules in AppRegistry":
+	# https://github.com/dmitry-ai/harness/issues/1104
+	# @used-by tests/41–60/41.py::T41::t11
+	@classmethod
+	def deploy_subcommands(cls, *, primary: Path | str | None=None, app_ids: Sequence[str] | None=None) -> frozenset[str]:
+		return AppManifestCatalog.deploy_subcommands(cls.apps_root(primary), app_ids=app_ids)
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
 	# @used-by tests/1–20/17.py
@@ -308,7 +292,10 @@ class AppRegistry:
 	# @used-by tests/21–40/36.py::T36::t8
 	@classmethod
 	def find_aspect_spec(cls, aspect_id: str, *, root: Path | str | None=None, primary: Path | str | None=None) -> Any:
-		app_ids = cls.active_app_ids_for_repo(root) if None is not root else (tuple(sorted((d.name for d in aroot.iterdir() if d.is_dir() and cls.__is_valid_app_id(d.name) and (d / 'app.json').is_file()))) if (aroot := cls.apps_root(primary)).is_dir() else ())
+		# 2026-12-27
+		# "Extract AppManifestCatalog to expose declared app deploy rules in AppRegistry":
+		# https://github.com/dmitry-ai/harness/issues/1104
+		app_ids = cls.active_app_ids_for_repo(root) if None is not root else AppManifestCatalog.installed_app_ids(cls.apps_root(primary))
 		return next((s for s in cls.aspect_specs_for_apps(app_ids, primary=primary) if aspect_id == s.id), None)
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy_lease()`
@@ -336,7 +323,10 @@ class AppRegistry:
 	# @used-by tests/81–100/94.py::T94::t1
 	@classmethod
 	def load_symbol(cls, app_id: str, entrypoint_key: str, *, primary: Path | str | None=None) -> Any:
-		eps = cls.__load_manifest(app_id, primary).get('entrypoints')
+		# 2026-12-27
+		# "Extract AppManifestCatalog to expose declared app deploy rules in AppRegistry":
+		# https://github.com/dmitry-ai/harness/issues/1104
+		eps = AppManifestCatalog.load_manifest(cls.apps_root(primary), app_id).get('entrypoints')
 		target = str(eps.get(entrypoint_key) or '').strip() if isinstance(eps, Mapping) else ''
 		if ':' not in target:
 			raise KeyError(f'Missing entrypoint {entrypoint_key!r} in app {app_id!r}')
@@ -398,6 +388,7 @@ class AppRegistry:
 	def skill_dirs_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
 		return cls.__app_subdirs(root, 'skills_dir', 'skills', primary)
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__evaluate()`
+	# @used-by tests/41–60/41.py
 	# @used-by tests/41–60/41.py::T41::t4
 	# @used-by tests/41–60/57.py::T57::t7
 	# @used-by tests/41–60/57.py::T57::t8

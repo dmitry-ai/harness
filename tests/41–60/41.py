@@ -30,7 +30,7 @@ class T41(unittest.TestCase):
 	_EXPECTED_TOOLS = frozenset({'apply_patch', 'bash', 'edit', 'edit_file', 'exec_command', 'multi_replace_file_content', 'patch', 'replace_file_content', 'run_command', 'shell', 'write', 'write_file', 'write_to_file'})
 	_WT = Path(__file__).resolve().parents[2]
 	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
-	_WARM = (AppRegistry.aspect_specs_for_apps(('magento',), primary=_WT), PreToolRegistry.discover(tool_name='write_file'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), links.validate_file(_WT / 'rules/12-architecture.md', local_anchors=True, readable_links=True), tuple((importlib.import_module(m) for m in ('Df.Apps.Magento.Common.ComposerModuleLocator', 'Df.Apps.Magento.Common.MagentoProjectConfig', 'Df.Apps.Magento.Common.VendorPathClassifier', 'Df.Apps.Magento.Common.WinAdaptationCatalog', 'agent_tools.path_registry'))))
+	_WARM = (AppRegistry.sub_registry_for_apps(('magento',), primary=_WT), PreToolRegistry.discover(tool_name='write_file'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), links.validate_file(_WT / 'rules/12-architecture.md', local_anchors=True, readable_links=True), tuple((importlib.import_module(m) for m in ('Df.Apps.Magento.Aspect.PhpDiAbiCompatibilityCheck', 'Df.Apps.Magento.Aspect.PhpTestHygieneCheck', 'Df.Apps.Magento.Common.ComposerModuleLocator', 'Df.Apps.Magento.Common.MagentoProjectConfig', 'Df.Apps.Magento.Common.VendorPathClassifier', 'Df.Apps.Magento.Common.WinAdaptationCatalog', 'Df.Harness.Aspect.StageAdapter', 'agent_tools.path_registry'))))
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :meth:`T41.t10()`
 	# @used-by :meth:`T41.t2()`
@@ -223,3 +223,27 @@ class T41(unittest.TestCase):
 			self.assertEqual(1, len(fv.evaluate(mk('exec_command', {'cmd': 'echo x >> B.php', 'workdir': 'vendor/third/pkg'}, store))))
 			for args, cwd in (({'CommandLine': 'patch -p1 -o vendor/third/pkg/B.php vendor/ngp/core/Ok.php /tmp/fix.txt'}, store), ({'cmd': f'git -C{store.as_posix()} rm vendor/third/pkg/B.php'}, root), ({'cmd': f'patch -d{store.as_posix()} -p1 -i /tmp/fix.txt'}, root), ({'command': 'sed --in-place=.bak -es/a/b/ vendor/third/pkg/B.php'}, store)):
 				self.assertEqual(1, len(fv.evaluate(mk('shell', args, cwd))), args)
+	# 2026-12-27
+	# "Extract AppManifestCatalog to expose declared app deploy rules in AppRegistry":
+	# https://github.com/dmitry-ai/harness/issues/1104
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		mag_dep = (self._WT / 'apps/magento/rules/21-magento-deploy-lockdown.md').resolve()
+		self.assertTrue({'magento-deploy', 'magento-sync'}.issubset(AppRegistry.deploy_subcommands(primary=self._WT)))
+		self.assertEqual(((mag_dep,), (mag_dep,), ()), (AppRegistry.deploy_rules_for_subcommand('magento-deploy', primary=self._WT), AppRegistry.deploy_rules_for_subcommand('MAGENTO-SYNC', primary=self._WT), AppRegistry.deploy_rules_for_subcommand('pytest', primary=self._WT)))
+		with tempfile.TemporaryDirectory() as td:
+			prim, ws = (Path(td).resolve() / 'prim', Path(td).resolve() / 'ws')
+			(prim / 'apps/demo/rules').mkdir(parents=True)
+			(ws / '\ua616').mkdir(parents=True)
+			demo_r = (prim / 'apps/demo/rules/25-demo-deploy.md').resolve()
+			demo_r.write_text('---\ntrigger: model_decision\ndescription: "Demo"\n---\n# Demo\n', encoding='utf-8')
+			m_doc = {'aspects': [], 'deploy_rules': ['rules/25-demo-deploy.md'], 'deploy_subcommands': ['demo-push'], 'entrypoints': {}, 'id': 'demo', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}
+			(prim / 'apps/demo/app.json').write_text(json.dumps(m_doc), encoding='utf-8')
+			self.assertEqual((frozenset({'demo-push'}), (demo_r,), ()), (AppRegistry.deploy_subcommands(primary=prim), AppRegistry.deploy_rules_for_subcommand('demo-push', primary=prim), AppRegistry.deploy_rule_files_for_root(ws, primary=prim)))
+			(ws / '\ua616/project.json').write_text(json.dumps({'apps': ['demo']}), encoding='utf-8')
+			self.assertEqual((demo_r,), AppRegistry.deploy_rule_files_for_root(ws, primary=prim))
+			(prim / 'apps/demo/app.json').write_text(json.dumps({**m_doc, 'deploy_rules': ['../../../rules/00-scope.md']}), encoding='utf-8')
+			with self.assertRaises(ValueError):
+				AppRegistry.deploy_rules_for_subcommand('demo-push', primary=prim)
+		for rel in ('scripts/Df/Harness/App/AppManifestCatalog.py', 'scripts/Df/Harness/App/AppRegistry.py'):
+			self.assertEqual([], AppBoundarySpecification.evaluate_source((self._WT / rel).read_text(encoding='utf-8'), rel_path=rel), rel)

@@ -123,6 +123,8 @@
 			"waivable": true
 		}
 	],
+	"deploy_rules": ["rules/21-magento-deploy-lockdown.md"],
+	"deploy_subcommands": ["magento-deploy", "magento-sync"],
 	"entrypoints": {
 		"cli_adapter": "Df.Apps.Magento.Cli.MagentoCliAdapter:MagentoCliAdapter",
 		"core_modification_auditor": "Df.Apps.Magento.Sync.CoreModificationAuditor:CoreModificationAuditor",
