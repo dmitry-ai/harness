@@ -59,6 +59,8 @@ def _fail_land(main_repo: Path, wt_path: Path, branch: str, stage: str, error: s
 # @used-by :func:`worktree_cleanup()`
 # @used-by :func:`worktree_land()`
 # @used-by :func:`worktree_land_batch()`
+# @used-by tests/61–80/78.py::T78::t7
+# @used-by tests/61–80/78.py::T78::t8
 def _git_exec(repo: Path, *args: str) -> subprocess.CompletedProcess:
 	return dfh_git_exec(repo, *args)
 # @used-by unused

@@ -15,6 +15,10 @@ from Df.Harness.Git.LandingLease import LandingLease
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.WorktreeCleaner import WorktreeCleaner
 from Df.Harness.Git.WorktreeCreator import WorktreeCreator
+# 2026-12-27
+# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+# https://github.com/dmitry-ai/harness/issues/1129
+from Df.Harness.Git.WorktreeDiffBaseSpecification import WorktreeDiffBaseSpecification
 from Df.Harness.Git.WorktreeMerger import WorktreeMerger
 from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
@@ -34,6 +38,8 @@ class BatchWorktreeLander:
 	__UNUSED_USED_BY_RE = re.compile(r'^\s*(?:#|//|\*)\s*(?:-\s*)?@used-by\s+unused\s*$')
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 	# @used-by tests/1–20/6.py::T6::t9
+	# @used-by tests/61–80/78.py::T78::t6
+	# @used-by tests/61–80/78.py::T78::t7
 	def __init__(self, worktrees: Sequence[Path | str], cfg: dict, *, max_optimistic_retries: int=2) -> None:
 		self.__raw_wts = tuple((Path(w) for w in worktrees))
 		self.__cfg = cfg
@@ -80,8 +86,7 @@ class BatchWorktreeLander:
 			with WorktreeCleaner.merged_cleanup_context():
 				WorktreeCleaner(main_repo, staging, force=True, merged=True, git_exec_fn=self.__git_exec).cleanup()
 	# @used-by :meth:`BatchWorktreeLander.__stage_and_verify()`
-	def __commit_verified(self, main_repo: Path, staging: Path, st_branch: str, items: list[dict], counts: list[int], *, tested_sha: str, under_lease: bool, attempt: int, total_runs: int, test_res: dict | None, plan: dict | None) -> tuple[bool, dict | None]:
-		tips = self.__resolve_tip_shas(staging, self.__cfg['target_branch'], counts)
+	def __commit_verified(self, main_repo: Path, staging: Path, st_branch: str, items: list[dict], tips: list[str], *, tested_sha: str, under_lease: bool, attempt: int, total_runs: int, test_res: dict | None, plan: dict | None) -> tuple[bool, dict | None]:
 		if under_lease:
 			r: tuple[bool, dict | None] = (False, self.__merge_under_lease(main_repo, staging, st_branch, items, tips, total_runs=total_runs, test_res=test_res, plan=plan, land_mode='fifo_fallback', attempt=attempt))
 		else:
@@ -143,15 +148,20 @@ class BatchWorktreeLander:
 			merged.update(stage='worktree_cleanup', error='One or more batch worktrees failed cleanup', cleanups=cleanups)
 		return merged
 	# @used-by :meth:`BatchWorktreeLander.__inspect_worktree()`
+	# @used-by tests/61–80/78.py::T78::t6
 	def __inspect_commits(self, main_repo: Path, wt: Path, branch: str, target_branch: str) -> tuple[str | None, str | None, dict | None]:
 		parity = Enforcement.verify_worktree_land_parity(main_repo, wt, target_branch=target_branch)
 		if not parity['verified']:
 			r: tuple[str | None, str | None, dict | None] = ('tdd_parity', '; '.join(parity['violations'][:3]), None)
 		else:
-			mb = RepoGate(main_repo).git('merge-base', target_branch, branch).decode('utf-8', errors='replace').strip()
+			# 2026-12-27
+			# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+			# https://github.com/dmitry-ai/harness/issues/1129
+			base = WorktreeDiffBaseSpecification(wt, target_branch, head_ref=branch, git_exec_fn=self.__git_exec).resolve()
+			mb = RepoGate(main_repo).git('merge-base', base, branch).decode('utf-8', errors='replace').strip()
 			shas = [s.strip() for s in RepoGate(main_repo).git('rev-list', '--reverse', f'{mb}..{branch}').decode('utf-8', errors='replace').splitlines() if s.strip()]
 			if not shas:
-				r = ('empty_worktree', f'Worktree branch {branch} has no commits ahead of {target_branch}', None)
+				r = ('empty_worktree', f'Worktree branch {branch} has no commits ahead of {base}', None)
 			else:
 				sem, xref = self.__classify_files(main_repo, mb, branch)
 				r = (None, None, {'branch': branch, 'commits': shas, 'main_repo': main_repo, 'mb': mb, 'semantic': sem, 'wt': wt, 'xref_only': xref})
@@ -273,7 +283,7 @@ class BatchWorktreeLander:
 				r = (None, True) if 0 == cp.returncode else (cp.stderr.strip() or cp.stdout.strip() or f'git commit failed for {sha[:12]}', False)
 		return r
 	# @used-by :meth:`BatchWorktreeLander.__stage_and_verify()`
-	def __replay_worktrees(self, main_repo: Path, staging: Path, items: list[dict]) -> tuple[str | None, list[int]]:
+	def __replay_worktrees(self, main_repo: Path, staging: Path, items: list[dict], base: str) -> tuple[str | None, list[int]]:
 		err, counts = (None, [])
 		for it in items:
 			err, n_commits = self.__replay_item_commits(main_repo, staging, it)
@@ -281,9 +291,12 @@ class BatchWorktreeLander:
 				break
 			counts.append(n_commits)
 		if None is err:
-			err = self.__sync_combined_xref(staging, self.__cfg['target_branch'])
+			# 2026-12-27
+			# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+			# https://github.com/dmitry-ai/harness/issues/1129
+			err = self.__sync_combined_xref(staging, base)
 		return (err, counts)
-	# @used-by :meth:`BatchWorktreeLander.__commit_verified()`
+	# @used-by :meth:`BatchWorktreeLander.__stage_and_verify()`
 	@staticmethod
 	def __resolve_tip_shas(staging: Path, target_branch: str, counts: list[int]) -> list[str]:
 		shas = [s.strip() for s in RepoGate(staging).git('rev-list', '--reverse', f'{target_branch}..HEAD').decode('utf-8', errors='replace').splitlines() if s.strip()]
@@ -305,12 +318,17 @@ class BatchWorktreeLander:
 		return r if None is not r else self.__fifo_fallback(main_repo, items, prior_runs=total_runs)
 	# @used-by :meth:`BatchWorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`BatchWorktreeLander.__run_optimistic_loop()`
+	# @used-by tests/61–80/78.py::T78::t7
 	def __stage_and_verify(self, main_repo: Path, items: list[dict], *, under_lease: bool, attempt: int, prior_runs: int) -> tuple[bool, dict | None, int]:
 		cfg, staging, runs, tested_sha = (self.__cfg, None, 0, self.__branch_sha(main_repo, self.__cfg['target_branch']))
+		# 2026-12-27
+		# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+		# https://github.com/dmitry-ai/harness/issues/1129
+		base = next((b for i in items if (b := WorktreeDiffBaseSpecification(i['wt'], cfg['target_branch'], head_ref=i['branch'], git_exec_fn=self.__git_exec).resolve()) != cfg['target_branch']), cfg['target_branch'])
 		try:
-			created = WorktreeCreator(main_repo, f'batch-land-{uuid.uuid4().hex[:8]}', base_ref=cfg['target_branch'], worktrees_dir=cfg.get('worktrees_dir'), git_exec_fn=self.__git_exec).begin()
+			created = WorktreeCreator(main_repo, f'batch-land-{uuid.uuid4().hex[:8]}', base_ref=base, worktrees_dir=cfg.get('worktrees_dir'), git_exec_fn=self.__git_exec).begin()
 			staging, st_branch = (Path(created['worktree']), created['branch'])
-			rep_err, counts = self.__replay_worktrees(main_repo, staging, items)
+			rep_err, counts = self.__replay_worktrees(main_repo, staging, items, base)
 			if None is not rep_err:
 				r: tuple[bool, dict | None, int] = (False, self.__fail(main_repo, staging, st_branch, 'batch_replay', rep_err, worktrees=[i['wt'] for i in items], test_runs=prior_runs), 0)
 			else:
@@ -319,7 +337,7 @@ class BatchWorktreeLander:
 				if None is not v_err:
 					r = (False, {**v_err, 'batch': True, 'worktrees': [i['wt'].as_posix() for i in items], 'tip_shas': [], 'tags': [], 'test_runs': prior_runs + runs}, runs)
 				else:
-					col, out = self.__commit_verified(main_repo, staging, st_branch, items, counts, tested_sha=tested_sha, under_lease=under_lease, attempt=attempt, total_runs=prior_runs + runs, test_res=test_res, plan=plan)
+					col, out = self.__commit_verified(main_repo, staging, st_branch, items, self.__resolve_tip_shas(staging, base, counts), tested_sha=tested_sha, under_lease=under_lease, attempt=attempt, total_runs=prior_runs + runs, test_res=test_res, plan=plan)
 					r = (col, out, runs)
 		finally:
 			self.__cleanup_staging(main_repo, staging)

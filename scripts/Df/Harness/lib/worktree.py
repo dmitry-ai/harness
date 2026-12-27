@@ -62,8 +62,11 @@ def dfh_git_config_file(code_repo: Path) -> Path:
 # @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__init__()`
+# @used-by :meth:`Df.Harness.Git.WorktreeDiffBaseSpecification.WorktreeDiffBaseSpecification.__run_git()`
 # @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__init__()`
+# @used-by tests/61–80/78.py::T78::t7
+# @used-by tests/61–80/78.py::T78::t8
 def dfh_git_exec(repo: Path, *args: str, timeout: int=300) -> subprocess.CompletedProcess:
 	return subprocess.run(['git', '-C', str(Path(repo).resolve()), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=timeout, creationflags=_NO_WINDOW)
 # @used-by :func:`agent_tools.repo_tags.has_origin_remote()`

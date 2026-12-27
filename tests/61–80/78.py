@@ -1,13 +1,27 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Harness.Arch.DiffCohesionSpecification import DiffCohesionSpecification
 from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+# 2026-12-27
+# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+# https://github.com/dmitry-ai/harness/issues/1129
+from Df.Harness.Git.BatchWorktreeLander import BatchWorktreeLander
+from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
+from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
+from Df.Harness.Git.RepoGate import RepoGate
+from Df.Harness.Git.WorktreeDiffBaseSpecification import WorktreeDiffBaseSpecification
 from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
+from Df.Harness.Tdd.Enforcement import Enforcement
+from Df.Harness.Tdd.WorktreeLandParityChecker import WorktreeLandParityChecker
+from Df.Harness.lib.worktree import dfh_git_exec
+from agent_tools import python_integrity, worktree_flow, xref_gate
+from agent_tools.tdd import diff_executability
 import tempfile
 import unittest
 # 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
@@ -98,5 +112,84 @@ class T78(unittest.TestCase):
 				self.assertTrue(None is not fail and 'diff_cohesion' == fail['stage'] and 0 == runs)
 			with patch('Df.Harness.Arch.DiffCohesionSpecification.df_git_read_text', return_value=rels[0]):
 				self.assertIsNone(DiffCohesionSpecification.check_worktree(root, 'main', {'project_root': root}))
+	# 2026-12-27
+	# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1129
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		root = Path('.').resolve()
+		seen: list[str] = []
+		plan = {'blocked_error': None, 'diff_info': {'executable_files': [], 'is_executable': False}, 'should_run_post_health': False, 'should_run_tests': False}
+		# @used-by :meth:`T78.t5()`
+		def _git(rem_sha: str):
+			return lambda _r, *a: SimpleNamespace(returncode=0, stderr='', stdout=f'{rem_sha}\n' if any(('refs/remotes/origin/' in x for x in a)) else ('cccc\n' if any(('HEAD' in x for x in a)) else ('aaaa\n' if any(('master' in x for x in a)) else '')))
+		with patch.object(python_integrity, 'verify_worktree_python_changes', side_effect=lambda _w, b: seen.append(f'py:{b}') or []), patch.object(xref_gate, 'verify_worktree_xref_changes', side_effect=lambda _w, b: seen.append(f'xr:{b}') or []), patch.object(diff_executability, 'resolve_land_test_plan', side_effect=lambda _w, b, **_k: seen.append(f'pl:{b}') or plan), patch.object(WorktreeRebaseVerifier, '_WorktreeRebaseVerifier__check_parent_requirement', return_value=None), patch.object(WorktreeRebaseVerifier, '_WorktreeRebaseVerifier__missing_regression_test_error', return_value=None), patch.object(DiffCohesionSpecification, 'check_worktree', side_effect=lambda _w, b, _c: seen.append(f'co:{b}') and None):
+			err1, _, _, _ = WorktreeRebaseVerifier(root, root, 'task/demo', 'master', run_tests=False, workers=1, no_tests_reason='r', git_exec_fn=_git('bbbb')).verify()
+			err2, _, _, _ = WorktreeRebaseVerifier(root, root, 'task/demo', 'master', run_tests=False, workers=1, no_tests_reason='r', git_exec_fn=_git('aaaa')).verify()
+		self.assertIsNone(err1)
+		self.assertIsNone(err2)
+		self.assertEqual(['py:origin/master', 'xr:origin/master', 'pl:origin/master', 'co:origin/master', 'py:master', 'xr:master', 'pl:master', 'co:master'], seen)
+	# 2026-12-27
+	# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1129
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		root, rb, calls = (Path('.').resolve(), [], [])
+		# @used-by :meth:`T78.t6()`
+		def _git(rem_sha: str, *, anc: bool=True):
+			# @used-by :meth:`T78.t6()`
+			def _run(_r, *a):
+				if 'rebase' == a[0]:
+					rb.append(a[1])
+				rc = 0 if ('merge-base' != a[0] or anc) else 1
+				out = rem_sha if any(('refs/remotes/origin/' in x for x in a)) else ('cccc' if any(('HEAD' in x for x in a)) else 'aaaa')
+				return SimpleNamespace(returncode=rc, stderr='', stdout='' if 'merge-base' == a[0] else f'{out}\n')
+			return _run
+		self.assertEqual('origin/release/2.4', WorktreeDiffBaseSpecification(root, 'release/2.4', git_exec_fn=_git('bbbb')).resolve())
+		self.assertEqual('master', WorktreeDiffBaseSpecification(root, 'master', git_exec_fn=_git('bbbb', anc=False)).resolve())
+		plan = {'blocked_error': None, 'diff_info': {'executable_files': [], 'is_executable': False}, 'should_run_post_health': False, 'should_run_tests': False}
+		with patch.object(python_integrity, 'verify_worktree_python_changes', return_value=[]), patch.object(xref_gate, 'verify_worktree_xref_changes', return_value=[]), patch.object(diff_executability, 'resolve_land_test_plan', return_value=plan), patch.object(WorktreeRebaseVerifier, '_WorktreeRebaseVerifier__check_parent_requirement', return_value=None), patch.object(WorktreeRebaseVerifier, '_WorktreeRebaseVerifier__missing_regression_test_error', return_value=None), patch.object(DiffCohesionSpecification, 'check_worktree', return_value=None):
+			WorktreeRebaseVerifier(root, root, 'task/demo', 'master', run_tests=False, workers=1, no_tests_reason='r', git_exec_fn=_git('bbbb')).verify()
+		with patch.object(WorktreeDiffBaseSpecification, 'resolve', return_value='origin/master'), patch.object(RepoGate, 'run_read', side_effect=lambda a, check=False: calls.append(tuple(a)) or SimpleNamespace(returncode=0, stdout=b'abcd\n')), patch.object(Enforcement, 'verify_worktree_land_parity', return_value={'verified': True, 'violations': []}), patch.object(RepoGate, 'git', side_effect=lambda *a: calls.append(a) or b'mb1\n'), patch.object(BatchWorktreeLander, '_BatchWorktreeLander__classify_files', return_value=({'a.py'}, set())):
+			WorktreeLandParityChecker(root, root, target_branch='master')._WorktreeLandParityChecker__merge_base_ref()
+			LandTimeoutEscalationSpecification._LandTimeoutEscalationSpecification__changed_paths(root, 'master')
+			BatchWorktreeLander((root, root), {'target_branch': 'master'})._BatchWorktreeLander__inspect_commits(root, root, 'task/x', 'master')
+		self.assertTrue(['origin/master'] == rb and ('merge-base', 'origin/master', 'HEAD') in calls and ('diff', '--name-only', 'origin/master...HEAD') in calls and ('merge-base', 'origin/master', 'task/x') in calls)
+	# 2026-12-27
+	# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1129
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		root, base_refs, tip_specs, read_cmds = (Path('.').resolve(), [], [], [])
+		# @used-by :meth:`T78.t7()`
+		def _fake_creator(_r, _t, *, base_ref='main', **_k):
+			base_refs.append(base_ref)
+			return SimpleNamespace(begin=lambda: {'branch': 'task/batch-1', 'worktree': str(root)})
+		# @used-by :meth:`T78.t7()`
+		def _fake_git(*a):
+			tip_specs.append(a)
+			return b'sha1\nsha2\n'
+		cfg = {'no_tests_reason': 'r', 'run_tests': False, 'target_branch': 'master', 'workers': 1}
+		items = [{'branch': 'task/a', 'wt': root}, {'branch': 'task/b', 'wt': root}]
+		with patch.object(BatchWorktreeLander, '_BatchWorktreeLander__branch_sha', return_value='aaaa'), patch.object(WorktreeDiffBaseSpecification, 'is_satisfied_by', return_value=True), patch('Df.Harness.Git.BatchWorktreeLander.WorktreeCreator', side_effect=_fake_creator), patch.object(BatchWorktreeLander, '_BatchWorktreeLander__replay_worktrees', side_effect=lambda _m, _s, _i, b: base_refs.append(f'rep:{b}') or (None, [1, 1])), patch('Df.Harness.Git.BatchWorktreeLander.WorktreeRebaseVerifier', return_value=SimpleNamespace(verify=lambda: (None, 0, None, None))), patch.object(RepoGate, 'git', side_effect=_fake_git), patch.object(BatchWorktreeLander, '_BatchWorktreeLander__commit_verified', side_effect=lambda *_a, **_k: (False, {'tips': _a[4]})), patch.object(BatchWorktreeLander, '_BatchWorktreeLander__cleanup_staging'):
+			_, out, _ = BatchWorktreeLander((root, root), cfg)._BatchWorktreeLander__stage_and_verify(root, items, under_lease=False, attempt=0, prior_runs=0)
+		with patch.object(RepoGate, 'run_read', side_effect=lambda a, check=False: read_cmds.append(tuple(a)) or SimpleNamespace(returncode=1, stdout=b'')):
+			WorktreeDiffBaseSpecification(root, 'master', git_exec_fn=dfh_git_exec).is_satisfied_by()
+			WorktreeDiffBaseSpecification(root, 'master', git_exec_fn=worktree_flow._git_exec).is_satisfied_by()
+		self.assertTrue(['origin/master', 'rep:origin/master'] == base_refs and ('rev-list', '--reverse', 'origin/master..HEAD') in tip_specs and {'tips': ['sha1', 'sha2']} == out and ('rev-parse', '--verify', '--quiet', 'refs/heads/master^{commit}') in read_cmds)
+		self.assertIsNotNone(LandSuiteRunner)
+		self.assertEqual(2, len(read_cmds))
+	# 2026-12-27
+	# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1129
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			non_git = Path(td).resolve()
+			with patch.object(RepoGate, 'run_read', side_effect=AssertionError('must not spawn git')) as m_read:
+				self.assertEqual('master', WorktreeDiffBaseSpecification(non_git, 'master').resolve())
+				self.assertFalse(WorktreeDiffBaseSpecification(non_git, 'master', git_exec_fn=dfh_git_exec).is_satisfied_by())
+				self.assertFalse(WorktreeDiffBaseSpecification(non_git, 'master', git_exec_fn=worktree_flow._git_exec).is_satisfied_by())
+			self.assertEqual(0, m_read.call_count)
 if '__main__' == __name__:
 	unittest.main()

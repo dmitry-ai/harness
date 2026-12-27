@@ -6,6 +6,10 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Git.LandAttemptLedger import LandAttemptLedger
 from Df.Harness.Git.RepoGate import RepoGate
+# 2026-12-27
+# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+# https://github.com/dmitry-ai/harness/issues/1129
+from Df.Harness.Git.WorktreeDiffBaseSpecification import WorktreeDiffBaseSpecification
 from Df.Harness.Tdd.DiffCoverage import DiffCoverage
 # 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 from Df.Harness.Tdd.DiffExecutability import DiffExecutability
@@ -32,9 +36,14 @@ class LandTimeoutEscalationSpecification:
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__collect_scope()`
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__landed_row_paths()`
+	# @used-by tests/61–80/78.py::T78::t6
 	@staticmethod
 	def __changed_paths(wt_path: Path, target_branch: str) -> list[str]:
-		proc = RepoGate(wt_path).run_read(['diff', '--name-only', f'{target_branch}...HEAD'], check=False)
+		# 2026-12-27
+		# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+		# https://github.com/dmitry-ai/harness/issues/1129
+		base = WorktreeDiffBaseSpecification(wt_path, target_branch).resolve()
+		proc = RepoGate(wt_path).run_read(['diff', '--name-only', f'{base}...HEAD'], check=False)
 		return [ln.strip().replace('\\', '/') for ln in proc.stdout.decode('utf-8', errors='replace').splitlines() if ln.strip()] if 0 == proc.returncode else []
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`LandTimeoutEscalationSpecification.check_preflight()`
@@ -119,7 +128,11 @@ class LandTimeoutEscalationSpecification:
 		stems = {Path(p).stem for p in changed if p.startswith('tests/') and p.endswith('.py')}
 		prod_py = [p for p in changed if p.endswith('.py') and (not p.startswith('tests/'))]
 		if prod_py:
-			stems.update((p.stem for p in DiffCoverage.select_targeted_test_modules(wt_path, prod_py, base_ref=target_branch, include_working_tree=False)))
+			# 2026-12-27
+			# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+			# https://github.com/dmitry-ai/harness/issues/1129
+			base = WorktreeDiffBaseSpecification(wt_path, target_branch).resolve()
+			stems.update((p.stem for p in DiffCoverage.select_targeted_test_modules(wt_path, prod_py, base_ref=base, include_working_tree=False)))
 		return stems
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__active_failure_streak()`

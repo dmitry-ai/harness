@@ -6,6 +6,10 @@ from pathlib import Path
 from typing import Any
 from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 from Df.Harness.Git.RepoGate import RepoGate
+# 2026-12-27
+# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+# https://github.com/dmitry-ai/harness/issues/1129
+from Df.Harness.Git.WorktreeDiffBaseSpecification import WorktreeDiffBaseSpecification
 from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 from Df.Harness.Tdd.DiffExecutability import DiffExecutability
 from Df.Harness.Tdd.Evaluator import Evaluator
@@ -15,6 +19,7 @@ import json
 import os
 class WorktreeLandParityChecker:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.verify_worktree_land_parity()`
+	# @used-by tests/61–80/78.py::T78::t6
 	def __init__(self, main_repo: Path, wt_path: Path, *, project_root: Path | None=None, target_branch: str='main', env: Mapping[str, str] | None=None) -> None:
 		self.__main_repo = Path(main_repo).resolve()
 		self.__wt_path = Path(wt_path).resolve()
@@ -58,10 +63,15 @@ class WorktreeLandParityChecker:
 	def __match_worktree_violations(self, violations: list[str]) -> list[str]:
 		return WorktreeScope.match_worktree_violations(violations, self.__wt_path, main_repo=self.__main_repo)
 	# @used-by :meth:`WorktreeLandParityChecker.verify()`
+	# @used-by tests/61–80/78.py::T78::t6
 	def __merge_base_ref(self) -> str:
-		proc = RepoGate(self.__wt_path).run_read(['merge-base', self.__target_branch, 'HEAD'], check=False)
+		# 2026-12-27
+		# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+		# https://github.com/dmitry-ai/harness/issues/1129
+		base = WorktreeDiffBaseSpecification(self.__wt_path, self.__target_branch).resolve()
+		proc = RepoGate(self.__wt_path).run_read(['merge-base', base, 'HEAD'], check=False)
 		cand = proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else ''
-		return cand or self.__target_branch
+		return cand or base
 	# @used-by :meth:`WorktreeLandParityChecker.verify()`
 	def __resolve_project_root(self) -> Path:
 		if None is not self.__project_root:

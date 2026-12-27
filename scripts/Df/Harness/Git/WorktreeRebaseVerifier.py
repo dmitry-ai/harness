@@ -4,6 +4,10 @@ from pathlib import Path
 # 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
 from Df.Harness.Arch.DiffCohesionSpecification import DiffCohesionSpecification
 from Df.Harness.Git.PolyglotTestRunner import PolyglotTestRunner
+# 2026-12-27
+# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+# https://github.com/dmitry-ai/harness/issues/1129
+from Df.Harness.Git.WorktreeDiffBaseSpecification import WorktreeDiffBaseSpecification
 # 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 from Df.Harness.Tdd.DiffCoverage import DiffCoverage
 from Df.Harness.Tdd.DiffCoverageHook import DiffCoverageHook
@@ -33,9 +37,14 @@ class WorktreeRebaseVerifier:
 	# @used-by tests/1–20/5.py::T5::t11
 	# @used-by tests/61–80/70.py::T70::t8
 	# @used-by tests/61–80/78.py::T78::t4
+	# @used-by tests/61–80/78.py::T78::t5
+	# @used-by tests/61–80/78.py::T78::t6
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool, workers: int | None, no_tests_reason: str | None=None, git_exec_fn=None, polyglot_test_fn=None, suite_timeout: float | None=None) -> None:
 		self.__main_repo, self.__wt_path = (main_repo, wt_path)
-		self.__branch, self.__target_branch = (branch, target_branch)
+		# 2026-12-27
+		# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+		# https://github.com/dmitry-ai/harness/issues/1129
+		self.__branch, self.__target_branch, self.__diff_base = (branch, target_branch, target_branch)
 		self.__run_tests, self.__workers, self.__no_tests_reason = (run_tests, workers, no_tests_reason)
 		self.__git_exec = git_exec_fn if None is not git_exec_fn else dfh_git_exec
 		self.__polyglot_test = polyglot_test_fn
@@ -50,7 +59,10 @@ class WorktreeRebaseVerifier:
 			cov_msg = f'Diff coverage timed out with uncovered functions: {joined}' if cov.get('timed_out') else f'Uncovered newly added production functions: {joined}'
 			r: dict | None = self.__fail_land('diff_coverage', cov_msg, test_runs=test_runs, test_result=test_res, plan=plan)
 		else:
-			corpus = verify_worktree_answer_gate_corpus(self.__wt_path, self.__target_branch)
+			# 2026-12-27
+			# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+			# https://github.com/dmitry-ai/harness/issues/1129
+			corpus = verify_worktree_answer_gate_corpus(self.__wt_path, self.__diff_base)
 			bad = ', '.join([*(corpus.get('false_positives') or ()), *(corpus.get('false_negatives') or ())][:8]) or str(corpus.get('error') or 'corpus regression')
 			r = None if corpus.get('valid') else self.__fail_land('answer_gate_corpus', f'Answer-gate feature-turn corpus regression: {bad}', test_runs=test_runs, test_result=test_res, plan=plan)
 		return r
@@ -60,7 +72,10 @@ class WorktreeRebaseVerifier:
 		from Df.Harness.Git.RepoGate import RepoGate
 		r: str | None = None
 		if RepoGate(self.__main_repo).is_issue_tracked():
-			log_p = self.__git_exec(self.__wt_path, 'log', '--format=%B', f'{self.__target_branch}..HEAD')
+			# 2026-12-27
+			# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+			# https://github.com/dmitry-ai/harness/issues/1129
+			log_p = self.__git_exec(self.__wt_path, 'log', '--format=%B', f'{self.__diff_base}..HEAD')
 			if 0 == log_p.returncode and log_p.stdout.strip():
 				from Df.Harness.Issue.ParentRequirementSpecification import ParentRequirementSpecification
 				from Df.Harness.lib.shell import dfh_extract_issue_urls
@@ -232,20 +247,23 @@ class WorktreeRebaseVerifier:
 	def __run_land_checks(self) -> tuple[dict | None, int, dict | None, dict]:
 		from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 		from agent_tools.tdd.diff_executability import resolve_land_test_plan
-		plan = resolve_land_test_plan(self.__wt_path, self.__target_branch, run_tests=self.__run_tests, no_tests_reason=self.__no_tests_reason, project_root=project_paths(self.__main_repo).root)
+		# 2026-12-27
+		# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+		# https://github.com/dmitry-ai/harness/issues/1129
+		plan = resolve_land_test_plan(self.__wt_path, self.__diff_base, run_tests=self.__run_tests, no_tests_reason=self.__no_tests_reason, project_root=project_paths(self.__main_repo).root)
 		if plan['blocked_error']:
 			r = (self.__fail_land('no_tests_blocked', str(plan['blocked_error']), plan=plan), 0, None, plan)
 		# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
 		elif None is not (miss_err := self.__missing_regression_test_error(plan)):
 			r = (self.__fail_land('missing_regression_test', miss_err, plan=plan), 0, None, plan)
 		# 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
-		elif None is not (coh_err := DiffCohesionSpecification.check_worktree(self.__wt_path, self.__target_branch, {'project_root': project_paths(self.__main_repo).root})):
+		elif None is not (coh_err := DiffCohesionSpecification.check_worktree(self.__wt_path, self.__diff_base, {'project_root': project_paths(self.__main_repo).root})):
 			r = (self.__fail_land('diff_cohesion', coh_err, plan=plan), 0, None, plan)
 		else:
 			eff_run, tests_dir = (bool(plan['should_run_tests']), self.__wt_path / 'tests')
 			# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
-			suite_runner = LandSuiteRunner(self.__wt_path, self.__target_branch, workers=self.__workers, suite_timeout=self.__suite_timeout)
-			added = DiffCoverage.find_added_production_functions(self.__wt_path, base_ref=self.__target_branch, include_working_tree=False) if eff_run and tests_dir.is_dir() else {}
+			suite_runner = LandSuiteRunner(self.__wt_path, self.__diff_base, workers=self.__workers, suite_timeout=self.__suite_timeout)
+			added = DiffCoverage.find_added_production_functions(self.__wt_path, base_ref=self.__diff_base, include_working_tree=False) if eff_run and tests_dir.is_dir() else {}
 			err, test_runs, test_res = self.__run_uncached_land_checks(eff_run, plan, suite_runner=suite_runner, added=added)
 			r = (err, test_runs, test_res, plan)
 		return r
@@ -319,7 +337,10 @@ class WorktreeRebaseVerifier:
 					# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 					r = self.__run_python_suite_with_cov(tests_dir, suite_runner=suite_runner, added=added)
 				else:
-					ok, res = self.__polyglot_test(self.__main_repo, self.__wt_path, base_ref=self.__target_branch) if None is not self.__polyglot_test else PolyglotTestRunner(self.__main_repo, self.__wt_path, base_ref=self.__target_branch).run()
+					# 2026-12-27
+					# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+					# https://github.com/dmitry-ai/harness/issues/1129
+					ok, res = self.__polyglot_test(self.__main_repo, self.__wt_path, base_ref=self.__diff_base) if None is not self.__polyglot_test else PolyglotTestRunner(self.__main_repo, self.__wt_path, base_ref=self.__diff_base).run()
 					r = (ok, 1 if None is not res else 0, res, None)
 			finally:
 				if None is prev_land:
@@ -348,7 +369,10 @@ class WorktreeRebaseVerifier:
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
 	def __select_preflight_tests(self, tests_dir: Path, added: dict, total_tests: int) -> tuple[list[Path], bool]:
-		raw_sel = DiffCoverage.select_targeted_test_modules(self.__wt_path, list(added), base_ref=self.__target_branch, include_working_tree=False)
+		# 2026-12-27
+		# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+		# https://github.com/dmitry-ai/harness/issues/1129
+		raw_sel = DiffCoverage.select_targeted_test_modules(self.__wt_path, list(added), base_ref=self.__diff_base, include_working_tree=False)
 		xref_tests, xref_closed = self.__walk_xref_callers(tests_dir, added, max_tests=max(1, min(32, total_tests // 4)))
 		found: dict[Path, Path] = {}
 		for cand in (*raw_sel, *xref_tests):
@@ -377,19 +401,25 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__run_optimistic_loop()`
+	# @used-by tests/61–80/78.py::T78::t5
+	# @used-by tests/61–80/78.py::T78::t6
 	def verify(self) -> tuple[dict | None, int, dict | None, dict | None]:
 		from agent_tools.python_integrity import verify_worktree_python_changes
 		from agent_tools.xref_gate import verify_worktree_xref_changes
-		reb = self.__git_exec(self.__wt_path, 'rebase', self.__target_branch)
+		# 2026-12-27
+		# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
+		# https://github.com/dmitry-ai/harness/issues/1129
+		self.__diff_base = WorktreeDiffBaseSpecification(self.__wt_path, self.__target_branch, git_exec_fn=self.__git_exec).resolve()
+		reb = self.__git_exec(self.__wt_path, 'rebase', self.__diff_base)
 		if 0 != reb.returncode:
 			self.__git_exec(self.__wt_path, 'rebase', '--abort')
 			r: tuple[dict | None, int, dict | None, dict | None] = (self.__fail_land('rebase', reb.stderr.strip() or reb.stdout.strip()), 0, None, None)
 		else:
-			py_errs = verify_worktree_python_changes(self.__wt_path, self.__target_branch)
+			py_errs = verify_worktree_python_changes(self.__wt_path, self.__diff_base)
 			if py_errs:
 				r = (self.__fail_land('python_integrity', '; '.join(py_errs[:5])), 0, None, None)
 			else:
-				xref_errs = verify_worktree_xref_changes(self.__wt_path, self.__target_branch)
+				xref_errs = verify_worktree_xref_changes(self.__wt_path, self.__diff_base)
 				if xref_errs:
 					r = (self.__fail_land('xref_integrity', '; '.join(xref_errs[:5])), 0, None, None)
 				else:
