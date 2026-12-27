@@ -15,7 +15,7 @@ class SubagentChecker:
 	__TERMINAL_STATUSES = frozenset({'conflict', 'delivered', 'handed_off'})
 	# @used-by :func:`Df.Harness.lib.hook_subagent_ops.dfh_evaluate_schedule_subagent_block()`
 	# @used-by :func:`agent_tools.stop_subagent_check.has_running_subagents()`
-	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
 	# @used-by :meth:`SubagentChecker.__is_unrecorded_deferred()`
 	# @used-by tests/41–60/51.py::T51::t14
 	# @used-by tests/41–60/51.py::T51::t3
@@ -294,7 +294,7 @@ class SubagentChecker:
 			r = False if cls.__is_turn_recorded(turn_state) else cls.__is_unrecorded_deferred(seg_rows, info, turn_state)
 		return r
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
-	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
 	@staticmethod
 	def is_silent_wait(segment: Sequence[Mapping[str, Any]], sub_state: Mapping[str, Any], has_sub: bool, fully_idle: Any) -> bool:
 		if has_sub:
@@ -334,7 +334,7 @@ class SubagentChecker:
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_subagent_ops.dfh_evaluate_schedule_subagent_block()`
 	# @used-by :func:`agent_tools.stop_subagent_check.has_running_subagents()`
-	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
 	# @used-by :meth:`SubagentChecker.__is_unrecorded_deferred()`
 	# @used-by tests/41–60/51.py::T51::t14
 	# @used-by tests/41–60/51.py::T51::t3

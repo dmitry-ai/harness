@@ -175,11 +175,11 @@ def dfh_compact_compaction_check(comp_check: dict, *, index_file: str | None=Non
 		'unreread_analysis_sources': list(comp_check.get('unreread_analysis_sources') or []),
 	}
 # 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
-# @used-by :func:`Df.Harness.lib.completion_commands._child_check_value()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._build_dry_run_checkpoint()`
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_core_checks()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
 # @used-by :func:`agent_tools.completion._compaction_status()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__child_check_value()`
 def dfh_compaction_status(root: Path, key: str | None, turn: dict, *, folder_fn, read_fn, is_deliv_fn) -> dict:
 	pp = dfh_project_paths(root, exact_root=True)
 	ev_prefix = pp.evidence_dir.as_posix().lower().rstrip('/') + '/'

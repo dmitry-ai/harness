@@ -18,6 +18,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_binary_app_files()`
 	# @used-by tests/1–20/14.py::T14::t7
 	# @used-by tests/81–100/91.py::T91::t1
+	# @used-by tests/81–100/97.py::T97::_fast_ops
 	def __init__(self) -> None:
 		self.__specs: dict[str, AspectSpec] = {}
 		self.__checks: dict[str, AtomicCheck] = {}

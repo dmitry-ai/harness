@@ -149,10 +149,16 @@ def _violation_recovery(root, key):
 # @used-by unused
 def _write_compaction_index_file(root: Path, key: str, turn: dict, comp_check: dict, *, step_records: list[dict] | None=None) -> str:
 	return dfh_write_compaction_index_file(root, key, turn, comp_check, folder_fn=_folder, now_fn=_now, json_fn=_json, hash_fn=_hash, step_records=step_records)
+# 2026-12-27
+# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+# https://github.com/dmitry-ai/harness/issues/1109
 # @used-by :func:`_completion_ops()`
 # @used-by :func:`check_pre_invocation._lazy_begin()`
-def begin(root, conversation=None, *, platform=None, backend=None, watch=False, watch_dir=None, journal_directory=None, dry_run=False):
-	return dfh_begin(root, conversation, platform=platform, backend=backend, watch=watch, watch_dir=watch_dir, journal_directory=journal_directory, dry_run=dry_run, ops=_completion_ops())
+# @used-by tests/81–100/97.py::T97::t4
+# @used-by tests/81–100/97.py::T97::t6
+# @used-by tests/81–100/97.py::T97::t7
+def begin(root, conversation=None, *, platform=None, backend=None, journal_directory=None, dry_run=False, blocked_report=False, **_legacy):
+	return dfh_begin(root, conversation, platform=platform, backend=backend, journal_directory=journal_directory, dry_run=dry_run, blocked_report=blocked_report, ops=_completion_ops(), **_legacy)
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`_completion_ops()`
 def check_answer(root, response, conversation=None, *, response_path=None, platform=None, backend=None, journal_directory=None, blocked_report=False, expected_turn_key=None):

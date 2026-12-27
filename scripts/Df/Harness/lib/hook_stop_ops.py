@@ -153,7 +153,7 @@ def dfh_evaluate_continuation_reentry(gfile: Path, fp: str, last_user_step: int,
 	return r
 # 2026-12-20 "Wire composite deliverable envelope parity across delivery reconcilers": https://github.com/dmitry-ai/harness/issues/789
 # @used-by :func:`check_stop_gate._evaluate_prepared_match()`
-# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_matched_state()`
+# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__select_matched_decision()`
 def dfh_evaluate_prepared_match(matched_state: dict, last_planner_text: str) -> dict:
 	from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
 	from Df.Harness.lib.artifact_envelope_ops import dfh_response_bodies_match
@@ -202,8 +202,8 @@ def dfh_find_target_turn(native: dict[str, Any], last_user_step: int) -> dict[st
 		r = owned[0]
 	return r
 # @used-by :func:`check_stop_gate._find_turn_state()`
+# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_handoff()`
-# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_opencode_state_context()`
 def dfh_find_turn_state(t_dir: Path, session_id: str, last_user_step: int, *, rows: list | None=None) -> dict | None:
 	from Df.Harness.lib.turn_routing_ops import dfh_resolve_active_turn_state
@@ -250,8 +250,9 @@ def dfh_is_continuation_reentry(payload: dict, prev: dict[str, Any], last_user_s
 	step_advanced = same_turn and isinstance(last_step, int) and isinstance(prev.get('last_step'), int) and (last_step > prev['last_step'])
 	return bool(payload.get('continuationActive')) or step_advanced
 # 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
+# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_handoff()`
-# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
+# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_corrupt_ag_state_context()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_opencode_state_context()`
 # @used-by :mod:`agent_tools.stop_hook_guard`
 def dfh_is_journal_opt_out(payload: dict, rows: list[dict], last_user_step: int, matched_state: dict | None) -> bool:

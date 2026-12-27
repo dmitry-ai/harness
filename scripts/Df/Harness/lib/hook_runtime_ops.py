@@ -36,6 +36,31 @@ def _dispatch_doc4_line(mode: str, idx: int, line: str, stripped: str, lines: li
 		_scan_hook_line(idx, line, stripped, lines, issues)
 	elif 'workflow' == mode and (not stripped.startswith(('#', '>', '|'))):
 		_scan_workflow_line(idx + 1, stripped, issues)
+# 2026-12-27
+# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+# https://github.com/dmitry-ai/harness/issues/1109
+# @used-by :func:`dfh_find_open_turn_state_for_session()`
+def _is_matching_session_turn(data: dict, cid: str, allowed: tuple[str, ...]) -> bool:
+	same_cid = cid == str(data.get('conversation_id') or '').strip().lower()
+	is_primary = 'child' != str(data.get('role') or 'primary').strip().lower()
+	return same_cid and is_primary and str(data.get('status') or '').strip().lower() in allowed
+# 2026-12-27
+# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+# https://github.com/dmitry-ai/harness/issues/1109
+# @used-by :func:`dfh_read_jsonl_dicts()`
+def _parse_jsonl_dicts(raw: bytes, *, strict: bool=False) -> list[dict]:
+	rows: list[dict] = []
+	data = raw[3:] if raw.startswith(b'\xef\xbb\xbf') else raw
+	for chunk in data.split(b'\n'):
+		body = chunk.rstrip(b'\r')
+		line = body.decode('utf-8') if strict else body.decode('utf-8', errors='replace')
+		if line.strip(' \t\r'):
+			obj = json.loads(line)
+			if isinstance(obj, dict):
+				rows.append(obj)
+			elif strict:
+				raise ValueError('JSONL record must be a JSON object')
+	return rows
 # @used-by :func:`_dispatch_doc4_line()`
 def _scan_hook_line(idx: int, line: str, stripped: str, lines: list[str], issues: list[str]) -> None:
 	cleaned = _clean_doc4_line(line, ignore_case=True)
@@ -52,6 +77,14 @@ def _scan_workflow_line(lineno: int, stripped: str, issues: list[str]) -> None:
 		issues.append(f'DOC-4 violation on line {lineno}: multiple sentences on a single bullet line (place each sentence on its own line or use sub-bullets)')
 	elif _WF_PROSE_SENT_RE.search(cleaned):
 		issues.append(f'DOC-4 violation on line {lineno}: multiple sentences on a single line (place each sentence on its own line)')
+# 2026-12-27
+# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+# https://github.com/dmitry-ai/harness/issues/1109
+# @used-by :func:`dfh_find_open_turn_state_for_session()`
+def _turn_state_rank(tfile: Path, data: dict) -> tuple[int, str, str]:
+	step = data.get('native_start_step')
+	ts = data.get('updated_at') if data.get('updated_at') else data.get('created_at')
+	return (step if int is type(step) else -1, str(ts) if ts else '', tfile.name)
 # @used-by :func:`dfh_scan_doc4_sentence_issues()`
 def _update_fence(stripped: str, in_fence: bool, marker: str) -> tuple[bool, str, bool]:
 	m_fence = _FENCE_RE.match(stripped)
@@ -64,8 +97,25 @@ def _update_fence(stripped: str, in_fence: bool, marker: str) -> tuple[bool, str
 	else:
 		r = (in_fence, marker, True)
 	return r
+# 2026-12-27
+# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+# https://github.com/dmitry-ai/harness/issues/1109
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__find_matching_state()`
+# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_corrupt_ag_state_context()`
+# @used-by tests/81–100/97.py::T97::t1
+def dfh_find_open_turn_state_for_session(turns_dir: Path, session_id: str, *, include_prepared: bool=False) -> tuple[Path, dict] | None:
+	cid = session_id.strip().lower() if isinstance(session_id, str) else ''
+	r: tuple[Path, dict] | None = None
+	if cid:
+		allowed = ('open', 'preparation_unverified', 'prepared') if include_prepared else ('open', 'preparation_unverified')
+		cands = [(_turn_state_rank(tf, data), tf, data) for tf, data in dfh_iter_turn_state_files(turns_dir, exclude_hyphen=True) if _is_matching_session_turn(data, cid, allowed)]
+		if cands:
+			best = max(cands, key=lambda item: item[0])
+			r = (best[1], best[2])
+	return r
 # @used-by :func:`Df.Harness.lib.lite_lease.dfh_latest_conversation_turn()`
 # @used-by :func:`Df.Harness.lib.turn_routing_ops._collect_turn_candidates()`
+# @used-by :func:`dfh_find_open_turn_state_for_session()`
 # @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__matching_open_turns()`
 # @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__active_turn_paths()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__iter_candidate_issue_nums()`
@@ -87,17 +137,22 @@ def dfh_iter_turn_state_files(turns_dir: Path, *, exclude_hyphen: bool=False) ->
 	return items
 # @used-by :func:`Df.Harness.lib.turn_routing_ops.dfh_read_optional_transcript_rows()`
 # @used-by :func:`dfh_read_last_user_segment()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__probe_saved_transcript_error()`
 # @used-by :mod:`agent_tools.hook_runtime`
-def dfh_read_jsonl_dicts(path: Path) -> list[dict]:
+# @used-by tests/81–100/97.py::T97::t1
+def dfh_read_jsonl_dicts(path: Path, *, strict: bool=False) -> list[dict]:
 	rows: list[dict] = []
 	if path.is_file():
+		# 2026-12-27
+		# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+		# https://github.com/dmitry-ai/harness/issues/1109
 		try:
-			for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
-				if line.strip():
-					obj = json.loads(line)
-					if isinstance(obj, dict):
-						rows.append(obj)
-		except (OSError, ValueError):
+			rows = _parse_jsonl_dicts(path.read_bytes(), strict=strict)
+		except OSError:
+			rows = []
+		except ValueError:
+			if strict:
+				raise
 			rows = []
 	return rows
 # @used-by :meth:`Df.Harness.Gate.BulkSourceReadGate.BulkSourceReadGate.recent_segment_rows()`
@@ -105,10 +160,14 @@ def dfh_read_jsonl_dicts(path: Path) -> list[dict]:
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
 # @used-by :mod:`agent_tools.hook_runtime`
 # @used-by tests/21–40/26.py::T26::t4
-def dfh_read_last_user_segment(t_path: Path, *, prefer_full: bool=False, by_step_index: bool=False) -> tuple[list[dict], int | None, list[dict]]:
+# @used-by tests/81–100/97.py::T97::t1
+def dfh_read_last_user_segment(t_path: Path, *, prefer_full: bool=False, by_step_index: bool=False, strict: bool=False) -> tuple[list[dict], int | None, list[dict]]:
 	full_cand = t_path.parent / 'transcript_full.jsonl'
 	eff_path = full_cand if prefer_full and 'transcript.jsonl' == t_path.name and full_cand.is_file() else t_path
-	rows = dfh_read_jsonl_dicts(eff_path)
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	rows = dfh_read_jsonl_dicts(eff_path, strict=strict)
 	last_ref, seg = dfh_slice_after_last_user(rows, by_step_index)
 	return (rows, last_ref, seg)
 # @used-by :meth:`Df.Harness.Aspect.StageContext.StageContext.doc4_sentence_issues()`

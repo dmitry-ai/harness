@@ -263,6 +263,7 @@ class RefusalBannerSpecification:
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_unfinished_banner()`
 	# @used-by tests/61–80/63.py::T63::t11
 	# @used-by tests/61–80/63.py::T63::t6
+	# @used-by tests/81–100/97.py::T97::t5
 	@classmethod
 	def evaluate_unfinished_work(cls, ctx_data: Mapping[str, Any]) -> dict[str, Any]:
 		from Df.Harness.Completion.CompletionRefusalClassifier import CompletionRefusalClassifier
@@ -301,7 +302,10 @@ class RefusalBannerSpecification:
 			tn = turn if isinstance(turn, Mapping) else {}
 			cid = str(ts.get('conversation_id') or tn.get('conversation_id') or '').strip()
 			tk = str(ts.get('key') or '').strip()
-			r = cls.__has_open_owned_issue(tdir, cid, tn, ts) or cls.__has_stall_denial(tdir, tk) or cls.__has_timeout_denial(cid, cls.__parse_start_ts(ts), timing_repo)
+			# 2026-12-27
+			# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+			# https://github.com/dmitry-ai/harness/issues/1109
+			r = bool(tn.get('corrupt_transcript_fallback')) or bool(ts.get('corrupt_transcript_fallback')) or cls.__has_open_owned_issue(tdir, cid, tn, ts) or cls.__has_stall_denial(tdir, tk) or cls.__has_timeout_denial(cid, cls.__parse_start_ts(ts), timing_repo)
 		return r
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.check()`
 	@classmethod

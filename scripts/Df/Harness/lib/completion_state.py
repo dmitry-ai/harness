@@ -93,6 +93,11 @@ def _refresh_turn_checks(root_p: Path, key: str, turn: dict, value: dict, active
 		value.pop('readiness_check', None)
 	if 'open' == value.get('status'):
 		value.pop('addons_health', None)
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	if active_validation and turn.get('corrupt_transcript_fallback'):
+		value['corrupt_transcript_fallback'] = True
 # @used-by :func:`dfh_same_saved_request()`
 def _same_binding_kind(old_b: dict, cur_b: dict) -> bool:
 	old_kind, cur_kind = (old_b.get('kind'), cur_b.get('kind'))
@@ -111,6 +116,14 @@ def _upgrade_turn_defaults(root_p: Path, native: dict, value: dict, active_valid
 		value['applicable_rules'] = (ops.get('policy') or (lambda: dfh_policy(ops=ops)))()
 	if 'git_optional_locks_env' not in value:
 		value['git_optional_locks_env'] = os.environ.setdefault('GIT_OPTIONAL_LOCKS', '0')
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	if active_validation:
+		if native.get('corrupt_transcript_fallback'):
+			value['corrupt_transcript_fallback'] = True
+		else:
+			value.pop('corrupt_transcript_fallback', None)
 # @used-by :func:`dfh_load_turn_state()`
 def _verify_turn_owner_and_journal(root: Path, native: dict, turn: dict, value: dict, journal_directory: Any, strict_journal: bool, historical_done: bool, ops: dict[str, Any]) -> None:
 	dir_fn = ops.get('directory') or dfh_journal_dir
@@ -148,7 +161,6 @@ def dfh_conflict(root: str | Path, path: Path, value: dict, native: dict, turn: 
 	dfh_finalize_conflict_turn(root_p, path, value, turn, dir_fn=dir_fn, persist_fn=persist_fn)
 	return {'turn_key': value['key'], 'status': 'conflict', 'detail': detail, 'evidence': rel_evidence, 'retryable': retryable}
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
-# @used-by :func:`Df.Harness.lib.completion_commands._load_check_context()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_begin()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._execute_checkpoint_recovery()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._persist_similar_exemption()`
@@ -157,6 +169,7 @@ def dfh_conflict(root: str | Path, path: Path, value: dict, native: dict, turn: 
 # @used-by :func:`agent_tools.completion._state()`
 # @used-by :func:`dfh_persist_turn_recovery()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__init__()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.load_check_context()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_turn()`
 def dfh_load_turn_state(root: str | Path, native: dict, turn: dict, *, recovered: bool=False, allow_extended: bool=False, journal_directory: Any=None, strict_journal: bool=False, ops: dict[str, Any] | None=None) -> tuple[Path, dict[str, Any]]:
 	eff_ops = ops or {}
@@ -232,15 +245,21 @@ def dfh_same_saved_request(old_req: Any, cur_req: Any, root: Path) -> bool:
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`agent_tools.completion._unchanged()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.run()`
+# @used-by tests/81–100/97.py::T97::t4
 def dfh_unchanged(root: str | Path, native: dict, turn: dict, *, ops: dict[str, Any] | None=None) -> None:
-	eff_ops = ops or {}
-	cap = dfh_active_native_capture()
-	if None is not cap and cap.get('native') is native and None is not cap.get('fingerprint') and dfh_is_default_native_ops(eff_ops) and dfh_native_stat_fingerprint(native, ops=eff_ops) == cap.get('fingerprint'):
-		latest = native
-	else:
-		native_fn = eff_ops.get('native') or (lambda r, c, **kw: dfh_native_scan(r, c, ops=eff_ops, **kw))
-		latest = native_fn(root, native['conversation_id'], platform=native['platform'], backend=native['native_backend'])
-	key_fn = eff_ops.get('key') or dfh_turn_key
-	current = dfh_active_turn(latest)
-	if None is current or key_fn(latest, current) != key_fn(native, turn) or current['requests'] != turn['requests']:
-		raise ValueError('The active native turn or requests changed during preparation; readiness was not granted')
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	from Df.Harness.Completion.CorruptTranscriptFallbackState import CorruptTranscriptFallbackState
+	if not CorruptTranscriptFallbackState.is_fallback_turn(native, turn):
+		eff_ops = ops or {}
+		cap = dfh_active_native_capture()
+		if None is not cap and cap.get('native') is native and None is not cap.get('fingerprint') and dfh_is_default_native_ops(eff_ops) and dfh_native_stat_fingerprint(native, ops=eff_ops) == cap.get('fingerprint'):
+			latest = native
+		else:
+			native_fn = eff_ops.get('native') or (lambda r, c, **kw: dfh_native_scan(r, c, ops=eff_ops, **kw))
+			latest = native_fn(root, native['conversation_id'], platform=native['platform'], backend=native['native_backend'])
+		key_fn = eff_ops.get('key') or dfh_turn_key
+		current = dfh_active_turn(latest)
+		if None is current or key_fn(latest, current) != key_fn(native, turn) or current['requests'] != turn['requests']:
+			raise ValueError('The active native turn or requests changed during preparation; readiness was not granted')

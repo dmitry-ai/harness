@@ -6,7 +6,7 @@ from pathlib import Path
 from Df.Harness.Gate.StopChecksGate import StopChecksGate
 STOP_GATES = StopChecksGate.STOP_GATES
 # 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_matched_state()`
+# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__select_matched_decision()`
 # @used-by :mod:`agent_tools.gates.stop_checks`
 # @used-by :mod:`agent_tools.gates`
 def run_stop_gates(state: dict, *, turns_dir: Path | None=None) -> dict | None:

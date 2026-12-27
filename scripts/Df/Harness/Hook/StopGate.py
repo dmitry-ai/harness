@@ -6,7 +6,10 @@ from Df.Harness.Hook.SubagentChecker import SubagentChecker
 # 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
 from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
 from Df.Harness.lib import journal as dfh_journal
-from Df.Harness.lib.hook_runtime_ops import dfh_read_last_user_segment
+# 2026-12-27
+# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+# https://github.com/dmitry-ai/harness/issues/1109
+from Df.Harness.lib.hook_runtime_ops import dfh_find_open_turn_state_for_session, dfh_read_last_user_segment
 from Df.Harness.lib.hook_stop_ops import dfh_evaluate_prepared_match, dfh_find_turn_state, dfh_is_journal_opt_out
 from Df.Harness.lib.hook_subagent_ops import dfh_extract_segment_subagent_state
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
@@ -17,10 +20,40 @@ class StopGate:
 	# @used-by tests/41–60/51.py::T51::t15
 	# @used-by tests/41–60/51.py::T51::t2
 	# @used-by tests/41–60/51.py::T51::t7
+	# @used-by tests/81–100/97.py::T97::_run_stop
 	def __init__(self, payload: dict, *, backend_override: Path | None=None, settings_fn=None) -> None:
 		self.__payload = payload
 		self.__backend_override = backend_override
 		self.__settings_fn = settings_fn
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	# @used-by :meth:`StopGate.__load_ag_state_context()`
+	def __build_ag_state_context(self, ctx: dict, log_file: Path, parsed: tuple[list[dict], int | None, list[dict]]) -> dict | None:
+		rows, last_user_step, segment = parsed
+		r: dict | None = None
+		if None is not last_user_step:
+			sub_state = dfh_extract_segment_subagent_state(segment)
+			# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
+			# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+			has_sub = SubagentChecker(sub_state, ctx['session_id'], ctx['conversations_db']).run()
+			fully_idle = self.__payload.get('fullyIdle')
+			if not SubagentChecker.is_silent_wait(segment, sub_state, has_sub, fully_idle):
+				t_dir = dfh_journal.dfh_turns_dir(ctx['canon_root'])
+				matched_state = dfh_find_turn_state(t_dir, ctx['session_id'], last_user_step, rows=rows)
+				if not dfh_is_journal_opt_out(self.__payload, rows, last_user_step, matched_state):
+					r = {'active_background_work': has_sub or False is fully_idle, 'last_planner_text': sub_state['last_planner_text'], 'last_user_step': last_user_step, 'log_file': log_file, 'matched_state': matched_state, 'rows': rows, 'segment': segment, 't_dir': t_dir}
+		return r
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	# @used-by :meth:`StopGate.__select_matched_decision()`
+	@staticmethod
+	def __corrupt_transcript_decision(state_ctx: dict) -> dict:
+		log_file = state_ctx.get('log_file')
+		name = log_file.name if isinstance(log_file, Path) else 'transcript_full.jsonl'
+		detail = str(state_ctx.get('corrupt_transcript_error') or 'invalid JSONL')
+		return {'decision': 'continue', 'reason': f'FILE-3 / SCOPE-3 Stop Gate: Native transcript {name} is corrupted ({detail}) and cannot be parsed. Save continuation.md and run harness.py answer-prepare --blocked-report before finishing the response.'}
 	# @used-by :meth:`StopGate.run()`
 	def __evaluate_handoff(self, ctx: dict, state_ctx: dict) -> dict | None:
 		matched_state = state_ctx['matched_state']
@@ -47,20 +80,48 @@ class StopGate:
 		return r
 	# @used-by :meth:`StopGate.run()`
 	def __evaluate_matched_state(self, ctx: dict, state_ctx: dict) -> dict:
-		from agent_tools.gates import run_stop_gates
 		matched_state = state_ctx['matched_state']
 		# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
-		active_bg = bool(state_ctx.get('active_background_work'))
-		emergency_ctx = None if active_bg else {'backend': ctx['backend'], 'last_planner_text': state_ctx['last_planner_text'], 'log_file': state_ctx['log_file'], 'platform': ctx.get('platform', 'antigravity'), 'root': ctx['canon_root'], 'rows': state_ctx['rows']}
-		if active_bg and (not (matched_state and matched_state.get('prepared'))):
-			decision = {'decision': 'continue', 'reason': 'FILE-3 / EXEC-4 Stop Gate: Active subagent or background work is still running; wait silently without emitting interim prose until it finishes, or run answer-prepare once all work is complete.'}
-		elif None is matched_state:
-			decision = {'decision': 'continue', 'reason': 'FILE-3 / SCOPE-3 Stop Gate: Active turn has no turn-begin / answer-prepare record. Run turn-begin and answer-prepare (or answer-prepare --blocked-report after saving continuation.md for a pre-finalize blocker) before finishing the response.'}
-		else:
-			# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-			gate_hit = run_stop_gates(matched_state, turns_dir=state_ctx['t_dir'])
-			decision = gate_hit if None is not gate_hit else dfh_evaluate_prepared_match(matched_state, state_ctx['last_planner_text'])
+		# 2026-12-27
+		# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+		# https://github.com/dmitry-ai/harness/issues/1109
+		no_emergency = bool(state_ctx.get('active_background_work')) or bool(state_ctx.get('corrupt_transcript_error'))
+		emergency_ctx = None if no_emergency else {'backend': ctx['backend'], 'last_planner_text': state_ctx['last_planner_text'], 'log_file': state_ctx['log_file'], 'platform': ctx.get('platform', 'antigravity'), 'root': ctx['canon_root'], 'rows': state_ctx['rows']}
+		decision = self.__select_matched_decision(state_ctx)
 		return ContinuationGuard(state_ctx['t_dir'], ctx['session_id'], state_ctx['last_user_step'], matched_state, decision, self.__payload, segment=state_ctx['segment'], emergency_ctx=emergency_ctx).run()
+	# @used-by :meth:`StopGate.__load_state_context()`
+	def __load_ag_state_context(self, ctx: dict) -> dict | None:
+		t_path = ctx['t_path']
+		logs_dir = t_path.parent if None is not t_path else (ctx['brain_dir'] / ctx['session_id'] / '.system_generated/logs')
+		full_t, compact_t = (logs_dir / 'transcript_full.jsonl', logs_dir / 'transcript.jsonl')
+		log_file = full_t if full_t.is_file() else (t_path if None is not t_path and t_path.is_file() else compact_t)
+		r: dict | None = None
+		if None is not log_file and log_file.is_file():
+			# 2026-12-27
+			# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+			# https://github.com/dmitry-ai/harness/issues/1109
+			try:
+				parsed = dfh_read_last_user_segment(log_file, by_step_index=True, strict=True)
+			except ValueError as exc:
+				r = self.__load_corrupt_ag_state_context(ctx, log_file, str(exc))
+			else:
+				r = self.__build_ag_state_context(ctx, log_file, parsed)
+		return r
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	# @used-by :meth:`StopGate.__load_ag_state_context()`
+	def __load_corrupt_ag_state_context(self, ctx: dict, log_file: Path, detail: str) -> dict | None:
+		t_dir = dfh_journal.dfh_turns_dir(ctx['canon_root'])
+		found = dfh_find_open_turn_state_for_session(t_dir, ctx['session_id'], include_prepared=True)
+		matched_state = found[1] if None is not found else None
+		if dfh_is_journal_opt_out(self.__payload, [], 0, matched_state):
+			r: dict | None = None
+		else:
+			step_raw = matched_state.get('native_start_step') if isinstance(matched_state, dict) else None
+			last_step = step_raw if int is type(step_raw) else 0
+			r = {'active_background_work': False, 'corrupt_transcript_error': detail, 'last_planner_text': '', 'last_user_step': last_step, 'log_file': log_file, 'matched_state': matched_state, 'rows': [], 'segment': [], 't_dir': t_dir}
+		return r
 	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
 	# @used-by :meth:`StopGate.__load_state_context()`
 	def __load_opencode_state_context(self, ctx: dict) -> dict | None:
@@ -77,27 +138,6 @@ class StopGate:
 					# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 					r = {'active_background_work': bool(seg_info['has_active_work']), 'last_planner_text': seg_info['last_planner_text'], 'last_user_step': last_u, 'log_file': ctx.get('db_path'), 'matched_state': matched_state, 'rows': rows, 'segment': seg_info['segment'], 't_dir': t_dir}
 		return r
-	# @used-by :meth:`StopGate.__load_state_context()`
-	def __load_ag_state_context(self, ctx: dict) -> dict | None:
-		t_path = ctx['t_path']
-		logs_dir = t_path.parent if None is not t_path else (ctx['brain_dir'] / ctx['session_id'] / '.system_generated/logs')
-		full_t, compact_t = (logs_dir / 'transcript_full.jsonl', logs_dir / 'transcript.jsonl')
-		log_file = full_t if full_t.is_file() else (t_path if None is not t_path and t_path.is_file() else compact_t)
-		r: dict | None = None
-		if None is not log_file and log_file.is_file():
-			rows, last_user_step, segment = dfh_read_last_user_segment(log_file, by_step_index=True)
-			if None is not last_user_step:
-				sub_state = dfh_extract_segment_subagent_state(segment)
-				# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
-				# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
-				has_sub = SubagentChecker(sub_state, ctx['session_id'], ctx['conversations_db']).run()
-				fully_idle = self.__payload.get('fullyIdle')
-				if not SubagentChecker.is_silent_wait(segment, sub_state, has_sub, fully_idle):
-					t_dir = dfh_journal.dfh_turns_dir(ctx['canon_root'])
-					matched_state = dfh_find_turn_state(t_dir, ctx['session_id'], last_user_step, rows=rows)
-					if not dfh_is_journal_opt_out(self.__payload, rows, last_user_step, matched_state):
-						r = {'active_background_work': has_sub or False is fully_idle, 'last_planner_text': sub_state['last_planner_text'], 'last_user_step': last_user_step, 'log_file': log_file, 'matched_state': matched_state, 'rows': rows, 'segment': segment, 't_dir': t_dir}
-		return r
 	# @used-by :meth:`StopGate.run()`
 	def __load_state_context(self, ctx: dict) -> dict | None:
 		return self.__load_opencode_state_context(ctx) if 'opencode' == ctx.get('platform') else self.__load_ag_state_context(ctx)
@@ -109,12 +149,32 @@ class StopGate:
 		if isinstance(self.__payload, dict) and 'NO_TOOL_CALL' == self.__payload.get('terminationReason') and (not bool(self.__payload.get('error'))):
 			r = WorkspaceContextFacade.resolve_hook_context(self.__payload, backend_override=self.__backend_override, settings_fn=self.__settings_fn, allow_opencode=True)
 		return r
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	# @used-by :meth:`StopGate.__evaluate_matched_state()`
+	def __select_matched_decision(self, state_ctx: dict) -> dict:
+		from agent_tools.gates import run_stop_gates
+		matched_state = state_ctx['matched_state']
+		is_prepared = isinstance(matched_state, dict) and matched_state.get('status') in ('prepared', 'delivered') and isinstance(matched_state.get('prepared'), dict) and bool((matched_state.get('readiness_check') or {}).get('verified'))
+		if state_ctx.get('corrupt_transcript_error') and (not is_prepared):
+			r = self.__corrupt_transcript_decision(state_ctx)
+		elif bool(state_ctx.get('active_background_work')) and (not is_prepared):
+			r = {'decision': 'continue', 'reason': 'FILE-3 / EXEC-4 Stop Gate: Active subagent or background work is still running; wait silently without emitting interim prose until it finishes, or run answer-prepare once all work is complete.'}
+		elif None is matched_state:
+			r = {'decision': 'continue', 'reason': 'FILE-3 / SCOPE-3 Stop Gate: Active turn has no turn-begin / answer-prepare record. Run turn-begin and answer-prepare (or answer-prepare --blocked-report after saving continuation.md for a pre-finalize blocker) before finishing the response.'}
+		else:
+			# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+			gate_hit = run_stop_gates(matched_state, turns_dir=state_ctx['t_dir'])
+			r = gate_hit if None is not gate_hit else dfh_evaluate_prepared_match(matched_state, state_ctx['last_planner_text'])
+		return r
 	# @used-by :func:`check_stop_gate.evaluate_stop_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_stop_gate()`
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/41–60/51.py::T51::t15
 	# @used-by tests/41–60/51.py::T51::t2
 	# @used-by tests/41–60/51.py::T51::t7
+	# @used-by tests/81–100/97.py::T97::_run_stop
 	def run(self) -> dict:
 		r = {'decision': 'allow'}
 		ctx = self.__resolve_tracked_context()

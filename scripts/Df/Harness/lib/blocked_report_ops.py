@@ -270,29 +270,26 @@ def dfh_audit_runner_workflow_scope(runner: Any, *, factual_kb_fn, is_deliv_fn) 
 # @used-by :func:`dfh_evaluate_check_workflow_errors()`
 # @used-by :meth:`Df.Harness.Analysis.SchemaHelp.SchemaHelp.__blocked_report()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportAuditor.BlockedReportAuditor.run()`
+# @used-by tests/81–100/97.py::T97::t5
 def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, is_finalized: bool, response_path: Path | str | None=None, turn: Any=None, turn_state: Any=None) -> list[str]:
 	from Df.Harness.Completion.BlockedReportInputSpecification import BlockedReportInputSpecification
 	# 2026-12-14 "Block escaped blocked-report exits and enforce scoped blocked hygiene": https://github.com/dmitry-ai/harness/issues/734
 	from Df.Harness.Completion.BlockedReportScopeSpecification import BlockedReportScopeSpecification
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	from Df.Harness.Completion.CorruptTranscriptFallbackState import CorruptTranscriptFallbackState
 	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
 	from Df.Harness.Gate.RefusalBannerSpecification import RefusalBannerSpecification
 	# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
 	# 2026-12-10 "Implement BlockedReportPolicySpecification for pre-finalize DOC-5 and REVIEW-3 integrity": https://github.com/dmitry-ai/harness/issues/656
-	is_doc5 = _is_doc5_blocker_analysis(response or '')
-	policy = BlockedReportPolicySpecification(pp)
-	scope_err = _blocked_report_scope_issue(pp, response, workflow_exists=workflow_exists, is_finalized=is_finalized, is_doc5=is_doc5)
-	cont_err = _continuation_blocker_issue(pp.continuation_md, pp=pp, workflow_exists=workflow_exists)
-	# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
-	forbid_err = _forbidden_blocked_report_reason_issue(pp, response)
-	# 2026-12-10 "Reject blocked reports that blame a local Harness defect": https://github.com/dmitry-ai/harness/issues/672
-	local_err = _local_defect_blocker_issue(pp, response)
-	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
-	input_err = BlockedReportInputSpecification(pp).issue(response_path)
-	unblocked_err = BlockedReportScopeSpecification.unblocked_turn_issue_error(pp.root, response or '', turn, turn_state)
-	issues = [err for err in (scope_err, cont_err, forbid_err, local_err, input_err, unblocked_err) if None is not err]
-	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
-	issues.extend(RefusalBannerSpecification.evaluate_blocked_report(pp.root, response or '', turn, turn_state) + policy.review3_issues(response or '', is_doc5=is_doc5, has_stage_heading=dfh_has_forbidden_stage_heading(response or '')))
-	return issues
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	is_fb, is_doc5, resp = (CorruptTranscriptFallbackState.is_fallback_turn(turn_state, turn), _is_doc5_blocker_analysis(response or ''), response or '')
+	sc, loc, unb = (None, None, None) if is_fb else (_blocked_report_scope_issue(pp, response, workflow_exists=workflow_exists, is_finalized=is_finalized, is_doc5=is_doc5), _local_defect_blocker_issue(pp, response), BlockedReportScopeSpecification.unblocked_turn_issue_error(pp.root, resp, turn, turn_state))
+	errs = (sc, _continuation_blocker_issue(pp.continuation_md, pp=pp, workflow_exists=workflow_exists), _forbidden_blocked_report_reason_issue(pp, response), loc, BlockedReportInputSpecification(pp).issue(response_path), unb)
+	return [err for err in errs if None is not err] + RefusalBannerSpecification.evaluate_blocked_report(pp.root, resp, turn, turn_state) + BlockedReportPolicySpecification(pp).review3_issues(resp, is_doc5=is_doc5, has_stage_heading=dfh_has_forbidden_stage_heading(resp))
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 # @used-by :func:`dfh_blocked_report_issues()`
 def dfh_has_forbidden_stage_heading(response: str) -> bool:

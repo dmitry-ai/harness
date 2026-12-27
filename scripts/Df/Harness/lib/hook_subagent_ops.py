@@ -229,7 +229,7 @@ def dfh_evaluate_schedule_subagent_block(transcript_path: str, args: dict, paylo
 			r = f'EXEC-4-SCHEDULE-GATE: Active invoke_subagent worker(s) ({label}) already deliver reactive completion notifications; do not attach a one-shot schedule timer over active subagents.'
 	return r
 # @used-by :func:`dfh_evaluate_schedule_subagent_block()`
-# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_ag_state_context()`
+# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
 # @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__is_unrecorded_deferred()`
 # @used-by :mod:`agent_tools.stop_subagent_check`
 # @used-by tests/41–60/51.py::T51::t14

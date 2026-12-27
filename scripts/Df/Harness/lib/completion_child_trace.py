@@ -100,8 +100,8 @@ def _record_child_step_ts(row: dict, step_idx: int, seg: dict) -> None:
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	if isinstance(ts_val, str) and ts_val.strip() and row.get('type') not in ('EPHEMERAL_MESSAGE', 'GENERIC', 'SYSTEM_MESSAGE'):
 		seg['step_timestamps'][step_idx] = ts_val.strip()
-# @used-by :func:`Df.Harness.lib.completion_commands._load_check_context()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.load_check_context()`
 def dfh_scan_child_trace_turn(root_p: Path, eff_conv: str, native: dict) -> dict:
 	if native.get('turns'):
 		r = native['turns'][-1]

@@ -163,9 +163,9 @@ def dfh_call_turn_status(fn: Any, root: str | Path, turn: dict[str, Any], *, con
 	else:
 		r = fn(root, turn)
 	return r
-# @used-by :func:`Df.Harness.lib.completion_commands._child_check_value()`
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_core_checks()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__child_check_value()`
 # @used-by tests/1–20/16.py::T16::t6
 def dfh_delegation_status(root: str | Path, turn: dict[str, Any]) -> dict[str, Any]:
 	del_info = dict(turn.get('delegation') or {})
@@ -184,10 +184,10 @@ def dfh_delegation_status(root: str | Path, turn: dict[str, Any]) -> dict[str, A
 	is_upwork = pjson.is_file() and (not dfh_is_app_only_project_json(pjson))
 	unpersisted = _is_unpersisted_bulk(is_upwork, tool_steps, sub_steps, kb_steps, cur_streak, max_src_reads, issue_actions_count)
 	return {'verified': not unpersisted, 'tool_step_count': tool_steps, 'subagent_step_count': sub_steps, 'aa_subagent_step_count': aa_steps, 'aa_partial_read_violations': aa_part_errs, 'af_subagent_step_count': af_steps, 'kb_persistence_step_count': kb_steps, 'issue_actions_count': issue_actions_count, 'max_unpersisted_steps': DEL_MAX_UNPERSISTED_STEPS, 'unpersisted_step_streak': cur_streak, 'max_unpersisted_step_streak': max_streak, 'max_unpersisted_source_reads': max_src_reads, 'max_allowed_unpersisted_source_reads': DEL_MAX_UNPERSISTED_SOURCE_READS}
-# @used-by :func:`Df.Harness.lib.completion_commands._child_check_value()`
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_core_checks()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
 # @used-by :func:`agent_tools.completion._exec5_status()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__child_check_value()`
 def dfh_exec5_status(turn: dict[str, Any], root: Any=None, key: Any=None, *, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	return dfh_recoverable_step_status(turn, 'exec5_violations', 'covered_exec5_steps', root, key, ops=ops)
 # @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
@@ -215,10 +215,10 @@ def dfh_gate_resolved(root: str | Path, turn: dict[str, Any], value: dict[str, A
 # @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 def dfh_hook_crash_status(root: str | Path, native: dict[str, Any] | None, turn: dict[str, Any], value: dict[str, Any], response: str) -> dict[str, Any]:
 	return CrashAuditor(root, native, turn, value, response).run()
-# @used-by :func:`Df.Harness.lib.completion_commands._child_check_value()`
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_core_checks()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
 # @used-by :func:`agent_tools.completion._http_fetch_status()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__child_check_value()`
 def dfh_http_fetch_status(turn: dict[str, Any], root: Any=None, key: Any=None, *, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	return dfh_recoverable_step_status(turn, 'http_fetch_violations', 'covered_http_fetch_steps', root, key, ops=ops)
 # @used-by :func:`Df.Harness.lib.completion_state._upgrade_turn_defaults()`
@@ -251,13 +251,13 @@ def dfh_intermediate_or_language_issues(requests: Any, response: str, *, ops: di
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	req_raw = '\n'.join((req.get('text', '') if isinstance(req, dict) else str(req) for req in requests or []))
 	return [err['message'] for err in verify_target_locale(response or '', target_locale='und', container_text=req_raw, allow_explicit_english_request=True, min_target_ratio=0.01, min_alpha=20, default_locale=dfh_default_user_locale(settings_fn=settings_fn))]
-# @used-by :func:`Df.Harness.lib.completion_commands._child_check_value()`
 # @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._build_dry_run_checkpoint()`
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_core_checks()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
 # @used-by :func:`agent_tools.completion._compaction_status()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__audit_workflow_scope()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__child_check_value()`
 # @used-by tests/21–40/28.py::T28::t7
 def dfh_is_client_deliverable_path(path_text: Any, root: Any=None) -> bool:
 	norm = str(path_text).replace('\\', '/').lower()

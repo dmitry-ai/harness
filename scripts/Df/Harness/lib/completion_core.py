@@ -143,7 +143,6 @@ def _stat_sig_with_wal(paths: list[Path]) -> tuple[tuple[str, int, int], ...] | 
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
 def dfh_active_native_capture() -> dict[str, Any] | None:
 	return _PREPARE_NATIVE_CAPTURE.get()
-# @used-by :func:`Df.Harness.lib.completion_commands._load_check_context()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_begin()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._load_active_turn()`
@@ -151,6 +150,7 @@ def dfh_active_native_capture() -> dict[str, Any] | None:
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_persist_turn_recovery()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
 # @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.resolve_active_turn_consent()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.load_check_context()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__resolve_turn_key()`
 # @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__select_turn()`
@@ -189,6 +189,7 @@ def dfh_conversation_journal_steps(root: str | Path, journal_directory: Any, con
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_check_answer()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`
 # @used-by :func:`dfh_native_scan()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__resolve_fallback_cid()`
 def dfh_env_conversation_id(eff_adapter: str) -> str:
 	env_key = {'codex': 'CODEX_THREAD_ID', 'opencode': 'OPENCODE_SESSION_ID'}.get(eff_adapter)
 	return str(os.environ.get(env_key) or '').strip() if env_key else ''
@@ -241,9 +242,9 @@ def dfh_hash(value: bytes) -> str:
 	return hashlib.sha256(value).hexdigest()
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`Df.Harness.lib.completion_commands._capture_begin_native()`
-# @used-by :func:`Df.Harness.lib.completion_commands._resolve_prepare_native()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_begin()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.resolve_prepare_native()`
 def dfh_is_default_native_ops(ops: dict[str, Any]) -> bool:
 	native_fn, adapter_fn = (ops.get('native'), ops.get('adapter'))
 	nat_ok = None is native_fn or native_fn is dfh_native_scan or ('function' == type(native_fn).__name__ and 'agent_tools.completion' == getattr(native_fn, '__module__', '') and '_native' == getattr(native_fn, '__name__', ''))
@@ -292,9 +293,6 @@ def dfh_journal_lock(root: str | Path, *, ops: dict[str, Any] | None=None) -> Pa
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_target_state()`
 def dfh_json(value: Any) -> bytes:
 	return (json.dumps(value, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
-# @used-by :func:`Df.Harness.lib.completion_commands._load_check_context()`
-# @used-by :func:`Df.Harness.lib.completion_commands._resolve_prepare_native()`
-# @used-by :func:`Df.Harness.lib.completion_commands.dfh_begin()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._load_active_turn()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._scan_readonly_turn()`
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_sync_conversation_title()`
@@ -303,6 +301,7 @@ def dfh_json(value: Any) -> bytes:
 # @used-by :func:`agent_tools.completion._native()`
 # @used-by :func:`dfh_is_default_native_ops()`
 # @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.resolve_active_turn_consent()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.scan_or_fallback()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
@@ -321,9 +320,9 @@ def dfh_native_scan(root: str | Path, conversation: str | None=None, *, platform
 	return _scan_native_for_platform(Path(root).resolve(), eff_plat, eff_conv, backend, eff_ops)
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`Df.Harness.lib.completion_commands._capture_begin_native()`
-# @used-by :func:`Df.Harness.lib.completion_commands._resolve_prepare_native()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_begin()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.resolve_prepare_native()`
 def dfh_native_stat_fingerprint(native: dict[str, Any] | None, *, ops: dict[str, Any] | None=None) -> tuple[tuple[str, int, int], ...] | None:
 	r: tuple[tuple[str, int, int], ...] | None = None
 	if isinstance(native, dict) and native.get('primary'):
@@ -408,7 +407,6 @@ def dfh_prepare_native_scope():
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_budget_status()`
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_violation_recovery()`
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
-# @used-by :func:`Df.Harness.lib.completion_commands._child_check_value()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
 # @used-by :func:`Df.Harness.lib.completion_record._commit_or_verify_journal_group()`
 # @used-by :func:`Df.Harness.lib.completion_record._resolve_existing_group_payload()`
@@ -431,6 +429,7 @@ def dfh_prepare_native_scope():
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :func:`dfh_conversation_journal_steps()`
 # @used-by :func:`dfh_persist()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__child_check_value()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__sync_delivered_title()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__init__()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`
@@ -485,7 +484,6 @@ def dfh_sync_antigravity_conversation_title(root: str | Path, native: dict[str, 
 			r = _run_ag_title_sync(cid, title, steps, native.get('native_backend'), eff_ops, adapter_kind=adapter_kind, instance=native.get('instance'))
 	return r
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
-# @used-by :func:`Df.Harness.lib.completion_commands._load_check_context()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
 # @used-by :func:`Df.Harness.lib.completion_record._commit_or_verify_journal_group()`
 # @used-by :func:`Df.Harness.lib.completion_record._maybe_prepend_journal_metadata()`
@@ -498,6 +496,7 @@ def dfh_sync_antigravity_conversation_title(root: str | Path, native: dict[str, 
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.resolve_active_turn_consent()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.load_check_context()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_eligible()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
@@ -506,6 +505,7 @@ def dfh_sync_antigravity_conversation_title(root: str | Path, native: dict[str, 
 # @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
 # @used-by tests/61–80/64.py::T64::_seed_delivered_group
 # @used-by tests/61–80/64.py::T64::_seed_scenario
+# @used-by tests/81–100/97.py::T97::_seed_workspace
 def dfh_turn_key(native: dict[str, Any], turn: dict[str, Any]) -> str:
 	identity = [native['platform'], native['native_backend'], native['conversation_id'], turn['turn_id']]
 	return dfh_hash(dfh_json(identity))[:40]
@@ -527,7 +527,6 @@ def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_budget_status()`
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_violation_recovery()`
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
-# @used-by :func:`Df.Harness.lib.completion_commands._child_check_value()`
 # @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
 # @used-by :func:`Df.Harness.lib.completion_record._maybe_prepend_journal_metadata()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._build_dry_run_checkpoint()`
@@ -555,6 +554,8 @@ def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__mark_lite_prepared()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.active_policy()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__child_check_value()`
+# @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__find_matching_state()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__finalize_delivered_sidecars()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__prune_delivered_checkpoint_recovery()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__sync_delivered_title()`
