@@ -35,33 +35,58 @@ class DesignProxyEvaluator:
 			else:
 				r = set()
 		return r
+	# 2026-12-27
+	# "Allow declared single-class path modules in DesignProxyEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1113
+	# @used-by :meth:`DesignProxyEvaluator.__required_module_tokens()`
+	@staticmethod
+	def __bound_file_tokens(norm: str, file_bindings: Mapping[str, Sequence[str]], stem: str) -> list[str]:
+		return [s for k, vals in file_bindings.items() if DesignProxyEvaluator.__path_covered(norm, (k,)) for s in vals if s != stem]
 	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
 	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
 	@staticmethod
 	def __build_pre_tool_entry(rel: str, old_text: str | None, new_text: str) -> dict[str, Any]:
 		new_sym = TriggerClassifier.extract_symbols(new_text, rel_path=rel)
 		old_sym = TriggerClassifier.extract_symbols(old_text, rel_path=rel) if old_text else {'cross_imports': set()}
-		return {'rel': rel, 'symbols': new_sym['classes'] | new_sym['functions'], 'head_cross_imports': old_sym['cross_imports'], 'new_cross_imports': new_sym['cross_imports']}
+		# 2026-12-27
+		# "Allow declared single-class path modules in DesignProxyEvaluator":
+		# https://github.com/dmitry-ai/harness/issues/1113
+		return {'rel': rel, 'symbols': new_sym['classes'] | new_sym['functions'], 'top_classes': new_sym.get('top_classes', new_sym['classes']), 'head_cross_imports': old_sym['cross_imports'], 'new_cross_imports': new_sym['cross_imports']}
 	# 2026-12-22 "Allow explicitly declared functional lib modules in DesignProxyEvaluator": https://github.com/dmitry-ai/harness/issues/825
 	# 2026-12-27
 	# "Allow declared procedural modules in DesignProxyEvaluator":
 	# https://github.com/dmitry-ai/harness/issues/1077
+	# 2026-12-27
+	# "Allow declared single-class path modules in DesignProxyEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1113
 	# @used-by :meth:`DesignProxyEvaluator.__single_entry_mismatch()`
 	@staticmethod
-	def __check_declared_functional_lib(rel: str, path_toks: list[str], sym_toks: list[str], syms: set[str]) -> tuple[bool, str | None]:
+	def __check_declared_functional_lib(rel: str, ce: Mapping[str, Any], ctx: Mapping[str, Any]) -> tuple[bool, str | None]:
 		norm = rel.strip().replace('\\', '/').lstrip('./')
-		stem = Path(norm).stem
-		if not (bool(path_toks) and ('/lib/' in f'/{norm}' or '/agent_tools/' in f'/{norm}') and stem[:1].islower()):
+		stem, path_toks = (Path(norm).stem, ctx['path_toks'])
+		is_proc = bool(path_toks) and ('/lib/' in f'/{norm}' or '/agent_tools/' in f'/{norm}') and stem[:1].islower()
+		is_cls = 1 < len(path_toks) and stem[:1].isupper()
+		if not (is_proc or is_cls):
 			r: tuple[bool, str | None] = (False, None)
 		else:
-			cls_syms = [s for s in syms if s.lstrip('_')[:1].isupper()]
-			bound_toks = [tok for tok in sym_toks if tok.startswith(f'{stem}.')]
-			if cls_syms and (not all((any((DesignProxyEvaluator.__symbol_matches(tok, {cs}) for tok in sym_toks)) for cs in cls_syms))):
-				r = (True, f"ARCH-AUDIT-GATE: Pattern-washing detected — declared Participants missing from {rel}: {', '.join(sym_toks[:8])}.")
-			elif bound_toks and (not any((DesignProxyEvaluator.__symbol_matches(tok, syms) for tok in bound_toks))):
-				r = (True, f"ARCH-AUDIT-GATE: Pattern-washing detected — declared Participants missing from {rel}: {', '.join(bound_toks[:8])}.")
-			else:
-				r = (True, None)
+			r = (True, DesignProxyEvaluator.__declared_module_error(rel, ce, ctx, is_cls=is_cls))
+		return r
+	# 2026-12-27
+	# "Allow declared single-class path modules in DesignProxyEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1113
+	# @used-by :meth:`DesignProxyEvaluator.__check_declared_functional_lib()`
+	@staticmethod
+	def __declared_module_error(rel: str, ce: Mapping[str, Any], ctx: Mapping[str, Any], *, is_cls: bool) -> str | None:
+		stem, syms = (Path(rel.strip().replace('\\', '/')).stem, set(ce.get('symbols') or ()))
+		top_cls = set(ce['top_classes']) if 'top_classes' in ce else {s for s in syms if s.lstrip('_')[:1].isupper()}
+		sym_toks, req = (ctx['sym_toks'], DesignProxyEvaluator.__required_module_tokens(rel, stem, ctx))
+		extra_cls = {s for s in (req if is_cls else sym_toks) if s[:1].isupper() and '.' not in s}
+		if DesignProxyEvaluator.__has_invalid_top_classes(top_cls, stem, extra_cls, is_cls=is_cls):
+			r: str | None = f"ARCH-AUDIT-GATE: Pattern-washing detected — declared Participants missing from {rel}: {', '.join(sym_toks[:8])}."
+		elif req and (not any((DesignProxyEvaluator.__symbol_matches(tok, syms) for tok in req))):
+			r = f"ARCH-AUDIT-GATE: Pattern-washing detected — declared Participants missing from {rel}: {', '.join(req[:8])}."
+		else:
+			r = None
 		return r
 	# @used-by :meth:`DesignProxyEvaluator.__first_design_error()`
 	@staticmethod
@@ -69,9 +94,11 @@ class DesignProxyEvaluator:
 		pkg = DesignProxyEvaluator.__load_package(design_entry, roots)
 		r: str | None = None
 		if None is not pkg:
-			declared = [str(p).strip() for p in (pkg.get('declared_participants') or ()) if str(p).strip()]
 			allowed = DesignProxyEvaluator.__allowed_imports_for_pkg(pkg, repo)
-			r = DesignProxyEvaluator.__entries_mismatch(code_entries, declared, allowed, require_symbol_on_unscoped=require_symbol_on_unscoped)
+			# 2026-12-27
+			# "Allow declared single-class path modules in DesignProxyEvaluator":
+			# https://github.com/dmitry-ai/harness/issues/1113
+			r = DesignProxyEvaluator.__entries_mismatch(code_entries, pkg, allowed, require_symbol_on_unscoped=require_symbol_on_unscoped)
 			# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
 			if None is r:
 				r = SubtaskSliceSpecification.check_membership(pkg.get('spec_text'), [str(ce.get('rel') or '') for ce in code_entries], {'design_issue_url': design_entry.get('issue_url'), 'repo': repo, 'roots': roots})
@@ -82,13 +109,17 @@ class DesignProxyEvaluator:
 		return edge.startswith('.') or edge in allowed or any((edge == u or edge.startswith(f'{u}.') for u in DesignProxyEvaluator.__SHARED_UTIL_ROOTS if u in allowed)) or any((a.startswith(f'{edge}.') for a in allowed))
 	# @used-by :meth:`DesignProxyEvaluator.__design_mismatch_reason()`
 	@staticmethod
-	def __entries_mismatch(code_entries: Sequence[Mapping[str, Any]], declared: list[str], allowed: set[str], *, require_symbol_on_unscoped: bool=True) -> str | None:
+	def __entries_mismatch(code_entries: Sequence[Mapping[str, Any]], pkg: Mapping[str, Any], allowed: set[str], *, require_symbol_on_unscoped: bool=True) -> str | None:
+		# 2026-12-27
+		# "Allow declared single-class path modules in DesignProxyEvaluator":
+		# https://github.com/dmitry-ai/harness/issues/1113
+		declared = [str(p).strip() for p in (pkg.get('declared_participants') or ()) if str(p).strip()]
 		path_toks = [tok for tok in declared if DesignProxyEvaluator.__is_path_token(tok)]
 		sym_toks = [tok for tok in declared if not DesignProxyEvaluator.__is_path_token(tok)]
-		eff_syms = sym_toks if path_toks or require_symbol_on_unscoped else []
+		ctx = {'allowed': allowed, 'file_bindings': SymbolContractVerifier.extract_file_symbol_bindings(pkg.get('spec_text')), 'path_toks': path_toks, 'sym_toks': sym_toks if path_toks or require_symbol_on_unscoped else []}
 		r: str | None = None
 		for ce in code_entries:
-			err = DesignProxyEvaluator.__single_entry_mismatch(ce, path_toks, eff_syms, allowed)
+			err = DesignProxyEvaluator.__single_entry_mismatch(ce, ctx)
 			if None is not err:
 				r = err
 				break
@@ -140,6 +171,14 @@ class DesignProxyEvaluator:
 		norm = issue_url.strip().lower()
 		from Df.Harness.Arch.Enforcement import Enforcement
 		return any((str(f.get('issue_url') or '').strip().lower() == norm for f in Enforcement.blocking_findings(dict(index))))
+	# 2026-12-27
+	# "Allow declared single-class path modules in DesignProxyEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1113
+	# @used-by :meth:`DesignProxyEvaluator.__declared_module_error()`
+	@staticmethod
+	def __has_invalid_top_classes(top_cls: set[str], stem: str, allowed_extra: set[str], *, is_cls: bool) -> bool:
+		allowed = allowed_extra | ({stem} if is_cls else set())
+		return bool(top_cls - allowed) or (is_cls and (not (top_cls & allowed)))
 	# 2026-12-14 "Isolate unified worktree design proxy scoping across sibling subtasks": https://github.com/dmitry-ai/harness/issues/738
 	# @used-by :meth:`DesignProxyEvaluator.verify_code_entries()`
 	@staticmethod
@@ -168,12 +207,25 @@ class DesignProxyEvaluator:
 					r = None
 				break
 		return r
+	# @used-by :meth:`DesignProxyEvaluator.__bound_file_tokens()`
+	# @used-by :meth:`DesignProxyEvaluator.__required_module_tokens()`
 	# @used-by :meth:`DesignProxyEvaluator.__single_entry_mismatch()`
 	# @used-by :meth:`DesignProxyEvaluator.__unit_matches_design_entry()`
 	@staticmethod
 	def __path_covered(rel: str, path_toks: Sequence[str]) -> bool:
 		norm = rel.strip().replace('\\', '/').lstrip('./')
 		return any((norm == tok or norm.endswith('/' + tok) or tok.endswith('/' + norm) for tok in path_toks))
+	# 2026-12-27
+	# "Allow declared single-class path modules in DesignProxyEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1113
+	# @used-by :meth:`DesignProxyEvaluator.__declared_module_error()`
+	@staticmethod
+	def __required_module_tokens(rel: str, stem: str, ctx: Mapping[str, Any]) -> list[str]:
+		norm = rel.strip().replace('\\', '/').lstrip('./')
+		req = DesignProxyEvaluator.__bound_file_tokens(norm, ctx.get('file_bindings') or {}, stem)
+		if not any((Path(p).stem == stem and (not DesignProxyEvaluator.__path_covered(norm, (p,))) for p in ctx['path_toks'])):
+			req = [*req, *(tok for tok in ctx['sym_toks'] if tok.startswith(f'{stem}.'))]
+		return list(dict.fromkeys(req))
 	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
 	# @used-by unused
 	@staticmethod
@@ -201,10 +253,10 @@ class DesignProxyEvaluator:
 		return r
 	# @used-by :meth:`DesignProxyEvaluator.__entries_mismatch()`
 	@staticmethod
-	def __single_entry_mismatch(ce: Mapping[str, Any], path_toks: list[str], sym_toks: list[str], allowed: set[str]) -> str | None:
-		rel = str(ce.get('rel') or '')
-		syms = set(ce.get('symbols') or ())
-		bad_edges = DesignProxyEvaluator.__unauthorized_edges(ce, allowed)
+	def __single_entry_mismatch(ce: Mapping[str, Any], ctx: Mapping[str, Any]) -> str | None:
+		rel, syms = (str(ce.get('rel') or ''), set(ce.get('symbols') or ()))
+		path_toks, sym_toks = (ctx['path_toks'], ctx['sym_toks'])
+		bad_edges = DesignProxyEvaluator.__unauthorized_edges(ce, ctx['allowed'])
 		if bad_edges:
 			r: str | None = f"ARCH-AUDIT-GATE: Undeclared cross-module import edge(s) in {rel}: {', '.join(bad_edges)} not in approved design allowed_cross_imports."
 		elif path_toks and (not DesignProxyEvaluator.__path_covered(rel, path_toks)):
@@ -213,14 +265,17 @@ class DesignProxyEvaluator:
 		# 2026-12-27
 		# "Allow declared procedural modules in DesignProxyEvaluator":
 		# https://github.com/dmitry-ai/harness/issues/1077
-		elif sym_toks and (proc := DesignProxyEvaluator.__check_declared_functional_lib(rel, path_toks, sym_toks, syms))[0]:
+		# 2026-12-27
+		# "Allow declared single-class path modules in DesignProxyEvaluator":
+		# https://github.com/dmitry-ai/harness/issues/1113
+		elif sym_toks and (proc := DesignProxyEvaluator.__check_declared_functional_lib(rel, ce, ctx))[0]:
 			r = proc[1]
 		elif sym_toks and (not any((DesignProxyEvaluator.__symbol_matches(tok, syms) for tok in sym_toks))):
 			r = f"ARCH-AUDIT-GATE: Pattern-washing detected — declared Participants missing from {rel}: {', '.join(sym_toks[:8])}."
 		else:
 			r = None
 		return r
-	# @used-by :meth:`DesignProxyEvaluator.__check_declared_functional_lib()`
+	# @used-by :meth:`DesignProxyEvaluator.__declared_module_error()`
 	# @used-by :meth:`DesignProxyEvaluator.__single_entry_mismatch()`
 	@staticmethod
 	def __symbol_matches(tok: str, syms: set[str]) -> bool:
@@ -311,9 +366,12 @@ class DesignProxyEvaluator:
 	# 2026-12-14 "Isolate unified worktree design proxy scoping across sibling subtasks": https://github.com/dmitry-ai/harness/issues/738
 	# @used-by :meth:`DesignProxyEvaluator.verify_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_with_design_or_worktree()`
+	# @used-by tests/61–80/75.py::T75::t10
 	# @used-by tests/61–80/75.py::T75::t4
 	# @used-by tests/61–80/75.py::T75::t6
 	# @used-by tests/61–80/75.py::T75::t7
+	# @used-by tests/61–80/75.py::T75::t8
+	# @used-by tests/61–80/75.py::T75::t9
 	@staticmethod
 	def evaluate_pre_tool_write(rel: str, old_text: str | None, new_text: str, trig: Mapping[str, Any], index: Mapping[str, Any], roots: Sequence[Path], *, repo: Path | None, conversation_id: str | None) -> tuple[str, str | None]:
 		from agent_tools.tdd.enforcement import _git_head_text

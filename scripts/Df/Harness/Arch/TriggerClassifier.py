@@ -182,14 +182,17 @@ class TriggerClassifier:
 	@staticmethod
 	def __extract_python_symbols(source: str) -> dict:
 		sloc = TriggerClassifier.__count_sloc(source)
+		# 2026-12-27
+		# "Allow declared single-class path modules in DesignProxyEvaluator":
+		# https://github.com/dmitry-ai/harness/issues/1113
 		try:
 			tree = ast.parse(source or '')
 		except SyntaxError:
-			r = {'classes': set(), 'interfaces': set(), 'functions': set(), 'imports': set(), 'cross_imports': set(), 'sloc': sloc}
+			r = {'classes': set(), 'top_classes': set(), 'interfaces': set(), 'functions': set(), 'imports': set(), 'cross_imports': set(), 'sloc': sloc}
 		else:
 			vis = StructureVisitor()
 			vis.visit(tree)
-			r = {'classes': vis.classes, 'interfaces': vis.interfaces, 'functions': vis.functions, 'imports': vis.imports, 'cross_imports': vis.cross_imports, 'sloc': sloc}
+			r = {'classes': vis.classes, 'top_classes': {n.name for n in tree.body if isinstance(n, ast.ClassDef)}, 'interfaces': vis.interfaces, 'functions': vis.functions, 'imports': vis.imports, 'cross_imports': vis.cross_imports, 'sloc': sloc}
 		return r
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`TriggerClassifier.__classify_markdown_sections()`
@@ -333,8 +336,11 @@ class TriggerClassifier:
 		if low.endswith('.py') or '.py' == Path(low).name:
 			r = TriggerClassifier.__extract_python_symbols(source or '')
 		else:
+			# 2026-12-27
+			# "Allow declared single-class path modules in DesignProxyEvaluator":
+			# https://github.com/dmitry-ai/harness/issues/1113
 			txt = source or ''
-			r = {'classes': set(TriggerClassifier.__GENERIC_CLASS_RE.findall(txt)), 'interfaces': set(), 'functions': set(TriggerClassifier.__GENERIC_FUNC_RE.findall(txt)), 'imports': set(), 'cross_imports': set(), 'sloc': TriggerClassifier.__count_sloc(txt)}
+			r = {'classes': set(TriggerClassifier.__GENERIC_CLASS_RE.findall(txt)), 'top_classes': set(TriggerClassifier.__GENERIC_CLASS_RE.findall(txt)), 'interfaces': set(), 'functions': set(TriggerClassifier.__GENERIC_FUNC_RE.findall(txt)), 'imports': set(), 'cross_imports': set(), 'sloc': TriggerClassifier.__count_sloc(txt)}
 		return r
 	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
 	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659

@@ -220,8 +220,11 @@ class Enforcement:
 			sym = TriggerClassifier.extract_symbols(new_txt, rel_path=rel)
 			head_sym = TriggerClassifier.extract_symbols(head_txt, rel_path=rel) if head_txt else {'cross_imports': set()}
 			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+			# 2026-12-27
+			# "Allow declared single-class path modules in DesignProxyEvaluator":
+			# https://github.com/dmitry-ai/harness/issues/1113
 			trig = clf.classify_code_change(rel, head_txt, new_txt, repo_root=repo)
-			entry = {'rel': rel, 'sha256': hashlib.sha256(new_txt.encode('utf-8')).hexdigest(), 'symbols': sym['classes'] | sym['functions'], 'head_cross_imports': head_sym['cross_imports'], 'new_cross_imports': sym['cross_imports'], 'trig': trig}
+			entry = {'rel': rel, 'sha256': hashlib.sha256(new_txt.encode('utf-8')).hexdigest(), 'symbols': sym['classes'] | sym['functions'], 'top_classes': sym.get('top_classes', sym['classes']), 'head_cross_imports': head_sym['cross_imports'], 'new_cross_imports': sym['cross_imports'], 'trig': trig}
 			r = (entry, DesignProxyEvaluator.extract_added_issue_urls(head_txt, new_txt))
 		return r
 	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576

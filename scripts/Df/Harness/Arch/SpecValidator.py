@@ -304,6 +304,7 @@ class SpecValidator:
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__evaluate_paradigm_invariants()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__ancestor_slice_triggers()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__is_candidate()`
+	# @used-by :meth:`Df.Harness.Arch.SymbolContractVerifier.SymbolContractVerifier.extract_file_symbol_bindings()`
 	# @used-by :meth:`Df.Harness.Arch.SymbolContractVerifier.SymbolContractVerifier.verify()`
 	# @used-by :meth:`SpecValidator.validate()`
 	@staticmethod
