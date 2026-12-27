@@ -398,6 +398,7 @@ class RuleReadWindowStore:
 	# https://github.com/dmitry-ai/harness/issues/1112
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__missing_required_rules()`
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_allowed_read()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__precredit_code_rules()`
 	# @used-by tests/81–100/98.py::T98::t6
 	@classmethod
 	def from_binding(cls, binding: Mapping[str, Any]) -> RuleReadWindowStore:
@@ -418,6 +419,7 @@ class RuleReadWindowStore:
 	# https://github.com/dmitry-ai/harness/issues/1112
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_allowed_read()`
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_rule_read()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__precredit_code_rules()`
 	# @used-by tests/81–100/98.py::T98::t6
 	def record_read(self, rule_id: str, *, watermark: int=0) -> bool:
 		from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
@@ -435,6 +437,7 @@ class RuleReadWindowStore:
 	# https://github.com/dmitry-ai/harness/issues/1112
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.check_pre_tool()`
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_allowed_read()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__child_actor_binding()`
 	# @used-by tests/81–100/98.py::T98::t6
 	@classmethod
 	def resolve_actor_binding(cls, payload: Mapping[str, Any] | None) -> dict[str, Any] | None:
@@ -460,6 +463,7 @@ class RuleReadWindowStore:
 	# https://github.com/dmitry-ai/harness/issues/1112
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__missing_required_rules()`
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_allowed_read()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__precredit_code_rules()`
 	# @used-by tests/81–100/98.py::T98::t6
 	def watermark(self, binding: Mapping[str, Any] | None=None) -> int:
 		return RuleReadWindowStore.current_watermark(self.__turns_dir, self.__turn_key, binding=binding)

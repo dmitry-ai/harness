@@ -1,5 +1,9 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-27
+# "Extend WorktreeCreator code-rule pre-credit for active apps and calling actors":
+# https://github.com/dmitry-ai/harness/issues/1137
+from collections.abc import Sequence
 from pathlib import Path
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.lib.worktree import dfh_git_exec, dfh_prepare_worktrees_base_dir
@@ -15,19 +19,76 @@ class WorktreeCreator:
 		self.__base_ref = base_ref
 		self.__worktrees_dir = worktrees_dir
 		self.__git_exec = git_exec_fn if None is not git_exec_fn else dfh_git_exec
+	# 2026-12-27
+	# "Extend WorktreeCreator code-rule pre-credit for active apps and calling actors":
+	# https://github.com/dmitry-ai/harness/issues/1137
+	# @used-by :meth:`WorktreeCreator.__collect_code_rule_entries()`
+	@staticmethod
+	def __app_code_rule_entries(main_repo: Path, primary: Path, seen: set[str]) -> list[dict[str, str]]:
+		from Df.Harness.App.AppRegistry import AppRegistry
+		from Df.Harness.Gate.OnDemandRuleReadGate import OnDemandRuleReadGate
+		out: list[dict[str, str]] = []
+		apps, app_root, _ = AppRegistry.resolve_apps_and_root_for_paths([main_repo])
+		if apps and None is not app_root:
+			deploy_set = {p.resolve() for p in AppRegistry.deploy_rule_files_for_root(app_root, primary)}
+			for fp in AppRegistry.rule_files_for_root(app_root, primary):
+				rid = OnDemandRuleReadGate.canonical_rule_id(fp) if fp.is_file() and fp.resolve() not in deploy_set else None
+				if None is not rid and rid not in seen:
+					seen.add(rid)
+					out.append({'content': fp.read_text(encoding='utf-8'), 'path': fp.as_posix(), 'rule_id': rid})
+		return out
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`WorktreeCreator.__precredit_code_rule()`
+	# @used-by :meth:`WorktreeCreator.__resolve_precredit_binding()`
 	@staticmethod
 	def __build_precredit_binding(ptr: dict, turns_dir: Path, tk: str, cid: str) -> dict:
 		canon_raw, tp_raw, db_raw = (str(ptr.get('canon_root') or '').strip(), str(ptr.get('t_path') or '').strip(), str(ptr.get('db_path') or '').strip())
-		return {'canon_root': Path(canon_raw).resolve() if canon_raw else None, 'db_path': Path(db_raw).resolve() if db_raw else None, 'log_file': Path(tp_raw).resolve() if tp_raw else None, 'native_start_step': ptr.get('native_start_step'), 'platform': str(ptr.get('platform') or '').strip().lower(), 'rows': [], 'session_id': str(ptr.get('session_id') or ptr.get('conversation_id') or cid).strip() or cid, 'turn_key': tk, 'turns_dir': turns_dir}
+		# 2026-12-27
+		# "Extend WorktreeCreator code-rule pre-credit for active apps and calling actors":
+		# https://github.com/dmitry-ai/harness/issues/1137
+		return {'actor_id': cid, 'canon_root': Path(canon_raw).resolve() if canon_raw else None, 'db_path': Path(db_raw).resolve() if db_raw else None, 'is_child': False, 'log_file': Path(tp_raw).resolve() if tp_raw else None, 'native_start_step': ptr.get('native_start_step'), 'platform': str(ptr.get('platform') or '').strip().lower(), 'rows': [], 'session_id': str(ptr.get('session_id') or ptr.get('conversation_id') or cid).strip() or cid, 'turn_key': tk, 'turns_dir': turns_dir}
+	# 2026-12-27
+	# "Extend WorktreeCreator code-rule pre-credit for active apps and calling actors":
+	# https://github.com/dmitry-ai/harness/issues/1137
+	# @used-by :meth:`WorktreeCreator.__resolve_precredit_binding()`
+	@staticmethod
+	def __child_actor_binding(main_repo: Path, cid: str, child_ptr: dict | None, is_codex: bool) -> dict | None:
+		from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
+		import os
+		ptr = child_ptr or {}
+		db = str(os.environ.get('OPENCODE_DB_PATH') or ptr.get('db_path') or '').strip()
+		tp = str(os.environ.get('ANTIGRAVITY_TRANSCRIPT_PATH') or ptr.get('t_path') or '').strip()
+		base_pay: dict[str, str] = {'sessionId' if is_codex or cid.startswith('ses_') else 'conversationId': cid}
+		if db:
+			base_pay['dbPath'] = db
+		if tp and (not is_codex):
+			base_pay['transcriptPath'] = tp
+		r: dict | None = None
+		for root in dict.fromkeys((main_repo, Path.cwd())):
+			cand = RuleReadWindowStore.resolve_actor_binding({**base_pay, 'cwd': str(root)})
+			if None is not cand:
+				r = cand
+				break
+		return r
+	# 2026-12-27
+	# "Extend WorktreeCreator code-rule pre-credit for active apps and calling actors":
+	# https://github.com/dmitry-ai/harness/issues/1137
+	# @used-by :meth:`WorktreeCreator.attach_code_rules()`
+	@staticmethod
+	def __collect_code_rule_entries(main_repo: Path, primary: Path) -> list[dict[str, str]]:
+		from Df.Harness.Gate.OnDemandRuleReadGate import OnDemandRuleReadGate
+		entries: list[dict[str, str]] = []
+		rule_f = primary / OnDemandRuleReadGate.CODE_RULE_ID
+		if rule_f.is_file():
+			entries.append({'content': rule_f.read_text(encoding='utf-8'), 'path': rule_f.as_posix(), 'rule_id': OnDemandRuleReadGate.CODE_RULE_ID})
+			entries.extend(WorktreeCreator.__app_code_rule_entries(main_repo, primary, {OnDemandRuleReadGate.CODE_RULE_ID}))
+		return entries
 	# @used-by :meth:`WorktreeCreator.begin()`
 	@staticmethod
 	def __current_branch(repo: Path) -> str:
 		proc = RepoGate(repo).run_read(['rev-parse', '--abbrev-ref', 'HEAD'], check=False)
 		return proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else ''
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`WorktreeCreator.__precredit_code_rule()`
+	# @used-by :meth:`WorktreeCreator.__resolve_precredit_binding()`
 	@staticmethod
 	def __find_active_pointer(main_repo: Path, cid: str) -> tuple[dict, Path] | None:
 		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
@@ -41,7 +102,7 @@ class WorktreeCreator:
 				break
 		return r
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`WorktreeCreator.__precredit_code_rule()`
+	# @used-by :meth:`WorktreeCreator.__resolve_precredit_binding()`
 	@staticmethod
 	def __follow_handoff_ptr(ptr: dict, src_dir: Path, cid: str) -> tuple[dict, Path]:
 		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
@@ -58,22 +119,60 @@ class WorktreeCreator:
 			else:
 				r = (ptr, t_found[1])
 		return r
-	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# 2026-12-27
+	# "Extend WorktreeCreator code-rule pre-credit for active apps and calling actors":
+	# https://github.com/dmitry-ai/harness/issues/1137
 	# @used-by :meth:`WorktreeCreator.attach_code_rules()`
 	@staticmethod
-	def __precredit_code_rule(main_repo: Path, conversation_id: str | None) -> bool:
-		from Df.Harness.Gate.OnDemandRuleReadGate import OnDemandRuleReadGate
-		import os
-		cid = str(conversation_id or '').strip() or next((str(os.environ.get(k) or '').strip() for k in ('ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_TRAJECTORY_ID', 'CODEX_THREAD_ID', 'OPENCODE_SESSION_ID') if str(os.environ.get(k) or '').strip()), '')
-		located = WorktreeCreator.__find_active_pointer(main_repo, cid) if cid else None
+	def __precredit_code_rules(main_repo: Path, conversation_id: str | None, rule_ids: Sequence[str]) -> bool:
+		from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
+		cid, is_codex = WorktreeCreator.__resolve_actor_id(conversation_id)
+		binding = WorktreeCreator.__resolve_precredit_binding(main_repo, cid, is_codex=is_codex) if cid and rule_ids else None
 		r = False
+		if None is not binding:
+			store = RuleReadWindowStore.from_binding(binding)
+			wm = store.watermark(binding)
+			r = all((store.record_read(rid, watermark=wm) for rid in rule_ids))
+		return r
+	# 2026-12-27
+	# "Extend WorktreeCreator code-rule pre-credit for active apps and calling actors":
+	# https://github.com/dmitry-ai/harness/issues/1137
+	# @used-by :meth:`WorktreeCreator.__precredit_code_rules()`
+	@staticmethod
+	def __resolve_actor_id(conversation_id: str | None) -> tuple[str, bool]:
+		import os
+		raw = str(conversation_id or '').strip()
+		ag = str(os.environ.get('ANTIGRAVITY_CONVERSATION_ID') or os.environ.get('ANTIGRAVITY_TRAJECTORY_ID') or '').strip()
+		cx = str(os.environ.get('CODEX_THREAD_ID') or '').strip()
+		oc = str(os.environ.get('OPENCODE_SESSION_ID') or '').strip()
+		if raw:
+			r = (raw, bool(cx) and (not ag) and (not raw.startswith('ses_')))
+		elif ag:
+			r = (ag, False)
+		elif cx:
+			r = (cx, True)
+		else:
+			r = (oc, False)
+		return r
+	# 2026-12-27
+	# "Extend WorktreeCreator code-rule pre-credit for active apps and calling actors":
+	# https://github.com/dmitry-ai/harness/issues/1137
+	# @used-by :meth:`WorktreeCreator.__precredit_code_rules()`
+	@staticmethod
+	def __resolve_precredit_binding(main_repo: Path, cid: str, *, is_codex: bool=False) -> dict | None:
+		located = WorktreeCreator.__find_active_pointer(main_repo, cid)
+		child_ptr: dict | None = None
+		r: dict | None = None
 		if None is not located:
-			eff_ptr, eff_tdir = WorktreeCreator.__follow_handoff_ptr(located[0], located[1], cid)
-			tk = str(eff_ptr.get('turn_key') or '').strip()
-			if tk:
-				binding = WorktreeCreator.__build_precredit_binding(eff_ptr, eff_tdir, tk, cid)
-				wm = OnDemandRuleReadGate.current_watermark(eff_tdir, tk, binding=binding)
-				r = OnDemandRuleReadGate.record_rule_read(eff_tdir, tk, OnDemandRuleReadGate.CODE_RULE_ID, watermark=wm)
+			if 'child' == str(located[0].get('role') or '').strip().lower():
+				child_ptr = located[0]
+			else:
+				eff_ptr, eff_tdir = WorktreeCreator.__follow_handoff_ptr(located[0], located[1], cid)
+				tk = str(eff_ptr.get('turn_key') or '').strip()
+				if tk:
+					r = WorktreeCreator.__build_precredit_binding(eff_ptr, eff_tdir, tk, cid)
+		if None is r:
+			r = WorktreeCreator.__child_actor_binding(main_repo, cid, child_ptr, is_codex)
 		return r
 	# @used-by :meth:`WorktreeCreator.begin()`
 	def __safe_task_id(self) -> str:
@@ -85,6 +184,8 @@ class WorktreeCreator:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_worktree_begin()`
 	# @used-by tests/41–60/55.py::T55::t5
 	# @used-by tests/41–60/55.py::T55::t8
+	# @used-by tests/81–100/98.py::T98::t10
+	# @used-by tests/81–100/98.py::T98::t9
 	@staticmethod
 	def attach_code_rules(result: dict, *, include_code_rules: bool=False, primary: Path | str | None=None, conversation_id: str | None=None) -> dict:
 		out = dict(result)
@@ -92,10 +193,13 @@ class WorktreeCreator:
 			from Df.Harness.Gate.OnDemandRuleReadGate import OnDemandRuleReadGate
 			main_p = Path(str(out.get('main_repo') or '.')).resolve()
 			prim = Path(primary).resolve() if None is not primary else (main_p if (main_p / OnDemandRuleReadGate.CODE_RULE_ID).is_file() else OnDemandRuleReadGate.resolve_primary())
-			rule_f = prim / OnDemandRuleReadGate.CODE_RULE_ID
-			if rule_f.is_file():
-				out['code_rules_digest'] = {'content': rule_f.read_text(encoding='utf-8'), 'path': rule_f.as_posix(), 'rule_id': OnDemandRuleReadGate.CODE_RULE_ID}
-				out['code_rules_precredited'] = WorktreeCreator.__precredit_code_rule(main_p, conversation_id)
+			# 2026-12-27
+			# "Extend WorktreeCreator code-rule pre-credit for active apps and calling actors":
+			# https://github.com/dmitry-ai/harness/issues/1137
+			entries = WorktreeCreator.__collect_code_rule_entries(main_p, prim)
+			if entries:
+				out['code_rules_digest'] = {**entries[0], 'rules': entries}
+				out['code_rules_precredited'] = WorktreeCreator.__precredit_code_rules(main_p, conversation_id, [e['rule_id'] for e in entries])
 		return out
 	# @used-by :func:`agent_tools.worktree_flow.worktree_begin()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`

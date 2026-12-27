@@ -201,6 +201,7 @@ class OnDemandRuleReadGate:
 				break
 		return r
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__app_code_rule_entries()`
 	# @used-by :meth:`OnDemandRuleReadGate.__deploy_rules_for_cmd()`
 	# @used-by :meth:`OnDemandRuleReadGate.__required_for_writes()`
 	# @used-by :meth:`OnDemandRuleReadGate.record_allowed_read()`
@@ -223,9 +224,11 @@ class OnDemandRuleReadGate:
 	# @used-by tests/41–60/55.py::T55::t6
 	# @used-by tests/41–60/55.py::T55::t9
 	# @used-by tests/81–100/98.py::T98::t1
+	# @used-by tests/81–100/98.py::T98::t10
 	# @used-by tests/81–100/98.py::T98::t2
 	# @used-by tests/81–100/98.py::T98::t4
 	# @used-by tests/81–100/98.py::T98::t6
+	# @used-by tests/81–100/98.py::T98::t9
 	@classmethod
 	def check_pre_tool(cls, name: str, args: Mapping[str, Any], payload: Mapping[str, Any] | None=None, *, primary: Path | None=None) -> str | None:
 		r: str | None = None
@@ -244,7 +247,6 @@ class OnDemandRuleReadGate:
 					r = cls.__format_denial(missing, prim)
 		return r
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__precredit_code_rule()`
 	# @used-by tests/41–60/55.py::T55::t9
 	@classmethod
 	def current_watermark(cls, turns_dir: Path, turn_key: str, *, binding: Mapping[str, Any] | None=None) -> int:
@@ -292,7 +294,6 @@ class OnDemandRuleReadGate:
 				r = store.record_read(rid, watermark=store.watermark(binding))
 		return r
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__precredit_code_rule()`
 	# @used-by tests/41–60/55.py::T55::t1
 	@classmethod
 	def record_rule_read(cls, turns_dir: Path, turn_key: str, rule_id: str, *, watermark: int=0) -> bool:

@@ -267,6 +267,7 @@ class AppRegistry:
 	# "Extract AppManifestCatalog to expose declared app deploy rules in AppRegistry":
 	# https://github.com/dmitry-ai/harness/issues/1104
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__required_for_writes()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__app_code_rule_entries()`
 	# @used-by tests/41–60/41.py::T41::t11
 	@classmethod
 	def deploy_rule_files_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
@@ -361,6 +362,7 @@ class AppRegistry:
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__probe_turns_pointer()`
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.resolve_payload_apps()`
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__required_for_writes()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__app_code_rule_entries()`
 	@classmethod
 	def resolve_apps_and_root_for_paths(cls, paths: Sequence[Path | str]) -> tuple[tuple[str, ...], Path | None, tuple[Path, ...]]:
 		found: dict[str, None] = {}
@@ -385,6 +387,7 @@ class AppRegistry:
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.run()`
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__required_for_writes()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__iter_workspace_rule_specs()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__app_code_rule_entries()`
 	@classmethod
 	def rule_files_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
 		return tuple((f for rdir in cls.rule_dirs_for_root(root, primary) for f in sorted(rdir.glob('*.md'))))

@@ -1,6 +1,6 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from contextlib import closing
+from contextlib import closing, nullcontext
 from pathlib import Path
 from unittest.mock import patch
 from Df.Harness.App.AppBoundarySpecification import AppBoundarySpecification
@@ -10,6 +10,7 @@ from Df.Harness.Gate.NlParserBanSpecification import NlParserBanSpecification
 from Df.Harness.Gate.OnDemandRuleReadGate import OnDemandRuleReadGate
 from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
+from Df.Harness.Git.WorktreeCreator import WorktreeCreator
 from Df.Harness.Hook.TranscriptSpanReader import TranscriptSpanReader
 from agent_tools.gates import on_demand_rule_read as odr_gate
 import importlib
@@ -50,11 +51,13 @@ class T98(unittest.TestCase):
 	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
 	# https://github.com/dmitry-ai/harness/issues/1112
 	# @used-by :meth:`T98.t1()`
+	# @used-by :meth:`T98.t10()`
 	# @used-by :meth:`T98.t2()`
 	# @used-by :meth:`T98.t3()`
 	# @used-by :meth:`T98.t4()`
 	# @used-by :meth:`T98.t6()`
 	# @used-by :meth:`T98.t7()`
+	# @used-by :meth:`T98.t9()`
 	@classmethod
 	def _seed_base(cls, base: Path, *, with_demo: bool=False) -> tuple[Path, Path, dict]:
 		proj, prim = (base / 'proj', base / 'prim')
@@ -74,6 +77,7 @@ class T98(unittest.TestCase):
 	# 2026-12-27
 	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
 	# https://github.com/dmitry-ai/harness/issues/1112
+	# @used-by :meth:`T98.t10()`
 	# @used-by :meth:`T98.t2()`
 	# @used-by :meth:`T98.t7()`
 	@staticmethod
@@ -107,6 +111,28 @@ class T98(unittest.TestCase):
 				self.assertTrue(OnDemandRuleReadGate.record_allowed_read(str(prim / 'rules/11-code-formatting.md'), {}, c1_pay))
 				self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/b.py')}, c1_pay, primary=prim))
 				self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/c.py')}, c2_pay, primary=prim) or ''))
+	# 2026-12-27
+	# "Extend WorktreeCreator code-rule pre-credit for active apps and calling actors":
+	# https://github.com/dmitry-ai/harness/issues/1137
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			proj, prim, binding = self._seed_base(base)
+			oc_db = self._seed_oc_db(base / 'opencode.db')
+			tdir = binding['turns_dir']
+			(tdir / 'ses_child1-active-context.json').write_text(json.dumps({'canon_root': str(proj), 'conversation_id': 'ses_child1', 'db_path': str(oc_db), 'role': 'child', 'turns_dir': str(tdir)}), encoding='utf-8')
+			p_oc = {**binding, 'db_path': oc_db, 'native_start_step': 1, 'platform': 'opencode', 'session_id': 'ses_prim1'}
+			res_fn = lambda pay, **_k: p_oc if 'ses_prim1' == str((pay or {}).get('sessionId') or '') else (binding if self._CID == str((pay or {}).get('conversationId') or '').lower() else None)
+			with patch.object(ActiveTurnPointer, 'resolve_turn_context', side_effect=res_fn), patch('Df.Harness.lib.storage.dfh_locked', lambda *_a, **_k: nullcontext()), patch.dict('os.environ', {'ANTIGRAVITY_CONVERSATION_ID': '', 'ANTIGRAVITY_TRAJECTORY_ID': '', 'OPENCODE_DB_PATH': ''}, clear=False):
+				out_oc = WorktreeCreator.attach_code_rules({'main_repo': str(proj), 'valid': True}, include_code_rules=True, primary=prim, conversation_id='ses_child1')
+				self.assertTrue(out_oc['code_rules_precredited'])
+				self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('write', {'file_path': str(proj / 'scripts/b.py')}, {'cwd': str(proj), 'dbPath': str(oc_db), 'sessionId': 'ses_child1'}, primary=prim))
+			seen_plats: list[str] = []
+			cx_res = lambda p, c: (seen_plats.append(p), self._CID)[1]
+			with patch.object(ActiveTurnPointer, 'resolve_turn_context', side_effect=res_fn), patch('Df.Harness.lib.storage.dfh_locked', lambda *_a, **_k: nullcontext()), patch('Df.Harness.Gate.HookWorkspaceLocator.HookWorkspaceLocator.active_backend', return_value=None), patch('Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.resolve_primary_cid', side_effect=cx_res), patch.dict('os.environ', {'ANTIGRAVITY_CONVERSATION_ID': '', 'ANTIGRAVITY_TRAJECTORY_ID': '', 'CODEX_THREAD_ID': self._CHILD1}, clear=False):
+				self.assertTrue(WorktreeCreator.attach_code_rules({'main_repo': str(proj), 'valid': True}, include_code_rules=True, primary=prim)['code_rules_precredited'])
+			self.assertEqual(['codex'], seen_plats)
 	# 2026-12-27
 	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
 	# https://github.com/dmitry-ai/harness/issues/1112
@@ -237,3 +263,27 @@ class T98(unittest.TestCase):
 			self.assertEqual([], AppBoundarySpecification.evaluate_source(src, rel_path=rel), rel)
 			self.assertEqual([], CommandRegexBanSpecification.evaluate_source(src, rel_path=rel), rel)
 			self.assertEqual([], NlParserBanSpecification.evaluate_source(src, rel_path=rel), rel)
+	# 2026-12-27
+	# "Extend WorktreeCreator code-rule pre-credit for active apps and calling actors":
+	# https://github.com/dmitry-ai/harness/issues/1137
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			proj, prim, binding = self._seed_base(Path(td).resolve(), with_demo=True)
+			(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['demo']}), encoding='utf-8')
+			be, c1_log, c2_log = (proj.parent / 'ag_be', proj.parent / f'ag_be/brain/{self._CHILD1}/.system_generated/logs/transcript.jsonl', proj.parent / f'ag_be/brain/{self._CHILD2}/.system_generated/logs/transcript.jsonl')
+			c1_log.parent.mkdir(parents=True)
+			c1_log.write_text('{"step_index": 1, "type": "USER_INPUT"}\n{"step_index": 11, "type": "CHECKPOINT"}\n', encoding='utf-8')
+			p_bind, par_map = ({**binding, 'backend': be}, {self._CHILD1: self._CID, self._CHILD2: self._CID})
+			res_fn = lambda pay, **_k: p_bind if self._CID == str((pay or {}).get('conversationId') or '').lower() else None
+			with patch.object(ActiveTurnPointer, 'resolve_turn_context', side_effect=res_fn), patch('Df.Harness.lib.storage.dfh_locked', lambda *_a, **_k: nullcontext()), patch('Df.Harness.Gate.HookWorkspaceLocator.HookWorkspaceLocator.active_backend', return_value=be), patch('Df.Harness.Gate.HookWorkspaceLocator.HookWorkspaceLocator.summary_parent_cid', side_effect=lambda _b, c: par_map.get(c)):
+				out_p = WorktreeCreator.attach_code_rules({'main_repo': str(proj), 'valid': True}, include_code_rules=True, primary=prim, conversation_id=self._CID)
+				rids = [r['rule_id'] for r in out_p['code_rules_digest'].get('rules', [])]
+				self.assertEqual(['rules/11-code-formatting.md', 'apps/demo/rules/24-demo-code.md'], rids)
+				self.assertTrue(out_p['code_rules_precredited'] and 'rules/11-code-formatting.md' == out_p['code_rules_digest']['rule_id'])
+				self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/a.py')}, {'conversationId': self._CID, 'cwd': str(proj)}, primary=prim))
+				self.assertIn('24-demo-code.md', str(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/b.py')}, {'conversationId': self._CHILD1, 'cwd': str(proj), 'transcriptPath': str(c1_log)}, primary=prim) or ''))
+				out_c = WorktreeCreator.attach_code_rules({'main_repo': str(proj), 'valid': True}, include_code_rules=True, primary=prim, conversation_id=self._CHILD1)
+				self.assertTrue(out_c['code_rules_precredited'])
+				self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/b.py')}, {'conversationId': self._CHILD1, 'cwd': str(proj), 'transcriptPath': str(c1_log)}, primary=prim))
+				self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/c.py')}, {'conversationId': self._CHILD2, 'cwd': str(proj), 'transcriptPath': str(c2_log)}, primary=prim) or ''))
