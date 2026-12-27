@@ -8,21 +8,33 @@ _PATCH_KEYS = ('diff', 'input', 'patch', 'patchText')
 _PATH_KEYS = ('AbsolutePath', 'FilePath', 'Path', 'TargetFile', 'filePath', 'file_path', 'path')
 _SESSION_KEYS = ('conversationId', 'conversation_id', 'sessionId', 'session_id', 'transcriptPath')
 _SHELL_TOOLS = frozenset({'bash', 'exec_command', 'run_command', 'shell'})
+# 2026-12-27
+# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+# https://github.com/dmitry-ai/harness/issues/1112
+_SHELL_TRIGGERS = ('>', 'add-content', 'copy-item', 'cp', 'harness.py', 'move-item', 'mv', 'out-file', 'sed', 'set-content', 'tee', 'upwork_project.py', 'write_bytes', 'write_text', 'writeall')
 # 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 # @used-by :func:`check()`
 # @used-by tests/41–60/55.py::T55::t10
+# @used-by tests/81–100/98.py::T98::t4
+# @used-by tests/81–100/98.py::T98::t7
 def _should_delegate(name: str, args: dict, payload: dict | None) -> bool:
 	if (not isinstance(payload, dict)) or (not any((payload.get(k) for k in _SESSION_KEYS))):
 		r = False
 	elif name in _SHELL_TOOLS:
-		low = str((args or {}).get('CommandLine') or (args or {}).get('command') or (args or {}).get('cmd') or '').lower()
-		r = ('magento-deploy' in low) or ('magento-sync' in low)
+		low = str((args or {}).get('CommandLine') or (args or {}).get('command') or (args or {}).get('cmd') or '').lower().replace('"', '').replace("'", '').replace('`', '')
+		# 2026-12-27
+		# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+		# https://github.com/dmitry-ai/harness/issues/1112
+		r = any((tok in low for tok in _SHELL_TRIGGERS)) or ('open' in low and '(' in low)
 	elif name in ('apply_patch', 'patch'):
 		r = any((str((args or {}).get(k) or '').strip() for k in _PATCH_KEYS))
 	else:
 		raw = next((str((args or {}).get(k) or '').strip() for k in _PATH_KEYS if str((args or {}).get(k) or '').strip()), '')
 		low_p = raw.replace('\\', '/').lower()
-		r = bool(low_p) and (not low_p.endswith(_NON_CODE_EXTS))
+		# 2026-12-27
+		# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+		# https://github.com/dmitry-ai/harness/issues/1112
+		r = bool(low_p) and ('cmakelists.txt' == low_p.rsplit('/', 1)[-1] or (not low_p.endswith(_NON_CODE_EXTS)))
 	return r
 # 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__load_builtin_entry()`

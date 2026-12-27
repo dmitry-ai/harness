@@ -110,6 +110,11 @@ class AppBoundarySpecification(ast.NodeVisitor):
 	# @used-by tests/1–20/17.py::T17::t1
 	# @used-by tests/41–60/41.py::T41::t11
 	# @used-by tests/41–60/41.py::T41::t7
+	# @used-by tests/41–60/55.py
+	# @used-by tests/41–60/55.py::T55::t7
+	# @used-by tests/81–100/98.py
+	# @used-by tests/81–100/98.py::T98::t5
+	# @used-by tests/81–100/98.py::T98::t8
 	# @uses :meth:`AppBoundarySpecification.visit_Call()`
 	# @uses :meth:`AppBoundarySpecification.visit_Import()`
 	# @uses :meth:`AppBoundarySpecification.visit_ImportFrom()`

@@ -344,7 +344,6 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 # @used-by tests/41–60/50.py::T50::t6
 # @used-by tests/41–60/53.py
 # @used-by tests/41–60/53.py::T53::t6
-# @used-by tests/41–60/55.py
 # @used-by tests/41–60/55.py::T55::t7
 # @used-by tests/41–60/56.py
 # @used-by tests/41–60/56.py::T56::t9

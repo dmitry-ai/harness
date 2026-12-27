@@ -179,7 +179,11 @@ class CommandRegexBanSpecification:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.__evaluate_all()`
 	# @used-by tests/21–40/22.py::T22::t5
+	# @used-by tests/41–60/55.py
 	# @used-by tests/41–60/55.py::T55::t7
+	# @used-by tests/81–100/98.py
+	# @used-by tests/81–100/98.py::T98::t5
+	# @used-by tests/81–100/98.py::T98::t8
 	@classmethod
 	def evaluate_source(cls, source: str, *, rel_path: str) -> list[str]:
 		rel = cls.__norm_rel(rel_path)

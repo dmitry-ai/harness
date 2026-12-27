@@ -1,16 +1,11 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from collections.abc import Mapping
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-import json
-import re
 # 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 class OnDemandRuleReadGate:
 	CODE_RULE_ID = 'rules/11-code-formatting.md'
-	DEPLOY_SUBCOMMANDS = frozenset({'magento-deploy', 'magento-sync'})
-	MAGENTO_DEPLOY_RULE_ID = 'apps/magento/rules/21-magento-deploy-lockdown.md'
 	NAME = 'ON-DEMAND-RULE-READ-GATE'
 	PRIORITY = 12
 	TOOLS = frozenset({'apply_patch', 'bash', 'edit', 'edit_file', 'exec_command', 'multi_replace_file_content', 'patch', 'replace_file_content', 'run_command', 'shell', 'write', 'write_file', 'write_to_file'})
@@ -19,7 +14,6 @@ class OnDemandRuleReadGate:
 	__META_DIR_SEGMENTS = frozenset({'.agents', '.codex', '.gemini', '.git', '\ua616', '\ua66e'})
 	__PATCH_FILE_PREFIXES = ('*** Add File:', '*** Delete File:', '*** Move to:', '*** Update File:')
 	__PATCH_KEYS = ('diff', 'input', 'patch', 'patchText')
-	__SAFE_KEY_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 	__SHELL_TOOLS = frozenset({'bash', 'exec_command', 'run_command', 'shell'})
 	__WRITE_PATH_KEYS = ('AbsolutePath', 'FilePath', 'Path', 'TargetFile', 'filePath', 'file_path', 'path')
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
@@ -31,6 +25,23 @@ class OnDemandRuleReadGate:
 			from Df.Core.Codec.FileUriCodec import FileUriCodec
 			s = FileUriCodec.decode_file_uri(s)
 		return Path(s).resolve() if s else None
+	# 2026-12-27
+	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+	# https://github.com/dmitry-ai/harness/issues/1112
+	# @used-by :meth:`OnDemandRuleReadGate.__required_for_command()`
+	@classmethod
+	def __deploy_rules_for_cmd(cls, cmd: str, primary: Path) -> list[str]:
+		from Df.Harness.App.AppRegistry import AppRegistry
+		from Df.Harness.Command.CommandParser import CommandParser
+		r: list[str] = []
+		for inv in CommandParser.parse_all(cmd):
+			hit = CommandParser.classify_invocation(inv)
+			if None is not hit and hit[0] in ('harness', 'upwork_project') and hit[1]:
+				for fp in AppRegistry.deploy_rules_for_subcommand(hit[1], primary=primary):
+					rid = cls.canonical_rule_id(fp)
+					if None is not rid and rid not in r:
+						r.append(rid)
+		return r
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`OnDemandRuleReadGate.__extract_write_targets()`
 	@staticmethod
@@ -81,19 +92,9 @@ class OnDemandRuleReadGate:
 		r: int | None = None
 		for k in keys:
 			val = args.get(k)
-			if isinstance(val, int) and (not isinstance(val, bool)):
+			if int is type(val):
 				r = val
 				break
-		return r
-	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`OnDemandRuleReadGate.__is_harness_deploy_cmd()`
-	@staticmethod
-	def __is_deploy_invocation(inv: Any) -> bool:
-		r = False
-		if (not inv.is_non_exec) and inv.args:
-			is_py_h = inv.is_python and 'script' == inv.python_target_kind and 'harness.py' == Path(inv.python_target).name.lower()
-			is_direct_h = 'harness.py' == Path(inv.executable).name.lower() if inv.executable else False
-			r = (is_py_h or is_direct_h) and inv.args[0].lower() in OnDemandRuleReadGate.DEPLOY_SUBCOMMANDS
 		return r
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`OnDemandRuleReadGate.record_allowed_read()`
@@ -126,66 +127,35 @@ class OnDemandRuleReadGate:
 			r = CodeClassifier.is_software_code_file(path)
 		return r
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`OnDemandRuleReadGate.__required_for_command()`
-	@staticmethod
-	def __is_harness_deploy_cmd(cmd: str) -> bool:
-		from Df.Harness.Command.CommandParser import CommandParser
-		return any((OnDemandRuleReadGate.__is_deploy_invocation(inv) for inv in CommandParser.parse_all(cmd)))
-	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`OnDemandRuleReadGate.__trace_checkpoint_step()`
-	@staticmethod
-	def __last_checkpoint_from_rows(rows: Any) -> int:
-		seq = rows or ()
-		last_u = max((i for i, row in enumerate(seq) if isinstance(row, Mapping) and 'USER_INPUT' == row.get('type')), default=-1)
-		tail = seq[last_u + 1:] if 0 <= last_u else seq
-		steps = [row['step_index'] for row in tail if isinstance(row, Mapping) and 'CHECKPOINT' == row.get('type') and isinstance(row.get('step_index'), int) and (not isinstance(row.get('step_index'), bool))]
-		return max(steps, default=0)
-	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`OnDemandRuleReadGate.check_pre_tool()`
 	@classmethod
 	def __missing_required_rules(cls, binding: Mapping[str, Any], reqs: list[str]) -> list[str]:
-		tdir, tk = (Path(binding['turns_dir']), str(binding['turn_key']))
-		wm = cls.current_watermark(tdir, tk, binding=binding)
-		return [rid for rid in reqs if not cls.has_rule_read(tdir, tk, rid, watermark=wm)]
-	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`OnDemandRuleReadGate.__trace_checkpoint_step()`
-	@staticmethod
-	def __oc_compaction_step(binding: Mapping[str, Any]) -> int:
-		from contextlib import closing, suppress
-		import sqlite3
-		raw_db, sid = (binding.get('db_path'), str(binding.get('session_id') or '').strip())
-		db_p = Path(raw_db).resolve() if raw_db else None
-		start = binding.get('native_start_step')
-		r = 0
-		if None is not db_p and db_p.is_file() and sid:
-			with suppress(Exception), closing(sqlite3.connect(db_p.as_uri() + '?mode=ro', uri=True)) as conn:
-				if isinstance(start, int) and (not isinstance(start, bool)):
-					row = conn.execute("SELECT MAX(seq) FROM session_message WHERE session_id=? AND type='compaction' AND seq>=?", (sid, start)).fetchone()
-				else:
-					row = conn.execute("SELECT MAX(seq) FROM session_message WHERE session_id=? AND type='compaction' AND seq>=COALESCE((SELECT MAX(seq) FROM session_message WHERE session_id=? AND type='user'), 0)", (sid, sid)).fetchone()
-				r = int(row[0]) if row and None is not row[0] else 0
-		return r
-	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`OnDemandRuleReadGate.has_rule_read()`
-	# @used-by :meth:`OnDemandRuleReadGate.record_rule_read()`
-	@staticmethod
-	def __read_store(path: Path, turn_key: str) -> dict[str, Any]:
-		r: dict[str, Any] = {}
-		if path.is_file():
-			try:
-				data = json.loads(path.read_text(encoding='utf-8'))
-			except (OSError, ValueError):
-				data = None
-			if isinstance(data, dict) and turn_key == str(data.get('turn_key') or '').strip():
-				r = dict(data)
-		return r
+		# 2026-12-27
+		# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+		# https://github.com/dmitry-ai/harness/issues/1112
+		from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
+		store = RuleReadWindowStore.from_binding(binding)
+		wm = store.watermark(binding)
+		return [rid for rid in reqs if not store.has_read(rid, watermark=wm)]
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`OnDemandRuleReadGate.check_pre_tool()`
-	@staticmethod
-	def __required_for_command(args: Mapping[str, Any]) -> list[str]:
+	@classmethod
+	def __required_for_command(cls, args: Mapping[str, Any], cwd: Path | None, primary: Path) -> list[str]:
 		cmd = str(args.get('CommandLine') or args.get('command') or args.get('cmd') or '').strip()
-		return [OnDemandRuleReadGate.MAGENTO_DEPLOY_RULE_ID] if cmd and OnDemandRuleReadGate.__is_harness_deploy_cmd(cmd) else []
+		if not cmd:
+			r: list[str] = []
+		else:
+			# 2026-12-27
+			# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+			# https://github.com/dmitry-ai/harness/issues/1112
+			from Df.Harness.Tdd.CommandInspector import CommandInspector
+			r = cls.__deploy_rules_for_cmd(cmd, primary)
+			for rid in cls.__required_for_writes(CommandInspector.shell_write_targets(cmd, cwd=cwd), primary):
+				if rid not in r:
+					r.append(rid)
+		return r
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :meth:`OnDemandRuleReadGate.__required_for_command()`
 	# @used-by :meth:`OnDemandRuleReadGate.check_pre_tool()`
 	@staticmethod
 	def __required_for_writes(targets: list[Path], primary: Path) -> list[str]:
@@ -197,8 +167,12 @@ class OnDemandRuleReadGate:
 			reqs = [OnDemandRuleReadGate.CODE_RULE_ID]
 			apps, app_root, _ = AppRegistry.resolve_apps_and_root_for_paths(gov)
 			if apps and None is not app_root:
+				# 2026-12-27
+				# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+				# https://github.com/dmitry-ai/harness/issues/1112
+				deploy_set = {p.resolve() for p in AppRegistry.deploy_rule_files_for_root(app_root, primary)}
 				for fp in AppRegistry.rule_files_for_root(app_root, primary):
-					if 'deploy' not in fp.name.lower():
+					if fp.resolve() not in deploy_set:
 						rid = OnDemandRuleReadGate.canonical_rule_id(fp)
 						if None is not rid and rid not in reqs:
 							reqs.append(rid)
@@ -216,33 +190,6 @@ class OnDemandRuleReadGate:
 			base = (base / dp).resolve() if None is not base and (not dp.is_absolute()) else dp.resolve()
 		return base
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`OnDemandRuleReadGate.__store_path()`
-	# @used-by :meth:`OnDemandRuleReadGate.current_watermark()`
-	@staticmethod
-	def __safe_key(turn_key: str) -> str:
-		return OnDemandRuleReadGate.__SAFE_KEY_RE.sub('_', str(turn_key or '').strip()).strip('_') or 'turn'
-	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`OnDemandRuleReadGate.has_rule_read()`
-	# @used-by :meth:`OnDemandRuleReadGate.record_rule_read()`
-	@staticmethod
-	def __store_path(turns_dir: Path, turn_key: str) -> Path:
-		return Path(turns_dir) / 'read-digests' / f'{OnDemandRuleReadGate.__safe_key(turn_key)}-rules.json'
-	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`OnDemandRuleReadGate.current_watermark()`
-	@classmethod
-	def __trace_checkpoint_step(cls, binding: Mapping[str, Any] | None) -> int:
-		r = 0
-		if isinstance(binding, Mapping):
-			rows = binding.get('rows')
-			if 'opencode' == str(binding.get('platform') or '').strip().lower() or binding.get('db_path'):
-				r = max(cls.__oc_compaction_step(binding), cls.__last_checkpoint_from_rows(rows))
-			elif rows:
-				r = cls.__last_checkpoint_from_rows(rows)
-			elif binding.get('log_file') and Path(binding['log_file']).is_file():
-				from Df.Harness.Hook.TraceEventCache import TraceEventCache
-				r = cls.__last_checkpoint_from_rows(TraceEventCache(Path(binding['log_file']), cwd=binding.get('canon_root')).run())
-		return r
-	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`OnDemandRuleReadGate.__is_governed_code_path()`
 	@staticmethod
 	def __unwrap_worktree_parts(path: Path) -> tuple[str, ...]:
@@ -254,6 +201,7 @@ class OnDemandRuleReadGate:
 				break
 		return r
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :meth:`OnDemandRuleReadGate.__deploy_rules_for_cmd()`
 	# @used-by :meth:`OnDemandRuleReadGate.__required_for_writes()`
 	# @used-by :meth:`OnDemandRuleReadGate.record_allowed_read()`
 	# @used-by tests/41–60/55.py::T55::t1
@@ -274,39 +222,38 @@ class OnDemandRuleReadGate:
 	# @used-by tests/41–60/55.py::T55::t3
 	# @used-by tests/41–60/55.py::T55::t6
 	# @used-by tests/41–60/55.py::T55::t9
+	# @used-by tests/81–100/98.py::T98::t1
+	# @used-by tests/81–100/98.py::T98::t2
+	# @used-by tests/81–100/98.py::T98::t4
+	# @used-by tests/81–100/98.py::T98::t6
 	@classmethod
 	def check_pre_tool(cls, name: str, args: Mapping[str, Any], payload: Mapping[str, Any] | None=None, *, primary: Path | None=None) -> str | None:
 		r: str | None = None
 		if isinstance(payload, Mapping) and payload:
 			prim = cls.resolve_primary(primary)
 			cwd = cls.__resolve_base_cwd(args, payload)
-			reqs = cls.__required_for_command(args) if name in cls.__SHELL_TOOLS else cls.__required_for_writes(cls.__extract_write_targets(name, args, cwd), prim)
+			# 2026-12-27
+			# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+			# https://github.com/dmitry-ai/harness/issues/1112
+			reqs = cls.__required_for_command(args, cwd, prim) if name in cls.__SHELL_TOOLS else cls.__required_for_writes(cls.__extract_write_targets(name, args, cwd), prim)
 			if reqs:
-				from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
-				binding = ActiveTurnPointer.resolve_turn_context(payload)
+				from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
+				binding = RuleReadWindowStore.resolve_actor_binding(payload)
 				missing = cls.__missing_required_rules(binding, reqs) if None is not binding else []
 				if missing:
 					r = cls.__format_denial(missing, prim)
 		return r
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__precredit_code_rule()`
-	# @used-by :meth:`OnDemandRuleReadGate.__missing_required_rules()`
-	# @used-by :meth:`OnDemandRuleReadGate.record_allowed_read()`
 	# @used-by tests/41–60/55.py::T55::t9
 	@classmethod
 	def current_watermark(cls, turns_dir: Path, turn_key: str, *, binding: Mapping[str, Any] | None=None) -> int:
-		rec_step = 0
-		rec_p = Path(turns_dir) / f'{cls.__safe_key(turn_key)}-checkpoint-recovery.json'
-		if rec_p.is_file():
-			try:
-				doc = json.loads(rec_p.read_text(encoding='utf-8'))
-				raw = doc.get('covered_checkpoint_step') if isinstance(doc, dict) else None
-				rec_step = raw if isinstance(raw, int) and (not isinstance(raw, bool)) and 0 <= raw else 0
-			except (OSError, ValueError):
-				rec_step = 0
-		return max(rec_step, cls.__trace_checkpoint_step(binding))
+		# 2026-12-27
+		# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+		# https://github.com/dmitry-ai/harness/issues/1112
+		from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
+		return RuleReadWindowStore.current_watermark(turns_dir, turn_key, binding=binding)
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`OnDemandRuleReadGate.__missing_required_rules()`
 	# @used-by tests/41–60/55.py::T55::t1
 	# @used-by tests/41–60/55.py::T55::t10
 	# @used-by tests/41–60/55.py::T55::t5
@@ -314,15 +261,18 @@ class OnDemandRuleReadGate:
 	# @used-by tests/41–60/55.py::T55::t9
 	@classmethod
 	def has_rule_read(cls, turns_dir: Path, turn_key: str, rule_id: str, *, watermark: int=0) -> bool:
-		data = cls.__read_store(cls.__store_path(turns_dir, turn_key), str(turn_key or '').strip())
-		reads = data.get('rule_reads') if isinstance(data.get('rule_reads'), dict) else {}
-		val = reads.get(str(rule_id or '').strip())
-		return isinstance(val, int) and (not isinstance(val, bool)) and int(watermark) <= val
+		# 2026-12-27
+		# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+		# https://github.com/dmitry-ai/harness/issues/1112
+		from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
+		return RuleReadWindowStore(turns_dir, turn_key).has_read(rule_id, watermark=watermark)
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_read_digest()`
 	# @used-by tests/41–60/55.py::T55::t10
 	# @used-by tests/41–60/55.py::T55::t2
 	# @used-by tests/41–60/55.py::T55::t3
+	# @used-by tests/81–100/98.py::T98::t1
+	# @used-by tests/81–100/98.py::T98::t2
 	@classmethod
 	def record_allowed_read(cls, target_path: str | Path, args: Mapping[str, Any] | None, payload: Mapping[str, Any] | None=None) -> bool:
 		r = False
@@ -332,34 +282,25 @@ class OnDemandRuleReadGate:
 			p = (base / p).resolve() if None is not base else p.resolve()
 		rid = cls.canonical_rule_id(p) if cls.__is_full_rule_read(p, args) else None
 		if None is not rid and isinstance(payload, Mapping) and payload:
-			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
-			binding = ActiveTurnPointer.resolve_turn_context(payload)
+			# 2026-12-27
+			# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+			# https://github.com/dmitry-ai/harness/issues/1112
+			from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
+			binding = RuleReadWindowStore.resolve_actor_binding(payload)
 			if None is not binding:
-				tdir, tk = (Path(binding['turns_dir']), str(binding['turn_key']))
-				r = cls.record_rule_read(tdir, tk, rid, watermark=cls.current_watermark(tdir, tk, binding=binding))
+				store = RuleReadWindowStore.from_binding(binding)
+				r = store.record_read(rid, watermark=store.watermark(binding))
 		return r
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__precredit_code_rule()`
-	# @used-by :meth:`OnDemandRuleReadGate.record_allowed_read()`
 	# @used-by tests/41–60/55.py::T55::t1
 	@classmethod
 	def record_rule_read(cls, turns_dir: Path, turn_key: str, rule_id: str, *, watermark: int=0) -> bool:
-		from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
-		tk, rid, fp, r = (str(turn_key or '').strip(), str(rule_id or '').strip(), cls.__store_path(turns_dir, turn_key), False)
-		if tk and rid:
-			try:
-				fp.parent.mkdir(parents=True, exist_ok=True)
-				with dfh_locked(fp.with_suffix('.lock'), timeout=2.0):
-					data = cls.__read_store(fp, tk)
-					reads = dict(data.get('rule_reads')) if isinstance(data.get('rule_reads'), dict) else {}
-					prev = reads.get(rid)
-					reads[rid] = max(prev if isinstance(prev, int) and (not isinstance(prev, bool)) else 0, int(watermark))
-					doc = {'checkpoint_watermark': max(int(data.get('checkpoint_watermark') or 0), int(watermark)), 'rule_reads': reads, 'turn_key': tk, 'updated_at': datetime.now(timezone.utc).isoformat()}
-					dfh_replace_bytes(fp, (json.dumps(doc, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
-					r = True
-			except (OSError, TimeoutError, ValueError):
-				r = False
-		return r
+		# 2026-12-27
+		# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+		# https://github.com/dmitry-ai/harness/issues/1112
+		from Df.Harness.Gate.RuleReadWindowStore import RuleReadWindowStore
+		return RuleReadWindowStore(turns_dir, turn_key).record_read(rule_id, watermark=watermark)
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.attach_code_rules()`
 	# @used-by :meth:`OnDemandRuleReadGate.check_pre_tool()`

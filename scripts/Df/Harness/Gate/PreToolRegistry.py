@@ -97,6 +97,7 @@ class PreToolRegistry:
 	# @used-by tests/61–80/63.py::T63::t3
 	# @used-by tests/61–80/68.py::T68::t12
 	# @used-by tests/61–80/68.py::T68::t6
+	# @used-by tests/81–100/98.py::T98::t4
 	def __init__(self, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> None:
 		self.__pkg_name = pkg_name
 		self.__pkg_dir = Path(pkg_dir) if None is not pkg_dir else Path(__file__).resolve().parents[3] / 'agent_tools/gates'
@@ -275,7 +276,10 @@ class PreToolRegistry:
 	# @used-by :meth:`PreToolRegistry.__record_post_allow()`
 	def __record_read_digest(self, name: str, args: dict, payload: dict, decision: dict) -> None:
 		# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-		if 'allow' == decision.get('decision') and 'agent_tools.gates' == self.__pkg_name and name in ('read', 'read_file') and isinstance(payload, dict) and any((payload.get(k) for k in ('conversationId', 'conversation_id', 'sessionId', 'session_id', 'transcriptPath'))):
+		# 2026-12-27
+		# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+		# https://github.com/dmitry-ai/harness/issues/1112
+		if 'allow' == decision.get('decision') and 'agent_tools.gates' == self.__pkg_name and (name in ('read', 'read_file', 'view_file') or name.endswith(('read_file', 'view_file'))) and isinstance(payload, dict) and any((payload.get(k) for k in ('conversationId', 'conversation_id', 'sessionId', 'session_id', 'transcriptPath'))):
 			raw_p = next((str((args or {}).get(k) or '').strip() for k in ('Path', 'AbsolutePath', 'filePath', 'file_path', 'path') if str((args or {}).get(k) or '').strip()), '')
 			if raw_p:
 				from Df.Harness.Completion.CompactionHashVerifier import CompactionHashVerifier
@@ -442,6 +446,7 @@ class PreToolRegistry:
 	# @used-by tests/61–80/63.py::T63::t3
 	# @used-by tests/61–80/68.py::T68::t12
 	# @used-by tests/61–80/68.py::T68::t6
+	# @used-by tests/81–100/98.py::T98::t4
 	def run(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True, pending_deferrals: dict | None=None) -> dict:
 		# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
 		if not ('agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.__SCOPED_TOOLS and isinstance(payload, dict) and payload):

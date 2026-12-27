@@ -25,6 +25,7 @@ class TranscriptSpanReader:
 			r = None
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache.dfh_read_from_disk()`
+	# @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.__with_handle()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__with_handle()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__with_handle()`
 	# @used-by :meth:`TranscriptSpanReader.read_field()`
@@ -70,6 +71,7 @@ class TranscriptSpanReader:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.extract()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.evaluate_pre_tool_with_stats()`
+	# @used-by tests/81–100/98.py::T98::t3
 	@classmethod
 	@contextmanager
 	def session(cls) -> Iterator[None]:

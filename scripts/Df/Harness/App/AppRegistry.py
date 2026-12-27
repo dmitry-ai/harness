@@ -266,6 +266,7 @@ class AppRegistry:
 	# 2026-12-27
 	# "Extract AppManifestCatalog to expose declared app deploy rules in AppRegistry":
 	# https://github.com/dmitry-ai/harness/issues/1104
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__required_for_writes()`
 	# @used-by tests/41–60/41.py::T41::t11
 	@classmethod
 	def deploy_rule_files_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
@@ -274,6 +275,7 @@ class AppRegistry:
 	# 2026-12-27
 	# "Extract AppManifestCatalog to expose declared app deploy rules in AppRegistry":
 	# https://github.com/dmitry-ai/harness/issues/1104
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__deploy_rules_for_cmd()`
 	# @used-by tests/41–60/41.py::T41::t11
 	@classmethod
 	def deploy_rules_for_subcommand(cls, subcommand: str, *, primary: Path | str | None=None, app_ids: Sequence[str] | None=None) -> tuple[Path, ...]:

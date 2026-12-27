@@ -281,6 +281,7 @@ class CommandInspector:
 		return r
 	# @used-by :func:`agent_tools.tdd.commands.shell_write_targets()`
 	# @used-by :meth:`CommandInspector.shell_code_write_targets()`
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__required_for_command()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__shell_write_targets()`
 	# @used-by tests/21–40/28.py::T28::t7
 	# @used-by tests/61–80/62.py::T62::t1
