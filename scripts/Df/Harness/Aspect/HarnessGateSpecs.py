@@ -187,9 +187,11 @@ class HarnessGateSpecs:
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.build_registry()`
 	# @used-by tests/21–40/36.py::T36::t2
+	# @used-by tests/41–60/56.py::T56::t4
 	@classmethod
 	def specs(cls) -> tuple[AspectSpec, ...]:
 		if None is cls.__SPECS_CACHE:
 			surfs = frozenset({'any'})
-			cls.__SPECS_CACHE = tuple((AspectSpec(id=aid, rule_ref=ref, polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset(), allowed_surfaces=surfs, default_lifetime='turn', priority=500 + idx, module_path='', class_name='', description=desc) for idx, (aid, ref, desc) in enumerate(cls.__SPEC_ROWS)))
+			# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
+			cls.__SPECS_CACHE = tuple((AspectSpec(id=aid, rule_ref=ref, polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset(), allowed_surfaces=surfs, default_lifetime='conversation', priority=500 + idx, module_path='', class_name='', description=desc) for idx, (aid, ref, desc) in enumerate(cls.__SPEC_ROWS)))
 		return cls.__SPECS_CACHE

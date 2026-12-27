@@ -125,6 +125,7 @@ class TurnAspectPolicy:
 	# @used-by tests/21–40/36.py::T36::t4
 	# @used-by tests/41–60/42.py::T42::t4
 	# @used-by tests/41–60/42.py::T42::t6
+	# @used-by tests/41–60/56.py::T56::t5
 	def grants_aspect(self, aspect_id: str, surface: str='any') -> bool:
 		return self.is_unrestricted() or TurnAspectPolicy.__matches_surface(self.grants.get(aspect_id), surface)
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_checks()`

@@ -218,6 +218,12 @@ class AspectCatalog:
 	# @used-by tests/41–60/50.py::T50::t6
 	# @used-by tests/41–60/55.py
 	# @used-by tests/41–60/55.py::T55::t7
+	# @used-by tests/41–60/56.py
+	# @used-by tests/41–60/56.py::T56::t3
+	# @used-by tests/41–60/56.py::T56::t4
+	# @used-by tests/41–60/56.py::T56::t5
+	# @used-by tests/41–60/56.py::T56::t6
+	# @used-by tests/41–60/56.py::T56::t8
 	@classmethod
 	def build_registry(cls) -> AspectRegistry:
 		reg = AspectRegistry()

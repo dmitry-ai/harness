@@ -356,6 +356,7 @@ class StageAdapter:
 	# @used-by :meth:`StageAdapter.resolve_live_policy()`
 	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
 	# @used-by tests/41–60/42.py::T42::t4
+	# @used-by tests/41–60/56.py::T56::t5
 	@staticmethod
 	def resolve_policy(*, turns_dir: Path | str | None=None, conversation_id: str | None=None, turn_key: str | None=None, policy_doc: Mapping[str, Any] | None=None, digest: Mapping[str, Any] | None=None) -> TurnAspectPolicy:
 		if isinstance(digest, Mapping):

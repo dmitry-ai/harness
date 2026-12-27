@@ -79,10 +79,12 @@ class PolicyCompilerService:
 		if not registry.waivable_specs() and None is extractor and None is ops.get('policy_extractor'):
 			r = cls.__build_policy_doc(effective=prior_eff, presets=list(prior_presets), deltas=[], conversation_deltas=prior_deltas, conversation_presets=prior_presets, circuit_key=circuit_key, compiled_user_step=user_step, compiled_clarifications_count=clar_count, registry_version=reg_ver, pending_retry=False, retry_attempts=0, platform=platform)
 		else:
-			carried = {'effective': prior_eff, 'presets': list(prior_presets)} if (prior_deltas or prior_presets) else None
+			# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
+			revoked = cls.__extract_revoked_aspects(prior_deltas)
+			carried = {'effective': prior_eff, 'presets': list(prior_presets), 'revoked_aspects': revoked} if (prior_deltas or prior_presets) else None
 			# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 			# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
-			built = PolicyPromptBuilder.build(registry, requests, clarifications=clarifications, prior_policy=PriorTurnContext(policy=carried, assistant_excerpt=pctx.assistant_excerpt, excerpt_sha256=pctx.excerpt_sha256, referenced_journal_specs=pctx.referenced_journal_specs, referenced_specs_sha256=pctx.referenced_specs_sha256), extra_attachments=extra_attachments)
+			built = PolicyPromptBuilder.build(registry, requests, clarifications=clarifications, prior_policy=pctx.with_policy(carried), extra_attachments=extra_attachments)
 			r = cls.__compile_via_extractor(registry=registry, platform=platform, built=built, prior_deltas=prior_deltas, prior_presets=prior_presets, prior_eff=prior_eff, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops=ops, circuit_key=circuit_key, user_step=user_step, clar_count=clar_count, reg_ver=reg_ver, prior_retries=prior_retries, is_retry=is_retry)
 		return r
 	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
@@ -121,6 +123,19 @@ class PolicyCompilerService:
 		# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 		root = JournalReferenceAttachmentReader.resolve_project_root(tdir, turn_key)
 		return AppRegistry.merged_registry_for_root(root, base) if None is not root else base
+	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
+	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
+	@staticmethod
+	def __extract_revoked_aspects(prior_deltas: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+		out: list[dict[str, Any]] = []
+		for d in prior_deltas or ():
+			if isinstance(d, Mapping) and 'REVOKE' == str(d.get('action') or '').strip().upper():
+				aid = str(d.get('aspect_id') or '').strip()
+				surfs = sorted({str(s).strip() for s in (d.get('surfaces') or ()) if str(s).strip()})
+				step = d.get('native_step')
+				if aid and surfs:
+					out.append({'aspect_id': aid, 'native_step': step if int is type(step) and 0 <= step else 0, 'surfaces': surfs})
+		return out
 	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
 	# @used-by :meth:`PolicyCompilerService.__compile_via_extractor()`
 	@classmethod
@@ -278,6 +293,9 @@ class PolicyCompilerService:
 	# @used-by tests/41–60/42.py::T42::t15
 	# @used-by tests/41–60/42.py::T42::t4
 	# @used-by tests/41–60/42.py::T42::t5
+	# @used-by tests/41–60/56.py::T56::t5
+	# @used-by tests/41–60/56.py::T56::t6
+	# @used-by tests/41–60/56.py::T56::t8
 	@classmethod
 	def compile_turn_policy(cls, turns_dir: Path | str, turn_key: str, *, conversation_id: str, platform: str, requests: Sequence[Mapping[str, Any]], clarifications: Sequence[Mapping[str, Any]]=(), registry: AspectRegistry | None=None, extractor: Any=None, prior_policy: Mapping[str, Any] | PriorTurnContext | None=None, extra_attachments: Sequence[Mapping[str, Any]]=(), timeout: float=DEFAULT_TIMEOUT_S, backend: Any=None, instance: Any=None, ops: Mapping[str, Any] | None=None, persist: bool=True, existing_policy: Mapping[str, Any] | None=None, cur_start_step: int | None=None, is_retry: bool=False) -> dict[str, Any]:
 		# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
