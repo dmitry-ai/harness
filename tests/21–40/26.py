@@ -18,6 +18,7 @@ from Df.Harness.Hook.PreInvocationGate import PreInvocationGate
 from Df.Harness.Hook.RulesServerGate import RulesServerGate
 from Df.Harness.Hook.StopGate import StopGate
 from Df.Harness.Journal.ArtifactBackfillReconciler import ArtifactBackfillReconciler
+from Df.Harness.Workflow.HealthAuditor import HealthAuditor
 from Df.Harness.lib import completion_commands, hook_trace_cache as htc
 from Df.Harness.lib.ag_review_wait import dfh_wait_for_reviewer_final_step
 from Df.Harness.lib.hook_pre_invocation_ops import dfh_terminate_error
@@ -57,6 +58,7 @@ class T26(unittest.TestCase):
 	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
 	# @used-by :meth:`T26.t10()`
 	# @used-by :meth:`T26.t11()`
+	# @used-by :meth:`T26.t12()`
 	# @used-by :meth:`T26.t8()`
 	# @used-by :meth:`T26.t9()`
 	@classmethod
@@ -284,3 +286,16 @@ class T26(unittest.TestCase):
 		with patch.object(PlanDeliverableSpecification, 'resolve_answer_policy', wraps=PlanDeliverableSpecification.resolve_answer_policy) as spy_prep, patch('Df.Harness.Completion.AnswerPreparer.dfh_unchanged'), patch('agent_tools.scope_deferral.check_runner_scope_deferral'), patch('Df.Harness.Completion.AnswerPreparer.dfh_sync_antigravity_conversation_title', return_value=None), patch.object(AnswerPreparer, '_AnswerPreparer__record_prepared_telemetry'), patch('agent_tools.arch.evaluator.check_runner_architecture'), patch('Df.Harness.lib.blocked_report_ops.dfh_check_runner_hook_crashes'), patch('Df.Harness.lib.blocked_report_ops.dfh_check_runner_addon_observability'), patch('Df.Harness.lib.blocked_report_ops.dfh_check_runner_verification_observability'):
 			out = prep.run()
 		self.assertEqual((True, 1), (out['ready'], spy_prep.call_count))
+	# 2026-12-27
+	# "Exclude linked worktrees from HealthAuditor one-off script scan":
+	# https://github.com/dmitry-ai/harness/issues/1125
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		root = self._tmp_root('t12')
+		for fp in (root / '\ua616/data/worktrees/wt1/scripts/tracked.py', root / '\ua616/data/scratch/oneoff.py', root / '.agents/bad.sh'):
+			fp.parent.mkdir(parents=True, exist_ok=True)
+			fp.write_text('x = 1\n', encoding='utf-8')
+		issues: list[dict] = []
+		HealthAuditor(root)._HealthAuditor__check_one_off_scripts(issues)
+		self.assertEqual(['project.one_off_script', 'project.one_off_script'], [i['code'] for i in issues])
+		self.assertEqual(['bad.sh', 'oneoff.py'], sorted((Path(i['file']).name for i in issues)))

@@ -15,6 +15,7 @@ class HealthAuditor:
 	# @used-by :func:`agent_tools.workflow.kb_issues()`
 	# @used-by :meth:`Df.Harness.Review.ReviewAuthorizer.ReviewAuthorizer.__check_prereqs()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__init__()`
+	# @used-by tests/21–40/26.py::T26::t12
 	def __init__(self, root, *, analysis_issues_fn=None, evidence_issues_fn=None, drift_fn=None) -> None:
 		from agent_tools.path_registry import project_paths
 		self.pp = project_paths(root, exact_root=True)
@@ -34,6 +35,7 @@ class HealthAuditor:
 				for error in readable_link_issues(document.read_text(encoding='utf-8')):
 					issues.append(Diagnostics().problem('document.link_style', self.pp.rel_to_root(document), error, file=document))
 	# @used-by :meth:`HealthAuditor.check_project()`
+	# @used-by tests/21–40/26.py::T26::t12
 	def __check_one_off_scripts(self, issues: list[dict]) -> None:
 		from agent_tools.runtime import PRIMARY
 		folders = [self.pp.data_dir]
@@ -41,11 +43,22 @@ class HealthAuditor:
 			folders.append(self.pp.agents_config_dir)
 		elif (self.root / '.agents').is_dir():
 			folders.append(self.root / '.agents')
+		# 2026-12-27
+		# "Exclude linked worktrees from HealthAuditor one-off script scan":
+		# https://github.com/dmitry-ai/harness/issues/1125
+		wt_dir = (self.pp.data_dir / 'worktrees').resolve()
 		for folder in folders:
 			if folder.is_dir():
 				for script in sorted(folder.rglob('*')):
-					if script.is_file() and script.suffix.lower() in _SCRIPT_EXTS:
+					if self.__is_one_off_script(script, wt_dir):
 						issues.append(Diagnostics().problem('project.one_off_script', self.pp.rel_to_root(script), 'Executable one-off scripts are prohibited in project directories (FILE-5/EXEC-1); use shared upwork_project.py commands', file=script))
+	# 2026-12-27
+	# "Exclude linked worktrees from HealthAuditor one-off script scan":
+	# https://github.com/dmitry-ai/harness/issues/1125
+	# @used-by :meth:`HealthAuditor.__check_one_off_scripts()`
+	@staticmethod
+	def __is_one_off_script(script: Path, wt_dir: Path) -> bool:
+		return script.is_file() and script.suffix.lower() in _SCRIPT_EXTS and (not script.resolve().is_relative_to(wt_dir))
 	# @used-by :func:`agent_tools.workflow.attachment_issues()`
 	# @used-by :meth:`HealthAuditor.check_project()`
 	def attachment_issues(self) -> list[dict]:
