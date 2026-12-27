@@ -75,6 +75,7 @@ def git_config_file(code_repo: Path) -> Path:
 # @used-by :func:`worktree_land_batch()`
 # @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.check()`
 # @used-by tests/41–60/42.py
+# @used-by tests/41–60/53.py
 def is_linked_worktree(path: Path | str) -> bool:
 	return (Path(path).resolve() / '.git').is_file()
 # @used-by unused

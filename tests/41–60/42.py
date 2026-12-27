@@ -191,14 +191,15 @@ class T42(unittest.TestCase):
 			now = datetime.now(timezone.utc)
 			stale_ts = (now - timedelta(seconds=WorktreeIsolationGate.STALLED_FAILED_TURN_MAX_AGE_SECONDS + 120)).isoformat()
 			fresh_ts = (now - timedelta(seconds=60)).isoformat()
-			(tdir / 't1.json').write_text(json.dumps({'conversation_id': 'c1', 'status': 'open', 'updated_at': fresh_ts}), encoding='utf-8')
-			(tdir / 't2.json').write_text(json.dumps({'conversation_id': 'c2', 'readiness_check': {'verified': False}, 'status': 'open', 'updated_at': stale_ts}), encoding='utf-8')
+			# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
+			(tdir / 't1.json').write_text(json.dumps({'conversation_id': 'c1', 'project_root': str(ext), 'status': 'open', 'updated_at': fresh_ts}), encoding='utf-8')
+			(tdir / 't2.json').write_text(json.dumps({'conversation_id': 'c2', 'project_root': str(ext), 'readiness_check': {'verified': False}, 'status': 'open', 'updated_at': stale_ts}), encoding='utf-8')
 			old_epoch = (now - timedelta(seconds=WorktreeIsolationGate.STALLED_FAILED_TURN_MAX_AGE_SECONDS + 120)).timestamp()
 			os.utime(tdir / 't2.json', (old_epoch, old_epoch))
 			gate = WorktreeIsolationGate()
 			with patch.object(ActiveWorktreeLocator, 'list_active_worktrees', return_value=[]):
 				self.assertIsNone(gate.check('edit_file', {'Path': str(ext / 'vhost.conf')}, {'cwd': str(ws)}))
-				(tdir / 't2.json').write_text(json.dumps({'conversation_id': 'c2', 'readiness_check': {'verified': False}, 'status': 'open', 'updated_at': fresh_ts}), encoding='utf-8')
+				(tdir / 't2.json').write_text(json.dumps({'conversation_id': 'c2', 'project_root': str(ext), 'readiness_check': {'verified': False}, 'status': 'open', 'updated_at': fresh_ts}), encoding='utf-8')
 				self.assertIsNotNone(gate.check('edit_file', {'Path': str(ext / 'vhost.conf')}, {'cwd': str(ws)}))
 	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 	# @used-by :mod:`unittest`

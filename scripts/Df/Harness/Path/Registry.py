@@ -134,6 +134,8 @@ class Registry:
 		return (raw_fs_ver, raw_j_ver)
 	# @used-by :func:`Df.Harness.lib.path_discovery.dfh_default_platform_paths()`
 	# @used-by :func:`Df.Harness.lib.runtime_validate.dfh_expand_path()`
+	# @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__is_configured_site_file()`
+	# @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__matches_global_server_root()`
 	# @used-by :meth:`Df.Harness.Path.PathReporter.PathReporter.run()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeExtensionInstaller.ChromeExtensionInstaller.__init__()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeSettingsSyncer.ChromeSettingsSyncer.__init__()`

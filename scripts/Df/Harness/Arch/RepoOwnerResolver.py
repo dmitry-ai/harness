@@ -253,6 +253,8 @@ class RepoOwnerResolver:
 	# @used-by :meth:`Df.Harness.Arch.WorktreeAuditPolicy.WorktreeAuditPolicy.owning_project_root()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__live_policy_roots()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__policy_root_env()`
+	# @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__collect_repo_turns()`
+	# @used-by tests/41–60/53.py
 	@classmethod
 	def resolve_repo_owner(cls, repo: Path | str | None, *, allow_registry_scan: bool=False, standalone_fallback: bool=True) -> Path | None:
 		r: Path | None = None

@@ -148,7 +148,6 @@ def dfh_inspect_companion_runtime_health(runtime_json: str | Path | None=None, *
 				issues, state, pid, rt_path = _runtime_issues_from_data(data, alive_fn)
 				r = {'healthy': not issues, 'issues': issues, 'path': str(target), 'pid': pid, 'runtime_path': rt_path, 'state': state}
 	return r
-# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.find_blocking()`
 # @used-by :meth:`Df.Harness.Issue.DirtyIssueFirstScanner.DirtyIssueFirstScanner.__parse_dirty_porcelain()`
 # @used-by :mod:`agent_tools.addon_observability`
 def dfh_is_live_runtime_data_file(code_repo: Path, rel_posix: str) -> bool:
