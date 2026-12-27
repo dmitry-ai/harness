@@ -12,6 +12,10 @@ from Df.Apps.Magento.Deploy.AffectedThemeSelector import AffectedThemeSelector
 from Df.Apps.Magento.Deploy.ComposerBypassEvaluator import ComposerBypassEvaluator
 from Df.Apps.Magento.Deploy.DeployGoalResolver import DeployGoalResolver
 from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrchestrator
+# 2026-12-27
+# "Restore root app core overlays for magento2-base in VendorOverlayRestorer":
+# https://github.com/dmitry-ai/harness/issues/1105
+from Df.Apps.Magento.Deploy.VendorOverlayRestorer import VendorOverlayRestorer
 from Df.Harness.Deploy.EnvironmentRegistry import EnvironmentRegistry
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 import json
@@ -164,6 +168,7 @@ class T39(unittest.TestCase):
 	# "Enforce complete owned module release filesets in Composer bypass":
 	# https://github.com/dmitry-ai/harness/issues/1100
 	# @used-by :meth:`T39.t11()`
+	# @used-by :meth:`T39.t13()`
 	@staticmethod
 	def _seed_owned_store(root: Path) -> Path:
 		store = root / 'store'
@@ -234,3 +239,34 @@ class T39(unittest.TestCase):
 		r_miss = ComposerBypassEvaluator.evaluate({'ngp/core': base_i}, sb)
 		r_ok = ComposerBypassEvaluator.evaluate({'ngp/core': {**base_i, 'deletes': ('vendor/ngp/core/Old.php',)}}, sb)
 		self.assertTrue(r_miss['requires_composer'] and any(('incomplete_release_fileset' in x for x in r_miss['reasons'])) and (not r_ok['requires_composer']))
+	# 2026-12-27
+	# "Restore root app core overlays for magento2-base in VendorOverlayRestorer":
+	# https://github.com/dmitry-ai/harness/issues/1105
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store = self._seed_owned_store(root)
+			rels = ('app/bootstrap.php', 'app/etc/di.xml', 'app/etc/config.php', 'app/etc/env.php', 'app/etc/env.php.bak', 'app/etc/env.local.php', 'app/code/Acme/Mod/A.php', 'app/design/frontend/Acme/t/theme.xml', 'app/i18n/acme/en_US/en_US.csv', 'pub/get.php')
+			for rel in rels:
+				fp = store / rel
+				fp.parent.mkdir(parents=True, exist_ok=True)
+				fp.write_text('x\n', encoding='utf-8')
+			gi = ('*\n!*/\n' + '\n'.join((f'!/{r}' for r in rels)) + '\n').encode('utf-8')
+			cfg = MagentoProjectConfig.load(root)
+			ov = VendorOverlayRestorer.list_whitelisted_overlays(store, cfg, git_blob_fn=lambda _r, p: gi if '.gitignore' == p else None)
+			self.assertEqual(('app/bootstrap.php', 'app/etc/di.xml', 'pub/get.php'), ov)
+			self.assertEqual(ov, VendorOverlayRestorer.filter_overlays_for_remote(ov, touched_packages=('magento/magento2-base',)))
+			self.assertEqual((), VendorOverlayRestorer.filter_overlays_for_remote(ov, touched_packages=('ngp/core',)))
+	# 2026-12-27
+	# "Restore root app core overlays for magento2-base in VendorOverlayRestorer":
+	# https://github.com/dmitry-ai/harness/issues/1105
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		root = Path(__file__).resolve().parent
+		rels = ('app/.env', 'app/composer.lock', 'app/custom.php', 'app/env.php.bak', 'app/etc/.env.prod', 'app/etc/auth.json', 'app/etc/cert.pem', 'app/etc/composer.phar', 'app/etc/config.local.php', 'app/etc/config.php.bak', 'app/etc/di.xml.bak', 'app/etc/k.key', 'app/etc/registration_globlist.php', 'app/functions.php')
+		gi = ('*\n!*/\n' + '\n'.join((f'!/{r}' for r in rels)) + '\n').encode('utf-8')
+		cfg = MagentoProjectConfig(root, root / 'cfg.json', 'main', {'ngp/core': 'dedicated'}, {})
+		ov = VendorOverlayRestorer.list_whitelisted_overlays(root, cfg, extra_uploads=rels, git_blob_fn=lambda _r, p: gi if '.gitignore' == p else None)
+		self.assertEqual(('app/etc/registration_globlist.php', 'app/functions.php'), ov)
+		self.assertEqual(ov, VendorOverlayRestorer.filter_overlays_for_remote(ov, touched_packages=('magento/magento2-base',)))

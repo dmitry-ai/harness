@@ -18,6 +18,7 @@ class MagentoProjectConfig:
 	# @used-by tests/1–20/12.py::T12::t6
 	# @used-by tests/1–20/12.py::T12::t8
 	# @used-by tests/21–40/32.py::T32::t10
+	# @used-by tests/21–40/39.py::T39::t14
 	# @used-by tests/21–40/40.py::T40::t5
 	def __init__(self, project_root: Path, config_path: Path, default_branch: str, owned_modules: Mapping[str, str], reference_policy: Mapping[str, Any]) -> None:
 		self.__project_root = Path(project_root).resolve()
@@ -115,6 +116,7 @@ class MagentoProjectConfig:
 	# @used-by tests/21–40/32.py::T32::_seed_store
 	# @used-by tests/21–40/38.py::T38::_seed
 	# @used-by tests/21–40/39.py::T39::t11
+	# @used-by tests/21–40/39.py::T39::t13
 	# @used-by tests/21–40/40.py::T40::_seed
 	# @used-by tests/41–60/46.py::T46::_seed_store
 	# @used-by tests/61–80/69.py::T69::_seed_monorepo

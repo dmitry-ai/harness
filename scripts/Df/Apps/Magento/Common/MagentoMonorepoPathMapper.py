@@ -10,11 +10,18 @@ import subprocess
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 class MagentoMonorepoPathMapper:
+	# 2026-12-27
+	# "Restore root app core overlays for magento2-base in VendorOverlayRestorer":
+	# https://github.com/dmitry-ai/harness/issues/1105
+	ROOT_APP_CORE_FILES = frozenset({'app/.htaccess', 'app/autoload.php', 'app/bootstrap.php', 'app/etc/.htaccess', 'app/etc/di.xml', 'app/etc/noncomposercomponentregistration.php', 'app/etc/registration_globlist.php', 'app/etc/vendor_path.php', 'app/functions.php'})
 	__BASE_ROOT_PREFIXES = ('app', 'bin', 'dev', 'lib', 'phpserver', 'pub', 'setup')
 	__CANONICAL_PKG_PREFIXES = ('app/code/', 'app/design/', 'lib/internal/')
 	__FIXTURE_SEGMENTS = frozenset({'_files', 'test', 'tests'})
 	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
-	__MONOREPO_CORE_EXACT = frozenset({'app/.htaccess', 'app/autoload.php', 'app/bootstrap.php', 'app/etc/.htaccess', 'app/etc/di.xml', 'app/etc/noncomposercomponentregistration.php', 'app/etc/vendor_path.php', 'app/functions.php', 'pub/static/.htaccess'})
+	# 2026-12-27
+	# "Restore root app core overlays for magento2-base in VendorOverlayRestorer":
+	# https://github.com/dmitry-ai/harness/issues/1105
+	__MONOREPO_CORE_EXACT = ROOT_APP_CORE_FILES | frozenset({'pub/static/.htaccess'})
 	__MONOREPO_CORE_PREFIXES = ('app/code/magento/', 'bin/', 'lib/', 'phpserver/', 'pub/errors/', 'setup/')
 	__SKIP_DIRS = frozenset({'.git', 'node_modules', 'var', 'vendor'})
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953

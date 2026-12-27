@@ -3,6 +3,10 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+# 2026-12-27
+# "Restore root app core overlays for magento2-base in VendorOverlayRestorer":
+# https://github.com/dmitry-ai/harness/issues/1105
+from Df.Apps.Magento.Common.MagentoMonorepoPathMapper import MagentoMonorepoPathMapper
 from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
 from Df.Apps.Magento.Common.VendorPathClassifier import VendorPathClassifier
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
@@ -14,6 +18,14 @@ class VendorOverlayRestorer:
 	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
 	__BASE_PREFIXES = ('bin/', 'lib/', 'phpserver/', 'pub/', 'setup/')
 	__BINARY_SUFFIXES = frozenset({'.avif', '.bmp', '.eot', '.gif', '.gz', '.ico', '.jpeg', '.jpg', '.otf', '.pdf', '.png', '.tar', '.ttf', '.webp', '.woff', '.woff2', '.zip'})
+	# 2026-12-27
+	# "Restore root app core overlays for magento2-base in VendorOverlayRestorer":
+	# https://github.com/dmitry-ai/harness/issues/1105
+	# @used-by :meth:`VendorOverlayRestorer.__overlay_package()`
+	# @used-by :meth:`VendorOverlayRestorer.list_whitelisted_overlays()`
+	@staticmethod
+	def __is_root_app_base_overlay(low: str) -> bool:
+		return low in MagentoMonorepoPathMapper.ROOT_APP_CORE_FILES
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`VendorOverlayRestorer.load_overlay_bytes()`
 	@classmethod
@@ -28,7 +40,10 @@ class VendorOverlayRestorer:
 		parts = low.split('/')
 		if 3 <= len(parts) and 'vendor' == parts[0]:
 			r = f'{parts[1]}/{parts[2]}'
-		elif low.startswith(cls.__BASE_PREFIXES):
+		# 2026-12-27
+		# "Restore root app core overlays for magento2-base in VendorOverlayRestorer":
+		# https://github.com/dmitry-ai/harness/issues/1105
+		elif low.startswith(cls.__BASE_PREFIXES) or cls.__is_root_app_base_overlay(low):
 			r = 'magento/magento2-base'
 		else:
 			r = ''
@@ -82,6 +97,8 @@ class VendorOverlayRestorer:
 		return r
 	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
+	# @used-by tests/21–40/39.py::T39::t13
+	# @used-by tests/21–40/39.py::T39::t14
 	# @used-by tests/21–40/40.py::T40::t12
 	# @used-by tests/21–40/40.py::T40::t13
 	@classmethod
@@ -96,6 +113,8 @@ class VendorOverlayRestorer:
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
 	# @used-by tests/1–20/15.py::T15::t7
 	# @used-by tests/21–40/32.py::T32::t6
+	# @used-by tests/21–40/39.py::T39::t13
+	# @used-by tests/21–40/39.py::T39::t14
 	# @used-by tests/21–40/40.py::T40::t12
 	@classmethod
 	def list_whitelisted_overlays(cls, store_root: Path | str, config: MagentoProjectConfig, *, extra_uploads: Sequence[str]=(), deletes: Sequence[str]=(), git_blob_fn: Callable[[Path, str], bytes | None] | None=None) -> tuple[str, ...]:
@@ -111,7 +130,10 @@ class VendorOverlayRestorer:
 				continue
 			if (store / rel).is_file() or low in up_set:
 				kind = clf.classify(rel)['classification']
-				if kind in (VendorPathClassifier.WIN_ADAPTATION, VendorPathClassifier.CORE_OR_VENDOR_MODIFICATION):
+				# 2026-12-27
+				# "Restore root app core overlays for magento2-base in VendorOverlayRestorer":
+				# https://github.com/dmitry-ai/harness/issues/1105
+				if kind in (VendorPathClassifier.WIN_ADAPTATION, VendorPathClassifier.CORE_OR_VENDOR_MODIFICATION) or cls.__is_root_app_base_overlay(low):
 					out.append(rel)
 		return tuple(out)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
