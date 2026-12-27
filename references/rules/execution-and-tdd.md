@@ -27,8 +27,9 @@ Core preventive invariants remain in [08-execution-and-tools.md](../../rules/08-
 
 ## EXEC-3
 
-1. Never touch, navigate, or close user browser tabs, never kill the shared browser process, and never delete its lock files.  
-1. Open agent browser tabs directly in the verified automation profile instead of asking the user to open pages or perform clicks manually.  
+<!-- 2026-12-27 "Codify dedicated Chrome window isolation mandate in EXEC-3 rules": https://github.com/dmitry-ai/harness/issues/1126 -->  
+1. Never touch, navigate, or close user browser tabs, never inject agent tabs into existing user Chrome windows, never kill the shared browser process, and never delete its lock files.  
+1. Open every agent browser tab strictly inside a dedicated separate Chrome window in the verified automation profile instead of asking the user to open pages or perform clicks manually: use the `Harness` extension broker's dedicated unfocused normal window pool (`chrome.windows.create({focused: false, type: 'normal'})`), `DedicatedWindowTargetCreator` (`Target.createTarget` with `newWindow: true`), or `OpenerTabCreator` (`noopener,popup=yes`), and never attach an agent tab to a user's existing window.  
 
 ## EXEC-4
 
