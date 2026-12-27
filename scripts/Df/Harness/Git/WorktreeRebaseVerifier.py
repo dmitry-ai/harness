@@ -28,6 +28,7 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__run_optimistic_loop()`
 	# @used-by tests/1–20/1.py::T1::t7
 	# @used-by tests/1–20/1.py::T1::t8
+	# @used-by tests/1–20/5.py::T5::t11
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool, workers: int | None, no_tests_reason: str | None=None, git_exec_fn=None, polyglot_test_fn=None, suite_timeout: float | None=None) -> None:
 		self.__main_repo, self.__wt_path = (main_repo, wt_path)
 		self.__branch, self.__target_branch = (branch, target_branch)
@@ -187,6 +188,7 @@ class WorktreeRebaseVerifier:
 	# 2026-12-25 "Eliminate ModuleSubgraphCache global invalidation traps and TestDurationRatchet baseline poisoning": https://github.com/dmitry-ai/harness/issues/914
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_full_anchor()`
+	# @used-by tests/1–20/5.py::T5::t11
 	def __run_added_cov_suite(self, tests_dir: Path, added: dict, *, dur_env: dict[str, str] | None=None) -> tuple[bool, int, dict | None, dict]:
 		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
 		all_tests = TestLayoutSpecification.discover_test_files(tests_dir)
@@ -194,7 +196,8 @@ class WorktreeRebaseVerifier:
 		if (not targeted) and all_tests:
 			r: tuple[bool, int, dict | None, dict] = (True, 0, None, self.__uncovered_summary(added)) if xref_closed else self.__run_single_pass_cov(tests_dir, added, dur_env=dur_env)
 		elif DiffCoverageHook.should_run_preflight(len(targeted), len(all_tests)):
-			pre_ok, pre_res, cov = self.__run_preflight_cov(tests_dir, added, targeted)
+			# 2026-12-27 "Isolate coverage preflight duration shards in WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1025
+			pre_ok, pre_res, cov = self.__run_preflight_cov(tests_dir, added, targeted, dur_env=dur_env)
 			r = (False, 1, pre_res, cov) if (not pre_ok) else self.__run_post_preflight(tests_dir, added, dur_env, pre_res, cov, xref_closed)
 		else:
 			r = self.__run_single_pass_cov(tests_dir, added, dur_env=dur_env)
@@ -242,15 +245,20 @@ class WorktreeRebaseVerifier:
 		return r
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
-	def __run_preflight_cov(self, tests_dir: Path, added: dict, targeted: list[Path]) -> tuple[bool, dict, dict]:
+	# @used-by tests/1–20/5.py::T5::t11
+	def __run_preflight_cov(self, tests_dir: Path, added: dict, targeted: list[Path], *, dur_env: dict[str, str] | None=None) -> tuple[bool, dict, dict]:
+		# 2026-12-27 "Isolate coverage preflight duration shards in WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1025
+		from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
+		from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
 		from Df.Harness.TestRunner.ParallelRunner import ParallelRunner
 		base_pp = PytestWorkstealRunner.strip_host_env(os.environ).get('PYTHONPATH', '')
 		eff_w = max(1, min(len(targeted), int(self.__workers or 4)))
-		with tempfile.TemporaryDirectory() as td:
+		with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
 			overlay, cov_dir = DiffCoverageHook(self.__wt_path, added, Path(td)).prepare_env_overlay(base_pythonpath=base_pp)
+			pre_env = LandSuiteRunner.compose_env_overlays(overlay, {**(dur_env or {}), PerTestDurationPlugin.SHARDS_DIR_ENV: str(Path(td) / 'pre_dur')})
 			# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
 			sel_mods = [TestLayoutSpecification.module_selector(m, tests_dir) for m in targeted]
-			res = ParallelRunner(tests_dir, workers=eff_w, modules=sel_mods, failfast=True, env_extra=overlay, emit_receipt=False).run()
+			res = ParallelRunner(tests_dir, workers=eff_w, modules=sel_mods, failfast=True, env_extra=pre_env, emit_receipt=False).run()
 			ok = bool(res.get('ok'))
 			cov = DiffCoverage.evaluate_collected(self.__wt_path, added, cov_dir, exit_code=0 if ok else 1, timed_out=bool(res.get('timed_out')), targeted_modules=sel_mods)
 		return (ok, res, cov)

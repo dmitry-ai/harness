@@ -1,12 +1,15 @@
 # 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.Aspect.Checks.StagedGatePolicyCheck import StagedGatePolicyCheck
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Gate.TestPolicyInvariantSpecification import TestPolicyInvariantSpecification
 from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 from Df.Harness.Git.WorktreeMerger import WorktreeMerger
+# 2026-12-27 "Isolate coverage preflight duration shards in WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1025
+from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
 from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
 from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 # 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
@@ -203,3 +206,23 @@ class T5(unittest.TestCase):
 		self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(hard, rel_path=rel)))
 		self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(waiv.replace('ratchet_legacy=False', 'ratchet_legacy=True', 1), rel_path=rel)))
 		self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(waiv.replace('waivable=True', 'waivable=False', 1), rel_path=rel)))
+	# 2026-12-27 "Isolate coverage preflight duration shards in WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1025
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir, dur_dir = (root / 'tests', root / 'real_dur')
+			t1 = tdir / '1\u201320/1.py'
+			t1.parent.mkdir(parents=True)
+			t1.write_text('import unittest\n', encoding='utf-8')
+			dur_env, seen_pre, seen_post = ({PerTestDurationPlugin.SHARDS_DIR_ENV: str(dur_dir), 'EXTRA_LAND_KEY': '1'}, [], [])
+			fake_pr = lambda _td, **kw: (seen_pre.append(dict(kw.get('env_extra') or {})) or SimpleNamespace(run=lambda: {'ok': True}))
+			v = WorktreeRebaseVerifier(root, root, 'task/x', 'main', run_tests=True, workers=2)
+			with patch('Df.Harness.Tdd.TestLayoutSpecification.TestLayoutSpecification.discover_test_files', return_value=[t1, *(tdir / f'1\u201320/{i}.py' for i in range(2, 6))]), patch.object(WorktreeRebaseVerifier, '_WorktreeRebaseVerifier__select_preflight_tests', return_value=([t1], True)), patch('Df.Harness.TestRunner.ParallelRunner.ParallelRunner', fake_pr), patch('Df.Harness.Tdd.DiffCoverage.DiffCoverage.evaluate_collected', return_value={'checked_functions': 1, 'uncovered': [], 'valid': True}), patch('agent_tools.parallel_runner.run_parallel_tests', side_effect=lambda *_a, **kw: (seen_post.append(kw.get('env_extra')) or {'ok': True})):
+				ok, runs, _, cov = v._WorktreeRebaseVerifier__run_added_cov_suite(tdir, {'scripts/m.py': [{'name': 'f'}]}, dur_env=dur_env)
+				v._WorktreeRebaseVerifier__run_preflight_cov(tdir, {'scripts/m.py': [{'name': 'f'}]}, [t1], dur_env=None)
+			self.assertTrue(ok and 2 == runs and cov['valid'])
+			pre_dir = seen_pre[0].get(PerTestDurationPlugin.SHARDS_DIR_ENV, '')
+			self.assertTrue(bool(pre_dir) and str(dur_dir) != pre_dir and '1' == seen_pre[0].get('EXTRA_LAND_KEY'))
+			self.assertTrue(bool(seen_pre[1].get(PerTestDurationPlugin.SHARDS_DIR_ENV, '')))
+			self.assertEqual(dur_env, seen_post[0])

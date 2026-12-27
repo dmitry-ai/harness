@@ -42,6 +42,7 @@ class LandSuiteRunner:
 	@staticmethod
 	def __stamp(res: dict | None) -> dict | None:
 		return {**res, 'selection_mode': 'full_anchor'} if isinstance(res, dict) else res
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_single_pass_cov()`
 	# @used-by tests/1–20/5.py::T5::t4
 	@staticmethod
