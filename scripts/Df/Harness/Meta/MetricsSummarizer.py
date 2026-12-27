@@ -2,6 +2,10 @@
 from __future__ import annotations
 from collections import Counter
 from pathlib import Path
+# 2026-12-28
+# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1143
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from agent_tools.platforms.trace_common import parse_tool_args, summarize_token_records
 import hashlib
 import json
@@ -12,6 +16,7 @@ class MetricsSummarizer:
 	__ERROR_RES_RE = re.compile(r'Encountered error in step execution|failed to read file|cannot find the file', re.I)
 	# @used-by :func:`agent_tools.metrics.summarize()`
 	# @used-by :meth:`MetricsSummarizer.summarize_instance()`
+	# @used-by tests/101–120/102.py::T102::t7
 	def __init__(self, paths, bindings=None, *, session_ids=None) -> None:
 		self.__paths = list(paths)
 		self.__bindings = bindings
@@ -19,6 +24,7 @@ class MetricsSummarizer:
 	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 	# @used-by :func:`agent_tools.metrics.summarize()`
 	# @used-by :meth:`MetricsSummarizer.summarize_instance()`
+	# @used-by tests/101–120/102.py::T102::t7
 	def summarize(self) -> dict:
 		formats = MetricsSummarizer.__detect_trace_formats(self.__paths)
 		kinds = set(formats)
@@ -84,8 +90,10 @@ class MetricsSummarizer:
 				MetricsSummarizer.__verify_opencode_sqlite(p)
 				formats.append('opencode')
 			else:
-				with p.open(encoding='utf-8') as stream:
-					first = next((json.loads(line) for line in stream if line.strip()), {})
+				# 2026-12-28
+				# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+				# https://github.com/dmitry-ai/harness/issues/1143
+				first = next((json.loads(line) for line in JsonlLineCodec.iter_lines(p) if line.strip()), {})
 				formats.append('codex' if 'session_meta' == first.get('type') else 'antigravity')
 		return formats
 	# 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
@@ -154,7 +162,10 @@ class MetricsSummarizer:
 		path = Path(raw_path)
 		cid = path.parent.parent.parent.name if 'logs' == path.parent.name and '.system_generated' == path.parent.parent.name else (path.parents[2].parent.name if path.name.startswith('transcript') else path.stem)
 		err_cnt = 0
-		for line in path.read_text(encoding='utf-8').splitlines():
+		# 2026-12-28
+		# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+		# https://github.com/dmitry-ai/harness/issues/1143
+		for line in JsonlLineCodec.iter_lines(path):
 			if not line.strip():
 				continue
 			record = json.loads(line)

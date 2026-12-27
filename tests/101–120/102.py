@@ -1,10 +1,22 @@
 # 2026-12-28 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 # 2026-12-28
+# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1143
+from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
+from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecification
+# 2026-12-28
 # "Migrate Codex and checkpoint JSONL readers to JsonlLineCodec":
 # https://github.com/dmitry-ai/harness/issues/1142
 from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.Issue.IssueFirstCheckpointStore import IssueFirstCheckpointStore
+# 2026-12-28
+# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1143
+from Df.Harness.Journal.ArtifactBackfillReconciler import ArtifactBackfillReconciler
+from Df.Harness.Meta.MetricsSummarizer import MetricsSummarizer
+from Df.Harness.Perf.TelemetryBackfillCli import TelemetryBackfillCli
+from Df.Harness.Perf.TelemetryDigestWriter import TelemetryDigestWriter
 from Df.Harness.Platform.Codex.TokenSummarizer import TokenSummarizer
 from Df.Harness.Platform.Codex.TurnScanner import TurnScanner
 from Df.Harness.Tdd.TddCheckpointProjection import TddCheckpointProjection
@@ -86,3 +98,62 @@ class T102(unittest.TestCase):
 			self.assertIsNotNone(iss_tail)
 			self.assertEqual(([self._TRICKY], [len(head + tail)]), ([r['content'] for r in tdd_tail[0]], tdd_tail[1]))
 			self.assertEqual(([self._TRICKY], [len(head + tail)]), ([r['content'] for r in iss_tail[0]], iss_tail[1]))
+	# 2026-12-28
+	# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1143
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			fp = Path(td) / 'dicts.jsonl'
+			r0 = json.dumps({'msg': self._TRICKY, 'n': 0}, ensure_ascii=False)
+			r2 = json.dumps({'msg': 'two', 'n': 2}, ensure_ascii=False)
+			fp.write_bytes(f'\ufeff{r0}\r\n{{bad}}\n{r2}\n[1,2]\n'.encode('utf-8'))
+			self.assertEqual([{'msg': self._TRICKY, 'n': 0}, {'msg': 'two', 'n': 2}], list(JsonlLineCodec.iter_file_dicts(fp)))
+			self.assertEqual([(0, {'msg': self._TRICKY, 'n': 0}), (2, {'msg': 'two', 'n': 2})], JsonlLineCodec.read_indexed_dicts(fp))
+			self.assertEqual([], list(JsonlLineCodec.iter_file_dicts(Path(td) / 'missing.jsonl')))
+			self.assertEqual([], JsonlLineCodec.read_indexed_dicts(Path(td) / 'missing.jsonl'))
+	# 2026-12-28
+	# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1143
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td)
+			mf = root / TelemetryDigestWriter.METRICS_FILENAME
+			row_s = json.dumps({'note': self._TRICKY, 'phase': 'prepared', 'turn_key': 'tk1'}, ensure_ascii=False)
+			mf.write_bytes(f'\ufeff{row_s}\r\n{{bad}}\n'.encode('utf-8'))
+			self.assertEqual([row_s, '{bad}'], TelemetryBackfillCli._TelemetryBackfillCli__read_lines(mf))
+			metrics = TelemetryDigestWriter.read_metrics(root)
+			self.assertEqual([self._TRICKY], [m['note'] for m in metrics])
+			indexed = ArtifactBackfillReconciler._ArtifactBackfillReconciler__read_indexed_jsonl(mf)
+			self.assertEqual([(0, self._TRICKY)], [(i, obj['note']) for i, obj in indexed])
+	# 2026-12-28
+	# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1143
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			tx = Path(td) / 'transcript_full.jsonl'
+			rows = [{'content': self._TRICKY, 'step_index': 0, 'type': 'USER_INPUT'}, {'content': self._TRICKY, 'input_tokens': 12, 'output_tokens': 4, 'step_index': 1, 'type': 'PLANNER_RESPONSE'}]
+			tx.write_bytes(('\ufeff' + '\n'.join((json.dumps(r, ensure_ascii=False) for r in rows)) + '\n').encode('utf-8'))
+			res = MetricsSummarizer([tx]).summarize()
+			self.assertEqual(12, res['tokens']['input_tokens']['known_sum'])
+	# 2026-12-28
+	# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1143
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td)
+			log_p = root / 'rev.jsonl'
+			rows = [{'content': self._TRICKY, 'type': 'USER_INPUT'}, {'payload': {'note': self._TRICKY, 'type': 'context_compacted'}, 'type': 'event_msg'}]
+			log_p.write_bytes(('\ufeff' + '\n'.join((json.dumps(r, ensure_ascii=False) for r in rows)) + '\n').encode('utf-8'))
+			self.assertTrue(ConvergenceLedger._ConvergenceLedger__jsonl_compacted(log_p))
+			clean_p = root / 'clean.jsonl'
+			clean_p.write_bytes((json.dumps({'content': self._TRICKY, 'type': 'USER_INPUT'}, ensure_ascii=False) + '\n').encode('utf-8'))
+			self.assertFalse(ConvergenceLedger._ConvergenceLedger__jsonl_compacted(clean_p))
+			rp = root / 'b1.jsonl'
+			meta = {'payload': {'id': 'b-1', 'note': self._TRICKY, 'source': {'subagent': {'thread_spawn': {'agent_role': 'code-worker', 'parent_thread_id': 'p-1'}}}, 'timestamp': '2026-12-28T00:00:00Z'}, 'type': 'session_meta'}
+			rp.write_bytes(('\ufeff' + json.dumps(meta, ensure_ascii=False) + '\n{corrupt-tail\n').encode('utf-8'))
+			rec = PivotDivergenceSpecification._PivotDivergenceSpecification__read_codex_meta_line(rp, 'b-1')
+			self.assertEqual(('code-worker', 'p-1'), (rec['agent'], rec['parent_id']))

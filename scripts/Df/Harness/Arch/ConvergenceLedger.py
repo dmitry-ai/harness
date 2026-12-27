@@ -7,7 +7,6 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-import json
 import sqlite3
 # 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 from Df.Harness.Arch.AdrPrecedentStore import AdrPrecedentStore
@@ -17,6 +16,10 @@ from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
 from Df.Harness.Arch.FindingSignatureNormalizer import FindingSignatureNormalizer
 from Df.Harness.Arch.RemediationPolicy import RemediationPolicy
 from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
+# 2026-12-28
+# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1143
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 # 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
 class ConvergenceLedger:
 	CONVERGING = 'CONVERGING'
@@ -128,20 +131,19 @@ class ConvergenceLedger:
 		return bool(subject_sha256) and any((isinstance(item, Mapping) and item.get('subject_sha256') == subject_sha256 and ReviewPackageState.ABORTED != item.get('state') and ConvergenceLedger.artifact_key(item.get('issue_url'), str(item.get('subject_kind') or 'design'), target_repo=item.get('target_repo')) == key for item in (index.get('packages') or {}).values()))
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`ConvergenceLedger.detect_proof_compaction()`
+	# @used-by tests/101–120/102.py::T102::t8
 	@staticmethod
 	def __jsonl_compacted(log_p: Path) -> bool:
 		r = False
-		try:
-			for ln in log_p.read_text(encoding='utf-8', errors='replace').splitlines():
-				if ln.strip().startswith('{') and any((tok in ln.lower() for tok in ConvergenceLedger.__COMPACT_TYPES)):
-					row = json.loads(ln)
-					rt = str(row.get('type') or '').lower() if isinstance(row, dict) else ''
-					pt = str(row['payload'].get('type') or '').lower() if isinstance(row, dict) and isinstance(row.get('payload'), dict) else ''
-					if rt in ConvergenceLedger.__COMPACT_TYPES or (rt in ('event_msg', 'response_item') and pt in ConvergenceLedger.__COMPACT_TYPES):
-						r = True
-						break
-		except (OSError, ValueError):
-			r = False
+		# 2026-12-28
+		# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+		# https://github.com/dmitry-ai/harness/issues/1143
+		for row in JsonlLineCodec.iter_file_dicts(log_p):
+			rt = str(row.get('type') or '').lower()
+			pt = str(row['payload'].get('type') or '').lower() if isinstance(row.get('payload'), dict) else ''
+			if rt in ConvergenceLedger.__COMPACT_TYPES or (rt in ('event_msg', 'response_item') and pt in ConvergenceLedger.__COMPACT_TYPES):
+				r = True
+				break
 		return r
 	# @used-by :meth:`ConvergenceLedger.__apply_needs_changes()`
 	@staticmethod

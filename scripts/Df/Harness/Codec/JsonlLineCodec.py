@@ -53,6 +53,21 @@ class JsonlLineCodec:
 					raise ValueError('JSONL record must be a JSON object')
 		return rows
 	# 2026-12-28
+	# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1143
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__jsonl_compacted()`
+	# @used-by tests/101–120/102.py::T102::t5
+	@classmethod
+	def iter_file_dicts(cls, path: Path | str) -> Iterator[dict[str, Any]]:
+		for line in cls.iter_lines(path):
+			if line.strip(' \t\r'):
+				try:
+					obj = json.loads(line)
+				except ValueError:
+					obj = None
+				if isinstance(obj, dict):
+					yield obj
+	# 2026-12-28
 	# "Migrate Codex and checkpoint JSONL readers to JsonlLineCodec":
 	# https://github.com/dmitry-ai/harness/issues/1142
 	# @used-by :func:`Df.Harness.lib.codex_trace._parse_codex_rollout_rows()`
@@ -67,8 +82,12 @@ class JsonlLineCodec:
 	# 2026-12-28
 	# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
 	# https://github.com/dmitry-ai/harness/issues/1141
+	# @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__detect_trace_formats()`
+	# @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__scan_ag_file()`
 	# @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.__iter_indexed_jsonl_dicts()`
+	# @used-by :meth:`JsonlLineCodec.iter_file_dicts()`
 	# @used-by :meth:`JsonlLineCodec.iter_indexed_lines()`
+	# @used-by :meth:`JsonlLineCodec.read_indexed_dicts()`
 	# @used-by tests/81–100/99.py::T99::t11
 	@classmethod
 	def iter_lines(cls, path: Path | str) -> Iterator[str]:
@@ -175,6 +194,7 @@ class JsonlLineCodec:
 	# 2026-12-28
 	# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
 	# https://github.com/dmitry-ai/harness/issues/1141
+	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.__read_codex_meta_line()`
 	# @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__read_codex_parent_from_rollout()`
 	# @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__read_rollout_parent()`
 	# @used-by tests/81–100/99.py::T99::t11
@@ -188,6 +208,23 @@ class JsonlLineCodec:
 				r = cls.__decode_raw_line(raw, at_start=True) if raw else ''
 			except OSError:
 				r = ''
+		return r
+	# 2026-12-28
+	# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1143
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__read_indexed_jsonl()`
+	# @used-by tests/101–120/102.py::T102::t5
+	@classmethod
+	def read_indexed_dicts(cls, path: Path | str) -> list[tuple[int, dict[str, Any]]]:
+		r: list[tuple[int, dict[str, Any]]] = []
+		for idx, line in enumerate(cls.iter_lines(path)):
+			if line.strip(' \t\r'):
+				try:
+					obj = json.loads(line)
+				except ValueError:
+					obj = None
+				if isinstance(obj, dict):
+					r.append((idx, obj))
 		return r
 	# 2026-12-27
 	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
@@ -212,6 +249,8 @@ class JsonlLineCodec:
 	# 2026-12-28
 	# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
 	# https://github.com/dmitry-ai/harness/issues/1139
+	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__read_lines()`
+	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__read_text_lines()`
 	# @used-by :meth:`JsonlLineCodec.read_file_dicts()`
 	# @used-by tests/81–100/99.py::T99::t7
 	@classmethod

@@ -5,6 +5,10 @@ from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+# 2026-12-28
+# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1143
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.Perf.HookTimingLogRepository import HookTimingLogRepository
 from Df.Harness.Perf.TelemetryDigestWriter import TelemetryDigestWriter
 from Df.Harness.Runtime.SettingsLoader import SettingsLoader
@@ -144,13 +148,13 @@ class TelemetryBackfillCli:
 		return out
 	# @used-by :meth:`TelemetryBackfillCli.__existing_timeline()`
 	# @used-by :meth:`TelemetryBackfillCli.__load_rows_for_state()`
+	# @used-by tests/101–120/102.py::T102::t6
 	@staticmethod
 	def __read_lines(path: Path) -> list[str]:
-		try:
-			r = path.read_text(encoding='utf-8', errors='replace').splitlines() if path.is_file() else []
-		except OSError:
-			r = []
-		return r
+		# 2026-12-28
+		# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+		# https://github.com/dmitry-ai/harness/issues/1143
+		return JsonlLineCodec.read_lines(path)
 	# @used-by :meth:`TelemetryBackfillCli.__load_turn_metas()`
 	@staticmethod
 	def __read_turn_state(entry: Path) -> dict[str, Any] | None:

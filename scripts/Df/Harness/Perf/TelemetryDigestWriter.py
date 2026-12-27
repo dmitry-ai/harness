@@ -5,6 +5,10 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+# 2026-12-28
+# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1143
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.lib.path_resolve import dfh_project_paths
 from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
 import json
@@ -171,11 +175,10 @@ class TelemetryDigestWriter:
 	# @used-by :meth:`TelemetryDigestWriter.__read_jsonl_file()`
 	@staticmethod
 	def __read_text_lines(path: Path) -> list[str]:
-		try:
-			r = path.read_text(encoding='utf-8', errors='replace').splitlines() if path.is_file() else []
-		except OSError:
-			r = []
-		return r
+		# 2026-12-28
+		# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+		# https://github.com/dmitry-ai/harness/issues/1143
+		return JsonlLineCodec.read_lines(path)
 	# @used-by :meth:`TelemetryDigestWriter.record_delivered()`
 	# @used-by :meth:`TelemetryDigestWriter.record_prepared()`
 	@classmethod
@@ -319,6 +322,7 @@ class TelemetryDigestWriter:
 		return r
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.run()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
+	# @used-by tests/101–120/102.py::T102::t6
 	@classmethod
 	def read_metrics(cls, t_dir: Path) -> list[dict[str, Any]]:
 		return cls.__read_jsonl_file(Path(t_dir) / cls.METRICS_FILENAME)

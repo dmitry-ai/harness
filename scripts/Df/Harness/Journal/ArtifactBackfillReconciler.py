@@ -6,6 +6,10 @@ from typing import Any
 from Df.Core.Codec.FileUriCodec import FileUriCodec
 from Df.Harness.Artifact.DeliverableEnvelopeCodec import DeliverableEnvelopeCodec
 from Df.Harness.Artifact.TurnArtifactDescriptor import TurnArtifactDescriptor
+# 2026-12-28
+# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1143
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.Gate.EphemeralArtifactLinkSpecification import EphemeralArtifactLinkSpecification
 from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
 from Df.Harness.Grounding.HeadingNumberingEvaluator import HeadingNumberingEvaluator
@@ -195,17 +199,13 @@ class ArtifactBackfillReconciler:
 		Publisher(jdir, reqs, full_text, token, req_ids, admission=cap, allow_backfill=True, reserved_turn_key=tk).run()
 		return dict(cap.reference)
 	# @used-by :meth:`ArtifactBackfillReconciler.__codex_jsonl_artifacts()`
+	# @used-by tests/101–120/102.py::T102::t6
 	@staticmethod
 	def __read_indexed_jsonl(path: Path) -> list[tuple[int, dict[str, Any]]]:
-		r: list[tuple[int, dict[str, Any]]] = []
-		for idx, line in enumerate(path.read_text(encoding='utf-8', errors='replace').splitlines()):
-			try:
-				obj = json.loads(line) if line.strip() else None
-			except ValueError:
-				obj = None
-			if isinstance(obj, dict):
-				r.append((idx, obj))
-		return r
+		# 2026-12-28
+		# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+		# https://github.com/dmitry-ai/harness/issues/1143
+		return JsonlLineCodec.read_indexed_dicts(path)
 	# @used-by :meth:`ArtifactBackfillReconciler.__apply_backfill_writes()`
 	# @used-by :meth:`ArtifactBackfillReconciler.__commit_locked()`
 	# @used-by :meth:`ArtifactBackfillReconciler.__fallback_disk_artifacts()`

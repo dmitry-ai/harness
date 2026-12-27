@@ -14,6 +14,10 @@ import subprocess
 from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
 from Df.Harness.Arch.WorktreeAuditPolicy import WorktreeAuditPolicy
 from Df.Harness.Arch.WorktreePivotResetter import WorktreePivotResetter
+# 2026-12-28
+# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1143
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 # 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 from Df.Harness.Gate.QuotaCachePolicy import QuotaCachePolicy
 from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
@@ -131,11 +135,15 @@ class PivotDivergenceSpecification:
 					break
 		return r
 	# @used-by :meth:`PivotDivergenceSpecification.__query_codex_builder()`
+	# @used-by tests/101–120/102.py::T102::t8
 	@staticmethod
 	def __read_codex_meta_line(fp: Path, builder_id: str) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
 		try:
-			first = fp.open('r', encoding='utf-8', errors='replace').readline()
+			# 2026-12-28
+			# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+			# https://github.com/dmitry-ai/harness/issues/1143
+			first = JsonlLineCodec.read_first_line(fp)
 			row = json.loads(first) if first.strip() else None
 		except (OSError, ValueError):
 			row = None
