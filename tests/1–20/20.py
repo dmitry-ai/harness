@@ -186,3 +186,25 @@ class T20(unittest.TestCase):
 			pol_both = TurnAspectPolicy.from_dict({'effective': {'grants': {'code1.magento_eof_newline': ['code_file'], 'code2.php_use_alias': ['code_file']}, 'restrictions': {}}, 'policy_sha256': 'b'})
 			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=pol_both):
 				self.assertIsNone(gate.check('write_file', {'Path': str(fp), 'Content': php_src}, {'cwd': str(repo)}))
+	# 2026-12-27
+	# "Propagate live TurnAspectPolicy and gate.code_style grants in CodeStyleStagedGate":
+	# https://github.com/dmitry-ai/harness/issues/1087
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		py_bad, php_p6 = ('def f(x):\n\treturn x == 1\n', '<?php\nfunction p6($a, $b, $c, $d, $e, $f) {}\n')
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			(repo / 'scripts').mkdir()
+			(repo / 'scripts/bad.py').write_text(py_bad, encoding='utf-8')
+			(repo / 'scripts/p6.php').write_text(php_p6, encoding='utf-8')
+			pol_yoda = TurnAspectPolicy(grants={'code1.yoda': frozenset({'code_file'})}, policy_sha256='y1')
+			pol_p4 = TurnAspectPolicy(grants={'code4.func_params': frozenset({'code_file'})}, policy_sha256='p4')
+			pol_agg = TurnAspectPolicy(grants={'gate.code_style': frozenset({'code_file'})}, policy_sha256='a1')
+			pol_md = TurnAspectPolicy(grants={'gate.code_style': frozenset({'markdown_file'})}, policy_sha256='m1')
+			with patch.object(Enforcement, 'git_head_text', return_value=None):
+				self.assertEqual([], CodeStyleStagedGate(repo, ['scripts/bad.py'], use_index=False, policy=pol_yoda).verify())
+				self.assertEqual([], CodeStyleStagedGate(repo, ['scripts/p6.php'], use_index=False, policy=pol_p4).verify())
+				self.assertEqual([], CodeStyleStagedGate(repo, ['scripts/bad.py', 'scripts/p6.php'], use_index=False, policy=pol_agg).verify())
+				self.assertEqual(2, len(CodeStyleStagedGate(repo, ['scripts/bad.py', 'scripts/p6.php'], use_index=False, policy=pol_md).verify()))
+				with patch.object(StageAdapter, 'resolve_live_policy', return_value=pol_p4):
+					self.assertEqual([], CodeStyleStagedGate(repo, ['scripts/p6.php'], use_index=False).verify())
