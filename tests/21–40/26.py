@@ -2,15 +2,27 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+from Df.Harness.Aspect.StageAdapter import StageAdapter
+from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+from Df.Harness.Completion.AnswerPreparer import AnswerPreparer
+from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+from Df.Harness.Gate.AnswerChecksGate import AnswerChecksGate
+from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
+from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
+from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+from Df.Harness.Grounding.ResponseAuditor import ResponseAuditor
 from Df.Harness.Hook.MarkdownSlopGate import MarkdownSlopGate
 from Df.Harness.Hook.PreInvocationGate import PreInvocationGate
 from Df.Harness.Hook.RulesServerGate import RulesServerGate
 from Df.Harness.Hook.StopGate import StopGate
 from Df.Harness.Journal.ArtifactBackfillReconciler import ArtifactBackfillReconciler
-from Df.Harness.lib import hook_trace_cache as htc
+from Df.Harness.lib import completion_commands, hook_trace_cache as htc
 from Df.Harness.lib.ag_review_wait import dfh_wait_for_reviewer_final_step
 from Df.Harness.lib.hook_pre_invocation_ops import dfh_terminate_error
-from agent_tools import hook_runtime, workflow
+from agent_tools import hook_runtime, response_grounding, workflow
+import atexit
 import check_markdown_slop
 import io
 import json
@@ -27,6 +39,34 @@ class T26(unittest.TestCase):
 	_STOP_OUT = frozenset({'decision', 'reason'})
 	_SYNTH_KEYS = frozenset({'compaction_count', 'turnKey', 'turn_key'})
 	_TEST_KEYS = frozenset({'enforce_arch_audit'})
+	_WARM = (ActiveTurnPointer, AspectCatalog.sub_registry(AspectCatalog.MARKDOWN_ASPECT_IDS), AspectCatalog.sub_registry(AspectCatalog.ANSWER_DOC4_ASPECT_IDS), AspectCatalog.sub_registry(AspectCatalog.RESPONSE_AUDITOR_ASPECT_IDS), AspectCatalog.sub_registry(AspectCatalog.DF_ANALYSIS_ASPECT_IDS), AspectCatalog.sub_registry(AspectCatalog.REFUSAL_BANNER_ASPECT_IDS), GateEnforcementPolicy, HookWorkspaceLocator, LiteOverrideStore, completion_commands.dfh_check_answer(Path('.'), '# 1. W\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n'), MarkdownSlopGate({'conversationId': '00000000-0000-4000-8000-000000000000', 'cwd': str(Path('.')), 'toolCall': {'args': {'Content': '# H\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n', 'Path': 'a.md'}, 'name': 'write_file'}}).run())
+	_td: tempfile.TemporaryDirectory[str] | None = None
+	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+	# @used-by :meth:`T26.t11()`
+	# @used-by :meth:`T26.t9()`
+	@staticmethod
+	def _answer_ops(root: Path, cid: str, resp: str) -> tuple[dict, dict]:
+		tdir = root / '\ua616/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		rf = root / 'prepared.md'
+		rf.write_text(resp, encoding='utf-8')
+		val = {'aspect_policy': {'effective': {'grants': {'doc4.markdown_table': ['chat_reply']}, 'restrictions': {}}, 'policy_sha256': 'wt1'}, 'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': cid, 'delegation_check': {'aa_partial_read_violations': [], 'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(root / '\ua66e'), 'key': 'tk26', 'prepared': None, 'readiness_check': {'verified': True}, 'status': 'open'}
+		turn = {'aborted': False, 'completed': False, 'owned': True, 'requests': [{'id': 'r1', 'native_step': 1, 'text': 'Show summary table'}], 'start_step': 1, 'turn_id': 't1'}
+		ops = {'code_lifecycle_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'folder': lambda _r: tdir, 'issue_first_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'lang_issues': lambda *_a, **_k: [], 'native': lambda *_a, **_k: {'active_turn_id': 't1', 'conversation_id': cid, 'platform': 'antigravity', 'primary': True, 'turns': [turn]}, 'now': lambda: '2026-12-27T00:00:00Z', 'persist': lambda _p, _v: None, 'record': lambda *_a, **_k: ({'body_sha256': 'a' * 64, 'group_file': str(root / 'g.json'), 'journal_steps': [1], 'response_file': str(rf), 'response_sha256': 'a' * 64}, {'verified': True}), 'state': lambda *_a, **_k: (tdir / 'tk26.json', val), 'tdd_status': lambda *_a, **_k: {'verified': True, 'violations': []}}
+		return (ops, {'turn': turn, 'val': val})
+	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+	# @used-by :meth:`T26.t10()`
+	# @used-by :meth:`T26.t11()`
+	# @used-by :meth:`T26.t8()`
+	# @used-by :meth:`T26.t9()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+		return root
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :meth:`T26._planner_payload()`
 	@staticmethod
@@ -184,3 +224,63 @@ class T26(unittest.TestCase):
 			with patch.object(htc, 'dfh_load_disk_index', return_value=combined) as spy_load:
 				rows = rec._ArtifactBackfillReconciler__load_ag_rows(cid, None, None)
 			self.assertEqual((1, [0, 1]), (spy_load.call_count, [int(r['step_index']) for r in rows]))
+	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		root = self._tmp_root('t8')
+		doc, cid = (root / 'notes.md', '11111111-1111-4111-8111-111111111111')
+		doc.write_text('# Title\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\nOld line.  \n', encoding='utf-8')
+		clean_pay = {'conversationId': cid, 'cwd': str(root), 'toolCall': {'args': {'Content': '# Title\n\nClean line.  \n', 'Path': str(root / 'clean.md')}, 'name': 'write_file'}}
+		legacy_pay = {'conversationId': cid, 'cwd': str(root), 'toolCall': {'args': {'Path': str(doc), 'Replacement': 'New line.  \n', 'Target': 'Old line.  \n'}, 'name': 'edit_file'}}
+		new_tbl_pay = {'conversationId': cid, 'cwd': str(root), 'toolCall': {'args': {'Content': '# Title\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n', 'Path': str(root / 'tbl.md')}, 'name': 'write_file'}}
+		with patch.object(GateEnforcementPolicy, 'resolve_pre_tool_lease', return_value=None):
+			with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()) as spy:
+				self.assertEqual('allow', MarkdownSlopGate(clean_pay).run()['decision'])
+				self.assertEqual('allow', MarkdownSlopGate(legacy_pay).run()['decision'])
+				self.assertEqual(0, spy.call_count)
+				self.assertEqual('deny', MarkdownSlopGate(new_tbl_pay).run()['decision'])
+				self.assertEqual(1, spy.call_count)
+			for pol_allow in (TurnAspectPolicy(grants={'doc4.markdown_table': frozenset({'markdown_file'})}, policy_sha256='tbl1'), TurnAspectPolicy(presets=frozenset({'unrestricted'}), policy_sha256='unr1')):
+				with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=pol_allow) as spy_allow:
+					self.assertEqual('allow', MarkdownSlopGate(new_tbl_pay).run()['decision'])
+					self.assertEqual(1, spy_allow.call_count)
+	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		root, cid = (self._tmp_root('t9'), '11111111-1111-4111-8111-111111111111')
+		resp = '# 1. Summary\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n'
+		ops, _ = self._answer_ops(root, cid, resp)
+		self.assertFalse(hasattr(PlanDeliverableSpecification, 'markdown_slop_issues'))
+		with patch.object(PlanDeliverableSpecification, 'resolve_answer_policy', wraps=PlanDeliverableSpecification.resolve_answer_policy) as spy_chk:
+			res = completion_commands.dfh_check_answer(root, resp, cid, ops=ops)
+		self.assertEqual((True, 1), (res['valid'], spy_chk.call_count))
+	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		root, cid = (self._tmp_root('t10'), '11111111-1111-4111-8111-111111111111')
+		resp = '# 1. Summary\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n'
+		rf = root / '1.md'
+		rf.write_text(resp, encoding='utf-8')
+		st = {'aspect_policy': {'effective': {'grants': {'doc4.markdown_table': ['chat_reply']}, 'restrictions': {}}, 'policy_sha256': 'bf1'}, 'conversation_id': cid, 'key': 'tk26', 'requests': []}
+		ctx = {'conversation_id': cid, 'platform': 'antigravity', 'res_file': rf, 'start_step': 1, 'state': st, 'transcript_path': None, 'turn_key': 'tk26'}
+		with patch.object(PlanDeliverableSpecification, 'resolve_answer_policy', wraps=PlanDeliverableSpecification.resolve_answer_policy) as spy_bf, patch('agent_tools.arch.evaluator.evaluate_response_architecture', return_value={'verified': True}):
+			errs, _ = ArtifactBackfillReconciler(root)._ArtifactBackfillReconciler__audit_composite(resp, ctx)
+		self.assertEqual(([], 1), (errs, spy_bf.call_count))
+		self.assertTrue(any(('table' in e.lower() for e in ResponseAuditor(root, resp, []).validate())))
+		self.assertTrue(any(('table' in e.lower() for e in response_grounding.response_source_and_kb_issues(root, resp, []))))
+		pol_g = TurnAspectPolicy(grants={'doc4.markdown_table': frozenset({'chat_reply'})}, policy_sha256='ag1')
+		ok = {'verified': True}
+		gate_ctx = {'addon_obs_chk': ok, 'arch_chk': ok, 'aspect_policy': pol_g, 'comp_chk': ok, 'del_chk': ok, 'doc4_errs': [], 'ephemeral_artifact_link_chk': ok, 'evicted_cited': [], 'exec5_chk': ok, 'heading_numbering_chk': ok, 'hook_crash_chk': ok, 'http_chk': ok, 'issue_first_chk': ok, 'lang_errs': [], 'lifecycle_chk': ok, 'link_errs': [], 'native': {'conversation_id': cid}, 'plan_deliverable_chk': ok, 'prob_errs': [], 'response': resp, 'role': 'primary', 'root': root, 'scatter_banner_chk': {'issues': [], 'valid': True}, 'scope_deferral_chk': ok, 'source_errs': [], 'tdd_chk': ok, 'turn': {'requests': []}, 'turn_key': 'tk26', 'unfinished_work_banner_chk': ok, 'value': st, 'verification_observability_chk': ok, 'wf_errs': []}
+		with patch.object(PlanDeliverableSpecification, 'resolve_answer_policy', wraps=PlanDeliverableSpecification.resolve_answer_policy) as spy_ag:
+			AnswerChecksGate().run(gate_ctx)
+		self.assertEqual(0, spy_ag.call_count)
+	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		root, cid = (self._tmp_root('t11'), '11111111-1111-4111-8111-111111111111')
+		resp = '# 1. Summary\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n'
+		ops, st = self._answer_ops(root, cid, resp)
+		prep = AnswerPreparer(root, resp, {'turn_key': 'tk26'}, {'conversation_id': cid, 'platform': 'antigravity'}, st['turn'], _ops=ops)
+		with patch.object(PlanDeliverableSpecification, 'resolve_answer_policy', wraps=PlanDeliverableSpecification.resolve_answer_policy) as spy_prep, patch('Df.Harness.Completion.AnswerPreparer.dfh_unchanged'), patch('agent_tools.scope_deferral.check_runner_scope_deferral'), patch('Df.Harness.Completion.AnswerPreparer.dfh_sync_antigravity_conversation_title', return_value=None), patch.object(AnswerPreparer, '_AnswerPreparer__record_prepared_telemetry'), patch('agent_tools.arch.evaluator.check_runner_architecture'), patch('Df.Harness.lib.blocked_report_ops.dfh_check_runner_hook_crashes'), patch('Df.Harness.lib.blocked_report_ops.dfh_check_runner_addon_observability'), patch('Df.Harness.lib.blocked_report_ops.dfh_check_runner_verification_observability'):
+			out = prep.run()
+		self.assertEqual((True, 1), (out['ready'], spy_prep.call_count))

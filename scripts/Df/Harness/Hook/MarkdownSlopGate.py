@@ -14,10 +14,14 @@ class MarkdownSlopGate:
 		from Df.Harness.Aspect.GateEngine import GateEngine
 		from Df.Harness.Aspect.Stage import Stage
 		from Df.Harness.Aspect.StageAdapter import StageAdapter
-		policy = StageAdapter.resolve_policy_for_pre_tool(self.__payload, target_path=resolved)
-		tgt, ctx = StageAdapter.for_pre_tool(self.__payload, raw_text=content, baseline_text=baseline, allow_disk_baseline=False, policy=policy)
-		dec = GateEngine(AspectCatalog.sub_registry(AspectCatalog.MARKDOWN_ASPECT_IDS)).evaluate(Stage.PRE_TOOL, tgt, ctx)
-		viols = dec.get('violations') or ()
+		from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+		# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+		tgt, ctx = StageAdapter.for_pre_tool(self.__payload, raw_text=content, baseline_text=baseline, allow_disk_baseline=False, policy=TurnAspectPolicy.empty())
+		viols = GateEngine(AspectCatalog.sub_registry(AspectCatalog.MARKDOWN_ASPECT_IDS)).evaluate(Stage.PRE_TOOL, tgt, ctx)['violations']
+		if viols:
+			policy = StageAdapter.resolve_policy_for_pre_tool(self.__payload, target_path=resolved)
+			if policy.grants or policy.is_unrestricted():
+				viols = GateEngine(AspectCatalog.sub_registry({v.aspect_id for v in viols})).evaluate(Stage.PRE_TOOL, tgt, ctx, policy=policy)['violations']
 		return self.__format_violations(viols) if viols else None
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	# @used-by :meth:`MarkdownSlopGate.__evaluate_content()`
@@ -33,7 +37,9 @@ class MarkdownSlopGate:
 		return r
 	# @used-by :func:`agent_tools.gates.markdown_slop.check()`
 	# @used-by :func:`check_markdown_slop._evaluate_payload()`
+	# @used-by tests/21–40/26.py
 	# @used-by tests/21–40/26.py::T26::t2
+	# @used-by tests/21–40/26.py::T26::t8
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
@@ -76,7 +82,9 @@ class MarkdownSlopGate:
 	# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
 	# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
 	# @used-by :func:`check_markdown_slop._evaluate_payload()`
+	# @used-by tests/21–40/26.py
 	# @used-by tests/21–40/26.py::T26::t2
+	# @used-by tests/21–40/26.py::T26::t8
 	def run(self, *, pending_deferrals: dict | None=None) -> dict:
 		violation = self.check_violation()
 		return self.__resolve_violation_decision(violation, pending_deferrals) if violation else {'decision': 'allow'}

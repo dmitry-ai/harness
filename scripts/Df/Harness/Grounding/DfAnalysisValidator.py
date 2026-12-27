@@ -10,7 +10,7 @@ from Df.Harness.lib.grounding_md import dfh_markdown_table_issues
 class DfAnalysisValidator:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_analysis_check()`
 	# @used-by :func:`agent_tools.statements.validate_df_analysis()`
-	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
+	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.audit_turn_gates()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__run_contrast_checks()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.evaluate()`
 	# @used-by :meth:`DfAnalysisValidator.analysis_gate_issues()`
@@ -58,7 +58,7 @@ class DfAnalysisValidator:
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 	# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
 	# @used-by :func:`agent_tools.statements.validate_df_analysis()`
-	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
+	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.audit_turn_gates()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__run_contrast_checks()`
 	# @used-by :meth:`DfAnalysisValidator.analysis_gate_issues()`
 	# @used-by tests/21–40/25.py::T25::t3

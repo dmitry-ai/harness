@@ -31,6 +31,7 @@ _HEADER_KEY_ORDER = ('Time', 'Issue', 'Issues', 'Lite Override', 'Project', 'Jou
 _OPENCODE_SEG_RE = re.compile(r'^.*?/\.opencode/(?:(?:plans|artifacts)/)?(.+)$', re.IGNORECASE)
 class ArtifactBackfillReconciler:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_journal_backfill_artifacts()`
+	# @used-by tests/21–40/26.py::T26::t10
 	# @used-by tests/21–40/26.py::T26::t7
 	def __init__(self, project_root: str | Path, *, step: int | None=None, conversation: str | None=None, all_steps: bool=False, dry_run: bool=False, platform: str | None=None, backend: Any=None, journal_directory: Any=None) -> None:
 		self.__root, self.__step, self.__all_steps, self.__dry_run = (dfh_canonicalize_root_dir(project_root, dfh_load_registry()), step, bool(all_steps), bool(dry_run))
@@ -53,16 +54,18 @@ class ArtifactBackfillReconciler:
 	# 2026-12-22 "Preserve SCOPE-1 Markdown table permission across multi-turn follow-ups in the same conversation": https://github.com/dmitry-ai/harness/issues/832
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`ArtifactBackfillReconciler.__finalize_built_step()`
+	# @used-by tests/21–40/26.py::T26::t10
 	def __audit_composite(self, composite_text: str, ctx: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
-		from Df.Harness.Aspect.StageAdapter import StageAdapter
-		from Df.Harness.lib.grounding_md import dfh_find_markdown_table_lines
+		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+		from Df.Harness.Grounding.AnswerAuditContext import AnswerAuditContext
 		from agent_tools.arch.evaluator import evaluate_response_architecture
 		h_chk, state = (HeadingNumberingEvaluator(composite_text).evaluate(), ctx.get('state') if isinstance(ctx.get('state'), dict) else None)
 		reqs = list((state or {}).get('requests') or ())
 		eff_turn = {**({'conversation_id': ctx.get('conversation_id'), 'start_step': ctx.get('start_step'), 'status': 'delivered', 'requests': reqs} if None is state else state), **({'status': 'delivered'} if not (state or {}).get('status') else {}), **({'start_step': ctx['start_step']} if None is not ctx.get('start_step') and None is (state or {}).get('start_step') and None is (state or {}).get('native_start_step') else {})}
 		native_ctx = {'conversation_id': ctx.get('conversation_id'), 'platform': ctx.get('platform'), 'source_file': str(ctx['transcript_path']) if ctx.get('transcript_path') else ''}
-		allow_tables = bool(dfh_find_markdown_table_lines(composite_text)) and StageAdapter.allows_aspect_for_turn('doc4.markdown_table', 'chat_reply', root=self.__root, conversation_id=ctx.get('conversation_id'), turn_key=ctx.get('turn_key'), turn_state=state)
-		errs = [*PlanDeliverableSpecification.markdown_slop_issues(composite_text, allow_markdown_tables=allow_tables), *(list(h_chk.get('violations') or ()) if not h_chk.get('verified', True) else ()), *dfh_response_link_issues(self.__root, composite_text, response_path=ctx['res_file']), *EphemeralArtifactLinkSpecification.violations(composite_text), *ScatterBannerAuditor(composite_text).audit(), *ResponseAuditor(self.__root, composite_text, reqs, turn=eff_turn, native=native_ctx, turn_state=state, skip_df_analysis=True).validate()]
+		# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+		pol = PlanDeliverableSpecification.resolve_answer_policy(root=self.__root, conversation_id=ctx.get('conversation_id'), turn_key=ctx.get('turn_key'), turn=eff_turn, native=native_ctx, turn_state=state)
+		errs = [*PlanDeliverableSpecification.evaluate_answer_aspects(composite_text, AspectCatalog.ANSWER_DOC4_ASPECT_IDS, policy=pol), *(list(h_chk.get('violations') or ()) if not h_chk.get('verified', True) else ()), *dfh_response_link_issues(self.__root, composite_text, response_path=ctx['res_file'], policy=pol), *EphemeralArtifactLinkSpecification.violations(composite_text), *ScatterBannerAuditor(composite_text).audit(), *ResponseAuditor.from_context(composite_text, AnswerAuditContext(self.__root, doc4_checked=True, native=native_ctx, policy=pol, requests=reqs, skip_df_analysis=True, turn=eff_turn, turn_state=state)).validate()]
 		return (list(dict.fromkeys(errs)), evaluate_response_architecture(self.__root, None, composite_text, blocked_report=False, conversation_id=ctx['conversation_id'], turn_state=state))
 	# @used-by :meth:`ArtifactBackfillReconciler.__finalize_built_step()`
 	@staticmethod

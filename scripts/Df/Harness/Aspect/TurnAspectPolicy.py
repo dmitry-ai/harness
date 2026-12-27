@@ -58,8 +58,10 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy_for_pre_tool()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.evaluate_answer_aspects()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__resolve_policy()`
+	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
 	# @used-by :meth:`TurnAspectPolicy.from_dict()`
 	# @used-by :meth:`TurnAspectPolicy.from_digest()`
+	# @used-by tests/21–40/26.py::T26::t8
 	# @used-by tests/21–40/36.py::T36::t10
 	# @used-by tests/21–40/36.py::T36::t11
 	# @used-by tests/21–40/36.py::T36::t12
@@ -156,6 +158,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__expand_aggregate_policy()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.filter_unwaived_paths()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_agent_staged()`
+	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
 	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`

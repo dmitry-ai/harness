@@ -210,11 +210,12 @@ class AnswerChecksGate:
 	def __problem_report_messages(ctx: dict) -> list[str]:
 		chk = ctx.get('problem_report_chk')
 		if None is chk and None is not ctx.get('response'):
+			from Df.Harness.Grounding.AnswerAuditContext import AnswerAuditContext
 			from Df.Harness.Grounding.ProblemReportEvaluator import ProblemReportEvaluator
-			turn = ctx.get('turn')
-			reqs = list(turn.get('requests') or ()) if isinstance(turn, dict) and 'primary' == ctx.get('role') else []
 			# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
-			chk = ProblemReportEvaluator(ctx.get('root'), turn, ctx.get('value'), ctx.get('response'), requests=reqs, native=ctx.get('native'), blocked_report=bool(ctx.get('blocked_report'))).evaluate()
+			# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+			reqs = list(turn.get('requests') or ()) if isinstance(turn := ctx.get('turn'), dict) and 'primary' == ctx.get('role') else []
+			chk = ProblemReportEvaluator.from_context(ctx.get('response'), AnswerAuditContext(ctx.get('root'), native=ctx.get('native'), policy=AnswerChecksGate.__resolve_policy(ctx), requests=reqs, turn=turn, turn_state=ctx.get('value')), blocked_report=bool(ctx.get('blocked_report'))).evaluate()
 			ctx['problem_report_chk'] = chk
 		return [] if (chk or {}).get('verified', True) else list((chk or {}).get('violations') or [])
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
@@ -249,6 +250,7 @@ class AnswerChecksGate:
 		return GateEnforcementPolicy.load_active_lease(turns_dir, cid, tk, allow_prepared=bool(body_sha), response_sha256=body_sha or None) if None is not turns_dir and cid and tk else None
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :meth:`AnswerChecksGate.__doc4_messages()`
+	# @used-by :meth:`AnswerChecksGate.__problem_report_messages()`
 	# @used-by :meth:`AnswerChecksGate.__unfinished_work_banner_messages()`
 	# @used-by :meth:`AnswerChecksGate.run()`
 	@staticmethod
@@ -365,6 +367,7 @@ class AnswerChecksGate:
 	)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.answer_checks.run_answer_gates()`
+	# @used-by tests/21–40/26.py::T26::t10
 	# @used-by tests/21–40/37.py
 	# @used-by tests/21–40/37.py::T37::t10
 	# @used-by tests/21–40/37.py::T37::t13

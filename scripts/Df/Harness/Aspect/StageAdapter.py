@@ -218,7 +218,6 @@ class StageAdapter:
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__audit_magento_module_release()`
-	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 	# @used-by tests/21–40/36.py::T36::t10
 	@classmethod
 	def allows_aspect_for_turn(cls, aspect_id: str, surface: str, *, root: Path | str | None=None, turns_dir: Path | str | None=None, conversation_id: str | None=None, turn_key: str | None=None, turn_state: Mapping[str, Any] | None=None, payload: Mapping[str, Any] | None=None, policy: TurnAspectPolicy | None=None, target_path: str | None=None) -> bool:

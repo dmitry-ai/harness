@@ -15,7 +15,7 @@ import json
 import re
 class EvidenceIndexProvider:
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__eval_segment()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__init__()`
+	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__setup()`
 	# @used-by :meth:`EvidenceIndexProvider.build_from_context()`
 	# @used-by tests/41–60/52.py::T52::t3
 	def __init__(self, root: Path | None, response: str, *, requests: list | tuple=(), touched_files=None, turn=None, turn_state=None) -> None:
@@ -154,7 +154,6 @@ class EvidenceIndexProvider:
 			self.hydrate_external()
 			self.__client_hosts = UserUrlPolicy.collect_client_site_hosts(self.__pp.kb_dir / 'Analysis.json', self.__pp.project_json) if None is not self.__pp else frozenset()
 		return self.__client_hosts
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.extract_markdown_refs()`
 	# @used-by :meth:`EvidenceIndexProvider.hydrate_external()`
 	def extract_markdown_refs(self) -> None:
 		if not self.__refs_done:

@@ -122,7 +122,7 @@ class LinkAuditor:
 		return r
 	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 	# @used-by :func:`agent_tools.links.chat_reply_link_issues()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__init__()`
+	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__setup()`
 	@classmethod
 	def chat_reply_link_issues(cls, content: str, *, root: Path | None=None, policy=None) -> list[str]:
 		# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791

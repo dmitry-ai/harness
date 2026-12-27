@@ -39,7 +39,9 @@ class PlanDeliverableSpecification:
 	@classmethod
 	def __check_answer_doc4(cls, runner: Any) -> None:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
-		pol = cls.resolve_answer_policy(root=getattr(runner, 'root', None), turn=getattr(runner, 'turn', None), native=getattr(runner, 'native', None), turn_state=getattr(runner, 'value', None))
+		# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+		pol_fn = getattr(runner, 'active_policy', None)
+		pol = pol_fn() if callable(pol_fn) else cls.resolve_answer_policy(root=getattr(runner, 'root', None), turn=getattr(runner, 'turn', None), native=getattr(runner, 'native', None), turn_state=getattr(runner, 'value', None))
 		errs = cls.evaluate_answer_aspects(str(getattr(runner, 'response', '') or ''), AspectCatalog.ANSWER_DOC4_ASPECT_IDS, policy=pol)
 		if errs:
 			runner._fail_gate('doc4', '; '.join(errs))
@@ -72,7 +74,6 @@ class PlanDeliverableSpecification:
 		reqs = turn.get('requests') or () if isinstance(turn, dict) else ()
 		return any((isinstance(req, dict) and bool(_PLAN_REQ_RE.match(str(req.get('text') or ''))) for req in reqs))
 	# @used-by :meth:`PlanDeliverableSpecification.__block_line_spans()`
-	# @used-by :meth:`PlanDeliverableSpecification.markdown_slop_issues()`
 	@staticmethod
 	def __is_valid_begin_line(stripped: str) -> bool:
 		return stripped.startswith(ARTIFACT_BEGIN_PREFIX) and stripped.endswith(' -->') and None is not dfh_decode_begin_marker(stripped[len(ARTIFACT_BEGIN_PREFIX):-4])
@@ -174,8 +175,9 @@ class PlanDeliverableSpecification:
 	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 	# @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__doc4_messages()`
-	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
+	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.audit_turn_gates()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.analysis_gate_issues()`
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.chat_reply_link_issues()`
 	# @used-by :meth:`PlanDeliverableSpecification.__check_answer_doc4()`
 	@classmethod
@@ -191,33 +193,22 @@ class PlanDeliverableSpecification:
 			for v in res['violations']:
 				out.append(cls.__format_segment_violation(tgt.surface, tgt.segment_id, v.message))
 		return out
-	# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
-	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
-	@classmethod
-	def markdown_slop_issues(cls, content: str, *, allow_markdown_tables: bool=False) -> list[str]:
-		from Df.Harness.lib.hook_markdown_ops import dfh_markdown_slop_issues
-		raw = content or ''
-		if ARTIFACT_BEGIN_PREFIX not in raw and ARTIFACT_END_MARKER not in raw:
-			r = dfh_markdown_slop_issues(raw, allow_markdown_tables=allow_markdown_tables)
-		else:
-			out: list[str] = []
-			for _, line, fenced in dfh_mask_fenced_lines(raw):
-				st = line.strip()
-				out.append('' if (not fenced) and (ARTIFACT_END_MARKER == st or cls.__is_valid_begin_line(st)) else line)
-			r = dfh_markdown_slop_issues('\n'.join(out), allow_markdown_tables=allow_markdown_tables)
-		return r
 	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 	# @used-by :func:`Df.Harness.lib.completion_commands._resolve_answer_policy()`
-	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__active_policy()`
+	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.active_policy()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_policy()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__run_banner_gate()`
-	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
+	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.audit_turn_gates()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__resolve_policy()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.analysis_gate_issues()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__init__()`
+	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__setup()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__resolve_policy()`
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 	# @used-by :meth:`PlanDeliverableSpecification.__check_answer_doc4()`
+	# @used-by tests/21–40/26.py::T26::t10
+	# @used-by tests/21–40/26.py::T26::t11
+	# @used-by tests/21–40/26.py::T26::t9
 	@staticmethod
 	def resolve_answer_policy(*, root: Any=None, turns_dir: Any=None, conversation_id: str | None=None, turn_key: str | None=None, turn_state: dict[str, Any] | None=None, turn: dict[str, Any] | None=None, native: dict[str, Any] | None=None) -> Any:
 		from pathlib import Path

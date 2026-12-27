@@ -143,27 +143,26 @@ def _child_check_value(root_p: Path, native: dict[str, Any], turn_key: str, turn
 def _collect_check_payload(root_p: Path, pp: Any, role: str, turn_key: str | None, native: dict | None, turn_obj: dict[str, Any], value_obj: dict[str, Any], response: str, response_path: Any, journal_directory: Any, blocked_report: bool, ops: dict[str, Any]) -> dict[str, Any]:
 	from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 	from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+	from Df.Harness.Grounding.AnswerAuditContext import AnswerAuditContext
 	from Df.Harness.Grounding.ProblemReportEvaluator import ProblemReportEvaluator
 	from agent_tools.causal_checks import unsupported_probability_claims
 	from agent_tools.issue_lifecycle import code_and_issue_lifecycle_status
 	from agent_tools.response_grounding import response_source_and_kb_issues
-	requests_list = list(turn_obj.get('requests') or []) if 'primary' == role else []
-	has_trace = role in ('primary', 'child')
+	requests_list, has_trace = (list(turn_obj.get('requests') or []) if 'primary' == role else [], role in ('primary', 'child'))
 	lang_fn = ops.get('lang_issues') or (lambda reqs, resp: dfh_intermediate_or_language_issues(reqs, resp, ops=ops))
-	if_fn = ops.get('issue_first_status') or dfh_issue_first_status
-	lc_fn = ops.get('code_lifecycle_status') or code_and_issue_lifecycle_status
-	tdd_fn = ops.get('tdd_status') or dfh_tdd_status
+	if_fn, lc_fn, tdd_fn = (ops.get('issue_first_status') or dfh_issue_first_status, ops.get('code_lifecycle_status') or code_and_issue_lifecycle_status, ops.get('tdd_status') or dfh_tdd_status)
 	comp_chk, del_chk = (value_obj['compaction_check'], value_obj['delegation_check'])
 	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 	wf_errs = dfh_evaluate_check_workflow_errors(root_p, pp, role, response, requests_list, turn_obj, value_obj, del_chk, blocked_report=bool(blocked_report), journal_directory=journal_directory, factual_kb_fn=dfh_factual_kb_note_issues, is_deliv_fn=dfh_is_client_deliverable_path, dir_fn=ops.get('directory') or dfh_journal_dir, response_path=response_path)
 	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
-	prob_rep_chk = ProblemReportEvaluator(root_p, turn_obj, value_obj, response, requests=requests_list, native=native, blocked_report=bool(blocked_report)).evaluate()
-	cid = native.get('conversation_id') if isinstance(native, dict) else value_obj.get('conversation_id')
+	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+	pol, cid = (_resolve_answer_policy(root_p, turn_obj, native, value_obj), native.get('conversation_id') if isinstance(native, dict) else value_obj.get('conversation_id'))
+	audit_ctx = AnswerAuditContext(root_p, doc4_checked=True, native=native, policy=pol, requests=requests_list, skip_df_analysis=True, touched_files=turn_obj.get('touched_files'), turn=turn_obj, turn_state=value_obj)
+	prob_rep_chk = ProblemReportEvaluator.from_context(response, audit_ctx, blocked_report=bool(blocked_report)).evaluate()
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
-	pol = _resolve_answer_policy(root_p, turn_obj, native, value_obj)
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
-	return {'aspect_policy': pol, 'ops': ops, 'root': root_p, 'native': native, 'turn': turn_obj, 'turn_key': turn_key, 'value': value_obj, 'response': response, 'role': role, 'blocked_report': bool(blocked_report), 'doc4_errs': PlanDeliverableSpecification.evaluate_answer_aspects(response, AspectCatalog.ANSWER_DOC4_ASPECT_IDS, policy=pol), 'heading_numbering_chk': _eval_heading_numbering(response), 'link_errs': dfh_response_link_issues(root_p, response, response_path=response_path, scratch_dir=pp.scratch_dir, policy=pol), 'prob_errs': [f'DOC-2: Unsupported causal probability basis: {item}' for item in unsupported_probability_claims(response)], 'source_errs': response_source_and_kb_issues(root_p, response, requests_list, touched_files=turn_obj.get('touched_files'), turn=turn_obj, native=native, turn_state=value_obj, skip_df_analysis=True), 'problem_report_chk': prob_rep_chk, 'lang_errs': lang_fn(requests_list, response), 'exec5_chk': value_obj['exec5_check'], 'hook_crash_chk': dfh_hook_crash_status(root_p, native, turn_obj, value_obj, response), 'http_chk': value_obj['http_fetch_check'], 'comp_chk': comp_chk, 'evicted_cited': dfh_find_evicted_cited_files(root_p, pp, turn_key, comp_chk, response) if has_trace else [], 'del_chk': del_chk, 'issue_first_chk': dfh_call_turn_status(if_fn, root_p, turn_obj, conversation_id=cid, turn_key=turn_key) if has_trace else {'verified': True, 'repos': {}, 'violations': []}, 'lifecycle_chk': lc_fn(root_p, turn_obj, value_obj if 'primary' == role else None, response=response), 'tdd_chk': dfh_call_turn_status(tdd_fn, root_p, turn_obj, conversation_id=cid, turn_key=turn_key) if has_trace else {'verified': True, 'scopes': {}, 'violations': []}, 'wf_errs': wf_errs}
+	return {'aspect_policy': pol, 'ops': ops, 'root': root_p, 'native': native, 'turn': turn_obj, 'turn_key': turn_key, 'value': value_obj, 'response': response, 'role': role, 'blocked_report': bool(blocked_report), 'doc4_errs': PlanDeliverableSpecification.evaluate_answer_aspects(response, AspectCatalog.ANSWER_DOC4_ASPECT_IDS, policy=pol), 'heading_numbering_chk': _eval_heading_numbering(response), 'link_errs': dfh_response_link_issues(root_p, response, response_path=response_path, scratch_dir=pp.scratch_dir, policy=pol), 'prob_errs': [f'DOC-2: Unsupported causal probability basis: {item}' for item in unsupported_probability_claims(response)], 'source_errs': response_source_and_kb_issues(audit_ctx, response), 'problem_report_chk': prob_rep_chk, 'lang_errs': lang_fn(requests_list, response), 'exec5_chk': value_obj['exec5_check'], 'hook_crash_chk': dfh_hook_crash_status(root_p, native, turn_obj, value_obj, response), 'http_chk': value_obj['http_fetch_check'], 'comp_chk': comp_chk, 'evicted_cited': dfh_find_evicted_cited_files(root_p, pp, turn_key, comp_chk, response) if has_trace else [], 'del_chk': del_chk, 'issue_first_chk': dfh_call_turn_status(if_fn, root_p, turn_obj, conversation_id=cid, turn_key=turn_key) if has_trace else {'verified': True, 'repos': {}, 'violations': []}, 'lifecycle_chk': lc_fn(root_p, turn_obj, value_obj if 'primary' == role else None, response=response), 'tdd_chk': dfh_call_turn_status(tdd_fn, root_p, turn_obj, conversation_id=cid, turn_key=turn_key) if has_trace else {'verified': True, 'scopes': {}, 'violations': []}, 'wf_errs': wf_errs}
 # @used-by :func:`dfh_execute_completion()`
 def _dispatch_completion_table(args: Any, ops: dict[str, Any]) -> dict[str, Any]:
 	begin_fn = ops.get('begin') or (lambda r, c=None, **kw: dfh_begin(r, c, ops=ops, **kw))
@@ -306,6 +305,8 @@ def dfh_begin(root: Any, conversation: Any=None, *, platform: Any=None, backend:
 # @used-by :func:`_execute_prepare_or_check()`
 # @used-by :func:`agent_tools.completion.check_answer()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_answer_check()`
+# @used-by tests/21–40/26.py
+# @used-by tests/21–40/26.py::T26::t9
 # @used-by tests/61–80/66.py
 # @used-by tests/61–80/66.py::T66::t8
 def dfh_check_answer(root: Any, response: Any, conversation: Any=None, *, response_path: Any=None, platform: Any=None, backend: Any=None, journal_directory: Any=None, blocked_report: bool=False, expected_turn_key: str | None=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:

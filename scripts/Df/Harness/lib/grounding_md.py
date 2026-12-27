@@ -198,7 +198,6 @@ def dfh_extract_top_sections(text: str) -> dict[int, tuple[str, str]]:
 # @used-by :func:`dfh_markdown_table_issues()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Doc4MarkdownTableCheck.Doc4MarkdownTableCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Issue.Linter.Linter.__check_body_blocks()`
-# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 def dfh_find_markdown_table_lines(text: str) -> list[int]:
 	masked = dfh_mask_fenced_lines(text)
 	hits: list[int] = []
@@ -221,7 +220,7 @@ def dfh_is_documentation_url(url: str) -> bool:
 	return host.startswith(_DOC_HOST_PREFIXES) or host.endswith(_DOC_HOST_SUFFIXES) or any((m in path for m in _DOC_PATH_MARKERS)) or (host in ('github.com', 'raw.githubusercontent.com') and path.endswith('.md'))
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_analysis_check()`
 # @used-by :func:`agent_tools.statements.markdown_table_issues()`
-# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
+# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.audit_turn_gates()`
 # @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.analysis_gate_issues()`
 def dfh_markdown_table_issues(text: str) -> list[str]:
 	return [f'DOC-4 Line {ln}: Markdown table detected; Markdown tables are forbidden by rule DOC-4 (rewrite as structured prose or a list).' for ln in dfh_find_markdown_table_lines(text)]
@@ -250,7 +249,6 @@ def dfh_markdown_table_issues(text: str) -> list[str]:
 # @used-by :meth:`Df.Harness.Gate.EphemeralArtifactLinkSpecification.EphemeralArtifactLinkSpecification.__iter_unmasked_uris()`
 # @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.__block_line_spans()`
 # @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.__has_structured_inline_plan()`
-# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.markdown_slop_issues()`
 # @used-by :meth:`Df.Harness.Grounding.CandidateAdmissibilitySpecification.CandidateAdmissibilitySpecification.__extract_prohibitions()`
 # @used-by :meth:`Df.Harness.Grounding.CandidateAdmissibilitySpecification.CandidateAdmissibilitySpecification.evaluate_aux_sections()`
 # @used-by :meth:`Df.Harness.Grounding.CandidateItemParser.CandidateItemParser.__plain_text()`

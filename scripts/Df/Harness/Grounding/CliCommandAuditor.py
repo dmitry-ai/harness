@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+from Df.Harness.Grounding.AnswerAuditContext import AnswerAuditContext
 from Df.Harness.Grounding.HeadingNode import HeadingNode
 from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
@@ -20,7 +21,7 @@ _MUTATING_SUBCMDS = frozenset({'build-native', 'close', 'configure', 'create', '
 _PLACEHOLDER_RE = re.compile(r'<[^>\r\n]{1,40}>|\{[a-z_][a-z0-9_-]*\}', re.IGNORECASE)
 class CliCommandAuditor:
 	# @used-by :func:`agent_tools.cli_command_grounding.unverified_cli_command_issues()`
-	# @used-by :meth:`CliCommandAuditor.response_turn_gate_issues()`
+	# @used-by :meth:`CliCommandAuditor.audit_turn_gates()`
 	def __init__(self, response: str, *, turn: dict[str, Any] | None=None, native: dict[str, Any] | None=None) -> None:
 		self.__response = response
 		self.__turn = turn
@@ -105,7 +106,7 @@ class CliCommandAuditor:
 	def __subtree_span(cls, node: HeadingNode) -> int:
 		return 1 + len(node.body_lines) + sum((cls.__subtree_span(ch) for ch in node.children))
 	# @used-by :func:`agent_tools.cli_command_grounding.unverified_cli_command_issues()`
-	# @used-by :meth:`CliCommandAuditor.response_turn_gate_issues()`
+	# @used-by :meth:`CliCommandAuditor.audit_turn_gates()`
 	def audit(self) -> list[str]:
 		errs: list[str] = []
 		if None is not self.__turn and 'standalone' != self.__turn.get('turn_id') and (not _DISCLAIMER_RE.search(self.__response or '')):
@@ -116,6 +117,24 @@ class CliCommandAuditor:
 					if not self.__command_verified(subcmd, domain, passing):
 						errs.append(f'EXEC-2 / VERIFY-4: Concrete mutating CLI command `{snippet}` is recommended without a passing live or shadow-replay run in the active turn (verify via shadow-replay or add an explicit untested warning)')
 		return errs
+	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+	# @used-by :meth:`CliCommandAuditor.response_turn_gate_issues()`
+	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
+	@classmethod
+	def audit_turn_gates(cls, response: str, ctx: AnswerAuditContext) -> list[str]:
+		from Df.Harness.Grounding.DfAnalysisValidator import DfAnalysisValidator
+		from Df.Harness.lib.grounding_md import dfh_markdown_table_issues
+		pol = ctx.policy
+		if ctx.doc4_checked or (not dfh_markdown_table_issues(response)):
+			tbl_errs: list[str] = []
+		else:
+			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+			if None is pol:
+				pol = PlanDeliverableSpecification.resolve_answer_policy(root=ctx.root, turn=ctx.turn, native=ctx.native, turn_state=ctx.turn_state)
+			tbl_errs = PlanDeliverableSpecification.evaluate_answer_aspects(response, ('doc4.markdown_table',), policy=pol)
+		turn_ctx = AnswerAuditContext(ctx.root, native=ctx.native, policy=pol, turn=ctx.turn, turn_state=ctx.turn_state).turn_context()
+		df_errs = [] if ctx.skip_df_analysis else DfAnalysisValidator(response, requests=ctx.requests, mode='auto', turn_context=turn_ctx).validate()
+		return [*tbl_errs, *df_errs, *cls(response, turn=ctx.turn, native=ctx.native).audit()]
 	# @used-by :func:`agent_tools.cli_command_grounding._is_passing_output()`
 	# @used-by :meth:`CliCommandAuditor.__record_call_outcome()`
 	# @used-by :meth:`CliCommandAuditor.__resolve_bg_completions()`
@@ -129,19 +148,7 @@ class CliCommandAuditor:
 	# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :func:`agent_tools.cli_command_grounding.response_turn_gate_issues()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
 	@classmethod
 	def response_turn_gate_issues(cls, root: Path, response: str, *, requests: list | tuple=(), turn: dict[str, Any] | None=None, native: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, skip_df_analysis: bool=False) -> list[str]:
-		from Df.Harness.Grounding.DfAnalysisValidator import DfAnalysisValidator
-		from Df.Harness.lib.grounding_md import dfh_markdown_table_issues
-		turn_ctx = {'root': root, 'turn': turn, 'turn_state': turn_state, 'native': native}
-		df_errs = [] if skip_df_analysis else DfAnalysisValidator(response, requests=requests, mode='auto', turn_context=turn_ctx).validate()
-		tbl_raw = dfh_markdown_table_issues(response)
-		if not tbl_raw:
-			tbl_errs: list[str] = []
-		else:
-			# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
-			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
-			pol = PlanDeliverableSpecification.resolve_answer_policy(root=root, turn=turn, native=native, turn_state=turn_state)
-			tbl_errs = PlanDeliverableSpecification.evaluate_answer_aspects(response, ('doc4.markdown_table',), policy=pol)
-		return [*tbl_errs, *df_errs, *cls(response, turn=turn, native=native).audit()]
+		# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+		return cls.audit_turn_gates(response, AnswerAuditContext(root, native=native, requests=requests, skip_df_analysis=skip_df_analysis, turn=turn, turn_state=turn_state))

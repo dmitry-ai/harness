@@ -11,6 +11,7 @@ from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
 # 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
 from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+from Df.Harness.Grounding.AnswerAuditContext import AnswerAuditContext
 from Df.Harness.lib.blocked_report_ops import dfh_audit_runner_workflow_scope, dfh_evaluate_runner_code_hygiene, dfh_pending_workflow_alignment_issues, dfh_prepare_and_sync_authorized_workflow, dfh_record_blocked_report_entry, dfh_sync_authorized_workflow_requests
 from Df.Harness.lib.completion_checks import dfh_factual_kb_note_issues, dfh_intermediate_or_language_issues, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_tdd_status
 from Df.Harness.lib.completion_compaction import dfh_compact_compaction_check, dfh_find_evicted_cited_files, dfh_write_compaction_index_file
@@ -23,6 +24,7 @@ import sqlite3
 class AnswerPreparer:
 	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+	# @used-by tests/21–40/26.py::T26::t11
 	# @used-by tests/21–40/33.py::T33::t3
 	# @used-by tests/21–40/33.py::T33::t4
 	# @used-by tests/21–40/33.py::T33::t6
@@ -32,8 +34,7 @@ class AnswerPreparer:
 	# @used-by tests/61–80/66.py::T66::_mk_preparer
 	def __init__(self, root: str | Path, response: str, result: dict, native: dict, turn: dict, *, blocked_report: bool=False, response_path: Path | str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops, self.pp = (_ops or {}, dfh_project_paths(root, exact_root=True))
-		self.root, self.blocked_report, self.response_path = (self.pp.root, bool(blocked_report), response_path)
-		self.result, self.native, self.turn = (result, native, turn)
+		self.root, self.blocked_report, self.response_path, self.result, self.native, self.turn = (self.pp.root, bool(blocked_report), response_path, result, native, turn)
 		self.__init_composite(response)
 		state_fn = self.__ops.get('state') or (lambda r, n, t: dfh_load_turn_state(r, n, t, ops=self.__ops))
 		self.path, self.value = state_fn(self.root, native, turn)
@@ -51,14 +52,6 @@ class AnswerPreparer:
 		prep = self.value.get('prepared')
 		same_prep = isinstance(prep, dict) and (dfh_matches_recorded_response(prep, self.response, self.sha, ops=self.__ops) or body_sha == prep.get('body_sha256'))
 		return GateEnforcementPolicy.load_active_lease(turns_dir, cid, tk, allow_prepared=self.allow_reprepare or same_prep, response_sha256=None if self.allow_reprepare else body_sha)
-	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
-	# @used-by :meth:`AnswerPreparer.__check_unfinished_work_banner()`
-	# @used-by :meth:`AnswerPreparer.__is_gate_waived()`
-	def __active_policy(self) -> Any:
-		if None is self.__policy:
-			turns_dir = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
-			self.__policy = PlanDeliverableSpecification.resolve_answer_policy(root=self.root, turns_dir=turns_dir, turn=self.turn, native=self.native, turn_state=self.value)
-		return self.__policy
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __audit_workflow_scope(self) -> None:
 		if self.workflow_path.exists():
@@ -145,7 +138,8 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.run()`
 	def __check_source_grounding(self) -> None:
 		from agent_tools.response_grounding import response_source_and_kb_issues
-		source_issues = response_source_and_kb_issues(self.root, self.response, self.turn['requests'], touched_files=self.turn.get('touched_files'), turn=self.turn, native=self.native, turn_state=self.value, skip_df_analysis=True)
+		# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+		source_issues = response_source_and_kb_issues(AnswerAuditContext(self.root, doc4_checked=True, native=self.native, policy=self.active_policy(), requests=self.turn['requests'], skip_df_analysis=True, touched_files=self.turn.get('touched_files'), turn=self.turn, turn_state=self.value), self.response)
 		self.value['source_kb_check'] = {'verified': not source_issues, 'issues': source_issues}
 		if source_issues:
 			self._fail_gate('source_grounding', '; '.join(source_issues))
@@ -181,7 +175,8 @@ class AnswerPreparer:
 	def __check_unfinished_work_banner(self) -> None:
 		from Df.Harness.Gate.RefusalBannerSpecification import RefusalBannerSpecification
 		tdir = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
-		res = RefusalBannerSpecification.evaluate_unfinished_work({'blocked_report': self.blocked_report, 'native': self.native, 'ops': self.__ops, 'policy': self.__active_policy(), 'response': self.response or '', 'root': self.root, 'scope_deferral_chk': self.value.get('scope_deferral_check'), 'turn': self.turn, 'turn_key': self.value.get('key') or self.result.get('turn_key'), 'turn_state': self.value, 'turns_dir': tdir})
+		# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+		res = RefusalBannerSpecification.evaluate_unfinished_work({'blocked_report': self.blocked_report, 'native': self.native, 'ops': self.__ops, 'policy': self.active_policy(), 'response': self.response or '', 'root': self.root, 'scope_deferral_chk': self.value.get('scope_deferral_check'), 'turn': self.turn, 'turn_key': self.value.get('key') or self.result.get('turn_key'), 'turn_state': self.value, 'turns_dir': tdir})
 		self.value['unfinished_work_banner_check'] = res
 		if not res.get('verified', True):
 			self._fail_gate('unfinished_work_banner', '; '.join((str(v) for v in (res.get('violations') or ()))) or 'FILE-6 unfinished-work refusal banner missing')
@@ -220,7 +215,8 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer._fail_gate()`
 	# @used-by :meth:`AnswerPreparer._record_journal_entry()`
 	def __is_gate_waived(self, gate_id: str) -> bool:
-		return GateEnforcementPolicy.allows_answer_gate(gate_id, self.__active_policy()) or GateEnforcementPolicy.is_unrestricted_lease(self.__active_lite_lease())
+		# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+		return GateEnforcementPolicy.allows_answer_gate(gate_id, self.active_policy()) or GateEnforcementPolicy.is_unrestricted_lease(self.__active_lite_lease())
 	# @used-by :meth:`AnswerPreparer.run()`
 	# @used-by tests/21–40/33.py::T33::t4
 	def __finalize_prepared_state(self) -> dict[str, Any]:
@@ -392,7 +388,18 @@ class AnswerPreparer:
 		except (OSError, ValueError) as exc:
 			self._fail_gate('journal_admission', str(exc), admission_failed=True, cause=exc)
 		self.value.pop('admission_failure', None)
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+	# @used-by :meth:`AnswerPreparer.__check_source_grounding()`
+	# @used-by :meth:`AnswerPreparer.__check_unfinished_work_banner()`
+	# @used-by :meth:`AnswerPreparer.__is_gate_waived()`
+	def active_policy(self) -> Any:
+		if None is self.__policy:
+			turns_dir = (self.__ops.get('folder') or dfh_turns_folder)(self.root)
+			self.__policy = PlanDeliverableSpecification.resolve_answer_policy(root=self.root, turns_dir=turns_dir, turn=self.turn, native=self.native, turn_state=self.value)
+		return self.__policy
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+	# @used-by tests/21–40/26.py::T26::t11
 	# @used-by tests/21–40/33.py::T33::t8
 	# @used-by tests/61–80/66.py::T66::t5
 	def run(self) -> dict[str, Any]:

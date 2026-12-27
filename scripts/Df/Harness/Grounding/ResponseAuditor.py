@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 # 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
 from Df.Harness.Aspect.Providers.EvidenceIndexProvider import EvidenceIndexProvider
+from Df.Harness.Grounding.AnswerAuditContext import AnswerAuditContext
 from Df.Harness.Grounding.CliCommandAuditor import CliCommandAuditor
 from Df.Harness.Research.LinkAuditor import LinkAuditor
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
@@ -33,16 +34,10 @@ class ResponseAuditor:
 	# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 	# 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
 	# @used-by :func:`agent_tools.response_grounding.response_source_and_kb_issues()`
-	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
+	# @used-by tests/21–40/26.py::T26::t10
 	def __init__(self, root: Path, response: str, requests: list[dict], *, touched_files=None, turn=None, native=None, turn_state=None, skip_df_analysis: bool=False) -> None:
-		from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
-		self.root, self.response, self.requests, self.touched_files, self.turn, self.native, self.turn_state, self.skip_df_analysis = (Path(root).resolve(), response, requests, touched_files, turn, native, turn_state, bool(skip_df_analysis))
-		# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
-		self.__policy = PlanDeliverableSpecification.resolve_answer_policy(root=self.root, turn=turn, native=native, turn_state=turn_state)
-		self.errors = list(LinkAuditor.chat_reply_link_issues(response, root=self.root, policy=self.__policy))
-		self.__index = EvidenceIndexProvider(self.root, response, requests=requests, touched_files=touched_files, turn=turn, turn_state=turn_state)
-		for attr in self.__SHARED_ATTRS:
-			setattr(self, attr, getattr(self.__index, attr))
+		# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+		self.__setup(response, AnswerAuditContext(root, native=native, requests=requests, skip_df_analysis=bool(skip_df_analysis), touched_files=touched_files, turn=turn, turn_state=turn_state))
 	# 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
 	# @used-by :meth:`ResponseAuditor.validate()`
 	def __eval_segment(self, engine, seg: dict, *, use_self_index: bool, include_touched: bool) -> list[str]:
@@ -55,14 +50,39 @@ class ResponseAuditor:
 		res = engine.evaluate(Stage.ANSWER_PREPARE, tgt, ctx, policy=self.__policy)
 		pfx = f"[artifact {seg['segment_id']}] " if 'plan_artifact' == seg['surface'] and seg['segment_id'] else ''
 		return [f'{pfx}{v.message}' if pfx and (not v.message.startswith('[artifact ')) else v.message for v in res['violations']]
-	# @used-by unused
+	# @used-by :meth:`ResponseAuditor.__eval_segment()`
+	# @used-by :meth:`ResponseAuditor.__setup()`
+	# @used-by :meth:`ResponseAuditor.extract_markdown_refs()`
+	# @used-by :meth:`ResponseAuditor.validate()`
 	def __getattr__(self, name: str):
 		if '_extract_markdown_refs' == name:
 			return self.extract_markdown_refs
 		raise AttributeError(f'{type(self).__name__!r} object has no attribute {name!r}')
+	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+	# @used-by :meth:`ResponseAuditor.__init__()`
+	def __setup(self, response: str, ctx: AnswerAuditContext) -> None:
+		self.root, self.response, self.requests, self.touched_files, self.turn, self.native, self.turn_state, self.skip_df_analysis = (Path(ctx.root).resolve(), response, list(ctx.requests), ctx.touched_files, ctx.turn, ctx.native, ctx.turn_state, bool(ctx.skip_df_analysis))
+		if None is not ctx.policy:
+			self.__policy = ctx.policy
+		else:
+			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+			self.__policy = PlanDeliverableSpecification.resolve_answer_policy(root=self.root, turn=self.turn, native=self.native, turn_state=self.turn_state)
+		self.__ctx = AnswerAuditContext(self.root, doc4_checked=ctx.doc4_checked, native=self.native, policy=self.__policy, requests=self.requests, skip_df_analysis=self.skip_df_analysis, touched_files=self.touched_files, turn=self.turn, turn_state=self.turn_state)
+		self.errors = list(LinkAuditor.chat_reply_link_issues(response, root=self.root, policy=self.__policy))
+		self.__index = EvidenceIndexProvider(self.root, response, requests=self.requests, touched_files=self.touched_files, turn=self.turn, turn_state=self.turn_state)
+		for attr in self.__SHARED_ATTRS:
+			setattr(self, attr, getattr(self.__index, attr))
 	# @used-by :meth:`ResponseAuditor.__getattr__()`
 	def extract_markdown_refs(self) -> None:
 		self.__index.extract_markdown_refs()
+	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+	# @used-by :func:`agent_tools.response_grounding.response_source_and_kb_issues()`
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
+	@classmethod
+	def from_context(cls, response: str, ctx: AnswerAuditContext) -> ResponseAuditor:
+		obj = cls.__new__(cls)
+		obj.__setup(response, ctx)
+		return obj
 	# @used-by :func:`agent_tools.response_grounding._is_descriptive_title_label()`
 	@staticmethod
 	def is_descriptive_title_label(label: str, href: str) -> bool:
@@ -75,6 +95,7 @@ class ResponseAuditor:
 	# 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
 	# @used-by :func:`agent_tools.response_grounding.response_source_and_kb_issues()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
+	# @used-by tests/21–40/26.py::T26::t10
 	def validate(self) -> list[str]:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 		from Df.Harness.Aspect.GateEngine import GateEngine
@@ -88,5 +109,6 @@ class ResponseAuditor:
 					self.errors.append(msg)
 		self.local_repo_urls = self.__index.local_repo_urls
 		# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
-		self.errors.extend(CliCommandAuditor.response_turn_gate_issues(self.root, self.response, requests=self.requests, turn=self.turn, native=self.native, turn_state=self.turn_state, skip_df_analysis=self.skip_df_analysis))
+		# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+		self.errors.extend(CliCommandAuditor.audit_turn_gates(self.response, self.__ctx))
 		return self.errors

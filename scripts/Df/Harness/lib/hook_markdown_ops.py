@@ -82,7 +82,6 @@ def dfh_is_scratch_draft_file(norm_p: str) -> bool:
 # 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
 # 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 # @used-by :func:`_slop_violation()`
-# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.markdown_slop_issues()`
 # @used-by tests/21–40/26.py::T26::t3
 # @used-by tests/61–80/61.py
 # @used-by tests/61–80/61.py::T61::t8
