@@ -92,6 +92,7 @@ class DeployReceiptStore:
 	# @used-by tests/21–40/30.py::T30::t9
 	# @used-by tests/21–40/32.py::T32::t4
 	# @used-by tests/21–40/32.py::T32::t9
+	# @used-by tests/61–80/67.py::T67::t5
 	def save(self, env_name: str, *, repo_heads: Mapping[str, str], valid: bool, checks: Sequence[Mapping[str, Any]]=(), non_git_digests: Mapping[str, str] | None=None, payload_sha256: str='', metadata: Mapping[str, Any] | None=None, conversation_id: str='', owner: str='') -> dict[str, Any]:
 		safe = self.__safe_env_name(env_name)
 		norm_heads = {str(k).strip(): str(v).strip() for k, v in sorted(repo_heads.items(), key=lambda kv: str(kv[0]).strip())}
@@ -109,6 +110,7 @@ class DeployReceiptStore:
 	# @used-by tests/1–20/7.py::T7::t2
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/21–40/32.py::T32::t4
+	# @used-by tests/61–80/67.py::T67::t5
 	def verify(self, env_name: str, *, repo_heads: Mapping[str, str], non_git_digests: Mapping[str, str] | None=None, payload_sha256: str | None=None) -> tuple[bool, str]:
 		expected = self.compute_state_sha256(repo_heads, non_git_digests=non_git_digests)
 		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977

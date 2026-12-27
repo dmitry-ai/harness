@@ -31,15 +31,22 @@ class CommandRegexBanPreToolGate:
 		if None is not repo_root and target.is_relative_to(repo_root):
 			r = (repo_root, target.relative_to(repo_root).as_posix())
 		else:
+			# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 			norm = target.as_posix()
-			idx = norm.lower().rfind('/scripts/')
-			rel = f'scripts/{norm[idx + 9:]}' if -1 != idx else target.name
+			low = norm.lower()
+			s_idx = low.rfind('/scripts/')
+			if -1 != s_idx:
+				rel = f'scripts/{norm[s_idx + 9:]}'
+			else:
+				best = max(((low.rfind(f'/{pfx}/'), pfx) for pfx in ('apps', 'platforms')), key=lambda x: x[0])
+				rel = f'{best[1]}/{norm[best[0] + len(best[1]) + 2:]}' if -1 != best[0] else target.name
 			r = (None, rel)
 		return r
 	# @used-by :func:`agent_tools.gates.command_regex_ban.check()`
 	# @used-by tests/21–40/22.py::T22::t6
 	# @used-by tests/41–60/43.py::T43::t10
 	# @used-by tests/41–60/43.py::T43::t6
+	# @used-by tests/61–80/67.py::T67::t7
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		raw_p = str((args or {}).get('Path') or '').strip()

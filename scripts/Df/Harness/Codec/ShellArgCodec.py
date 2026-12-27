@@ -6,6 +6,10 @@ _LIT_ESCAPE_RE = re.compile(r'\\(["\'`\\])')
 # 2026-12-08 "Introduce layered Core and Harness text codecs with initial consumer migration": https://github.com/dmitry-ai/harness/issues/622
 class ShellArgCodec:
 	# @used-by :func:`agent_tools.shell_audit._unquote()`
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoLocalVhostCheck.MagentoLocalVhostCheck.__check_root_entry()`
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoLocalVhostCheck.MagentoLocalVhostCheck.__load_apache_defines()`
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoLocalVhostCheck.MagentoLocalVhostCheck.__load_nginx_sets()`
+	# @used-by :meth:`Df.Apps.Magento.Verify.MagentoLocalVhostCheck.MagentoLocalVhostCheck.__norm_host()`
 	@staticmethod
 	def unquote(token: str) -> str:
 		r = token

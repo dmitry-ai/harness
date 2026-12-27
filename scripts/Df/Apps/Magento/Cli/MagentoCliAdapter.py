@@ -10,6 +10,8 @@ from Df.Apps.Magento.Deploy.PayloadProvenanceValidator import PayloadProvenanceV
 from Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification import ModuleReleaseSpecification
 from Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer import GitignoreRegistrySynchronizer
 from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconciler
+# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
+from Df.Apps.Magento.Verify.MagentoLocalVhostCheck import MagentoLocalVhostCheck
 from Df.Core.lib.git import df_git_read_text
 from Df.Harness.Deploy.EnvironmentRegistry import EnvironmentRegistry
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
@@ -38,11 +40,20 @@ class MagentoCliAdapter:
 		uniq = {p.as_posix(): p for p in cands if (p / '.git').exists()}
 		return tuple((uniq[k] for k in sorted(uniq)))
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
-	# @used-by :meth:`MagentoCliAdapter.exec_verify_local()`
+	# @used-by :meth:`MagentoCliAdapter.__run_verify_http()`
 	@staticmethod
 	def __env_verify_headers(ec: Mapping[str, Any]) -> Mapping[str, str] | None:
 		raw = ec.get('verify_headers') or (ec.get('extra') or {}).get('verify_headers')
 		return raw if isinstance(raw, Mapping) else None
+	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
+	# @used-by :meth:`MagentoCliAdapter.exec_verify_local()`
+	@staticmethod
+	def __evaluate_local_vhost(project_root: Path | str, ec: Mapping[str, Any], store_root: Path | str | None) -> dict[str, Any]:
+		if 'local' != str(ec.get('kind') or 'local').strip().lower():
+			r: dict[str, Any] = {'checks': [], 'errors': [], 'expected_root': '', 'skipped': True, 'valid': True}
+		else:
+			r = MagentoLocalVhostCheck.evaluate(project_root, ec, store_root=store_root)
+		return r
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :meth:`MagentoCliAdapter.exec_deploy()`
 	@classmethod
@@ -167,6 +178,21 @@ class MagentoCliAdapter:
 				found = None
 			r = found if None is not found else cls.__fallback_paths_store(proj)
 		return r
+	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
+	# @used-by :meth:`MagentoCliAdapter.exec_verify_local()`
+	@classmethod
+	def __run_verify_http(cls, args: Any, orch: Any, ver_obj: Any, ctx: Mapping[str, Any]) -> dict[str, Any]:
+		urls, assets, timeout = (tuple(getattr(args, 'url', None) or ()), tuple(getattr(args, 'asset_url', None) or ()), float(getattr(args, 'http_timeout', 30.0) or 30.0))
+		ec, env_name = (ctx['ec'], ctx['env_name'])
+		if urls or assets or 30.0 != timeout:
+			ver = ver_obj.verify(urls or ec.get('verify_urls') or (), asset_urls=assets or ec.get('critical_assets') or (), timeout=timeout, headers=cls.__env_verify_headers(ec))
+			rec = orch.receipts.save(ec['name'], repo_heads=ctx['heads'], non_git_digests=ctx['ng'], payload_sha256=ctx['p_sha'], valid=bool(ver['valid']), checks=ver['checks'], conversation_id=str(getattr(args, 'conversation', '') or ''), owner=str(getattr(args, 'owner', '') or ''))
+			r: dict[str, Any] = {'env': env_name, 'errors': list(ver.get('errors') or ()), 'exit_code': 0 if ver['valid'] else 2, 'receipt': rec, 'valid': bool(ver['valid']), 'verification': ver, 'vhost_check': ctx['vhost_check']}
+		else:
+			res = orch.verify_local(env_name=env_name, repo_heads=ctx['heads'], non_git_digests=ctx['ng'], payload_sha256=ctx['p_sha'], owner=getattr(args, 'owner', None), conversation_id=str(getattr(args, 'conversation', '') or ''))
+			ver_errs = list((res.get('verification') or {}).get('errors') or ())
+			r = {**res, 'env': env_name, 'errors': ver_errs, 'exit_code': 0 if res.get('valid') else 2, 'vhost_check': ctx['vhost_check']}
+		return r
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by :meth:`MagentoCliAdapter.__exec_deploy_run()`
 	# @used-by :meth:`MagentoCliAdapter.exec_verify_local()`
@@ -263,6 +289,8 @@ class MagentoCliAdapter:
 	# @used-by tests/1–20/17.py::T17::t14
 	# @used-by tests/21–40/32.py::T32::t12
 	# @used-by tests/21–40/32.py::T32::t8
+	# @used-by tests/61–80/67.py::T67::t5
+	# @used-by tests/61–80/67.py::T67::t6
 	@classmethod
 	def exec_verify_local(cls, args: Any, *, orchestrator_factory: Callable[..., Any] | None=None, verifier_factory: Callable[[], Any] | None=None, head_reader: Callable[[Path], str] | None=None) -> dict[str, Any]:
 		store_arg = getattr(args, 'store_root', None)
@@ -274,16 +302,14 @@ class MagentoCliAdapter:
 		p_sha = PayloadWorkspace.load(args.project, pdir).payload_sha256() if None is not pdir else ''
 		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 		ng = cls.collect_non_git_digests(args.project, pdir, config=orch.config if hasattr(orch, 'config') else None)
-		urls, assets, timeout = (tuple(getattr(args, 'url', None) or ()), tuple(getattr(args, 'asset_url', None) or ()), float(getattr(args, 'http_timeout', 30.0) or 30.0))
-		if urls or assets or 30.0 != timeout:
-			ec = orch.registry.get(env_name)
-			ver = ver_obj.verify(urls or ec.get('verify_urls') or (), asset_urls=assets or ec.get('critical_assets') or (), timeout=timeout, headers=cls.__env_verify_headers(ec))
-			rec = orch.receipts.save(ec['name'], repo_heads=heads, non_git_digests=ng, payload_sha256=p_sha, valid=bool(ver['valid']), checks=ver['checks'], conversation_id=str(getattr(args, 'conversation', '') or ''), owner=str(getattr(args, 'owner', '') or ''))
-			r: dict[str, Any] = {'env': env_name, 'errors': list(ver.get('errors') or ()), 'exit_code': 0 if ver['valid'] else 2, 'receipt': rec, 'valid': bool(ver['valid']), 'verification': ver}
+		# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
+		ec = orch.registry.get(env_name)
+		vhost = cls.__evaluate_local_vhost(args.project, ec, store_arg)
+		if vhost['valid']:
+			r = cls.__run_verify_http(args, orch, ver_obj, {'ec': ec, 'env_name': env_name, 'heads': heads, 'ng': ng, 'p_sha': p_sha, 'vhost_check': vhost})
 		else:
-			res = orch.verify_local(env_name=env_name, repo_heads=heads, non_git_digests=ng, payload_sha256=p_sha, owner=getattr(args, 'owner', None), conversation_id=str(getattr(args, 'conversation', '') or ''))
-			ver_errs = list((res.get('verification') or {}).get('errors') or ())
-			r = {**res, 'env': env_name, 'errors': ver_errs, 'exit_code': 0 if res.get('valid') else 2}
+			rec = orch.receipts.save(ec['name'], repo_heads=heads, non_git_digests=ng, payload_sha256=p_sha, valid=False, checks=vhost['checks'], conversation_id=str(getattr(args, 'conversation', '') or ''), owner=str(getattr(args, 'owner', '') or ''))
+			r = {'env': env_name, 'errors': list(vhost['errors']), 'exit_code': 2, 'receipt': rec, 'valid': False, 'verification': {'checks': [], 'errors': [], 'valid': False}, 'vhost_check': vhost}
 		return r
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by tests/1–20/17.py::T17::t13

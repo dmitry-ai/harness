@@ -290,6 +290,7 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by tests/21–40/30.py::T30::t9
 	# @used-by tests/21–40/32.py::T32::t9
 	# @used-by tests/21–40/40.py::T40::t4
+	# @used-by tests/61–80/67.py::T67::t5
 	@property
 	def receipts(self) -> DeployReceiptStore:
 		return self.__receipts

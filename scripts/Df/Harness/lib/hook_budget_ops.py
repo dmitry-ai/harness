@@ -277,6 +277,7 @@ def _top_level_violation(rel: str, mod: str, is_rel: bool, is_dyn: bool, lineno:
 # @used-by tests/1–20/17.py::T17::t12
 # @used-by tests/1–20/17.py::T17::t16
 # @used-by tests/1–20/17.py::T17::t9
+# @used-by tests/61–80/67.py::T67::t9
 def _walk_hook_closure(repo_p: Path, scripts_dir: Path, entry_rels: tuple[str, ...], mod_cache: dict[str, str | None] | None=None) -> tuple[set[str], set[str]]:
 	cache = {} if None is mod_cache else mod_cache
 	seen_rels: set[str] = set()
@@ -353,6 +354,8 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 # @used-by tests/61–80/63.py::T63::t9
 # @used-by tests/61–80/66.py
 # @used-by tests/61–80/66.py::T66::t9
+# @used-by tests/61–80/67.py
+# @used-by tests/61–80/67.py::T67::t9
 def dfh_evaluate_hot_hook_transitive_budgets(repo_root: Path, target_rels: Sequence[str]) -> list[str]:
 	repo_p = Path(repo_root).resolve()
 	scripts_dir = repo_p / 'scripts'

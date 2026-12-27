@@ -15,6 +15,9 @@ class NlParserBanSpecification:
 	__NL_REGEX_MARKS = ('BYPASS_PHRASE', 'CONSENT', 'INTENT', 'NATURAL_LANG', 'NL_', 'OPT_OUT', 'OVERRIDE_PHRASE', 'PERMISSION_PHRASE', 'PROSE_INTENT', 'USER_DIRECTIVE', 'WAIVER_PHRASE')
 	__RE_FUNCS = frozenset({'compile', 'findall', 'finditer', 'fullmatch', 'match', 'search', 'split', 'sub'})
 	__SELF_PATH = 'scripts/Df/Harness/Gate/NlParserBanSpecification.py'
+	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
+	__STRUCT_CYR_RE = re.compile(r'^(?:\(\?[aiLmsux-]+\))*\^(?:#{1,6}(?:\\s[+*?]?|[ \t]+)[\u0410-\u044f\u0401\u0451]{3,}(?:\\b|\$)?|[\u0410-\u044f\u0401\u0451]{3,}:(?:\\s[+*?]?|[ \t]*)?)$')
+	__TARGET_PREFIXES = ('apps/', 'platforms/', 'scripts/')
 	__UNICODE_ESC_RE = re.compile(r'\\u(04[0-9a-fA-F]{2})')
 	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
 	# @used-by :meth:`NlParserBanSpecification.__bind_assign()`
@@ -74,6 +77,7 @@ class NlParserBanSpecification:
 		return (mod_names, fn_names)
 	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
 	# @used-by :meth:`NlParserBanSpecification.__has_cyrillic_word()`
+	# @used-by :meth:`NlParserBanSpecification.__is_structural_cyr_literal()`
 	# @used-by :meth:`NlParserBanSpecification.__regex_units()`
 	@classmethod
 	def __decode_cyrillic(cls, text: str) -> str:
@@ -157,9 +161,11 @@ class NlParserBanSpecification:
 	# @used-by :meth:`NlParserBanSpecification.__scan_expr_calls()`
 	@classmethod
 	def __is_nl_regex_pattern(cls, pat: str) -> bool:
-		low = pat.lower()
+		# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
+		low, cleaned = (pat.lower(), cls.__strip_unescaped_range_classes(pat))
 		en_hits = sum((1 for tok in cls.__EN_INTENT_TOKENS if tok in low))
-		return cls.__has_cyrillic_word(cls.__strip_unescaped_range_classes(pat)) or (('|' in pat or '\\s' in pat) and 2 <= en_hits)
+		has_cyr_nl = cls.__has_cyrillic_word(cleaned) and (not cls.__is_structural_cyr_literal(cleaned))
+		return has_cyr_nl or (('|' in pat or '\\s' in pat) and 2 <= en_hits)
 	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
 	# @used-by :meth:`NlParserBanSpecification.__scan_expr_calls()`
 	@classmethod
@@ -173,6 +179,12 @@ class NlParserBanSpecification:
 		fn = call.func
 		by_mod = isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id in mod_names and fn.attr in NlParserBanSpecification.__RE_FUNCS
 		return by_mod or (isinstance(fn, ast.Name) and fn.id in fn_names)
+	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
+	# @used-by :meth:`NlParserBanSpecification.__is_nl_regex_pattern()`
+	@classmethod
+	def __is_structural_cyr_literal(cls, cleaned: str) -> bool:
+		dec = cls.__decode_cyrillic(cleaned)
+		return '|' not in dec and 1 == len(cls.__CYR_WORD_RE.findall(dec)) and bool(cls.__STRUCT_CYR_RE.fullmatch(dec))
 	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
 	# @used-by :meth:`NlParserBanSpecification.__find_nlp_imports()`
 	@classmethod
@@ -364,6 +376,7 @@ class NlParserBanSpecification:
 	# @used-by tests/61–80/63.py::T63::t15
 	# @used-by tests/61–80/63.py::T63::t7
 	# @used-by tests/61–80/63.py::T63::t9
+	# @used-by tests/61–80/67.py::T67::t8
 	@classmethod
 	def evaluate_source(cls, source: str, *, rel_path: str, baseline_source: str | None=None) -> list[str]:
 		rel = cls.__norm_rel(rel_path)
@@ -382,7 +395,9 @@ class NlParserBanSpecification:
 	# @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.check()`
 	# @used-by :meth:`NlParserBanSpecification.evaluate_source()`
 	# @used-by tests/41–60/43.py::T43::t5
+	# @used-by tests/61–80/67.py::T67::t7
 	@classmethod
 	def is_target(cls, rel_path: str) -> bool:
+		# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 		low = cls.__norm_rel(rel_path).lower()
-		return low.startswith('scripts/') and low.endswith('.py') and cls.__SELF_PATH.lower() != low
+		return low.startswith(cls.__TARGET_PREFIXES) and low.endswith('.py') and cls.__SELF_PATH.lower() != low

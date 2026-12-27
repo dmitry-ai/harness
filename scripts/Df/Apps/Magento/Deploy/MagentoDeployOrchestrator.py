@@ -68,6 +68,8 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/21–40/40.py::T40::t7
 	# @used-by tests/21–40/40.py::T40::t8
 	# @used-by tests/21–40/40.py::T40::t9
+	# @used-by tests/61–80/67.py::T67::t5
+	# @used-by tests/61–80/67.py::T67::t6
 	# @see :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
 	@override
 	def __init__(self, project_root: Path | str, *, store_root: Path | str | None=None, config: MagentoProjectConfig | None=None, registry: EnvironmentRegistry | None=None, receipts: DeployReceiptStore | None=None, leases: DualEnvironmentLease | None=None, transport: SshPosixTransport | None=None, verifier: StorefrontVerifier | None=None, purger: EdgeCachePurger | None=None, git_blob_fn: Callable[[Path, str], bytes | None] | None=None, release_spec: Any=None, preflight_fn: Callable[[dict[str, Any], PayloadWorkspace, dict[str, Any]], dict[str, Any]] | None=None, hyva_builder_fn: Callable[[Path, str], Mapping[str, bytes]] | None=None, poll_interval: float=2.0, poll_max_seconds: float=1800.0, poll_sleep_fn: Callable[[float], None] | None=None) -> None:
@@ -452,7 +454,6 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		target = self._project_root / '\u2c0f/\u227b/\u2659/deploy' / rid
 		return PayloadWorkspace.stage_files(target, dict(files), delete_paths=delete_paths)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t16
 	# @used-by tests/1–20/15.py::T15::t9
