@@ -113,6 +113,14 @@ def dfh_exec_magento_module_release_check(args: Any) -> dict:
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	from Df.Harness.App.AppRegistry import AppRegistry
 	return AppRegistry.load_symbol('magento', 'cli_adapter').exec_module_release_check(args)
+# 2026-12-27
+# "Implement PhpUnitDurationGate CLI verifier":
+# https://github.com/dmitry-ai/harness/issues/1090
+# @used-by tests/81–100/92.py::T92::t1
+# @uses :meth:`Df.Apps.Magento.Verify.PhpUnitDurationGate.PhpUnitDurationGate.exec_cli()`
+def dfh_exec_magento_phpunit_check(args: Any) -> dict:
+	from Df.Harness.App.AppRegistry import AppRegistry
+	return AppRegistry.load_symbol('magento', 'phpunit_duration_gate').exec_cli(args)
 # 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 # @used-by tests/1–20/17.py::T17::t5
 def dfh_exec_magento_sync(args: Any) -> dict:
@@ -298,6 +306,18 @@ def dfh_format_magento_module_release_check(res: dict, args: Any) -> str | None:
 		# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 		from Df.Harness.App.AppRegistry import AppRegistry
 		r = AppRegistry.load_symbol('magento', 'cli_adapter').format_module_release_text(res, args)
+	return r
+# 2026-12-27
+# "Implement PhpUnitDurationGate CLI verifier":
+# https://github.com/dmitry-ai/harness/issues/1090
+# @used-by tests/81–100/92.py::T92::t1
+# @uses :meth:`Df.Apps.Magento.Verify.PhpUnitDurationGate.PhpUnitDurationGate.format_text()`
+def dfh_format_magento_phpunit_check(res: dict, args: Any) -> str | None:
+	if 'json' == args.format:
+		r = None
+	else:
+		from Df.Harness.App.AppRegistry import AppRegistry
+		r = AppRegistry.load_symbol('magento', 'phpunit_duration_gate').format_text(res, args)
 	return r
 # @used-by unused
 def dfh_format_perf_profile_tests(res: dict, args: Any) -> str | None:
