@@ -254,7 +254,8 @@ class StageAdapter:
 		return (tgt, StageContext(stage=Stage.ANSWER_PREPARE, target=tgt, raw_text=raw_text, baseline_text=None, extra=extra, allow_disk_baseline=False, policy=policy))
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.check()`
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.violations()`
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify_per_file()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__eval_text_file()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_binary_app_files()`
 	# @used-by tests/1–20/2.py::T2::_ctx
 	# @used-by tests/1–20/2.py::T2::t4
 	# @used-by tests/1–20/20.py::T20::t7

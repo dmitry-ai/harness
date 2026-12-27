@@ -2,14 +2,20 @@
 from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
+from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+from Df.Harness.Aspect.AspectRegistry import AspectRegistry
+from Df.Harness.Aspect.AspectSpec import AspectSpec
 from Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck import Code3BlockCommentContinuityCheck
 from Df.Harness.Aspect.Checks.Code3IssueCommentWrapCheck import Code3IssueCommentWrapCheck
 from Df.Harness.Aspect.Checks.TestStructureHeaderCheck import TestStructureHeaderCheck
 from Df.Harness.Aspect.GateEngine import GateEngine
+from Df.Harness.Aspect.Polarity import Polarity
 from Df.Harness.Aspect.Stage import Stage
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+from Df.Harness.Aspect.Violation import Violation
 from Df.Harness.Gate.IssueCommentChecker import IssueCommentChecker
 from Df.Harness.Gate.IssueCommentPreToolGate import IssueCommentPreToolGate
 from Df.Harness.Gate.StagedGates import StagedGates
@@ -138,3 +144,21 @@ class T83(unittest.TestCase):
 		self.assertTrue(any(('after_docblock:' in v.fingerprint for v in viols)), viols)
 		phtml_ok = "<p>Don't break</p>\n<?= $b ?>\n<?php\n/**\n * 2017-01-01 Note.\n * 2026-12-27 \"Fix\": https://github.com/o/r/issues/1\n */\necho $a;\n?>\n"
 		self.assertEqual((), bchk.evaluate(StageAdapter.for_git_staged('view/a.phtml', phtml_ok, surface='code_file')[1]))
+	# 2026-12-27
+	# "Dispatch staged binary blobs to app GIT_STAGED aspects in StagedGates":
+	# https://github.com/dmitry-ai/harness/issues/1131
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		seen: list[tuple[str, bytes | None, bytes | None]] = []
+		spec = AspectSpec(id='app.bin_check', rule_ref='APP-1', stages=frozenset({Stage.GIT_STAGED}), allowed_surfaces=frozenset({'any', 'code_file'}), polarity=Polarity.DEFAULT_ENFORCED, waivable=True, ratchet_legacy=False, module_path='app.bin', class_name='BinCheck')
+		fake_chk = type('BinCheck', (), {'evaluate': lambda _s, ctx: (seen.append((ctx.target.path, ctx.extra.get('raw_bytes'), ctx.extra.get('baseline_bytes'))) or (Violation(aspect_id='app.bin_check', rule_ref='APP-1', message=f'BIN:{ctx.target.path}'),))})()
+		blobs = {':vendor/m/font.woff2': b'\x00\x01WOF2', 'HEAD:vendor/m/font.woff2': b'\x00\x01OLD', ':vendor/m/del.bin': None, 'HEAD:vendor/m/del.bin': b'\x00\x02'}
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			with patch.object(AppRegistry, 'active_app_ids_for_repo', return_value=('test_app',)), patch.object(AppRegistry, 'aspect_specs_for_apps', return_value=(spec,)), patch.object(AspectRegistry, 'load_check', return_value=fake_chk), patch.object(Enforcement, 'git_index_text', return_value=None), patch.object(GitBatchBlobReader, 'read_batch_bytes', return_value=blobs) as mb:
+				viols = StagedGates(root, ['vendor/m/font.woff2', 'vendor/m/del.bin'], use_index=True, policy=TurnAspectPolicy()).verify_per_file()
+				self.assertEqual(['BIN:vendor/m/font.woff2'], viols)
+				self.assertEqual([('vendor/m/font.woff2', b'\x00\x01WOF2', b'\x00\x01OLD')], seen)
+				self.assertEqual(1, mb.call_count)
+				waived = TurnAspectPolicy(grants={'gate.app_aspects': frozenset({'any', 'code_file'})}, policy_sha256='wa-1')
+				self.assertEqual([], StagedGates(root, ['vendor/m/font.woff2'], use_index=True, policy=waived).verify_per_file())

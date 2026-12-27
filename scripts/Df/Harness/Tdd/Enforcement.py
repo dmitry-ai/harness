@@ -321,7 +321,7 @@ class Enforcement:
 	# @used-by :meth:`Df.Harness.Gate.RuleSemanticRatchet.RuleSemanticRatchet.__read_target_head()`
 	# @used-by :meth:`Df.Harness.Gate.RuleSemanticRatchet.RuleSemanticRatchet.evaluate_staged()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__resolve_ratchet_baseline()`
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify_per_file()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__eval_text_file()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_write()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneStagedGate.SubprocessHygieneStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.XrefPreToolGate.XrefPreToolGate.check()`

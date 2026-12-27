@@ -15,6 +15,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.build_registry()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_binary_app_files()`
 	# @used-by tests/1–20/14.py::T14::t7
 	# @used-by tests/81–100/91.py::T91::t1
 	def __init__(self) -> None:
@@ -64,6 +65,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.build_registry()`
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_binary_app_files()`
 	# @used-by tests/1–20/14.py::T14::t7
 	# @used-by tests/81–100/91.py::T91::t1
 	def register(self, spec: AspectSpec) -> None:

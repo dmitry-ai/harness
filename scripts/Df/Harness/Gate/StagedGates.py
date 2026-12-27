@@ -1,6 +1,10 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-27
+# "Dispatch staged binary blobs to app GIT_STAGED aspects in StagedGates":
+# https://github.com/dmitry-ai/harness/issues/1131
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Core.lib.fs import df_path_suffix
 # 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 from Df.Harness.App.AppRegistry import AppRegistry
@@ -44,6 +48,7 @@ class StagedGates:
 	# @used-by tests/41–60/50.py::T50::t5
 	# @used-by tests/41–60/50.py::T50::t7
 	# @used-by tests/61–80/79.py::T79::t4
+	# @used-by tests/81–100/83.py::T83::t10
 	# @used-by tests/81–100/83.py::T83::t6
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, policy: TurnAspectPolicy | None=None) -> None:
 		self.__repo_root = Path(repo_root).resolve()
@@ -64,6 +69,16 @@ class StagedGates:
 		else:
 			r = ''
 		return r
+	# 2026-12-27
+	# "Dispatch staged binary blobs to app GIT_STAGED aspects in StagedGates":
+	# https://github.com/dmitry-ai/harness/issues/1131
+	# @used-by :meth:`StagedGates.verify_per_file()`
+	def __eval_text_file(self, rel: str, text: str, eval_ctx: tuple[GateEngine, bool, TurnAspectPolicy]) -> list[str]:
+		eng, has_app_ratchet, eff_pol = eval_ctx
+		base = Enforcement.git_head_text(self.__repo_root, rel) if (has_app_ratchet or self.__needs_head_baseline(rel)) else None
+		surf = 'code_file' if self.__is_code_style_target(rel) else None
+		tgt, ctx = StageAdapter.for_git_staged(rel, text, baseline_text=base, repo_root=str(self.__repo_root), surface=surf, policy=eff_pol)
+		return [v.message for v in eng.evaluate(Stage.GIT_STAGED, tgt, ctx)['violations']]
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :meth:`StagedGates.verify_per_file()`
 	@classmethod
@@ -81,8 +96,9 @@ class StagedGates:
 					changed = True
 			r = TurnAspectPolicy(grants=eff_grants, restrictions=policy.restrictions, presets=policy.presets, policy_sha256=policy.policy_sha256, policy_verification_required=policy.policy_verification_required, pending_retry=policy.pending_retry) if changed else policy
 		return r
+	# @used-by :meth:`StagedGates.__eval_text_file()`
 	# @used-by :meth:`StagedGates.__is_per_file_target()`
-	# @used-by :meth:`StagedGates.verify_per_file()`
+	# @used-by :meth:`StagedGates.__verify_binary_app_files()`
 	@staticmethod
 	def __is_code_style_target(rel: str) -> bool:
 		return rel.lower().endswith('.py') or NonPyCodeStyleSpecification.is_supported_rel(rel)
@@ -94,8 +110,8 @@ class StagedGates:
 	@staticmethod
 	def __is_spec_target(rel: str) -> bool:
 		return HookStartupBudgetSpecification.is_target(rel) or HookManifestOverlapSpecification.is_target(rel) or TurnBeginCommandSpecification.is_target(rel) or CommandRegexBanSpecification.is_target(rel) or SingleCodecAstVisitor.is_target(rel) or GatePolicyInvariantSpecification.is_target(rel)
+	# @used-by :meth:`StagedGates.__eval_text_file()`
 	# @used-by :meth:`StagedGates.__is_per_file_target()`
-	# @used-by :meth:`StagedGates.verify_per_file()`
 	@staticmethod
 	def __needs_head_baseline(rel: str) -> bool:
 		return rel.lower().endswith('.py') or SubprocessHygieneChecker.is_target(rel) or df_path_suffix(rel) in IssueCommentScanner.SUPPORTED_SUFFIXES
@@ -135,6 +151,27 @@ class StagedGates:
 				merged.register(spec)
 			r = (merged, app_specs)
 		return r
+	# 2026-12-27
+	# "Dispatch staged binary blobs to app GIT_STAGED aspects in StagedGates":
+	# https://github.com/dmitry-ai/harness/issues/1131
+	# @used-by :meth:`StagedGates.verify_per_file()`
+	def __verify_binary_app_files(self, bin_rels: list[str], app_specs: tuple, eff_pol: TurnAspectPolicy) -> list[str]:
+		out: list[str] = []
+		if bin_rels and self.__use_index:
+			app_reg = AspectRegistry()
+			for spec in app_specs:
+				app_reg.register(spec)
+			app_eng, repo_str = (GateEngine(app_reg), str(self.__repo_root))
+			specs: list[str] = []
+			for rel in bin_rels:
+				specs.extend((f':{rel}', f'HEAD:{rel}'))
+			blobs = GitBatchBlobReader.read_batch_bytes(self.__repo_root, specs)
+			for rel in bin_rels:
+				if None is not (raw_b := blobs.get(f':{rel}')):
+					surf = 'code_file' if self.__is_code_style_target(rel) else None
+					tgt, ctx = StageAdapter.for_git_staged(rel, '', baseline_text=None, repo_root=repo_str, surface=surf, extra={'baseline_bytes': blobs.get(f'HEAD:{rel}'), 'raw_bytes': raw_b}, policy=eff_pol)
+					out.extend((v.message for v in app_eng.evaluate(Stage.GIT_STAGED, tgt, ctx)['violations']))
+		return out
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedGatePolicyCheck.StagedGatePolicyCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
@@ -180,23 +217,26 @@ class StagedGates:
 	# @used-by :meth:`StagedGates.verify()`
 	# @used-by tests/21–40/37.py::T37::t12
 	# @used-by tests/41–60/45.py::T45::t8
+	# @used-by tests/81–100/83.py::T83::t10
 	# @used-by tests/81–100/83.py::T83::t6
 	def verify_per_file(self, *, policy: TurnAspectPolicy | None=None) -> list[str]:
 		reg, app_specs = self.__staged_registry()
-		eng, has_app_staged = (GateEngine(reg), bool(app_specs))
-		has_app_ratchet = any((bool(s.ratchet_legacy) for s in app_specs))
+		eng, has_app = (GateEngine(reg), bool(app_specs))
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
-		eff_pol = self.__expand_aggregate_policy(policy if None is not policy else self.__resolve_staged_policy(), reg, app_specs)
-		repo_str = str(self.__repo_root)
-		violations: list[str] = []
+		raw_pol = policy if None is not policy else self.__resolve_staged_policy()
+		eff_pol = self.__expand_aggregate_policy(raw_pol, reg, app_specs)
+		eval_ctx = (eng, any((bool(s.ratchet_legacy) for s in app_specs)), eff_pol)
+		# 2026-12-27
+		# "Dispatch staged binary blobs to app GIT_STAGED aspects in StagedGates":
+		# https://github.com/dmitry-ai/harness/issues/1131
+		violations, bin_rels = ([], [])
 		for rel in self.__normalized_paths():
-			if (not has_app_staged) and (not self.__is_per_file_target(rel)):
+			if (not has_app) and (not self.__is_per_file_target(rel)):
 				continue
 			text = self.__read_staged_text(rel)
 			if None is not text:
-				base = Enforcement.git_head_text(self.__repo_root, rel) if (has_app_ratchet or self.__needs_head_baseline(rel)) else None
-				surf = 'code_file' if self.__is_code_style_target(rel) else None
-				tgt, ctx = StageAdapter.for_git_staged(rel, text, baseline_text=base, repo_root=repo_str, surface=surf, policy=eff_pol)
-				res = eng.evaluate(Stage.GIT_STAGED, tgt, ctx)
-				violations.extend((v.message for v in res['violations']))
+				violations.extend(self.__eval_text_file(rel, text, eval_ctx))
+			elif has_app:
+				bin_rels.append(rel)
+		violations.extend(self.__verify_binary_app_files(bin_rels, app_specs, eff_pol))
 		return violations
