@@ -69,6 +69,7 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.requires_design_spec()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__is_prod_candidate()`
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__resolve_concrete_list()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_concrete()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_pre_write()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__staged_entry_texts()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_file_write_event()`
@@ -81,6 +82,7 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.requires_design_spec()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__is_prod_candidate()`
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__resolve_concrete_list()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_concrete()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_pre_write()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__staged_entry_texts()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_file_write_event()`

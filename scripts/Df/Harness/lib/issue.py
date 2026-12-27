@@ -146,6 +146,7 @@ def dfh_is_df_issue_command_text(cmd: str, direct_re=None) -> bool:
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_governed_dynamic_target()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_non_governed_repo_write()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_concrete()`
 # @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.resolve_pending_target()`
 # @used-by tests/21–40/28.py::T28::t7
 def dfh_is_excluded_meta_rel(rel_posix: str, *, starts_with_fn=None) -> bool:

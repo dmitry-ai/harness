@@ -239,6 +239,7 @@ class WriteClassificationReceipt:
 			r = ''
 		return r
 	# @used-by :meth:`WriteClassificationReceipt.record_allowed_write()`
+	# @used-by tests/61–80/68.py
 	@classmethod
 	def classify_write(cls, name: str, args: Mapping[str, Any], target_path: Path, *, cwd: Path | None=None) -> dict[str, Any] | None:
 		from Df.Harness.Tdd.CodeClassifier import CodeClassifier

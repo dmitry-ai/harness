@@ -6,6 +6,8 @@ class RulesServerGate:
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
+	# @used-by tests/61–80/68.py
+	# @used-by tests/61–80/68.py::T68::t8
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
 	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
@@ -23,6 +25,13 @@ class RulesServerGate:
 				if not GateEnforcementPolicy.allows_hook_gate('test_failfast', StageAdapter.resolve_policy_for_pre_tool(payload), surface='shell'):
 					r = {'decision': 'deny', 'reason': f'REJECTED (EXEC-2-TEST-FAILFAST-GATE): {ff_err}'} if ff_err else {'decision': 'allow', 'overwrite': ff_overwrite, 'reason': 'EXEC-2-TEST-FAILFAST-GATE: Normalized test command fail-fast and WaitMsBeforeAsync.'}
 		return r
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	# @used-by :meth:`RulesServerGate.__flush_telemetry()`
+	def __flush_issue_first_receipt(self, name: str, args: dict, decision: dict) -> None:
+		if 'allow' == decision.get('decision') and name in ('bash', 'exec_command', 'run_command', 'shell') and isinstance(self.__payload, dict) and self.__payload:
+			from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
+			eff_args = {**args, **decision['overwrite']} if isinstance(decision.get('overwrite'), dict) else args
+			IssueFirstPreToolReceipt.record_allowed_call(name, eff_args, self.__payload, decision)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`RulesServerGate.run()`
 	@staticmethod
@@ -37,12 +46,16 @@ class RulesServerGate:
 		if 'allow' == decision.get('decision') and name in ('edit_file', 'invoke_subagent', 'run_command', 'write_file'):
 			from Df.Harness.Gate.TurnTelemetryRecorder import TurnTelemetryRecorder
 			TurnTelemetryRecorder.record_allowed_telemetry(name, args, self.__payload)
+		# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+		self.__flush_issue_first_receipt(name, args, decision)
 	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
+	# @used-by tests/61–80/68.py
+	# @used-by tests/61–80/68.py::T68::t8
 	def run(self) -> dict:
 		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 		from agent_tools.gates import run_pre_tool_gates

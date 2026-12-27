@@ -66,6 +66,8 @@ class PreToolRegistry:
 	__LAST_METRICS: dict = {'culprit_elapsed_ms': 0.0, 'culprit_gate': None, 'gate_timings_ms': {}}
 	__MODULE_ENTRY_CACHE: dict[str, dict | None] = {}
 	__NON_PRE_TOOL_MODULES = frozenset({'answer_checks', 'stop_checks'})
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	__SHELL_TOOLS = frozenset({'bash', 'exec_command', 'run_command', 'shell'})
 	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 	__WRITE_CLASS_TOOLS = frozenset({'edit', 'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
@@ -81,6 +83,8 @@ class PreToolRegistry:
 	# @used-by tests/41–60/55.py::T55::t9
 	# @used-by tests/61–80/63.py::T63::t14
 	# @used-by tests/61–80/63.py::T63::t3
+	# @used-by tests/61–80/68.py::T68::t12
+	# @used-by tests/61–80/68.py::T68::t6
 	def __init__(self, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> None:
 		self.__pkg_name = pkg_name
 		self.__pkg_dir = Path(pkg_dir) if None is not pkg_dir else Path(__file__).resolve().parents[3] / 'agent_tools/gates'
@@ -199,13 +203,29 @@ class PreToolRegistry:
 				if None is not entry and PreToolRegistry.__tool_matches(tool_name, entry['tools']):
 					out.append(entry)
 		return out
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	# @used-by :meth:`PreToolRegistry.__record_post_allow()`
+	def __record_issue_first_receipt(self, call: tuple[str, dict], payload: dict, decision: dict, *, defer_shell: bool=False) -> None:
+		name, args = call
+		is_shell = name in PreToolRegistry.__SHELL_TOOLS
+		is_write = name in PreToolRegistry.__WRITE_CLASS_TOOLS
+		if 'allow' == decision.get('decision') and 'agent_tools.gates' == self.__pkg_name and (is_write or (is_shell and (not defer_shell))) and isinstance(payload, dict) and payload:
+			raw_p = str((args or {}).get('Path') or (args or {}).get('TargetFile') or (args or {}).get('AbsolutePath') or (args or {}).get('filePath') or (args or {}).get('file_path') or (args or {}).get('path') or '').strip() if is_write else ''
+			parts = Path(raw_p).parts if raw_p else ()
+			wt = next((i + 4 for i in range(len(parts) - 3) if ('\ua616', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower())), 0)
+			if is_shell or (raw_p and (not any((p in ('\ua616', '\ua66e', '.git') for p in parts[wt:])))):
+				from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
+				IssueFirstPreToolReceipt.record_allowed_call(name, args, payload, decision)
 	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
 	# @used-by :meth:`PreToolRegistry.__run_chain()`
-	def __record_post_allow(self, name: str, args: dict, payload: dict, decision: dict) -> None:
+	def __record_post_allow(self, call: tuple[str, dict], payload: dict, decision: dict, *, defer_shell: bool=False) -> None:
+		name, args = call
 		self.__record_worktree_edit(name, args, payload, decision)
 		self.__record_write_classification(name, args, payload, decision)
 		self.__record_read_digest(name, args, payload, decision)
 		self.__record_repo_touch(name, args, payload, decision)
+		# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+		self.__record_issue_first_receipt(call, payload, decision, defer_shell=defer_shell)
 	# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
 	# @used-by :meth:`PreToolRegistry.__record_post_allow()`
 	def __record_read_digest(self, name: str, args: dict, payload: dict, decision: dict) -> None:
@@ -297,7 +317,8 @@ class PreToolRegistry:
 		# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 		# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
 		# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
-		self.__record_post_allow(name, args, payload, r)
+		# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+		self.__record_post_allow((name, args), payload, r, defer_shell=None is not pending_deferrals)
 		# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 		self.__record_unresolved_action(name, args, payload, r)
 		if record_stall:
@@ -369,6 +390,8 @@ class PreToolRegistry:
 	# @used-by tests/41–60/55.py::T55::t9
 	# @used-by tests/61–80/63.py::T63::t14
 	# @used-by tests/61–80/63.py::T63::t3
+	# @used-by tests/61–80/68.py::T68::t12
+	# @used-by tests/61–80/68.py::T68::t6
 	def run(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True, pending_deferrals: dict | None=None) -> dict:
 		if not ('agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and isinstance(payload, dict) and payload):
 			r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)

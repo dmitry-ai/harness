@@ -114,6 +114,7 @@ class PreToolSnapshotCache:
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_extract_issue_first_events()`
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_extract_tdd_events()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__reconcile_opencode_events()`
 	@classmethod
 	def load(cls, payload: Mapping[str, Any], raw_cid: str | None=None, *, backend_override: Path | None=None, settings_fn: Any=None) -> dict[str, Any] | None:
 		from Df.Harness.lib.hook_opencode_ops import dfh_extract_opencode_session_id, dfh_resolve_opencode_hook_db

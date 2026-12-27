@@ -29,6 +29,8 @@ class StageContext:
 	# @used-by tests/61–80/62.py::T62::t10
 	# @used-by tests/61–80/62.py::T62::t19
 	# @used-by tests/61–80/62.py::T62::t5
+	# @used-by tests/61–80/68.py::T68::t12
+	# @used-by tests/61–80/68.py::T68::t4
 	def __init__(self, *, stage: Stage, target: TargetDescriptor, raw_text: str | None=None, baseline_text: str | None=None, tool_args: dict[str, Any] | None=None, payload: dict[str, Any] | None=None, extra: dict[str, Any] | None=None, allow_disk_baseline: bool | None=None, policy: TurnAspectPolicy | None=None) -> None:
 		self.stage = stage
 		self.target = target

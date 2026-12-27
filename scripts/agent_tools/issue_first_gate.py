@@ -6,14 +6,36 @@ from Df.Harness.Issue.IssueFirstEvaluator import IssueFirstEvaluator
 from Df.Harness.Issue.IssueFirstPreToolEvaluator import IssueFirstPreToolEvaluator
 from Df.Harness.Issue.RepoInitExtractor import RepoInitExtractor
 from Df.Harness.lib.issue import dfh_is_df_issue_command_text, dfh_is_excluded_meta_rel
+# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+import hashlib
+# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+# @used-by :func:`resolve_unmapped_code_writes()`
+def _build_unmapped_event(item: dict, inits: list[dict]) -> dict | None:
+	ev = build_code_write_issue_first_event(item['step'], item['raw_path'], cwd=item['cwd'], content=item['content'], sub_step=item['sub_step'], cmd_outputs=item['cmd_outputs'], subagent_id=item['subagent_id'], repo_inits=inits)
+	if None is not ev and item.get('cmd_sha256'):
+		ev['cmd_sha256'] = item['cmd_sha256']
+	return ev
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 # @used-by unused
 def _is_excluded_meta_rel(rel_posix: str) -> bool:
 	return dfh_is_excluded_meta_rel(rel_posix, starts_with_fn=df_starts_with)
+# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+# @used-by :func:`record_shell_issue_first_events()`
+def _tag_cmd_sha(events: list[dict], start: int, eff_cmd: str, acc: dict | list | None=None) -> None:
+	if eff_cmd:
+		cmd_sha = hashlib.sha256(eff_cmd.encode('utf-8')).hexdigest()
+		for ev in events[start:]:
+			if 'code_write' == ev.get('kind'):
+				ev['cmd_sha256'] = cmd_sha
+		if isinstance(acc, dict):
+			for item in acc.get('unmapped_code_writes') or ():
+				if isinstance(item, dict) and (not item.get('cmd_sha256')) and item.get('_from_shell'):
+					item['cmd_sha256'] = cmd_sha
+					item.pop('_from_shell', None)
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
+# @used-by :func:`_build_unmapped_event()`
 # @used-by :func:`record_code_write_issue_first_event()`
 # @used-by :func:`record_shell_issue_first_events()`
-# @used-by :func:`resolve_unmapped_code_writes()`
 def build_code_write_issue_first_event(step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, sub_step: int | None=None, cmd_outputs=None, subagent_id: str | None=None, repo_inits=()) -> dict | None:
 	return IssueFirstPreToolEvaluator.build_code_write_event(step, raw_path, cwd=cwd, content=content, sub_step=sub_step, cmd_outputs=cmd_outputs, subagent_id=subagent_id, repo_inits=repo_inits)
 # @used-by :func:`build_turn_shell_issue_events()`
@@ -66,16 +88,25 @@ def record_code_write_issue_first_event(acc: dict, step_idx: int, raw_path: str 
 # 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
 # 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 # @used-by :func:`Df.Harness.lib.trace_effects._record_shell_issue_first()`
+# @used-by tests/61–80/68.py::T68::t10
+# @used-by tests/61–80/68.py::T68::t5
 def record_shell_issue_first_events(acc_or_list, step_idx: int, eff_cmd: str, eff_cwd: Path, *, cmd_outputs=None, sub_step: int | None=None, subagent_id: str | None=None) -> None:
 	from agent_tools.tdd_gate import shell_write_targets
 	target = acc_or_list['issue_first_events'] if isinstance(acc_or_list, dict) else acc_or_list
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	start = len(target)
 	for wt in shell_write_targets(eff_cmd, cwd=eff_cwd):
 		if isinstance(acc_or_list, dict):
+			u_before = len(acc_or_list.get('unmapped_code_writes') or ())
 			record_code_write_issue_first_event(acc_or_list, step_idx, wt, cwd=eff_cwd, sub_step=sub_step, cmd_outputs=cmd_outputs, subagent_id=subagent_id)
+			for item in (acc_or_list.get('unmapped_code_writes') or ())[u_before:]:
+				item['_from_shell'] = True
 		else:
 			ifev = build_code_write_issue_first_event(step_idx, wt, cwd=eff_cwd, sub_step=sub_step, cmd_outputs=cmd_outputs, subagent_id=subagent_id)
 			if None is not ifev:
 				target.append(ifev)
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	_tag_cmd_sha(target, start, eff_cmd, acc_or_list)
 	if cmd_outputs:
 		target.extend(build_issue_action_events(step_idx, eff_cmd, cmd_outputs, sub_step=sub_step, subagent_id=subagent_id))
 		target.extend(build_repo_init_events(step_idx, eff_cmd, cmd_outputs, cwd=eff_cwd, sub_step=sub_step, subagent_id=subagent_id, require_success=True))
@@ -86,17 +117,14 @@ def resolve_issue_first_target(path: str | Path, *, content: str | None=None) ->
 # @used-by :func:`Df.Harness.lib.trace_effects.dfh_merge_turn_accumulators()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__finalize_turn()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__finalize_turn()`
+# @used-by tests/61–80/68.py::T68::t10
 def resolve_unmapped_code_writes(acc: dict, extra_unmapped=None) -> None:
 	events = acc.get('issue_first_events')
 	pending = list(acc.pop('unmapped_code_writes', ()) or ()) + list(extra_unmapped or ())
 	if isinstance(events, list) and pending:
 		inits = [ev for ev in events if isinstance(ev, dict) and 'repo_init' == ev.get('kind')]
 		if inits:
-			added = False
-			for item in pending:
-				ev = build_code_write_issue_first_event(item['step'], item['raw_path'], cwd=item['cwd'], content=item['content'], sub_step=item['sub_step'], cmd_outputs=item['cmd_outputs'], subagent_id=item['subagent_id'], repo_inits=inits)
-				if None is not ev:
-					events.append(ev)
-					added = True
+			added = [ev for item in pending if None is not (ev := _build_unmapped_event(item, inits))]
 			if added:
+				events.extend(added)
 				events.sort(key=lambda e: (int(e.get('step', 0)), int(e.get('sub_step', -1)), 0 if 'issue_action' == e.get('kind') else 1))

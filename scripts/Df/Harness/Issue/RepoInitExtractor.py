@@ -23,10 +23,12 @@ class RepoInitExtractor:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__handle_run_command()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__record_bg_completion()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.evaluate()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__extract_shell_parts()`
 	# @used-by tests/61–80/62.py::T62::t15
 	# @used-by tests/61–80/62.py::T62::t17
 	# @used-by tests/61–80/62.py::T62::t20
 	# @used-by tests/61–80/62.py::T62::t6
+	# @used-by tests/61–80/68.py
 	def __init__(self, step: int, cmd: str, outputs: Sequence[str] | str=(), *, cwd: Path | None=None, sub_step: int | None=None, subagent_id: str | None=None, require_success: bool=True) -> None:
 		self.__step = int(step)
 		self.__cmd = str(cmd or '')
@@ -262,10 +264,12 @@ class RepoInitExtractor:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__handle_run_command()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__record_bg_completion()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.evaluate()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__extract_shell_parts()`
 	# @used-by tests/61–80/62.py::T62::t15
 	# @used-by tests/61–80/62.py::T62::t17
 	# @used-by tests/61–80/62.py::T62::t20
 	# @used-by tests/61–80/62.py::T62::t6
+	# @used-by tests/61–80/68.py
 	def extract(self) -> list[dict[str, Any]]:
 		# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
 		r: list[dict[str, Any]] = []

@@ -32,6 +32,7 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_skippable_write_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_code_write_event()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_path()`
 	# @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.__norm_path()`
 	# @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.__ensure_dir_path()`
 	def __init__(self, value: str | Path) -> None:
@@ -62,6 +63,7 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_skippable_write_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_code_write_event()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_path()`
 	# @used-by :meth:`Df.Harness.Issue.PendingRepoResolver.PendingRepoResolver.__norm_path()`
 	# @used-by :meth:`Df.Harness.Issue.RepoInitExtractor.RepoInitExtractor.__ensure_dir_path()`
 	def normalize(self) -> Path:

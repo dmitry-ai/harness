@@ -11,6 +11,8 @@ from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.IssueFirstEvaluator import IssueFirstEvaluator
 from Df.Harness.Issue.IssueFirstInheritor import IssueFirstInheritor
+# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
 from Df.Harness.Issue.PendingRepoResolver import PendingRepoResolver
 from Df.Harness.Issue.RepoInitExtractor import RepoInitExtractor
 from Df.Harness.lib.issue import dfh_is_df_issue_command_text, dfh_is_excluded_meta_rel
@@ -23,6 +25,7 @@ class IssueFirstPreToolEvaluator:
 	# @used-by tests/61–80/62.py::T62::t7
 	# @used-by tests/61–80/62.py::T62::t8
 	# @used-by tests/61–80/62.py::T62::t9
+	# @used-by tests/61–80/68.py::T68::t14
 	def __init__(self, name: str, args: dict, payload: dict) -> None:
 		self.__name = name
 		self.__args = args
@@ -61,10 +64,7 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__is_skippable_write_target()`
 	@staticmethod
 	def __is_non_governed_repo_write(full: Path, repo_root: Path, hint: str | None) -> bool:
-		try:
-			rel_posix = full.relative_to(repo_root).as_posix()
-		except ValueError:
-			rel_posix = None
+		rel_posix = full.relative_to(repo_root).as_posix() if full.is_relative_to(repo_root) else None
 		r = None is not rel_posix and dfh_is_excluded_meta_rel(rel_posix)
 		if (not r) and None is not EvidenceWorkspace.origin_repo_slug(repo_root):
 			r = 'non_code' == classify_code_path(full, content=hint) and (not RepoGate(repo_root).is_issue_tracked())
@@ -131,16 +131,10 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__evaluate_with_payload()`
 	def __evaluate_with_transcript(self, t_path: Path | None, events: list[dict], requests: list[dict], pending: list[tuple[Path, dict]], cmd_inits: list[dict], *, inherit_payload: dict | None=None) -> str | None:
 		base_eval = IssueFirstEvaluator([*events, *cmd_inits], requests=requests, project_root=self.__cwd).evaluate()
-		r: str | None = None
-		if cmd_inits and (not base_eval['verified']):
-			r = base_eval['violations'][-1]
+		r: str | None = base_eval['violations'][-1] if cmd_inits and (not base_eval['verified']) else None
 		if None is r and pending:
 			next_step = max((int(e.get('step', 0)) for e in events), default=0) + 1
-			for target_path, info in pending:
-				err = self.__check_pending_target(target_path, info, events, requests, base_eval, next_step, t_path, cmd_inits, inherit_payload=inherit_payload)
-				if None is not err:
-					r = err
-					break
+			r = next((err for tp, info in pending if None is not (err := self.__check_pending_target(tp, info, events, requests, base_eval, next_step, t_path, cmd_inits, inherit_payload=inherit_payload))), None)
 		return r
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_extra_run_targets()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__has_governed_project_repo()`
@@ -150,12 +144,7 @@ class IssueFirstPreToolEvaluator:
 	@staticmethod
 	def __find_git_repo_root(path: Path) -> Path | None:
 		start = path if path.is_dir() else path.parent
-		r: Path | None = None
-		for anc in (start, *start.parents):
-			if (anc / '.git').exists():
-				r = anc
-				break
-		return r
+		return next((anc for anc in (start, *start.parents) if (anc / '.git').exists()), None)
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__resolve_target_tuple()`
 	@classmethod
 	def __resolve_repo_rel(cls, path: str | Path) -> tuple[Path, Path, str] | None:
@@ -164,16 +153,9 @@ class IssueFirstPreToolEvaluator:
 			full = cand.resolve()
 		except OSError:
 			full = cand
-		repo_root = cls.__find_git_repo_root(full)
-		r: tuple[Path, Path, str] | None = None
-		if None is not repo_root:
-			try:
-				rel_posix = full.relative_to(repo_root).as_posix()
-			except ValueError:
-				rel_posix = None
-			if None is not rel_posix and (not dfh_is_excluded_meta_rel(rel_posix)):
-				r = (full, repo_root, rel_posix)
-		return r
+		rr = cls.__find_git_repo_root(full)
+		rel = full.relative_to(rr).as_posix() if None is not rr and full.is_relative_to(rr) else None
+		return (full, rr, rel) if None is not rel and (not dfh_is_excluded_meta_rel(rel)) else None
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 	# 2026-12-25 "Skip RepoGate.is_issue_tracked when origin slug is absent in IssueFirstPreToolEvaluator": https://github.com/dmitry-ai/harness/issues/927
 	# @used-by :meth:`IssueFirstPreToolEvaluator.resolve_target()`
@@ -196,6 +178,8 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :func:`agent_tools.issue_first_gate.build_code_write_issue_first_event()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__run_fast_tail()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__run_segment()`
+	# @used-by tests/61–80/68.py::T68::t2
+	# @used-by tests/61–80/68.py::T68::t5
 	@classmethod
 	def build_code_write_event(cls, step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, sub_step: int | None=None, cmd_outputs=None, subagent_id: str | None=None, repo_inits: Sequence[Mapping[str, Any]]=()) -> dict | None:
 		from agent_tools.tdd.events import is_denied_write_output
@@ -216,6 +200,8 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :meth:`Df.Harness.Issue.BgTaskRecorder.BgTaskRecorder.__record_seg_issues()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__run_fast_tail()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__run_segment()`
+	# @used-by tests/61–80/68.py::T68::t2
+	# @used-by tests/61–80/68.py::T68::t5
 	@staticmethod
 	def build_issue_action_events(step: int, cmd: str, outputs: list[str] | tuple[str, ...] | str, *, sub_step: int | None=None, subagent_id: str | None=None) -> list[dict]:
 		r: list[dict] = []
@@ -273,6 +259,67 @@ class IssueFirstPreToolEvaluator:
 				joined = ', '.join(gov[:3])
 				r = f'EXEC-5 ISSUE-FIRST-GATE: Shell write command contains unresolved dynamic path token(s) ({joined}); pass literal paths or use write_file/edit_file before execution.'
 		return r
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	# @used-by :meth:`IssueFirstPreToolEvaluator.extract_antigravity_events()`
+	# @used-by tests/61–80/68.py::T68::t14
+	@staticmethod
+	def __antigravity_receipt_turn(tp: Path, cwd: Path | None, pay: Mapping[str, Any], ctx: tuple[str | None, Path | None]) -> tuple[dict[str, Any], dict[str, Any]] | None:
+		from Df.Harness.Hook.ActiveSegmentCache import ActiveSegmentCache
+		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+		from agent_tools.trace_event_cache import load_transcript_rows_cached
+		prim, b_dir, b_tk = IssueFirstPreToolReceipt.resolve_turn_binding(pay)
+		act_cid = str(pay.get('conversationId') or pay.get('conversation_id') or '').strip() or next((p for p in reversed(tp.parts[:-1]) if 36 == len(p) and 4 == p.count('-')), '')
+		cid, eff_td, eff_tk = (prim or act_cid, ctx[1] or b_dir, ctx[0] or str(pay.get('turn_key') or pay.get('turnKey') or '').strip() or b_tk)
+		r: tuple[dict[str, Any], dict[str, Any]] | None = None
+		if (cid or eff_tk) and ExecutionReceiptRepository.query(turns_dir=eff_td, target_path=cwd or tp.parent, kind=IssueFirstPreToolReceipt.RECEIPT_KIND, conversation_id=cid or None, turn_key=eff_tk):
+			seg, _, start_ts = ActiveSegmentCache.select_antigravity_segment(tp, rows) if (rows := load_transcript_rows_cached(tp, cwd=cwd)) else ([], [], None)
+			if eff_tk or start_ts:
+				step_ts = {int(row['step_index'] if isinstance(row.get('step_index'), int) else i): s for i, row in enumerate(seg) if isinstance(row, Mapping) and row.get('type') not in ('EPHEMERAL_MESSAGE', 'GENERIC', 'SYSTEM_MESSAGE') and (s := str(row.get('created_at') or row.get('timestamp') or '').strip())}
+				r = ({'conversation_id': cid or None, 'request_timestamp': start_ts, 'step_timestamps': step_ts, 'turn_key': eff_tk}, {'conversation_id': cid or None, 'self_actor_id': act_cid or cid or None, 'turn_key': eff_tk, 'turns_dir': eff_td})
+		return r
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	# @used-by :meth:`IssueFirstPreToolEvaluator.__evaluate_opencode()`
+	# @used-by tests/61–80/68.py::T68::t14
+	def __reconcile_opencode_events(self, events: list[dict], parent_cid: str | None) -> list[dict]:
+		r = events
+		if any(('code_write' == e.get('kind') for e in events)):
+			from Df.Harness.Platform.OpenCode.PreToolSnapshotCache import PreToolSnapshotCache
+			snap = PreToolSnapshotCache.load(self.__payload)
+			if None is not snap and snap.get('loaded_ok'):
+				step_ts = self.__stamp_opencode_meta(events, snap)
+				prim, b_dir, b_tk = IssueFirstPreToolReceipt.resolve_turn_binding(self.__payload)
+				eff_tk, start_ts = (str(self.__payload.get('turn_key') or self.__payload.get('turnKey') or '').strip() or b_tk, snap.get('start_iso'))
+				cid = parent_cid or prim or snap.get('real_id')
+				if (cid or eff_tk) and (eff_tk or start_ts):
+					r = IssueFirstPreToolReceipt.load_and_apply(events, self.__cwd or snap['data_dir'], {'conversation_id': cid, 'request_timestamp': start_ts, 'step_timestamps': step_ts, 'turn_key': eff_tk}, {'conversation_id': cid, 'self_actor_id': snap.get('real_id'), 'turn_key': eff_tk, 'turns_dir': b_dir})
+		return r
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	# @used-by :meth:`IssueFirstPreToolEvaluator.__stamp_opencode_meta()`
+	@staticmethod
+	def __oc_part_info(pdata: Mapping[str, Any], root_d: Path) -> tuple[str, str] | None:
+		from Df.Harness.lib.hook_opencode_pretool_ops import _oc_shell_cmd_and_cwd, _unpack_oc_tool_part
+		import hashlib
+		r: tuple[str, str] | None = None
+		if None is not (unp := _unpack_oc_tool_part(dict(pdata))):
+			cmd = _oc_shell_cmd_and_cwd(unp[0], unp[1], root_d)[0] if unp[0] in ('bash', 'exec', 'exec_command', 'run_command', 'shell') or unp[0].endswith(('exec_command', 'run_command')) else ''
+			r = (hashlib.sha256(cmd.encode('utf-8')).hexdigest() if cmd else '', 'apply_patch' if 'patch' == unp[0] or 'apply_patch' in unp[0] else unp[0])
+		return r
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	# @used-by :meth:`IssueFirstPreToolEvaluator.__reconcile_opencode_events()`
+	def __stamp_opencode_meta(self, events: list[dict], snap: Mapping[str, Any]) -> dict[int, str]:
+		from Df.Harness.lib.hook_opencode_pretool_ops import _ms_to_iso
+		step_ts, pos_meta, root_d = ({}, {}, self.__cwd or snap['data_dir'])
+		for seq, ordinal, pdata, m_ts in snap['parts']:
+			if seq not in step_ts and None is not (iso := _ms_to_iso(m_ts)):
+				step_ts[seq] = iso
+			if None is not (pm := self.__oc_part_info(pdata, root_d)):
+				pos_meta[(seq, ordinal)] = pm
+		for ev in events:
+			if 'code_write' == ev.get('kind') and None is not (pm := pos_meta.get((int(ev.get('step', 0)), ev.get('sub_step')))):
+				ev['tool'] = pm[1]
+				if pm[0]:
+					ev['cmd_sha256'] = pm[0]
+		return step_ts
 	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__evaluate_with_payload()`
@@ -280,6 +327,8 @@ class IssueFirstPreToolEvaluator:
 		# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 		from Df.Harness.lib.hook_opencode_pretool_ops import dfh_oc_extract_issue_first_events
 		events, requests, parent_cid = dfh_oc_extract_issue_first_events(self.__payload, cwd=self.__cwd)
+		# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+		events = self.__reconcile_opencode_events(events, parent_cid)
 		active_inits = [ev for ev in events if 'repo_init' == ev.get('kind')] + cmd_inits
 		pending = self.__collect_pending_targets(active_inits, cmd_inits=cmd_inits)
 		eff_pay = {**self.__payload, 'parentConversationId': parent_cid} if parent_cid else self.__payload
@@ -319,15 +368,24 @@ class IssueFirstPreToolEvaluator:
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 	# @used-by :func:`agent_tools.issue_first_gate.extract_antigravity_issue_first_events()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__evaluate_with_payload()`
+	# @used-by tests/61–80/68.py::T68::t13
+	# @used-by tests/61–80/68.py::T68::t14
+	# @used-by tests/61–80/68.py::T68::t7
 	@classmethod
 	def extract_antigravity_events(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None, pending_repo_inits: Sequence[Mapping[str, Any]]=()) -> tuple[list[dict], list[dict]]:
 		# 2026-12-24 "Memoize WorktreeScope extraction and scope caches in PreToolUse TDD path": https://github.com/dmitry-ai/harness/issues/877
 		from Df.Harness.Issue.IssueFirstCheckpointStore import IssueFirstCheckpointStore
-		return IssueFirstCheckpointStore.extract_incremental(transcript_path, cwd=cwd, payload=payload, turn_key=turn_key, turns_dir=turns_dir, pending_repo_inits=pending_repo_inits)
+		# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+		events, requests = IssueFirstCheckpointStore.extract_incremental(transcript_path, cwd=cwd, payload=payload, turn_key=turn_key, turns_dir=turns_dir, pending_repo_inits=pending_repo_inits)
+		if any(('code_write' == e.get('kind') for e in events)) and None is not (scoped := cls.__antigravity_receipt_turn(transcript_path, cwd, payload or {}, (turn_key, turns_dir))):
+			events = IssueFirstPreToolReceipt.load_and_apply(events, cwd or Path(transcript_path).parent, scoped[0], scoped[1])
+		return (events, requests)
 	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 	# @used-by :func:`agent_tools.issue_first_gate.resolve_issue_first_target()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__classify_write_target()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__build_file_data()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_concrete()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_pending_targets()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_write_target()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.build_code_write_event()`

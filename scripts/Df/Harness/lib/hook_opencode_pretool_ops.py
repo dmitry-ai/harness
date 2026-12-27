@@ -10,6 +10,7 @@ from Df.Harness.lib.oc_turn_window import dfh_oc_collect_or_empty
 # 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
 # @used-by :func:`_collect_oc_issue_first_from_parts()`
 # @used-by :func:`_collect_oc_tdd_from_parts()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__stamp_opencode_meta()`
 def _ms_to_iso(raw_ms: Any) -> str | None:
 	r: str | None = None
 	if isinstance(raw_ms, (int, float)) and (not isinstance(raw_ms, bool)) and 0 < raw_ms:
@@ -207,6 +208,7 @@ def _oc_part_write_targets(name: str, args: dict[str, Any]) -> list[tuple[str, s
 	return r
 # @used-by :func:`_append_oc_issue_first_shell()`
 # @used-by :func:`_append_oc_tdd_shell()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__oc_part_info()`
 def _oc_shell_cmd_and_cwd(name: str, args: dict[str, Any], eff_root: Path) -> tuple[str, Path]:
 	cmd = str(args.get('CommandLine') or '') if name.endswith('run_command') else str(args.get('cmd') or args.get('command') or '')
 	raw_cwd = args.get('workdir') or args.get('Cwd')
@@ -236,6 +238,7 @@ def _record_oc_denied_write(seq: int, pdata: dict[str, Any], eff_root: Path, den
 					denied_writes.append((int(seq), full.as_posix().lower(), ''))
 # @used-by :func:`_collect_oc_issue_first_from_parts()`
 # @used-by :func:`_collect_oc_tdd_from_parts()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__oc_part_info()`
 def _unpack_oc_tool_part(pdata: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
 	state = pdata.get('state') if isinstance(pdata.get('state'), dict) else {}
 	r: tuple[str, dict[str, Any]] | None = None
@@ -328,6 +331,7 @@ def dfh_oc_resolve_pre_tool_turn_binding(ctx: dict[str, Any], payload: Mapping[s
 				r = (turns_dir, ctx['session_id'], tk)
 	return r
 # @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__resolve_child_parent_cid()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_sub_parent()`
 # @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__resolve_parent_cid()`
 # @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_parent_for_platform()`
 def dfh_oc_root_parent_cid(payload: Mapping[str, Any], raw_cid: str, *, backend_override: Path | None=None, settings_fn: Any=None) -> str | None:

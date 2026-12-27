@@ -17,6 +17,7 @@ class StallCircuitGate:
 	# @used-by :meth:`Df.Harness.Aspect.Observers.StallCircuitObserver.StallCircuitObserver.on_decision()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_stall_outcome()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
+	# @used-by tests/61–80/68.py
 	def __init__(self, *, backend_override: Path | None=None, settings_fn=None, max_consecutive_denials: int=StallCircuitState.MAX_CONSECUTIVE_IDENTICAL_DENIALS) -> None:
 		self.__backend_override = backend_override
 		self.__settings_fn = settings_fn

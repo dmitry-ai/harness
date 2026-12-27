@@ -291,6 +291,7 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by tests/1–20/14.py
 # @used-by tests/1–20/14.py::T14::t14
 # @used-by tests/61–80/67.py
+# @used-by tests/61–80/68.py
 def project_paths(path_or_root: str | Path, *, registry: PathRegistry | None=None, env: dict[str, str] | None=None, exact_root: bool=False) -> ProjectPaths:
 	return dfh_project_paths(path_or_root, registry=registry, env=env, exact_root=exact_root, journal_sig_fn=_journal_cache_sig)
 # @used-by :meth:`Df.Harness.Upwork.ConfigurationChecker.ConfigurationChecker.check()`

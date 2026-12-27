@@ -385,6 +385,8 @@ class ReceiptEventAdapter:
 				AuxTddReceiptAdapter.merge_aux_receipts(merged, receipts, ts_pairs=ts_pairs, default_step=default_step, self_actor_id=self_actor_id, subagent_steps=subagent_steps, denied_writes=denied_writes)
 		return merged
 	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__match_command_event()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__partition_receipts()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__merge_write_classifications()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__project_cleanup_receipt()`
 	# @used-by :meth:`ReceiptEventAdapter.__project_issue_receipt()`
@@ -397,6 +399,7 @@ class ReceiptEventAdapter:
 		eff = actor or prim
 		return (eff, bool(eff) and eff.lower() != self_low) if self_low else (actor, bool(actor and prim and actor.lower() != prim.lower() and (not rec.get('_local_actor'))))
 	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__match_command_event()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__match_cleanup_cmd()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__resolve_cleanup_step()`
 	# @used-by :meth:`ReceiptEventAdapter.__resolve_same_step_anchor()`

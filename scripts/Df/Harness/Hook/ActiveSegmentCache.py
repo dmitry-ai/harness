@@ -55,6 +55,7 @@ class ActiveSegmentCache:
 		if None is not store:
 			store.clear()
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.extract_incremental_with_stats()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__antigravity_receipt_turn()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.load_segment()`
 	@classmethod
 	def select_antigravity_segment(cls, t_path: Path, rows: Sequence[Mapping[str, Any]]) -> tuple[Sequence[Mapping[str, Any]], list[dict], str | None]:

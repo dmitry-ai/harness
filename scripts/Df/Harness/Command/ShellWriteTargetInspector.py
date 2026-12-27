@@ -324,6 +324,7 @@ class ShellWriteTargetInspector:
 	# @used-by :meth:`Df.Harness.Arch.ReviewerCallFilter.ReviewerCallFilter.is_unsafe_reviewer_command()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__can_skip_without_transcript()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__collect_pending_targets()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__extract_shell_parts()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.concrete_write_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.shell_write_targets()`
 	# @used-by tests/61–80/62.py::T62::t11
@@ -333,6 +334,7 @@ class ShellWriteTargetInspector:
 	# @used-by tests/61–80/62.py::T62::t17
 	# @used-by tests/61–80/62.py::T62::t20
 	# @used-by tests/61–80/62.py::T62::t21
+	# @used-by tests/61–80/68.py
 	@classmethod
 	def concrete_write_targets(cls, cmd: str, *, cwd: Path | None=None, classifications: tuple[str, ...] | None=None) -> list[Path]:
 		raws = [t for inv in CommandParser.parse_all(cmd) for t in cls.__partition_inv(inv)[0]] if isinstance(cmd, str) and cmd.strip() else []
@@ -375,6 +377,7 @@ class ShellWriteTargetInspector:
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__can_skip_without_transcript()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__collect_extra_run_targets()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__extract_shell_parts()`
 	# @used-by tests/61–80/62.py::T62::t14
 	# @used-by tests/61–80/62.py::T62::t18
 	# @used-by tests/61–80/62.py::T62::t20

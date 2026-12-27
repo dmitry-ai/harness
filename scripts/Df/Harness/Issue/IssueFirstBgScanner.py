@@ -7,12 +7,16 @@ from Df.Harness.Issue.RepoInitExtractor import RepoInitExtractor
 from agent_tools.tdd.events import _normalize_args_dict
 from agent_tools.tdd.outcomes import _BG_TASK_FINISHED_RE, _BG_TASK_LOG_RE, _uri_to_local_path, extract_bg_task_ids
 from agent_tools.tdd_gate import shell_write_targets
+# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+import hashlib
 _WRITE_TOOLS = frozenset({'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write_file', 'write_to_file'})
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class IssueFirstBgScanner:
 	# @used-by :func:`agent_tools.issue_first_bg.extract_segment_issue_first_events()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__run_fast_tail()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__run_segment()`
+	# @used-by tests/61–80/68.py::T68::t2
+	# @used-by tests/61–80/68.py::T68::t5
 	def __init__(self, segment: Sequence[Mapping[str, Any]], cwd: Path | None, build_write_fn, build_action_fn, *, pending_repo_inits: Sequence[Mapping[str, Any]]=()) -> None:
 		self.__segment = segment
 		self.__cwd = cwd
@@ -70,9 +74,13 @@ class IssueFirstBgScanner:
 	# @used-by :meth:`IssueFirstBgScanner.__dispatch_single_call()`
 	def __handle_run_command(self, step_idx: int, c_pos: int, cargs: dict, matched: list[str], events: list[dict], bg_cmds: dict[str, tuple[str, str | None]]) -> None:
 		cmd = str(cargs.get('CommandLine') or '')
+		# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+		cmd_sha = hashlib.sha256(cmd.encode('utf-8')).hexdigest() if cmd else ''
 		for wt in shell_write_targets(cmd, cwd=self.__cwd):
 			ev = self.__call_build_write(step_idx, wt, cwd=self.__cwd, sub_step=c_pos, cmd_outputs=matched)
 			if None is not ev:
+				if cmd_sha:
+					ev['cmd_sha256'] = cmd_sha
 				events.append(ev)
 		events.extend(self.__build_action(step_idx, cmd, matched, sub_step=c_pos))
 		# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
@@ -88,6 +96,8 @@ class IssueFirstBgScanner:
 			raw_c = cargs.get('Content') if 'write_file' == cname else None
 			ev = self.__call_build_write(step_idx, raw_p, cwd=self.__cwd, content=raw_c if isinstance(raw_c, str) else None, sub_step=c_pos, cmd_outputs=matched)
 			if None is not ev:
+				# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+				ev['tool'] = cname
 				events.append(ev)
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`IssueFirstBgScanner.__dispatch_row_calls()`
@@ -128,6 +138,8 @@ class IssueFirstBgScanner:
 	# @used-by :func:`agent_tools.issue_first_bg.extract_segment_issue_first_events()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__run_fast_tail()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__run_segment()`
+	# @used-by tests/61–80/68.py::T68::t2
+	# @used-by tests/61–80/68.py::T68::t5
 	def extract(self) -> list[dict]:
 		events: list[dict] = []
 		bg_cmds: dict[str, tuple[str, str | None]] = {}

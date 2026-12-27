@@ -283,6 +283,11 @@ def dfh_is_client_deliverable_path(path_text: Any, root: Any=None) -> bool:
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :func:`dfh_call_turn_status()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
+# @used-by tests/61–80/68.py
+# @used-by tests/61–80/68.py::T68::t1
+# @used-by tests/61–80/68.py::T68::t2
+# @used-by tests/61–80/68.py::T68::t3
+# @used-by tests/61–80/68.py::T68::t7
 def dfh_issue_first_status(root: str | Path, turn: dict[str, Any], *, conversation_id: str | None=None, turn_key: str | None=None) -> dict[str, Any]:
 	from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 	from agent_tools.issue_first_gate import evaluate_issue_first_events
@@ -292,6 +297,9 @@ def dfh_issue_first_status(root: str | Path, turn: dict[str, Any], *, conversati
 	receipts = ReceiptEventAdapter.load_issue_receipts(target_path=Path(root), conversation_id=cid, turn_key=tk, start_ts=turn.get('request_timestamp'), end_ts=turn.get('response_timestamp'))
 	if receipts:
 		events = ReceiptEventAdapter.merge_issue_first_events(events, receipts, step_timestamps=turn.get('step_timestamps'), default_step=int(turn.get('start_step') or 0))
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
+	events = IssueFirstPreToolReceipt.load_and_apply(events, root, turn, {'conversation_id': cid, 'turn_key': tk})
 	return evaluate_issue_first_events(events, requests=list(turn.get('requests') or []), project_root=root)
 # @used-by :func:`agent_tools.completion._recoverable_step_status()`
 # @used-by :func:`dfh_exec5_status()`
