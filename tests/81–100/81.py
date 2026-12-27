@@ -1,0 +1,107 @@
+# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from unittest.mock import patch
+from Df.Harness.Completion.TurnTelemetryRepository import TurnTelemetryRepository
+from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+from Df.Harness.Hook.PreInvocationGate import PreInvocationGate
+from Df.Harness.Issue.IssueScopeContextResolver import IssueScopeContextResolver
+from Df.Harness.Issue.SessionDetector import SessionDetector as _warm_sd
+from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
+from Df.Harness.lib.hook_budget_ops import dfh_evaluate_hot_hook_transitive_budgets
+from agent_tools import path_registry as _warm_pr
+import atexit
+import check_pre_invocation
+import json
+import shutil
+import tempfile
+import unittest
+# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+# @used-by :mod:`unittest`
+class T81(unittest.TestCase):
+	_WT = Path(__file__).resolve().parents[2]
+	_TMP_ROOT = Path(tempfile.mkdtemp(prefix='df_t81_')).resolve()
+	_WARM = (_warm_pr.load_registry(), _warm_sd(env={'ANTIGRAVITY_CONVERSATION_ID': 'warm'}).detect(), dfh_evaluate_hot_hook_transitive_budgets(_WT, ['scripts/check_pre_invocation.py', 'scripts/Df/Harness/Hook/PreInvocationGate.py', 'scripts/Df/Harness/Gate/ActiveTurnPointer.py']), IssueScopeContextResolver.resolve({'env': {}}), ActiveTurnPointer.read(_TMP_ROOT, 'warm'))
+	atexit.register(shutil.rmtree, _TMP_ROOT, True)
+	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+	# @used-by :meth:`T81.t2()`
+	# @used-by :meth:`T81.t3()`
+	@classmethod
+	def _seed_ws(cls, name: str, slug: str='acme/demo') -> tuple[Path, Path, Path]:
+		root = cls._TMP_ROOT / name
+		tdir, sc = (root / '\ua616/data/turns', root / '\ua616/data/scratch')
+		tdir.mkdir(parents=True, exist_ok=True)
+		sc.mkdir(parents=True, exist_ok=True)
+		(root / '.git').mkdir(exist_ok=True)
+		(root / '.git/config').write_text(f'[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
+		bf = sc / 'body.md'
+		bf.write_text('body\n', encoding='utf-8')
+		return (root, tdir, bf)
+	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		root = self._TMP_ROOT / 'c1'
+		tdir, ag_be = (root / '\ua616/data/turns', root / 'user\\.gemini\\antigravity')
+		tdir.mkdir(parents=True, exist_ok=True)
+		cid, oc_cid = ('11111111-1111-4111-8111-111111111111', 'ses_demo1234')
+		check_pre_invocation._fast_sync_primary_pointer(root, tdir, ag_be, cid, 0, {'key': 'tk1', 'status': 'open'}, '')
+		self.assertEqual('antigravity', ActiveTurnPointer.read(tdir, cid)['platform'])
+		check_pre_invocation._fast_write_child_context(root, ag_be, '22222222-2222-4222-8222-222222222222')
+		self.assertEqual('antigravity', ActiveTurnPointer.read(tdir, '22222222-2222-4222-8222-222222222222')['platform'])
+		p_ag = PreInvocationGate._PreInvocationGate__pointer_doc({'backend': ag_be, 'conversation_id': cid, 'platform': 'antigravity'}, root, tdir, 'tk1', 0, handoff_target=None, launcher_turns=None, turn_id=None)
+		self.assertEqual('antigravity', p_ag['platform'])
+		ActiveTurnPointer._ActiveTurnPointer__cache_fallback_pointers(tdir, {'backend': ag_be, 'canon_root': root, 'handoff_target_root': None, 'launcher_turns_dir': None, 'native_start_step': 0, 'session_id': cid, 't_path': None, 'turn_id': f'ag-{cid}-0', 'turn_key': 'tk1', 'turns_dir': tdir})
+		self.assertEqual('antigravity', ActiveTurnPointer.read(tdir, cid)['platform'])
+		(tdir / f'{cid}-active-context.json').write_text(json.dumps({'backend': str(ag_be), 'conversation_id': cid, 'role': 'primary', 'turn_id': f'ag-{cid}-0', 'turn_key': 'tk1'}), encoding='utf-8')
+		TurnTelemetryRepository.sync_active_pointer(root, tdir, 'tk1', cid, native_start_step=0, backend=ag_be)
+		self.assertEqual('antigravity', ActiveTurnPointer.read(tdir, cid)['platform'])
+		TurnTelemetryRepository.sync_handoff_pointer(tdir, root, tdir, oc_cid, 'tk-oc', backend=root / 'oc', turn_id=f'oc-{oc_cid}-1')
+		self.assertEqual('opencode', ActiveTurnPointer.read(tdir, oc_cid)['platform'])
+	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		root, tdir, bf = self._seed_ws('c2')
+		cid, ag_be = ('11111111-1111-4111-8111-111111111111', root / '.gemini/antigravity')
+		(tdir / 'tk-open.json').write_text(json.dumps({'conversation_id': cid, 'key': 'tk-open', 'native_backend': str(ag_be), 'platform': 'antigravity', 'status': 'open'}), encoding='utf-8')
+		res = IssueScopeContextResolver.resolve({'consumable': [(bf, b'body\n')], 'env': {}, 'repo_slug': None})
+		self.assertEqual((root, tdir, cid, 'antigravity', 'tk-open'), (res['project_root'], res['turns_dir'], res['conversation_id'], res['platform'], res['turn_key']))
+		self.assertEqual(str(ag_be), str(res['backend']))
+		res_repo = IssueScopeContextResolver.resolve({'consumable': [(bf, b'body\n')], 'env': {}, 'repo_slug': 'acme/demo'})
+		self.assertEqual(root, res_repo['code_repo'])
+		(tdir / f'{cid}-active-context.json').write_text(json.dumps({'backend': str(ag_be), 'conversation_id': cid, 'role': 'primary', 'turn_id': f'ag-{cid}-0', 'turn_key': 'tk-open'}), encoding='utf-8')
+		res_leg = IssueScopeContextResolver.resolve({'conversation_id': cid, 'env': {}, 'project_root': root})
+		self.assertEqual('antigravity', res_leg['platform'])
+		res_env = IssueScopeContextResolver.resolve({'conversation_id': cid, 'env': {'ANTIGRAVITY_CONVERSATION_ID': cid}, 'project_root': root})
+		self.assertEqual('antigravity', res_env['platform'])
+	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		root, tdir, bf = self._seed_ws('c3_a', slug='acme/one')
+		h_root, h_tdir, _ = self._seed_ws('c3_b', slug='acme/two')
+		cid, child_cid = ('11111111-1111-4111-8111-111111111111', '33333333-3333-4333-8333-333333333333')
+		(h_tdir / 'tk-h.json').write_text(json.dumps({'conversation_id': cid, 'key': 'tk-h', 'native_backend': str(h_root / 'be'), 'platform': 'antigravity', 'status': 'open'}), encoding='utf-8')
+		ActiveTurnPointer.write(tdir, cid, {'backend': str(root / 'be'), 'handoff_target_root': str(h_root), 'platform': 'antigravity', 'role': 'primary', 'turn_key': 'tk-old'})
+		ActiveTurnPointer.write(h_tdir, cid, {'backend': str(h_root / 'be'), 'platform': 'antigravity', 'role': 'primary', 'turn_key': 'tk-h'})
+		ActiveTurnPointer.write(tdir, child_cid, {'backend': str(root / 'be'), 'platform': 'antigravity', 'role': 'child'})
+		res_h = IssueScopeContextResolver.resolve({'conversation_id': cid, 'env': {}, 'project_root': root})
+		self.assertEqual((h_tdir, 'tk-h'), (res_h['turns_dir'], res_h['turn_key']))
+		with patch.object(TurnScopeResolver, 'resolve_primary_cid', return_value=cid):
+			res_ch = IssueScopeContextResolver.resolve({'conversation_id': child_cid, 'env': {'ANTIGRAVITY_CONVERSATION_ID': child_cid}, 'project_root': root})
+		self.assertEqual((h_tdir, 'tk-h'), (res_ch['turns_dir'], res_ch['turn_key']))
+		(h_tdir / 'tk-h.json').write_text(json.dumps({'conversation_id': cid, 'key': 'tk-h', 'status': 'delivered'}), encoding='utf-8')
+		self.assertEqual('', IssueScopeContextResolver.resolve({'conversation_id': cid, 'env': {}, 'project_root': root})['turn_key'])
+		off = IssueScopeContextResolver.resolve({'consumable': [(bf, b'body\n')], 'env': {}, 'repo_slug': 'acme/uncloned'})
+		self.assertTrue(None is off['code_repo'] and None is IssueScopeContextResolver.resolve({'env': {}})['turns_dir'])
+	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		root = self._TMP_ROOT / 'c4'
+		tdir = root / '\ua616/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		(tdir / 'tk-st.json').write_text(json.dumps({'platform': 'codex', 'status': 'open'}), encoding='utf-8')
+		TurnTelemetryRepository.sync_active_pointer(root, tdir, 'tk-st', '44444444-4444-4444-8444-444444444444', backend=root / 'plain', turn_id='plain-1')
+		self.assertEqual('codex', ActiveTurnPointer.read(tdir, '44444444-4444-4444-8444-444444444444')['platform'])
+		repo_root = Path(__file__).resolve().parents[2]
+		self.assertEqual([], dfh_evaluate_hot_hook_transitive_budgets(repo_root, ['scripts/check_pre_invocation.py', 'scripts/Df/Harness/Hook/PreInvocationGate.py', 'scripts/Df/Harness/Gate/ActiveTurnPointer.py']))
+if '__main__' == __name__:
+	unittest.main()

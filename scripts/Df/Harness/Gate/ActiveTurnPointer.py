@@ -82,10 +82,12 @@ class ActiveTurnPointer:
 	# @used-by :meth:`ActiveTurnPointer.__bootstrap_opencode_binding()`
 	# @used-by :meth:`ActiveTurnPointer.__fallback_binding()`
 	# @used-by :meth:`ActiveTurnPointer.__resolve_fallback()`
+	# @used-by tests/81–100/81.py::T81::t1
 	@classmethod
 	def __cache_fallback_pointers(cls, orig_turns: Path, binding: dict[str, Any]) -> None:
 		turns_dir, cid, tk, ps = (binding['turns_dir'], binding['session_id'], binding['turn_key'], lambda p: str(p.resolve()) if None is not p else None)
-		extra = {'db_path': ps(binding.get('db_path')), 'platform': 'opencode', 'session_id': cid} if 'opencode' == binding.get('platform') else {}
+		# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+		extra = {'db_path': ps(binding.get('db_path')), 'platform': 'opencode', 'session_id': cid} if 'opencode' == binding.get('platform') else {'platform': str(binding.get('platform') or ('opencode' if cid.startswith('ses_') else 'antigravity'))}
 		doc = {**extra, 'backend': ps(binding['backend']), 'canon_root': str(binding['canon_root'].resolve()), 'conversation_id': cid, 'handoff_target_root': ps(binding['handoff_target_root']), 'launcher_turns_dir': ps(binding['launcher_turns_dir']), 'native_start_step': binding['native_start_step'], 'role': 'primary', 'schema_version': 1, 'state_sig': cls.__state_sig(turns_dir / f'{tk}.json'), 't_path': ps(binding['t_path']), 'turn_id': binding['turn_id'], 'turn_key': tk, 'turns_dir': str(turns_dir.resolve())}
 		for target_dir in (turns_dir, orig_turns):
 			if target_dir.is_dir() and (target_dir is turns_dir or target_dir.resolve() != turns_dir.resolve()):
@@ -320,10 +322,15 @@ class ActiveTurnPointer:
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__find_active_pointer()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__follow_handoff_ptr()`
 	# @used-by :meth:`Df.Harness.Issue.IssueAtomicityVerifier.IssueAtomicityVerifier.__resolve_turn_binding()`
+	# @used-by :meth:`Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.__follow_handoff()`
+	# @used-by :meth:`Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.__resolve_pointer()`
 	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.__sync_single()`
 	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.read_digest()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__active_cid_turn_file()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__unscoped_dir_receipts()`
+	# @used-by tests/81–100/81.py
+	# @used-by tests/81–100/81.py::T81::t1
+	# @used-by tests/81–100/81.py::T81::t4
 	@classmethod
 	def read(cls, turns_dir: Path | str, conversation_id: str) -> dict[str, Any] | None:
 		data, norm_cid = (None, str(conversation_id or '').strip().lower())
@@ -397,6 +404,7 @@ class ActiveTurnPointer:
 	# @used-by tests/41–60/55.py::T55::_seed_handoff
 	# @used-by tests/41–60/55.py::T55::_seed_workspace
 	# @used-by tests/61–80/77.py::T77::t4
+	# @used-by tests/81–100/81.py::T81::t3
 	@classmethod
 	def write(cls, turns_dir: Path | str, conversation_id: str, payload: Mapping[str, Any]) -> Path | None:
 		raw_cid = str(conversation_id or '').strip()

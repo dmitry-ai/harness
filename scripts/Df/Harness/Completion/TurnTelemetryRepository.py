@@ -19,10 +19,43 @@ class TurnTelemetryRepository:
 	def __build_pointer_doc(cls, t_root: Path, t_turns: Path, tk: str, cid: str, prev: dict[str, Any], *, native_start_step: int | None, backend: Path | None, handoff_target_root: Path | None, launcher_turns_dir: Path | None, turn_id: str | None, t_path: Path | None) -> dict[str, Any]:
 		be_str = str(Path(backend).resolve()) if None is not backend else (str(prev.get('backend') or '').strip() or None)
 		tp_str = str(Path(t_path).resolve()) if None is not t_path else (str(prev.get('t_path') or '').strip() or None)
-		eff_tid = turn_id or (f'ag-{cid}-{native_start_step}' if None is not native_start_step else prev.get('turn_id'))
+		# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+		plat = cls.__resolve_pointer_platform(prev, cid, turn_id or prev.get('turn_id'), (be_str, tp_str, t_turns / f'{tk}.json'))
+		pref = 'oc' if 'opencode' == plat else 'ag'
+		eff_tid = turn_id or (f'{pref}-{cid}-{native_start_step}' if None is not native_start_step else prev.get('turn_id'))
 		h_str = str(Path(handoff_target_root).resolve()) if None is not handoff_target_root else None
 		l_str = str(Path(launcher_turns_dir).resolve()) if None is not launcher_turns_dir else None
-		return {'backend': be_str, 'canon_root': str(t_root), 'conversation_id': cid, 'handoff_target_root': h_str, 'launcher_turns_dir': l_str, 'native_start_step': native_start_step, 'role': 'primary', 'schema_version': 1, 'state_sig': cls.__state_sig(t_turns / f'{tk}.json'), 't_path': tp_str, 'turn_id': eff_tid, 'turn_key': tk, 'turns_dir': str(t_turns)}
+		extra = {'platform': plat} if plat else {}
+		return {**extra, 'backend': be_str, 'canon_root': str(t_root), 'conversation_id': cid, 'handoff_target_root': h_str, 'launcher_turns_dir': l_str, 'native_start_step': native_start_step, 'role': 'primary', 'schema_version': 1, 'state_sig': cls.__state_sig(t_turns / f'{tk}.json'), 't_path': tp_str, 'turn_id': eff_tid, 'turn_key': tk, 'turns_dir': str(t_turns)}
+	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+	# @used-by :meth:`TurnTelemetryRepository.__build_pointer_doc()`
+	@staticmethod
+	def __resolve_pointer_platform(prev: dict[str, Any], cid: str, turn_id: Any, paths: tuple[str | None, str | None, Path]) -> str:
+		raw = str(prev.get('platform') or '').strip().lower()
+		tid = str(turn_id or '').strip().lower()
+		be_norm = f"/{str(paths[0] or '').replace(chr(92), '/').lower()} /{str(paths[1] or '').replace(chr(92), '/').lower()}"
+		if raw:
+			r = raw
+		elif cid.startswith('ses_') or tid.startswith('oc-') or prev.get('db_path'):
+			r = 'opencode'
+		elif tid.startswith('ag-') or '/.gemini/antigravity' in be_norm:
+			r = 'antigravity'
+		elif tid.startswith('cx-') or '/.codex' in be_norm:
+			r = 'codex'
+		else:
+			r = TurnTelemetryRepository.__state_platform(paths[2])
+		return r
+	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+	# @used-by :meth:`TurnTelemetryRepository.__resolve_pointer_platform()`
+	@staticmethod
+	def __state_platform(state_p: Path) -> str:
+		r = ''
+		if state_p.is_file() and (not HookWorkspaceLocator.is_link(state_p)):
+			with suppress(OSError, ValueError):
+				st = json.loads(state_p.read_text(encoding='utf-8'))
+				if isinstance(st, dict):
+					r = str(st.get('platform') or '').strip().lower()
+		return r
 	# @used-by :meth:`TurnTelemetryRepository.__collect_source_snapshots()`
 	@classmethod
 	def __collect_candidate_paths(cls, t_root: Path, target_turns: Path, target_budget: Path, cid: str, source_turns_dirs: Sequence[Path], source_turn_keys: Sequence[str], native_start_step: int | None) -> list[Path]:
@@ -178,6 +211,8 @@ class TurnTelemetryRepository:
 				cls.sync_active_pointer(t_root, t_turns, tk, cid, native_start_step=native_start_step, backend=backend, handoff_target_root=handoff_root, launcher_turns_dir=launcher_turns_dir, turn_id=turn_id, t_path=t_path)
 		return result
 	# @used-by :meth:`TurnTelemetryRepository.consolidate_handoff_telemetry()`
+	# @used-by tests/81–100/81.py::T81::t1
+	# @used-by tests/81–100/81.py::T81::t4
 	@classmethod
 	def sync_active_pointer(cls, target_root: Path, target_turns_dir: Path, target_turn_key: str, conversation_id: str, *, native_start_step: int | None=None, backend: Path | None=None, handoff_target_root: Path | None=None, launcher_turns_dir: Path | None=None, turn_id: str | None=None, t_path: Path | None=None) -> Path | None:
 		cid, tk = (str(conversation_id or '').strip().lower(), str(target_turn_key or '').strip())
@@ -207,6 +242,7 @@ class TurnTelemetryRepository:
 		be_raw = str(native.get('native_backend') or '').strip()
 		return cls.consolidate_handoff_telemetry(root, folder_fn(root), value['key'], str(native.get('conversation_id') or ''), source_turns_dirs=src_dirs, source_turn_keys=src_keys, native_start_step=turn.get('start_step'), backend=Path(be_raw) if be_raw else None, launcher_turns_dir=src_dirs[0] if src_dirs else None, turn_id=value.get('native_turn_id'))
 	# @used-by :func:`Df.Harness.lib.completion_recovery._handoff_single_turn()`
+	# @used-by tests/81–100/81.py::T81::t1
 	@classmethod
 	def sync_handoff_pointer(cls, launcher_turns_dir: Path, target_root: Path, target_turns_dir: Path, conversation_id: str, turn_key: str, *, native_start_step: int | None=None, backend: Path | None=None, turn_id: str | None=None, t_path: Path | None=None) -> Path | None:
 		cid, tk = (str(conversation_id or '').strip().lower(), str(turn_key or '').strip())

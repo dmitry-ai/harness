@@ -20,6 +20,7 @@ class PreInvocationGate:
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`PreInvocationGate.__sync_handed_off_pointer()`
 	# @used-by :meth:`PreInvocationGate.__write_active_pointer()`
+	# @used-by tests/81–100/81.py::T81::t1
 	@staticmethod
 	def __pointer_doc(ctx: dict, canon_root: Path, turns_dir: Path, turn_key: str, step: int | None, *, handoff_target: Path | None, launcher_turns: Path | None, turn_id: str | None, policy_digest: dict | None=None) -> dict:
 		cid, plat = (ctx['conversation_id'], str(ctx.get('platform') or 'antigravity'))
@@ -29,7 +30,8 @@ class PreInvocationGate:
 		extra = {'db_path': str(ctx['db_path'].resolve()), 'platform': 'opencode', 'session_id': cid} if 'opencode' == plat and None is not ctx.get('db_path') else {}
 		if isinstance(policy_digest, dict):
 			extra['aspect_policy_digest'] = {'policy_state_sig': s_sig, **policy_digest}
-		return {**extra, 'backend': str(ctx['backend'].resolve()), 'canon_root': str(canon_root.resolve()), 'conversation_id': cid, 'handoff_target_root': str(handoff_target.resolve()) if None is not handoff_target else None, 'launcher_turns_dir': str(launcher_turns.resolve()) if None is not launcher_turns else None, 'native_start_step': step, 'role': 'primary', 'schema_version': 1, 'state_sig': s_sig, 't_path': str(ctx['t_path'].resolve()) if None is not ctx.get('t_path') else None, 'turn_id': eff_tid, 'turn_key': turn_key, 'turns_dir': str(turns_dir.resolve())}
+		# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+		return {**extra, 'backend': str(ctx['backend'].resolve()), 'canon_root': str(canon_root.resolve()), 'conversation_id': cid, 'handoff_target_root': str(handoff_target.resolve()) if None is not handoff_target else None, 'launcher_turns_dir': str(launcher_turns.resolve()) if None is not launcher_turns else None, 'native_start_step': step, 'platform': plat, 'role': 'primary', 'schema_version': 1, 'state_sig': s_sig, 't_path': str(ctx['t_path'].resolve()) if None is not ctx.get('t_path') else None, 'turn_id': eff_tid, 'turn_key': turn_key, 'turns_dir': str(turns_dir.resolve())}
 	# 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
 	# @used-by :meth:`PreInvocationGate.run()`
 	def __resolve_invocation(self) -> tuple[dict | None, dict | None]:

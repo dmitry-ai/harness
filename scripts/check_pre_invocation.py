@@ -196,6 +196,7 @@ def _fast_summary_primary(backend: Path, cid: str) -> str:
 	return r
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_primary_covered()`
+# @used-by tests/81–100/81.py::T81::t1
 def _fast_sync_primary_pointer(root: Path, t_dir: Path, backend: Path, cid: str, step: int, st: dict, t_path_raw: str) -> None:
 	tk = str(st.get('key') or '')
 	h_raw = str(st['handed_off_to'].get('project_root') or '').strip() if 'handed_off' == st.get('status') and isinstance(st.get('handed_off_to'), dict) else ''
@@ -204,7 +205,8 @@ def _fast_sync_primary_pointer(root: Path, t_dir: Path, backend: Path, cid: str,
 	if not skip:
 		h_str, l_str = (str(h_path), str(t_dir.resolve())) if None is not h_path else (None, None)
 		eff_root, eff_dir = (h_path, h_dir.resolve()) if None is not h_dir and None is not h_path else (root.resolve(), t_dir.resolve())
-		doc = {'backend': str(backend.resolve()), 'canon_root': str(eff_root), 'conversation_id': cid, 'handoff_target_root': h_str, 'launcher_turns_dir': l_str, 'native_start_step': step, 'role': 'primary', 'schema_version': 1, 'state_sig': s_sig, 't_path': str(_fast_path_from_raw(t_path_raw)) if t_path_raw else None, 'turn_id': str((t_st or st).get('native_turn_id') or '').strip() or f'ag-{cid}-{step}', 'turn_key': tk, 'turns_dir': str(eff_dir), 'updated_at': time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())}
+		# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+		doc = {'backend': str(backend.resolve()), 'canon_root': str(eff_root), 'conversation_id': cid, 'handoff_target_root': h_str, 'launcher_turns_dir': l_str, 'native_start_step': step, 'platform': 'antigravity', 'role': 'primary', 'schema_version': 1, 'state_sig': s_sig, 't_path': str(_fast_path_from_raw(t_path_raw)) if t_path_raw else None, 'turn_id': str((t_st or st).get('native_turn_id') or '').strip() or f'ag-{cid}-{step}', 'turn_key': tk, 'turns_dir': str(eff_dir), 'updated_at': time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())}
 		_fast_write_active_context(t_dir, cid, doc)
 		if None is not h_dir:
 			_fast_write_active_context(h_dir, cid, doc)
@@ -244,10 +246,12 @@ def _fast_write_active_context(t_dir: Path, cid: str, data: dict) -> None:
 				pass
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_ag_exit()`
+# @used-by tests/81–100/81.py::T81::t1
 def _fast_write_child_context(root: Path, backend: Path, cid: str) -> None:
 	t_dir = _fast_default_turns_dir(root)
 	if None is not t_dir:
-		_fast_write_active_context(t_dir, cid, {'backend': str(backend.resolve()), 'canon_root': str(root.resolve()), 'conversation_id': cid, 'role': 'child', 'schema_version': 1, 'updated_at': time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())})
+		# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+		_fast_write_active_context(t_dir, cid, {'backend': str(backend.resolve()), 'canon_root': str(root.resolve()), 'conversation_id': cid, 'platform': 'antigravity', 'role': 'child', 'schema_version': 1, 'updated_at': time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())})
 # @used-by unused
 def _format_turn_begin_message(canon_root: Path, res: dict) -> dict:
 	_ensure_scripts_on_path()

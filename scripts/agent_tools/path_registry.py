@@ -95,6 +95,7 @@ def is_tracked_workspace(root: str | Path, *, registry: PathRegistry | None=None
 # @used-by tests/21–40/34.py::T34::t3
 # @used-by tests/61–80/71.py
 # @used-by tests/61–80/71.py::T71::t1
+# @used-by tests/81–100/81.py
 def load_registry(registry_path: str | Path | None=None, *, primary: str | Path | None=None, env: dict[str, str] | None=None) -> PathRegistry:
 	return dfh_load_registry(registry_path, primary=primary, env=env, default_registry_file=DEFAULT_REGISTRY_FILE)
 # @used-by unused
@@ -331,6 +332,7 @@ def same_project_root(first: str | Path | None, second: str | Path | None, *, re
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.evidence_issue_files()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.issue_target_for_path()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.resolve_issue_targets()`
+# @used-by :meth:`Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.__primary_root_if_match()`
 # @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__init__()`
 # @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.drain_incoming()`
 # @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.resolve_project()`
@@ -343,6 +345,7 @@ def same_project_root(first: str | Path | None, second: str | Path | None, *, re
 def store_path(name: str, *, registry: PathRegistry | None=None) -> Path:
 	return dfh_store_path(name, registry=registry)
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.resolve_issue_targets()`
+# @used-by :meth:`Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.__primary_root_if_match()`
 # @used-by :meth:`Df.Harness.Issue.RepoLocator.RepoLocator.search_registry_and_roots()`
 # @used-by tests/21–40/34.py::T34::t1
 # @used-by tests/21–40/34.py::T34::t2
