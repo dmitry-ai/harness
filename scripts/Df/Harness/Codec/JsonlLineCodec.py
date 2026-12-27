@@ -1,5 +1,9 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-28
+# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1141
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 import json
@@ -10,10 +14,21 @@ class JsonlLineCodec:
 	# 2026-12-27
 	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
 	# https://github.com/dmitry-ai/harness/issues/1102
+	# @used-by :meth:`JsonlLineCodec.__decode_raw_line()`
 	# @used-by :meth:`JsonlLineCodec.parse_bytes_prefix()`
 	@staticmethod
 	def __bom_len(line_bytes: bytes, *, at_start: bool) -> int:
 		return 3 if at_start and line_bytes.startswith(b'\xef\xbb\xbf') else 0
+	# 2026-12-28
+	# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1141
+	# @used-by :meth:`JsonlLineCodec.iter_lines()`
+	# @used-by :meth:`JsonlLineCodec.read_first_line()`
+	@classmethod
+	def __decode_raw_line(cls, raw: bytes, *, at_start: bool) -> str:
+		body = raw[:-1] if raw.endswith(b'\n') else raw
+		body = body[:-1] if body.endswith(b'\r') else body
+		return body[cls.__bom_len(body, at_start=at_start):].decode('utf-8', errors='replace')
 	# 2026-12-27
 	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
 	# https://github.com/dmitry-ai/harness/issues/1102
@@ -29,6 +44,21 @@ class JsonlLineCodec:
 				elif strict:
 					raise ValueError('JSONL record must be a JSON object')
 		return rows
+	# 2026-12-28
+	# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1141
+	# @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.__iter_indexed_jsonl_dicts()`
+	# @used-by tests/81–100/99.py::T99::t11
+	@classmethod
+	def iter_lines(cls, path: Path | str) -> Iterator[str]:
+		fp = Path(path)
+		if fp.is_file():
+			try:
+				with fp.open('rb') as fh:
+					for idx, raw in enumerate(fh):
+						yield cls.__decode_raw_line(raw, at_start=0 == idx)
+			except OSError:
+				pass
 	# 2026-12-27
 	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
 	# https://github.com/dmitry-ai/harness/issues/1102
@@ -57,7 +87,9 @@ class JsonlLineCodec:
 	# 2026-12-27
 	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
 	# https://github.com/dmitry-ai/harness/issues/1102
+	# @used-by :func:`Df.Harness.lib.shadow_clone.dfh_build_stop_transcript()`
 	# @used-by :func:`Df.Harness.lib.trace_common.dfh_read_jsonl_objects()`
+	# @used-by tests/81–100/99.py::T99::t13
 	@classmethod
 	def parse_jsonl_objects(cls, source: bytes | bytearray | Path | str, *, partial_error: str | None=None) -> list[Any]:
 		raw = bytes(source) if isinstance(source, (bytes, bytearray)) else Path(source).read_bytes()
@@ -74,6 +106,7 @@ class JsonlLineCodec:
 	# https://github.com/dmitry-ai/harness/issues/1139
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_load_turn_rows()`
 	# @used-by :func:`Df.Harness.lib.hook_subagent_ops._read_turn_segment()`
+	# @used-by :func:`Df.Harness.lib.trace.dfh_read_ag_rows()`
 	# @used-by :meth:`Df.Harness.Gate.ScheduleGate.ScheduleGate.__read_transcript_rows()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.__load_lines()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__load_jsonl_incidents()`
@@ -94,6 +127,22 @@ class JsonlLineCodec:
 						obj = None
 					if isinstance(obj, dict):
 						r.append(obj)
+		return r
+	# 2026-12-28
+	# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1141
+	# @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__read_codex_parent_from_rollout()`
+	# @used-by tests/81–100/99.py::T99::t11
+	@classmethod
+	def read_first_line(cls, path: Path | str) -> str:
+		fp, r = (Path(path), '')
+		if fp.is_file():
+			try:
+				with fp.open('rb') as fh:
+					raw = fh.readline()
+				r = cls.__decode_raw_line(raw, at_start=True) if raw else ''
+			except OSError:
+				r = ''
 		return r
 	# 2026-12-27
 	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
@@ -150,6 +199,7 @@ class JsonlLineCodec:
 	# 2026-12-27
 	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
 	# https://github.com/dmitry-ai/harness/issues/1102
+	# @used-by :meth:`Df.Harness.Perf.TimesheetCommon.TimesheetCommon.load_jsonl_rows()`
 	# @used-by :meth:`Df.Harness.Receipt.AtomicJsonlAppender.AtomicJsonlAppender.__read_single()`
 	# @used-by :meth:`JsonlLineCodec.__parse_dict_lines()`
 	# @used-by :meth:`JsonlLineCodec.parse_jsonl_objects()`

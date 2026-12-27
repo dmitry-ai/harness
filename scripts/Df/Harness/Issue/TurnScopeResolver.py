@@ -2,6 +2,10 @@
 from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
+# 2026-12-28
+# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1141
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 import json
 import os
 import sqlite3
@@ -23,19 +27,22 @@ class TurnScopeResolver:
 		cid_low = cid.lower()
 		return [tfile for tfile, _, t_cid in self.__open_files if t_cid and cid_low == t_cid.lower()]
 	# @used-by :meth:`TurnScopeResolver.__walk_codex_parent()`
+	# @used-by tests/81–100/99.py::T99::t13
 	@staticmethod
 	def __read_codex_parent_from_rollout(rollout_path: Path) -> str:
 		r = ''
 		if rollout_path.is_file():
 			try:
-				first = rollout_path.read_text(encoding='utf-8', errors='replace').splitlines()[0]
-				obj = json.loads(first)
+				# 2026-12-28
+				# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+				# https://github.com/dmitry-ai/harness/issues/1141
+				obj = json.loads(JsonlLineCodec.read_first_line(rollout_path))
 				pay = obj.get('payload') if isinstance(obj, dict) and 'session_meta' == obj.get('type') else {}
 				src = pay.get('source') if isinstance(pay, dict) else {}
 				sub = src.get('subagent') if isinstance(src, dict) else {}
 				ts = sub.get('thread_spawn') if isinstance(sub, dict) else {}
 				r = str(ts.get('parent_thread_id') or '').strip().lower() if isinstance(ts, dict) else ''
-			except (IndexError, OSError, ValueError):
+			except (OSError, ValueError):
 				r = ''
 		return r
 	# @used-by :meth:`TurnScopeResolver.__walk_codex_parent()`

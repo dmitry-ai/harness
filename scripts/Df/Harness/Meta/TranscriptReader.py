@@ -2,6 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-28
+# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1141
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.Meta.TimestampFormatter import TimestampFormatter
 # 2026-12-02 "Implement one-shot lite lease store and user-authorized CLI commands": https://github.com/dmitry-ai/harness/issues/524
 from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
@@ -79,11 +83,10 @@ class TranscriptReader:
 	@staticmethod
 	def __iter_indexed_jsonl_dicts(path: Path) -> list[tuple[int, dict[str, Any]]]:
 		r: list[tuple[int, dict[str, Any]]] = []
-		try:
-			lines = path.read_text(encoding='utf-8', errors='replace').splitlines()
-		except OSError:
-			lines = []
-		for idx, ln in enumerate(lines):
+		# 2026-12-28
+		# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+		# https://github.com/dmitry-ai/harness/issues/1141
+		for idx, ln in enumerate(JsonlLineCodec.iter_lines(path)):
 			if ln.strip():
 				try:
 					obj = json.loads(ln)
@@ -142,6 +145,7 @@ class TranscriptReader:
 		return r
 	# @used-by :func:`agent_tools.meta.transcripts._extract_codex_transcript_info()`
 	# @used-by :mod:`Df.Harness.Meta.Builders`
+	# @used-by tests/81–100/99.py::T99::t12
 	@staticmethod
 	def extract_codex_info(rollout_path: str | Path | None, *, turn_id: str | None=None, start_step: int | None=None, final_step: int | None=None) -> dict[str, Any]:
 		info = TranscriptReader.__empty_transcript_info()

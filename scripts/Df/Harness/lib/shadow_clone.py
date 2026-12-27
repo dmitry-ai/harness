@@ -3,6 +3,10 @@ from __future__ import annotations
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+# 2026-12-28
+# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1141
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.lib.path_resolve import dfh_load_registry
 from Df.Harness.lib.path_state import SHADOW_LOAD_HOOK, dfh_clear_path_cache, dfh_clear_registry_cache
 from Df.Harness.lib.path_template import dfh_path_key
@@ -70,9 +74,13 @@ def _shadow_registry_wrapper(relocations: dict[Path, Path]):
 		return reg
 	return _wrap
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.run()`
+# @used-by tests/81–100/99.py::T99::t13
 def dfh_build_stop_transcript(native_tx: Path, prepared_body: str, out_dir: Path) -> Path:
 	out_dir.mkdir(parents=True, exist_ok=True)
-	rows = [json.loads(line) for line in native_tx.read_text(encoding='utf-8-sig').splitlines() if line.strip()]
+	# 2026-12-28
+	# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1141
+	rows = JsonlLineCodec.parse_jsonl_objects(native_tx)
 	max_step = max((int(row.get('step_index', -1)) for row in rows if isinstance(row.get('step_index'), int)), default=0)
 	rows.append({'content': prepared_body, 'step_index': max_step + 1, 'tool_calls': [], 'type': 'PLANNER_RESPONSE'})
 	dest = out_dir / 'transcript_full.jsonl'

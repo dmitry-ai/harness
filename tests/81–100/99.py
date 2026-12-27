@@ -14,7 +14,16 @@ from Df.Harness.Hook.TraceStepJournal import TraceStepJournal
 # "Migrate hook and ledger JSONL readers to JsonlLineCodec":
 # https://github.com/dmitry-ai/harness/issues/1139
 from Df.Harness.Issue.IssueFirstInheritor import IssueFirstInheritor
+# 2026-12-28
+# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1141
+from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
+from Df.Harness.Meta.TranscriptReader import TranscriptReader
 from Df.Harness.Perf.HookTimingLogRepository import HookTimingLogRepository
+# 2026-12-28
+# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1141
+from Df.Harness.Perf.TimesheetCommon import TimesheetCommon
 from Df.Harness.Receipt.AtomicJsonlAppender import AtomicJsonlAppender
 # 2026-12-28
 # "Migrate hook and ledger JSONL readers to JsonlLineCodec":
@@ -23,6 +32,11 @@ from Df.Harness.lib.hook_crash_ops import dfh_load_turn_rows
 from Df.Harness.lib.hook_runtime_ops import dfh_read_jsonl_dicts
 from Df.Harness.lib.hook_subagent_ops import dfh_evaluate_schedule_subagent_block
 from Df.Harness.lib.hook_trace_cache import MEM_CACHE, dfh_clear_in_process_trace_cache, dfh_load_disk_index, dfh_read_from_disk
+# 2026-12-28
+# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1141
+from Df.Harness.lib.shadow_clone import dfh_build_stop_transcript
+from Df.Harness.lib.trace import dfh_read_ag_rows
 from Df.Harness.lib.trace_common import dfh_read_jsonl_objects
 from pathlib import Path
 import json
@@ -210,3 +224,50 @@ class T99(unittest.TestCase):
 			(store / HookTimingLogRepository.LOG_FILENAME).write_bytes((json.dumps({'conversation_id': 'c1', 'decision': 'allow', 'detail': self._TRICKY, 'elapsed_ms': 5.0, 'event': 'PreToolUse', 'script': 's.py', 'ts': '2026-12-28T00:00:00+00:00'}, ensure_ascii=False) + '\n{bad}\n').encode('utf-8'))
 			q_rows = HookTimingLogRepository(store).query(conversation_id='c1')
 			self.assertEqual([self._TRICKY], [r['detail'] for r in q_rows])
+	# 2026-12-28
+	# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1141
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			fp = Path(td) / 'stream.jsonl'
+			r1 = json.dumps({'msg': self._TRICKY, 'n': 1}, ensure_ascii=False)
+			r2 = json.dumps({'msg': 'second', 'n': 2}, ensure_ascii=False)
+			fp.write_bytes(f'\ufeff{r1}\r\n{r2}\n'.encode('utf-8'))
+			self.assertEqual([r1, r2], list(JsonlLineCodec.iter_lines(fp)))
+			self.assertEqual(r1, JsonlLineCodec.read_first_line(fp))
+			self.assertEqual([], list(JsonlLineCodec.iter_lines(Path(td) / 'missing.jsonl')))
+			self.assertEqual('', JsonlLineCodec.read_first_line(Path(td) / 'missing.jsonl'))
+	# 2026-12-28
+	# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1141
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			rp = Path(td) / 'rollout.jsonl'
+			c_rows = [{'payload': {'id': 'c1', 'note': self._TRICKY}, 'timestamp': '2026-12-28T00:00:00Z', 'type': 'session_meta'}, {'payload': {'turn_id': 't1', 'type': 'task_started'}, 'timestamp': '2026-12-28T00:00:01Z', 'type': 'event_msg'}, {'payload': {'effort': 'high', 'model': 'gpt-5', 'note': self._TRICKY, 'turn_id': 't1'}, 'type': 'turn_context'}, {'payload': {'turn_id': 't1', 'type': 'task_complete'}, 'timestamp': '2026-12-28T00:00:09Z', 'type': 'event_msg'}]
+			rp.write_bytes(('\n'.join((json.dumps(r, ensure_ascii=False) for r in c_rows)) + '\n').encode('utf-8'))
+			info = TranscriptReader.extract_codex_info(rp, turn_id='t1')
+			self.assertEqual(('gpt-5', 'high', 1), (info['model'], info['effort'], info['turn_index']))
+			_, ts_rows = TimesheetCommon(rp).load_jsonl_rows()
+			self.assertEqual(4, len(ts_rows))
+			self.assertEqual(self._TRICKY, ts_rows[0]['payload']['note'])
+			ag_rows = dfh_read_ag_rows(rp)
+			self.assertEqual(4, len(ag_rows))
+			self.assertEqual(self._TRICKY, ag_rows[2]['payload']['note'])
+	# 2026-12-28
+	# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1141
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td)
+			rp = root / 'codex.jsonl'
+			meta = {'payload': {'note': self._TRICKY, 'source': {'subagent': {'thread_spawn': {'parent_thread_id': 'parent-uuid-1'}}}}, 'type': 'session_meta'}
+			rp.write_bytes((json.dumps(meta, ensure_ascii=False) + '\n{not-json-second-line\n').encode('utf-8'))
+			self.assertEqual('parent-uuid-1', TurnScopeResolver._TurnScopeResolver__read_codex_parent_from_rollout(rp))
+			tx = root / 'ag.jsonl'
+			tx.write_bytes(('\ufeff' + json.dumps({'content': self._TRICKY, 'step_index': 1, 'type': 'USER_INPUT'}, ensure_ascii=False) + '\n').encode('utf-8'))
+			out_tx = dfh_build_stop_transcript(tx, 'done-body', root / 'out')
+			out_rows = JsonlLineCodec.parse_jsonl_objects(out_tx)
+			self.assertEqual([self._TRICKY, 'done-body'], [r['content'] for r in out_rows])

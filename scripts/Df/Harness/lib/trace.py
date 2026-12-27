@@ -2,6 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-28
+# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1141
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 import json
 # 2026-11-26 "Create Df/Harness library for shared Harness helpers": https://github.com/dmitry-ai/harness/issues/379
 # @used-by :func:`dfh_cmd_from_call()`
@@ -31,21 +35,12 @@ def dfh_cmd_from_call(call: dict[str, Any]) -> str:
 # @used-by :func:`agent_tools.meta.transcripts._extract_ag_transcript_info()`
 # @used-by :func:`agent_tools.meta.transcripts._read_ag_rows()`
 # @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.read_ag_rows()`
+# @used-by tests/81–100/99.py::T99::t12
 def dfh_read_ag_rows(path: Path) -> list[dict[str, Any]]:
-	r: list[dict[str, Any]] = []
-	try:
-		lines = Path(path).read_text(encoding='utf-8', errors='replace').splitlines()
-	except OSError:
-		lines = []
-	for ln in lines:
-		if ln.strip():
-			try:
-				obj = json.loads(ln)
-			except ValueError:
-				obj = None
-			if isinstance(obj, dict):
-				r.append(obj)
-	return r
+	# 2026-12-28
+	# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1141
+	return JsonlLineCodec.read_file_dicts(path)
 # @used-by :func:`Df.Harness.lib.hook_verif_ops.dfh_detect_shadow_replay_runs()`
 # @used-by :func:`agent_tools.cli_command_grounding._collect_row_outputs()`
 # @used-by :func:`agent_tools.doc5_context._row_outputs()`

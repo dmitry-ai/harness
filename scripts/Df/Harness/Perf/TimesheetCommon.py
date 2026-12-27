@@ -3,6 +3,10 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+# 2026-12-28
+# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1141
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.Command.CommandParser import CommandParser
 import hashlib
 import json
@@ -17,15 +21,20 @@ class TimesheetCommon:
 	__UNITTEST_RE = re.compile(r'Ran\s+(\d+)\s+tests?\s+in\s+([0-9]+(?:\.[0-9]+)?)s')
 	# @used-by :func:`agent_tools.perf.timesheet_common.load_jsonl_rows()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.build()`
+	# @used-by tests/81–100/99.py::T99::t12
 	def __init__(self, path: Path) -> None:
 		self.__path = Path(path)
 	# @used-by :func:`agent_tools.perf.timesheet_common.load_jsonl_rows()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.build()`
+	# @used-by tests/81–100/99.py::T99::t12
 	def load_jsonl_rows(self) -> tuple[str, list[dict[str, Any]]]:
 		raw = self.__path.read_bytes()
 		digest = hashlib.sha256(raw).hexdigest()
 		rows: list[dict[str, Any]] = []
-		for line in raw.decode('utf-8', errors='replace').splitlines():
+		# 2026-12-28
+		# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
+		# https://github.com/dmitry-ai/harness/issues/1141
+		for line in JsonlLineCodec.split_lines(raw.decode('utf-8-sig', errors='replace')):
 			if line.strip():
 				try:
 					obj = json.loads(line)
