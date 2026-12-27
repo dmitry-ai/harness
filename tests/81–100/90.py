@@ -5,6 +5,10 @@ from Df.Apps.Magento.Aspect.PhpTestHygieneCheck import PhpTestHygieneCheck
 from Df.Harness.Aspect.Stage import Stage
 from Df.Harness.Aspect.StageContext import StageContext
 from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
+# 2026-12-27
+# "Recognize PHPUnit static self::assert calls in SubstantiveTestChecker":
+# https://github.com/dmitry-ai/harness/issues/1114
+from Df.Harness.Tdd.SubstantiveTestChecker import SubstantiveTestChecker
 import json
 import tempfile
 import unittest
@@ -147,3 +151,15 @@ class T90(unittest.TestCase):
 				self.assertTrue(any(('t00/t01..' in v.message for v in self._eval(m2p, 'Payment/Test/Method.php', src))), bad_m)
 			caset = "<?php\nnamespace Dfe\\Stripe\\Test;\nfinal class Card extends \\Dfe\\Stripe\\Test\\CaseT {\n\t/** @test */\n\tfunction t01():void {self::assertNotNull(self::createStub(\\stdClass::class));}\n}"
 			self.assertTrue(any(('setUp():void {}' in v.message for v in self._eval(m2p, 'Test/Card.php', caset))))
+	# 2026-12-27
+	# "Recognize PHPUnit static self::assert calls in SubstantiveTestChecker":
+	# https://github.com/dmitry-ai/harness/issues/1114
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		for call in ('self::assertTrue(true);', 'static::assertSame(1, 1);', 'parent::assertFalse(false);'):
+			src = f"<?php\nnamespace Df\\Framework\\Test;\nfinal class Sample extends \\Df\\Core\\TestCase {{\n\t/** @test */\n\tfunction t01():void {{{call}}}\n}}"
+			ok, err = SubstantiveTestChecker('Framework/Test/Sample.php', src).check_content()
+			self.assertTrue(ok, f'{call}: {err}')
+		stub = "<?php\nnamespace Df\\Framework\\Test;\nfinal class EmptyStub extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {$x = 1;}\n}"
+		ok_stub, _ = SubstantiveTestChecker('Framework/Test/EmptyStub.php', stub).check_content()
+		self.assertFalse(ok_stub)

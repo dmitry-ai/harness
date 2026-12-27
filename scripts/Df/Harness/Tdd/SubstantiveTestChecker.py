@@ -20,7 +20,10 @@ class SubstantiveTestChecker:
 		r'|\bAssert::\w+\s*\('
 		r'|\b[A-Za-z_]\w*\.assert(?:Equals|True|False|Null|NotNull|Throws|Same|NotSame|ArrayEquals)\s*\('
 		r'|\bthrow\s+new\s+AssertionError\b'
-		r'|\$this->assert\w+\s*\('
+		# 2026-12-27
+		# "Recognize PHPUnit static self::assert calls in SubstantiveTestChecker":
+		# https://github.com/dmitry-ai/harness/issues/1114
+		r'|(?:\$this->|(?:self|static|parent)::)assert\w+\s*\('
 		r'|\|\s*Should\s+-'
 		r'|\bAssert-\w+\b'
 		r'|\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\s*\('
@@ -41,12 +44,14 @@ class SubstantiveTestChecker:
 	# @used-by :func:`agent_tools.tdd.substantive.is_substantive_test_content()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_pre_test_write()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__verify_staged_test_file()`
+	# @used-by tests/81–100/90.py::T90::t10
 	def __init__(self, path: str | Path, content: str='') -> None:
 		self.__path = path
 		self.__content = content
 	# @used-by :func:`agent_tools.tdd.substantive.is_substantive_test_content()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_pre_test_write()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__verify_staged_test_file()`
+	# @used-by tests/81–100/90.py::T90::t10
 	def check_content(self) -> tuple[bool, str | None]:
 		p = Path(str(self.__path))
 		content = self.__content
