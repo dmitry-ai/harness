@@ -4,6 +4,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from Df.Apps.Magento.Cli.MagentoCliAdapter import MagentoCliAdapter
 from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
+# 2026-12-27
+# "Add confined remote log pruning to magento-sync":
+# https://github.com/dmitry-ai/harness/issues/1116
+from Df.Apps.Magento.Sync.MagentoLogPruner import MagentoLogPruner
 from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconciler
 from Df.Apps.Magento.Sync.SnapshotPolicySpecification import SnapshotPolicySpecification
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
@@ -60,11 +64,14 @@ class T46(unittest.TestCase):
 		return (store, ref_root, MagentoProjectConfig.load(root))
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :meth:`T46.t1()`
+	# @used-by :meth:`T46.t10()`
 	# @used-by :meth:`T46.t2()`
 	# @used-by :meth:`T46.t3()`
 	# @used-by :meth:`T46.t4()`
 	# @used-by :meth:`T46.t5()`
 	# @used-by :meth:`T46.t7()`
+	# @used-by :meth:`T46.t8()`
+	# @used-by :meth:`T46.t9()`
 	@staticmethod
 	def _transport(inv: dict, tar_bytes: bytes, calls: list[str] | None=None, seen: list[str] | None=None) -> SshPosixTransport:
 		# @used-by :meth:`T46._transport()`
@@ -205,3 +212,54 @@ class T46(unittest.TestCase):
 			bad_tar = self._make_tar_gz({'./.gitignore': b'overwritten\n'})
 			res_gi = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, bad_tar), local_versions_root=ref_root).pull_snapshot('production', mode='full', apply_win_adaptations=False, reconcile_gitignore=False)
 			self.assertTrue((not res_gi['valid']) and 'keep-gi\n' == items['gi'].read_text(encoding='utf-8'))
+	# 2026-12-27
+	# "Add confined remote log pruning to magento-sync":
+	# https://github.com/dmitry-ai/harness/issues/1116
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		reg = SimpleNamespace(get=lambda _n: {'confinement_prefix': '/home/u/site/html', 'deploy_key': '', 'env_vars': {}, 'root_dir': '/home/u/site/html', 'ssh_options': (), 'ssh_target': 'u@host'})
+		calls: list[str] = []
+		seen: list[str] = []
+		out = {'deleted_files': ['var/log/mage2.pro/a.log'], 'missing_files': ['var/report/b.log'], 'rejected_files': []}
+		pruner = MagentoLogPruner(Path('.'), registry=reg, transport=self._transport(out, b'', calls=calls, seen=seen))
+		paths = ('var/log/mage2.pro/a.log', 'var/report/b.log')
+		dry = pruner.prune_logs('production', paths, dry_run=True)
+		self.assertTrue(dry['valid'] and dry['dry_run'] and [] == calls and list(paths) == dry['planned_files'])
+		live = pruner.prune_logs('production', paths, dry_run=False)
+		self.assertTrue(live['valid'] and (not live['dry_run']) and ['run'] == calls)
+		self.assertEqual(['var/log/mage2.pro/a.log'], live['deleted_files'])
+		self.assertEqual(['var/report/b.log'], live['missing_files'])
+		self.assertTrue(any(('is_link' in s and 'unlink' in s for s in seen)))
+	# 2026-12-27
+	# "Add confined remote log pruning to magento-sync":
+	# https://github.com/dmitry-ai/harness/issues/1116
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		p = argparse.ArgumentParser()
+		sub = p.add_subparsers(dest='cmd')
+		cli_registry_defs.dfh_add_registered_parsers(sub, target_cmd='magento-sync')
+		ns = p.parse_args(['magento-sync', 'prune-logs', 'proj', '--env', 'production', '--path', 'var/log/mage2.pro/x.log', '--dry-run'])
+		self.assertTrue('prune-logs' == ns.action and ns.dry_run and ['var/log/mage2.pro/x.log'] == ns.path)
+		reg = SimpleNamespace(get=lambda _n: {'confinement_prefix': '/home/u/site/html', 'deploy_key': '', 'env_vars': {}, 'root_dir': '/home/u/site/html', 'ssh_options': (), 'ssh_target': 'u@host'})
+		pruner = MagentoLogPruner(Path('.'), registry=reg, transport=self._transport({'deleted_files': [], 'missing_files': [], 'rejected_files': []}, b''))
+		for bad in ((), ('app/etc/env.php',), ('var/log/system.log',), ('var/log/mage2.pro/*.log',), ('var/log/mage2.pro/../env.php',), ('var/report/',)):
+			res = pruner.prune_logs('production', bad, dry_run=True)
+			self.assertFalse(res['valid'], bad)
+		cli_res = MagentoCliAdapter.exec_sync(SimpleNamespace(action='prune-logs', dry_run=True, env='production', path=['var/log/mage2.pro/x.log'], project=Path('.'), store_root=None), pruner_factory=lambda *a, **k: pruner)
+		self.assertTrue(cli_res['valid'] and cli_res['dry_run'] and ['var/log/mage2.pro/x.log'] == cli_res['planned_files'])
+	# 2026-12-27
+	# "Add confined remote log pruning to magento-sync":
+	# https://github.com/dmitry-ai/harness/issues/1116
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		reg = SimpleNamespace(get=lambda _n: {'confinement_prefix': '/home/u/site', 'deploy_key': '', 'env_vars': {}, 'root_dir': '/home/u/site/html', 'ssh_options': (), 'ssh_target': 'u@host'})
+		seen: list[str] = []
+		pruner = MagentoLogPruner(Path('.'), registry=reg, transport=self._transport({'deleted_files': ['var/log/mage2.pro/a.log'], 'missing_files': [], 'rejected_files': []}, b'', seen=seen))
+		for bad in (('/var/log/mage2.pro/a.log',), ('///var/report/123',), ('.//var/report/123',), ('\\var\\log\\mage2.pro\\a.log',)):
+			self.assertFalse(pruner.prune_logs('production', bad, dry_run=True)['valid'], bad)
+		ok = pruner.prune_logs('production', ('var/log/mage2.pro/a.log',), dry_run=False)
+		self.assertTrue(ok['valid'] and any(('/home/u/site' in s and 'explode' in s and '$rp!==$cur' in s and 'exit(2)' in s for s in seen)))
+		paths = ('var/log/mage2.pro/a.log', 'var/report/b.log')
+		for bad_out in ({}, {'deleted_files': 'var/log/mage2.pro/a.log', 'missing_files': [], 'rejected_files': []}, {'deleted_files': [1], 'missing_files': [], 'rejected_files': []}, {'deleted_files': ['var/log/mage2.pro/a.log'], 'missing_files': [], 'rejected_files': []}, {'deleted_files': ['var/log/mage2.pro/a.log'], 'missing_files': ['var/log/mage2.pro/a.log'], 'rejected_files': []}):
+			bad_p = MagentoLogPruner(Path('.'), registry=reg, transport=self._transport(bad_out, b''))
+			self.assertFalse(bad_p.prune_logs('production', paths, dry_run=False)['valid'], bad_out)

@@ -9,6 +9,10 @@ from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrches
 from Df.Apps.Magento.Deploy.PayloadProvenanceValidator import PayloadProvenanceValidator
 from Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification import ModuleReleaseSpecification
 from Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer import GitignoreRegistrySynchronizer
+# 2026-12-27
+# "Add confined remote log pruning to magento-sync":
+# https://github.com/dmitry-ai/harness/issues/1116
+from Df.Apps.Magento.Sync.MagentoLogPruner import MagentoLogPruner
 from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconciler
 # 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 from Df.Apps.Magento.Verify.MagentoLocalVhostCheck import MagentoLocalVhostCheck
@@ -112,6 +116,11 @@ class MagentoCliAdapter:
 		elif 'inspect-remote' == action:
 			from Df.Apps.Magento.Sync.SnapshotPolicySpecification import SnapshotPolicySpecification
 			r = rec.inspect_remote(env_name, policy=SnapshotPolicySpecification(extra_includes=inc, max_file_bytes=mfb, max_total_bytes=mtb, max_files=mf))
+		# 2026-12-27
+		# "Add confined remote log pruning to magento-sync":
+		# https://github.com/dmitry-ai/harness/issues/1116
+		elif 'prune-logs' == action:
+			r = rec.prune_logs(env_name, tuple(getattr(args, 'path', None) or ()), dry_run=bool(getattr(args, 'dry_run', False)))
 		else:
 			# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 			r = rec.pull_snapshot(env_name, mode=str(getattr(args, 'mode', 'delta')), apply_win_adaptations=not bool(getattr(args, 'no_win_adaptations', False)), reconcile_gitignore=not bool(getattr(args, 'no_reconcile_gitignore', False)), allow_anomalies=bool(getattr(args, 'allow_anomalies', False)), force=bool(getattr(args, 'force', False)), include_paths=inc, max_file_bytes=mfb, max_total_bytes=mtb, max_files=mf, dry_run=bool(getattr(args, 'dry_run', False)))
@@ -272,20 +281,24 @@ class MagentoCliAdapter:
 	# @used-by tests/1–20/16.py::T16::t13
 	# @used-by tests/21–40/38.py::T38::t4
 	# @used-by tests/41–60/46.py::T46::t5
+	# @used-by tests/41–60/46.py::T46::t9
 	@classmethod
-	def exec_sync(cls, args: Any, *, synchronizer_factory: Callable[..., Any] | None=None, reconciler_factory: Callable[..., Any] | None=None) -> dict[str, Any]:
+	def exec_sync(cls, args: Any, *, synchronizer_factory: Callable[..., Any] | None=None, reconciler_factory: Callable[..., Any] | None=None, pruner_factory: Callable[..., Any] | None=None) -> dict[str, Any]:
 		action = str(getattr(args, 'action', '') or '').strip().lower()
 		store, m2v = (getattr(args, 'store_root', None), getattr(args, 'm2_versions_root', None))
 		if 'reconcile-gitignore' == action:
 			sync = synchronizer_factory(args.project, store_root=store, local_versions_root=m2v) if None is not synchronizer_factory else GitignoreRegistrySynchronizer.for_project(args.project, store_root=store, local_versions_root=m2v)
 			r: dict[str, Any] = sync.sync(check=bool(getattr(args, 'check', False)))
 		# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-		elif action in ('audit-drift', 'inspect-remote', 'pull-snapshot'):
+		# 2026-12-27
+		# "Add confined remote log pruning to magento-sync":
+		# https://github.com/dmitry-ai/harness/issues/1116
+		elif action in ('audit-drift', 'inspect-remote', 'prune-logs', 'pull-snapshot'):
 			env_name = str(getattr(args, 'env', '') or '').strip()
 			if not env_name:
 				r = {'action': action, 'errors': [f'MISSING_ENV: --env is required for magento-sync {action}'], 'valid': False}
 			else:
-				rec = reconciler_factory(args.project, store_root=store, local_versions_root=m2v) if None is not reconciler_factory else MagentoSnapshotReconciler(args.project, store_root=store, local_versions_root=m2v)
+				rec = (pruner_factory or MagentoLogPruner)(args.project) if 'prune-logs' == action else (reconciler_factory or MagentoSnapshotReconciler)(args.project, store_root=store, local_versions_root=m2v)
 				r = cls.__exec_sync_remote(args, action, rec, env_name)
 		else:
 			raise ValueError(f'Unknown magento-sync action: {args.action!r}')
