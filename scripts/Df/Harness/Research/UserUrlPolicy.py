@@ -2,7 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Iterable
-from urllib.parse import urlsplit
+# 2026-12-27 "Handle malformed bracketed URLs in UserUrlPolicy without raising ValueError": https://github.com/dmitry-ai/harness/issues/1016
+from urllib.parse import SplitResult, urlsplit
 import json
 # 2026-11-28 "Enforce non-www user URL policy with KB alias grounding": https://github.com/dmitry-ai/harness/issues/416
 class UserUrlPolicy:
@@ -44,6 +45,18 @@ class UserUrlPolicy:
 			if 'www.' == url[host_start:host_start + 4].lower():
 				r = url[:host_start] + url[host_start + 4:]
 		return r
+	# 2026-12-27 "Handle malformed bracketed URLs in UserUrlPolicy without raising ValueError": https://github.com/dmitry-ai/harness/issues/1016
+	# @used-by :meth:`UserUrlPolicy.apex_host()`
+	# @used-by :meth:`UserUrlPolicy.classify_observation()`
+	# @used-by :meth:`UserUrlPolicy.format_card_url()`
+	# @used-by :meth:`UserUrlPolicy.is_www_host()`
+	@staticmethod
+	def __urlsplit_safe(url: str) -> SplitResult | None:
+		try:
+			r: SplitResult | None = urlsplit(url)
+		except ValueError:
+			r = None
+		return r
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__expand_client_url_aliases()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__record_kb_url()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__expand_error_probe_aliases()`
@@ -55,10 +68,13 @@ class UserUrlPolicy:
 	# @used-by :meth:`UserUrlPolicy.check_urls()`
 	# @used-by :meth:`UserUrlPolicy.collect_client_site_hosts()`
 	# @used-by :meth:`UserUrlPolicy.format_card_url()`
+	# @used-by tests/41–60/52.py::T52::t1
 	@staticmethod
 	def apex_host(url_or_host: str) -> str:
 		raw = (url_or_host or '').strip()
-		host = (urlsplit(raw).hostname or '').lower() if '://' in raw else raw.lower().split('/', 1)[0].split(':', 1)[0]
+		# 2026-12-27 "Handle malformed bracketed URLs in UserUrlPolicy without raising ValueError": https://github.com/dmitry-ai/harness/issues/1016
+		parsed = UserUrlPolicy.__urlsplit_safe(raw) if '://' in raw else None
+		host = ((parsed.hostname or '').lower() if None is not parsed else '') if '://' in raw else raw.lower().split('/', 1)[0].split(':', 1)[0]
 		return host[4:] if host.startswith('www.') and '.' in host[4:] else host
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck.Link5NonWwwPolicyCheck.evaluate()`
 	def check_urls(self, urls: Iterable[str]) -> list[str]:
@@ -78,12 +94,14 @@ class UserUrlPolicy:
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_observation_bundle()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__record_apex_status()`
 	# @used-by :meth:`UserUrlPolicy.from_evidence_dir()`
+	# @used-by tests/41–60/52.py::T52::t2
 	@staticmethod
 	def classify_observation(data: dict) -> tuple[str | None, str | None]:
 		req_url = data.get('url') if isinstance(data, dict) else None
 		r: tuple[str | None, str | None] = (None, None)
-		if isinstance(req_url, str) and req_url.startswith(('http://', 'https://')) and (not UserUrlPolicy.is_www_host(req_url)):
-			parsed = urlsplit(req_url)
+		# 2026-12-27 "Handle malformed bracketed URLs in UserUrlPolicy without raising ValueError": https://github.com/dmitry-ai/harness/issues/1016
+		parsed = UserUrlPolicy.__urlsplit_safe(req_url) if isinstance(req_url, str) and req_url.startswith(('http://', 'https://')) and (not UserUrlPolicy.is_www_host(req_url)) else None
+		if None is not parsed:
 			host = (parsed.hostname or '').lower()
 			status, err, kind = (data.get('status'), data.get('error'), data.get('kind'))
 			if host and (not err) and ('dom' == kind or (isinstance(status, int) and 200 <= status < 300)):
@@ -116,13 +134,15 @@ class UserUrlPolicy:
 	def failed_apex_hosts(self) -> frozenset[str]:
 		return self.__failed_apex_hosts
 	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.__format_url()`
+	# @used-by tests/41–60/52.py::T52::t2
 	@staticmethod
 	def format_card_url(url: str, *, failed_apex_hosts: frozenset[str]=frozenset()) -> str:
 		text = (url or '').strip()
 		if UserUrlPolicy.is_www_host(text) and UserUrlPolicy.apex_host(text) not in failed_apex_hosts:
 			text = UserUrlPolicy.strip_www(text)
-		parsed = urlsplit(text)
-		if '/' == parsed.path and (not parsed.query) and (not parsed.fragment) and text.endswith('/'):
+		# 2026-12-27 "Handle malformed bracketed URLs in UserUrlPolicy without raising ValueError": https://github.com/dmitry-ai/harness/issues/1016
+		parsed = UserUrlPolicy.__urlsplit_safe(text)
+		if None is not parsed and '/' == parsed.path and (not parsed.query) and (not parsed.fragment) and text.endswith('/'):
 			text = text[:-1]
 		return text
 	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.__collect_selected()`
@@ -150,10 +170,13 @@ class UserUrlPolicy:
 	# @used-by :meth:`UserUrlPolicy.format_card_url()`
 	# @used-by :meth:`UserUrlPolicy.non_www_alias()`
 	# @used-by :meth:`UserUrlPolicy.strip_www()`
+	# @used-by tests/41–60/52.py::T52::t1
 	@staticmethod
 	def is_www_host(url: str) -> bool:
 		raw = (url or '').strip()
-		host = (urlsplit(raw).hostname or '').lower() if '://' in raw else ''
+		# 2026-12-27 "Handle malformed bracketed URLs in UserUrlPolicy without raising ValueError": https://github.com/dmitry-ai/harness/issues/1016
+		parsed = UserUrlPolicy.__urlsplit_safe(raw) if '://' in raw else None
+		host = (parsed.hostname or '').lower() if None is not parsed else ''
 		return bool(host and host.startswith('www.') and '.' in host[4:])
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__expand_client_url_aliases()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__record_kb_url()`
@@ -161,6 +184,7 @@ class UserUrlPolicy:
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__expand_non_www_aliases()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_verified_probe_errors()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__url_keys()`
+	# @used-by tests/41–60/52.py::T52::t1
 	@staticmethod
 	def non_www_alias(norm_url: str) -> str | None:
 		return UserUrlPolicy.strip_www(norm_url) if UserUrlPolicy.is_www_host(norm_url) else None

@@ -17,6 +17,7 @@ class EvidenceIndexProvider:
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__eval_segment()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.__init__()`
 	# @used-by :meth:`EvidenceIndexProvider.build_from_context()`
+	# @used-by tests/41–60/52.py::T52::t3
 	def __init__(self, root: Path | None, response: str, *, requests: list | tuple=(), touched_files=None, turn=None, turn_state=None) -> None:
 		self.root: Path | None = Path(root).resolve() if None is not root and str(root).strip() else None
 		self.response, self.requests, self.touched_files, self.turn, self.turn_state = (response or '', list(requests or ()), touched_files, turn, turn_state)
@@ -217,6 +218,7 @@ class EvidenceIndexProvider:
 				r = not (len(text.split()) < 3 or len(words) < 3 or len(text) < 15)
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Kb1UrlMembershipCheck.Kb1UrlMembershipCheck.evaluate()`
+	# @used-by tests/41–60/52.py::T52::t3
 	def kb_membership_index(self) -> tuple[set[str], set[tuple[str, str]]] | None:
 		if not self.__kb_loaded:
 			self.hydrate_external()
