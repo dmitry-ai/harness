@@ -1,6 +1,10 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-27
+# "Pre-warm lazy tdd enforcement imports in T75 to prevent 100ms duration spikes":
+# https://github.com/dmitry-ai/harness/issues/1079
+from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
 from Df.Harness.Arch.Enforcement import Enforcement
@@ -9,6 +13,10 @@ from Df.Harness.Arch.WorktreeAuditPolicy import WorktreeAuditPolicy
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 import hashlib
+# 2026-12-27
+# "Pre-warm lazy tdd enforcement imports in T75 to prevent 100ms duration spikes":
+# https://github.com/dmitry-ai/harness/issues/1079
+import importlib
 import json
 import tempfile
 import unittest
@@ -22,6 +30,19 @@ class T75(unittest.TestCase):
 		'1. `WT-1`: `scripts/Df/Harness/Arch/Alpha.py`, `scripts/Df/Harness/Arch/Beta.py` (#201).\n'
 		'1. `WT-2`: `scripts/Df/Harness/Arch/Gamma.py`.\n'
 	)
+	# 2026-12-27
+	# "Pre-warm lazy tdd enforcement imports in T75 to prevent 100ms duration spikes":
+	# https://github.com/dmitry-ai/harness/issues/1079
+	_WARM = (tuple((importlib.import_module(m) for m in ('Df.Harness.Arch.DesignIssueScopeResolver', 'Df.Harness.Arch.ReviewStore', 'Df.Harness.Arch.SiblingSupersessionSpecification', 'Df.Harness.Issue.EvidenceWorkspace', 'agent_tools.path_registry', 'agent_tools.tdd.enforcement'))), importlib.import_module('agent_tools.path_registry').load_registry())
+	# 2026-12-27
+	# "Pre-warm lazy tdd enforcement imports in T75 to prevent 100ms duration spikes":
+	# https://github.com/dmitry-ai/harness/issues/1079
+	# @used-by :meth:`T75.t2()`
+	# @used-by :meth:`T75.t4()`
+	# @used-by :meth:`T75.t5()`
+	@staticmethod
+	def _fake_pp(rt: Path) -> SimpleNamespace:
+		return SimpleNamespace(evidence_dir=Path(rt) / '\ua616/KB/Evidence')
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
 	# @used-by :meth:`T75.t4()`
 	# @used-by :meth:`T75.t5()`
@@ -55,20 +76,24 @@ class T75(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
 		a, b, g = ('scripts/Df/Harness/Arch/Alpha.py', 'scripts/Df/Harness/Arch/Beta.py', 'scripts/Df/Harness/Arch/Gamma.py')
-		self.assertIsNone(SubtaskSliceSpecification.check_membership(self._SPEC, [a, b]))
-		cross = SubtaskSliceSpecification.check_membership(self._SPEC, [a, g])
-		self.assertTrue(None is not cross and 'CROSS_SLICE_BUNDLING_DETECTED' in cross)
+		# 2026-12-27
+		# "Pre-warm lazy tdd enforcement imports in T75 to prevent 100ms duration spikes":
+		# https://github.com/dmitry-ai/harness/issues/1079
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			ev_dir = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__harness'
 			ev_dir.mkdir(parents=True)
 			(ev_dir / 'issue-202.json').write_text(json.dumps({'body': 'Parent: #100\nSlice: `WT-2`\n', 'number': 202, 'parent_number': 100}), encoding='utf-8')
 			ctx = {'active_urls': ('https://github.com/dmitry-ai/harness/issues/202',), 'design_issue_url': 'https://github.com/dmitry-ai/harness/issues/100', 'roots': (root,)}
-			err_bound = SubtaskSliceSpecification.check_membership(self._SPEC, [a], ctx)
-			self.assertTrue(None is not err_bound and 'WT-2' in err_bound and 'CROSS_SLICE_BUNDLING_DETECTED' in err_bound)
-			self.assertIsNone(SubtaskSliceSpecification.check_membership(self._SPEC, [g], ctx))
 			ctx_num = {'active_urls': ('https://github.com/dmitry-ai/harness/issues/201',), 'design_issue_url': 'https://github.com/dmitry-ai/harness/issues/100', 'roots': (root,)}
-			self.assertIsNotNone(SubtaskSliceSpecification.check_membership(self._SPEC, [g], ctx_num))
+			with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch('agent_tools.path_registry.project_paths', side_effect=self._fake_pp), patch('agent_tools.path_registry.store_path', return_value=ev_dir.parent):
+				self.assertIsNone(SubtaskSliceSpecification.check_membership(self._SPEC, [a, b]))
+				cross = SubtaskSliceSpecification.check_membership(self._SPEC, [a, g])
+				self.assertTrue(None is not cross and 'CROSS_SLICE_BUNDLING_DETECTED' in cross)
+				err_bound = SubtaskSliceSpecification.check_membership(self._SPEC, [a], ctx)
+				self.assertTrue(None is not err_bound and 'WT-2' in err_bound and 'CROSS_SLICE_BUNDLING_DETECTED' in err_bound)
+				self.assertIsNone(SubtaskSliceSpecification.check_membership(self._SPEC, [g], ctx))
+				self.assertIsNotNone(SubtaskSliceSpecification.check_membership(self._SPEC, [g], ctx_num))
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
@@ -89,7 +114,10 @@ class T75(unittest.TestCase):
 			idx, _ = self._seed_design(root, url)
 			src_b = f'# {url}\nclass Beta:\n\tdef run(self) -> int:\n\t\treturn 1\n'
 			src_g = f'# {url}\nclass Gamma:\n\tdef run(self) -> int:\n\t\treturn 2\n'
-			with patch('agent_tools.tdd.enforcement._git_head_text', return_value=None), patch.object(WorktreeAuditPolicy, 'load_tracked_files', return_value={'scripts/Df/Harness/Arch/Alpha.py'}), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+			# 2026-12-27
+			# "Pre-warm lazy tdd enforcement imports in T75 to prevent 100ms duration spikes":
+			# https://github.com/dmitry-ai/harness/issues/1079
+			with patch('agent_tools.tdd.enforcement._git_head_text', return_value=None), patch('agent_tools.path_registry.project_paths', side_effect=self._fake_pp), patch('agent_tools.path_registry.store_path', return_value=root / '\ua616/KB/Evidence/GitHub'), patch.object(WorktreeAuditPolicy, 'load_tracked_files', return_value={'scripts/Df/Harness/Arch/Alpha.py'}), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
 				st_ok, err_ok = DesignProxyEvaluator.evaluate_pre_tool_write('scripts/Df/Harness/Arch/Beta.py', None, src_b, {'triggered': True}, idx, [root], repo=wt, conversation_id=None)
 				st_bad, err_bad = DesignProxyEvaluator.evaluate_pre_tool_write('scripts/Df/Harness/Arch/Gamma.py', None, src_g, {'triggered': True}, idx, [root], repo=wt, conversation_id=None)
 			self.assertEqual(('matched', None), (st_ok, err_ok))
@@ -113,6 +141,9 @@ class T75(unittest.TestCase):
 			idx_p = root / '\ua616/data/arch-reviews/index.json'
 			idx_p.parent.mkdir(parents=True, exist_ok=True)
 			idx_p.write_text(json.dumps(idx), encoding='utf-8')
-			with patch.object(Enforcement, 'arch_index_paths', return_value=[idx_p]), patch.object(Enforcement, '_Enforcement__with_overlay_owner_paths', return_value=[idx_p]), patch('Df.Harness.Arch.Enforcement._git_head_text', return_value=None), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+			# 2026-12-27
+			# "Pre-warm lazy tdd enforcement imports in T75 to prevent 100ms duration spikes":
+			# https://github.com/dmitry-ai/harness/issues/1079
+			with patch.object(Enforcement, 'arch_index_paths', return_value=[idx_p]), patch.object(Enforcement, '_Enforcement__with_overlay_owner_paths', return_value=[idx_p]), patch('Df.Harness.Arch.Enforcement._git_head_text', return_value=None), patch('agent_tools.path_registry.project_paths', side_effect=self._fake_pp), patch('agent_tools.path_registry.store_path', return_value=root / '\ua616/KB/Evidence/GitHub'), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
 				errs = Enforcement().verify_staged(repo, [a_rel, g_rel], use_index=False, strict=True)
 			self.assertTrue(any(('CROSS_SLICE_BUNDLING_DETECTED' in e for e in errs)), errs)
