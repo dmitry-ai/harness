@@ -4,6 +4,10 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+# 2026-12-28
+# "Migrate Codex and checkpoint JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1142
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.Hook.ActiveSegmentCache import ActiveSegmentCache
 from Df.Harness.Hook.LazyTranscriptRowProxy import LazyTranscriptRowProxy
 from Df.Harness.Hook.TranscriptSpanReader import TranscriptSpanReader
@@ -136,24 +140,8 @@ class IssueFirstCheckpointStore:
 				def_st = max((int(prev_cp.get('last_committed_step') or 0) if None is not prev_cp else 0, max(step_ts, default=0), max((int(e.get('step', 0)) for e in delta_evs), default=0)))
 				merged = cls.__dedup_against_base(base_evs, ReceiptEventAdapter.merge_issue_first_events(delta_evs, receipts[prev_cnt:], step_timestamps=step_ts, has_run_command=True, default_step=def_st))
 		return (merged, new_cnt, need_replay)
-	# @used-by :meth:`IssueFirstCheckpointStore.__read_byte_tail()`
-	@staticmethod
-	def __parse_tail_lines(raw: bytes, base_off: int) -> tuple[list[dict[str, Any]], list[int]] | None:
-		rows, offs, pos, ok = ([], [], base_off, True)
-		try:
-			for lb in raw.splitlines(keepends=True):
-				pos += len(lb)
-				if lb.strip():
-					obj = json.loads(lb.decode('utf-8'))
-					if (not isinstance(obj, dict)) or 'USER_INPUT' == obj.get('type') or int is not type(obj.get('step_index')):
-						ok = False
-						break
-					rows.append(obj)
-					offs.append(pos)
-		except (UnicodeDecodeError, ValueError):
-			ok = False
-		return (rows, offs) if ok else None
 	# @used-by :meth:`IssueFirstCheckpointStore.extract_incremental_with_stats()`
+	# @used-by tests/101–120/102.py::T102::t4
 	@classmethod
 	def __read_byte_tail(cls, eff_t: Path, cp: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[int]] | None:
 		off, p_sha, t_sha = (cp.get('safe_byte_offset'), cp.get('prefix_sha256'), cp.get('tail_sha256'))
@@ -164,7 +152,10 @@ class IssueFirstCheckpointStore:
 				if st.st_size == off and int(st.st_mtime_ns) == cp.get('transcript_mtime_ns') and (str(res_p), st.st_size, st.st_mtime_ns) in MEM_CACHE:
 					r = ([], [])
 				else:
-					r = cls.__with_handle(eff_t, lambda fh: cls.__parse_tail_lines(fh.read(), off) if cls.__hash_from_handle(fh, off)[:2] == (p_sha, t_sha) else None)
+					# 2026-12-28
+					# "Migrate Codex and checkpoint JSONL readers to JsonlLineCodec":
+					# https://github.com/dmitry-ai/harness/issues/1142
+					r = cls.__with_handle(eff_t, lambda fh: JsonlLineCodec.parse_step_tail_lines(fh.read(), off) if cls.__hash_from_handle(fh, off)[:2] == (p_sha, t_sha) else None)
 			except OSError:
 				pass
 		return r

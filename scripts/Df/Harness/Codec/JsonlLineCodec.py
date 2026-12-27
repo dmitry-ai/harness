@@ -16,6 +16,7 @@ class JsonlLineCodec:
 	# https://github.com/dmitry-ai/harness/issues/1102
 	# @used-by :meth:`JsonlLineCodec.__decode_raw_line()`
 	# @used-by :meth:`JsonlLineCodec.parse_bytes_prefix()`
+	# @used-by :meth:`JsonlLineCodec.parse_step_tail_lines()`
 	@staticmethod
 	def __bom_len(line_bytes: bytes, *, at_start: bool) -> int:
 		return 3 if at_start and line_bytes.startswith(b'\xef\xbb\xbf') else 0
@@ -29,6 +30,13 @@ class JsonlLineCodec:
 		body = raw[:-1] if raw.endswith(b'\n') else raw
 		body = body[:-1] if body.endswith(b'\r') else body
 		return body[cls.__bom_len(body, at_start=at_start):].decode('utf-8', errors='replace')
+	# 2026-12-28
+	# "Migrate Codex and checkpoint JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1142
+	# @used-by :meth:`JsonlLineCodec.parse_step_tail_lines()`
+	@staticmethod
+	def __is_step_tail_row(obj: Any) -> bool:
+		return isinstance(obj, dict) and 'USER_INPUT' != obj.get('type') and int is type(obj.get('step_index'))
 	# 2026-12-27
 	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
 	# https://github.com/dmitry-ai/harness/issues/1102
@@ -45,9 +53,22 @@ class JsonlLineCodec:
 					raise ValueError('JSONL record must be a JSON object')
 		return rows
 	# 2026-12-28
+	# "Migrate Codex and checkpoint JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1142
+	# @used-by :func:`Df.Harness.lib.codex_trace._parse_codex_rollout_rows()`
+	# @used-by :meth:`Df.Harness.Platform.Codex.TokenSummarizer.TokenSummarizer.__scan_file()`
+	# @used-by tests/101–120/102.py::T102::t1
+	@classmethod
+	def iter_indexed_lines(cls, source: bytes | bytearray | Path | str) -> Iterator[tuple[int, str]]:
+		if isinstance(source, (bytes, bytearray)):
+			yield from enumerate(cls.split_lines(bytes(source).decode('utf-8-sig')))
+		else:
+			yield from enumerate(cls.iter_lines(source))
+	# 2026-12-28
 	# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
 	# https://github.com/dmitry-ai/harness/issues/1141
 	# @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.__iter_indexed_jsonl_dicts()`
+	# @used-by :meth:`JsonlLineCodec.iter_indexed_lines()`
 	# @used-by tests/81–100/99.py::T99::t11
 	@classmethod
 	def iter_lines(cls, path: Path | str) -> Iterator[str]:
@@ -102,6 +123,29 @@ class JsonlLineCodec:
 			raise
 		return r
 	# 2026-12-28
+	# "Migrate Codex and checkpoint JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1142
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__read_byte_tail()`
+	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__read_byte_tail()`
+	# @used-by tests/101–120/102.py::T102::t1
+	@classmethod
+	def parse_step_tail_lines(cls, raw: bytes, base_offset: int) -> tuple[list[dict[str, Any]], list[int]] | None:
+		rows, offs, pos, ok = ([], [], base_offset, True)
+		try:
+			for lb in cls.split_bytes_keepends(raw):
+				bom = cls.__bom_len(lb, at_start=0 == pos)
+				pos += len(lb)
+				if lb[bom:].strip(b' \t\r\n'):
+					obj = json.loads(lb[bom:].decode('utf-8'))
+					if not cls.__is_step_tail_row(obj):
+						ok = False
+						break
+					rows.append(obj)
+					offs.append(pos)
+		except ValueError:
+			ok = False
+		return (rows, offs) if ok else None
+	# 2026-12-28
 	# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
 	# https://github.com/dmitry-ai/harness/issues/1139
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_load_turn_rows()`
@@ -132,6 +176,7 @@ class JsonlLineCodec:
 	# "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
 	# https://github.com/dmitry-ai/harness/issues/1141
 	# @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__read_codex_parent_from_rollout()`
+	# @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__read_rollout_parent()`
 	# @used-by tests/81–100/99.py::T99::t11
 	@classmethod
 	def read_first_line(cls, path: Path | str) -> str:
@@ -185,6 +230,7 @@ class JsonlLineCodec:
 	# @used-by :meth:`Df.Harness.Arch.RoundProofSliceSpecification.RoundProofSliceSpecification.slice_codex_raw_bytes()`
 	# @used-by :meth:`Df.Harness.Hook.TraceStepJournal.TraceStepJournal.__apply_journal_lines()`
 	# @used-by :meth:`JsonlLineCodec.parse_bytes_prefix()`
+	# @used-by :meth:`JsonlLineCodec.parse_step_tail_lines()`
 	# @used-by tests/81–100/99.py::T99::t1
 	@staticmethod
 	def split_bytes_keepends(raw: bytes) -> list[bytes]:
@@ -202,6 +248,7 @@ class JsonlLineCodec:
 	# @used-by :meth:`Df.Harness.Perf.TimesheetCommon.TimesheetCommon.load_jsonl_rows()`
 	# @used-by :meth:`Df.Harness.Receipt.AtomicJsonlAppender.AtomicJsonlAppender.__read_single()`
 	# @used-by :meth:`JsonlLineCodec.__parse_dict_lines()`
+	# @used-by :meth:`JsonlLineCodec.iter_indexed_lines()`
 	# @used-by :meth:`JsonlLineCodec.parse_jsonl_objects()`
 	# @used-by :meth:`JsonlLineCodec.read_lines()`
 	# @used-by tests/81–100/99.py::T99::t1

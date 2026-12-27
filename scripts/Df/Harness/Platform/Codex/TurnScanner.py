@@ -2,6 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-28
+# "Migrate Codex and checkpoint JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1142
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 from Df.Harness.Platform.Codex.TurnArtifactAdapter import TurnArtifactAdapter
 # 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
@@ -238,8 +242,10 @@ class TurnScanner:
 			if None is not cached and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
 				r = cached[2]
 			else:
-				with rp.open('r', encoding='utf-8', errors='replace') as fh:
-					first_ln = fh.readline().strip()
+				# 2026-12-28
+				# "Migrate Codex and checkpoint JSONL readers to JsonlLineCodec":
+				# https://github.com/dmitry-ai/harness/issues/1142
+				first_ln = JsonlLineCodec.read_first_line(rp).strip()
 				if first_ln:
 					first_obj = json.loads(first_ln)
 					src_meta = (first_obj.get('payload') or {}).get('source') if isinstance(first_obj, dict) and isinstance(first_obj.get('payload'), dict) else None

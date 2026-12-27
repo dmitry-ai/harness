@@ -1,6 +1,10 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-28
+# "Migrate Codex and checkpoint JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1142
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.Runtime.SettingsLoader import SettingsLoader
 from Df.Harness.lib.request_binding import dfh_format_binding_diagnostic, dfh_native_project_id, dfh_review_project_id, dfh_scoped_inputs
 from Df.Harness.lib.runtime_context import dfh_platform_settings
@@ -36,20 +40,24 @@ def _find_codex_thread_row(resolved: dict, conversation_id: str) -> dict:
 		raise ValueError('Native Codex thread is missing or ambiguous in this profile')
 	return found[0]
 # @used-by :func:`dfh_codex_trace()`
+# @used-by tests/101–120/102.py::T102::t2
 def _parse_codex_rollout_rows(raw: bytes, conversation_id: str) -> list[tuple[int, dict]]:
 	rows: list[tuple[int, dict]] = []
-	for index, line in enumerate(raw.splitlines()):
-		if not line.strip():
-			continue
-		try:
+	# 2026-12-28
+	# "Migrate Codex and checkpoint JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1142
+	try:
+		for index, line in JsonlLineCodec.iter_indexed_lines(raw):
+			if not line.strip():
+				continue
 			value = json.loads(line)
-		except ValueError as exc:
-			raise ValueError('Native Codex trace has a partial record; retry after it is flushed') from exc
-		kind, payload = (value.get('type'), value.get('payload', {}))
-		if kind in ('session_meta', 'turn_context') or ('response_item' == kind and 'reasoning' != payload.get('type')) or ('event_msg' == kind and payload.get('type') in ('task_started', 'task_complete', 'turn_aborted')):
-			rows.append((index, value))
-		elif kind in ('compacted', 'context_compacted', 'checkpoint') or ('event_msg' == kind and payload.get('type') in ('context_compacted', 'compacted', 'checkpoint')):
-			rows.append((index, {'type': 'event_msg', 'payload': {'type': 'context_compacted', 'turn_id': payload.get('turn_id')}}))
+			kind, payload = (value.get('type'), value.get('payload', {}))
+			if kind in ('session_meta', 'turn_context') or ('response_item' == kind and 'reasoning' != payload.get('type')) or ('event_msg' == kind and payload.get('type') in ('task_started', 'task_complete', 'turn_aborted')):
+				rows.append((index, value))
+			elif kind in ('compacted', 'context_compacted', 'checkpoint') or ('event_msg' == kind and payload.get('type') in ('context_compacted', 'compacted', 'checkpoint')):
+				rows.append((index, {'type': 'event_msg', 'payload': {'type': 'context_compacted', 'turn_id': payload.get('turn_id')}}))
+	except ValueError as exc:
+		raise ValueError('Native Codex trace has a partial record; retry after it is flushed') from exc
 	if not rows or 'session_meta' != rows[0][1].get('type') or rows[0][1]['payload'].get('id') != conversation_id:
 		raise ValueError('Codex trace identity differs from native database')
 	return rows
