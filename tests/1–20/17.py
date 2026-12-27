@@ -25,6 +25,7 @@ from Df.Harness.lib import cli_registry_defs, cli_registry_handlers, completion_
 from agent_tools import path_registry, python_integrity, repo_tag_gate, storage
 from agent_tools.tdd import diff_executability, exemption
 import argparse
+import atexit
 import json
 import tempfile
 import unittest
@@ -44,6 +45,8 @@ class T17(unittest.TestCase):
 		'scripts/Df/Harness/Git/MagentoComposerLocator.py',
 		'scripts/Df/Harness/Git/MagentoModuleReleaseSpecification.py',
 	)
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :meth:`T17.t2()`
 	@staticmethod
@@ -88,6 +91,28 @@ class T17(unittest.TestCase):
 		for base in ((store, ref_v) if with_ref else (store,)):
 			(base / 'composer.lock').write_text(json.dumps(lock_doc), encoding='utf-8')
 		return (store, ref_root)
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+	# @used-by :meth:`T17.t10()`
+	# @used-by :meth:`T17.t11()`
+	# @used-by :meth:`T17.t13()`
+	# @used-by :meth:`T17.t14()`
+	# @used-by :meth:`T17.t15()`
+	# @used-by :meth:`T17.t16()`
+	# @used-by :meth:`T17.t17()`
+	# @used-by :meth:`T17.t3()`
+	# @used-by :meth:`T17.t4()`
+	# @used-by :meth:`T17.t5()`
+	# @used-by :meth:`T17.t6()`
+	# @used-by :meth:`T17.t7()`
+	# @used-by :meth:`T17.t8()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -117,8 +142,9 @@ class T17(unittest.TestCase):
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+		root = self._tmp_root('t3')
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
 			store, _ = self._seed_project(root)
 			(store / 'app/etc/a.php').write_text('<?php\nreturn 1;\n', encoding='utf-8')
 			staged = cli_registry_handlers.dfh_exec_magento_deploy(SimpleNamespace(action='stage', delete=['app/etc/old.php'], file=['app/etc/a.php'], format='json', project=root, run_id='r1', store_root=None))
@@ -127,85 +153,85 @@ class T17(unittest.TestCase):
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			self._seed_project(root)
-			st_all = cli_registry_handlers.dfh_exec_magento_deploy_lease(SimpleNamespace(action='status', env='all', force=False, owner='', project=root, reason=''))
-			self.assertTrue(st_all['valid'] and 'local' in st_all['envs'] and 'production' in st_all['envs'])
-			miss_env = cli_registry_handlers.dfh_exec_magento_deploy_lease(SimpleNamespace(action='release', env='all', force=False, owner='', project=root, reason=''))
-			self.assertFalse(miss_env['valid'])
-			orch = MagentoDeployOrchestrator(root)
-			orch.leases.quarantine('production', owner='w1', reason='timeout')
-			clr = cli_registry_handlers.dfh_exec_magento_deploy_lease(SimpleNamespace(action='clear-quarantine', env='production', force=True, owner='', project=root, reason='confirmed exited'))
-			self.assertTrue(clr['valid'] and clr['cleared'])
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+		root = self._tmp_root('t4')
+		self._seed_project(root)
+		st_all = cli_registry_handlers.dfh_exec_magento_deploy_lease(SimpleNamespace(action='status', env='all', force=False, owner='', project=root, reason=''))
+		self.assertTrue(st_all['valid'] and 'local' in st_all['envs'] and 'production' in st_all['envs'])
+		miss_env = cli_registry_handlers.dfh_exec_magento_deploy_lease(SimpleNamespace(action='release', env='all', force=False, owner='', project=root, reason=''))
+		self.assertFalse(miss_env['valid'])
+		orch = MagentoDeployOrchestrator(root)
+		orch.leases.quarantine('production', owner='w1', reason='timeout')
+		clr = cli_registry_handlers.dfh_exec_magento_deploy_lease(SimpleNamespace(action='clear-quarantine', env='production', force=True, owner='', project=root, reason='confirmed exited'))
+		self.assertTrue(clr['valid'] and clr['cleared'])
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
 		adapter = AppRegistry.load_symbol('magento', 'cli_adapter', primary=self._WT)
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
-			store, ref_root = self._seed_project(root, with_ref=True)
-			(ref_root / '2.4.7-p4/lib/web/u.js').write_text('a\n', encoding='utf-8', newline='\n')
-			(store / 'lib/web/u.js').write_text('b\n', encoding='utf-8', newline='\n')
-			(store / '.gitignore').write_text('*\n!*/', encoding='utf-8', newline='\n')
-			# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-			chk = cli_registry_handlers.dfh_exec_magento_sync(SimpleNamespace(action='reconcile-gitignore', check=True, dry_run=False, env='', m2_versions_root=ref_root, no_reconcile_gitignore=False, no_win_adaptations=False, path=[], project=root, store_root=store))
-			self.assertEqual((False, ('lib/web/u.js',)), (chk['valid'], chk['added']))
-			miss = cli_registry_handlers.dfh_exec_magento_sync(SimpleNamespace(action='audit-drift', check=False, dry_run=False, env='', m2_versions_root=ref_root, no_reconcile_gitignore=False, no_win_adaptations=False, path=[], project=root, store_root=store))
-			self.assertFalse(miss['valid'])
-			rem_ok = json.dumps({'core_version': '2.4.7-p4', 'hashes': {}, 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []})
-			tr = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=rem_ok, stderr=''))
-			rec_fn = lambda proj, **kw: MagentoSnapshotReconciler(proj, transport=tr, **kw)
-			dr = adapter.exec_sync(SimpleNamespace(action='audit-drift', env='production', m2_versions_root=ref_root, path=[], project=root, store_root=store), reconciler_factory=rec_fn)
-			self.assertTrue(dr['valid'])
-			pull = adapter.exec_sync(SimpleNamespace(action='pull-snapshot', dry_run=True, env='production', m2_versions_root=ref_root, no_reconcile_gitignore=False, no_win_adaptations=False, project=root, store_root=store), reconciler_factory=rec_fn)
-			self.assertTrue(pull['valid'] and pull['dry_run'])
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+		root = self._tmp_root('t5')
+		# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
+		store, ref_root = self._seed_project(root, with_ref=True)
+		(ref_root / '2.4.7-p4/lib/web/u.js').write_text('a\n', encoding='utf-8', newline='\n')
+		(store / 'lib/web/u.js').write_text('b\n', encoding='utf-8', newline='\n')
+		(store / '.gitignore').write_text('*\n!*/', encoding='utf-8', newline='\n')
+		# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+		chk = cli_registry_handlers.dfh_exec_magento_sync(SimpleNamespace(action='reconcile-gitignore', check=True, dry_run=False, env='', m2_versions_root=ref_root, no_reconcile_gitignore=False, no_win_adaptations=False, path=[], project=root, store_root=store))
+		self.assertEqual((False, ('lib/web/u.js',)), (chk['valid'], chk['added']))
+		miss = cli_registry_handlers.dfh_exec_magento_sync(SimpleNamespace(action='audit-drift', check=False, dry_run=False, env='', m2_versions_root=ref_root, no_reconcile_gitignore=False, no_win_adaptations=False, path=[], project=root, store_root=store))
+		self.assertFalse(miss['valid'])
+		rem_ok = json.dumps({'core_version': '2.4.7-p4', 'hashes': {}, 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []})
+		tr = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=rem_ok, stderr=''))
+		rec_fn = lambda proj, **kw: MagentoSnapshotReconciler(proj, transport=tr, **kw)
+		dr = adapter.exec_sync(SimpleNamespace(action='audit-drift', env='production', m2_versions_root=ref_root, path=[], project=root, store_root=store), reconciler_factory=rec_fn)
+		self.assertTrue(dr['valid'])
+		pull = adapter.exec_sync(SimpleNamespace(action='pull-snapshot', dry_run=True, env='production', m2_versions_root=ref_root, no_reconcile_gitignore=False, no_win_adaptations=False, project=root, store_root=store), reconciler_factory=rec_fn)
+		self.assertTrue(pull['valid'] and pull['dry_run'])
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			res = cli_registry_handlers.dfh_exec_magento_module_release_check(SimpleNamespace(module=[], offline=True, target=root))
-			self.assertTrue(res['valid'] and 0 == res['module_count'])
-			self.assertIsNone(cli_registry_handlers.dfh_format_magento_module_release_check(res, SimpleNamespace(format='json')))
-			txt = cli_registry_handlers.dfh_format_magento_module_release_check(res, SimpleNamespace(format='text'))
-			self.assertIn('Magento Composer module release check', str(txt))
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+		root = self._tmp_root('t6')
+		res = cli_registry_handlers.dfh_exec_magento_module_release_check(SimpleNamespace(module=[], offline=True, target=root))
+		self.assertTrue(res['valid'] and 0 == res['module_count'])
+		self.assertIsNone(cli_registry_handlers.dfh_format_magento_module_release_check(res, SimpleNamespace(format='json')))
+		txt = cli_registry_handlers.dfh_format_magento_module_release_check(res, SimpleNamespace(format='text'))
+		self.assertIn('Magento Composer module release check', str(txt))
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			mod = Path(td).resolve() / 'mod'
-			mod.mkdir()
-			(mod / 'composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.2.3'}), encoding='utf-8')
-			svc = GitHubReleaseService(gh_runner=lambda argv, input_text=None: SimpleNamespace(returncode=0, stdout='{}', stderr=''))
-			with patch.object(EvidenceWorkspace, 'origin_repo_slug', return_value='o/r'):
-				with self.assertRaises(ValueError):
-					svc.edit(repo='o/r', repo_root=mod, tag='1.2.3', title='Non-empty title rejected')
-			gate = SimpleNamespace(root=mod)
-			cache = SimpleNamespace(dirty_referencing_issue=lambda *_a, **_k: [], find_commit_for_issue=lambda *_a, **_k: 'a' * 40, is_commit_on_upstream=lambda *_a, **_k: True)
-			with patch.object(EvidenceWorkspace, 'find_tracked_child_issues', return_value=[]), patch('agent_tools.repo_tag_gate.finalize_commit_close_check', return_value={'commit_sha': 'a' * 40, 'pushed': True, 'verified': True}), patch.object(ModuleReleaseSpecification, 'commit_touches_programming', return_value=True), patch.object(ModuleReleaseSpecification, 'verify_release_error', return_value='UNRELEASED_MOD'):
-				with self.assertRaises(ValueError) as ctx:
-					IssueCloseVerifier(gate).verify('o/r', 1, git_cache=cache)
-			self.assertIn('UNRELEASED_MOD', str(ctx.exception))
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+		mod = self._tmp_root('t7') / 'mod'
+		mod.mkdir()
+		(mod / 'composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.2.3'}), encoding='utf-8')
+		svc = GitHubReleaseService(gh_runner=lambda argv, input_text=None: SimpleNamespace(returncode=0, stdout='{}', stderr=''))
+		with patch.object(EvidenceWorkspace, 'origin_repo_slug', return_value='o/r'):
+			with self.assertRaises(ValueError):
+				svc.edit(repo='o/r', repo_root=mod, tag='1.2.3', title='Non-empty title rejected')
+		gate = SimpleNamespace(root=mod)
+		cache = SimpleNamespace(dirty_referencing_issue=lambda *_a, **_k: [], find_commit_for_issue=lambda *_a, **_k: 'a' * 40, is_commit_on_upstream=lambda *_a, **_k: True)
+		with patch.object(EvidenceWorkspace, 'find_tracked_child_issues', return_value=[]), patch('agent_tools.repo_tag_gate.finalize_commit_close_check', return_value={'commit_sha': 'a' * 40, 'pushed': True, 'verified': True}), patch.object(ModuleReleaseSpecification, 'commit_touches_programming', return_value=True), patch.object(ModuleReleaseSpecification, 'verify_release_error', return_value='UNRELEASED_MOD'):
+			with self.assertRaises(ValueError) as ctx:
+				IssueCloseVerifier(gate).verify('o/r', 1, git_cache=cache)
+		self.assertIn('UNRELEASED_MOD', str(ctx.exception))
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
 		adapter = AppRegistry.load_symbol('magento', 'cli_adapter', primary=self._WT)
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, _ = self._seed_project(root)
-			(store / '.git').mkdir()
-			(store / 'vendor/ngp/core/.git').mkdir(parents=True)
-			heads = adapter.collect_repo_heads(root, store_root=store, head_reader=lambda p: f'sha-{p.name}')
-			self.assertEqual(f'sha-{store.name}', heads[store.as_posix()])
-			self.assertEqual('sha-core', heads[(store / 'vendor/ngp/core').as_posix()])
-			with self.assertRaises(ValueError):
-				adapter.exec_deploy(SimpleNamespace(action='unknown', project=root))
-			with self.assertRaises(ValueError):
-				adapter.exec_sync(SimpleNamespace(action='unknown', project=root))
-			txt = adapter.format_deploy_text({'dry_run': False, 'env': 'production', 'errors': ['BOOM'], 'in_sync': False, 'plan': {'strategy': 'HotOverlayPlan'}, 'valid': False})
-			self.assertTrue('HotOverlayPlan' in txt and 'BOOM' in txt and 'in_sync=False' in txt)
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+		root = self._tmp_root('t8')
+		store, _ = self._seed_project(root)
+		(store / '.git').mkdir()
+		(store / 'vendor/ngp/core/.git').mkdir(parents=True)
+		heads = adapter.collect_repo_heads(root, store_root=store, head_reader=lambda p: f'sha-{p.name}')
+		self.assertEqual(f'sha-{store.name}', heads[store.as_posix()])
+		self.assertEqual('sha-core', heads[(store / 'vendor/ngp/core').as_posix()])
+		with self.assertRaises(ValueError):
+			adapter.exec_deploy(SimpleNamespace(action='unknown', project=root))
+		with self.assertRaises(ValueError):
+			adapter.exec_sync(SimpleNamespace(action='unknown', project=root))
+		txt = adapter.format_deploy_text({'dry_run': False, 'env': 'production', 'errors': ['BOOM'], 'in_sync': False, 'plan': {'strategy': 'HotOverlayPlan'}, 'valid': False})
+		self.assertTrue('HotOverlayPlan' in txt and 'BOOM' in txt and 'in_sync=False' in txt)
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
@@ -218,28 +244,30 @@ class T17(unittest.TestCase):
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			mod = Path(td).resolve() / 'mod'
-			mod.mkdir()
-			(mod / 'composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.2.3'}), encoding='utf-8')
-			aud = TurnAuditor(mod, {'touched_files': [str(mod / 'composer.json')]})
-			aud.git_cache = SimpleNamespace(has_dirty_for_paths=lambda *_a, **_k: False, latest_commit_urls_for_files=lambda *_a, **_k: {'https://github.com/o/r/issues/1'})
-			with patch('agent_tools.path_registry.project_paths', return_value=SimpleNamespace(code_repos=(), data_dir=mod / 'data', evidence_dir=mod / 'ev', similar_projects=(), turns_dir=mod / 'turns')), patch.object(RepoGate, 'is_issue_tracked', lambda s: s.root == mod), patch.object(RepoGate, 'verify_issue_ready_for_close', return_value={'verified': True}), patch.object(EvidenceWorkspace, 'origin_repo_slug', return_value='o/r'), patch.object(EvidenceWorkspace, 'evidence_issue_files', return_value=[]), patch.object(ParityAuditor, 'audit', return_value={}), patch.object(ModuleReleaseSpecification, 'audit_turn_repo', return_value=['TURN_MOD_ERR']), patch.object(WorktreePathResolver, 'resolve', return_value=(mod, 'composer.json')), patch('agent_tools.tdd.diff_executability.check_touched_mixed_commit_warning', return_value=None):
-				res_aud = aud.audit()
-			self.assertIn('TURN_MOD_ERR', res_aud['violations'])
-			plain = Path(td).resolve() / 'plain'
-			plain.mkdir()
-			(plain / 'a.py').write_text('x = 1\n', encoding='utf-8')
-			aud2 = TurnAuditor(plain, {'touched_files': [str(plain / 'a.py')]})
-			aud2.git_cache = SimpleNamespace(has_dirty_for_paths=lambda *_a, **_k: False, latest_commit_urls_for_files=lambda *_a, **_k: {'https://github.com/o/r/issues/1'})
-			with patch('agent_tools.path_registry.project_paths', return_value=SimpleNamespace(code_repos=(), data_dir=plain / 'data', evidence_dir=plain / 'ev', similar_projects=(), turns_dir=plain / 'turns')), patch.object(RepoGate, 'is_issue_tracked', lambda s: s.root == plain), patch.object(RepoGate, 'verify_issue_ready_for_close', return_value={'verified': True}), patch.object(EvidenceWorkspace, 'origin_repo_slug', return_value='o/r'), patch.object(EvidenceWorkspace, 'evidence_issue_files', return_value=[]), patch.object(ParityAuditor, 'audit', return_value={}), patch.object(WorktreePathResolver, 'resolve', return_value=(plain, 'a.py')), patch('agent_tools.tdd.diff_executability.check_touched_mixed_commit_warning', return_value=None), patch.object(AppRegistry, 'load_symbol') as mock_ls:
-				aud2.audit()
-			mock_ls.assert_not_called()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+		base = self._tmp_root('t10')
+		mod = base / 'mod'
+		mod.mkdir()
+		(mod / 'composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.2.3'}), encoding='utf-8')
+		aud = TurnAuditor(mod, {'touched_files': [str(mod / 'composer.json')]})
+		aud.git_cache = SimpleNamespace(has_dirty_for_paths=lambda *_a, **_k: False, latest_commit_urls_for_files=lambda *_a, **_k: {'https://github.com/o/r/issues/1'})
+		with patch('agent_tools.path_registry.project_paths', return_value=SimpleNamespace(code_repos=(), data_dir=mod / 'data', evidence_dir=mod / 'ev', similar_projects=(), turns_dir=mod / 'turns')), patch.object(RepoGate, 'is_issue_tracked', lambda s: s.root == mod), patch.object(RepoGate, 'verify_issue_ready_for_close', return_value={'verified': True}), patch.object(EvidenceWorkspace, 'origin_repo_slug', return_value='o/r'), patch.object(EvidenceWorkspace, 'evidence_issue_files', return_value=[]), patch.object(ParityAuditor, 'audit', return_value={}), patch.object(ModuleReleaseSpecification, 'audit_turn_repo', return_value=['TURN_MOD_ERR']), patch.object(WorktreePathResolver, 'resolve', return_value=(mod, 'composer.json')), patch('agent_tools.tdd.diff_executability.check_touched_mixed_commit_warning', return_value=None):
+			res_aud = aud.audit()
+		self.assertIn('TURN_MOD_ERR', res_aud['violations'])
+		plain = base / 'plain'
+		plain.mkdir()
+		(plain / 'a.py').write_text('x = 1\n', encoding='utf-8')
+		aud2 = TurnAuditor(plain, {'touched_files': [str(plain / 'a.py')]})
+		aud2.git_cache = SimpleNamespace(has_dirty_for_paths=lambda *_a, **_k: False, latest_commit_urls_for_files=lambda *_a, **_k: {'https://github.com/o/r/issues/1'})
+		with patch('agent_tools.path_registry.project_paths', return_value=SimpleNamespace(code_repos=(), data_dir=plain / 'data', evidence_dir=plain / 'ev', similar_projects=(), turns_dir=plain / 'turns')), patch.object(RepoGate, 'is_issue_tracked', lambda s: s.root == plain), patch.object(RepoGate, 'verify_issue_ready_for_close', return_value={'verified': True}), patch.object(EvidenceWorkspace, 'origin_repo_slug', return_value='o/r'), patch.object(EvidenceWorkspace, 'evidence_issue_files', return_value=[]), patch.object(ParityAuditor, 'audit', return_value={}), patch.object(WorktreePathResolver, 'resolve', return_value=(plain, 'a.py')), patch('agent_tools.tdd.diff_executability.check_touched_mixed_commit_warning', return_value=None), patch.object(AppRegistry, 'load_symbol') as mock_ls:
+			aud2.audit()
+		mock_ls.assert_not_called()
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t11(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+		root = self._tmp_root('t11')
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
 			store, _ = self._seed_project(root)
 			self.assertFalse(MagentoCliAdapter.exec_deploy(self._run_args(root, env=''))['valid'])
 			self.assertFalse(MagentoCliAdapter.exec_deploy(self._run_args(root, dry_run=False))['valid'])
@@ -259,8 +287,9 @@ class T17(unittest.TestCase):
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t13(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+		root = self._tmp_root('t13')
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
 			self._seed_project(root)
 			ok_ver = StorefrontVerifier(probe_fn=lambda u, _t: {'bytes': 128, 'errors': [], 'ok': True, 'status': 200, 'url': u})
 			orch = MagentoDeployOrchestrator(root, verifier=ok_ver)
@@ -277,8 +306,9 @@ class T17(unittest.TestCase):
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t14(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+		root = self._tmp_root('t14')
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
 			store, _ = self._seed_project(root)
 			(store / 'app/etc/a.php').write_text('<?php\nreturn 1;\n', encoding='utf-8')
 			ok_ver = StorefrontVerifier(probe_fn=lambda u, _t: {'bytes': 64, 'errors': [], 'ok': True, 'status': 200, 'url': u})
@@ -293,26 +323,27 @@ class T17(unittest.TestCase):
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t15(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store = root / 'nested-store'
-			(root / '\ua616/apps/magento').mkdir(parents=True, exist_ok=True)
-			(store / 'app/etc').mkdir(parents=True, exist_ok=True)
-			(store / '.git').mkdir()
-			(store / 'vendor/ngp/core/.git').mkdir(parents=True)
-			(store / 'app/etc/x.php').write_text('<?php\n', encoding='utf-8')
-			(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
-			(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'production': {'confinement_prefix': '/srv/s', 'kind': 'remote', 'root_dir': '/srv/s/html', 'ssh_target': 'u@h'}}, 'schema_version': 1}), encoding='utf-8')
-			fake_pp = SimpleNamespace(code_repos=(), paths_str={'client_code_dir': store.as_posix()}, var=lambda _k: '')
-			with patch('agent_tools.path_registry.project_paths', return_value=fake_pp):
-				heads = MagentoCliAdapter.collect_repo_heads(root, head_reader=lambda p: f'h-{p.name}')
-				st = MagentoCliAdapter.exec_deploy(SimpleNamespace(action='stage', delete=[], file=['app/etc/x.php'], project=root, run_id='fb1', store_root=None))
-			self.assertTrue(st['valid'] and store.as_posix() in heads and (store / 'vendor/ngp/core').as_posix() in heads)
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+		root = self._tmp_root('t15')
+		store = root / 'nested-store'
+		(root / '\ua616/apps/magento').mkdir(parents=True, exist_ok=True)
+		(store / 'app/etc').mkdir(parents=True, exist_ok=True)
+		(store / '.git').mkdir()
+		(store / 'vendor/ngp/core/.git').mkdir(parents=True)
+		(store / 'app/etc/x.php').write_text('<?php\n', encoding='utf-8')
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
+		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'production': {'confinement_prefix': '/srv/s', 'kind': 'remote', 'root_dir': '/srv/s/html', 'ssh_target': 'u@h'}}, 'schema_version': 1}), encoding='utf-8')
+		fake_pp = SimpleNamespace(code_repos=(), paths_str={'client_code_dir': store.as_posix()}, var=lambda _k: '')
+		with patch('agent_tools.path_registry.project_paths', return_value=fake_pp):
+			heads = MagentoCliAdapter.collect_repo_heads(root, head_reader=lambda p: f'h-{p.name}')
+			st = MagentoCliAdapter.exec_deploy(SimpleNamespace(action='stage', delete=[], file=['app/etc/x.php'], project=root, run_id='fb1', store_root=None))
+		self.assertTrue(st['valid'] and store.as_posix() in heads and (store / 'vendor/ngp/core').as_posix() in heads)
 	# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
 	# @used-by :mod:`unittest`
 	def t16(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Deploy.SshPosixTransport.tool_path', return_value=Path('C:/tools/cygwin/bin/ssh.exe')) as m_tp:
-			root = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+		root = self._tmp_root('t16')
+		with patch('Df.Harness.Deploy.SshPosixTransport.tool_path', return_value=Path('C:/tools/cygwin/bin/ssh.exe')) as m_tp:
 			tr = SshPosixTransport(project_root=root)
 			m_tp.assert_not_called()
 			argv1 = tr.build_ssh_argv('u@h')
@@ -330,8 +361,9 @@ class T17(unittest.TestCase):
 	# 2026-12-26 "Eliminate T17 per-test duration spikes in hook closure and CLI deploy tests": https://github.com/dmitry-ai/harness/issues/976
 	# @used-by :mod:`unittest`
 	def t17(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+		root = self._tmp_root('t17')
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
 			store, _ = self._seed_project(root)
 			(store / 'app/etc/a.php').write_text('<?php\nreturn 1;\n', encoding='utf-8')
 			orch = MagentoDeployOrchestrator(root, git_blob_fn=lambda _r, rel: (store / rel).read_bytes() if (store / rel).is_file() else None)
