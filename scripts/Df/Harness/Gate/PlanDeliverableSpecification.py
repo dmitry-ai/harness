@@ -211,7 +211,7 @@ class PlanDeliverableSpecification:
 	# @used-by :func:`Df.Harness.lib.completion_commands._resolve_answer_policy()`
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__active_policy()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_policy()`
-	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.evaluate_blocked_report()`
+	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__run_banner_gate()`
 	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.response_turn_gate_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__resolve_policy()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.analysis_gate_issues()`

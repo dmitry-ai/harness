@@ -265,6 +265,8 @@ class CommandParser:
 	# @used-by :meth:`Df.Apps.Magento.Common.MagentoCommandClassifier.MagentoCommandClassifier.__classify_one()`
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__pull_snapshot_tokens()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__check_inv()`
+	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__is_mutating_inv()`
+	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__shell_key()`
 	# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__turn_begin_root_arg()`
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__infra_subcommand()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__is_ok_cleanup_cmd()`
@@ -369,6 +371,7 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__is_harness_deploy_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ServerHygieneGate.ServerHygieneGate.__is_remote_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_command()`
+	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__resolve_shell_targets()`
 	# @used-by :meth:`Df.Harness.Git.CdpBypassAudit.CdpBypassAudit.__is_inline_exec()`
 	# @used-by :meth:`Df.Harness.Git.GitReadAudit.GitReadAudit.__has_opt_locks_env()`
 	# @used-by :meth:`Df.Harness.Git.GitSegmentExtractor.GitSegmentExtractor.extract()`

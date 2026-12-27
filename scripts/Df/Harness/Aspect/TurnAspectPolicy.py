@@ -78,6 +78,8 @@ class TurnAspectPolicy:
 	# @used-by tests/41–60/50.py
 	# @used-by tests/41–60/50.py::T50::t7
 	# @used-by tests/41–60/55.py::T55::t4
+	# @used-by tests/61–80/63.py::T63::t14
+	# @used-by tests/61–80/63.py::T63::t3
 	@classmethod
 	def empty(cls) -> TurnAspectPolicy:
 		return cls()

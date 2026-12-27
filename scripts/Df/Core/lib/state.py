@@ -20,6 +20,8 @@ def df_is_localhost() -> bool:
 # @used-by :meth:`Df.Harness.Config.AtomicWriter.AtomicWriter.__commit()`
 # @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.__norm_path()`
 # @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.__resolve_target()`
+# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__fix_msys_path()`
+# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__norm_path()`
 # @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__norm_path()`
 # @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__resolve_target_path()`
 # @used-by :meth:`Df.Harness.Git.AgentContextDetector.AgentContextDetector.__ancestor_process_names()`

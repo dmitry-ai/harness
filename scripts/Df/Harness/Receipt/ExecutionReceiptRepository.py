@@ -165,6 +165,8 @@ class ExecutionReceiptRepository:
 			in_test_mod = (not from_runner) and ('unittest' in sys.modules)
 			r = bool(cls.__SUPPRESS.get() or '1' == str(eff_env.get('HARNESS_RECEIPT_SUPPRESS') or '').strip() or '1' == str(eff_env.get('HARNESS_TEST_IN_WORKER') or '').strip() or str(eff_env.get('PYTEST_CURRENT_TEST') or '').strip() or str(eff_env.get('PYTEST_XDIST_WORKER') or '').strip() or in_test_mod)
 		return r
+	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__landed_repo_times()`
+	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.read_unresolved()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__receipts_require_replay()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__apply_wc_group()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__project_cleanup_receipt()`
@@ -194,6 +196,7 @@ class ExecutionReceiptRepository:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_receipt()`
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__has_harness_self_repair_context()`
+	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__landed_repo_times()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__collect_receipt_issues()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.load_issue_receipts()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.load_tdd_receipts()`
@@ -223,6 +226,8 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__emit_receipt()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
 	# @used-by :meth:`ExecutionReceiptRepository.record_issue_action()`
+	# @used-by tests/61–80/63.py::T63::t14
+	# @used-by tests/61–80/63.py::T63::t2
 	@classmethod
 	def record(cls, kind: str, data: dict[str, Any], *, target_path: str | Path | None=None, turns_dir: str | Path | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, platform: str | None=None, turn_key: str | None=None, env: Mapping[str, str] | None=None, from_runner: bool=False, skip_session_lookup: bool=False) -> dict[str, Any] | None:
 		eff_env = os.environ if None is env else env
@@ -259,6 +264,7 @@ class ExecutionReceiptRepository:
 					data['parent_number'] = int(parent_number)
 				r = cls.record('issue_action', data, target_path=project_root, conversation_id=conversation_id)
 		return r
+	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__receipt_turns_dirs()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__record_batch_receipts()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.__resolve_turns_dir()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__record_land_receipt()`
@@ -269,6 +275,7 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`ExecutionReceiptRepository.has_run_id()`
 	# @used-by :meth:`ExecutionReceiptRepository.query()`
 	# @used-by :meth:`ExecutionReceiptRepository.record()`
+	# @used-by tests/61–80/63.py
 	@classmethod
 	def resolve_turns_dir(cls, target_path: str | Path | None=None, *, explicit_turns_dir: str | Path | None=None, env: Mapping[str, str] | None=None) -> Path | None:
 		eff_env = os.environ if None is env else env

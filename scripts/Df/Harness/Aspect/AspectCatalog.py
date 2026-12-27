@@ -224,6 +224,7 @@ class AspectCatalog:
 	# @used-by tests/41–60/56.py::T56::t5
 	# @used-by tests/41–60/56.py::T56::t6
 	# @used-by tests/41–60/56.py::T56::t8
+	# @used-by tests/61–80/63.py
 	@classmethod
 	def build_registry(cls) -> AspectRegistry:
 		reg = AspectRegistry()
@@ -257,7 +258,7 @@ class AspectCatalog:
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.violations()`
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.evaluate_answer_aspects()`
-	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.evaluate_blocked_report()`
+	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__run_banner_gate()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.validate_with_telemetry()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`
@@ -270,6 +271,7 @@ class AspectCatalog:
 	# @used-by tests/21–40/37.py
 	# @used-by tests/41–60/45.py
 	# @used-by tests/41–60/50.py
+	# @used-by tests/61–80/63.py::T63::t6
 	@classmethod
 	def sub_registry(cls, aspect_ids: Collection[str]) -> AspectRegistry:
 		key = frozenset(aspect_ids)

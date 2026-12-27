@@ -79,6 +79,8 @@ class PreToolRegistry:
 	# @used-by tests/41–60/53.py::T53::t7
 	# @used-by tests/41–60/55.py::T55::t4
 	# @used-by tests/41–60/55.py::T55::t9
+	# @used-by tests/61–80/63.py::T63::t14
+	# @used-by tests/61–80/63.py::T63::t3
 	def __init__(self, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> None:
 		self.__pkg_name = pkg_name
 		self.__pkg_dir = Path(pkg_dir) if None is not pkg_dir else Path(__file__).resolve().parents[3] / 'agent_tools/gates'
@@ -229,6 +231,12 @@ class PreToolRegistry:
 		if 'agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and isinstance(payload, dict) and payload:
 			from Df.Harness.Gate.StallCircuitGate import StallCircuitGate
 			StallCircuitGate().record_outcome(name, args, payload, decision, denied_gate=denied_gate, denied_reason=denied_reason)
+	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
+	# @used-by :meth:`PreToolRegistry.__run_chain()`
+	def __record_unresolved_action(self, name: str, args: dict, payload: dict, decision: dict) -> None:
+		if 'agent_tools.gates' == self.__pkg_name and isinstance(payload, dict) and payload and name in (PreToolRegistry.__WRITE_CLASS_TOOLS | {'apply_patch', 'bash', 'exec_command', 'patch', 'run_command', 'shell'}):
+			from Df.Harness.Gate.UnresolvedActionLedger import UnresolvedActionLedger
+			UnresolvedActionLedger.record_outcome(name, args, payload, decision)
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# @used-by :meth:`PreToolRegistry.__record_post_allow()`
 	def __record_worktree_edit(self, name: str, args: dict, payload: dict, decision: dict) -> None:
@@ -290,6 +298,8 @@ class PreToolRegistry:
 		# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
 		# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
 		self.__record_post_allow(name, args, payload, r)
+		# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
+		self.__record_unresolved_action(name, args, payload, r)
 		if record_stall:
 			self.__record_stall_outcome(name, args, payload, r, denied_gate, denied_reason)
 		return r
@@ -357,6 +367,8 @@ class PreToolRegistry:
 	# @used-by tests/41–60/53.py::T53::t7
 	# @used-by tests/41–60/55.py::T55::t4
 	# @used-by tests/41–60/55.py::T55::t9
+	# @used-by tests/61–80/63.py::T63::t14
+	# @used-by tests/61–80/63.py::T63::t3
 	def run(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True, pending_deferrals: dict | None=None) -> dict:
 		if not ('agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit'] and isinstance(payload, dict) and payload):
 			r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)
