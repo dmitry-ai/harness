@@ -147,7 +147,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.__finalize_removal()`
 # @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.run()`
 # @used-by :meth:`Df.Harness.Completion.CompactionHashVerifier.CompactionHashVerifier.__persist_read_digest()`
-# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.run()`
+# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_eligible()`
 # @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__merge_into_target()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.run()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.enable()`

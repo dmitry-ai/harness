@@ -131,6 +131,7 @@ def _subtract_released_overlap(entry: dict, e_reqs: list, e_steps: list, req_set
 # @used-by :func:`dfh_finalize_conflict_turn()`
 # @used-by :func:`dfh_missing_contiguous_steps()`
 # @used-by :func:`dfh_prune_terminal_conflict_reservations()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__collect_blocked_and_committed()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__should_prune_reservation()`
 def dfh_acknowledged_sequence_gaps(jdir: Path) -> set[int]:
 	data = df_json_dict_load(dfh_state_dir(Path(jdir).resolve()) / SEQUENCE_RECOVERY_FILE)
@@ -157,6 +158,10 @@ def dfh_check_project_journal_problems(pp: Any) -> list[dict]:
 def dfh_classify_ag_liveness(st: dict[str, Any], cid: str) -> str:
 	return LivenessProbe.classify_antigravity_liveness(st, cid)
 # @used-by :func:`Df.Harness.lib.completion_core.dfh_conversation_journal_steps()`
+# @used-by tests/41–60/54.py::T54::t1
+# @used-by tests/41–60/54.py::T54::t2
+# @used-by tests/41–60/54.py::T54::t3
+# @used-by tests/41–60/54.py::T54::t8
 def dfh_collect_conversation_journal_steps(t_dir: Path, jdir: Path, cid: str, *, iter_groups_fn: Any, iter_res_fn: Any, read_fn: Any, same_j_fn: Any) -> list[int]:
 	# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
 	cid_low = str(cid or '').strip().lower()
@@ -168,9 +173,9 @@ def dfh_collect_conversation_journal_steps(t_dir: Path, jdir: Path, cid: str, *,
 			steps.update(_committed_turn_steps(st_obj))
 	eligible_keys, active_res = _eligible_active_turn_keys(cid_turns)
 	steps.update(active_res)
-	for r_key, entry in iter_res_fn(jdir).items():
-		if str(entry.get('conversation_id') or '').strip().lower() == cid_low and (r_key in eligible_keys or not cid_turns):
-			steps.update((s for s in (entry.get('steps') or ()) if int is type(s) and 1 <= s))
+	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
+	from Df.Harness.Journal.ConflictReconcileCompatibility import ConflictReconcileCompatibility
+	steps.update(ConflictReconcileCompatibility.collect_reservation_steps(jdir, cid_low, {'cid_turns': cid_turns, 'eligible_keys': eligible_keys, 'iter_groups_fn': iter_groups_fn, 'iter_res_fn': iter_res_fn}))
 	return sorted(steps)
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_handoff_launcher_turn()`
 def dfh_collect_handed_off_conversations(turns_dir: Path, target_p: Path, *, read_fn: Any, same_root_fn: Any) -> set[str]:

@@ -127,6 +127,7 @@ def _valid_candidate_steps(directory: Path, cand_entry: dict, request_ids: list[
 # @used-by :func:`dfh_read_turn_reservations()`
 # @used-by :func:`dfh_reserve_turn_steps()`
 # @used-by :func:`dfh_trim_turn_reservation()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__partition_reservations()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__should_prune_reservation()`
 def dfh_is_released_conflict(entry: Any) -> bool:
 	return isinstance(entry, dict) and RELEASED_CONFLICT_STATUS == entry.get('status')
@@ -139,6 +140,9 @@ def dfh_is_released_conflict(entry: Any) -> bool:
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_stale_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_journal_reservations()`
+# @used-by tests/41–60/54.py::T54::t1
+# @used-by tests/41–60/54.py::T54::t2
+# @used-by tests/41–60/54.py::T54::t8
 def dfh_iter_turn_reservations(directory: Path, *, include_released: bool=False) -> dict[str, dict]:
 	return dfh_read_turn_reservations(directory, include_released=include_released)
 # 2026-12-01 "Retain terminal conflict step reservations as released_conflict for journal-sync adoption": https://github.com/dmitry-ai/harness/issues/501

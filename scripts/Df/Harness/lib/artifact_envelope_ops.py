@@ -201,6 +201,7 @@ def dfh_has_artifact_envelope(text: str) -> bool:
 # @used-by :func:`Df.Harness.lib.completion_record._group_payload_matches()`
 # @used-by :func:`Df.Harness.lib.completion_record._resolve_existing_group_payload()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_evaluate_prepared_match()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__response_matches_group()`
 def dfh_response_bodies_match(disk_text: str, incoming_text: str, *, header_extractor: Any=None, norm_fn: Any=None) -> bool:
 	ext = header_extractor if None is not header_extractor else (lambda s: (None, s))
 	norm = norm_fn if None is not norm_fn else (lambda s: s)

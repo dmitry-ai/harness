@@ -4,6 +4,8 @@ from pathlib import Path
 from typing import Any
 # 2026-12-21 "Implement turn sidecar cleanup with trace dedup and daemon quota client": https://github.com/dmitry-ai/harness/issues/809
 from Df.Harness.Completion.TurnSidecarCleaner import TurnSidecarCleaner
+# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
+from Df.Harness.Journal.ConflictReconcileCompatibility import ConflictReconcileCompatibility
 from Df.Harness.lib.completion_core import dfh_hash, dfh_journal_dir, dfh_journal_lock, dfh_native_scan, dfh_now, dfh_persist, dfh_read_meta, dfh_recorded, dfh_sync_antigravity_conversation_title, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
 from Df.Harness.lib.completion_record import dfh_record
 from Df.Harness.lib.completion_state import dfh_conflict, dfh_load_turn_state
@@ -19,6 +21,7 @@ from Df.Harness.lib.storage import dfh_locked
 class JournalReconciler:
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
 	# @used-by tests/41–60/51.py::T51::t5
+	# @used-by tests/41–60/54.py::T54::_run_rec
 	def __init__(self, root: str | Path, conversation: str | None=None, *, platform: str | None=None, backend: Any=None, from_step: int=0, journal_directory: Any=None, adopt_conflict: bool=False, preloaded_native: dict | None=None, _ops: dict[str, Any] | None=None) -> None:
 		if int is not type(from_step) or 0 > from_step:
 			raise ValueError('Native from-step must be a nonnegative integer')
@@ -152,16 +155,36 @@ class JournalReconciler:
 	# @used-by :meth:`JournalReconciler.__finalize_delivered_sidecars()`
 	def __prune_delivered_checkpoint_recovery(self, key: str) -> None:
 		TurnSidecarCleaner.cleanup_turn_sidecars((self.__ops.get('folder') or dfh_turns_folder)(self.root), key)
-	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
+	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`JournalReconciler.run()`
-	def __reconcile_turn(self, turn: dict) -> dict[str, Any]:
+	def __reconcile_eligible(self, eligible: list[dict]) -> list[dict]:
+		results: list[dict] = []
+		lock_fn, key_fn = (self.__ops.get('locked') or dfh_locked, self.__ops.get('key') or dfh_turn_key)
+		ctx = {'journal_directory': self.journal_directory, 'ops': self.__ops}
+		with lock_fn(dfh_journal_lock(self.root, ops=self.__ops)):
+			for turn in eligible:
+				eff_turn, suffix_err = ConflictReconcileCompatibility.resolve_delivered_suffix_turn(self.root, self.native, turn, ctx)
+				with lock_fn(dfh_turn_lock(self.root, key_fn(self.native, eff_turn), ops=self.__ops)):
+					results.append(self.__reconcile_turn(eff_turn, suffix_conflict=suffix_err))
+		return results
+	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
+	# @used-by :meth:`JournalReconciler.__reconcile_eligible()`
+	def __reconcile_turn(self, turn: dict, *, suffix_conflict: str | None=None) -> dict[str, Any]:
 		state_fn = self.__ops.get('state') or (lambda r, n, t, **kw: dfh_load_turn_state(r, n, t, ops=self.__ops, **kw))
 		path, value = state_fn(self.root, self.native, turn, recovered=True, allow_extended=True, journal_directory=self.journal_directory)
 		response = turn['response']
 		sha = (self.__ops.get('hash') or dfh_hash)(response.encode('utf-8'))
 		pre = self.__precheck_reconcile_state(path, value, turn, response, sha)
-		return pre if None is not pre else self.__try_record_turn(path, value, turn, response, sha)
+		# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
+		if None is not pre:
+			r = pre
+		elif None is not suffix_conflict:
+			r = self.__record_conflict(path, value, turn, response, suffix_conflict)
+		else:
+			r = self.__try_record_turn(path, value, turn, response, sha)
+		return r
 	# @used-by :meth:`JournalReconciler.__precheck_reconcile_state()`
+	# @used-by :meth:`JournalReconciler.__reconcile_turn()`
 	# @used-by :meth:`JournalReconciler.__try_record_turn()`
 	def __record_conflict(self, path: Path, value: dict, turn: dict, response: str, detail: str, *, retryable: bool=False) -> dict[str, Any]:
 		conflict_fn = self.__ops.get('conflict') or (lambda r_p, p, v, n, t, resp, d, **kw: dfh_conflict(r_p, p, v, n, t, resp, d, ops=self.__ops, **kw))
@@ -269,6 +292,7 @@ class JournalReconciler:
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
 	# @used-by tests/41–60/51.py::T51::t5
+	# @used-by tests/41–60/54.py::T54::_run_rec
 	def run(self) -> dict[str, Any]:
 		if not self.native['primary']:
 			raise ValueError('A child executor has no primary user journal to synchronize')
@@ -279,13 +303,8 @@ class JournalReconciler:
 		if not eligible:
 			r = {'valid': True, 'conversation_id': self.native['conversation_id'], 'source_file': self.native['source_file'], 'turns': [], 'pending_native_turn': self.native['active_turn_id'], 'private_reasoning_retained': False}
 		else:
-			results: list[dict] = []
-			lock_fn = self.__ops.get('locked') or dfh_locked
-			key_fn = self.__ops.get('key') or dfh_turn_key
-			with lock_fn(dfh_journal_lock(self.root, ops=self.__ops)):
-				for turn in eligible:
-					with lock_fn(dfh_turn_lock(self.root, key_fn(self.native, turn), ops=self.__ops)):
-						results.append(self.__reconcile_turn(turn))
+			# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
+			results = self.__reconcile_eligible(eligible)
 			self.__sync_delivered_title(results)
 			r = {'valid': not any(('conflict' == item['status'] for item in results)), 'conversation_id': self.native['conversation_id'], 'source_file': self.native['source_file'], 'turns': results, 'retryable': any((item.get('retryable') for item in results)), 'pending_native_turn': self.native['active_turn_id'], 'private_reasoning_retained': False}
 		return r

@@ -173,6 +173,11 @@ def dfh_get_existing_step_ids(directory: Path) -> set[int]:
 # @used-by :func:`dfh_completed_request_group_index()`
 # @used-by :func:`dfh_get_existing_step_ids()`
 # @used-by :func:`dfh_matching_group_response()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`
+# @used-by tests/41–60/54.py::T54::t1
+# @used-by tests/41–60/54.py::T54::t2
+# @used-by tests/41–60/54.py::T54::t3
+# @used-by tests/41–60/54.py::T54::t8
 def dfh_iter_answer_group_records(directory: Path, *, ignore_errors: bool=False) -> list[tuple[Path, dict]]:
 	groups_dir = dfh_state_dir(Path(directory).resolve()) / 'answer-groups'
 	r: list[tuple[Path, dict]] = []

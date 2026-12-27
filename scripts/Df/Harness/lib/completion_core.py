@@ -224,6 +224,9 @@ def dfh_format_conversation_journal_title(steps: Any) -> str:
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_effective_response()`
 # @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_lite_lease()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__update_turn_state()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`
+# @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
+# @used-by tests/41–60/54.py::T54::_write_group
 def dfh_hash(value: bytes) -> str:
 	return hashlib.sha256(value).hexdigest()
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
@@ -251,10 +254,11 @@ def dfh_is_default_native_ops(ops: dict[str, Any]) -> bool:
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_unprepared_response()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.run()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`
 def dfh_journal_dir(root: str | Path, selected: Any=None) -> Path:
 	return dfh_resolve_journal_dir(root, selected)
 # @used-by :func:`agent_tools.completion._journal_lock()`
-# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.run()`
+# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_eligible()`
 def dfh_journal_lock(root: str | Path, *, ops: dict[str, Any] | None=None) -> Path:
 	folder_fn = (ops or {}).get('folder') or dfh_turns_folder
 	return folder_fn(root) / 'journal.lock'
@@ -411,6 +415,7 @@ def dfh_prepare_native_scope():
 # @used-by :func:`dfh_persist()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__sync_delivered_title()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__init__()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`
 def dfh_read_meta(path: Path) -> dict[str, Any]:
 	value = json.loads(path.read_bytes().decode('utf-8'))
 	if not isinstance(value, dict):
@@ -466,10 +471,12 @@ def dfh_sync_antigravity_conversation_title(root: str | Path, native: dict[str, 
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :meth:`Df.Harness.Arch.AdrPrecedentStore.AdrPrecedentStore.resolve_active_turn_consent()`
-# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.run()`
+# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_eligible()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__resolve_turn_key()`
+# @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
 def dfh_turn_key(native: dict[str, Any], turn: dict[str, Any]) -> str:
 	identity = [native['platform'], native['native_backend'], native['conversation_id'], turn['turn_id']]
 	return dfh_hash(dfh_json(identity))[:40]
@@ -481,7 +488,7 @@ def dfh_turn_key(native: dict[str, Any], turn: dict[str, Any]) -> str:
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_ratchet_ok()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_persist_turn_recovery()`
 # @used-by :func:`agent_tools.completion._turn_lock()`
-# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.run()`
+# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_eligible()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__commit_step()`
 def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None) -> Path:
@@ -530,6 +537,7 @@ def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None
 # @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.resolve_answer_policy()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__load_ag_rows()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`
 # @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
 # @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.sync_begin_projection()`
 def dfh_turns_folder(root: str | Path) -> Path:

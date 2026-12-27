@@ -148,6 +148,7 @@ def dfh_is_step_md(path: Path) -> bool:
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_get_existing_step_ids()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade._summarize_v2_buckets()`
 # @used-by :func:`_resolve_dual_pair_names()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__existing_step_ids_resilient()`
 # @used-by :meth:`Df.Harness.Text.ResponseChecker.ResponseChecker.__check_duplicates()`
 def dfh_iter_side_step_files(side_dir: Path) -> list[tuple[int, Path]]:
 	side_p = Path(side_dir)
@@ -192,6 +193,8 @@ def dfh_journal_bucket_name(step: int, bucket_size: int=JOURNAL_BUCKET_SIZE) -> 
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__commit_locked()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_target_steps()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__existing_step_ids_resilient()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__response_matches_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.step_paths()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__resolve_segment_completion()`
@@ -201,6 +204,10 @@ def dfh_journal_bucket_name(step: int, bucket_size: int=JOURNAL_BUCKET_SIZE) -> 
 # @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.__load_latest_reply()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
+# @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
+# @used-by tests/41–60/54.py::T54::_write_group
+# @used-by tests/41–60/54.py::T54::t2
+# @used-by tests/41–60/54.py::T54::t8
 def dfh_journal_pair_dirs(directory: Path) -> tuple[Path, Path]:
 	d = Path(directory)
 	req_name, res_name = dfh_journal_pair_names(d)
@@ -244,6 +251,7 @@ def dfh_norm_journal_response_text(text: str) -> str:
 # @used-by :func:`Df.Harness.lib.journal_records._match_orphan_window()`
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_find_orphan_or_overwritten_steps()`
 # @used-by :func:`dfh_norm_journal_response_text()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__response_matches_group()`
 # @used-by :mod:`agent_tools.completion`
 def dfh_norm_journal_text(text: str) -> str:
 	return dfh_strip_local_file_scheme((text or '').replace('\r\n', '\n'))
@@ -326,6 +334,10 @@ def dfh_resolve_migrated_step_file(path: str | Path) -> Path:
 # @used-by :func:`Df.Harness.lib.journal_records.dfh_recover_step()`
 # @used-by :func:`agent_tools.shadow_replay_clone._legacy_shadow_patch_ctx()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__load_existing_group()`
+# @used-by tests/41–60/54.py::T54::t1
+# @used-by tests/41–60/54.py::T54::t2
+# @used-by tests/41–60/54.py::T54::t3
+# @used-by tests/41–60/54.py::T54::t8
 def dfh_same_journal_identity(first: str | Path | None, second: str | Path | None) -> bool:
 	from agent_tools.project_rename_state import same_journal_identity_with_rename
 	base_fn = lambda a, b: same_journal_identity_with_rename(a, b, dfh_canonicalize_journal_dir_identity)
@@ -357,11 +369,17 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_stage_command_shadow_copies()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__commit_step()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__existing_step_ids_resilient()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :meth:`Df.Harness.Meta.Builders.Builders.__resolve_issue_group_file()`
 # @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__prepare_stage()`
 # @used-by tests/1–20/10.py::T10::_write_group
 # @used-by tests/1–20/10.py::T10::_write_res
+# @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
+# @used-by tests/41–60/54.py::T54::_write_group
+# @used-by tests/41–60/54.py::T54::_write_res
+# @used-by tests/41–60/54.py::T54::t2
+# @used-by tests/41–60/54.py::T54::t8
 def dfh_state_dir(directory: Path) -> Path:
 	return dfh_raw_state_dir(dfh_canonicalize_journal_dir_identity(directory))
 # @used-by :func:`Df.Harness.lib.completion_record._build_record_receipt()`
@@ -378,6 +396,7 @@ def dfh_state_dir(directory: Path) -> Path:
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__commit_locked()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__step_matches_all()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__response_matches_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__load_existing_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__sync_step()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__write_pending_step()`
@@ -387,6 +406,10 @@ def dfh_state_dir(directory: Path) -> Path:
 # @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__find_reply_path()`
 # @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.__load_latest_reply()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
+# @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
+# @used-by tests/41–60/54.py::T54::_write_group
+# @used-by tests/41–60/54.py::T54::t2
+# @used-by tests/41–60/54.py::T54::t8
 def dfh_step_file(side_dir: Path, step: int, *, directory: Path | None=None) -> Path:
 	side_p = Path(side_dir)
 	found = dfh_find_step_file(side_p, step)
