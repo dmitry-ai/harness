@@ -7,6 +7,7 @@ description: "Stages, verifies locally, and executes zero-downtime or guarded-ma
 1. Commit and push store changes; for any touched Git-tracked `magento2-module`, publish its semver GitHub Release first (see `magento-module-release`).  
 2. Verify the local store and record a commit-bound receipt in `ꘖ/data/deploy/receipts/`:  
    `python "C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/scripts/harness.py" magento-verify-local "<project>"`  
-3. Stage the explicit `{F+, F-}` payload and inspect the derived `DeployGoalVector` (`HotOverlayPlan` vs `GuardedMaintenancePlan`) in `--dry-run`:  
+<!-- 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018 -->  
+3. Stage the explicit `{F+, F-}` payload (never `composer.lock`, `app/etc/env.php`, `auth.json`, `.env*`, `vendor/autoload.php`, `vendor/composer/`, `vendor/bin/`, or unregistered third-party `vendor/` files; pass `--allow-env-config` only after inspecting target diffs for `.htaccess`, `.user.ini`, `php.ini`, `robots.txt`, or `app/etc/config.php`) and inspect the derived `DeployGoalVector` (`HotOverlayPlan` vs `GuardedMaintenancePlan` with targeted remote `composer update <packages...> --no-dev --no-interaction`) in `--dry-run`:  
    `python "C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/scripts/harness.py" magento-deploy run "<project>" --env <target> --payload-dir "<payload>" --dry-run`  
 4. Execute the deployment without `--dry-run`, confirming `EdgeCachePurger`, `StorefrontVerifier`, and receipt persistence succeed; on SSH timeout quarantine, verify remote `flock` exit before clearing with `harness.py magento-deploy-lease clear-quarantine "<project>" --env <target> --force --reason "<proof>"`.  

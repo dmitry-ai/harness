@@ -17,7 +17,8 @@ class MagentoCommandClassifier:
 	__PHP_SAFE_INI = frozenset({'date.timezone', 'display_errors', 'error_reporting', 'max_execution_time', 'memory_limit', 'opcache.enable_cli'})
 	__PHP_SAFE_SHORT = frozenset('ilmnqv')
 	__POSIX_RO = frozenset({'[', 'basename', 'cat', 'cd', 'df', 'dirname', 'du', 'echo', 'free', 'grep', 'head', 'id', 'ls', 'printf', 'ps', 'pwd', 'readlink', 'realpath', 'stat', 'tail', 'test', 'tr', 'true', 'uname', 'uptime', 'wc', 'which', 'whoami'})
-	__REMOTE_XFER = frozenset({'rsync', 'scp', 'sftp'})
+	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+	__REMOTE_XFER = frozenset({'ftp', 'lftp', 'ncftp', 'plink', 'pscp', 'psftp', 'rclone', 'rsync', 'scp', 'sftp', 'winscp', 'winscp.com'})
 	__SANCTIONED_SUBS = frozenset({'magento-deploy', 'magento-deploy-lease', 'magento-module-release-check', 'magento-sync', 'magento-verify-local'})
 	__SEP_OPS = frozenset({';', '&&', '||', '|', '|&', '\n'})
 	__SHELL_EXES = frozenset({'ash', 'bash', 'dash', 'sh', 'zsh'})
@@ -333,6 +334,7 @@ class MagentoCommandClassifier:
 	# @used-by tests/1–20/14.py::T14::t17
 	# @used-by tests/1–20/14.py::T14::t5
 	# @used-by tests/1–20/14.py::T14::t9
+	# @used-by tests/21–40/40.py::T40::t12
 	@classmethod
 	def classify(cls, command: str, *, invocations: Sequence[Any] | None=None) -> dict[str, Any]:
 		invs = tuple(invocations) if None is not invocations else tuple(CommandParser.parse_all(command or ''))

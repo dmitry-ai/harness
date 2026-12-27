@@ -81,7 +81,8 @@ class MagentoDeployPlanBuilder:
 	def __composer_step_lines(cls, root_dir: str, conf: str, goal: DeployGoalVector, uploads: Mapping[str, bytes], deletes: Sequence[str], overlay_bytes: Mapping[str, bytes], run_id: str, *, env_cfg: Mapping[str, Any] | None=None) -> list[str]:
 		pkgs = list(dict.fromkeys((*goal.composer_packages, *goal.deferred_lock_sync)))
 		prefs = tuple((f"vendor/{p.split(':', 1)[0].lower()}/" for p in pkgs))
-		root_mf = {k: v for k, v in uploads.items() if k.lower() in ('composer.json', 'composer.lock')}
+		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+		root_mf = {k: v for k, v in uploads.items() if 'composer.json' == k.lower()}
 		rem_up = {k: v for k, v in uploads.items() if k not in root_mf and (not k.lower().startswith(prefs))}
 		rem_del = tuple((d for d in deletes if not d.lower().startswith(prefs)))
 		lines = [SshPosixTransport.build_atomic_switch_script(root_dir, conf, root_mf, (), run_id=f'{run_id}_cm')] if root_mf else []
@@ -97,14 +98,13 @@ class MagentoDeployPlanBuilder:
 	# @used-by :meth:`MagentoDeployPlanBuilder.__composer_step_lines()`
 	@classmethod
 	def __composer_invocation(cls, pkgs: Sequence[str], root_mf: Mapping[str, bytes], *, env_cfg: Mapping[str, Any] | None=None) -> str:
-		low_mf = {k.lower() for k in root_mf}
-		if 'composer.lock' in low_mf and (not pkgs):
-			cmd = 'composer install --no-dev --no-interaction'
-		elif pkgs:
-			q_pkgs = ' '.join((SshPosixTransport.posix_quote(p) for p in pkgs))
-			cmd = f'composer require {q_pkgs} --update-with-dependencies --no-interaction'
+		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+		names = tuple(dict.fromkeys((p.split(':', 1)[0].strip() for p in pkgs if str(p or '').strip())))
+		if names:
+			q_names = ' '.join((SshPosixTransport.posix_quote(n) for n in names))
+			cmd = f'composer update {q_names} --no-dev --no-interaction'
 		else:
-			cmd = 'composer update --no-dev --no-interaction' if 'composer.json' in low_mf else 'composer install --no-dev --no-interaction'
+			cmd = 'composer update --lock --no-dev --no-interaction' if any(('composer.json' == k.lower() for k in root_mf)) else 'composer install --no-dev --no-interaction'
 		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 		return cls.__composer_ssh_prefix(env_cfg) + cmd
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
@@ -184,6 +184,7 @@ class MagentoDeployPlanBuilder:
 	# @used-by tests/1–20/15.py::T15::t8
 	# @used-by tests/21–40/30.py::T30::t4
 	# @used-by tests/21–40/30.py::T30::t8
+	# @used-by tests/21–40/40.py::T40::t11
 	@classmethod
 	def build(cls, env_cfg: Mapping[str, Any], goal: DeployGoalVector, *, uploads: Mapping[str, bytes], deletes: Sequence[str], overlay_bytes: Mapping[str, bytes], run_id: str, topology: Mapping[str, Any]) -> dict[str, Any]:
 		conf = str(env_cfg.get('confinement_prefix') or env_cfg.get('root_dir') or '')

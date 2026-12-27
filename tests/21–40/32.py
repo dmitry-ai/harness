@@ -218,7 +218,8 @@ class T32(unittest.TestCase):
 			(store / 'vendor/dirty').mkdir(parents=True)
 			(store / 'vendor/dirty/x.php').write_text('<?php\n', encoding='utf-8')
 			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, git_blob_fn=lambda _r, p: b'*\n!*/\n' if '.gitignore' == p else None)
-			pdir = PayloadWorkspace.stage_files(root / 'c', {'composer.lock': b'{}'})
+			# 2026-12-27 "Forbid composer.lock uploads and run targeted remote composer update in Magento deploy": https://github.com/dmitry-ai/harness/issues/1018
+			pdir = PayloadWorkspace.stage_files(root / 'c', {'composer.json': b'{}'})
 			plan = orch._build_execution_plan(orch.registry.get('production'), PayloadWorkspace.load(root, pdir), {'core_version': '2.4.7-p4', 'errors': [], 'files': {}, 'installed_packages': {}, 'topology': {}}, {'provenance': {'touched_owned': ()}, 'run_id': 'r11'})
 			self.assertNotIn('vendor/dirty/x.php', plan['script'])
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977

@@ -156,11 +156,13 @@ class T15(unittest.TestCase):
 		res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=True)
 		self.assertTrue(res['valid'] and ('HotOverlayPlan' == res['plan']['strategy']))
 		env_url = {'confinement_prefix': '/home/u/site/html', 'critical_assets': ['https://example.com/static/version12345/frontend/Smartwave/porto/en_GB/font/a.woff2'], 'extra': {'opcache_reset_cmd': 'cachetool opcache:reset'}, 'lock_wait_seconds': 300, 'name': 'production', 'root_dir': '/home/u/site/html'}
-		pm = MagentoDeployPlanBuilder.build(env_url, DeployGoalVector(composer=True, di=True, hyva_build_themes=('Client/hyva',), maintenance=True, opcache_reset=True), uploads={'composer.json': b'{}', 'composer.lock': b'{}'}, deletes=(), overlay_bytes={}, run_id='r3', topology=self._topology())
+		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+		# RATCHET-OK: Issue #1018 forbids uploading local composer.lock to remote servers per explicit user SCOPE-1 directive
+		pm = MagentoDeployPlanBuilder.build(env_url, DeployGoalVector(composer=True, di=True, hyva_build_themes=('Client/hyva',), maintenance=True, opcache_reset=True), uploads={'composer.json': b'{}'}, deletes=(), overlay_bytes={}, run_id='r3', topology=self._topology())
 		s = pm['script']
 		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 		# RATCHET-OK: Issue #988 removes remote npm run build-prod in favor of local Hyva Tailwind compilation
-		self.assertTrue('/home/u/site/html/pub/static/frontend/Smartwave/porto/en_GB/font/a.woff2' in s and s.index('composer.lock') < s.index('composer install') and 'npm run build-prod' not in s and 'cachetool opcache:reset' in s)
+		self.assertTrue('/home/u/site/html/pub/static/frontend/Smartwave/porto/en_GB/font/a.woff2' in s and s.index('composer.json') < s.index('composer update') and 'npm run build-prod' not in s and 'cachetool opcache:reset' in s)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t13(self) -> None:
@@ -313,7 +315,10 @@ class T15(unittest.TestCase):
 		g_m = DeployGoalVector(affected_themes=({'area': 'frontend', 'code': 'Smartwave/porto', 'engine': 'luma', 'locales': ('en_GB',)},), cache=('all',), composer=True, composer_packages=('ngp/core:1.0.1',), di=True, maintenance=True, static=True, static_areas=('frontend',), upgrade=True)
 		p_m = MagentoDeployPlanBuilder.build(env, g_m, uploads={}, deletes=(), overlay_bytes={'pub/get.php': b'<?php\n'}, run_id='r2', topology=self._topology())
 		self.assertEqual('GuardedMaintenancePlan', p_m['strategy'])
-		self.assertIn('composer require', p_m['script'])
+		# 2026-12-27 "Forbid composer.lock uploads and run targeted remote composer update in Magento deploy": https://github.com/dmitry-ai/harness/issues/1018
+		# RATCHET-OK: Issue #1018 replaces destructive composer require --update-with-dependencies with targeted composer update --no-dev
+		self.assertIn("composer update 'ngp/core' --no-dev --no-interaction", p_m['script'])
+		self.assertNotIn('--update-with-dependencies', p_m['script'])
 		self.assertNotIn('composer remove', p_m['script'])
 		self.assertIn('maintenance:enable', p_m['script'])
 		self.assertIn('porto-icons.woff2', p_m['script'])

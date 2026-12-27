@@ -61,6 +61,8 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/21–40/32.py::T32::t9
 	# @used-by tests/21–40/40.py::T40::_sync_orch
 	# @used-by tests/21–40/40.py::T40::t1
+	# @used-by tests/21–40/40.py::T40::t11
+	# @used-by tests/21–40/40.py::T40::t14
 	# @used-by tests/21–40/40.py::T40::t2
 	# @used-by tests/21–40/40.py::T40::t4
 	# @used-by tests/21–40/40.py::T40::t7
@@ -280,23 +282,24 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		if preflight.get('errors'):
 			r: dict[str, Any] = {'blocked': True, 'errors': list(preflight['errors']), 'goal': {}, 'maintenance': False, 'script': '', 'strategy': 'BlockedPreflight'}
 		else:
-			owned = self.__build_owned_touches(workspace, context.get('provenance') or {})
-			# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-			prior_def = tuple((ComposerBypassEvaluator.load_deferred_lock_sync(self._project_root).get(env_cfg['name']) or {}).values())
 			up_map, topo = (workspace.upload_map(), preflight.get('topology') or {})
 			hyva_h, hyva_up = HyvaLocalBuilder.build_changed_themes(self.__store, topo, up_map, workspace.delete_paths, builder_fn=self.__hyva_builder_fn, dry_run=bool(context.get('dry_run')), remote_files=preflight.get('files') or {})
-			goal = DeployGoalResolver.resolve(preflight, up_map, workspace.delete_paths, owned_touches=owned, hyva_css_hashes=hyva_h, prior_deferred=prior_def)
-			if 'local' == env_cfg['kind']:
-				r = {'blocked': False, 'goal': goal.to_dict(), 'maintenance': goal.maintenance, 'script': '', 'strategy': 'LocalVerifyPlan'}
+			# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+			# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+			try:
+				goal = DeployGoalResolver.resolve({**preflight, 'env_kind': env_cfg['kind']}, up_map, workspace.delete_paths, owned_touches=self.__build_owned_touches(workspace, context.get('provenance') or {}), hyva_css_hashes=hyva_h, prior_deferred=tuple((ComposerBypassEvaluator.load_deferred_lock_sync(self._project_root).get(env_cfg['name']) or {}).values()))
+			except ValueError as exc:
+				r = {'blocked': True, 'errors': [str(exc)], 'goal': {}, 'maintenance': False, 'script': '', 'strategy': 'BlockedPreflight'}
 			else:
-				if hyva_up and (not context.get('dry_run')):
-					self.__save_preflight_rollback(workspace, context['run_id'], preflight.get('files') or {}, tuple(sorted(hyva_up)))
-				eff_up = {**up_map, **hyva_up}
-				# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
-				ov_rels = VendorOverlayRestorer.list_whitelisted_overlays(self.__store, self.__config, extra_uploads=tuple(sorted(eff_up)), deletes=workspace.delete_paths, git_blob_fn=self.__git_blob_fn) if goal.composer else ()
-				ov_bytes = VendorOverlayRestorer.load_overlay_bytes(self.__store, ov_rels, staged_uploads=eff_up, git_blob_fn=self.__git_blob_fn) if ov_rels else {}
-				r = MagentoDeployPlanBuilder.build(env_cfg, goal, uploads=eff_up, deletes=workspace.delete_paths, overlay_bytes=ov_bytes, run_id=context['run_id'], topology=topo)
-				r['blocked'] = False
+				if 'local' == env_cfg['kind']:
+					r = {'blocked': False, 'goal': goal.to_dict(), 'maintenance': goal.maintenance, 'script': '', 'strategy': 'LocalVerifyPlan'}
+				else:
+					if hyva_up and (not context.get('dry_run')):
+						self.__save_preflight_rollback(workspace, context['run_id'], preflight.get('files') or {}, tuple(sorted(hyva_up)))
+					eff_up = {**up_map, **hyva_up}
+					# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+					ov_bytes = VendorOverlayRestorer.load_overlay_bytes(self.__store, VendorOverlayRestorer.filter_overlays_for_remote(VendorOverlayRestorer.list_whitelisted_overlays(self.__store, self.__config, extra_uploads=tuple(sorted(eff_up)), deletes=workspace.delete_paths, git_blob_fn=self.__git_blob_fn), touched_packages=VendorOverlayRestorer.touched_for_goal(goal, eff_up)), staged_uploads=eff_up, git_blob_fn=self.__git_blob_fn) if goal.composer else {}
+					r = {**MagentoDeployPlanBuilder.build(env_cfg, goal, uploads=eff_up, deletes=workspace.delete_paths, overlay_bytes=ov_bytes, run_id=context['run_id'], topology=topo), 'blocked': False}
 		return r
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployOrchestrator.deploy()`
@@ -308,7 +311,8 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			sb = dict(self.__preflight_fn(env_cfg, workspace, context))
 		elif 'local' == env_cfg['kind']:
 			# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-			sb = {'core_version': self.__validator.local_core_version(), 'errors': [], 'files': {}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve(magento_root=self.__store)}
+			# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+			sb = {'core_version': self.__validator.local_core_version(), 'env_kind': 'local', 'errors': [], 'files': {}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve(magento_root=self.__store)}
 		else:
 			skip_db = bool(context.get('dry_run')) and (not HyvaLocalBuilder.needs_static_topology((*workspace.upload_paths, *workspace.delete_paths)))
 			sb = self.__capture_remote_preflight(env_cfg, workspace, skip_db=skip_db)
@@ -362,7 +366,8 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @see :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator._validate_payload()`
 	@override
 	def _validate_payload(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any]) -> list[str]:
-		prov = self.__validator.validate_workspace(workspace, offline='local' == env_cfg['kind'])
+		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+		prov = self.__validator.validate_workspace(workspace, allow_env_config=bool(context.get('allow_env_config')), offline='local' == env_cfg['kind'], target_kind=str(env_cfg.get('kind') or 'remote'))
 		context['provenance'] = prov
 		return list(prov['errors'])
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
@@ -370,7 +375,8 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @see :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator._validate_payload_safety()`
 	@override
 	def _validate_payload_safety(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any]) -> list[str]:
-		return self.__validator.validate_safety(workspace)
+		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+		return self.__validator.validate_safety(workspace, allow_env_config=bool(context.get('allow_env_config')), target_kind=str(env_cfg.get('kind') or 'remote'))
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_run()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
@@ -393,6 +399,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/21–40/30.py::T30::t6
 	# @used-by tests/21–40/30.py::T30::t8
 	# @used-by tests/21–40/30.py::T30::t9
+	# @used-by tests/21–40/40.py::T40::t14
 	# @used-by tests/21–40/40.py::T40::t3
 	# @used-by tests/21–40/40.py::T40::t4
 	# @used-by tests/21–40/40.py::T40::t6
@@ -406,9 +413,10 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @uses :meth:`MagentoDeployOrchestrator._validate_payload_safety()`
 	# @see :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
 	@override
-	def deploy(self, env_name: str, *, payload_dir: Path | str, repo_heads: Mapping[str, str], non_git_digests: Mapping[str, str] | None=None, owner: str | None=None, conversation_id: str='', dry_run: bool=False, wait: bool=False, timeout: float=600.0, ttl: float=1800.0, run_id: str | None=None, allow_core_mismatch: bool=False, skip_edge_cache: bool=False, skip_provenance: bool=False, skip_upstream_receipts: bool=False, skip_verify: bool=False) -> dict[str, Any]:
+	def deploy(self, env_name: str, *, payload_dir: Path | str, repo_heads: Mapping[str, str], non_git_digests: Mapping[str, str] | None=None, owner: str | None=None, conversation_id: str='', dry_run: bool=False, wait: bool=False, timeout: float=600.0, ttl: float=1800.0, run_id: str | None=None, allow_core_mismatch: bool=False, allow_env_config: bool=False, skip_edge_cache: bool=False, skip_provenance: bool=False, skip_upstream_receipts: bool=False, skip_verify: bool=False) -> dict[str, Any]:
 		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-		res = super().deploy(env_name, payload_dir=payload_dir, repo_heads=repo_heads, non_git_digests=non_git_digests, owner=owner, conversation_id=conversation_id, dry_run=dry_run, wait=wait, timeout=timeout, ttl=ttl, run_id=run_id, skip_edge_cache=skip_edge_cache, skip_provenance=skip_provenance, skip_upstream_receipts=skip_upstream_receipts, skip_verify=skip_verify, extra_context={'allow_core_mismatch': bool(allow_core_mismatch)})
+		# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+		res = super().deploy(env_name, payload_dir=payload_dir, repo_heads=repo_heads, non_git_digests=non_git_digests, owner=owner, conversation_id=conversation_id, dry_run=dry_run, wait=wait, timeout=timeout, ttl=ttl, run_id=run_id, skip_edge_cache=skip_edge_cache, skip_provenance=skip_provenance, skip_upstream_receipts=skip_upstream_receipts, skip_verify=skip_verify, extra_context={'allow_core_mismatch': bool(allow_core_mismatch), 'allow_env_config': bool(allow_env_config)})
 		plan = res.get('plan')
 		if isinstance(plan, Mapping) and plan.get('blocked'):
 			res = {**res, 'errors': list(plan.get('errors') or ('Blocked preflight',)), 'exit_code': 2, 'valid': False}

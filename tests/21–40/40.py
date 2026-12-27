@@ -5,11 +5,18 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 from Df.Apps.Magento.Cli.MagentoCliAdapter import MagentoCliAdapter
+from Df.Apps.Magento.Common.MagentoCommandClassifier import MagentoCommandClassifier
 from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
 from Df.Apps.Magento.Common.ThemeTopologyResolver import ThemeTopologyResolver
 from Df.Apps.Magento.Deploy.ComposerBypassEvaluator import ComposerBypassEvaluator
+# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+from Df.Apps.Magento.Deploy.DeployGoalResolver import DeployGoalResolver
+from Df.Apps.Magento.Deploy.DeployGoalVector import DeployGoalVector
 from Df.Apps.Magento.Deploy.HyvaLocalBuilder import HyvaLocalBuilder
 from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrchestrator
+from Df.Apps.Magento.Deploy.MagentoDeployPlanBuilder import MagentoDeployPlanBuilder
+from Df.Apps.Magento.Deploy.PayloadProvenanceValidator import PayloadProvenanceValidator
+from Df.Apps.Magento.Deploy.VendorOverlayRestorer import VendorOverlayRestorer
 from Df.Harness.Deploy.EdgeCachePurger import EdgeCachePurger
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
@@ -26,6 +33,11 @@ class T40(unittest.TestCase):
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :meth:`T40.t1()`
+	# @used-by :meth:`T40.t10()`
+	# @used-by :meth:`T40.t11()`
+	# @used-by :meth:`T40.t12()`
+	# @used-by :meth:`T40.t13()`
+	# @used-by :meth:`T40.t14()`
 	# @used-by :meth:`T40.t2()`
 	# @used-by :meth:`T40.t3()`
 	# @used-by :meth:`T40.t4()`
@@ -61,6 +73,11 @@ class T40(unittest.TestCase):
 		return MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: b'<?php\n' if (mod, 'A.php') == (r, p) else (b'{}' if (store, 'composer.json') == (r, p) else None), release_spec=rel_ok, preflight_fn=lambda _e, _w, _c: {'core_version': '2.4.7-p4', 'files': {}, 'installed_packages': rem_pkg, 'topology': ThemeTopologyResolver.resolve()}, poll_sleep_fn=lambda _s: None)
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
 	# @used-by :meth:`T40.t1()`
+	# @used-by :meth:`T40.t10()`
+	# @used-by :meth:`T40.t11()`
+	# @used-by :meth:`T40.t12()`
+	# @used-by :meth:`T40.t13()`
+	# @used-by :meth:`T40.t14()`
 	# @used-by :meth:`T40.t2()`
 	# @used-by :meth:`T40.t3()`
 	# @used-by :meth:`T40.t4()`
@@ -180,7 +197,9 @@ class T40(unittest.TestCase):
 			self.assertTrue(orch.deploy('production', payload_dir=p2, repo_heads={'s': '2'}, dry_run=True, skip_upstream_receipts=True)['valid'])
 			self.assertEqual({'ngp/core': 'ngp/core:1.0.1'}, ComposerBypassEvaluator.load_deferred_lock_sync(root).get('production'))
 			res2 = orch.deploy('production', payload_dir=p2, repo_heads={'s': '2'}, dry_run=False, skip_upstream_receipts=True, skip_verify=True)
-			self.assertTrue(res2['valid'] and 'ngp/core:1.0.1' in res2['plan']['script'] and 'GIT_SSH_COMMAND=' in res2['plan']['script'] and '~/.ssh/ngp_core' in res2['plan']['script'])
+			# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+			# RATCHET-OK: Issue #1018 replaces destructive composer require --update-with-dependencies with targeted composer update --no-dev --no-interaction without mutating composer.json
+			self.assertTrue(res2['valid'] and "composer update 'ngp/core' --no-dev --no-interaction" in res2['plan']['script'] and 'GIT_SSH_COMMAND=' in res2['plan']['script'] and '~/.ssh/ngp_core' in res2['plan']['script'])
 			self.assertEqual({}, ComposerBypassEvaluator.load_deferred_lock_sync(root).get('production'))
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :mod:`unittest`
@@ -228,3 +247,92 @@ class T40(unittest.TestCase):
 			res = orch.deploy('production', payload_dir=pdir, repo_heads={'s': '1'}, dry_run=True, skip_upstream_receipts=True)
 			dumped = json.loads(json.dumps(res))
 			self.assertTrue(dumped['valid'] and ['vendor/ngp/core/A.php'] == dumped['preflight']['autoload_classmap_files'] and 6 == dumped['preflight']['files']['app/code/A/B/C.php'])
+	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t10')
+			store, cfg = self._seed(root)
+			deny_up = {'composer.lock': b'{}', 'auth.json': b'{}', '.env': b'X=1', '.env.prod': b'X=1', 'vendor/autoload.php': b'<?php', 'vendor/composer/installed.json': b'{}', 'vendor/bin/phpcs': b'#!/bin/sh', 'app/etc/k.key': b'k', 'vendor/third/x.php': b'<?php'}
+			ws_deny = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 's_d', deny_up, delete_paths=('vendor/composer/autoload_real.php',)))
+			ws_env = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 's_e', {'pub/.htaccess': b'RewriteEngine On\n', 'pub/robots.txt': b'User-agent: *\n', 'pub/get.php': b'<?php\n'}))
+			blobs = {(store, '.gitignore'): b'*\n!*/\n!/pub/.htaccess\n!/pub/robots.txt\n!/pub/get.php\n', (store, 'pub/.htaccess'): b'RewriteEngine On\n', (store, 'pub/robots.txt'): b'User-agent: *\n', (store, 'pub/get.php'): b'<?php\n'}
+			val = PayloadProvenanceValidator(store, cfg, git_blob_fn=lambda r, p: blobs.get((r, p)))
+			e_safe, r_env = (val.validate_safety(ws_deny), val.validate_workspace(ws_env))
+			r_allow = val.validate_workspace(ws_env, allow_env_config=True)
+			self.assertTrue(all((any((p in e and 'DENYLIST_PATH' in e for e in e_safe)) for p in ('composer.lock', 'auth.json', '.env', 'vendor/autoload.php', 'vendor/composer/', 'vendor/bin/', 'k.key'))) and any(('FOREIGN_VENDOR_UPLOAD_FORBIDDEN' in e for e in e_safe)))
+			self.assertTrue((not r_env['valid']) and any(('ENV_SENSITIVE_FILE_BLOCKED' in e and 'pub/.htaccess' in e for e in r_env['errors'])) and any(('ENV_SENSITIVE_FILE_BLOCKED' in e and 'pub/robots.txt' in e for e in r_env['errors'])) and r_allow['valid'])
+	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t11')
+			store, cfg = self._seed(root, prod_extra={'private_repo_ssh_keys': {'ngp/core': '~/.ssh/ngp_core'}})
+			env = MagentoDeployOrchestrator(root, store_root=store, config=cfg, git_blob_fn=lambda _r, _p: None).registry.get('production')
+			rem_cj = json.dumps({'replace': {'mageworx/module-info': '*'}, 'require': {'php': '^8.3', 'ngp/core': '*'}}).encode('utf-8')
+			loc_cj = json.dumps({'require': {'php': '^8.3', 'ngp/core': '*', 'mageworx/module-geoip': '2.3.12'}}).encode('utf-8')
+			g_diff = DeployGoalResolver.resolve({'files': {'composer.json': rem_cj}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve()}, {'composer.json': loc_cj}, ())
+			p_diff = MagentoDeployPlanBuilder.build(env, g_diff, uploads={'composer.json': loc_cj}, deletes=(), overlay_bytes={}, run_id='cu1', topology=ThemeTopologyResolver.resolve())
+			g_lock = DeployGoalResolver.resolve({'files': {'composer.json': loc_cj}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve()}, {'composer.json': loc_cj}, ())
+			p_lock = MagentoDeployPlanBuilder.build(env, g_lock, uploads={'composer.json': loc_cj}, deletes=(), overlay_bytes={}, run_id='cu2', topology=ThemeTopologyResolver.resolve())
+			p_no = MagentoDeployPlanBuilder.build(env, DeployGoalVector(composer=True, maintenance=True), uploads={}, deletes=(), overlay_bytes={}, run_id='cu3', topology=ThemeTopologyResolver.resolve())
+			self.assertTrue("composer update 'mageworx/module-geoip' 'mageworx/module-info' --no-dev --no-interaction" in p_diff['script'] and 'composer require' not in p_diff['script'] and '--update-with-dependencies' not in p_diff['script'])
+			self.assertTrue('composer update --lock --no-dev --no-interaction' in p_lock['script'] and 'composer install --no-dev --no-interaction' in p_no['script'])
+	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t12')
+			store, cfg = self._seed(root)
+			(store / 'pub').mkdir(parents=True, exist_ok=True)
+			(store / 'vendor/magento/mod').mkdir(parents=True, exist_ok=True)
+			(store / 'pub/get.php').write_text('<?php\n', encoding='utf-8')
+			(store / 'vendor/magento/mod/A.php').write_text('<?php\n', encoding='utf-8')
+			gi = b'*\n!*/\n!/pub/get.php\n!/vendor/magento/mod/A.php\n'
+			ov_raw = VendorOverlayRestorer.list_whitelisted_overlays(store, cfg, git_blob_fn=lambda _r, p: gi if '.gitignore' == p else None)
+			ov_all = VendorOverlayRestorer.filter_overlays_for_remote(ov_raw)
+			ov_ngp = VendorOverlayRestorer.filter_overlays_for_remote(ov_raw, touched_packages=('ngp/core',))
+			ov_mag = VendorOverlayRestorer.filter_overlays_for_remote(ov_raw, touched_packages=('magento/mod',))
+			p = argparse.ArgumentParser(prog='harness')
+			cli_registry_defs.dfh_add_registered_parsers(p.add_subparsers(dest='cmd'), target_cmd='magento-deploy')
+			a_ec = p.parse_args(['magento-deploy', 'run', 'proj', '--env', 'production', '--dry-run', '--allow-env-config'])
+			self.assertTrue(('pub/get.php', 'vendor/magento/mod/A.php') == ov_all and () == ov_ngp and ('vendor/magento/mod/A.php',) == ov_mag and a_ec.allow_env_config)
+			self.assertTrue(all((MagentoCommandClassifier.classify(c)['blocked'] for c in ('ftp prod.example', 'lftp sftp://u@h', 'plink u@h "rm -rf /"', 'pscp a u@h:/b', 'rclone copy staging: prod:', 'winscp u@h', 'winscp.com /command "put a b"'))))
+	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t13')
+			store, cfg = self._seed(root)
+			ov = ('pub/get.php', 'setup/a.php', 'vendor/magento/mod/A.php')
+			self.assertEqual(((), ('pub/get.php', 'setup/a.php'), ov), (VendorOverlayRestorer.filter_overlays_for_remote(ov, touched_packages=()), VendorOverlayRestorer.filter_overlays_for_remote(ov, touched_packages=('magento/magento2-base',)), VendorOverlayRestorer.filter_overlays_for_remote(ov, touched_packages=None)))
+			rem_cj, loc_cj = (b'{"require":{"php":"^8.3"}}', b'{"require":{"php":"^8.3","php-http/httplug":"^2.0"}}')
+			g_hp = DeployGoalResolver.resolve({'files': {'composer.json': rem_cj}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve()}, {'composer.json': loc_cj}, ())
+			self.assertEqual(('php-http/httplug',), g_hp.composer_packages)
+			with self.assertRaises(ValueError):
+				DeployGoalResolver.resolve({'files': {}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve()}, {'composer.json': loc_cj}, ())
+			with self.assertRaises(ValueError):
+				DeployGoalResolver.resolve({'files': {'composer.json': b'{bad'}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve()}, {'composer.json': loc_cj}, ())
+			ws_n = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 'sn', {'sub/.env': b'A=1', 'app/etc/auth.json': b'{}', 'vendor/ngp/core/.git/config': b'[core]'}, delete_paths=('vendor/third/old.php',)))
+			val = PayloadProvenanceValidator(store, cfg, git_blob_fn=lambda _r, p: b'RewriteEngine On\n' if 'pub/.htaccess' == p else None)
+			es = val.validate_safety(ws_n)
+			r_off = val.validate_workspace(PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 'se', {'pub/.htaccess': b'RewriteEngine On\n'})), offline=True)
+			self.assertTrue(all((any((p in e and 'DENYLIST_PATH' in e for e in es)) for p in ('sub/.env', 'app/etc/auth.json', 'vendor/ngp/core/.git/config'))) and any(('FOREIGN_VENDOR_DELETE_FORBIDDEN' in e for e in es)))
+			self.assertTrue((not r_off['valid']) and any(('ENV_SENSITIVE_FILE_BLOCKED' in e for e in r_off['errors'])))
+	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t14')
+			store, cfg = self._seed(root)
+			val = PayloadProvenanceValidator(store, cfg, git_blob_fn=lambda _r, _p: None)
+			r_del = val.validate_workspace(PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 'sd', {}, delete_paths=('vendor/third/old.php',))))
+			self.assertTrue((not r_del['valid']) and any(('FOREIGN_VENDOR_DELETE_FORBIDDEN' in e for e in r_del['errors'])))
+			loc_cj = b'{"require":{"mageworx/module-geoip":"2.3.12"}}'
+			p_cj = PayloadWorkspace.stage_files(root / 'sc', {'composer.json': loc_cj})
+			gb = lambda r, p: loc_cj if (store, 'composer.json') == (r, p) else None
+			r_loc = MagentoDeployOrchestrator(root, store_root=store, config=cfg, git_blob_fn=gb).deploy('local', payload_dir=p_cj, repo_heads={'s': '1'}, dry_run=True)
+			orch_rem = MagentoDeployOrchestrator(root, store_root=store, config=cfg, git_blob_fn=gb, preflight_fn=lambda _e, _w, _c: {'core_version': '2.4.7-p4', 'errors': [], 'files': {}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve()})
+			r_rem = orch_rem.deploy('production', payload_dir=p_cj, repo_heads={'s': '1'}, dry_run=True, skip_upstream_receipts=True)
+			self.assertTrue(r_loc['valid'] and 'LocalVerifyPlan' == r_loc['plan']['strategy'] and (not r_rem['valid']) and 'BlockedPreflight' == r_rem['plan']['strategy'] and any(('REMOTE_COMPOSER_JSON_MISSING' in e for e in r_rem['errors'])))
+			self.assertEqual(((), ('ngp/core',), None), (VendorOverlayRestorer.touched_for_goal(DeployGoalVector(composer=True), {'composer.json': b'{}'}), VendorOverlayRestorer.touched_for_goal(DeployGoalVector(composer=True, composer_packages=('ngp/core',)), {}), VendorOverlayRestorer.touched_for_goal(DeployGoalVector(composer=True), {})))

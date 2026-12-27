@@ -207,6 +207,9 @@ class ThemeTopologyResolver:
 	# @used-by tests/21–40/39.py::T39::t8
 	# @used-by tests/21–40/40.py::T40::_sync_orch
 	# @used-by tests/21–40/40.py::T40::t1
+	# @used-by tests/21–40/40.py::T40::t11
+	# @used-by tests/21–40/40.py::T40::t13
+	# @used-by tests/21–40/40.py::T40::t14
 	# @used-by tests/21–40/40.py::T40::t4
 	# @used-by tests/21–40/40.py::T40::t7
 	# @used-by tests/21–40/40.py::T40::t8

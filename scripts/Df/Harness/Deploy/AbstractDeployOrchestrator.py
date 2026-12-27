@@ -302,6 +302,7 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by tests/1–20/7.py::T7::t14
 	# @used-by tests/21–40/32.py::T32::t11
 	# @used-by tests/21–40/40.py::T40::t1
+	# @used-by tests/21–40/40.py::T40::t11
 	# @used-by tests/21–40/40.py::T40::t2
 	# @used-by tests/21–40/40.py::T40::t7
 	# @used-by tests/21–40/40.py::T40::t8
