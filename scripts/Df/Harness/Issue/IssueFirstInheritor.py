@@ -237,7 +237,7 @@ class IssueFirstInheritor:
 			r = any((self.__is_verified_open_parent(ev_dirs, slug, num) for num in cands))
 		return r
 	# @used-by :func:`agent_tools.issue_first_inherit.missing_transcript_issue_first_error()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.evaluate()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__evaluate_with_payload()`
 	@classmethod
 	def missing_transcript_error(cls, pending_targets: list[tuple[Path, dict]], payload: dict, cwd: Path | None) -> str | None:
 		r: str | None = None

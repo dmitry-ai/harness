@@ -76,11 +76,14 @@ class ReviewerCallFilter:
 	# @used-by :func:`Df.Harness.lib.trace_review._is_file_writing_isolation_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ReviewerIsolationPreToolGate.ReviewerIsolationPreToolGate.check()`
 	# @used-by tests/21–40/28.py::T28::t7
+	# @used-by tests/61–80/62.py::T62::t11
+	# @used-by tests/61–80/62.py::T62::t4
 	@staticmethod
 	def is_unsafe_reviewer_command(cmd_text: str) -> bool:
 		from Df.Harness.Command.CommandParser import CommandParser
-		from Df.Harness.Tdd.CommandInspector import CommandInspector
-		r = bool(CommandInspector.shell_write_targets(cmd_text))
+		# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+		from Df.Harness.Command.ShellWriteTargetInspector import ShellWriteTargetInspector
+		r = bool(ShellWriteTargetInspector.concrete_write_targets(cmd_text)) or ShellWriteTargetInspector.has_unresolved_dynamic_write(cmd_text)
 		if not r:
 			for inv in CommandParser.parse_all(cmd_text):
 				tgt = Path((inv.python_target if inv.is_python and 'script' == inv.python_target_kind else inv.raw_executable).replace('\\', '/')).name.lower()

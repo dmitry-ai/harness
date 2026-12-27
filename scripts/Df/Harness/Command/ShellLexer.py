@@ -13,12 +13,19 @@ class ShellLexer:
 	# @used-by :func:`Df.Harness.lib.shadow_command._build_command_argv()`
 	# @used-by :meth:`Df.Apps.Magento.Common.MagentoCommandClassifier.MagentoCommandClassifier.__split_op_segments()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__scan_segments()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__extract_rhs_tokens()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_subshell_toks()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_tokens()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.extract_local_bindings()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.mask_inline_code()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.redirect_targets_with_meta()`
 	# @used-by :meth:`Df.Harness.Command.GitWriteCommandInspector.GitWriteCommandInspector.extract_git_invocations()`
 	# @used-by :meth:`Df.Harness.Command.GitWriteCommandInspector.GitWriteCommandInspector.has_lease_token_injection()`
+	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.__extract_foreach_item()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.expand_text()`
+	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.extract_foreach_var_name()`
+	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.parse_foreach_literal_header()`
+	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__attached_quote()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__parse_segment()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_dispatch_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`
@@ -30,7 +37,6 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Git.ShellSegmenter.ShellSegmenter.split()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__auto_node_spec()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__cmd_worktree_roots()`
-	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__embedded_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.extract_cmd_paths()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.mask_quoted()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__extract_cmd_worktree_ids()`
@@ -291,7 +297,14 @@ class ShellLexer:
 		return groups
 	# @used-by :func:`Df.Harness.lib.shadow_command._build_command_argv()`
 	# @used-by :meth:`Df.Apps.Magento.Common.MagentoCommandClassifier.MagentoCommandClassifier.__split_op_segments()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__extract_rhs_tokens()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_subshell_toks()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.mask_inline_code()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.redirect_targets_with_meta()`
+	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.__extract_foreach_item()`
+	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.extract_foreach_var_name()`
+	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.parse_foreach_literal_header()`
+	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__attached_quote()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__parse_segment()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_dispatch_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`
@@ -302,7 +315,6 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Gate.TurnBeginCommandSpecification.TurnBeginCommandSpecification.__evaluate_answer_cmd()`
 	# @used-by :meth:`Df.Harness.Git.VerificationSpecResolver.VerificationSpecResolver.__auto_node_spec()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__cmd_worktree_roots()`
-	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.__embedded_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.extract_cmd_paths()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.mask_quoted()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__extract_cmd_worktree_ids()`

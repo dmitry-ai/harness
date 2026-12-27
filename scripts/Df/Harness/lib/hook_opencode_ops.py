@@ -111,7 +111,7 @@ def dfh_extract_opencode_session_id(payload: Mapping[str, Any]) -> str:
 # @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops.dfh_oc_extract_tdd_events()`
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.resolve_hook_context()`
 # @used-by :meth:`Df.Harness.Hook.WorkspaceContextFacade.WorkspaceContextFacade.resolve_pre_invocation()`
-# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.evaluate()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__evaluate_with_payload()`
 def dfh_is_opencode_payload(payload: Any) -> bool:
 	r = False
 	if isinstance(payload, Mapping):

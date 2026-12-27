@@ -68,6 +68,10 @@ def normalize_commit_message(message: str | None) -> str:
 # @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__resolve_pre_tool_target()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__normalize_arg_token()`
 # @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_system_git()`
+# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__resolve_shell_target()`
+# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__store_from_env_json()`
+# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__store_from_paths_json()`
+# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.dynamic_probe_path()`
 # @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__resolve_path()`
 # @used-by :meth:`Df.Harness.Gate.CodeSizeAnalyzer.CodeSizeAnalyzer.resolve_python_target()`
 # @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.check()`

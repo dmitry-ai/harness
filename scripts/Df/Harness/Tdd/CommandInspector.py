@@ -5,12 +5,13 @@ from Df.Core.lib.array.other.unique_fast import dfa_unique_fast
 from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Command.ParsedInvocation import ParsedInvocation
 from Df.Harness.Command.ShellLexer import ShellLexer
+# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+from Df.Harness.Command.ShellWriteTargetInspector import ShellWriteTargetInspector
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 # 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 from Df.Harness.Tdd.NarrowPytestFlagSpecification import NarrowPytestFlagSpecification
 from Df.Harness.Tdd.PhpRunnerResolver import PhpRunnerResolver
 from agent_tools.shell_audit import normalize_host_path
-import ast
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :mod:`agent_tools.tdd.commands`
@@ -22,10 +23,7 @@ class CommandInspector:
 	__JVM_EXES = frozenset({'gradle', 'gradlew', 'mvn', 'mvnw'})
 	__NPM_EXES = frozenset({'bun', 'npm', 'pnpm', 'yarn'})
 	__PHP_RUNNERS = frozenset({'codecept', 'pest', 'phpunit'})
-	__PS_PATH_FLAGS = frozenset({'-filepath', '-literalpath', '-path'})
-	__PS_WRITE_EXES = frozenset({'add-content', 'out-file', 'set-content'})
 	__SIMPLE_RUNNERS = frozenset({'bats', 'ctest', 'invoke-pester'})
-	__SKIP_TARGETS = ('$', '&', '/dev/null', 'nul', 'NUL')
 	__STRIP_SUFFIXES = ('.bat', '.cmd', '.exe', '.phar')
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :func:`agent_tools.tdd.commands.classify_test_command()`
@@ -39,34 +37,6 @@ class CommandInspector:
 	# @used-by tests/21–40/28.py::T28::t2
 	def __init__(self, cmd: str, *, scope_root: Path | None=None, unique_fn=None) -> None:
 		self.__cmd, self.__scope_root, self.__unique_fn = (cmd, scope_root, unique_fn)
-	# @used-by :meth:`CommandInspector.__embedded_targets()`
-	# @used-by :meth:`CommandInspector.__extract_inv_write_targets()`
-	@staticmethod
-	def __ast_write_paths(code: str) -> list[str]:
-		r: list[str] = []
-		try:
-			tree = ast.parse(code)
-		except SyntaxError:
-			tree = None
-		if None is not tree:
-			pvars: dict[str, str] = {}
-			for node in ast.walk(tree):
-				if isinstance(node, ast.Assign) and 1 == len(node.targets) and isinstance(node.targets[0], ast.Name):
-					if None is not (pval := CommandInspector.__path_lit(node.value)):
-						pvars[node.targets[0].id] = pval
-				elif isinstance(node, ast.Call) and None is not (tgt := CommandInspector.__call_write_target(node, pvars)):
-					r.append(tgt)
-		return r
-	# @used-by :meth:`CommandInspector.__ast_write_paths()`
-	@staticmethod
-	def __call_write_target(node: ast.Call, pvars: dict[str, str]) -> str | None:
-		fn, r = (node.func, None)
-		if isinstance(fn, ast.Name) and 'open' == fn.id and CommandInspector.__open_is_write(node):
-			if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
-				r = node.args[0].value
-		elif isinstance(fn, ast.Attribute) and fn.attr in ('write_bytes', 'write_text'):
-			r = pvars.get(fn.value.id) if isinstance(fn.value, ast.Name) else CommandInspector.__path_lit(fn.value)
-		return r
 	# @used-by :meth:`CommandInspector.__scan_invocations()`
 	@staticmethod
 	def __classify_inv(inv: ParsedInvocation) -> tuple[bool, bool, bool]:
@@ -81,36 +51,6 @@ class CommandInspector:
 				if None is not (hit := fn(inv)):
 					r = (True, hit, False)
 					break
-		return r
-	# @used-by :meth:`CommandInspector.shell_write_targets()`
-	@staticmethod
-	def __collect_write_matches(cmd: str) -> list[str]:
-		return [t for inv in CommandParser.parse_all(cmd) for t in CommandInspector.__extract_inv_write_targets(inv) if t and (not t.startswith(CommandInspector.__SKIP_TARGETS))]
-	# @used-by :meth:`CommandInspector.__extract_inv_write_targets()`
-	@staticmethod
-	def __embedded_targets(inv: ParsedInvocation) -> list[str]:
-		out: list[str] = []
-		for tok in inv.tokens:
-			if tok.kind in ('here_string', 'heredoc'):
-				out.extend(CommandInspector.__ast_write_paths(tok.value))
-		low = inv.raw_segment.lower()
-		pos = low.find('[system.io.file]::writeall')
-		if -1 != pos and -1 != (lp := inv.raw_segment.find('(', pos)):
-			words = [t.value.rstrip(',') for t in ShellLexer(inv.raw_segment[lp + 1:]).tokenize() if 'word' == t.kind]
-			out.extend(words[:1])
-		return out
-	# @used-by :meth:`CommandInspector.__collect_write_matches()`
-	@staticmethod
-	def __extract_inv_write_targets(inv: ParsedInvocation) -> list[str]:
-		r = [tgt for op, tgt in inv.redirects if '>' in op and op not in ('1>&2', '2>&1') and tgt]
-		exe = CommandInspector.__norm_exe(inv.raw_executable)
-		if exe in CommandInspector.__PS_WRITE_EXES:
-			r.extend(CommandInspector.__ps_cmdlet_targets(inv.args))
-		elif inv.is_python and 'inline_code' == inv.python_target_kind:
-			r.extend(CommandInspector.__ast_write_paths(inv.python_target))
-		elif exe in ('copy-item', 'cp', 'move-item', 'mv', 'sed', 'tee'):
-			r.extend(CommandInspector.__shell_tool_targets(exe, inv.args))
-		r.extend(CommandInspector.__embedded_targets(inv))
 		return r
 	# @used-by :meth:`CommandInspector.__match_harness_run_tests()`
 	@staticmethod
@@ -223,7 +163,6 @@ class CommandInspector:
 	@staticmethod
 	def __match_py_runner(inv: ParsedInvocation) -> bool | None:
 		return NarrowPytestFlagSpecification.match_py_runner(inv, CommandInspector.__norm_exe(inv.raw_executable))
-	# @used-by :meth:`CommandInspector.__extract_inv_write_targets()`
 	# @used-by :meth:`CommandInspector.__iter_delete_paths()`
 	# @used-by :meth:`CommandInspector.__match_direct_script()`
 	# @used-by :meth:`CommandInspector.__match_go_cargo()`
@@ -239,21 +178,6 @@ class CommandInspector:
 				base = base[:-len(suf)]
 				break
 		return base
-	# @used-by :meth:`CommandInspector.__call_write_target()`
-	@staticmethod
-	def __open_is_write(node: ast.Call) -> bool:
-		mode = node.args[1].value if 2 <= len(node.args) and isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str) else next((kw.value.value for kw in node.keywords if 'mode' == kw.arg and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str)), '')
-		return bool(mode) and any((ch in mode for ch in ('+', 'a', 'w', 'x')))
-	# @used-by :meth:`CommandInspector.__ast_write_paths()`
-	# @used-by :meth:`CommandInspector.__call_write_target()`
-	@staticmethod
-	def __path_lit(node: ast.AST) -> str | None:
-		r: str | None = None
-		if isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
-			name = node.func.id if isinstance(node.func, ast.Name) else (node.func.attr if isinstance(node.func, ast.Attribute) else '')
-			if name in ('Path', 'PosixPath', 'PurePath', 'PurePosixPath', 'PureWindowsPath', 'WindowsPath'):
-				r = node.args[0].value
-		return r
 	# 2026-12-13 "Recognize PowerShell build.ps1 test runs in CommandInspector": https://github.com/dmitry-ai/harness/issues/711
 	# @used-by :meth:`CommandInspector.__match_ps_build_runner()`
 	@staticmethod
@@ -269,14 +193,7 @@ class CommandInspector:
 				break
 			i += 1 + int(low in ('-configurationname', '-ep', '-executionpolicy', '-if', '-inputformat', '-of', '-outputformat', '-settingsfile', '-w', '-wd', '-windowstyle', '-workingdirectory'))
 		return tail if 'build.ps1' == Path(target.replace('\\', '/')).name.lower() else None
-	# @used-by :meth:`CommandInspector.__extract_inv_write_targets()`
-	@staticmethod
-	def __ps_cmdlet_targets(args: tuple[str, ...]) -> list[str]:
-		hit = next((args[i + 1] for i, t in enumerate(args) if t.lower() in CommandInspector.__PS_PATH_FLAGS and i + 1 < len(args)), None)
-		val = hit if None is not hit else next((a for a in args if a and (not a.startswith('-'))), None)
-		return [val] if None is not val else []
 	# @used-by :meth:`CommandInspector.shell_test_delete_targets()`
-	# @used-by :meth:`CommandInspector.shell_write_targets()`
 	@staticmethod
 	def __resolve_shell_target(raw_target: str, base: Path) -> Path:
 		cand = normalize_host_path(raw_target)
@@ -293,17 +210,6 @@ class CommandInspector:
 				raw = (inv.raw_executable, *((inv.python_target,) if inv.is_python and 'script' == inv.python_target_kind and inv.python_target else ()), *inv.args)
 				targets.extend((t for t in raw if CommandInspector.__is_cmd_path(t)))
 		return (has_ord, ord_full, has_land, rigged, targets)
-	# @used-by :meth:`CommandInspector.__extract_inv_write_targets()`
-	@staticmethod
-	def __shell_tool_targets(exe: str, args: tuple[str, ...]) -> list[str]:
-		pos = [a for a in args if a and (not a.startswith('-'))]
-		if 'tee' == exe:
-			r = pos
-		elif 'sed' == exe:
-			r = [pos[-1]] if pos and any((a.startswith('-i') or '--in-place' == a for a in args)) else []
-		else:
-			r = [pos[-1]] if 2 <= len(pos) else []
-		return r
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :func:`agent_tools.tdd.commands.classify_test_command()`
@@ -325,11 +231,23 @@ class CommandInspector:
 			uniq = self.__unique_fn if None is not self.__unique_fn else dfa_unique_fast
 			r = {'has_ordinary_test': has_ord, 'has_worktree_land': has_land, 'is_full_suite': ord_full or has_land, 'is_test_cmd': has_ord or has_land, 'ordinary_full_suite': ord_full, 'rigged_failure': rigged, 'target_paths': uniq(targets), 'worktree_land_only': has_land and (not has_ord)}
 		return r
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by tests/61–80/62.py::T62::t2
+	# @used-by tests/61–80/62.py::T62::t3
+	@staticmethod
+	def concrete_write_targets(cmd: str, *, cwd: Path | None=None, classifications: tuple[str, ...] | None=None) -> list[Path]:
+		return ShellWriteTargetInspector.concrete_write_targets(cmd, cwd=cwd, classifications=classifications)
 	# @used-by :func:`agent_tools.tdd.commands._extract_cmd_paths()`
 	# @used-by :meth:`CommandInspector.single_test_file_in_args()`
 	@staticmethod
 	def extract_cmd_paths(seg: str) -> list[str]:
 		return [t.value for t in ShellLexer(seg).tokenize() if 'word' == t.kind and CommandInspector.__is_cmd_path(t.value)]
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by tests/61–80/62.py::T62::t1
+	# @used-by tests/61–80/62.py::T62::t2
+	@staticmethod
+	def has_unresolved_dynamic_write(cmd: str, *, cwd: Path | None=None) -> bool:
+		return ShellWriteTargetInspector.has_unresolved_dynamic_write(cmd, cwd=cwd)
 	# @used-by :func:`agent_tools.tdd.commands._mask_quoted()`
 	@staticmethod
 	def mask_quoted(seg: str) -> str:
@@ -363,27 +281,23 @@ class CommandInspector:
 		return r
 	# @used-by :func:`agent_tools.tdd.commands.shell_write_targets()`
 	# @used-by :meth:`CommandInspector.shell_code_write_targets()`
-	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__collect_shell_targets()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewerCallFilter.ReviewerCallFilter.is_unsafe_reviewer_command()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__shell_write_targets()`
 	# @used-by tests/21–40/28.py::T28::t7
+	# @used-by tests/61–80/62.py::T62::t1
+	# @used-by tests/61–80/62.py::T62::t2
 	@staticmethod
 	def shell_write_targets(cmd: str, *, cwd: Path | None=None, classifications: tuple[str, ...] | None=None) -> list[Path]:
-		r: list[Path] = []
-		if isinstance(cmd, str) and cmd.strip():
-			base, seen = (Path(cwd).resolve() if None is not cwd else Path.cwd().resolve(), set())
-			allowed = set(classifications) if None is not classifications else None
-			for raw_target in CommandInspector.__collect_write_matches(cmd):
-				full = CommandInspector.__resolve_shell_target(raw_target, base)
-				key = full.as_posix().lower()
-				if (None is allowed or CodeClassifier(full).classify() in allowed) and key not in seen:
-					seen.add(key)
-					r.append(full)
-		return r
+		# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+		return ShellWriteTargetInspector.concrete_write_targets(cmd, cwd=cwd, classifications=classifications)
 	# @used-by :func:`agent_tools.tdd.commands._single_test_file_in_args()`
 	@staticmethod
 	def single_test_file_in_args(seg: str) -> bool:
 		return CommandInspector.__has_single_test(tuple(CommandInspector.extract_cmd_paths(seg)))
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by tests/61–80/62.py::T62::t2
+	@staticmethod
+	def unresolved_dynamic_write_targets(cmd: str, *, cwd: Path | None=None) -> list[str]:
+		return ShellWriteTargetInspector.unresolved_dynamic_write_targets(cmd, cwd=cwd)
 	# @used-by :func:`agent_tools.tdd.commands.unwrap_watchdog_prefix()`
 	@staticmethod
 	def unwrap_watchdog_prefix(seg: str) -> str:

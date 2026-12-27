@@ -9,6 +9,7 @@ from Df.Harness.lib.issue import dfh_is_excluded_meta_rel
 from Df.Harness.lib.worktree import dfh_git_config_file
 class PendingRepoResolver:
 	__V2_CODE_TAILS = (('\u2c0f', '\u227b', '\u2655', '\u26ef'), ('Artifacts', '\u227b', 'Deliverables', '\u26ef'))
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_governed_dynamic_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_target_tuple()`
 	def __init__(self, repo_inits: Sequence[Mapping[str, Any]]=()) -> None:
 		self.__inits = [ev for ev in (repo_inits or ()) if isinstance(ev, Mapping) and 'repo_init' == ev.get('kind')]
@@ -111,6 +112,7 @@ class PendingRepoResolver:
 	# @used-by :meth:`PendingRepoResolver.resolve_pending_target()`
 	def is_pending_tracked_root(self, repo_root: Path) -> bool:
 		return self.__is_v2_code_dir(repo_root) or self.__is_declared_code_repo(repo_root)
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_governed_dynamic_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_target_tuple()`
 	def resolve_pending_target(self, path: str | Path) -> tuple[Path, Path, str, str, bool] | None:
 		full = self.__norm_path(path)

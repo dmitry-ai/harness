@@ -4,12 +4,43 @@ from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Command.ShellToken import ShellToken
 # 2026-12-07 "Implement Df.Harness.Command dialect shell lexer and CPython CLI parser": https://github.com/dmitry-ai/harness/issues/564
 class LocalBindingResolver:
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	__FOREACH_MAX_ITEMS = 64
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_cached()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.expand_local_vars()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.extract_local_bindings()`
+	# @used-by :meth:`LocalBindingResolver.clone()`
+	# @used-by :meth:`LocalBindingResolver.without_local_var()`
+	# @used-by tests/61–80/62.py::T62::t1
 	def __init__(self) -> None:
 		self.local_vars: dict[str, str] = {}
 		self.env_vars: dict[str, str] = {}
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`LocalBindingResolver.consume_assignment()`
+	def __consume_spaced_assignment(self, tokens: list[ShellToken]) -> bool:
+		if 3 == len(tokens) and 'word' == tokens[2].kind:
+			rhs = tokens[2].value if 'single' == tokens[2].quote else self.__expand_string(tokens[2].value)
+			r = self.__record_binding(tokens[0].value, rhs) if 'single' == tokens[2].quote or (not self.__has_dynamic_marker(rhs)) else self.__evict_binding(tokens[0].value)
+		else:
+			r = self.__evict_binding(tokens[0].value)
+		return r
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`LocalBindingResolver.__consume_spaced_assignment()`
+	# @used-by :meth:`LocalBindingResolver.__split_inline_assignment()`
+	# @used-by :meth:`LocalBindingResolver.consume_assignment()`
+	def __evict_binding(self, lhs: str) -> bool:
+		r = False
+		if lhs.lower().startswith('$env:') and LocalBindingResolver.is_ident((key := lhs[5:])):
+			self.env_vars.pop(key.upper(), None)
+			r = True
+		elif lhs.startswith('$') and LocalBindingResolver.is_ident((key := lhs[1:])):
+			self.local_vars.pop(key.lower(), None)
+			r = True
+		elif LocalBindingResolver.is_ident(lhs):
+			self.env_vars.pop(lhs.upper(), None)
+			self.local_vars.pop(lhs.lower(), None)
+			r = True
+		return r
 	# @used-by :meth:`LocalBindingResolver.__expand_string()`
 	def __expand_at_dollar(self, value: str, pos: int) -> tuple[str, int]:
 		if pos + 1 < len(value) and '{' == value[pos + 1]:
@@ -32,8 +63,9 @@ class LocalBindingResolver:
 			hit = self.__lookup(value[pos + 2:close])
 			r = (hit if None is not hit else value[pos:close + 1], close + 1)
 		return r
+	# @used-by :meth:`LocalBindingResolver.__consume_spaced_assignment()`
+	# @used-by :meth:`LocalBindingResolver.__extract_foreach_item()`
 	# @used-by :meth:`LocalBindingResolver.__split_inline_assignment()`
-	# @used-by :meth:`LocalBindingResolver.consume_assignment()`
 	# @used-by :meth:`LocalBindingResolver.expand_text()`
 	# @used-by :meth:`LocalBindingResolver.resolve_tokens()`
 	def __expand_string(self, value: str) -> str:
@@ -50,6 +82,33 @@ class LocalBindingResolver:
 					i += 1
 			r = ''.join(parts)
 		return r
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`LocalBindingResolver.parse_foreach_literal_header()`
+	def __extract_foreach_item(self, part: str) -> str | None:
+		toks = ShellLexer(part.strip()).tokenize()
+		r: str | None = None
+		if 1 == len(toks) and 'word' == toks[0].kind and (toks[0].quote in ('single', 'double') or toks[0].value.isdigit()):
+			tok = toks[0]
+			val = tok.value if 'single' == tok.quote else self.__expand_string(tok.value)
+			if val and (not any((ch in val for ch in ('$', '%', '*', '?')))):
+				r = val
+		return r
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`LocalBindingResolver.__consume_spaced_assignment()`
+	# @used-by :meth:`LocalBindingResolver.__split_inline_assignment()`
+	@staticmethod
+	def __has_dynamic_marker(val: str) -> bool:
+		return any((ch in val for ch in ('$', '%', '(', ')', '`')))
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`LocalBindingResolver.consume_assignment()`
+	@staticmethod
+	def __is_inline_dynamic_assign(tok: ShellToken) -> bool:
+		r = False
+		if 'word' == tok.kind and 'single' != tok.quote and '=' in tok.value:
+			lhs, rhs = tok.value.split('=', 1)
+			ps_lhs = (lhs.startswith('$') and LocalBindingResolver.is_ident(lhs[1:])) or (lhs.lower().startswith('$env:') and LocalBindingResolver.is_ident(lhs[5:]))
+			r = ps_lhs or (LocalBindingResolver.is_ident(lhs) and any((ch in rhs for ch in ('(', '`'))))
+		return r
 	# @used-by :meth:`LocalBindingResolver.__expand_at_dollar()`
 	# @used-by :meth:`LocalBindingResolver.__expand_braced()`
 	def __lookup(self, name: str) -> str | None:
@@ -61,8 +120,8 @@ class LocalBindingResolver:
 		else:
 			r = None
 		return r
+	# @used-by :meth:`LocalBindingResolver.__consume_spaced_assignment()`
 	# @used-by :meth:`LocalBindingResolver.__split_inline_assignment()`
-	# @used-by :meth:`LocalBindingResolver.consume_assignment()`
 	def __record_binding(self, lhs: str, rhs: str) -> bool:
 		r = False
 		if lhs.lower().startswith('$env:'):
@@ -87,14 +146,59 @@ class LocalBindingResolver:
 		while i < n and (value[i].isalnum() or '_' == value[i]):
 			i += 1
 		return i
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`LocalBindingResolver.parse_foreach_literal_header()`
+	@classmethod
+	def __split_foreach_rhs_parts(cls, rhs_text: str) -> list[str] | None:
+		parts, buf, quote, ok = ([], [], '', True)
+		for ch in rhs_text:
+			quote, ok = cls.__step_rhs_char(ch, quote, buf, parts)
+			if not ok:
+				break
+		tail = ''.join(buf).strip()
+		if ok and tail:
+			parts.append(tail)
+		return parts if ok and (not quote) else None
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`LocalBindingResolver.__split_foreach_rhs_parts()`
+	@staticmethod
+	def __step_rhs_char(ch: str, quote: str, buf: list[str], parts: list[str]) -> tuple[str, bool]:
+		r_q, ok = (quote, True)
+		if quote:
+			buf.append(ch)
+			r_q = '' if ch == quote else quote
+		elif ch in ("'", '"'):
+			r_q = ch
+			buf.append(ch)
+		elif ch in (',', ';', '\n', '\r'):
+			if (item := ''.join(buf).strip()):
+				parts.append(item)
+			buf.clear()
+		elif ch in ('(', ')', '{', '}', '|', '&'):
+			ok = False
+		else:
+			buf.append(ch)
+		return (r_q, ok)
 	# @used-by :meth:`LocalBindingResolver.consume_assignment()`
 	def __split_inline_assignment(self, tok: ShellToken) -> bool:
 		r = False
 		if 'word' == tok.kind and 'single' != tok.quote and '=' in tok.value:
 			lhs, rhs = tok.value.split('=', 1)
 			if lhs and (lhs.startswith('$') or LocalBindingResolver.is_ident(lhs)):
-				r = self.__record_binding(lhs, self.__expand_string(rhs))
+				# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+				exp = self.__expand_string(rhs)
+				r = self.__evict_binding(lhs) if self.__has_dynamic_marker(exp) else self.__record_binding(lhs, exp)
 		return r
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_cloned_bodies()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_posix_tail()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_unrolled_foreach()`
+	def clone(self) -> LocalBindingResolver:
+		cloned = LocalBindingResolver()
+		cloned.local_vars = dict(self.local_vars)
+		cloned.env_vars = dict(self.env_vars)
+		return cloned
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_posix_tail()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_segment()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.extract_local_bindings()`
 	# @used-by :meth:`LocalBindingResolver.expand_text()`
@@ -102,10 +206,31 @@ class LocalBindingResolver:
 		r = False
 		if 1 == len(tokens):
 			r = self.__split_inline_assignment(tokens[0])
-		elif 3 <= len(tokens) and 'word' == tokens[0].kind and 'word' == tokens[1].kind and '=' == tokens[1].value:
-			rhs = tokens[2].value if 'single' == tokens[2].quote else self.__expand_string(tokens[2].value)
-			r = self.__record_binding(tokens[0].value, rhs)
+		elif 2 <= len(tokens) and 'word' == tokens[0].kind and 'word' == tokens[1].kind and '=' == tokens[1].value:
+			# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+			r = self.__consume_spaced_assignment(tokens)
+		elif 2 <= len(tokens) and self.__is_inline_dynamic_assign(tokens[0]):
+			r = self.__evict_binding(tokens[0].value.split('=', 1)[0])
 		return r
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__expand_block_bodies()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_cloned_bodies()`
+	def evict_changed_from(self, clones: list[LocalBindingResolver]) -> bool:
+		changed = False
+		for k, val in list(self.local_vars.items()):
+			if any((c.local_vars.get(k) != val for c in clones)):
+				self.local_vars.pop(k, None)
+				changed = True
+		for k, val in list(self.env_vars.items()):
+			if any((c.env_vars.get(k) != val for c in clones)):
+				self.env_vars.pop(k, None)
+				changed = True
+		return changed
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__expand_block_bodies()`
+	def evict_local_var(self, name: str) -> None:
+		self.local_vars.pop(name.lower(), None)
+		self.env_vars.pop(name.upper(), None)
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.expand_local_vars()`
 	def expand_text(self, command: str) -> str:
 		text = str(command or '')
@@ -124,13 +249,66 @@ class LocalBindingResolver:
 						cursor = tok.span.end
 		pieces.append(text[cursor:])
 		return ''.join(pieces)
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__expand_block_bodies()`
+	def extract_foreach_spec(self, seg: list[ShellToken]) -> tuple[str, list[str]] | None:
+		r: tuple[str, list[str]] | None = None
+		if any(('word' == t.kind and 'foreach' == t.value.lower() for t in seg)) and None is not (sub := next((t for t in seg if 'subshell' == t.kind), None)):
+			r = self.parse_foreach_literal_header(sub.value)
+		return r
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__expand_block_bodies()`
+	@staticmethod
+	def extract_foreach_var_name(seg: list[ShellToken]) -> str | None:
+		r: str | None = None
+		if any(('word' == t.kind and 'foreach' == t.value.lower() for t in seg)) and None is not (sub := next((t for t in seg if 'subshell' == t.kind), None)):
+			toks = ShellLexer(sub.value.strip()).tokenize()
+			if 3 <= len(toks) and 'word' == toks[0].kind and toks[0].value.startswith('$') and LocalBindingResolver.is_ident(toks[0].value[1:]) and 'word' == toks[1].kind and 'in' == toks[1].value.lower():
+				r = toks[0].value[1:].lower()
+		return r
 	# @used-by :meth:`Df.Harness.Command.WrapperUnwrapper.WrapperUnwrapper.__split_env_pair()`
+	# @used-by :meth:`LocalBindingResolver.__evict_binding()`
+	# @used-by :meth:`LocalBindingResolver.__is_inline_dynamic_assign()`
 	# @used-by :meth:`LocalBindingResolver.__record_binding()`
 	# @used-by :meth:`LocalBindingResolver.__split_inline_assignment()`
+	# @used-by :meth:`LocalBindingResolver.extract_foreach_var_name()`
+	# @used-by :meth:`LocalBindingResolver.parse_foreach_literal_header()`
 	@staticmethod
 	def is_ident(name: str) -> bool:
 		return bool(name) and (name[0].isalpha() or '_' == name[0]) and all((c.isalnum() or '_' == c for c in name))
-	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_segment()`
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`LocalBindingResolver.extract_foreach_spec()`
+	# @used-by tests/61–80/62.py::T62::t1
+	def parse_foreach_literal_header(self, header: str) -> tuple[str, list[str]] | None:
+		text = str(header or '').strip()
+		toks = ShellLexer(text).tokenize()
+		r: tuple[str, list[str]] | None = None
+		if 3 <= len(toks) and 'word' == toks[0].kind and toks[0].value.startswith('$') and self.is_ident(toks[0].value[1:]) and 'word' == toks[1].kind and 'in' == toks[1].value.lower():
+			rhs = text[toks[2].span.start:].strip()
+			if rhs.startswith('@(') and rhs.endswith(')'):
+				rhs = rhs[2:-1]
+			elif rhs.startswith('(') and rhs.endswith(')'):
+				rhs = rhs[1:-1]
+			parts = self.__split_foreach_rhs_parts(rhs)
+			if None is not parts and len(parts) <= self.__FOREACH_MAX_ITEMS:
+				vals = [self.__extract_foreach_item(p) for p in parts]
+				if all((None is not v for v in vals)):
+					r = (toks[0].value[1:].lower(), [v for v in vals if None is not v])
+		return r
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__build_from_words()`
+	def resolve_redirects(self, raw_redirs: list[tuple[str, ShellToken | None]]) -> list[tuple[str, str]]:
+		out: list[tuple[str, str]] = []
+		for op, tok in raw_redirs:
+			if None is tok:
+				out.append((op, ''))
+			elif 'subshell' == tok.kind:
+				out.append((op, tok.raw))
+			else:
+				out.append((op, self.resolve_tokens([tok])[0].value))
+		return out
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__build_from_words()`
+	# @used-by :meth:`LocalBindingResolver.resolve_redirects()`
 	def resolve_tokens(self, tokens: list[ShellToken]) -> list[ShellToken]:
 		r: list[ShellToken] = []
 		for tok in tokens:
@@ -140,3 +318,15 @@ class LocalBindingResolver:
 			else:
 				r.append(tok)
 		return r
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_unrolled_foreach()`
+	def set_local_var(self, name: str, value: str) -> None:
+		self.local_vars[name.lower()] = value
+		self.env_vars.pop(name.upper(), None)
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_cloned_bodies()`
+	def without_local_var(self, name: str) -> LocalBindingResolver:
+		cloned = LocalBindingResolver()
+		cloned.local_vars = {k: v for k, v in self.local_vars.items() if name.lower() != k}
+		cloned.env_vars = {k: v for k, v in self.env_vars.items() if name.upper() != k}
+		return cloned

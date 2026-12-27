@@ -11,7 +11,8 @@ from Df.Harness.Aspect.Stage import Stage
 from Df.Harness.Aspect.StageContext import StageContext
 from Df.Harness.Aspect.Violation import Violation
 from Df.Harness.Command.CommandParser import CommandParser
-from Df.Harness.Tdd.CommandInspector import CommandInspector
+# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+from Df.Harness.Command.ShellWriteTargetInspector import ShellWriteTargetInspector
 from Df.Harness.Tdd.Enforcement import Enforcement
 from agent_tools.shell_audit import normalize_host_path
 import json
@@ -35,11 +36,13 @@ class ForeignVendorPatchCheck:
 	# @used-by :meth:`ForeignVendorPatchCheck.__step_patch_flag()`
 	@staticmethod
 	def __attached_val(tok: str, short_flag: str, long_prefix: str) -> str:
-		if tok.startswith(long_prefix):
-			r = tok[len(long_prefix):]
-		else:
-			r = tok[len(short_flag):] if tok.startswith(short_flag) and len(short_flag) < len(tok) else ''
-		return r
+		# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+		return tok[len(long_prefix):] if tok.startswith(long_prefix) else (tok[len(short_flag):] if tok.startswith(short_flag) and len(short_flag) < len(tok) else '')
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`ForeignVendorPatchCheck.__evaluate_shell()`
+	def __check_dynamic_targets(self, dyn_pairs: list[tuple[str, Path | None]], rr: Path | None) -> tuple[Violation, ...]:
+		hit = any((None is not (p := ShellWriteTargetInspector.dynamic_probe_path(tok, cwd=cur_cwd or rr)) and self.__is_magento_dynamic_target(p, rr) for tok, cur_cwd in dyn_pairs))
+		return (Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message='MAGENTO-1: Unresolved dynamic shell write target is blocked in Magento projects; pass literal paths or use write_file/edit_file.'),) if hit else ()
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :meth:`ForeignVendorPatchCheck.__check_store_target()`
 	def __check_gitignore_additions(self, store: Path, cfg: MagentoProjectConfig, raw_text: str, baseline_text: str | None, *, git_head_fallback: bool=False) -> tuple[Violation, ...]:
@@ -85,23 +88,24 @@ class ForeignVendorPatchCheck:
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :meth:`ForeignVendorPatchCheck.__evaluate_shell()`
 	@classmethod
-	def __collect_shell_targets(cls, cmd: str, base_cwd: Path | None, depth: int=0) -> tuple[list[Path], list[str]]:
-		targets, gi_lits, cur_cwd = ([], [], base_cwd)
+	def __collect_shell_targets(cls, cmd: str, base_cwd: Path | None, depth: int=0) -> tuple[list[Path], list[str], list[tuple[str, Path | None]]]:
+		targets, gi_lits, dyn_pairs, cur_cwd = ([], [], [], base_cwd)
 		for inv in CommandParser.parse_all(cmd):
-			next_cwd = cls.__resolve_cd_cwd(cur_cwd, inv)
-			if None is not next_cwd:
+			if None is not (next_cwd := cls.__resolve_cd_cwd(cur_cwd, inv)):
 				cur_cwd = next_cwd
 				continue
-			inline = cls.__inline_subcommand(inv) if 2 > depth else ''
-			if inline:
-				sub_t, sub_g = cls.__collect_shell_targets(inline, cur_cwd, depth + 1)
+			if (inline := cls.__inline_subcommand(inv) if 2 > depth else ''):
+				sub_t, sub_g, sub_d = cls.__collect_shell_targets(inline, cur_cwd, depth + 1)
 				targets.extend(sub_t)
 				gi_lits.extend(sub_g)
-			targets.extend(CommandInspector.shell_write_targets(inv.raw_segment, cwd=cur_cwd))
+				dyn_pairs.extend(sub_d)
+			# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+			targets.extend(ShellWriteTargetInspector.concrete_targets_for_invocation(inv, cwd=cur_cwd))
+			dyn_pairs.extend(((tok, cur_cwd) for tok in ShellWriteTargetInspector.unresolved_targets_for_invocation(inv)))
 			targets.extend(cls.__extra_inv_targets(inv, cur_cwd))
 		if any(('.gitignore' == p.name.lower() for p in targets)):
 			gi_lits.extend(cls.__GI_LITERAL_RE.findall(cmd))
-		return (targets, gi_lits)
+		return (targets, gi_lits, dyn_pairs)
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :meth:`ForeignVendorPatchCheck.evaluate()`
 	def __evaluate_shell(self, ctx: StageContext) -> tuple[Violation, ...]:
@@ -109,12 +113,13 @@ class ForeignVendorPatchCheck:
 		r: tuple[Violation, ...] = ()
 		if cmd:
 			base_cwd, rr = self.__resolve_shell_cwd(ctx)
-			targets, gi_lits = self.__collect_shell_targets(cmd, base_cwd)
-			gi_text = '\n'.join(gi_lits)
-			for tgt in targets:
+			# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+			targets, gi_lits, dyn_pairs = self.__collect_shell_targets(cmd, base_cwd)
+			r = self.__check_dynamic_targets(dyn_pairs, rr)
+			gi_text = '\n'.join(gi_lits) if not r else ''
+			for tgt in (() if r else targets):
 				proj = self.__find_project_root(tgt, rr)
-				err = self.__check_store_target(proj, tgt, gi_text if '.gitignore' == tgt.name.lower() else '') if None is not proj else ()
-				if err:
+				if None is not proj and (err := self.__check_store_target(proj, tgt, gi_text if '.gitignore' == tgt.name.lower() else '')):
 					r = err
 					break
 		return r
@@ -163,6 +168,7 @@ class ForeignVendorPatchCheck:
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`ForeignVendorPatchCheck.__evaluate_shell()`
 	# @used-by :meth:`ForeignVendorPatchCheck.__evaluate_staged()`
+	# @used-by :meth:`ForeignVendorPatchCheck.__is_magento_dynamic_target()`
 	# @used-by :meth:`ForeignVendorPatchCheck.evaluate()`
 	@classmethod
 	def __find_project_root(cls, target: Path, repo_root: Path | None) -> Path | None:
@@ -193,6 +199,14 @@ class ForeignVendorPatchCheck:
 	@classmethod
 	def __inline_subcommand(cls, inv) -> str:
 		return next((str(inv.args[i + 1] or '').strip() for i, a in enumerate(inv.args[:-1]) if a.lower() in cls.__INLINE_SHELL_FLAGS), '') if str(inv.executable or '').lower() in cls.__INLINE_SHELL_EXES else ''
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`ForeignVendorPatchCheck.__check_dynamic_targets()`
+	def __is_magento_dynamic_target(self, p: Path, rr: Path | None) -> bool:
+		proj = self.__walk_magento_project(p) or self.__resolve_owner_project(p) or (self.__find_project_root(p, rr) if None is not rr and p.is_relative_to(rr) else None)
+		base = max((b for b in (proj, rr) if None is not b and p.is_relative_to(b)), key=lambda b: len(b.parts), default=None)
+		rel = p.relative_to(base).parts if None is not base else ()
+		meta = rel[1:] if 1 < len(rel) and '_' == rel[0] and rel[1] in ('\ua616', '\ua66e') else rel
+		return None is not proj and (not (meta and meta[0] in ('\ua616', '\ua66e', '.git') and ('\ua616', 'data', 'worktrees') != meta[:3]))
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :meth:`ForeignVendorPatchCheck.__extra_raw_paths()`
 	@classmethod
@@ -278,31 +292,28 @@ class ForeignVendorPatchCheck:
 	@staticmethod
 	def __read_raw_paths_json(project_root: Path, v_key: str) -> tuple[Path | None, str]:
 		pjson = next((p for p in (project_root / '\ua616/paths.json', project_root / '_/\ua616/paths.json') if p.is_file()), None)
-		store, m2v_raw = (None, '')
+		r: tuple[Path | None, str] = (None, '')
 		if None is not pjson:
 			try:
 				doc = json.loads(pjson.read_text(encoding='utf-8-sig'))
 				p_map, v_map = (doc.get('paths', {}), doc.get('variables', {}))
-				m2v_raw = str(v_map.get(v_key, '')).strip()
 				raw = str(p_map.get('client_code_dir') or v_map.get('MAGENTO_CODE_DIR', '')).strip()
-				store = Path(raw).resolve() if raw and '${' not in raw else None
+				r = (Path(raw).resolve() if raw and '${' not in raw else None, str(v_map.get(v_key, '')).strip())
 			except (AttributeError, OSError, ValueError):
 				pass
-		return (store, m2v_raw)
+		return r
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`ForeignVendorPatchCheck.__read_paths_overlay()`
 	@staticmethod
 	def __read_registry_paths(project_root: Path, v_key: str) -> tuple[Path | None, str]:
 		from agent_tools.path_registry import project_paths
-		store, m2v_raw = (None, '')
 		try:
 			pp = project_paths(project_root)
-			m2v_raw = str(pp.var(v_key) or '').strip()
 			raw = pp.paths_str.get('client_code_dir') or pp.var('MAGENTO_CODE_DIR') or ''
-			store = Path(raw).resolve() if raw and '${' not in raw else None
+			r: tuple[Path | None, str] = (Path(raw).resolve() if raw and '${' not in raw else None, str(pp.var(v_key) or '').strip())
 		except (OSError, ValueError):
-			pass
-		return (store, m2v_raw)
+			r = (None, '')
+		return r
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :meth:`ForeignVendorPatchCheck.__collect_shell_targets()`
 	@classmethod
@@ -311,6 +322,7 @@ class ForeignVendorPatchCheck:
 		return cls.__join_host_path(cur_cwd if None is not cur_cwd else Path.cwd().resolve(), raw) if raw else None
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`ForeignVendorPatchCheck.__find_project_root()`
+	# @used-by :meth:`ForeignVendorPatchCheck.__is_magento_dynamic_target()`
 	@classmethod
 	def __resolve_owner_project(cls, base: Path) -> Path | None:
 		from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
@@ -355,6 +367,7 @@ class ForeignVendorPatchCheck:
 		return r
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`ForeignVendorPatchCheck.__find_project_root()`
+	# @used-by :meth:`ForeignVendorPatchCheck.__is_magento_dynamic_target()`
 	@classmethod
 	def __walk_magento_project(cls, base: Path) -> Path | None:
 		return next((anc for anc in (base, *base.parents) if cls.__has_magento_config(anc)), None)
@@ -364,6 +377,9 @@ class ForeignVendorPatchCheck:
 	# @used-by tests/41–60/41.py::T41::t10
 	# @used-by tests/41–60/41.py::T41::t3
 	# @used-by tests/41–60/41.py::T41::t9
+	# @used-by tests/61–80/62.py::T62::t10
+	# @used-by tests/61–80/62.py::T62::t19
+	# @used-by tests/61–80/62.py::T62::t5
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		tool = str(ctx.target.tool_name or '')
 		r: tuple[Violation, ...] = ()

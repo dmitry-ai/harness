@@ -147,7 +147,7 @@ class WrapperUnwrapper:
 			if LocalBindingResolver.is_ident(k):
 				r = (k, v)
 		return r
-	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_segment()`
+	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__build_from_words()`
 	@staticmethod
 	def unwrap(tokens: list[ShellToken]) -> tuple[tuple[WrapperInvocation, ...], list[ShellToken], dict[str, str]]:
 		wrappers: list[WrapperInvocation] = []
