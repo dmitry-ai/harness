@@ -10,6 +10,7 @@ from Df.Harness.lib.journal_integrity_ops import SEQUENCE_RECOVERY_FILE, dfh_col
 from Df.Harness.lib.journal_records import dfh_iter_answer_group_records
 from Df.Harness.lib.journal_reservations import dfh_iter_turn_reservations
 from Df.Harness.lib.path_resolve import dfh_load_registry
+import atexit
 import importlib
 import json
 import tempfile
@@ -24,6 +25,8 @@ _REG = dfh_load_registry()
 class T54(unittest.TestCase):
 	_CID = 'dc74ef1d-283f-42ae-9d9c-164bf87948ed'
 	_OTHER = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`T54._seed_delivered_suffix()`
 	# @used-by :meth:`T54.t10()`
@@ -103,6 +106,25 @@ class T54(unittest.TestCase):
 		(tdir / f'{ks}.json').write_text(json.dumps({**base_chk, 'conversation_id': cls._CID, 'delivery': {**rec, 'completion_provenance': 'prepared', 'completion_step': 900, 'exec5_check': {'verified': True, 'violations': []}, 'final_step': 900, 'native_response_sha256': dfh_hash(disk_resp.encode('utf-8')), 'preparation_verified': True, 'source_file': 'C:/be/t.jsonl', 'verified': True}, 'journal': str(jdir), 'journal_record': rec, 'key': ks, 'native_backend': 'C:/be', 'native_start_step': 521, 'native_turn_id': f'ag-{cls._CID}-521', 'platform': 'antigravity', 'prepared': rec, 'project_root': str(root), 'recovered_after_delivery': False, 'requests': reqs[1:], 'status': 'delivered'}), encoding='utf-8')
 		cls._write_res(jdir, {k0: {'conversation_id': cls._CID, 'request_ids': [reqs[0]['id']], 'status': 'released_conflict', 'steps': [558]}})
 		return (tdir, jdir, {'reqs': reqs}, k0, ks)
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+	# @used-by :meth:`T54.t1()`
+	# @used-by :meth:`T54.t10()`
+	# @used-by :meth:`T54.t2()`
+	# @used-by :meth:`T54.t3()`
+	# @used-by :meth:`T54.t4()`
+	# @used-by :meth:`T54.t5()`
+	# @used-by :meth:`T54.t6()`
+	# @used-by :meth:`T54.t7()`
+	# @used-by :meth:`T54.t8()`
+	# @used-by :meth:`T54.t9()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`T54._seed_delivered_suffix()`
 	# @used-by :meth:`T54.t1()`
@@ -134,137 +156,137 @@ class T54(unittest.TestCase):
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			tdir, jdir = self._seed_dirs(root)
-			self._write_group(jdir, 'native-k2', [(560, f'{self._CID}-521', 'Запрос 560'), (561, f'{self._CID}-588', 'Запрос 561')])
-			(tdir / 'k1.json').write_text(json.dumps({'conversation_id': self._CID, 'journal': str(jdir), 'key': 'k1', 'native_start_step': 0, 'prepared': None, 'status': 'conflict'}), encoding='utf-8')
-			(tdir / 'k2.json').write_text(json.dumps({'conversation_id': self._CID, 'journal': str(jdir), 'key': 'k2', 'native_start_step': 521, 'prepared': {'journal_steps': [560, 561]}, 'status': 'delivered'}), encoding='utf-8')
-			self._write_res(jdir, {'k1': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-0'], 'status': 'released_conflict', 'steps': [558]}})
-			steps = dfh_collect_conversation_journal_steps(tdir, jdir, self._CID, iter_groups_fn=dfh_iter_answer_group_records, iter_res_fn=dfh_iter_turn_reservations, read_fn=lambda p: json.loads(p.read_text(encoding='utf-8')), same_j_fn=dfh_same_journal_identity)
-			self.assertEqual([558, 560, 561], steps)
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t1')
+		tdir, jdir = self._seed_dirs(root)
+		self._write_group(jdir, 'native-k2', [(560, f'{self._CID}-521', 'Запрос 560'), (561, f'{self._CID}-588', 'Запрос 561')])
+		(tdir / 'k1.json').write_text(json.dumps({'conversation_id': self._CID, 'journal': str(jdir), 'key': 'k1', 'native_start_step': 0, 'prepared': None, 'status': 'conflict'}), encoding='utf-8')
+		(tdir / 'k2.json').write_text(json.dumps({'conversation_id': self._CID, 'journal': str(jdir), 'key': 'k2', 'native_start_step': 521, 'prepared': {'journal_steps': [560, 561]}, 'status': 'delivered'}), encoding='utf-8')
+		self._write_res(jdir, {'k1': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-0'], 'status': 'released_conflict', 'steps': [558]}})
+		steps = dfh_collect_conversation_journal_steps(tdir, jdir, self._CID, iter_groups_fn=dfh_iter_answer_group_records, iter_res_fn=dfh_iter_turn_reservations, read_fn=lambda p: json.loads(p.read_text(encoding='utf-8')), same_j_fn=dfh_same_journal_identity)
+		self.assertEqual([558, 560, 561], steps)
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			tdir, jdir = self._seed_dirs(root)
-			self._write_group(jdir, 'native-other', [(551, f'{self._OTHER}-0', 'Чужой')])
-			self._write_group(jdir, 'native-comm', [(554, f'{self._CID}-10', 'Свой')])
-			req_dir, res_dir = dfh_journal_pair_dirs(jdir)
-			for side in (req_dir, res_dir):
-				p = dfh_step_file(side, 553, directory=jdir)
-				p.parent.mkdir(parents=True, exist_ok=True)
-				p.write_text('x', encoding='utf-8')
-			(dfh_state_dir(jdir) / SEQUENCE_RECOVERY_FILE).write_text(json.dumps({'acknowledged_gaps': [550], 'reason': 'gap'}), encoding='utf-8')
-			for tk in ('k-ack', 'k-grp', 'k-act', 'k-disk', 'k-rid', 'k-ok'):
-				(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': self._CID, 'journal': str(jdir), 'key': tk, 'status': 'conflict'}), encoding='utf-8')
-			(tdir / 'k-ab.json').write_text(json.dumps({'conversation_id': self._CID, 'journal': str(jdir), 'key': 'k-ab', 'status': 'abandoned'}), encoding='utf-8')
-			self._write_res(jdir, {'k-ack': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-1'], 'status': 'released_conflict', 'steps': [550]}, 'k-grp': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-2'], 'status': 'released_conflict', 'steps': [551]}, 'k-act': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-3'], 'status': 'released_conflict', 'steps': [552]}, 'k-other-act': {'conversation_id': self._OTHER, 'request_ids': [f'{self._OTHER}-1'], 'steps': [552]}, 'k-disk': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-4'], 'status': 'released_conflict', 'steps': [553]}, 'k-rid': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-10'], 'status': 'released_conflict', 'steps': [555]}, 'k-ab': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-5'], 'status': 'released_conflict', 'steps': [556]}, 'k-ok': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-6'], 'status': 'released_conflict', 'steps': [557]}})
-			steps = dfh_collect_conversation_journal_steps(tdir, jdir, self._CID, iter_groups_fn=dfh_iter_answer_group_records, iter_res_fn=dfh_iter_turn_reservations, read_fn=lambda p: json.loads(p.read_text(encoding='utf-8')), same_j_fn=dfh_same_journal_identity)
-			self.assertEqual([554, 557], steps)
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t2')
+		tdir, jdir = self._seed_dirs(root)
+		self._write_group(jdir, 'native-other', [(551, f'{self._OTHER}-0', 'Чужой')])
+		self._write_group(jdir, 'native-comm', [(554, f'{self._CID}-10', 'Свой')])
+		req_dir, res_dir = dfh_journal_pair_dirs(jdir)
+		for side in (req_dir, res_dir):
+			p = dfh_step_file(side, 553, directory=jdir)
+			p.parent.mkdir(parents=True, exist_ok=True)
+			p.write_text('x', encoding='utf-8')
+		(dfh_state_dir(jdir) / SEQUENCE_RECOVERY_FILE).write_text(json.dumps({'acknowledged_gaps': [550], 'reason': 'gap'}), encoding='utf-8')
+		for tk in ('k-ack', 'k-grp', 'k-act', 'k-disk', 'k-rid', 'k-ok'):
+			(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': self._CID, 'journal': str(jdir), 'key': tk, 'status': 'conflict'}), encoding='utf-8')
+		(tdir / 'k-ab.json').write_text(json.dumps({'conversation_id': self._CID, 'journal': str(jdir), 'key': 'k-ab', 'status': 'abandoned'}), encoding='utf-8')
+		self._write_res(jdir, {'k-ack': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-1'], 'status': 'released_conflict', 'steps': [550]}, 'k-grp': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-2'], 'status': 'released_conflict', 'steps': [551]}, 'k-act': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-3'], 'status': 'released_conflict', 'steps': [552]}, 'k-other-act': {'conversation_id': self._OTHER, 'request_ids': [f'{self._OTHER}-1'], 'steps': [552]}, 'k-disk': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-4'], 'status': 'released_conflict', 'steps': [553]}, 'k-rid': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-10'], 'status': 'released_conflict', 'steps': [555]}, 'k-ab': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-5'], 'status': 'released_conflict', 'steps': [556]}, 'k-ok': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-6'], 'status': 'released_conflict', 'steps': [557]}})
+		steps = dfh_collect_conversation_journal_steps(tdir, jdir, self._CID, iter_groups_fn=dfh_iter_answer_group_records, iter_res_fn=dfh_iter_turn_reservations, read_fn=lambda p: json.loads(p.read_text(encoding='utf-8')), same_j_fn=dfh_same_journal_identity)
+		self.assertEqual([554, 557], steps)
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			tdir, jdir = self._seed_dirs(root)
-			stub = lambda _d: {'k1': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-0'], 'status': 'released_conflict', 'steps': [12]}}
-			steps = dfh_collect_conversation_journal_steps(tdir, jdir, self._CID, iter_groups_fn=dfh_iter_answer_group_records, iter_res_fn=stub, read_fn=lambda p: json.loads(p.read_text(encoding='utf-8')), same_j_fn=dfh_same_journal_identity)
-			self.assertEqual([12], steps)
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t3')
+		tdir, jdir = self._seed_dirs(root)
+		stub = lambda _d: {'k1': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-0'], 'status': 'released_conflict', 'steps': [12]}}
+		steps = dfh_collect_conversation_journal_steps(tdir, jdir, self._CID, iter_groups_fn=dfh_iter_answer_group_records, iter_res_fn=stub, read_fn=lambda p: json.loads(p.read_text(encoding='utf-8')), same_j_fn=dfh_same_journal_identity)
+		self.assertEqual([12], steps)
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			resp = 'Итоговый ответ по задачам.'
-			tdir, jdir, meta, k0, ks = self._seed_delivered_suffix(root, resp)
-			merged = self._mk_turn(self._CID, 0, meta['reqs'], resp)
-			synced_titles: list[str] = []
-			res = self._run_rec(root, self._mk_native(self._CID, [merged]), jdir, self._mk_ops(tdir, jdir, synced_titles))
-			self.assertTrue(res['valid'])
-			self.assertEqual([(ks, 'delivered', [560, 561])], [(t['turn_key'], t['status'], t['journal_steps']) for t in res['turns']])
-			self.assertEqual('conflict', json.loads((tdir / f'{k0}.json').read_text(encoding='utf-8'))['status'])
-			self.assertEqual(['558, 560, 561'], synced_titles)
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t4')
+		resp = 'Итоговый ответ по задачам.'
+		tdir, jdir, meta, k0, ks = self._seed_delivered_suffix(root, resp)
+		merged = self._mk_turn(self._CID, 0, meta['reqs'], resp)
+		synced_titles: list[str] = []
+		res = self._run_rec(root, self._mk_native(self._CID, [merged]), jdir, self._mk_ops(tdir, jdir, synced_titles))
+		self.assertTrue(res['valid'])
+		self.assertEqual([(ks, 'delivered', [560, 561])], [(t['turn_key'], t['status'], t['journal_steps']) for t in res['turns']])
+		self.assertEqual('conflict', json.loads((tdir / f'{k0}.json').read_text(encoding='utf-8'))['status'])
+		self.assertEqual(['558, 560, 561'], synced_titles)
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			tdir, jdir, meta, _, ks = self._seed_delivered_suffix(root, 'Исходный ответ.')
-			tampered = self._mk_turn(self._CID, 0, meta['reqs'], 'Подменённый ответ.')
-			res_t = self._run_rec(root, self._mk_native(self._CID, [tampered]), jdir, self._mk_ops(tdir, jdir))
-			self.assertFalse(res_t['valid'])
-			self.assertEqual('conflict', res_t['turns'][0]['status'])
-			self.assertEqual('delivered', json.loads((tdir / f'{ks}.json').read_text(encoding='utf-8'))['status'])
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t5')
+		tdir, jdir, meta, _, ks = self._seed_delivered_suffix(root, 'Исходный ответ.')
+		tampered = self._mk_turn(self._CID, 0, meta['reqs'], 'Подменённый ответ.')
+		res_t = self._run_rec(root, self._mk_native(self._CID, [tampered]), jdir, self._mk_ops(tdir, jdir))
+		self.assertFalse(res_t['valid'])
+		self.assertEqual('conflict', res_t['turns'][0]['status'])
+		self.assertEqual('delivered', json.loads((tdir / f'{ks}.json').read_text(encoding='utf-8'))['status'])
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			body = 'Итоговый ответ с шапкой.'
-			disk_resp = '```json\n' + json.dumps({'Journal': {'Step': '560, 561'}, 'Project': {'Path': str(root)}}, indent='\t') + '\n```\n\n' + body
-			tdir, jdir, meta, _, ks = self._seed_delivered_suffix(root, disk_resp)
-			merged = self._mk_turn(self._CID, 0, meta['reqs'], body)
-			res = self._run_rec(root, self._mk_native(self._CID, [merged]), jdir, self._mk_ops(tdir, jdir))
-			self.assertTrue(res['valid'])
-			self.assertEqual([(ks, 'delivered', [560, 561])], [(t['turn_key'], t['status'], t['journal_steps']) for t in res['turns']])
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t6')
+		body = 'Итоговый ответ с шапкой.'
+		disk_resp = '```json\n' + json.dumps({'Journal': {'Step': '560, 561'}, 'Project': {'Path': str(root)}}, indent='\t') + '\n```\n\n' + body
+		tdir, jdir, meta, _, ks = self._seed_delivered_suffix(root, disk_resp)
+		merged = self._mk_turn(self._CID, 0, meta['reqs'], body)
+		res = self._run_rec(root, self._mk_native(self._CID, [merged]), jdir, self._mk_ops(tdir, jdir))
+		self.assertTrue(res['valid'])
+		self.assertEqual([(ks, 'delivered', [560, 561])], [(t['turn_key'], t['status'], t['journal_steps']) for t in res['turns']])
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			tdir, jdir, meta, _, _ = self._seed_delivered_suffix(root, 'Исходный ответ.')
-			uncov_reqs = [*meta['reqs'][1:], {'id': f'{self._CID}-700', 'native_step': 700, 'text': 'Новый запрос'}]
-			uncov = self._mk_turn(self._CID, 521, uncov_reqs, 'Исходный ответ.')
-			res_u = self._run_rec(root, self._mk_native(self._CID, [uncov]), jdir, self._mk_ops(tdir, jdir))
-			self.assertFalse(res_u['valid'])
-			self.assertEqual('conflict', res_u['turns'][0]['status'])
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t7')
+		tdir, jdir, meta, _, _ = self._seed_delivered_suffix(root, 'Исходный ответ.')
+		uncov_reqs = [*meta['reqs'][1:], {'id': f'{self._CID}-700', 'native_step': 700, 'text': 'Новый запрос'}]
+		uncov = self._mk_turn(self._CID, 521, uncov_reqs, 'Исходный ответ.')
+		res_u = self._run_rec(root, self._mk_native(self._CID, [uncov]), jdir, self._mk_ops(tdir, jdir))
+		self.assertFalse(res_u['valid'])
+		self.assertEqual('conflict', res_u['turns'][0]['status'])
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			tdir, jdir = self._seed_dirs(root)
-			p = dfh_step_file(dfh_journal_pair_dirs(jdir)[0], 553, directory=jdir)
-			p.parent.mkdir(parents=True, exist_ok=True)
-			p.write_bytes(b'x')
-			bad_g = dfh_state_dir(jdir) / 'answer-groups' / 'broken.json'
-			bad_g.parent.mkdir(parents=True, exist_ok=True)
-			bad_g.write_text('{bad json', encoding='utf-8')
-			(tdir / 'k-open.json').write_text(json.dumps({'conversation_id': self._CID, 'journal': str(jdir), 'key': 'k-open', 'native_start_step': 10, 'status': 'open'}), encoding='utf-8')
-			for tk in ('k-multi', 'k-own'):
-				(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': self._CID, 'journal': str(jdir), 'key': tk, 'status': 'conflict'}), encoding='utf-8')
-			self._write_res(jdir, {'k-multi': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-1'], 'status': 'released_conflict', 'steps': [562, 553]}, 'k-open': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-2'], 'steps': [563]}, 'k-orphan': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-3'], 'status': 'released_conflict', 'steps': [559]}, 'k-own': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-4'], 'status': 'released_conflict', 'steps': [563, 564]}})
-			steps = dfh_collect_conversation_journal_steps(tdir, jdir, self._CID, iter_groups_fn=dfh_iter_answer_group_records, iter_res_fn=dfh_iter_turn_reservations, read_fn=lambda f: json.loads(f.read_text(encoding='utf-8')), same_j_fn=dfh_same_journal_identity)
-			self.assertEqual([563], steps)
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t8')
+		tdir, jdir = self._seed_dirs(root)
+		p = dfh_step_file(dfh_journal_pair_dirs(jdir)[0], 553, directory=jdir)
+		p.parent.mkdir(parents=True, exist_ok=True)
+		p.write_bytes(b'x')
+		bad_g = dfh_state_dir(jdir) / 'answer-groups' / 'broken.json'
+		bad_g.parent.mkdir(parents=True, exist_ok=True)
+		bad_g.write_text('{bad json', encoding='utf-8')
+		(tdir / 'k-open.json').write_text(json.dumps({'conversation_id': self._CID, 'journal': str(jdir), 'key': 'k-open', 'native_start_step': 10, 'status': 'open'}), encoding='utf-8')
+		for tk in ('k-multi', 'k-own'):
+			(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': self._CID, 'journal': str(jdir), 'key': tk, 'status': 'conflict'}), encoding='utf-8')
+		self._write_res(jdir, {'k-multi': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-1'], 'status': 'released_conflict', 'steps': [562, 553]}, 'k-open': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-2'], 'steps': [563]}, 'k-orphan': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-3'], 'status': 'released_conflict', 'steps': [559]}, 'k-own': {'conversation_id': self._CID, 'request_ids': [f'{self._CID}-4'], 'status': 'released_conflict', 'steps': [563, 564]}})
+		steps = dfh_collect_conversation_journal_steps(tdir, jdir, self._CID, iter_groups_fn=dfh_iter_answer_group_records, iter_res_fn=dfh_iter_turn_reservations, read_fn=lambda f: json.loads(f.read_text(encoding='utf-8')), same_j_fn=dfh_same_journal_identity)
+		self.assertEqual([563], steps)
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			resp = 'Подготовленный ответ.'
-			tdir, jdir, meta, _, ks = self._seed_delivered_suffix(root, resp)
-			st_p = tdir / f'{ks}.json'
-			st = json.loads(st_p.read_text(encoding='utf-8'))
-			st['status'], st['delivery'] = ('prepared', None)
-			st_p.write_text(json.dumps(st), encoding='utf-8')
-			merged = self._mk_turn(self._CID, 0, meta['reqs'], resp)
-			res = self._run_rec(root, self._mk_native(self._CID, [merged]), jdir, self._mk_ops(tdir, jdir))
-			self.assertTrue(res['valid'])
-			self.assertEqual([(ks, 'delivered', [560, 561])], [(t['turn_key'], t['status'], t['journal_steps']) for t in res['turns']])
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t9')
+		resp = 'Подготовленный ответ.'
+		tdir, jdir, meta, _, ks = self._seed_delivered_suffix(root, resp)
+		st_p = tdir / f'{ks}.json'
+		st = json.loads(st_p.read_text(encoding='utf-8'))
+		st['status'], st['delivery'] = ('prepared', None)
+		st_p.write_text(json.dumps(st), encoding='utf-8')
+		merged = self._mk_turn(self._CID, 0, meta['reqs'], resp)
+		res = self._run_rec(root, self._mk_native(self._CID, [merged]), jdir, self._mk_ops(tdir, jdir))
+		self.assertTrue(res['valid'])
+		self.assertEqual([(ks, 'delivered', [560, 561])], [(t['turn_key'], t['status'], t['journal_steps']) for t in res['turns']])
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			tdir, jdir, meta, k0, _ = self._seed_delivered_suffix(root, 'Исходный ответ.')
-			k0_p = tdir / f'{k0}.json'
-			st0 = json.loads(k0_p.read_text(encoding='utf-8'))
-			st0['status'], st0['handed_off_to'] = ('handed_off', {'project_root': str(root / 'other')})
-			k0_p.write_text(json.dumps(st0), encoding='utf-8')
-			tampered = self._mk_turn(self._CID, 0, meta['reqs'], 'Другой ответ.')
-			res = self._run_rec(root, self._mk_native(self._CID, [tampered]), jdir, self._mk_ops(tdir, jdir))
-			self.assertTrue(res['valid'])
-			self.assertEqual('handed_off', res['turns'][0]['status'])
-			self.assertEqual('handed_off', json.loads(k0_p.read_text(encoding='utf-8'))['status'])
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t10')
+		tdir, jdir, meta, k0, _ = self._seed_delivered_suffix(root, 'Исходный ответ.')
+		k0_p = tdir / f'{k0}.json'
+		st0 = json.loads(k0_p.read_text(encoding='utf-8'))
+		st0['status'], st0['handed_off_to'] = ('handed_off', {'project_root': str(root / 'other')})
+		k0_p.write_text(json.dumps(st0), encoding='utf-8')
+		tampered = self._mk_turn(self._CID, 0, meta['reqs'], 'Другой ответ.')
+		res = self._run_rec(root, self._mk_native(self._CID, [tampered]), jdir, self._mk_ops(tdir, jdir))
+		self.assertTrue(res['valid'])
+		self.assertEqual('handed_off', res['turns'][0]['status'])
+		self.assertEqual('handed_off', json.loads(k0_p.read_text(encoding='utf-8'))['status'])

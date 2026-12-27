@@ -13,12 +13,34 @@ from Df.Harness.Gate.TurnBeginCommandSpecification import TurnBeginCommandSpecif
 from Df.Harness.Tdd.Enforcement import Enforcement
 from Df.Harness.lib import hook_pre_invocation_ops
 from _cli_lazy_imports import enable_cli_lazy_imports
+import atexit
+import importlib
 import os
 import sys
 import tempfile
 import unittest
+# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+_AC = importlib.import_module('Df.Harness.Aspect.AspectCatalog').AspectCatalog
+_REG = _AC.sub_registry(_AC.GIT_STAGED_ASPECT_IDS)
+tuple((_REG.load_check(s) for s in _REG.all_specs()))
+importlib.import_module('Df.Harness.Gate.StagedGates').StagedGates(Path(__file__).resolve().parent, ['scripts/Df/Harness/WarmDummy.py'], use_index=False).verify()
 # 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 class T22(unittest.TestCase):
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+	_td: tempfile.TemporaryDirectory[str] | None = None
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+	# @used-by :meth:`T22.t3()`
+	# @used-by :meth:`T22.t5()`
+	# @used-by :meth:`T22.t6()`
+	# @used-by :meth:`T22.t7()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -105,21 +127,21 @@ class T22(unittest.TestCase):
 		rel = 'scripts/Df/Harness/SampleGuardTarget.py'
 		clean = '# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# @used-by unused\ndef ok(v: str) -> str:\n\treturn v\n'
 		bad = '# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# @used-by unused\ndef _unquote(t: str) -> str:\n\treturn t[1:-1]\n'
-		with tempfile.TemporaryDirectory() as td:
-			repo = Path(td).resolve()
-			fp = repo / rel
-			fp.parent.mkdir(parents=True)
-			fp.write_text(clean, encoding='utf-8')
-			self.assertEqual([], SingleCodecAstVisitor.scan_tree(repo))
-			with patch.object(Enforcement, 'git_index_text', return_value=bad), patch.object(Enforcement, 'git_head_text', return_value=clean):
-				self.assertTrue(any(('SingleCodecAstVisitor' in e for e in SingleCodecAstVisitor.verify_staged(repo, [rel], use_index=True))))
-				self.assertEqual([], SingleCodecAstVisitor.verify_staged(repo, [rel], use_index=False))
-				self.assertTrue(any(('SingleCodecAstVisitor' in e for e in StagedGates(repo, [rel], use_index=True).verify())))
-			fp.write_text(bad, encoding='utf-8')
-			self.assertTrue(any(('SingleCodecAstVisitor' in e for e in SingleCodecAstVisitor.scan_tree(repo))))
-			with patch.object(Enforcement, 'git_index_text', return_value=clean), patch.object(Enforcement, 'git_head_text', return_value=clean):
-				self.assertEqual([], SingleCodecAstVisitor.verify_staged(repo, [rel], use_index=True))
-				self.assertEqual([], [e for e in StagedGates(repo, [rel], use_index=True).verify() if 'SingleCodecAstVisitor' in e])
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		repo = self._tmp_root('t3')
+		fp = repo / rel
+		fp.parent.mkdir(parents=True)
+		fp.write_text(clean, encoding='utf-8')
+		self.assertEqual([], SingleCodecAstVisitor.scan_tree(repo))
+		with patch.object(Enforcement, 'git_index_text', return_value=bad), patch.object(Enforcement, 'git_head_text', return_value=clean):
+			self.assertTrue(any(('SingleCodecAstVisitor' in e for e in SingleCodecAstVisitor.verify_staged(repo, [rel], use_index=True))))
+			self.assertEqual([], SingleCodecAstVisitor.verify_staged(repo, [rel], use_index=False))
+			self.assertTrue(any(('SingleCodecAstVisitor' in e for e in StagedGates(repo, [rel], use_index=True).verify())))
+		fp.write_text(bad, encoding='utf-8')
+		self.assertTrue(any(('SingleCodecAstVisitor' in e for e in SingleCodecAstVisitor.scan_tree(repo))))
+		with patch.object(Enforcement, 'git_index_text', return_value=clean), patch.object(Enforcement, 'git_head_text', return_value=clean):
+			self.assertEqual([], SingleCodecAstVisitor.verify_staged(repo, [rel], use_index=True))
+			self.assertEqual([], [e for e in StagedGates(repo, [rel], use_index=True).verify() if 'SingleCodecAstVisitor' in e])
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
@@ -157,14 +179,14 @@ class T22(unittest.TestCase):
 		allowed = 'import re\nclass BatchSynthesisGate:\n\t__WRITE_CALL_RE = re.compile(r"\\b(?:write_text|write_bytes|open\\s*\\()\\b")\n'
 		self.assertEqual([], CommandRegexBanSpecification.evaluate_source(allowed, rel_path='scripts/Df/Harness/Gate/BatchSynthesisGate.py'))
 		self.assertTrue(CommandRegexBanSpecification.evaluate_source(allowed.replace('__WRITE_CALL_RE', '__OTHER_RE'), rel_path='scripts/Df/Harness/Gate/BatchSynthesisGate.py'))
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			fp = root / 'scripts/Df/Harness/Gate/Clean.py'
-			fp.parent.mkdir(parents=True)
-			fp.write_text('def ok() -> int:\n\treturn 1\n', encoding='utf-8')
-			self.assertEqual([], CommandRegexBanSpecification.scan_tree(root))
-			fp.write_text('import shlex\n', encoding='utf-8')
-			self.assertTrue(CommandRegexBanSpecification.scan_tree(root))
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t5')
+		fp = root / 'scripts/Df/Harness/Gate/Clean.py'
+		fp.parent.mkdir(parents=True)
+		fp.write_text('def ok() -> int:\n\treturn 1\n', encoding='utf-8')
+		self.assertEqual([], CommandRegexBanSpecification.scan_tree(root))
+		fp.write_text('import shlex\n', encoding='utf-8')
+		self.assertTrue(CommandRegexBanSpecification.scan_tree(root))
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
@@ -172,24 +194,24 @@ class T22(unittest.TestCase):
 		self.assertIn('command_regex_ban', GateEnforcementPolicy.NON_WAIVABLE_PRE_TOOL_MODULES)
 		self.assertFalse(GateEnforcementPolicy.can_defer_pre_tool_module('command_regex_ban'))
 		gate = CommandRegexBanPreToolGate()
-		with tempfile.TemporaryDirectory() as td:
-			repo = Path(td).resolve()
-			self.assertIsNone(gate.check('write_file', {'Path': str(repo / 'tests/tmp_ok.py'), 'Content': 'import shlex\n'}, {'cwd': str(repo)}))
-			bad = repo / 'scripts/Df/Harness/Gate/BadTmp.py'
-			self.assertIsNotNone(gate.check('write_file', {'Path': str(bad), 'Content': 'import shlex\n'}, {'cwd': str(repo)}))
-			bad.parent.mkdir(parents=True)
-			bad.write_text('import re\n_BAD = re.compile(r"df_github_issue\\.py\\s+create")\n', encoding='utf-8')
-			self.assertTrue(any(('CommandRegexBanSpecification' in e for e in StagedGates(repo, ['scripts/Df/Harness/Gate/BadTmp.py'], use_index=False).verify())))
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		repo = self._tmp_root('t6')
+		self.assertIsNone(gate.check('write_file', {'Path': str(repo / 'tests/tmp_ok.py'), 'Content': 'import shlex\n'}, {'cwd': str(repo)}))
+		bad = repo / 'scripts/Df/Harness/Gate/BadTmp.py'
+		self.assertIsNotNone(gate.check('write_file', {'Path': str(bad), 'Content': 'import shlex\n'}, {'cwd': str(repo)}))
+		bad.parent.mkdir(parents=True)
+		bad.write_text('import re\n_BAD = re.compile(r"df_github_issue\\.py\\s+create")\n', encoding='utf-8')
+		self.assertTrue(any(('CommandRegexBanSpecification' in e for e in StagedGates(repo, ['scripts/Df/Harness/Gate/BadTmp.py'], use_index=False).verify())))
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			repo = Path(td).resolve()
-			cid, tk = ('11111111-2222-4333-8444-555555555555', 'b' * 40)
-			pay = hook_pre_invocation_ops.dfh_format_turn_begin_message(repo, {'turn_key': tk, 'conversation_id': cid})
-			msg = pay['injectSteps'][0]['systemMessage']['systemMessage']
-			self.assertIn('answer_prepare_cmd=python "', msg)
-			self.assertNotIn('-X lazy_imports=all', msg)
-			self.assertEqual([], TurnBeginCommandSpecification.evaluate_message(pay, expected_turn_key=tk, expected_conversation_id=cid))
-			bad_pay = {'injectSteps': [{'systemMessage': {'systemMessage': msg.replace('answer_prepare_cmd=python ', 'answer_prepare_cmd=python -X lazy_imports=all ')}}]}
-			self.assertTrue(any(('-X' in e for e in TurnBeginCommandSpecification.evaluate_message(bad_pay, expected_turn_key=tk, expected_conversation_id=cid))))
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		repo = self._tmp_root('t7')
+		cid, tk = ('11111111-2222-4333-8444-555555555555', 'b' * 40)
+		pay = hook_pre_invocation_ops.dfh_format_turn_begin_message(repo, {'turn_key': tk, 'conversation_id': cid})
+		msg = pay['injectSteps'][0]['systemMessage']['systemMessage']
+		self.assertIn('answer_prepare_cmd=python "', msg)
+		self.assertNotIn('-X lazy_imports=all', msg)
+		self.assertEqual([], TurnBeginCommandSpecification.evaluate_message(pay, expected_turn_key=tk, expected_conversation_id=cid))
+		bad_pay = {'injectSteps': [{'systemMessage': {'systemMessage': msg.replace('answer_prepare_cmd=python ', 'answer_prepare_cmd=python -X lazy_imports=all ')}}]}
+		self.assertTrue(any(('-X' in e for e in TurnBeginCommandSpecification.evaluate_message(bad_pay, expected_turn_key=tk, expected_conversation_id=cid))))

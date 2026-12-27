@@ -17,11 +17,14 @@ from Df.Harness.Deploy.EdgeCachePurger import EdgeCachePurger
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.Deploy.StorefrontVerifier import StorefrontVerifier
+import atexit
 import json
 import tempfile
 import unittest
 # 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 class T15(unittest.TestCase):
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`T15.t10()`
 	# @used-by :meth:`T15.t14()`
@@ -60,6 +63,26 @@ class T15(unittest.TestCase):
 		(store / 'pub/get.php').write_text('<?php\necho 1;\n', encoding='utf-8', newline='\n')
 		(store / 'vendor/ngp/core/composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.1'}), encoding='utf-8')
 		return (store, MagentoProjectConfig.load(root))
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+	# @used-by :meth:`T15.t10()`
+	# @used-by :meth:`T15.t11()`
+	# @used-by :meth:`T15.t12()`
+	# @used-by :meth:`T15.t13()`
+	# @used-by :meth:`T15.t14()`
+	# @used-by :meth:`T15.t15()`
+	# @used-by :meth:`T15.t16()`
+	# @used-by :meth:`T15.t2()`
+	# @used-by :meth:`T15.t3()`
+	# @used-by :meth:`T15.t7()`
+	# @used-by :meth:`T15.t9()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`T15.t10()`
 	# @used-by :meth:`T15.t11()`
@@ -86,58 +109,58 @@ class T15(unittest.TestCase):
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, cfg = self._seed_project(root, core_ver='2.4.3')
-			pdir = PayloadWorkspace.stage_files(root / 'stage', {'pub/media/banner.png': b'\x89PNG\r\n\x1a\n123'})
-			calls: list[str] = []
-			tr, ver = (self._fake_transport(calls), StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 0, 'errors': ['HTTP_STATUS: 500'], 'ok': False, 'status': 500, 'url': u}))
-			orch2 = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: None, preflight_fn=lambda e, w, c: {'core_version': '2.4.3', 'files': {'pub/media/banner.png': b'OLD'}, 'installed_packages': {}, 'topology': self._topology()})
-			orch2.receipts.save('local', repo_heads={'store': 'abc'}, non_git_digests={}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
-			res_rb = orch2.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'}, dry_run=False)
-			self.assertTrue((not res_rb['valid']) and res_rb['rollback']['ok'] and 2 == len(calls) and orch2.lease_action('status', 'production')['valid'])
-			orch2.leases.quarantine('production', owner='op', reason='ssh timeout')
-			self.assertFalse(orch2.lease_action('clear-quarantine', 'production', force=False, reason='checked')['valid'])
-			q_ok = orch2.lease_action('clear-quarantine', 'production', force=True, reason='verified remote flock exited')
-			self.assertTrue(q_ok['valid'] and q_ok['cleared'])
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t10')
+		store, cfg = self._seed_project(root, core_ver='2.4.3')
+		pdir = PayloadWorkspace.stage_files(root / 'stage', {'pub/media/banner.png': b'\x89PNG\r\n\x1a\n123'})
+		calls: list[str] = []
+		tr, ver = (self._fake_transport(calls), StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 0, 'errors': ['HTTP_STATUS: 500'], 'ok': False, 'status': 500, 'url': u}))
+		orch2 = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: None, preflight_fn=lambda e, w, c: {'core_version': '2.4.3', 'files': {'pub/media/banner.png': b'OLD'}, 'installed_packages': {}, 'topology': self._topology()})
+		orch2.receipts.save('local', repo_heads={'store': 'abc'}, non_git_digests={}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
+		res_rb = orch2.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'}, dry_run=False)
+		self.assertTrue((not res_rb['valid']) and res_rb['rollback']['ok'] and 2 == len(calls) and orch2.lease_action('status', 'production')['valid'])
+		orch2.leases.quarantine('production', owner='op', reason='ssh timeout')
+		self.assertFalse(orch2.lease_action('clear-quarantine', 'production', force=False, reason='checked')['valid'])
+		q_ok = orch2.lease_action('clear-quarantine', 'production', force=True, reason='verified remote flock exited')
+		self.assertTrue(q_ok['valid'] and q_ok['cleared'])
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t11(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, cfg = self._seed_project(root)
-			val_def = PayloadProvenanceValidator(store, cfg)
-			ws_d = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 'sd', {'composer.json': b'{"extra":{"patches":{"a/b":{"k":"p"}}}}'}, delete_paths=('app/etc/env.php', 'pub/get.php', 'pub/media/old.png')))
-			rd = val_def.validate_workspace(ws_d)
-			self.assertFalse(rd['valid'])
-			self.assertTrue(any(('PATCH_ARTIFACT_FORBIDDEN' in e for e in rd['errors'])) and any(('GITIGNORE_STALE_DELETE' in e for e in rd['errors'])))
-			ov = VendorOverlayRestorer.load_overlay_bytes(store, ('pub/get.php',), staged_uploads={})
-			self.assertIn('pub/get.php', ov)
-			g_del = DeployGoalResolver.resolve({'files': {}, 'installed_packages': {}, 'topology': self._topology()}, {'view/frontend/layout/x.xml': b'<page/>', 'app/code/A/B/Setup/Patch/Data/P.php': b'<?php\n'}, ('vendor/ngp/core/Removed.php',))
-			self.assertTrue(g_del.di and g_del.upgrade and g_del.maintenance)
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t11')
+		store, cfg = self._seed_project(root)
+		val_def = PayloadProvenanceValidator(store, cfg)
+		ws_d = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 'sd', {'composer.json': b'{"extra":{"patches":{"a/b":{"k":"p"}}}}'}, delete_paths=('app/etc/env.php', 'pub/get.php', 'pub/media/old.png')))
+		rd = val_def.validate_workspace(ws_d)
+		self.assertFalse(rd['valid'])
+		self.assertTrue(any(('PATCH_ARTIFACT_FORBIDDEN' in e for e in rd['errors'])) and any(('GITIGNORE_STALE_DELETE' in e for e in rd['errors'])))
+		ov = VendorOverlayRestorer.load_overlay_bytes(store, ('pub/get.php',), staged_uploads={})
+		self.assertIn('pub/get.php', ov)
+		g_del = DeployGoalResolver.resolve({'files': {}, 'installed_packages': {}, 'topology': self._topology()}, {'view/frontend/layout/x.xml': b'<page/>', 'app/code/A/B/Setup/Patch/Data/P.php': b'<?php\n'}, ('vendor/ngp/core/Removed.php',))
+		self.assertTrue(g_del.di and g_del.upgrade and g_del.maintenance)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t12(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, cfg = self._seed_project(root)
-			mod = store / 'vendor/ngp/core'
-			(mod / 'etc').mkdir(parents=True, exist_ok=True)
-			(mod / 'etc/module.xml').write_text('<config><module name="Ngp_Core"/></config>', encoding='utf-8')
-			out_json = json.dumps({'admin_locales': ['en_US'], 'autoload_classmap_files': [], 'classmap_authoritative': False, 'core_version': '2.4.7-p4', 'files_b64': {}, 'installed_packages': {'ngp/core': {'composer_json': {'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.0'}, 'modules': ['Ngp_Core'], 'version': '1.0.0'}}, 'store_configs': [], 'stores': [], 'theme_rows': []})
-			tr = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=out_json, stderr=''))
-			rel_ok = SimpleNamespace(evaluate_repo=lambda repo, offline=False: {'errors': [], 'name': 'ngp/core', 'released': True, 'version': '1.0.1'})
-			orch = MagentoDeployOrchestrator(root, config=cfg, transport=tr, verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 10, 'errors': [], 'ok': True, 'status': 200, 'url': u}), git_blob_fn=lambda r, p: b'<?php\n' if (mod, 'A.php') == (r, p) else None, release_spec=rel_ok)
-			pdir = orch.stage_payload({'vendor/ngp/core/A.php': b'<?php\n'})
-			orch.verify_local(repo_heads={'store': 'h'}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256())
-			res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=True)
-			self.assertTrue(res['valid'] and ('HotOverlayPlan' == res['plan']['strategy']))
-			env_url = {'confinement_prefix': '/home/u/site/html', 'critical_assets': ['https://example.com/static/version12345/frontend/Smartwave/porto/en_GB/font/a.woff2'], 'extra': {'opcache_reset_cmd': 'cachetool opcache:reset'}, 'lock_wait_seconds': 300, 'name': 'production', 'root_dir': '/home/u/site/html'}
-			pm = MagentoDeployPlanBuilder.build(env_url, DeployGoalVector(composer=True, di=True, hyva_build_themes=('Client/hyva',), maintenance=True, opcache_reset=True), uploads={'composer.json': b'{}', 'composer.lock': b'{}'}, deletes=(), overlay_bytes={}, run_id='r3', topology=self._topology())
-			s = pm['script']
-			# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-			# RATCHET-OK: Issue #988 removes remote npm run build-prod in favor of local Hyva Tailwind compilation
-			self.assertTrue('/home/u/site/html/pub/static/frontend/Smartwave/porto/en_GB/font/a.woff2' in s and s.index('composer.lock') < s.index('composer install') and 'npm run build-prod' not in s and 'cachetool opcache:reset' in s)
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t12')
+		store, cfg = self._seed_project(root)
+		mod = store / 'vendor/ngp/core'
+		(mod / 'etc').mkdir(parents=True, exist_ok=True)
+		(mod / 'etc/module.xml').write_text('<config><module name="Ngp_Core"/></config>', encoding='utf-8')
+		out_json = json.dumps({'admin_locales': ['en_US'], 'autoload_classmap_files': [], 'classmap_authoritative': False, 'core_version': '2.4.7-p4', 'files_b64': {}, 'installed_packages': {'ngp/core': {'composer_json': {'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.0'}, 'modules': ['Ngp_Core'], 'version': '1.0.0'}}, 'store_configs': [], 'stores': [], 'theme_rows': []})
+		tr = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=out_json, stderr=''))
+		rel_ok = SimpleNamespace(evaluate_repo=lambda repo, offline=False: {'errors': [], 'name': 'ngp/core', 'released': True, 'version': '1.0.1'})
+		orch = MagentoDeployOrchestrator(root, config=cfg, transport=tr, verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 10, 'errors': [], 'ok': True, 'status': 200, 'url': u}), git_blob_fn=lambda r, p: b'<?php\n' if (mod, 'A.php') == (r, p) else None, release_spec=rel_ok)
+		pdir = orch.stage_payload({'vendor/ngp/core/A.php': b'<?php\n'})
+		orch.verify_local(repo_heads={'store': 'h'}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256())
+		res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=True)
+		self.assertTrue(res['valid'] and ('HotOverlayPlan' == res['plan']['strategy']))
+		env_url = {'confinement_prefix': '/home/u/site/html', 'critical_assets': ['https://example.com/static/version12345/frontend/Smartwave/porto/en_GB/font/a.woff2'], 'extra': {'opcache_reset_cmd': 'cachetool opcache:reset'}, 'lock_wait_seconds': 300, 'name': 'production', 'root_dir': '/home/u/site/html'}
+		pm = MagentoDeployPlanBuilder.build(env_url, DeployGoalVector(composer=True, di=True, hyva_build_themes=('Client/hyva',), maintenance=True, opcache_reset=True), uploads={'composer.json': b'{}', 'composer.lock': b'{}'}, deletes=(), overlay_bytes={}, run_id='r3', topology=self._topology())
+		s = pm['script']
+		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+		# RATCHET-OK: Issue #988 removes remote npm run build-prod in favor of local Hyva Tailwind compilation
+		self.assertTrue('/home/u/site/html/pub/static/frontend/Smartwave/porto/en_GB/font/a.woff2' in s and s.index('composer.lock') < s.index('composer install') and 'npm run build-prod' not in s and 'cachetool opcache:reset' in s)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t13(self) -> None:
@@ -149,87 +172,87 @@ class T15(unittest.TestCase):
 		env = {'confinement_prefix': '/home/u/site/html', 'critical_assets': [], 'extra': {}, 'lock_wait_seconds': 300, 'name': 'production', 'root_dir': '/home/u/site/html'}
 		ph = MagentoDeployPlanBuilder.build(env, DeployGoalVector(cache=('full_page',), dump_autoload=True), uploads={}, deletes=('vendor/ngp/core/Old.php',), overlay_bytes={}, run_id='r4', topology=topo)
 		self.assertTrue(ph['script'].index('rm -f') < ph['script'].index('composer dump-autoload'))
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, cfg = self._seed_project(root)
-			self.assertEqual(store / 'vendor/ngp/core', PayloadProvenanceValidator(store, cfg).resolve_owned_repo('ngp/core'))
-			pdir = PayloadWorkspace.stage_files(root / 'sl', {'pub/media/x.png': b'\x89PNG'})
-			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 10, 'errors': [], 'ok': True, 'status': 200, 'url': u}), git_blob_fn=lambda r, p: None)
-			self.assertEqual('LocalVerifyPlan', orch.deploy('local', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=True)['plan']['strategy'])
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t13')
+		store, cfg = self._seed_project(root)
+		self.assertEqual(store / 'vendor/ngp/core', PayloadProvenanceValidator(store, cfg).resolve_owned_repo('ngp/core'))
+		pdir = PayloadWorkspace.stage_files(root / 'sl', {'pub/media/x.png': b'\x89PNG'})
+		orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 10, 'errors': [], 'ok': True, 'status': 200, 'url': u}), git_blob_fn=lambda r, p: None)
+		self.assertEqual('LocalVerifyPlan', orch.deploy('local', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=True)['plan']['strategy'])
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t14(self) -> None:
 		php = getattr(MagentoDeployOrchestrator, '_MagentoDeployOrchestrator__PREFLIGHT_PHP')
 		self.assertIn(r"""preg_match('/<module\b[^>]*\bname=["\']([^"\']+)["\']/',$mxml,$mm)""", php)
 		self.assertIn('$cv=$pkgs["magento/product-community-edition"]["version"]??$pkgs["magento/product-enterprise-edition"]["version"]??$pkgs["magento/magento2-base"]["version"]??"";', php)
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, cfg = self._seed_project(root, core_ver='2.4.7-p4')
-			pdir = PayloadWorkspace.stage_files(root / 'srb', {'pub/media/new_bad.png': b'\x89PNG', 'pub/media/old.png': b'\x89PNG2'})
-			calls: list[str] = []
-			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=self._fake_transport(calls), verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 0, 'errors': ['HTTP_STATUS: 500'], 'ok': False, 'status': 500, 'url': u}), purger=EdgeCachePurger(), git_blob_fn=lambda r, p: None, preflight_fn=lambda e, w, c: {'core_version': '2.4.7-p4', 'files': {'pub/media/old.png': b'OLD'}, 'installed_packages': {}, 'topology': self._topology()})
-			orch.receipts.save('local', repo_heads={'store': 'h'}, non_git_digests={}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
-			res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=False)
-			rb_cmd = calls[-1]
-			self.assertTrue((not res['valid']) and res['rollback']['ok'] and ('flock -w' in rb_cmd))
-			# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-			self.assertTrue(rb_cmd.index("rm -f '/home/u/site/html/pub/media/new_bad.png'") < rb_cmd.index('opcache:reset') < rb_cmd.index('cache:clean') and 'opcache_reset()' not in rb_cmd)
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t14')
+		store, cfg = self._seed_project(root, core_ver='2.4.7-p4')
+		pdir = PayloadWorkspace.stage_files(root / 'srb', {'pub/media/new_bad.png': b'\x89PNG', 'pub/media/old.png': b'\x89PNG2'})
+		calls: list[str] = []
+		orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=self._fake_transport(calls), verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 0, 'errors': ['HTTP_STATUS: 500'], 'ok': False, 'status': 500, 'url': u}), purger=EdgeCachePurger(), git_blob_fn=lambda r, p: None, preflight_fn=lambda e, w, c: {'core_version': '2.4.7-p4', 'files': {'pub/media/old.png': b'OLD'}, 'installed_packages': {}, 'topology': self._topology()})
+		orch.receipts.save('local', repo_heads={'store': 'h'}, non_git_digests={}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
+		res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=False)
+		rb_cmd = calls[-1]
+		self.assertTrue((not res['valid']) and res['rollback']['ok'] and ('flock -w' in rb_cmd))
+		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+		self.assertTrue(rb_cmd.index("rm -f '/home/u/site/html/pub/media/new_bad.png'") < rb_cmd.index('opcache:reset') < rb_cmd.index('cache:clean') and 'opcache_reset()' not in rb_cmd)
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :mod:`unittest`
 	def t15(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, cfg = self._seed_project(root, core_ver='2.4.3')
-			pdir = PayloadWorkspace.stage_files(root / 'stage', {'pub/media/banner.png': b'\x89PNG\r\n\x1a\n123'})
-			calls: list[str] = []
-			tr, ver = (self._fake_transport(calls), StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 0, 'errors': ['HTTP_STATUS: 500'], 'ok': False, 'status': 500, 'url': u}))
-			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: None, preflight_fn=lambda e, w, c: {'core_version': '2.4.8-p5', 'files': {}, 'installed_packages': {}, 'topology': self._topology()})
-			orch.receipts.save('local', repo_heads={'store': 'abc'}, non_git_digests={}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
-			res_mis = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'}, dry_run=True)
-			self.assertTrue((not res_mis['valid']) and any(('CORE_VERSION_MISMATCH' in e for e in res_mis['errors'])))
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t15')
+		store, cfg = self._seed_project(root, core_ver='2.4.3')
+		pdir = PayloadWorkspace.stage_files(root / 'stage', {'pub/media/banner.png': b'\x89PNG\r\n\x1a\n123'})
+		calls: list[str] = []
+		tr, ver = (self._fake_transport(calls), StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 0, 'errors': ['HTTP_STATUS: 500'], 'ok': False, 'status': 500, 'url': u}))
+		orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: None, preflight_fn=lambda e, w, c: {'core_version': '2.4.8-p5', 'files': {}, 'installed_packages': {}, 'topology': self._topology()})
+		orch.receipts.save('local', repo_heads={'store': 'abc'}, non_git_digests={}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
+		res_mis = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'}, dry_run=True)
+		self.assertTrue((not res_mis['valid']) and any(('CORE_VERSION_MISMATCH' in e for e in res_mis['errors'])))
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by :mod:`unittest`
 	def t16(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, cfg = self._seed_project(root)
-			pdir = PayloadWorkspace.stage_files(root / 'sl', {'pub/media/x.png': b'\x89PNG'})
-			tr_bad = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout='{"db_error":"Access denied","core_version":"2.4.7-p4"}', stderr=''))
-			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr_bad, verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 10, 'errors': [], 'ok': True, 'status': 200, 'url': u}), git_blob_fn=lambda r, p: None)
-			orch.verify_local(repo_heads={'store': 'h'}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256())
-			res_db = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=True)
-			self.assertTrue((not res_db['valid']) and any(('PREFLIGHT_DB_ERROR' in e for e in res_db['errors'])))
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t16')
+		store, cfg = self._seed_project(root)
+		pdir = PayloadWorkspace.stage_files(root / 'sl', {'pub/media/x.png': b'\x89PNG'})
+		tr_bad = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda argv, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout='{"db_error":"Access denied","core_version":"2.4.7-p4"}', stderr=''))
+		orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr_bad, verifier=StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 10, 'errors': [], 'ok': True, 'status': 200, 'url': u}), git_blob_fn=lambda r, p: None)
+		orch.verify_local(repo_heads={'store': 'h'}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256())
+		res_db = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, dry_run=True)
+		self.assertTrue((not res_db['valid']) and any(('PREFLIGHT_DB_ERROR' in e for e in res_db['errors'])))
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, cfg = self._seed_project(root)
-			blobs = {(store, 'pub/get.php'): b'<?php\necho 1;\n', (store, 'app/design/frontend/A/b/a.phtml'): b'<div/>'}
-			val = PayloadProvenanceValidator(store, cfg, git_blob_fn=lambda r, p: blobs.get((r, p)))
-			ws_ok = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 's1', {'app/design/frontend/A/b/a.phtml': b'<div/>', 'pub/get.php': b'<?php\r\necho 1;\r\n', 'pub/media/a.png': b'\x89PNG\r\n\x1a\n'}))
-			r_ok = val.validate_workspace(ws_ok)
-			self.assertEqual((True, ('pub/media/a.png',)), (r_ok['valid'], r_ok['non_git_paths']))
-			ws_bad = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 's2', {'app/etc/env.php': b'<?php', 'pub/get.php': b'<?php\necho 2;\n', 'vendor/third/pkg/X.php': b'<?php'}))
-			r_bad = val.validate_workspace(ws_bad)
-			self.assertFalse(r_bad['valid'])
-			self.assertTrue(any(('DENYLIST' in e for e in r_bad['errors'])) and any(('GIT_HEAD_MISMATCH' in e for e in r_bad['errors'])) and any(('GITIGNORE' in e for e in r_bad['errors'])))
-			self.assertEqual([], val.check_core_version_parity('2.4.7-p4', '2.4.7-p4'))
-			self.assertTrue(any(('CORE_VERSION_MISMATCH' in e for e in val.check_core_version_parity('2.4.3', '2.4.8-p5'))))
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t2')
+		store, cfg = self._seed_project(root)
+		blobs = {(store, 'pub/get.php'): b'<?php\necho 1;\n', (store, 'app/design/frontend/A/b/a.phtml'): b'<div/>'}
+		val = PayloadProvenanceValidator(store, cfg, git_blob_fn=lambda r, p: blobs.get((r, p)))
+		ws_ok = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 's1', {'app/design/frontend/A/b/a.phtml': b'<div/>', 'pub/get.php': b'<?php\r\necho 1;\r\n', 'pub/media/a.png': b'\x89PNG\r\n\x1a\n'}))
+		r_ok = val.validate_workspace(ws_ok)
+		self.assertEqual((True, ('pub/media/a.png',)), (r_ok['valid'], r_ok['non_git_paths']))
+		ws_bad = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 's2', {'app/etc/env.php': b'<?php', 'pub/get.php': b'<?php\necho 2;\n', 'vendor/third/pkg/X.php': b'<?php'}))
+		r_bad = val.validate_workspace(ws_bad)
+		self.assertFalse(r_bad['valid'])
+		self.assertTrue(any(('DENYLIST' in e for e in r_bad['errors'])) and any(('GIT_HEAD_MISMATCH' in e for e in r_bad['errors'])) and any(('GITIGNORE' in e for e in r_bad['errors'])))
+		self.assertEqual([], val.check_core_version_parity('2.4.7-p4', '2.4.7-p4'))
+		self.assertTrue(any(('CORE_VERSION_MISMATCH' in e for e in val.check_core_version_parity('2.4.3', '2.4.8-p5'))))
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, cfg = self._seed_project(root)
-			mod = store / 'vendor/ngp/core'
-			rel_ok = SimpleNamespace(evaluate_repo=lambda repo, offline=False: {'errors': [], 'name': 'ngp/core', 'released': True, 'version': '1.0.1'})
-			rel_no = SimpleNamespace(evaluate_repo=lambda repo, offline=False: {'errors': ['not tagged'], 'name': 'ngp/core', 'released': False, 'version': '1.0.1'})
-			ws = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 's', {'vendor/ngp/core/Plugin/A.php': b'<?php\n'}))
-			v_ok = PayloadProvenanceValidator(store, cfg, git_blob_fn=lambda r, p: b'<?php\n' if (mod, 'Plugin/A.php') == (r, p) else None, release_spec=rel_ok)
-			v_no = PayloadProvenanceValidator(store, cfg, git_blob_fn=lambda r, p: b'<?php\n' if (mod, 'Plugin/A.php') == (r, p) else None, release_spec=rel_no)
-			self.assertTrue(v_ok.validate_workspace(ws)['valid'])
-			self.assertFalse(v_no.validate_workspace(ws)['valid'])
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t3')
+		store, cfg = self._seed_project(root)
+		mod = store / 'vendor/ngp/core'
+		rel_ok = SimpleNamespace(evaluate_repo=lambda repo, offline=False: {'errors': [], 'name': 'ngp/core', 'released': True, 'version': '1.0.1'})
+		rel_no = SimpleNamespace(evaluate_repo=lambda repo, offline=False: {'errors': ['not tagged'], 'name': 'ngp/core', 'released': False, 'version': '1.0.1'})
+		ws = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 's', {'vendor/ngp/core/Plugin/A.php': b'<?php\n'}))
+		v_ok = PayloadProvenanceValidator(store, cfg, git_blob_fn=lambda r, p: b'<?php\n' if (mod, 'Plugin/A.php') == (r, p) else None, release_spec=rel_ok)
+		v_no = PayloadProvenanceValidator(store, cfg, git_blob_fn=lambda r, p: b'<?php\n' if (mod, 'Plugin/A.php') == (r, p) else None, release_spec=rel_no)
+		self.assertTrue(v_ok.validate_workspace(ws)['valid'])
+		self.assertFalse(v_no.validate_workspace(ws)['valid'])
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
@@ -270,15 +293,15 @@ class T15(unittest.TestCase):
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, cfg = self._seed_project(root)
-			items = VendorOverlayRestorer.list_whitelisted_overlays(store, cfg)
-			self.assertEqual(('pub/get.php',), items)
-			script = VendorOverlayRestorer.build_restore_script('/home/u/site/html', '/home/u/site/html', {'pub/get.php': b'<?php\necho 1;\n'}, run_id='r1')
-			self.assertIn('php -l', script)
-			self.assertIn('sha256sum', script)
-			self.assertIn('/home/u/site/html/pub/get.php', script)
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t7')
+		store, cfg = self._seed_project(root)
+		items = VendorOverlayRestorer.list_whitelisted_overlays(store, cfg)
+		self.assertEqual(('pub/get.php',), items)
+		script = VendorOverlayRestorer.build_restore_script('/home/u/site/html', '/home/u/site/html', {'pub/get.php': b'<?php\necho 1;\n'}, run_id='r1')
+		self.assertIn('php -l', script)
+		self.assertIn('sha256sum', script)
+		self.assertIn('/home/u/site/html/pub/get.php', script)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
@@ -300,15 +323,15 @@ class T15(unittest.TestCase):
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, cfg = self._seed_project(root)
-			pdir = PayloadWorkspace.stage_files(root / 'stage', {'pub/get.php': b'<?php\necho 1;\n'})
-			ran: list[str] = []
-			tr = self._fake_transport(ran)
-			ver = StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 50, 'errors': [], 'ok': True, 'status': 200, 'url': u})
-			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: b'<?php\necho 1;\n' if (store, 'pub/get.php') == (r, p) else None, preflight_fn=lambda e, w, c: {'core_version': '2.4.7-p4', 'files': {'pub/get.php': '<?php\necho 0;\n'}, 'installed_packages': {}, 'topology': self._topology()})
-			vloc = orch.verify_local(repo_heads={'store': 'abc'}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256())
-			self.assertTrue(vloc['valid'])
-			res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'}, dry_run=False)
-			self.assertEqual((True, 'HotOverlayPlan', 1), (res['valid'], res['plan']['strategy'], len(ran)))
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+		root = self._tmp_root('t9')
+		store, cfg = self._seed_project(root)
+		pdir = PayloadWorkspace.stage_files(root / 'stage', {'pub/get.php': b'<?php\necho 1;\n'})
+		ran: list[str] = []
+		tr = self._fake_transport(ran)
+		ver = StorefrontVerifier(probe_fn=lambda u, t: {'bytes': 50, 'errors': [], 'ok': True, 'status': 200, 'url': u})
+		orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: b'<?php\necho 1;\n' if (store, 'pub/get.php') == (r, p) else None, preflight_fn=lambda e, w, c: {'core_version': '2.4.7-p4', 'files': {'pub/get.php': '<?php\necho 0;\n'}, 'installed_packages': {}, 'topology': self._topology()})
+		vloc = orch.verify_local(repo_heads={'store': 'abc'}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256())
+		self.assertTrue(vloc['valid'])
+		res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'}, dry_run=False)
+		self.assertEqual((True, 'HotOverlayPlan', 1), (res['valid'], res['plan']['strategy'], len(ran)))

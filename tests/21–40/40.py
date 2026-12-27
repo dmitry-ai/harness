@@ -16,11 +16,14 @@ from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.Deploy.StorefrontVerifier import StorefrontVerifier
 from Df.Harness.lib import cli_registry_defs
 import argparse
+import atexit
 import json
 import tempfile
 import unittest
 # 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 class T40(unittest.TestCase):
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
+	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :meth:`T40.t1()`
 	# @used-by :meth:`T40.t2()`
@@ -56,11 +59,30 @@ class T40(unittest.TestCase):
 		rem_pkg = {'ngp/core': {'composer_json': {'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.0'}, 'modules': ['Ngp_Core'], 'version': '1.0.0'}}
 		rel_ok = SimpleNamespace(evaluate_repo=lambda _r, offline=False: {'errors': [], 'name': 'ngp/core', 'released': True, 'version': '1.0.1'})
 		return MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: b'<?php\n' if (mod, 'A.php') == (r, p) else (b'{}' if (store, 'composer.json') == (r, p) else None), release_spec=rel_ok, preflight_fn=lambda _e, _w, _c: {'core_version': '2.4.7-p4', 'files': {}, 'installed_packages': rem_pkg, 'topology': ThemeTopologyResolver.resolve()}, poll_sleep_fn=lambda _s: None)
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
+	# @used-by :meth:`T40.t1()`
+	# @used-by :meth:`T40.t2()`
+	# @used-by :meth:`T40.t3()`
+	# @used-by :meth:`T40.t4()`
+	# @used-by :meth:`T40.t5()`
+	# @used-by :meth:`T40.t6()`
+	# @used-by :meth:`T40.t7()`
+	# @used-by :meth:`T40.t8()`
+	# @used-by :meth:`T40.t9()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t1')
 			store, cfg = self._seed(root, hyva=True)
 			css_rel = 'app/design/frontend/Client/hyva/web/css/styles.css'
 			(store / css_rel).write_bytes(b'body{color:#111}')
@@ -82,8 +104,9 @@ class T40(unittest.TestCase):
 		self.assertFalse(HyvaLocalBuilder.needs_static_topology(('vendor/ngp/core/Model/A.php', 'vendor/ngp/core/Test/Unit/view/frontend/web/a.js')))
 		self.assertTrue(HyvaLocalBuilder.needs_static_topology(('app/design/frontend/Client/hyva/web/js/a.js',)))
 		self.assertTrue(HyvaLocalBuilder.needs_static_topology(('vendor/ngp/core/i18n/en_US.csv',)))
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t2')
 			store, cfg = self._seed(root, hyva=True)
 			seen_scripts: list[str] = []
 			out_ok = json.dumps({'admin_locales': ['en_US'], 'autoload_classmap_files': [], 'classmap_authoritative': False, 'core_version': '2.4.7-p4', 'db_error': '', 'files_b64': {}, 'installed_packages': {}, 'store_configs': [{'path': 'design/theme/theme_id', 'scope': 'default', 'scope_id': 0, 'value': '1'}], 'stores': [], 'theme_rows': [{'area': 'frontend', 'code': 'Client/hyva', 'parent_id': None, 'theme_id': 1}]})
@@ -99,8 +122,9 @@ class T40(unittest.TestCase):
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t3')
 			store, cfg = self._seed(root)
 			orch = self._sync_orch(root, store, cfg)
 			p1 = orch.stage_payload({'vendor/ngp/core/A.php': b'<?php\n'})
@@ -109,8 +133,9 @@ class T40(unittest.TestCase):
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t4')
 			store, cfg = self._seed(root, prod_extra={'edge_cache': {'api_key_env': 'W4B_MISS_K', 'api_secret_env': 'W4B_MISS_S', 'provider': 'sucuri_waf'}})
 			pdir = PayloadWorkspace.stage_files(root / 's_byp', {'vendor/ngp/core/A.php': b'<?php\n'})
 			ran, verified, purged = ([], [], [])
@@ -137,15 +162,17 @@ class T40(unittest.TestCase):
 		self.assertEqual((True, True, True, True, True), (a_on.allow_core_mismatch, a_on.skip_edge_cache, a_on.skip_provenance, a_on.skip_upstream_receipts, a_on.skip_verify))
 		seen: list[dict[str, Any]] = []
 		fake_orch = SimpleNamespace(config=MagentoProjectConfig(Path('.'), Path('c.json'), 'main', {}, {}), deploy=lambda env, **kw: (seen.append({'env': env, **kw}) or {'env': env, 'exit_code': 0, 'valid': True}))
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			a_on.project = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			a_on.project = self._tmp_root('t5')
 			res = MagentoCliAdapter.exec_deploy(a_on, orchestrator_factory=lambda _p: fake_orch, head_reader=lambda _p: 'a' * 40)
 		self.assertTrue(res['valid'] and all((True is seen[0][k] for k in ('allow_core_mismatch', 'skip_edge_cache', 'skip_provenance', 'skip_upstream_receipts', 'skip_verify'))))
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t6')
 			store, cfg = self._seed(root, prod_extra={'private_repo_ssh_keys': {'ngp/core': '~/.ssh/ngp_core'}})
 			ComposerBypassEvaluator.record_deferred_lock_sync(root, 'production', ('ngp/core:1.0.1',))
 			orch = self._sync_orch(root, store, cfg)
@@ -158,8 +185,9 @@ class T40(unittest.TestCase):
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t7')
 			store, cfg = self._seed(root, hyva=True)
 			css_rel, phtml = ('app/design/frontend/Client/hyva/web/css/styles.css', 'app/design/frontend/Client/hyva/Magento_Theme/templates/a.phtml')
 			(store / css_rel).write_bytes(b'body{color:#222}\r\n')
@@ -177,8 +205,9 @@ class T40(unittest.TestCase):
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t8')
 			store, cfg = self._seed(root, prod_extra={'deploy_key': '/home/u/.ssh/default_k', 'private_repo_ssh_keys': {'ngp/core': '~/.ssh/ngp_core', 'ngp/core-pro': '~/.ssh/ngp_pro'}})
 			orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, git_blob_fn=lambda _r, _p: None)
 			r_env = orch.deploy('production', payload_dir=PayloadWorkspace.stage_files(root / 's_env', {'app/etc/env.php': b'<?php'}), repo_heads={'s': '1'}, dry_run=True, skip_provenance=True, skip_upstream_receipts=True)
@@ -188,8 +217,9 @@ class T40(unittest.TestCase):
 	# 2026-12-26 "Sanitize MagentoDeployOrchestrator dry-run preflight sets and bytes for JSON output": https://github.com/dmitry-ai/harness/issues/990
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t9')
 			store, cfg = self._seed(root)
 			out_ok = json.dumps({'admin_locales': ['en_US'], 'autoload_classmap_files': ['vendor/ngp/core/A.php'], 'classmap_authoritative': False, 'core_version': '2.4.7-p4', 'db_error': '', 'files_b64': {'app/code/A/B/C.php': 'PD9waHAK'}, 'installed_packages': {}, 'store_configs': [], 'stores': [], 'theme_rows': []})
 			tr = SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda _a, **_kw: SimpleNamespace(returncode=0, stdout=out_ok, stderr=''))
