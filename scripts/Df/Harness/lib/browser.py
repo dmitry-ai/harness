@@ -302,7 +302,6 @@ def dfh_session(spec, config):
 		raise ValueError('Session surface must distinguish browser, codex or antigravity')
 	return value
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`
-# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__check()`
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__init__()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__run_checks()`
 def dfh_transport(config, override):

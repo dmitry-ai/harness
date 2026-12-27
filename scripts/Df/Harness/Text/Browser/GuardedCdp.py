@@ -28,6 +28,7 @@ class GuardedCdp:
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.authenticated_batch()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.extract()`
+	# @used-by tests/81–100/88.py::T88::_build_guard
 	def __init__(self, root, spec, *, config=None, http_get=None, cdp_call=None):
 		if None is root or not str(root).strip():
 			raise ValueError('An explicit project root is required')
@@ -41,7 +42,11 @@ class GuardedCdp:
 		self.session = dfh_session(spec, self.config)
 		self.get = http_get or dfh_http_json
 		self.__cdp_override = cdp_call
-		self.call_native = dfh_transport(self.config, cdp_call)
+		# 2026-12-27
+		# "Preserve persistent CDP mux in GuardedCdp preflight":
+		# https://github.com/dmitry-ai/harness/issues/1078
+		self.__default_call_native = dfh_transport(self.config, cdp_call)
+		self.call_native = self.__default_call_native
 		self.__owned = {}
 	# 2026-12-10 "Reuse one tab and session across authenticated batch captures": https://github.com/dmitry-ai/harness/issues/674
 	# @used-by :meth:`GuardedCdp.authenticated_batch()`
@@ -89,8 +94,12 @@ class GuardedCdp:
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	# @used-by :meth:`GuardedCdp.create_target()`
 	# @used-by :meth:`GuardedCdp.inspect()`
+	# @used-by tests/81–100/88.py::T88::_capture_preflight_cdp_call
 	def __check(self, *, require_target=True, cdp_session=None):
-		override = None if self.call_native is dfh_transport(self.config, self.__cdp_override) and None is self.__cdp_override else self.call_native
+		# 2026-12-27
+		# "Preserve persistent CDP mux in GuardedCdp preflight":
+		# https://github.com/dmitry-ai/harness/issues/1078
+		override = self.__cdp_override if self.call_native is self.__default_call_native else self.call_native
 		report = PreflightChecker(self.spec, config=self.config, http_get=self.get, cdp_call=override, require_target=require_target, cdp_session=cdp_session).check()
 		if not report['valid']:
 			raise PermissionError('; '.join(report['issues']) or 'CDP profile/target is unknown')
