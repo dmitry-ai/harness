@@ -182,6 +182,8 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/103.py::T103::t4
 	# @used-by tests/101–120/103.py::T103::t5
 	# @used-by tests/101–120/103.py::T103::t7
+	# @used-by tests/101–120/106.py::T106::t6
+	# @used-by tests/101–120/106.py::T106::t7
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now
@@ -201,6 +203,7 @@ class EmergencyOverrideStore:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__filter_revoked_emergency()`
 	# @used-by :meth:`EmergencyOverrideStore.try_slash_emergency()`
 	# @used-by tests/101–120/103.py::T103::t8
 	@classmethod
@@ -253,6 +256,7 @@ class EmergencyOverrideStore:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__emergency_revoked_step()`
 	# @used-by :meth:`EmergencyOverrideStore.build_journal_metadata()`
 	# @used-by :meth:`EmergencyOverrideStore.enable()`
 	# @used-by :meth:`EmergencyOverrideStore.load_active()`
@@ -278,9 +282,13 @@ class EmergencyOverrideStore:
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :func:`Df.Harness.lib.lite_lease._emergency_store_lease()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__has_lite_candidate()`
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__reconcile_emergency_doc()`
 	# @used-by tests/101–120/103.py::T103::t1
 	# @used-by tests/101–120/103.py::T103::t10
 	# @used-by tests/101–120/103.py::T103::t7
+	# @used-by tests/101–120/106.py::T106::t4
+	# @used-by tests/101–120/106.py::T106::t5
+	# @used-by tests/101–120/106.py::T106::t6
 	@classmethod
 	def load_active(cls, turns_dir: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
 		rec = cls.load(turns_dir, conversation_id)
@@ -346,6 +354,10 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/103.py::T103::t11
 	# @used-by tests/101–120/103.py::T103::t4
 	# @used-by tests/101–120/103.py::T103::t8
+	# @used-by tests/101–120/106.py::T106::t4
+	# @used-by tests/101–120/106.py::T106::t5
+	# @used-by tests/101–120/106.py::T106::t6
+	# @used-by tests/101–120/106.py::T106::t7
 	@classmethod
 	def revoke(cls, turns_dir: Path | str, conversation_id: str, *, reason: str='', revoked_step: int | None=None) -> dict[str, Any] | None:
 		cid, r = (str(conversation_id or '').strip().lower(), None)
@@ -378,6 +390,7 @@ class EmergencyOverrideStore:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__compile_via_extractor()`
 	# @used-by tests/101–120/103.py::T103::t8
 	@classmethod
 	def sync_nl_presets(cls, ops: Mapping[str, Any] | None, prior_presets: Sequence[str], cur_presets: Sequence[str], user_step: int | None=None) -> list[str]:
@@ -398,6 +411,7 @@ class EmergencyOverrideStore:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__compile_unlocked()`
 	# @used-by tests/101–120/103.py::T103::t8
 	@classmethod
 	def try_slash_emergency(cls, ops: Mapping[str, Any] | None, requests: Sequence[Mapping[str, Any]], base_ctx: Mapping[str, Any]) -> dict[str, Any] | None:

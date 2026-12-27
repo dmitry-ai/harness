@@ -11,7 +11,10 @@ class PolicyReportValidator:
 	VALID_ACTIONS = frozenset({'GRANT', 'RESTRICT', 'REVOKE'})
 	VALID_LIFETIMES = frozenset({'conversation', 'turn'})
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
-	VALID_PRESETS = frozenset({'lite', 'unrestricted'})
+	# 2026-12-28
+	# "Implement Emergency Mode CLI commands and policy compiler integration":
+	# https://github.com/dmitry-ai/harness/issues/1146
+	VALID_PRESETS = frozenset({'emergency', 'lite', 'unrestricted'})
 	VALID_SOURCE_KINDS = frozenset({'clarification', 'user_input'})
 	# @used-by :meth:`PolicyReportValidator.__validate_delta()`
 	@staticmethod
@@ -87,6 +90,7 @@ class PolicyReportValidator:
 	def validate_raw(cls, raw_text: Any, *, expected_package_sha256: str, registry: AspectRegistry) -> dict[str, Any]:
 		return cls.validate_report(cls.parse_bare_json(raw_text), expected_package_sha256=expected_package_sha256, registry=registry)
 	# @used-by :meth:`PolicyReportValidator.validate_raw()`
+	# @used-by tests/101–120/106.py::T106::t1
 	# @used-by tests/21–40/36.py::T36::t6
 	@classmethod
 	def validate_report(cls, report: Mapping[str, Any], *, expected_package_sha256: str, registry: AspectRegistry) -> dict[str, Any]:

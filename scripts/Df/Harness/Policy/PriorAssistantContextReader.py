@@ -75,6 +75,16 @@ class PriorAssistantContextReader:
 					turns.append(cand)
 			turns.sort(key=lambda item: (item[0], item[1]))
 		return turns
+	# 2026-12-28
+	# "Implement Emergency Mode CLI commands and policy compiler integration":
+	# https://github.com/dmitry-ai/harness/issues/1146
+	# @used-by :meth:`PriorAssistantContextReader.load_prior_context()`
+	@staticmethod
+	def __collect_recent_denials(turns_dir: Path, cid_low: str, turn_key: str, window: list[tuple[int, str, dict[str, Any]]]) -> tuple[tuple[dict[str, str], ...], str]:
+		from Df.Harness.Gate.UnresolvedActionLedger import UnresolvedActionLedger
+		keys = list(dict.fromkeys([*(stem for _, stem, _ in window[-3:] if stem), *( (turn_key,) if turn_key else () )]))
+		raw = [it for tk in keys for it in UnresolvedActionLedger.read_unresolved(turns_dir, tk, conversation_id=cid_low)]
+		return PriorTurnContext.normalize_denials(raw)
 	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
 	# @used-by :meth:`PriorAssistantContextReader.load_prior_context()`
 	@classmethod
@@ -300,6 +310,7 @@ class PriorAssistantContextReader:
 	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 	# @used-by :meth:`Df.Harness.Completion.CompletionRefusalClassifier.CompletionRefusalClassifier.collect_conversation_context()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
+	# @used-by tests/101–120/106.py::T106::t3
 	# @used-by tests/41–60/42.py::T42::t1
 	# @used-by tests/41–60/42.py::T42::t9
 	# @used-by tests/41–60/56.py::T56::t10
@@ -308,7 +319,8 @@ class PriorAssistantContextReader:
 	@classmethod
 	def load_prior_context(cls, turns_dir: Path, conversation_id: str, turn_key: str, cur_start: int | None) -> PriorTurnContext:
 		# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
-		turns = cls.__collect_prior_turns(turns_dir, str(conversation_id or '').strip().lower(), turn_key, cur_start)
+		cid_low = str(conversation_id or '').strip().lower()
+		turns = cls.__collect_prior_turns(turns_dir, cid_low, turn_key, cur_start)
 		best_pol: tuple[int, str, Any] | None = None
 		best_resp: tuple[int, str, Any] | None = None
 		for step, stem, st in turns:
@@ -318,5 +330,10 @@ class PriorAssistantContextReader:
 			best_resp = cls.__pick_newer(best_resp, rank, cls.__resolve_response_file(st, turns_dir))
 		pol = best_pol[2] if None is not best_pol else None
 		ctx_txt, ctx_sha = cls.__read_excerpt(best_resp[2] if None is not best_resp else None)
-		p_reqs, p_excs, h_sha = cls.__collect_window_history(turns[-cls.MAX_WINDOW_TURNS:], turns_dir, cls.__compiled_delta_keys(turns))
-		return PriorTurnContext(policy=pol, assistant_excerpt=ctx_txt, excerpt_sha256=ctx_sha, prior_user_requests=p_reqs, prior_assistant_excerpts=p_excs, history_sha256=h_sha) if (None is not pol or ctx_txt or p_reqs or p_excs) else PriorTurnContext.empty()
+		window = turns[-cls.MAX_WINDOW_TURNS:]
+		p_reqs, p_excs, h_sha = cls.__collect_window_history(window, turns_dir, cls.__compiled_delta_keys(turns))
+		# 2026-12-28
+		# "Implement Emergency Mode CLI commands and policy compiler integration":
+		# https://github.com/dmitry-ai/harness/issues/1146
+		denials, _ = cls.__collect_recent_denials(turns_dir, cid_low, turn_key, window)
+		return PriorTurnContext(policy=pol, assistant_excerpt=ctx_txt, excerpt_sha256=ctx_sha, prior_user_requests=p_reqs, prior_assistant_excerpts=p_excs, history_sha256=h_sha, recent_gate_denials=denials) if (None is not pol or ctx_txt or p_reqs or p_excs or denials) else PriorTurnContext.empty()

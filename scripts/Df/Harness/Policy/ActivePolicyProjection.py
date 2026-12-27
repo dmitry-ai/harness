@@ -142,6 +142,7 @@ class ActivePolicyProjection:
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__has_lite_candidate()`
 	# @used-by tests/101–120/103.py::T103::t10
 	# @used-by tests/101–120/103.py::T103::t11
+	# @used-by tests/101–120/106.py::T106::t7
 	# @used-by tests/81–100/82.py
 	@staticmethod
 	def read_digest(turns_dir: Path | str, conversation_id: str, turn_key: str) -> dict[str, Any] | None:

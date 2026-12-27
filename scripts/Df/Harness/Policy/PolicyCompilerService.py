@@ -30,8 +30,7 @@ class PolicyCompilerService:
 	# @used-by :meth:`PolicyCompilerService.__fold_deltas()`
 	@classmethod
 	def __apply_delta(cls, grants: dict[str, set[str]], restrictions: dict[str, set[str]], delta: Mapping[str, Any]) -> None:
-		aid, act = (str(delta.get('aspect_id') or '').strip(), str(delta.get('action') or '').strip().upper())
-		surfs = {str(s).strip() for s in (delta.get('surfaces') or ()) if str(s).strip()}
+		aid, act, surfs = (str(delta.get('aspect_id') or '').strip(), str(delta.get('action') or '').strip().upper(), {str(s).strip() for s in (delta.get('surfaces') or ()) if str(s).strip()})
 		if aid and surfs:
 			if 'GRANT' == act:
 				grants.setdefault(aid, set()).update(surfs)
@@ -44,48 +43,46 @@ class PolicyCompilerService:
 	# @used-by :meth:`PolicyCompilerService.__compile_via_extractor()`
 	@classmethod
 	def __build_policy_doc(cls, *, effective: dict[str, dict[str, list[str]]], presets: list[str], deltas: list[dict[str, Any]], conversation_deltas: list[dict[str, Any]], conversation_presets: list[str], circuit_key: str | None, compiled_user_step: int | None, compiled_clarifications_count: int, registry_version: str, pending_retry: bool, retry_attempts: int, package_sha256: str='', model: str='', platform: str='', latency_ms: int=0, last_error: str | None=None, failed_circuit_key: str | None=None) -> dict[str, Any]:
-		canon = json.dumps({'effective': effective, 'presets': presets}, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
-		pol_sha = hashlib.sha256(canon.encode('utf-8')).hexdigest()
-		doc: dict[str, Any] = {'circuit_key': circuit_key, 'compiled_clarifications_count': compiled_clarifications_count, 'compiled_user_step': compiled_user_step, 'conversation_deltas': conversation_deltas, 'conversation_presets': conversation_presets, 'deltas': deltas, 'effective': effective, 'latency_ms': latency_ms, 'model': model, 'package_sha256': package_sha256, 'pending_retry': pending_retry, 'platform': platform, 'policy_sha256': pol_sha, 'policy_verification_required': False, 'presets': presets, 'registry_version': registry_version, 'retry_attempts': retry_attempts, 'schema_version': 1}
-		if None is not last_error:
-			doc['last_error'] = last_error
-		if None is not failed_circuit_key:
-			doc['failed_circuit_key'] = failed_circuit_key
-		return doc
+		pol_sha = hashlib.sha256(json.dumps({'effective': effective, 'presets': presets}, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
+		opt = {k: v for k, v in (('failed_circuit_key', failed_circuit_key), ('last_error', last_error)) if None is not v}
+		return {'circuit_key': circuit_key, 'compiled_clarifications_count': compiled_clarifications_count, 'compiled_user_step': compiled_user_step, 'conversation_deltas': conversation_deltas, 'conversation_presets': conversation_presets, 'deltas': deltas, 'effective': effective, 'latency_ms': latency_ms, 'model': model, 'package_sha256': package_sha256, 'pending_retry': pending_retry, 'platform': platform, 'policy_sha256': pol_sha, 'policy_verification_required': False, 'presets': presets, 'registry_version': registry_version, 'retry_attempts': retry_attempts, 'schema_version': 1, **opt}
 	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
 	@staticmethod
 	def __clarifications_hash(items: Sequence[Mapping[str, Any]]) -> tuple[str, int]:
 		norm: list[dict[str, Any]] = []
 		for item in items or ():
-			if not isinstance(item, Mapping):
-				continue
-			step = item.get('answer_step')
-			if int is not type(step) or 0 > step:
-				continue
-			answers = [{'id': str(a.get('id') or '').strip(), 'text': str(a.get('text') or '').strip()} for a in (item.get('answers') or ()) if isinstance(a, Mapping) and str(a.get('text') or '').strip()]
-			raw = str(item.get('raw_output') or '').strip()
-			if answers or raw:
-				norm.append({'answers': answers, 'native_step': step, 'raw_output': raw if not answers else ''})
-		encoded = json.dumps(norm, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
-		return (hashlib.sha256(encoded.encode('utf-8')).hexdigest(), len(norm))
+			if isinstance(item, Mapping) and int is type(step := item.get('answer_step')) and 0 <= step:
+				answers = [{'id': str(a.get('id') or '').strip(), 'text': str(a.get('text') or '').strip()} for a in (item.get('answers') or ()) if isinstance(a, Mapping) and str(a.get('text') or '').strip()]
+				raw = str(item.get('raw_output') or '').strip()
+				if answers or raw:
+					norm.append({'answers': answers, 'native_step': step, 'raw_output': '' if answers else raw})
+		return (hashlib.sha256(json.dumps(norm, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest(), len(norm))
 	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
 	@classmethod
 	def __compile_unlocked(cls, *, registry: AspectRegistry, platform: str, requests: Sequence[Mapping[str, Any]], clarifications: Sequence[Mapping[str, Any]], prior_policy: Mapping[str, Any] | PriorTurnContext | None, extra_attachments: Sequence[Mapping[str, Any]], extractor: Any, timeout: float, backend: Any, instance: Any, ops: Mapping[str, Any], circuit_key: str, clar_count: int, prior_retries: int, is_retry: bool) -> dict[str, Any]:
 		# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 		pctx = PriorTurnContext.from_value(prior_policy)
 		prior_deltas, prior_presets = cls.__conversation_carry(pctx.policy)
-		user_step, reg_ver = (cls.__max_request_step(requests), registry.registry_version())
+		user_step, reg_ver = (max((s for req in (requests or ()) if None is not (s := cls.__item_step(req))), default=None), registry.registry_version())
 		prior_eff = cls.__fold_deltas(prior_deltas, ())
-		if not registry.waivable_specs() and None is extractor and None is ops.get('policy_extractor'):
+		# 2026-12-28
+		# "Implement Emergency Mode policy compiler and recent gate denials":
+		# https://github.com/dmitry-ai/harness/issues/1146
+		from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+		slash_doc = EmergencyOverrideStore.try_slash_emergency(ops, requests, {'circuit_key': circuit_key, 'clar_count': clar_count, 'platform': platform, 'prior_deltas': prior_deltas, 'prior_eff': prior_eff, 'prior_presets': prior_presets, 'reg_ver': reg_ver, 'user_step': user_step})
+		if None is not slash_doc:
+			r = slash_doc
+		elif not registry.waivable_specs() and None is extractor and None is ops.get('policy_extractor'):
 			r = cls.__build_policy_doc(effective=prior_eff, presets=list(prior_presets), deltas=[], conversation_deltas=prior_deltas, conversation_presets=prior_presets, circuit_key=circuit_key, compiled_user_step=user_step, compiled_clarifications_count=clar_count, registry_version=reg_ver, pending_retry=False, retry_attempts=0, platform=platform)
 		else:
 			# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
-			revoked = cls.__extract_revoked_aspects(prior_deltas)
-			carried = {'effective': prior_eff, 'presets': list(prior_presets), 'revoked_aspects': revoked} if (prior_deltas or prior_presets) else None
+			em_rev = cls.__emergency_revoked_step(ops)
+			p_reqs, em_step = cls.__filter_revoked_emergency(requests, clarifications, em_rev)
+			carried = {'effective': prior_eff, **({'emergency_revoked_step': em_rev} if None is not em_rev else {}), 'presets': list(prior_presets), 'revoked_aspects': cls.__extract_revoked_aspects(prior_deltas)} if (prior_deltas or prior_presets or None is not em_rev) else None
 			# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 			# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
-			built = PolicyPromptBuilder.build(registry, requests, clarifications=clarifications, prior_policy=pctx.with_policy(carried), extra_attachments=extra_attachments)
-			r = cls.__compile_via_extractor(registry=registry, platform=platform, built=built, prior_deltas=prior_deltas, prior_presets=prior_presets, prior_eff=prior_eff, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops=ops, circuit_key=circuit_key, user_step=user_step, clar_count=clar_count, reg_ver=reg_ver, prior_retries=prior_retries, is_retry=is_retry)
+			built = PolicyPromptBuilder.build(registry, p_reqs, clarifications=clarifications, prior_policy=pctx.with_policy(carried), extra_attachments=extra_attachments)
+			r = cls.__compile_via_extractor(registry=registry, platform=platform, built=built, prior_deltas=prior_deltas, prior_presets=prior_presets, prior_eff=prior_eff, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops={**ops, '_emergency_nl_step': em_step}, circuit_key=circuit_key, user_step=user_step, clar_count=clar_count, reg_ver=reg_ver, prior_retries=prior_retries, is_retry=is_retry)
 		return r
 	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
 	@classmethod
@@ -96,9 +93,15 @@ class PolicyCompilerService:
 			validated = PolicyReportValidator.validate_raw(raw_res.get('raw_text'), expected_package_sha256=built['package_sha256'], registry=registry)
 			cur_deltas, cur_presets = (list(validated['deltas']), list(validated['presets']))
 			conv_deltas = [*prior_deltas, *[d for d in cur_deltas if 'conversation' == d.get('lifetime')]]
-			conv_presets = sorted(set(prior_presets) | set(cur_presets))
+			# 2026-12-28
+			# "Implement Emergency Mode policy compiler and recent gate denials":
+			# https://github.com/dmitry-ai/harness/issues/1146
+			from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+			em_step = ops['_emergency_nl_step'] if '_emergency_nl_step' in ops else user_step
+			presets = EmergencyOverrideStore.sync_nl_presets(ops, prior_presets, cur_presets, em_step)
+			conv_presets = [p for p in presets if 'emergency' != p]
 			eff = cls.__fold_deltas(prior_deltas, cur_deltas)
-			r = cls.__build_policy_doc(effective=eff, presets=conv_presets, deltas=cur_deltas, conversation_deltas=conv_deltas, conversation_presets=conv_presets, circuit_key=circuit_key, compiled_user_step=user_step, compiled_clarifications_count=clar_count, registry_version=reg_ver, pending_retry=False, retry_attempts=0, package_sha256=built['package_sha256'], model=str(raw_res.get('model') or ''), platform=str(raw_res.get('platform') or platform), latency_ms=int(raw_res.get('latency_ms') or 0))
+			r = cls.__build_policy_doc(effective=eff, presets=presets, deltas=cur_deltas, conversation_deltas=conv_deltas, conversation_presets=conv_presets, circuit_key=circuit_key, compiled_user_step=user_step, compiled_clarifications_count=clar_count, registry_version=reg_ver, pending_retry=False, retry_attempts=0, package_sha256=built['package_sha256'], model=str(raw_res.get('model') or ''), platform=str(raw_res.get('platform') or platform), latency_ms=int(raw_res.get('latency_ms') or 0))
 		except (OSError, RuntimeError, TimeoutError, ValueError) as exc:
 			still_pending = next_retries < cls.MAX_PRETOOL_RETRIES
 			r = cls.__build_policy_doc(effective=prior_eff, presets=list(prior_presets), deltas=[], conversation_deltas=prior_deltas, conversation_presets=prior_presets, circuit_key=None if still_pending else circuit_key, compiled_user_step=user_step, compiled_clarifications_count=clar_count, registry_version=reg_ver, pending_retry=still_pending, retry_attempts=next_retries, package_sha256=built['package_sha256'], platform=platform, last_error=str(exc), failed_circuit_key=circuit_key if still_pending else None)
@@ -110,41 +113,54 @@ class PolicyCompilerService:
 			r: tuple[list[dict[str, Any]], list[str]] = ([], [])
 		else:
 			raw_d = prior_policy.get('conversation_deltas') if isinstance(prior_policy.get('conversation_deltas'), list) else prior_policy.get('deltas')
-			deltas = [dict(d) for d in (raw_d or ()) if isinstance(d, Mapping) and 'conversation' == d.get('lifetime')]
 			raw_p = prior_policy.get('conversation_presets') if isinstance(prior_policy.get('conversation_presets'), list) else prior_policy.get('presets')
-			presets = sorted({str(p).strip().lower() for p in (raw_p or ()) if isinstance(p, str) and p.strip()})
-			r = (deltas, presets)
+			# 2026-12-28
+			# "Implement Emergency Mode policy compiler and recent gate denials":
+			# https://github.com/dmitry-ai/harness/issues/1146
+			r = ([dict(d) for d in (raw_d or ()) if isinstance(d, Mapping) and 'conversation' == d.get('lifetime')], sorted({q for p in (raw_p or ()) if isinstance(p, str) and (q := p.strip().lower()) and 'emergency' != q}))
 		return r
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
 	@classmethod
 	def __default_registry_for_turn(cls, tdir: Path, turn_key: str) -> AspectRegistry:
-		base = AspectCatalog.default_registry()
 		# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
-		root = JournalReferenceAttachmentReader.resolve_project_root(tdir, turn_key)
+		base, root = (AspectCatalog.default_registry(), JournalReferenceAttachmentReader.resolve_project_root(tdir, turn_key))
 		return AppRegistry.merged_registry_for_root(root, base) if None is not root else base
+	# 2026-12-28
+	# "Implement Emergency Mode policy compiler and recent gate denials":
+	# https://github.com/dmitry-ai/harness/issues/1146
+	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
+	@staticmethod
+	def __emergency_revoked_step(ops: Mapping[str, Any]) -> int | None:
+		from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+		rec = EmergencyOverrideStore.load(ops.get('turns_dir'), ops.get('conversation_id'))
+		rs = rec.get('revoked_step') if isinstance(rec, dict) and 'revoked' == rec.get('status') else None
+		return rs if int is type(rs) and 0 <= rs else None
 	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
 	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
 	@staticmethod
 	def __extract_revoked_aspects(prior_deltas: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-		out: list[dict[str, Any]] = []
-		for d in prior_deltas or ():
-			if isinstance(d, Mapping) and 'REVOKE' == str(d.get('action') or '').strip().upper():
-				aid = str(d.get('aspect_id') or '').strip()
-				surfs = sorted({str(s).strip() for s in (d.get('surfaces') or ()) if str(s).strip()})
-				step = d.get('native_step')
-				if aid and surfs:
-					out.append({'aspect_id': aid, 'native_step': step if int is type(step) and 0 <= step else 0, 'surfaces': surfs})
-		return out
+		return [{'aspect_id': aid, 'native_step': st if int is type(st) and 0 <= st else 0, 'surfaces': surfs} for d in (prior_deltas or ()) if isinstance(d, Mapping) and 'REVOKE' == str(d.get('action') or '').strip().upper() and (aid := str(d.get('aspect_id') or '').strip()) and (surfs := sorted({str(s).strip() for s in (d.get('surfaces') or ()) if str(s).strip()})) for st in (d.get('native_step'),)]
+	# 2026-12-28
+	# "Implement Emergency Mode policy compiler and recent gate denials":
+	# https://github.com/dmitry-ai/harness/issues/1146
+	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
+	@classmethod
+	def __filter_revoked_emergency(cls, requests: Sequence[Mapping[str, Any]], clarifications: Sequence[Mapping[str, Any]], em_rev: int | None) -> tuple[list[Mapping[str, Any]], int | None]:
+		steps = [s for it in (*(requests or ()), *(clarifications or ())) if None is not (s := cls.__item_step(it))]
+		if None is em_rev:
+			r: tuple[list[Mapping[str, Any]], int | None] = (list(requests or ()), max(steps) if steps else None)
+		else:
+			from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+			filt = [req for idx, req in enumerate(requests or ()) if not (None is not EmergencyOverrideStore.has_slash_emergency((req,)) and cls.__item_step(req, idx) <= em_rev)]
+			r = (filt, max((s for s in steps if em_rev < s), default=None))
+		return r
 	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
 	# @used-by :meth:`PolicyCompilerService.__compile_via_extractor()`
 	@classmethod
 	def __fold_deltas(cls, prior_deltas: Sequence[Mapping[str, Any]], current_deltas: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, list[str]]]:
-		grants: dict[str, set[str]] = {}
-		restrictions: dict[str, set[str]] = {}
-		combined = [(int(d.get('native_step') or 0), idx, d) for idx, d in enumerate((*prior_deltas, *current_deltas))]
-		combined.sort(key=lambda item: (item[0], item[1]))
-		for _, _, delta in combined:
+		grants, restrictions = ({}, {})
+		for _, _, delta in sorted(((int(d.get('native_step') or 0), idx, d) for idx, d in enumerate((*prior_deltas, *current_deltas))), key=lambda item: (item[0], item[1])):
 			cls.__apply_delta(grants, restrictions, delta)
 		return {'grants': {k: sorted(v) for k, v in sorted(grants.items()) if v}, 'restrictions': {k: sorted(v) for k, v in sorted(restrictions.items()) if v}}
 	# @used-by :meth:`PolicyCompilerService.__compile_via_extractor()`
@@ -164,6 +180,15 @@ class PolicyCompilerService:
 	@classmethod
 	def __is_retry_eligible(cls, existing: Mapping[str, Any] | None) -> bool:
 		return isinstance(existing, Mapping) and bool(existing.get('pending_retry')) and cls.MAX_PRETOOL_RETRIES > int(existing.get('retry_attempts') or 0)
+	# 2026-12-28
+	# "Implement Emergency Mode policy compiler and recent gate denials":
+	# https://github.com/dmitry-ai/harness/issues/1146
+	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
+	# @used-by :meth:`PolicyCompilerService.__filter_revoked_emergency()`
+	@staticmethod
+	def __item_step(item: Any, default: int | None=None) -> int | None:
+		raw = item.get('answer_step') if isinstance(item, Mapping) and 'answer_step' in item else (item.get('native_step', item.get('step')) if isinstance(item, Mapping) else None)
+		return raw if int is type(raw) and 0 <= raw else default
 	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
 	@classmethod
 	def __load_existing_context(cls, tdir: Path, turn_key: str, existing_policy: Mapping[str, Any] | None, cur_start_step: int | None) -> tuple[Mapping[str, Any] | None, int | None]:
@@ -171,11 +196,6 @@ class PolicyCompilerService:
 		eff_existing = existing_policy if None is not existing_policy else (st.get('aspect_policy') if isinstance(st.get('aspect_policy'), Mapping) else None)
 		raw_st = cur_start_step if int is type(cur_start_step) else st.get('native_start_step')
 		return (eff_existing, raw_st if int is type(raw_st) else None)
-	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
-	@staticmethod
-	def __max_request_step(requests: Sequence[Mapping[str, Any]]) -> int | None:
-		steps = [s for req in (requests or ()) if isinstance(req, Mapping) for s in (req.get('native_step') if 'native_step' in req else req.get('step'),) if int is type(s) and 0 <= s]
-		return max(steps) if steps else None
 	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
 	@staticmethod
 	def __prior_retries_for_key(existing: Mapping[str, Any] | None, circuit_key: str) -> int:
@@ -186,15 +206,30 @@ class PolicyCompilerService:
 	# @used-by :meth:`PolicyCompilerService.maybe_retry_pending()`
 	@staticmethod
 	def __read_json_dict(path: Path) -> dict[str, Any] | None:
-		r: dict[str, Any] | None = None
-		if path.is_file() and (not HookWorkspaceLocator.is_link(path)):
-			try:
-				parsed = json.loads(path.read_text(encoding='utf-8'))
-				if isinstance(parsed, dict):
-					r = parsed
-			except (OSError, ValueError):
-				r = None
+		try:
+			parsed = json.loads(path.read_text(encoding='utf-8')) if path.is_file() and (not HookWorkspaceLocator.is_link(path)) else None
+			r: dict[str, Any] | None = parsed if isinstance(parsed, dict) else None
+		except (OSError, ValueError):
+			r = None
 		return r
+	# 2026-12-28
+	# "Implement Emergency Mode policy compiler and recent gate denials":
+	# https://github.com/dmitry-ai/harness/issues/1146
+	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
+	# @used-by :meth:`PolicyCompilerService.sync_begin_projection()`
+	@staticmethod
+	def __reconcile_emergency_doc(doc: Mapping[str, Any], turns_dir: Path | None, conversation_id: str | None) -> dict[str, Any]:
+		out, cid = (dict(doc), str(conversation_id or '').strip())
+		if None is not turns_dir and cid:
+			from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+			active = None is not EmergencyOverrideStore.load_active(turns_dir, cid)
+			cur_p = [q for p in (out.get('presets') or ()) if isinstance(p, str) and (q := p.strip().lower())]
+			want_p = sorted((set(cur_p) | {'emergency'}) if active else (set(cur_p) - {'emergency'}))
+			want_cp = [p for p in (out.get('conversation_presets') or ()) if 'emergency' != str(p).strip().lower()]
+			if want_p != cur_p or want_cp != list(out.get('conversation_presets') or ()):
+				eff = out.get('effective') if isinstance(out.get('effective'), Mapping) else {}
+				out.update({'conversation_presets': want_cp, 'policy_sha256': hashlib.sha256(json.dumps({'effective': eff, 'presets': want_p}, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest(), 'presets': want_p})
+		return out
 	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
 	@staticmethod
 	def __requests_hash(requests: Sequence[Mapping[str, Any]]) -> str:
@@ -203,19 +238,17 @@ class PolicyCompilerService:
 	# @used-by :meth:`PolicyCompilerService.__invoke_extractor()`
 	@staticmethod
 	def __resolve_extractor(platform: str, extractor: Any, *, backend: Any, instance: Any, ops: Mapping[str, Any]) -> Any:
-		eff = extractor if None is not extractor else ops.get('policy_extractor')
+		eff, plat = (extractor if None is not extractor else ops.get('policy_extractor'), str(platform or '').strip().lower())
 		if None is not eff:
 			r = eff
+		elif 'antigravity' == plat:
+			from Df.Harness.Platform.Antigravity.DaemonPolicyAdapter import DaemonPolicyAdapter
+			r = DaemonPolicyAdapter(backend=backend, instance=instance, _ops=dict(ops))
+		elif 'opencode' == plat:
+			from Df.Harness.Platform.OpenCode.DaemonPolicyAdapter import DaemonPolicyAdapter as OcAdapter
+			r = OcAdapter(backend=backend, instance=instance, _ops=dict(ops))
 		else:
-			plat = str(platform or '').strip().lower()
-			if 'antigravity' == plat:
-				from Df.Harness.Platform.Antigravity.DaemonPolicyAdapter import DaemonPolicyAdapter
-				r = DaemonPolicyAdapter(backend=backend, instance=instance, _ops=dict(ops))
-			elif 'opencode' == plat:
-				from Df.Harness.Platform.OpenCode.DaemonPolicyAdapter import DaemonPolicyAdapter as OcAdapter
-				r = OcAdapter(backend=backend, instance=instance, _ops=dict(ops))
-			else:
-				raise RuntimeError(f'No stateless loopback daemon policy adapter configured for platform {platform!r}')
+			raise RuntimeError(f'No stateless loopback daemon policy adapter configured for platform {platform!r}')
 		return r
 	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
@@ -232,12 +265,11 @@ class PolicyCompilerService:
 	@staticmethod
 	def __revoke_aspect(bucket: dict[str, set[str]], aid: str, surfs: set[str]) -> None:
 		if aid in bucket:
-			if 'any' in surfs:
-				bucket.pop(aid, None)
+			rem = set() if 'any' in surfs else (bucket[aid] - surfs)
+			if rem:
+				bucket[aid] = rem
 			else:
-				bucket[aid].difference_update(surfs)
-				if not bucket[aid]:
-					bucket.pop(aid, None)
+				bucket.pop(aid, None)
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 	# @used-by :meth:`PolicyCompilerService.maybe_retry_pending()`
 	@classmethod
@@ -263,13 +295,11 @@ class PolicyCompilerService:
 	# @used-by :meth:`PolicyCompilerService.sync_begin_projection()`
 	@staticmethod
 	def __state_sig(path: Path | None) -> list[int] | None:
-		r: list[int] | None = None
-		if None is not path:
-			try:
-				st = path.stat()
-				r = [st.st_mtime_ns, st.st_size]
-			except OSError:
-				r = None
+		try:
+			st = path.stat() if None is not path else None
+			r: list[int] | None = [st.st_mtime_ns, st.st_size] if None is not st else None
+		except OSError:
+			r = None
 		return r
 	# @used-by :meth:`PolicyCompilerService.finalize_begin_locked()`
 	# @used-by tests/41–60/42.py::T42::t15
@@ -288,6 +318,10 @@ class PolicyCompilerService:
 	# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__refresh_compiled_policy()`
 	# @used-by :meth:`PolicyCompilerService.__run_locked_retry()`
 	# @used-by :meth:`PolicyCompilerService.compile_in_begin()`
+	# @used-by tests/101–120/106.py::T106::t4
+	# @used-by tests/101–120/106.py::T106::t5
+	# @used-by tests/101–120/106.py::T106::t6
+	# @used-by tests/101–120/106.py::T106::t7
 	# @used-by tests/41–60/42.py::T42::t10
 	# @used-by tests/41–60/42.py::T42::t13
 	# @used-by tests/41–60/42.py::T42::t15
@@ -300,7 +334,10 @@ class PolicyCompilerService:
 	def compile_turn_policy(cls, turns_dir: Path | str, turn_key: str, *, conversation_id: str, platform: str, requests: Sequence[Mapping[str, Any]], clarifications: Sequence[Mapping[str, Any]]=(), registry: AspectRegistry | None=None, extractor: Any=None, prior_policy: Mapping[str, Any] | PriorTurnContext | None=None, extra_attachments: Sequence[Mapping[str, Any]]=(), timeout: float=DEFAULT_TIMEOUT_S, backend: Any=None, instance: Any=None, ops: Mapping[str, Any] | None=None, persist: bool=True, existing_policy: Mapping[str, Any] | None=None, cur_start_step: int | None=None, is_retry: bool=False) -> dict[str, Any]:
 		# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
 		# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
-		tdir, eff_ops = (Path(turns_dir).resolve(), ops or {})
+		# 2026-12-28
+		# "Implement Emergency Mode CLI commands and policy compiler integration":
+		# https://github.com/dmitry-ai/harness/issues/1146
+		tdir, eff_ops = (Path(turns_dir).resolve(), {'conversation_id': conversation_id, 'turns_dir': Path(turns_dir).resolve(), **(ops or {})})
 		reg = registry or cls.__default_registry_for_turn(tdir, turn_key)
 		existing, eff_start = cls.__load_existing_context(tdir, turn_key, existing_policy, cur_start_step)
 		# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
@@ -309,18 +346,19 @@ class PolicyCompilerService:
 		# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 		ref_specs, ref_sha = JournalReferenceAttachmentReader.resolve_referenced_specs(tdir, turn_key, {'clarifications': clarifications, 'requests': requests}, {'journal_dir': eff_ops.get('journal_dir'), 'project_root': eff_ops.get('project_root')})
 		prior_ctx = prior_ctx.with_referenced_specs(ref_specs, ref_sha)
-		ckey = PolicyCircuitBreaker.compute_key(req_sha, clar_sha, reg.registry_version(), prior_ctx)
-		cb = PolicyCircuitBreaker.check_key(existing, ckey)
-		if cls.__should_reuse_existing(existing, cb, is_retry):
-			r = dict(existing) if isinstance(existing, Mapping) else {}
+		cb = PolicyCircuitBreaker.check_key(existing, PolicyCircuitBreaker.compute_key(req_sha, clar_sha, reg.registry_version(), prior_ctx))
+		reused = cls.__should_reuse_existing(existing, cb, is_retry)
+		if reused:
+			raw = dict(existing) if isinstance(existing, Mapping) else {}
 		else:
 			cur_key = str(cb['circuit_key'])
-			r = cls.__compile_unlocked(registry=reg, platform=platform, requests=requests, clarifications=clarifications, prior_policy=prior_ctx, extra_attachments=extra_attachments, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops=eff_ops, circuit_key=cur_key, clar_count=clar_cnt, prior_retries=cls.__prior_retries_for_key(existing, cur_key), is_retry=is_retry)
-			if persist:
-				# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
-				# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
-				cas_key = cls.__retry_cas_key(existing, cur_key) if is_retry else None
-				r = TurnPolicyRepository.write_policy(tdir, turn_key, r, conversation_id=conversation_id, lock_timeout=cls.RETRY_LOCK_TIMEOUT_S if is_retry else 15.0, only_if_pending_circuit=cas_key)
+			raw = cls.__compile_unlocked(registry=reg, platform=platform, requests=requests, clarifications=clarifications, prior_policy=prior_ctx, extra_attachments=extra_attachments, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops=eff_ops, circuit_key=cur_key, clar_count=clar_cnt, prior_retries=cls.__prior_retries_for_key(existing, cur_key), is_retry=is_retry)
+		r = cls.__reconcile_emergency_doc(raw, tdir, conversation_id)
+		if persist and ((not reused) or (isinstance(existing, Mapping) and r.get('presets') != existing.get('presets'))):
+			# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
+			# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+			cas_key = cls.__retry_cas_key(existing, str(cb['circuit_key'])) if is_retry and (not reused) else None
+			r = TurnPolicyRepository.write_policy(tdir, turn_key, r, conversation_id=conversation_id, lock_timeout=cls.RETRY_LOCK_TIMEOUT_S if is_retry else 15.0, only_if_pending_circuit=cas_key)
 		return r
 	# @used-by :func:`Df.Harness.lib.completion_commands._persist_begin_state()`
 	@classmethod
@@ -348,6 +386,7 @@ class PolicyCompilerService:
 				r = cls.__run_locked_retry(tdir, turn_key, conversation_id=conversation_id, platform=platform, requests=requests, clarifications=clarifications, registry=registry, extractor=extractor, deadline=deadline, backend=backend, instance=instance, ops=ops)
 		return r
 	# @used-by :meth:`PolicyCompilerService.finalize_begin_locked()`
+	# @used-by tests/101–120/106.py::T106::t7
 	@classmethod
 	def sync_begin_projection(cls, root: Path, native: Mapping[str, Any], value: Mapping[str, Any], *, state_path: Path | None=None, ops: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		from Df.Harness.lib.completion_core import dfh_turns_folder
@@ -356,8 +395,12 @@ class PolicyCompilerService:
 		if None is not doc:
 			tdir = ((ops or {}).get('folder') or dfh_turns_folder)(root)
 			cid, tk = (str(native.get('conversation_id') or value.get('conversation_id') or '').strip(), str(value.get('key') or '').strip())
+			# 2026-12-28
+			# "Implement Emergency Mode policy compiler and recent gate denials":
+			# https://github.com/dmitry-ai/harness/issues/1146
+			eff_doc = cls.__reconcile_emergency_doc(doc, tdir, cid) if cid else dict(doc)
 			if cid and tk:
-				ActivePolicyProjection.sync(tdir, cid, tk, doc)
+				ActivePolicyProjection.sync(tdir, cid, tk, eff_doc)
 			eff_path = state_path if None is not state_path else (tdir / f'{tk}.json' if tk else None)
-			r = {**ActivePolicyProjection.project_digest(doc), 'policy_state_sig': cls.__state_sig(eff_path)}
+			r = {**ActivePolicyProjection.project_digest(eff_doc), 'policy_state_sig': cls.__state_sig(eff_path)}
 		return r
