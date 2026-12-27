@@ -316,9 +316,12 @@ class IssueScopeContextResolver:
 			r = False
 		return r
 	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+	# @used-by :meth:`Df.Harness.Issue.IssueAtomicityVerifier.IssueAtomicityVerifier.__resolve_turn_binding()`
+	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__enrich_scope_ctx()`
 	# @used-by tests/81–100/81.py
 	# @used-by tests/81–100/81.py::T81::t2
 	# @used-by tests/81–100/81.py::T81::t3
+	# @used-by tests/81–100/82.py
 	@classmethod
 	def resolve(cls, ctx: Mapping[str, Any] | None) -> dict[str, Any]:
 		c = ctx if isinstance(ctx, Mapping) else {}

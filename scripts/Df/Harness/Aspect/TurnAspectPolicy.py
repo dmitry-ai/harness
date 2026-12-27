@@ -101,6 +101,9 @@ class TurnAspectPolicy:
 	# @used-by tests/61–80/78.py::T78::t4
 	# @used-by tests/61–80/79.py::T79::t4
 	# @used-by tests/61–80/80.py::T80::t2
+	# @used-by tests/81–100/82.py
+	# @used-by tests/81–100/82.py::T82::t3
+	# @used-by tests/81–100/82.py::T82::t4
 	@classmethod
 	def empty(cls) -> TurnAspectPolicy:
 		return cls()
@@ -145,7 +148,6 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Gate.BrowserMcpGate.BrowserMcpGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
-	# @used-by :meth:`Df.Harness.Issue.AtomicIssueContractSpecification.AtomicIssueContractSpecification.is_scope_waived()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by tests/21–40/36.py::T36::t10
 	# @used-by tests/21–40/36.py::T36::t4
@@ -177,7 +179,6 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.filter_unwaived_paths()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_agent_staged()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
-	# @used-by :meth:`Df.Harness.Issue.AtomicIssueContractSpecification.AtomicIssueContractSpecification.is_scope_waived()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
 	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`

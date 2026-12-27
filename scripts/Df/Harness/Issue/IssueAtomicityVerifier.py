@@ -3,14 +3,15 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Issue.AtomicIssueContractSpecification import AtomicIssueContractSpecification
+# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+from Df.Harness.Issue.IssueScopeContextResolver import IssueScopeContextResolver
 from Df.Harness.lib.path_template import dfh_is_linked
 from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
 import hashlib
 import json
-import os
 import re
+import time
 # 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
 class IssueAtomicityVerifier:
 	DEFAULT_TIMEOUT_S = 12.0
@@ -23,10 +24,25 @@ class IssueAtomicityVerifier:
 		'You are a stateless GitHub issue atomicity verifier for Harness.',
 		'Return ONLY one compact bare JSON object with zero Markdown code fences and zero surrounding prose.',
 		'Output schema: {"schema_version":1,"package_sha256":"<exact_sha>","atomic":true,"detected_tasks":[],"rationale":""}.',
-		'Set atomic to false ONLY when the issue bundles two or more unrelated independent work items, features, or distinct bugfixes that belong in separate GitHub issues.',
-		'Keep atomic true for cohesive coupled pairs (e.g. encode and decode, Pipes and Filters, producer and consumer) or a single problem with its direct fix and tests.',
+		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+		'When is_parent is true (a parent_epic decomposing work into ## Subtask Slices), keep atomic true if all slices serve one cohesive initiative; set atomic false ONLY if it bundles unrelated initiatives.',
+		'When is_parent is false (a leaf issue), set atomic false when the title or body bundles two or more unrelated actions (e.g. Verb1 X and Verb2 Y across independent modules or bugfixes), while keeping atomic true for cohesive coupled pairs (e.g. encode and decode, Pipes and Filters, producer and consumer) or one problem with its direct fix and tests.',
 		'When atomic is false, list short strings naming the distinct bundled tasks in detected_tasks and explain briefly in rationale.',
 	)
+	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+	# @used-by :meth:`IssueAtomicityVerifier.__invoke_port()`
+	@classmethod
+	def __attempt_extract(cls, port: Any, built: Mapping[str, str], binding: Mapping[str, Any], rem: float) -> tuple[dict[str, Any], bool]:
+		sha = built['package_sha256']
+		try:
+			raw = port.extract(built['prompt'], timeout=max(0.01, rem))
+			parsed = cls.__parse_raw(raw.get('raw_text') if isinstance(raw, Mapping) else None, sha)
+			r: tuple[dict[str, Any], bool] = (cls.__fallback(sha, 'invalid_verifier_json', reason='invalid_verifier_json'), False) if None is parsed else (cls.__ok_result(raw, parsed, binding, sha), False)
+		except (TimeoutError, ValueError) as exc:
+			r = (cls.__fallback(sha, str(exc), reason=f'{type(exc).__name__}:{exc}'), False)
+		except (OSError, RuntimeError) as exc:
+			r = (cls.__fallback(sha, str(exc), reason=f'{type(exc).__name__}:{exc}'), True)
+		return r
 	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
 	# @used-by :meth:`IssueAtomicityVerifier.__read_disk_cache()`
 	# @used-by :meth:`IssueAtomicityVerifier.__write_disk_cache()`
@@ -39,44 +55,59 @@ class IssueAtomicityVerifier:
 			cand = Path(turns_dir) / f'{safe}-issue-atomicity.json'
 			r = None if dfh_is_linked(Path(turns_dir)) or dfh_is_linked(cand) else cand
 		return r
-	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
+	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
 	# @used-by :meth:`IssueAtomicityVerifier.__resolve_turn_binding()`
-	@staticmethod
-	def __detect_session(ctx: Mapping[str, Any]) -> tuple[str, str]:
-		cid = str(ctx.get('conversation_id') or '').strip().lower()
-		env = dict(ctx['env']) if isinstance(ctx.get('env'), Mapping) else None
-		eff = env if None is not env else os.environ
-		has_env = any((str(eff.get(k) or '').strip() for k in ('ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_SOURCE_METADATA', 'ANTIGRAVITY_TRAJECTORY_ID', 'CODEX_THREAD_ID', 'OPENCODE_SESSION_ID')))
-		if cid or (not has_env):
-			r = ('', cid)
+	@classmethod
+	def __direct_binding(cls, ctx: Mapping[str, Any]) -> dict[str, Any] | None:
+		if not cls.__is_prebound(ctx):
+			r: dict[str, Any] | None = None
 		else:
-			from Df.Harness.Issue.SessionDetector import SessionDetector
-			r = SessionDetector(conversation_id=None, env=env).detect()
+			raw_td = ctx.get('turns_dir')
+			cand = Path(str(raw_td)).resolve() if raw_td else None
+			tdir = None if None is cand or dfh_is_linked(cand) else cand
+			r = {'backend': ctx.get('backend'), 'instance': ctx.get('instance'), 'platform': str(ctx.get('platform') or '').strip().lower(), 'turn_key': str(ctx.get('turn_key') or '').strip(), 'turns_dir': tdir}
 		return r
 	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
+	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+	# @used-by :meth:`IssueAtomicityVerifier.__attempt_extract()`
 	# @used-by :meth:`IssueAtomicityVerifier.__invoke_port()`
 	# @used-by :meth:`IssueAtomicityVerifier.__verify_uncached()`
 	@staticmethod
-	def __fallback(sha: str, error: str | None) -> dict[str, Any]:
-		return {'atomic': True, 'available': False, 'cached': False, 'detected_tasks': [], 'error': error, 'package_sha256': sha, 'rationale': ''}
+	def __fallback(sha: str, error: str | None, *, reason: str | None=None) -> dict[str, Any]:
+		eff_reason = reason or error or 'verifier_unavailable'
+		return {'atomic': True, 'available': False, 'cached': False, 'detected_tasks': [], 'error': error, 'package_sha256': sha, 'rationale': '', 'verifier_unavailable_reason': eff_reason}
 	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
 	# @used-by :meth:`IssueAtomicityVerifier.__verify_uncached()`
 	@classmethod
 	def __invoke_port(cls, port: Any, built: Mapping[str, str], binding: Mapping[str, Any], timeout: float) -> dict[str, Any]:
-		sha = built['package_sha256']
-		try:
-			raw = port.extract(built['prompt'], timeout=min(max(0.01, float(timeout)), cls.DEFAULT_TIMEOUT_S))
-			parsed = cls.__parse_raw(raw.get('raw_text') if isinstance(raw, Mapping) else None, sha)
-			if None is parsed:
-				r = cls.__fallback(sha, 'invalid_verifier_json')
-			else:
-				r = {'atomic': parsed['atomic'], 'available': True, 'cached': False, 'detected_tasks': parsed['detected_tasks'], 'error': None, 'model': str(raw.get('model') or ''), 'package_sha256': sha, 'platform': str(raw.get('platform') or binding.get('platform') or ''), 'rationale': parsed['rationale']}
-				cls.__store_memory(sha, r)
-		except (OSError, RuntimeError, TimeoutError, ValueError) as exc:
-			r = cls.__fallback(sha, str(exc))
+		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+		budget = min(max(0.01, float(timeout)), cls.DEFAULT_TIMEOUT_S)
+		deadline = time.monotonic() + budget
+		r = cls.__fallback(built['package_sha256'], None, reason='deadline_exhausted')
+		for attempt in range(2):
+			rem = deadline - time.monotonic()
+			if 0 < attempt and 0.05 >= rem:
+				break
+			r, retryable = cls.__attempt_extract(port, built, binding, rem)
+			if not retryable:
+				break
+		return r
+	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+	# @used-by :meth:`IssueAtomicityVerifier.__direct_binding()`
+	@staticmethod
+	def __is_prebound(ctx: Mapping[str, Any]) -> bool:
+		ready_dir = None is not ctx.get('turns_dir') or (not ctx.get('project_root'))
+		has_port = None is not ctx.get('extractor') or (bool(ctx.get('platform')) and (None is not ctx.get('backend') or None is not ctx.get('instance')))
+		return ready_dir and has_port
+	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+	# @used-by :meth:`IssueAtomicityVerifier.__attempt_extract()`
+	@classmethod
+	def __ok_result(cls, raw: Mapping[str, Any], parsed: Mapping[str, Any], binding: Mapping[str, Any], sha: str) -> dict[str, Any]:
+		r = {'atomic': parsed['atomic'], 'available': True, 'cached': False, 'detected_tasks': parsed['detected_tasks'], 'error': None, 'model': str(raw.get('model') or ''), 'package_sha256': sha, 'platform': str(raw.get('platform') or binding.get('platform') or ''), 'rationale': parsed['rationale']}
+		cls.__store_memory(sha, r)
 		return r
 	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
-	# @used-by :meth:`IssueAtomicityVerifier.__invoke_port()`
+	# @used-by :meth:`IssueAtomicityVerifier.__attempt_extract()`
 	@classmethod
 	def __parse_raw(cls, raw_text: Any, expected_sha: str) -> dict[str, Any] | None:
 		txt = str(raw_text or '').strip()
@@ -131,36 +162,11 @@ class IssueAtomicityVerifier:
 	# @used-by :meth:`IssueAtomicityVerifier.__verify_uncached()`
 	@classmethod
 	def __resolve_turn_binding(cls, ctx: Mapping[str, Any]) -> dict[str, Any]:
-		env_plat, cid = cls.__detect_session(ctx)
-		tdir = cls.__resolve_turns_dir(ctx)
-		raw_ptr = ActiveTurnPointer.read(tdir, cid) if None is not tdir and cid else None
-		ptr = raw_ptr if isinstance(raw_ptr, Mapping) else {}
-		return {
-			'backend': ctx['backend'] if None is not ctx.get('backend') else ptr.get('backend'),
-			'instance': ctx['instance'] if None is not ctx.get('instance') else ptr.get('instance'),
-			'platform': str(ctx.get('platform') or ptr.get('platform') or env_plat or '').strip().lower(),
-			'turn_key': str(ctx.get('turn_key') or ptr.get('turn_key') or '').strip(),
-			'turns_dir': tdir,
-		}
+		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+		direct = cls.__direct_binding(ctx)
+		return direct if None is not direct else IssueScopeContextResolver.resolve(ctx)
 	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
-	# @used-by :meth:`IssueAtomicityVerifier.__resolve_turn_binding()`
-	@staticmethod
-	def __resolve_turns_dir(ctx: Mapping[str, Any]) -> Path | None:
-		raw_td = ctx.get('turns_dir')
-		if None is not raw_td and str(raw_td).strip():
-			cand = Path(str(raw_td)).resolve()
-			r: Path | None = None if dfh_is_linked(cand) else cand
-		else:
-			r = None
-			for base in (ctx.get('project_root'), ctx.get('repo')):
-				if None is not base and str(base).strip():
-					cand = Path(str(base)).resolve() / '\ua616' / 'data' / 'turns'
-					if cand.is_dir() and (not dfh_is_linked(cand)):
-						r = cand
-						break
-		return r
-	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
-	# @used-by :meth:`IssueAtomicityVerifier.__invoke_port()`
+	# @used-by :meth:`IssueAtomicityVerifier.__ok_result()`
 	# @used-by :meth:`IssueAtomicityVerifier.__verify_uncached()`
 	@classmethod
 	def __store_memory(cls, sha: str, entry: Mapping[str, Any]) -> None:
@@ -181,7 +187,8 @@ class IssueAtomicityVerifier:
 			ops = c['ops'] if isinstance(c.get('ops'), Mapping) else {}
 			port = cls.__resolve_extractor(binding, c.get('extractor'), ops)
 			if None is port:
-				r = cls.__fallback(sha, None)
+				# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+				r = cls.__fallback(sha, None, reason='no_extractor_binding')
 			else:
 				r = cls.__invoke_port(port, built, binding, float(c.get('timeout') or cls.DEFAULT_TIMEOUT_S))
 				if r.get('available') and bool(c.get('allow_disk_write')):
@@ -238,6 +245,11 @@ class IssueAtomicityVerifier:
 	# @used-by tests/61–80/77.py::T77::t4
 	# @used-by tests/61–80/77.py::T77::t5
 	# @used-by tests/61–80/80.py::T80::t2
+	# @used-by tests/81–100/82.py::T82::t1
+	# @used-by tests/81–100/82.py::T82::t2
+	# @used-by tests/81–100/82.py::T82::t3
+	# @used-by tests/81–100/82.py::T82::t4
+	# @used-by tests/81–100/82.py::T82::t5
 	@classmethod
 	def clear_cache(cls) -> None:
 		cls._CACHE.clear()
@@ -245,6 +257,7 @@ class IssueAtomicityVerifier:
 	# @used-by :meth:`IssueAtomicityVerifier.check_violations()`
 	# @used-by tests/61–80/77.py::T77::t3
 	# @used-by tests/61–80/77.py::T77::t4
+	# @used-by tests/81–100/82.py::T82::t5
 	@classmethod
 	def verify(cls, title: str, body: str, ctx: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		c = ctx if isinstance(ctx, Mapping) else {}

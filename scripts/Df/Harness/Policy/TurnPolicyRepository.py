@@ -50,6 +50,7 @@ class TurnPolicyRepository:
 			raise ValueError(f'Turn state path escapes turns_dir: {turn_key!r}')
 		return (tk, st_path)
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
+	# @used-by tests/81–100/82.py
 	@staticmethod
 	def read_policy(turns_dir: Path | str, turn_key: str) -> TurnAspectPolicy:
 		_, st_path = TurnPolicyRepository.__resolve_state_path(Path(turns_dir).resolve(), turn_key)

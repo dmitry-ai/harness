@@ -72,6 +72,7 @@ class ActivePolicyProjection:
 		}
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__has_lite_candidate()`
+	# @used-by tests/81–100/82.py
 	@staticmethod
 	def read_digest(turns_dir: Path | str, conversation_id: str, turn_key: str) -> dict[str, Any] | None:
 		ptr = ActiveTurnPointer.read(turns_dir, conversation_id)

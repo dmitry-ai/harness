@@ -246,6 +246,7 @@ class StageAdapter:
 	# @used-by tests/21–40/25.py::T25::t2
 	# @used-by tests/61–80/63.py::T63::t6
 	# @used-by tests/61–80/77.py::T77::t5
+	# @used-by tests/81–100/82.py::T82::t4
 	@staticmethod
 	def for_answer_prepare(raw_text: str, *, surface: str='chat_reply', path: str='', segment_id: str | None=None, extra: dict[str, Any] | None=None, policy: TurnAspectPolicy | None=None) -> tuple[TargetDescriptor, StageContext]:
 		ext = Path(path).suffix.lower() if path else '.md'
@@ -359,12 +360,14 @@ class StageAdapter:
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.resolve_answer_policy()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__resolve_policy()`
+	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__resolve_scope_policy()`
 	# @used-by :meth:`StageAdapter.__retry_pending_policy()`
 	# @used-by :meth:`StageAdapter.allows_aspect_for_turn()`
 	# @used-by :meth:`StageAdapter.resolve_live_policy()`
 	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
 	# @used-by tests/41–60/42.py::T42::t4
 	# @used-by tests/41–60/56.py::T56::t5
+	# @used-by tests/81–100/82.py
 	@staticmethod
 	def resolve_policy(*, turns_dir: Path | str | None=None, conversation_id: str | None=None, turn_key: str | None=None, policy_doc: Mapping[str, Any] | None=None, digest: Mapping[str, Any] | None=None) -> TurnAspectPolicy:
 		if isinstance(digest, Mapping):

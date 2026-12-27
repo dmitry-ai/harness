@@ -135,6 +135,7 @@ class WorktreeAuditPolicy:
 	# @used-by :meth:`Df.Harness.Issue.AtomicIssueContractSpecification.AtomicIssueContractSpecification.__prod_unit_count()`
 	# @used-by :meth:`WorktreeAuditPolicy.allows_pre_tool_worktree_edit()`
 	# @used-by :meth:`WorktreeAuditPolicy.record_allowed_worktree_edit()`
+	# @used-by tests/81–100/82.py
 	@staticmethod
 	def logical_unit_count(repo: Path, rels: Iterable[str], *, content_overrides: dict[str, str] | None=None) -> int:
 		norm_rels = {n for raw in rels if (n := WorktreeAuditPolicy.__norm_rel(raw))}

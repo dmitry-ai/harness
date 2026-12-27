@@ -99,6 +99,12 @@ class AtomicIssueContractSpecification:
 	@staticmethod
 	def __norm_rel(raw: str) -> str:
 		return str(raw or '').strip().strip('`*_').replace('\\', '/').lstrip('./')
+	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+	# @used-by :meth:`AtomicIssueContractSpecification.is_scope_waived()`
+	# @used-by :meth:`AtomicIssueContractSpecification.validate_leaf_passport()`
+	@classmethod
+	def __policy_waives(cls, pol: Any) -> bool:
+		return None is not pol and (pol.is_unrestricted() or any((pol.grants_aspect(aid, surf) for aid in cls.__WAIVE_ASPECTS for surf in cls.__WAIVE_SURFACES)))
 	# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
 	# @used-by :meth:`AtomicIssueContractSpecification.__validate_target_slice()`
 	@classmethod
@@ -169,6 +175,7 @@ class AtomicIssueContractSpecification:
 	# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
 	# @used-by :meth:`AtomicIssueContractSpecification.__is_exempt_parent()`
 	# @used-by :meth:`AtomicIssueContractSpecification.is_decomposition_required_record()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Exec5IssueAtomicScopeCheck.Exec5IssueAtomicScopeCheck.evaluate()`
 	# @used-by tests/61–80/76.py::T76::t4
 	@classmethod
 	def is_decomposition_required_text(cls, text: str | None) -> bool:
@@ -188,8 +195,8 @@ class AtomicIssueContractSpecification:
 		bases = [Path(b) for b in (root, repo) if None is not b and str(b).strip()]
 		r = False
 		for base in dict.fromkeys(bases):
-			pol = StageAdapter.resolve_live_policy(base, conversation_id=conversation_id)
-			if pol.is_unrestricted() or any((pol.grants_aspect(aid, surf) for aid in cls.__WAIVE_ASPECTS for surf in cls.__WAIVE_SURFACES)):
+			# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+			if cls.__policy_waives(StageAdapter.resolve_live_policy(base, conversation_id=conversation_id)):
 				r = True
 				break
 		return r
@@ -234,11 +241,14 @@ class AtomicIssueContractSpecification:
 	# @used-by tests/61–80/76.py::T76::t2
 	# @used-by tests/61–80/76.py::T76::t3
 	# @used-by tests/61–80/76.py::T76::t4
+	# @used-by tests/81–100/82.py::T82::t2
 	@classmethod
 	def validate_leaf_passport(cls, body: str | None, ctx: Mapping[str, Any] | None=None) -> list[dict[str, str]]:
 		c = ctx if isinstance(ctx, Mapping) else {}
 		clean = cls.strip_leading_metadata(body)
-		if cls.__is_exempt_parent(clean, bool(c.get('is_parent'))) or cls.is_scope_waived(c.get('project_root'), c.get('repo'), c.get('conversation_id')):
+		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+		waived = cls.__policy_waives(c['policy']) if None is not c.get('policy') else cls.is_scope_waived(c.get('project_root'), c.get('repo'), c.get('conversation_id'))
+		if cls.__is_exempt_parent(clean, bool(c.get('is_parent'))) or waived:
 			r: list[dict[str, str]] = []
 		else:
 			parsed = cls.parse_leaf_passport(clean)

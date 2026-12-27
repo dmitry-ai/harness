@@ -31,11 +31,14 @@ class Service:
 	# @used-by :func:`agent_tools.github_issue._service()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__close_bound_issue()`
 	# @used-by tests/61–80/80.py::T80::t3
+	# @used-by tests/81–100/82.py::T82::t1
+	# @used-by tests/81–100/82.py::T82::t2
 	def __init__(self, *, api_fn=None, linter: Linter | None=None, workspace: EvidenceWorkspace | None=None, conversation_id: str | None=None) -> None:
 		self.__api = api_fn if None is not api_fn else dfh_gh_api_call
 		self.linter = linter if None is not linter else Linter()
 		self.workspace = workspace if None is not workspace else EvidenceWorkspace()
-		self.__conversation_id = conversation_id
+		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+		self.__conversation_id, self.__repo_root = (conversation_id, None)
 	# @used-by :meth:`Service.__execute_create()`
 	def __after_create(self, repo: str, eff_parent: int | None, state: dict[str, Any], fetched: dict[str, Any]) -> dict[str, Any] | None:
 		extra: dict[str, Any] = {}
@@ -152,13 +155,14 @@ class Service:
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
 	# @used-by :meth:`Service.__verify_mutation_readback()`
-	def __mutation_readback_check(self, remote_title: str, remote_body: str, expected_title: str | None, eff_expected_body: str | None, target_locale: str, container_text: str | None, eff_struct: bool, parent_number: int | None, repo: str, eff_self: int | None, workspace_root: Path | None=None, *, lint_policy: dict[str, bool] | None=None, labels_ok: bool=True) -> tuple[bool, list, list]:
-		pt_errs = self.linter.lint(remote_title, is_title=True, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct) if None is not expected_title else []
-		pb_errs = self.linter.lint(remote_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=eff_self, workspace_root=workspace_root, **(lint_policy or {})) if None is not eff_expected_body else []
+	def __mutation_readback_check(self, rb: dict[str, Any]) -> tuple[bool, list, list]:
+		pt_errs = self.linter.lint(rb['remote_title'], is_title=True, target_locale=rb['target_locale'], container_text=rb['container_text'], check_structure_policy=rb['eff_struct']) if None is not rb['expected_title'] else []
+		pb_errs = self.linter.lint(rb['remote_body'], is_title=False, target_locale=rb['target_locale'], container_text=rb['container_text'], check_structure_policy=rb['eff_struct'], parent_number=rb['parent_number'], repo=rb['repo'], self_number=rb['eff_self'], workspace_root=rb['workspace_root'], **(rb['lint_policy'] or {})) if None is not rb['eff_expected_body'] else []
 		# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
-		pb_errs.extend(self.linter.lint_issue_scope(remote_title, remote_body, {'allow_disk_write': False, 'container_text': container_text, 'conversation_id': self.__conversation_id, 'enabled': eff_struct, 'is_parent': None is parent_number, 'mutated': (expected_title, eff_expected_body), 'project_root': workspace_root}))
-		exact = labels_ok and (None is expected_title or self.linter.normalize_newlines(remote_title) == self.linter.normalize_newlines(expected_title)) and (None is eff_expected_body or self.linter.normalize_newlines(remote_body) == self.linter.normalize_newlines(eff_expected_body))
+		pb_errs.extend(self.linter.lint_issue_scope(rb['remote_title'], rb['remote_body'], {'allow_disk_write': False, 'consumable': rb['consumable'], 'container_text': rb['container_text'], 'conversation_id': self.__conversation_id, 'enabled': rb['eff_struct'], 'is_parent': None is rb['parent_number'], 'mutated': (rb['expected_title'], rb['eff_expected_body']), 'project_root': rb['workspace_root'], 'repo_root': self.__repo_root, 'repo_slug': rb['repo']}))
+		exact = rb['labels_ok'] and (None is rb['expected_title'] or self.linter.normalize_newlines(rb['remote_title']) == self.linter.normalize_newlines(rb['expected_title'])) and (None is rb['eff_expected_body'] or self.linter.normalize_newlines(rb['remote_body']) == self.linter.normalize_newlines(rb['eff_expected_body']))
 		return (exact, pt_errs, pb_errs)
 	# @used-by :meth:`Service.cmd_edit()`
 	def __parse_edit_inputs(self, args: argparse.Namespace, repo: str, number: int, parent_num: int | None, consumable: list[tuple[Path, bytes]]) -> tuple[str | None, str | None, list[str]]:
@@ -201,7 +205,8 @@ class Service:
 		remote_title, remote_body = (fetched.get('title') or '', fetched.get('body') or '')
 		eff_self = self_number if None is not self_number else ident if 'issue' == kind and isinstance(ident, int) else None
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-		exact, pt_errs, pb_errs = self.__mutation_readback_check(remote_title, remote_body, expected_title, eff_expected_body, target_locale, container_text, eff_struct, parent_number, repo, eff_self, Path(project_root).resolve() if project_root else None, lint_policy=lint_policy, labels_ok=dfh_labels_match(expected_labels, fetched))
+		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+		exact, pt_errs, pb_errs = self.__mutation_readback_check({'consumable': consumable, 'container_text': container_text, 'eff_expected_body': eff_expected_body, 'eff_self': eff_self, 'eff_struct': eff_struct, 'expected_title': expected_title, 'labels_ok': dfh_labels_match(expected_labels, fetched), 'lint_policy': lint_policy, 'parent_number': parent_number, 'remote_body': remote_body, 'remote_title': remote_title, 'repo': repo, 'target_locale': target_locale, 'workspace_root': Path(project_root).resolve() if project_root else None})
 		if exact and (not pt_errs) and (not pb_errs):
 			extra = post_write_fn(ident, fetched) if None is not post_write_fn else None
 			self.workspace.persist_issue_evidence(consumable, repo, fetched, kind=kind, action=action, project_root=project_root, parent_number=parent_number, conversation_id=self.__conversation_id)
@@ -281,7 +286,8 @@ class Service:
 	# @used-by :func:`agent_tools.github_issue.cmd_create()`
 	def cmd_create(self, args: argparse.Namespace) -> int:
 		repo, consumable = (self.linter.validate_repo(args.repo), [])
-		target_locale, project_root = (getattr(args, 'target_locale', 'en-US') or 'en-US', getattr(args, 'project_root', None))
+		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+		target_locale, project_root, self.__repo_root = (getattr(args, 'target_locale', 'en-US') or 'en-US', getattr(args, 'project_root', None), getattr(args, 'repo_root', None))
 		parent_num = self.linter.parse_parent_arg(getattr(args, 'parent', None), repo)
 		title = dfh_resolve_title(args, consumable)
 		if not title:
@@ -301,7 +307,8 @@ class Service:
 	# @used-by :func:`agent_tools.github_issue.cmd_edit()`
 	def cmd_edit(self, args: argparse.Namespace) -> int:
 		repo, number, consumable = (self.linter.validate_repo(args.repo), args.issue, [])
-		target_locale, project_root = (getattr(args, 'target_locale', 'en-US') or 'en-US', getattr(args, 'project_root', None))
+		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+		target_locale, project_root, self.__repo_root = (getattr(args, 'target_locale', 'en-US') or 'en-US', getattr(args, 'project_root', None), getattr(args, 'repo_root', None))
 		parent_num = self.linter.parse_parent_arg(getattr(args, 'parent', None), repo)
 		title, body, labels = self.__parse_edit_inputs(args, repo, number, parent_num, consumable)
 		body_parent = self.linter.extract_parent_number(body, repo) if None is not body else None
@@ -327,6 +334,8 @@ class Service:
 	# @used-by :meth:`Service.__execute_edit()`
 	# @used-by :meth:`Service.cmd_comment()`
 	# @used-by tests/61–80/80.py::T80::t3
+	# @used-by tests/81–100/82.py::T82::t1
+	# @used-by tests/81–100/82.py::T82::t2
 	def run_verified_mutation(self, *, action: str, repo: str, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, expected_title: str | None, expected_body: str | None, write_fn, read_fn, kind: str, id_key: str, consume_input: bool, project_root: str | Path | None, parent_number: int | None=None, self_number: int | None=None, check_structure_policy: bool=True, post_write_fn=None, expected_body_fn=None, expected_labels: list[str] | None=None) -> int:
 		eff_struct = check_structure_policy and ('comment' != kind)
 		# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
@@ -337,7 +346,8 @@ class Service:
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 		b_errs = self.linter.lint(expected_body, is_title=False, target_locale=target_locale, container_text=container_text, check_structure_policy=eff_struct, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=Path(project_root).resolve() if project_root else None, **lint_policy) if None is not expected_body else []
 		# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
-		b_errs.extend(self.linter.lint_issue_scope(expected_title, expected_body, {'allow_disk_write': True, 'container_text': container_text, 'conversation_id': self.__conversation_id, 'enabled': eff_struct, 'is_parent': None is parent_number, 'project_root': project_root}))
+		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+		b_errs.extend(self.linter.lint_issue_scope(expected_title, expected_body, {'allow_disk_write': True, 'consumable': consumable, 'container_text': container_text, 'conversation_id': self.__conversation_id, 'enabled': eff_struct, 'is_parent': None is parent_number, 'project_root': project_root, 'repo_root': self.__repo_root, 'repo_slug': repo}))
 		if t_errs or b_errs:
 			self.__dump({'ok': False, 'action': action, 'stage': 'pre_flight_lint', 'repo': repo, 'body_errors': b_errs, **({'title_errors': t_errs} if 'comment' != kind else {})})
 			r = 2

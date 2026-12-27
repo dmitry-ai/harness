@@ -213,6 +213,8 @@ class TurnTelemetryRepository:
 	# @used-by :meth:`TurnTelemetryRepository.consolidate_handoff_telemetry()`
 	# @used-by tests/81–100/81.py::T81::t1
 	# @used-by tests/81–100/81.py::T81::t4
+	# @used-by tests/81–100/82.py
+	# @used-by tests/81–100/82.py::T82::t1
 	@classmethod
 	def sync_active_pointer(cls, target_root: Path, target_turns_dir: Path, target_turn_key: str, conversation_id: str, *, native_start_step: int | None=None, backend: Path | None=None, handoff_target_root: Path | None=None, launcher_turns_dir: Path | None=None, turn_id: str | None=None, t_path: Path | None=None) -> Path | None:
 		cid, tk = (str(conversation_id or '').strip().lower(), str(target_turn_key or '').strip())

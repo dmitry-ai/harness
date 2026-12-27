@@ -99,6 +99,19 @@ class Linter:
 		for view_key, pat, code_name, msg in _PATTERN_RULES:
 			if pat.search(views[view_key]):
 				out.append({'code': code_name, 'message': msg})
+	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+	# @used-by :meth:`Linter.lint_issue_scope()`
+	@staticmethod
+	def __enrich_scope_ctx(c: Mapping[str, Any]) -> dict[str, Any]:
+		from Df.Harness.Issue.IssueScopeContextResolver import IssueScopeContextResolver
+		b = IssueScopeContextResolver.resolve(c)
+		out = dict(c)
+		for key in ('backend', 'conversation_id', 'instance', 'platform', 'project_root', 'turn_key', 'turns_dir'):
+			if (not out.get(key)) and b.get(key):
+				out[key] = b[key]
+		if None is not b['code_repo'] and (not isinstance(out.get('repo'), Path)):
+			out['repo'] = b['code_repo']
+		return out
 	# @used-by :meth:`Linter.parse_parent_arg()`
 	@staticmethod
 	def __parse_parent_str(s: str, repo: str | None, raw_parent) -> int:
@@ -135,10 +148,12 @@ class Linter:
 		from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 		if None is not c.get('policy'):
 			r = c['policy']
+		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+		elif None is not c.get('turns_dir') and c.get('turn_key'):
+			r = StageAdapter.resolve_policy(turns_dir=c['turns_dir'], conversation_id=c.get('conversation_id'), turn_key=c['turn_key'])
 		else:
-			raw_pr = c.get('project_root') or c.get('workspace_root')
-			base = Path(str(raw_pr)).resolve() if None is not raw_pr and str(raw_pr).strip() else None
-			r = StageAdapter.resolve_live_policy(base, conversation_id=c.get('conversation_id')) if None is not base and base.is_dir() else TurnAspectPolicy.empty()
+			pr = c.get('project_root')
+			r = StageAdapter.resolve_live_policy(Path(pr), conversation_id=c.get('conversation_id')) if pr and Path(pr).is_dir() else TurnAspectPolicy.empty()
 		return r
 	# @used-by :mod:`agent_tools.issues.linter`
 	@classmethod
@@ -214,6 +229,7 @@ class Linter:
 	# @used-by tests/21–40/24.py::T24::t10
 	# @used-by tests/21–40/25.py::T25::t4
 	# @used-by tests/61–80/80.py::T80::t1
+	# @used-by tests/81–100/82.py
 	def lint(self, text: str, *, is_title: bool=False, target_locale: str='en-US', container_text: str | None=None, check_structure_policy: bool=True, parent_number: int | None=None, repo: str | None=None, self_number: int | None=None, workspace_root: Path | None=None, allow_triage_only: bool=False, allow_design_draft: bool=False) -> list[dict[str, Any]]:
 		from Df.Harness.Grounding.LocaleVerifier import LocaleVerifier
 		r: list[dict[str, Any]] = []
@@ -231,6 +247,9 @@ class Linter:
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__mutation_readback_check()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.run_verified_mutation()`
 	# @used-by tests/61–80/80.py::T80::t2
+	# @used-by tests/81–100/82.py
+	# @used-by tests/81–100/82.py::T82::t3
+	# @uses :meth:`Df.Harness.Aspect.Checks.Exec5IssueAtomicScopeCheck.Exec5IssueAtomicScopeCheck.evaluate()`
 	def lint_issue_scope(self, title: str | None, body: str | None, ctx: Mapping[str, Any] | None=None) -> list[dict[str, str]]:
 		c = ctx if isinstance(ctx, Mapping) else {}
 		pair = self.__resolve_scope_inputs(title, body, c)
@@ -240,8 +259,10 @@ class Linter:
 			from Df.Harness.Aspect.GateEngine import GateEngine
 			from Df.Harness.Aspect.Stage import Stage
 			from Df.Harness.Aspect.StageAdapter import StageAdapter
-			pol = self.__resolve_scope_policy(c)
-			tgt, s_ctx = StageAdapter.for_answer_prepare(pair[1], surface='markdown_file', extra={**c, 'body': pair[1], 'title': pair[0]}, policy=pol)
+			# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+			ec = self.__enrich_scope_ctx(c)
+			pol = self.__resolve_scope_policy(ec)
+			tgt, s_ctx = StageAdapter.for_answer_prepare(pair[1], surface='markdown_file', extra={**ec, 'body': pair[1], 'policy': pol, 'title': pair[0]}, policy=pol)
 			dec = GateEngine(AspectCatalog.sub_registry(AspectCatalog.ISSUE_SCOPE_ASPECT_IDS)).evaluate(Stage.ANSWER_PREPARE, tgt, s_ctx, policy=pol)
 			r = [{'code': v.fingerprint or 'ISSUE_SCOPE_VIOLATION', 'message': v.message.partition(': ')[2] or v.message} for v in dec['violations']]
 		return r
