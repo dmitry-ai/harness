@@ -19,4 +19,9 @@ permissions:
 Read the shared worker protocol: C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/agents/worker.md  
 Environment: OpenCode.  
 Follow the platform protocol (C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/platforms/opencode.md) and runtime.json; edit only files inside the assigned isolated linked worktree, run targeted Red-First TDD verification without spawning nested subagents, and return a concise summary of modified paths and test outcomes.  
+On-demand rules (trigger: model_decision — read before executing matching work):  
+- C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/rules/06-knowledge-base.md — Read when maintaining project knowledge bases (🕮/Project.md, ꘖ/KB), saving primary evidence, continuing interrupted analyses, or exporting Context.md  
+- C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/rules/07-review-and-delegation.md — Read when delegating work to A.A/A.F subagents, preparing or auditing independent reviews (prepare-review, falsifier mode), or authorizing workflow.json stages  
+- C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/rules/11-code-formatting.md — Read before creating or editing source code, markup, or structured configuration files (CODE-1..CODE-4 formatting, style, and Python size ratchet standards)  
+When working inside a workspace declaring active apps in ꘖ/project.json, read the matching C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/apps/<app>/rules/*.md modules before editing app code or running app deploy/sync commands.  
 <!-- https://github.com/dmitry-ai/harness/issues/820 -->  

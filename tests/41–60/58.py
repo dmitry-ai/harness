@@ -1,0 +1,129 @@
+# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from contextlib import nullcontext
+from pathlib import Path
+from unittest.mock import patch
+from Df.Harness.Arch.NativeRole import NativeRole
+from Df.Harness.Config.NativeBuilder import NativeBuilder
+from Df.Harness.Gate.RulesManifest import RulesManifest
+import atexit
+import importlib
+import json
+import tempfile
+import unittest
+# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+class T58(unittest.TestCase):
+	_TD = tempfile.TemporaryDirectory()
+	_TD_REG = atexit.register(_TD.cleanup)
+	_WT = Path(__file__).resolve().parents[2]
+	_WARM = (tuple((importlib.import_module(m) for m in ('Df.Harness.App.AppRegistry', 'Df.Harness.Config.NativeProfile.Applier', 'Df.Harness.Config.NativeProfile.ManagedLink', 'Df.Harness.Config.NativeProfile.Plan', 'Df.Harness.Config.ProjectionPublisher', 'Df.Harness.Path.CacheStore', 'Df.Harness.Path.ProjectPaths', 'Df.Harness.Path.Registry', 'Df.Harness.Runtime.LauncherRenderer', 'Df.Harness.Runtime.SettingsLoader', 'Df.Harness.lib.config_blocks', 'Df.Harness.lib.config_codex', 'Df.Harness.lib.native_ag_plan', 'Df.Harness.lib.native_codex_plan', 'Df.Harness.lib.native_codex_roles', 'Df.Harness.lib.native_links', 'Df.Harness.lib.native_opencode_plan', 'Df.Harness.lib.path_resolve', 'Df.Harness.lib.runtime_context', 'Df.Harness.lib.runtime_instances', 'Df.Harness.lib.runtime_launcher_templates', 'Df.Harness.lib.storage', 'agent_tools.arch.native_role', 'agent_tools.path_registry', 'agent_tools.rules_manifest', 'tomllib'))), importlib.import_module('Df.Harness.lib.path_resolve').dfh_project_paths(_WT))
+	_REG = importlib.import_module('Df.Harness.lib.path_resolve').dfh_load_registry()
+	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+	# @used-by :meth:`T58.t4()`
+	@staticmethod
+	def _fast_write(path: Path, data: bytes) -> None:
+		path.parent.mkdir(parents=True, exist_ok=True)
+		path.write_bytes(data)
+	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+	# @used-by :meth:`T58.t1()`
+	# @used-by :meth:`T58.t2()`
+	# @used-by :meth:`T58.t3()`
+	# @used-by tests/41–60/58.py
+	@classmethod
+	def _seed_fixture(cls, name: str, *, minimal_roles: bool=False) -> tuple[Path, Path, Path]:
+		base = Path(cls._TD.name).resolve() / name
+		prim, proj = (base / 'prim', base / 'proj')
+		for d in (prim / 'rules', prim / 'apps/magento/rules', prim / 'platforms', prim / 'agents', prim / 'skills/demo', proj / '\ua616/data', proj / '.agents/rules'):
+			d.mkdir(parents=True, exist_ok=True)
+		(prim / 'rules/00-scope.md').write_text('---\ntrigger: always_on\ndescription: "Scope"\n---\n# Scope\n', encoding='utf-8', newline='\n')
+		(prim / 'rules/11-code-formatting.md').write_text('---\ntrigger: model_decision\ndescription: "Code style"\n---\n# Code\n', encoding='utf-8', newline='\n')
+		(prim / 'apps/magento/app.json').write_text(json.dumps({'aspects': [], 'entrypoints': {}, 'id': 'magento', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
+		(prim / 'apps/magento/rules/20-magento-boundaries.md').write_text('---\ntrigger: model_decision\ndescription: "Magento bounds"\n---\n# Magento\n', encoding='utf-8', newline='\n')
+		(proj / '.agents/rules/90-project.md').write_text('---\ntrigger: always_on\ndescription: "Local map"\n---\n# Local\n', encoding='utf-8', newline='\n')
+		(proj / '.agents/rules/91-frontend.md').write_text('---\ntrigger: model_decision\ndescription: "Frontend rules"\n---\n# FE\n', encoding='utf-8', newline='\n')
+		(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		(prim / 'platforms/codex.md').write_text('# Codex\n', encoding='utf-8', newline='\n')
+		(prim / 'platforms/opencode.md').write_text('# OpenCode\n', encoding='utf-8', newline='\n')
+		(prim / 'agents/worker.md').write_text('# Worker\n', encoding='utf-8', newline='\n')
+		(prim / 'skills/demo/SKILL.md').write_text('---\nname: demo\ndescription: "Demo"\n---\n# Demo\n', encoding='utf-8', newline='\n')
+		c_roles, o_roles = ({'BUILDER': {'agent': 'code-worker'}}, {'BUILDER': {'agent': 'code-worker'}}) if minimal_roles else ({'AA': {'agent': 'upwork-aa'}, 'ARCH': {'agent': 'arch-auditor'}, 'BUILDER': {'agent': 'code-worker'}}, {'AA': {'agent': 'upwork-aa'}, 'AF': {'agent': 'af-worker'}, 'ARCH': {'agent': 'arch-auditor'}, 'BUILDER': {'agent': 'code-worker'}, 'STRATEGIST': {'agent': 'arch-strategist'}})
+		rt = {'platforms': {'codex': {'roles': c_roles, 'subagents': {'selection': 'parent'}}, 'opencode': {'roles': o_roles, 'subagents': {'selection': 'parent'}}}, 'version': 2, 'workspace_root': str(proj)}
+		(prim / 'runtime.json').write_text(json.dumps(rt), encoding='utf-8')
+		return (base, prim, proj)
+	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		base, prim, proj = self._seed_fixture('t1')
+		canon = base / 'canon'
+		app_r = prim / 'apps/magento/rules/20-magento-boundaries.md'
+		loc_a, loc_m, missing = (proj / '.agents/rules/90-project.md', proj / '.agents/rules/91-frontend.md', base / 'nonexistent.md')
+		ws_desc = proj / '.agents/rules/92-blank-desc.md'
+		ws_desc.write_text('---\ntrigger: model_decision\ndescription: "   "\n---\n# Blank\n', encoding='utf-8', newline='\n')
+		text = RulesManifest.render_codex_loader(prim, [app_r, loc_a, loc_m, ws_desc, missing, app_r], display_root=canon)
+		head, sep, tail = text.partition('On-demand ')
+		self.assertTrue(sep)
+		self.assertIn((canon / 'rules/00-scope.md').as_posix(), head)
+		self.assertIn(loc_a.as_posix(), head)
+		self.assertIn(missing.as_posix(), head)
+		self.assertNotIn('20-magento-boundaries.md', head)
+		self.assertNotIn('91-frontend.md', head)
+		self.assertIn(f"- {(canon / 'rules/11-code-formatting.md').as_posix()} — Code style", tail)
+		self.assertIn(f"- {(canon / 'apps/magento/rules/20-magento-boundaries.md').as_posix()} — Magento bounds", tail)
+		self.assertIn(f'- {loc_m.as_posix()} — Frontend rules', tail)
+		self.assertIn(f'- {ws_desc.as_posix()} — Read when relevant', tail)
+		self.assertEqual(1, tail.count('20-magento-boundaries.md'))
+	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		base, prim, proj = self._seed_fixture('t2')
+		canon = base / 'canon'
+		(prim / 'rules/12-blank.md').write_text('---\ntrigger: model_decision\ndescription: "   "\n---\n# Blank\n', encoding='utf-8', newline='\n')
+		app_r, loc_m = (prim / 'apps/magento/rules/20-magento-boundaries.md', proj / '.agents/rules/91-frontend.md')
+		lines = RulesManifest.render_on_demand_catalog(prim, canon, local=(app_r, loc_m))
+		joined = '\n'.join(lines)
+		self.assertIn('model_decision', lines[0])
+		self.assertIn(f"- {(canon / 'rules/11-code-formatting.md').as_posix()} — Code style", joined)
+		self.assertIn(f"- {(canon / 'rules/12-blank.md').as_posix()} — Read when relevant", joined)
+		self.assertIn(f"- {(canon / 'apps/magento/rules/20-magento-boundaries.md').as_posix()} — Magento bounds", joined)
+		self.assertIn(f'- {loc_m.as_posix()} — Frontend rules', joined)
+		self.assertNotIn('00-scope.md', joined)
+		empty_prim = base / 'empty_prim'
+		empty_prim.mkdir(parents=True)
+		self.assertEqual([], RulesManifest.render_on_demand_catalog(empty_prim, canon))
+	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		base, prim, _ = self._seed_fixture('t3')
+		canon = base / 'canon'
+		oc_cfg = json.loads((prim / 'runtime.json').read_text(encoding='utf-8'))['platforms']['opencode']
+		out: dict[Path, str] = {}
+		NativeRole.populate_opencode(out, prim, canon, oc_cfg)
+		for agent in ('code-worker', 'upwork-aa', 'af-worker'):
+			body = out[prim / f'platforms/opencode/agents/{agent}.md']
+			self.assertIn(f"- {(canon / 'rules/11-code-formatting.md').as_posix()} — Code style", body)
+			self.assertIn('apps/<app>/rules/*.md', body)
+		for ro_agent in ('arch-auditor', 'arch-strategist'):
+			ro_body = out[prim / f'platforms/opencode/agents/{ro_agent}.md']
+			self.assertNotIn('11-code-formatting.md', ro_body)
+			self.assertIn('effect: deny', ro_body)
+	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		_, prim, proj = self._T4_FIXTURE
+		rt = json.loads((prim / 'runtime.json').read_text(encoding='utf-8'))
+		with patch('Df.Harness.Config.NativeBuilder.dfh_project_paths', return_value=self._T4_PP), patch('Df.Harness.lib.config_codex.dfh_project_paths', return_value=self._T4_PP), patch('Df.Harness.Config.ProjectionPublisher.dfh_project_paths', return_value=self._T4_PP), patch('Df.Harness.lib.config_codex.dfh_relocated_harness_code_dirs', return_value=[]), patch('Df.Harness.Config.ProjectionPublisher.dfh_has_linked_ancestor', return_value=False), patch('Df.Harness.Config.NativeProfile.Applier.dfh_has_linked_ancestor', return_value=False), patch('Df.Harness.lib.native_ag_plan.dfh_has_linked_ancestor', return_value=False), patch('Df.Harness.lib.native_opencode_plan.dfh_has_linked_ancestor', return_value=False), patch('Df.Harness.Config.ProjectionPublisher.dfh_locked', lambda _p: nullcontext()), patch('Df.Harness.Config.ProjectionPublisher.dfh_replace_bytes', self._fast_write), patch('Df.Harness.Config.NativeProfile.Applier.dfh_replace_bytes', self._fast_write), patch('Df.Harness.lib.native_ag_plan.dfh_relocated_primaries', return_value=()), patch('Df.Harness.lib.native_opencode_plan.dfh_relocated_primaries', return_value=()), patch('Df.Harness.lib.native_codex_roles.dfh_relocated_primaries', return_value=()), patch('Df.Harness.lib.native_ag_plan.CacheStore') as m_cs, patch('Df.Harness.lib.native_codex_plan.dfh_locked', lambda _p: nullcontext()), patch('Df.Harness.lib.native_codex_plan.dfh_data_dir_for', return_value=proj / '\ua616/data'), patch('Df.Harness.lib.native_links.dfh_data_dir_for', return_value=proj / '\ua616/data'), patch('Df.Harness.Config.NativeProfile.Applier.dfh_data_dir_for', return_value=proj / '\ua616/data'):
+			m_cs.return_value.run.return_value = prim
+			res_w = NativeBuilder(proj, prim, check=False, settings_fn=lambda _p=None: rt).run()
+			self.assertTrue(res_w['valid'], res_w)
+			res_c = NativeBuilder(proj, prim, check=True, settings_fn=lambda _p=None: rt).run()
+			self.assertTrue(res_c['valid'], res_c)
+		agents_md = (proj / 'AGENTS.md').read_text(encoding='utf-8')
+		head, _, tail = agents_md.partition('On-demand ')
+		self.assertNotIn('20-magento-boundaries.md', head)
+		self.assertIn('20-magento-boundaries.md', tail)
+		self.assertIn('11-code-formatting.md', (prim / 'platforms/opencode/agents/code-worker.md').read_text(encoding='utf-8'))
+		worker_md = (self._WT / 'agents/worker.md').read_text(encoding='utf-8')
+		self.assertIn('rules/11-code-formatting.md', worker_md)
+		self.assertIn('apps/<app>/rules/*.md', worker_md)
+T58._T4_FIXTURE = T58._seed_fixture('t4', minimal_roles=True)
+T58._T4_PP = importlib.import_module('Df.Harness.lib.path_resolve').dfh_project_paths(T58._T4_FIXTURE[2], exact_root=True)

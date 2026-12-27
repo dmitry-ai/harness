@@ -12,6 +12,19 @@ class NativeRole:
 		ag_parent = 'parent' == (ag_cfg.get('subagents') or {}).get('selection') or role_cfg.get('selection') in ('parent', 'inherit')
 		tier = role_cfg.get('tier')
 		return '' if ag_parent or not tier else f'model: {tier}\n'
+	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+	# @used-by :meth:`NativeRole.populate_opencode()`
+	@staticmethod
+	def __inject_opencode_catalog(role: str, body: str, catalog: list[str], canon: Path) -> str:
+		if role not in ('AA', 'AF', 'BUILDER'):
+			r = body
+		else:
+			app_line = f"When working inside a workspace declaring active apps in \ua616/project.json, read the matching {(canon / 'apps/<app>/rules/*.md').as_posix()} modules before editing app code or running app deploy/sync commands.  "
+			block = '\n'.join([*catalog, app_line]) + '\n'
+			marker = '\n<!-- '
+			idx = body.rfind(marker)
+			r = f'{body[:idx + 1]}{block}{body[idx + 1:]}' if 0 <= idx else f'{body}{block}'
+		return r
 	# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
 	# @used-by :meth:`NativeRole.populate_opencode()`
 	@staticmethod
@@ -74,8 +87,12 @@ class NativeRole:
 			outputs[primary / 'agents/arch-strategist.md'] = f'---\nname: arch-strategist\ndescription: "Performs sterile read-only strategic architectural pivot arbitration and produces a bare JSON StrategicPivotReport."\n{model_line}tools: [read_file, run_command, manage_task]\nexcludeDefaultComponents: true\nsubagent: true\nmainAgent: false\n---\nRead the shared architecture strategist protocol: {proto_p}  \nEnvironment: Antigravity.  \nFollow the platform protocol and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nLoad the sterile pivot package exclusively via `harness.py arch-pivot-input`, synthesize orthogonal strategies without modifying files, and return one compact bare JSON StrategicPivotReport directly in your final response (no Markdown code fence, no surrounding prose) without calling `send_message`.  \n<!-- https://github.com/dmitry-ai/harness/issues/823 -->  \n'
 	# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
 	# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_populate_opencode_shared_outputs()`
+	# @used-by tests/41–60/58.py::T58::t3
 	@classmethod
 	def populate_opencode(cls, outputs: dict, primary: Path, canon: Path, oc_cfg: dict) -> None:
+		# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+		from Df.Harness.Gate.RulesManifest import RulesManifest
+		catalog = RulesManifest.render_on_demand_catalog(primary, canon)
 		oc_roles = oc_cfg.get('roles') or {}
 		seen: set[str] = set()
 		# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
@@ -90,4 +107,5 @@ class NativeRole:
 				raise ValueError(f'OpenCode role {role} requires a distinct safe agent filename: {agent!r}')
 			seen.add(agent.lower())
 			model_line = cls.__opencode_model_line(oc_cfg, rcfg)
-			outputs[primary / f'platforms/opencode/agents/{agent}.md'] = cls.__opencode_role_body(role, agent, model_line, canon)
+			# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+			outputs[primary / f'platforms/opencode/agents/{agent}.md'] = cls.__inject_opencode_catalog(role, cls.__opencode_role_body(role, agent, model_line, canon), catalog, canon)

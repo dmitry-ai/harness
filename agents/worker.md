@@ -3,6 +3,9 @@
 # Upwork Worker
 
 Follow the shared and local rules of the workspace.  
+<!-- 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023 -->  
+Before creating or editing source code, markup, or structured configuration files, read `rules/11-code-formatting.md` in full (or use `harness.py worktree-begin --include-code-rules`) and re-read it after any context compaction `CHECKPOINT`.  
+In workspaces declaring active apps in `ꘖ/project.json`, read the matching `apps/<app>/rules/*.md` modules before editing app code or running app deploy/sync commands.  
 Verify the exact project root, inputs, A.A/A.F role, and permitted write paths.  
 Working knowledge resides in the overview and topical modules of `ꘖ/KB`, primary evidence, and `ꘖ/data`.  
 Use the assigned question and existing results; re-collection requires a specific documented reason.  

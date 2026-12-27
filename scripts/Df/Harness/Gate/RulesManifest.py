@@ -26,6 +26,48 @@ class RulesManifest:
 		from Df.Harness.Gate.RulesAuditor import RulesAuditor
 		audit = RulesAuditor(primary).audit()
 		return {'always_on_rules': [e['name'] for e in always], 'model_decision_rules': [e['name'] for e in on_demand], 'always_on_rule_bytes': always_bytes, 'always_on_estimated_tokens': always_tokens, 'rules_audit': {'valid': audit['valid'], 'issue_count': audit['issue_count'], 'issues': audit['issues'], 'total_always_on_bytes': audit['total_always_on_bytes'], 'total_always_on_tokens': audit['total_always_on_tokens']}}
+	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+	# @used-by :meth:`RulesManifest.render_codex_loader()`
+	# @used-by :meth:`RulesManifest.render_on_demand_catalog()`
+	@staticmethod
+	def __classify_local_rules(local, prim: Path, disp: Path) -> tuple[list[Path], list[tuple[Path, str]]]:
+		always: list[Path] = []
+		on_demand: list[tuple[Path, str]] = []
+		prim_res = prim.resolve()
+		for raw in local:
+			p = Path(raw)
+			shown = disp / p.resolve().relative_to(prim_res) if p.is_file() and p.resolve().is_relative_to(prim_res) else p
+			meta = RulesManifest.__safe_read_frontmatter(p)
+			if 'model_decision' == meta.get('trigger'):
+				on_demand.append((shown, RulesManifest.__clean_desc(meta)))
+			else:
+				always.append(shown)
+		return (always, on_demand)
+	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+	# @used-by :meth:`RulesManifest.__classify_local_rules()`
+	# @used-by :meth:`RulesManifest.__split_codex_rule_paths()`
+	@staticmethod
+	def __clean_desc(meta: dict[str, str]) -> str:
+		return (meta.get('description') or '').strip() or 'Read when relevant'
+	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+	# @used-by :meth:`RulesManifest.__format_on_demand_lines()`
+	@staticmethod
+	def __dedup_on_demand(entries: list[tuple[Path, str]]) -> list[tuple[Path, str]]:
+		seen: set[str] = set()
+		out: list[tuple[Path, str]] = []
+		for path, desc in entries:
+			key = path.as_posix()
+			if key not in seen:
+				seen.add(key)
+				out.append((path, desc))
+		return out
+	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+	# @used-by :meth:`RulesManifest.render_codex_loader()`
+	# @used-by :meth:`RulesManifest.render_on_demand_catalog()`
+	@staticmethod
+	def __format_on_demand_lines(entries: list[tuple[Path, str]]) -> list[str]:
+		merged = RulesManifest.__dedup_on_demand(entries)
+		return ['On-demand rules (trigger: model_decision — read before executing matching work):  ', *(f'- {path.as_posix()} — {desc}  ' for path, desc in merged)] if merged else []
 	# @used-by :meth:`RulesManifest.parse_frontmatter()`
 	@staticmethod
 	def __parse_frontmatter_value(raw: str) -> str:
@@ -38,18 +80,31 @@ class RulesManifest:
 		else:
 			r = val.strip("'") if val.startswith("'") and val.endswith("'") else val
 		return r
+	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+	# @used-by :meth:`RulesManifest.__classify_local_rules()`
+	# @used-by :meth:`RulesManifest.__split_codex_rule_paths()`
+	@staticmethod
+	def __safe_read_frontmatter(path: Path) -> dict[str, str]:
+		r: dict[str, str] = {}
+		if path.is_file():
+			try:
+				r = RulesManifest.parse_frontmatter(path.read_text(encoding='utf-8-sig', errors='replace'))
+			except OSError:
+				r = {}
+		return r
 	# @used-by :meth:`RulesManifest.render_codex_loader()`
+	# @used-by :meth:`RulesManifest.render_on_demand_catalog()`
 	@staticmethod
 	def __split_codex_rule_paths(primary: Path, display_root: Path | None=None) -> tuple[list[Path], list[tuple[Path, str]]]:
 		disp = Path(display_root) if None is not display_root else Path(primary)
 		always_paths: list[Path] = []
 		on_demand: list[tuple[Path, str]] = []
 		for path in sorted((Path(primary) / 'rules').glob('*.md')):
-			meta = RulesManifest.parse_frontmatter(path.read_text(encoding='utf-8-sig'))
+			# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+			meta = RulesManifest.__safe_read_frontmatter(path)
 			shown = disp / 'rules' / path.name
 			if 'model_decision' == meta.get('trigger'):
-				desc = (meta.get('description') or 'Read when relevant').strip()
-				on_demand.append((shown, desc))
+				on_demand.append((shown, RulesManifest.__clean_desc(meta)))
 			else:
 				always_paths.append(shown)
 		return (always_paths, on_demand)
@@ -91,7 +146,7 @@ class RulesManifest:
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.check_shared_rule_edit()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.check_shared_rule_semantic_ratchet()`
 	# @used-by :meth:`Df.Harness.Gate.RulesBudgetGate.RulesBudgetGate.__check_local_rule()`
-	# @used-by :meth:`RulesManifest.__split_codex_rule_paths()`
+	# @used-by :meth:`RulesManifest.__safe_read_frontmatter()`
 	# @used-by :meth:`RulesManifest.inspect_rule()`
 	@staticmethod
 	def parse_frontmatter(text: str) -> dict[str, str]:
@@ -103,21 +158,33 @@ class RulesManifest:
 				values[key.strip()] = RulesManifest.__parse_frontmatter_value(raw_val)
 		return values
 	# @used-by :func:`agent_tools.rules_manifest.render_codex_loader()`
+	# @used-by tests/41–60/58.py::T58::t1
 	@staticmethod
 	def render_codex_loader(primary: Path, local=(), *, restore_global: bool=True, display_root: Path | None=None) -> str:
 		prim = Path(primary)
 		disp = Path(display_root) if None is not display_root else prim
-		always_paths, on_demand = RulesManifest.__split_codex_rule_paths(prim, disp)
-		paths = [*always_paths, disp / 'platforms/codex.md', *local]
+		always_paths, shared_od = RulesManifest.__split_codex_rule_paths(prim, disp)
+		# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+		loc_always, loc_od = RulesManifest.__classify_local_rules(local, prim, disp)
+		paths = [*always_paths, disp / 'platforms/codex.md', *loc_always]
 		lines = ['Read the listed canonical rule sources before executing the task.  ', 'Shared always_on rules and the Codex adapter are mandatory in every new chat, including child subagents.  ', 'For project-specific sources, honor the frontmatter trigger; links are not copies of the rules.  ']
 		if restore_global:
 			lines.extend([f'''First run the Python tool "{(disp / 'scripts/harness.py').as_posix()}" policy-instructions --platform codex; apply the returned global developer_instructions of the active profile in addition to these rules.  ''', 'That command reads only the required TOML key rather than the entire configuration file.  '])
 		lines.extend((f'- {path.as_posix()}' for path in dict.fromkeys(paths)))
-		if on_demand:
-			lines.append('On-demand shared rules (trigger: model_decision — read before executing matching work):  ')
-			lines.extend((f'- {path.as_posix()} — {desc}' for path, desc in on_demand))
+		# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+		lines.extend(RulesManifest.__format_on_demand_lines([*shared_od, *loc_od]))
 		lines.extend(['Then, in the exact project root of the current chat, read local .agents/rules/*.md and .agents/rules.json.  ', 'Read all additional path sources from rules.json while honoring their trigger; you do not need to re-read the shared rules directory.  ', 'Never pick a neighboring project.  ', 'If the root of the current task is unknown, determine it from the explicit chat binding.  ', f'''For the established root of every turn, run the Python tool "{(disp / 'scripts/harness.py').as_posix()}" turn-begin "<exact root of current chat>" --platform codex; the UUID is read from CODEX_THREAD_ID and the profile from CODEX_HOME.  ''', 'FILE-3 and EXEC-5 also apply to ordinary analytical responses and .agents investigations; the article/proposal profile does not define their scope.  ', 'Run read-only Git checks with `--no-optional-locks` so the index is not updated as a side effect (or via harness.py git-read; read rules in batches without Get-Content output truncation and do not bundle git calls with initial rule reading before turn-begin completes).  ', 'Before publishing the final response, the primary agent runs answer-prepare with the exact UTF-8 bytes per references/turn-completion.md; a child subagent does not maintain the user journal.  '])
 		return '\n'.join(lines)
+	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+	# @used-by :meth:`Df.Harness.Arch.NativeRole.NativeRole.populate_opencode()`
+	# @used-by tests/41–60/58.py::T58::t2
+	@staticmethod
+	def render_on_demand_catalog(primary: Path, display_root: Path | None=None, *, local=()) -> list[str]:
+		prim = Path(primary)
+		disp = Path(display_root) if None is not display_root else prim
+		_, shared_od = RulesManifest.__split_codex_rule_paths(prim, disp)
+		_, loc_od = RulesManifest.__classify_local_rules(local, prim, disp)
+		return RulesManifest.__format_on_demand_lines([*shared_od, *loc_od])
 	# @used-by :func:`agent_tools.rules_manifest.resolve_rules_primary()`
 	@staticmethod
 	def resolve_primary(primary: str | Path | None, fallback: Path) -> Path:
