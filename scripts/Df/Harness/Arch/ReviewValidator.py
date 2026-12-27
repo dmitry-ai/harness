@@ -26,6 +26,8 @@ class ReviewValidator:
 		'arch-2:runtime_budget',
 		'arch-2:source_of_truth_boundary',
 		'code-4:budget_exceeded',
+		# 2026-12-27 "Add bundled_concerns defect class to ArchReportContract and ReviewValidator": https://github.com/dmitry-ai/harness/issues/1048
+		'exec-5:bundled_concerns',
 		'other',
 	})
 	__OUTCOMES = frozenset({'grounded', 'missing_pattern', 'overengineered', 'pattern_washing', 'suboptimal_paradigm'})
@@ -147,6 +149,8 @@ class ReviewValidator:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__reject_if_valid_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
+	# @used-by tests/61–80/74.py::T74::t1
+	# @used-by tests/61–80/74.py::T74::t2
 	def validate(self, verdict: Any, package: dict[str, Any] | None=None, *, package_rel: str='', package_sha256: str='') -> list[str]:
 		if not isinstance(verdict, dict):
 			r = ['verdict must be a JSON object']
