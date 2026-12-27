@@ -9,8 +9,11 @@ import json
 from Df.Harness.Arch.DesignIssueScopeResolver import DesignIssueScopeResolver
 from Df.Harness.Arch.ImpactManifestBuilder import ImpactManifestBuilder
 from Df.Harness.Arch.SpecValidator import SpecValidator
+# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+from Df.Harness.Arch.SubtaskSliceSpecification import SubtaskSliceSpecification
 from Df.Harness.Arch.SymbolContractVerifier import SymbolContractVerifier
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
+from Df.Harness.Arch.WorktreeAuditPolicy import WorktreeAuditPolicy
 # 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 from agent_tools.tdd.classifier import classify_code_path
 class DesignProxyEvaluator:
@@ -48,6 +51,9 @@ class DesignProxyEvaluator:
 			declared = [str(p).strip() for p in (pkg.get('declared_participants') or ()) if str(p).strip()]
 			allowed = DesignProxyEvaluator.__allowed_imports_for_pkg(pkg, repo)
 			r = DesignProxyEvaluator.__entries_mismatch(code_entries, declared, allowed, require_symbol_on_unscoped=require_symbol_on_unscoped)
+			# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+			if None is r:
+				r = SubtaskSliceSpecification.check_membership(pkg.get('spec_text'), [str(ce.get('rel') or '') for ce in code_entries], {'design_issue_url': design_entry.get('issue_url'), 'repo': repo, 'roots': roots})
 		return r
 	# @used-by :meth:`DesignProxyEvaluator.__unauthorized_edges()`
 	@staticmethod
@@ -80,6 +86,29 @@ class DesignProxyEvaluator:
 			if None is first_err:
 				first_err = err
 		return [] if matched else ([first_err] if None is not first_err else [])
+	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+	# @used-by :meth:`DesignProxyEvaluator.verify_subtask_slice()`
+	@staticmethod
+	def __first_slice_error(designs: Sequence[Mapping[str, Any]], all_rels: Sequence[str], roots: Sequence[Path], ctx: Mapping[str, Any]) -> list[str]:
+		first_err: str | None = None
+		matched = False
+		for entry in reversed(designs):
+			pkg = DesignProxyEvaluator.__load_package(entry, roots)
+			err = None if None is pkg else SubtaskSliceSpecification.check_membership(pkg.get('spec_text'), all_rels, {**ctx, 'design_issue_url': entry.get('issue_url')})
+			if None is err:
+				matched = True
+				break
+			if None is first_err:
+				first_err = err
+		return [] if matched else ([first_err] if None is not first_err else [])
+	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
+	@staticmethod
+	def __pre_tool_slice_result(rel: str, index: Mapping[str, Any], roots: Sequence[Path], ctx: Mapping[str, Any]) -> tuple[str, str | None]:
+		repo = ctx.get('repo')
+		slice_rels = sorted(WorktreeAuditPolicy.load_tracked_files(Path(repo)) | {rel}) if WorktreeAuditPolicy.is_linked_worktree(repo) else [rel]
+		s_errs = DesignProxyEvaluator.verify_subtask_slice(slice_rels, index, roots, ctx)
+		return ('design_mismatch', s_errs[0]) if s_errs else ('matched', None)
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
@@ -109,6 +138,7 @@ class DesignProxyEvaluator:
 	def __is_path_token(tok: str) -> bool:
 		return '/' in tok or tok.endswith(DesignProxyEvaluator.__PATH_SUFFIXES)
 	# @used-by :meth:`DesignProxyEvaluator.__design_mismatch_reason()`
+	# @used-by :meth:`DesignProxyEvaluator.__first_slice_error()`
 	# @used-by :meth:`DesignProxyEvaluator.__unit_matches_design_entry()`
 	@staticmethod
 	def __load_package(entry: Mapping[str, Any], roots: Sequence[Path]) -> dict[str, Any] | None:
@@ -140,6 +170,7 @@ class DesignProxyEvaluator:
 	# 2026-12-14 "Isolate unified worktree design proxy scoping across sibling subtasks": https://github.com/dmitry-ai/harness/issues/738
 	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
 	# @used-by :meth:`DesignProxyEvaluator.verify_code_entries()`
+	# @used-by :meth:`DesignProxyEvaluator.verify_subtask_slice()`
 	@staticmethod
 	def __select_designs(index: Mapping[str, Any], roots: Sequence[Path], repo: Path | None, diff_urls: Sequence[str], turn_urls: Sequence[str]) -> list[dict[str, Any]]:
 		designs = [v for v in (index.get('approved_subjects') or {}).values() if isinstance(v, dict) and ('design' == v.get('kind') or ('code_diff' == v.get('kind') and True is v.get('unified_design'))) and DesignProxyEvaluator.__unified_repo_matches(v, repo)]
@@ -260,6 +291,7 @@ class DesignProxyEvaluator:
 	# 2026-12-14 "Isolate unified worktree design proxy scoping across sibling subtasks": https://github.com/dmitry-ai/harness/issues/738
 	# @used-by :meth:`DesignProxyEvaluator.verify_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_with_design_or_worktree()`
+	# @used-by tests/61–80/75.py::T75::t4
 	@staticmethod
 	def evaluate_pre_tool_write(rel: str, old_text: str | None, new_text: str, trig: Mapping[str, Any], index: Mapping[str, Any], roots: Sequence[Path], *, repo: Path | None, conversation_id: str | None) -> tuple[str, str | None]:
 		from agent_tools.tdd.enforcement import _git_head_text
@@ -272,11 +304,25 @@ class DesignProxyEvaluator:
 		entry = DesignProxyEvaluator.__build_pre_tool_entry(rel, old_text, new_text)
 		errs = DesignProxyEvaluator.verify_code_entries([entry], index, roots, repo=repo, diff_urls=diff_urls, turn_urls=turn_urls, allow_code_diff_fallback=True, require_symbol_on_unscoped=False)
 		if not errs:
-			r: tuple[str, str | None] = ('matched', None)
+			# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+			r: tuple[str, str | None] = DesignProxyEvaluator.__pre_tool_slice_result(rel, index, roots, {'conversation_id': conversation_id, 'diff_urls': diff_urls, 'repo': repo, 'turn_urls': turn_urls})
 		else:
 			designs = DesignProxyEvaluator.__select_designs(index, roots, repo, diff_urls, turn_urls)
 			r = ('design_mismatch' if designs else 'no_governing_design', errs[0])
 		return r
+	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+	# @used-by :meth:`DesignProxyEvaluator.__pre_tool_slice_result()`
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__verify_staged_design()`
+	@staticmethod
+	def verify_subtask_slice(all_rels: Sequence[str], index: Mapping[str, Any], roots: Sequence[Path], ctx: Mapping[str, Any] | None=None) -> list[str]:
+		c = ctx if isinstance(ctx, Mapping) else {}
+		repo, cid = (c.get('repo'), c.get('conversation_id'))
+		diff_urls = tuple(c.get('diff_urls') or ())
+		turn_urls = tuple(c.get('turn_urls') or ())
+		if (not diff_urls) and (not turn_urls) and cid:
+			turn_urls = tuple(DesignIssueScopeResolver.active_turn_issue_urls(roots, repo, cid))
+		designs = DesignProxyEvaluator.__select_designs(index, roots, repo, diff_urls, turn_urls)
+		return DesignProxyEvaluator.__first_slice_error(designs, all_rels, roots, {'active_urls': (*diff_urls, *turn_urls), 'conversation_id': cid, 'repo': repo, 'roots': roots}) if designs else []
 	# @used-by unused
 	@staticmethod
 	def verify_pre_tool_write(rel: str, old_text: str | None, new_text: str, trig: Mapping[str, Any], index: Mapping[str, Any], roots: Sequence[Path], *, repo: Path | None, conversation_id: str | None) -> str | None:

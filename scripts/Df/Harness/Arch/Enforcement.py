@@ -23,11 +23,24 @@ class Enforcement:
 	__SKIP_PARTS = frozenset({'.agents', '.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'out', 'target', 'venv', '\ua616', '\ua66e'})
 	# 2026-11-28 "Match any approved design in Enforcement.__check_uncached_staged": https://github.com/dmitry-ai/harness/issues/449
 	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
-	# @used-by :meth:`Enforcement.verify_staged()`
+	# @used-by :meth:`Enforcement.__verify_staged_design()`
 	@staticmethod
 	def __check_uncached_staged(uncached: list[dict[str, Any]], index: dict[str, Any], roots: list[Path], repo: Path, diff_urls: list[str]) -> list[str]:
 		from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
 		return DesignProxyEvaluator.verify_code_entries(uncached, index, roots, repo=repo, diff_urls=diff_urls)
+	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+	# @used-by :meth:`Enforcement.verify_staged()`
+	@staticmethod
+	def __verify_staged_design(entries: list[dict[str, Any]], triggered: list[dict[str, Any]], index: dict[str, Any], ctx: dict[str, Any]) -> list[str]:
+		from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
+		roots, repo, diff_urls = (ctx['roots'], ctx['repo'], ctx['diff_urls'])
+		r = DesignProxyEvaluator.verify_subtask_slice([e['rel'] for e in entries], index, roots, {'conversation_id': ctx.get('conversation_id'), 'diff_urls': diff_urls, 'repo': repo})
+		if not r:
+			approved_mods = index.get('approved_modules') or {}
+			uncached = [e for e in triggered if (approved_mods.get(e['rel']) or {}).get('sha256') != e['sha256']]
+			if uncached:
+				r = Enforcement.__check_uncached_staged(uncached, index, roots, repo, diff_urls)
+		return r
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
@@ -341,6 +354,7 @@ class Enforcement:
 		return (merged, roots)
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
+	# @used-by tests/61–80/75.py::T75::t5
 	def verify_staged(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, strict: bool=False, conversation_id: str | None=None) -> list[str]:
 		repo = Path(repo_root).resolve()
 		# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
@@ -359,8 +373,6 @@ class Enforcement:
 			agg_triggered = Enforcement.__AGG_PROD_FILES <= len(entries) or Enforcement.__AGG_SLOC_DELTA <= total_sloc
 			triggered = [e for e in entries if e['trig']['triggered'] or agg_triggered]
 			if triggered and (not r):
-				approved_mods = index.get('approved_modules') or {}
-				uncached = [e for e in triggered if (approved_mods.get(e['rel']) or {}).get('sha256') != e['sha256']]
-				if uncached:
-					r.extend(Enforcement.__check_uncached_staged(uncached, index, roots, repo, diff_urls))
+				# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+				r.extend(Enforcement.__verify_staged_design(entries, triggered, index, {'conversation_id': conversation_id, 'diff_urls': diff_urls, 'repo': repo, 'roots': roots}))
 		return r

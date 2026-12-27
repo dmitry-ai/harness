@@ -89,6 +89,8 @@ class TurnAspectPolicy:
 	# @used-by tests/61–80/66.py::T66::t4
 	# @used-by tests/61–80/66.py::T66::t7
 	# @used-by tests/61–80/66.py::T66::t8
+	# @used-by tests/61–80/75.py::T75::t4
+	# @used-by tests/61–80/75.py::T75::t5
 	@classmethod
 	def empty(cls) -> TurnAspectPolicy:
 		return cls()
@@ -129,6 +131,7 @@ class TurnAspectPolicy:
 		return r
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__is_aspect_waived()`
+	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.is_waived()`
 	# @used-by :meth:`Df.Harness.Gate.BrowserMcpGate.BrowserMcpGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
@@ -157,6 +160,7 @@ class TurnAspectPolicy:
 		return r
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__is_aspect_waived()`
+	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.is_waived()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__expand_aggregate_policy()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.filter_unwaived_paths()`

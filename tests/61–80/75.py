@@ -1,0 +1,118 @@
+# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from unittest.mock import patch
+from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
+from Df.Harness.Arch.Enforcement import Enforcement
+from Df.Harness.Arch.SubtaskSliceSpecification import SubtaskSliceSpecification
+from Df.Harness.Arch.WorktreeAuditPolicy import WorktreeAuditPolicy
+from Df.Harness.Aspect.StageAdapter import StageAdapter
+from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+import hashlib
+import json
+import tempfile
+import unittest
+# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+class T75(unittest.TestCase):
+	_SPEC = (
+		'## Architecture (Software Design Patterns)\n'
+		'- **Pattern:** Specification\n'
+		'- **Participants:** `scripts/Df/Harness/Arch/Alpha.py`, `scripts/Df/Harness/Arch/Beta.py`, `scripts/Df/Harness/Arch/Gamma.py`\n\n'
+		'## Subtask Slices\n'
+		'1. `WT-1`: `scripts/Df/Harness/Arch/Alpha.py`, `scripts/Df/Harness/Arch/Beta.py` (#201).\n'
+		'1. `WT-2`: `scripts/Df/Harness/Arch/Gamma.py`.\n'
+	)
+	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+	# @used-by :meth:`T75.t4()`
+	# @used-by :meth:`T75.t5()`
+	@classmethod
+	def _seed_design(cls, root: Path, issue_url: str) -> tuple[dict, str]:
+		pkg_rel = 'ꘖ/data/arch-reviews/packages/design-demo.json'
+		pkg_p = root / pkg_rel
+		pkg_p.parent.mkdir(parents=True, exist_ok=True)
+		pkg = {'allowed_cross_imports': ['Df.Harness'], 'declared_participants': ['scripts/Df/Harness/Arch/Alpha.py', 'scripts/Df/Harness/Arch/Beta.py', 'scripts/Df/Harness/Arch/Gamma.py'], 'issue_url': issue_url, 'spec_text': cls._SPEC}
+		pkg_p.write_text(json.dumps(pkg), encoding='utf-8')
+		idx = {'approved_modules': {}, 'approved_subjects': {'sub1': {'issue_url': issue_url, 'kind': 'design', 'package': pkg_rel}}, 'open_findings': [], 'review_owners': {}}
+		return (idx, pkg_rel)
+	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		self.assertEqual(8, WorktreeAuditPolicy.MAX_WORKTREE_PROD_FILES)
+		slices = SubtaskSliceSpecification.parse_slices(f'```md\n1. `WT-X`: `scripts/Df/Harness/Arch/Fake.py`\n```\n{self._SPEC}')
+		self.assertEqual(['WT-1', 'WT-2'], [s['id'] for s in slices])
+		self.assertEqual(frozenset({201}), slices[0]['issue_nums'])
+		eight = [f'scripts/Df/Harness/Arch/M{i}.py' for i in range(8)]
+		nine = [*eight, 'scripts/Df/Harness/Arch/M8.py']
+		ok_spec = f"## Subtask Slices\n1. `WT-1`: {', '.join((f'`{p}`' for p in eight))}.\n"
+		bad_spec = f"## Subtask Slices\n1. `WT-1`: {', '.join((f'`{p}`' for p in nine))}.\n"
+		self.assertIsNone(SubtaskSliceSpecification.check_membership(ok_spec, [eight[0]]))
+		err = SubtaskSliceSpecification.check_membership(bad_spec, [nine[0]])
+		self.assertTrue(None is not err and 'CROSS_SLICE_BUNDLING_DETECTED' in err)
+		plat_nine = [*(f'scripts/Df/Harness/Platform/{p}/Adapter.py' for p in ('Antigravity', 'Codex', 'OpenCode')), *eight[:7]]
+		with tempfile.TemporaryDirectory() as td:
+			self.assertEqual(8, SubtaskSliceSpecification.slot_unit_count(plat_nine, Path(td)))
+	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		a, b, g = ('scripts/Df/Harness/Arch/Alpha.py', 'scripts/Df/Harness/Arch/Beta.py', 'scripts/Df/Harness/Arch/Gamma.py')
+		self.assertIsNone(SubtaskSliceSpecification.check_membership(self._SPEC, [a, b]))
+		cross = SubtaskSliceSpecification.check_membership(self._SPEC, [a, g])
+		self.assertTrue(None is not cross and 'CROSS_SLICE_BUNDLING_DETECTED' in cross)
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			ev_dir = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__harness'
+			ev_dir.mkdir(parents=True)
+			(ev_dir / 'issue-202.json').write_text(json.dumps({'body': 'Parent: #100\nSlice: `WT-2`\n', 'number': 202, 'parent_number': 100}), encoding='utf-8')
+			ctx = {'active_urls': ('https://github.com/dmitry-ai/harness/issues/202',), 'design_issue_url': 'https://github.com/dmitry-ai/harness/issues/100', 'roots': (root,)}
+			err_bound = SubtaskSliceSpecification.check_membership(self._SPEC, [a], ctx)
+			self.assertTrue(None is not err_bound and 'WT-2' in err_bound and 'CROSS_SLICE_BUNDLING_DETECTED' in err_bound)
+			self.assertIsNone(SubtaskSliceSpecification.check_membership(self._SPEC, [g], ctx))
+			ctx_num = {'active_urls': ('https://github.com/dmitry-ai/harness/issues/201',), 'design_issue_url': 'https://github.com/dmitry-ai/harness/issues/100', 'roots': (root,)}
+			self.assertIsNotNone(SubtaskSliceSpecification.check_membership(self._SPEC, [g], ctx_num))
+	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		a, g = ('scripts/Df/Harness/Arch/Alpha.py', 'scripts/Df/Harness/Arch/Gamma.py')
+		self.assertIsNone(SubtaskSliceSpecification.check_membership('## Problem\nNo slices declared.\n', [a, g]))
+		waive = TurnAspectPolicy(grants={'exec5.issue_atomic_scope': frozenset({'any'})}, policy_sha256='w-slice')
+		with patch.object(StageAdapter, 'resolve_live_policy', return_value=waive):
+			self.assertIsNone(SubtaskSliceSpecification.check_membership(self._SPEC, [a, g], {'repo': Path('.')}))
+	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			wt = root / 'wt'
+			wt.mkdir()
+			(wt / '.git').write_text('gitdir: ../repo/.git/worktrees/wt\n', encoding='utf-8')
+			url = 'https://github.com/dmitry-ai/harness/issues/100'
+			idx, _ = self._seed_design(root, url)
+			src_b = f'# {url}\nclass Beta:\n\tdef run(self) -> int:\n\t\treturn 1\n'
+			src_g = f'# {url}\nclass Gamma:\n\tdef run(self) -> int:\n\t\treturn 2\n'
+			with patch('agent_tools.tdd.enforcement._git_head_text', return_value=None), patch.object(WorktreeAuditPolicy, 'load_tracked_files', return_value={'scripts/Df/Harness/Arch/Alpha.py'}), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+				st_ok, err_ok = DesignProxyEvaluator.evaluate_pre_tool_write('scripts/Df/Harness/Arch/Beta.py', None, src_b, {'triggered': True}, idx, [root], repo=wt, conversation_id=None)
+				st_bad, err_bad = DesignProxyEvaluator.evaluate_pre_tool_write('scripts/Df/Harness/Arch/Gamma.py', None, src_g, {'triggered': True}, idx, [root], repo=wt, conversation_id=None)
+			self.assertEqual(('matched', None), (st_ok, err_ok))
+			self.assertEqual('design_mismatch', st_bad)
+			self.assertTrue(None is not err_bad and 'CROSS_SLICE_BUNDLING_DETECTED' in err_bad)
+	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			repo = root / 'repo'
+			(repo / 'scripts/Df/Harness/Arch').mkdir(parents=True)
+			url = 'https://github.com/dmitry-ai/harness/issues/100'
+			idx, _ = self._seed_design(root, url)
+			a_rel, g_rel = ('scripts/Df/Harness/Arch/Alpha.py', 'scripts/Df/Harness/Arch/Gamma.py')
+			a_src = f'# {url}\nclass Alpha:\n\tdef run(self) -> int:\n\t\treturn 1\n'
+			g_src = f'# {url}\nclass Gamma:\n\tdef run(self) -> int:\n\t\treturn 2\n'
+			(repo / a_rel).write_text(a_src, encoding='utf-8')
+			(repo / g_rel).write_text(g_src, encoding='utf-8')
+			idx['approved_modules'] = {a_rel: {'sha256': hashlib.sha256(a_src.encode('utf-8')).hexdigest()}, g_rel: {'sha256': hashlib.sha256(g_src.encode('utf-8')).hexdigest()}}
+			idx_p = root / '\ua616/data/arch-reviews/index.json'
+			idx_p.parent.mkdir(parents=True, exist_ok=True)
+			idx_p.write_text(json.dumps(idx), encoding='utf-8')
+			with patch.object(Enforcement, 'arch_index_paths', return_value=[idx_p]), patch.object(Enforcement, '_Enforcement__with_overlay_owner_paths', return_value=[idx_p]), patch('Df.Harness.Arch.Enforcement._git_head_text', return_value=None), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+				errs = Enforcement().verify_staged(repo, [a_rel, g_rel], use_index=False, strict=True)
+			self.assertTrue(any(('CROSS_SLICE_BUNDLING_DETECTED' in e for e in errs)), errs)

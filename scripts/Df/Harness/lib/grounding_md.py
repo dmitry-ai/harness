@@ -236,6 +236,8 @@ def dfh_markdown_table_issues(text: str) -> list[str]:
 # @used-by :func:`dfh_strip_aux_subsections()`
 # @used-by :meth:`Df.Harness.Arch.ParadigmInvariantSpecification.ParadigmInvariantSpecification.__strip_fenced()`
 # @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__has_proposal_markers()`
+# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.__extract_slice_lines()`
+# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.extract_child_slice_binding()`
 # @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__extract_json_fences()`
 # @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__strip_fenced()`
 # @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.__strip_lines()`

@@ -324,6 +324,7 @@ class StageAdapter:
 		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__is_aspect_waived()`
+	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.is_waived()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__resolve_staged_policy()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__run_commit_msg()`

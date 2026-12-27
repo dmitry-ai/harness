@@ -60,6 +60,7 @@ class DesignIssueScopeResolver:
 				pass
 		return r
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.evaluate_pre_tool_write()`
+	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.verify_subtask_slice()`
 	@staticmethod
 	def active_turn_issue_urls(roots: Sequence[Path], repo: Path | None, conversation_id: str | None) -> list[str]:
 		cid = str(conversation_id or '').strip().lower()

@@ -103,6 +103,7 @@ class WorktreeAuditPolicy:
 			count = WorktreeAuditPolicy.logical_unit_count(res, projected, content_overrides=overrides)
 			r = (max_files >= count, count)
 		return r
+	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__pre_tool_slice_result()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_with_design_or_worktree()`
 	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.requires_design_spec()`
 	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.apply_needs_changes_divergence()`
@@ -114,6 +115,7 @@ class WorktreeAuditPolicy:
 	@staticmethod
 	def is_linked_worktree(repo: Path | None) -> bool:
 		return None is not repo and (Path(repo).resolve() / '.git').is_file()
+	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__pre_tool_slice_result()`
 	# @used-by :meth:`WorktreeAuditPolicy.allows_pre_tool_worktree_edit()`
 	# @used-by :meth:`WorktreeAuditPolicy.record_allowed_worktree_edit()`
 	@staticmethod
@@ -129,6 +131,7 @@ class WorktreeAuditPolicy:
 				out = {WorktreeAuditPolicy.__norm_rel(x) for x in (data.get('files') or ()) if WorktreeAuditPolicy.__norm_rel(x)}
 		return out
 	# 2026-12-14 "Count logical production units in WorktreeAuditPolicy and document Consumer-First": https://github.com/dmitry-ai/harness/issues/732
+	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.slot_unit_count()`
 	# @used-by :meth:`WorktreeAuditPolicy.allows_pre_tool_worktree_edit()`
 	# @used-by :meth:`WorktreeAuditPolicy.record_allowed_worktree_edit()`
 	@staticmethod
