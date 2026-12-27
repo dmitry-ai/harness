@@ -2,10 +2,26 @@
 from __future__ import annotations
 from Df.Harness.Arch.RoundProofSliceSpecification import RoundProofSliceSpecification
 from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
+# 2026-12-28
+# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1139
+from Df.Harness.Gate.ScheduleGate import ScheduleGate
+from Df.Harness.Git.LandAttemptLedger import LandAttemptLedger
+from Df.Harness.Grounding.CommandHygieneAuditSpecification import CommandHygieneAuditSpecification
 from Df.Harness.Hook.TraceEventCache import TraceEventCache
 from Df.Harness.Hook.TraceStepJournal import TraceStepJournal
+# 2026-12-28
+# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1139
+from Df.Harness.Issue.IssueFirstInheritor import IssueFirstInheritor
+from Df.Harness.Perf.HookTimingLogRepository import HookTimingLogRepository
 from Df.Harness.Receipt.AtomicJsonlAppender import AtomicJsonlAppender
+# 2026-12-28
+# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1139
+from Df.Harness.lib.hook_crash_ops import dfh_load_turn_rows
 from Df.Harness.lib.hook_runtime_ops import dfh_read_jsonl_dicts
+from Df.Harness.lib.hook_subagent_ops import dfh_evaluate_schedule_subagent_block
 from Df.Harness.lib.hook_trace_cache import MEM_CACHE, dfh_clear_in_process_trace_cache, dfh_load_disk_index, dfh_read_from_disk
 from Df.Harness.lib.trace_common import dfh_read_jsonl_objects
 from pathlib import Path
@@ -129,3 +145,68 @@ class T99(unittest.TestCase):
 			TraceStepJournal.journal_path(idx).write_bytes((json.dumps({'offset': 20, 'prev_offset': 10, 'rows': [{'content': self._TRICKY, 'step_index': 2}], 'tail_len': 5, 'tail_sha256': 'abc'}, ensure_ascii=False) + '\n').encode('utf-8'))
 			comb, dcnt = TraceStepJournal.load_combined(idx, {'offset': 10, 'rows': [], 'tail_len': 0, 'tail_sha256': ''})
 			self.assertEqual((1, 20, self._TRICKY), (dcnt, comb['offset'], comb['rows'][0]['content']))
+	# 2026-12-28
+	# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1139
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			fp = Path(td) / 'mixed.jsonl'
+			ok1 = json.dumps({'msg': self._TRICKY, 'n': 1}, ensure_ascii=False)
+			ok2 = json.dumps({'msg': 'two', 'n': 2}, ensure_ascii=False)
+			fp.write_bytes(f'\ufeff{ok1}\r\n{{bad}}\n[1,2]\n{ok2}\n'.encode('utf-8'))
+			self.assertEqual([ok1, '{bad}', '[1,2]', ok2], JsonlLineCodec.read_lines(fp))
+			self.assertEqual([{'msg': self._TRICKY, 'n': 1}, {'msg': 'two', 'n': 2}], JsonlLineCodec.read_file_dicts(fp))
+			self.assertEqual([], JsonlLineCodec.read_file_dicts(fp, skip_invalid=False))
+			self.assertEqual([], JsonlLineCodec.read_lines(Path(td) / 'missing.jsonl'))
+	# 2026-12-28
+	# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1139
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			tx_bg = Path(td) / 'bg.jsonl'
+			bg_rows = [{'content': self._TRICKY, 'type': 'USER_INPUT'}, {'tool_calls': [{'args': {'CommandLine': 'pytest'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Tool is running as a background task with task id: abc/task-1', 'type': 'GENERIC'}]
+			tx_bg.write_bytes(('\n'.join((json.dumps(r, ensure_ascii=False) for r in bg_rows)) + '\n').encode('utf-8'))
+			self.assertIn('abc/task-1', str(ScheduleGate().check('schedule', {'DurationSeconds': 5}, {'transcriptPath': str(tx_bg)}) or ''))
+			tx_sub = Path(td) / 'sub.jsonl'
+			sid = '11111111-2222-3333-4444-555555555555'
+			sub_rows = [{'content': self._TRICKY, 'type': 'USER_INPUT'}, {'tool_calls': [{'args': {'Prompt': 'work'}, 'name': 'invoke_subagent'}], 'type': 'PLANNER_RESPONSE'}, {'content': f'{{"conversationId": "{sid}"}}', 'type': 'GENERIC'}]
+			tx_sub.write_bytes(('\n'.join((json.dumps(r, ensure_ascii=False) for r in sub_rows)) + '\n').encode('utf-8'))
+			self.assertIn(sid, str(dfh_evaluate_schedule_subagent_block(str(tx_sub), {'DurationSeconds': 5}, {}) or ''))
+	# 2026-12-28
+	# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1139
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td)
+			tx = root / 'child.jsonl'
+			parent_id = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+			rows = [{'content': f'sender={parent_id} {self._TRICKY}', 'step_index': 0, 'type': 'SYSTEM_MESSAGE'}, {'content': self._TRICKY, 'step_index': 1, 'type': 'PLANNER_RESPONSE'}]
+			tx.write_bytes(('\n'.join((json.dumps(r, ensure_ascii=False) for r in rows)) + '\n').encode('utf-8'))
+			self.assertEqual((True, parent_id), IssueFirstInheritor._IssueFirstInheritor__find_parent_from_tx(tx))
+			loaded = dfh_load_turn_rows({'source_file': str(tx)}, {'start_step': 0})
+			self.assertEqual(2, len(loaded))
+			self.assertEqual(self._TRICKY, loaded[1]['content'])
+			inc_f = root / '\ua616/data/telemetry/turn-incidents.jsonl'
+			inc_f.parent.mkdir(parents=True)
+			inc_f.write_bytes((json.dumps({'detail': self._TRICKY, 'kind': 'exit_nonzero', 'turn_key': 'tk1'}, ensure_ascii=False) + '\n{bad}\n').encode('utf-8'))
+			fails = CommandHygieneAuditSpecification.detect_cli_failures({'root': str(root), 'turn_state': {'key': 'tk1'}})
+			self.assertEqual([self._TRICKY], [f['detail'] for f in fails])
+	# 2026-12-28
+	# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1139
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td)
+			lp = root / 'land-attempts.jsonl'
+			lp.write_bytes((json.dumps({'detail': self._TRICKY, 'ts': '2026-12-28T00:00:00+00:00', 'turn_key': 'tk1'}, ensure_ascii=False) + '\n{bad}\n').encode('utf-8'))
+			recent = LandAttemptLedger.read_recent(root, ledger_path=lp, turn_key='tk1')
+			self.assertEqual([self._TRICKY], [r['detail'] for r in recent])
+			store = root / 'timings'
+			store.mkdir()
+			(store / HookTimingLogRepository.LOG_FILENAME).write_bytes((json.dumps({'conversation_id': 'c1', 'decision': 'allow', 'detail': self._TRICKY, 'elapsed_ms': 5.0, 'event': 'PreToolUse', 'script': 's.py', 'ts': '2026-12-28T00:00:00+00:00'}, ensure_ascii=False) + '\n{bad}\n').encode('utf-8'))
+			q_rows = HookTimingLogRepository(store).query(conversation_id='c1')
+			self.assertEqual([self._TRICKY], [r['detail'] for r in q_rows])

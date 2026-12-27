@@ -1,6 +1,10 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-28
+# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1139
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.Linter import Linter
 from agent_tools.hook_runtime import iter_turn_state_files
@@ -115,6 +119,7 @@ class IssueFirstInheritor:
 					conn.close()
 		return r
 	# @used-by :meth:`IssueFirstInheritor.__resolve_from_db_or_tx()`
+	# @used-by tests/81–100/99.py::T99::t9
 	@classmethod
 	def __find_parent_from_tx(cls, t_path: Path | None) -> tuple[bool, str | None]:
 		rows = cls.__read_transcript_rows(t_path)
@@ -172,11 +177,10 @@ class IssueFirstInheritor:
 		r: list[dict] = []
 		if None is not t_path:
 			eff = t_path.parent / 'transcript_full.jsonl' if 'transcript.jsonl' == t_path.name and (t_path.parent / 'transcript_full.jsonl').is_file() else t_path
-			if eff.is_file():
-				try:
-					r = [obj for ln in eff.read_text(encoding='utf-8', errors='replace').splitlines() if ln.strip() for obj in (json.loads(ln),) if isinstance(obj, dict)]
-				except (OSError, ValueError):
-					r = []
+			# 2026-12-28
+			# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+			# https://github.com/dmitry-ai/harness/issues/1139
+			r = JsonlLineCodec.read_file_dicts(eff, skip_invalid=False)
 		return r
 	# @used-by :meth:`IssueFirstInheritor.__resolve_parent_context()`
 	def __resolve_from_db_or_tx(self, child_cid: str) -> tuple[bool, str | None, str]:

@@ -2,6 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-28
+# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1139
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.lib.path_resolve import dfh_project_paths
 import json
 import re
@@ -149,16 +153,13 @@ def dfh_has_recorded_hook_issue(root: Path, turn: dict[str, Any], value: dict[st
 # @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__collect_trace_failures()`
 # @used-by :meth:`Df.Harness.Grounding.Doc5RequirementChecker.Doc5RequirementChecker.__earliest_cli_failure_step()`
 # @used-by :mod:`agent_tools.hook_crash_audit`
+# @used-by tests/81–100/99.py::T99::t9
 def dfh_load_turn_rows(native: dict[str, Any] | None, turn: dict[str, Any] | None) -> list[dict[str, Any]]:
 	src = Path(str((native or {}).get('source_file') or '')) if (native or {}).get('source_file') else None
-	r: list[dict[str, Any]] = []
-	if None is not src and src.is_file():
-		try:
-			all_rows = [json.loads(ln) for ln in src.read_text(encoding='utf-8', errors='replace').splitlines() if ln.strip()]
-		except (OSError, ValueError):
-			all_rows = []
-		r = _slice_turn_rows(all_rows, turn or {})
-	return r
+	# 2026-12-28
+	# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1139
+	return _slice_turn_rows(JsonlLineCodec.read_file_dicts(src, skip_invalid=False), turn or {}) if None is not src and src.is_file() else []
 # @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_evaluate_worktree_removal_audit()`
 # @used-by :meth:`Df.Harness.Hook.CrashAuditor.CrashAuditor.run()`
 # @used-by :mod:`agent_tools.hook_crash_audit`

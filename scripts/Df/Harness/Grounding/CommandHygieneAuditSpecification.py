@@ -3,6 +3,10 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
+# 2026-12-28
+# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1139
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.Grounding.HeadingNode import HeadingNode
 from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
 import json
@@ -118,16 +122,10 @@ class CommandHygieneAuditSpecification:
 		raw_rt, tstate = (tc.get('root'), tc.get('turn_state'))
 		tkey = str(tstate.get('key') or '').strip() if isinstance(tstate, dict) else ''
 		fp = Path(raw_rt).resolve() / '\ua616/data/telemetry/turn-incidents.jsonl' if tkey and raw_rt and str(raw_rt).strip() else None
-		r: list[dict[str, Any]] = []
-		for ln in (fp.read_text(encoding='utf-8', errors='replace').splitlines() if None is not fp and fp.is_file() else ()):
-			if ln.strip():
-				try:
-					obj = json.loads(ln)
-				except ValueError:
-					continue
-				if isinstance(obj, dict) and tkey == str(obj.get('turn_key') or '').strip():
-					r.append(obj)
-		return r
+		# 2026-12-28
+		# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+		# https://github.com/dmitry-ai/harness/issues/1139
+		return [obj for obj in JsonlLineCodec.read_file_dicts(fp) if tkey == str(obj.get('turn_key') or '').strip()] if None is not fp else []
 	# @used-by :meth:`CommandHygieneAuditSpecification.detect_cli_failures()`
 	@staticmethod
 	def __normalize_incident(it: Any) -> dict[str, Any] | None:
@@ -206,6 +204,7 @@ class CommandHygieneAuditSpecification:
 		_, body = HeadingNumberingSpecification.strip_heading_prefix(title or '')
 		return 'command_hygiene' if _CMD_HYGIENE_RE.search(body) else ('journal_reporting' if _JOURNAL_TRACK_RE.search(body) else None)
 	# @used-by :meth:`CommandHygieneAuditSpecification.audit_blocks()`
+	# @used-by tests/81–100/99.py::T99::t9
 	@classmethod
 	def detect_cli_failures(cls, turn_context: dict[str, Any] | None) -> list[dict[str, Any]]:
 		tc = turn_context if isinstance(turn_context, dict) else {}

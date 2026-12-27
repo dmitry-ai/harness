@@ -1,7 +1,10 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
-import json
+# 2026-12-28
+# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1139
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class ScheduleGate:
@@ -60,13 +63,10 @@ class ScheduleGate:
 		t_path = Path(transcript_path) if transcript_path else None
 		if None is not t_path and 'transcript.jsonl' == t_path.name and (t_path.parent / 'transcript_full.jsonl').is_file():
 			t_path = t_path.parent / 'transcript_full.jsonl'
-		r: list = []
-		if None is not t_path and t_path.is_file():
-			try:
-				r = [json.loads(line) for line in t_path.read_text(encoding='utf-8', errors='replace').splitlines() if line.strip()]
-			except (OSError, ValueError):
-				r = []
-		return r
+		# 2026-12-28
+		# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+		# https://github.com/dmitry-ai/harness/issues/1139
+		return JsonlLineCodec.read_file_dicts(t_path, skip_invalid=False) if None is not t_path else []
 	# @used-by :meth:`ScheduleGate.__collect_started_tasks()`
 	@staticmethod
 	def __record_output_task_ids(outputs: list[str], all_tids: set[str], active_tids: set[str]) -> None:
@@ -104,6 +104,7 @@ class ScheduleGate:
 		return (explicit, rows[last_user + 1:] if 0 <= last_user else rows)
 	# @used-by :func:`agent_tools.failfast_gate.evaluate_pre_tool_use_schedule()`
 	# @used-by :func:`agent_tools.gates.schedule_gate.check()`
+	# @used-by tests/81–100/99.py::T99::t8
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		is_one_shot = 'schedule' == name and (not args.get('CronExpression')) and (True is not args.get('IsDaemon')) and (None is not args.get('DurationSeconds'))
 		return ScheduleGate.__schedule_block_reason(str((payload or {}).get('transcriptPath') or '').strip(), args, payload or {}) if is_one_shot else None

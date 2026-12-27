@@ -69,10 +69,37 @@ class JsonlLineCodec:
 				raise ValueError(partial_error) from exc
 			raise
 		return r
+	# 2026-12-28
+	# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1139
+	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_load_turn_rows()`
+	# @used-by :func:`Df.Harness.lib.hook_subagent_ops._read_turn_segment()`
+	# @used-by :meth:`Df.Harness.Gate.ScheduleGate.ScheduleGate.__read_transcript_rows()`
+	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.__load_lines()`
+	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__load_jsonl_incidents()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__read_transcript_rows()`
+	# @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__read_file()`
+	# @used-by tests/81–100/99.py::T99::t7
+	@classmethod
+	def read_file_dicts(cls, path: Path | str, *, skip_invalid: bool=True) -> list[dict[str, Any]]:
+		if not skip_invalid:
+			r = cls.read_jsonl_dicts(path)
+		else:
+			r = []
+			for line in cls.read_lines(path):
+				if line.strip(' \t\r'):
+					try:
+						obj = json.loads(line)
+					except ValueError:
+						obj = None
+					if isinstance(obj, dict):
+						r.append(obj)
+		return r
 	# 2026-12-27
 	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
 	# https://github.com/dmitry-ai/harness/issues/1102
 	# @used-by :func:`Df.Harness.lib.hook_runtime_ops.dfh_read_jsonl_dicts()`
+	# @used-by :meth:`JsonlLineCodec.read_file_dicts()`
 	# @used-by tests/81–100/99.py::T99::t3
 	@classmethod
 	def read_jsonl_dicts(cls, path: Path | str, *, strict: bool=False) -> list[dict[str, Any]]:
@@ -86,6 +113,20 @@ class JsonlLineCodec:
 			except ValueError:
 				if strict:
 					raise
+				r = []
+		return r
+	# 2026-12-28
+	# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1139
+	# @used-by :meth:`JsonlLineCodec.read_file_dicts()`
+	# @used-by tests/81–100/99.py::T99::t7
+	@classmethod
+	def read_lines(cls, path: Path | str) -> list[str]:
+		fp, r = (Path(path), [])
+		if fp.is_file():
+			try:
+				r = cls.split_lines(fp.read_bytes().decode('utf-8-sig', errors='replace'))
+			except OSError:
 				r = []
 		return r
 	# 2026-12-27
@@ -112,6 +153,7 @@ class JsonlLineCodec:
 	# @used-by :meth:`Df.Harness.Receipt.AtomicJsonlAppender.AtomicJsonlAppender.__read_single()`
 	# @used-by :meth:`JsonlLineCodec.__parse_dict_lines()`
 	# @used-by :meth:`JsonlLineCodec.parse_jsonl_objects()`
+	# @used-by :meth:`JsonlLineCodec.read_lines()`
 	# @used-by tests/81–100/99.py::T99::t1
 	@staticmethod
 	def split_lines(text: str) -> list[str]:

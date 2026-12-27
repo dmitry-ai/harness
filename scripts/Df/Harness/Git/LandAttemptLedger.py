@@ -5,6 +5,10 @@ from collections.abc import Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+# 2026-12-28
+# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1139
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 # 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Git.WorktreeExcludeManager import WorktreeExcludeManager
@@ -39,21 +43,10 @@ class LandAttemptLedger:
 	# @used-by :meth:`LandAttemptLedger.record()`
 	@staticmethod
 	def __load_lines(path: Path) -> list[dict[str, Any]]:
-		rows: list[dict[str, Any]] = []
-		if path.is_file():
-			try:
-				text = path.read_text(encoding='utf-8', errors='replace')
-			except OSError:
-				text = ''
-			for raw in text.splitlines():
-				if raw.strip():
-					try:
-						obj = json.loads(raw)
-						if isinstance(obj, dict):
-							rows.append(obj)
-					except ValueError:
-						continue
-		return rows
+		# 2026-12-28
+		# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+		# https://github.com/dmitry-ai/harness/issues/1139
+		return JsonlLineCodec.read_file_dicts(path)
 	# @used-by :meth:`LandAttemptLedger.read_recent()`
 	@staticmethod
 	def __matches_filter(row: dict[str, Any], turn_key: str | None, start_ts: float | None, end_ts: float | None) -> bool:
@@ -158,6 +151,7 @@ class LandAttemptLedger:
 		return bool(LandAttemptLedger.TIMEOUT_SIGNATURE_RE.search(str(text or '')))
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.check_preflight()`
 	# @used-by :meth:`Df.Harness.Perf.LandTimeoutIncidentDetector.LandTimeoutIncidentDetector.detect()`
+	# @used-by tests/81–100/99.py::T99::t10
 	@classmethod
 	def read_recent(cls, main_repo: Path | str, *, ledger_path: Path | None=None, turn_key: str | None=None, start_ts: float | None=None, end_ts: float | None=None, limit: int=64) -> list[dict[str, Any]]:
 		path = Path(ledger_path) if None is not ledger_path else cls.default_path(main_repo)

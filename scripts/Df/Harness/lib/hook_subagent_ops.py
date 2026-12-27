@@ -4,6 +4,10 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+# 2026-12-28
+# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1139
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 import json
 import re
 import sqlite3
@@ -108,10 +112,10 @@ def _process_row_message(row: Mapping, state: dict) -> None:
 			state['anon_pending'] = max(0, state['anon_pending'] - 1)
 # @used-by :func:`dfh_evaluate_schedule_subagent_block()`
 def _read_turn_segment(t_path: Path) -> list[dict]:
-	try:
-		rows = [json.loads(line) for line in t_path.read_text(encoding='utf-8', errors='replace').splitlines() if line.strip()]
-	except (OSError, ValueError):
-		rows = []
+	# 2026-12-28
+	# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+	# https://github.com/dmitry-ai/harness/issues/1139
+	rows = JsonlLineCodec.read_file_dicts(t_path, skip_invalid=False)
 	last_user = -1
 	for idx, row in enumerate(rows):
 		# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
@@ -209,6 +213,7 @@ def dfh_collect_generic_outputs(tail: Sequence[Mapping]) -> list[str]:
 	return out
 # @used-by :meth:`Df.Harness.Gate.ScheduleGate.ScheduleGate.__schedule_block_reason()`
 # @used-by :mod:`agent_tools.stop_subagent_check`
+# @used-by tests/81–100/99.py::T99::t8
 def dfh_evaluate_schedule_subagent_block(transcript_path: str, args: dict, payload: dict) -> str | None:
 	from Df.Harness.Hook.SubagentChecker import SubagentChecker
 	t_path = _resolve_transcript_file(transcript_path)

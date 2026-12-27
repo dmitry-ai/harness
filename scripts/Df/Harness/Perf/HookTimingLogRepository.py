@@ -3,6 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from statistics import median
 from typing import Any
+# 2026-12-28
+# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+# https://github.com/dmitry-ai/harness/issues/1139
+from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
 from Df.Harness.Perf.TimesheetCommon import TimesheetCommon
 from Df.Harness.lib.path_resolve import dfh_var_value
 from Df.Harness.lib.storage import dfh_data_dir_for
@@ -26,6 +30,7 @@ class HookTimingLogRepository:
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.collect_turn_timeout_incidents()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__hook_index()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
+	# @used-by tests/81–100/99.py::T99::t10
 	def __init__(self, store_dir: str | Path | None=None, *, max_bytes: int=MAX_BYTES) -> None:
 		self.__store_dir = HookTimingLogRepository.__resolve_store(store_dir)
 		self.__max_bytes = max(1, int(max_bytes))
@@ -58,21 +63,10 @@ class HookTimingLogRepository:
 	# @used-by :meth:`HookTimingLogRepository.query()`
 	@staticmethod
 	def __read_file(path: Path) -> list[dict[str, Any]]:
-		r: list[dict[str, Any]] = []
-		if path.is_file():
-			try:
-				raw = path.read_text(encoding='utf-8', errors='replace')
-			except OSError:
-				raw = ''
-			for line in raw.splitlines():
-				if line.strip():
-					try:
-						obj = json.loads(line)
-					except ValueError:
-						obj = None
-					if isinstance(obj, dict):
-						r.append(obj)
-		return r
+		# 2026-12-28
+		# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
+		# https://github.com/dmitry-ai/harness/issues/1139
+		return JsonlLineCodec.read_file_dicts(path)
 	# @used-by :meth:`HookTimingLogRepository.__init__()`
 	@staticmethod
 	def __resolve_store(store_dir: str | Path | None) -> Path:
@@ -154,6 +148,7 @@ class HookTimingLogRepository:
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.collect_turn_timeout_incidents()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__hook_index()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
+	# @used-by tests/81–100/99.py::T99::t10
 	def query(self, *, conversation_id: str | None=None, start_ts: float | None=None, end_ts: float | None=None) -> list[dict[str, Any]]:
 		norm_cid = str(conversation_id).strip().lower() if conversation_id else None
 		rows = HookTimingLogRepository.__read_file(self.backup_path()) + HookTimingLogRepository.__read_file(self.log_path())
