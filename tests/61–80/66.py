@@ -26,8 +26,10 @@ from agent_tools import causal_checks, response_grounding, scope_deferral, sourc
 import atexit
 import hashlib
 import json
+import os
 import re
 import tempfile
+import time
 import unittest
 # 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
 class T66(unittest.TestCase):
@@ -82,6 +84,9 @@ class T66(unittest.TestCase):
 		return AnswerPreparer(root, resp, {'turn_key': 'tk66'}, {'conversation_id': cls._CID, 'platform': 'antigravity'}, {'requests': [{'id': 'r1', 'native_step': 1, 'text': 'Update C:/server configs'}]}, _ops=ops)
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
 	# @used-by :meth:`T66.t1()`
+	# @used-by :meth:`T66.t11()`
+	# @used-by :meth:`T66.t12()`
+	# @used-by :meth:`T66.t13()`
 	# @used-by :meth:`T66.t2()`
 	# @used-by :meth:`T66.t3()`
 	# @used-by :meth:`T66.t5()`
@@ -100,6 +105,9 @@ class T66(unittest.TestCase):
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
 	# @used-by :meth:`T66.t1()`
 	# @used-by :meth:`T66.t10()`
+	# @used-by :meth:`T66.t11()`
+	# @used-by :meth:`T66.t12()`
+	# @used-by :meth:`T66.t13()`
 	# @used-by :meth:`T66.t2()`
 	# @used-by :meth:`T66.t3()`
 	# @used-by :meth:`T66.t4()`
@@ -255,3 +263,59 @@ class T66(unittest.TestCase):
 		self.assertFalse(checks['unfinished_work_banner'])
 		self.assertTrue(any(('unfinished_work_banner' == it['gate_id'] for it in issues)))
 		self.assertFalse(any(('scope_deferral' == it['gate_id'] for it in issues)))
+	# 2026-12-27 "Resolve rebuilt generated artifacts and non-retryable FILE-3 denials in UnresolvedActionLedger": https://github.com/dmitry-ai/harness/issues/1046
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		root = self._tmp_root('t11') / 'generated/code/store'
+		(root / '.git').mkdir(parents=True, exist_ok=True)
+		gen = root / 'pub/static/frontend/Magento/luma/en_US/Df_Core/my/uniform.js'
+		src = root / 'app/code/My/Mod/foo.js'
+		for fp in (gen, src):
+			fp.parent.mkdir(parents=True, exist_ok=True)
+			fp.write_text('old', encoding='utf-8')
+			os.utime(fp, (time.time() - 120.0, time.time() - 120.0))
+		self._seed_denial(root, 'pub/static/frontend/Magento/luma/en_US/Df_Core/my/uniform.js', gate='EXEC-2-TDD-GATE')
+		self._seed_denial(root, 'app/code/My/Mod/foo.js', gate='EXEC-2-TDD-GATE')
+		tdir = root / '\ua616/data/turns'
+		self.assertEqual(2, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk66')))
+		for fp in (gen, src):
+			os.utime(fp, (time.time() + 120.0, time.time() + 120.0))
+		rem = UnresolvedActionLedger.read_unresolved(tdir, 'tk66')
+		self.assertTrue(1 == len(rem) and rem[0]['target_display'].endswith('foo.js'))
+	# 2026-12-27 "Resolve rebuilt generated artifacts and non-retryable FILE-3 denials in UnresolvedActionLedger": https://github.com/dmitry-ai/harness/issues/1046
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		root = self._tmp_root('t12')
+		tdir = root / '\ua616/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		bind = {'session_id': self._CID, 'turn_key': 'tk66', 'turns_dir': tdir}
+		f3_deny = {'decision': 'deny', 'reason': 'REJECTED (FILE-3-JOURNAL-GATE): Unsanctioned shell mutations targeting \ua616/data/turns/**'}
+		with patch.object(UnresolvedActionLedger, '_UnresolvedActionLedger__resolve_binding', return_value=bind):
+			UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': 'python -c "x"'}, {'cwd': str(root)}, f3_deny)
+		self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, 'tk66'))
+		lp = UnresolvedActionLedger.ledger_path(tdir, 'tk66')
+		lp.write_text(json.dumps({'conversation_id': self._CID, 'entries': {'cmd:exe:python:x': {'denied_at': '2026-12-27T06:00:00+00:00', 'gate_name': 'FILE-3-JOURNAL-GATE', 'repo_root': '', 'resolved': False, 'target_display': 'python -', 'target_key': 'cmd:exe:python:x'}}, 'turn_key': 'tk66'}), encoding='utf-8')
+		self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, 'tk66'))
+		self._seed_denial(root)
+		self.assertEqual(1, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk66')))
+	# 2026-12-27 "Resolve rebuilt generated artifacts and non-retryable FILE-3 denials in UnresolvedActionLedger": https://github.com/dmitry-ai/harness/issues/1046
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		root = self._tmp_root('t13')
+		(root / '.git').mkdir(parents=True, exist_ok=True)
+		trapped = ('pub/static/.htaccess', 'tests/fixtures/pub/static/sample.js', 'generated/code')
+		for rel in trapped:
+			fp = root / rel
+			fp.parent.mkdir(parents=True, exist_ok=True)
+			fp.write_text('x', encoding='utf-8')
+			self._seed_denial(root, rel, gate='EXEC-2-TDD-GATE')
+			os.utime(fp, (time.time() + 120.0, time.time() + 120.0))
+		tdir = root / '\ua616/data/turns'
+		self.assertEqual(3, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk66')))
+		gen = root / 'pub/static/frontend/a.js'
+		gen.parent.mkdir(parents=True, exist_ok=True)
+		gen.write_text('x', encoding='utf-8')
+		self._seed_denial(root, 'pub/static/frontend/a.js', gate='EXEC-2-TDD-GATE')
+		orig_stat = Path.stat
+		with patch.object(Path, 'stat', autospec=True, side_effect=lambda p: (_ for _ in ()).throw(PermissionError('locked')) if 'a.js' == p.name else orig_stat(p)):
+			self.assertEqual(4, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk66')))

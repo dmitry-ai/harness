@@ -29,6 +29,8 @@ class UnresolvedActionLedger:
 	__PATCH_KEYS = ('diff', 'input', 'patch', 'patchText')
 	__READONLY_EXES = frozenset({'cat', 'cd', 'chdir', 'dir', 'echo', 'find', 'findstr', 'get-childitem', 'get-content', 'get-item', 'get-location', 'grep', 'head', 'ls', 'popd', 'printf', 'pushd', 'pwd', 'pytest', 'rg', 'select-string', 'set-location', 'sl', 'stat', 'tail', 'test-path', 'type', 'unittest', 'wc', 'where', 'which'})
 	__SHELL_WRAPPERS = frozenset({'bash', 'bash.exe', 'cmd', 'cmd.exe', 'powershell', 'powershell.exe', 'pwsh', 'pwsh.exe', 'sh'})
+	# 2026-12-27 "Resolve rebuilt generated artifacts and non-retryable FILE-3 denials in UnresolvedActionLedger": https://github.com/dmitry-ai/harness/issues/1046
+	__SKIP_DENY_GATES = frozenset({'FILE-3-JOURNAL-GATE', 'STALL-CIRCUIT-GATE'})
 	__WRITE_PATH_KEYS = ('AbsolutePath', 'FilePath', 'Path', 'TargetFile', 'filePath', 'file_path', 'path')
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.__resolve_file_targets()`
@@ -345,6 +347,7 @@ class UnresolvedActionLedger:
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.read_unresolved()`
 	# @used-by :meth:`UnresolvedActionLedger.record_outcome()`
+	# @used-by tests/61–80/66.py::T66::t12
 	@classmethod
 	def ledger_path(cls, turns_dir: Path, turn_key: str) -> Path:
 		return Path(turns_dir) / f'{cls.__safe_key(turn_key)}{cls.SUFFIX}'
@@ -359,6 +362,9 @@ class UnresolvedActionLedger:
 	# @used-by tests/61–80/63.py::T63::t2
 	# @used-by tests/61–80/63.py::T63::t3
 	# @used-by tests/61–80/63.py::T63::t8
+	# @used-by tests/61–80/66.py::T66::t11
+	# @used-by tests/61–80/66.py::T66::t12
+	# @used-by tests/61–80/66.py::T66::t13
 	# @used-by tests/61–80/66.py::T66::t6
 	@classmethod
 	def read_unresolved(cls, turns_dir: Path | None, turn_key: str | None, *, conversation_id: str | None=None) -> list[dict[str, Any]]:
@@ -368,14 +374,14 @@ class UnresolvedActionLedger:
 			raw = doc.get('entries') if isinstance(doc.get('entries'), dict) else {}
 			eff_cid = str(conversation_id or doc.get('conversation_id') or '').strip()
 			landed = cls.__landed_repo_times(Path(turns_dir), eff_cid, raw) if raw else {}
-			for key in sorted(raw):
-				it = raw[key]
-				if not isinstance(it, dict) or it.get('resolved'):
+			from Df.Harness.Gate.GeneratedArtifactSpecification import GeneratedArtifactSpecification
+			for _, it in sorted(raw.items()):
+				# 2026-12-27 "Resolve rebuilt generated artifacts and non-retryable FILE-3 denials in UnresolvedActionLedger": https://github.com/dmitry-ai/harness/issues/1046
+				if not isinstance(it, dict) or it.get('resolved') or it.get('gate_name') in cls.__SKIP_DENY_GATES:
 					continue
 				rr, d_ts = (cls.__norm_path(it['repo_root']) if it.get('repo_root') else '', ExecutionReceiptRepository.parse_iso_ts(it.get('denied_at')))
-				if rr and rr in landed and None is not d_ts and landed[rr] >= d_ts:
-					continue
-				out.append(dict(it))
+				if (not (rr and rr in landed and None is not d_ts and landed[rr] >= d_ts)) and (not GeneratedArtifactSpecification.is_rebuilt_generated(it, d_ts)):
+					out.append(dict(it))
 		return out
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_unresolved_action()`
@@ -388,6 +394,7 @@ class UnresolvedActionLedger:
 	# @used-by tests/61–80/63.py::T63::t6
 	# @used-by tests/61–80/63.py::T63::t8
 	# @used-by tests/61–80/66.py::T66::_seed_denial
+	# @used-by tests/61–80/66.py::T66::t12
 	@classmethod
 	def record_outcome(cls, name: str, args: dict, payload: dict | None, decision: dict) -> None:
 		verdict = str((decision or {}).get('decision') or '')
@@ -400,7 +407,8 @@ class UnresolvedActionLedger:
 				if ('deny' == verdict or path.is_file()) and (targets := cls.__resolve_targets(name, args or {}, payload, verdict)):
 					reason = str((decision or {}).get('reason') or '')
 					gate = m.group(1).strip() if None is not (m := _GATE_RE.search(reason.strip())) else 'PRE-TOOL-GATE'
-					if not ('deny' == verdict and 'STALL-CIRCUIT-GATE' == gate):
+					# 2026-12-27 "Resolve rebuilt generated artifacts and non-retryable FILE-3 denials in UnresolvedActionLedger": https://github.com/dmitry-ai/harness/issues/1046
+					if not ('deny' == verdict and gate in cls.__SKIP_DENY_GATES):
 						try:
 							with dfh_locked(tdir / f'{cls.__safe_key(tk)}-unresolved-actions.lock', timeout=cls.LOCK_TIMEOUT_SECONDS):
 								cls.__update_locked(path, binding, targets, {'gate': gate, 'reason': reason, 'tool': name, 'verdict': verdict})
