@@ -132,6 +132,7 @@ class WorktreeAuditPolicy:
 		return out
 	# 2026-12-14 "Count logical production units in WorktreeAuditPolicy and document Consumer-First": https://github.com/dmitry-ai/harness/issues/732
 	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.slot_unit_count()`
+	# @used-by :meth:`Df.Harness.Issue.AtomicIssueContractSpecification.AtomicIssueContractSpecification.__prod_unit_count()`
 	# @used-by :meth:`WorktreeAuditPolicy.allows_pre_tool_worktree_edit()`
 	# @used-by :meth:`WorktreeAuditPolicy.record_allowed_worktree_edit()`
 	@staticmethod

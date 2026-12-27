@@ -200,6 +200,7 @@ class TriageIssuePolicy:
 		return r
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.verify_and_persist_parent_issue()`
+	# @used-by tests/61–80/76.py::T76::t4
 	@classmethod
 	def assert_design_ready(cls, issue_record: Mapping[str, Any] | None, *, repo: str='', number: int | None=None, require_design_ready: bool=False) -> None:
 		mode = cls.deferred_design_mode(issue_record) if require_design_ready else None
@@ -220,6 +221,7 @@ class TriageIssuePolicy:
 	# @used-by :meth:`TriageIssuePolicy.is_deferred_design_record()`
 	# @used-by :meth:`TriageIssuePolicy.resolve_turn_issue_mode()`
 	# @used-by :meth:`TriageIssuePolicy.validate_problem_mode()`
+	# @used-by tests/61–80/76.py::T76::t4
 	@classmethod
 	def deferred_design_mode(cls, record: Mapping[str, Any] | None) -> str | None:
 		if cls.is_triage_only_record(record):
@@ -275,8 +277,16 @@ class TriageIssuePolicy:
 				r = True
 				break
 		return r
+	# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
+	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_direct_parent_commit()`
+	# @used-by tests/61–80/76.py::T76::t4
+	@staticmethod
+	def is_decomposition_required_record(record: Mapping[str, Any] | None) -> bool:
+		from Df.Harness.Issue.AtomicIssueContractSpecification import AtomicIssueContractSpecification
+		return AtomicIssueContractSpecification.is_decomposition_required_record(record)
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__is_verified_open_parent()`
+	# @used-by tests/61–80/76.py::T76::t4
 	@classmethod
 	def is_deferred_design_record(cls, record: Mapping[str, Any] | None) -> bool:
 		return None is not cls.deferred_design_mode(record)
@@ -286,6 +296,7 @@ class TriageIssuePolicy:
 	def is_design_draft_record(cls, record: Mapping[str, Any] | None) -> bool:
 		return cls.__is_mode_record(record, 'design_draft', cls.__STATUS_DESIGN_DRAFT_RE)
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :meth:`Df.Harness.Issue.AtomicIssueContractSpecification.AtomicIssueContractSpecification.__is_exempt_parent()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__skip_m_subtask_bundle()`
 	# @used-by :meth:`TriageIssuePolicy.deferred_design_lint_error()`
 	@classmethod
@@ -339,6 +350,7 @@ class TriageIssuePolicy:
 	def is_triage_only_record(cls, record: Mapping[str, Any] | None) -> bool:
 		return cls.__is_mode_record(record, 'triage_only', cls.__STATUS_TRIAGE_RE)
 	# @used-by :meth:`Df.Harness.Grounding.MixedTurnProblemSchema.MixedTurnProblemSchema.__is_triage_declared()`
+	# @used-by :meth:`Df.Harness.Issue.AtomicIssueContractSpecification.AtomicIssueContractSpecification.__is_exempt_parent()`
 	# @used-by :meth:`TriageIssuePolicy.__is_pure_triage_h2_block()`
 	# @used-by :meth:`TriageIssuePolicy.deferred_design_lint_error()`
 	@classmethod

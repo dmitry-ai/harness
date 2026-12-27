@@ -10,6 +10,8 @@ import json
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class IssueWorkflowVerifier:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_issue_workflow()`
+	# @used-by tests/61–80/76.py::T76::t5
+	# @used-by tests/61–80/76.py::T76::t6
 	def __init__(self, gate) -> None:
 		self.__gate = gate
 	# @used-by :meth:`IssueWorkflowVerifier.__verify_parent_and_children()`
@@ -35,10 +37,22 @@ class IssueWorkflowVerifier:
 		except (OSError, ValueError):
 			r = None
 		return r
+	# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
+	# @used-by :meth:`IssueWorkflowVerifier.__verify_parent_and_children()`
+	def __verify_direct_parent_commit(self, proj_root: Path, url: str, ev_data: dict) -> None:
+		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
+		from Df.Harness.Issue.AtomicIssueContractSpecification import AtomicIssueContractSpecification
+		from Df.Harness.Issue.ParentRequirementSpecification import ParentRequirementSpecification
+		if TriageIssuePolicy.is_decomposition_required_record(ev_data) and (not AtomicIssueContractSpecification.is_scope_waived(proj_root, self.__gate.root)):
+			raise ValueError(f'EXEC-5 / DECOMPOSITION_REQUIRED_LOCK: Parent issue {url} is marked decomposition_required; decompose it into atomic child subtask issues (--parent) before committing code')
+		if None is not (p_err := ParentRequirementSpecification.check_commit_requires_parent(self.__gate.root, proj_root, url, ev_data=ev_data)):
+			raise ValueError(p_err)
 	# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# 2026-12-14 "Enforce fail-fast parent requirement in Service and Git gates": https://github.com/dmitry-ai/harness/issues/750
 	# @used-by :meth:`IssueWorkflowVerifier.__verify_single_url()`
+	# @used-by tests/61–80/76.py::T76::t5
+	# @used-by tests/61–80/76.py::T76::t6
 	def __verify_parent_and_children(self, proj_root: Path, u_slug: str, u_num: int, url: str, ev_file: Path, *, is_commit_url: bool=False) -> None:
 		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
 		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
@@ -52,9 +66,8 @@ class IssueWorkflowVerifier:
 			if None is not parent_num and parent_num != u_num:
 				self.__verify_parent_evidence(proj_root, u_slug, parent_num, url)
 			elif is_commit_url:
-				from Df.Harness.Issue.ParentRequirementSpecification import ParentRequirementSpecification
-				if None is not (p_err := ParentRequirementSpecification.check_commit_requires_parent(self.__gate.root, proj_root, url, ev_data=ev_data)):
-					raise ValueError(p_err)
+				# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
+				self.__verify_direct_parent_commit(proj_root, url, ev_data)
 		children = EvidenceWorkspace().find_tracked_child_issues(u_slug, u_num, project_root=proj_root, code_repo=self.__gate.root)
 		ParentChildCommitSpecification.verify_new_commit(url, u_num, children)
 	# 2026-12-14 "Enforce fail-fast parent requirement in Service and Git gates": https://github.com/dmitry-ai/harness/issues/750

@@ -290,7 +290,7 @@ class ParentRequirementSpecification:
 		except (OSError, ValueError):
 			r = (None, 'linked_path_refused')
 		return r
-	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_parent_and_children()`
+	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_direct_parent_commit()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__check_parent_requirement()`
 	# @used-by tests/21–40/29.py::T29::t6
 	@classmethod
