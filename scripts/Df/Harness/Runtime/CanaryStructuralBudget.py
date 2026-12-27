@@ -38,6 +38,10 @@ class CanaryStructuralBudget:
 		return errs
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_run_large_transcript_latency_canary()`
 	# @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.__run_pre_tool_probe()`
+	# @used-by tests/61–80/72.py::T72::t1
+	# @used-by tests/61–80/72.py::T72::t10
+	# @used-by tests/61–80/72.py::T72::t5
+	# @used-by tests/61–80/72.py::T72::t8
 	@classmethod
 	def build_budget_dict(cls, *, max_subprocesses: int=MAX_SUBPROCESSES, max_scratch_opens: int=MAX_SCRATCH_OPENS, max_cold_code_opens: int=MAX_COLD_CODE_OPENS, max_index_write_bytes: int=MAX_INDEX_WRITE_BYTES, max_compactor_rescans: int=MAX_COMPACTOR_RESCANS, hang_timeout_seconds: float=IN_PROBE_HANG_WATCHDOG_SECONDS) -> dict[str, int | float]:
 		return {

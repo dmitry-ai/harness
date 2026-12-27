@@ -315,7 +315,7 @@ def dfh_oc_fallback_turn_binding(ctx: dict[str, Any], payload: Mapping[str, Any]
 				if matched_key and (matched or {}).get('status') not in ('abandoned', 'delivered'):
 					cache_fn(orig_turns, r)
 	return r
-# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.resolve_pre_tool_turn_binding()`
+# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__resolve_with_settings()`
 def dfh_oc_resolve_pre_tool_turn_binding(ctx: dict[str, Any], payload: Mapping[str, Any]) -> tuple[Path, str, str] | None:
 	from Df.Harness.lib.hook_opencode_ops import dfh_oc_latest_user_turn
 	from Df.Harness.lib.hook_pre_invocation_ops import dfh_expected_turn_key

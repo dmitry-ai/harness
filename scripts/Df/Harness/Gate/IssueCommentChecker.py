@@ -20,6 +20,7 @@ class IssueCommentChecker:
 	# @used-by tests/1–20/3.py::T3::t3
 	# @used-by tests/1–20/3.py::T3::t8
 	# @used-by tests/1–20/3.py::T3::t9
+	# @used-by tests/61–80/72.py::T72::t1
 	def __init__(self, path: str | Path, source: str, *, baseline_source: str | None=None, require_new_symbol_comment: bool=True) -> None:
 		self.__path = Path(path)
 		self.__source = source or ''
@@ -201,6 +202,7 @@ class IssueCommentChecker:
 	# @used-by tests/1–20/3.py::T3::t3
 	# @used-by tests/1–20/3.py::T3::t8
 	# @used-by tests/1–20/3.py::T3::t9
+	# @used-by tests/61–80/72.py::T72::t1
 	def check(self) -> list[str]:
 		suffix = df_path_suffix(self.__path)
 		errs: list[str] = []

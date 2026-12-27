@@ -205,7 +205,8 @@ class T2(unittest.TestCase):
 		from Df.Harness.Aspect.Checks.TestQualityHygieneCheck import TestQualityHygieneCheck
 		from Df.Harness.Aspect.Checks.TestStructureHeaderCheck import TestStructureHeaderCheck
 		from Df.Harness.Gate.CodeStyleChecker import CodeStyleChecker
-		from Df.Harness.Runtime.CanaryProbeScripts import CanaryProbeScripts
+		# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+		from Df.Harness.Runtime.CanaryWorkspaceBuilder import CanaryWorkspaceBuilder
 		# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
 		slp = TestSleepBudgetCheck()
 		self.assertEqual(0.02, TestSleepBudgetCheck.MAX_WATCHDOG_SECONDS)
@@ -213,9 +214,8 @@ class T2(unittest.TestCase):
 		self.assertEqual((), slp.evaluate(T2._ctx('tests/1\u201320/9.py', ok_wd)))
 		for bad_wd in ("env = {'HARNESS_HOOK_WATCHDOG_SECONDS': '0.0'}\n", "env = {'HARNESS_HOOK_WATCHDOG_SECONDS': '0.05'}\n", 'CanaryProbe(hang_timeout_seconds=0.0)\n', 'CanaryProbe(hang_timeout_seconds=0.05)\n'):
 			self.assertTrue(bool(slp.evaluate(T2._ctx('tests/1\u201320/9.py', bad_wd))), bad_wd)
-		raw = CanaryProbeScripts.CANARY_PROBE
-		m_s = raw.index("'Content': '# 2026-12-25") + 12
-		snippet = raw[m_s:raw.index("'}}}", m_s)].replace('\\n', '\n').replace('\\t', '\t').replace('\\"', '"')
+		# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+		snippet = CanaryWorkspaceBuilder.CANARY_TEST_SOURCE
 		self.assertEqual([], CodeStyleChecker('tests/1\u201320/2.py', snippet, stage=Stage.PRE_TOOL, tool_name='write_file').check())
 		self.assertEqual((), TestStructureHeaderCheck().evaluate(T2._ctx('tests/1\u201320/2.py', snippet)))
 		self.assertEqual((), TestQualityHygieneCheck().evaluate(T2._ctx('tests/1\u201320/2.py', snippet)))

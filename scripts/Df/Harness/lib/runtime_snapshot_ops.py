@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Runtime.CanaryProbe import CanaryProbe
+# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+from Df.Harness.Runtime.CanaryWorkspaceBuilder import CanaryWorkspaceBuilder
 from Df.Harness.Runtime.LauncherRenderer import LauncherRenderer
 from Df.Harness.lib.path_resolve import dfh_tool_path, dfh_var_value
 from Df.Harness.lib.runtime_launcher_templates import dfh_git_hook_shell_wrapper
@@ -14,46 +16,17 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 ARCHIVE_TARGETS = ('apps', 'scripts', 'paths.json', 'runtime.json')
+# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+CANARY_RELEASE_RUNNER = Path(__file__).resolve().parent / 'canary_release_runner.py'
 # 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 DEFAULT_KEEP_RELEASES = 2
 GIT_HOOK_NAMES = ('pre-commit', 'commit-msg', 'pre-push')
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 REQUIRED_ENTRYPOINTS = ('check_markdown_slop.py', 'check_rules_and_server_gate.py', 'check_pre_invocation.py', 'check_stop_gate.py', 'git_shim.py')
-VALIDATION_PROBE = (
-	'import compileall, importlib, importlib.util, json, pathlib, sys\n'
-	'staging = pathlib.Path(sys.argv[1]).resolve()\n'
-	'canon = pathlib.Path(sys.argv[2]).resolve()\n'
-	'eps = json.loads(sys.argv[3])\n'
-	"sdir = staging / 'scripts'\n"
-	'if not compileall.compile_dir(str(sdir), quiet=1, force=True):\n'
-	"\traise SystemExit('compileall failed')\n"
-	'sys.path.insert(0, str(sdir))\n'
-	'for idx, name in enumerate(eps):\n'
-	'\tep = sdir / name\n'
-	'\tif not ep.is_file():\n'
-	"\t\traise SystemExit(f'missing entrypoint: {name}')\n"
-	"\tspec = importlib.util.spec_from_file_location(f'_snap_probe_{idx}_{ep.stem}', ep)\n"
-	'\tif None is spec or None is spec.loader:\n'
-	"\t\traise SystemExit(f'unresolvable entrypoint: {name}')\n"
-	'\tmod = importlib.util.module_from_spec(spec)\n'
-	'\tspec.loader.exec_module(mod)\n'
-	"if (sdir / 'agent_tools/gates/__init__.py').is_file():\n"
-	"\tgates_mod = importlib.import_module('agent_tools.gates')\n"
-	"\tif hasattr(gates_mod, 'discover_pre_tool_gates'):\n"
-	'\t\tgates_mod.discover_pre_tool_gates()\n'
-	"if (sdir / 'agent_tools/path_registry.py').is_file():\n"
-	"\tpr = importlib.import_module('agent_tools.path_registry')\n"
-	'\tif pr._CODE_ANCHOR.resolve() != canon:\n'
-	"\t\traise SystemExit(f'anchor mismatch: {pr._CODE_ANCHOR} != {canon}')\n"
-	"if (sdir / 'agent_tools/python_integrity.py').is_file():\n"
-	"\tpi = importlib.import_module('agent_tools.python_integrity')\n"
-	'\tpi_errs = pi.verify_directory_python_integrity(sdir)\n'
-	'\tif pi_errs:\n'
-	"\t\traise SystemExit('; '.join(pi_errs[:5]))\n"
-)
 # 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 # @used-by :func:`dfh_safe_extract_tar()`
 def _is_excluded_archive_member(name: str) -> bool:
@@ -247,13 +220,21 @@ def dfh_set_local_hooks_path(main_repo: Path, hooks_dir: Path) -> None:
 		subprocess.run(['git', '-C', str(main_repo), 'config', '--local', 'core.hooksPath', str(hooks_dir)], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=False, creationflags=NO_WINDOW)
 # @used-by :func:`agent_tools.runtime_snapshot._validate_staged_release()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__stage_and_check()`
+# @used-by tests/61–80/72.py::T72::t7
 def dfh_validate_staged_release(staging: Path, canonical_primary: Path, entrypoints: tuple[str, ...], *, run_canary: bool=True, canary_fn: Any=None) -> tuple[bool, str]:
-	proc = subprocess.run([sys.executable, '-I', '-c', VALIDATION_PROBE, str(staging), canonical_primary.as_posix(), json.dumps(list(entrypoints))], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60, check=False, creationflags=NO_WINDOW)
-	detail = (proc.stderr or proc.stdout or '').strip()
-	if 0 != proc.returncode:
-		r = (False, detail)
-	elif not run_canary:
-		r = (True, '')
-	else:
-		r = canary_fn(staging) if None is not canary_fn else CanaryProbe(staging).run()
+	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+	try:
+		with tempfile.TemporaryDirectory() as td:
+			bdr = CanaryWorkspaceBuilder(Path(td))
+			spec_f = bdr.write_spec(bdr.build_release_validation_spec(staging, canonical_primary, entrypoints), 'validate-spec.json')
+			proc = subprocess.run([sys.executable, '-I', str(CANARY_RELEASE_RUNNER), str(spec_f)], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60, check=False, creationflags=NO_WINDOW)
+		detail = (proc.stderr or proc.stdout or '').strip()
+		if 0 != proc.returncode:
+			r = (False, detail)
+		elif not run_canary:
+			r = (True, '')
+		else:
+			r = canary_fn(staging) if None is not canary_fn else CanaryProbe(staging).run()
+	except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as exc:
+		r = (False, f'Staged release validation failed: {exc}')
 	return r

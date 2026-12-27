@@ -223,6 +223,8 @@ class TracePayloadCompactor:
 					break
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._to_index_entry()`
+	# @used-by tests/61–80/72.py::T72::t5
+	# @used-by tests/61–80/72.py::T72::t8
 	@classmethod
 	def compact_tool_calls(cls, tool_calls: Any, git_cache: dict[str, Any], prev_files: dict[str, str], repo_hint: Path | None) -> tuple[Any, bool]:
 		if not isinstance(tool_calls, list):

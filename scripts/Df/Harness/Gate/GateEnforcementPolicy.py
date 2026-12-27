@@ -76,7 +76,7 @@ class GateEnforcementPolicy:
 		if None is not policy and hasattr(policy, 'is_unrestricted') and hasattr(policy, 'grants_aspect'):
 			r = bool(policy.is_unrestricted()) or any((policy.grants_aspect(aid, surface) for aid in aspect_ids))
 		return r
-	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_turn_binding()`
+	# @used-by :meth:`GateEnforcementPolicy.__resolve_with_settings()`
 	@staticmethod
 	def __resolve_log_file(brain_dir: Path, session_id: str, t_path: Path | None) -> Path | None:
 		logs_dir = t_path.parent if None is not t_path else (brain_dir / session_id / '.system_generated/logs')
@@ -88,7 +88,7 @@ class GateEnforcementPolicy:
 		else:
 			r = compact_t if compact_t.is_file() else None
 		return r
-	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_turn_binding()`
+	# @used-by :meth:`GateEnforcementPolicy.__resolve_with_settings()`
 	@staticmethod
 	def __resolve_routed_binding(ctx: dict[str, Any], payload: dict[str, Any], log_file: Path) -> tuple[Path, str, str] | None:
 		from Df.Harness.lib import journal as dfh_journal
@@ -111,11 +111,25 @@ class GateEnforcementPolicy:
 		return r
 	# 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
 	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
-	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_turn_binding()`
+	# @used-by :meth:`GateEnforcementPolicy.__resolve_with_settings()`
 	@staticmethod
 	def __resolve_tracked_context(payload: dict[str, Any], *, backend_override: Path | None=None, settings_fn=None) -> dict[str, Any] | None:
 		from Df.Harness.Hook.WorkspaceContextFacade import WorkspaceContextFacade
 		return WorkspaceContextFacade.resolve_hook_context(payload, backend_override=backend_override, settings_fn=settings_fn, allow_opencode=True)
+	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_turn_binding()`
+	@classmethod
+	def __resolve_with_settings(cls, payload: dict[str, Any], backend_override: Path | None, settings_fn) -> tuple[Path, str, str] | None:
+		r: tuple[Path, str, str] | None = None
+		ctx = cls.__resolve_tracked_context(payload, backend_override=backend_override, settings_fn=settings_fn)
+		if None is not ctx:
+			if 'opencode' == ctx.get('platform'):
+				from Df.Harness.lib.hook_opencode_pretool_ops import dfh_oc_resolve_pre_tool_turn_binding
+				r = dfh_oc_resolve_pre_tool_turn_binding(ctx, payload)
+			else:
+				log_file = cls.__resolve_log_file(ctx['brain_dir'], ctx['session_id'], ctx['t_path'])
+				r = cls.__resolve_routed_binding(ctx, payload, log_file) if None is not log_file else None
+		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__is_gate_waived()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__is_policy_waived()`
@@ -231,15 +245,17 @@ class GateEnforcementPolicy:
 		return r
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
+	# @used-by tests/61–80/72.py::T72::t10
 	@classmethod
 	def resolve_pre_tool_turn_binding(cls, payload: dict[str, Any] | None, *, backend_override: Path | None=None, settings_fn=None) -> tuple[Path, str, str] | None:
 		r: tuple[Path, str, str] | None = None
-		ctx = cls.__resolve_tracked_context(payload, backend_override=backend_override, settings_fn=settings_fn) if isinstance(payload, dict) else None
-		if None is not ctx and isinstance(payload, dict):
-			if 'opencode' == ctx.get('platform'):
-				from Df.Harness.lib.hook_opencode_pretool_ops import dfh_oc_resolve_pre_tool_turn_binding
-				r = dfh_oc_resolve_pre_tool_turn_binding(ctx, payload)
+		if isinstance(payload, dict):
+			# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+			if None is not settings_fn:
+				r = cls.__resolve_with_settings(payload, backend_override, settings_fn)
 			else:
-				log_file = cls.__resolve_log_file(ctx['brain_dir'], ctx['session_id'], ctx['t_path'])
-				r = cls.__resolve_routed_binding(ctx, payload, log_file) if None is not log_file else None
+				from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+				binding = ActiveTurnPointer.resolve_turn_context(payload, backend_override=backend_override)
+				if isinstance(binding, dict) and binding.get('turns_dir') and binding.get('session_id') and binding.get('turn_key'):
+					r = (Path(binding['turns_dir']), str(binding['session_id']), str(binding['turn_key']))
 		return r

@@ -2,7 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Runtime.CanaryProbe import CanaryProbe
-from Df.Harness.lib.snapshot_canary_ops import CANARY_COMMITTED_FILES, CANARY_MAX_SECONDS, CANARY_MAX_SUBPROCESSES, CANARY_PROBE as _CANARY_PROBE, NO_WINDOW as _NO_WINDOW
+# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+from Df.Harness.lib.snapshot_canary_ops import CANARY_COMMITTED_FILES, CANARY_MAX_SECONDS, CANARY_MAX_SUBPROCESSES, NO_WINDOW as _NO_WINDOW
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-12-24 "Remove default canary barrier lock and inject hang timeout overrides": https://github.com/dmitry-ai/harness/issues/880
 # @used-by :func:`run_pre_tool_use_canary()`

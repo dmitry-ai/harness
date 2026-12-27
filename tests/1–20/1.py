@@ -12,7 +12,8 @@ from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalat
 from Df.Harness.Git.RepoGate import RepoGate
 # 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
 from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
-from Df.Harness.Runtime.CanaryProbeScripts import CanaryProbeScripts
+# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+from Df.Harness.Runtime.CanaryWorkspaceBuilder import CanaryWorkspaceBuilder
 # 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
 from Df.Harness.Tdd.CommentDiff import CommentDiff
 from Df.Harness.Tdd.DiffCoverage import DiffCoverage
@@ -232,7 +233,8 @@ class T1(unittest.TestCase):
 			edges = Graph(Model(root).build_repo_index()).build()
 			self.assertIn(('unittest', 'mod'), edges.get('1\u201320.1.T1.t1', set()))
 			self.assertIn(('1\u201320.1.T1.t1', 'meth'), edges.get('1\u201320.1.T1._helper', set()))
-		self.assertIn(r'tests/1\u201320/1.py', CanaryProbeScripts.CANARY_PROBE)
-		self.assertNotIn('test_canary.py', CanaryProbeScripts.CANARY_PROBE)
-		self.assertIn(r'tests/1\u201320/1.py', CanaryProbeScripts.LARGE_CANARY_PROBE)
-		self.assertNotIn('test_canary.py', CanaryProbeScripts.LARGE_CANARY_PROBE)
+		# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+		self.assertEqual('tests/1\u201320/1.py', CanaryWorkspaceBuilder.CANARY_TEST_REL)
+		self.assertEqual('tests/1\u201320/2.py', CanaryWorkspaceBuilder.CANARY_WRITE_TEST_REL)
+		self.assertNotIn('test_canary.py', CanaryWorkspaceBuilder.CANARY_SEED_TEST_SOURCE)
+		self.assertNotIn('test_canary.py', CanaryWorkspaceBuilder.CANARY_TEST_SOURCE)

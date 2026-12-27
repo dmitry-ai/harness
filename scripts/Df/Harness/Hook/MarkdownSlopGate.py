@@ -40,6 +40,8 @@ class MarkdownSlopGate:
 	# @used-by tests/21–40/26.py
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/26.py::T26::t8
+	# @used-by tests/61–80/72.py
+	# @used-by tests/61–80/72.py::T72::t5
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
@@ -85,6 +87,8 @@ class MarkdownSlopGate:
 	# @used-by tests/21–40/26.py
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/26.py::T26::t8
+	# @used-by tests/61–80/72.py
+	# @used-by tests/61–80/72.py::T72::t5
 	def run(self, *, pending_deferrals: dict | None=None) -> dict:
 		violation = self.check_violation()
 		return self.__resolve_violation_decision(violation, pending_deferrals) if violation else {'decision': 'allow'}

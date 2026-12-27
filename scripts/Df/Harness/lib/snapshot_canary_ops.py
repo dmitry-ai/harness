@@ -6,125 +6,24 @@ from pathlib import Path
 # 2026-12-08 "Remove runtime.py PATH shim side-effect and isolate CanaryProbe temp-repo git from shim": https://github.com/dmitry-ai/harness/issues/627
 from Df.Core.Git.SystemGitResolver import SystemGitResolver
 # 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
-from Df.Harness.Runtime.CanaryProbeScripts import CanaryProbeScripts
 from Df.Harness.Runtime.CanaryStructuralBudget import CanaryStructuralBudget
+# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+from Df.Harness.Runtime.CanaryWorkspaceBuilder import CanaryWorkspaceBuilder
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 import json
 import os
 import subprocess
 import sys
+import tempfile
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
+# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+CANARY_AUDIT_RUNNER = Path(__file__).resolve().parent / 'canary_audit_runner.py'
 CANARY_COMMITTED_FILES = CanaryStructuralBudget.COMMITTED_FILES
 CANARY_MAX_SECONDS = CanaryStructuralBudget.DEPRECATED_CANARY_MAX_SECONDS
 CANARY_MAX_SUBPROCESSES = CanaryStructuralBudget.MAX_SUBPROCESSES
+CANARY_RELEASE_RUNNER = Path(__file__).resolve().parent / 'canary_release_runner.py'
 DEFAULT_FALLBACK_SPIKE_THRESHOLD = 5
-CANARY_PROBE = CanaryProbeScripts.CANARY_PROBE
-LARGE_CANARY_PROBE = CanaryProbeScripts.LARGE_CANARY_PROBE
-# 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
-HOOK_SPEC_CANARY_PROBE = '\n'.join((
-	'import hashlib, importlib, json, pathlib, sqlite3, subprocess, sys, tempfile',
-	'staging = pathlib.Path(sys.argv[1]).resolve()',
-	"sdir = staging / 'scripts'",
-	"cid = '11111111-2222-4333-8444-555555555555'",
-	"nw = getattr(subprocess, 'CREATE_NO_WINDOW', 0)",
-	# 2026-12-08 "Add hermetic NestedWorkspaceCanarySpecification to snapshot promotion canary": https://github.com/dmitry-ai/harness/issues/599
-	"out = {'canonical_hooks': None, 'errors': [], 'hook_modules': {}, 'nested_workspace_canary': None, 'probe_cid': cid, 'probe_turn_key': None, 'rules_server_gate_source': None, 'turn_begin_message': None}",
-	'if not sdir.is_dir():',
-	'\tprint(json.dumps(out))',
-	'\traise SystemExit(0)',
-	'sys.path.insert(0, str(sdir))',
-	'def _parse_imp(stderr_s):',
-	'\tmods = []',
-	'\tfor ln in (stderr_s or "").splitlines():',
-	'\t\tif ln.startswith("import time:") and "|" in ln:',
-	'\t\t\tpts = ln.split("|")',
-	'\t\t\tif 3 <= len(pts):',
-	'\t\t\t\tm = pts[2].strip()',
-	'\t\t\t\tif m and "imported package" != m and m not in mods:',
-	'\t\t\t\t\tmods.append(m)',
-	'\treturn mods',
-	'with tempfile.TemporaryDirectory() as td:',
-	'\tbase = pathlib.Path(td).resolve()',
-	"\tproj = base / 'canary_proj'",
-	"\ttdir = proj / '\\ua616/data/turns'",
-	'\ttdir.mkdir(parents=True)',
-	"\tbackend = base / 'ag_backend'",
-	"\t(backend / 'conversations').mkdir(parents=True)",
-	"\tlog = backend / 'brain' / cid / '.system_generated/logs/transcript_full.jsonl'",
-	'\tlog.parent.mkdir(parents=True)',
-	"\tlog.write_text(json.dumps({'step_index': 0, 'type': 'USER_INPUT', 'content': 'canary'}) + '\\n', encoding='utf-8')",
-	"\tc1 = sqlite3.connect(backend / 'conversation_summaries.db')",
-	"\tc1.execute('CREATE TABLE conversation_summaries(conversation_id TEXT, parent_conversation_id TEXT)')",
-	"\tc1.execute('INSERT INTO conversation_summaries VALUES(?, ?)', (cid, ''))",
-	'\tc1.commit()',
-	'\tc1.close()',
-	"\tc2 = sqlite3.connect(backend / 'conversations' / f'{cid}.db')",
-	"\tc2.execute('CREATE TABLE steps(idx INTEGER, step_type INTEGER, status INTEGER)')",
-	"\tc2.execute('INSERT INTO steps VALUES(0, 14, 3)')",
-	'\tc2.commit()',
-	'\tc2.close()',
-	"\tident = ['antigravity', str(backend.resolve()), cid, f'ag-{cid}-0']",
-	"\tkey = hashlib.sha256((json.dumps(ident, ensure_ascii=False, indent=2) + '\\n').encode('utf-8')).hexdigest()[:40]",
-	"\t(tdir / f'{key}.json').write_text(json.dumps({'key': key, 'conversation_id': cid, 'native_turn_id': f'ag-{cid}-0', 'native_start_step': 0, 'status': 'open'}), encoding='utf-8')",
-	"\tout['probe_turn_key'] = key",
-	'\tprobes = (',
-	"\t\t('check_pre_invocation.py', json.dumps({'conversationId': cid, 'cwd': str(proj), 'transcriptPath': str(log)})),",
-	"\t\t('check_rules_and_server_gate.py', json.dumps({'toolCall': {'name': 'read_file', 'args': {'Path': str(base / 'demo.py')}}})),",
-	"\t\t('check_markdown_slop.py', json.dumps({'toolCall': {'name': 'edit_file', 'args': {'Path': str(base / 'demo.py')}}})),",
-	"\t\t('check_stop_gate.py', '{}'),",
-	'\t)',
-	'\tstaged_startup = None',
-	"\tif (sdir / 'Df/Harness/Gate/HookStartupBudgetSpecification.py').is_file():",
-	"\t\tstaged_startup = importlib.import_module('Df.Harness.Gate.HookStartupBudgetSpecification').HookStartupBudgetSpecification",
-	'\tfor hname, pay in probes:',
-	'\t\thp = sdir / hname',
-	'\t\tif not hp.is_file():',
-	"\t\t\tif (sdir / 'check_rules_and_server_gate.py').is_file():",
-	"\t\t\t\tout['errors'].append(f'HookStartupBudgetSpecification: missing hook entrypoint {hname}')",
-	'\t\t\tcontinue',
-	"\t\tp = subprocess.run([sys.executable, '-I', '-X', 'importtime', str(hp)], input=pay, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=30, check=False, creationflags=nw)",
-	'\t\tif 0 != p.returncode:',
-	"\t\t\tout['errors'].append(f'{hname} exited with code {p.returncode}: {(p.stderr or p.stdout or \"\").strip()[:200]}')",
-	'\t\telse:',
-	'\t\t\tmods = list(staged_startup.parse_importtime(p.stderr)) if None is not staged_startup else _parse_imp(p.stderr)',
-	"\t\t\tout['hook_modules'][hname] = mods",
-	'\t\t\tif None is not staged_startup:',
-	"\t\t\t\tout['errors'].extend(staged_startup.evaluate_importtime(hname, mods))",
-	"\trg_p = sdir / 'Df/Harness/Hook/RulesServerGate.py'",
-	"\trg_src = rg_p.read_text(encoding='utf-8', errors='replace') if rg_p.is_file() else None",
-	"\tout['rules_server_gate_source'] = rg_src",
-	"\tif (sdir / 'Df/Harness/Upwork/GlobalCustomizationManager.py').is_file():",
-	'\t\ttry:',
-	"\t\t\tgcm = importlib.import_module('Df.Harness.Upwork.GlobalCustomizationManager').GlobalCustomizationManager",
-	'\t\t\thooks = gcm.canonical_global_hooks(staging)',
-	"\t\t\tout['canonical_hooks'] = hooks",
-	"\t\t\tif (sdir / 'Df/Harness/Gate/HookManifestOverlapSpecification.py').is_file():",
-	"\t\t\t\tspec_m = importlib.import_module('Df.Harness.Gate.HookManifestOverlapSpecification').HookManifestOverlapSpecification",
-	"\t\t\t\tout['errors'].extend(spec_m.evaluate_manifest(hooks, rg_src, source_label='GlobalCustomizationManager.canonical_global_hooks()'))",
-	'\t\texcept Exception as exc:',
-	"\t\t\tout['errors'].append(f'canonical_global_hooks probe failed: {type(exc).__name__}: {exc}')",
-	"\tif (sdir / 'Df/Harness/lib/hook_pre_invocation_ops.py').is_file():",
-	'\t\ttry:',
-	"\t\t\tfmt_fn = importlib.import_module('Df.Harness.lib.hook_pre_invocation_ops').dfh_format_turn_begin_message",
-	"\t\t\tmsg = fmt_fn(proj, {'turn_key': key, 'conversation_id': cid}, conversation_id=cid)",
-	"\t\t\tout['turn_begin_message'] = msg",
-	"\t\t\tif (sdir / 'Df/Harness/Gate/TurnBeginCommandSpecification.py').is_file():",
-	"\t\t\t\tspec_t = importlib.import_module('Df.Harness.Gate.TurnBeginCommandSpecification').TurnBeginCommandSpecification",
-	"\t\t\t\tout['errors'].extend(spec_t.evaluate_message(msg, expected_turn_key=key, expected_conversation_id=cid))",
-	'\t\texcept Exception as exc:',
-	"\t\t\tout['errors'].append(f'dfh_format_turn_begin_message probe failed: {type(exc).__name__}: {exc}')",
-	# 2026-12-08 "Add hermetic NestedWorkspaceCanarySpecification to snapshot promotion canary": https://github.com/dmitry-ai/harness/issues/599
-	"\tif (sdir / 'Df/Harness/Hook/PreInvocationGate.py').is_file():",
-	'\t\ttry:',
-	"\t\t\tspec_n = importlib.import_module('Df.Harness.Gate.NestedWorkspaceCanarySpecification').NestedWorkspaceCanarySpecification",
-	'\t\t\tnested_res = spec_n.run_probe(staging)',
-	"\t\t\tout['nested_workspace_canary'] = nested_res",
-	"\t\t\tout['errors'].extend(spec_n.evaluate_result(nested_res))",
-	'\t\texcept Exception as exc:',
-	"\t\t\tout['errors'].append(f'nested_workspace_canary probe failed: {type(exc).__name__}: {exc}')",
-	'print(json.dumps(out, ensure_ascii=False))',
-))
 LARGE_CANARY_MAX_MEDIAN_SECONDS = CanaryStructuralBudget.DEPRECATED_LARGE_MAX_MEDIAN_SECONDS
 LARGE_CANARY_RUNS = CanaryStructuralBudget.LARGE_CANARY_RUNS
 LARGE_TRANSCRIPT_BYTES = CanaryStructuralBudget.LARGE_TRANSCRIPT_BYTES
@@ -213,9 +112,14 @@ def dfh_is_parallel_worker_env() -> bool:
 	return '1' == os.environ.get('HARNESS_TEST_IN_WORKER')
 # 2026-12-06 "Add hook startup and manifest specifications to StagedGates and CanaryProbe": https://github.com/dmitry-ai/harness/issues/559
 # @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.run()`
+# @used-by tests/61–80/72.py::T72::t7
 def dfh_run_hook_spec_canary(staging: Path, *, timeout_seconds: float=60.0) -> tuple[bool, str]:
 	try:
-		proc = subprocess.run([sys.executable, '-I', '-c', HOOK_SPEC_CANARY_PROBE, str(Path(staging).resolve())], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout_seconds, check=False, creationflags=NO_WINDOW)
+		# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+		with tempfile.TemporaryDirectory() as td:
+			bdr = CanaryWorkspaceBuilder(Path(td))
+			spec_f = bdr.write_spec(bdr.build_hook_spec_scenario(Path(staging).resolve()), 'hook-spec.json')
+			proc = subprocess.run([sys.executable, '-I', str(CANARY_RELEASE_RUNNER), str(spec_f)], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout_seconds, check=False, creationflags=NO_WINDOW)
 		raw = (proc.stdout or '').strip()
 		if 0 != proc.returncode or not raw:
 			r = (False, (proc.stderr or raw or f'Hook specification canary exited with code {proc.returncode}').strip())
@@ -225,7 +129,7 @@ def dfh_run_hook_spec_canary(staging: Path, *, timeout_seconds: float=60.0) -> t
 			# 2026-12-08 "Add hermetic NestedWorkspaceCanarySpecification to snapshot promotion canary": https://github.com/dmitry-ai/harness/issues/599
 			summary = json.dumps({'hook_module_counts': {k: len(v) for k, v in (report.get('hook_modules') or {}).items()}, 'manifest_checked': None is not report.get('canonical_hooks'), 'nested_workspace_checked': None is not report.get('nested_workspace_canary'), 'turn_begin_checked': None is not report.get('turn_begin_message')}, sort_keys=True)
 			r = (False, '; '.join(errs)) if errs else (True, summary)
-	except (subprocess.TimeoutExpired, ValueError) as exc:
+	except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError, ValueError) as exc:
 		r = (False, f'Hook specification canary failed: {exc}')
 	return r
 # 2026-12-23 "Replace wall-clock canary thresholds with deterministic CanaryStructuralBudget": https://github.com/dmitry-ai/harness/issues/838
@@ -233,16 +137,24 @@ def dfh_run_hook_spec_canary(staging: Path, *, timeout_seconds: float=60.0) -> t
 # @used-by :func:`agent_tools.snapshot_canary._large_canary_via_facade()`
 # @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.run()`
 # @used-by :mod:`agent_tools.snapshot_latency_canary`
+# @used-by tests/61–80/72.py::T72::t7
+# @used-by tests/61–80/72.py::T72::t9
 def dfh_run_large_transcript_latency_canary(staging: Path, *, max_median_seconds: float=LARGE_CANARY_MAX_MEDIAN_SECONDS, runs: int=LARGE_CANARY_RUNS, target_bytes: int=LARGE_TRANSCRIPT_BYTES, hang_timeout_seconds: float=CanaryStructuralBudget.IN_PROBE_HANG_WATCHDOG_SECONDS, serialize: bool=False) -> tuple[bool, str]:
 	_ = max_median_seconds
 	timeout_s = max(CanaryStructuralBudget.SUBPROCESS_TIMEOUT_SECONDS, float(hang_timeout_seconds) * 3.0)
-	budget_json = json.dumps(CanaryStructuralBudget.build_budget_dict(hang_timeout_seconds=hang_timeout_seconds), sort_keys=True)
+	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+	budget = CanaryStructuralBudget.build_budget_dict(hang_timeout_seconds=hang_timeout_seconds)
 	real_git = SystemGitResolver.resolve() or 'git'
 	try:
 		# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
-		with dfh_canary_barrier_ctx(serialize=serialize):
-			proc = subprocess.run([sys.executable, '-I', '-c', LARGE_CANARY_PROBE, str(Path(staging).resolve()), budget_json, str(runs), str(target_bytes), real_git], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout_s, check=False, creationflags=NO_WINDOW)
+		with tempfile.TemporaryDirectory() as td:
+			bdr = CanaryWorkspaceBuilder(Path(td), git_bin=real_git)
+			spec_f = bdr.write_spec(bdr.build_large_scenario(Path(staging).resolve(), budget, runs=runs, target_bytes=target_bytes), 'large-spec.json')
+			with dfh_canary_barrier_ctx(serialize=serialize):
+				proc = subprocess.run([sys.executable, '-I', str(CANARY_AUDIT_RUNNER), str(spec_f)], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout_s, check=False, creationflags=NO_WINDOW)
 		r = CanaryStructuralBudget.evaluate_probe_output(proc.returncode, proc.stdout, proc.stderr, include_subprocesses=False)
 	except subprocess.TimeoutExpired:
 		r = (False, f'Large-transcript PreToolUse canary exceeded subprocess timeout ({timeout_s:g}s)')
+	except (subprocess.CalledProcessError, OSError) as exc:
+		r = (False, f'Large-transcript PreToolUse canary failed: {exc}')
 	return r
