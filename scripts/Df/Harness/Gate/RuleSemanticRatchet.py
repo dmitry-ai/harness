@@ -24,6 +24,7 @@ class RuleSemanticRatchet:
 	# @used-by tests/41–60/50.py::T50::t2
 	# @used-by tests/41–60/50.py::T50::t3
 	# @used-by tests/41–60/50.py::T50::t9
+	# @used-by tests/41–60/60.py::T60::t1
 	def __init__(self, target_path: Path, baseline_text: str, candidate_text: str, *, repo_root: Path | None=None) -> None:
 		self.__target = Path(target_path)
 		self.__baseline = str(baseline_text or '')
@@ -251,6 +252,7 @@ class RuleSemanticRatchet:
 	# @used-by tests/41–60/50.py::T50::t2
 	# @used-by tests/41–60/50.py::T50::t3
 	# @used-by tests/41–60/50.py::T50::t9
+	# @used-by tests/41–60/60.py::T60::t1
 	def evaluate(self, *, use_index: bool=False) -> dict[str, Any]:
 		old_a, new_a = (RuleSemanticRatchet.extract_anchors(self.__baseline), RuleSemanticRatchet.extract_anchors(self.__candidate))
 		losses = {k: sorted(old_a[k] - new_a[k]) for k in ('backticks', 'headings', 'links', 'thresholds')}

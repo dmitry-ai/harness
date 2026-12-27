@@ -42,6 +42,17 @@ Writing new Python code without navigable cross-reference annotations is prohibi
 1. Every overriding method on a subclass must carry the native Python `3.12+` `@override` decorator (`from typing import override`, placed below `@classmethod`/`@staticmethod`/`@property` closest to `def`, excluded from `CODE-4` executable SLOC) immediately preceded by `` # @see :meth:`BaseClass.method()` `` referencing the exact overridden ancestor method.  
 1. Document direct, non-trivial, or dynamic dependencies invisible to static analysis (`importlib.import_module`, `pkgutil.iter_modules`, `getattr`, reflective dispatch, subprocess script invocations) with `# @uses` using Sphinx roles (or repository paths for non-Python targets) so both agents and `harness.py xref-sync` maintain bidirectional call-graph edges.  
 
+<!-- 2026-12-27 "Add canonical references/rules specifications and restore December rule clauses": https://github.com/dmitry-ai/harness/issues/1028 -->  
+## Decomposition, Size Ratchet, and Parameter Limits
+
+Per [CODE-4](../../../rules/11-code-formatting.md#code-4) and the polyglot specification in [code-decomposition.md](../../rules/code-decomposition.md#parameter-limits-and-exemptions), decompose new and compact Python code (both production and test modules) into small single-purpose functions and modules:  
+
+1. Keep files at most `300` executable SLOC, functions and methods at most `20` executable SLOC and McCabe complexity at most `8`, and never join multiple statements on one line with `;`.  
+1. Keep Python functions, methods, and lambdas at most `4` parameters (`PROD_FUNC_PARAMS_LIMIT = 4`, `TEST_FUNC_PARAMS_LIMIT = 4`), excluding receiver parameters (`self`, `cls`, `mcs`) on non-`@staticmethod` methods and counting `*args` and `**kwargs` as `1` parameter each.  
+1. Exempt signatures in Python: `@override` methods (`typing.override` / `typing_extensions.override`), `@pytest.mark.parametrize`-injected test arguments (excluded by `argnames`), and explicit `SCOPE-1` grants via `AspectRegistry`; group cohesive parameters into `@dataclass(frozen=True)` Value Objects or Parameter Objects rather than expanding positional lists.  
+1. Pre-existing oversized legacy files and functions operate under a one-way ratchet: never increase their executable SLOC, McCabe complexity, or `> 4` parameter count above the `HEAD` baseline, extracting new behavior into compact helpers instead.  
+1. Place Python tests in numbered modules `tests/<A>–<B>/<N>.py` (`< 300` SLOC, single `class T<N>(unittest.TestCase):`, date+issue headers on both the class and every `t1`..`tM` method, `<= 20` SLOC, McCabe `<= 8`, `<= 4` params, zero subprocesses, `sleep 0.0s`, `<= 0.100s` per test, zero duration waivers), consolidating into the existing module covering the same `# @used-by` component before opening a new file.  
+
 ## Illustrative Example
 
 This example illustrates formatting only and is not part of any target program; never copy it into answers or target files.  
