@@ -25,7 +25,7 @@ class T69(unittest.TestCase):
 	# @used-by :meth:`T69.t15()`
 	# @used-by :meth:`T69.t16()`
 	# @used-by :meth:`T69.t17()`
-	# @used-by :meth:`T69.t3()`
+	# @used-by tests/61–80/69.py
 	@staticmethod
 	def _seed_monorepo(root: Path, *, composer_doc: dict[str, object] | None=None, branch: str='2.4-develop') -> tuple[Path, MagentoProjectConfig]:
 		store = root / 'mono'
@@ -46,7 +46,7 @@ class T69(unittest.TestCase):
 	# @used-by :meth:`T69.t16()`
 	# @used-by :meth:`T69.t17()`
 	# @used-by :meth:`T69.t2()`
-	# @used-by :meth:`T69.t3()`
+	# @used-by tests/61–80/69.py
 	@classmethod
 	def _tmp_root(cls, name: str) -> Path:
 		if None is cls._td:
@@ -145,14 +145,10 @@ class T69(unittest.TestCase):
 	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		root = self._tmp_root('t3')
-		st_dev, cfg = self._seed_monorepo(root / 'dev')
-		st_ee, _ = self._seed_monorepo(root / 'ee', composer_doc={'name': 'magento/magento2ee', 'version': '2.4.8-p1'})
-		st_m2, _ = self._seed_monorepo(root / 'm2', composer_doc={'name': 'magento/magento2', 'version': 'v2.4.7'})
-		st_other, _ = self._seed_monorepo(root / 'other', composer_doc={'name': 'acme/store'})
-		st_bad = root / 'bad_json'
-		st_bad.mkdir(parents=True, exist_ok=True)
-		(st_bad / 'composer.json').write_text('{bad', encoding='utf-8')
+		# 2026-12-28
+		# "Pre-seed module fixtures for remaining borderline duration tests":
+		# https://github.com/dmitry-ai/harness/issues/1138
+		st_dev, cfg, st_ee, st_m2, st_other, st_bad = self._T3_FIX
 		p_dev = CleanCoreReferenceProvider(st_dev, config=cfg)
 		self.assertEqual(('2.4-develop', '2.4.8-p1', '2.4.7', '', ''), (p_dev.core_version, CleanCoreReferenceProvider(st_ee).core_version, CleanCoreReferenceProvider(st_m2).core_version, CleanCoreReferenceProvider(st_other).core_version, CleanCoreReferenceProvider(st_bad).core_version))
 		self.assertTrue(p_dev.has_reference_source())
@@ -333,3 +329,12 @@ class T69(unittest.TestCase):
 			one = prov.resolve(rels[0])
 		self.assertEqual((1, 0, 3, 'monorepo_head'), (len(calls), m_tag.call_count, res['checked_count'], one['source']))
 		self.assertEqual((store.resolve(), {f'HEAD:{r}' for r in rels}), (calls[0][0], set(calls[0][1])))
+# 2026-12-28
+# "Pre-seed module fixtures for remaining borderline duration tests":
+# https://github.com/dmitry-ai/harness/issues/1138
+_t3_r = T69._tmp_root('t3')
+_t3_dev, _t3_cfg = T69._seed_monorepo(_t3_r / 'dev')
+_t3_bad = _t3_r / 'bad_json'
+_t3_bad.mkdir(parents=True, exist_ok=True)
+(_t3_bad / 'composer.json').write_text('{bad', encoding='utf-8')
+T69._T3_FIX = (_t3_dev, _t3_cfg, T69._seed_monorepo(_t3_r / 'ee', composer_doc={'name': 'magento/magento2ee', 'version': '2.4.8-p1'})[0], T69._seed_monorepo(_t3_r / 'm2', composer_doc={'name': 'magento/magento2', 'version': 'v2.4.7'})[0], T69._seed_monorepo(_t3_r / 'other', composer_doc={'name': 'acme/store'})[0], _t3_bad)

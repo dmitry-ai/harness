@@ -38,22 +38,20 @@ class T70(unittest.TestCase):
 	# @used-by :meth:`T70._seed_store_round1()`
 	# @used-by :meth:`T70.t11()`
 	# @used-by :meth:`T70.t12()`
-	# @used-by :meth:`T70.t14()`
 	# @used-by :meth:`T70.t15()`
 	# @used-by :meth:`T70.t16()`
 	# @used-by :meth:`T70.t3()`
 	# @used-by :meth:`T70.t5()`
 	# @used-by :meth:`T70.t6()`
 	# @used-by :meth:`T70.t8()`
-	# @used-by :meth:`T70.t9()`
+	# @used-by tests/61–80/70.py
 	@classmethod
 	def _case_dir(cls, name: str) -> Path:
 		d = cls._TMP_ROOT / name
 		d.mkdir(parents=True, exist_ok=True)
 		return d
 	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
-	# @used-by :meth:`T70.t10()`
-	# @used-by :meth:`T70.t7()`
+	# @used-by tests/61–80/70.py
 	@classmethod
 	def _seed_store_round1(cls, name: str) -> tuple[Path, Path, str, str]:
 		root = cls._case_dir(name)
@@ -80,10 +78,10 @@ class T70(unittest.TestCase):
 		a_lines = '\n'.join((f'{i}. {t}' for i, t in enumerate(acs, 1)))
 		return f'Parent: [Issue #999](https://github.com/dmitry-ai/harness/issues/999)\n\n# Problem\n\n{p_lines}\n\n# Acceptance Criteria\n\n{a_lines}\n\n## Architecture (Software Design Patterns)\n\n### Pattern 1: Specification\n- **Pattern:** Specification\n- **Category:** Behavioral\n- **Intent:** Validate Round 2 scope retention.\n- **Participants:** `{mod_rel}`\n- **Collaboration:** `{mod_rel}` validates Round 2 inputs.\n- **Consequences:** Deterministic Tier-0 rejection.\n'
 	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
-	# @used-by :meth:`T70.t10()`
 	# @used-by :meth:`T70.t11()`
 	# @used-by :meth:`T70.t5()`
 	# @used-by :meth:`T70.t6()`
+	# @used-by tests/61–80/70.py
 	@staticmethod
 	def _write_issue_ev(root: Path, num: int, *, state: str='open', parent_number: int | None=999) -> Path:
 		slug = 'dmitry-ai/harness'
@@ -186,7 +184,10 @@ class T70(unittest.TestCase):
 	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
-		root, repo, iss_url, shrunk = self._seed_store_round1('store_wire_reject')
+		# 2026-12-28
+		# "Pre-seed module fixtures for remaining borderline duration tests":
+		# https://github.com/dmitry-ai/harness/issues/1138
+		root, repo, iss_url, shrunk = self._T7_FIX
 		with mock.patch.object(ArchEnforcement, 'arch_index_paths', return_value=[ReviewIndexRepository.index_path(root)]), self.assertRaisesRegex(ValueError, 'SPEC_SCOPE_SHRINKAGE'):
 			ReviewStore.prepare_package(root, 'parent-1', kind='design', spec_text=shrunk, repo=repo, issue_url=iss_url)
 	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
@@ -209,12 +210,10 @@ class T70(unittest.TestCase):
 	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
-		root = self._case_dir('pre_gate_wire')
-		repo = root / 'repo'
-		f_rel = 'scripts/Df/Harness/Arch/Foo.py'
-		(repo / f_rel).parent.mkdir(parents=True, exist_ok=True)
-		src = 'class Foo:\n\tdef run(self) -> int:\n\t\treturn 1\n'
-		(repo / f_rel).write_text('# comment only\n' + src, encoding='utf-8')
+		# 2026-12-28
+		# "Pre-seed module fixtures for remaining borderline duration tests":
+		# https://github.com/dmitry-ai/harness/issues/1138
+		root, repo, f_rel, src = self._T9_FIX
 		spec = self._spec(('Item A',), ('Crit A',), f_rel)
 		entry = {'issue_url': 'https://github.com/dmitry-ai/harness/issues/1037', 'round1_acceptance_items': ['crit a', 'crit b'], 'round1_problem_items': ['item a'], 'total_rounds': 1}
 		with self.assertRaisesRegex(ValueError, 'SPEC_SCOPE_SHRINKAGE'):
@@ -224,9 +223,10 @@ class T70(unittest.TestCase):
 	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
-		root, repo, iss_url, shrunk = self._seed_store_round1('store_wire_waive')
-		self._write_issue_ev(root, 1037, state='open', parent_number=999)
-		self._write_issue_ev(root, 1042, state='open', parent_number=999)
+		# 2026-12-28
+		# "Pre-seed module fixtures for remaining borderline duration tests":
+		# https://github.com/dmitry-ai/harness/issues/1138
+		root, repo, iss_url, shrunk = self._T10_FIX
 		with mock.patch.object(ArchEnforcement, 'arch_index_paths', return_value=[ReviewIndexRepository.index_path(root)]):
 			res = ReviewStore.prepare_package(root, 'parent-1', kind='design', spec_text=shrunk, repo=repo, issue_url=iss_url, remediation_log=[{'id': 'F1', 'summary': 'Split to https://github.com/dmitry-ai/harness/issues/1042'}])
 		self.assertTrue(res['valid'])
@@ -288,12 +288,10 @@ class T70(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1093
 	# @used-by :mod:`unittest`
 	def t14(self) -> None:
-		root = self._case_dir('per_mod_and_tests')
-		repo = root / 'repo'
-		m1, m2, t_rel = ('scripts/Df/Harness/Arch/M1.py', 'scripts/Df/Harness/Arch/M2.py', 'tests/61–80/70.py')
-		for rel, txt in ((m1, '# comment only\nclass M1:\n\tdef a(self) -> int:\n\t\treturn 1\n'), (m2, 'class M2:\n\tdef b(self) -> int:\n\t\treturn 20\n'), (t_rel, 'class T:\n\tdef t1(self) -> None:\n\t\tassert 2 == 2\n')):
-			(repo / rel).parent.mkdir(parents=True, exist_ok=True)
-			(repo / rel).write_text(txt, encoding='utf-8')
+		# 2026-12-28
+		# "Pre-seed module fixtures for remaining borderline duration tests":
+		# https://github.com/dmitry-ai/harness/issues/1138
+		root, repo, m1, m2, t_rel = self._T14_FIX
 		b1, b2, bt = ('class M1:\n\tdef a(self) -> int:\n\t\treturn 1\n', 'class M2:\n\tdef b(self) -> int:\n\t\treturn 2\n', 'class T:\n\tdef t1(self) -> None:\n\t\tassert 1 == 1\n')
 		d1, d2 = (SpecScopeShrinkageSpecification.stripped_ast_digest(b1), SpecScopeShrinkageSpecification.stripped_ast_digest(b2))
 		e_test = {'issue_url': 'https://github.com/dmitry-ai/harness/issues/1093', 'round1_flagged_ast_digests': {m1: d1}, 'round1_flagged_modules': [m1], 'total_rounds': 1}
@@ -350,3 +348,19 @@ class T70(unittest.TestCase):
 		self.assertEqual([], SpecScopeShrinkageSpecification.evaluate_round2('code_diff', None, {**e_unc, 'remediation_log': ['F3=Moved M1 logic into M2.py', 'F2=Updated M2']}, ctx))
 		self.assertEqual([], SpecScopeAnchorChecker.unretained_items(['keep `foo.a`', 'keep `foo.a` and `foo.b`'], ['keep `foo.a` and `foo.b` using `excluded_vector_tags`', 'keep `foo.a` with `out_of_scope_paths`']))
 		self.assertTrue(bool(SpecScopeAnchorChecker.unretained_items(['keep `foo.a`'], ['keep `foo.a` in follow-up'])) and ['keep `foo.a` and `foo.b`'] == SpecScopeAnchorChecker.unretained_items(['keep `foo.a`', 'keep `foo.a` and `foo.b`'], ['keep `foo.a` cleanly', 'keep `foo.a` also']))
+# 2026-12-28
+# "Pre-seed module fixtures for remaining borderline duration tests":
+# https://github.com/dmitry-ai/harness/issues/1138
+_t9_r, _t9_rel, _t9_s = (T70._case_dir('pre_gate_wire'), 'scripts/Df/Harness/Arch/Foo.py', 'class Foo:\n\tdef run(self) -> int:\n\t\treturn 1\n')
+(_t9_r / 'repo' / _t9_rel).parent.mkdir(parents=True, exist_ok=True)
+(_t9_r / 'repo' / _t9_rel).write_text('# comment only\n' + _t9_s, encoding='utf-8')
+T70._T9_FIX = (_t9_r, _t9_r / 'repo', _t9_rel, _t9_s)
+_t14_r, _t14_m1, _t14_m2, _t14_t = (T70._case_dir('per_mod_and_tests'), 'scripts/Df/Harness/Arch/M1.py', 'scripts/Df/Harness/Arch/M2.py', 'tests/61–80/70.py')
+for _r, _t in ((_t14_m1, '# comment only\nclass M1:\n\tdef a(self) -> int:\n\t\treturn 1\n'), (_t14_m2, 'class M2:\n\tdef b(self) -> int:\n\t\treturn 20\n'), (_t14_t, 'class T:\n\tdef t1(self) -> None:\n\t\tassert 2 == 2\n')):
+	(_t14_r / 'repo' / _r).parent.mkdir(parents=True, exist_ok=True)
+	(_t14_r / 'repo' / _r).write_text(_t, encoding='utf-8')
+T70._T14_FIX = (_t14_r, _t14_r / 'repo', _t14_m1, _t14_m2, _t14_t)
+T70._T7_FIX = T70._seed_store_round1('store_wire_reject')
+T70._T10_FIX = T70._seed_store_round1('store_wire_waive')
+T70._write_issue_ev(T70._T10_FIX[0], 1037, state='open', parent_number=999)
+T70._write_issue_ev(T70._T10_FIX[0], 1042, state='open', parent_number=999)

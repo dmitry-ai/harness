@@ -40,8 +40,6 @@ class T68(unittest.TestCase):
 	# @used-by :meth:`T68.t1()`
 	# @used-by :meth:`T68.t10()`
 	# @used-by :meth:`T68.t11()`
-	# @used-by :meth:`T68.t12()`
-	# @used-by :meth:`T68.t13()`
 	# @used-by :meth:`T68.t14()`
 	# @used-by :meth:`T68.t2()`
 	# @used-by :meth:`T68.t3()`
@@ -51,6 +49,7 @@ class T68(unittest.TestCase):
 	# @used-by :meth:`T68.t7()`
 	# @used-by :meth:`T68.t8()`
 	# @used-by :meth:`T68.t9()`
+	# @used-by tests/61–80/68.py
 	@classmethod
 	def _case_dir(cls, name: str) -> tuple[Path, Path]:
 		root = cls._TMP_ROOT / name
@@ -82,8 +81,6 @@ class T68(unittest.TestCase):
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :meth:`T68.t1()`
 	# @used-by :meth:`T68.t10()`
-	# @used-by :meth:`T68.t12()`
-	# @used-by :meth:`T68.t13()`
 	# @used-by :meth:`T68.t2()`
 	# @used-by :meth:`T68.t3()`
 	# @used-by :meth:`T68.t4()`
@@ -91,6 +88,7 @@ class T68(unittest.TestCase):
 	# @used-by :meth:`T68.t7()`
 	# @used-by :meth:`T68.t8()`
 	# @used-by :meth:`T68.t9()`
+	# @used-by tests/61–80/68.py
 	@classmethod
 	def _pay(cls, root: Path, cid: str, tk: str, *, handoff_root: Path | None=None) -> dict:
 		turns, be = (root / '\ua616/data/turns', root / 'ag')
@@ -103,8 +101,6 @@ class T68(unittest.TestCase):
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :meth:`T68.t1()`
 	# @used-by :meth:`T68.t10()`
-	# @used-by :meth:`T68.t12()`
-	# @used-by :meth:`T68.t13()`
 	# @used-by :meth:`T68.t2()`
 	# @used-by :meth:`T68.t3()`
 	# @used-by :meth:`T68.t4()`
@@ -113,6 +109,7 @@ class T68(unittest.TestCase):
 	# @used-by :meth:`T68.t7()`
 	# @used-by :meth:`T68.t8()`
 	# @used-by :meth:`T68.t9()`
+	# @used-by tests/61–80/68.py
 	@staticmethod
 	def _seed_git_repo(repo: Path, slug: str) -> None:
 		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
@@ -320,10 +317,11 @@ class T68(unittest.TestCase):
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :mod:`unittest`
 	def t12(self) -> None:
-		root, turns = self._case_dir('wt_and_inits')
-		wt_repo, cid = (root / '\ua616/data/worktrees/my-wt', '11111111-1111-1111-1111-111111111112')
-		self._seed_git_repo(wt_repo, 'acme/m2')
-		wt_py, wt_meta, pay = (wt_repo / 'scripts/mod.py', wt_repo / '\ua616/data/x.md', self._pay(root, cid, 'tk-wt'))
+		# 2026-12-28
+		# "Pre-seed module fixtures for remaining borderline duration tests":
+		# https://github.com/dmitry-ai/harness/issues/1138
+		root, turns, wt_repo, cid, pay = self._T12_FIX
+		wt_py, wt_meta = (wt_repo / 'scripts/mod.py', wt_repo / '\ua616/data/x.md')
 		with mock.patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns)}), mock.patch.object(PreToolRegistry, 'discover', return_value=[]), mock.patch.object(_warm_sa, 'resolve_policy_for_pre_tool', return_value=None), _warm_atp.scoped_turn_context(), self._db_ctx():
 			self.assertEqual('allow', PreToolRegistry().run('write_file', {'Content': 'a = 1', 'Path': str(wt_py)}, pay, record_stall=False)['decision'])
 			ctx = StageContext(payload=pay, stage=Stage.PRE_TOOL, target=TargetDescriptor(path=str(wt_py), repo_root=str(wt_repo), surface='file', tool_name='write_file'), tool_args={'Content': 'a = 1', 'Path': str(wt_py)})
@@ -338,16 +336,11 @@ class T68(unittest.TestCase):
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :mod:`unittest`
 	def t13(self) -> None:
-		(proj_l, turns_l), (proj_t, turns_t) = (self._case_dir('scope_l'), self._case_dir('scope_t'))
-		stage, cid, sub = (proj_t / 'stage', '11111111-1111-1111-1111-111111111113', '22222222-2222-2222-2222-222222222213')
-		self._seed_git_repo(stage, 'acme/m2')
-		f_py, pay = (stage / 'a.py', self._pay(proj_l, cid, 'tk-cur', handoff_root=proj_t))
-		f_py.write_text('x = 1\n', encoding='utf-8')
-		(turns_l / f'{sub}-active-context.json').write_text('{"role":"child"}', encoding='utf-8')
-		(turns_t / 'execution-receipts.jsonl').write_text(json.dumps({'actor_conversation_id': cid, 'conversation_id': cid, 'kind': 'issue_first_pretool', 'resolved_targets': [], 'target_path': str(f_py), 'tool': 'write_file', 'ts': '2026-12-27T01:00:00+00:00', 'turn_key': 'tk-old'}) + '\n', encoding='utf-8')
-		tp, clean_env = (Path(pay['transcriptPath']), {'HARNESS_EXECUTION_RECEIPTS_DIR': '', 'HARNESS_RECEIPT_SUPPRESS': '', 'HARNESS_TEST_IN_WORKER': '', 'PYTEST_CURRENT_TEST': '', 'PYTEST_XDIST_WORKER': ''})
-		tp.parent.mkdir(parents=True, exist_ok=True)
-		tp.write_text('\n'.join((json.dumps(r) for r in ({'content': 't2', 'created_at': '2026-12-27T02:00:00+00:00', 'step_index': 0, 'type': 'USER_INPUT'}, {'created_at': '2026-12-27T02:00:05+00:00', 'step_index': 1, 'tool_calls': [{'args': {'Content': 'x = 1', 'Path': str(f_py)}, 'name': 'write_file'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'ok', 'step_index': 2, 'type': 'GENERIC'}))) + '\n', encoding='utf-8')
+		# 2026-12-28
+		# "Pre-seed module fixtures for remaining borderline duration tests":
+		# https://github.com/dmitry-ai/harness/issues/1138
+		proj_l, turns_t, stage, cid, sub, f_py, pay, tp = self._T13_FIX
+		clean_env = {'HARNESS_EXECUTION_RECEIPTS_DIR': '', 'HARNESS_RECEIPT_SUPPRESS': '', 'HARNESS_TEST_IN_WORKER': '', 'PYTEST_CURRENT_TEST': '', 'PYTEST_XDIST_WORKER': ''}
 		with mock.patch.dict(os.environ, clean_env), mock.patch.object(ExecutionReceiptRepository, 'is_suppressed', return_value=False), _warm_atp.scoped_turn_context(), self._db_ctx():
 			pt_evs, _ = IssueFirstPreToolEvaluator.extract_antigravity_events(tp, cwd=proj_l, payload={'conversationId': cid, 'cwd': str(proj_l), 'transcriptPath': str(tp)})
 			self.assertEqual(1, len(pt_evs))
@@ -378,3 +371,21 @@ class T68(unittest.TestCase):
 				self.assertEqual((1, 1), (len(IssueFirstPreToolEvaluator.extract_antigravity_events(root / 't.jsonl', cwd=root, payload={'conversationId': cid}, turn_key='tk-pb', turns_dir=turns)[0]), len(IssueFirstPreToolEvaluator.extract_antigravity_events(root / 't.jsonl', cwd=root, payload={'conversationId': cid}, turn_key='tk-none', turns_dir=turns)[0])))
 			with mock.patch('agent_tools.trace_event_cache.load_transcript_rows_cached', return_value=[{'created_at': '2026-12-27T09:59:59+00:00', 'step_index': -1, 'type': 'USER_INPUT'}, {'created_at': '2026-12-27T10:00:00+00:00', 'step_index': 0, 'type': 'PLANNER_RESPONSE'}, {'created_at': '2026-12-27T10:00:01+00:00', 'step_index': 1, 'type': 'PLANNER_RESPONSE'}, {'created_at': '2026-12-27T10:00:02+00:00', 'step_index': 2, 'type': 'GENERIC'}, {'created_at': '2026-12-27T10:00:03+00:00', 'step_index': 3, 'type': 'SYSTEM_MESSAGE'}, {'created_at': '2026-12-27T10:00:04+00:00', 'step_index': 4, 'type': 'EPHEMERAL_MESSAGE'}]), mock.patch.object(IssueFirstPreToolReceipt, 'resolve_turn_binding', return_value=(cid, turns, 'tk-pb')):
 				self.assertEqual({0: '2026-12-27T10:00:00+00:00', 1: '2026-12-27T10:00:01+00:00'}, IssueFirstPreToolEvaluator._IssueFirstPreToolEvaluator__antigravity_receipt_turn(root / 't.jsonl', root, {'conversationId': cid}, ('tk-pb', turns))[0]['step_timestamps'])
+# 2026-12-28
+# "Pre-seed module fixtures for remaining borderline duration tests":
+# https://github.com/dmitry-ai/harness/issues/1138
+_t12_r, _t12_t = T68._case_dir('wt_and_inits')
+_t12_wt, _t12_cid = (_t12_r / '\ua616/data/worktrees/my-wt', '11111111-1111-1111-1111-111111111112')
+T68._seed_git_repo(_t12_wt, 'acme/m2')
+T68._T12_FIX = (_t12_r, _t12_t, _t12_wt, _t12_cid, T68._pay(_t12_r, _t12_cid, 'tk-wt'))
+(_t13_pl, _t13_tl), (_t13_pt, _t13_tt) = (T68._case_dir('scope_l'), T68._case_dir('scope_t'))
+_t13_st, _t13_c, _t13_s = (_t13_pt / 'stage', '11111111-1111-1111-1111-111111111113', '22222222-2222-2222-2222-222222222213')
+T68._seed_git_repo(_t13_st, 'acme/m2')
+_t13_fp, _t13_p = (_t13_st / 'a.py', T68._pay(_t13_pl, _t13_c, 'tk-cur', handoff_root=_t13_pt))
+_t13_fp.write_text('x = 1\n', encoding='utf-8')
+(_t13_tl / f'{_t13_s}-active-context.json').write_text('{"role":"child"}', encoding='utf-8')
+(_t13_tt / 'execution-receipts.jsonl').write_text(json.dumps({'actor_conversation_id': _t13_c, 'conversation_id': _t13_c, 'kind': 'issue_first_pretool', 'resolved_targets': [], 'target_path': str(_t13_fp), 'tool': 'write_file', 'ts': '2026-12-27T01:00:00+00:00', 'turn_key': 'tk-old'}) + '\n', encoding='utf-8')
+_t13_tp = Path(_t13_p['transcriptPath'])
+_t13_tp.parent.mkdir(parents=True, exist_ok=True)
+_t13_tp.write_text('\n'.join((json.dumps(r) for r in ({'content': 't2', 'created_at': '2026-12-27T02:00:00+00:00', 'step_index': 0, 'type': 'USER_INPUT'}, {'created_at': '2026-12-27T02:00:05+00:00', 'step_index': 1, 'tool_calls': [{'args': {'Content': 'x = 1', 'Path': str(_t13_fp)}, 'name': 'write_file'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'ok', 'step_index': 2, 'type': 'GENERIC'}))) + '\n', encoding='utf-8')
+T68._T13_FIX = (_t13_pl, _t13_tt, _t13_st, _t13_c, _t13_s, _t13_fp, _t13_p, _t13_tp)

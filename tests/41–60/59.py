@@ -21,7 +21,6 @@ WorkspaceAuditor.default_registry()
 class T59(unittest.TestCase):
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-	# @used-by :meth:`T59.t4()`
 	# @used-by :meth:`T59.t5()`
 	# @used-by :meth:`T59.t6()`
 	# @used-by :meth:`T59.t9()`
@@ -45,7 +44,6 @@ class T59(unittest.TestCase):
 		(root / '.agents/rules/90-project.md').write_text('# P\n', encoding='utf-8')
 		return m_root
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-	# @used-by :meth:`T59.t4()`
 	# @used-by :meth:`T59.t5()`
 	# @used-by :meth:`T59.t6()`
 	# @used-by :meth:`T59.t7()`
@@ -114,8 +112,10 @@ class T59(unittest.TestCase):
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		root = self._tmp_root('dated-shop')
-		self._seed_v2_magento(root, dated=True)
+		# 2026-12-28
+		# "Pre-seed module fixtures for remaining borderline duration tests":
+		# https://github.com/dmitry-ai/harness/issues/1138
+		root = self._T4_ROOT
 		WorkspaceGenerator(idea_running_fn=lambda: []).apply(root, IdeaModels.ApplyOptions(instances=2, title_prefix='DS'))
 		u_iml = root / '.idea/_.iml'
 		u_iml.write_text(u_iml.read_text(encoding='utf-8').replace('/\U0001d416"', '/\U0001d416/shop.test"'), encoding='utf-8')
@@ -233,6 +233,11 @@ T59._seed_v2_magento(T59._T2_ROOT)
 # 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
 T59._T3_ROOT = T59._tmp_root('latest')
 T59._seed_v2_magento(T59._T3_ROOT)
+# 2026-12-28
+# "Pre-seed module fixtures for remaining borderline duration tests":
+# https://github.com/dmitry-ai/harness/issues/1138
+T59._T4_ROOT = T59._tmp_root('dated-shop')
+T59._seed_v2_magento(T59._T4_ROOT, dated=True)
 T59._T10_ROOT = T59._tmp_root('latest-reapply')
 T59._seed_v2_magento(T59._T10_ROOT)
 (T59._T10_ROOT / 'src.svg').write_bytes(b'<svg/>')

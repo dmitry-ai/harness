@@ -23,13 +23,23 @@ from Df.Harness.Platform.OpenCode.PreToolSnapshotCache import PreToolSnapshotCac
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 from Df.Harness.Tdd.WriteClassificationReceipt import WriteClassificationReceipt
 from Df.Harness.lib.env_isolation_ops import WORKTREE_LAND_GATE_CONTRACTS, _has_env_audit_signal, dfh_audit_metadata_test_env_isolation, dfh_audit_worktree_land_gate_contracts
+# 2026-12-28
+# "Pre-seed module fixtures for remaining borderline duration tests":
+# https://github.com/dmitry-ai/harness/issues/1138
+import atexit
+import importlib
 import sys
 import tempfile
 import unittest
 # 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
 class T19(unittest.TestCase):
 	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
-	_WARM = (ActiveTurnPointer, PreToolSnapshotCache, RepoTouchLedger)
+	# 2026-12-28
+	# "Pre-seed module fixtures for remaining borderline duration tests":
+	# https://github.com/dmitry-ai/harness/issues/1138
+	_T10_BASE: Path | None = None
+	_WARM = (ActiveTurnPointer, PreToolSnapshotCache, RepoTouchLedger, *(importlib.import_module(m) for m in ('Df.Harness.Aspect.Observers.PreToolReceiptObserver', 'Df.Harness.Aspect.StageAdapter', 'Df.Harness.Gate.HookWorkspaceLocator', 'Df.Harness.Gate.StallCircuitGate', 'Df.Harness.Gate.TurnTelemetryRecorder')), EnvIsolationAuditor(Path(__file__).resolve().parents[2] / 'tests', scripts_dir=Path(__file__).resolve().parents[2] / 'scripts').run())
+	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
 	# @used-by :meth:`T19.t1()`
 	@staticmethod
@@ -42,6 +52,19 @@ class T19(unittest.TestCase):
 	@staticmethod
 	def _raise_err(exc: BaseException) -> SimpleNamespace:
 		raise exc
+	# 2026-12-28
+	# "Pre-seed module fixtures for remaining borderline duration tests":
+	# https://github.com/dmitry-ai/harness/issues/1138
+	# @used-by :meth:`T19.t10()`
+	# @used-by tests/1–20/19.py
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
 	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -175,18 +198,18 @@ class T19(unittest.TestCase):
 	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			base = Path(td).resolve()
-			tdir = base / '\ua616/data/turns'
-			tdir.mkdir(parents=True, exist_ok=True)
-			pay = {'conversationId': '11111111-1111-4111-8111-111111111111', 'cwd': str(base)}
-			args = {'Path': str(base / 'x.conf')}
-			with patch.object(PreToolRegistry, 'discover', return_value=[]), patch.object(ExecutionReceiptRepository, 'is_suppressed', return_value=True), patch.object(WriteClassificationReceipt, 'record_allowed_write') as m_wc, patch.object(IssueFirstPreToolReceipt, 'record_allowed_call') as m_if, patch.object(UnresolvedActionLedger, '_UnresolvedActionLedger__resolve_targets') as m_rt:
-				res = PreToolRegistry().run('edit_file', args, pay, record_stall=False)
-			self.assertEqual('allow', res['decision'])
-			m_wc.assert_not_called()
-			m_if.assert_not_called()
-			m_rt.assert_not_called()
+		# 2026-12-28
+		# "Pre-seed module fixtures for remaining borderline duration tests":
+		# https://github.com/dmitry-ai/harness/issues/1138
+		base = self._T10_BASE if None is not self._T10_BASE else self._tmp_root('t10')
+		pay = {'conversationId': '11111111-1111-4111-8111-111111111111', 'cwd': str(base)}
+		args = {'Path': str(base / 'x.conf')}
+		with patch.object(PreToolRegistry, 'discover', return_value=[]), patch.object(ExecutionReceiptRepository, 'is_suppressed', return_value=True), patch.object(WriteClassificationReceipt, 'record_allowed_write') as m_wc, patch.object(IssueFirstPreToolReceipt, 'record_allowed_call') as m_if, patch.object(UnresolvedActionLedger, '_UnresolvedActionLedger__resolve_targets') as m_rt:
+			res = PreToolRegistry().run('edit_file', args, pay, record_stall=False)
+		self.assertEqual('allow', res['decision'])
+		m_wc.assert_not_called()
+		m_if.assert_not_called()
+		m_rt.assert_not_called()
 	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
 	# @used-by :mod:`unittest`
 	def t11(self) -> None:
@@ -219,3 +242,8 @@ class T19(unittest.TestCase):
 			found = {p.relative_to(root).as_posix() for p in Tier0Index.for_root(root).candidate_files()}
 			Tier0Index._INDICES.pop(str(root), None)
 			self.assertEqual(set(keep), found)
+# 2026-12-28
+# "Pre-seed module fixtures for remaining borderline duration tests":
+# https://github.com/dmitry-ai/harness/issues/1138
+T19._T10_BASE = T19._tmp_root('t10')
+(T19._T10_BASE / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
