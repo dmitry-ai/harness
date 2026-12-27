@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping
 from pathlib import Path
 from Df.Harness.Gate.RulesAuditChecker import RulesAuditChecker
 # 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
@@ -55,8 +56,11 @@ class RulesAuditor:
 	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 	# @used-by :meth:`RulesAuditor.__check_shared_rule_content()`
 	@staticmethod
-	def __check_always_on_totals(target: Path, new_text: str, pol: RulesBudgetPolicy) -> str | None:
-		agg_bytes, agg_tokens = RulesAuditor.__prospective_always_on_totals(target, new_text)
+	def __check_always_on_totals(target: Path, new_text: str, pol: RulesBudgetPolicy, overrides: Mapping[Path, str] | None=None) -> str | None:
+		# 2026-12-27
+		# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
+		# https://github.com/dmitry-ai/harness/issues/1071
+		agg_bytes, agg_tokens = RulesAuditor.__prospective_always_on_totals(target, new_text, overrides=overrides)
 		if pol.max_always_on_bytes < agg_bytes:
 			r: str | None = f'RULES-BUDGET-GATE (AGGREGATE_ALWAYS_ON_BYTES): Aggregate always_on rules ({agg_bytes:,} bytes) would exceed the {pol.max_always_on_bytes:,}-byte budget.'
 		elif pol.max_always_on_tokens < agg_tokens:
@@ -64,9 +68,9 @@ class RulesAuditor:
 		else:
 			r = None
 		return r
-	# @used-by :meth:`RulesAuditor.check_shared_rule_edit()`
+	# @used-by :meth:`RulesAuditor.check_projected_shared_rule()`
 	@staticmethod
-	def __check_shared_rule_content(target: Path, new_text: str) -> str | None:
+	def __check_shared_rule_content(target: Path, new_text: str, *, overrides: Mapping[Path, str] | None=None) -> str | None:
 		# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 		pol = RulesBudgetPolicy()
 		trig = str(RulesManifest.parse_frontmatter(new_text).get('trigger') or '').strip()
@@ -79,7 +83,10 @@ class RulesAuditor:
 		elif (unsafe := RulesAuditChecker.find_unsafe_templates(new_text)):
 			r = f'RULES-BUDGET-GATE (UNSAFE_RULE_TEMPLATE): Shared rule {target.name}: {unsafe[0]}'
 		else:
-			r = RulesAuditor.__check_always_on_totals(target, new_text, pol) if 'always_on' == trig else None
+			# 2026-12-27
+			# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
+			# https://github.com/dmitry-ai/harness/issues/1071
+			r = RulesAuditor.__check_always_on_totals(target, new_text, pol, overrides=overrides) if 'always_on' == trig else None
 		return r
 	# @used-by :meth:`RulesAuditor.audit()`
 	@staticmethod
@@ -147,7 +154,7 @@ class RulesAuditor:
 					out.append((fp, rel, 'app'))
 		return out
 	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
-	# @used-by :meth:`RulesAuditor.check_shared_rule_edit()`
+	# @used-by :meth:`RulesAuditor.check_projected_shared_rule()`
 	# @used-by :meth:`RulesAuditor.check_shared_rule_semantic_ratchet()`
 	@staticmethod
 	def __is_managed_rule_target(target: Path) -> bool:
@@ -157,43 +164,41 @@ class RulesAuditor:
 		return is_shared or is_app
 	# @used-by :meth:`RulesAuditor.__check_always_on_totals()`
 	@staticmethod
-	def __prospective_always_on_totals(target: Path, new_text: str) -> tuple[int, int]:
+	def __prospective_always_on_totals(target: Path, new_text: str, *, overrides: Mapping[Path, str] | None=None) -> tuple[int, int]:
 		# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
-		resolved_target = target.resolve()
-		is_always = 'always_on' == RulesManifest.parse_frontmatter(new_text).get('trigger')
-		total_bytes = len(new_text.encode('utf-8')) if is_always else 0
-		total_tokens = RulesManifest.estimate_tokens(new_text) if is_always else 0
-		for sib in RulesAuditor.__sibling_rule_files(target, resolved_target):
-			info = RulesManifest.inspect_rule(sib)
-			if 'always_on' == info['trigger']:
-				total_bytes += info['bytes']
-				total_tokens += info['estimated_tokens']
+		# 2026-12-27
+		# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
+		# https://github.com/dmitry-ai/harness/issues/1071
+		ov = {Path(k).resolve(): v for k, v in (overrides or {}).items()}
+		ov[target.resolve()] = new_text
+		total_bytes, total_tokens = (0, 0)
+		for fp in RulesAuditor.__sibling_rule_candidates(target, ov):
+			if fp in ov:
+				txt = ov[fp]
+				trig, n_b, n_t = (RulesManifest.parse_frontmatter(txt).get('trigger'), len(txt.encode('utf-8')), RulesManifest.estimate_tokens(txt))
+			else:
+				info = RulesManifest.inspect_rule(fp)
+				trig, n_b, n_t = (info['trigger'], info['bytes'], info['estimated_tokens'])
+			if 'always_on' == trig:
+				total_bytes += n_b
+				total_tokens += n_t
 		return (total_bytes, total_tokens)
 	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 	# @used-by :meth:`RulesAuditor.__prospective_always_on_totals()`
 	@staticmethod
-	def __sibling_rule_files(target: Path, resolved_target: Path) -> list[Path]:
-		dirs = [target.parent]
+	def __sibling_rule_candidates(target: Path, ov: Mapping[Path, str]) -> list[Path]:
+		# 2026-12-27
+		# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
+		# https://github.com/dmitry-ai/harness/issues/1071
+		dirs = [target.parent.resolve()]
 		if (target.parent.parent / 'app.json').is_file() and 'apps' == target.parent.parent.parent.name.lower():
 			shared_dir = target.parent.parent.parent.parent / 'rules'
 			if shared_dir.is_dir():
-				dirs.append(shared_dir)
-		return [sib for rdir in dirs if rdir.is_dir() for sib in sorted(rdir.glob('*.md')) if sib.resolve() != resolved_target]
-	# @used-by :meth:`RulesAuditor.check_shared_rule_edit()`
-	# @used-by :meth:`RulesAuditor.check_shared_rule_semantic_ratchet()`
-	@staticmethod
-	def __prospective_rule_text(name: str, args: dict, target: Path) -> str | None:
-		r = None
-		if 'write_file' == name:
-			raw = args.get('Content')
-			r = raw if isinstance(raw, str) else None
-		elif 'edit_file' == name:
-			tgt = args.get('Target')
-			repl = args.get('Replacement')
-			if isinstance(tgt, str) and isinstance(repl, str) and target.is_file():
-				old = target.read_text(encoding='utf-8-sig', errors='replace')
-				r = old.replace(tgt, repl) if tgt in old else None
-		return r
+				dirs.append(shared_dir.resolve())
+		dir_set = set(dirs)
+		disk = {sib.resolve() for rdir in dirs if rdir.is_dir() for sib in rdir.glob('*.md')}
+		extra = {p for p in ov if p.parent in dir_set and p.name.endswith('.md')}
+		return sorted(disk | extra)
 	# @used-by :meth:`RulesAuditor.verify_staged()`
 	@staticmethod
 	def __read_staged_overrides(repo_root: Path, staged_paths: list[str], use_index: bool) -> dict[Path, bytes]:
@@ -207,20 +212,6 @@ class RulesAuditor:
 				raw = (txt.encode('utf-8') if None is not (txt := Enforcement.git_index_text(repo_root, norm)) else None) if use_index else (fp.read_bytes() if fp.is_file() else None)
 				if None is not raw:
 					r[fp] = raw
-		return r
-	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
-	# @used-by :meth:`RulesAuditor.check_shared_rule_semantic_ratchet()`
-	@staticmethod
-	def __resolve_pre_tool_rule_target(args: dict, payload: dict | None) -> Path | None:
-		r: Path | None = None
-		raw_path = str(args.get('Path') or '').strip()
-		if raw_path:
-			cwd = str((payload or {}).get('cwd') or '').strip() if isinstance(payload, dict) else ''
-			cand = Path(raw_path)
-			target = (Path(cwd) / cand).resolve() if cwd and (not cand.is_absolute()) else cand
-			norm = target.as_posix()
-			if ('/.agents/rules/' not in norm.lower()) and RulesAuditor.__SHARED_RULE_PATH_RE.search(norm):
-				r = target
 		return r
 	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
 	# @used-by :meth:`RulesAuditor.check_shared_rule_semantic_ratchet()`
@@ -268,34 +259,56 @@ class RulesAuditor:
 		skills = [f'- `{p.as_posix()}`' for p in sorted((prim / 'skills').glob('*/SKILL.md'))]
 		lines = ['# Neutral Read-Only A.A Semantic Rules Audit Brief', '', 'Role: independent read-only A.A auditor (REVIEW-1 / REVIEW-4; do not modify files or invoke hidden model sessions).  ', f'Primary Harness root: `{prim.as_posix()}`.  ', f'Workspace root: `{ws_label}`.  ', *RulesAuditor.__SEMANTIC_AUDIT_CHECKLIST, 'Shared rules to read in full:  ', *rules, 'Skills to cross-check for leakage or duplication:  ', *skills]
 		return '\n'.join(lines) + '\n'
-	# @used-by :func:`agent_tools.rules_audit.check_shared_rule_edit()`
+	# 2026-12-27
+	# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
+	# https://github.com/dmitry-ai/harness/issues/1071
 	# @used-by :meth:`Df.Harness.Gate.RulesBudgetGate.RulesBudgetGate.check()`
+	# @used-by :meth:`RulesAuditor.check_shared_rule_edit()`
 	@staticmethod
-	def check_shared_rule_edit(name: str, args: dict) -> str | None:
-		r = None
-		raw_path = str(args.get('Path') or '').strip()
-		norm = raw_path.replace('\\', '/')
-		if norm and ('/.agents/rules/' not in norm.lower()) and RulesAuditor.__SHARED_RULE_PATH_RE.search(norm):
-			target = Path(raw_path)
-			new_text = RulesAuditor.__prospective_rule_text(name, args, target)
-			# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
-			if None is not new_text and (RulesAuditor.__is_managed_rule_target(target) or bool(RulesManifest.parse_frontmatter(new_text).get('trigger'))):
-				r = RulesAuditor.__check_shared_rule_content(target, new_text)
+	def check_projected_shared_rule(target: Path, new_text: str, *, overrides: Mapping[Path, str] | None=None) -> str | None:
+		r: str | None = None
+		norm = f"/{target.as_posix().lstrip('/')}"
+		if ('/.agents/rules/' not in norm.lower()) and RulesAuditor.__SHARED_RULE_PATH_RE.search(norm):
+			if RulesAuditor.__is_managed_rule_target(target) or bool(RulesManifest.parse_frontmatter(new_text).get('trigger')):
+				r = RulesAuditor.__check_shared_rule_content(target, new_text, overrides=overrides)
+		return r
+	# @used-by :func:`agent_tools.rules_audit.check_shared_rule_edit()`
+	@staticmethod
+	def check_shared_rule_edit(name: str, args: dict, *, payload: dict | None=None) -> str | None:
+		# 2026-12-27
+		# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
+		# https://github.com/dmitry-ai/harness/issues/1071
+		from Df.Harness.App.AppWriteContentProjector import AppWriteContentProjector
+		edits = AppWriteContentProjector.project_tool_edits(name, args or {}, payload, strict=True)
+		overrides = {t.resolve(): txt for t, txt, ok in edits if ok and None is not txt}
+		r: str | None = None
+		for target, new_text, matched in edits:
+			if matched and None is not new_text:
+				err = RulesAuditor.check_projected_shared_rule(target, new_text, overrides=overrides)
+				if None is not err:
+					r = err
+					break
 		return r
 	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
 	# @used-by :meth:`Df.Harness.Gate.RuleSemanticRatchet.RuleSemanticRatchet.check_pre_tool()`
 	@staticmethod
 	def check_shared_rule_semantic_ratchet(name: str, args: dict, *, payload: dict | None=None) -> str | None:
+		# 2026-12-27
+		# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
+		# https://github.com/dmitry-ai/harness/issues/1071
+		from Df.Harness.App.AppWriteContentProjector import AppWriteContentProjector
 		r: str | None = None
-		target = RulesAuditor.__resolve_pre_tool_rule_target(args, payload)
-		if None is not target:
-			new_text = RulesAuditor.__prospective_rule_text(name, args, target)
-			if None is not new_text and (RulesAuditor.__is_managed_rule_target(target) or bool(RulesManifest.parse_frontmatter(new_text).get('trigger'))):
-				repo, base = RulesAuditor.__resolve_ratchet_baseline(target)
-				if None is not base:
-					from Df.Harness.Gate.RuleSemanticRatchet import RuleSemanticRatchet
-					res = RuleSemanticRatchet(target, base, new_text, repo_root=repo).evaluate(use_index=False)
-					r = res['message'] if not res['valid'] else None
+		for target, new_text, matched in AppWriteContentProjector.project_tool_edits(name, args or {}, payload, strict=True):
+			norm = f"/{target.as_posix().lstrip('/')}"
+			if matched and None is not new_text and ('/.agents/rules/' not in norm.lower()) and RulesAuditor.__SHARED_RULE_PATH_RE.search(norm):
+				if RulesAuditor.__is_managed_rule_target(target) or bool(RulesManifest.parse_frontmatter(new_text).get('trigger')):
+					repo, base = RulesAuditor.__resolve_ratchet_baseline(target)
+					if None is not base:
+						from Df.Harness.Gate.RuleSemanticRatchet import RuleSemanticRatchet
+						res = RuleSemanticRatchet(target, base, new_text, repo_root=repo).evaluate(use_index=False)
+						if not res['valid']:
+							r = res['message']
+							break
 		return r
 	# @used-by :func:`agent_tools.rules_audit.format_rules_audit_text()`
 	@staticmethod

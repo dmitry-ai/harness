@@ -67,6 +67,7 @@ def readable_reference(value: str | Path) -> str:
 def references(content: str, include_code: bool=False) -> tuple[list[str], list[str]]:
 	return LinkAuditor.references(content, include_code=include_code)
 # @used-by :mod:`agent_tools.links`
+# @used-by tests/41–60/47.py
 def validate_content(content: str, *, local_anchors: bool=False, unique_urls: bool=False, include_code: bool=False, readable_links: bool=False) -> list[str]:
 	return LinkAuditor.validate_content(content, local_anchors=local_anchors, unique_urls=unique_urls, include_code=include_code, readable_links=readable_links)
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_validate_step_cli()`
@@ -75,7 +76,6 @@ def validate_content(content: str, *, local_anchors: bool=False, unique_urls: bo
 # @used-by :meth:`Df.Harness.Workflow.KbAuditor.KbAuditor.issues()`
 # @used-by :mod:`agent_tools.links`
 # @used-by tests/41–60/41.py
-# @used-by tests/41–60/47.py
 # @used-by tests/41–60/60.py
 # @used-by tests/41–60/60.py::T60::t2
 # @used-by tests/61–80/61.py

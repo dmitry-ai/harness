@@ -42,9 +42,15 @@ class PreToolRegistry:
 		'review_prompt': frozenset({'invoke_subagent', 'send_message', 'subagent'}),
 		# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
 		'reviewer_isolation': frozenset({'edit_file', 'read_file', 'run_command', 'write_file'}),
-		'rules_budget': frozenset({'write_file', 'edit_file'}),
+		# 2026-12-27
+		# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
+		# https://github.com/dmitry-ai/harness/issues/1071
+		'rules_budget': frozenset({'apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file'}),
 		# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
-		'rules_semantic_ratchet': frozenset({'edit_file', 'write_file'}),
+		# 2026-12-27
+		# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
+		# https://github.com/dmitry-ai/harness/issues/1071
+		'rules_semantic_ratchet': frozenset({'apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file'}),
 		'schedule_gate': frozenset({'schedule'}),
 		'send_message_gate': frozenset({'send_message'}),
 		'server_hygiene': frozenset({'run_command', 'write_file', 'edit_file'}),
@@ -95,18 +101,23 @@ class PreToolRegistry:
 		self.__pkg_dir = Path(pkg_dir) if None is not pkg_dir else Path(__file__).resolve().parents[3] / 'agent_tools/gates'
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`PreToolRegistry.__try_defer_gate()`
+	# @used-by tests/41–60/47.py::T47::t13
+	# @used-by tests/41–60/47.py::T47::t15
 	@staticmethod
 	def __allowed_by_policy(payload: dict, mod_key: str | None, policy_box: list, *, tool_name: str | None=None, tool_args: dict | None=None) -> bool:
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+		# 2026-12-27
+		# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
+		# https://github.com/dmitry-ai/harness/issues/1071
 		if not policy_box:
-			from Df.Harness.Aspect.StageAdapter import StageAdapter
-			eff = {**(payload if isinstance(payload, dict) else {}), 'toolCall': {'args': tool_args if isinstance(tool_args, dict) else {}, 'name': str(tool_name or '')}}
-			# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
-			surf_hint = 'shell' if str(tool_name or '') in ('bash', 'exec_command', 'run_command', 'shell') else None
-			tgt, _ = StageAdapter.for_pre_tool(eff, surface=surf_hint)
-			policy_box.append((StageAdapter.resolve_policy_for_pre_tool(payload, target_path=tgt.path or None), tgt.surface))
-		pol, surf = policy_box[0]
-		return GateEnforcementPolicy.allows_pre_tool_module(mod_key, pol, surface=surf) if None is not mod_key else bool(pol.is_unrestricted())
+			policy_box.append(PreToolRegistry.__policy_and_surfaces(payload, str(tool_name or ''), dict(tool_args) if isinstance(tool_args, dict) else {}))
+		pol, surfs = policy_box[0]
+		if None is mod_key:
+			r = bool(pol.is_unrestricted())
+		else:
+			req = (tuple((s for s in surfs if 'rule_file' == s)) or surfs) if mod_key in ('rules_budget', 'rules_semantic_ratchet') else surfs
+			r = all((GateEnforcementPolicy.allows_pre_tool_module(mod_key, pol, surface=s) for s in req))
+		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`PreToolRegistry.__try_defer_gate()`
 	def __builtin_mod_key(self, gate: dict) -> str | None:
@@ -215,6 +226,22 @@ class PreToolRegistry:
 				if None is not entry and PreToolRegistry.__tool_matches(tool_name, entry['tools']):
 					out.append(entry)
 		return out
+	# 2026-12-27
+	# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
+	# https://github.com/dmitry-ai/harness/issues/1071
+	# @used-by :meth:`PreToolRegistry.__allowed_by_policy()`
+	@staticmethod
+	def __policy_and_surfaces(payload: dict, tname: str, eff_args: dict) -> tuple[object, tuple[str, ...]]:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		eff = {**(payload if isinstance(payload, dict) else {}), 'toolCall': {'args': eff_args, 'name': tname}}
+		surf_hint = 'shell' if tname in ('bash', 'exec_command', 'run_command', 'shell') else None
+		tgt, _ = StageAdapter.for_pre_tool(eff, surface=surf_hint)
+		tpaths: tuple[str, ...] = ()
+		if tname in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['rules_budget']:
+			from Df.Harness.App.AppWriteContentProjector import AppWriteContentProjector
+			tpaths = AppWriteContentProjector.target_paths(tname, eff_args, payload)
+		surfs = tuple(dict.fromkeys((StageAdapter.infer_surface(p) for p in tpaths))) if tpaths else (tgt.surface,)
+		return (StageAdapter.resolve_policy_for_pre_tool(payload, target_path=(tpaths[0] if tpaths else (tgt.path or None))), surfs)
 	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
 	# @used-by :meth:`PreToolRegistry.__record_issue_first_receipt()`
 	# @used-by :meth:`PreToolRegistry.__record_write_classification()`
