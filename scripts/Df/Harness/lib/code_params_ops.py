@@ -10,14 +10,37 @@ TEST_FUNC_PARAMS_LIMIT = 4
 # "Harden Python CODE-4 parameter taxonomy for overload, unittest patch, and override":
 # https://github.com/dmitry-ai/harness/issues/1080
 _FROM_IMPORT_MAP: dict[str, tuple[tuple[str, str], ...]] = {
+	# 2026-12-28
+	# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
+	# https://github.com/dmitry-ai/harness/issues/1136
+	'builtins': (('object', 'obj_names'),),
 	'pytest': (('mark', 'mark_objs'),),
 	'typing': (('overload', 'ovl_fns'), ('override', 'ov_fns')),
 	'typing_extensions': (('overload', 'ovl_fns'), ('override', 'ov_fns')),
 	'unittest': (('mock', 'mock_mods'),),
 	'unittest.mock': (('patch', 'patch_fns'),),
 }
-_OVERRIDE_MODS = frozenset({'typing', 'typing_extensions'})
+# 2026-12-28
+# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
+# https://github.com/dmitry-ai/harness/issues/1136
+_IMPORT_MAP: dict[str, str] = {
+	'builtins': 'bi_mods',
+	'pytest': 'pt_mods',
+	'typing': 'ov_mods',
+	'typing_extensions': 'ov_mods',
+	'unittest': 'ut_mods',
+}
 _RECEIVER_NAMES = frozenset({'cls', 'mcs', 'self'})
+# 2026-12-28
+# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
+# https://github.com/dmitry-ai/harness/issues/1136
+# @used-by :func:`_collect_import_ctx()`
+def _add_import(node: ast.Import, ctx: dict[str, set[str]]) -> None:
+	for al in node.names:
+		if None is not (dst := _IMPORT_MAP.get(al.name)):
+			ctx[dst].add(al.asname or al.name)
+		elif 'unittest.mock' == al.name:
+			ctx['mock_mods' if al.asname else 'ut_mods'].add(al.asname or 'unittest')
 # 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
 # @used-by :func:`_collect_import_ctx()`
 def _add_import_from(node: ast.ImportFrom, ctx: dict[str, set[str]]) -> None:
@@ -70,7 +93,11 @@ def _check_lambda_params(rel_label: str, cur_lams: dict[str, list[tuple[int, int
 # https://github.com/dmitry-ai/harness/issues/1080
 # @used-by :func:`_record_function()`
 def _collect_decs_info(fn_node: ast.FunctionDef | ast.AsyncFunctionDef, inside_class: bool, state: dict[str, Any]) -> tuple[bool, bool, bool, set[str], int]:
-	is_ov, is_ovl, is_st, param_names, patch_cnt = (False, False, False, set(), 0)
+	# 2026-12-28
+	# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
+	# https://github.com/dmitry-ai/harness/issues/1136
+	cls_patch = state['cls_patch_cnt'] if inside_class and fn_node.name.startswith('test') else 0
+	is_ov, is_ovl, is_st, param_names, patch_cnt = (False, False, False, set(state['cls_param_excl']) if inside_class else set(), cls_patch)
 	ctx = state['ctx']
 	can_ov = inside_class and state['cls_has_bases'] and (not _is_mangled_private(fn_node.name))
 	for dec in fn_node.decorator_list:
@@ -87,13 +114,13 @@ def _collect_import_ctx(tree: ast.Module) -> dict[str, set[str]]:
 	# 2026-12-27
 	# "Harden Python CODE-4 parameter taxonomy for overload, unittest patch, and override":
 	# https://github.com/dmitry-ai/harness/issues/1080
-	ctx: dict[str, set[str]] = {'mark_objs': set(), 'mock_mods': set(), 'ov_fns': set(), 'ov_mods': set(), 'ovl_fns': set(), 'patch_fns': set(), 'pt_mods': set(), 'ut_mods': set()}
+	# 2026-12-28
+	# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
+	# https://github.com/dmitry-ai/harness/issues/1136
+	ctx: dict[str, set[str]] = {'bi_mods': set(), 'mark_objs': set(), 'mock_mods': set(), 'obj_names': {'object'}, 'ov_fns': set(), 'ov_mods': set(), 'ovl_fns': set(), 'patch_fns': set(), 'pt_mods': set(), 'ut_mods': set()}
 	for node in ast.walk(tree):
 		if isinstance(node, ast.Import):
-			ctx['ov_mods'].update((al.asname or al.name for al in node.names if al.name in _OVERRIDE_MODS))
-			ctx['pt_mods'].update((al.asname or 'pytest' for al in node.names if 'pytest' == al.name))
-			ctx['mock_mods'].update((al.asname for al in node.names if 'unittest.mock' == al.name and al.asname))
-			ctx['ut_mods'].update((al.asname or 'unittest' for al in node.names if 'unittest' == al.name or ('unittest.mock' == al.name and (not al.asname))))
+			_add_import(node, ctx)
 		elif isinstance(node, ast.ImportFrom):
 			_add_import_from(node, ctx)
 	return ctx
@@ -117,16 +144,28 @@ def _has_over_limit(cur: dict[str, Any], limit: int) -> bool:
 	fn_over = any(((not info['exempt']) and info['params'] > limit for info in cur['functions'].values()))
 	lam_over = any((c > limit for items in cur['lambdas'].values() for c, _ in items))
 	return fn_over or lam_over
+# 2026-12-28
+# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
+# https://github.com/dmitry-ai/harness/issues/1136
+# @used-by :func:`_is_injecting_patch_dec()`
+def _has_patch_new_arg(dec: ast.Call, new_pos: int) -> bool:
+	has_star = any((isinstance(a, ast.Starred) for a in dec.args))
+	has_kw = any((None is kw.arg or 'new' == kw.arg for kw in dec.keywords))
+	return has_star or has_kw or (0 < new_pos <= len(dec.args))
 # 2026-12-27
 # "Harden Python CODE-4 parameter taxonomy for overload, unittest patch, and override":
 # https://github.com/dmitry-ai/harness/issues/1080
 # @used-by :func:`_walk_class_def()`
-def _has_real_base(stmt: ast.ClassDef) -> bool:
-	return any((not (isinstance(b, ast.Name) and 'object' == b.id) for b in stmt.bases))
+def _has_real_base(stmt: ast.ClassDef, ctx: dict[str, set[str]]) -> bool:
+	# 2026-12-28
+	# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
+	# https://github.com/dmitry-ai/harness/issues/1136
+	return any((not _is_object_base(b, ctx) for b in stmt.bases))
 # 2026-12-27
 # "Harden Python CODE-4 parameter taxonomy for overload, unittest patch, and override":
 # https://github.com/dmitry-ai/harness/issues/1080
 # @used-by :func:`_collect_decs_info()`
+# @used-by :func:`_walk_class_def()`
 def _is_injecting_patch_dec(dec: ast.AST, ctx: dict[str, Any]) -> bool:
 	new_pos = 0
 	if isinstance(dec, ast.Call):
@@ -134,8 +173,10 @@ def _is_injecting_patch_dec(dec: ast.AST, ctx: dict[str, Any]) -> bool:
 			new_pos = 2
 		elif isinstance(dec.func, ast.Attribute) and 'object' == dec.func.attr and _is_patch_ref(dec.func.value, ctx):
 			new_pos = 3
-	has_new = isinstance(dec, ast.Call) and (any(('new' == kw.arg for kw in dec.keywords)) or (0 < new_pos <= len(dec.args)))
-	return 0 < new_pos and (not has_new)
+	# 2026-12-28
+	# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
+	# https://github.com/dmitry-ai/harness/issues/1136
+	return 0 < new_pos and isinstance(dec, ast.Call) and (not _has_patch_new_arg(dec, new_pos))
 # 2026-12-27
 # "Harden Python CODE-4 parameter taxonomy for overload, unittest patch, and override":
 # https://github.com/dmitry-ai/harness/issues/1080
@@ -149,6 +190,14 @@ def _is_mangled_private(name: str) -> bool:
 def _is_mock_ref(node: ast.AST, ctx: dict[str, Any]) -> bool:
 	by_name = isinstance(node, ast.Name) and node.id in ctx['mock_mods']
 	by_attr = isinstance(node, ast.Attribute) and 'mock' == node.attr and isinstance(node.value, ast.Name) and node.value.id in ctx['ut_mods']
+	return by_name or by_attr
+# 2026-12-28
+# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
+# https://github.com/dmitry-ai/harness/issues/1136
+# @used-by :func:`_has_real_base()`
+def _is_object_base(base: ast.expr, ctx: dict[str, set[str]]) -> bool:
+	by_name = isinstance(base, ast.Name) and base.id in ctx['obj_names']
+	by_attr = isinstance(base, ast.Attribute) and 'object' == base.attr and isinstance(base.value, ast.Name) and base.value.id in (ctx['bi_mods'] | {'builtins'})
 	return by_name or by_attr
 # 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
 # @used-by :func:`_add_parametrize_names()`
@@ -188,13 +237,15 @@ def _is_typing_dec(dec: ast.AST, ctx: dict[str, Any], attr_name: str, fn_key: st
 def _merge_overloads(state: dict[str, Any]) -> None:
 	funcs = state['functions']
 	for qname, stubs in state['overloads'].items():
-		if qname in funcs:
+		# 2026-12-28
+		# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
+		# https://github.com/dmitry-ai/harness/issues/1136
+		if qname not in funcs:
+			funcs[qname] = {'exempt': stubs[0]['exempt'], 'lineno': stubs[0]['lineno'], 'params': max((s['params'] for s in stubs))}
+		else:
 			impl = funcs[qname]
 			if not impl['exempt']:
-				stub_max = max((s['params'] for s in stubs if not s['exempt']), default=0)
-				impl['params'] = max(impl['params'], stub_max)
-		else:
-			funcs[qname] = {'exempt': all((s['exempt'] for s in stubs)), 'lineno': stubs[0]['lineno'], 'params': max((s['params'] for s in stubs))}
+				impl['params'] = max(impl['params'], max((s['params'] for s in stubs), default=0))
 # 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
 # @used-by :func:`_walk_stmt()`
 def _record_function(stmt: ast.FunctionDef | ast.AsyncFunctionDef, prefix: str, inside_class: bool, state: dict[str, Any]) -> None:
@@ -203,8 +254,6 @@ def _record_function(stmt: ast.FunctionDef | ast.AsyncFunctionDef, prefix: str, 
 	# "Harden Python CODE-4 parameter taxonomy for overload, unittest patch, and override":
 	# https://github.com/dmitry-ai/harness/issues/1080
 	is_ov, is_ovl, is_st, p_excl, patch_cnt = _collect_decs_info(stmt, inside_class, state)
-	if inside_class and state['cls_param_excl']:
-		p_excl = p_excl | state['cls_param_excl']
 	cnt = _count_args(stmt.args, strip_receiver=inside_class and (not is_st), excluded_names=p_excl, patch_count=patch_cnt)
 	if is_ovl:
 		state['overloads'].setdefault(qname, []).append({'exempt': is_ov, 'lineno': int(stmt.lineno), 'params': cnt})
@@ -234,17 +283,21 @@ def _walk_class_def(stmt: ast.ClassDef, prefix: str, state: dict[str, Any]) -> N
 	scope = prefix or '<module>'
 	for expr in (*stmt.decorator_list, *stmt.bases, *(kw.value for kw in stmt.keywords)):
 		_scan_expr_lambdas(expr, scope, state)
-	cls_excl: set[str] = set()
+	# 2026-12-28
+	# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
+	# https://github.com/dmitry-ai/harness/issues/1136
+	cls_excl, cls_patch = (set(), 0)
 	if state['is_test']:
 		for dec in stmt.decorator_list:
 			_add_parametrize_names(dec, state['ctx'], cls_excl)
+			cls_patch += 1 if _is_injecting_patch_dec(dec, state['ctx']) else 0
 	# 2026-12-27
 	# "Harden Python CODE-4 parameter taxonomy for overload, unittest patch, and override":
 	# https://github.com/dmitry-ai/harness/issues/1080
-	prev_excl, prev_bases = (state['cls_param_excl'], state['cls_has_bases'])
-	state['cls_param_excl'], state['cls_has_bases'] = (frozenset(cls_excl), _has_real_base(stmt))
+	prev = (state['cls_param_excl'], state['cls_has_bases'], state['cls_patch_cnt'])
+	state['cls_param_excl'], state['cls_has_bases'], state['cls_patch_cnt'] = (frozenset(cls_excl), _has_real_base(stmt, state['ctx']), cls_patch)
 	_walk_stmts(stmt.body, cname, True, state)
-	state['cls_param_excl'], state['cls_has_bases'] = (prev_excl, prev_bases)
+	state['cls_param_excl'], state['cls_has_bases'], state['cls_patch_cnt'] = prev
 # 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
 # @used-by :func:`_walk_stmt()`
 def _walk_compound(stmt: ast.stmt, prefix: str, inside_class: bool, state: dict[str, Any]) -> None:
@@ -293,7 +346,10 @@ def dfh_analyze_python_params(source: str, *, is_test: bool=False) -> dict[str, 
 		# 2026-12-27
 		# "Harden Python CODE-4 parameter taxonomy for overload, unittest patch, and override":
 		# https://github.com/dmitry-ai/harness/issues/1080
-		state: dict[str, Any] = {'cls_has_bases': False, 'cls_param_excl': frozenset(), 'ctx': _collect_import_ctx(tree), 'functions': {}, 'is_test': is_test, 'lambdas': {}, 'overloads': {}, 'seen': {}}
+		# 2026-12-28
+		# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
+		# https://github.com/dmitry-ai/harness/issues/1136
+		state: dict[str, Any] = {'cls_has_bases': False, 'cls_param_excl': frozenset(), 'cls_patch_cnt': 0, 'ctx': _collect_import_ctx(tree), 'functions': {}, 'is_test': is_test, 'lambdas': {}, 'overloads': {}, 'seen': {}}
 		_walk_stmts(tree.body, '', False, state)
 		_merge_overloads(state)
 		r = {'functions': state['functions'], 'lambdas': state['lambdas'], 'syntax_error': None}
@@ -305,6 +361,8 @@ def dfh_analyze_python_params(source: str, *, is_test: bool=False) -> dict[str, 
 # @used-by tests/41–60/44.py::T44::t10
 # @used-by tests/41–60/44.py::T44::t11
 # @used-by tests/41–60/44.py::T44::t12
+# @used-by tests/41–60/44.py::T44::t13
+# @used-by tests/41–60/44.py::T44::t14
 # @used-by tests/41–60/44.py::T44::t2
 # @used-by tests/41–60/44.py::T44::t3
 # @used-by tests/41–60/44.py::T44::t4

@@ -192,3 +192,37 @@ class T44(unittest.TestCase):
 			self.assertTrue(code_params_ops.dfh_check_python_params('scripts/ag.py', src), src)
 		dunder_ok = 'from typing import override\nclass Sub(Base):\n\t@override\n\tdef __call__(self, a, b, c, d, e):\n\t\treturn a\n'
 		self.assertEqual([], code_params_ops.dfh_check_python_params('scripts/ag.py', dunder_ok))
+	# 2026-12-28
+	# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
+	# https://github.com/dmitry-ai/harness/issues/1136
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		pep698_ok = 'from typing import Protocol, overload, override\nclass Sub(Protocol):\n\t@override\n\t@overload\n\tdef run(self, a, b, c, d, e: int) -> int: ...\n\t@overload\n\tdef run(self, a, b, c, d, e: str) -> str: ...\n'
+		self.assertEqual([], code_params_ops.dfh_check_python_params('scripts/proto.py', pep698_ok))
+		pep698_bad = 'from typing import Protocol, overload, override\nclass Sub(Protocol):\n\t@overload\n\tdef run(self, a, b, c, d, e: int) -> int: ...\n\t@override\n\t@overload\n\tdef run(self, a, b, c, d, e: str) -> str: ...\n'
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/proto.py', pep698_bad))
+		cls_patch_ok = "from unittest.mock import patch\nimport unittest\n@patch('a.b')\n@patch.object(Obj, 'fn')\nclass T(unittest.TestCase):\n\tdef test_ok(self, m1, m2, a, b, c, d):\n\t\treturn a\n"
+		self.assertEqual([], code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', cls_patch_ok, is_test=True))
+		self.assertTrue(code_params_ops.dfh_check_python_params('scripts/prod.py', cls_patch_ok, is_test=False))
+		cls_helper_bad = "from unittest.mock import patch\nimport unittest\n@patch('a.b')\nclass T(unittest.TestCase):\n\tdef _helper(self, a, b, c, d, e):\n\t\treturn a\n"
+		self.assertTrue(code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', cls_helper_bad, is_test=True))
+		cls_t1_bad = "from unittest.mock import patch\nimport unittest\n@patch('a.b')\nclass T(unittest.TestCase):\n\tdef t1(self, a, b, c, d, e):\n\t\treturn a\n"
+		self.assertTrue(code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', cls_t1_bad, is_test=True))
+	# 2026-12-28
+	# "Harden Python CODE-4 parameter taxonomy in code_params_ops":
+	# https://github.com/dmitry-ai/harness/issues/1136
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		bad_obj = (
+			'import builtins\nfrom typing import override\nclass Fake(builtins.object):\n\t@override\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n',
+			'import builtins as bi\nfrom typing import override\nclass Fake(bi.object):\n\t@override\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n',
+			'from builtins import object as Obj\nfrom typing import override\nclass Fake(Obj):\n\t@override\n\tdef run(self, a, b, c, d, e):\n\t\treturn a\n',
+		)
+		for src in bad_obj:
+			self.assertTrue(code_params_ops.dfh_check_python_params('scripts/f1.py', src), src)
+		bad_star = (
+			"from unittest.mock import patch\n@patch(*('os.getcwd', fn))\ndef test_star(a, b, c, d, e):\n\treturn a\n",
+			"from unittest.mock import patch\n@patch('a.b', **kw)\ndef test_kwstar(a, b, c, d, e):\n\treturn a\n",
+		)
+		for src in bad_star:
+			self.assertTrue(code_params_ops.dfh_check_python_params('tests/1\u201320/1.py', src, is_test=True), src)
