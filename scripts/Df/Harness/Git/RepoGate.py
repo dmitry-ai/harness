@@ -110,6 +110,7 @@ class RepoGate:
 	# @used-by tests/21–40/37.py::T37::t16
 	# @used-by tests/21–40/37.py::T37::t17
 	# @used-by tests/21–40/37.py::T37::t18
+	# @used-by tests/61–80/71.py::T71::t2
 	def __init__(self, root: Path, *, strict: bool=False) -> None:
 		self.root = HostPathNormalizer(root).normalize().resolve(strict=strict)
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.verify()`
@@ -225,6 +226,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__bind_issue_repos()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_touched_repos()`
+	# @used-by tests/61–80/71.py::T71::t2
 	def is_issue_tracked(self) -> bool:
 		from agent_tools.path_registry import canonicalize_root_dir, project_paths
 		resolved = self.main_repo()
@@ -238,6 +240,12 @@ class RepoGate:
 			if not r:
 				v2_tail = resolved.parts[-4:] in (('\u2c0f', '\u227b', '\u2655', '\u26ef'), ('Artifacts', '\u227b', 'Deliverables', '\u26ef')) and any(((resolved.parents[3] / d).is_dir() for d in ('\ua616', '\U0001f56e', '.agents')))
 				r = v2_tail or ('code' == resolved.name and ((resolved.parent / '_').is_dir() or (resolved.parent / '.agents').is_dir()))
+			# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+			if r:
+				from Df.Harness.Gate.RepoOwnershipSpecification import RepoOwnershipSpecification
+				from Df.Harness.Issue.RepoLocator import RepoLocator
+				if RepoOwnershipSpecification.is_upstream_readonly_repo(RepoLocator().origin_repo_slug(resolved)):
+					r = False
 		return r
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_git_config_file()`
 	# @used-by :func:`agent_tools.git_gate._main_repo_for_worktree()`

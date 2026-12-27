@@ -172,6 +172,7 @@ class RepoOwnershipSpecification:
 	# @used-by :meth:`RepoOwnershipSpecification.__origin_slug_from_dir()`
 	# @used-by :meth:`RepoOwnershipSpecification.__parse_other_token()`
 	# @used-by :meth:`RepoOwnershipSpecification.__step_repo_flag()`
+	# @used-by :meth:`RepoOwnershipSpecification.is_upstream_readonly_repo()`
 	@staticmethod
 	def _normalize_repo_slug(raw: str) -> str | None:
 		s = raw.strip().strip('"\'')
@@ -203,6 +204,16 @@ class RepoOwnershipSpecification:
 				r = hit
 				break
 		return r
+	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__collect_extra_run_targets()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__has_governed_project_repo()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_governed_dynamic_target()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_target_tuple()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_shell_targets()`
+	@staticmethod
+	def governed_origin_slug(repo_root: Path, *, fallback_slug: str | None=None) -> str | None:
+		slug = RepoOwnershipSpecification.origin_slug(repo_root) or fallback_slug
+		return None if RepoOwnershipSpecification.is_upstream_readonly_repo(slug) else slug
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_actions()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_dict()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_receipt()`
@@ -219,6 +230,31 @@ class RepoOwnershipSpecification:
 			owner, _, _ = slug.partition('/')
 			r = owner.strip().lower() in owners
 		return r
+	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.is_issue_tracked()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_non_governed_repo_write()`
+	# @used-by :meth:`RepoOwnershipSpecification.governed_origin_slug()`
+	# @used-by tests/61–80/71.py::T71::t1
+	@staticmethod
+	def is_upstream_readonly_repo(slug: str | None, *, upstream_repos: frozenset[str] | None=None) -> bool:
+		norm = RepoOwnershipSpecification._normalize_repo_slug(slug) if slug else None
+		if None is norm:
+			r = False
+		else:
+			if None is upstream_repos:
+				from agent_tools.path_registry import load_registry
+				repos = load_registry().upstream_readonly_repos
+			else:
+				repos = upstream_repos
+			r = norm in repos
+		return r
+	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_non_governed_repo_write()`
+	# @used-by :meth:`RepoOwnershipSpecification.governed_origin_slug()`
+	@staticmethod
+	def origin_slug(repo_root: Path) -> str | None:
+		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
+		return EvidenceWorkspace.origin_repo_slug(repo_root)
 	# @used-by :meth:`RepoOwnershipSpecification.resolve_target_repos()`
 	@staticmethod
 	def resolve_target_repo(args: tuple[str, ...], *, payload: dict | None=None) -> str | None:

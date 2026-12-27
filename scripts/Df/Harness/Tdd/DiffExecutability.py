@@ -15,9 +15,11 @@ import subprocess
 # @used-by :mod:`agent_tools.tdd.diff_executability`
 class DiffExecutability:
 	DEFAULT_MAX_REPORTED_FILES = 50
-	NON_EXECUTABLE_CATEGORIES = frozenset({'comment_only', 'mechanical_exempt', 'non_code', 'unchanged', 'whitespace_only'})
+	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+	NON_EXECUTABLE_CATEGORIES = frozenset({'canonical_win_adaptation', 'comment_only', 'mechanical_exempt', 'non_code', 'unchanged', 'whitespace_only'})
 	__NO_TESTS_SLOP_RE = re.compile(r'(?i)\b(?:hurry|faster|lazy|skip\s+tests?\s+(?:because|to\s+save)|bypass\s+(?:tdd|tests?|gate))\b')
 	__NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+	__WIN_ADAPTATION_NAMES = frozenset({'classesscanner.php', 'gd2.php', 'get.php', 'image.php', 'pluginlistgenerator.php', 'validator.php'})
 	# @used-by unused
 	def classify(self, path: str | Path, old_text: str | None, new_text: str | None, *, repo_root: Path | None=None, message: str | None=None, project_root: Path | None=None) -> dict[str, Any]:
 		cat = DiffExecutability.classify_text_diff(path, old_text, new_text, repo_root=repo_root, message=message, project_root=project_root)
@@ -36,10 +38,9 @@ class DiffExecutability:
 			r = 'non_code'
 		else:
 			# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+			# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
 			head = GitBatchBlobReader.read_cached_head(repo, rel_posix)
-			if None is head:
-				r = 'executable'
-			elif head != cur:
+			if head != cur:
 				r = DiffExecutability.classify_text_diff(fpath, head, cur, repo_root=repo, message=message, project_root=project_root)
 			else:
 				r = DiffExecutability.__classify_last_commit_path(repo, rel_posix, cur, project_root)
@@ -76,6 +77,20 @@ class DiffExecutability:
 			else:
 				r = 'executable'
 		return r
+	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+	# @used-by :meth:`DiffExecutability.classify_text_diff()`
+	@staticmethod
+	def __classify_modified_text(path: str | Path, old_text: str, new_text: str, ctx: tuple[Path | None, str | None, Path | None]) -> str:
+		cw = CommentDiff(path, old_text, new_text).classify()
+		if None is not cw:
+			r = cw
+		elif DiffExecutability.__is_canonical_win_adaptation(path, (old_text, new_text), ctx[0], ctx[2]):
+			r = 'canonical_win_adaptation'
+		elif MechanicalExemption.is_mechanical_diff_exempt(old_text, new_text, repo_root=ctx[0], message=ctx[1], project_root=ctx[2]):
+			r = 'mechanical_exempt'
+		else:
+			r = 'executable'
+		return r
 	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 	# @used-by :meth:`DiffExecutability.__classify_diff_entry()`
 	@staticmethod
@@ -110,6 +125,7 @@ class DiffExecutability:
 		return specs
 	# @used-by :meth:`DiffExecutability.__classify_modified_entry()`
 	# @used-by :meth:`DiffExecutability.__classify_single_blob()`
+	# @used-by :meth:`DiffExecutability.__range_win_diff()`
 	@staticmethod
 	def __decode_git_blob(blob: bytes | None) -> str | None:
 		r = None
@@ -150,6 +166,22 @@ class DiffExecutability:
 			if 0 == proc.returncode:
 				r = proc.stdout
 		return r
+	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+	# @used-by :meth:`DiffExecutability.__classify_modified_text()`
+	# @used-by :meth:`DiffExecutability.classify_git_range()`
+	# @used-by :meth:`DiffExecutability.classify_text_diff()`
+	@staticmethod
+	def __is_canonical_win_adaptation(path: str | Path, diff: tuple[str | None, str | None], repo_root: Path | None, project_root: Path | None=None) -> bool:
+		old_text, new_text = diff
+		r = False
+		if None is not new_text and None is not repo_root and Path(path).name.lower() in DiffExecutability.__WIN_ADAPTATION_NAMES:
+			from Df.Harness.App.AppRegistry import AppRegistry
+			try:
+				cat = AppRegistry.load_symbol('magento', 'win_adaptation_catalog')
+			except (AttributeError, ImportError, KeyError, OSError, ValueError):
+				cat = None
+			r = bool(cat.matches_store_adaptation(repo_root, path, (old_text, new_text), project_root=project_root)) if None is not cat else False
+		return r
 	# @used-by :meth:`DiffExecutability.summarize_categories()`
 	@staticmethod
 	def __overall_classification(exec_files: list[str], counts: dict[str, int]) -> str:
@@ -161,6 +193,12 @@ class DiffExecutability:
 			non_unch = [c for c in counts if 'unchanged' != c]
 			r = non_unch[0] if 1 == len(non_unch) else ('unchanged' if not non_unch else 'mixed_non_executable')
 		return r
+	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+	# @used-by :meth:`DiffExecutability.classify_git_range()`
+	@staticmethod
+	def __range_win_diff(blobs: dict[str, bytes | None], status: str, target: str, refs: tuple[str, str]) -> tuple[str | None, str | None]:
+		old_txt = DiffExecutability.__decode_git_blob(blobs.get(f'{refs[0]}:{target}')) if 'M' == status else None
+		return (old_txt, DiffExecutability.__decode_git_blob(blobs.get(f'{refs[1]}:{target}')))
 	# @used-by :meth:`DiffExecutability.classify_git_path()`
 	@staticmethod
 	def __read_current_git_text(repo: Path, fpath: Path, rel_posix: str, disk_text: str | None, use_index: bool) -> str | None:
@@ -190,6 +228,7 @@ class DiffExecutability:
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.check_touched_mixed_commit_warning()`
 	# @used-by :meth:`DiffExecutability.is_git_path_non_executable()`
 	# @used-by tests/1–20/6.py::T6::t8
+	# @used-by tests/61–80/71.py::T71::t8
 	@staticmethod
 	def classify_git_path(repo_root: Path, rel_posix: str, *, disk_text: str | None=None, use_index: bool=False, message: str | None=None, project_root: Path | None=None) -> str:
 		repo = Path(repo_root).resolve()
@@ -207,6 +246,9 @@ class DiffExecutability:
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.verify()`
 	# @used-by :meth:`DiffExecutability.resolve_land_test_plan()`
 	# @used-by tests/1–20/6.py::T6::t3
+	# @used-by tests/61–80/71.py::T71::t13
+	# @used-by tests/61–80/71.py::T71::t6
+	# @used-by tests/61–80/71.py::T71::t8
 	@staticmethod
 	def classify_git_range(repo_root: Path, base_ref: str, head_ref: str='HEAD', *, message: str | None=None, project_root: Path | None=None) -> dict[str, Any]:
 		repo = Path(repo_root).resolve()
@@ -221,6 +263,9 @@ class DiffExecutability:
 			file_cats: dict[str, str] = {}
 			for status, pa, pb in entries:
 				target, cat = DiffExecutability.__classify_diff_entry(blobs, status, pa, pb, base_ref, head_ref, recipes)
+				# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+				if 'executable' == cat and status in ('A', 'M') and DiffExecutability.__is_canonical_win_adaptation(target, DiffExecutability.__range_win_diff(blobs, status, target, (base_ref, head_ref)), repo, project_root):
+					cat = 'canonical_win_adaptation'
 				file_cats[target] = cat
 			r = DiffExecutability.summarize_categories(file_cats)
 		return r
@@ -232,21 +277,20 @@ class DiffExecutability:
 	# @used-by :meth:`DiffExecutability.__classify_last_commit_path()`
 	# @used-by :meth:`DiffExecutability.classify()`
 	# @used-by :meth:`DiffExecutability.is_non_executable_diff()`
+	# @used-by tests/61–80/71.py::T71::t10
+	# @used-by tests/61–80/71.py::T71::t11
+	# @used-by tests/61–80/71.py::T71::t12
+	# @used-by tests/61–80/71.py::T71::t5
+	# @used-by tests/61–80/71.py::T71::t8
 	@staticmethod
 	def classify_text_diff(path: str | Path, old_text: str | None, new_text: str | None, *, repo_root: Path | None=None, message: str | None=None, project_root: Path | None=None) -> str:
-		hint = new_text if None is not new_text else old_text
-		if not CodeClassifier.is_software_code_file(path, content=hint):
+		if not CodeClassifier.is_software_code_file(path, content=old_text if None is new_text else new_text):
 			r = 'non_code'
+		# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
 		elif None is old_text or None is new_text:
-			r = 'executable'
+			r = 'canonical_win_adaptation' if DiffExecutability.__is_canonical_win_adaptation(path, (old_text, new_text), repo_root, project_root) else 'executable'
 		else:
-			cw = CommentDiff(path, old_text, new_text).classify()
-			if None is not cw:
-				r = cw
-			elif MechanicalExemption.is_mechanical_diff_exempt(old_text, new_text, repo_root=repo_root, message=message, project_root=project_root):
-				r = 'mechanical_exempt'
-			else:
-				r = 'executable'
+			r = DiffExecutability.__classify_modified_text(path, old_text, new_text, (repo_root, message, project_root))
 		return r
 	# @used-by :func:`agent_tools.tdd.diff_executability.format_land_diff_telemetry()`
 	@staticmethod
@@ -269,6 +313,7 @@ class DiffExecutability:
 		return DiffExecutability.classify_git_path(repo_root, rel_posix, disk_text=disk_text, use_index=use_index, message=message, project_root=project_root) in DiffExecutability.NON_EXECUTABLE_CATEGORIES
 	# @used-by :func:`agent_tools.tdd.diff_executability.is_non_executable_diff()`
 	# @used-by :meth:`Df.Harness.Tdd.Exemption.Exemption.is_diff_exempt()`
+	# @used-by tests/61–80/71.py::T71::t5
 	@staticmethod
 	def is_non_executable_diff(path: str | Path, old_text: str | None, new_text: str | None, *, repo_root: Path | None=None, message: str | None=None, project_root: Path | None=None) -> bool:
 		return DiffExecutability.classify_text_diff(path, old_text, new_text, repo_root=repo_root, message=message, project_root=project_root) in DiffExecutability.NON_EXECUTABLE_CATEGORIES

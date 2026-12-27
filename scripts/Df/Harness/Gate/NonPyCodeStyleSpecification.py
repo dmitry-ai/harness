@@ -15,10 +15,14 @@ class NonPyCodeStyleSpecification:
 	MAGENTO_EOF_EXTS = frozenset({'.html', '.js', '.json', '.less', '.mjs', '.php', '.phtml', '.xml'})
 	PARAM_CHECK_EXTS = frozenset({'.cjs', '.java', '.js', '.jsx', '.mjs', '.php', '.phtml', '.ts', '.tsx'})
 	EXTS = MAGENTO_EOF_EXTS | PARAM_CHECK_EXTS
+	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+	__WIN_ADAPTATION_NAMES = frozenset({'classesscanner.php', 'gd2.php', 'get.php', 'image.php', 'pluginlistgenerator.php', 'validator.php'})
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
 	# @used-by tests/1–20/20.py::T20::t4
 	# @used-by tests/41–60/45.py::T45::t8
+	# @used-by tests/61–80/71.py::T71::t11
+	# @used-by tests/61–80/71.py::T71::t7
 	def __init__(self, repo_root: Path | None, rel: str, source: str, *, policy: Any=None, stage: Stage | None=None, tool_name: str | None=None) -> None:
 		self.__repo_root = repo_root
 		self.__rel = rel
@@ -26,13 +30,27 @@ class NonPyCodeStyleSpecification:
 		self.__policy = policy
 		self.__stage = stage
 		self.__tool_name = tool_name
+	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+	# @used-by :meth:`NonPyCodeStyleSpecification.is_magento_context()`
+	@classmethod
+	def __is_canonical_win_file(cls, ctx: StageContext) -> bool:
+		rel, r = (cls.rel_for_context(ctx), False)
+		if rel and Path(rel).name.lower() in cls.__WIN_ADAPTATION_NAMES:
+			from Df.Harness.App.AppRegistry import AppRegistry
+			try:
+				cat = AppRegistry.load_symbol('magento', 'win_adaptation_catalog')
+			except (AttributeError, ImportError, KeyError, OSError, ValueError):
+				cat = None
+			r = bool(cat.is_canonical_path(rel)) if None is not cat else False
+		return r
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck.Code2PhpUseAliasCheck.evaluate()`
 	@classmethod
 	def is_magento_context(cls, ctx: StageContext) -> bool:
 		raw_root = str(ctx.target.repo_root or '').strip()
-		return bool(ctx.get_or_compute('is_magento_repo', lambda: cls.is_magento_repo(Path(raw_root) if raw_root else None)))
+		# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+		return bool(ctx.get_or_compute('is_magento_repo', lambda: cls.is_magento_repo(Path(raw_root) if raw_root else None))) and (not cls.__is_canonical_win_file(ctx))
 	# @used-by :meth:`NonPyCodeStyleSpecification.is_magento_context()`
 	# @used-by tests/1–20/20.py::T20::t8
 	@staticmethod
@@ -59,6 +77,7 @@ class NonPyCodeStyleSpecification:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck.Code2PhpUseAliasCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
+	# @used-by :meth:`NonPyCodeStyleSpecification.__is_canonical_win_file()`
 	@staticmethod
 	def rel_for_context(ctx: StageContext) -> str:
 		raw_p = str(ctx.target.path or '').strip()
@@ -105,6 +124,8 @@ class NonPyCodeStyleSpecification:
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
 	# @used-by tests/1–20/20.py::T20::t4
 	# @used-by tests/41–60/45.py::T45::t8
+	# @used-by tests/61–80/71.py::T71::t11
+	# @used-by tests/61–80/71.py::T71::t7
 	def violations(self) -> list[str]:
 		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 		from Df.Harness.Aspect.GateEngine import GateEngine

@@ -53,6 +53,9 @@ class Registry:
 		# 2026-12-18 "Replace EXTERNAL_WRITE_INTENT_RE with RepoOwnershipSpecification and update EXEC-1/SCOPE-2 rules": https://github.com/dmitry-ai/harness/issues/784
 		raw_owners = dfh_validate_string_list(raw.get('owned_github_owners'), 'paths.json owned_github_owners')
 		self.owned_github_owners: frozenset[str] = frozenset((o.strip().lower() for o in raw_owners if o.strip()))
+		# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+		raw_upstream = dfh_validate_string_list(raw.get('upstream_readonly_repos'), 'paths.json upstream_readonly_repos')
+		self.upstream_readonly_repos: frozenset[str] = frozenset((s.strip().lower() for s in raw_upstream if s.strip()))
 		self.workspace_overrides = self.__parse_workspace_overrides(raw.get('workspace_overrides') or {})
 		raw_untracked = dfh_validate_string_list(raw.get('untracked_workspaces'), 'paths.json untracked_workspaces')
 		self.untracked_workspaces: frozenset[str] = frozenset((dfh_path_key(Path(os.path.abspath(dfh_expand_template(item, v, env=self.env, normalize=True)))) for item in raw_untracked))

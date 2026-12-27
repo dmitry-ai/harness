@@ -169,6 +169,11 @@
     "national-glass-partitions",
     "smokeday-com"
   ],
+  "upstream_readonly_repos": [
+    "magento/magento2",
+    "magento/magento2ce",
+    "magento/magento2ee"
+  ],
   "workspace_overrides": {
     "${UPWORK_ROOT}": {
       "data_dir": "${HARNESS_DATA_DIR}/workspaces/upwork",

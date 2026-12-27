@@ -259,12 +259,14 @@ class IssueFirstPreToolReceipt:
 		return cand.resolve() if cand.is_absolute() else ((base / cand).resolve() if None is not base else cand.resolve())
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :meth:`IssueFirstPreToolReceipt.__build_call_data()`
+	# @used-by tests/61–80/71.py::T71::t9
 	@classmethod
 	def __resolve_shell_targets(cls, concrete: Sequence[Path], pull_tgts: Sequence[Path], all_inits: Sequence[Mapping[str, Any]], cmd_inits: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
+		# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+		from Df.Harness.Gate.RepoOwnershipSpecification import RepoOwnershipSpecification
 		out = [e for wt in concrete if None is not (e := cls.__resolve_concrete(wt, all_inits))]
 		out.extend(({'classification': 'production', 'path': str((rr := Path(str(ev['repo_root'])).resolve()) / '.git'), 'rel_path': '.git', 'repo_root': str(rr), 'repo_slug': str(ev['repo_slug'])} for ev in cmd_inits if 'git_dir_copy' == ev.get('action') and ev.get('repo_slug') and ev.get('repo_root')))
-		out.extend(({'classification': 'production', 'path': str(store), 'rel_path': 'magento-sync:pull-snapshot', 'repo_root': str(rr), 'repo_slug': slug} for store in pull_tgts if (slug := EvidenceWorkspace.origin_repo_slug(rr := next((anc for anc in (store, *store.parents) if anc.is_dir() and (anc / '.git').exists()), store)))))
+		out.extend(({'classification': 'production', 'path': str(store), 'rel_path': 'magento-sync:pull-snapshot', 'repo_root': str(rr), 'repo_slug': slug} for store in pull_tgts if (slug := RepoOwnershipSpecification.governed_origin_slug(rr := next((anc for anc in (store, *store.parents) if anc.is_dir() and (anc / '.git').exists()), store)))))
 		return out
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :meth:`IssueFirstPreToolReceipt.__resolve_binding()`

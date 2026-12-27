@@ -232,7 +232,7 @@ class MechanicalExemption:
 				r = MechanicalExemption.matches_any_recipes(head, cur, recipes) if None is not head and head != cur else MechanicalExemption.__is_last_commit_exempt(repo, rel_posix, project_root=project_root)
 		return r
 	# @used-by :func:`agent_tools.tdd.mechanical.is_mechanical_diff_exempt()`
-	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.classify_text_diff()`
+	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__classify_modified_text()`
 	# @used-by :meth:`MechanicalExemption.__is_last_commit_exempt()`
 	@staticmethod
 	def is_mechanical_diff_exempt(old_text: str | None, new_text: str | None, *, repo_root: Path | None=None, message: str | None=None, project_root: Path | None=None) -> bool:

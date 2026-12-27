@@ -104,7 +104,8 @@
 		"deploy_orchestrator": "Df.Apps.Magento.Deploy.MagentoDeployOrchestrator:MagentoDeployOrchestrator",
 		"gitignore_synchronizer": "Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer:GitignoreRegistrySynchronizer",
 		"module_release_spec": "Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification:ModuleReleaseSpecification",
-		"snapshot_reconciler": "Df.Apps.Magento.Sync.MagentoSnapshotReconciler:MagentoSnapshotReconciler"
+		"snapshot_reconciler": "Df.Apps.Magento.Sync.MagentoSnapshotReconciler:MagentoSnapshotReconciler",
+		"win_adaptation_catalog": "Df.Apps.Magento.Common.WinAdaptationCatalog:WinAdaptationCatalog"
 	},
 	"id": "magento",
 	"rules_dir": "rules",

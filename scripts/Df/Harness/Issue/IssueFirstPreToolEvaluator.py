@@ -5,10 +5,11 @@ from pathlib import Path
 from typing import Any
 # 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 from Df.Harness.Command.ShellWriteTargetInspector import ShellWriteTargetInspector
+# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+from Df.Harness.Gate.RepoOwnershipSpecification import RepoOwnershipSpecification
 from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
 from Df.Harness.Git.RepoGate import RepoGate
-from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.IssueFirstEvaluator import IssueFirstEvaluator
 from Df.Harness.Issue.IssueFirstInheritor import IssueFirstInheritor
 # 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
@@ -26,6 +27,8 @@ class IssueFirstPreToolEvaluator:
 	# @used-by tests/61–80/62.py::T62::t8
 	# @used-by tests/61–80/62.py::T62::t9
 	# @used-by tests/61–80/68.py::T68::t14
+	# @used-by tests/61–80/71.py::T71::t11
+	# @used-by tests/61–80/71.py::T71::t3
 	def __init__(self, name: str, args: dict, payload: dict) -> None:
 		self.__name = name
 		self.__args = args
@@ -65,8 +68,10 @@ class IssueFirstPreToolEvaluator:
 	@staticmethod
 	def __is_non_governed_repo_write(full: Path, repo_root: Path, hint: str | None) -> bool:
 		rel_posix = full.relative_to(repo_root).as_posix() if full.is_relative_to(repo_root) else None
-		r = None is not rel_posix and dfh_is_excluded_meta_rel(rel_posix)
-		if (not r) and None is not EvidenceWorkspace.origin_repo_slug(repo_root):
+		# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+		origin = RepoOwnershipSpecification.origin_slug(repo_root)
+		r = (None is not rel_posix and dfh_is_excluded_meta_rel(rel_posix)) or RepoOwnershipSpecification.is_upstream_readonly_repo(origin)
+		if (not r) and None is not origin:
 			r = 'non_code' == classify_code_path(full, content=hint) and (not RepoGate(repo_root).is_issue_tracked())
 		return r
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__evaluate_with_transcript()`
@@ -93,7 +98,8 @@ class IssueFirstPreToolEvaluator:
 				r.append((rr / '.git', {'repo_root': rr, 'repo_slug': str(ev['repo_slug']), 'rel_path': '.git', 'classification': 'production'}))
 		for store_root in ShellWriteTargetInspector.magento_pull_snapshot_targets(cmd, cwd=self.__cwd):
 			rr = self.__find_git_repo_root(store_root) or store_root
-			slug = EvidenceWorkspace.origin_repo_slug(rr)
+			# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+			slug = RepoOwnershipSpecification.governed_origin_slug(rr)
 			if slug:
 				r.append((store_root, {'repo_root': rr, 'repo_slug': slug, 'rel_path': 'magento-sync:pull-snapshot', 'classification': 'production'}))
 		return r
@@ -165,7 +171,8 @@ class IssueFirstPreToolEvaluator:
 		resolver = PendingRepoResolver(repo_inits) if repo_inits else None
 		if None is not resolved:
 			full, repo_root, rel_posix = resolved
-			slug = EvidenceWorkspace.origin_repo_slug(repo_root) or (resolver.resolve_slug_for_existing_repo(repo_root) if None is not resolver else None)
+			# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+			slug = RepoOwnershipSpecification.governed_origin_slug(repo_root, fallback_slug=resolver.resolve_slug_for_existing_repo(repo_root) if None is not resolver else None)
 			r = (full, repo_root, rel_posix, slug, RepoGate(repo_root).is_issue_tracked() if slug else False)
 		elif None is not resolver:
 			hit = resolver.resolve_pending_target(path)
@@ -227,7 +234,7 @@ class IssueFirstPreToolEvaluator:
 			if not (rel and '.' != rel and dfh_is_excluded_meta_rel(rel)):
 				store = ShellWriteTargetInspector.resolve_project_store(proj)
 				cands = [*([] if None is store else [store]), proj / 'store', proj / '\u2c0f/\u227b/\u2655/\u26ef']
-				r = any((None is not (rr := self.__find_git_repo_root(c)) and bool(EvidenceWorkspace.origin_repo_slug(rr)) for c in cands if c.exists()))
+				r = any((None is not (rr := self.__find_git_repo_root(c)) and bool(RepoOwnershipSpecification.governed_origin_slug(rr)) for c in cands if c.exists()))
 		return r
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__unresolved_dynamic_write_error()`
@@ -241,7 +248,7 @@ class IssueFirstPreToolEvaluator:
 					rel = probe.relative_to(repo_root).as_posix()
 				except ValueError:
 					rel = ''
-				r = (not (rel and '.' != rel and dfh_is_excluded_meta_rel(rel))) and bool(EvidenceWorkspace.origin_repo_slug(repo_root))
+				r = (not (rel and '.' != rel and dfh_is_excluded_meta_rel(rel))) and bool(RepoOwnershipSpecification.governed_origin_slug(repo_root))
 			elif cmd_inits and None is not PendingRepoResolver(cmd_inits).resolve_pending_target(probe / '__dyn__'):
 				r = True
 			else:
@@ -355,6 +362,8 @@ class IssueFirstPreToolEvaluator:
 	# @used-by tests/61–80/62.py::T62::t7
 	# @used-by tests/61–80/62.py::T62::t8
 	# @used-by tests/61–80/62.py::T62::t9
+	# @used-by tests/61–80/71.py::T71::t11
+	# @used-by tests/61–80/71.py::T71::t3
 	def evaluate(self) -> str | None:
 		cmd_inits = RepoInitExtractor(1, str(self.__args.get('CommandLine') or ''), (), cwd=self.__cwd, require_success=False).extract() if 'run_command' == self.__name else []
 		r: str | None = None
@@ -389,6 +398,7 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_pending_targets()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_write_target()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.build_code_write_event()`
+	# @used-by tests/61–80/71.py::T71::t3
 	@classmethod
 	def resolve_target(cls, path: str | Path, *, content: str | None=None, repo_inits: Sequence[Mapping[str, Any]]=()) -> dict | None:
 		full, repo_root, rel_posix, slug, tracked = cls.__resolve_target_tuple(path, repo_inits)

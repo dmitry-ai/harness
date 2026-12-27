@@ -21,6 +21,7 @@ class RepoLocator:
 	# @used-by :func:`agent_tools.issues.repo_locator.repo_matches_slug()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__resolve_repo_by_slug()`
 	# @used-by :meth:`Df.Harness.Gate.RepoOwnershipSpecification.RepoOwnershipSpecification.__origin_slug_from_dir()`
+	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.is_issue_tracked()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.find_local_code_repo()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.origin_repo_slug()`
 	def __init__(self, *, search_fn=None, git_read_fn=None) -> None:
@@ -227,6 +228,7 @@ class RepoLocator:
 		return r
 	# @used-by :func:`agent_tools.issues.repo_locator.origin_repo_slug()`
 	# @used-by :meth:`Df.Harness.Gate.RepoOwnershipSpecification.RepoOwnershipSpecification.__origin_slug_from_dir()`
+	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.is_issue_tracked()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.origin_repo_slug()`
 	def origin_repo_slug(self, code_repo: Path) -> str | None:
 		slugs = self.extract_config_slugs(Path(code_repo))
