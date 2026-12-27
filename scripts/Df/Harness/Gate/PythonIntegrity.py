@@ -1,6 +1,7 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from typing import Any
 # 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Core.lib.git import df_git_read_text
@@ -14,6 +15,17 @@ class PythonIntegrity:
 	# 2026-11-28 "Allow Python 3.15 PEP 649 annotation globals in PythonIntegrity": https://github.com/dmitry-ai/harness/issues/432
 	__BUILTIN_NAMES = frozenset(dir(builtins)) | frozenset({'__all__', '__annotate__', '__annotate_func__', '__annotations__', '__builtins__', '__cached__', '__class__', '__conditional_annotations__', '__doc__', '__file__', '__loader__', '__module__', '__name__', '__package__', '__path__', '__qualname__', '__spec__', '__warningregistry__'})
 	__SKIP_PARTS = frozenset({'.git', '__pycache__', 'node_modules', '\ua616', '\ua66e'})
+	# 2026-12-27
+	# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
+	# https://github.com/dmitry-ai/harness/issues/1074
+	# @used-by :meth:`PythonIntegrity.verify_touched()`
+	# @used-by :meth:`PythonIntegrity.verify_worktree()`
+	@staticmethod
+	def __code_size_flags(repo: Path, policy: Any=None) -> tuple[bool, bool]:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		pol = policy if None is not policy else StageAdapter.resolve_live_policy(repo)
+		size_waived = pol.grants_aspect('gate.code_size', 'code_file')
+		return (not size_waived, not (size_waived or pol.grants_aspect('code4.func_params', 'code_file')))
 	# @used-by :meth:`PythonIntegrity.__defined_in_source()`
 	# @used-by :meth:`PythonIntegrity.__undefined_in_source()`
 	# @used-by :meth:`PythonIntegrity.check()`
@@ -149,12 +161,17 @@ class PythonIntegrity:
 		else:
 			r = PythonIntegrity.check(label, text)
 		return r
+	# 2026-12-27
+	# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
+	# https://github.com/dmitry-ai/harness/issues/1074
 	# @used-by :func:`agent_tools.python_integrity.verify_touched_python_files()`
+	# @used-by tests/81–100/89.py::T89::t4
 	@staticmethod
-	def verify_touched(repo_root: Path, rel_paths: list[str] | set[str]) -> list[str]:
+	def verify_touched(repo_root: Path, rel_paths: list[str] | set[str], *, policy: Any=None) -> list[str]:
 		from Df.Harness.Gate.CodeSizeChecker import CodeSizeChecker
 		from Df.Harness.Tdd.Enforcement import Enforcement
 		repo = Path(repo_root).resolve()
+		chk_size, chk_params = PythonIntegrity.__code_size_flags(repo, policy)
 		# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 		py_rels = [rel for rel in sorted(rel_paths or ()) if rel.lower().endswith('.py') and (not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/')))]
 		Enforcement.prewarm_staged(repo, py_rels, use_index=False)
@@ -163,15 +180,20 @@ class PythonIntegrity:
 			fpath = repo / rel
 			if fpath.is_file():
 				errs.extend(PythonIntegrity.verify_file(fpath, rel_label=rel))
-				errs.extend(CodeSizeChecker(rel, fpath.read_text(encoding='utf-8', errors='replace'), baseline_source=Enforcement.git_head_text(repo, rel)).check())
+				errs.extend(CodeSizeChecker(rel, fpath.read_text(encoding='utf-8', errors='replace'), baseline_source=Enforcement.git_head_text(repo, rel)).check(check_size=chk_size, check_params=chk_params))
 		return errs
+	# 2026-12-27
+	# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
+	# https://github.com/dmitry-ai/harness/issues/1074
 	# @used-by :func:`agent_tools.python_integrity.verify_worktree_python_changes()`
 	# @used-by tests/1–20/19.py::T19::t4
 	# @used-by tests/1–20/6.py::T6::t4
+	# @used-by tests/81–100/89.py::T89::t4
 	@staticmethod
-	def verify_worktree(wt_path: Path, target_branch: str) -> list[str]:
+	def verify_worktree(wt_path: Path, target_branch: str, *, policy: Any=None) -> list[str]:
 		from Df.Harness.Gate.CodeSizeChecker import CodeSizeChecker
 		wt = Path(wt_path).resolve()
+		chk_size, chk_params = PythonIntegrity.__code_size_flags(wt, policy)
 		# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 		raw = df_git_read_text(wt, 'diff', '--name-only', '--diff-filter=ACMR', '-z', f'{target_branch}..HEAD') or ''
 		py_rels = sorted({ln.strip() for ln in raw.split('\x00') if ln.strip() and ln.strip().lower().endswith('.py') and (not ln.strip().casefold().startswith(('\ua616/', '\ua66e/', '.git/')))})
@@ -181,5 +203,5 @@ class PythonIntegrity:
 			fpath = wt / rel
 			if fpath.is_file():
 				errs.extend(PythonIntegrity.verify_file(fpath, rel_label=rel))
-				errs.extend(CodeSizeChecker(rel, fpath.read_text(encoding='utf-8', errors='replace'), baseline_source=base_map.get(f'{target_branch}:{rel}')).check())
+				errs.extend(CodeSizeChecker(rel, fpath.read_text(encoding='utf-8', errors='replace'), baseline_source=base_map.get(f'{target_branch}:{rel}')).check(check_size=chk_size, check_params=chk_params))
 		return errs

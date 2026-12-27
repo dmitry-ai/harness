@@ -165,6 +165,7 @@ class PolyglotFuncParamsAnalyzer:
 				if cl + 2 < n and '-' == toks[cl + 1][1] and '>' == toks[cl + 2][1]:
 					lams.setdefault('<lambda>', []).append((cls.__count_java_params(toks, i, cl), ln))
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
+	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
 	# @used-by :meth:`PolyglotFuncParamsAnalyzer.check()`
 	# @used-by :meth:`PolyglotFuncParamsAnalyzer.check_analyzed()`
@@ -193,6 +194,7 @@ class PolyglotFuncParamsAnalyzer:
 		cur = cls.analyze_source(rel_path, source, js_tokens=js_tokens)
 		return cls.check_analyzed(rel_path, cur, baseline_source=baseline_source) if cls.has_over_limit(cur) else []
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
+	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
 	# @used-by :meth:`PolyglotFuncParamsAnalyzer.check()`
 	@classmethod
@@ -201,6 +203,7 @@ class PolyglotFuncParamsAnalyzer:
 		base = cls.analyze_source(rel_path, baseline_source) if None is not baseline_source else {'functions': {}, 'lambdas': {}}
 		return cls.__check_fns(rel_label, cur['functions'], base['functions']) + cls.__check_lambdas(rel_label, cur['lambdas'], base['lambdas'])
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
+	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
 	# @used-by :meth:`PolyglotFuncParamsAnalyzer.check()`
 	@classmethod

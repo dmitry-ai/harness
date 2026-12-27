@@ -309,7 +309,7 @@ def dfh_evaluate_hook_importtime(hook_name: str, imported_modules: Collection[st
 			joined = ', '.join(bad[:8])
 			r.append(f'HookStartupBudgetSpecification: {hook_name} imported forbidden module(s): {joined}')
 	return r
-# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
+# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.__check_python()`
 # @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.evaluate_source()`
 def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 	rel = dfh_norm_hook_rel(rel_path)
@@ -359,6 +359,8 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 # @used-by tests/61–80/77.py::T77::t1
 # @used-by tests/81–100/81.py
 # @used-by tests/81–100/81.py::T81::t4
+# @used-by tests/81–100/89.py
+# @used-by tests/81–100/89.py::T89::t7
 def dfh_evaluate_hot_hook_transitive_budgets(repo_root: Path, target_rels: Sequence[str]) -> list[str]:
 	repo_p = Path(repo_root).resolve()
 	scripts_dir = repo_p / 'scripts'

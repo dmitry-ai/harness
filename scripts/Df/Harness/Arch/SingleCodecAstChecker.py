@@ -234,7 +234,7 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 		self.__enclosing_params = saved_params
 		self.__class_outer_consts = saved_outer
 		self.__str_consts = saved_consts
-	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
+	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.__check_python()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.SingleCodecAstVisitor.SingleCodecAstVisitor.verify_staged()`
 	# @used-by :meth:`SingleCodecAstChecker.scan_tree()`

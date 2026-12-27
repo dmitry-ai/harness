@@ -105,7 +105,7 @@ class AppBoundarySpecification(ast.NodeVisitor):
 			r = f'{pref}.{sub}' if pref and sub else f'{pref}{sub}'
 		return r
 	# @used-by :meth:`AppBoundarySpecification.scan_tree()`
-	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
+	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.__check_python()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by tests/1–20/17.py::T17::t1
 	# @used-by tests/41–60/41.py::T41::t7

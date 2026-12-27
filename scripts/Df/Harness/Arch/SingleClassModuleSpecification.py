@@ -99,7 +99,7 @@ class SingleClassModuleSpecification:
 			r = r[2:] if r.startswith('./') else r[1:]
 		return r
 	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
-	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_python_modules()`
+	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.evaluate_python_modules()`
 	# @used-by tests/21–40/31.py::T31::t9
 	@classmethod
 	def evaluate_source(cls, source: str, *, rel_path: str, baseline_source: str | None=None) -> tuple[list[str], bool]:

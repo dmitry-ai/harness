@@ -127,7 +127,10 @@ class AspectCatalog:
 			AspectSpec(id='code2.php_use_alias', rule_ref='CODE-2', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=255, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck', class_name='Code2PhpUseAliasCheck'),
 			AspectSpec(id='code2.js_private_jsdoc', rule_ref='CODE-2', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=260, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck', class_name='Code2JsPrivateJsdocCheck'),
 			# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
-			AspectSpec(id='code4.func_params', rule_ref='CODE-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=265, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code4FuncParamsCheck', class_name='Code4FuncParamsCheck'),
+			# 2026-12-27
+			# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
+			# https://github.com/dmitry-ai/harness/issues/1074
+			AspectSpec(id='code4.func_params', rule_ref='CODE-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=265, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code4FuncParamsCheck', class_name='Code4FuncParamsCheck', description='CODE-4 four-parameter limit across Python, PHP, JavaScript, TypeScript, and Java functions, methods, and lambdas'),
 		)
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 	# @used-by :meth:`AspectCatalog.build_registry()`
@@ -253,6 +256,7 @@ class AspectCatalog:
 	# @used-by tests/61–80/63.py
 	# @used-by tests/61–80/77.py::T77::t1
 	# @used-by tests/81–100/83.py::T83::t5
+	# @used-by tests/81–100/89.py
 	@classmethod
 	def build_registry(cls) -> AspectRegistry:
 		reg = AspectRegistry()
@@ -275,6 +279,7 @@ class AspectCatalog:
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
 	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/2.py::T2::t4
+	# @used-by tests/81–100/89.py::T89::t1
 	@classmethod
 	def default_registry(cls) -> AspectRegistry:
 		if None is cls.__DEFAULT_REGISTRY:

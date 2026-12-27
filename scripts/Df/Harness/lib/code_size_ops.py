@@ -26,7 +26,7 @@ def _add_override_decorator_lines(node: ast.AST, excluded: set[int]) -> None:
 	for dec in getattr(node, 'decorator_list', ()):
 		if (isinstance(dec, ast.Name) and 'override' == dec.id) or (isinstance(dec, ast.Attribute) and 'override' == dec.attr and isinstance(dec.value, ast.Name) and 'typing' == dec.value.id):
 			excluded.update(range(dec.lineno, (getattr(dec, 'end_lineno', None) or dec.lineno) + 1))
-# @used-by :func:`dfh_check_python_budget()`
+# @used-by :func:`dfh_check_python_size()`
 def _check_file_and_semis(rel_label: str, cur: dict[str, Any], base: dict[str, Any] | None, file_lim: int) -> list[str]:
 	errs: list[str] = []
 	base_sloc = base['file_sloc'] if base else 0
@@ -40,7 +40,7 @@ def _check_file_and_semis(rel_label: str, cur: dict[str, Any], base: dict[str, A
 	if len(semis) > base_semi:
 		errs.append(f'CODE-4: Anti-gaming semicolon multi-statement line(s) detected in {rel_label} at line(s) {semis[:5]}; write one statement per line')
 	return errs
-# @used-by :func:`dfh_check_python_budget()`
+# @used-by :func:`dfh_check_python_size()`
 def _check_function_limits(rel_label: str, cur_funcs: dict[str, Any], base_funcs: dict[str, Any], func_lim: int, mccabe_lim: int) -> list[str]:
 	errs: list[str] = []
 	for qname, info in cur_funcs.items():
@@ -206,7 +206,7 @@ def _is_constant_expr(node: ast.AST) -> bool:
 # @used-by :func:`_collect_excluded_lines()`
 def _is_override_import(node: ast.AST) -> bool:
 	return isinstance(node, ast.ImportFrom) and 'typing' == node.module and 1 == len(node.names) and 'override' == node.names[0].name and None is node.names[0].asname
-# @used-by :func:`dfh_check_python_budget()`
+# @used-by :func:`dfh_check_python_size()`
 # @used-by :func:`dfh_is_legacy_oversized_baseline()`
 def _limits(is_test: bool) -> tuple[int, int, int]:
 	return (TEST_FILE_SLOC_LIMIT, TEST_FUNC_SLOC_LIMIT, TEST_MCCABE_LIMIT) if is_test else (PROD_FILE_SLOC_LIMIT, PROD_FUNC_SLOC_LIMIT, PROD_MCCABE_LIMIT)
@@ -227,7 +227,7 @@ def _unique_fn_map(pairs: list[tuple[str, ast.AST]], effective_lines: set[int]) 
 		key = qname if 1 == idx else f'{qname}#{idx}'
 		result[key] = _function_metrics(node, effective_lines)
 	return result
-# @used-by :func:`dfh_check_python_budget()`
+# @used-by :func:`dfh_check_python_size()`
 # @used-by :func:`dfh_is_legacy_oversized_baseline()`
 # @used-by :meth:`Df.Harness.Analysis.CodeOutlineCli.CodeOutlineCli.code_outline()`
 # @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.__verify_sloc()`
@@ -261,23 +261,31 @@ def dfh_build_ast_module_manifest(repo: Path | None, targets: Sequence[str], *, 
 					out[rel] = entry
 	return out
 # @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.__verify_sloc()`
-# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
-# @used-by :meth:`Df.Harness.Gate.CodeSizeChecker.CodeSizeChecker.check()`
+# @used-by tests/81–100/89.py::T89::t1
 def dfh_check_python_budget(path: str | Path, source: str, *, baseline_source: str | None=None, is_test: bool=False) -> list[str]:
+	# 2026-12-27
+	# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
+	# https://github.com/dmitry-ai/harness/issues/1074
+	r = dfh_check_python_size(path, source, baseline_source=baseline_source, is_test=is_test)
+	if not any(('syntax error' in e.lower() for e in r)):
+		r = r + dfh_check_python_params(Path(path).as_posix(), source, baseline_source=baseline_source, is_test=is_test)
+	return r
+# 2026-12-27
+# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
+# https://github.com/dmitry-ai/harness/issues/1074
+# @used-by :func:`dfh_check_python_budget()`
+# @used-by :meth:`Df.Harness.Gate.CodeSizeChecker.CodeSizeChecker.check()`
+# @used-by tests/81–100/89.py::T89::t1
+def dfh_check_python_size(path: str | Path, source: str, *, baseline_source: str | None=None, is_test: bool=False) -> list[str]:
 	cur = dfh_analyze_python_source(source)
 	rel_label = Path(path).as_posix()
-	syn_err = cur['syntax_error']
-	if syn_err:
-		r = [f'CODE-4: Python syntax error in {rel_label}: {syn_err}']
+	if cur['syntax_error']:
+		r = [f"CODE-4: Python syntax error in {rel_label}: {cur['syntax_error']}"]
 	else:
 		raw_base = dfh_analyze_python_source(baseline_source) if None is not baseline_source else None
 		base = raw_base if (None is not raw_base and None is raw_base['syntax_error']) else None
 		file_lim, func_lim, mccabe_lim = _limits(is_test)
-		errs = _check_file_and_semis(rel_label, cur, base, file_lim)
-		errs.extend(_check_function_limits(rel_label, cur['functions'], base['functions'] if base else {}, func_lim, mccabe_lim))
-		# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
-		errs.extend(dfh_check_python_params(rel_label, source, baseline_source=baseline_source, is_test=is_test))
-		r = errs
+		r = _check_file_and_semis(rel_label, cur, base, file_lim) + _check_function_limits(rel_label, cur['functions'], base['functions'] if base else {}, func_lim, mccabe_lim)
 	return r
 # @used-by :meth:`Df.Harness.Gate.CodeSizeChecker.CodeSizeChecker.is_legacy_oversized_baseline()`
 def dfh_is_legacy_oversized_baseline(baseline_source: str | None, *, is_test: bool=False) -> bool:
