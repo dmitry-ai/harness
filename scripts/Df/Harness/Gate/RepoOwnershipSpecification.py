@@ -267,6 +267,7 @@ class RepoOwnershipSpecification:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_governed_dynamic_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_target_tuple()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_shell_targets()`
+	# @used-by tests/101–120/105.py
 	@staticmethod
 	def governed_origin_slug(repo_root: Path, *, fallback_slug: str | None=None) -> str | None:
 		slug = RepoOwnershipSpecification.origin_slug(repo_root) or fallback_slug

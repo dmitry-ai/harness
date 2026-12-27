@@ -25,7 +25,10 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.expand_text()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.extract_foreach_var_name()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.parse_foreach_literal_header()`
-	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__attached_quote()`
+	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.__nested_has_dir()`
+	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.__top_level_segments()`
+	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.__word_nested_has_dir()`
+	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.attached_quote()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__parse_segment()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_dispatch_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`
@@ -280,6 +283,8 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Command.GitWriteCommandInspector.GitWriteCommandInspector.extract_git_invocations()`
 	# @used-by :meth:`Df.Harness.Command.GitWriteCommandInspector.GitWriteCommandInspector.has_lease_token_injection()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.expand_text()`
+	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.__nested_has_dir()`
+	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.__word_nested_has_dir()`
 	# @used-by :meth:`ShellLexer.split_segments()`
 	def split_token_segments(self) -> list[list[ShellToken]]:
 		groups: list[list[ShellToken]] = []
@@ -304,7 +309,8 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.__extract_foreach_item()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.extract_foreach_var_name()`
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.parse_foreach_literal_header()`
-	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__attached_quote()`
+	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.__top_level_segments()`
+	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.attached_quote()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__parse_segment()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_dispatch_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`

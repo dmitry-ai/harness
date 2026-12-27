@@ -21,6 +21,20 @@ from agent_tools.tdd_gate import classify_code_path
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class IssueFirstPreToolEvaluator:
 	# @used-by :func:`agent_tools.issue_first_gate.evaluate_pre_tool_use_issue_first()`
+	# @used-by tests/101–120/105.py
+	# @used-by tests/101–120/105.py::T105::t11
+	# @used-by tests/101–120/105.py::T105::t12
+	# @used-by tests/101–120/105.py::T105::t13
+	# @used-by tests/101–120/105.py::T105::t14
+	# @used-by tests/101–120/105.py::T105::t15
+	# @used-by tests/101–120/105.py::T105::t16
+	# @used-by tests/101–120/105.py::T105::t17
+	# @used-by tests/101–120/105.py::T105::t4
+	# @used-by tests/101–120/105.py::T105::t5
+	# @used-by tests/101–120/105.py::T105::t6
+	# @used-by tests/101–120/105.py::T105::t7
+	# @used-by tests/101–120/105.py::T105::t8
+	# @used-by tests/101–120/105.py::T105::t9
 	# @used-by tests/61–80/62.py::T62::t13
 	# @used-by tests/61–80/62.py::T62::t18
 	# @used-by tests/61–80/62.py::T62::t7
@@ -356,6 +370,20 @@ class IssueFirstPreToolEvaluator:
 		return r
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 	# @used-by :func:`agent_tools.issue_first_gate.evaluate_pre_tool_use_issue_first()`
+	# @used-by tests/101–120/105.py
+	# @used-by tests/101–120/105.py::T105::t11
+	# @used-by tests/101–120/105.py::T105::t12
+	# @used-by tests/101–120/105.py::T105::t13
+	# @used-by tests/101–120/105.py::T105::t14
+	# @used-by tests/101–120/105.py::T105::t15
+	# @used-by tests/101–120/105.py::T105::t16
+	# @used-by tests/101–120/105.py::T105::t17
+	# @used-by tests/101–120/105.py::T105::t4
+	# @used-by tests/101–120/105.py::T105::t5
+	# @used-by tests/101–120/105.py::T105::t6
+	# @used-by tests/101–120/105.py::T105::t7
+	# @used-by tests/101–120/105.py::T105::t8
+	# @used-by tests/101–120/105.py::T105::t9
 	# @used-by tests/61–80/62.py::T62::t13
 	# @used-by tests/61–80/62.py::T62::t18
 	# @used-by tests/61–80/62.py::T62::t7

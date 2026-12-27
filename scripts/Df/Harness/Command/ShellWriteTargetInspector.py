@@ -3,13 +3,15 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Command.ParsedInvocation import ParsedInvocation
-from Df.Harness.Command.ShellLexer import ShellLexer
+# 2026-12-27
+# "Track virtual working directories across shell write-target analysis":
+# https://github.com/dmitry-ai/harness/issues/1099
+from Df.Harness.Command.ShellCwdTracker import ShellCwdTracker
 from Df.Harness.Command.ShellToken import ShellToken
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 from agent_tools.shell_audit import normalize_host_path
 import ast
 import json
-import re
 # 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 class ShellWriteTargetInspector:
 	__MAGENTO_VALUE_FLAGS = frozenset({'--env', '--format', '--include-path', '--m2-versions-root', '--max-file-bytes', '--max-files', '--max-total-bytes', '--mode', '--path', '--store-root'})
@@ -17,8 +19,6 @@ class ShellWriteTargetInspector:
 	__PS_PATH_FLAGS = frozenset({'-filepath', '-literalpath', '-path'})
 	__PS_WRITE_EXES = frozenset({'add-content', 'out-file', 'set-content'})
 	__SKIP_EXACT = frozenset({'$null', '&', '/dev/null', 'nul'})
-	__STRIP_SUFFIXES = ('.bat', '.cmd', '.exe', '.phar')
-	__UNRESOLVED_VAR_RE = re.compile(r'\$(?:env:[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*|\{[^}]+\})|%[A-Za-z_][A-Za-z0-9_]*%', re.IGNORECASE)
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`ShellWriteTargetInspector.__embedded_targets()`
 	# @used-by :meth:`ShellWriteTargetInspector.__extract_inv_targets()`
@@ -37,13 +37,6 @@ class ShellWriteTargetInspector:
 				elif isinstance(node, ast.Call) and None is not (tgt := ShellWriteTargetInspector.__call_write_target(node, pvars)):
 					r.append((tgt, quote, 'word'))
 		return r
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`ShellWriteTargetInspector.__flag_value_token()`
-	# @used-by :meth:`ShellWriteTargetInspector.__step_magento_tok()`
-	@staticmethod
-	def __attached_quote(rhs_raw: str, fallback: str) -> str:
-		toks = ShellLexer(rhs_raw).tokenize() if rhs_raw else []
-		return toks[0].quote if 1 == len(toks) and toks[0].quote in ('single', 'double') else ('' if 'mixed' == fallback else fallback)
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`ShellWriteTargetInspector.__ast_write_paths()`
 	@staticmethod
@@ -69,6 +62,31 @@ class ShellWriteTargetInspector:
 			tgt = (pos[0] if pos else None) if has_src else (pos[-1] if 2 <= len(pos) else None)
 			r = [(tgt.value, tgt.quote, tgt.kind)] if None is not tgt else []
 		return r
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`ShellWriteTargetInspector.concrete_targets_for_invocation()`
+	# @used-by :meth:`ShellWriteTargetInspector.concrete_write_targets()`
+	@staticmethod
+	def __dedup_paths(paths: list[Path], classifications: tuple[str, ...] | None=None) -> list[Path]:
+		seen, allowed, r = (set(), set(classifications) if None is not classifications else None, [])
+		for full in paths:
+			if (None is allowed or CodeClassifier(full).classify() in allowed) and (k := full.as_posix().lower()) not in seen:
+				seen.add(k)
+				r.append(full)
+		return r
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`ShellWriteTargetInspector.__scan_command_targets()`
+	@classmethod
+	def __dotnet_writeall_raws(cls, inv: ParsedInvocation) -> list[str]:
+		out: list[str] = []
+		for idx, tok in enumerate(inv.tokens):
+			if '[system.io.file]::writeall' in tok.value.lower():
+				nxt = inv.tokens[idx + 1] if idx + 1 < len(inv.tokens) else None
+				out.extend((s for raw, _, _ in cls.__writeall_token_targets(tok, nxt) if (s := str(raw or '').strip())))
+		return out
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`ShellWriteTargetInspector.__extract_inv_targets()`
 	@classmethod
@@ -85,7 +103,10 @@ class ShellWriteTargetInspector:
 	@classmethod
 	def __extract_inv_targets(cls, inv: ParsedInvocation) -> list[tuple[str, str, str]]:
 		r = [(tgt, quote, kind) for op, tgt, quote, kind in CommandParser.redirect_targets_with_meta(inv) if '>' in op and op not in ('1>&2', '2>&1') and tgt]
-		exe, arg_toks = (cls.__norm_exe(inv.raw_executable), inv.tokens[1:])
+		# 2026-12-27
+		# "Track virtual working directories across shell write-target analysis":
+		# https://github.com/dmitry-ai/harness/issues/1099
+		exe, arg_toks = (ShellCwdTracker.norm_exe(inv.raw_executable), inv.tokens[1:])
 		if exe in cls.__PS_WRITE_EXES:
 			r.extend(cls.__ps_cmdlet_targets(arg_toks))
 		elif inv.is_python and 'inline_code' == inv.python_target_kind:
@@ -93,7 +114,6 @@ class ShellWriteTargetInspector:
 		elif exe in ('copy-item', 'cp', 'move-item', 'mv', 'sed', 'tee'):
 			r.extend(cls.__shell_tool_targets(exe, arg_toks))
 		r.extend(cls.__embedded_targets(inv))
-		r.extend(cls.__pull_snapshot_dynamic_targets(inv))
 		return r
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`ShellWriteTargetInspector.__copy_move_targets()`
@@ -107,7 +127,10 @@ class ShellWriteTargetInspector:
 				r = toks[i + 1]
 				break
 			if (hit := next((fl for fl in flags if low.startswith(fl + ':') or low.startswith(fl + '=')), '')):
-				vq = ShellWriteTargetInspector.__attached_quote(t.raw[len(hit) + 1:], t.quote)
+				# 2026-12-27
+				# "Track virtual working directories across shell write-target analysis":
+				# https://github.com/dmitry-ai/harness/issues/1099
+				vq = ShellCwdTracker.attached_quote(t.raw[len(hit) + 1:], t.quote)
 				r = ShellToken(raw=t.raw, value=t.value[len(hit) + 1:], kind=t.kind, quote=vq, span=t.span)
 				break
 		return r
@@ -117,29 +140,14 @@ class ShellWriteTargetInspector:
 	def __inline_code_quote(inv: ParsedInvocation) -> str:
 		return next((inv.tokens[i + 1].quote for i, t in enumerate(inv.tokens[:-1]) if 'word' == t.kind and '-c' == t.value), '')
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`ShellWriteTargetInspector.__partition_inv()`
-	# @used-by :meth:`ShellWriteTargetInspector.__pull_snapshot_dynamic_targets()`
-	# @used-by :meth:`ShellWriteTargetInspector.magento_pull_snapshot_targets()`
-	@classmethod
-	def __is_unresolved_token(cls, raw: str, quote: str, kind: str) -> bool:
-		return 'subshell' == kind or ('single' != quote and (raw.startswith('(') or '$(' in raw or bool(cls.__UNRESOLVED_VAR_RE.search(raw))))
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`ShellWriteTargetInspector.__extract_inv_targets()`
-	@classmethod
-	def __norm_exe(cls, raw_exe: str) -> str:
-		base = Path(str(raw_exe or '').replace('\\', '/')).name.lower()
-		hit = next((suf for suf in cls.__STRIP_SUFFIXES if base.endswith(suf)), '')
-		return base[:-len(hit)] if hit else base
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`ShellWriteTargetInspector.__call_write_target()`
 	@staticmethod
 	def __open_is_write(node: ast.Call) -> bool:
 		mode = node.args[1].value if 2 <= len(node.args) and isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str) else next((kw.value.value for kw in node.keywords if 'mode' == kw.arg and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str)), '')
 		return bool(mode) and any((ch in mode for ch in ('+', 'a', 'w', 'x')))
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`ShellWriteTargetInspector.__scan_command_targets()`
 	# @used-by :meth:`ShellWriteTargetInspector.concrete_targets_for_invocation()`
-	# @used-by :meth:`ShellWriteTargetInspector.concrete_write_targets()`
-	# @used-by :meth:`ShellWriteTargetInspector.unresolved_dynamic_write_targets()`
 	# @used-by :meth:`ShellWriteTargetInspector.unresolved_targets_for_invocation()`
 	@classmethod
 	def __partition_inv(cls, inv: ParsedInvocation) -> tuple[list[str], list[str]]:
@@ -148,7 +156,11 @@ class ShellWriteTargetInspector:
 			txt = str(raw or '').strip()
 			if not txt or txt.lower() in cls.__SKIP_EXACT or txt.startswith('&'):
 				continue
-			(unresolved if cls.__is_unresolved_token(txt, quote, kind) else concrete).append(txt)
+			# 2026-12-27
+			# "Track virtual working directories across shell write-target analysis":
+			# https://github.com/dmitry-ai/harness/issues/1099
+			is_u = ShellCwdTracker.is_unresolved_token(txt, quote, kind)
+			(unresolved if is_u else concrete).append(f'({txt})' if is_u and 'subshell' == kind and (not txt.startswith(('(', '$('))) else txt)
 		return (concrete, unresolved)
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`ShellWriteTargetInspector.__ast_write_paths()`
@@ -182,15 +194,32 @@ class ShellWriteTargetInspector:
 			first = next((t for t in toks if 'subshell' == t.kind or ('word' == t.kind and t.value and (not t.value.startswith('-')))), None)
 			r = [(first.value, first.quote, first.kind)] if None is not first else []
 		return r
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`ShellWriteTargetInspector.__extract_inv_targets()`
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`ShellWriteTargetInspector.__scan_command_targets()`
 	# @used-by :meth:`ShellWriteTargetInspector.has_unresolved_magento_pull_snapshot()`
+	# @used-by :meth:`ShellWriteTargetInspector.unresolved_targets_for_invocation()`
 	@classmethod
-	def __pull_snapshot_dynamic_targets(cls, inv: ParsedInvocation) -> list[tuple[str, str, str]]:
-		parsed = cls.__pull_snapshot_tokens(inv)
-		return [(t.value, t.quote, t.kind) for t in (parsed[0], parsed[1]) if None is not t and cls.__is_unresolved_token(t.value, t.quote, t.kind)] if None is not parsed and (not parsed[2]) else []
+	def __pull_snapshot_unresolved(cls, inv: ParsedInvocation, trk: ShellCwdTracker) -> list[str]:
+		p = cls.__pull_snapshot_tokens(inv)
+		if None is p or p[2]:
+			r: list[str] = []
+		else:
+			r = [trk.qualify_unresolved(f'({t.value})' if 'subshell' == t.kind and (not t.value.startswith(('(', '$('))) else t.value) for t in (p[0], p[1]) if None is not t and ShellCwdTracker.is_unresolved_token(t.value, t.quote, t.kind)]
+			if (not r) and None is not (tainted := cls.__pull_tainted_token(p, trk)):
+				r = [tainted]
+		return r
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`ShellWriteTargetInspector.__pull_snapshot_unresolved()`
+	@staticmethod
+	def __pull_tainted_token(p: tuple[ShellToken | None, ShellToken | None, bool], trk: ShellCwdTracker) -> str | None:
+		eff = p[1] if None is not p[1] else p[0]
+		return ShellCwdTracker.qualify_tainted(eff.value if None is not eff else '.') if (trk.is_tainted if None is eff else trk.is_unresolvable(eff.value)) else None
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`ShellWriteTargetInspector.__pull_snapshot_dynamic_targets()`
+	# @used-by :meth:`ShellWriteTargetInspector.__pull_snapshot_unresolved()`
 	# @used-by :meth:`ShellWriteTargetInspector.magento_pull_snapshot_targets()`
 	@classmethod
 	def __pull_snapshot_tokens(cls, inv: ParsedInvocation) -> tuple[ShellToken | None, ShellToken | None, bool] | None:
@@ -201,36 +230,37 @@ class ShellWriteTargetInspector:
 			r = cls.__scan_magento_sync_tail(inv.tokens[idx:])
 		return r
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`ShellWriteTargetInspector.concrete_targets_for_invocation()`
-	# @used-by :meth:`ShellWriteTargetInspector.concrete_write_targets()`
-	@classmethod
-	def __resolve_concrete_list(cls, raws: list[str], cwd: Path | None, classifications: tuple[str, ...] | None=None) -> list[Path]:
-		base, seen, allowed, r = (Path(cwd).resolve() if None is not cwd else Path.cwd().resolve(), set(), set(classifications) if None is not classifications else None, [])
-		for raw in raws:
-			full = cls.__resolve_shell_target(raw, base)
-			if (None is allowed or CodeClassifier(full).classify() in allowed) and (k := full.as_posix().lower()) not in seen:
-				seen.add(k)
-				r.append(full)
-		return r
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`ShellWriteTargetInspector.magento_pull_snapshot_targets()`
-	@classmethod
-	def __resolve_magento_store(cls, proj_raw: str, store_raw: str, base: Path) -> Path | None:
+	@staticmethod
+	def __resolve_magento_store(proj_raw: str, store_raw: str, trk: ShellCwdTracker) -> Path | None:
+		# 2026-12-27
+		# "Track virtual working directories across shell write-target analysis":
+		# https://github.com/dmitry-ai/harness/issues/1099
 		if store_raw:
-			r: Path | None = cls.__resolve_shell_target(store_raw, base)
+			r: Path | None = trk.resolve_target(store_raw)
 		elif proj_raw:
-			proj = cls.__resolve_shell_target(proj_raw, base)
-			r = cls.__store_from_env_json(proj) or cls.__store_from_paths_json(proj)
+			proj = trk.resolve_target(proj_raw)
+			r = ShellWriteTargetInspector.resolve_project_store(proj) if None is not proj else None
 		else:
 			r = None
 		return r
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`ShellWriteTargetInspector.__resolve_concrete_list()`
-	# @used-by :meth:`ShellWriteTargetInspector.__resolve_magento_store()`
-	@staticmethod
-	def __resolve_shell_target(raw_target: str, base: Path) -> Path:
-		cand = normalize_host_path(raw_target)
-		return cand.resolve() if cand.is_absolute() else (base / cand).resolve()
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`ShellWriteTargetInspector.concrete_write_targets()`
+	# @used-by :meth:`ShellWriteTargetInspector.unresolved_dynamic_write_targets()`
+	@classmethod
+	def __scan_command_targets(cls, cmd: str, cwd: Path | None, *, include_pull: bool=True) -> tuple[list[Path], list[str]]:
+		concrete, unresolved = ([], [])
+		if isinstance(cmd, str) and cmd.strip():
+			for inv, trk in ShellCwdTracker.iter_command_invocations(cmd, CommandParser.parse_all(cmd), cwd):
+				c_raws, u_raws = cls.__partition_inv(inv)
+				c_paths, u_out = trk.partition_resolved(c_raws, u_raws, cls.__dotnet_writeall_raws(inv))
+				concrete.extend(c_paths)
+				unresolved.extend(u_out)
+				if include_pull:
+					unresolved.extend(cls.__pull_snapshot_unresolved(inv, trk))
+		return (concrete, unresolved)
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`ShellWriteTargetInspector.__pull_snapshot_tokens()`
 	@classmethod
@@ -264,7 +294,10 @@ class ShellWriteTargetInspector:
 		elif '--store-root' == low and nxt < len(tail):
 			st['store'], nxt = (tail[nxt], i + 2)
 		elif low.startswith('--store-root='):
-			st['store'] = ShellToken(raw=tok.raw, value=tok.value.split('=', 1)[1], kind=tok.kind, quote=cls.__attached_quote(tok.raw.split('=', 1)[1], tok.quote), span=tok.span)
+			# 2026-12-27
+			# "Track virtual working directories across shell write-target analysis":
+			# https://github.com/dmitry-ai/harness/issues/1099
+			st['store'] = ShellToken(raw=tok.raw, value=tok.value.split('=', 1)[1], kind=tok.kind, quote=ShellCwdTracker.attached_quote(tok.raw.split('=', 1)[1], tok.quote), span=tok.span)
 		elif low in cls.__MAGENTO_VALUE_FLAGS and nxt < len(tail):
 			nxt = i + 2
 		elif 'subshell' == tok.kind or ('word' == tok.kind and (not tok.value.startswith('-'))):
@@ -272,7 +305,6 @@ class ShellWriteTargetInspector:
 				st['pos'].append(tok)
 		return nxt
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`ShellWriteTargetInspector.__resolve_magento_store()`
 	# @used-by :meth:`ShellWriteTargetInspector.resolve_project_store()`
 	@staticmethod
 	def __store_from_env_json(proj: Path) -> Path | None:
@@ -287,7 +319,6 @@ class ShellWriteTargetInspector:
 				r = None
 		return r
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`ShellWriteTargetInspector.__resolve_magento_store()`
 	# @used-by :meth:`ShellWriteTargetInspector.resolve_project_store()`
 	@staticmethod
 	def __store_from_paths_json(proj: Path) -> Path | None:
@@ -300,6 +331,7 @@ class ShellWriteTargetInspector:
 			r = None
 		return r
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`ShellWriteTargetInspector.__dotnet_writeall_raws()`
 	# @used-by :meth:`ShellWriteTargetInspector.__embedded_targets()`
 	@staticmethod
 	def __writeall_token_targets(tok: ShellToken, nxt: ShellToken | None) -> list[tuple[str, str, str]]:
@@ -317,9 +349,13 @@ class ShellWriteTargetInspector:
 		return r
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__collect_shell_targets()`
+	# @used-by tests/101–120/105.py::T105::t14
 	@classmethod
 	def concrete_targets_for_invocation(cls, inv: ParsedInvocation, *, cwd: Path | None=None) -> list[Path]:
-		return cls.__resolve_concrete_list(cls.__partition_inv(inv)[0], cwd)
+		# 2026-12-27
+		# "Track virtual working directories across shell write-target analysis":
+		# https://github.com/dmitry-ai/harness/issues/1099
+		return cls.__dedup_paths(ShellCwdTracker(cwd).partition_resolved(cls.__partition_inv(inv)[0], ())[0])
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`Df.Harness.Arch.ReviewerCallFilter.ReviewerCallFilter.is_unsafe_reviewer_command()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__can_skip_without_transcript()`
@@ -327,6 +363,13 @@ class ShellWriteTargetInspector:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__extract_shell_parts()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.concrete_write_targets()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.shell_write_targets()`
+	# @used-by tests/101–120/105.py
+	# @used-by tests/101–120/105.py::T105::t1
+	# @used-by tests/101–120/105.py::T105::t10
+	# @used-by tests/101–120/105.py::T105::t15
+	# @used-by tests/101–120/105.py::T105::t2
+	# @used-by tests/101–120/105.py::T105::t3
+	# @used-by tests/101–120/105.py::T105::t7
 	# @used-by tests/61–80/62.py::T62::t11
 	# @used-by tests/61–80/62.py::T62::t12
 	# @used-by tests/61–80/62.py::T62::t14
@@ -337,27 +380,28 @@ class ShellWriteTargetInspector:
 	# @used-by tests/61–80/68.py
 	@classmethod
 	def concrete_write_targets(cls, cmd: str, *, cwd: Path | None=None, classifications: tuple[str, ...] | None=None) -> list[Path]:
-		raws = [t for inv in CommandParser.parse_all(cmd) for t in cls.__partition_inv(inv)[0]] if isinstance(cmd, str) and cmd.strip() else []
-		return cls.__resolve_concrete_list(raws, cwd, classifications) if raws else []
+		# 2026-12-27
+		# "Track virtual working directories across shell write-target analysis":
+		# https://github.com/dmitry-ai/harness/issues/1099
+		concrete, _ = cls.__scan_command_targets(cmd, cwd, include_pull=False)
+		return cls.__dedup_paths(concrete, classifications) if concrete else []
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_dynamic_targets()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_governed_dynamic_target()`
+	# @used-by tests/101–120/105.py::T105::t10
+	# @used-by tests/101–120/105.py::T105::t4
 	@staticmethod
 	def dynamic_probe_path(raw_tok: str, *, cwd: Path | None=None) -> Path | None:
-		idxs = [i for ch in ('$', '%', '(') if -1 != (i := raw_tok.find(ch))]
-		prefix = (raw_tok[:min(idxs)] if idxs else raw_tok).rstrip('/\\').strip()
-		if not prefix:
-			r = cwd
-		else:
-			cand = normalize_host_path(prefix)
-			try:
-				r = cand.resolve() if cand.is_absolute() else ((cwd / cand).resolve() if None is not cwd else cand.resolve())
-			except OSError:
-				r = cwd
-		return r
+		# 2026-12-27
+		# "Track virtual working directories across shell write-target analysis":
+		# https://github.com/dmitry-ai/harness/issues/1099
+		return ShellCwdTracker.probe_dynamic_path(raw_tok, cwd)
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`Df.Harness.Arch.ReviewerCallFilter.ReviewerCallFilter.is_unsafe_reviewer_command()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.has_unresolved_dynamic_write()`
+	# @used-by tests/101–120/105.py::T105::t1
+	# @used-by tests/101–120/105.py::T105::t2
+	# @used-by tests/101–120/105.py::T105::t3
 	# @used-by tests/61–80/62.py::T62::t11
 	# @used-by tests/61–80/62.py::T62::t12
 	# @used-by tests/61–80/62.py::T62::t14
@@ -370,14 +414,20 @@ class ShellWriteTargetInspector:
 		return bool(cls.unresolved_dynamic_write_targets(cmd, cwd=cwd))
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__unresolved_dynamic_write_error()`
+	# @used-by tests/101–120/105.py::T105::t10
+	# @used-by tests/101–120/105.py::T105::t4
 	# @used-by tests/61–80/62.py::T62::t20
 	@classmethod
-	def has_unresolved_magento_pull_snapshot(cls, cmd: str) -> bool:
-		return isinstance(cmd, str) and 'pull-snapshot' in cmd.lower() and any((bool(cls.__pull_snapshot_dynamic_targets(inv)) for inv in CommandParser.parse_all(cmd)))
+	def has_unresolved_magento_pull_snapshot(cls, cmd: str, *, cwd: Path | None=None) -> bool:
+		# 2026-12-27
+		# "Track virtual working directories across shell write-target analysis":
+		# https://github.com/dmitry-ai/harness/issues/1099
+		return isinstance(cmd, str) and 'pull-snapshot' in cmd.lower() and any((bool(cls.__pull_snapshot_unresolved(inv, trk)) for inv, trk in ShellCwdTracker.iter_command_invocations(cmd, CommandParser.parse_all(cmd), cwd)))
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__can_skip_without_transcript()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__collect_extra_run_targets()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__extract_shell_parts()`
+	# @used-by tests/101–120/105.py::T105::t4
 	# @used-by tests/61–80/62.py::T62::t14
 	# @used-by tests/61–80/62.py::T62::t18
 	# @used-by tests/61–80/62.py::T62::t20
@@ -385,17 +435,20 @@ class ShellWriteTargetInspector:
 	def magento_pull_snapshot_targets(cls, cmd: str, *, cwd: Path | None=None) -> list[Path]:
 		r: list[Path] = []
 		if isinstance(cmd, str) and 'pull-snapshot' in cmd.lower():
-			base = Path(cwd).resolve() if None is not cwd else Path.cwd().resolve()
 			stores: dict[str, Path] = {}
-			for inv in CommandParser.parse_all(cmd):
-				if None is not (p := cls.__pull_snapshot_tokens(inv)) and (not p[2]) and (None is p[1] or (not cls.__is_unresolved_token(p[1].value, p[1].quote, p[1].kind))):
-					p_raw = '' if None is p[0] or cls.__is_unresolved_token(p[0].value, p[0].quote, p[0].kind) else p[0].value
-					if None is not (store := cls.__resolve_magento_store(p_raw, '' if None is p[1] else p[1].value, base)):
+			# 2026-12-27
+			# "Track virtual working directories across shell write-target analysis":
+			# https://github.com/dmitry-ai/harness/issues/1099
+			for inv, trk in ShellCwdTracker.iter_command_invocations(cmd, CommandParser.parse_all(cmd), cwd):
+				if None is not (p := cls.__pull_snapshot_tokens(inv)) and (not p[2]) and (None is p[1] or (not ShellCwdTracker.is_unresolved_token(p[1].value, p[1].quote, p[1].kind))):
+					p_raw = '' if None is p[0] or ShellCwdTracker.is_unresolved_token(p[0].value, p[0].quote, p[0].kind) else p[0].value
+					if None is not (store := cls.__resolve_magento_store(p_raw, '' if None is p[1] else p[1].value, trk)):
 						stores.setdefault(store.as_posix().lower(), store)
 			r = list(stores.values())
 		return r
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__has_governed_project_repo()`
+	# @used-by :meth:`ShellWriteTargetInspector.__resolve_magento_store()`
 	# @used-by tests/61–80/62.py::T62::t14
 	@classmethod
 	def resolve_project_store(cls, proj: Path) -> Path | None:
@@ -405,12 +458,22 @@ class ShellWriteTargetInspector:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__unresolved_dynamic_write_error()`
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.unresolved_dynamic_write_targets()`
 	# @used-by :meth:`ShellWriteTargetInspector.has_unresolved_dynamic_write()`
+	# @used-by tests/101–120/105.py::T105::t10
+	# @used-by tests/101–120/105.py::T105::t4
 	@classmethod
 	def unresolved_dynamic_write_targets(cls, cmd: str, *, cwd: Path | None=None) -> list[str]:
-		raws = [t for inv in CommandParser.parse_all(cmd) for t in cls.__partition_inv(inv)[1]] if isinstance(cmd, str) and cmd.strip() else []
-		return list(dict.fromkeys(raws))
+		# 2026-12-27
+		# "Track virtual working directories across shell write-target analysis":
+		# https://github.com/dmitry-ai/harness/issues/1099
+		_, unresolved = cls.__scan_command_targets(cmd, cwd)
+		return list(dict.fromkeys(unresolved))
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__collect_shell_targets()`
+	# @used-by tests/101–120/105.py::T105::t14
 	@classmethod
 	def unresolved_targets_for_invocation(cls, inv: ParsedInvocation) -> list[str]:
-		return list(dict.fromkeys(cls.__partition_inv(inv)[1]))
+		# 2026-12-27
+		# "Track virtual working directories across shell write-target analysis":
+		# https://github.com/dmitry-ai/harness/issues/1099
+		trk = ShellCwdTracker()
+		return list(dict.fromkeys([*trk.partition_resolved(*cls.__partition_inv(inv))[1], *cls.__pull_snapshot_unresolved(inv, trk)]))
