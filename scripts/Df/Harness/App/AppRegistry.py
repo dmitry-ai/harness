@@ -292,6 +292,7 @@ class AppRegistry:
 	# @used-by tests/41–60/41.py
 	# @used-by tests/41–60/41.py::T41::t1
 	# @used-by tests/41–60/47.py
+	# @used-by tests/41–60/57.py::T57::t1
 	@classmethod
 	def aspect_specs_for_apps(cls, app_ids: Sequence[str], *, primary: Path | str | None=None) -> tuple[Any, ...]:
 		specs: list[Any] = []
@@ -390,6 +391,8 @@ class AppRegistry:
 		return cls.__app_subdirs(root, 'skills_dir', 'skills', primary)
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__evaluate()`
 	# @used-by tests/41–60/41.py::T41::t4
+	# @used-by tests/41–60/57.py::T57::t7
+	# @used-by tests/41–60/57.py::T57::t8
 	@classmethod
 	def sub_registry_for_apps(cls, app_ids: Sequence[str], *, primary: Path | str | None=None) -> Any:
 		from Df.Harness.Aspect.AspectRegistry import AspectRegistry

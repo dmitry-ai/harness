@@ -23,6 +23,9 @@ class StageContext:
 	# @used-by tests/41–60/41.py::T41::t3
 	# @used-by tests/41–60/41.py::T41::t4
 	# @used-by tests/41–60/41.py::T41::t9
+	# @used-by tests/41–60/57.py::T57::_eval
+	# @used-by tests/41–60/57.py::T57::t7
+	# @used-by tests/41–60/57.py::T57::t8
 	def __init__(self, *, stage: Stage, target: TargetDescriptor, raw_text: str | None=None, baseline_text: str | None=None, tool_args: dict[str, Any] | None=None, payload: dict[str, Any] | None=None, extra: dict[str, Any] | None=None, allow_disk_baseline: bool | None=None, policy: TurnAspectPolicy | None=None) -> None:
 		self.stage = stage
 		self.target = target
@@ -136,6 +139,7 @@ class StageContext:
 		return self.get_or_compute('py_ast', lambda: PythonAstProvider.parse(self.raw_text()))
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__evaluate_staged()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.evaluate()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`

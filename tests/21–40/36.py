@@ -99,7 +99,8 @@ class T36(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
 		specs = AppRegistry.aspect_specs_for_apps(('magento',), primary=self._WT)
-		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown', 'magento.module_release'), tuple((s.id for s in specs)))
+		# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
+		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown', 'magento.module_release', 'magento.php_test_hygiene'), tuple((s.id for s in specs)))
 		self.assertTrue(all((Polarity.DEFAULT_ENFORCED == s.polarity and s.waivable and bool(s.description) for s in specs)))
 		found = AppRegistry.find_aspect_spec('magento.module_release', primary=self._WT)
 		self.assertIsNotNone(found)

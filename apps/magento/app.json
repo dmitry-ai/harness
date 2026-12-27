@@ -71,6 +71,31 @@
 			"rule_ref": "MAGENTO-2",
 			"stages": [],
 			"waivable": true
+		},
+		{
+			"allowed_surfaces": ["any"],
+			"class_name": "PhpTestHygieneCheck",
+			"default_lifetime": "turn",
+			"description": "Block PHP source-grep tests, non-TestCase mage2pro tests, unrestored ObjectManager mutations, and PHP version breaches",
+			"id": "magento.php_test_hygiene",
+			"module_path": "Df.Apps.Magento.Aspect.PhpTestHygieneCheck",
+			"polarity": "DEFAULT_ENFORCED",
+			"priority": 140,
+			"ratchet_legacy": false,
+			"rule_ref": "MAGENTO-2",
+			"stages": ["PRE_TOOL", "GIT_STAGED"],
+			"tool_selector": [
+				"apply_patch",
+				"edit",
+				"edit_file",
+				"multi_replace_file_content",
+				"patch",
+				"replace_file_content",
+				"write",
+				"write_file",
+				"write_to_file"
+			],
+			"waivable": true
 		}
 	],
 	"entrypoints": {

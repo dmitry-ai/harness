@@ -153,6 +153,7 @@ class ComposerModuleLocator:
 	# @used-by :meth:`ComposerModuleLocator.__filter_single()`
 	# @used-by :meth:`ComposerModuleLocator.is_magento_composer_module()`
 	# @used-by :meth:`ComposerModuleLocator.locate_owned()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__locate_package()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_owned_touches()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__validate_descriptor()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.read_composer_manifest()`

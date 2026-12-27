@@ -263,8 +263,11 @@ class PhpLexer:
 			pre.pop()
 		return (''.join((v for tk, v in pre if tk in ('ID', 'NS', 'OP'))), by_ref, variadic)
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
+	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__scope_has_source_grep()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpAstAbiExtractor.PhpAstAbiExtractor.__parse_method()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpAstAbiExtractor.PhpAstAbiExtractor.__skip_method_body()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestAnalyzer.PhpTestAnalyzer.__parse_class()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestAnalyzer.PhpTestAnalyzer.__parse_class_methods()`
 	# @used-by :meth:`PhpLexer.__scan_stmt_end()`
 	# @used-by :meth:`PhpLexer.collect_attrs_and_mods()`
 	# @used-by :meth:`PhpLexer.parse_trait_adaptations()`
@@ -321,6 +324,7 @@ class PhpLexer:
 				i += 1
 		return out
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
+	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpAstAbiExtractor.PhpAstAbiExtractor.__tokenize()`
 	@classmethod
 	def tokenize(cls, source: str) -> tuple[list[tuple[str, str]], bool]:
