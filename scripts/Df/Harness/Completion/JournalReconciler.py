@@ -22,6 +22,7 @@ class JournalReconciler:
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
 	# @used-by tests/41–60/51.py::T51::t5
 	# @used-by tests/41–60/54.py::T54::_run_rec
+	# @used-by tests/61–80/64.py::T64::_run_jr
 	def __init__(self, root: str | Path, conversation: str | None=None, *, platform: str | None=None, backend: Any=None, from_step: int=0, journal_directory: Any=None, adopt_conflict: bool=False, preloaded_native: dict | None=None, _ops: dict[str, Any] | None=None) -> None:
 		if int is not type(from_step) or 0 > from_step:
 			raise ValueError('Native from-step must be a nonnegative integer')
@@ -144,6 +145,9 @@ class JournalReconciler:
 			r: dict[str, Any] | None = {'turn_key': value['key'], 'status': 'handed_off', 'handed_off_to': value.get('handed_off_to'), 'delivery_verified': False, 'journal_steps': [], 'recovered_after_delivery': False}
 		elif value.get('uncovered_requests') and (not self.adopt_conflict):
 			r = self.__record_conflict(path, value, turn, response, 'Prepared answer does not cover newly received native requests')
+		# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+		elif ConflictReconcileCompatibility.is_restored_conflict_turn(value):
+			r = self.__verify_restored_conflict(path, value, turn, response)
 		elif None is not (existing := self.__existing_terminal_conflict(value, turn, sha)):
 			r = existing
 		elif not dfh_recorded(value) and (value.get('admission_failure') or False is value.get('readiness_check', {}).get('verified')) and (not self.adopt_conflict):
@@ -186,6 +190,7 @@ class JournalReconciler:
 	# @used-by :meth:`JournalReconciler.__precheck_reconcile_state()`
 	# @used-by :meth:`JournalReconciler.__reconcile_turn()`
 	# @used-by :meth:`JournalReconciler.__try_record_turn()`
+	# @used-by :meth:`JournalReconciler.__verify_restored_conflict()`
 	def __record_conflict(self, path: Path, value: dict, turn: dict, response: str, detail: str, *, retryable: bool=False) -> dict[str, Any]:
 		conflict_fn = self.__ops.get('conflict') or (lambda r_p, p, v, n, t, resp, d, **kw: dfh_conflict(r_p, p, v, n, t, resp, d, ops=self.__ops, **kw))
 		return conflict_fn(self.root, path, value, self.native, turn, response, detail, retryable=retryable)
@@ -290,9 +295,19 @@ class JournalReconciler:
 		else:
 			r = self.__complete_turn_delivery(path, value, turn, recorded, sha, admission_check)
 		return r
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`JournalReconciler.__precheck_reconcile_state()`
+	def __verify_restored_conflict(self, path: Path, value: dict, turn: dict, response: str) -> dict[str, Any]:
+		ctx = {'journal_directory': self.journal_directory, 'ops': self.__ops}
+		try:
+			r = ConflictReconcileCompatibility.verify_restored_conflict_turn(self.root, value, turn, ctx)
+		except (OSError, UnicodeDecodeError, ValueError) as exc:
+			r = self.__record_conflict(path, value, turn, response, str(exc), retryable=isinstance(exc, OSError) and (not isinstance(exc, FileNotFoundError)))
+		return r
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_sync()`
 	# @used-by tests/41–60/51.py::T51::t5
 	# @used-by tests/41–60/54.py::T54::_run_rec
+	# @used-by tests/61–80/64.py::T64::_run_jr
 	def run(self) -> dict[str, Any]:
 		if not self.native['primary']:
 			raise ValueError('A child executor has no primary user journal to synchronize')

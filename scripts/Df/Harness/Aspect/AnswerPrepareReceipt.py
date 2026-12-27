@@ -104,6 +104,7 @@ class AnswerPrepareReceipt:
 		digest = cls.__canonical_digest(turn_key, resp_sha, body_sha, pol_sha, completed)
 		return {'body_sha256': body_sha, 'completed_gates': list(completed), 'policy_sha256': pol_sha, 'receipt_sha256': digest, 'response_sha256': resp_sha, 'schema_version': cls.SCHEMA_VERSION, 'turn_key': turn_key}
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
+	# @used-by tests/61–80/64.py::T64::t10
 	@classmethod
 	def stamp_prepared(cls, state: dict[str, Any], *, deferred_gates: Collection[str]=()) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
@@ -113,6 +114,7 @@ class AnswerPrepareReceipt:
 			prep['answer_prepare_receipt'] = r
 		return r
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__verify_receipt()`
+	# @used-by tests/61–80/64.py::T64::t10
 	@classmethod
 	def verify(cls, state: Mapping[str, Any]) -> dict[str, Any]:
 		prep = state.get('prepared') if isinstance(state.get('prepared'), Mapping) else None

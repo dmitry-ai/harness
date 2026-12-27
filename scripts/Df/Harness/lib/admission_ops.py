@@ -14,6 +14,8 @@ import json
 # @used-by :func:`Df.Harness.lib.completion_record._commit_or_verify_journal_group()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__verify_restored_files()`
+# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__publish_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :mod:`agent_tools.admission`
 def dfh_admission_binding(directory, requests, response: str, turn: str, request_ids) -> dict:
@@ -33,6 +35,7 @@ def dfh_admission_same_binding(saved: dict | None, current: dict) -> bool:
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
 # @used-by :meth:`Df.Harness.Completion.AdmissionGuard.AdmissionGuard.run()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
+# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__publish_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__prepare_context()`
 # @used-by :mod:`agent_tools.admission`
 def dfh_capture_admission(paths, requests, response: str, identity: dict, *, extra_fields: dict | None=None) -> PublicationAdmission:
@@ -80,6 +83,7 @@ def dfh_resolve_admission_proof_file(raw_file: str, journal_dir: str) -> Path:
 # @used-by :func:`dfh_require_current_admission()`
 # @used-by :meth:`Df.Harness.Completion.AdmissionGuard.AdmissionGuard.run()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__verify_restored_files()`
 # @used-by :mod:`agent_tools.admission`
 def dfh_verify_admission(reference, identity: dict) -> dict:
 	from agent_tools.text_workflow import verify_integrity

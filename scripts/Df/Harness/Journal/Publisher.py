@@ -17,6 +17,7 @@ class Publisher:
 	# @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
 	# @used-by :func:`agent_tools.journal.record_answer()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
+	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__publish_group()`
 	def __init__(self, directory: str | Path, requests: list[str], response: str, turn: str, request_ids: list[str] | None=None, *, adopt_steps: list[int] | None=None, admission: Any=None, admission_roots: Any=None, allow_reprepare: bool=False, allow_backfill: bool=False, reserved_turn_key: str | None=None, adopt_conflict: bool=False, ops: dict[str, Any] | None=None) -> None:
 		self.__directory = directory
 		self.__requests = requests
@@ -31,6 +32,8 @@ class Publisher:
 		self.__allow_reprepare = allow_reprepare
 		self.__reserved_turn_key = reserved_turn_key
 		self.__adopt_conflict = adopt_conflict
+		# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+		self.__required_steps: list[int] | None = None
 		self.__ops = ops or {}
 	# @used-by :meth:`Publisher.__load_or_create_group()`
 	def __create_new_group(self, directory: Path, file: Path, proof: dict, eff_res_key: str) -> dict:
@@ -86,6 +89,9 @@ class Publisher:
 			r = list(self.__adopt_steps)
 		else:
 			r = dfh_resolve_turn_step_candidates(directory, eff_res_key, self.__request_ids, request_count=len(self.__requests), allow_released_conflict=self.__adopt_conflict)
+		# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+		if None is not self.__required_steps and r != self.__required_steps:
+			raise ValueError(f'Required journal steps {self.__required_steps} are no longer available for atomic publication (resolved {r})')
 		return r
 	# @used-by :meth:`Publisher.run()`
 	def __sync_step(self, directory: Path, journal_state: Path, req_dir: Path, res_dir: Path, group: dict, step: int, request: str, token: str) -> None:
@@ -120,10 +126,22 @@ class Publisher:
 			else:
 				self.__ops.get('create_bytes', dfh_create_bytes)(receipt, json.dumps(state, ensure_ascii=False, indent=2).encode())
 				pub(directory, step, state, recovering=True)
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__publish_group()`
+	def require_steps(self, steps: list[int]) -> Publisher:
+		if not isinstance(steps, list) or len(steps) != len(self.__requests) or any((int is not type(x) or 1 > x for x in steps)):
+			raise ValueError('Required journal steps must match the exact request list')
+		self.__required_steps = list(steps)
+		return self
 	# @used-by :func:`Df.Harness.lib.completion_record._commit_or_verify_journal_group()`
 	# @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
 	# @used-by :func:`agent_tools.journal.record_answer()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__publish_group_backfill()`
+	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__publish_group()`
+	# @used-by tests/61–80/64.py::T64::t11
+	# @used-by tests/61–80/64.py::T64::t12
+	# @used-by tests/61–80/64.py::T64::t3
+	# @used-by tests/61–80/64.py::T64::t9
 	def run(self) -> list[int]:
 		directory, proof, journal_state, req_dir, res_dir, file, eff_res_key = self.__prepare_context()
 		with dfh_locked(journal_state / 'writer.lock'):

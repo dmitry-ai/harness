@@ -222,6 +222,8 @@ def dfh_record(root: str | Path, native: dict, turn: dict, response: str, direct
 	_verify_recorded_readback(jdir, req_dir, res_dir, steps, eff_reqs, eff_resp)
 	return _build_record_receipt(Path(root), jdir, res_dir, group_file, steps, eff_resp, clean_body_sha, existing, already_complete, reprepared, adopted, proof, verification, eff_ops)
 # @used-by :func:`_build_record_receipt()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__load_restored_group()`
+# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__verify_restored_files()`
 def dfh_same_turn_artifact_path(root: Path, saved_str: str | None, current_str: str, *, kind: str) -> bool:
 	if saved_str == current_str:
 		r = True

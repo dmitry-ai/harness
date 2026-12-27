@@ -80,6 +80,25 @@ class ConflictReconcileCompatibility:
 			if isinstance(st, dict) and st.get('status') in ('delivered', 'prepared') and str(st.get('conversation_id') or '').strip().lower() == cid_low:
 				r = st
 		return r
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`ConflictReconcileCompatibility.verify_restored_conflict_turn()`
+	@staticmethod
+	def __load_restored_group(root: Path, rec: Mapping[str, Any], turn: Mapping[str, Any], env: Mapping[str, Any]) -> tuple[dict[str, Any], str]:
+		from Df.Harness.lib.completion_record import dfh_same_turn_artifact_path
+		token = f"native-{env['tk']}"
+		group_f = dfh_state_dir(env['jdir']) / 'answer-groups' / f'{token}.json'
+		if (not group_f.is_file()) or (not dfh_same_turn_artifact_path(root, rec.get('group_file'), str(group_f), kind='group')):
+			raise ValueError('Restored conflict answer-group receipt is missing or moved; preserve history')
+		if not rec.get('group_sha256') or rec['group_sha256'] != env['hash_fn'](group_f.read_bytes()):
+			raise ValueError('Restored conflict answer-group bytes changed; preserve history')
+		group = env['read_fn'](group_f)
+		turn_reqs = [req for req in (turn.get('requests') or ()) if isinstance(req, Mapping)]
+		t_rids = [str(req.get('id') or '') for req in turn_reqs]
+		t_norm = [dfh_norm_journal_text(str(req.get('text') or '')) for req in turn_reqs]
+		g_norm = [dfh_norm_journal_text(str(x)) for x in (group.get('requests') or ())]
+		if (not isinstance(group, dict)) or group.get('request_ids') != t_rids or g_norm != t_norm:
+			raise ValueError('Restored conflict turn requests differ from native turn')
+		return (group, token)
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`
 	@classmethod
@@ -139,6 +158,28 @@ class ConflictReconcileCompatibility:
 				except (OSError, UnicodeDecodeError):
 					r = False
 		return r
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`ConflictReconcileCompatibility.verify_restored_conflict_turn()`
+	@staticmethod
+	def __verify_restored_files(root: Path, rec: Mapping[str, Any], group: Mapping[str, Any], env: Mapping[str, Any]) -> tuple[list[int], dict[str, Any]]:
+		from Df.Harness.lib.admission_ops import dfh_admission_binding, dfh_verify_admission
+		from Df.Harness.lib.completion_record import dfh_same_turn_artifact_path
+		from Df.Harness.lib.journal_records import dfh_verify_answer
+		g_steps, jdir = (list(group.get('steps') or ()), env['jdir'])
+		if (not g_steps) or g_steps != list(rec.get('journal_steps') or ()):
+			raise ValueError('Restored conflict journal steps changed; preserve history')
+		res_p = dfh_step_file(dfh_journal_pair_dirs(jdir)[1], g_steps[0], directory=jdir)
+		if (not res_p.is_file()) or (not dfh_same_turn_artifact_path(root, rec.get('response_file'), str(res_p), kind='response')):
+			raise ValueError('Restored conflict response step file is missing or moved; preserve history')
+		disk_resp = res_p.read_bytes().decode('utf-8')
+		if env['hash_fn'](disk_resp.encode('utf-8')) != rec.get('response_sha256'):
+			raise ValueError('Restored conflict response bytes changed; preserve history')
+		reqs, rids, token = (list(group['requests']), group.get('request_ids'), env['token'])
+		steps = dfh_verify_answer(jdir, reqs, disk_resp, token, rids)
+		proof = group.get('admission')
+		if steps != g_steps or rec.get('admission') != proof:
+			raise ValueError('Restored conflict steps or admission differ from answer group; preserve history')
+		return (steps, dfh_verify_admission(proof, dfh_admission_binding(jdir, reqs, disk_resp, token, rids)))
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_collect_conversation_journal_steps()`
 	@classmethod
@@ -147,6 +188,12 @@ class ConflictReconcileCompatibility:
 		active_own, other_active, rel_cands = cls.__partition_reservations(all_res, cid_low, ctx['cid_turns'], ctx['eligible_keys'])
 		filter_ctx = {'active_own': active_own, 'iter_groups_fn': ctx['iter_groups_fn'], 'other_active': other_active}
 		return active_own | cls.__filter_released_steps(jdir, rel_cands, filter_ctx)
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__precheck_reconcile_state()`
+	@staticmethod
+	def is_restored_conflict_turn(value: Mapping[str, Any]) -> bool:
+		deliv = value.get('delivery') if isinstance(value.get('delivery'), Mapping) else {}
+		return 'delivered' == value.get('status') and True is deliv.get('restored_from_conflict') and 'conflict_step_restoration' == deliv.get('completion_provenance')
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_eligible()`
 	@classmethod
@@ -168,3 +215,19 @@ class ConflictReconcileCompatibility:
 				if None is not best:
 					r = (best[1] if None is not best[1] else turn, best[2])
 		return r
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__verify_restored_conflict()`
+	@classmethod
+	def verify_restored_conflict_turn(cls, root: Path, value: Mapping[str, Any], turn: Mapping[str, Any], ctx: Mapping[str, Any]) -> dict[str, Any]:
+		from Df.Harness.lib.completion_core import dfh_hash, dfh_journal_dir, dfh_read_meta, dfh_recorded
+		ops = ctx.get('ops') or {}
+		rec, tk = (dfh_recorded(value), str(value.get('key') or '').strip())
+		if (not isinstance(rec, Mapping)) or (not tk):
+			raise ValueError('Restored conflict turn is missing recorded journal receipt')
+		jdir = (ops.get('directory') or dfh_journal_dir)(root, value.get('journal') or ctx.get('journal_directory'))
+		env = {'hash_fn': ops.get('hash') or dfh_hash, 'jdir': jdir, 'read_fn': ops.get('read') or dfh_read_meta, 'tk': tk}
+		group, token = cls.__load_restored_group(root, rec, turn, env)
+		steps, verification = cls.__verify_restored_files(root, rec, group, {**env, 'token': token})
+		deliv = value.get('delivery') if isinstance(value.get('delivery'), Mapping) else {}
+		timing = {k: deliv[k] for k in ('delivered_completed_at', 'delivered_duration_s') if None is not deliv.get(k)}
+		return {'admission_verification': verification, 'completion_provenance': 'conflict_step_restoration', 'delivery_verified': True, 'exec5_check': value.get('exec5_check'), 'journal_steps': steps, 'preparation_verified': bool(deliv.get('preparation_verified', True)), 'recovered_after_delivery': bool(value.get('recovered_after_delivery', True)), 'status': 'delivered', 'turn_key': tk, **timing}

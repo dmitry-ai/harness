@@ -73,6 +73,16 @@ def dfh_exec_github_release(args: Any) -> dict:
 def dfh_exec_journal_backfill_artifacts(args: Any) -> dict:
 	from Df.Harness.Journal.ArtifactBackfillReconciler import ArtifactBackfillReconciler
 	return ArtifactBackfillReconciler(args.project, all_steps=bool(getattr(args, 'all', False)), backend=getattr(args, 'backend', None), conversation=getattr(args, 'conversation', None), dry_run=bool(getattr(args, 'dry_run', False)), journal_directory=getattr(args, 'journal', None), platform=getattr(args, 'platform', None), step=getattr(args, 'step', None)).run()
+# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+# @used-by tests/61–80/64.py::T64::t6
+def dfh_exec_journal_restore_conflict(args: Any) -> dict:
+	from Df.Harness.Journal.ConflictStepRestorer import ConflictStepRestorer
+	from Df.Harness.lib.cli_input import dfh_consume_scratch_input
+	raw = dfh_load_operation_input(args, args.response_file)
+	dry_run = bool(getattr(args, 'dry_run', False))
+	opts = {'dry_run': dry_run, 'issues_closed': tuple(getattr(args, 'issue_closed', None) or ()), 'issues_created': tuple(getattr(args, 'issue_created', None) or ()), 'journal_directory': getattr(args, 'journal', None), 'sync_title': bool(getattr(args, 'sync_title', False))}
+	res = ConflictStepRestorer(args.project, str(args.turn_key), raw.decode('utf-8'), opts).run()
+	return res if dry_run else dfh_consume_scratch_input(args, args.response_file, raw, res)
 # @used-by unused
 def dfh_exec_land_acquire(args: Any) -> dict:
 	from agent_tools.landing_lease import acquire_lease

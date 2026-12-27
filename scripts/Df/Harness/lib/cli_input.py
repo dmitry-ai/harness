@@ -41,6 +41,7 @@ def dfh_add_arg_specs(parser: Any, specs: tuple | list) -> None:
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_record_answer()`
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_record_review()`
 # @used-by :func:`Df.Harness.lib.cli_domain_ops.dfh_execute_collect()`
+# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_journal_restore_conflict()`
 # @used-by :func:`Df.Harness.lib.completion_commands._execute_prepare_or_check()`
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare()`
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_pivot()`
@@ -95,6 +96,7 @@ def dfh_dump_json(payload: Any, *, stream: Any=None) -> None:
 # @used-by :func:`Df.Harness.lib.cli_domain_ops._op_record_review()`
 # @used-by :func:`Df.Harness.lib.cli_domain_ops.dfh_execute_collect()`
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_analysis_check()`
+# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_journal_restore_conflict()`
 # @used-by :func:`Df.Harness.lib.completion_commands._execute_prepare_or_check()`
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare()`
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_pivot()`

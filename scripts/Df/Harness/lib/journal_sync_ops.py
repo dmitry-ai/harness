@@ -255,6 +255,8 @@ def dfh_read_index_doc(turns_dir: Path) -> dict[str, Any] | None:
 		except (OSError, ValueError):
 			r = None
 	return r
+# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__apply_writes()`
+# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__rollback_locked()`
 # @used-by :meth:`Df.Harness.Journal.OpenTurnSyncer.OpenTurnSyncer.run()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.run()`
 # @used-by :mod:`agent_tools.journal_pending_index`

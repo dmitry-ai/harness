@@ -132,6 +132,7 @@ def _subtract_released_overlap(entry: dict, e_reqs: list, e_steps: list, req_set
 # @used-by :func:`dfh_missing_contiguous_steps()`
 # @used-by :func:`dfh_prune_terminal_conflict_reservations()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__collect_blocked_and_committed()`
+# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_reservation()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__should_prune_reservation()`
 def dfh_acknowledged_sequence_gaps(jdir: Path) -> set[int]:
 	data = df_json_dict_load(dfh_state_dir(Path(jdir).resolve()) / SEQUENCE_RECOVERY_FILE)
@@ -215,6 +216,7 @@ def dfh_is_conversation_running_live(r_key: str, entry: dict[str, Any], by_key: 
 	return LivenessProbe.is_conversation_running_live(r_key, entry, by_key)
 # @used-by :func:`dfh_validate_step_cli()`
 # @used-by :meth:`Df.Harness.Project.Rename.PostRenameVerifier.PostRenameVerifier.__collect_journal_errors()`
+# @used-by tests/61–80/64.py::T64::t2
 def dfh_journal_validation_errors(jdir: Path, *, project_root: Path | None=None, strict_sequence: bool=False) -> list[str]:
 	eff = Path(jdir).resolve()
 	r: list[str] = []

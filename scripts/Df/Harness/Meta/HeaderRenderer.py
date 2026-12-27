@@ -13,12 +13,18 @@ class HeaderRenderer:
 	LEADING_JSON_FENCE_RE = re.compile(r'^```json[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*(?:\r?\n\r?\n|\r?\n|$)')
 	# @used-by :func:`agent_tools.meta.headers.render_metadata_header()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__finalize_built_step()`
+	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_plan()`
+	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_sibling_entry()`
 	# @used-by :meth:`HeaderRenderer.prepend()`
+	# @used-by tests/61–80/64.py::T64::_hdr_text
 	def __init__(self, data: dict[str, Any]) -> None:
 		self.__data = data
 	# @used-by :func:`agent_tools.meta.headers.render_metadata_header()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__finalize_built_step()`
+	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_plan()`
+	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_sibling_entry()`
 	# @used-by :meth:`HeaderRenderer.prepend()`
+	# @used-by tests/61–80/64.py::T64::_hdr_text
 	def render(self) -> str:
 		return '```json\n' + json.dumps(self.__data, ensure_ascii=False, indent='\t') + '\n```\n\n'
 	# @used-by :func:`Df.Harness.lib.completion_record._group_payload_matches()`
@@ -32,7 +38,10 @@ class HeaderRenderer:
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_target_steps()`
 	# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__response_matches_group()`
+	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_sibling_entry()`
 	# @used-by :meth:`HeaderRenderer.strip_leading()`
+	# @used-by tests/61–80/64.py::T64::t10
+	# @used-by tests/61–80/64.py::T64::t2
 	@staticmethod
 	def extract_leading(text: str) -> tuple[dict[str, Any] | None, str]:
 		r: tuple[dict[str, Any] | None, str] = (None, text)
@@ -71,6 +80,7 @@ class HeaderRenderer:
 	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.evaluate()`
 	# @used-by :meth:`Df.Harness.Grounding.HypothesisCoverageSpecification.HypothesisCoverageSpecification.__load_issue_corpus()`
 	# @used-by :meth:`Df.Harness.Issue.TurnIssueDisclosureSpecification.TurnIssueDisclosureSpecification.validate()`
+	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_response_body()`
 	# @used-by :meth:`Df.Harness.Policy.JournalReferenceAttachmentReader.JournalReferenceAttachmentReader.__load_excerpt()`
 	# @used-by :meth:`Df.Harness.Policy.PriorAssistantContextReader.PriorAssistantContextReader.__read_excerpt()`
 	# @used-by :meth:`HeaderRenderer.prepend()`

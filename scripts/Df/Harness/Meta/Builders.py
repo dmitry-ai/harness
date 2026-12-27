@@ -286,6 +286,7 @@ class Builders:
 		return r
 	# 2026-12-20 "Implement composite deliverable envelope codec and journal artifact header metadata": https://github.com/dmitry-ai/harness/issues/788
 	# @used-by :func:`agent_tools.meta.builders.build_journal_metadata()`
+	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_header()`
 	@staticmethod
 	def build_journal(root: str | Path, native: dict[str, Any], turn: dict[str, Any], *, journal_dir: str | Path, steps: list[int], turn_key: str, turn_state_path: str | Path | None=None, group_file: str | Path | None=None, conversation_steps: list[int] | None=None, request_at: datetime | str | None=None, response_at: datetime | str | None=None, tz=None, artifacts: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None=None) -> dict[str, Any]:
 		from agent_tools.path_registry import canonicalize_root_dir, project_paths
