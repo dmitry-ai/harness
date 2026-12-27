@@ -12,7 +12,8 @@ class VendorPathClassifier:
 	OUR_MODULE = 'OUR_MODULE'
 	STORE_CUSTOM = 'STORE_CUSTOM'
 	WIN_ADAPTATION = 'WIN_ADAPTATION'
-	__CORE_PREFIXES = ('bin/', 'lib/', 'phpserver/', 'setup/')
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	__CORE_PREFIXES = ('app/code/magento/', 'bin/', 'lib/', 'phpserver/', 'setup/')
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_gitignore_additions()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
@@ -24,6 +25,7 @@ class VendorPathClassifier:
 	# @used-by tests/1–20/12.py::T12::t12
 	# @used-by tests/1–20/12.py::T12::t6
 	# @used-by tests/1–20/12.py::T12::t8
+	# @used-by tests/61–80/69.py::T69::t11
 	def __init__(self, config: MagentoProjectConfig, *, reference_provider: CleanCoreReferenceProvider | None=None) -> None:
 		self.__config = config
 		self.__ref = reference_provider
@@ -51,6 +53,18 @@ class VendorPathClassifier:
 	@classmethod
 	def __is_patch_artifact(cls, lower: str, candidate_text: str | None) -> bool:
 		return lower.startswith('patches/') or lower.endswith(('.diff', '.patch')) or ('composer.json' == lower and cls.__composer_has_patches(candidate_text))
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	# @used-by :meth:`VendorPathClassifier.__verify_win_adaptation()`
+	def __resolve_clean(self, canon: str, clean_text: str | None, allow_pre: bool) -> tuple[str | None, bool]:
+		if None is not clean_text:
+			r: tuple[str | None, bool] = (clean_text, allow_pre)
+		elif None is self.__ref:
+			r = (None, False)
+		else:
+			ref = self.__ref.resolve(canon)
+			raw = ref.get('bytes') if ref['found'] else None
+			r = (raw.decode('utf-8', errors='replace') if isinstance(raw, bytes) else None, allow_pre or ('monorepo_head' == ref.get('source')))
+		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`VendorPathClassifier.classify()`
 	@staticmethod
@@ -58,16 +72,18 @@ class VendorPathClassifier:
 		parts = rel.split('/')
 		return f'{parts[1]}/{parts[2]}'.lower() if 3 <= len(parts) and 'vendor' == parts[0].lower() else ''
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
 	# @used-by :meth:`VendorPathClassifier.classify()`
-	def __verify_win_adaptation(self, canon: str, candidate_text: str | None, clean_text: str | None) -> tuple[str, bool | None]:
+	def __verify_win_adaptation(self, canon: str, candidate_text: str | None, clean_text: str | None, allow_pre_adapted: bool=False) -> tuple[str, bool | None]:
 		if None is candidate_text:
 			r: tuple[str, bool | None] = (self.WIN_ADAPTATION, None)
 		else:
-			eff_clean = clean_text if None is not clean_text else (self.__ref.read_clean_text(canon) if None is not self.__ref else None)
-			verified = False if None is eff_clean else WinAdaptationCatalog.matches_canonical_adaptation(canon, candidate_text, clean_text=eff_clean)
+			eff_clean, allow_pre = self.__resolve_clean(canon, clean_text, allow_pre_adapted)
+			verified = False if None is eff_clean else WinAdaptationCatalog.matches_canonical_adaptation(canon, candidate_text, clean_text=eff_clean, allow_pre_adapted_clean=allow_pre)
 			r = (self.WIN_ADAPTATION if verified else self.CORE_OR_VENDOR_MODIFICATION, verified)
 		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_gitignore_additions()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.evaluate()`
@@ -81,7 +97,8 @@ class VendorPathClassifier:
 	# @used-by tests/1–20/12.py::T12::t12
 	# @used-by tests/1–20/12.py::T12::t6
 	# @used-by tests/1–20/12.py::T12::t8
-	def classify(self, rel_path: str, *, candidate_text: str | None=None, clean_text: str | None=None) -> dict[str, Any]:
+	# @used-by tests/61–80/69.py::T69::t11
+	def classify(self, rel_path: str, *, candidate_text: str | None=None, clean_text: str | None=None, allow_pre_adapted_clean: bool=False) -> dict[str, Any]:
 		rel = WinAdaptationCatalog.normalize_path(rel_path)
 		lower = rel.lower()
 		pkg = self.__vendor_package(rel)
@@ -90,7 +107,7 @@ class VendorPathClassifier:
 		if None is not scope:
 			r: dict[str, Any] = {'classification': self.OUR_MODULE, 'package': pkg, 'rel_path': rel, 'scope': scope, 'win_adaptation_verified': None}
 		elif None is not canon:
-			cls_name, verified = self.__verify_win_adaptation(canon, candidate_text, clean_text)
+			cls_name, verified = self.__verify_win_adaptation(canon, candidate_text, clean_text, allow_pre_adapted_clean)
 			r = {'classification': cls_name, 'package': pkg, 'rel_path': canon, 'scope': None, 'win_adaptation_verified': verified}
 		elif self.__is_core_or_vendor_path(lower, pkg, candidate_text):
 			r = {'classification': self.CORE_OR_VENDOR_MODIFICATION, 'package': pkg, 'rel_path': rel, 'scope': None, 'win_adaptation_verified': None}

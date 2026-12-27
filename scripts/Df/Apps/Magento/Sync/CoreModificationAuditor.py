@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Apps.Magento.Common.CleanCoreReferenceProvider import CleanCoreReferenceProvider
+# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+from Df.Apps.Magento.Common.MagentoMonorepoPathMapper import MagentoMonorepoPathMapper
 from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
 from Df.Apps.Magento.Common.VendorPathClassifier import VendorPathClassifier
 from Df.Apps.Magento.Common.WinAdaptationCatalog import WinAdaptationCatalog
@@ -26,6 +28,11 @@ class CoreModificationAuditor:
 	# @used-by tests/1–20/16.py::T16::t10
 	# @used-by tests/1–20/16.py::T16::t9
 	# @used-by tests/21–40/38.py::T38::t3
+	# @used-by tests/61–80/69.py::T69::t12
+	# @used-by tests/61–80/69.py::T69::t13
+	# @used-by tests/61–80/69.py::T69::t15
+	# @used-by tests/61–80/69.py::T69::t16
+	# @used-by tests/61–80/69.py::T69::t17
 	def __init__(self, store_root: Path | str, config: MagentoProjectConfig, *, reference_provider: CleanCoreReferenceProvider | None=None) -> None:
 		self.__store = Path(store_root).resolve()
 		self.__config = config
@@ -49,16 +56,18 @@ class CoreModificationAuditor:
 			else:
 				state['checked'] += 1
 				state['checked_core'] += int(is_core)
-				if self.sha256_lf(rel, raw) == ref['sha256_lf']:
-					if rel.lower() in wl:
-						state['stale'].append(wl[rel.lower()])
-				else:
+				# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+				if self.sha256_lf(rel, raw) != ref['sha256_lf']:
 					self.__classify_modified(rel, raw, ref, wl, state)
+				elif rel.lower() in wl:
+					is_win = self.__is_committed_monorepo_win(rel, raw, ref)
+					state['win' if is_win else 'stale'].append(rel if is_win else wl[rel.lower()])
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`CoreModificationAuditor.__audit_one()`
 	def __classify_modified(self, rel: str, raw: bytes, ref: dict[str, Any], wl: dict[str, str], state: dict[str, Any]) -> None:
 		clean_txt = ref['bytes'].decode('utf-8', errors='replace') if isinstance(ref.get('bytes'), bytes) else None
-		cls_res = self.__clf.classify(rel, candidate_text=raw.decode('utf-8', errors='replace'), clean_text=clean_txt)
+		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+		cls_res = self.__clf.classify(rel, candidate_text=raw.decode('utf-8', errors='replace'), clean_text=clean_txt, allow_pre_adapted_clean='monorepo_head' == ref.get('source'))
 		bucket = 'win' if VendorPathClassifier.WIN_ADAPTATION == cls_res['classification'] else 'core'
 		state[bucket].append(rel)
 		if rel.lower() not in wl:
@@ -76,6 +85,17 @@ class CoreModificationAuditor:
 						self.__push_candidate(f'{base_rel}/{entry.name}', seen, out)
 		if (self.__store / 'pub/static/.htaccess').is_file() and (not (self.__store / 'pub/static/.htaccess').is_symlink()):
 			self.__push_candidate('pub/static/.htaccess', seen, out)
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	# @used-by :meth:`CoreModificationAuditor.__audit_one()`
+	@staticmethod
+	def __is_committed_monorepo_win(rel: str, raw: bytes, ref: dict[str, Any]) -> bool:
+		if 'monorepo_head' != ref.get('source') or (not WinAdaptationCatalog.is_canonical_path(rel)):
+			r = False
+		else:
+			txt = raw.decode('utf-8', errors='replace')
+			clean_txt = ref['bytes'].decode('utf-8', errors='replace') if isinstance(ref.get('bytes'), bytes) else ''
+			r = WinAdaptationCatalog.matches_canonical_adaptation(rel, txt, clean_text=clean_txt, allow_pre_adapted_clean=True)
+		return r
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`CoreModificationAuditor.__collect_selective_roots()`
 	# @used-by :meth:`CoreModificationAuditor.__walk_tree()`
@@ -96,6 +116,9 @@ class CoreModificationAuditor:
 		self.__collect_selective_roots(seen, out)
 		for rel_root in self.__RECURSIVE_ROOTS:
 			self.__walk_tree(self.__store / rel_root, seen, out)
+		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+		if MagentoMonorepoPathMapper.is_monorepo_checkout(self.__store):
+			self.__walk_tree(self.__store / 'app/code/Magento', seen, out)
 		for low, orig in sorted(wl.items()):
 			if low not in seen and (self.__store / orig).is_file() and (not (self.__store / orig).is_symlink()) and (not self.__is_skip_whitelist(low)):
 				self.__push_candidate(orig, seen, out)
@@ -145,11 +168,20 @@ class CoreModificationAuditor:
 	# @used-by tests/1–20/16.py::T16::t10
 	# @used-by tests/1–20/16.py::T16::t9
 	# @used-by tests/21–40/38.py::T38::t3
+	# @used-by tests/61–80/69.py::T69::t12
+	# @used-by tests/61–80/69.py::T69::t13
+	# @used-by tests/61–80/69.py::T69::t15
+	# @used-by tests/61–80/69.py::T69::t16
+	# @used-by tests/61–80/69.py::T69::t17
 	def audit(self) -> dict[str, Any]:
 		wl = self.read_gitignore_whitelist(self.__store)
 		# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 		state: dict[str, Any] = {'checked': 0, 'checked_core': 0, 'core': [], 'stale': [], 'untracked': [], 'unverified': 0, 'unverified_core': 0, 'win': []}
-		for rel in self.__iter_candidates(wl):
+		cands = self.__iter_candidates(wl)
+		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+		if hasattr(self.__ref, 'prewarm'):
+			self.__ref.prewarm(cands)
+		for rel in cands:
 			self.__audit_one(rel, wl, state)
 		untracked, stale = (tuple(sorted(set(state['untracked']))), tuple(sorted(set(state['stale']))))
 		ver = self.__ref.core_version or 'unknown'

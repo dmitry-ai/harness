@@ -6,7 +6,7 @@ description: "Read before editing Magento store code, owned Composer modules, Wi
 
 ## MAGENTO-1
 Place store customizations in owned Magento Composer modules declared in `ꘖ/apps/magento/config.json` (`dedicated` and `shared` scopes are both freely editable).  
-Direct edits to Magento core (`bin/`, `lib/`, `phpserver/`, `pub/*.php`, `setup/`), third-party `vendor/*`, patch files (`patches/*.patch`, `composer.json` `extra.patches`), or unauthorized `!/vendor/...` `.gitignore` additions are blocked by default (`magento.foreign_vendor_patch`, `DEFAULT_ENFORCED`, waivable by explicit user grant under `SCOPE-1`) except for the `6` canonical Windows adaptations (`pub/get.php`, `ClassesScanner.php`, `Gd2.php`, `PluginListGenerator.php`, `Validator.php`, `Asset/Image.php`) matching `WinAdaptationCatalog`.  
+Direct edits to Magento core (`app/code/Magento/`, `bin/`, `lib/`, `phpserver/`, `pub/*.php`, `setup/`), third-party `vendor/*`, patch files (`patches/*.patch`, `composer.json` `extra.patches`), or unauthorized `!/vendor/...` `.gitignore` additions are blocked by default (`magento.foreign_vendor_patch`, `DEFAULT_ENFORCED`, waivable by explicit user grant under `SCOPE-1`) except for the `6` canonical Windows adaptations (`pub/get.php`, `ClassesScanner.php`, `Gd2.php`, `PluginListGenerator.php`, `Validator.php`, `Asset/Image.php`) matching `WinAdaptationCatalog` with [mage2.pro/t/6229](https://mage2.pro/t/6229) as the authoritative Source of Truth.  
 Keep all code cross-platform between Windows and Linux (`/` normalization via `str_replace('\\', '/', ...)`, gating Windows-only logic on `'WIN' === strtoupper(substr(PHP_OS, 0, 3))`).  
 
 ## MAGENTO-2

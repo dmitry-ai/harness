@@ -268,6 +268,7 @@ class PhpLexer:
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpAstAbiExtractor.PhpAstAbiExtractor.__skip_method_body()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestAnalyzer.PhpTestAnalyzer.__parse_class()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestAnalyzer.PhpTestAnalyzer.__parse_class_methods()`
+	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationRecipes.WinAdaptationRecipes.__extract_brace_body()`
 	# @used-by :meth:`PhpLexer.__scan_stmt_end()`
 	# @used-by :meth:`PhpLexer.collect_attrs_and_mods()`
 	# @used-by :meth:`PhpLexer.parse_trait_adaptations()`
@@ -326,6 +327,8 @@ class PhpLexer:
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpAstAbiExtractor.PhpAstAbiExtractor.__tokenize()`
+	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationRecipes.WinAdaptationRecipes.__find_php_close()`
+	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationRecipes.WinAdaptationRecipes.__lex_php_code()`
 	@classmethod
 	def tokenize(cls, source: str) -> tuple[list[tuple[str, str]], bool]:
 		src = str(source or '').replace('\r\n', '\n').replace('\r', '\n')

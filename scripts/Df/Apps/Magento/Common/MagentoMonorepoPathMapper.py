@@ -13,9 +13,14 @@ class MagentoMonorepoPathMapper:
 	__BASE_ROOT_PREFIXES = ('app', 'bin', 'dev', 'lib', 'phpserver', 'pub', 'setup')
 	__CANONICAL_PKG_PREFIXES = ('app/code/', 'app/design/', 'lib/internal/')
 	__FIXTURE_SEGMENTS = frozenset({'_files', 'test', 'tests'})
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	__MONOREPO_CORE_EXACT = frozenset({'app/.htaccess', 'app/autoload.php', 'app/bootstrap.php', 'app/etc/.htaccess', 'app/etc/di.xml', 'app/etc/noncomposercomponentregistration.php', 'app/etc/vendor_path.php', 'app/functions.php', 'pub/static/.htaccess'})
+	__MONOREPO_CORE_PREFIXES = ('app/code/magento/', 'bin/', 'lib/', 'phpserver/', 'pub/errors/', 'setup/')
 	__SKIP_DIRS = frozenset({'.git', 'node_modules', 'var', 'vendor'})
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`MagentoMonorepoPathMapper.from_manifests()`
+	# @used-by tests/61–80/69.py::T69::t16
+	# @used-by tests/61–80/69.py::T69::t17
 	def __init__(self, pkg_to_dir: Mapping[str, str], component_pairs: Sequence[tuple[str, str]]=(), pkg_versions: Mapping[str, str] | None=None) -> None:
 		self.__pkg_to_dir = {str(k).strip().lower(): self.__normalize_rel(v) for k, v in pkg_to_dir.items() if str(k).strip() and self.__normalize_rel(v)}
 		self.__pkg_versions = {str(k).strip().lower(): str(v or '').strip().lstrip('v') for k, v in (pkg_versions or {}).items() if str(k).strip() and str(v or '').strip()}
@@ -97,6 +102,9 @@ class MagentoMonorepoPathMapper:
 	# @used-by :meth:`MagentoMonorepoPathMapper.__extract_component_pairs()`
 	# @used-by :meth:`MagentoMonorepoPathMapper.__init__()`
 	# @used-by :meth:`MagentoMonorepoPathMapper.from_manifests()`
+	# @used-by :meth:`MagentoMonorepoPathMapper.is_monorepo_core_path()`
+	# @used-by :meth:`MagentoMonorepoPathMapper.read_head_blob()`
+	# @used-by :meth:`MagentoMonorepoPathMapper.read_head_blobs()`
 	# @used-by :meth:`MagentoMonorepoPathMapper.to_installed_path()`
 	# @used-by :meth:`MagentoMonorepoPathMapper.to_monorepo_path()`
 	@staticmethod
@@ -181,6 +189,7 @@ class MagentoMonorepoPathMapper:
 				manifests['' if '.' == cur_rel else cur_rel] = doc
 		return cls.from_manifests(manifests)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__prewarm_mono_git()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__try_monorepo_git()`
 	# @used-by tests/1–20/12.py::T12::t9
 	@classmethod
@@ -209,14 +218,38 @@ class MagentoMonorepoPathMapper:
 				if ver:
 					pkg_vers[pkg] = ver
 		return cls(pkg_to_dir, cls.__extract_component_pairs(manifests), pkg_vers)
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.has_reference_source()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.prewarm()`
+	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationCatalog.WinAdaptationCatalog.apply_to_store()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__iter_candidates()`
+	# @used-by :meth:`MagentoMonorepoPathMapper.read_head_blobs()`
+	# @used-by tests/61–80/69.py::T69::t1
+	@staticmethod
+	def is_monorepo_checkout(store_root: Path | str) -> bool:
+		root = Path(store_root).resolve()
+		has_core = (root / 'lib/internal/Magento').is_dir() or (root / 'app/code/Magento').is_dir()
+		return (root / '.git').exists() and has_core and (not (root / 'vendor/magento/framework').exists())
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__resolve_raw()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.prewarm()`
+	# @used-by :meth:`MagentoMonorepoPathMapper.read_head_blobs()`
+	# @used-by tests/61–80/69.py::T69::t2
+	@classmethod
+	def is_monorepo_core_path(cls, rel_path: str) -> bool:
+		low = cls.__normalize_rel(rel_path).lower()
+		is_pub_php = all((low.startswith('pub/'), low.endswith('.php'), 1 == low.count('/'), 8 < len(low)))
+		return bool(low) and (low in cls.__MONOREPO_CORE_EXACT or is_pub_php or low.startswith(cls.__MONOREPO_CORE_PREFIXES))
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__try_monorepo_git()`
 	# @used-by tests/1–20/12.py::T12::t13
 	def package_version(self, package_name: str) -> str:
 		return self.__pkg_versions.get(str(package_name or '').strip().lower(), '')
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__prewarm_mono_git()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__try_monorepo_git()`
 	# @used-by :meth:`MagentoMonorepoPathMapper.__default_list_manifests()`
+	# @used-by :meth:`MagentoMonorepoPathMapper.read_head_blobs()`
 	# @used-by tests/1–20/12.py::T12::t13
 	# @used-by tests/1–20/12.py::T12::t16
 	@classmethod
@@ -228,7 +261,27 @@ class MagentoMonorepoPathMapper:
 		elif is_bare:
 			r = cls.__read_bare_batch(repo, tuple(specs))
 		else:
-			r = GitBatchBlobReader.read_batch_bytes(repo, tuple(specs))
+			r = {k: v for k, v in GitBatchBlobReader.read_batch_bytes(repo, tuple(specs)).items() if None is not v}
+		return r
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__resolve_raw()`
+	# @used-by tests/61–80/69.py::T69::t2
+	@classmethod
+	def read_head_blob(cls, store_root: Path | str, rel_path: str) -> bytes | None:
+		rel = cls.__normalize_rel(rel_path)
+		return cls.read_head_blobs(store_root, (rel,)).get(rel) if rel else None
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.prewarm()`
+	# @used-by :meth:`MagentoMonorepoPathMapper.read_head_blob()`
+	# @used-by tests/61–80/69.py::T69::t15
+	@classmethod
+	def read_head_blobs(cls, store_root: Path | str, rel_paths: Sequence[str]) -> dict[str, bytes]:
+		rels = tuple(dict.fromkeys((n for p in rel_paths if (n := cls.__normalize_rel(p)) and cls.is_monorepo_core_path(n))))
+		if not (rels and cls.is_monorepo_checkout(store_root)):
+			r: dict[str, bytes] = {}
+		else:
+			raw = cls.read_git_blobs(store_root, tuple((f'HEAD:{n}' for n in rels)))
+			r = {n: val for n in rels if None is not (val := raw.get(f'HEAD:{n}'))}
 		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by tests/1–20/12.py::T12::t13
@@ -249,6 +302,7 @@ class MagentoMonorepoPathMapper:
 				r = mapped if None is not mapped else (rel if self.__is_root_path(rel) else None)
 		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__prewarm_mono_git()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__try_monorepo_git()`
 	# @used-by tests/1–20/12.py::T12::t13
 	# @used-by tests/1–20/12.py::T12::t16

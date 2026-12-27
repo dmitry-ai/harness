@@ -1,6 +1,6 @@
 # 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from Df.Apps.Magento.Common.MagentoMonorepoPathMapper import MagentoMonorepoPathMapper
@@ -12,6 +12,8 @@ import zipfile
 # 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 class CleanCoreReferenceProvider:
 	__BINARY_SUFFIXES = frozenset({'.avif', '.bmp', '.eot', '.gif', '.gz', '.ico', '.jpeg', '.jpg', '.otf', '.pdf', '.png', '.tar', '.ttf', '.webp', '.woff', '.woff2', '.zip'})
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	__MONOREPO_ROOT_PKGS = frozenset({'magento/magento2', 'magento/magento2ce', 'magento/magento2ee'})
 	__PRODUCT_PKGS = ('magento/product-community-edition', 'magento/product-enterprise-edition', 'magento/magento2-base')
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.for_project()`
@@ -28,6 +30,13 @@ class CleanCoreReferenceProvider:
 	# @used-by tests/1–20/16.py::T16::t7
 	# @used-by tests/1–20/16.py::T16::t9
 	# @used-by tests/21–40/38.py::T38::t3
+	# @used-by tests/61–80/69.py::T69::t11
+	# @used-by tests/61–80/69.py::T69::t12
+	# @used-by tests/61–80/69.py::T69::t13
+	# @used-by tests/61–80/69.py::T69::t15
+	# @used-by tests/61–80/69.py::T69::t16
+	# @used-by tests/61–80/69.py::T69::t17
+	# @used-by tests/61–80/69.py::T69::t3
 	def __init__(self, magento_root: Path | str, *, config: MagentoProjectConfig | None=None, local_versions_root: Path | str | None=None, monorepo_git_dir: Path | str | None=None, monorepo_mapper: MagentoMonorepoPathMapper | None=None, composer_cache_dir: Path | str | None=None, git_blob_fn: Callable[[str, str], bytes | None] | None=None, archive_lookup_fn: Callable[[str, str, str], bytes | None] | None=None) -> None:
 		self.__store = Path(magento_root).resolve()
 		self.__ref_policy = config.reference_policy if None is not config else {}
@@ -41,42 +50,26 @@ class CleanCoreReferenceProvider:
 		self.__locked_meta = self.__read_locked_packages(self.__store)
 		self.__version = self.__detect_core_version(self.__store, self.__locked_meta)
 		self.__dist_versions: dict[str, str] | None = None
+		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+		self.__head_cache: dict[str, bytes | None] = {}
+		self.__mono_cache: dict[str, bytes | None] = {}
+		self.__mono_tag_ok: bool | None = None
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.__try_composer_archive()`
 	def __archive_candidates(self, pkg: str, pkg_ver: str) -> list[Path]:
-		out: list[Path] = []
-		if None is not self.__ccache:
-			pkg_dir = self.__ccache / pkg
-			if pkg_dir.is_dir():
-				meta = self.__locked_meta.get(pkg) or {}
-				ref, url = (meta.get('dist_reference', ''), meta.get('dist_url', ''))
-				names: list[str] = []
-				if ref:
-					names.append(f'{ref}.zip')
-				if url:
-					url_sha = hashlib.sha1(url.encode('utf-8')).hexdigest()
-					names.append(f'{url_sha}.zip')
-				names.append(f'{pkg_ver}.zip')
-				out = [pkg_dir / name for name in dict.fromkeys(names)]
-		return out
+		pkg_dir = (self.__ccache / pkg) if None is not self.__ccache else None
+		meta = (self.__locked_meta.get(pkg) or {}) if None is not pkg_dir and pkg_dir.is_dir() else {}
+		ref, url = (meta.get('dist_reference', ''), meta.get('dist_url', ''))
+		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+		url_sha = hashlib.sha1(url.encode('utf-8')).hexdigest() if url else ''
+		return [pkg_dir / f'{x}.zip' for x in dict.fromkeys((n for n in (ref, url_sha, pkg_ver) if n))] if None is not pkg_dir and pkg_dir.is_dir() else []
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.__init__()`
 	@classmethod
 	def __detect_core_version(cls, store: Path, locked_meta: Mapping[str, Mapping[str, str]]) -> str:
-		hit = next((str(locked_meta[p].get('version') or '') for p in cls.__PRODUCT_PKGS if p in locked_meta and locked_meta[p].get('version')), '')
-		if hit:
-			r = hit
-		else:
-			cj = store / 'composer.json'
-			r = ''
-			if cj.is_file():
-				try:
-					doc = json.loads(cj.read_text(encoding='utf-8-sig'))
-					req = doc.get('require') if isinstance(doc, Mapping) and isinstance(doc.get('require'), Mapping) else {}
-					r = next((str(req[p]).strip().lstrip('^~>=< v') for p in cls.__PRODUCT_PKGS if req.get(p)), '')
-				except (OSError, ValueError):
-					r = ''
-		return r
+		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+		hit = next((str(locked_meta[p].get('version') or '') for p in cls.__PRODUCT_PKGS if locked_meta.get(p, {}).get('version')), '')
+		return hit if hit else cls.__read_composer_version(store)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.__try_local_dist()`
 	def __dist_pkg_version(self, dist_dir: Path, pkg: str) -> str:
@@ -109,19 +102,26 @@ class CleanCoreReferenceProvider:
 				pass
 		return vers
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`CleanCoreReferenceProvider.__prewarm_mono_git()`
+	# @used-by :meth:`CleanCoreReferenceProvider.__try_monorepo_git()`
 	# @used-by :meth:`CleanCoreReferenceProvider.has_reference_source()`
 	def __mono_has_tag(self) -> bool:
-		r = False
-		if None is not self.__mono_git and self.__mono_git.exists() and self.__version:
-			tag_ref = f'refs/tags/{self.__version}'
-			if (self.__mono_git / tag_ref).is_file() or (self.__mono_git / '.git' / tag_ref).is_file():
-				r = True
-			else:
-				for pf in (self.__mono_git / 'packed-refs', self.__mono_git / '.git/packed-refs'):
-					if pf.is_file() and f' {tag_ref}\n' in (pf.read_text(encoding='utf-8', errors='replace') + '\n'):
-						r = True
-						break
-		return r
+		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+		if None is self.__mono_tag_ok:
+			r = False
+			if None is not self.__mono_git and self.__mono_git.exists() and self.__version:
+				tag_ref = f'refs/tags/{self.__version}'
+				r = (self.__mono_git / tag_ref).is_file() or (self.__mono_git / '.git' / tag_ref).is_file() or any((pf.is_file() and f' {tag_ref}\n' in (pf.read_text(encoding='utf-8', errors='replace') + '\n') for pf in (self.__mono_git / 'packed-refs', self.__mono_git / '.git/packed-refs')))
+			self.__mono_tag_ok = r
+		return self.__mono_tag_ok
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	# @used-by :meth:`CleanCoreReferenceProvider.__read_composer_version()`
+	@classmethod
+	def __monorepo_root_version(cls, store: Path, doc: Mapping[str, Any]) -> str:
+		ok = str(doc.get('name') or '').strip().lower() in cls.__MONOREPO_ROOT_PKGS
+		ver = str(doc.get('version') or '').strip().lstrip('v') if ok else ''
+		raw = (store / '.git/HEAD').read_text(encoding='utf-8', errors='replace').strip() if ok and (not ver) and (store / '.git/HEAD').is_file() else ''
+		return ver or (raw[16:].strip() if raw.startswith('ref: refs/heads/') else '')
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.resolve()`
 	@classmethod
@@ -129,6 +129,7 @@ class CleanCoreReferenceProvider:
 		is_bin = Path(rel).suffix.lower() in cls.__BINARY_SUFFIXES or b'\x00' in raw[:8192]
 		return raw if is_bin else raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`CleanCoreReferenceProvider.prewarm()`
 	# @used-by :meth:`CleanCoreReferenceProvider.resolve()`
 	@staticmethod
 	def __normalize_rel(raw: str) -> str:
@@ -153,6 +154,34 @@ class CleanCoreReferenceProvider:
 	def __package_and_subpath(rel: str) -> tuple[str, str]:
 		parts = rel.split('/')
 		return (f'{parts[1]}/{parts[2]}'.lower(), '/'.join(parts[3:])) if 4 <= len(parts) and 'vendor' == parts[0].lower() else ('', rel)
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	# @used-by :meth:`CleanCoreReferenceProvider.prewarm()`
+	def __prewarm_mono_git(self, rels: Sequence[str]) -> set[str]:
+		pairs, specs = ([], [])
+		if None is self.__git_blob_fn and self.__mono_has_tag() and None is not self.__mono_git:
+			self.__mapper = self.__mapper or MagentoMonorepoPathMapper.from_git_tag(self.__mono_git, self.__version)
+			for rel in rels:
+				m = self.__mapper.to_monorepo_path(rel)
+				if None is not m:
+					sp = f'{self.__version}:{m}'
+					pairs.append((rel, sp))
+					if sp not in self.__mono_cache:
+						specs.append(sp)
+			if specs:
+				self.__mono_cache.update(dict.fromkeys(specs))
+				self.__mono_cache.update(MagentoMonorepoPathMapper.read_git_blobs(self.__mono_git, tuple(dict.fromkeys(specs))))
+		return {rel for rel, sp in pairs if None is not self.__mono_cache.get(sp)}
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	# @used-by :meth:`CleanCoreReferenceProvider.__detect_core_version()`
+	@classmethod
+	def __read_composer_version(cls, store: Path) -> str:
+		cj = store / 'composer.json'
+		try:
+			doc = json.loads(cj.read_text(encoding='utf-8-sig')) if cj.is_file() else None
+		except (OSError, ValueError):
+			doc = None
+		req = doc.get('require') if isinstance(doc, Mapping) and isinstance(doc.get('require'), Mapping) else {}
+		return (next((str(req[p]).strip().lstrip('^~>=< v') for p in cls.__PRODUCT_PKGS if req.get(p)), '') or cls.__monorepo_root_version(store, doc)) if isinstance(doc, Mapping) else ''
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.__try_composer_archive()`
 	@classmethod
@@ -193,38 +222,38 @@ class CleanCoreReferenceProvider:
 	# @used-by :meth:`CleanCoreReferenceProvider.__init__()`
 	@staticmethod
 	def __resolve_local_vroot(explicit: Path | str | None, ref_policy: Mapping[str, Any]) -> Path | None:
-		if None is not explicit:
-			r: Path | None = Path(explicit).resolve()
-		else:
-			env_key = str(ref_policy.get('local_versions_root_var') or '').strip()
-			env_val = str(os.environ.get(env_key) or '').strip() if env_key else ''
-			r = Path(env_val).resolve() if env_val else None
-		return r
+		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+		env_key = str(ref_policy.get('local_versions_root_var') or '').strip()
+		raw = explicit if None is not explicit else (str(os.environ.get(env_key) or '').strip() if env_key else '')
+		return Path(raw).resolve() if raw else None
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`CleanCoreReferenceProvider.__init__()`
 	@staticmethod
 	def __resolve_monorepo_git(explicit: Path | str | None, local_vroot: Path | None) -> Path | None:
-		if None is not explicit:
-			r: Path | None = Path(explicit).resolve()
-		elif None is not local_vroot and (local_vroot / '.git-cache/magento2.git').exists():
-			r = (local_vroot / '.git-cache/magento2.git').resolve()
-		else:
-			r = None
-		return r
+		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+		cand = explicit if None is not explicit else (local_vroot / '.git-cache/magento2.git' if None is not local_vroot and (local_vroot / '.git-cache/magento2.git').exists() else None)
+		return Path(cand).resolve() if None is not cand else None
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`CleanCoreReferenceProvider.for_project()`
 	@staticmethod
 	def __resolve_project_m2v(proj: Path, cfg: MagentoProjectConfig, explicit: Path | str | None) -> Path | None:
-		if None is not explicit:
-			r: Path | None = Path(explicit).resolve()
-		else:
-			from agent_tools.path_registry import project_paths
-			v_key = str(cfg.reference_policy.get('local_versions_root_var') or 'M2_VERSIONS_ROOT').strip()
-			raw_v = str(project_paths(proj).var(v_key) or os.environ.get(v_key) or '').strip()
-			r = Path(raw_v).resolve() if raw_v and '${' not in raw_v else None
-		return r
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+		from agent_tools.path_registry import project_paths
+		v_key = str(cfg.reference_policy.get('local_versions_root_var') or 'M2_VERSIONS_ROOT').strip()
+		raw_v = str(project_paths(proj).var(v_key) or os.environ.get(v_key) or '').strip() if None is explicit else ''
+		return Path(explicit).resolve() if None is not explicit else (Path(raw_v).resolve() if raw_v and '${' not in raw_v else None)
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
 	# @used-by :meth:`CleanCoreReferenceProvider.resolve()`
+	def __resolve_raw(self, rel: str, pkg: str, pkg_ver: str, subpath: str) -> tuple[str, bytes | None]:
+		source, raw = ('local_dist', self.__try_local_dist(rel, pkg, pkg_ver))
+		if None is raw:
+			source, raw = ('monorepo_git', self.__try_monorepo_git(rel, pkg, pkg_ver))
+		if None is raw:
+			source, raw = ('composer_archive', self.__try_composer_archive(pkg, pkg_ver, subpath))
+		if None is raw and (not pkg) and MagentoMonorepoPathMapper.is_monorepo_core_path(rel):
+			source, raw = ('monorepo_head', self.__head_cache[rel] if rel in self.__head_cache else self.__head_cache.setdefault(rel, MagentoMonorepoPathMapper.read_head_blob(self.__store, rel)))
+		return (source, raw)
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`CleanCoreReferenceProvider.__resolve_raw()`
 	def __try_composer_archive(self, pkg: str, pkg_ver: str, subpath: str) -> bytes | None:
 		r: bytes | None = None
 		if pkg and pkg_ver and subpath:
@@ -237,45 +266,37 @@ class CleanCoreReferenceProvider:
 						break
 		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`CleanCoreReferenceProvider.resolve()`
+	# @used-by :meth:`CleanCoreReferenceProvider.__resolve_raw()`
 	def __try_local_dist(self, rel: str, pkg: str, pkg_ver: str) -> bytes | None:
-		r: bytes | None = None
-		if None is not self.__local_vroot and self.__version:
-			dist_dir = (self.__local_vroot / self.__version).resolve()
-			cand = (dist_dir / rel).resolve()
-			if cand.is_file() and cand.is_relative_to(dist_dir):
-				dist_ver = self.__dist_pkg_version(dist_dir, pkg) if pkg else ''
-				if not pkg or (not pkg_ver) or (bool(dist_ver) and pkg_ver == dist_ver):
-					r = cand.read_bytes()
-		return r
+		dist_dir = (self.__local_vroot / self.__version).resolve() if None is not self.__local_vroot and self.__version else None
+		cand = (dist_dir / rel).resolve() if None is not dist_dir else None
+		ok = None is not cand and None is not dist_dir and cand.is_file() and cand.is_relative_to(dist_dir)
+		dist_ver = self.__dist_pkg_version(dist_dir, pkg) if ok and pkg and None is not dist_dir else ''
+		return cand.read_bytes() if ok and None is not cand and ((not pkg) or (not pkg_ver) or (bool(dist_ver) and pkg_ver == dist_ver)) else None
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`CleanCoreReferenceProvider.resolve()`
+	# @used-by :meth:`CleanCoreReferenceProvider.__resolve_raw()`
 	def __try_monorepo_git(self, rel: str, pkg: str, pkg_ver: str) -> bytes | None:
 		r: bytes | None = None
-		if self.__version:
-			if None is self.__mapper and None is not self.__mono_git and self.__mono_git.exists():
-				self.__mapper = MagentoMonorepoPathMapper.from_git_tag(self.__mono_git, self.__version)
-			m_rel = self.__mapper.to_monorepo_path(rel) if None is not self.__mapper else None
-			mono_ver = self.__mapper.package_version(pkg) if pkg and None is not self.__mapper else ''
-			ver_ok = (not pkg) or (not pkg_ver) or (bool(mono_ver) and mono_ver == pkg_ver)
-			if None is not m_rel and ver_ok:
-				if None is not self.__git_blob_fn:
-					r = self.__git_blob_fn(self.__version, m_rel)
-				elif None is not self.__mono_git and self.__mono_git.exists():
-					spec = f'{self.__version}:{m_rel}'
-					r = MagentoMonorepoPathMapper.read_git_blobs(self.__mono_git, (spec,)).get(spec)
+		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+		has_tag = self.__mono_has_tag()
+		if has_tag and None is self.__mapper and None is not self.__mono_git:
+			self.__mapper = MagentoMonorepoPathMapper.from_git_tag(self.__mono_git, self.__version)
+		m_rel = self.__mapper.to_monorepo_path(rel) if self.__version and None is not self.__mapper else None
+		if None is not m_rel and None is not self.__mapper and ((not pkg) or (not pkg_ver) or (self.__mapper.package_version(pkg) == pkg_ver)):
+			if None is not self.__git_blob_fn:
+				r = self.__git_blob_fn(self.__version, m_rel)
+			elif has_tag and None is not self.__mono_git:
+				sp = f'{self.__version}:{m_rel}'
+				r = self.__mono_cache[sp] if sp in self.__mono_cache else self.__mono_cache.setdefault(sp, MagentoMonorepoPathMapper.read_git_blobs(self.__mono_git, (sp,)).get(sp))
 		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.__read_from_zip()`
 	@staticmethod
 	def __zip_wrapper_prefix(norm_names: tuple[str, ...]) -> str:
+		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
 		non_empty = [nm for nm in norm_names if nm]
-		if not non_empty or any(('/' not in nm for nm in non_empty)):
-			r = ''
-		else:
-			roots = {nm.split('/', 1)[0] for nm in non_empty}
-			r = f'{next(iter(roots))}/' if 1 == len(roots) else ''
-		return r
+		roots = {nm.split('/', 1)[0] for nm in non_empty} if non_empty and all(('/' in nm for nm in non_empty)) else set()
+		return f'{next(iter(roots))}/' if 1 == len(roots) else ''
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.local_core_version()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.audit()`
@@ -283,6 +304,7 @@ class CleanCoreReferenceProvider:
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.audit_drift()`
 	# @used-by tests/1–20/12.py::T12::t15
 	# @used-by tests/1–20/12.py::T12::t8
+	# @used-by tests/61–80/69.py::T69::t3
 	@property
 	def core_version(self) -> str:
 		return self.__version
@@ -305,52 +327,58 @@ class CleanCoreReferenceProvider:
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.audit()`
 	# @used-by tests/1–20/16.py::T16::t10
 	# @used-by tests/21–40/38.py::T38::t3
+	# @used-by tests/61–80/69.py::T69::t3
 	def has_reference_source(self) -> bool:
 		has_mono = any((None is not self.__mapper, None is not self.__git_blob_fn, self.__mono_has_tag()))
 		has_arch = None is not self.__archive_fn or (None is not self.__ccache and (self.__ccache / 'magento').is_dir())
-		return bool(self.__version) and any((None is not self.local_dist_dir, has_mono, has_arch))
+		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+		return MagentoMonorepoPathMapper.is_monorepo_checkout(self.__store) or (bool(self.__version) and any((None is not self.local_dist_dir, has_mono, has_arch)))
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`CleanCoreReferenceProvider.has_reference_source()`
+	# @used-by :meth:`CleanCoreReferenceProvider.prewarm()`
 	@property
 	def local_dist_dir(self) -> Path | None:
 		return self.resolve_dist_dir_for_version(self.__version)
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.audit()`
+	def prewarm(self, rel_paths: Sequence[str]) -> None:
+		dist = self.local_dist_dir
+		missing = list(dict.fromkeys((n for p in rel_paths if (n := self.__normalize_rel(p)) and (None is dist or not (dist / n).is_file()))))
+		mono_hit = self.__prewarm_mono_git(missing) if missing else set()
+		if missing and MagentoMonorepoPathMapper.is_monorepo_checkout(self.__store):
+			pending = [n for n in missing if n not in mono_hit and n not in self.__head_cache and (not n.lower().startswith('vendor/')) and MagentoMonorepoPathMapper.is_monorepo_core_path(n)]
+			if pending:
+				self.__head_cache.update(dict.fromkeys(pending))
+				self.__head_cache.update(MagentoMonorepoPathMapper.read_head_blobs(self.__store, pending))
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.__verify_win_adaptation()`
 	# @used-by tests/1–20/12.py::T12::t8
 	def read_clean_text(self, rel_path: str) -> str | None:
 		res = self.resolve(rel_path)
 		return res['bytes'].decode('utf-8', errors='replace') if res['found'] and isinstance(res['bytes'], bytes) else None
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.read_clean_text()`
+	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.__resolve_clean()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__audit_one()`
 	# @used-by tests/1–20/12.py::T12::t14
 	# @used-by tests/1–20/12.py::T12::t16
 	# @used-by tests/1–20/12.py::T12::t5
+	# @used-by tests/61–80/69.py::T69::t13
+	# @used-by tests/61–80/69.py::T69::t17
+	# @used-by tests/61–80/69.py::T69::t3
 	def resolve(self, rel_path: str) -> dict[str, Any]:
 		rel = self.__normalize_rel(rel_path)
 		pkg, subpath = self.__package_and_subpath(rel)
 		pkg_ver = (self.__locked_meta.get(pkg) or {}).get('version', '') if pkg else self.__version
-		source, raw = ('local_dist', self.__try_local_dist(rel, pkg, pkg_ver))
-		if None is raw:
-			source, raw = ('monorepo_git', self.__try_monorepo_git(rel, pkg, pkg_ver))
-		if None is raw:
-			source, raw = ('composer_archive', self.__try_composer_archive(pkg, pkg_ver, subpath))
-		if None is raw:
-			r: dict[str, Any] = {'bytes': None, 'found': False, 'package': pkg, 'rel_path': rel, 'sha256_lf': '', 'source': 'missing', 'version': pkg_ver}
-		else:
-			norm_b = self.__normalize_bytes(rel, raw)
-			r = {'bytes': norm_b, 'found': True, 'package': pkg, 'rel_path': rel, 'sha256_lf': hashlib.sha256(norm_b).hexdigest(), 'source': source, 'version': pkg_ver}
-		return r
+		# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+		source, raw = self.__resolve_raw(rel, pkg, pkg_ver, subpath)
+		norm_b = None if None is raw else self.__normalize_bytes(rel, raw)
+		return {'bytes': norm_b, 'found': None is not norm_b, 'package': pkg, 'rel_path': rel, 'sha256_lf': '' if None is norm_b else hashlib.sha256(norm_b).hexdigest(), 'source': 'missing' if None is norm_b else source, 'version': pkg_ver}
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`CleanCoreReferenceProvider.local_dist_dir()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__prepare_delta()`
 	# @used-by tests/21–40/38.py::T38::t3
 	def resolve_dist_dir_for_version(self, version: str) -> Path | None:
 		ver = str(version or '').strip()
-		r: Path | None = None
-		if ver and None is not self.__local_vroot and all((t not in ver for t in ('/', '\\', '..', '\x00'))):
-			base = self.__local_vroot.resolve()
-			cand = (base / ver).resolve()
-			if all((cand != base, cand.is_relative_to(base), cand.is_dir(), any(((cand / m).exists() for m in ('app', 'composer.json', 'composer.lock', 'lib', 'pub', 'vendor'))))):
-				r = cand
-		return r
+		base = self.__local_vroot.resolve() if None is not self.__local_vroot else None
+		cand = (base / ver).resolve() if base and ver and all((t not in ver for t in ('/', '\\', '..', '\x00'))) else None
+		return cand if None is not cand and base and cand != base and cand.is_relative_to(base) and cand.is_dir() and any(((cand / m).exists() for m in ('app', 'composer.json', 'composer.lock', 'lib', 'pub', 'vendor'))) else None
