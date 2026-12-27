@@ -113,6 +113,7 @@ class RulesAuditChecker:
 	# @used-by :func:`agent_tools.rules_audit_checks.check_budget_smells()`
 	# @used-by :meth:`RulesAuditChecker.check()`
 	# @used-by tests/41–60/47.py::T47::t2
+	# @used-by tests/61–80/61.py::T61::t4
 	@staticmethod
 	def check_budget_smells(entries: list[dict], workspace_files: list[dict], *, max_file_bytes: int | None=None, max_always_on_bytes: int=MAX_ALWAYS_ON_BYTES, max_always_on_tokens: int=MAX_ALWAYS_ON_TOKENS) -> list[dict]:
 		pol = RulesBudgetPolicy.from_overrides(max_file_bytes=max_file_bytes, max_always_on_bytes=max_always_on_bytes, max_always_on_tokens=max_always_on_tokens)

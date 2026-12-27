@@ -296,6 +296,7 @@ def dfh_shared_plan(plan: Any, primary: str | Path, state: dict, *, settings_fn:
 				plan.shared[str(path)] = dfh_hash(payload)
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_codex_plan()`
 # @used-by :func:`dfh_legacy_project_projection_paths()`
+# @used-by tests/61–80/61.py::T61::t1
 def dfh_skills(primary: str | Path) -> dict[str, tuple[Path, dict]]:
 	r: dict[str, tuple[Path, dict]] = {}
 	for path in sorted((Path(primary) / 'skills').glob('*/SKILL.md')):

@@ -166,6 +166,7 @@ def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 # @used-by tests/1–20/10.py::T10::t6
 # @used-by tests/1–20/17.py
 # @used-by tests/41–60/59.py::T59::t6
+# @used-by tests/61–80/61.py::T61::t5
 def dfh_ensure_builtin_plugins(target_cmd: str | None=None) -> None:
 	if not REGISTRY:
 		_LOADED_GROUPS.clear()

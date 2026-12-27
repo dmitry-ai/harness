@@ -84,6 +84,8 @@ def dfh_is_scratch_draft_file(norm_p: str) -> bool:
 # @used-by :func:`_slop_violation()`
 # @used-by :meth:`Df.Harness.Gate.PlanDeliverableSpecification.PlanDeliverableSpecification.markdown_slop_issues()`
 # @used-by tests/21–40/26.py::T26::t3
+# @used-by tests/61–80/61.py
+# @used-by tests/61–80/61.py::T61::t8
 def dfh_markdown_slop_issues(content: str, *, allow_markdown_tables: bool=False) -> list[str]:
 	from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 	from Df.Harness.Aspect.GateEngine import GateEngine
