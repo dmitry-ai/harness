@@ -181,14 +181,20 @@ def dfh_parse_tool_args(raw) -> dict:
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ToolTraceReader.ToolTraceReader.run()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__load_context()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__resolve_subagent_child()`
+# @used-by tests/81–100/93.py::T93::t1
+# @used-by tests/81–100/93.py::T93::t2
+# @used-by tests/81–100/93.py::T93::t3
 def dfh_read_jsonl_objects(source, *, partial_error=None) -> list:
 	hook = PRE_FLUSH_READER_HOOK[0]
 	if None is not hook:
 		r = hook(source, partial_error=partial_error)
 	else:
-		text = source.decode('utf-8') if isinstance(source, (bytes, bytearray)) else Path(source).read_text(encoding='utf-8')
+		# 2026-12-27
+		# "Split JSONL records strictly on LF in dfh_read_jsonl_objects":
+		# https://github.com/dmitry-ai/harness/issues/1082
+		text = (source if isinstance(source, (bytes, bytearray)) else Path(source).read_bytes()).decode('utf-8')
 		try:
-			r = [json.loads(line) for line in text.splitlines() if line.strip()]
+			r = [json.loads(line) for line in text.split('\n') if line.strip(' \t\r')]
 		except ValueError as exc:
 			if None is not partial_error:
 				raise ValueError(partial_error) from exc
