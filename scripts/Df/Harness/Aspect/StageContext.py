@@ -31,6 +31,7 @@ class StageContext:
 	# @used-by tests/61–80/62.py::T62::t5
 	# @used-by tests/61–80/68.py::T68::t12
 	# @used-by tests/61–80/68.py::T68::t4
+	# @used-by tests/81–100/90.py::T90::_eval
 	def __init__(self, *, stage: Stage, target: TargetDescriptor, raw_text: str | None=None, baseline_text: str | None=None, tool_args: dict[str, Any] | None=None, payload: dict[str, Any] | None=None, extra: dict[str, Any] | None=None, allow_disk_baseline: bool | None=None, policy: TurnAspectPolicy | None=None) -> None:
 		self.stage = stage
 		self.target = target
@@ -44,6 +45,7 @@ class StageContext:
 		self.__cache: dict[str, Any] = {}
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__evaluate_staged()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.evaluate()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`

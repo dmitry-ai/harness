@@ -1,0 +1,149 @@
+# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from Df.Apps.Magento.Aspect.PhpTestHygieneCheck import PhpTestHygieneCheck
+from Df.Harness.Aspect.Stage import Stage
+from Df.Harness.Aspect.StageContext import StageContext
+from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
+import json
+import tempfile
+import unittest
+# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+class T90(unittest.TestCase):
+	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+	# @used-by :meth:`T90.t1()`
+	# @used-by :meth:`T90.t2()`
+	# @used-by :meth:`T90.t3()`
+	# @used-by :meth:`T90.t4()`
+	# @used-by :meth:`T90.t5()`
+	# @used-by :meth:`T90.t6()`
+	# @used-by :meth:`T90.t7()`
+	# @used-by :meth:`T90.t8()`
+	# @used-by :meth:`T90.t9()`
+	@staticmethod
+	def _eval(pkg: Path, rel: str, php: str, *, base: str | None=None) -> tuple:
+		fp = pkg / rel
+		tgt = TargetDescriptor(surface='code_file', path=fp.as_posix(), tool_name='write_file', file_ext='.php', repo_root=pkg.as_posix())
+		return PhpTestHygieneCheck().evaluate(StageContext(stage=Stage.PRE_TOOL, target=tgt, raw_text=php, baseline_text=base))
+	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+	# @used-by :meth:`T90.t1()`
+	# @used-by :meth:`T90.t2()`
+	# @used-by :meth:`T90.t3()`
+	# @used-by :meth:`T90.t4()`
+	# @used-by :meth:`T90.t5()`
+	# @used-by :meth:`T90.t6()`
+	# @used-by :meth:`T90.t7()`
+	# @used-by :meth:`T90.t8()`
+	# @used-by :meth:`T90.t9()`
+	@staticmethod
+	def _seed(root: Path, name: str='mage2pro/core') -> Path:
+		pkg = root / 'vendor' / name
+		pkg.mkdir(parents=True, exist_ok=True)
+		(pkg / 'composer.json').write_text(json.dumps({'name': name, 'require': {'php': '>=7.1.0'}, 'type': 'magento2-module'}), encoding='utf-8')
+		return pkg
+	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			m2p, ngp = (self._seed(root, 'mage2pro/core'), self._seed(root, 'ngp/core'))
+			bad_cls = "<?php\nnamespace Df\\Payment\\Test;\nfinal class MethodTest extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {self::assertTrue(true);}\n}"
+			bad_mth = "<?php\nnamespace Df\\Payment\\Test;\nfinal class Method extends \\Df\\Core\\TestCase {\n\tfunction testFooBar():void {self::assertTrue(true);}\n}"
+			bad_dig = "<?php\nnamespace Df\\Payment\\Test;\nfinal class Method extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t1():void {self::assertTrue(true);}\n}"
+			no_tag = "<?php\nnamespace Df\\Payment\\Test;\nfinal class Method extends \\Df\\Core\\TestCase {\n\tfunction t00():void {}\n}"
+			self.assertTrue(any(('suffix' in v.message.lower() for v in self._eval(m2p, 'Payment/Test/MethodTest.php', bad_cls))))
+			self.assertTrue(any(('testFooBar' in v.message for v in self._eval(m2p, 'Payment/Test/Method.php', bad_mth))))
+			self.assertTrue(any(('t1' in v.message for v in self._eval(m2p, 'Payment/Test/Method.php', bad_dig))))
+			self.assertTrue(any(('@test' in v.message for v in self._eval(m2p, 'Payment/Test/Method.php', no_tag))))
+			self.assertEqual((), self._eval(ngp, 'Test/Unit/MethodTest.php', bad_mth.replace('\\Df\\Core\\TestCase', '\\PHPUnit\\Framework\\TestCase')))
+	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			m2p = self._seed(Path(td).resolve())
+			dyn = "<?php\nnamespace Df\\Payment\\Test;\nfinal class Method extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {\n\t\t$s = $this->createStub(\\stdClass::class);\n\t\t$this->assertSame($s, $s);\n\t\t$this->once();\n\t}\n\n\tprotected function setUp():void {}\n}"
+			ok = "<?php\nnamespace Df\\Payment\\Test;\nfinal class Method extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {\n\t\t$s = self::createStub(\\stdClass::class);\n\t\t$m = $this->createMock(\\stdClass::class);\n\t\tself::assertNotSame($s, $m);\n\t\tself::once();\n\t}\n\n\tprotected function setUp():void {}\n}"
+			viols = [v.message for v in self._eval(m2p, 'Payment/Test/Method.php', dyn)]
+			self.assertTrue(any(('createstub' in m.lower() for m in viols)) and any(('assertsame' in m.lower() for m in viols)) and any(('once' in m.lower() for m in viols)), viols)
+			self.assertEqual((), self._eval(m2p, 'Payment/Test/Method.php', ok))
+	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			m2p = self._seed(Path(td).resolve())
+			bad_s = "<?php\nnamespace Df\\Payment\\Test;\nuse Magento\\Quote\\Model\\Quote\\Payment as QP;\nfinal class Method extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {\n\t\t$qp = self::createStub(QP::class); /** @var QP $qp */\n\t\tself::assertNotNull($qp);\n\t}\n\n\tprotected function setUp():void {}\n}"
+			bad_m = "<?php\nnamespace Df\\Payment\\Test;\nuse Magento\\Framework\\DB\\Adapter\\AdapterInterface as IA;\nfinal class Method extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {\n\t\t$c = $this->createMock(IA::class); /** @var IA $c */\n\t\tself::assertNotNull($c);\n\t}\n\n\tprotected function setUp():void {}\n}"
+			ok_int = "<?php\nnamespace Df\\Payment\\Test;\nuse Magento\\Framework\\DB\\Adapter\\AdapterInterface as IA;\nuse Magento\\Quote\\Model\\Quote\\Payment as QP;\nuse PHPUnit\\Framework\\MockObject\\MockObject as MO;\nuse PHPUnit\\Framework\\MockObject\\Stub;\nfinal class Method extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {\n\t\t$qp = self::createStub(QP::class); /** @var QP&Stub $qp */\n\t\t$c = $this->createMock(IA::class); /** @var IA&MO $c */\n\t\tself::assertNotSame($qp, $c);\n\t}\n\n\tprotected function setUp():void {}\n}"
+			self.assertTrue(any(('&Stub' in v.message for v in self._eval(m2p, 'Payment/Test/Method.php', bad_s))))
+			self.assertTrue(any(('&MockObject' in v.message for v in self._eval(m2p, 'Payment/Test/Method.php', bad_m))))
+			self.assertEqual((), self._eval(m2p, 'Payment/Test/Method.php', ok_int))
+	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			m2p = self._seed(Path(td).resolve())
+			bad_acc = "<?php\nnamespace Df\\Payment\\Test;\nfinal class ConfigProvider extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {\n\t\t$rp = new \\ReflectionProperty(\\stdClass::class, 'x');\n\t\t$rp->setAccessible(true);\n\t}\n}"
+			no_gap = "<?php\nnamespace Df\\Payment\\Test;\nfinal class Method extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t00():void {}\n\t/** @test */\n\tfunction t01():void {self::assertTrue(true);}\n}"
+			two_gap = "<?php\nnamespace Df\\Payment\\Test;\nfinal class Method extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t00():void {}\n\n\n\t/** @test */\n\tfunction t01():void {self::assertTrue(true);}\n}"
+			ok_anon = "<?php\nnamespace Df\\Payment\\Test;\nfinal class Method extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t00():void {}\n\n\t/** @test */\n\tfunction t01():void {\n\t\t$x = new class {\n\t\t\tfunction a():int {return 1;}\n\t\t\tfunction b():int {return 2;}\n\t\t};\n\t\tself::assertSame(1, $x->a());\n\t}\n}"
+			self.assertTrue(any(('setAccessible' in v.message for v in self._eval(m2p, 'Payment/Test/ConfigProvider.php', bad_acc))))
+			self.assertTrue(any(('II/A.1.3' in v.message for v in self._eval(m2p, 'Payment/Test/Method.php', no_gap))))
+			self.assertTrue(any(('II/A.1.3' in v.message for v in self._eval(m2p, 'Payment/Test/Method.php', two_gap))))
+			self.assertEqual((), self._eval(m2p, 'Payment/Test/Method.php', ok_anon))
+	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			m2p = self._seed(Path(td).resolve())
+			no_setup = "<?php\nnamespace Df\\Payment\\Test;\nfinal class Method extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {\n\t\t$s = self::createStub(\\stdClass::class);\n\t\tself::assertNotNull($s);\n\t}\n}"
+			om_test = "<?php\nnamespace Df\\Payment\\Test;\nfinal class ConfigProvider extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {\n\t\t$s = self::createStub(\\stdClass::class);\n\t\t$x = df_om()->create(\\stdClass::class);\n\t\tself::assertNotSame($s, $x);\n\t}\n}"
+			self.assertTrue(any(('setUp():void {}' in v.message for v in self._eval(m2p, 'Payment/Test/Method.php', no_setup))))
+			self.assertEqual((), self._eval(m2p, 'Payment/Test/ConfigProvider.php', om_test))
+	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			m2p = self._seed(Path(td).resolve())
+			leg = "<?php\nnamespace Df\\Payment\\Test;\nfinal class OldTest extends \\Df\\Core\\TestCase {\n\tfunction testOld():void {$this->assertTrue(true);}\n\tfunction testOld2():void {$this->assertTrue(true);}\n}"
+			self.assertEqual((), self._eval(m2p, 'Payment/Test/OldTest.php', leg.replace('true', '1 === 1', 1), base=leg))
+			added = leg[:-1] + "\tfunction testBrandNew():void {$this->assertTrue(true);}\n}"
+			viols = [v.message for v in self._eval(m2p, 'Payment/Test/OldTest.php', added, base=leg)]
+			self.assertTrue(any(('testBrandNew' in m for m in viols)) and any(('II/A.1.3' in m for m in viols)), viols)
+	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			m2p = self._seed(Path(td).resolve())
+			ml_ok = "<?php\nnamespace Df\\Payment\\Test;\nfinal class Method extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {\n\t\t$j = '{\n\t\"a\": 1\n}';\n\t\t$h = <<<'EOF'\n/*\n}\nEOF;\n\t\tself::assertNotSame($j, $h);\n\t}\n\n\t/** @test */\n\tfunction t02():void {self::assertTrue(true);}\n}"
+			self.assertEqual((), self._eval(m2p, 'Payment/Test/Method.php', ml_ok))
+			hd_bad = ml_ok.replace('\n\n\t/** @test */\n\tfunction t02', '\n\t/** @test */\n\tfunction t02')
+			self.assertTrue(any(('II/A.1.3' in v.message for v in self._eval(m2p, 'Payment/Test/Method.php', hd_bad))))
+			multi_var = "<?php\nnamespace Df\\Payment\\Test;\nuse Magento\\Quote\\Model\\Quote\\Payment as QP;\nfinal class Method extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {\n\t\t/**\n\t\t * @var int $x\n\t\t * @var QP $qp\n\t\t */\n\t\t$qp = self::createStub(QP::class);\n\t\tself::assertNotNull($qp);\n\t}\n\n\tprotected function setUp():void {}\n}"
+			self.assertTrue(any(('&Stub' in v.message for v in self._eval(m2p, 'Payment/Test/Method.php', multi_var))))
+	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			m2p = self._seed(Path(td).resolve())
+			base = "<?php\nnamespace Df\\Payment\\Test;\nfinal class Leg extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {$this->assertTrue(true);}\n\t/** @test */\n\tfunction t02():void {self::assertTrue(true);}\n}"
+			ins_ok = base.replace('\t/** @test */\n\tfunction t01', '\t/** @test */\n\tfunction t00():void {}\n\n\t/** @test */\n\tfunction t01')
+			self.assertEqual((), self._eval(m2p, 'Payment/Test/Leg.php', ins_ok, base=base))
+			ins_bad = base.replace('\t/** @test */\n\tfunction t01', '\t/** @test */\n\tfunction t00():void {}\n\t/** @test */\n\tfunction t01').replace('}\n\t/** @test */\n\tfunction t02', '}\n\n\t/** @test */\n\tfunction t02')
+			self.assertTrue(any(('II/A.1.3' in v.message for v in self._eval(m2p, 'Payment/Test/Leg.php', ins_bad, base=base))))
+			add_dyn = base[:-1] + "\n\t/** @test */\n\tfunction t03():void {$this->assertTrue(true);}\n}"
+			self.assertTrue(any(('asserttrue' in v.message.lower() for v in self._eval(m2p, 'Payment/Test/Leg.php', add_dyn, base=base))))
+			scoped = "<?php\nnamespace Df\\Payment\\Test;\nfinal class Helper { function fail():void {} function check():void {$this->assertValid();} }\nfinal class Method extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {\n\t\t$x = new class { function go():void {$this->fail();} };\n\t\tself::assertNotNull($x);\n\t}\n}"
+			self.assertEqual((), self._eval(m2p, 'Payment/Test/Method.php', scoped))
+			self.assertTrue(any(('fail' in v.message for v in self._eval(m2p, 'Payment/Test/Method.php', scoped.replace('self::assertNotNull($x);', '$this->fail();')))))
+	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			m2p = self._seed(Path(td).resolve())
+			om_alias = "<?php\nnamespace Df\\Payment\\Test;\nuse Magento\\Framework\\App\\ObjectManager as OM;\nfinal class Method extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {\n\t\t$s = self::createStub(\\stdClass::class);\n\t\tself::assertNotSame($s, OM::getInstance());\n\t}\n}"
+			self.assertEqual((), self._eval(m2p, 'Payment/Test/Method.php', om_alias))
+			for bad_m in ('/** @test */\n\tfunction shouldValidate():void {}', '/** @test */\n\tfunction T01():void {}', 'function test():void {}'):
+				src = f"<?php\nnamespace Df\\Payment\\Test;\nfinal class Method extends \\Df\\Core\\TestCase {{\n\t{bad_m}\n}}"
+				self.assertTrue(any(('t00/t01..' in v.message for v in self._eval(m2p, 'Payment/Test/Method.php', src))), bad_m)
+			caset = "<?php\nnamespace Dfe\\Stripe\\Test;\nfinal class Card extends \\Dfe\\Stripe\\Test\\CaseT {\n\t/** @test */\n\tfunction t01():void {self::assertNotNull(self::createStub(\\stdClass::class));}\n}"
+			self.assertTrue(any(('setUp():void {}' in v.message for v in self._eval(m2p, 'Test/Card.php', caset))))

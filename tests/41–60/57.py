@@ -77,8 +77,9 @@ class T57(unittest.TestCase):
 			m2p, ngp = (self._seed_pkg(root, 'mage2pro/core', '>=7.1.0'), self._seed_pkg(root, 'ngp/core', '>=8.1'))
 			bad_alias = "<?php\nnamespace Df\\Qa\\Test\\Trace;\nuse PHPUnit\\Framework\\TestCase as _P;\nfinal class FormatterTest extends _P { function t01():void { $this->assertSame(1, 1); } }"
 			bad_pu75 = "<?php\nnamespace Df\\Qa\\Test\\Trace;\nfinal class Formatter extends \\Df\\Core\\TestCase { function t01():void { $this->assertStringContainsString('a', 'ab'); } }"
-			ok_m2p = "<?php\nnamespace Df\\Qa\\Test\\Trace;\nfinal class Formatter extends \\Df\\Core\\TestCase { function t01():void { $this->assertTrue(false !== strpos('ab', 'a')); } }"
-			ok_poly = "<?php\nnamespace Df\\Qa\\Test\\Trace;\nfinal class Formatter extends \\Df\\Core\\TestCase { protected function assertStringContainsString($n, $h):void {} function t01():void { $this->assertStringContainsString('a', 'ab'); } }"
+			# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+			ok_m2p = "<?php\nnamespace Df\\Qa\\Test\\Trace;\nfinal class Formatter extends \\Df\\Core\\TestCase { /** @test */ function t01():void { self::assertTrue(false !== strpos('ab', 'a')); } }"
+			ok_poly = "<?php\nnamespace Df\\Qa\\Test\\Trace;\nfinal class Formatter extends \\Df\\Core\\TestCase { protected function assertStringContainsString($n, $h):void {} /** @test */ function t01():void { $this->assertStringContainsString('a', 'ab'); } }"
 			self.assertTrue(any(('TestCase' in v.message for v in self._eval(m2p, 'Qa/Test/Trace/FormatterTest.php', bad_alias))))
 			self.assertTrue(any(('PHPUnit 7.5+' in v.message for v in self._eval(m2p, 'Qa/Test/Trace/Formatter.php', bad_pu75, stage=Stage.GIT_STAGED))))
 			self.assertEqual((), self._eval(m2p, 'Qa/Test/Trace/Formatter.php', ok_m2p))
@@ -100,8 +101,9 @@ class T57(unittest.TestCase):
 			root = Path(td).resolve()
 			m_def, m_74, m_80 = (self._seed_pkg(root, 'mage2pro/alignet'), self._seed_pkg(root, 'ngp/v74', '^7.4 || ^8.1'), self._seed_pkg(root, 'ngp/v80', '>=8.0'))
 			php_80 = "<?php\nnamespace Dfe\\Alignet\\Test;\nfinal class A extends \\Df\\Core\\TestCase { function t01():void { $this->assertTrue(str_starts_with('ab', 'a')); } }"
-			php_guard = "<?php\nnamespace Dfe\\Alignet\\Test;\nfinal class A extends \\Df\\Core\\TestCase { function t01():void { $ok = function_exists('str_starts_with') ? str_starts_with('ab', 'a') : true; $this->assertTrue($ok); } }"
-			php_cmt = "<?php\nnamespace Dfe\\Alignet\\Test;\nfinal class A extends \\Df\\Core\\TestCase { function t01():void { // str_starts_with('a', 'b')\n $s = 'str_contains(x)'; $this->assertSame('str_contains(x)', $s); } }"
+			# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+			php_guard = "<?php\nnamespace Dfe\\Alignet\\Test;\nfinal class A extends \\Df\\Core\\TestCase { /** @test */ function t01():void { $ok = function_exists('str_starts_with') ? str_starts_with('ab', 'a') : true; self::assertTrue($ok); } }"
+			php_cmt = "<?php\nnamespace Dfe\\Alignet\\Test;\nfinal class A extends \\Df\\Core\\TestCase { /** @test */ function t01():void { // str_starts_with('a', 'b')\n $s = 'str_contains(x)'; self::assertSame('str_contains(x)', $s); } }"
 			self.assertTrue(any(('str_starts_with' in v.message and '7.1' in v.message for v in self._eval(m_def, 'Test/A.php', php_80))))
 			self.assertTrue(any(('str_starts_with' in v.message and '7.4' in v.message for v in self._eval(m_74, 'Test/A.php', php_80, stage=Stage.GIT_STAGED))))
 			self.assertEqual((), self._eval(m_80, 'Test/A.php', php_80))
@@ -166,9 +168,10 @@ class T57(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			p7, pw, ph, m8 = (self._seed_pkg(root, 'ngp/c7', '^7 || ^8.1'), self._seed_pkg(root, 'ngp/cw', '7.* || ^8.1'), self._seed_pkg(root, 'ngp/ch', '7 - 8.2'), self._seed_pkg(root, 'mage2pro/modern', '^8'))
-			php8 = "<?php\nnamespace Df\\Qa\\Test;\nfinal class V extends \\Df\\Core\\TestCase { function t01():void { $this->assertTrue(str_starts_with('ab', 'a')); } }"
+			# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+			php8 = "<?php\nnamespace Df\\Qa\\Test;\nfinal class V extends \\Df\\Core\\TestCase { /** @test */ function t01():void { self::assertTrue(str_starts_with('ab', 'a')); } }"
 			stub = "<?php\nnamespace Df\\Qa\\Test\\Stub;\nfinal class FakeLogger { function log(string $m):void {} }"
-			mix = "<?php\nnamespace Df\\Qa\\Test;\nfinal class DummyItem { function id():int { return 1; } }\nfinal class RealTest extends \\Df\\Core\\TestCase { function t01():void { $this->assertSame(1, (new DummyItem())->id()); } }"
+			mix = "<?php\nnamespace Df\\Qa\\Test;\nfinal class DummyItem { function id():int { return 1; } }\nfinal class Real extends \\Df\\Core\\TestCase { /** @test */ function t01():void { self::assertSame(1, (new DummyItem())->id()); } }"
 			self.assertTrue(any(('7.0' in v.message for v in self._eval(p7, 'Test/V.php', php8))))
 			self.assertTrue(any(('7.0' in v.message for v in self._eval(pw, 'Test/V.php', php8))))
 			self.assertTrue(any(('7.0' in v.message for v in self._eval(ph, 'Test/V.php', php8))))
@@ -183,7 +186,8 @@ class T57(unittest.TestCase):
 			ngp, m2p = (self._seed_pkg(root, 'ngp/core', '>=8.1'), self._seed_pkg(root, 'mage2pro/core', '>=7.1.0'))
 			om_rp = "<?php\nnamespace Ngp\\Core\\Test;\nuse Magento\\Framework\\App\\ObjectManager as OM;\nfinal class RpTest extends \\PHPUnit\\Framework\\TestCase { function testA():void { OM::setInstance($this->om); } protected function tearDown():void { $r = new \\ReflectionProperty(OM::class, '_instance'); $r->setValue(null, $this->prev); } }"
 			om_ac = "<?php\nnamespace Ngp\\Core\\Test;\nuse Magento\\Framework\\App\\ObjectManager as OM;\nfinal class AcTest extends \\PHPUnit\\Framework\\TestCase { public static function setUpBeforeClass():void { OM::setInstance(self::$om); } public static function tearDownAfterClass():void { (new \\ReflectionProperty(OM::class, '_instance'))->setValue(null, self::$prev); } }"
-			rel_ns = "<?php\nnamespace Df\\Core;\nnamespace\\helper();\nfinal class OkTest extends TestCase { function t01():void { $this->assertTrue(true); } }"
+			# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+			rel_ns = "<?php\nnamespace Df\\Core;\nnamespace\\helper();\nfinal class Ok extends TestCase { /** @test */ function t01():void { self::assertTrue(true); } }"
 			two_ns = "<?php\nnamespace A { use Df\\Core\\TestCase as TC; }\nnamespace B { final class BadTest extends TC { function t01():void { $this->assertTrue(true); } } }"
 			self.assertEqual((), self._eval(ngp, 'Test/Unit/RpTest.php', om_rp))
 			self.assertEqual((), self._eval(ngp, 'Test/Unit/AcTest.php', om_ac))
