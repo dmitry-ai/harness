@@ -3,6 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Core.lib.fs import df_path_suffix
 from Df.Harness.Gate.NonPySymbolScanner import NonPySymbolScanner
+# 2026-12-27
+# "Ratchet untouched legacy override methods in Xref check_file_local":
+# https://github.com/dmitry-ai/harness/issues/1118
+from Df.Harness.Xref.OverrideRatchet import OverrideRatchet
 import os
 import re
 # 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
@@ -31,6 +35,26 @@ class Syncer:
 					found.discard(rel)
 				else:
 					found.add(rel)
+	# 2026-12-27
+	# "Ratchet untouched legacy override methods in Xref check_file_local":
+	# https://github.com/dmitry-ai/harness/issues/1118
+	# @used-by :meth:`Syncer.check_file_local()`
+	@classmethod
+	def __build_baseline_slices(cls, rel_posix: str, baseline_source: str | None, strict_existing: bool) -> tuple[set[str], dict[str, set[tuple[str, ...]]]]:
+		base_missing: set[str] = set()
+		slices: dict[str, set[tuple[str, ...]]] = {}
+		if None is not baseline_source and (not strict_existing):
+			suf = df_path_suffix(rel_posix) or '.php'
+			b_lines = baseline_source.splitlines()
+			b_info = NonPySymbolScanner.build_info(rel_posix, baseline_source, suf)
+			b_spans = b_info['spans']
+			for qn, st, def_ln, _ in cls.__extract_callable_symbols(b_info):
+				bh = cls.__parse_phpdoc_block(b_lines, st)
+				if not bh['used_by']:
+					base_missing.add(qn)
+				doc_st = bh['start_line'] if bh['has_block'] else st
+				slices.setdefault(qn, set()).add(OverrideRatchet.slice_symbol(b_lines, doc_st, b_spans.get(st, (st, def_ln, 'func'))[1]))
+		return (base_missing, slices)
 	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
 	# @used-by :meth:`Syncer.sync_source()`
 	@classmethod
@@ -65,6 +89,7 @@ class Syncer:
 					callers.setdefault((cls_name, callee), set()).add(f'self::{meth_name}()')
 		return callers
 	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+	# @used-by :meth:`Syncer.__build_baseline_slices()`
 	# @used-by :meth:`Syncer.check_file_local()`
 	# @used-by :meth:`Syncer.sync_source()`
 	@staticmethod
@@ -113,6 +138,7 @@ class Syncer:
 			norm = norm[2:] if norm.startswith('./') else norm[1:]
 		return norm
 	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+	# @used-by :meth:`Syncer.__build_baseline_slices()`
 	# @used-by :meth:`Syncer.__build_doc_edit()`
 	# @used-by :meth:`Syncer.check_file_local()`
 	@classmethod
@@ -242,19 +268,24 @@ class Syncer:
 	# @used-by :meth:`Syncer.check_repo()`
 	# @used-by tests/81–100/85.py::T85::t1
 	# @used-by tests/81–100/85.py::T85::t6
+	# @used-by tests/81–100/85.py::T85::t8
 	@classmethod
 	def check_file_local(cls, rel_posix: str, source: str, *, baseline_source: str | None=None, strict_existing: bool=False) -> list[str]:
 		suf = df_path_suffix(rel_posix) or '.php'
 		lines = (source or '').splitlines()
-		syms = cls.__extract_callable_symbols(NonPySymbolScanner.build_info(rel_posix, source or '', suf))
-		base_missing: set[str] = set()
-		if None is not baseline_source and (not strict_existing):
-			b_lines = baseline_source.splitlines()
-			base_missing = {qn for qn, st, _, _ in cls.__extract_callable_symbols(NonPySymbolScanner.build_info(rel_posix, baseline_source, suf)) if not cls.__parse_phpdoc_block(b_lines, st)['used_by']}
+		info = NonPySymbolScanner.build_info(rel_posix, source or '', suf)
+		syms, spans = (cls.__extract_callable_symbols(info), info['spans'])
+		# 2026-12-27
+		# "Ratchet untouched legacy override methods in Xref check_file_local":
+		# https://github.com/dmitry-ai/harness/issues/1118
+		base_missing, base_slices = cls.__build_baseline_slices(rel_posix, baseline_source, strict_existing)
 		errs: list[str] = []
 		for qn, st, def_ln, kind in syms:
 			hdr = cls.__parse_phpdoc_block(lines, st)
 			is_ov = hdr['has_override'] or cls.__has_php8_override(lines, st, def_ln)
+			cur_slice = OverrideRatchet.slice_symbol(lines, hdr['start_line'] if hdr['has_block'] else st, spans.get(st, (st, def_ln, 'func'))[1])
+			if is_ov and OverrideRatchet.is_untouched_override(qn, cur_slice, base_slices, strict_existing=strict_existing):
+				continue
 			if is_ov and (not hdr['see']):
 				errs.append(f'XREF: {rel_posix}:{def_ln} PHP @override method {qn} missing @see reference')
 			if is_ov and (not hdr['used_by']):

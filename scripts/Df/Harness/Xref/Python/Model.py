@@ -289,6 +289,7 @@ class Model:
 		args = getattr(node, 'args', None)
 		return {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs, *(x for x in (args.vararg, args.kwarg) if x))} if isinstance(args, ast.arguments) else set()
 	# @used-by :func:`agent_tools.xref.python_model.index_python_file()`
+	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__build_baseline_slices()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_file_local()`
 	# @used-by :meth:`Model.__register_file()`
 	@staticmethod

@@ -1,6 +1,10 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-27
+# "Ratchet untouched legacy override methods in Xref check_file_local":
+# https://github.com/dmitry-ai/harness/issues/1118
+from Df.Harness.Xref.OverrideRatchet import OverrideRatchet
 from Df.Harness.Xref.Python.Graph import Graph
 from Df.Harness.Xref.Python.Model import Model
 from Df.Harness.Xref.Python.Overrides import Overrides
@@ -30,6 +34,23 @@ class Syncer:
 				if apply:
 					(self.__repo_root / rel).write_text(updated, encoding='utf-8', newline='\n')
 		return {'applied': apply, 'changed_count': len(changed), 'changed_files': changed, 'file_count': len(target_rels), 'lang': 'python', 'repo': self.__repo_root.as_posix(), 'valid': True, 'warnings': warnings}
+	# 2026-12-27
+	# "Ratchet untouched legacy override methods in Xref check_file_local":
+	# https://github.com/dmitry-ai/harness/issues/1118
+	# @used-by :meth:`Syncer.check_file_local()`
+	@staticmethod
+	def __build_baseline_slices(rel_posix: str, baseline_source: str | None, strict_existing: bool) -> tuple[set[str], dict[str, set[tuple[str, ...]]]]:
+		base_missing: set[str] = set()
+		slices: dict[str, set[tuple[str, ...]]] = {}
+		if None is not baseline_source and (not strict_existing):
+			binfo = Model.index_file(rel_posix, '', baseline_source)
+			blines = binfo['lines']
+			for d in binfo['defs']:
+				bh = Tags(blines, d['dec_lineno'], rel_posix).parse_header_block()
+				if not bh['used_by']:
+					base_missing.add(d['qualname'])
+				slices.setdefault(d['qualname'], set()).add(OverrideRatchet.slice_symbol(blines, bh['start_line'], d['end_lineno']))
+		return (base_missing, slices)
 	# @used-by :meth:`Syncer.__sync_def_edit()`
 	@staticmethod
 	def __build_def_replacement(dinfo: dict, header: dict, expected_used: list[str], override_see: str | None, need_ov: bool, lines: list[str]) -> tuple[int, int, list[str]]:
@@ -267,19 +288,23 @@ class Syncer:
 	# @used-by :func:`agent_tools.xref.python_sync.check_python_file_local()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.check()`
 	# @used-by tests/81–100/87.py::T87::t2
+	# @used-by tests/81–100/87.py::T87::t4
 	@staticmethod
 	def check_file_local(rel_posix: str, source: str, *, baseline_source: str | None=None, strict_existing: bool=False) -> list[str]:
 		finfo = Model.index_file(rel_posix, '', source)
 		errs: list[str] = []
 		if not finfo['syntax_error']:
-			base_missing: set[str] = set()
-			if None is not baseline_source and (not strict_existing):
-				binfo = Model.index_file(rel_posix, '', baseline_source)
-				base_missing = {d['qualname'] for d in binfo['defs'] if not Tags(binfo['lines'], d['dec_lineno'], rel_posix).parse_header_block()['used_by']}
+			# 2026-12-27
+			# "Ratchet untouched legacy override methods in Xref check_file_local":
+			# https://github.com/dmitry-ai/harness/issues/1118
+			base_missing, base_slices = Syncer.__build_baseline_slices(rel_posix, baseline_source, strict_existing)
 			for dinfo in finfo['defs']:
 				hdr = Tags(finfo['lines'], dinfo['dec_lineno'], rel_posix).parse_header_block()
 				errs.extend(hdr['syntax_errors'])
 				ln, qn = (dinfo['lineno'], dinfo['qualname'])
+				cur_slice = OverrideRatchet.slice_symbol(finfo['lines'], hdr['start_line'], dinfo['end_lineno'])
+				if dinfo['has_override'] and OverrideRatchet.is_untouched_override(qn, cur_slice, base_slices, strict_existing=strict_existing):
+					continue
 				# 2026-12-27 "Enforce override @used-by triad": https://github.com/dmitry-ai/harness/issues/1070
 				if not hdr['used_by'] and (strict_existing or dinfo['has_override'] or qn not in base_missing):
 					errs.append(f'XREF: {rel_posix}:{ln} function/method {qn} missing @used-by')

@@ -13,6 +13,7 @@ class Tags:
 	__SEE_TAG_RE = re.compile(r'^\*?\s*@see\s+(.+?)\s*$')
 	# @used-by :func:`agent_tools.xref.java_tags.parse_javadoc_block()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Graph.Graph.__add_see_override_edges()`
+	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.__build_baseline_slices()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.__check_java_def()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.__sync_java_def_edit()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.check_file_local()`
@@ -23,6 +24,7 @@ class Tags:
 		self.__rel_path = rel_path
 	# @used-by :func:`agent_tools.xref.java_tags.parse_javadoc_block()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Graph.Graph.__add_see_override_edges()`
+	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.__build_baseline_slices()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.__check_java_def()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.__sync_java_def_edit()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Syncer.Syncer.check_file_local()`

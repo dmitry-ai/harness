@@ -4,6 +4,10 @@ from pathlib import Path
 from Df.Harness.Xref.Java.Graph import Graph
 from Df.Harness.Xref.Java.Model import Model
 from Df.Harness.Xref.Java.Tags import Tags
+# 2026-12-27
+# "Ratchet untouched legacy override methods in Xref check_file_local":
+# https://github.com/dmitry-ai/harness/issues/1118
+from Df.Harness.Xref.OverrideRatchet import OverrideRatchet
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class Syncer:
 	# @used-by :func:`agent_tools.xref.java_sync.sync_java_repo()`
@@ -23,6 +27,25 @@ class Syncer:
 				if apply:
 					(self.__repo_root / rel).write_text(updated, encoding='utf-8', newline='\n')
 		return {'applied': apply, 'changed_count': len(changed), 'changed_files': changed, 'file_count': len(target_rels), 'lang': 'java', 'repo': self.__repo_root.as_posix(), 'valid': True}
+	# 2026-12-27
+	# "Ratchet untouched legacy override methods in Xref check_file_local":
+	# https://github.com/dmitry-ai/harness/issues/1118
+	# @used-by :meth:`Syncer.check_file_local()`
+	@staticmethod
+	def __build_baseline_slices(rel_posix: str, baseline_source: str | None, strict_existing: bool) -> tuple[set[str], dict[str, set[tuple[str, ...]]]]:
+		base_missing: set[str] = set()
+		slices: dict[str, set[tuple[str, ...]]] = {}
+		if None is not baseline_source and (not strict_existing):
+			binfo = Model.index_file(rel_posix, baseline_source)
+			btoks, blines = (binfo['tokens'], binfo['lines'])
+			for d in binfo['defs']:
+				bh = Tags(blines, d['doc_anchor_line'], rel_posix).parse_javadoc_block()
+				if not bh['used_by']:
+					base_missing.add(d['symbol_key'])
+				doc_st = bh['start_line'] if bh['has_block'] else d['doc_anchor_line']
+				en = btoks[d['body_end']][2] if 0 <= d['body_end'] < len(btoks) else d['lineno']
+				slices.setdefault(Syncer.__ratchet_key(d), set()).add(OverrideRatchet.slice_symbol(blines, doc_st, en))
+		return (base_missing, slices)
 	# @used-by :meth:`Syncer.__sync_java_def_edit()`
 	@staticmethod
 	def __build_java_def_replacement(dinfo: dict, hdr: dict, expected_used: list[str], ov_see: str | None) -> tuple[int, int, list[str]]:
@@ -104,6 +127,14 @@ class Syncer:
 		if not refs:
 			refs.update(manual_ext)
 		return sorted(refs)
+	# 2026-12-27
+	# "Ratchet untouched legacy override methods in Xref check_file_local":
+	# https://github.com/dmitry-ai/harness/issues/1118
+	# @used-by :meth:`Syncer.__build_baseline_slices()`
+	# @used-by :meth:`Syncer.check_file_local()`
+	@staticmethod
+	def __ratchet_key(dinfo: dict) -> str:
+		return f"{dinfo.get('enclosing_res') or ''}::{dinfo.get('anon_super') or ''}#{dinfo['sig']}" if dinfo.get('is_anon') else dinfo['symbol_key']
 	# @used-by :meth:`Syncer.__sync_java_file_source()`
 	@staticmethod
 	def __sync_java_def_edit(finfo: dict, dinfo: dict, lines: list[str], repo_index: dict, used_by: dict[str, set[str]]) -> tuple[int, int, list[str]]:
@@ -136,18 +167,22 @@ class Syncer:
 	# @used-by :func:`agent_tools.xref.java_sync.check_java_file_local()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.check()`
 	# @used-by tests/81–100/87.py::T87::t3
+	# @used-by tests/81–100/87.py::T87::t4
 	@staticmethod
 	def check_file_local(rel_posix: str, source: str, *, baseline_source: str | None=None, strict_existing: bool=False) -> list[str]:
 		finfo = Model.index_file(rel_posix, source)
 		errs: list[str] = []
-		base_missing: set[str] = set()
-		if None is not baseline_source and (not strict_existing):
-			binfo = Model.index_file(rel_posix, baseline_source)
-			base_missing = {d['symbol_key'] for d in binfo['defs'] if not Tags(binfo['lines'], d['doc_anchor_line'], rel_posix).parse_javadoc_block()['used_by']}
+		# 2026-12-27
+		# "Ratchet untouched legacy override methods in Xref check_file_local":
+		# https://github.com/dmitry-ai/harness/issues/1118
+		base_missing, base_slices = Syncer.__build_baseline_slices(rel_posix, baseline_source, strict_existing)
 		for dinfo in finfo['defs']:
 			hdr = Tags(finfo['lines'], dinfo['doc_anchor_line'], rel_posix).parse_javadoc_block()
 			errs.extend(hdr['syntax_errors'])
-			ln, sig = (dinfo['lineno'], dinfo['sig'])
+			ln, sig, toks = (dinfo['lineno'], dinfo['sig'], finfo['tokens'])
+			cur_slice = OverrideRatchet.slice_symbol(finfo['lines'], hdr['start_line'] if hdr['has_block'] else dinfo['doc_anchor_line'], toks[dinfo['body_end']][2] if 0 <= dinfo['body_end'] < len(toks) else ln)
+			if dinfo['has_override'] and OverrideRatchet.is_untouched_override(Syncer.__ratchet_key(dinfo), cur_slice, base_slices, strict_existing=strict_existing):
+				continue
 			# 2026-12-27 "Enforce override @used-by triad": https://github.com/dmitry-ai/harness/issues/1070
 			if not hdr['used_by'] and (strict_existing or dinfo['has_override'] or dinfo['symbol_key'] not in base_missing):
 				errs.append(f'XREF: {rel_posix}:{ln} Java method/constructor {sig} missing - @used-by')

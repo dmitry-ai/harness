@@ -4,6 +4,10 @@ from pathlib import Path
 from Df.Harness.Xref.Js.Graph import Graph
 from Df.Harness.Xref.Js.Model import Model
 from Df.Harness.Xref.Js.Tags import Tags
+# 2026-12-27
+# "Ratchet untouched legacy override methods in Xref check_file_local":
+# https://github.com/dmitry-ai/harness/issues/1118
+from Df.Harness.Xref.OverrideRatchet import OverrideRatchet
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class Syncer:
 	# @used-by :func:`agent_tools.xref.js_sync.sync_js_repo()`
@@ -23,6 +27,25 @@ class Syncer:
 				if apply:
 					(self.__repo_root / rel).write_text(updated, encoding='utf-8', newline='\n')
 		return {'applied': apply, 'changed_count': len(changed), 'changed_files': changed, 'file_count': len(target_rels), 'lang': 'js', 'repo': self.__repo_root.as_posix(), 'valid': True}
+	# 2026-12-27
+	# "Ratchet untouched legacy override methods in Xref check_file_local":
+	# https://github.com/dmitry-ai/harness/issues/1118
+	# @used-by :meth:`Syncer.check_file_local()`
+	@staticmethod
+	def __build_baseline_slices(rel_posix: str, baseline_source: str | None, strict_existing: bool) -> tuple[set[str], dict[str, set[tuple[str, ...]]]]:
+		base_missing: set[str] = set()
+		slices: dict[str, set[tuple[str, ...]]] = {}
+		if None is not baseline_source and (not strict_existing):
+			binfo = Model.index_file(rel_posix, baseline_source)
+			btoks, blines = (binfo['tokens'], binfo['lines'])
+			for d in binfo['defs']:
+				bh = Tags(blines, d['lineno'], rel_posix).parse_jsdoc_block()
+				if not bh['used_by']:
+					base_missing.add(d['qualname'])
+				doc_st = bh['start_line'] if bh['has_block'] else d['lineno']
+				en = btoks[d['body_end']][2] if 0 <= d['body_end'] < len(btoks) else d['lineno']
+				slices.setdefault(d['qualname'], set()).add(OverrideRatchet.slice_symbol(blines, doc_st, en))
+		return (base_missing, slices)
 	# @used-by :meth:`Syncer.__sync_js_def_edit()`
 	@staticmethod
 	def __build_js_def_replacement(dinfo: dict, hdr: dict, expected_used: list[str], ov_see: str | None, need_jsdoc_ov: bool) -> tuple[int, int, list[str]]:
@@ -155,20 +178,25 @@ class Syncer:
 	# @used-by :func:`agent_tools.xref.js_sync.check_js_file_local()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.check()`
 	# @used-by tests/81–100/87.py::T87::t1
+	# @used-by tests/81–100/87.py::T87::t4
 	@staticmethod
 	def check_file_local(rel_posix: str, source: str, *, baseline_source: str | None=None, strict_existing: bool=False) -> list[str]:
 		finfo = Model.index_file(rel_posix, source)
 		errs: list[str] = []
-		base_missing: set[str] = set()
-		if None is not baseline_source and (not strict_existing):
-			binfo = Model.index_file(rel_posix, baseline_source)
-			base_missing = {d['qualname'] for d in binfo['defs'] if not Tags(binfo['lines'], d['lineno'], rel_posix).parse_jsdoc_block()['used_by']}
+		# 2026-12-27
+		# "Ratchet untouched legacy override methods in Xref check_file_local":
+		# https://github.com/dmitry-ai/harness/issues/1118
+		base_missing, base_slices = Syncer.__build_baseline_slices(rel_posix, baseline_source, strict_existing)
 		for dinfo in finfo['defs']:
 			hdr = Tags(finfo['lines'], dinfo['lineno'], rel_posix).parse_jsdoc_block()
 			errs.extend(hdr['syntax_errors'])
 			ln, qn = (dinfo['lineno'], dinfo['qualname'])
 			# 2026-12-27 "Enforce override @used-by triad": https://github.com/dmitry-ai/harness/issues/1070
 			is_ov = hdr['has_jsdoc_override'] or dinfo['has_ts_override']
+			toks = finfo['tokens']
+			cur_slice = OverrideRatchet.slice_symbol(finfo['lines'], hdr['start_line'] if hdr['has_block'] else ln, toks[dinfo['body_end']][2] if 0 <= dinfo['body_end'] < len(toks) else ln)
+			if is_ov and OverrideRatchet.is_untouched_override(qn, cur_slice, base_slices, strict_existing=strict_existing):
+				continue
 			if not hdr['used_by'] and (strict_existing or is_ov or qn not in base_missing):
 				errs.append(f'XREF: {rel_posix}:{ln} function/method {qn} missing @used-by')
 			if is_ov and (not hdr['see']):

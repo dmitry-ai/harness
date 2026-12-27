@@ -356,6 +356,7 @@ class NonPySymbolScanner:
 		return st
 	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.build_symbol_info()`
+	# @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.__build_baseline_slices()`
 	# @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.check_file_local()`
 	# @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.sync_source()`
 	@classmethod

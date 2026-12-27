@@ -32,7 +32,12 @@ class T85(unittest.TestCase):
 		added_bad = base[:-1] + "\n\tfunction added():int {return 4;}\n}"
 		self.assertTrue(any(('Legacy.added' in e and 'missing @used-by' in e for e in XrefChecker('Model/Legacy.php', added_bad, baseline_source=base).check())))
 		ov_base = "<?php\nfinal class LegOv {\n\t/**\n\t * @override\n\t * @see \\Base::setUp()\n\t */\n\tprotected function setUp():void {}\n}"
-		self.assertTrue(any(('missing @used-by' in e for e in XrefChecker('Test/LegOv.php', ov_base, baseline_source=ov_base).check())))
+		# 2026-12-27
+		# "Ratchet untouched legacy override methods in Xref check_file_local":
+		# https://github.com/dmitry-ai/harness/issues/1118
+		ov_edit = ov_base.replace('{}', '{$x = 1;}')
+		self.assertTrue(any(('missing @used-by' in e for e in XrefChecker('Test/LegOv.php', ov_edit, baseline_source=ov_base).check())))
+		self.assertEqual([], XrefChecker('Test/LegOv.php', ov_base, baseline_source=ov_base).check())
 	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
@@ -109,3 +114,18 @@ class T85(unittest.TestCase):
 			self.assertEqual((True, 0, 0), (r_del['valid'], r_del['file_count'], r_del['issue_count']))
 			r_ov = PhpSyncer.check_repo(root, overrides_map={'.\\sub\\new.php': '<?php\nfunction f():void {}\n'})
 			self.assertEqual((False, 2, 1), (r_ov['valid'], r_ov['file_count'], r_ov['issue_count']))
+	# 2026-12-27
+	# "Ratchet untouched legacy override methods in Xref check_file_local":
+	# https://github.com/dmitry-ai/harness/issues/1118
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		base = "<?php\nfinal class Method {\n\t/**\n\t * @override\n\t * @see \\I::accept()\n\t */\n\tfunction accept():bool {return true;}\n\t/**\n\t * @override\n\t * @see \\I::set()\n\t * @used-by \\App::go()\n\t */\n\tfunction set():void {$this->a = 1;}\n}"
+		edit_other = base.replace('$this->a = 1;', '$this->a = 2;\n\t\t$this->b = 3;')
+		self.assertEqual([], PhpSyncer.check_file_local('Payment/Method.php', edit_other, baseline_source=base, strict_existing=False))
+		edit_ov = base.replace('return true;', 'return false;')
+		errs_ov = PhpSyncer.check_file_local('Payment/Method.php', edit_ov, baseline_source=base, strict_existing=False)
+		self.assertEqual(1, len(errs_ov), errs_ov)
+		self.assertIn('Method.accept missing @used-by', errs_ov[0])
+		errs_strict = PhpSyncer.check_file_local('Payment/Method.php', edit_other, baseline_source=base, strict_existing=True)
+		self.assertEqual(1, len(errs_strict), errs_strict)
+		self.assertIn('Method.accept missing @used-by', errs_strict[0])

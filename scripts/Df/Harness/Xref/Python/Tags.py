@@ -18,6 +18,7 @@ class Tags:
 	__SPHINX_RE = re.compile(r'^:(?:py:)?(attr|class|const|data|deco|exc|func|meth|mod|obj|type):`([^`\n]+)`(.*)$')
 	__TAG_RE = re.compile(r'^#\s*@(used-by|uses|see)\s+(.+?)\s*$')
 	# @used-by :func:`agent_tools.xref.python_tags.parse_header_block()`
+	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__build_baseline_slices()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__check_def_xref()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__sync_def_edit()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_file_local()`
@@ -27,6 +28,7 @@ class Tags:
 		self.__anchor_line = anchor_line
 		self.__rel_path = rel_path
 	# @used-by :func:`agent_tools.xref.python_tags.parse_header_block()`
+	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__build_baseline_slices()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__check_def_xref()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.__sync_def_edit()`
 	# @used-by :meth:`Df.Harness.Xref.Python.Syncer.Syncer.check_file_local()`

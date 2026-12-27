@@ -15,6 +15,7 @@ class Tags:
 	# @used-by :func:`agent_tools.xref.js_tags.parse_jsdoc_block()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.__has_private_tag()`
 	# @used-by :meth:`Df.Harness.Xref.Js.ScopeEnv.ScopeEnv.__seed_jsdoc_params()`
+	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.__build_baseline_slices()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.__check_js_def()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.__sync_js_def_edit()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.check_file_local()`
@@ -25,6 +26,7 @@ class Tags:
 	# @used-by :func:`agent_tools.xref.js_tags.parse_jsdoc_block()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.__has_private_tag()`
 	# @used-by :meth:`Df.Harness.Xref.Js.ScopeEnv.ScopeEnv.__seed_jsdoc_params()`
+	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.__build_baseline_slices()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.__check_js_def()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.__sync_js_def_edit()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Syncer.Syncer.check_file_local()`
