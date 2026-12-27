@@ -147,3 +147,43 @@ class T75(unittest.TestCase):
 			with patch.object(Enforcement, 'arch_index_paths', return_value=[idx_p]), patch.object(Enforcement, '_Enforcement__with_overlay_owner_paths', return_value=[idx_p]), patch('Df.Harness.Arch.Enforcement._git_head_text', return_value=None), patch('agent_tools.path_registry.project_paths', side_effect=self._fake_pp), patch('agent_tools.path_registry.store_path', return_value=root / '\ua616/KB/Evidence/GitHub'), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
 				errs = Enforcement().verify_staged(repo, [a_rel, g_rel], use_index=False, strict=True)
 			self.assertTrue(any(('CROSS_SLICE_BUNDLING_DETECTED' in e for e in errs)), errs)
+	# 2026-12-27
+	# "Allow declared procedural modules in DesignProxyEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1077
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			url = 'https://github.com/dmitry-ai/harness/issues/100'
+			pkg_p = root / '\ua616/data/arch-reviews/packages/design-func.json'
+			pkg_p.parent.mkdir(parents=True, exist_ok=True)
+			pkg = {'allowed_cross_imports': ['Df.Harness'], 'declared_participants': ['scripts/Df/Harness/Arch/Alpha.py', 'Alpha', 'is_blind_reference_line', 'scripts/Df/Harness/lib/demo_ops.py', 'scripts/agent_tools/gates/demo_gate.py', 'scripts/Df/Harness/lib/bound_ops.py', 'bound_ops.required_fn'], 'issue_url': url, 'spec_text': ''}
+			pkg_p.write_text(json.dumps(pkg), encoding='utf-8')
+			idx = {'approved_modules': {}, 'approved_subjects': {'sub2': {'issue_url': url, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/design-func.json'}}, 'open_findings': [], 'review_owners': {}}
+			gate_src = f'# {url}\ndef check(name: str) -> None:\n\treturn None\n'
+			lib_src = f'# {url}\ndef _helper() -> int:\n\treturn 1\n'
+			wash_cls = f'# {url}\nclass WrongName:\n\tdef run(self) -> int:\n\t\treturn 1\n'
+			with patch('agent_tools.tdd.enforcement._git_head_text', return_value=None), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch('Df.Harness.Arch.DesignProxyEvaluator.DesignIssueScopeResolver.resolve_parent_issue_url', return_value=url):
+				self.assertEqual(('matched', None), DesignProxyEvaluator.evaluate_pre_tool_write('scripts/agent_tools/gates/demo_gate.py', None, gate_src, {'triggered': True}, idx, [root], repo=root, conversation_id=None))
+				self.assertEqual(('matched', None), DesignProxyEvaluator.evaluate_pre_tool_write('scripts/Df/Harness/lib/demo_ops.py', None, lib_src, {'triggered': True}, idx, [root], repo=root, conversation_id=None))
+				self.assertEqual('design_mismatch', DesignProxyEvaluator.evaluate_pre_tool_write('scripts/Df/Harness/lib/demo_ops.py', None, wash_cls, {'triggered': True}, idx, [root], repo=root, conversation_id=None)[0])
+				self.assertEqual('design_mismatch', DesignProxyEvaluator.evaluate_pre_tool_write('scripts/Df/Harness/lib/bound_ops.py', None, lib_src, {'triggered': True}, idx, [root], repo=root, conversation_id=None)[0])
+	# 2026-12-27
+	# "Allow declared procedural modules in DesignProxyEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1077
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, url = (Path(td).resolve(), 'https://github.com/dmitry-ai/harness/issues/100')
+			pkg_p = root / '\ua616/data/arch-reviews/packages/design-func2.json'
+			pkg_p.parent.mkdir(parents=True, exist_ok=True)
+			pkg = {'allowed_cross_imports': ['Df.Harness'], 'declared_participants': ['scripts/Df/Harness/Arch/Alpha.py', 'Alpha', 'is_blind_reference_line', 'scripts/Df/Harness/lib/demo_ops.py', 'demo_ops', 'scripts/Df/Harness/lib/bound_ops.py', 'bound_ops.required_fn'], 'issue_url': url, 'spec_text': ''}
+			pkg_p.write_text(json.dumps(pkg), encoding='utf-8')
+			idx = {'approved_modules': {}, 'approved_subjects': {'sub3': {'issue_url': url, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/design-func2.json'}}, 'open_findings': [], 'review_owners': {}}
+			ok_cases = (('scripts/Df/Harness/lib/demo_ops.py', f'# {url}\ndef _helper() -> int:\n\treturn 1\n'), ('scripts/Df/Harness/lib/bound_ops.py', f'# {url}\ndef required_fn() -> int:\n\treturn 1\n'))
+			bad_cases = (('scripts/Df/Harness/lib/demo_ops.py', f'# {url}\nclass WrongName:\n\tdef is_blind_reference_line(self) -> int:\n\t\treturn 1\n'), ('scripts/Df/Harness/lib/demo_ops.py', f'# {url}\nclass _WrongName:\n\tdef run(self) -> int:\n\t\treturn 1\n'), ('scripts/Df/Harness/lib/bound_ops.py', f'# {url}\ndef is_blind_reference_line() -> int:\n\treturn 1\n'))
+			with patch('agent_tools.tdd.enforcement._git_head_text', return_value=None), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch('Df.Harness.Arch.DesignProxyEvaluator.DesignIssueScopeResolver.resolve_parent_issue_url', return_value=url):
+				for rel, src in ok_cases:
+					self.assertEqual(('matched', None), DesignProxyEvaluator.evaluate_pre_tool_write(rel, None, src, {'triggered': True}, idx, [root], repo=root, conversation_id=None), rel)
+				for rel, src in bad_cases:
+					self.assertEqual('design_mismatch', DesignProxyEvaluator.evaluate_pre_tool_write(rel, None, src, {'triggered': True}, idx, [root], repo=root, conversation_id=None)[0], rel)

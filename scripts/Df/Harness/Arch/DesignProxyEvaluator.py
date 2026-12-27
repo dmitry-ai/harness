@@ -42,6 +42,27 @@ class DesignProxyEvaluator:
 		new_sym = TriggerClassifier.extract_symbols(new_text, rel_path=rel)
 		old_sym = TriggerClassifier.extract_symbols(old_text, rel_path=rel) if old_text else {'cross_imports': set()}
 		return {'rel': rel, 'symbols': new_sym['classes'] | new_sym['functions'], 'head_cross_imports': old_sym['cross_imports'], 'new_cross_imports': new_sym['cross_imports']}
+	# 2026-12-22 "Allow explicitly declared functional lib modules in DesignProxyEvaluator": https://github.com/dmitry-ai/harness/issues/825
+	# 2026-12-27
+	# "Allow declared procedural modules in DesignProxyEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1077
+	# @used-by :meth:`DesignProxyEvaluator.__single_entry_mismatch()`
+	@staticmethod
+	def __check_declared_functional_lib(rel: str, path_toks: list[str], sym_toks: list[str], syms: set[str]) -> tuple[bool, str | None]:
+		norm = rel.strip().replace('\\', '/').lstrip('./')
+		stem = Path(norm).stem
+		if not (bool(path_toks) and ('/lib/' in f'/{norm}' or '/agent_tools/' in f'/{norm}') and stem[:1].islower()):
+			r: tuple[bool, str | None] = (False, None)
+		else:
+			cls_syms = [s for s in syms if s.lstrip('_')[:1].isupper()]
+			bound_toks = [tok for tok in sym_toks if tok.startswith(f'{stem}.')]
+			if cls_syms and (not all((any((DesignProxyEvaluator.__symbol_matches(tok, {cs}) for tok in sym_toks)) for cs in cls_syms))):
+				r = (True, f"ARCH-AUDIT-GATE: Pattern-washing detected — declared Participants missing from {rel}: {', '.join(sym_toks[:8])}.")
+			elif bound_toks and (not any((DesignProxyEvaluator.__symbol_matches(tok, syms) for tok in bound_toks))):
+				r = (True, f"ARCH-AUDIT-GATE: Pattern-washing detected — declared Participants missing from {rel}: {', '.join(bound_toks[:8])}.")
+			else:
+				r = (True, None)
+		return r
 	# @used-by :meth:`DesignProxyEvaluator.__first_design_error()`
 	@staticmethod
 	def __design_mismatch_reason(design_entry: Mapping[str, Any], roots: Sequence[Path], code_entries: Sequence[Mapping[str, Any]], repo: Path | None, *, require_symbol_on_unscoped: bool=True) -> str | None:
@@ -125,13 +146,6 @@ class DesignProxyEvaluator:
 	def __has_matching_code_diff(index: Mapping[str, Any], repo: Path | None) -> bool:
 		is_wt = None is not repo and (Path(repo).resolve() / '.git').is_file()
 		return (not is_wt) and any((isinstance(v, Mapping) and 'code_diff' == v.get('kind') and DesignProxyEvaluator.__unified_repo_matches(v, repo) for v in (index.get('approved_subjects') or {}).values()))
-	# 2026-12-22 "Allow explicitly declared functional lib modules in DesignProxyEvaluator": https://github.com/dmitry-ai/harness/issues/825
-	# @used-by :meth:`DesignProxyEvaluator.__single_entry_mismatch()`
-	@staticmethod
-	def __is_declared_functional_lib(rel: str, path_toks: list[str], sym_toks: list[str]) -> bool:
-		norm = rel.strip().replace('\\', '/').lstrip('./')
-		stem = Path(norm).stem
-		return bool(path_toks) and '/lib/' in f'/{norm}' and stem[:1].islower() and stem not in sym_toks and all((tok.rsplit('.', 1)[-1][:1].isupper() for tok in sym_toks))
 	# @used-by :meth:`DesignProxyEvaluator.__entries_mismatch()`
 	# @used-by :meth:`DesignProxyEvaluator.__unit_matches_design_entry()`
 	@staticmethod
@@ -196,11 +210,17 @@ class DesignProxyEvaluator:
 		elif path_toks and (not DesignProxyEvaluator.__path_covered(rel, path_toks)):
 			r = f"ARCH-AUDIT-GATE: Pattern-washing detected — file {rel} is outside approved design Participants ({', '.join(path_toks[:6])})."
 		# 2026-12-22 "Allow explicitly declared functional lib modules in DesignProxyEvaluator": https://github.com/dmitry-ai/harness/issues/825
-		elif sym_toks and (not DesignProxyEvaluator.__is_declared_functional_lib(rel, path_toks, sym_toks)) and (not any((DesignProxyEvaluator.__symbol_matches(tok, syms) for tok in sym_toks))):
+		# 2026-12-27
+		# "Allow declared procedural modules in DesignProxyEvaluator":
+		# https://github.com/dmitry-ai/harness/issues/1077
+		elif sym_toks and (proc := DesignProxyEvaluator.__check_declared_functional_lib(rel, path_toks, sym_toks, syms))[0]:
+			r = proc[1]
+		elif sym_toks and (not any((DesignProxyEvaluator.__symbol_matches(tok, syms) for tok in sym_toks))):
 			r = f"ARCH-AUDIT-GATE: Pattern-washing detected — declared Participants missing from {rel}: {', '.join(sym_toks[:8])}."
 		else:
 			r = None
 		return r
+	# @used-by :meth:`DesignProxyEvaluator.__check_declared_functional_lib()`
 	# @used-by :meth:`DesignProxyEvaluator.__single_entry_mismatch()`
 	@staticmethod
 	def __symbol_matches(tok: str, syms: set[str]) -> bool:
@@ -292,6 +312,8 @@ class DesignProxyEvaluator:
 	# @used-by :meth:`DesignProxyEvaluator.verify_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_with_design_or_worktree()`
 	# @used-by tests/61–80/75.py::T75::t4
+	# @used-by tests/61–80/75.py::T75::t6
+	# @used-by tests/61–80/75.py::T75::t7
 	@staticmethod
 	def evaluate_pre_tool_write(rel: str, old_text: str | None, new_text: str, trig: Mapping[str, Any], index: Mapping[str, Any], roots: Sequence[Path], *, repo: Path | None, conversation_id: str | None) -> tuple[str, str | None]:
 		from agent_tools.tdd.enforcement import _git_head_text
