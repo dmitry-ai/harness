@@ -4,6 +4,7 @@ from pathlib import Path
 # 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
 from types import SimpleNamespace
 from unittest.mock import patch
+from Df.Harness.Config.NativeBuilder import NativeBuilder
 from Df.Harness.Git.GlobalIgnoreSyncer import GIT_IGNORE_END, GIT_IGNORE_START, HARNESS_GLOBAL_IGNORE_PATTERNS, GlobalIgnoreSyncer
 from Df.Harness.Upwork.ConfigurationChecker import ConfigurationChecker
 from Df.Harness.Upwork.ProjectConfigurator import ProjectConfigurator
@@ -14,13 +15,15 @@ import json
 import tempfile
 import unittest
 # 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
-for _mod in ('Df.Harness.App.AppRegistry', 'Df.Harness.Project.OnceFileWriter', 'Df.Harness.lib.journal_upgrade', 'Df.Harness.lib.markdown', 'Df.Harness.lib.path_resolve', 'Df.Harness.lib.project', 'agent_tools.journal', 'agent_tools.path_registry', 'markdown_it'):
+for _mod in ('Df.Harness.App.AppRegistry', 'Df.Harness.Config.NativeBuilder', 'Df.Harness.Config.ProjectionPublisher', 'Df.Harness.Config.WorkspaceManifestSyncer', 'Df.Harness.Project.OnceFileWriter', 'Df.Harness.lib.journal_upgrade', 'Df.Harness.lib.markdown', 'Df.Harness.lib.native_ag_plan', 'Df.Harness.lib.native_codex_plan', 'Df.Harness.lib.path_resolve', 'Df.Harness.lib.project', 'agent_tools.journal', 'agent_tools.path_registry', 'markdown_it'):
 	importlib.import_module(_mod)
 importlib.import_module('Df.Harness.lib.path_resolve').dfh_load_registry()
 importlib.import_module('Df.Harness.lib.markdown').dfh_markdown_it_parser()
 # 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 class T8(unittest.TestCase):
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :meth:`T8.t10()`
+	# @used-by :meth:`T8.t11()`
 	# @used-by :meth:`T8.t2()`
 	# @used-by :meth:`T8.t3()`
 	# @used-by :meth:`T8.t4()`
@@ -34,6 +37,8 @@ class T8(unittest.TestCase):
 		(path / '.git').mkdir(parents=True, exist_ok=True)
 		return path
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :meth:`T8.t10()`
+	# @used-by :meth:`T8.t11()`
 	# @used-by :meth:`T8.t4()`
 	# @used-by :meth:`T8.t5()`
 	@staticmethod
@@ -62,6 +67,53 @@ class T8(unittest.TestCase):
 			self.assertIn('\ua616/data/turns/subagent-concurrency/', body)
 			res2 = GlobalIgnoreSyncer.sync_project_gitignore(repo)
 			self.assertTrue(res2['valid'] and (not res2['changed']))
+	# 2026-12-27
+	# "Extract WorkspaceManifestSyncer to unify workspace manifest sync across ProjectConfigurator and NativeBuilder":
+	# https://github.com/dmitry-ai/harness/issues/1152
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		from Df.Harness.Config.NativeBuilder import NativeBuilder
+		from Df.Harness.Config.WorkspaceManifestSyncer import WorkspaceManifestSyncer
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			prim, old_prim, proj = (T8._seed_primary(base), base / 'old_prim', T8._mk_git(base / 'proj'))
+			for d in (prim / 'apps/demo/rules', prim / 'apps/demo/skills', prim / 'apps/oldapp/rules', proj / '.agents/rules', proj / '\ua616/data'):
+				d.mkdir(parents=True, exist_ok=True)
+			(prim / 'apps/demo/app.json').write_text(json.dumps({'aspects': [], 'entrypoints': {}, 'id': 'demo', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
+			(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['demo']}), encoding='utf-8')
+			(proj / '.agents/rules.json').write_text(json.dumps({'entries': [{'path': (old_prim / 'rules').as_posix()}, {'path': (prim / 'apps/oldapp/rules').as_posix()}, {'path': 'custom/rules'}]}), encoding='utf-8')
+			self.assertFalse(WorkspaceManifestSyncer(proj, prim, check=True).sync([old_prim])['valid'])
+			self.assertTrue(WorkspaceManifestSyncer(proj, prim, check=False).sync([old_prim])['valid'] and WorkspaceManifestSyncer(proj, prim, check=True).sync([old_prim])['valid'])
+			self.assertEqual(['custom/rules', (prim / 'rules').as_posix(), 'rules', (prim / 'apps/demo/rules').as_posix()], [e['path'] for e in json.loads((proj / '.agents/rules.json').read_text(encoding='utf-8'))['entries']])
+			(proj / '.agents/skills.json').unlink()
+			rt, ok_sh = ({'platforms': {}, 'version': 2, 'workspace_root': str(proj)}, {'issues': [], 'removed': [], 'valid': True, 'written': []})
+			with patch('Df.Harness.lib.native_codex_plan.dfh_build_shared_native', return_value=ok_sh), patch('Df.Harness.Config.WorkspaceManifestSyncer.dfh_relocated_harness_code_dirs', return_value=[]):
+				self.assertFalse(NativeBuilder(proj, prim, check=True, settings_fn=lambda _p=None: rt).run()['valid'])
+				self.assertTrue(NativeBuilder(proj, prim, check=False, settings_fn=lambda _p=None: rt).run()['valid'] and NativeBuilder(proj, prim, check=True, settings_fn=lambda _p=None: rt).run()['valid'] and (proj / '.agents/skills.json').is_file() and (not (proj / '\ua616/data/native-config.json').exists()))
+	# 2026-12-27
+	# "Extract WorkspaceManifestSyncer to unify workspace manifest sync across ProjectConfigurator and NativeBuilder":
+	# https://github.com/dmitry-ai/harness/issues/1152
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		from Df.Harness.Config.WorkspaceManifestSyncer import WorkspaceManifestSyncer
+		from Df.Harness.lib.config_codex import dfh_project_rule_paths
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			prim, proj, broken = (T8._seed_primary(base), T8._mk_git(base / 'proj'), T8._mk_git(base / 'broken'))
+			(prim / 'apps/demo/rules').mkdir(parents=True)
+			(proj / '\ua616').mkdir(parents=True)
+			(prim / 'apps/demo/app.json').write_text(json.dumps({'aspects': [], 'entrypoints': {}, 'id': 'demo', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
+			(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['demo']}), encoding='utf-8')
+			res = WorkspaceManifestSyncer(proj, prim, check=False).sync([prim])
+			self.assertTrue(res['valid'] and WorkspaceManifestSyncer(proj, prim, check=True).sync([prim])['valid'])
+			r_entries = json.loads((proj / '.agents/rules.json').read_text(encoding='utf-8'))['entries']
+			self.assertNotIn({'path': 'rules'}, r_entries)
+			self.assertEqual([], dfh_project_rule_paths(proj, prim))
+			link_ag = proj / 'linked_agents'
+			with patch('Df.Harness.Config.WorkspaceManifestSyncer.dfh_has_linked_ancestor', side_effect=lambda p: link_ag if Path(p) == link_ag else None):
+				self.assertFalse(WorkspaceManifestSyncer(proj, prim, agents_dir=link_ag, check=False).sync([])['valid'])
+			with patch('Df.Harness.Config.NativeBuilder.dfh_is_linked_path', side_effect=lambda p: Path(p) == broken / '.agents'), patch('Df.Harness.Config.WorkspaceManifestSyncer.dfh_has_linked_ancestor', return_value=broken / '.agents'):
+				self.assertFalse(NativeBuilder(broken, prim, check=False, settings_fn=lambda _p=None: {'platforms': {}, 'version': 2, 'workspace_root': str(broken)}).run()['valid'])
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:

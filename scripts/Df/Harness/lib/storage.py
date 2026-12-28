@@ -234,6 +234,8 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__rollback_files()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__commit()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__write_backups_and_planned()`
+# @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.__sync_existing_manifest()`
+# @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.__sync_kind()`
 # @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.__persist()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.__persist_lease()`
 # @used-by :meth:`Df.Harness.Gate.QuotaCachePolicy.QuotaCachePolicy.record_pivot_breach()`

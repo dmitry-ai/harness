@@ -137,6 +137,8 @@ def dfh_frontmatter(path: Path) -> dict[str, Any]:
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Plan.Plan.file()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__plan_outputs()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__plan_retirements()`
+# @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.__sync_kind()`
+# @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.sync()`
 def dfh_has_linked_ancestor(path: str | Path, *, include_self: bool=True) -> Path | None:
 	resolved = Path(os.path.abspath(path))
 	candidates = (resolved, *resolved.parents) if include_self else resolved.parents
@@ -149,17 +151,19 @@ def dfh_has_linked_ancestor(path: str | Path, *, include_self: bool=True) -> Pat
 # @used-by :func:`Df.Harness.lib.native_links.dfh_remove_link()`
 # @used-by :func:`Df.Harness.lib.native_links.dfh_verify_retired_directory_link()`
 # @used-by :func:`dfh_has_linked_ancestor()`
+# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__sync_workspace_manifests()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__prune_empty_parents()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.ManagedLink.ManagedLink.restore_retired()`
+# @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.__resolve_agents_dir()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__prepare_agents_dirs()`
 def dfh_is_linked_path(path: str | Path) -> bool:
 	candidate = Path(path)
 	return candidate.is_symlink() or bool(getattr(candidate, 'is_junction', lambda: False)())
 # @used-by :func:`Df.Harness.lib.config_codex.dfh_project_rule_paths()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_manifests()`
+# @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.__sync_existing_manifest()`
 # @used-by :meth:`Df.Harness.Text.DiagnosticsScanner.DiagnosticsScanner.__scan_discovery_manifests()`
 # @used-by :meth:`Df.Harness.Upwork.ConfigurationChecker.ConfigurationChecker.__check_kind()`
-# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__sync_manifests()`
 def dfh_load_discovery_manifest(path: str | Path, *, missing_ok: bool=True, entries_error: str='Manifest needs an entries list', check_inherits: bool=False) -> dict:
 	target = Path(path)
 	data = json.loads(target.read_text(encoding='utf-8-sig')) if target.exists() or (not missing_ok) else {}
@@ -177,8 +181,8 @@ def dfh_load_project_receipt(target: str | Path, *, by_path: bool=False, error_m
 	if not isinstance(data, dict):
 		raise ValueError(error_message)
 	return (path, raw, data)
+# @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.__expected_entries()`
 # @used-by :meth:`Df.Harness.Upwork.ConfigurationChecker.ConfigurationChecker.__check_kind()`
-# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__expected_discovery_entries()`
 def dfh_project_discovery_entries(primary: str | Path, kind: str, *, require_dir: bool=False) -> list[dict[str, str]]:
 	shared = Path(primary) / kind
 	if require_dir and (not shared.is_dir()):

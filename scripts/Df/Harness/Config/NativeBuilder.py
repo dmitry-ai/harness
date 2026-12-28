@@ -5,13 +5,20 @@ from typing import Any
 # 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
 from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Config.ProjectionPublisher import ProjectionPublisher
-from Df.Harness.lib.config_blocks import dfh_digest, dfh_extract_managed_block
+# 2026-12-27
+# "Extract WorkspaceManifestSyncer to unify workspace manifest sync across ProjectConfigurator and NativeBuilder":
+# https://github.com/dmitry-ai/harness/issues/1152
+from Df.Harness.Config.WorkspaceManifestSyncer import WorkspaceManifestSyncer
+from Df.Harness.lib.config_blocks import dfh_digest, dfh_extract_managed_block, dfh_is_linked_path
 from Df.Harness.lib.config_codex import dfh_loader, dfh_native_config, dfh_primary_settings, dfh_project_rule_paths
 from Df.Harness.lib.path_resolve import dfh_project_paths, dfh_var_value
+import os
 import tomllib
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class NativeBuilder:
 	# @used-by :func:`agent_tools.configuration.build_native()`
+	# @used-by tests/1–20/8.py::T8::t10
+	# @used-by tests/1–20/8.py::T8::t11
 	# @used-by tests/41–60/58.py::T58::_run_builder
 	def __init__(self, root: str | Path | None=None, primary: str | Path | None=None, *, check: bool=False, settings_fn: Any=None) -> None:
 		self.__root_arg = root
@@ -38,8 +45,11 @@ class NativeBuilder:
 	def __build_codex_enabled(self, root: Path, primary: Path, source_hash: str) -> dict:
 		from Df.Harness.lib.native_ag_plan import dfh_legacy_project_projection_paths, dfh_shared_native_outputs
 		from Df.Harness.lib.native_codex_plan import dfh_build_shared_native
-		instructions, outputs = self.__prepare_codex_outputs(root, primary)
 		try:
+			# 2026-12-27
+			# "Extract WorkspaceManifestSyncer to unify workspace manifest sync across ProjectConfigurator and NativeBuilder":
+			# https://github.com/dmitry-ai/harness/issues/1152
+			instructions, outputs = self.__prepare_codex_outputs(root, primary)
 			path, text, merge = dfh_native_config(root, instructions)
 			outputs[path] = text
 			publication = {'disown': list(dfh_shared_native_outputs(primary, settings_fn=self.__settings_fn)), 'merge': merge, 'retire': [root / 'CODEX.md', *dfh_legacy_project_projection_paths(root, primary, settings_fn=self.__settings_fn)]}
@@ -54,6 +64,14 @@ class NativeBuilder:
 		except ValueError as exc:
 			r = {'issues': [{'file': str(root / '.codex/config.toml'), 'message': str(exc)}], 'valid': False, 'written': []}
 		return r
+	# 2026-12-27
+	# "Extract WorkspaceManifestSyncer to unify workspace manifest sync across ProjectConfigurator and NativeBuilder":
+	# https://github.com/dmitry-ai/harness/issues/1152
+	# @used-by :meth:`NativeBuilder.run()`
+	@staticmethod
+	def __merge_manifest_result(res: dict[str, Any], manifests: dict[str, Any]) -> dict[str, Any]:
+		res.update(issues=[*manifests['issues'], *res['issues']], manifests=manifests, valid=bool(res['valid']) and bool(manifests['valid']), written=[*manifests['written'], *res['written']])
+		return res
 	# @used-by :meth:`NativeBuilder.__build_codex_enabled()`
 	@staticmethod
 	def __prepare_codex_outputs(root: Path, primary: Path) -> tuple[str, dict]:
@@ -68,15 +86,40 @@ class NativeBuilder:
 		instructions = dfh_loader(primary, local_rules, restore_global=restore_global)
 		guidance = f'# Codex: Upwork\n\n<!-- Generated from {primary.as_posix()}; run harness.py build-native to update. -->\n\n' + instructions + '\n'
 		return (instructions, {root / 'AGENTS.md': guidance})
+	# 2026-12-27
+	# "Extract WorkspaceManifestSyncer to unify workspace manifest sync across ProjectConfigurator and NativeBuilder":
+	# https://github.com/dmitry-ai/harness/issues/1152
+	# @used-by :meth:`NativeBuilder.run()`
+	def __sync_workspace_manifests(self, root: Path, primary: Path) -> dict[str, Any]:
+		resolved_root = root.resolve()
+		pp = dfh_project_paths(resolved_root, exact_root=True)
+		agents = root / '.agents' if (not dfh_is_linked_path(pp.agents_config_dir)) and pp.agents_config_dir.resolve() == primary else Path(os.path.abspath(pp.agents_config_dir))
+		if (not agents.is_dir()) and (not dfh_is_linked_path(agents)) and (not dfh_is_linked_path(root)) and (not AppRegistry.active_app_ids(resolved_root)):
+			r: dict[str, Any] = {'issues': [], 'valid': True, 'written': []}
+		else:
+			r = WorkspaceManifestSyncer(root, primary, agents_dir=agents, check=self.__check).sync()
+		return r
 	# @used-by :func:`agent_tools.configuration.build_native()`
+	# @used-by tests/1–20/8.py::T8::t10
+	# @used-by tests/1–20/8.py::T8::t11
 	# @used-by tests/41–60/58.py::T58::_run_builder
 	def run(self) -> dict:
 		primary = Path(dfh_var_value('HARNESS_CODE') if None is self.__primary else self.__primary).resolve()
 		config = dfh_primary_settings(primary, settings_fn=self.__settings_fn)
 		plats = config.get('platforms') or {}
-		root = Path(self.__root_arg or config['workspace_root']).resolve()
+		raw_root = Path(os.path.abspath(self.__root_arg or config['workspace_root']))
+		root = raw_root.resolve()
 		platform_docs = [p for plat in plats for p in (primary / f'platforms/{plat}.md',) if p.is_file()]
 		# 2026-12-25 "Open Df.Apps architecture boundaries and implement AppRegistry microkernel loader": https://github.com/dmitry-ai/harness/issues/913
 		source_paths = [primary / 'runtime.json', *sorted((primary / 'rules').glob('*.md')), *platform_docs, *(p for p in (primary / 'agents/worker.md',) if p.is_file()), *sorted((primary / 'skills').glob('*/SKILL.md')), *AppRegistry.rule_files_for_root(root, primary)]
 		source_hash = dfh_digest(b''.join((p.read_bytes() for p in source_paths)))
-		return self.__build_codex_disabled(root, primary, source_hash) if 'codex' not in plats else self.__build_codex_enabled(root, primary, source_hash)
+		# 2026-12-27
+		# "Extract WorkspaceManifestSyncer to unify workspace manifest sync across ProjectConfigurator and NativeBuilder":
+		# https://github.com/dmitry-ai/harness/issues/1152
+		manifests = self.__sync_workspace_manifests(raw_root, primary)
+		if (not manifests['valid']) and (not self.__check):
+			r = {'canonical_runtime': str(primary / 'runtime.json'), 'issues': list(manifests['issues']), 'manifests': manifests, 'policy_bytes': 0, 'removed': [], 'source_sha256': source_hash, 'valid': False, 'written': list(manifests['written'])}
+		else:
+			res = self.__build_codex_disabled(root, primary, source_hash) if 'codex' not in plats else self.__build_codex_enabled(root, primary, source_hash)
+			r = self.__merge_manifest_result(res, manifests)
+		return r

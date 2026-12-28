@@ -211,6 +211,7 @@ class AppRegistry:
 	# @used-by :meth:`AppRegistry.__app_subdirs()`
 	# @used-by :meth:`AppRegistry.__resolve_repo_apps_and_root()`
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__prepare_codex_outputs()`
+	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__sync_workspace_manifests()`
 	@classmethod
 	def active_app_ids(cls, root: Path | str | None) -> tuple[str, ...]:
 		return cls.__resolve_direct_apps(root)[0]
@@ -234,7 +235,7 @@ class AppRegistry:
 	# @used-by :meth:`AppRegistry.deploy_subcommands()`
 	# @used-by :meth:`AppRegistry.find_aspect_spec()`
 	# @used-by :meth:`AppRegistry.load_symbol()`
-	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__sync_manifests()`
+	# @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.sync()`
 	@classmethod
 	def apps_root(cls, primary: Path | str | None=None) -> Path:
 		if None is not primary:
@@ -378,7 +379,7 @@ class AppRegistry:
 		b_tuple = tuple(boundaries.values())
 		return (tuple(found), app_root or (b_tuple[0] if b_tuple else None), b_tuple)
 	# @used-by :meth:`AppRegistry.rule_files_for_root()`
-	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__expected_discovery_entries()`
+	# @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.__expected_entries()`
 	@classmethod
 	def rule_dirs_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
 		return cls.__app_subdirs(root, 'rules_dir', 'rules', primary)
@@ -391,7 +392,7 @@ class AppRegistry:
 	@classmethod
 	def rule_files_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
 		return tuple((f for rdir in cls.rule_dirs_for_root(root, primary) for f in sorted(rdir.glob('*.md'))))
-	# @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.__expected_discovery_entries()`
+	# @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.__expected_entries()`
 	@classmethod
 	def skill_dirs_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
 		return cls.__app_subdirs(root, 'skills_dir', 'skills', primary)
