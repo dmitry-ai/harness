@@ -6,6 +6,7 @@ description: "Read before creating or editing source code, markup, or structured
 ## CODE-1
 Never add unrequested or explanatory comments of your own in code, and never delete or alter existing comments ([FILE-1](01-file-boundaries.md#file-1)).  
 Never write completely blank lines in source code or structured markup/config files, and never leave a trailing blank line or trailing newline (`\n`/`\r\n`) at EOF in Magento repositories (`.php`, `.phtml`, `.less`, `.xml`, `.html`, `.json`, `.js`, `.mjs` checked by `NonPyCodeStyleSpecification`); indent new code with tab characters (`\t`, `indent_size = 4`) wherever syntax permits, preserving pre-existing indentation outside edit scope.  
+Write non-ASCII characters and project path symbols literally in UTF-8 (`Ⰿ`, `≻`, `♕`, `⛯`, `𝐖`, `𝐒`, `ꘖ`, `ꙮ`, `🕮`) instead of `\uXXXX`/`\UXXXXXXXX` escapes; reserve escapes only for invisible/control chars, regex syntax, or legacy OEM/ASCII shell pipes.  
 Allow at most one single return point per function or method; name the accumulated return variable `r` (`$r` in PHP) and omit it when `return <expression>` directly suffices.  
 Place the constant on the left in comparisons with variables (Yoda comparisons, e.g., `'Enter' === e.key`, `null === $v`, `None is x`, `200 != status`).  
 In `if` / `else` branching, place the shorter block (fewer lines) above the longer block, never create an empty branch, and place `else` on a new line after `}` (`}\nelse {`) in brace-delimited languages.  

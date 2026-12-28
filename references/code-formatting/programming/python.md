@@ -10,6 +10,7 @@ Derived from `google-ads-negative-keywords-pipeline/main.py` (primary hand-autho
 1. Write zero completely blank lines anywhere in new Python files (including between imports, top-level `def` / `class` definitions, and statements), honoring the explicit zero-blank-line requirement from `P.md` and the Arturo Navarro instruction logs.  
 1. Group imports with `from ... import ...` statements first (sorted alphabetically), immediately followed by `import ...` statements (sorted alphabetically), without blank lines between groups.  
 1. Use UTF-8 encoding and LF line endings.  
+1. Write non-ASCII characters and project path symbols literally in UTF-8 (`Ⰿ`, `≻`, `♕`, `⛯`, `𝐖`, `𝐒`, `ꘖ`, `ꙮ`, `🕮`, `«»`, `–`, `—`) rather than `\uXXXX`/`\UXXXXXXXX` escape sequences; reserve escapes strictly for control/invisible characters, regex syntax, or OEM/ASCII Windows shell pipes.  
 
 ## Quotes, Comparisons, and Control Flow
 
