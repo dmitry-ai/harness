@@ -81,6 +81,7 @@ class TurnAspectPolicy:
 	# @used-by tests/101–120/115.py::T115::t2
 	# @used-by tests/101–120/115.py::T115::t3
 	# @used-by tests/101–120/115.py::T115::t4
+	# @used-by tests/101–120/117.py::T117::t1
 	# @used-by tests/21–40/26.py::T26::t8
 	# @used-by tests/21–40/31.py::T31::t10
 	# @used-by tests/21–40/36.py::T36::t10
@@ -217,6 +218,7 @@ class TurnAspectPolicy:
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__is_emergency()`
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
 	# @used-by :meth:`TurnAspectPolicy.is_active()`
 	# @used-by :meth:`TurnAspectPolicy.is_unrestricted()`
@@ -251,6 +253,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
 	# @used-by tests/101–120/103.py::T103::t3
 	# @used-by tests/101–120/103.py::T103::t5
+	# @used-by tests/101–120/117.py::T117::t1
 	def with_emergency(self, active: bool) -> TurnAspectPolicy:
 		nxt = set(self.presets)
 		nxt.add(self.EMERGENCY_PRESET) if active else nxt.discard(self.EMERGENCY_PRESET)

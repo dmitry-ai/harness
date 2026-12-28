@@ -111,6 +111,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__merge_base_ref()`
 	# @used-by tests/101–120/109.py
 	# @used-by tests/101–120/111.py
+	# @used-by tests/101–120/117.py::T117::t1
 	# @used-by tests/21–40/37.py::T37::t14
 	# @used-by tests/21–40/37.py::T37::t15
 	# @used-by tests/21–40/37.py::T37::t16

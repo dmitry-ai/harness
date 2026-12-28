@@ -6,10 +6,19 @@ import sys
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class HookRunner:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.run_hook()`
+	# @used-by tests/101–120/117.py::T117::t1
 	# @used-by tests/21–40/37.py::T37::t15
 	# @used-by tests/21–40/37.py::T37::t18
 	def __init__(self, gate) -> None:
 		self.__gate = gate
+	# 2026-12-28
+	# "Bypass Git hook and push blob-size guards during active Emergency Mode":
+	# https://github.com/dmitry-ai/harness/issues/1177
+	# @used-by :meth:`HookRunner.__run_pre_commit()`
+	# @used-by :meth:`HookRunner.__run_pre_push()`
+	def __is_emergency(self) -> bool:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		return StageAdapter.resolve_live_policy(self.__gate.root).is_emergency()
 	# @used-by :meth:`HookRunner.run()`
 	def __run_commit_msg(self, argv: list[str] | tuple[str, ...]) -> None:
 		if not argv:
@@ -27,16 +36,25 @@ class HookRunner:
 			self.__gate.verify_issue_workflow(unw, message=raw_msg, agent_context=True)
 	# @used-by :meth:`HookRunner.run()`
 	def __run_pre_commit(self, is_agent: bool) -> None:
-		staged = self.__gate.staged_paths()
-		if staged:
-			self.__gate.verify_staged_blob_sizes(staged)
-			if is_agent:
-				self.__gate.verify_agent_staged(staged, use_index=True)
+		# 2026-12-28
+		# "Bypass Git hook and push blob-size guards during active Emergency Mode":
+		# https://github.com/dmitry-ai/harness/issues/1177
+		if not self.__is_emergency():
+			staged = self.__gate.staged_paths()
+			if staged:
+				self.__gate.verify_staged_blob_sizes(staged)
+				if is_agent:
+					self.__gate.verify_agent_staged(staged, use_index=True)
 	# @used-by :meth:`HookRunner.run()`
 	def __run_pre_push(self, stdin_text: str | None) -> None:
-		lines = stdin_text.splitlines() if None is not stdin_text else (sys.stdin.read().splitlines() if not sys.stdin.isatty() else None)
-		self.__gate.verify_push_blob_sizes(stdin_lines=lines)
+		# 2026-12-28
+		# "Bypass Git hook and push blob-size guards during active Emergency Mode":
+		# https://github.com/dmitry-ai/harness/issues/1177
+		if not self.__is_emergency():
+			lines = stdin_text.splitlines() if None is not stdin_text else (sys.stdin.read().splitlines() if not sys.stdin.isatty() else None)
+			self.__gate.verify_push_blob_sizes(stdin_lines=lines)
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.run_hook()`
+	# @used-by tests/101–120/117.py::T117::t1
 	# @used-by tests/21–40/37.py::T37::t15
 	# @used-by tests/21–40/37.py::T37::t18
 	def run(self, hook_name: str, argv: list[str] | tuple[str, ...]=(), *, stdin_text: str | None=None, agent_context: bool | None=None) -> int:
