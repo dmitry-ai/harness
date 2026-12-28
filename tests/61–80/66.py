@@ -108,6 +108,7 @@ class T66(unittest.TestCase):
 	# @used-by :meth:`T66.t11()`
 	# @used-by :meth:`T66.t12()`
 	# @used-by :meth:`T66.t13()`
+	# @used-by :meth:`T66.t14()`
 	# @used-by :meth:`T66.t2()`
 	# @used-by :meth:`T66.t3()`
 	# @used-by :meth:`T66.t4()`
@@ -319,3 +320,19 @@ class T66(unittest.TestCase):
 		orig_stat = Path.stat
 		with patch.object(Path, 'stat', autospec=True, side_effect=lambda p: (_ for _ in ()).throw(PermissionError('locked')) if 'a.js' == p.name else orig_stat(p)):
 			self.assertEqual(4, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk66')))
+	# 2026-12-28
+	# "Skip REVIEWER-ISOLATION-GATE denials in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1153
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		root = self._tmp_root('t14')
+		tdir = root / '\ua616/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		bind = {'session_id': self._CID, 'turn_key': 'tk66', 'turns_dir': tdir}
+		ri_deny = {'decision': 'deny', 'reason': 'REJECTED (REVIEWER-ISOLATION-GATE): Disk-writing command blocked inside read-only arch-auditor'}
+		with patch.object(UnresolvedActionLedger, '_UnresolvedActionLedger__resolve_binding', return_value=bind):
+			UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': 'python -c "x"'}, {'cwd': str(root)}, ri_deny)
+		self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, 'tk66'))
+		lp = UnresolvedActionLedger.ledger_path(tdir, 'tk66')
+		lp.write_text(json.dumps({'conversation_id': self._CID, 'entries': {'cmd:exe:cmd:x': {'denied_at': '2026-12-28T01:00:00+00:00', 'gate_name': 'REVIEWER-ISOLATION-GATE', 'repo_root': '', 'resolved': False, 'target_display': 'python -c "x"', 'target_key': 'cmd:exe:cmd:x'}}, 'turn_key': 'tk66'}), encoding='utf-8')
+		self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, 'tk66'))

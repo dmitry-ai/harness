@@ -30,7 +30,10 @@ class UnresolvedActionLedger:
 	__READONLY_EXES = frozenset({'cat', 'cd', 'chdir', 'dir', 'echo', 'find', 'findstr', 'get-childitem', 'get-content', 'get-item', 'get-location', 'grep', 'head', 'ls', 'popd', 'printf', 'pushd', 'pwd', 'pytest', 'rg', 'select-string', 'set-location', 'sl', 'stat', 'tail', 'test-path', 'type', 'unittest', 'wc', 'where', 'which'})
 	__SHELL_WRAPPERS = frozenset({'bash', 'bash.exe', 'cmd', 'cmd.exe', 'powershell', 'powershell.exe', 'pwsh', 'pwsh.exe', 'sh'})
 	# 2026-12-27 "Resolve rebuilt generated artifacts and non-retryable FILE-3 denials in UnresolvedActionLedger": https://github.com/dmitry-ai/harness/issues/1046
-	__SKIP_DENY_GATES = frozenset({'FILE-3-JOURNAL-GATE', 'STALL-CIRCUIT-GATE'})
+	# 2026-12-28
+	# "Skip REVIEWER-ISOLATION-GATE denials in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1153
+	__SKIP_DENY_GATES = frozenset({'FILE-3-JOURNAL-GATE', 'REVIEWER-ISOLATION-GATE', 'STALL-CIRCUIT-GATE'})
 	__WRITE_PATH_KEYS = ('AbsolutePath', 'FilePath', 'Path', 'TargetFile', 'filePath', 'file_path', 'path')
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.__resolve_file_targets()`
@@ -346,6 +349,7 @@ class UnresolvedActionLedger:
 	# @used-by tests/101–120/106.py::T106::t3
 	# @used-by tests/101–120/106.py::T106::t5
 	# @used-by tests/61–80/66.py::T66::t12
+	# @used-by tests/61–80/66.py::T66::t14
 	@classmethod
 	def ledger_path(cls, turns_dir: Path, turn_key: str) -> Path:
 		return Path(turns_dir) / f'{cls.__safe_key(turn_key)}{cls.SUFFIX}'
@@ -367,6 +371,7 @@ class UnresolvedActionLedger:
 	# @used-by tests/61–80/66.py::T66::t11
 	# @used-by tests/61–80/66.py::T66::t12
 	# @used-by tests/61–80/66.py::T66::t13
+	# @used-by tests/61–80/66.py::T66::t14
 	# @used-by tests/61–80/66.py::T66::t6
 	@classmethod
 	def read_unresolved(cls, turns_dir: Path | None, turn_key: str | None, *, conversation_id: str | None=None) -> list[dict[str, Any]]:
@@ -399,6 +404,7 @@ class UnresolvedActionLedger:
 	# @used-by tests/61–80/63.py::T63::t8
 	# @used-by tests/61–80/66.py::T66::_seed_denial
 	# @used-by tests/61–80/66.py::T66::t12
+	# @used-by tests/61–80/66.py::T66::t14
 	@classmethod
 	def record_outcome(cls, name: str, args: dict, payload: dict | None, decision: dict) -> None:
 		verdict = str((decision or {}).get('decision') or '')
