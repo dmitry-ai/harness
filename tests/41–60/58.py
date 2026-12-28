@@ -71,6 +71,7 @@ class T58(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1157
 	# @used-by :meth:`T58.t7()`
 	# @used-by :meth:`T58.t8()`
+	# @used-by :meth:`T58.t9()`
 	@staticmethod
 	def _seed_opencode_only(base: Path) -> tuple[Path, Path, Path]:
 		prim, proj, empty = (base / 'prim', base / 'proj', base / 'empty')
@@ -214,6 +215,26 @@ class T58(unittest.TestCase):
 				self.assertTrue(NativeBuilder(empty, prim, check=False, settings_fn=lambda _p=None: rt_off_o).run()['valid'])
 			self.assertTrue((proj / 'AGENTS.md').read_text(encoding='utf-8').startswith('# Harness: OpenCode\n'))
 			self.assertFalse((proj / '.codex/config.toml').exists() or (empty / 'AGENTS.md').exists())
+	# 2026-12-28
+	# "Inject on-demand rule catalog into Antigravity af-worker manifest in NativeRole":
+	# https://github.com/dmitry-ai/harness/issues/1160
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			prim, _, _ = self._seed_opencode_only(base)
+			canon = base / 'canon'
+			ag_cfg = {'roles': {'AF': {'agent': 'af-worker'}, 'ARCH': {'agent': 'arch-auditor'}, 'STRATEGIST': {'agent': 'arch-strategist'}}, 'subagents': {'selection': 'parent'}}
+			out: dict[Path, str] = {}
+			NativeRole().populate_antigravity(out, prim, canon, ag_cfg)
+			af_body = out[prim / 'agents/af-worker.md']
+			self.assertIn(f"- {(canon / 'rules/11-code-formatting.md').as_posix()} — Code style", af_body)
+			self.assertIn((canon / 'apps/<app>/rules/*.md').as_posix(), af_body)
+			self.assertNotIn('00-scope.md', af_body)
+			self.assertLess(af_body.index('apps/<app>/rules/*.md'), af_body.index('<!-- https://github.com/dmitry-ai/harness/issues/217 -->'))
+			for rel in ('agents/arch-auditor.md', 'agents/arch-strategist.md'):
+				ro_body = out[prim / rel]
+				self.assertTrue('--no-optional-locks' in ro_body and ('11-code-formatting.md' not in ro_body) and ('apps/<app>/rules/*.md' not in ro_body), rel)
 T58._T4_FIXTURE = T58._seed_fixture('t4', minimal_roles=True)
 T58._T4_PP = importlib.import_module('Df.Harness.lib.path_resolve').dfh_project_paths(T58._T4_FIXTURE[2], exact_root=True)
 T58._T5_FIXTURE = T58._seed_fixture('t5', minimal_roles=True)

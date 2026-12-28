@@ -13,9 +13,13 @@ class NativeRole:
 		tier = role_cfg.get('tier')
 		return '' if ag_parent or not tier else f'model: {tier}\n'
 	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
+	# 2026-12-28
+	# "Inject on-demand rule catalog into Antigravity af-worker manifest in NativeRole":
+	# https://github.com/dmitry-ai/harness/issues/1160
+	# @used-by :meth:`NativeRole.populate_antigravity()`
 	# @used-by :meth:`NativeRole.populate_opencode()`
 	@staticmethod
-	def __inject_opencode_catalog(role: str, body: str, catalog: list[str], canon: Path) -> str:
+	def __inject_role_catalog(role: str, body: str, catalog: list[str], canon: Path) -> str:
 		if role not in ('AA', 'AF', 'BUILDER'):
 			r = body
 		else:
@@ -75,12 +79,18 @@ class NativeRole:
 		return (canon / rel).as_posix()
 	# @used-by :func:`agent_tools.arch.native_role.populate_antigravity_roles()`
 	# @used-by tests/41–60/58.py::T58::t6
+	# @used-by tests/41–60/58.py::T58::t9
 	def populate_antigravity(self, outputs: dict, primary: Path, canon: Path, ag_cfg: dict) -> None:
 		ag_roles = ag_cfg.get('roles') or {}
 		if 'AF' in ag_roles:
+			# 2026-12-28
+			# "Inject on-demand rule catalog into Antigravity af-worker manifest in NativeRole":
+			# https://github.com/dmitry-ai/harness/issues/1160
+			from Df.Harness.Gate.RulesManifest import RulesManifest
 			model_line = NativeRole.__antigravity_model_line(ag_cfg, ag_roles['AF'])
 			worker_p = (canon / 'agents/worker.md').as_posix()
-			outputs[primary / 'agents/af-worker.md'] = f'---\nname: af-worker\ndescription: "Extracts and verifies Upwork evidence for an assigned question."\n{model_line}subagent: true\nmainAgent: false\n---\nRead the shared worker protocol: {worker_p}  \nEnvironment: Antigravity.  \nFollow the platform protocol and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nUse `harness.py extract` and `harness.py evidence-query` on saved captures instead of reading raw HTML/JSON bodies into context, write structured findings to the assigned output path (default `\ua616/KB/Evidence/<question>-extract.json`), and return only that file path plus a compact summary of verified facts, quotes, and gaps.  \n<!-- https://github.com/dmitry-ai/harness/issues/217 -->  \n'
+			af_body = f'---\nname: af-worker\ndescription: "Extracts and verifies Upwork evidence for an assigned question."\n{model_line}subagent: true\nmainAgent: false\n---\nRead the shared worker protocol: {worker_p}  \nEnvironment: Antigravity.  \nFollow the platform protocol and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nUse `harness.py extract` and `harness.py evidence-query` on saved captures instead of reading raw HTML/JSON bodies into context, write structured findings to the assigned output path (default `\ua616/KB/Evidence/<question>-extract.json`), and return only that file path plus a compact summary of verified facts, quotes, and gaps.  \n<!-- https://github.com/dmitry-ai/harness/issues/217 -->  \n'
+			outputs[primary / 'agents/af-worker.md'] = NativeRole.__inject_role_catalog('AF', af_body, RulesManifest.render_on_demand_catalog(primary, canon), canon)
 		if 'ARCH' in ag_roles:
 			model_line = NativeRole.__antigravity_model_line(ag_cfg, ag_roles['ARCH'])
 			proto_p = (canon / 'agents/arch-protocol.md').as_posix()
@@ -122,4 +132,7 @@ class NativeRole:
 			seen.add(agent.lower())
 			model_line = cls.__opencode_model_line(oc_cfg, rcfg)
 			# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
-			outputs[primary / f'platforms/opencode/agents/{agent}.md'] = cls.__inject_opencode_catalog(role, cls.__opencode_role_body(role, agent, model_line, canon), catalog, canon)
+			# 2026-12-28
+			# "Inject on-demand rule catalog into Antigravity af-worker manifest in NativeRole":
+			# https://github.com/dmitry-ai/harness/issues/1160
+			outputs[primary / f'platforms/opencode/agents/{agent}.md'] = cls.__inject_role_catalog(role, cls.__opencode_role_body(role, agent, model_line, canon), catalog, canon)
