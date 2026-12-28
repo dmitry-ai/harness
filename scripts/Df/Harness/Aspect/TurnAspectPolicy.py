@@ -82,6 +82,7 @@ class TurnAspectPolicy:
 	# @used-by tests/101–120/115.py::T115::t3
 	# @used-by tests/101–120/115.py::T115::t4
 	# @used-by tests/101–120/117.py::T117::t1
+	# @used-by tests/101–120/117.py::T117::t2
 	# @used-by tests/21–40/26.py::T26::t8
 	# @used-by tests/21–40/31.py::T31::t10
 	# @used-by tests/21–40/36.py::T36::t10
@@ -254,6 +255,7 @@ class TurnAspectPolicy:
 	# @used-by tests/101–120/103.py::T103::t3
 	# @used-by tests/101–120/103.py::T103::t5
 	# @used-by tests/101–120/117.py::T117::t1
+	# @used-by tests/101–120/117.py::T117::t2
 	def with_emergency(self, active: bool) -> TurnAspectPolicy:
 		nxt = set(self.presets)
 		nxt.add(self.EMERGENCY_PRESET) if active else nxt.discard(self.EMERGENCY_PRESET)

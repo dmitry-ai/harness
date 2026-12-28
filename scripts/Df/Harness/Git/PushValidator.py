@@ -8,8 +8,17 @@ from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class PushValidator:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
+	# @used-by tests/101–120/117.py::T117::t2
 	def __init__(self, gate) -> None:
 		self.__gate = gate
+	# 2026-12-28
+	# "Bypass Git push and commit blob-size guards in PushValidator during active Emergency Mode":
+	# https://github.com/dmitry-ai/harness/issues/1178
+	# @used-by :meth:`PushValidator.__validate_write_subcommand()`
+	# @used-by :meth:`PushValidator.__verify_commit()`
+	@staticmethod
+	def __is_emergency(pol) -> bool:
+		return None is not pol and bool(pol.is_emergency())
 	# @used-by :meth:`PushValidator.__verify_commit_agent_args()`
 	@staticmethod
 	def __read_commit_msg(msg: str | None, msg_file: str | None, cwd: Path | None) -> str | None:
@@ -54,7 +63,11 @@ class PushValidator:
 		elif 'push' == cmd_name:
 			if enforce_gw and '--no-verify' in argv:
 				raise ValueError('EXEC-5 violation: git push --no-verify is prohibited for agents')
-			self.__gate.verify_push_blob_sizes()
+			# 2026-12-28
+			# "Bypass Git push and commit blob-size guards in PushValidator during active Emergency Mode":
+			# https://github.com/dmitry-ai/harness/issues/1178
+			if not self.__is_emergency(pol):
+				self.__gate.verify_push_blob_sizes()
 		elif enforce_gw and 'filter-branch' == cmd_name:
 			raise ValueError('EXEC-5 violation: git filter-branch is prohibited for agents')
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
@@ -64,7 +77,10 @@ class PushValidator:
 		clean = self.__resolve_commit_specs(pathspecs) if (self.__gate.root / '.git').exists() else []
 		if is_agent:
 			msg = self.__verify_commit_agent_args(msg, msg_file, no_verify, all_flag, cwd, clean, pol)
-		if clean:
+		# 2026-12-28
+		# "Bypass Git push and commit blob-size guards in PushValidator during active Emergency Mode":
+		# https://github.com/dmitry-ai/harness/issues/1178
+		if clean and (not self.__is_emergency(pol)):
 			self.__gate.verify_staged_blob_sizes(clean)
 			if is_agent:
 				self.__gate.verify_agent_staged(clean, message=msg, use_index=not bool(pathspecs), policy=pol)
@@ -84,6 +100,7 @@ class PushValidator:
 		return eff_msg
 	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_write_invocation()`
+	# @used-by tests/101–120/117.py::T117::t2
 	def validate(self, argv: list[str] | tuple[str, ...], *, subcommand: str | None=None, cwd: Path | None=None, agent_context: bool | None=None, policy=None) -> None:
 		from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
 		from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
