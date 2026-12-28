@@ -251,6 +251,7 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__parent_binding()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__extract_payload_cid()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_payload_identity()`
+	# @used-by tests/101–120/109.py
 	# @used-by tests/61–80/68.py
 	@classmethod
 	def resolve_payload_workspace(cls, payload: Mapping[str, Any]) -> tuple[str, Path | None, Path | None, tuple[Path, Path] | None]:

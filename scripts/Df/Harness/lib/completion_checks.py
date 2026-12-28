@@ -283,6 +283,8 @@ def dfh_is_client_deliverable_path(path_text: Any, root: Any=None) -> bool:
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :func:`dfh_call_turn_status()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
+# @used-by tests/101–120/109.py
+# @used-by tests/101–120/109.py::T109::t10
 # @used-by tests/61–80/68.py
 # @used-by tests/61–80/68.py::T68::t1
 # @used-by tests/61–80/68.py::T68::t2

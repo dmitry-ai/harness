@@ -386,21 +386,24 @@ class ReceiptEventAdapter:
 				AuxTddReceiptAdapter.merge_aux_receipts(merged, receipts, ts_pairs=ts_pairs, default_step=default_step, self_actor_id=self_actor_id, subagent_steps=subagent_steps, denied_writes=denied_writes)
 		return merged
 	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__match_command_event()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__partition_receipts()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstReceiptReconciler.IssueFirstReceiptReconciler.__actor_key()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstReceiptReconciler.IssueFirstReceiptReconciler.__append_unconsumed_shell()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstReceiptReconciler.IssueFirstReceiptReconciler.__match_command_event()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstReceiptReconciler.IssueFirstReceiptReconciler.__partition_receipts()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__merge_write_classifications()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__project_cleanup_receipt()`
 	# @used-by :meth:`ReceiptEventAdapter.__project_issue_receipt()`
 	# @used-by :meth:`ReceiptEventAdapter.__project_tdd_receipt()`
 	# @used-by :meth:`ReceiptEventAdapter.__resolve_tdd_step()`
 	# @used-by :meth:`ReceiptEventAdapter.__score_step_match()`
+	# @used-by tests/101–120/109.py
 	@staticmethod
 	def receipt_actor(rec: Mapping[str, Any], *, self_actor_id: str | None=None) -> tuple[str, bool]:
 		actor, prim, self_low = (str(rec.get('actor_conversation_id') or '').strip(), str(rec.get('conversation_id') or '').strip(), str(self_actor_id or '').strip().lower())
 		eff = actor or prim
 		return (eff, bool(eff) and eff.lower() != self_low) if self_low else (actor, bool(actor and prim and actor.lower() != prim.lower() and (not rec.get('_local_actor'))))
 	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__match_command_event()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstReceiptReconciler.IssueFirstReceiptReconciler.__match_command_event()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__match_cleanup_cmd()`
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__resolve_cleanup_step()`
 	# @used-by :meth:`ReceiptEventAdapter.__resolve_same_step_anchor()`

@@ -76,6 +76,7 @@ class SystemGitResolver:
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__resolve_system_git()`
 	# @used-by :meth:`Df.Harness.Git.GlobalIgnoreSyncer.GlobalIgnoreSyncer.untrack_ignored_ephemeral()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.run_read()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.__run_git_status()`
 	# @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.__run_pre_tool_probe()`
 	@classmethod
 	def resolve(cls, *, extra_excluded: Collection[Path]=(), candidates: Sequence[str]=(), allow_explicit: bool=False, fallback: str | None='git', normalizer: Callable[[str], Path] | None=None) -> str | None:

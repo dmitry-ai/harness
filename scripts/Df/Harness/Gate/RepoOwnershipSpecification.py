@@ -262,6 +262,7 @@ class RepoOwnershipSpecification:
 				break
 		return r
 	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.__discover_repos()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__collect_extra_run_targets()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__has_governed_project_repo()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_governed_dynamic_target()`
@@ -269,6 +270,7 @@ class RepoOwnershipSpecification:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_shell_targets()`
 	# @used-by tests/101–120/105.py
 	# @used-by tests/101–120/107.py
+	# @used-by tests/101–120/109.py
 	@staticmethod
 	def governed_origin_slug(repo_root: Path, *, fallback_slug: str | None=None) -> str | None:
 		slug = RepoOwnershipSpecification.origin_slug(repo_root) or fallback_slug

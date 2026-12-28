@@ -381,6 +381,7 @@ class ShellWriteTargetInspector:
 	# @used-by tests/101–120/107.py::T107::t6
 	# @used-by tests/101–120/107.py::T107::t7
 	# @used-by tests/101–120/107.py::T107::t9
+	# @used-by tests/101–120/109.py
 	# @used-by tests/61–80/62.py::T62::t11
 	# @used-by tests/61–80/62.py::T62::t12
 	# @used-by tests/61–80/62.py::T62::t14
@@ -468,6 +469,7 @@ class ShellWriteTargetInspector:
 			r = list(stores.values())
 		return r
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.__discover_repos()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__has_governed_project_repo()`
 	# @used-by :meth:`ShellWriteTargetInspector.__resolve_magento_store()`
 	# @used-by tests/61–80/62.py::T62::t14

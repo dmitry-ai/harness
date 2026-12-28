@@ -394,6 +394,7 @@ class ShellCwdTracker:
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__scan_command_targets()`
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.has_unresolved_magento_pull_snapshot()`
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.magento_pull_snapshot_targets()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.__visited_cmd_cwds()`
 	@classmethod
 	def iter_command_invocations(cls, cmd: str, invs: Sequence[ParsedInvocation], cwd: Path | None=None) -> Iterator[tuple[ParsedInvocation, ShellCwdTracker]]:
 		trk, top_segs, cur_seg, seg_pos = (cls(cwd), cls.__top_level_segments(cmd), -1, 0)

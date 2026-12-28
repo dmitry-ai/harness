@@ -435,6 +435,7 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_pending_targets()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__collect_write_target()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.build_code_write_event()`
+	# @used-by tests/101–120/109.py
 	# @used-by tests/61–80/71.py::T71::t3
 	@classmethod
 	def resolve_target(cls, path: str | Path, *, content: str | None=None, repo_inits: Sequence[Mapping[str, Any]]=()) -> dict | None:

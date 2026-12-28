@@ -28,6 +28,7 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Git.WorktreeExcludeManager.WorktreeExcludeManager.__init__()`
 	# @used-by :meth:`Df.Harness.Issue.InitialScaffoldSpecification.InitialScaffoldSpecification.__norm_root()`
 	# @used-by :meth:`Df.Harness.Issue.InitialScaffoldSpecification.InitialScaffoldSpecification.__resolve_rel_path()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.__norm_seed_paths()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__collect_write_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_skippable_write_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`
@@ -59,6 +60,7 @@ class HostPathNormalizer:
 	# @used-by :meth:`Df.Harness.Git.WorktreeExcludeManager.WorktreeExcludeManager.__init__()`
 	# @used-by :meth:`Df.Harness.Issue.InitialScaffoldSpecification.InitialScaffoldSpecification.__norm_root()`
 	# @used-by :meth:`Df.Harness.Issue.InitialScaffoldSpecification.InitialScaffoldSpecification.__resolve_rel_path()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.__norm_seed_paths()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__collect_write_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_skippable_write_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__resolve_repo_rel()`

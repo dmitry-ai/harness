@@ -14,6 +14,7 @@ class IssueFirstEvaluator:
 	# @used-by :func:`agent_tools.issue_first_gate.evaluate_issue_first_events()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__check_pending_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__evaluate_with_transcript()`
+	# @used-by tests/101–120/109.py
 	# @used-by tests/61–80/68.py
 	def __init__(self, events: list[dict] | tuple[dict, ...] | None, *, requests: list | tuple | None=None, project_root: Path | None=None) -> None:
 		self.__events = events or ()
@@ -315,6 +316,7 @@ class IssueFirstEvaluator:
 	# @used-by :func:`agent_tools.issue_first_gate.evaluate_issue_first_events()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__check_pending_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__evaluate_with_transcript()`
+	# @used-by tests/101–120/109.py
 	# @used-by tests/61–80/68.py
 	def evaluate(self) -> dict:
 		self.__collect_known_repos()

@@ -359,6 +359,7 @@ class ActiveTurnPointer:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_binding()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__payload_identity()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_antigravity_parent()`
+	# @used-by tests/101–120/109.py
 	# @used-by tests/61–80/68.py
 	@classmethod
 	def resolve_turn_context(cls, payload: Mapping[str, Any] | dict[str, Any], *, backend_override: Path | None=None, settings_fn: Any=None) -> dict[str, Any] | None:
@@ -377,6 +378,9 @@ class ActiveTurnPointer:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.run()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
+	# @used-by tests/101–120/109.py::T109::t10
+	# @used-by tests/101–120/109.py::T109::t5
+	# @used-by tests/101–120/109.py::T109::t6
 	# @used-by tests/61–80/68.py::T68::t1
 	# @used-by tests/61–80/68.py::T68::t10
 	# @used-by tests/61–80/68.py::T68::t12
