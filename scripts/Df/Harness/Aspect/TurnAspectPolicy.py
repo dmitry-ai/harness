@@ -218,6 +218,7 @@ class TurnAspectPolicy:
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__is_emergency_active()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__is_emergency()`
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`

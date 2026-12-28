@@ -348,6 +348,7 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.resolve_policy()`
 	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.is_waived()`
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__verify_mutating()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__is_emergency_active()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeStagedGate.CodeSizeStagedGate.__policy_flags()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.__resolve_policy()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__code_size_flags()`

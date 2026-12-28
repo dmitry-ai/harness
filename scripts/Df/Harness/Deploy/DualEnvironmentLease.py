@@ -15,10 +15,16 @@ class DualEnvironmentLease:
 	__ALLOWED_KINDS = frozenset({'local', 'remote'})
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
+	# @used-by :meth:`DualEnvironmentLease.for_emergency()`
+	# @used-by tests/101–120/117.py::T117::t3
 	# @used-by tests/1–20/7.py::T7::t11
 	# @used-by tests/1–20/7.py::T7::t3
-	def __init__(self, leases_dir: Path | str) -> None:
+	def __init__(self, leases_dir: Path | str, *, allow_quarantined: bool=False) -> None:
 		self.__dir = Path(leases_dir).resolve()
+		# 2026-12-28
+		# "Add Emergency Mode quarantine and pre-check bypasses to Deploy orchestrator and lease":
+		# https://github.com/dmitry-ai/harness/issues/1179
+		self.__allow_quarantined = bool(allow_quarantined)
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`DualEnvironmentLease.__lease_for()`
 	@classmethod
@@ -92,17 +98,21 @@ class DualEnvironmentLease:
 		lease = self.__lease_for(env_name, owner, env_kind=env_kind)
 		with locked(self.__guard_lock_file(env_name)):
 			q = self.__read_quarantine(env_name)
-			if None is not q:
+			# 2026-12-28
+			# "Add Emergency Mode quarantine and pre-check bypasses to Deploy orchestrator and lease":
+			# https://github.com/dmitry-ai/harness/issues/1179
+			if None is not q and (not self.__allow_quarantined):
 				lease.release()
 				r: dict[str, Any] = {'acquired': False, 'env': env_name, 'errors': [f"ENV_LEASE_QUARANTINED: environment {env_name!r} is quarantined ({q.get('reason')}); verify remote worker exited and run clear_quarantine"], 'quarantine': q, 'quarantined': True, 'retryable': False, 'valid': False}
 			else:
 				res = lease.acquire(wait=False, ttl=ttl, pid=pid)
 				if (not keep_queued) and (not res['acquired']):
 					lease.release()
-				r = {**res, 'env': env_name, 'quarantine': None, 'quarantined': False, 'retryable': not res['acquired']}
+				r = {**res, 'env': env_name, 'quarantine': q, 'quarantine_bypassed': None is not q, 'quarantined': False, 'retryable': not res['acquired']}
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_locked()`
+	# @used-by tests/101–120/117.py::T117::t3
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t11
 	# @used-by tests/1–20/7.py::T7::t16
@@ -137,11 +147,19 @@ class DualEnvironmentLease:
 				self.__lease_for(env_name, env_kind=env_kind).release(force=True)
 			r = {'cleared': existed, 'env': env_name, 'reason': clean_reason, 'valid': True}
 		return r
+	# 2026-12-28
+	# "Add Emergency Mode quarantine and pre-check bypasses to Deploy orchestrator and lease":
+	# https://github.com/dmitry-ai/harness/issues/1179
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_locked()`
+	# @used-by tests/101–120/117.py::T117::t3
+	def for_emergency(self) -> DualEnvironmentLease:
+		return DualEnvironmentLease(self.__dir, allow_quarantined=True)
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__finalize_failed_verify()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__handle_exec_failure()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__quarantine_timeout()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_rollback_checked()`
+	# @used-by tests/101–120/117.py::T117::t3
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/17.py::T17::t4
 	# @used-by tests/1–20/7.py::T7::t16
@@ -155,19 +173,24 @@ class DualEnvironmentLease:
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_locked()`
+	# @used-by tests/101–120/117.py::T117::t3
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t3
 	def release(self, env_name: str, *, owner: str | None=None, force: bool=False, env_kind: str | None=None) -> dict[str, Any]:
 		with locked(self.__guard_lock_file(env_name)):
 			q = self.__read_quarantine(env_name)
-			if None is not q:
+			# 2026-12-28
+			# "Add Emergency Mode quarantine and pre-check bypasses to Deploy orchestrator and lease":
+			# https://github.com/dmitry-ai/harness/issues/1179
+			if None is not q and (not self.__allow_quarantined):
 				r: dict[str, Any] = {'env': env_name, 'errors': [f"ENV_LEASE_QUARANTINED: refusing to release quarantined environment {env_name!r}; run clear_quarantine with verification reason"], 'quarantine': q, 'quarantined': True, 'released': False, 'valid': False}
 			else:
 				rel = self.__lease_for(env_name, owner, env_kind=env_kind).release(force=force)
-				r = {**rel, 'env': env_name, 'quarantined': False}
+				r = {**rel, 'env': env_name, 'quarantine': q, 'quarantine_bypassed': None is not q, 'quarantined': False}
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
+	# @used-by tests/101–120/117.py::T117::t3
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/1–20/7.py::T7::t8

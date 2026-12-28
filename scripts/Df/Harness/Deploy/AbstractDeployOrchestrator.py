@@ -5,6 +5,10 @@ from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+# 2026-12-28
+# "Add Emergency Mode quarantine and pre-check bypasses to Deploy orchestrator and lease":
+# https://github.com/dmitry-ai/harness/issues/1179
+from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Deploy.DeployReceiptStore import DeployReceiptStore
 # 2026-12-27
 # "Encapsulate deploy options in Value Objects with per-path env config gating":
@@ -16,6 +20,10 @@ from Df.Harness.Deploy.EnvironmentRegistry import EnvironmentRegistry
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.Deploy.StorefrontVerifier import StorefrontVerifier
+# 2026-12-28
+# "Add Emergency Mode quarantine and pre-check bypasses to Deploy orchestrator and lease":
+# https://github.com/dmitry-ai/harness/issues/1179
+from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
 import os
 import uuid
 # 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
@@ -35,6 +43,31 @@ class AbstractDeployOrchestrator(ABC):
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :meth:`AbstractDeployOrchestrator.deploy()`
 	def __build_pre_checks(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
+		# 2026-12-28
+		# "Add Emergency Mode quarantine and pre-check bypasses to Deploy orchestrator and lease":
+		# https://github.com/dmitry-ai/harness/issues/1179
+		if not context.get('emergency_mode'):
+			r = self.__evaluate_standard_pre_checks(env_cfg, workspace, context)
+		else:
+			context['preflight_warnings'] = ['EMERGENCY_MODE_ACTIVE']
+			r = ([], {'checked': {}, 'errors': [], 'skipped': True, 'valid': True})
+		return r
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`AbstractDeployOrchestrator.deploy()`
+	@staticmethod
+	def __default_owner(owner: str | None, conversation_id: str, run_id: str) -> str:
+		clean = str(owner or '').strip()
+		if clean:
+			r = clean
+		else:
+			cid = str(conversation_id or '').strip()
+			r = f'{cid[:12]}-{os.getpid()}-{run_id}' if cid else f'pid-{os.getpid()}-{run_id}'
+		return r
+	# 2026-12-28
+	# "Add Emergency Mode quarantine and pre-check bypasses to Deploy orchestrator and lease":
+	# https://github.com/dmitry-ai/harness/issues/1179
+	# @used-by :meth:`AbstractDeployOrchestrator.__build_pre_checks()`
+	def __evaluate_standard_pre_checks(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
 		warns: list[str] = []
 		if context['skip_provenance']:
 			val_errs = self._validate_payload_safety(env_cfg, workspace, context)
@@ -51,17 +84,6 @@ class AbstractDeployOrchestrator(ABC):
 		warns.extend(ec_val.get('warnings') or ())
 		context['preflight_warnings'] = warns
 		return (list(val_errs) + list(dag_res['errors']) + list(ec_val['errors']), dag_res)
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`AbstractDeployOrchestrator.deploy()`
-	@staticmethod
-	def __default_owner(owner: str | None, conversation_id: str, run_id: str) -> str:
-		clean = str(owner or '').strip()
-		if clean:
-			r = clean
-		else:
-			cid = str(conversation_id or '').strip()
-			r = f'{cid[:12]}-{os.getpid()}-{run_id}' if cid else f'pid-{os.getpid()}-{run_id}'
-		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`AbstractDeployOrchestrator.__run_locked()`
 	def __execute_and_finalize(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, plan: dict[str, Any], context: dict[str, Any], lease: dict[str, Any]) -> tuple[dict[str, Any], bool]:
@@ -96,6 +118,19 @@ class AbstractDeployOrchestrator(ABC):
 		else:
 			r = ({'env': env_cfg['name'], 'errors': errs, 'exec': exec_res, 'exit_code': 1, 'lease': lease, 'plan': plan, 'quarantined': False, 'retryable': False, 'rollback': None, 'run_id': context['run_id'], 'valid': False}, False)
 		return r
+	# 2026-12-28
+	# "Add Emergency Mode quarantine and pre-check bypasses to Deploy orchestrator and lease":
+	# https://github.com/dmitry-ai/harness/issues/1179
+	# @used-by :meth:`AbstractDeployOrchestrator.deploy()`
+	def __is_emergency_active(self, conversation_id: str) -> bool:
+		cid = str(conversation_id or '').strip() or next((str(os.environ.get(k) or '').strip() for k in ('ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_TRAJECTORY_ID', 'CODEX_THREAD_ID', 'OPENCODE_SESSION_ID') if str(os.environ.get(k) or '').strip()), '')
+		r = False
+		if cid:
+			env_root = str(os.environ.get(StageAdapter.POLICY_ROOT_ENV) or '').strip()
+			roots = [self._project_root, *([Path(env_root).resolve()] if env_root else []), Path.cwd().resolve()]
+			if any((None is not EmergencyOverrideStore.load_active(base / '\ua616/data/turns', cid) for base in roots)):
+				r = StageAdapter.resolve_live_policy(self._project_root, conversation_id=cid).is_emergency()
+		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`AbstractDeployOrchestrator.__execute_and_finalize()`
 	# @used-by :meth:`AbstractDeployOrchestrator.__verify_and_finalize()`
@@ -111,7 +146,11 @@ class AbstractDeployOrchestrator(ABC):
 		# 2026-12-27
 		# "Encapsulate deploy options in Value Objects with per-path env config gating":
 		# https://github.com/dmitry-ai/harness/issues/1092
-		lease = self.__leases.acquire(env_cfg['name'], owner=context['owner'], env_kind=env_cfg['kind'], wait=options.wait, timeout=options.timeout, ttl=options.ttl)
+		# 2026-12-28
+		# "Add Emergency Mode quarantine and pre-check bypasses to Deploy orchestrator and lease":
+		# https://github.com/dmitry-ai/harness/issues/1179
+		leases = self.__leases.for_emergency() if context.get('emergency_mode') else self.__leases
+		lease = leases.acquire(env_cfg['name'], owner=context['owner'], env_kind=env_cfg['kind'], wait=options.wait, timeout=options.timeout, ttl=options.ttl)
 		if not lease['acquired']:
 			r: dict[str, Any] = {'env': env_cfg['name'], 'errors': list(lease.get('errors') or (f"ENV_LEASE_BUSY: {env_cfg['name']}",)), 'exit_code': 2, 'lease': lease, 'quarantined': bool(lease.get('quarantined')), 'retryable': bool(lease.get('retryable')), 'run_id': context['run_id'], 'valid': False}
 		else:
@@ -127,7 +166,7 @@ class AbstractDeployOrchestrator(ABC):
 					r, quarantined = self.__execute_and_finalize(env_cfg, workspace, plan, context, lease)
 			finally:
 				if not quarantined:
-					self.__leases.release(env_cfg['name'], owner=context['owner'], env_kind=env_cfg['kind'])
+					leases.release(env_cfg['name'], owner=context['owner'], env_kind=env_cfg['kind'])
 		return r
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`AbstractDeployOrchestrator.__finalize_failed_verify()`
@@ -174,7 +213,10 @@ class AbstractDeployOrchestrator(ABC):
 	def __verify_and_finalize(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, plan: dict[str, Any], exec_res: dict[str, Any], context: dict[str, Any], lease: dict[str, Any]) -> tuple[dict[str, Any], bool]:
 		cmd_runner = None if self.__purger.has_command_runner else (lambda cmd: self._run_post_deploy_command(env_cfg, cmd))
 		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-		ec_cfg = None if context.get('skip_edge_cache') else env_cfg.get('edge_cache')
+		# 2026-12-28
+		# "Add Emergency Mode quarantine and pre-check bypasses to Deploy orchestrator and lease":
+		# https://github.com/dmitry-ai/harness/issues/1179
+		ec_cfg = None if context.get('skip_edge_cache') or context.get('emergency_mode') else env_cfg.get('edge_cache')
 		purge_res = self.__purger.purge(ec_cfg, post_deploy_commands=env_cfg.get('post_deploy_commands') or (), command_fn=cmd_runner)
 		if 'remote' == env_cfg['kind'] and bool(purge_res.get('timed_out')):
 			r = self.__quarantine_timeout(env_cfg, plan, exec_res, context, lease, 'Post-deploy command SSH timeout', purge=purge_res)
@@ -225,13 +267,13 @@ class AbstractDeployOrchestrator(ABC):
 			r = self.__transport.run_script(env_cfg['ssh_target'], script, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'])
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`AbstractDeployOrchestrator.__build_pre_checks()`
+	# @used-by :meth:`AbstractDeployOrchestrator.__evaluate_standard_pre_checks()`
 	# @used-by tests/1–20/7.py::T7::t14
 	@abstractmethod
 	def _validate_payload(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any]) -> list[str]:
 		raise NotImplementedError
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-	# @used-by :meth:`AbstractDeployOrchestrator.__build_pre_checks()`
+	# @used-by :meth:`AbstractDeployOrchestrator.__evaluate_standard_pre_checks()`
 	def _validate_payload_safety(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, context: dict[str, Any]) -> list[str]:
 		return []
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
@@ -257,6 +299,13 @@ class AbstractDeployOrchestrator(ABC):
 		eff_owner = self.__default_owner(opts.owner, opts.conversation_id, eff_run)
 		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 		context = opts.to_context(eff_owner, eff_run, workspace.payload_sha256(), repo_heads)
+		# 2026-12-28
+		# "Add Emergency Mode quarantine and pre-check bypasses to Deploy orchestrator and lease":
+		# https://github.com/dmitry-ai/harness/issues/1179
+		em_active = self.__is_emergency_active(opts.conversation_id)
+		context['emergency_mode'] = em_active
+		if em_active:
+			context['allow_core_mismatch'] = True
 		all_pre_errs, dag_res = self.__build_pre_checks(env_cfg, workspace, context)
 		if all_pre_errs:
 			r: dict[str, Any] = {'dry_run': opts.dry_run, 'env': env_cfg['name'], 'errors': all_pre_errs, 'exit_code': 2, 'quarantined': False, 'retryable': False, 'run_id': eff_run, 'upstream_check': dag_res, 'valid': False}

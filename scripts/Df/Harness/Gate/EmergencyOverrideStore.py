@@ -197,6 +197,7 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/116.py::T116::t7
 	# @used-by tests/101–120/116.py::T116::t8
 	# @used-by tests/101–120/116.py::T116::t9
+	# @used-by tests/101–120/117.py::T117::t4
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now
@@ -298,6 +299,7 @@ class EmergencyOverrideStore:
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :func:`Df.Harness.lib.lite_lease._emergency_store_lease()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__is_emergency_active()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_status()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyReportSpecification.EmergencyReportSpecification.resolve_capture_provenance()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__has_lite_candidate()`

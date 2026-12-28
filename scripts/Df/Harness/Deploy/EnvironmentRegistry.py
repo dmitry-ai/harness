@@ -253,7 +253,7 @@ class EnvironmentRegistry:
 	def to_dict(self) -> dict[str, Any]:
 		return {'config_path': self.config_path.as_posix(), 'environments': self.all_environments(), 'project_root': self.__project_root.as_posix()}
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__build_pre_checks()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__evaluate_standard_pre_checks()`
 	# @used-by tests/1–20/7.py::T7::t1
 	def upstream_chain(self, name: str) -> tuple[str, ...]:
 		self.get(name)

@@ -11,6 +11,7 @@ import os
 class EdgeCachePurger:
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
+	# @used-by tests/101–120/117.py::T117::t4
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t14
 	# @used-by tests/1–20/15.py::T15::t15
@@ -200,7 +201,7 @@ class EdgeCachePurger:
 					warnings.append(f"WARM_COMMAND_WARNING: {cmd!r} failed ({res.get('error') or res.get('stderr') or res.get('exit_code')})")
 		return {'commands': results, 'ok': not warnings, 'timed_out': timed_out, 'warnings': warnings}
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__build_pre_checks()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__evaluate_standard_pre_checks()`
 	# @used-by tests/21–40/30.py::T30::t1
 	@classmethod
 	def validate_config(cls, edge_cache_cfg: Mapping[str, Any] | None) -> dict[str, Any]:

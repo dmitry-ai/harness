@@ -130,7 +130,7 @@ class DeployReceiptStore:
 			r = (True, 'matched')
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__build_pre_checks()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__evaluate_standard_pre_checks()`
 	# @used-by tests/1–20/7.py::T7::t2
 	def verify_upstreams(self, upstream_envs: Sequence[str], *, repo_heads: Mapping[str, str], non_git_digests: Mapping[str, str] | None=None, payload_sha256: str | None=None) -> dict[str, Any]:
 		checked: dict[str, dict[str, Any]] = {}
