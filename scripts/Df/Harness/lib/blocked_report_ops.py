@@ -5,7 +5,6 @@ from typing import Any
 from Df.Harness.lib.hook_addon_ops import dfh_check_runner_addon_observability
 from Df.Harness.lib.hook_crash_ops import dfh_check_runner_hook_crashes
 from Df.Harness.lib.hook_verif_ops import dfh_check_runner_verification_observability
-import json
 import re
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-12-10 "Implement BlockedReportPolicySpecification for pre-finalize DOC-5 and REVIEW-3 integrity": https://github.com/dmitry-ai/harness/issues/656
@@ -16,8 +15,6 @@ _FENCED_RE = re.compile(r'```[\s\S]*?```')
 # 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 _FORBIDDEN_BLOCKED_REPORT_RE = re.compile(r'(?i)(?:context_rotation_required|compaction_context_rotation|autonomous_context_rotation|compaction_rotation_threshold|turn\s+budget\s+(?:ceiling|gate|limit)|(?:blocked|stopped|paused|halted|triggered|exceeded|reached|hit|due\s+to|because\s+of|reason)\b[^\n]{0,40}\b(?:graceful_checkpoint_required|max_checkpoints|max_tool_steps|max_window_5h\w*)\b|\b(?:graceful_checkpoint_required|max_checkpoints|max_tool_steps|max_window_5h\w*)\b[^\n]{0,40}(?:=|true|exceeded|reached|triggered|blocked|limit|ceiling)|context\s+compaction|\u043a\u043e\u043c\u043f\u0430\u043a\u0446\w*\s+\u043a\u043e\u043d\u0442\u0435\u043a\u0441\u0442\w*|\u0431\u044e\u0434\u0436\u0435\u0442\w*\s+(?:\u0448\u0430\u0433\w*|\u043a\u043e\u043c\u043f\u0430\u043a\u0446\w*)|\u043b\u0438\u043c\u0438\u0442\w*\s+(?:\u0448\u0430\u0433\w*|\u043a\u043e\u043c\u043f\u0430\u043a\u0446\w*|\u043e\u0431\u044a\u0451\u043c\w*|\u043e\u0431\u044a\u0435\u043c\w*))')
 _HM_CLAIM_RE = BlockedReportPolicySpecification.HM_CLAIM_RE
-# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
-_JSON_FENCE_RE = re.compile(r'```json[ \t]*\r?\n([\s\S]*?)\r?\n```')
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 # 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 _STAGE_HEADING_RE = re.compile(r'(?i)^(?:client\s+identification|client\s+concerns|possible\s+misconceptions|causes\s+of\s+the\s+problem|solution\s+methods|red\s+flags|\u0438\u0434\u0435\u043d\u0442\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f\s+\u043a\u043b\u0438\u0435\u043d\u0442\u0430|\u0447\u0442\u043e\s+\u0432\u043e\u043b\u043d\u0443\u0435\u0442|\u0432\u043e\u0437\u043c\u043e\u0436\u043d\u044b\u0435\s+\u0437\u0430\u0431\u043b\u0443\u0436\u0434\u0435\u043d\u0438\u044f|\u043f\u0440\u0438\u0447\u0438\u043d\u044b\s+\u043f\u0440\u043e\u0431\u043b\u0435\u043c\w*|\u043c\u0435\u0442\u043e\u0434\u044b\s+\u0440\u0435\u0448\u0435\u043d\u0438\u044f)\b')
@@ -41,17 +38,6 @@ def _authorize_workflow_errors(root_p: Path, pp: Any, wf_state: dict, wf_ids: se
 			errs.append(str(exc))
 		errs.extend(dfh_pending_workflow_alignment_issues(wf_state, conversation_id, wf_ids))
 	return errs
-# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
-# 2026-12-10 "Implement BlockedReportPolicySpecification for pre-finalize DOC-5 and REVIEW-3 integrity": https://github.com/dmitry-ai/harness/issues/656
-# @used-by :func:`dfh_blocked_report_issues()`
-def _blocked_report_scope_issue(pp: Any, response: str, *, workflow_exists: bool, is_finalized: bool, is_doc5: bool) -> str | None:
-	if is_finalized:
-		r: str | None = 'FILE-3 / REVIEW-3 blocked-report: --blocked-report applies only to pre-finalize tracked workflow projects'
-	elif workflow_exists:
-		r = BlockedReportPolicySpecification.workflow_scope_issue(is_doc5=is_doc5)
-	else:
-		r = _code_workspace_blocked_issue(pp, response)
-	return r
 # @used-by :func:`dfh_evaluate_check_workflow_errors()`
 def _check_text_workflow_gate(root_p: Path, pp: Any, value_obj: dict, journal_directory: Any, requests_list: list, response: str, dir_fn) -> list[str]:
 	errs: list[str] = []
@@ -62,44 +48,12 @@ def _check_text_workflow_gate(root_p: Path, pp: Any, value_obj: dict, journal_di
 		except (OSError, ValueError) as exc:
 			errs.append(str(exc))
 	return errs
-# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
-# @used-by :func:`_blocked_report_scope_issue()`
-def _code_workspace_blocked_issue(pp: Any, response: str) -> str | None:
-	from Df.Harness.Grounding.ProblemIssueSpecification import ProblemIssueSpecification
-	if not ProblemIssueSpecification.has_github_repo(pp.root):
-		r: str | None = 'FILE-3 / REVIEW-3 blocked-report: --blocked-report applies only to pre-finalize tracked workflow projects or tracked GitHub code workspaces'
-	else:
-		issue_urls = _extract_doc5_issue_urls(response)
-		if None is issue_urls:
-			r = 'FILE-3 / REVIEW-3 blocked-report: non-workflow code workspaces require a valid hierarchical 4-track DOC-5 blocker report (## 0..## 4)'
-		elif not _has_local_open_parent_issue(pp, issue_urls):
-			r = 'FILE-3 / REVIEW-3 blocked-report: non-workflow code workspaces require at least one open unparented parent GitHub issue saved in local Evidence/GitHub'
-		else:
-			r = None
-	return r
 # 2026-12-10 "Implement BlockedReportPolicySpecification for pre-finalize DOC-5 and REVIEW-3 integrity": https://github.com/dmitry-ai/harness/issues/656
 # @used-by :func:`dfh_blocked_report_issues()`
 def _continuation_blocker_issue(cont_path: Path, *, pp: Any=None, workflow_exists: bool=False) -> str | None:
 	from types import SimpleNamespace
 	eff_pp = pp if None is not pp else SimpleNamespace(continuation_md=cont_path, root=cont_path.parents[2] if 3 <= len(cont_path.parents) else cont_path.parent, workflow_json=None)
 	return BlockedReportPolicySpecification(eff_pp).continuation_issue(workflow_exists=workflow_exists)
-# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
-# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
-# @used-by :func:`_code_workspace_blocked_issue()`
-def _extract_doc5_issue_urls(response: str) -> list[str] | None:
-	from Df.Harness.Grounding.CommandHygieneAuditSpecification import CommandHygieneAuditSpecification
-	from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
-	from Df.Harness.Grounding.ProblemTrackAuditor import ProblemTrackAuditor
-	from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
-	ext = StandaloneProblemSchema(HeadingTreeParser(response or '').parse()).extract()
-	blocks = ext['blocks']
-	full_blocks = [b for b in blocks if not CommandHygieneAuditSpecification.is_companion_shorthand(b)]
-	if ext['errors'] or 4 > len(blocks) or any(({0, 1, 2, 3, 4} - set(b['sections']) for b in full_blocks)) or ProblemTrackAuditor(blocks).audit():
-		r: list[str] | None = None
-	else:
-		# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
-		r = [u for b in full_blocks for u in _section_issue_urls(b['sections'][0][1])]
-	return r
 # @used-by :func:`dfh_evaluate_runner_code_hygiene()`
 def _fail_hygiene_gates(runner: Any, if_chk: dict, lc_chk: dict, tdd_chk: dict) -> None:
 	if not if_chk['verified']:
@@ -108,37 +62,6 @@ def _fail_hygiene_gates(runner: Any, if_chk: dict, lc_chk: dict, tdd_chk: dict) 
 		runner._fail_gate('code_lifecycle', 'EXEC-5 violation in active turn (code/issue lifecycle incomplete): ' + '; '.join(lc_chk['violations']))
 	if not tdd_chk['verified']:
 		runner._fail_gate('tdd', '; '.join(tdd_chk['violations']))
-# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
-# @used-by :func:`dfh_blocked_report_issues()`
-def _forbidden_blocked_report_reason_issue(pp: Any, response: str) -> str | None:
-	# 2026-12-14 "Block escaped blocked-report exits and enforce scoped blocked hygiene": https://github.com/dmitry-ai/harness/issues/734
-	from Df.Harness.Completion.BlockedReportScopeSpecification import BlockedReportScopeSpecification
-	from Df.Harness.Grounding.ContinuationBlockerSpecification import ContinuationBlockerSpecification
-	from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
-	resp_prose = '\n'.join((line for _, line, fenced in dfh_mask_fenced_lines(response or '') if not fenced))
-	cont_prose = ContinuationBlockerSpecification(pp.root).active_blocker_prose()
-	conv_err = BlockedReportScopeSpecification.forbidden_convergence_reason_issue(resp_prose, cont_prose)
-	# 2026-12-22 "Implement controlled pivot escalation policy and CEGAR Replay verification": https://github.com/dmitry-ai/harness/issues/828
-	piv_err = BlockedReportScopeSpecification.pivot_escalation_issue(pp.root, resp_prose, cont_prose, response=response)
-	if None is not conv_err:
-		r: str | None = conv_err
-	elif None is not piv_err:
-		r = piv_err
-	else:
-		hit = _FORBIDDEN_BLOCKED_REPORT_RE.search(resp_prose) or _FORBIDDEN_BLOCKED_REPORT_RE.search(cont_prose)
-		r = None if None is hit else 'FILE-3 / ARCH-2 blocked-report: --blocked-report is prohibited for CONTEXT_ROTATION_REQUIRED, context compaction, or step/compaction budget limits; resolve autonomously inside the active turn (recover-checkpoint, Red-First test, subtask split, or self subagent delegation)'
-	return r
-# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
-# @used-by :func:`_code_workspace_blocked_issue()`
-def _has_local_open_parent_issue(pp: Any, issue_urls: list[str]) -> bool:
-	from Df.Harness.Grounding.ProblemIssueSpecification import ProblemIssueSpecification
-	r = False
-	for raw_url in issue_urls:
-		parsed = ProblemIssueSpecification.parse_issue_url(raw_url)
-		if None is not parsed and ProblemIssueSpecification.is_valid_open_parent_issue(pp.root, parsed[0], int(parsed[1]), include_global=False):
-			r = True
-			break
-	return r
 # @used-by :func:`_standard_workflow_errors()`
 # @used-by :func:`dfh_audit_runner_workflow_scope()`
 def _has_substantive_hm(kb_scan: dict, turn_obj: dict, value_obj: dict, response: str, del_chk: dict, is_fin: bool, root_p: Path, is_deliv_fn) -> bool:
@@ -168,14 +91,6 @@ def _is_doc5_blocker_analysis(response: str) -> bool:
 			blocks = StandaloneProblemSchema(roots).extract()['blocks']
 			r = any((0 in b['sections'] and {1, 2, 3, 4} <= set(b['sections']) for b in blocks))
 	return r
-# 2026-12-10 "Reject blocked reports that blame a local Harness defect": https://github.com/dmitry-ai/harness/issues/672
-# @used-by :func:`dfh_blocked_report_issues()`
-def _local_defect_blocker_issue(pp: Any, response: str) -> str | None:
-	from Df.Harness.Grounding.ContinuationBlockerSpecification import ContinuationBlockerSpecification
-	from Df.Harness.Grounding.LocalHarnessDefectBlockerSpecification import LocalHarnessDefectBlockerSpecification
-	from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
-	resp_prose = '\n'.join((line for _, line, fenced in dfh_mask_fenced_lines(response or '') if not fenced))
-	return LocalHarnessDefectBlockerSpecification.issue(resp_prose + '\n' + ContinuationBlockerSpecification(pp.root).active_blocker_prose())
 # @used-by :func:`_authorize_workflow_errors()`
 # @used-by :func:`dfh_audit_runner_workflow_scope()`
 def _needs_upwork_adoption(pp: Any, wf_cov: set, requests_list: list, is_fin: bool, substantive_hm: bool) -> bool:
@@ -199,32 +114,6 @@ def _run_runner_audits(runner: Any) -> None:
 	ProblemReportEvaluator.check_runner(runner)
 	HeadingNumberingEvaluator.check_runner(runner)
 	check_runner_architecture(runner)
-# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
-# @used-by unused
-def _section_issue_url(body: str) -> str | None:
-	m = _JSON_FENCE_RE.search(body or '')
-	r: str | None = None
-	if None is not m:
-		try:
-			obj = json.loads(m.group(1))
-		except ValueError:
-			obj = None
-		if isinstance(obj, dict) and isinstance(obj.get('Issue'), str):
-			r = obj['Issue'].strip() or None
-	return r
-# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
-# @used-by :func:`_extract_doc5_issue_urls()`
-def _section_issue_urls(body: str) -> list[str]:
-	from Df.Harness.lib.problem_issue_urls import dfh_extract_metadata_issue_urls
-	m = _JSON_FENCE_RE.search(body or '')
-	r: list[str] = []
-	if None is not m:
-		try:
-			obj = json.loads(m.group(1))
-		except ValueError:
-			obj = None
-		r = dfh_extract_metadata_issue_urls(obj if isinstance(obj, dict) else None)
-	return r
 # @used-by :func:`dfh_evaluate_check_workflow_errors()`
 def _standard_workflow_errors(root_p: Path, pp: Any, response: str, requests_list: list, turn_obj: dict, value_obj: dict, del_chk: dict, *, factual_kb_fn, is_deliv_fn) -> list[str]:
 	from agent_tools.workflow import load
@@ -270,6 +159,7 @@ def dfh_audit_runner_workflow_scope(runner: Any, *, factual_kb_fn, is_deliv_fn) 
 # @used-by :func:`dfh_evaluate_check_workflow_errors()`
 # @used-by :meth:`Df.Harness.Analysis.SchemaHelp.SchemaHelp.__blocked_report()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportAuditor.BlockedReportAuditor.run()`
+# @used-by tests/101–120/113.py::T113::t5
 # @used-by tests/81–100/97.py::T97::t5
 def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, is_finalized: bool, response_path: Path | str | None=None, turn: Any=None, turn_state: Any=None) -> list[str]:
 	from Df.Harness.Completion.BlockedReportInputSpecification import BlockedReportInputSpecification
@@ -286,10 +176,13 @@ def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, 
 	# 2026-12-27
 	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
 	# https://github.com/dmitry-ai/harness/issues/1109
-	is_fb, is_doc5, resp = (CorruptTranscriptFallbackState.is_fallback_turn(turn_state, turn), _is_doc5_blocker_analysis(response or ''), response or '')
-	sc, loc, unb = (None, None, None) if is_fb else (_blocked_report_scope_issue(pp, response, workflow_exists=workflow_exists, is_finalized=is_finalized, is_doc5=is_doc5), _local_defect_blocker_issue(pp, response), BlockedReportScopeSpecification.unblocked_turn_issue_error(pp.root, resp, turn, turn_state))
-	errs = (sc, _continuation_blocker_issue(pp.continuation_md, pp=pp, workflow_exists=workflow_exists), _forbidden_blocked_report_reason_issue(pp, response), loc, BlockedReportInputSpecification(pp).issue(response_path), unb)
-	return [err for err in errs if None is not err] + RefusalBannerSpecification.evaluate_blocked_report(pp.root, resp, turn, turn_state) + BlockedReportPolicySpecification(pp).review3_issues(resp, is_doc5=is_doc5, has_stage_heading=dfh_has_forbidden_stage_heading(resp))
+	# 2026-12-28
+	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
+	# https://github.com/dmitry-ai/harness/issues/1165
+	pol, is_fb, is_doc5, resp = (BlockedReportPolicySpecification(pp), CorruptTranscriptFallbackState.is_fallback_turn(turn_state, turn), _is_doc5_blocker_analysis(response or ''), response or '')
+	sc, loc, unb = (None, None, None) if is_fb else (pol.scope_issue(response, workflow_exists=workflow_exists, is_finalized=is_finalized, is_doc5=is_doc5), pol.local_defect_issue(response), BlockedReportScopeSpecification.unblocked_turn_issue_error(pp.root, resp, turn, turn_state))
+	errs = (sc, _continuation_blocker_issue(pp.continuation_md, pp=pp, workflow_exists=workflow_exists), pol.forbidden_reason_issue(response, _FORBIDDEN_BLOCKED_REPORT_RE), loc, BlockedReportInputSpecification(pp).issue(response_path), unb)
+	return [err for err in errs if None is not err] + RefusalBannerSpecification.evaluate_blocked_report(pp.root, resp, turn, turn_state) + pol.review3_issues(resp, is_doc5=is_doc5, has_stage_heading=dfh_has_forbidden_stage_heading(resp))
 # 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 # @used-by :func:`dfh_blocked_report_issues()`
 def dfh_has_forbidden_stage_heading(response: str) -> bool:

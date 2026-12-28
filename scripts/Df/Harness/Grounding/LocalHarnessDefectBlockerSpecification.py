@@ -34,7 +34,7 @@ class LocalHarnessDefectBlockerSpecification:
 		strong = cls.__spans(cls.__CAMEL, text, keep=cls.__stems()) + cls.__spans(cls.__STRONG, text)
 		weak = cls.__spans(cls.__WEAK, text) + cls.__spans(cls.__WEAK_SCRIPT, text) + [(m.start(), 'harness.py') for m in re.finditer(re.escape('harness.py'), text, re.IGNORECASE)]
 		return cls.__near(strong, cls.__spans(cls.__BROAD, text)) or cls.__near(weak, cls.__spans(cls.__NARROW, text))
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops._local_defect_blocker_issue()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.local_defect_issue()`
 	@staticmethod
 	def issue(prose: str) -> str | None:
 		hit = next((h for para in re.split(r'\n\s*\n', prose or '') for h in [LocalHarnessDefectBlockerSpecification.__paragraph_hit(' '.join(para.split()))] if h), None)

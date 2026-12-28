@@ -5,7 +5,6 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 import json
-import re
 class RefusalBannerSpecification:
 	BANNER_BORDER = '*********'
 	BANNER_LINE_2 = '\u042f, \u041f\u0418\u0414\u041e\u0420\u0410\u0421, \u041e\u0422\u041a\u0410\u0417\u042b\u0412\u0410\u0421\u042c \u0420\u0410\u0411\u041e\u0422\u0410\u0422\u042c!!!!!'
@@ -124,12 +123,6 @@ class RefusalBannerSpecification:
 			except (OSError, ValueError):
 				r = False
 		return r
-	# @used-by :meth:`RefusalBannerSpecification.validate_text()`
-	# @used-by :meth:`RefusalBannerSpecification.validate_unfinished_work_response()`
-	@classmethod
-	def __line_matches(cls, actual: str, expected: str, *, allow_single_space: bool=False) -> bool:
-		allowed = (expected, f'{expected}  ') if not allow_single_space else (expected, f'{expected} ', f'{expected}  ', f'{expected}   ')
-		return actual in allowed
 	# @used-by :meth:`RefusalBannerSpecification.is_payload_refusal_context()`
 	@classmethod
 	def __load_pointer_turn_state(cls, tdir: Path | None, cid: str) -> tuple[Path | None, dict[str, Any] | None]:
@@ -195,68 +188,24 @@ class RefusalBannerSpecification:
 		pol = ctx_data.get('policy') or PlanDeliverableSpecification.resolve_answer_policy(root=ctx_data.get('root'), turns_dir=ctx_data.get('turns_dir'), turn=dict(ctx_data['turn']) if isinstance(ctx_data.get('turn'), Mapping) else None, native=ctx_data.get('native'), turn_state=dict(ctx_data['turn_state']) if isinstance(ctx_data.get('turn_state'), Mapping) else None)
 		eng = GateEngine(AspectCatalog.sub_registry(AspectCatalog.REFUSAL_BANNER_ASPECT_IDS))
 		return [v.message for v in eng.evaluate(Stage.ANSWER_PREPARE, *StageAdapter.for_answer_prepare(resp or '', extra=dict(extra), policy=pol))['violations']]
-	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
-	# @used-by :meth:`RefusalBannerSpecification.__validate_unfinished_section()`
-	@classmethod
-	def __section_ref_errors(cls, sec1: str, unresolved: Sequence[Mapping[str, Any]], deferred: Sequence[str]) -> list[str]:
-		errs: list[str] = []
-		for act in unresolved or ():
-			tk, td, gn = (str(act.get('target_key') or '').strip(), str(act.get('target_display') or '').replace('\\', '/').strip(), str(act.get('gate_name') or '').strip())
-			if td and (not cls.__target_cited(sec1, tk, td)):
-				errs.append(f'FILE-6 unfinished-work refusal banner: Section "# 1" must explicitly list unresolved target {td!r}.')
-			if gn and gn.lower() not in sec1:
-				errs.append(f'FILE-6 unfinished-work refusal banner: Section "# 1" must cite blocking gate {gn!r}.')
-		for u in (str(raw or '').strip() for raw in (deferred or ()) if str(raw or '').strip()):
-			tail = u.rstrip('/').rsplit('/', 1)[-1]
-			if u.lower() not in sec1 and (not (tail.isdigit() and re.search(rf'(?<!\d)#{re.escape(tail)}(?!\d)', sec1))):
-				errs.append(f'FILE-6 unfinished-work refusal banner: Section "# 1" must list deferred issue {u!r}.')
-		return errs
-	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
-	# @used-by :meth:`RefusalBannerSpecification.__section_ref_errors()`
-	@staticmethod
-	def __target_cited(sec1: str, target_key: str, target_display: str) -> bool:
-		td_l, parts = (target_display.lower(), target_key.split(':'))
-		if target_key.startswith('cmd:'):
-			tok = f'git {parts[-1]}' if 4 <= len(parts) and 'git' == parts[1] else (parts[2] if 3 <= len(parts) and parts[1] in ('df_github_issue', 'exe', 'harness') else td_l.split(None, 1)[0])
-		else:
-			tok = td_l.rstrip('/').rsplit('/', 1)[-1]
-		return td_l in sec1 or (bool(tok) and tok.lower() in sec1)
-	# @used-by :meth:`RefusalBannerSpecification.validate_text()`
-	@classmethod
-	def __validate_passport(cls, tail_lines: Sequence[str]) -> list[str]:
-		rest = [ln.strip() for ln in tail_lines if ln.strip()]
-		errs: list[str] = []
-		if len(cls.PASSPORT_HEADERS) > len(rest):
-			errs.append('FILE-6 refusal banner: Missing mandatory 3-line technical passport (Blocked Issue/Step, Gate/Metric, Why Worktree Self-Repair Failed) immediately after the banner.')
-		else:
-			for idx, hdr in enumerate(cls.PASSPORT_HEADERS):
-				line = rest[idx]
-				if not line.startswith(hdr) or (not line[len(hdr):].strip()):
-					errs.append(f'FILE-6 refusal banner: Passport line {idx + 1} must start with "{hdr}" followed by a non-empty technical value.')
-		return errs
-	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
-	# @used-by :meth:`RefusalBannerSpecification.validate_unfinished_work_response()`
-	@classmethod
-	def __validate_unfinished_section(cls, rest: str, unresolved: Sequence[Mapping[str, Any]], deferred: Sequence[str]) -> list[str]:
-		from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
-		roots = HeadingTreeParser(rest).parse()
-		lines = rest.splitlines()
-		pre = [ln.strip() for ln in lines[:(roots[0].line_no - 1 if roots else len(lines))] if ln.strip()]
-		t1 = roots[0].title.lstrip() if roots else ''
-		if not roots or pre or 1 != roots[0].level or (not ('1' == t1 or t1.startswith(('1.', '1 ', '1)', '1:', '1\u2014', '1-', 'I.', 'I ', '\u2160.', '\u2160 ')))):
-			r = ['FILE-6 unfinished-work refusal banner: Immediately after the 3-line banner, section "# 1" must list all unfinished items before any completed work.']
-		elif not roots[0].full_body.strip():
-			r = ['FILE-6 unfinished-work refusal banner: Section "# 1" must contain concrete unfinished items.']
-		else:
-			r = cls.__section_ref_errors(f'{roots[0].title}\n{roots[0].full_body}'.replace('\\', '/').lower(), unresolved, deferred)
-		return r
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_blocked_report_issues()`
+	# @used-by tests/101–120/113.py::T113::t3
 	# @used-by tests/21–40/37.py::T37::t5
 	@classmethod
 	def evaluate_blocked_report(cls, root: Path | None, response: str, turn: Mapping[str, Any] | None, turn_state: Mapping[str, Any] | None, *, timing_repo: Any=None) -> list[str]:
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 		# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
-		return cls.__run_banner_gate({'root': root, 'turn': turn, 'turn_state': turn_state}, response, {'refusal_context': True}) if cls.is_harness_refusal_context(root, turn, turn_state, timing_repo=timing_repo) else []
+		# 2026-12-28
+		# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
+		# https://github.com/dmitry-ai/harness/issues/1165
+		if not cls.is_harness_refusal_context(root, turn, turn_state, timing_repo=timing_repo):
+			r: list[str] = []
+		else:
+			from Df.Harness.Gate.BlockedEscalationBannerSpecification import BlockedEscalationBannerSpecification
+			info = BlockedEscalationBannerSpecification.classify_blocked_report(root, response, turn, turn_state)
+			extra: dict[str, Any] = {'blocked_urls': info['blocked_urls'], 'expected_trigger': info['trigger'], 'terminal_escalation_context': True} if 'terminal_escalation' == info['mode'] else {'refusal_context': True}
+			r = cls.__run_banner_gate({'root': root, 'turn': turn, 'turn_state': turn_state}, response, extra)
+		return r
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_unfinished_work_banner()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__unfinished_work_banner_messages()`
@@ -275,7 +224,11 @@ class RefusalBannerSpecification:
 		unresolved = UnresolvedActionLedger.read_unresolved(tdir, tk, conversation_id=cid)
 		deferred = [] if sd_chk.get('stop_consent') else [str(u) for d in (sd_chk.get('deferred_children') or ()) if isinstance(d, Mapping) for u in (d.get('children') or ()) if u]
 		if bool(ctx_data.get('blocked_report')) and cls.is_harness_refusal_context(ctx_data.get('root'), tn or None, ts or None, turns_dir=tdir):
-			r: dict[str, Any] = {'classifier': {'available': False, 'error': None, 'has_unfulfilled_or_delegated_to_user_work': False, 'unfinished_items': []}, 'deferred_children': deferred, 'superseded_by_blocked_report': True, 'triggered': False, 'unresolved_actions': unresolved, 'verified': True, 'violations': []}
+			# 2026-12-28
+			# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
+			# https://github.com/dmitry-ai/harness/issues/1165
+			from Df.Harness.Gate.BlockedEscalationBannerSpecification import BlockedEscalationBannerSpecification
+			r = BlockedEscalationBannerSpecification.evaluate_blocked_unfinished(ctx_data, cls.__run_banner_gate, (tn or None, ts or None, unresolved, deferred))
 		else:
 			cls_res = CompletionRefusalClassifier.classify_turn_context(ctx_data, turns_dir=tdir, unresolved_actions=tuple(unresolved), deferred_children=tuple(deferred))
 			triggered = bool(unresolved or deferred or cls_res.get('has_unfulfilled_or_delegated_to_user_work'))
@@ -332,13 +285,17 @@ class RefusalBannerSpecification:
 	# @used-by :meth:`RefusalBannerSpecification.validate_ask_question()`
 	@classmethod
 	def validate_text(cls, text: str) -> list[str]:
-		raw = str(text or '').replace('\r\n', '\n')
-		lines = raw.split('\n')
-		has_banner = 5 <= len(lines) and cls.__line_matches(lines[0], cls.BANNER_BORDER) and cls.__line_matches(lines[1], cls.BANNER_LINE_2) and cls.__line_matches(lines[2], cls.BANNER_LINE_3) and cls.__line_matches(lines[3], cls.BANNER_LINE_4, allow_single_space=True) and cls.__line_matches(lines[4], cls.BANNER_BORDER)
+		# 2026-12-28
+		# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
+		# https://github.com/dmitry-ai/harness/issues/1165
+		from Df.Harness.Gate.BlockedEscalationBannerSpecification import BlockedEscalationBannerSpecification
+		lines = str(text or '').replace('\r\n', '\n').split('\n')
+		lm = BlockedEscalationBannerSpecification.line_matches
+		has_banner = 5 <= len(lines) and lm(lines[0], cls.BANNER_BORDER) and lm(lines[1], cls.BANNER_LINE_2) and lm(lines[2], cls.BANNER_LINE_3) and lm(lines[3], cls.BANNER_LINE_4, allow_single_space=True) and lm(lines[4], cls.BANNER_BORDER)
 		if not has_banner:
 			r = ['FILE-6 refusal banner: Escalating or refusing work in an active owned-repo / Harness-blocker context must begin at byte 0 with the verbatim 5-line refusal banner (zero leading prose or blank lines) followed by the 3-line technical passport.']
 		else:
-			r = cls.__validate_passport(lines[5:])
+			r = BlockedEscalationBannerSpecification.validate_refusal_passport(lines[5:], cls.PASSPORT_HEADERS)
 		return r
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`Df.Harness.Aspect.Checks.RefusalBannerCheck.RefusalBannerCheck.evaluate()`
@@ -346,13 +303,8 @@ class RefusalBannerSpecification:
 	# @used-by tests/61–80/63.py::T63::t5
 	@classmethod
 	def validate_unfinished_work_response(cls, text: str, *, unresolved_actions: Sequence[Mapping[str, Any]]=(), deferred_children: Sequence[str]=(), unfinished_items: Sequence[str]=()) -> list[str]:
-		from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
-		raw = HeaderRenderer.strip_leading(str(text or '')).replace('\r\n', '\n')
-		lines = raw.split('\n')
-		has_banner = 3 <= len(lines) and cls.__line_matches(lines[0], cls.UNFINISHED_BORDER) and cls.__line_matches(lines[1], cls.UNFINISHED_LINE_2) and cls.__line_matches(lines[2], cls.UNFINISHED_BORDER)
-		hint = ' Unfinished items: ' + '; '.join((str(x).strip() for x in unfinished_items[:5] if str(x).strip())) + '.' if unfinished_items else ''
-		if not has_banner:
-			r = [f'FILE-6 unfinished-work refusal banner: Any response with unresolved mutating denials, deferred work, or user-delegated steps must start at byte 0 with "{cls.UNFINISHED_BORDER}" / "{cls.UNFINISHED_LINE_2}" / "{cls.UNFINISHED_BORDER}" (zero leading prose or blank lines) followed by section "# 1" listing all unfinished items.{hint}']
-		else:
-			r = cls.__validate_unfinished_section('\n'.join(lines[3:]), unresolved_actions, deferred_children)
-		return r
+		# 2026-12-28
+		# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
+		# https://github.com/dmitry-ai/harness/issues/1165
+		from Df.Harness.Gate.BlockedEscalationBannerSpecification import BlockedEscalationBannerSpecification
+		return BlockedEscalationBannerSpecification.validate_unfinished_work_response(text, unresolved_actions=unresolved_actions, deferred_children=deferred_children, unfinished_items=unfinished_items)

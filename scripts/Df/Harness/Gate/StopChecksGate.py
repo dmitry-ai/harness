@@ -55,6 +55,7 @@ class StopChecksGate:
 		return r
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
 	# @used-by :meth:`StopChecksGate.__check_unfinished_work_banner()`
+	# @used-by tests/101–120/113.py::T113::t4
 	@staticmethod
 	def __audit_prepared_unfinished_banner(state: dict, eff_dir: Path | None, live_unresolved: list[dict]) -> list[str]:
 		prep = state.get('prepared')

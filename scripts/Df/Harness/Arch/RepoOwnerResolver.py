@@ -201,6 +201,7 @@ class RepoOwnerResolver:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__with_overlay_owner_paths()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.arch_index_paths()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__pivot_index_paths()`
 	@classmethod
 	def index_paths_for_root(cls, root: Path | str) -> list[Path]:
 		res = Path(root).resolve()
@@ -229,6 +230,7 @@ class RepoOwnerResolver:
 	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.__root_evidence_dirs()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__is_temp_compatible()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__registered_discovery_owners()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__pivot_index_paths()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__can_walk_parent_db()`
 	# @used-by :meth:`RepoOwnerResolver.__fetch_registry_reverse_map()`
 	# @used-by :meth:`RepoOwnerResolver.__is_temp_compatible()`

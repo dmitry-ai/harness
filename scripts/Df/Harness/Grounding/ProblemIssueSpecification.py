@@ -303,7 +303,7 @@ class ProblemIssueSpecification:
 	@classmethod
 	def find_evidence_files(cls, root: Path | str | None, repo_slug: str, issue_num: int, *, include_global: bool=True) -> list[Path]:
 		return dfh_issue_evidence_files(root, repo_slug, issue_num, include_global=include_global)
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops._code_workspace_blocked_issue()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.code_workspace_blocked_issue()`
 	# @used-by :meth:`ProblemIssueSpecification.__check_null_policy()`
 	# @used-by :meth:`ProblemIssueSpecification.__entry_has_github_repo()`
 	# @used-by :meth:`ProblemIssueSpecification.assert_null_issue_allowed()`
@@ -317,15 +317,15 @@ class ProblemIssueSpecification:
 	def is_temp_path(path: Path | str | None) -> bool:
 		return dfh_is_temp_path(path)
 	# 2026-12-02 "Allow DOC-5 blocked-report preparation in tracked code workspaces without workflow.json": https://github.com/dmitry-ai/harness/issues/444
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops._has_local_open_parent_issue()`
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_has_recorded_hook_issue()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__has_local_open_parent_issue()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__has_workspace_parent_issue()`
 	@classmethod
 	def is_valid_open_parent_issue(cls, root: Path | str | None, repo_slug: str, issue_num: int, *, include_global: bool=True) -> bool:
 		rec = dfh_load_issue_record(cls.find_evidence_files(root, repo_slug, int(issue_num), include_global=include_global))
 		return None is not rec and 'open' == str(rec.get('state') or '').strip().lower() and (None is dfh_issue_parent_num(rec, repo_slug, int(issue_num)))
 	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops._has_local_open_parent_issue()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__has_local_open_parent_issue()`
 	# @used-by :meth:`Df.Harness.Grounding.HypothesisCoverageSpecification.HypothesisCoverageSpecification.__load_issue_corpus()`
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__intrinsic_issue_mode()`
 	# @used-by :meth:`ProblemIssueSpecification.__check_single_url()`

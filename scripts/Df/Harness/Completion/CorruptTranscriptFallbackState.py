@@ -152,6 +152,7 @@ class CorruptTranscriptFallbackState:
 	# @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
 	# @used-by :func:`Df.Harness.lib.completion_state.dfh_unchanged()`
 	# @used-by :meth:`CorruptTranscriptFallbackState.resolve_prepare_native()`
+	# @used-by :meth:`Df.Harness.Gate.BlockedEscalationBannerSpecification.BlockedEscalationBannerSpecification.classify_blocked_report()`
 	# @used-by tests/81–100/97.py::T97::t6
 	@staticmethod
 	def is_fallback_turn(native: Any, turn: Any=None) -> bool:

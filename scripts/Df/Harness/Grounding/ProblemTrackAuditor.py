@@ -17,9 +17,9 @@ _TRACK_LABELS = {
 }
 _TRACK_RES = {'culprit': _CULPRIT_RE, 'journal_reporting': _JOURNAL_RE, 'test_escape': _TEST_ESCAPE_RE}
 class ProblemTrackAuditor:
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops._extract_doc5_issue_urls()`
 	# @used-by :func:`agent_tools.problem_tracks.companion_track_issues()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc5SchemaCheck.Doc5SchemaCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__extract_doc5_issue_urls()`
 	def __init__(self, blocks: list[dict]) -> None:
 		self.__blocks = blocks
 	# @used-by :meth:`ProblemTrackAuditor.__block_track_matches()`
@@ -47,9 +47,9 @@ class ProblemTrackAuditor:
 		return any((ic != it and ic != ij and it != ij for ic in track_indices['culprit'] for it in track_indices['test_escape'] for ij in track_indices['journal_reporting']))
 	# 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
 	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops._extract_doc5_issue_urls()`
 	# @used-by :func:`agent_tools.problem_tracks.companion_track_issues()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc5SchemaCheck.Doc5SchemaCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__extract_doc5_issue_urls()`
 	def audit(self) -> list[str]:
 		core = [blk for blk in self.__blocks if 'command_hygiene' != (blk.get('companion_track') or CommandHygieneAuditSpecification.classify_companion_track(str(blk.get('header') or '')))]
 		matches = [self.__block_track_matches(blk) for blk in core]
