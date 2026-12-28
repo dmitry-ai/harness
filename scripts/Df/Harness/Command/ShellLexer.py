@@ -15,7 +15,6 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__scan_segments()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__extract_rhs_tokens()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_subshell_toks()`
-	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_tokens()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.extract_local_bindings()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.mask_inline_code()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.redirect_targets_with_meta()`
@@ -29,6 +28,7 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.__top_level_segments()`
 	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.__word_nested_has_dir()`
 	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.attached_quote()`
+	# @used-by :meth:`Df.Harness.Command.ShellLoopExpander.ShellLoopExpander.split_segments_with_ops()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__parse_segment()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_dispatch_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`
@@ -278,7 +278,6 @@ class ShellLexer:
 				segs.append(s)
 		return segs
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__scan_segments()`
-	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.__parse_tokens()`
 	# @used-by :meth:`Df.Harness.Command.CommandParser.CommandParser.extract_local_bindings()`
 	# @used-by :meth:`Df.Harness.Command.GitWriteCommandInspector.GitWriteCommandInspector.extract_git_invocations()`
 	# @used-by :meth:`Df.Harness.Command.GitWriteCommandInspector.GitWriteCommandInspector.has_lease_token_injection()`
@@ -311,6 +310,7 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Command.LocalBindingResolver.LocalBindingResolver.parse_foreach_literal_header()`
 	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.__top_level_segments()`
 	# @used-by :meth:`Df.Harness.Command.ShellCwdTracker.ShellCwdTracker.attached_quote()`
+	# @used-by :meth:`Df.Harness.Command.ShellLoopExpander.ShellLoopExpander.split_segments_with_ops()`
 	# @used-by :meth:`Df.Harness.Gate.ArchPrepareCommandParser.ArchPrepareCommandParser.__parse_segment()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_dispatch_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__cand_paths_from_cmd()`

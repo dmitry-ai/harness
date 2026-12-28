@@ -370,6 +370,17 @@ class ShellWriteTargetInspector:
 	# @used-by tests/101–120/105.py::T105::t2
 	# @used-by tests/101–120/105.py::T105::t3
 	# @used-by tests/101–120/105.py::T105::t7
+	# @used-by tests/101–120/107.py
+	# @used-by tests/101–120/107.py::T107::t1
+	# @used-by tests/101–120/107.py::T107::t10
+	# @used-by tests/101–120/107.py::T107::t11
+	# @used-by tests/101–120/107.py::T107::t2
+	# @used-by tests/101–120/107.py::T107::t3
+	# @used-by tests/101–120/107.py::T107::t4
+	# @used-by tests/101–120/107.py::T107::t5
+	# @used-by tests/101–120/107.py::T107::t6
+	# @used-by tests/101–120/107.py::T107::t7
+	# @used-by tests/101–120/107.py::T107::t9
 	# @used-by tests/61–80/62.py::T62::t11
 	# @used-by tests/61–80/62.py::T62::t12
 	# @used-by tests/61–80/62.py::T62::t14
@@ -402,6 +413,16 @@ class ShellWriteTargetInspector:
 	# @used-by tests/101–120/105.py::T105::t1
 	# @used-by tests/101–120/105.py::T105::t2
 	# @used-by tests/101–120/105.py::T105::t3
+	# @used-by tests/101–120/107.py::T107::t1
+	# @used-by tests/101–120/107.py::T107::t10
+	# @used-by tests/101–120/107.py::T107::t11
+	# @used-by tests/101–120/107.py::T107::t2
+	# @used-by tests/101–120/107.py::T107::t3
+	# @used-by tests/101–120/107.py::T107::t4
+	# @used-by tests/101–120/107.py::T107::t5
+	# @used-by tests/101–120/107.py::T107::t6
+	# @used-by tests/101–120/107.py::T107::t7
+	# @used-by tests/101–120/107.py::T107::t9
 	# @used-by tests/61–80/62.py::T62::t11
 	# @used-by tests/61–80/62.py::T62::t12
 	# @used-by tests/61–80/62.py::T62::t14

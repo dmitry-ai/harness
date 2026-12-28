@@ -7,20 +7,31 @@ from Df.Harness.Command.LocalBindingResolver import LocalBindingResolver
 from Df.Harness.Command.ParsedInvocation import ParsedInvocation
 from Df.Harness.Command.PythonCliFsm import PythonCliFsm
 from Df.Harness.Command.ShellLexer import ShellLexer
+# 2026-12-28
+# "Expand shell iteration constructs fail-closed during static command parsing":
+# https://github.com/dmitry-ai/harness/issues/1148
+from Df.Harness.Command.ShellLoopExpander import ShellLoopExpander
 from Df.Harness.Command.ShellToken import ShellToken
 from Df.Harness.Command.WrapperUnwrapper import WrapperUnwrapper
+import re
 # 2026-12-07 "Implement Df.Harness.Command dialect shell lexer and CPython CLI parser": https://github.com/dmitry-ai/harness/issues/564
 class CommandParser:
-	__BLOCK_KEYWORDS = frozenset({'%', 'catch', 'do', 'else', 'elseif', 'finally', 'foreach', 'foreach-object', 'if', 'switch', 'try', 'while'})
+	__BLOCK_KEYWORDS = frozenset({'%', 'catch', 'do', 'else', 'elseif', 'finally', 'for', 'foreach', 'foreach-object', 'if', 'switch', 'try', 'while'})
 	__DF_ISSUE_ACTIONS = frozenset({'batch-close', 'batch-create', 'close', 'comment', 'create', 'edit', 'fetch'})
 	__HARNESS_TOOLS = {'df_github_issue.py': 'df_github_issue', 'harness.py': 'harness', 'upwork_project.py': 'upwork_project', 'validate_links.py': 'validate_links'}
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	__LOOP_KEYWORDS = frozenset({'%', 'do', 'foreach', 'foreach-object', 'while'})
+	# 2026-12-28
+	# "Expand shell iteration constructs fail-closed during static command parsing":
+	# https://github.com/dmitry-ai/harness/issues/1148
+	__LOOP_KEYWORDS = frozenset({'%', 'do', 'for', 'foreach', 'foreach-object', 'while'})
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	__MAX_LOOP_DEPTH = 2
 	__MAX_LOOP_EXPANSIONS = 64
 	__RECOVERY_CMDS = frozenset({'answer-check', 'answer-prepare', 'arch-check', 'arch-record-review', 'git-read', 'land-status', 'lite-disable', 'lite-enable', 'lite-status', 'recover-checkpoint', 'worktree-status'})
 	__SANCTIONED_SCRIPTS = frozenset({'df_article.py', 'df_github_issue.py', 'df_proposal.py', 'df_text.py', 'harness.py', 'safe_commit.py', 'upwork_project.py', 'validate_links.py'})
+	# 2026-12-28
+	# "Expand shell iteration constructs fail-closed during static command parsing":
+	# https://github.com/dmitry-ai/harness/issues/1148
+	__VAR_TOKEN_RE = re.compile(r'\$(?:env:[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*|\{[^}]+\})', re.IGNORECASE)
 	# @used-by :meth:`CommandParser.__build_invocation()`
 	# @used-by :meth:`CommandParser.__tool_and_subcommand()`
 	# @used-by :meth:`CommandParser.is_sanctioned_runner()`
@@ -39,10 +50,18 @@ class CommandParser:
 		redirs = resolver.resolve_redirects(raw_redirs)
 		wrappers, tail, env_over = WrapperUnwrapper.unwrap(resolved)
 		span = AnchorSpan(seg[0].span.start, seg[-1].span.end)
-		return CommandParser.__build_invocation(raw_cmd[span.start:span.end].strip(), span, tail, wrappers=wrappers, env_map={**resolver.env_vars, **env_over}, redirects=redirs, has_heredoc=flags[0], is_loop=flags[1]) if tail else None
+		# 2026-12-28
+		# "Expand shell iteration constructs fail-closed during static command parsing":
+		# https://github.com/dmitry-ai/harness/issues/1148
+		return CommandParser.__build_invocation((raw_cmd[span.start:span.end].strip(), span, tail), (wrappers, {**resolver.env_vars, **env_over}, redirs, flags[0], flags[1])) if tail else None
 	# @used-by :meth:`CommandParser.__build_from_words()`
 	@staticmethod
-	def __build_invocation(raw_seg: str, span: AnchorSpan, tokens: list[ShellToken], *, wrappers, env_map: dict[str, str], redirects: list[tuple[str, str]], has_heredoc: bool, is_loop: bool) -> ParsedInvocation:
+	def __build_invocation(seg_spec: tuple[str, AnchorSpan, list[ShellToken]], build_meta: tuple[tuple, dict[str, str], list[tuple[str, str]], bool, bool]) -> ParsedInvocation:
+		# 2026-12-28
+		# "Expand shell iteration constructs fail-closed during static command parsing":
+		# https://github.com/dmitry-ai/harness/issues/1148
+		raw_seg, span, tokens = seg_spec
+		wrappers, env_map, redirects, has_heredoc, is_loop = build_meta
 		argv = tuple((t.value for t in tokens))
 		raw_exe = argv[0] if argv else ''
 		base = CommandParser.__basename(raw_exe)
@@ -60,43 +79,30 @@ class CommandParser:
 			elif 'word' == tok.kind and tok.value in ('-c', '-e') and idx + 1 < len(tokens) and 'word' == tokens[idx + 1].kind:
 				spans.append(tokens[idx + 1].span)
 		return spans
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`CommandParser.__parse_tokens()`
-	@classmethod
-	def __expand_block_bodies(cls, seg: list[ShellToken], bodies: list[str], resolver: LocalBindingResolver, ctx: tuple[bool, int, list[int]]) -> list[ParsedInvocation]:
-		is_loop, depth, budget = ctx
-		fe_var = LocalBindingResolver.extract_foreach_var_name(seg) if is_loop else None
-		fe = resolver.extract_foreach_spec(seg) if None is not fe_var else None
-		if None is not fe and depth < cls.__MAX_LOOP_DEPTH and len(fe[1]) <= budget[0]:
-			budget[0] -= len(fe[1])
-			out, clones = cls.__parse_unrolled_foreach(bodies, fe, resolver, (depth + 1, budget))
-		else:
-			out, clones = cls.__parse_cloned_bodies(bodies, resolver, fe_var, (is_loop, depth + 1, budget))
-		resolver.evict_changed_from(clones)
-		if None is not fe_var:
-			resolver.evict_local_var(fe_var)
-		return out
 	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
-	# @used-by :meth:`CommandParser.__parse_tokens()`
+	# @used-by :meth:`CommandParser.__parse_item()`
 	@staticmethod
-	def __extract_block_bodies(seg: list[ShellToken]) -> tuple[list[str], bool]:
-		bodies: list[str] = []
+	def __extract_block_bodies(seg: list[ShellToken]) -> tuple[list[tuple[str, int]], bool]:
+		bodies: list[tuple[str, int]] = []
 		low_words = {t.value.lower() for t in seg if 'word' == t.kind}
 		is_loop = bool(low_words & CommandParser.__LOOP_KEYWORDS)
 		if is_loop or bool(low_words & CommandParser.__BLOCK_KEYWORDS):
 			for tok in seg:
 				if 'scriptblock' == tok.kind and tok.value.strip():
-					bodies.append(tok.value)
+					# 2026-12-28
+					# "Expand shell iteration constructs fail-closed during static command parsing":
+					# https://github.com/dmitry-ai/harness/issues/1148
+					bodies.append((tok.value, tok.span.start + 1))
 		return (bodies, is_loop)
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`CommandParser.__parse_assignment_rhs()`
-	@classmethod
-	def __extract_rhs_tokens(cls, raw_cmd: str, seg: list[ShellToken], words: list[ShellToken]) -> tuple[list[ShellToken], bool, str]:
+	@staticmethod
+	def __extract_rhs_tokens(raw_cmd: str, seg: list[ShellToken], words: list[ShellToken]) -> tuple[list[ShellToken], bool, str]:
 		if 2 <= len(words) and 'word' == words[1].kind and '=' == words[1].value:
 			r: tuple[list[ShellToken], bool, str] = (words[2:], False, raw_cmd)
 		elif words and '=' in words[0].raw:
 			raw_rhs = raw_cmd[seg[0].span.start:seg[-1].span.end].split('=', 1)[1].strip()
-			r = (cls.__partition_redirects(ShellLexer(raw_rhs).tokenize())[0] if raw_rhs else [], not words[0].value.startswith('$'), raw_rhs)
+			r = (CommandParser.__partition_redirects(ShellLexer(raw_rhs).tokenize())[0] if raw_rhs else [], not words[0].value.startswith('$'), raw_rhs)
 		else:
 			r = ([], False, raw_cmd)
 		return r
@@ -125,12 +131,15 @@ class CommandParser:
 	# @used-by :meth:`CommandParser.__parse_posix_tail()`
 	# @used-by :meth:`CommandParser.__parse_segment()`
 	@classmethod
-	def __parse_assignment_rhs(cls, raw_cmd: str, seg_parts: tuple[list[ShellToken], list[ShellToken], list[tuple[str, ShellToken | None]], bool], resolver: LocalBindingResolver, ctx: tuple[bool, int, list[int]]) -> list[ParsedInvocation]:
-		seg, words, raw_redirs, has_hd = seg_parts
+	def __parse_assignment_rhs(cls, raw_seg: tuple[str, list[ShellToken], list[ShellToken], list[tuple[str, ShellToken | None]], bool], resolver: LocalBindingResolver, ctx: tuple[bool, int, list[int]]) -> list[ParsedInvocation]:
+		# 2026-12-28
+		# "Expand shell iteration constructs fail-closed during static command parsing":
+		# https://github.com/dmitry-ai/harness/issues/1148
+		raw_cmd, seg, words, raw_redirs, has_hd = raw_seg
 		rhs, is_posix, rhs_src = cls.__extract_rhs_tokens(raw_cmd, seg, words)
 		out = cls.__parse_subshell_toks(rhs[:1] if is_posix else rhs, resolver, ctx)
 		if is_posix and 1 < len(rhs):
-			out.extend(cls.__parse_posix_tail(rhs_src, (rhs[1:], rhs[1:], raw_redirs, has_hd), resolver, ctx))
+			out.extend(cls.__parse_posix_tail((rhs_src, rhs[1:], rhs[1:], raw_redirs, has_hd), resolver, ctx))
 		else:
 			single_call = 1 == len(rhs) and 'word' == rhs[0].kind and '::' in rhs[0].value
 			eff = rhs if (not is_posix and ((2 <= len(rhs) and 'word' == rhs[0].kind) or single_call)) else (rhs or words if raw_redirs else [])
@@ -143,50 +152,62 @@ class CommandParser:
 	@lru_cache(maxsize=512)
 	def __parse_cached(cls, command: str) -> tuple[ParsedInvocation, ...]:
 		# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-		return tuple(cls.__parse_tokens(command, LocalBindingResolver(), is_loop=False, ctx=(0, [cls.__MAX_LOOP_EXPANSIONS])))
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`CommandParser.__expand_block_bodies()`
+		# 2026-12-28
+		# "Expand shell iteration constructs fail-closed during static command parsing":
+		# https://github.com/dmitry-ai/harness/issues/1148
+		return tuple(cls.__parse_tokens(command, LocalBindingResolver(), (False, 0, [cls.__MAX_LOOP_EXPANSIONS])))
+	# 2026-12-28
+	# "Expand shell iteration constructs fail-closed during static command parsing":
+	# https://github.com/dmitry-ai/harness/issues/1148
+	# @used-by :meth:`CommandParser.__parse_tokens()`
 	@classmethod
-	def __parse_cloned_bodies(cls, bodies: list[str], resolver: LocalBindingResolver, fe_var: str | None, ctx: tuple[bool, int, list[int]]) -> tuple[list[ParsedInvocation], list[LocalBindingResolver]]:
-		is_loop, depth, budget = ctx
-		base = resolver.without_local_var(fe_var) if None is not fe_var else resolver.clone()
-		out, clones = ([], [])
-		for body in bodies:
-			b_res = base.clone()
-			out.extend(cls.__parse_tokens(body, b_res, is_loop=is_loop, ctx=(depth, budget)))
-			clones.append(b_res)
-		if is_loop and base.evict_changed_from(clones):
-			for body in bodies:
-				b_res = base.clone()
-				out.extend(cls.__parse_tokens(body, b_res, is_loop=True, ctx=(depth, budget)))
-				clones.append(b_res)
-		return (out, clones)
+	def __parse_item(cls, item_ctx: tuple[str, list[tuple[str, list[ShellToken], str]], int], resolver: LocalBindingResolver, eff_ctx: tuple[bool, int, list[int]]) -> list[ParsedInvocation]:
+		raw_cmd, items, idx = item_ctx
+		prev_op, seg, _ = items[idx]
+		bodies, seg_loop = cls.__extract_block_bodies(seg)
+		if not bodies:
+			r = cls.__parse_segment((raw_cmd, seg), resolver, eff_ctx)
+		else:
+			p_src = (raw_cmd, items[idx - 1][1]) if '|' == prev_op and 0 < idx else None
+			r = ShellLoopExpander.expand_block(seg, (bodies, seg_loop, p_src), resolver, (cls.__parse_tokens, eff_ctx))
+			if any(('redirect' == t.kind for t in seg)):
+				r.extend(cls.__parse_segment((raw_cmd, [t for t in seg if 'scriptblock' != t.kind]), resolver, eff_ctx))
+		return r
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`CommandParser.__parse_assignment_rhs()`
 	@classmethod
-	def __parse_posix_tail(cls, raw_cmd: str, seg_parts: tuple[list[ShellToken], list[ShellToken], list[tuple[str, ShellToken | None]], bool], resolver: LocalBindingResolver, ctx: tuple[bool, int, list[int]]) -> list[ParsedInvocation]:
-		seg, tail, raw_redirs, has_hd = seg_parts
+	def __parse_posix_tail(cls, raw_seg: tuple[str, list[ShellToken], list[ShellToken], list[tuple[str, ShellToken | None]], bool], resolver: LocalBindingResolver, ctx: tuple[bool, int, list[int]]) -> list[ParsedInvocation]:
+		# 2026-12-28
+		# "Expand shell iteration constructs fail-closed during static command parsing":
+		# https://github.com/dmitry-ai/harness/issues/1148
+		raw_cmd, seg, tail, raw_redirs, has_hd = raw_seg
 		if 4 > ctx[1] and resolver.clone().consume_assignment(tail):
-			r = cls.__parse_assignment_rhs(raw_cmd, (tail, tail, raw_redirs, has_hd), resolver, (ctx[0], ctx[1] + 1, ctx[2]))
+			r = cls.__parse_assignment_rhs((raw_cmd, tail, tail, raw_redirs, has_hd), resolver, (ctx[0], ctx[1] + 1, ctx[2]))
 		else:
 			inv = cls.__build_from_words(raw_cmd, (seg, tail, raw_redirs), resolver, (has_hd, ctx[0]))
 			r = [inv] if None is not inv else []
 		return r
+	# @used-by :meth:`CommandParser.__parse_item()`
 	# @used-by :meth:`CommandParser.__parse_tokens()`
 	@classmethod
-	def __parse_segment(cls, raw_cmd: str, seg: list[ShellToken], resolver: LocalBindingResolver, ctx: tuple[bool, int, list[int]]) -> list[ParsedInvocation]:
+	def __parse_segment(cls, raw_seg: tuple[str, list[ShellToken]], resolver: LocalBindingResolver, ctx: tuple[bool, int, list[int]]) -> list[ParsedInvocation]:
+		# 2026-12-28
+		# "Expand shell iteration constructs fail-closed during static command parsing":
+		# https://github.com/dmitry-ai/harness/issues/1148
+		raw_cmd, seg = raw_seg
 		words, raw_redirs, has_hd = cls.__partition_redirects(seg)
 		if not words:
 			r: list[ParsedInvocation] = []
 		elif resolver.consume_assignment(words):
 			# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-			r = cls.__parse_assignment_rhs(raw_cmd, (seg, words, raw_redirs, has_hd), resolver, ctx)
+			r = cls.__parse_assignment_rhs((raw_cmd, seg, words, raw_redirs, has_hd), resolver, ctx)
 		else:
 			inv = cls.__build_from_words(raw_cmd, (seg, words, raw_redirs), resolver, (has_hd, ctx[0]))
 			r = [inv] if None is not inv else []
 		return r
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`CommandParser.__parse_assignment_rhs()`
+	# @used-by :meth:`CommandParser.__parse_tokens()`
 	@classmethod
 	def __parse_subshell_toks(cls, toks: list[ShellToken], resolver: LocalBindingResolver, ctx: tuple[bool, int, list[int]]) -> list[ParsedInvocation]:
 		is_loop, depth, budget = ctx
@@ -194,37 +215,44 @@ class CommandParser:
 		if 4 > depth:
 			for tok in toks:
 				if 'subshell' == tok.kind and tok.value.strip():
-					out.extend(cls.__parse_tokens(tok.value, resolver, is_loop=is_loop, ctx=(depth + 1, budget)))
+					out.extend(cls.__parse_tokens(tok.value, resolver, (is_loop, depth + 1, budget)))
 				elif 'word' == tok.kind and 'single' != tok.quote and -1 != (pos := tok.value.find('$(')):
 					sub = [t for t in ShellLexer(tok.value[pos:]).tokenize() if 'subshell' == t.kind]
 					out.extend(cls.__parse_subshell_toks(sub, resolver, ctx))
 		return out
 	# @used-by :meth:`CommandParser.__parse_cached()`
-	# @used-by :meth:`CommandParser.__parse_cloned_bodies()`
+	# @used-by :meth:`CommandParser.__parse_item()`
 	# @used-by :meth:`CommandParser.__parse_subshell_toks()`
-	# @used-by :meth:`CommandParser.__parse_unrolled_foreach()`
 	@classmethod
-	def __parse_tokens(cls, raw_cmd: str, resolver: LocalBindingResolver, *, is_loop: bool, ctx: tuple[int, list[int]] | None=None) -> list[ParsedInvocation]:
-		depth, budget = ctx if None is not ctx else (0, [cls.__MAX_LOOP_EXPANSIONS])
-		out: list[ParsedInvocation] = []
-		for seg in ShellLexer(raw_cmd).split_token_segments():
-			bodies, seg_loop = cls.__extract_block_bodies(seg)
-			if bodies:
-				# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-				out.extend(cls.__expand_block_bodies(seg, bodies, resolver, (is_loop or seg_loop, depth, budget)))
+	def __parse_tokens(cls, raw_cmd: str, resolver: LocalBindingResolver, ctx: tuple[bool, int, list[int]] | None=None) -> list[ParsedInvocation]:
+		# 2026-12-28
+		# "Expand shell iteration constructs fail-closed during static command parsing":
+		# https://github.com/dmitry-ai/harness/issues/1148
+		eff_ctx = ctx if None is not ctx else (False, 0, [cls.__MAX_LOOP_EXPANSIONS])
+		items, out, idx = (ShellLoopExpander.split_segments_with_ops(raw_cmd), [], 0)
+		cbs = (cls.__parse_tokens, cls.__parse_subshell_toks, cls.__parse_segment)
+		while idx < len(items):
+			hit = ShellLoopExpander.try_expand_posix_for((raw_cmd, items, idx), resolver, cbs, eff_ctx)
+			if None is not hit:
+				idx, part = hit
+				out.extend(part)
 			else:
-				out.extend(cls.__parse_segment(raw_cmd, seg, resolver, (is_loop, depth, budget)))
+				out.extend(cls.__parse_item((raw_cmd, items, idx), resolver, eff_ctx))
+				idx += 1
 		return out
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`CommandParser.__expand_block_bodies()`
+	# 2026-12-28
+	# "Expand shell iteration constructs fail-closed during static command parsing":
+	# https://github.com/dmitry-ai/harness/issues/1148
+	# @used-by :meth:`CommandParser.redirect_targets_with_meta()`
 	@classmethod
-	def __parse_unrolled_foreach(cls, bodies: list[str], fe: tuple[str, list[str]], resolver: LocalBindingResolver, ctx: tuple[int, list[int]]) -> tuple[list[ParsedInvocation], list[LocalBindingResolver]]:
-		loop_res, out = (resolver.clone(), [])
-		for val in fe[1]:
-			loop_res.set_local_var(fe[0], val)
-			for body in bodies:
-				out.extend(cls.__parse_tokens(body, loop_res, is_loop=True, ctx=ctx))
-		return (out, [loop_res])
+	def __resolved_redirect_quote(cls, rtok: ShellToken | None, tgt: str) -> str:
+		r = rtok.quote if None is not rtok else ''
+		if None is not rtok and 'single' != r and tgt != rtok.value and '$(' not in rtok.value and '%' not in rtok.value:
+			raw_vars = {m.group(0).lower() for m in cls.__VAR_TOKEN_RE.finditer(rtok.value)}
+			tgt_vars = {m.group(0).lower() for m in cls.__VAR_TOKEN_RE.finditer(tgt)}
+			if raw_vars and (not (raw_vars & tgt_vars)):
+				r = 'single'
+		return r
 	# @used-by :meth:`CommandParser.classify_harness_tool()`
 	# @used-by :meth:`CommandParser.classify_invocation()`
 	# @used-by :meth:`CommandParser.is_clean_harness_recovery()`
@@ -394,6 +422,8 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__safe_commit_repo()`
 	# @used-by :meth:`Df.Harness.Tdd.ServiceExempt.ServiceExempt.__is_service_command()`
 	# @used-by tests/101–120/105.py::T105::t14
+	# @used-by tests/101–120/107.py::T107::t4
+	# @used-by tests/101–120/107.py::T107::t9
 	# @used-by tests/61–80/62.py::T62::t1
 	# @used-by tests/61–80/62.py::T62::t15
 	@classmethod
@@ -417,7 +447,10 @@ class CommandParser:
 		for idx, (op, tgt) in enumerate(inv.redirects):
 			rtok = raw_r[idx][1] if idx < len(raw_r) else None
 			kind = rtok.kind if None is not rtok else ('subshell' if tgt.startswith(('(', '$(')) else 'word')
-			quote = rtok.quote if None is not rtok else ''
+			# 2026-12-28
+			# "Expand shell iteration constructs fail-closed during static command parsing":
+			# https://github.com/dmitry-ai/harness/issues/1148
+			quote = cls.__resolved_redirect_quote(rtok, tgt)
 			out.append((op, tgt, quote, kind))
 		return out
 	# @used-by :meth:`Df.Harness.Tdd.CommandInspector.CommandInspector.unwrap_watchdog_prefix()`
