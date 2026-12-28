@@ -48,7 +48,7 @@ class IdeaCli:
 			r = '\n'.join(lines) + '\n'
 		return r
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_lazy_group()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_cli_group()`
 	def register(self, register_fn: Callable) -> None:
 		exit_fn = lambda res: 0 if res.get('valid') else 2
 		register_fn('idea-apply', 'Generate, update, or rename \ua668 multi-instance IntelliJ IDEA workspace files', (('project', {'type': Path}), ('--instances', {'type': int, 'default': 12, 'help': 'Number of parallel instances (default: 12)'}), ('--title-prefix', {'help': 'Instance display-name prefix for .idea/.name (§4-§5)'}), ('--auto-title-prefix', {'action': 'store_true', 'help': 'Derive short title prefix automatically in autonomous mode (§6)'}), ('--rename-only', {'action': 'store_true', 'help': 'Update only .idea/.name across existing instances without touching XML files'}), ('--name-prefix', {'help': 'Optional instance directory slug prefix'}), ('--profile', {'action': 'append', 'default': [], 'help': 'Profile id override; repeatable'}), ('--icon', {'type': Path, 'help': 'Optional icon.svg path'}), ('--dry-run', {'action': 'store_true', 'help': 'Preview planned files without writing'}), ('--jvm-check', {'action': 'store_true', 'help': 'Verify macros with real jps-model.jar and df-idea.jar'}), ('--format', {'choices': ('json', 'text'), 'default': 'json', 'help': 'Output format (default: json)'})), IdeaCli.__exec_apply, exit_code_fn=exit_fn, text_fn=IdeaCli.__format_result)

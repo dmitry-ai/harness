@@ -316,6 +316,8 @@ class ActiveTurnPointer:
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__scratch_target_allowed()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__read_existing_pointer()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.sync_handoff_pointer()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.__is_non_primary()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.__latest_step_from_pointer()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.is_child_or_reviewer_payload()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.record_bypassed_for_payload()`
@@ -415,6 +417,10 @@ class ActiveTurnPointer:
 	# @used-by tests/101–120/103.py::T103::t2
 	# @used-by tests/101–120/103.py::T103::t4
 	# @used-by tests/101–120/103.py::T103::t7
+	# @used-by tests/101–120/112.py::T112::t2
+	# @used-by tests/101–120/112.py::T112::t3
+	# @used-by tests/101–120/112.py::T112::t6
+	# @used-by tests/101–120/112.py::T112::t7
 	# @used-by tests/21–40/36.py::T36::t10
 	# @used-by tests/41–60/42.py::T42::_seed_meta_ref_turn
 	# @used-by tests/41–60/42.py::T42::t4

@@ -174,6 +174,7 @@ class EmergencyOverrideStore:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_enable()`
 	# @used-by :meth:`EmergencyOverrideStore.sync_nl_presets()`
 	# @used-by :meth:`EmergencyOverrideStore.try_slash_emergency()`
 	# @used-by tests/101–120/103.py::T103::t1
@@ -220,6 +221,7 @@ class EmergencyOverrideStore:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.__is_non_primary()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__is_priority0_emergency_cli()`
 	# @used-by tests/101–120/103.py::T103::t9
 	@classmethod
@@ -256,6 +258,8 @@ class EmergencyOverrideStore:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_disable()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_status()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__emergency_revoked_step()`
 	# @used-by :meth:`EmergencyOverrideStore.build_journal_metadata()`
 	# @used-by :meth:`EmergencyOverrideStore.enable()`
@@ -281,6 +285,7 @@ class EmergencyOverrideStore:
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :func:`Df.Harness.lib.lite_lease._emergency_store_lease()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_status()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__has_lite_candidate()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__reconcile_emergency_doc()`
 	# @used-by tests/101–120/103.py::T103::t1
@@ -289,6 +294,10 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/106.py::T106::t4
 	# @used-by tests/101–120/106.py::T106::t5
 	# @used-by tests/101–120/106.py::T106::t6
+	# @used-by tests/101–120/112.py::T112::t2
+	# @used-by tests/101–120/112.py::T112::t4
+	# @used-by tests/101–120/112.py::T112::t5
+	# @used-by tests/101–120/112.py::T112::t6
 	@classmethod
 	def load_active(cls, turns_dir: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
 		rec = cls.load(turns_dir, conversation_id)
@@ -349,6 +358,7 @@ class EmergencyOverrideStore:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_disable()`
 	# @used-by tests/101–120/103.py::T103::t1
 	# @used-by tests/101–120/103.py::T103::t10
 	# @used-by tests/101–120/103.py::T103::t11
@@ -379,6 +389,7 @@ class EmergencyOverrideStore:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_enable()`
 	# @used-by :meth:`EmergencyOverrideStore.__persist()`
 	# @used-by :meth:`EmergencyOverrideStore.load()`
 	# @used-by :meth:`EmergencyOverrideStore.overlay_policy()`

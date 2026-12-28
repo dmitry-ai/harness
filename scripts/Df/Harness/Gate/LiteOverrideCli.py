@@ -134,7 +134,7 @@ class LiteOverrideCli:
 		register_fn('lite-disable', 'Revoke an active or prepared one-shot lite override lease for the current turn', (*common, ('--reason', {'default': '', 'help': 'Optional audit reason for revoking the one-shot lite lease'})), LiteOverrideCli.__exec_lite_disable, exit_code_fn=lambda res: 0 if res.get('valid') else 2)
 		register_fn('lite-enable', 'Enable a user-authorized one-shot lite override lease for the current active turn', (*common, ('--reason', {'required': True, 'help': 'Explicit explanation (>= 10 chars) of the Harness gate loop or deadlock'})), LiteOverrideCli.__exec_lite_enable, exit_code_fn=lambda res: 0 if res.get('valid') else 2)
 		register_fn('lite-status', 'Inspect effective strict/lite mode and lease status for the current active turn', common, LiteOverrideCli.__exec_lite_status, exit_code_fn=lambda res: 0 if res.get('valid') else 2)
-	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_lazy_group()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_cli_group()`
 	@staticmethod
 	def register_commands(register_fn: Callable) -> None:
 		LiteOverrideCli().register(register_fn)

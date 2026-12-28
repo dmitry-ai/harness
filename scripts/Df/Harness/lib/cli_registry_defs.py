@@ -10,12 +10,20 @@ import argparse
 # 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 # 2026-12-22 "Implement sterile strategic pivot packaging and atomic worktree rollback": https://github.com/dmitry-ai/harness/issues/826
 ARCH_COMMANDS = frozenset({'arch-abort-dispatch', 'arch-check', 'arch-dispatch', 'arch-pivot-builder-prompt', 'arch-pivot-input', 'arch-prepare', 'arch-prepare-pivot', 'arch-record-adr-precedent', 'arch-record-pivot', 'arch-record-review', 'arch-review-input', 'arch-verify-factual-claim'})
+# 2026-12-28
+# "Implement Emergency Mode CLI commands and lazy registry wiring":
+# https://github.com/dmitry-ai/harness/issues/1154
+EMERGENCY_COMMANDS = frozenset({'emergency-disable', 'emergency-enable', 'emergency-status'})
 # 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 IDEA_COMMANDS = frozenset({'idea-apply', 'idea-audit', 'idea-detect'})
 LITE_COMMANDS = frozenset({'lite-disable', 'lite-enable', 'lite-status'})
 REGISTRY: dict[str, dict] = {}
 # 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
 WAF_COMMANDS = frozenset({'sucuri-waf'})
+# 2026-12-28
+# "Implement Emergency Mode CLI commands and lazy registry wiring":
+# https://github.com/dmitry-ai/harness/issues/1154
+_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('idea', IDEA_COMMANDS), ('lite', LITE_COMMANDS), ('waf', WAF_COMMANDS))
 _LOADED_GROUPS: set[str] = set()
 # @used-by :func:`_register_analysis_builtins()`
 def _exec_cli_docs(_args) -> dict:
@@ -83,22 +91,25 @@ def _register_browser_builtins() -> None:
 def _register_builtins(group: str | None=None) -> None:
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
-	groups = ('core', 'arch', 'idea', 'lite', 'waf') if None is group else (group,)
+	# 2026-12-28
+	# "Implement Emergency Mode CLI commands and lazy registry wiring":
+	# https://github.com/dmitry-ai/harness/issues/1154
+	groups = ('core', 'arch', 'emergency', 'idea', 'lite', 'waf') if None is group else (group,)
 	for g in groups:
 		if g not in _LOADED_GROUPS:
 			_LOADED_GROUPS.add(g)
 			_register_lazy_group(g)
-# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
-# @used-by :func:`_register_builtins()`
-def _register_lazy_group(g: str) -> None:
-	if 'core' == g:
-		_register_analysis_builtins()
-		_register_browser_builtins()
-		_register_magento_builtins()
-		_register_runtime_builtins()
-	elif 'arch' == g:
+# 2026-12-28
+# "Implement Emergency Mode CLI commands and lazy registry wiring":
+# https://github.com/dmitry-ai/harness/issues/1154
+# @used-by :func:`_register_lazy_group()`
+def _register_cli_group(g: str) -> None:
+	if 'arch' == g:
 		from agent_tools.arch.review_cli import register_arch_commands
 		register_arch_commands(dfh_register_command)
+	elif 'emergency' == g:
+		from Df.Harness.Gate.EmergencyOverrideCli import EmergencyOverrideCli
+		EmergencyOverrideCli.register_commands(dfh_register_command)
 	elif 'idea' == g:
 		from Df.Harness.Idea.IdeaCli import IdeaCli
 		IdeaCli().register(dfh_register_command)
@@ -108,6 +119,19 @@ def _register_lazy_group(g: str) -> None:
 	elif 'waf' == g:
 		from Df.Harness.Deploy.SucuriWafClient import SucuriWafClient
 		SucuriWafClient.register_commands(dfh_register_command)
+# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
+# @used-by :func:`_register_builtins()`
+def _register_lazy_group(g: str) -> None:
+	# 2026-12-28
+	# "Implement Emergency Mode CLI commands and lazy registry wiring":
+	# https://github.com/dmitry-ai/harness/issues/1154
+	if 'core' != g:
+		_register_cli_group(g)
+	else:
+		_register_analysis_builtins()
+		_register_browser_builtins()
+		_register_magento_builtins()
+		_register_runtime_builtins()
 # 2026-12-17 "Add serialized Magento build and deploy CLI orchestrator": https://github.com/dmitry-ai/harness/issues/781
 # @used-by :func:`_register_lazy_group()`
 def _register_magento_builtins() -> None:
@@ -177,6 +201,7 @@ def _register_runtime_builtins() -> None:
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__add_targeted_subparser()`
 # @used-by tests/101–120/101.py::T101::t1
 # @used-by tests/101–120/104.py::T104::t11
+# @used-by tests/101–120/112.py::T112::t1
 # @used-by tests/1–20/16.py::T16::t14
 # @used-by tests/1–20/17.py::T17::_build_parser
 # @used-by tests/21–40/40.py::T40::t12
@@ -222,11 +247,14 @@ def dfh_ensure_builtin_plugins(target_cmd: str | None=None) -> None:
 	elif target_cmd not in REGISTRY:
 		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 		# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
-		grp = 'arch' if target_cmd in ARCH_COMMANDS else ('idea' if target_cmd in IDEA_COMMANDS else ('lite' if target_cmd in LITE_COMMANDS else ('waf' if target_cmd in WAF_COMMANDS else 'core')))
+		# 2026-12-28
+		# "Implement Emergency Mode CLI commands and lazy registry wiring":
+		# https://github.com/dmitry-ai/harness/issues/1154
+		grp = next((name for name, cmds in _GROUP_COMMANDS if target_cmd in cmds), 'core')
 		_register_builtins(grp)
 # @used-by :func:`_register_analysis_builtins()`
 # @used-by :func:`_register_browser_builtins()`
-# @used-by :func:`_register_lazy_group()`
+# @used-by :func:`_register_cli_group()`
 # @used-by :func:`_register_magento_builtins()`
 # @used-by :func:`_register_runtime_builtins()`
 def dfh_register_command(name: str, help_text: str, specs: tuple | list, handler: Callable, *, exit_code_fn: Callable | None=None, text_fn: Callable | None=None) -> None:
