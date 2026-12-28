@@ -22,6 +22,8 @@ class T2(unittest.TestCase):
 	# @used-by :meth:`T2.t13()`
 	# @used-by :meth:`T2.t14()`
 	# @used-by :meth:`T2.t15()`
+	# @used-by :meth:`T2.t16()`
+	# @used-by :meth:`T2.t17()`
 	# @used-by :meth:`T2.t2()`
 	# @used-by :meth:`T2.t3()`
 	# @used-by :meth:`T2.t6()`
@@ -282,3 +284,38 @@ class T2(unittest.TestCase):
 		)
 		for src in bad_cases:
 			self.assertTrue(bool(chk.evaluate(T2._ctx('tests/1\u201320/9.py', src))), src)
+	# 2026-12-29
+	# "Extract TestLivePathSpecification to block live governed prose reads":
+	# https://github.com/dmitry-ai/harness/issues/1200
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		from Df.Harness.Aspect.Checks.TestLivePathSpecification import TestLivePathSpecification
+		from Df.Harness.Aspect.Checks.TestQualityHygieneCheck import TestQualityHygieneCheck
+		self.assertEqual(frozenset({'agents', 'platforms', 'references', 'rules', 'skills'}), TestLivePathSpecification.PROSE_SEGMENTS)
+		chk = TestQualityHygieneCheck()
+		bad_cases = (
+			'from pathlib import Path\nimport unittest\nclass T9(unittest.TestCase):\n\t_WT = Path(__file__).resolve().parents[2]\n\tdef t1(self):\n\t\tself.assertIn("x", (self._WT / "agents/worker.md").read_text())\n',
+			'from pathlib import Path\nimport unittest\nclass T9(unittest.TestCase):\n\t_REPO = REPO_ROOT\n\t@classmethod\n\tdef _r(cls):\n\t\treturn (cls._REPO / "platforms/codex.md").read_text()\n\tdef t1(self):\n\t\tself.assertTrue(bool(self._r()))\n',
+			'from pathlib import Path\nimport unittest\nclass T9(unittest.TestCase):\n\t_WT = Path(__file__).parents[2]\n\tdef t1(self):\n\t\tself.assertTrue(bool((T9._WT / "references/turn-completion.md").read_text()))\n',
+			'from pathlib import Path\nimport unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\tself.repo = REPO_ROOT\n\t\tself.assertTrue(bool((self.repo / "references/rules/execution-and-tdd.md").read_text()))\n',
+			'from pathlib import Path\nimport unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(bool(Path("agents/worker.md").read_text()))\n',
+			'from pathlib import Path\nimport unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\tself.repo = REPO_ROOT\n\t\tself.assertTrue(bool(list(self.repo.rglob("*.py"))))\n',
+		)
+		for src in bad_cases:
+			self.assertTrue(bool(chk.evaluate(T2._ctx('tests/1–20/9.py', src))), src)
+	# 2026-12-29
+	# "Extract TestLivePathSpecification to block live governed prose reads":
+	# https://github.com/dmitry-ai/harness/issues/1200
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		from Df.Harness.Aspect.Checks.TestQualityHygieneCheck import TestQualityHygieneCheck
+		chk = TestQualityHygieneCheck()
+		ok_cases = (
+			'from pathlib import Path\nimport tempfile, unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\twith tempfile.TemporaryDirectory() as td:\n\t\t\tself.assertEqual("ok", (Path(td) / "agents/worker.md").read_text())\n',
+			'from pathlib import Path\nimport unittest\nclass T9(unittest.TestCase):\n\tdef t1(self):\n\t\tself.wt = Path(td)\n\t\tself.assertEqual("ok", (self.wt / "platforms/codex.md").read_text())\n',
+			'from pathlib import Path\nimport unittest\nclass T9(unittest.TestCase):\n\t_WT = Path(__file__).resolve().parents[2]\n\tdef t1(self):\n\t\tself.assertIn("class", (self._WT / "scripts/Foo.py").read_text())\n',
+			'from pathlib import Path\nimport unittest\nclass T9(unittest.TestCase):\n\t_WT = Path(__file__).resolve().parents[2]\n\tdef t1(self):\n\t\tself.assertTrue((self._WT / "agents/worker.md").is_file())\n',
+			'from pathlib import Path\nimport unittest\nclass T9(unittest.TestCase):\n\t_WT = Path(__file__).resolve().parents[2]\n\tdef t1(self):\n\t\tself._WT = Path(td)\n\t\tself.assertEqual("ok", (self._WT / "references/a.md").read_text())\n',
+		)
+		for src in ok_cases:
+			self.assertEqual((), chk.evaluate(T2._ctx('tests/1–20/9.py', src)), src)

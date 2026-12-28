@@ -2,6 +2,10 @@
 from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
+# 2026-12-29
+# "Extract TestLivePathSpecification to block live governed prose reads":
+# https://github.com/dmitry-ai/harness/issues/1200
+from Df.Harness.Aspect.Checks.TestLivePathSpecification import TestLivePathSpecification
 from Df.Harness.Aspect.StageContext import StageContext
 from Df.Harness.Aspect.Violation import Violation
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
@@ -13,15 +17,12 @@ class TestQualityHygieneCheck:
 	__ASSERT_BOOL = frozenset({'assertFalse', 'assertTrue'})
 	__ASSERT_CMP = frozenset({'assertEqual', 'assertIs', 'assertIsNot', 'assertNotEqual'})
 	__ASSERT_TRIVIAL = frozenset({'assertIsInstance', 'assertNotIsInstance'})
-	__LIVE_ANCHORS = frozenset({'HARNESS_CODE', 'HARNESS_META', 'REPO_ROOT', 'SCRIPTS_DIR', 'TESTS_DIR', '__file__'})
-	__LIVE_CALLS = frozenset({'dfh_harness_root', 'dfh_repo_root', 'dfh_var_value'})
-	__NON_PATH_ATTRS = frozenset({'exists', 'is_dir', 'is_file', 'name', 'parts', 'read_bytes', 'read_text', 'stat', 'stem', 'suffix', 'suffixes'})
-	__PATH_TYPES = frozenset({'Path', 'PurePath', 'PurePosixPath', 'PureWindowsPath'})
-	__PROSE_SEGMENTS = frozenset({'rules', 'skills'})
-	__READ_METHODS = frozenset({'open', 'read_bytes', 'read_text'})
 	__RUNNER_CLASSES = frozenset({'LandSuiteRunner', 'ParallelRunner', 'PytestWorkstealRunner', 'SuiteRunner'})
 	__RUNNER_METHODS = frozenset({'run', 'run_for_parallel', 'run_for_suite', 'run_suite'})
-	__TRACKED = ('bare_prose', 'live', 'prose', 'runners')
+	# 2026-12-29
+	# "Extract TestLivePathSpecification to block live governed prose reads":
+	# https://github.com/dmitry-ai/harness/issues/1200
+	__TRACKED = (*TestLivePathSpecification.TRACKED_KEYS, 'runners')
 	__TRIVIAL_FUNCS = frozenset({'callable', 'hasattr', 'isinstance'})
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
 	# @used-by :meth:`TestQualityHygieneCheck.__scan_comp()`
@@ -33,12 +34,6 @@ class TestQualityHygieneCheck:
 		snap = cls.__copy_state(st)
 		for tgt in targets:
 			cls.__bind_one(tgt, val, snap, st)
-	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
-	# @used-by :meth:`TestQualityHygieneCheck.__prose_read_target()`
-	# @used-by :meth:`TestQualityHygieneCheck.__tree_scan_target()`
-	@staticmethod
-	def __arg_or_kw(node: ast.Call, idx: int, kw_name: str) -> ast.AST | None:
-		return node.args[idx] if idx < len(node.args) else next((kw.value for kw in node.keywords if kw_name == kw.arg), None)
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
 	# @used-by :meth:`TestQualityHygieneCheck.__check_tree()`
 	@classmethod
@@ -55,13 +50,14 @@ class TestQualityHygieneCheck:
 		if isinstance(tgt, (ast.Tuple, ast.List)) and isinstance(val, (ast.Tuple, ast.List)) and len(tgt.elts) == len(val.elts) and (not any((isinstance(e, ast.Starred) for e in tgt.elts))):
 			for t_el, v_el in zip(tgt.elts, val.elts):
 				cls.__bind_one(t_el, v_el, snap, st)
-		elif (names := cls.__target_names((tgt,))):
-			ok_p = None is not val and (not cls.__is_non_path(val))
-			is_live = ok_p and cls.__uses_live_anchor(val, snap['live'])
-			has_pr = ok_p and cls.__has_prose_segment(val, snap['prose'] | snap['bare_prose'])
-			is_bare = (not is_live) and has_pr and cls.__is_pure_literal_path(val, snap['bare_prose'])
-			for key, flag in (('bare_prose', is_bare), ('live', is_live), ('prose', is_live and has_pr), ('runners', isinstance(val, ast.Call) and cls.__expr_is_runner_cls(val.func, snap['runner_cls']))):
-				st[key].update(names) if flag else st[key].difference_update(names)
+		else:
+			# 2026-12-29
+			# "Extract TestLivePathSpecification to block live governed prose reads":
+			# https://github.com/dmitry-ai/harness/issues/1200
+			names = TestLivePathSpecification.bind_targets(tgt, val, snap, st)
+			if names:
+				is_runner = isinstance(val, ast.Call) and cls.__expr_is_runner_cls(val.func, snap['runner_cls'])
+				st['runners'].update(names) if is_runner else st['runners'].difference_update(names)
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
 	# @used-by :meth:`TestQualityHygieneCheck.__assert_helpers()`
 	# @used-by :meth:`TestQualityHygieneCheck.__check_tree()`
@@ -73,11 +69,10 @@ class TestQualityHygieneCheck:
 	# @used-by :meth:`TestQualityHygieneCheck.__scan_expr_calls()`
 	@classmethod
 	def __check_call(cls, node: ast.Call, rel: str, st: dict[str, set[str]], in_patch: bool) -> list[Violation]:
-		out: list[Violation] = []
-		if None is not (prose := cls.__prose_read_target(node)) and cls.__is_live_prose_target(prose, st):
-			out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-4 ({rel}:{node.lineno}): reading live rules/skills prose in tests is prohibited; test code contracts via synthetic temp fixtures', line=node.lineno, fingerprint=f'live_prose_read:{node.lineno}'))
-		if None is not (scan := cls.__tree_scan_target(node, st['os_mods'], st['walk_fns'])) and (cls.__uses_live_anchor(scan, st['live']) or cls.__is_pure_literal_path(scan, st['bare_prose'])):
-			out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-4 ({rel}:{node.lineno}): scanning live repository trees via rglob/os.walk in tests is prohibited; use a temp fixture', line=node.lineno, fingerprint=f'live_repo_tree_scan:{node.lineno}'))
+		# 2026-12-29
+		# "Extract TestLivePathSpecification to block live governed prose reads":
+		# https://github.com/dmitry-ai/harness/issues/1200
+		out = TestLivePathSpecification.evaluate_call(node, rel, st)
 		if (not in_patch) and cls.__is_unmocked_runner_call(node, st['runners'], st['runner_cls']):
 			out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f'CODE-4 ({rel}:{node.lineno}): unmocked nested test-runner execution prohibited in tests; mock runner worker or inject anchor_fn', line=node.lineno, fingerprint=f'unmocked_nested_runner:{node.lineno}'))
 		return out
@@ -108,20 +103,16 @@ class TestQualityHygieneCheck:
 	# @used-by :meth:`TestQualityHygieneCheck.__check_tree()`
 	@classmethod
 	def __collect_aliases(cls, tree: ast.Module) -> dict[str, set[str]]:
-		os_mods, walk_fns, runner_cls = ({'os'}, set(), set(cls.__RUNNER_CLASSES))
-		for node in ast.walk(tree):
-			if isinstance(node, ast.Import):
-				os_mods.update((a.asname or a.name for a in node.names if 'os' == a.name))
-			elif isinstance(node, ast.ImportFrom):
-				walk_fns.update(('walk' if '*' == a.name else (a.asname or a.name) for a in node.names if 'os' == node.module and a.name in ('*', 'walk')))
-				runner_cls.update((a.asname or a.name for a in node.names if a.name in cls.__RUNNER_CLASSES))
-		return {'bare_prose': set(), 'live': set(), 'os_mods': os_mods, 'prose': set(), 'runner_cls': runner_cls, 'runners': set(), 'walk_fns': walk_fns}
+		# 2026-12-29
+		# "Extract TestLivePathSpecification to block live governed prose reads":
+		# https://github.com/dmitry-ai/harness/issues/1200
+		runner_cls = set(cls.__RUNNER_CLASSES) | {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names if a.name in cls.__RUNNER_CLASSES}
+		return {**TestLivePathSpecification.initial_state(tree), 'runner_cls': runner_cls, 'runners': set()}
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
 	# @used-by :meth:`TestQualityHygieneCheck.__apply_binding()`
 	# @used-by :meth:`TestQualityHygieneCheck.__drop_params()`
 	# @used-by :meth:`TestQualityHygieneCheck.__scan_comp()`
 	# @used-by :meth:`TestQualityHygieneCheck.__scan_compound()`
-	# @used-by :meth:`TestQualityHygieneCheck.__scan_def()`
 	# @used-by :meth:`TestQualityHygieneCheck.__scan_stmt()`
 	@staticmethod
 	def __copy_state(st: dict[str, set[str]]) -> dict[str, set[str]]:
@@ -144,8 +135,11 @@ class TestQualityHygieneCheck:
 	def __drop_params(cls, st: dict[str, set[str]], args: ast.arguments) -> dict[str, set[str]]:
 		out = cls.__copy_state(st)
 		pnames = {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg) if None is not a}
-		for k in cls.__TRACKED:
-			out[k].difference_update(pnames)
+		# 2026-12-29
+		# "Extract TestLivePathSpecification to block live governed prose reads":
+		# https://github.com/dmitry-ai/harness/issues/1200
+		TestLivePathSpecification.drop_params(out, pnames)
+		out['runners'].difference_update(pnames)
 		return out
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
 	# @used-by :meth:`TestQualityHygieneCheck.__bind_one()`
@@ -172,12 +166,6 @@ class TestQualityHygieneCheck:
 	def __has_behavioral_assert(cls, fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
 		return any(((isinstance(n, ast.Assert) and (not cls.__is_trivial_expr(n.test))) or (isinstance(n, ast.Call) and cls.__is_behavioral_assert_call(n)) for n in cls.__direct_nodes(fn.body)))
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
-	# @used-by :meth:`TestQualityHygieneCheck.__bind_one()`
-	# @used-by :meth:`TestQualityHygieneCheck.__is_live_prose_target()`
-	@classmethod
-	def __has_prose_segment(cls, expr: ast.AST, prose_vars: set[str]) -> bool:
-		return any((isinstance(n, ast.Name) and n.id in prose_vars for n in ast.walk(expr))) or any(('SKILL.md' in n.value or any((seg in n.value.replace('\\', '/').split('/') for seg in cls.__PROSE_SEGMENTS)) for n in ast.walk(expr) if isinstance(n, ast.Constant) and isinstance(n.value, str)))
-	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
 	# @used-by :meth:`TestQualityHygieneCheck.__has_behavioral_assert()`
 	@classmethod
 	def __is_behavioral_assert_call(cls, node: ast.Call) -> bool:
@@ -193,27 +181,6 @@ class TestQualityHygieneCheck:
 				else:
 					r = fn.attr not in cls.__ASSERT_TRIVIAL
 		return r
-	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
-	# @used-by :meth:`TestQualityHygieneCheck.__check_call()`
-	@classmethod
-	def __is_live_prose_target(cls, expr: ast.AST, st: dict[str, set[str]]) -> bool:
-		return (not cls.__is_non_path(expr)) and cls.__has_prose_segment(expr, st['prose'] | st['bare_prose']) and (cls.__uses_live_anchor(expr, st['live']) or cls.__is_pure_literal_path(expr, st['bare_prose']))
-	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
-	# @used-by :meth:`TestQualityHygieneCheck.__bind_one()`
-	# @used-by :meth:`TestQualityHygieneCheck.__is_live_prose_target()`
-	# @used-by :meth:`TestQualityHygieneCheck.__is_pure_literal_path()`
-	@classmethod
-	def __is_non_path(cls, expr: ast.AST) -> bool:
-		return (isinstance(expr, ast.Attribute) and expr.attr in cls.__NON_PATH_ATTRS) or (isinstance(expr, ast.Call) and ((isinstance(expr.func, ast.Attribute) and expr.func.attr in cls.__NON_PATH_ATTRS) or (isinstance(expr.func, ast.Name) and expr.func.id in ('len', 'parse'))))
-	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
-	# @used-by :meth:`TestQualityHygieneCheck.__bind_one()`
-	# @used-by :meth:`TestQualityHygieneCheck.__check_call()`
-	# @used-by :meth:`TestQualityHygieneCheck.__is_live_prose_target()`
-	@classmethod
-	def __is_pure_literal_path(cls, expr: ast.AST, bare_vars: set[str]) -> bool:
-		has_val = any(((isinstance(n, ast.Constant) and isinstance(n.value, str)) or (isinstance(n, ast.Name) and n.id in bare_vars) for n in ast.walk(expr)))
-		bad_name = any((isinstance(n, ast.Name) and n.id not in cls.__PATH_TYPES and n.id not in ('join', 'os', 'path') and n.id not in bare_vars for n in ast.walk(expr)))
-		return (not cls.__is_non_path(expr)) and has_val and (not bad_name)
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
 	# @used-by :meth:`TestQualityHygieneCheck.__has_behavioral_assert()`
 	# @used-by :meth:`TestQualityHygieneCheck.__is_behavioral_assert_call()`
@@ -247,19 +214,6 @@ class TestQualityHygieneCheck:
 		for k in cls.__TRACKED:
 			st[k] = (orig[k] - set().union(*(orig[k] - b[k] for b in branches))) | set().union(*(b[k] - orig[k] for b in branches))
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
-	# @used-by :meth:`TestQualityHygieneCheck.__check_call()`
-	@classmethod
-	def __prose_read_target(cls, node: ast.Call) -> ast.AST | None:
-		fn = node.func
-		if isinstance(fn, ast.Name) and 'open' == fn.id:
-			r = cls.__arg_or_kw(node, 0, 'file')
-		elif isinstance(fn, ast.Attribute) and fn.attr in cls.__READ_METHODS:
-			vn = fn.value.id if isinstance(fn.value, ast.Name) else ''
-			r = cls.__arg_or_kw(node, 0, 'file' if vn in ('builtins', 'io') else 'self') if vn in ('builtins', 'io') or vn in cls.__PATH_TYPES else fn.value
-		else:
-			r = None
-		return r
-	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
 	# @used-by :meth:`TestQualityHygieneCheck.__scan_expr_calls()`
 	@classmethod
 	def __scan_comp(cls, expr: ast.DictComp | ast.GeneratorExp | ast.ListComp | ast.SetComp, rel: str, st: dict[str, set[str]], in_patch: bool) -> list[Violation]:
@@ -291,7 +245,10 @@ class TestQualityHygieneCheck:
 	def __scan_def(cls, stmt: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef, rel: str, st: dict[str, set[str]], in_patch: bool) -> list[Violation]:
 		hdr = [*stmt.decorator_list, *((*stmt.bases, *(kw.value for kw in stmt.keywords)) if isinstance(stmt, ast.ClassDef) else (*stmt.args.defaults, *(d for d in stmt.args.kw_defaults if None is not d)))]
 		out = [v for e in hdr for v in cls.__scan_expr_calls(e, rel, st, in_patch)]
-		body_st = cls.__copy_state(st) if isinstance(stmt, ast.ClassDef) else cls.__drop_params(st, stmt.args)
+		# 2026-12-29
+		# "Extract TestLivePathSpecification to block live governed prose reads":
+		# https://github.com/dmitry-ai/harness/issues/1200
+		body_st = TestLivePathSpecification.enter_class(st, stmt.name) if isinstance(stmt, ast.ClassDef) else cls.__drop_params(st, stmt.args)
 		dec_p = in_patch or any((cls.__expr_patches_runner(d, body_st['runner_cls']) for d in stmt.decorator_list))
 		return out + cls.__scan_stmts(stmt.body, rel, body_st, dec_p)
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
@@ -358,41 +315,6 @@ class TestQualityHygieneCheck:
 				cls.__apply_binding((it.optional_vars,), it.context_expr, st)
 		return out + cls.__scan_stmts(stmt.body, rel, st, w_p)
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
-	# @used-by :meth:`TestQualityHygieneCheck.__bind_one()`
-	@classmethod
-	def __target_names(cls, targets: Sequence[ast.AST]) -> list[str]:
-		out: list[str] = []
-		for t in targets:
-			if isinstance(t, ast.Name):
-				out.append(t.id)
-			elif isinstance(t, (ast.Tuple, ast.List)):
-				out.extend(cls.__target_names(t.elts))
-			elif isinstance(t, ast.Starred):
-				out.extend(cls.__target_names((t.value,)))
-		return out
-	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
-	# @used-by :meth:`TestQualityHygieneCheck.__check_call()`
-	@classmethod
-	def __tree_scan_target(cls, node: ast.Call, os_mods: set[str], walk_fns: set[str]) -> ast.AST | None:
-		fn, r = (node.func, None)
-		if isinstance(fn, ast.Attribute) and 'rglob' == fn.attr:
-			r = cls.__arg_or_kw(node, 0, 'self') if isinstance(fn.value, ast.Name) and fn.value.id in cls.__PATH_TYPES else fn.value
-		elif isinstance(fn, ast.Attribute) and 'glob' == fn.attr:
-			unb = isinstance(fn.value, ast.Name) and fn.value.id in cls.__PATH_TYPES
-			pat = cls.__arg_or_kw(node, 1 if unb else 0, 'pattern')
-			if isinstance(pat, ast.Constant) and isinstance(pat.value, str) and '**' in pat.value:
-				r = cls.__arg_or_kw(node, 0, 'self') if unb else fn.value
-		elif (isinstance(fn, ast.Attribute) and 'walk' == fn.attr and isinstance(fn.value, ast.Name) and fn.value.id in os_mods) or (isinstance(fn, ast.Name) and fn.id in walk_fns):
-			r = cls.__arg_or_kw(node, 0, 'top')
-		return r
-	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
-	# @used-by :meth:`TestQualityHygieneCheck.__bind_one()`
-	# @used-by :meth:`TestQualityHygieneCheck.__check_call()`
-	# @used-by :meth:`TestQualityHygieneCheck.__is_live_prose_target()`
-	@classmethod
-	def __uses_live_anchor(cls, expr: ast.AST, live_vars: set[str]) -> bool:
-		return any(((isinstance(s, ast.Name) and (s.id in cls.__LIVE_ANCHORS or s.id in live_vars)) or (isinstance(s, ast.Attribute) and s.attr in cls.__LIVE_ANCHORS) or (isinstance(s, ast.Call) and ((isinstance(s.func, ast.Name) and s.func.id in cls.__LIVE_CALLS) or (isinstance(s.func, ast.Attribute) and s.func.attr in cls.__LIVE_CALLS))) for s in ast.walk(expr)))
-	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__python_code_style_specs()`
 	# @used-by tests/1–20/2.py::T2::t10
 	# @used-by tests/1–20/2.py::T2::t11
@@ -400,6 +322,8 @@ class TestQualityHygieneCheck:
 	# @used-by tests/1–20/2.py::T2::t13
 	# @used-by tests/1–20/2.py::T2::t14
 	# @used-by tests/1–20/2.py::T2::t15
+	# @used-by tests/1–20/2.py::T2::t16
+	# @used-by tests/1–20/2.py::T2::t17
 	# @used-by tests/1–20/2.py::T2::t8
 	# @used-by tests/1–20/2.py::T2::t9
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
