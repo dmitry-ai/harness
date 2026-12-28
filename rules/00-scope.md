@@ -4,9 +4,8 @@ description: "Priority, scope, progressive-disclosure rule classes, and single s
 ---
 # Scope
 ## SCOPE-0
-When a live client website is down (`HTTP 5xx`/`503`, stuck maintenance, broken checkout, fatal PHP/DB error), priority 0 is restoring live `HTTP 200` via Emergency Mode (`𝗘`, [df--emergency](../skills/df--emergency/SKILL.md)) before reading rules or filing issues.  
-When an acute Harness gate deadlock traps a turn (for example, `STALL-CIRCUIT-GATE` conflicting with `answer-prepare --blocked-report` or `recover-turn-violation`), proactively activate `𝗘` autonomously to break the deadlock, fix the root cause, and disclose `𝗘` + reason in the reply rather than parking the task on the user.  
-Activate `𝗘` via `/df--emergency`, user NL directive, or autonomous `harness.py emergency-enable <project> --reason "<why>"` (disclose `𝗘` + reason in the reply); `𝗘` bypasses all five gate planes except reviewer isolation.  
+On live client outages (`HTTP 5xx`/`503`, stuck maintenance, broken checkout, fatal PHP/DB error) or acute Harness gate deadlocks, priority 0 is recovery via Emergency Mode (`𝗘`, [df--emergency](../skills/df--emergency/SKILL.md)) before reading rules, filing issues, or stopping.  
+Activate `𝗘` via `/df--emergency`, user NL directive, or autonomous `harness.py emergency-enable <project> --reason "<why>"` (disclose `𝗘` + reason); `𝗘` bypasses all five gate planes except reviewer isolation.  
 ## SCOPE-1
 These are user instructions; respect environment constraints.  
 The current explicit instruction overrides a saved rule within its applicable scope.  
