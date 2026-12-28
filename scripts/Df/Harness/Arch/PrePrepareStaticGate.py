@@ -10,6 +10,10 @@ from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 # 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 from Df.Core.Git.ImmutableGitReadCache import ImmutableGitReadCache
 from Df.Harness.Arch.DeltaPinnedAudit import DeltaPinnedAudit
+# 2026-12-28
+# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
+# https://github.com/dmitry-ai/harness/issues/1171
+from Df.Harness.Arch.DesignlessCodeDiffCapSpecification import DesignlessCodeDiffCapSpecification
 # 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
 from Df.Harness.Arch.DiffCohesionSpecification import DiffCohesionSpecification
 # 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
@@ -345,6 +349,7 @@ class PrePrepareStaticGate:
 			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(pre_errs))
 		return prefetched
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
+	# @used-by tests/101–120/115.py::T115::t4
 	# @used-by tests/21–40/31.py::T31::t7
 	# @used-by tests/61–80/70.py::T70::t9
 	@staticmethod
@@ -358,8 +363,12 @@ class PrePrepareStaticGate:
 		if not chk['valid']:
 			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(chk['violations']))
 		# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
-		if (scope_errs := SpecScopeShrinkageSpecification.evaluate_round2(kind, check_spec, ledger_entry, {'base_texts': PrePrepareStaticGate.__manifest_base_texts(kind, repo, (*modules, *((ledger_entry or {}).get('round1_flagged_modules') or ())), prefetched) or prefetched, 'modules': modules, 'repo': repo, 'root': root})):
-			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(scope_errs))
+		# 2026-12-28
+		# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
+		# https://github.com/dmitry-ai/harness/issues/1171
+		post_errs = [*SpecScopeShrinkageSpecification.evaluate_round2(kind, check_spec, ledger_entry, {'base_texts': PrePrepareStaticGate.__manifest_base_texts(kind, repo, (*modules, *((ledger_entry or {}).get('round1_flagged_modules') or ())), prefetched) or prefetched, 'modules': modules, 'repo': repo, 'root': root}), *DesignlessCodeDiffCapSpecification.evaluate(kind, modules, chk['ast_manifest'], {'issue_url': (ledger_entry or {}).get('issue_url'), 'repo': repo, 'root': root, 'unified_design': unified_design})]
+		if post_errs:
+			raise ValueError('PRE-PREPARE-STATIC-GATE: ' + '; '.join(post_errs))
 		impact_manifest = chk['impact_manifest']
 		sel_memento = SpecValidator.selected_spec_markdown(check_spec) if check_spec else None
 		spec_errs, excerpts = EvidenceMementoHydrator.hydrate(root, sel_memento, repo=repo, kind=kind, unified_design=unified_design)

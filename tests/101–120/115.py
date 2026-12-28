@@ -1,0 +1,102 @@
+# 2026-12-28 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from unittest.mock import patch
+import importlib
+import json
+import sys
+import tempfile
+import unittest
+_SCRIPTS = str(Path(__file__).resolve().parents[2] / 'scripts')
+if _SCRIPTS not in sys.path:
+	sys.path.insert(0, _SCRIPTS)
+from Df.Harness.Arch.DesignlessCodeDiffCapSpecification import DesignlessCodeDiffCapSpecification
+from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
+from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+for _mod in ('Df.Harness.Arch.DesignProxyEvaluator', 'Df.Harness.Arch.Enforcement', 'Df.Harness.Arch.RepoOwnerResolver', 'Df.Harness.Arch.WorktreeAuditPolicy', 'Df.Harness.Aspect.StageAdapter'):
+	importlib.import_module(_mod)
+# 2026-12-28
+# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
+# https://github.com/dmitry-ai/harness/issues/1171
+class T115(unittest.TestCase):
+	_CHILD_URL = 'https://github.com/dmitry-ai/demo-repo/issues/201'
+	_PARENT_URL = 'https://github.com/dmitry-ai/demo-repo/issues/200'
+	# 2026-12-28
+	# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
+	# https://github.com/dmitry-ai/harness/issues/1171
+	# @used-by :meth:`T115.t3()`
+	# @used-by :meth:`T115.t4()`
+	@classmethod
+	def _seed_design_approval(cls, root: Path, issue_url: str, *, child_num: int | None=None) -> None:
+		arch = root / '\ua616/data/arch-reviews'
+		arch.mkdir(parents=True, exist_ok=True)
+		(arch / 'index.json').write_text(json.dumps({'approved_subjects': {'s1': {'issue_url': issue_url, 'kind': 'design'}}}), encoding='utf-8')
+		if None is not child_num:
+			ev = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__demo-repo'
+			ev.mkdir(parents=True, exist_ok=True)
+			(ev / f'issue-{child_num}.json').write_text(json.dumps({'body': 'Parent: #200\n', 'html_url': cls._CHILD_URL, 'number': child_num, 'parent_number': 200, 'repo': 'dmitry-ai/demo-repo', 'state': 'open'}), encoding='utf-8')
+	# 2026-12-28
+	# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
+	# https://github.com/dmitry-ai/harness/issues/1171
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			mods = {'scripts/a.py': {'sha256': '1'}, 'scripts/b.py': {'sha256': '2'}, 'scripts/c.py': {'sha256': '3'}}
+			man = {k: {'base_file_sloc': 10, 'diff_sloc': 5, 'file_sloc': 15} for k in mods}
+			with patch('Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+				errs = DesignlessCodeDiffCapSpecification.evaluate('code_diff', mods, man, {'issue_url': self._CHILD_URL, 'repo': root, 'root': root, 'unified_design': False})
+				uni_errs = DesignlessCodeDiffCapSpecification.evaluate('code_diff', mods, man, {'issue_url': self._CHILD_URL, 'repo': root, 'root': root, 'unified_design': True})
+			self.assertTrue(any(('DESIGNLESS_CODE_DIFF_CAP_EXCEEDED' in e for e in errs)))
+			self.assertTrue(any(('DESIGNLESS_CODE_DIFF_CAP_EXCEEDED' in e for e in uni_errs)))
+			self.assertEqual([], DesignlessCodeDiffCapSpecification.evaluate('design', mods, man, {'issue_url': self._CHILD_URL, 'repo': root, 'root': root}))
+	# 2026-12-28
+	# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
+	# https://github.com/dmitry-ai/harness/issues/1171
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			two = {'scripts/a.py': {'sha256': '1'}, 'scripts/b.py': {'sha256': '2'}, 'tests/101–120/115.py': {'sha256': '3'}}
+			small_diff = {'scripts/a.py': {'base_file_sloc': 240, 'diff_sloc': 5, 'file_sloc': 245}, 'scripts/b.py': {'base_file_sloc': 240, 'diff_sloc': 5, 'file_sloc': 245}}
+			huge_diff = {'scripts/a.py': {'base_file_sloc': 0, 'diff_sloc': 250, 'file_sloc': 250}, 'scripts/b.py': {'base_file_sloc': 0, 'diff_sloc': 220, 'file_sloc': 220}}
+			with patch('Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+				self.assertEqual([], DesignlessCodeDiffCapSpecification.evaluate('code_diff', two, small_diff, {'issue_url': self._CHILD_URL, 'repo': root, 'root': root}))
+				big_errs = DesignlessCodeDiffCapSpecification.evaluate('code_diff', two, huge_diff, {'issue_url': self._CHILD_URL, 'repo': root, 'root': root})
+			self.assertTrue(any(('DESIGNLESS_CODE_DIFF_CAP_EXCEEDED' in e for e in big_errs)))
+	# 2026-12-28
+	# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
+	# https://github.com/dmitry-ai/harness/issues/1171
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			mods = {'scripts/a.py': {'sha256': '1'}, 'scripts/b.py': {'sha256': '2'}, 'scripts/c.py': {'sha256': '3'}}
+			man = {k: {'base_file_sloc': 0, 'diff_sloc': 10, 'file_sloc': 10} for k in mods}
+			waive = TurnAspectPolicy(grants={'gate.arch_audit': frozenset({'code_file'})}, policy_sha256='w1')
+			with patch('Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy', return_value=waive):
+				self.assertEqual([], DesignlessCodeDiffCapSpecification.evaluate('code_diff', mods, man, {'issue_url': self._CHILD_URL, 'repo': root, 'root': root}))
+			self._seed_design_approval(root, self._PARENT_URL, child_num=201)
+			with patch('Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+				self.assertEqual([], DesignlessCodeDiffCapSpecification.evaluate('code_diff', mods, man, {'issue_url': self._CHILD_URL, 'repo': root, 'root': root}))
+	# 2026-12-28
+	# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
+	# https://github.com/dmitry-ai/harness/issues/1171
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			(root / 'scripts').mkdir(parents=True)
+			for nm in ('a.py', 'b.py', 'c.py'):
+				(root / 'scripts' / nm).write_text('def f() -> int:\n\treturn 1\n', encoding='utf-8')
+			mods = {f'scripts/{nm}': {'sha256': nm} for nm in ('a.py', 'b.py', 'c.py')}
+			fake_chk = {'ast_manifest': {k: {'base_file_sloc': 0, 'diff_sloc': 2, 'file_sloc': 2} for k in mods}, 'impact_manifest': {'targets': list(mods)}, 'paradigm': {'required': False}, 'valid': True, 'violations': []}
+			with patch.object(PrePrepareStaticGate, 'check', return_value=fake_chk), patch('Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+				with self.assertRaises(ValueError) as ctx:
+					PrePrepareStaticGate.prepare_artifacts('code_diff', spec_text=None, response_text=None, repo=root, modules=mods, root=root, ledger_entry={'issue_url': self._CHILD_URL})
+				self.assertIn('DESIGNLESS_CODE_DIFF_CAP_EXCEEDED', str(ctx.exception))
+				self._seed_design_approval(root, self._CHILD_URL)
+				art = PrePrepareStaticGate.prepare_artifacts('code_diff', spec_text=None, response_text=None, repo=root, modules=mods, root=root, ledger_entry={'issue_url': self._CHILD_URL})
+				self.assertEqual(sorted(mods), sorted(art['ast_manifest']))
+if '__main__' == __name__:
+	unittest.main()

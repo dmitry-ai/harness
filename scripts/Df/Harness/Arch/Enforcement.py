@@ -247,6 +247,7 @@ class Enforcement:
 				entries.append(entry)
 		return (entries, total_sloc, diff_urls)
 	# 2026-12-14 "Implement RepoOwnerResolver for arbitrary-depth repository owner resolution": https://github.com/dmitry-ai/harness/issues/715
+	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__load_merged_index()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__dedupe_index_paths()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__merged_index()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__pivot_index_paths()`
@@ -331,6 +332,7 @@ class Enforcement:
 				break
 		return bool(strict or payload.get('enforce_arch_audit') or has_idx or has_rule or (None is not base and (not RepoOwnerResolver.is_in_tempdir(base))))
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__load_merged_index()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__merged_index()`
 	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__load_merged_index()`

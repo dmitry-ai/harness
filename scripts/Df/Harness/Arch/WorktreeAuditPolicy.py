@@ -131,6 +131,7 @@ class WorktreeAuditPolicy:
 				out = {WorktreeAuditPolicy.__norm_rel(x) for x in (data.get('files') or ()) if WorktreeAuditPolicy.__norm_rel(x)}
 		return out
 	# 2026-12-14 "Count logical production units in WorktreeAuditPolicy and document Consumer-First": https://github.com/dmitry-ai/harness/issues/732
+	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__measure_scope()`
 	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.slot_unit_count()`
 	# @used-by :meth:`Df.Harness.Issue.AtomicIssueContractSpecification.AtomicIssueContractSpecification.__prod_unit_count()`
 	# @used-by :meth:`WorktreeAuditPolicy.allows_pre_tool_worktree_edit()`

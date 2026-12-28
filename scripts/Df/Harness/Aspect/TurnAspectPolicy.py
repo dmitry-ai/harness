@@ -77,6 +77,10 @@ class TurnAspectPolicy:
 	# @used-by tests/101–120/103.py::T103::t5
 	# @used-by tests/101–120/114.py
 	# @used-by tests/101–120/114.py::T114::_iso
+	# @used-by tests/101–120/115.py::T115::t1
+	# @used-by tests/101–120/115.py::T115::t2
+	# @used-by tests/101–120/115.py::T115::t3
+	# @used-by tests/101–120/115.py::T115::t4
 	# @used-by tests/21–40/26.py::T26::t8
 	# @used-by tests/21–40/31.py::T31::t10
 	# @used-by tests/21–40/36.py::T36::t10
@@ -168,6 +172,7 @@ class TurnAspectPolicy:
 			r = cls(grants=cls.__norm_surface_map(digest.get('active_grants')), restrictions=cls.__norm_surface_map(digest.get('active_restrictions')), presets=presets, policy_sha256=str(digest.get('policy_sha256') or '').strip(), policy_verification_required=bool(digest.get('policy_verification_required')), pending_retry=bool(digest.get('pending_retry')))
 		return r
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__is_waived()`
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.__policy_flags()`
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.is_aspect_waived()`
 	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.is_waived()`
@@ -220,6 +225,7 @@ class TurnAspectPolicy:
 	def is_emergency(self) -> bool:
 		return any((self.EMERGENCY_PRESET == str(p or '').strip().lower() for p in self.presets))
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__is_waived()`
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.is_aspect_waived()`
 	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.is_waived()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`

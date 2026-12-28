@@ -67,6 +67,7 @@ class CodeClassifier:
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._cached_shell_writes()`
 	# @used-by :func:`agent_tools.tdd.classifier.classify_code_path()`
 	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__is_governed_path()`
+	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__measure_scope()`
 	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.__active_prod_files()`
 	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.check_worktree()`
 	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.requires_design_spec()`
@@ -91,6 +92,7 @@ class CodeClassifier:
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._cached_shell_writes()`
 	# @used-by :func:`agent_tools.tdd.classifier.classify_code_path()`
 	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__is_governed_path()`
+	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__measure_scope()`
 	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.__active_prod_files()`
 	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.check_worktree()`
 	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.requires_design_spec()`

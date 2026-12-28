@@ -199,6 +199,7 @@ class RepoOwnerResolver:
 				if git_f.is_dir():
 					break
 		return r
+	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__load_merged_index()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__with_overlay_owner_paths()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.arch_index_paths()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__pivot_index_paths()`
@@ -223,6 +224,7 @@ class RepoOwnerResolver:
 		else:
 			r = (res / '_/\ua616').is_dir() or ((res / '_').is_dir() and ((res / 'code').is_dir() or (res / '_/\ua66e').is_dir()))
 		return r
+	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__load_merged_index()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__can_walk_parent_db()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.is_arch_governed()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__collect_turn_index_paths()`
