@@ -4,9 +4,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
+from Df.Harness.Aspect.StageAdapter import StageAdapter as _warm_sa
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Git.IssueWorkflowVerifier import IssueWorkflowVerifier
+from Df.Harness.Issue import EvidenceWorkspace as _warm_ew
 from Df.Harness.Issue.AtomicIssueContractSpecification import AtomicIssueContractSpecification
+from agent_tools import issue_lifecycle as _warm_il
 import json
 import tempfile
 import unittest
@@ -97,5 +100,13 @@ class T76(unittest.TestCase):
 			with patch('Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy', return_value=TurnAspectPolicy.empty()):
 				self.assertIsNone(ver._IssueWorkflowVerifier__verify_parent_and_children(root, 'acme/demo', 11, 'https://github.com/acme/demo/issues/11', c_ev, is_commit_url=True))
 				self.assertIsNone(ver._IssueWorkflowVerifier__verify_parent_and_children(root, 'acme/demo', 12, 'https://github.com/acme/demo/issues/12', p_ev2, is_commit_url=False))
+	# 2026-12-28
+	# "Allow Emergency Mode metadata key in AtomicIssueContractSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1175
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		valid = 'Scope Kind: `executable_code`\nTarget Slice: `scripts/Df/Harness/Issue/A.py`\nAcceptance Invariant: `A` strips Emergency Mode metadata headers cleanly.'
+		prefixed = '```json\n{\n\t"Time": "2026-12-28T06:00:00+03:00",\n\t"Issue": "https://github.com/dmitry-ai/harness/issues/1175",\n\t"Project": {\n\t\t"Path": "C:/work/demo"\n\t},\n\t"Emergency Mode": {\n\t\t"Status": "active"\n\t}\n}\n```\n\n' + valid
+		self.assertEqual(valid, AtomicIssueContractSpecification.strip_leading_metadata(prefixed))
 if '__main__' == __name__:
 	unittest.main()
