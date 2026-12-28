@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
+from Df.Harness.Git.DiffContractTokenExtractor import DiffContractTokenExtractor
 from Df.Harness.Git.DiffPlanePuritySpecification import DiffPlanePuritySpecification
 import atexit
 import shutil
@@ -151,5 +152,31 @@ class T86(unittest.TestCase):
 			blobs = {f'HEAD:{prod}': p_old, f':{prod}': p_new, f'HEAD:{doc}': d_old, f':{doc}': d_new}
 			with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
 				self.assertEqual([], DiffPlanePuritySpecification.verify_staged(self._REPO, [prod, doc], use_index=True), prod)
+	# 2026-12-28
+	# "Extract enclosing module and class multiline AST assignments in DiffContractTokenExtractor":
+	# https://github.com/dmitry-ai/harness/issues/1172
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		src = 'MOD_CONST = (\n\t"a",\n\t"b",\n)\nANN_MAP: dict[str, int] = {\n\t"k": 1,\n}\nclass Config:\n\tCLS_TUPLE = (\n\t\t"x",\n\t)\n\tCLS_ANN: tuple[str, ...] = (\n\t\t"y",\n\t)\n\tdef run(self) -> None:\n\t\tlocal_map = {\n\t\t\t"z": 2,\n\t\t}\n'
+		self.assertIn('MOD_CONST', DiffContractTokenExtractor.ast_defs_on_lines(src, {3}))
+		self.assertIn('ANN_MAP', DiffContractTokenExtractor.ast_defs_on_lines(src, {6}))
+		self.assertIn('CLS_TUPLE', DiffContractTokenExtractor.ast_defs_on_lines(src, {10}))
+		self.assertIn('CLS_ANN', DiffContractTokenExtractor.ast_defs_on_lines(src, {13}))
+		local_toks = DiffContractTokenExtractor.ast_defs_on_lines(src, {17})
+		self.assertNotIn('local_map', local_toks)
+		self.assertIn('Config', local_toks)
+	# 2026-12-28
+	# "Extract enclosing module and class multiline AST assignments in DiffContractTokenExtractor":
+	# https://github.com/dmitry-ai/harness/issues/1172
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		prod, doc = ('scripts/Df/Harness/Alpha/Policies.py', 'rules/08-execution-and-tools.md')
+		p_old = 'HOOK_TRANSITIVE_POLICIES: dict[str, int] = {\n\t"a": 1,\n}\n'
+		p_new = 'HOOK_TRANSITIVE_POLICIES: dict[str, int] = {\n\t"a": 1,\n\t"b": 2,\n}\n'
+		d_old = '# Execution\nBaseline.\n'
+		d_new = '# Execution\nUpdate `HOOK_TRANSITIVE_POLICIES` budget.\n'
+		blobs = {f'HEAD:{prod}': p_old, f':{prod}': p_new, f'HEAD:{doc}': d_old, f':{doc}': d_new}
+		with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
+			self.assertEqual([], DiffPlanePuritySpecification.verify_staged(self._REPO, [prod, doc], use_index=True))
 if '__main__' == __name__:
 	unittest.main()

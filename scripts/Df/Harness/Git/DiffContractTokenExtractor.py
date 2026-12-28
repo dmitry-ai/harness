@@ -64,6 +64,14 @@ class DiffContractTokenExtractor:
 			j += 1
 		close = cls.__find_exact_ticks(para, j, j - start)
 		return close if 0 <= close else j
+	# 2026-12-28
+	# "Extract enclosing module and class multiline AST assignments in DiffContractTokenExtractor":
+	# https://github.com/dmitry-ai/harness/issues/1172
+	# @used-by :meth:`DiffContractTokenExtractor.__collect_scope_assigns()`
+	@staticmethod
+	def __assign_target_names(stmt: ast.Assign | ast.AnnAssign) -> list[str]:
+		tgts = stmt.targets if isinstance(stmt, ast.Assign) else (stmt.target,)
+		return [nm for tgt in tgts if (nm := tgt.id if isinstance(tgt, ast.Name) else (tgt.attr if isinstance(tgt, ast.Attribute) else ''))]
 	# 2026-12-27
 	# "Strip comments from DiffPlanePuritySpecification contract tokens"
 	# https://github.com/dmitry-ai/harness/issues/1060
@@ -92,6 +100,19 @@ class DiffContractTokenExtractor:
 				out.append(cls.__blank_comment_span(src, i, nxt) if is_cmt else src[i:nxt])
 				i = nxt
 		return ''.join(out)
+	# 2026-12-28
+	# "Extract enclosing module and class multiline AST assignments in DiffContractTokenExtractor":
+	# https://github.com/dmitry-ai/harness/issues/1172
+	# @used-by :meth:`DiffContractTokenExtractor.ast_defs_on_lines()`
+	@classmethod
+	def __collect_scope_assigns(cls, stmts: list[ast.stmt], changed: set[int], out: set[str]) -> None:
+		for stmt in stmts:
+			if isinstance(stmt, ast.ClassDef):
+				cls.__collect_scope_assigns(stmt.body, changed, out)
+			elif isinstance(stmt, (ast.Assign, ast.AnnAssign)) and isinstance((ln := getattr(stmt, 'lineno', None)), int):
+				end = getattr(stmt, 'end_lineno', ln)
+				if any((ln <= c <= (end if isinstance(end, int) else ln) for c in changed)):
+					out.update((nm for nm in cls.__assign_target_names(stmt) if cls.__is_contract_ident(nm, allow_pascal=True)))
 	# 2026-12-27
 	# "Strip comments from DiffPlanePuritySpecification contract tokens"
 	# https://github.com/dmitry-ai/harness/issues/1060
@@ -129,6 +150,7 @@ class DiffContractTokenExtractor:
 	# "Strip comments from DiffPlanePuritySpecification contract tokens"
 	# https://github.com/dmitry-ai/harness/issues/1060
 	# @used-by :meth:`DiffContractTokenExtractor.__add_dotted_segments()`
+	# @used-by :meth:`DiffContractTokenExtractor.__collect_scope_assigns()`
 	# @used-by :meth:`DiffContractTokenExtractor.ast_defs_on_lines()`
 	# @used-by :meth:`DiffContractTokenExtractor.extract_contract_tokens()`
 	# @used-by :meth:`DiffContractTokenExtractor.stem_token()`
@@ -240,6 +262,7 @@ class DiffContractTokenExtractor:
 	# "Strip comments from DiffPlanePuritySpecification contract tokens"
 	# https://github.com/dmitry-ai/harness/issues/1060
 	# @used-by :meth:`Df.Harness.Git.DiffPlanePuritySpecification.DiffPlanePuritySpecification.__prod_contract_tokens()`
+	# @used-by tests/81–100/86.py::T86::t10
 	@classmethod
 	def ast_defs_on_lines(cls, source: str, changed: set[int]) -> set[str]:
 		try:
@@ -252,6 +275,10 @@ class DiffContractTokenExtractor:
 				name = cls.__node_ident_on_lines(node, changed)
 				if name and cls.__is_contract_ident(name, allow_pascal=True):
 					out.add(name)
+			# 2026-12-28
+			# "Extract enclosing module and class multiline AST assignments in DiffContractTokenExtractor":
+			# https://github.com/dmitry-ai/harness/issues/1172
+			cls.__collect_scope_assigns(tree.body, changed, out)
 		return out
 	# 2026-12-27
 	# "Strip comments from DiffPlanePuritySpecification contract tokens"

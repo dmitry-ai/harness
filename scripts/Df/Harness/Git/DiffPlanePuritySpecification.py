@@ -186,6 +186,7 @@ class DiffPlanePuritySpecification:
 	# @used-by tests/61–80/79.py::T79::t2
 	# @used-by tests/61–80/79.py::T79::t3
 	# @used-by tests/81–100/86.py::T86::t1
+	# @used-by tests/81–100/86.py::T86::t11
 	# @used-by tests/81–100/86.py::T86::t2
 	# @used-by tests/81–100/86.py::T86::t3
 	# @used-by tests/81–100/86.py::T86::t4
