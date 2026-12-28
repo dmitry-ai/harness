@@ -26,7 +26,8 @@ class CommandParser:
 	__LOOP_KEYWORDS = frozenset({'%', 'do', 'for', 'foreach', 'foreach-object', 'while'})
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	__MAX_LOOP_EXPANSIONS = 64
-	__RECOVERY_CMDS = frozenset({'answer-check', 'answer-prepare', 'arch-check', 'arch-record-review', 'git-read', 'land-status', 'lite-disable', 'lite-enable', 'lite-status', 'recover-checkpoint', 'worktree-status'})
+	# 2026-12-28 "Allow recover-turn-violation": https://github.com/dmitry-ai/harness/issues/1196
+	__RECOVERY_CMDS = frozenset({'answer-check', 'answer-prepare', 'arch-check', 'arch-record-review', 'git-read', 'land-status', 'lite-disable', 'lite-enable', 'lite-status', 'recover-checkpoint', 'recover-turn-violation', 'worktree-status'})
 	__SANCTIONED_SCRIPTS = frozenset({'df_article.py', 'df_github_issue.py', 'df_proposal.py', 'df_text.py', 'harness.py', 'safe_commit.py', 'upwork_project.py', 'validate_links.py'})
 	# 2026-12-28
 	# "Expand shell iteration constructs fail-closed during static command parsing":

@@ -105,7 +105,10 @@ class StallCircuitState:
 				gate = data.get('last_gate') or 'UNKNOWN-GATE'
 				count = data.get('consecutive_denials') or self.__max_denials
 				# 2026-12-08 "Add RecoveryExemptionPolicy and migrate StallCircuitGate to ActiveTurnPointer": https://github.com/dmitry-ai/harness/issues/639
-				r = f'Zero-progress stall circuit tripped ({gate}, consecutive_denials={count}/{self.__max_denials}). Stop repeating the rejected action, persist verified machine state to \ua616/data/continuation.md, write the user-facing recovery draft to \ua616/data/scratch/answer-{self.__turn_key}.md, and exit via harness.py answer-prepare --blocked-report.'
+				# 2026-12-28
+				# "Mention emergency-enable on gate deadlock":
+				# https://github.com/dmitry-ai/harness/issues/1196
+				r = f'Zero-progress stall circuit tripped ({gate}, consecutive_denials={count}/{self.__max_denials}). Fix the underlying gate violation or, if trapped in an acute Harness gate deadlock, proactively activate Emergency Mode via harness.py emergency-enable "<project>" --reason "<deadlock>" (SCOPE-0). Otherwise persist verified state to \ua616/data/continuation.md, write the draft to \ua616/data/scratch/answer-{self.__turn_key}.md, and exit via harness.py answer-prepare --blocked-report.'
 		return r
 	# @used-by :meth:`StallCircuitState.__apply_denial()`
 	@staticmethod
