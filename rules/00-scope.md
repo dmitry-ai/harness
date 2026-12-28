@@ -3,6 +3,9 @@ trigger: always_on
 description: "Priority, scope, progressive-disclosure rule classes, and single source of truth"
 ---
 # Scope
+## SCOPE-0
+When a live client website is down (`HTTP 5xx`/`503`, stuck maintenance, broken checkout, fatal PHP/DB error), priority 0 is restoring live `HTTP 200` via Emergency Mode (`𝗘`, [df--emergency](../skills/df--emergency/SKILL.md)) before reading rules or filing issues.  
+Activate `𝗘` via `/df--emergency`, user NL directive, or autonomous `harness.py emergency-enable <project> --reason "<why>"` (disclose `𝗘` + reason in the reply); `𝗘` bypasses all five gate planes except reviewer isolation.  
 ## SCOPE-1
 These are user instructions; respect environment constraints.  
 The current explicit instruction overrides a saved rule within its applicable scope.  
