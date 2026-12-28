@@ -192,6 +192,8 @@ class ThemeTopologyResolver:
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._capture_preflight()`
 	# @used-by tests/101–120/118.py::T118::t4
 	# @used-by tests/101–120/118.py::T118::t5
+	# @used-by tests/101–120/118.py::T118::t6
+	# @used-by tests/101–120/118.py::T118::t7
 	# @used-by tests/1–20/14.py::T14::t15
 	# @used-by tests/1–20/14.py::T14::t4
 	# @used-by tests/1–20/14.py::T14::t9

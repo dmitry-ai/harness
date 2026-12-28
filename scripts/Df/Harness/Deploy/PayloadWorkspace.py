@@ -106,6 +106,7 @@ class PayloadWorkspace:
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
 	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/101–120/118.py::T118::t5
+	# @used-by tests/101–120/118.py::T118::t7
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t11
 	# @used-by tests/1–20/15.py::T15::t12
@@ -211,6 +212,7 @@ class PayloadWorkspace:
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
 	# @used-by tests/101–120/118.py::T118::t3
+	# @used-by tests/101–120/118.py::T118::t7
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t14
@@ -276,6 +278,7 @@ class PayloadWorkspace:
 	# @used-by tests/101–120/117.py::T117::t4
 	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/101–120/118.py::T118::t5
+	# @used-by tests/101–120/118.py::T118::t7
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t11
 	# @used-by tests/1–20/15.py::T15::t13

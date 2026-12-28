@@ -56,13 +56,18 @@ class MagentoDeployPlanBuilder:
 		q_bak = SshPosixTransport.posix_quote(SshPosixTransport.assert_confined(f'{root_dir}/var/.df_maint_ip_{safe_id}', conf))
 		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 		st_file = SshPosixTransport.assert_confined(f'{root_dir}/var/log/df-deploy-{safe_id}.json', conf)
+		# 2026-12-28
+		# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
+		# https://github.com/dmitry-ai/harness/issues/1185
+		q_snap = SshPosixTransport.posix_quote(SshPosixTransport.assert_confined(f'{root_dir}/var/.df_deploy_snap_{safe_id}', conf))
 		lines = cls.__phase_preamble_lines(root_dir, lock_file, st_file, q_ip, q_bak, safe_id, int(env_cfg.get('lock_wait_seconds') or 900))
+		lines.extend(cls.__exit_handler_lines(env_cfg, (q_ip, q_bak, q_snap), safe_id, goal.composer))
 		# 2026-12-27
 		# "Harden Magento remote Composer plan diffing and removal guard":
 		# https://github.com/dmitry-ai/harness/issues/1115
 		lines.extend(cls.__composer_preflight_lines(goal, uploads, safe_id, env_cfg))
 		lines.extend(['_df_phase maintenance_enable 0 0', f'if [ -f {q_ip} ]; then mv -f {q_ip} {q_bak}; fi', 'php bin/magento maintenance:enable'])
-		lines.extend(['_df_phase composer 1 1', *cls.__composer_step_lines(root_dir, conf, goal, uploads, deletes, overlay_bytes, run_id, env_cfg=env_cfg)] if goal.composer else ['_df_phase files 1 0', *cls.__direct_upload_lines(root_dir, conf, goal, uploads, deletes, run_id)])
+		lines.extend(['if [ 1 -eq "$_DF_HAS_COMP_SNAP" ]; then _df_phase composer 1 0; else _df_phase composer 1 1; fi', *cls.__composer_step_lines(root_dir, conf, goal, uploads, deletes, overlay_bytes, run_id, env_cfg=env_cfg)] if goal.composer else ['_df_phase files 1 0', *cls.__direct_upload_lines(root_dir, conf, goal, uploads, deletes, run_id)])
 		lines.extend(cls.__compile_and_scd_lines(goal))
 		lines.extend(['_df_phase pre_open_gate 1 1', *cls.__pre_open_gate_lines(root_dir, conf, env_cfg, goal, topology), '_df_phase cache_and_opcache 1 0', 'php -d memory_limit=-1 bin/magento cache:flush'])
 		lines.extend(cls.opcache_commands(env_cfg, required=goal.opcache_reset or goal.composer or goal.di or goal.upgrade))
@@ -96,11 +101,16 @@ class MagentoDeployPlanBuilder:
 		lines = [SshPosixTransport.build_atomic_switch_script(root_dir, conf, root_mf, (), run_id=f'{run_id}_cm')] if root_mf else []
 		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 		lines.append(cls.__composer_invocation(pkgs, root_mf, env_cfg=env_cfg))
-		if rem_up or rem_del:
-			lines.append(SshPosixTransport.build_atomic_switch_script(root_dir, conf, rem_up, rem_del, run_id=run_id))
 		rest_script = VendorOverlayRestorer.build_restore_script(root_dir, conf, overlay_bytes, run_id=run_id)
-		if rest_script:
-			lines.append(rest_script)
+		# 2026-12-28
+		# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
+		# https://github.com/dmitry-ai/harness/issues/1185
+		if rem_up or rem_del or rest_script:
+			lines.append('_df_phase post_composer_files 1 1')
+			if rem_up or rem_del:
+				lines.append(SshPosixTransport.build_atomic_switch_script(root_dir, conf, rem_up, rem_del, run_id=run_id))
+			if rest_script:
+				lines.append(rest_script)
 		return lines
 	# 2026-12-27
 	# "Harden Magento remote Composer plan diffing and removal guard":
@@ -155,21 +165,38 @@ class MagentoDeployPlanBuilder:
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@classmethod
 	def __composer_preflight_lines(cls, goal: DeployGoalVector, uploads: Mapping[str, bytes], safe_id: str, env_cfg: Mapping[str, Any]) -> list[str]:
-		if (not goal.composer) or goal.allow_package_removal:
+		# 2026-12-28
+		# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
+		# https://github.com/dmitry-ai/harness/issues/1185
+		if not goal.composer:
 			r: list[str] = []
 		else:
 			pkgs = list(dict.fromkeys((*goal.composer_packages, *goal.deferred_lock_sync)))
 			root_mf = {k: v for k, v in uploads.items() if 'composer.json' == k.lower()}
 			cmd = cls.__composer_invocation(pkgs, root_mf, env_cfg=env_cfg, dry_run=True)
-			r = ['_df_phase composer_preflight 0 0']
+			r = ['_df_phase composer_snapshot 0 0' if goal.allow_package_removal else '_df_phase composer_preflight 0 0']
 			if root_mf:
 				pf_j, pf_l = (f'.df_preflight_{safe_id}_composer.json', f'.df_preflight_{safe_id}_composer.lock')
 				b64 = base64.b64encode(next(iter(root_mf.values()))).decode('ascii')
 				r.extend([f"printf '%s' {SshPosixTransport.posix_quote(b64)} | base64 -d > {SshPosixTransport.posix_quote(pf_j)}", f'if [ -f composer.lock ]; then cp -f composer.lock {SshPosixTransport.posix_quote(pf_l)}; fi', f'_df_pf_rc=0; _df_pf_out=$(COMPOSER={SshPosixTransport.posix_quote(pf_j)} {cmd} 2>&1) || _df_pf_rc=$?', f'rm -f {SshPosixTransport.posix_quote(pf_j)} {SshPosixTransport.posix_quote(pf_l)}'])
 			else:
 				r.append(f'_df_pf_rc=0; _df_pf_out=$({cmd} 2>&1) || _df_pf_rc=$?')
-			r.extend(['if [ 0 -ne "$_df_pf_rc" ]; then printf \'%s\\n\' "$_df_pf_out" >&2; exit "$_df_pf_rc"; fi', "if grep -Eq '^[[:space:]]*-[[:space:]]+Removing[[:space:]]+' <<< \"$_df_pf_out\"; then printf 'COMPOSER_UNEXPECTED_REMOVAL_BLOCKED:\\n%s\\n' \"$_df_pf_out\" >&2; exit 42; fi"])
+			r.append('if [ 0 -ne "$_df_pf_rc" ]; then printf \'%s\\n\' "$_df_pf_out" >&2; exit "$_df_pf_rc"; fi')
+			if not goal.allow_package_removal:
+				r.append("if grep -Eq '^[[:space:]]*-[[:space:]]+Removing[[:space:]]+' <<< \"$_df_pf_out\"; then printf 'COMPOSER_UNEXPECTED_REMOVAL_BLOCKED:\\n%s\\n' \"$_df_pf_out\" >&2; exit 42; fi")
+			r.extend(cls.__composer_snapshot_lines(env_cfg, safe_id))
 		return r
+	# 2026-12-28
+	# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
+	# https://github.com/dmitry-ai/harness/issues/1185
+	# @used-by :meth:`MagentoDeployPlanBuilder.__composer_preflight_lines()`
+	@staticmethod
+	def __composer_snapshot_lines(env_cfg: Mapping[str, Any], safe_id: str) -> list[str]:
+		conf = str(env_cfg.get('confinement_prefix') or env_cfg.get('root_dir') or '')
+		root_dir = SshPosixTransport.assert_confined(str(env_cfg.get('root_dir') or ''), conf)
+		q_snap = SshPosixTransport.posix_quote(SshPosixTransport.assert_confined(f'{root_dir}/var/.df_deploy_snap_{safe_id}', conf))
+		extra_php = r"""$ps=array_filter(array_map("trim",explode("\n",$argv[1])));$lk=@json_decode(@file_get_contents("composer.lock"),true)?:[];$by=[];foreach($lk["packages"]??[] as $p){$by[strtolower($p["name"]??"")]=$p;}foreach($ps as $n){$ln=strtolower($n);$c=@json_decode(@file_get_contents("vendor/$ln/composer.json"),true)?:[];if(!empty($c["extra"]["map"])||!empty($by[$ln]["extra"]["map"])){echo "1";exit(0);}}echo "0";"""
+		return ["_df_touched=$(printf '%s\\n' \"$_df_pf_out\" | sed -nE 's/^[[:space:]]*-[[:space:]]+(Installing|Upgrading|Downgrading|Removing)[[:space:]]+([a-z0-9._-]+\\/[a-z0-9._-]+).*/\\2/ip' | sort -u)", f'_df_extra_map=$(php -r {SshPosixTransport.posix_quote(extra_php)} "$_df_touched")', f'if [ "0" = "$_df_extra_map" ]; then rm -rf {q_snap} && mkdir -p {q_snap}/pkgs {q_snap}/vendor && : > {q_snap}/existed_pkgs.list && : > {q_snap}/new_pkgs.list; if [ -f composer.json ]; then cp -pf composer.json {q_snap}/composer.json; fi; if [ -f composer.lock ]; then cp -pf composer.lock {q_snap}/composer.lock; fi; if [ -f vendor/autoload.php ]; then cp -pf vendor/autoload.php {q_snap}/vendor/autoload.php; fi; if [ -d vendor/composer ]; then cp -a vendor/composer {q_snap}/vendor/composer; fi; if [ -d vendor/bin ]; then cp -a vendor/bin {q_snap}/vendor/bin; fi; while IFS= read -r _p; do [ -n "$_p" ] || continue; if [ -d "vendor/$_p" ]; then mkdir -p {q_snap}/pkgs/"$(dirname "$_p")" && cp -a "vendor/$_p" {q_snap}/pkgs/"$_p" && printf \'%s\\n\' "$_p" >> {q_snap}/existed_pkgs.list; else printf \'%s\\n\' "$_p" >> {q_snap}/new_pkgs.list; fi; done <<< "$_df_touched"; _DF_HAS_COMP_SNAP=1; fi']
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :meth:`MagentoDeployPlanBuilder.__composer_invocation()`
 	@staticmethod
@@ -195,17 +222,33 @@ class MagentoDeployPlanBuilder:
 		if goal.dump_autoload:
 			lines.append('composer dump-autoload --no-interaction')
 		return lines
+	# 2026-12-28
+	# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
+	# https://github.com/dmitry-ai/harness/issues/1185
+	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
+	@classmethod
+	def __exit_handler_lines(cls, env_cfg: Mapping[str, Any], q_paths: tuple[str, str, str], safe_id: str, include_composer_restore: bool) -> list[str]:
+		q_ip, q_bak, q_snap = q_paths
+		q_pf_j, q_pf_l = (SshPosixTransport.posix_quote(f'.df_preflight_{safe_id}_composer.json'), SshPosixTransport.posix_quote(f'.df_preflight_{safe_id}_composer.lock'))
+		pre_rb = f'if [ 0 -eq "$_DF_MUTATED" ] && [ 0 -eq "$_DF_IRREV" ]; then php bin/magento maintenance:disable || rm -f var/.maintenance.flag; if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi;'
+		if not include_composer_restore:
+			r = [f'_df_on_exit() {{ rc=$?; rm -f {q_pf_j} {q_pf_l}; set +e; if [ 0 -ne "$rc" ]; then {pre_rb} fi; rm -rf {q_snap}; _df_write_state true "$rc" false; else rm -rf {q_snap}; fi; }}', 'trap _df_on_exit EXIT', "trap 'exit 130' INT", "trap 'exit 143' TERM"]
+		else:
+			op_cmds = '; '.join((f'( {c} ) || _df_rb_ok=0' for c in cls.opcache_commands(env_cfg, required=True)))
+			restore_fn = f'_df_restore_composer_snap() {{ _df_rb_ok=1; if [ -f {q_snap}/composer.json ]; then cp -pf {q_snap}/composer.json composer.json || _df_rb_ok=0; fi; if [ -f {q_snap}/composer.lock ]; then cp -pf {q_snap}/composer.lock composer.lock || _df_rb_ok=0; fi; if [ -f {q_snap}/vendor/autoload.php ]; then cp -pf {q_snap}/vendor/autoload.php vendor/autoload.php || _df_rb_ok=0; fi; if [ -d {q_snap}/vendor/composer ]; then rm -rf vendor/composer && cp -a {q_snap}/vendor/composer vendor/composer || _df_rb_ok=0; fi; if [ -d {q_snap}/vendor/bin ]; then rm -rf vendor/bin && cp -a {q_snap}/vendor/bin vendor/bin || _df_rb_ok=0; fi; if [ -f {q_snap}/existed_pkgs.list ]; then while IFS= read -r _p; do [ -n "$_p" ] || continue; rm -rf "vendor/$_p" && mkdir -p "vendor/$(dirname "$_p")" && cp -a {q_snap}/pkgs/"$_p" "vendor/$_p" || _df_rb_ok=0; done < {q_snap}/existed_pkgs.list; fi; if [ -f {q_snap}/new_pkgs.list ]; then while IFS= read -r _p; do [ -n "$_p" ] || continue; rm -rf "vendor/$_p" || _df_rb_ok=0; done < {q_snap}/new_pkgs.list; fi; {op_cmds}; [ 1 -eq "$_df_rb_ok" ]; }}'
+			on_exit = f'_df_on_exit() {{ rc=$?; rm -f {q_pf_j} {q_pf_l}; set +e; if [ 0 -ne "$rc" ]; then {pre_rb} elif [ 1 -eq "$_DF_HAS_COMP_SNAP" ] && [ 0 -eq "$_DF_IRREV" ]; then if _df_restore_composer_snap; then php bin/magento maintenance:disable || rm -f var/.maintenance.flag; if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi; _DF_MUTATED=0; _DF_ROLLED_BACK=1; else _DF_IRREV=1; _DF_MUTATED=1; _DF_ROLLED_BACK=0; fi; fi; rm -rf {q_snap}; _df_write_state true "$rc" false; else rm -rf {q_snap}; fi; }}'
+			r = [restore_fn, on_exit, 'trap _df_on_exit EXIT', "trap 'exit 130' INT", "trap 'exit 143' TERM"]
+		return r
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@staticmethod
 	def __phase_preamble_lines(root_dir: str, lock_file: str, st_file: str, q_ip: str, q_bak: str, safe_id: str, wait_seconds: int) -> list[str]:
 		q_lock, q_st, q_tmp = (SshPosixTransport.posix_quote(lock_file), SshPosixTransport.posix_quote(st_file), SshPosixTransport.posix_quote(f'{st_file}.tmp'))
 		q_id = SshPosixTransport.posix_quote(safe_id)
-		# 2026-12-27
-		# "Harden Magento remote Composer plan diffing and removal guard":
-		# https://github.com/dmitry-ai/harness/issues/1115
-		q_pf_j, q_pf_l = (SshPosixTransport.posix_quote(f'.df_preflight_{safe_id}_composer.json'), SshPosixTransport.posix_quote(f'.df_preflight_{safe_id}_composer.lock'))
-		return [f'cd {SshPosixTransport.posix_quote(root_dir)}', "trap '' HUP", 'unset DF_DEVELOPER', 'mkdir -p var/log "$(dirname ' + q_lock + ')"', "_DF_PHASE='init'", '_DF_MUTATED=0', '_DF_IRREV=0', '_df_bool() { [ 1 -eq "$1" ] && echo true || echo false; }', f'_df_write_state() {{ printf \'{{"done":%s,"exit_code":%s,"irreversible":%s,"mutated":%s,"ok":%s,"phase":"%s","pid":%s,"run_id":"%s"}}\\n\' "$1" "$2" "$(_df_bool "$_DF_IRREV")" "$(_df_bool "$_DF_MUTATED")" "$3" "$_DF_PHASE" "$$" {q_id} > {q_tmp} && mv -f {q_tmp} {q_st}; }}', '_df_phase() { _DF_PHASE="$1"; if [ "1" = "${2:-0}" ]; then _DF_MUTATED=1; fi; if [ "1" = "${3:-0}" ]; then _DF_IRREV=1; fi; _df_write_state false 0 false; }', f'exec 9>{q_lock}', f"flock -w {max(1, int(wait_seconds))} 9 || {{ _DF_PHASE='flock_wait'; _df_write_state true 75 false; exit 75; }}", f'_df_on_exit() {{ rc=$?; rm -f {q_pf_j} {q_pf_l}; if [ 0 -ne "$rc" ]; then if [ 0 -eq "$_DF_MUTATED" ] && [ 0 -eq "$_DF_IRREV" ]; then php bin/magento maintenance:disable || rm -f var/.maintenance.flag; if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi; fi; _df_write_state true "$rc" false; fi; }}', 'trap _df_on_exit EXIT', "trap 'exit 130' INT", "trap 'exit 143' TERM"]
+		# 2026-12-28
+		# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
+		# https://github.com/dmitry-ai/harness/issues/1185
+		return [f'cd {SshPosixTransport.posix_quote(root_dir)}', "trap '' HUP", 'unset DF_DEVELOPER', 'mkdir -p var/log "$(dirname ' + q_lock + ')"', "_DF_PHASE='init'", '_DF_MUTATED=0', '_DF_IRREV=0', '_DF_ROLLED_BACK=0', '_DF_HAS_COMP_SNAP=0', '_df_bool() { [ 1 -eq "$1" ] && echo true || echo false; }', f'_df_write_state() {{ printf \'{{"done":%s,"exit_code":%s,"irreversible":%s,"mutated":%s,"ok":%s,"phase":"%s","pid":%s,"rolled_back":%s,"run_id":"%s"}}\\n\' "$1" "$2" "$(_df_bool "$_DF_IRREV")" "$(_df_bool "$_DF_MUTATED")" "$3" "$_DF_PHASE" "$$" "$(_df_bool "$_DF_ROLLED_BACK")" {q_id} > {q_tmp} && mv -f {q_tmp} {q_st}; }}', '_df_phase() { _DF_PHASE="$1"; if [ "1" = "${2:-0}" ]; then _DF_MUTATED=1; fi; if [ "1" = "${3:-0}" ]; then _DF_IRREV=1; fi; _df_write_state false 0 false; }', f'exec 9>{q_lock}', f"flock -w {max(1, int(wait_seconds))} 9 || {{ _DF_PHASE='flock_wait'; _df_write_state true 75 false; exit 75; }}"]
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@classmethod
@@ -246,6 +289,7 @@ class MagentoDeployPlanBuilder:
 		return (launcher, w_log)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_remote_plan()`
+	# @used-by tests/101–120/118.py::T118::t6
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t8
@@ -268,6 +312,7 @@ class MagentoDeployPlanBuilder:
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_hot_overlay()`
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
+	# @used-by :meth:`MagentoDeployPlanBuilder.__exit_handler_lines()`
 	# @used-by tests/21–40/30.py::T30::t7
 	@staticmethod
 	def opcache_commands(env_cfg: Mapping[str, Any], *, required: bool=True) -> list[str]:

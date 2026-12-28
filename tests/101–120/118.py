@@ -8,6 +8,7 @@ from Df.Apps.Magento.Deploy.DeployGoalResolver import DeployGoalResolver
 from Df.Apps.Magento.Deploy.DeployGoalVector import DeployGoalVector
 from Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight import MagentoDbPrivilegePreflight
 from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrchestrator
+from Df.Apps.Magento.Deploy.MagentoDeployPlanBuilder import MagentoDeployPlanBuilder
 from Df.Harness.Deploy.DeployRunOptions import DeployRunOptions
 from Df.Harness.Deploy.EdgeCachePurger import EdgeCachePurger
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
@@ -27,6 +28,7 @@ class T118(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1182
 	# @used-by :meth:`T118.t3()`
 	# @used-by :meth:`T118.t5()`
+	# @used-by :meth:`T118.t7()`
 	@classmethod
 	def _tmp_root(cls, name: str) -> Path:
 		if None is cls._td:
@@ -119,3 +121,42 @@ class T118(unittest.TestCase):
 		ws_chg = PayloadWorkspace.load(root, PayloadWorkspace.stage_files(root / 'st_chg', {'composer.json': json.dumps({'require': {'ngp/core': '*'}, 'scripts': {'a': '2'}}).encode('utf-8')}))
 		pl_chg = orch._build_execution_plan(orch.registry.get('production'), ws_chg, pref, {'dry_run': True, 'provenance': {}, 'run_id': 'm2b'})
 		self.assertTrue((not pl_chg['goal']['root_composer_unchanged']) and 'composer update --lock --no-dev --no-interaction' in pl_chg['script'])
+	# 2026-12-28
+	# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
+	# https://github.com/dmitry-ai/harness/issues/1185
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		topo = ThemeTopologyResolver.resolve()
+		env = {'confinement_prefix': '/srv/app', 'critical_assets': [], 'extra': {}, 'lock_wait_seconds': 300, 'name': 'production', 'opcache_reset_cmd': 'cachetool opcache:reset', 'root_dir': '/srv/app/html'}
+		g_comp = DeployGoalVector(composer=True, composer_packages=('ngp/core',), maintenance=True)
+		sc = MagentoDeployPlanBuilder.build(env, g_comp, uploads={'app/code/A/B/X.php': b'<?php\n', 'composer.json': b'{"require":{"ngp/core":"*"}}'}, deletes=(), overlay_bytes={'pub/get.php': b'<?php\n'}, run_id='m3a', topology=topo)['script']
+		self.assertTrue('/srv/app/html/var/.df_deploy_snap_m3a' in sc and 'extra' in sc and 'existed_pkgs.list' in sc and 'new_pkgs.list' in sc and '_DF_HAS_COMP_SNAP=1' in sc)
+		self.assertTrue('if [ 1 -eq "$_DF_HAS_COMP_SNAP" ]; then _df_phase composer 1 0; else _df_phase composer 1 1; fi' in sc and '_df_phase post_composer_files 1 1' in sc)
+		self.assertTrue('set +e;' in sc and '_df_restore_composer_snap' in sc and '"rolled_back":%s' in sc and '_DF_ROLLED_BACK=1' in sc and '_DF_IRREV=1; _DF_MUTATED=1; _DF_ROLLED_BACK=0' in sc and 'rm -rf' in sc)
+		self.assertTrue(sc.index('_df_phase composer 1 0') < sc.index('_df_phase post_composer_files 1 1'))
+		sf = MagentoDeployPlanBuilder.build(env, DeployGoalVector(di=True, maintenance=True), uploads={'app/code/A/B/X.php': b'<?php\n'}, deletes=(), overlay_bytes={}, run_id='m3f', topology=topo)['script']
+		self.assertTrue('_df_phase files 1 0' in sf and '_DF_HAS_COMP_SNAP=1' not in sf)
+	# 2026-12-28
+	# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
+	# https://github.com/dmitry-ai/harness/issues/1185
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		root = self._tmp_root('m3_orch')
+		store = root / 'store'
+		for d in (root / '\ua616/apps/magento', store):
+			d.mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {}, 'schema_version': 1}), encoding='utf-8')
+		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix()}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_headers': {'X-Probe': '1'}, 'verify_urls': ['https://prod/']}}, 'schema_version': 1}), encoding='utf-8')
+		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
+		pdir = PayloadWorkspace.stage_files(root / 'st', {'app/code/A/B/etc/db_schema.xml': b'<schema/>'})
+		seq = [SimpleNamespace(returncode=0, stdout='DF_WORKER_PID=51\n', stderr=''), SimpleNamespace(returncode=0, stdout='{"done":true,"exit_code":1,"irreversible":false,"mutated":false,"ok":false,"phase":"composer","rolled_back":true}\n', stderr=''), SimpleNamespace(returncode=0, stdout='DF_WORKER_PID=52\n', stderr=''), SimpleNamespace(returncode=0, stdout='{"done":true,"exit_code":1,"irreversible":true,"mutated":true,"ok":false,"phase":"setup_upgrade","rolled_back":false}\n', stderr='')]
+		idx, probe_status = ({'n': 0}, {'code': 200})
+		tr = SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda *_a, **_kw: seq[min(idx.__setitem__('n', idx['n'] + 1) or (idx['n'] - 1), len(seq) - 1)])
+		ver = StorefrontVerifier(probe_fn=lambda u, _t: {'bytes': 10, 'errors': [] if 200 == probe_status['code'] else ['HTTP_STATUS: 503'], 'ok': 200 == probe_status['code'], 'status': probe_status['code'], 'url': u})
+		orch = MagentoDeployOrchestrator(root, store_root=store, config=MagentoProjectConfig.load(root), transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda _r, _p: b'<schema/>', preflight_fn=lambda *_a: {'core_version': '2.4.7-p4', 'files': {}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve()}, poll_sleep_fn=lambda _s: None)
+		orch.receipts.save('local', repo_heads={'s': '1' * 40}, payload_sha256=PayloadWorkspace.load(root, pdir).payload_sha256(), valid=True)
+		r_rb = orch.deploy('production', payload_dir=pdir, repo_heads={'s': '1' * 40})
+		self.assertTrue((not r_rb['valid']) and r_rb['exec']['rolled_back'] and (not r_rb['quarantined']) and r_rb['post_failure_probe']['valid'] and (not r_rb.get('emergency_recovery_required')))
+		probe_status['code'] = 503
+		r_503 = orch.deploy('production', payload_dir=pdir, repo_heads={'s': '1' * 40})
+		self.assertTrue((not r_503['valid']) and (not r_503['exec']['rolled_back']) and r_503['quarantined'] and (not r_503['post_failure_probe']['valid']) and r_503.get('emergency_recovery_required'))

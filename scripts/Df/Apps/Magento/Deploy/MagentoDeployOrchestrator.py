@@ -52,6 +52,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
 	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/101–120/118.py::T118::t5
+	# @used-by tests/101–120/118.py::T118::t7
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
@@ -104,6 +105,20 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		self.__hyva_builder_fn = hyva_builder_fn
 		self.__verifier = verifier if None is not verifier else StorefrontVerifier()
 		self.__poll_interval, self.__poll_max_seconds, self.__poll_sleep = (max(0.01, float(poll_interval)), max(1.0, float(poll_max_seconds)), poll_sleep_fn if None is not poll_sleep_fn else time.sleep)
+	# 2026-12-28
+	# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
+	# https://github.com/dmitry-ai/harness/issues/1185
+	# @used-by :meth:`MagentoDeployOrchestrator.deploy()`
+	def __attach_post_failure_probe(self, env_name: str, res: dict[str, Any], options: DeployRunOptions | None) -> dict[str, Any]:
+		r = res
+		if (None is options or (not options.dry_run)) and (not res.get('valid')):
+			env_cfg = self.registry.get(env_name)
+			plan = res.get('plan')
+			need = 'remote' == env_cfg['kind'] and (bool(res.get('quarantined')) or (isinstance(plan, Mapping) and bool(plan.get('maintenance'))) or bool((res.get('exec') or {}).get('detached')))
+			if need:
+				probe = self.__probe_post_failure(env_cfg)
+				r = {**res, 'post_failure_probe': probe, **({'emergency_recovery_required': True} if not probe.get('valid') else {})}
+		return r
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`MagentoDeployOrchestrator.__interpret_probe_payload()`
 	# @used-by :meth:`MagentoDeployOrchestrator.__recover_failed_launch()`
@@ -111,7 +126,10 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	def __build_done_result(st: Mapping[str, Any], pid: str, status_file: str) -> dict[str, Any]:
 		ok, ph = (bool(st.get('ok')), str(st.get('phase') or ''))
 		rc = int(st.get('exit_code') or (0 if ok else 1))
-		return {'detached': True, 'error': '' if ok else f'DETACHED_DEPLOY_FAILED: phase={ph} exit_code={rc}', 'exit_code': rc, 'irreversible': bool(st.get('irreversible')), 'mutated': bool(st.get('mutated', True)), 'ok': ok, 'phase': ph, 'pid': pid, 'status_file': status_file, 'timed_out': False}
+		# 2026-12-28
+		# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
+		# https://github.com/dmitry-ai/harness/issues/1185
+		return {'detached': True, 'error': '' if ok else f'DETACHED_DEPLOY_FAILED: phase={ph} exit_code={rc}', 'exit_code': rc, 'irreversible': bool(st.get('irreversible')), 'mutated': bool(st.get('mutated', True)), 'ok': ok, 'phase': ph, 'pid': pid, 'rolled_back': bool(st.get('rolled_back')), 'status_file': status_file, 'timed_out': False}
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`MagentoDeployOrchestrator.__interpret_probe_payload()`
 	@staticmethod
@@ -228,6 +246,18 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			self.__poll_sleep(self.__poll_interval)
 		if None is r:
 			r = {'detached': True, 'exit_code': 124, 'irreversible': bool((last_st or {}).get('irreversible', True)), 'ok': False, 'phase': str((last_st or {}).get('phase') or 'timeout'), 'pid': cur_pid, 'status_file': status_file, 'stderr': 'Detached deploy worker poll timeout', 'timed_out': True}
+		return r
+	# 2026-12-28
+	# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
+	# https://github.com/dmitry-ai/harness/issues/1185
+	# @used-by :meth:`MagentoDeployOrchestrator.__attach_post_failure_probe()`
+	def __probe_post_failure(self, env_cfg: Mapping[str, Any]) -> dict[str, Any]:
+		v_hdrs = env_cfg.get('verify_headers') or (env_cfg.get('extra') or {}).get('verify_headers')
+		v_kw: dict[str, Any] = {'headers': v_hdrs} if isinstance(v_hdrs, Mapping) and v_hdrs else {}
+		try:
+			r = self.__verifier.verify(env_cfg.get('verify_urls') or (), timeout=15.0, **v_kw)
+		except Exception as exc:
+			r = {'checks': [], 'errors': [f'POST_FAILURE_PROBE_ERROR: {exc}'], 'valid': False}
 		return r
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`MagentoDeployOrchestrator.__execute_detached_plan()`
@@ -403,6 +433,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_run()`
 	# @used-by tests/101–120/118.py::T118::t3
+	# @used-by tests/101–120/118.py::T118::t7
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
@@ -445,7 +476,10 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			g = plan.get('goal') or {}
 			if g.get('composer') or g.get('deferred_lock_sync'):
 				ComposerBypassEvaluator.record_deferred_lock_sync(self._project_root, str(res.get('env') or env_name), () if g.get('composer') else g['deferred_lock_sync'], cleared=bool(g.get('composer')))
-		return res
+		# 2026-12-28
+		# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
+		# https://github.com/dmitry-ai/harness/issues/1185
+		return self.__attach_post_failure_probe(env_name, res, options)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_deploy_lease()`
 	# @used-by tests/1–20/15.py::T15::t10

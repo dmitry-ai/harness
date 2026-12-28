@@ -22,6 +22,7 @@ class StorefrontVerifier:
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
 	# @used-by tests/101–120/117.py::T117::t4
 	# @used-by tests/101–120/118.py::T118::t3
+	# @used-by tests/101–120/118.py::T118::t7
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
@@ -126,6 +127,7 @@ class StorefrontVerifier:
 				errors.append(f'SERVER_ERROR_MARKER: {url} returned HTTP 200 containing {hit!r}')
 		return {'bytes': len(body_bytes), 'content_type': str(content_type or ''), 'errors': errors, 'ok': 200 == int(status) and (not errors), 'status': int(status), 'url': url}
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__probe_post_failure()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_verify()`
 	# @used-by tests/1–20/7.py::T7::t15
