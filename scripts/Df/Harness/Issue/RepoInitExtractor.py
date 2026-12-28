@@ -12,8 +12,7 @@ import configparser
 import re
 _GH_CREATE_URL_RE = re.compile(r'https?://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?:/|\s|$)', re.IGNORECASE)
 # 2026-12-28
-# "Extract git_init repo root from Git stdout":
-# https://github.com/dmitry-ai/harness/issues/1193
+# "Extract git_init repo root from Git stdout": https://github.com/dmitry-ai/harness/issues/1193
 _GIT_INIT_OUT_RE = re.compile(r'(?im)^\s*Initialized empty Git repository in\s+(.+?)\s*$')
 _SLUG_RE = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
 class RepoInitExtractor:

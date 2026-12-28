@@ -22,9 +22,14 @@ Derived from the author's production convention in `mage2pro/core` (`925` of `92
 
 ## Format, Chronology, and Historical Survival
 
-1. Omit the author name and profile URL from issue comments; write the ISO date, optional quoted issue title, and exact GitHub Issue URL on one line when concise (`<= 100` comment body characters and `<= 115` visual line characters counting tabs as 4 columns) or wrapped across three consecutive comment lines when exceeding that threshold (`code3.issue_comment_wrap`):  
-   - Single-line form: `# 2026-11-26 "Short title": https://github.com/<owner>/<repo>/issues/<N>`  
-   - Wrapped form (`#`, `//`, `<!-- ... -->`): `# 2026-11-26` followed by `# "<Title>":` and `# https://github.com/<owner>/<repo>/issues/<N>`  
+1. Omit the author name and profile URL from issue comments; wrap the ISO date, optional quoted issue title, and exact GitHub Issue URL to fit IntelliJ IDEA's `106` visual columns (counting each tab as `4` columns), choosing the most compact fitting form (`code3.issue_comment_wrap`):  
+   - **1-line form** (`<= 106` visual columns): `# 2026-12-28 "Test": https://github.com/dmitry-ai/harness/issues/1193`  
+   - **2-line form** (1-line `> 106`, but title + URL line `<= 106` visual columns):  
+     ```python
+     # 2026-12-28
+     # "Extract git_init repo root from Git stdout": https://github.com/dmitry-ai/harness/issues/1193
+     ```
+   - **3-line form** (only when even title + URL exceeds `106` visual columns): `# 2026-12-28` followed by `# "<Title>":` and `# https://github.com/<owner>/<repo>/issues/<N>`  
    - Wrapped docblock form (`/** ... */`, canonical `c58ee59b` style for PHP/JS/TS/Java):  
      ```php
      	/**

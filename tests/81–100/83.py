@@ -162,3 +162,21 @@ class T83(unittest.TestCase):
 				self.assertEqual(1, mb.call_count)
 				waived = TurnAspectPolicy(grants={'gate.app_aspects': frozenset({'any', 'code_file'})}, policy_sha256='wa-1')
 				self.assertEqual([], StagedGates(root, ['vendor/m/font.woff2'], use_index=True, policy=waived).verify_per_file())
+	# 2026-12-28
+	# "Verify 106-column 1/2/3-line wrap cascade": https://github.com/dmitry-ai/harness/issues/1197
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		chk = Code3IssueCommentWrapCheck()
+		ok_1 = '# 2026-12-28 "Test": https://github.com/dmitry-ai/harness/issues/1193\nx = 1\n'
+		ok_2 = '# 2026-12-28\n# "Extract git_init repo root from Git stdout": https://github.com/dmitry-ai/harness/issues/1193\nx = 1\n'
+		bad_3_to_2 = '# 2026-12-28\n# "Extract git_init repo root from Git stdout":\n# https://github.com/dmitry-ai/harness/issues/1193\nx = 1\n'
+		bad_2_to_1 = '# 2026-12-28\n# "Test": https://github.com/dmitry-ai/harness/issues/1193\nx = 1\n'
+		bad_3_to_1 = '# 2026-12-28\n# "Test":\n# https://github.com/dmitry-ai/harness/issues/1193\nx = 1\n'
+		bad_tab_2 = '\t\t\t\t# 2026-12-28\n\t\t\t\t# "Extract git_init repo root from Git stdout": https://github.com/dmitry-ai/harness/issues/1193\n\t\t\t\tx = 1\n'
+		ok_tab_3 = '\t\t\t\t# 2026-12-28\n\t\t\t\t# "Extract git_init repo root from Git stdout":\n\t\t\t\t# https://github.com/dmitry-ai/harness/issues/1193\n\t\t\t\tx = 1\n'
+		for src in (ok_1, ok_2, ok_tab_3):
+			self.assertEqual((), chk.evaluate(StageAdapter.for_git_staged('scripts/a.py', src, surface='code_file')[1]), src)
+		self.assertIn('2-line form', chk.evaluate(StageAdapter.for_git_staged('scripts/a.py', bad_3_to_2, surface='code_file')[1])[0].message)
+		self.assertIn('1 line', chk.evaluate(StageAdapter.for_git_staged('scripts/a.py', bad_2_to_1, surface='code_file')[1])[0].message)
+		self.assertIn('1 line', chk.evaluate(StageAdapter.for_git_staged('scripts/a.py', bad_3_to_1, surface='code_file')[1])[0].message)
+		self.assertIn('3-line form', chk.evaluate(StageAdapter.for_git_staged('scripts/a.py', bad_tab_2, surface='code_file')[1])[0].message)
