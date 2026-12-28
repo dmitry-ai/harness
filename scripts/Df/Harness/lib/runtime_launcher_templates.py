@@ -360,6 +360,7 @@ def dfh_git_hook_shell_wrapper(hook_name: str, *, version_info=None) -> str:
 # 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
 # @used-by :func:`dfh_git_hook_shell_wrapper()`
 # @used-by :meth:`Df.Harness.Upwork.GlobalCustomizationManager.GlobalCustomizationManager.canonical_global_hooks()`
+# @used-by :meth:`Df.Harness.Upwork.GlobalCustomizationManager.GlobalCustomizationManager.legacy_matcher_global_hooks()`
 # @used-by :meth:`Df.Harness.Upwork.GlobalCustomizationManager.GlobalCustomizationManager.legacy_timeout_global_hooks()`
 def dfh_python_cmd_prefix(version_info=None) -> str:
 	args = dfh_python_lazy_import_args(version_info)

@@ -29,7 +29,10 @@ class GlobalCustomizationManager:
 	@staticmethod
 	def __build_runner_hooks(python_cmd: str) -> dict:
 		return {
-			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|run_command|read_file|mcp_.*|invoke_subagent|schedule|send_message|ask_question', 'hooks': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 30}]}]},
+			# 2026-12-29
+			# "Widen Antigravity PreToolUse hook matcher with legacy upgrade parity":
+			# https://github.com/dmitry-ai/harness/issues/1199
+			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|write|edit|apply_patch|patch|run_command|bash|exec_command|shell|read_file|view_file|read|.*read_file|.*view_file|mcp_.*|invoke_subagent|schedule|send_message|ask_question', 'hooks': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 30}]}]},
 			# 2026-12-28
 			# "Wire Antigravity PostToolUse Git-delta hook producer":
 			# https://github.com/dmitry-ai/harness/issues/1162
@@ -63,6 +66,8 @@ class GlobalCustomizationManager:
 	# @used-by tests/101–120/111.py
 	# @used-by tests/101–120/111.py::T111::t5
 	# @used-by tests/101–120/111.py::T111::t6
+	# @used-by tests/121–140/121.py::T121::t1
+	# @used-by tests/121–140/121.py::T121::t2
 	@staticmethod
 	def canonical_global_hooks(primary=PRIMARY_AGENTS_DIR, *, config_dir: str | Path | None=None) -> dict:
 		from Df.Harness.lib.runtime_launcher_templates import dfh_python_cmd_prefix
@@ -116,6 +121,22 @@ class GlobalCustomizationManager:
 			'doc4-anti-slop-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file', 'hooks': [{'type': 'command', 'command': f"python {(p / 'scripts/check_markdown_slop.py').as_posix()}", 'timeout': 10}]}]},
 			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|run_command|read_file|mcp_.*|invoke_subagent', 'hooks': [{'type': 'command', 'command': f"python {(p / 'scripts/check_rules_and_server_gate.py').as_posix()}", 'timeout': 10}]}]},
 			'final-turn-gate': {'Stop': [{'type': 'command', 'command': f"python {(p / 'scripts/check_stop_gate.py').as_posix()}", 'timeout': 15}]},
+		}
+	# 2026-12-29
+	# "Widen Antigravity PreToolUse hook matcher with legacy upgrade parity":
+	# https://github.com/dmitry-ai/harness/issues/1199
+	# @used-by :func:`Df.Harness.lib.native_ag_plan._merge_ag_hooks()`
+	# @used-by tests/121–140/121.py::T121::t2
+	@staticmethod
+	def legacy_matcher_global_hooks(primary=PRIMARY_AGENTS_DIR) -> dict:
+		from Df.Harness.lib.runtime_launcher_templates import dfh_python_cmd_prefix
+		python_cmd = dfh_python_cmd_prefix()
+		return {
+			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|run_command|read_file|mcp_.*|invoke_subagent|schedule|send_message|ask_question', 'hooks': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 30}]}]},
+			'final-turn-gate': {
+				'PreInvocation': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_pre_invocation.py', 'timeout': 30}],
+				'Stop': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_stop_gate.py', 'timeout': 30}],
+			},
 		}
 	# @used-by :func:`agent_tools.upwork_project.legacy_runner_global_hooks()`
 	@staticmethod

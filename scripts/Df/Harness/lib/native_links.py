@@ -148,6 +148,7 @@ def dfh_is_relocated_owned_link(path: str | Path, prior_target: Any, current_tar
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__handle_failure()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.ManagedLink.ManagedLink.backup_payload()`
 # @used-by tests/101–120/111.py::T111::t5
+# @used-by tests/121–140/121.py::T121::t1
 def dfh_json_bytes(data: Any) -> bytes:
 	return (json.dumps(data, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_obsolete_skill_entry()`

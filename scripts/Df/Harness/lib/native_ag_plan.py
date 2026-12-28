@@ -43,11 +43,15 @@ def _manifest_filter_entries(entries: list, config: Path, legacy_dirs: list[Path
 # 2026-12-06 "Consolidate doc4-anti-slop-gate into RulesServerGate and skip scratch root scan": https://github.com/dmitry-ai/harness/issues/557
 # 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
 # @used-by :func:`_plan_ag_hooks()`
+# @used-by tests/121–140/121.py::T121::t2
 def _merge_ag_hooks(plan: Any, name: str, path: Path, hooks: dict, primary: Path, config: Path, previous: dict, profile: dict) -> None:
 	from Df.Harness.Upwork.GlobalCustomizationManager import GlobalCustomizationManager
 	from agent_tools.upwork_project import canonical_global_hooks, legacy_direct_global_hooks, legacy_runner_global_hooks
 	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
-	owned_legacy = [legacy_direct_global_hooks(cand) for cand in (primary, *dfh_relocated_primaries(primary))] + [legacy_runner_global_hooks(primary), GlobalCustomizationManager.pre_lazy_global_hooks(primary), GlobalCustomizationManager.legacy_timeout_global_hooks(primary), canonical_global_hooks(primary)]
+	# 2026-12-29
+	# "Widen Antigravity PreToolUse hook matcher with legacy upgrade parity":
+	# https://github.com/dmitry-ai/harness/issues/1199
+	owned_legacy = [legacy_direct_global_hooks(cand) for cand in (primary, *dfh_relocated_primaries(primary))] + [legacy_runner_global_hooks(primary), GlobalCustomizationManager.pre_lazy_global_hooks(primary), GlobalCustomizationManager.legacy_timeout_global_hooks(primary), GlobalCustomizationManager.legacy_matcher_global_hooks(primary), canonical_global_hooks(primary)]
 	_retire_ag_hooks(hooks, owned_legacy, previous)
 	for hook, desired in canonical_global_hooks(primary, config_dir=config).items():
 		is_leg = hook in hooks and any((hooks[hook] == variant.get(hook) for variant in owned_legacy))

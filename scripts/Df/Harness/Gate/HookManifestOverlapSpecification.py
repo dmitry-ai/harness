@@ -214,6 +214,7 @@ class HookManifestOverlapSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
 	# @used-by :meth:`HookManifestOverlapSpecification.verify_staged()`
+	# @used-by tests/121–140/121.py::T121::t1
 	@classmethod
 	def evaluate_global_customization_source(cls, source: str, rules_server_gate_source: str | None=None, *, source_label: str=GLOBAL_CUSTOMIZATION_PATH) -> list[str]:
 		try:
@@ -248,6 +249,7 @@ class HookManifestOverlapSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
 	# @used-by :meth:`HookManifestOverlapSpecification.verify_staged()`
+	# @used-by tests/121–140/121.py::T121::t1
 	@classmethod
 	def evaluate_manifest_json(cls, raw_json: str, rules_server_gate_source: str | None=None, *, source_label: str=HOOKS_JSON_PATH) -> list[str]:
 		try:
