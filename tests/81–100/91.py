@@ -189,3 +189,9 @@ class T91(unittest.TestCase):
 		ctx = StageContext(stage=Stage.PRE_TOOL, target=tgt)
 		with patch.object(StageContext, 'baseline_text', side_effect=AssertionError('unexpected read')), patch.object(StageContext, 'raw_text', side_effect=AssertionError('unexpected read')):
 			self.assertEqual((), PhpDiAbiCompatibilityCheck().evaluate(ctx))
+	# 2026-12-28
+	# "Update PhpDiXmlScanner DEFAULT_MAGE2PRO_ROOT to C:/work/m":
+	# https://github.com/dmitry-ai/harness/issues/1189
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		self.assertEqual(Path('C:/work/m/\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef/2/latest/vendor/mage2pro'), PhpDiXmlScanner.DEFAULT_MAGE2PRO_ROOT)

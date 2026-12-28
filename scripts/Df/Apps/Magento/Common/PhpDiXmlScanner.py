@@ -5,7 +5,10 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 # 2026-12-27 "Magento DI/ABI compatibility": https://github.com/dmitry-ai/harness/issues/1084
 class PhpDiXmlScanner:
-	DEFAULT_MAGE2PRO_ROOT = Path('C:/work/clients/m/latest/\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef/vendor/mage2pro')
+	# 2026-12-28
+	# "Update PhpDiXmlScanner DEFAULT_MAGE2PRO_ROOT to C:/work/m":
+	# https://github.com/dmitry-ai/harness/issues/1189
+	DEFAULT_MAGE2PRO_ROOT = Path('C:/work/m/\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef/2/latest/vendor/mage2pro')
 	__FILE_CACHE: dict[tuple[str, int, int], tuple[dict[str, str], list[tuple[str, str]]]] = {}
 	__MAX_CACHE = 2048
 	__SKIP_DIRS = frozenset({'.git', 'generated', 'node_modules', 'pub', 'test', 'tests', 'var', 'vendor'})
