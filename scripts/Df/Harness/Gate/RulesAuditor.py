@@ -29,9 +29,9 @@ class RulesAuditor:
 	# @used-by tests/41–60/47.py::T47::t2
 	# @used-by tests/41–60/47.py::T47::t3
 	# @used-by tests/41–60/58.py::T58::t7
-	# @used-by tests/41–60/60.py
 	# @used-by tests/41–60/60.py::T60::t1
 	# @used-by tests/41–60/60.py::T60::t2
+	# @used-by tests/41–60/60.py::T60::t4
 	def __init__(self, primary: str | Path, *, workspace: str | Path | None=None, max_file_bytes: int | None=None, max_always_on_bytes: int=RulesAuditChecker.MAX_ALWAYS_ON_BYTES, max_always_on_tokens: int=RulesAuditChecker.MAX_ALWAYS_ON_TOKENS, overrides: dict[Path, bytes] | None=None) -> None:
 		self.__primary = Path(primary).resolve()
 		self.__workspace = Path(workspace).resolve() if None is not workspace else None
@@ -365,9 +365,9 @@ class RulesAuditor:
 	# @used-by tests/41–60/47.py::T47::t2
 	# @used-by tests/41–60/47.py::T47::t3
 	# @used-by tests/41–60/58.py::T58::t7
-	# @used-by tests/41–60/60.py
 	# @used-by tests/41–60/60.py::T60::t1
 	# @used-by tests/41–60/60.py::T60::t2
+	# @used-by tests/41–60/60.py::T60::t4
 	def audit(self) -> dict:
 		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 		entries = RulesAuditor.__load_rule_entries(self.__primary, workspace=self.__workspace, overrides=self.__overrides)

@@ -29,6 +29,7 @@ class RuleSemanticRatchet:
 	# @used-by tests/41–60/50.py::T50::t3
 	# @used-by tests/41–60/50.py::T50::t9
 	# @used-by tests/41–60/60.py::T60::t1
+	# @used-by tests/41–60/60.py::T60::t4
 	def __init__(self, target_path: Path, baseline_text: str, candidate_text: str, *, repo_root: Path | None=None) -> None:
 		self.__target = Path(target_path)
 		self.__baseline = str(baseline_text or '')
@@ -388,6 +389,7 @@ class RuleSemanticRatchet:
 	# @used-by tests/41–60/50.py::T50::t3
 	# @used-by tests/41–60/50.py::T50::t9
 	# @used-by tests/41–60/60.py::T60::t1
+	# @used-by tests/41–60/60.py::T60::t4
 	def evaluate(self, *, use_index: bool=False) -> dict[str, Any]:
 		# 2026-12-27
 		# "Enforce section-scoped semantic preservation in RuleSemanticRatchet":
