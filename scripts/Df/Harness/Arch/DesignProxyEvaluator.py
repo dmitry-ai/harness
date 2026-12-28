@@ -311,7 +311,7 @@ class DesignProxyEvaluator:
 	@staticmethod
 	def resolve_parent_issue_url(issue_url: str, roots: Sequence[Path], repo: Path | None) -> str:
 		return DesignIssueScopeResolver.resolve_parent_issue_url(issue_url, roots, repo)
-	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__all_units_satisfied()`
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__unit_covered()`
 	@staticmethod
 	def response_unit_satisfied_by_design(unit_detail: Mapping[str, Any], index: Mapping[str, Any], parent_id: str | None, roots: Sequence[Path], *, workspace_root: Path | None=None) -> bool:
 		urls = list(unit_detail.get('issue_urls') or ())

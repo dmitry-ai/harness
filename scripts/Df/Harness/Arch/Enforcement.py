@@ -272,6 +272,7 @@ class Enforcement:
 	# 2026-12-01 "Implement FindingScopeSpec and conversation-scoped open_findings enforcement": https://github.com/dmitry-ai/harness/issues/459
 	# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
+	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__build_ledger_ctx()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__has_blocking_issue_finding()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
@@ -331,29 +332,33 @@ class Enforcement:
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__merged_index()`
+	# @used-by tests/101–120/110.py::T110::t6
 	@staticmethod
 	def load_merged_index(idx_paths: list[Path]) -> tuple[dict[str, Any], list[Path]]:
 		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
 		# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
 		from Df.Harness.lib.path_template import dfh_is_linked
 		# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
-		merged: dict[str, Any] = {'accepted_adr_precedents': {}, 'approved_modules': {}, 'approved_subjects': {}, 'open_findings': [], 'review_owners': {}, 'scoped_boundary_rulings': {}}
-		roots: list[Path] = []
+		# 2026-12-28
+		# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+		# https://github.com/dmitry-ai/harness/issues/1159
+		merged: dict[str, Any] = {'accepted_adr_precedents': {}, 'approved_modules': {}, 'approved_subjects': {}, 'open_findings': [], 'packages': {}, 'review_owners': {}, 'scoped_boundary_rulings': {}}
+		roots, bare_scopes = ([], {})
 		for idx_p in idx_paths:
 			if dfh_is_linked(idx_p) or (not idx_p.is_file()):
 				continue
 			try:
 				data = json.loads(idx_p.read_text(encoding='utf-8'))
 			except (OSError, ValueError):
-				continue
-			if not isinstance(data, dict):
-				continue
-			# 2026-12-14 "Implement RepoOwnerResolver for arbitrary-depth repository owner resolution": https://github.com/dmitry-ai/harness/issues/715
-			roots.append(RepoOwnerResolver.root_from_index_path(idx_p))
-			for key in ('accepted_adr_precedents', 'approved_modules', 'approved_subjects', 'scoped_boundary_rulings'):
-				merged[key].update(data.get(key) or {})
-			merged['open_findings'].extend(data.get('open_findings') or ())
-			merged['review_owners'].update(RepoReceiptSpecification.review_owners(data))
+				data = None
+			if isinstance(data, dict):
+				# 2026-12-14 "Implement RepoOwnerResolver for arbitrary-depth repository owner resolution": https://github.com/dmitry-ai/harness/issues/715
+				roots.append(RepoOwnerResolver.root_from_index_path(idx_p))
+				for key in ('accepted_adr_precedents', 'approved_subjects', 'packages', 'scoped_boundary_rulings'):
+					merged[key].update(data.get(key) or {})
+				RepoReceiptSpecification.merge_approved_modules(merged['approved_modules'], data.get('approved_modules') or {}, bare_scopes)
+				merged['open_findings'].extend(data.get('open_findings') or ())
+				merged['review_owners'].update(RepoReceiptSpecification.review_owners(data))
 		return (merged, roots)
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`

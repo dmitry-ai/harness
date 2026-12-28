@@ -9,6 +9,10 @@ from Df.Harness.Arch.SpecValidator import SpecValidator
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class Evaluator:
+	# 2026-12-28
+	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+	# https://github.com/dmitry-ai/harness/issues/1159
+	__NON_AUDIT_REASONS = frozenset({'explicit_architecture_change_flag', 'method_proposal_with_software_components', 'structural_parent_issue_proposal'})
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	# @used-by :meth:`Evaluator.__evaluate_paradigm_invariants()`
 	@staticmethod
@@ -54,6 +58,20 @@ class Evaluator:
 			chunks = [str(d.get('text') or '').removeprefix('ancestor_slice:') for d in details if 'completed_work' != d.get('section_origin')]
 			r = [(active_text, Evaluator.__scope_slice('\n\n'.join(chunks)))]
 		return r
+	# 2026-12-28
+	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+	# https://github.com/dmitry-ai/harness/issues/1159
+	# @used-by :meth:`Evaluator.__response_receipt_violations()`
+	@staticmethod
+	def __check_response_proxy(root_p: Path, response: str, trig: dict[str, Any], ctx: dict[str, Any]) -> tuple[bool, bool]:
+		reasons = set(trig.get('reasons') or ())
+		has_flag = 'explicit_architecture_change_flag' in reasons
+		has_non_audit = bool(reasons & Evaluator.__NON_AUDIT_REASONS)
+		spec = ResponseUnitDigestSpecification(response, roots=ctx['roots'], workspace_root=root_p)
+		sat = spec.is_satisfied_by(ctx['index'], ctx['cid'], allow_design_proxy=not has_flag)
+		if sat and has_non_audit and (not spec.last_has_proposal):
+			sat = spec.is_satisfied_by(ctx['index'], ctx['cid'], allow_design_proxy=False)
+		return (sat, sat and spec.last_audit_only)
 	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
 	# @used-by :meth:`Evaluator.__response_receipt_violations()`
 	@staticmethod
@@ -113,11 +131,14 @@ class Evaluator:
 	def __evaluate_active_response(root: Path | None, ws_root: Path | None, turn: dict[str, Any] | None, turn_state: dict[str, Any] | None, text: str, trig: dict[str, Any], conversation_id: str | None, *, blocked_report: bool=False) -> tuple[list[str], list[str]]:
 		from Df.Harness.Arch.ReadOnlyTurnSpecification import ReadOnlyTurnSpecification
 		is_ro = blocked_report or ReadOnlyTurnSpecification.is_readonly_turn(ws_root, turn, turn_state)
-		patterns, violations = Evaluator.__evaluate_tier0(text, trig)
+		# 2026-12-28
+		# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+		# https://github.com/dmitry-ai/harness/issues/1159
+		receipt_viols, audit_only = ([], False) if blocked_report else Evaluator.__response_receipt_violations(root, text, trig, conversation_id or Evaluator.context_conversation_id(turn, turn_state), skip_llm_receipt=is_ro, turn=turn, turn_state=turn_state)
+		patterns, violations = Evaluator.__evaluate_tier0(text, trig, suppress_missing_spec=audit_only)
 		if is_ro and (not blocked_report):
 			violations.extend(Evaluator.__evaluate_paradigm_invariants(text, ws_root, trig))
-		if not blocked_report:
-			violations.extend(Evaluator.__response_receipt_violations(root, text, bool(trig['significant']), conversation_id or Evaluator.context_conversation_id(turn, turn_state), skip_llm_receipt=is_ro, turn=turn, turn_state=turn_state))
+		violations.extend(receipt_viols)
 		return (patterns, violations)
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	# @used-by :meth:`Evaluator.__evaluate_active_response()`
@@ -138,12 +159,15 @@ class Evaluator:
 	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
 	# @used-by :meth:`Evaluator.__evaluate_active_response()`
 	@staticmethod
-	def __evaluate_tier0(text: str, trig: dict[str, Any]) -> tuple[list[str], list[str]]:
+	def __evaluate_tier0(text: str, trig: dict[str, Any], *, suppress_missing_spec: bool=False) -> tuple[list[str], list[str]]:
 		violations, patterns = ([], [])
 		if trig['triggered']:
 			spec_res = SpecValidator().validate(text, require_full_fields=False)
 			patterns = list(spec_res['patterns'])
-			violations.extend((f"ARCH-1 ({it['code']}): {it['message']}" for it in spec_res['issues']))
+			# 2026-12-28
+			# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+			# https://github.com/dmitry-ai/harness/issues/1159
+			violations.extend((f"ARCH-1 ({it['code']}): {it['message']}" for it in spec_res['issues'] if not (suppress_missing_spec and 'MISSING_ARCH_PATTERN_SPEC' == it['code'])))
 			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 			if trig.get('regression_escalated') and spec_res.get('idiom_exceptions') and (not patterns):
 				violations.append('ARCH-1 (REGRESSION_IDIOM_BYPASS_FORBIDDEN): Module or sibling cluster has repeat defect regressions; idiom_exception alone is forbidden.')
@@ -173,8 +197,9 @@ class Evaluator:
 	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
 	# @used-by :meth:`Evaluator.__evaluate_active_response()`
 	@staticmethod
-	def __response_receipt_violations(root: Path | None, response: str, significant: bool, conversation_id: str | None, *, skip_llm_receipt: bool=False, turn: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None) -> list[str]:
+	def __response_receipt_violations(root: Path | None, response: str, trig: dict[str, Any], conversation_id: str | None, *, skip_llm_receipt: bool=False, turn: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None) -> tuple[list[str], bool]:
 		r: list[str] = []
+		audit_only = False
 		if None is not root:
 			root_p = Path(root).resolve()
 			idx_paths = Evaluator.__collect_turn_index_paths(root_p, turn, turn_state)
@@ -182,12 +207,15 @@ class Evaluator:
 			for item in Enforcement.blocking_findings(index, conversation_id=conversation_id):
 				fid, sev, desc = (item.get('id'), item.get('severity'), item.get('description'))
 				r.append(f'ARCH-2 (OPEN_ARCH_FINDING): Open arch-auditor finding {fid} ({sev}): {desc}')
-			if significant and (not skip_llm_receipt) and Enforcement.is_arch_governed(root_p, None, {}, idx_paths):
-				# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-				# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
-				if not ResponseUnitDigestSpecification(response, roots=roots, workspace_root=root_p).is_satisfied_by(index, conversation_id, allow_design_proxy=True):
+			# 2026-12-28
+			# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+			# https://github.com/dmitry-ai/harness/issues/1159
+			if (bool(trig['significant']) or bool(trig['triggered'])) and (not skip_llm_receipt) and Enforcement.is_arch_governed(root_p, None, {}, idx_paths):
+				sat, only_aud = Evaluator.__check_response_proxy(root_p, response, trig, {'cid': conversation_id, 'index': index, 'roots': roots})
+				audit_only = only_aud and (not r)
+				if bool(trig['significant']) and (not sat):
 					r.append('ARCH-2 (MISSING_ARCH_AUDIT_RECEIPT): Significant architectural response requires an approved arch-auditor receipt matching response_sha256; run arch-prepare --kind response, invoke arch-auditor, and record with arch-record-review.')
-		return r
+		return (r, audit_only)
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	# @used-by :meth:`Evaluator.__build_readonly_units()`
 	@staticmethod
@@ -263,6 +291,13 @@ class Evaluator:
 	# @used-by :func:`agent_tools.arch.evaluator.evaluate_response_architecture()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__run_contrast_checks()`
 	# @used-by :meth:`Evaluator.check_runner()`
+	# @used-by tests/101–120/110.py
+	# @used-by tests/101–120/110.py::T110::t1
+	# @used-by tests/101–120/110.py::T110::t2
+	# @used-by tests/101–120/110.py::T110::t3
+	# @used-by tests/101–120/110.py::T110::t4
+	# @used-by tests/101–120/110.py::T110::t5
+	# @used-by tests/101–120/110.py::T110::t7
 	def evaluate_response(self, root: Path | None, turn: dict[str, Any] | None, response: str | None, *, blocked_report: bool=False, conversation_id: str | None=None, turn_state: dict[str, Any] | None=None) -> dict[str, Any]:
 		text = response or ''
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443

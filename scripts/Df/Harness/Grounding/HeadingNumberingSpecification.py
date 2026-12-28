@@ -250,6 +250,7 @@ class HeadingNumberingSpecification:
 		return cls.__parse_arabic(cleaned) or cls.__parse_roman(cleaned) if cleaned else None
 	# @used-by :func:`Df.Harness.lib.grounding_md._aux_heading_kind()`
 	# @used-by :func:`Df.Harness.lib.grounding_md._classify_explicit_heading()`
+	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__heading_allowed()`
 	# @used-by :meth:`Df.Harness.Arch.ParadigmInvariantSpecification.ParadigmInvariantSpecification.__extract_section()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__is_m_heading()`
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__extract_m_sections()`

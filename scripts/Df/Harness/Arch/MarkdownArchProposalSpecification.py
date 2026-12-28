@@ -79,6 +79,8 @@ class MarkdownArchProposalSpecification:
 	def is_affirmative_code_fix(self, section_text: str) -> bool:
 		txt = self.__FENCE_RE.sub('', section_text or '')
 		return self.__has_affirmative_match(self.__CODE_FIX_RE, txt, check_op_group=True, extra_reject_re=self.__FIX_NOUN_PREFIX_RE)
+	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__has_proposal_prose()`
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__has_affirmative_m_line()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__matches_unit_pred()`
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__eval_m_sections_genealogy()`
 	# @used-by :meth:`MarkdownArchProposalSpecification.__evaluate_non_issue_sections()`

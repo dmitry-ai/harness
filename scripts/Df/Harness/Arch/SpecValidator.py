@@ -301,9 +301,11 @@ class SpecValidator:
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 	# @used-by :func:`agent_tools.arch.spec.extract_arch_specs()`
+	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.covers_unit()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__evaluate_paradigm_invariants()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__ancestor_slice_triggers()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__is_candidate()`
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__unit_covered()`
 	# @used-by :meth:`Df.Harness.Arch.SymbolContractVerifier.SymbolContractVerifier.extract_file_symbol_bindings()`
 	# @used-by :meth:`Df.Harness.Arch.SymbolContractVerifier.SymbolContractVerifier.verify()`
 	# @used-by :meth:`SpecValidator.validate()`

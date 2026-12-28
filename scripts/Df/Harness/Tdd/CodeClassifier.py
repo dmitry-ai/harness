@@ -66,6 +66,7 @@ class CodeClassifier:
 	__SCOPED_TEST_COUNTS: ContextVar[dict[str, int] | None] = ContextVar('df_code_classifier_test_counts', default=None)
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._cached_shell_writes()`
 	# @used-by :func:`agent_tools.tdd.classifier.classify_code_path()`
+	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__is_governed_path()`
 	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.__active_prod_files()`
 	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.check_worktree()`
 	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.requires_design_spec()`
@@ -87,6 +88,7 @@ class CodeClassifier:
 		self.__content = content
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._cached_shell_writes()`
 	# @used-by :func:`agent_tools.tdd.classifier.classify_code_path()`
+	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__is_governed_path()`
 	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.__active_prod_files()`
 	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.check_worktree()`
 	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.requires_design_spec()`

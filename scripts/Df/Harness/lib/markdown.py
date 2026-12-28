@@ -30,6 +30,7 @@ def _consume_link(tokens, start: int, label_types: tuple[str, ...]) -> tuple[str
 # @used-by :func:`Df.Harness.lib.grounding.dfh_resolve_local_href()`
 # @used-by :func:`agent_tools.links.decode_file_uri()`
 # @used-by :func:`agent_tools.markdown_links.decode_file_uri()`
+# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__unwrap_uri()`
 # @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__resolve_workspace_uri()`
 # @used-by :meth:`Df.Harness.Issue.DiagnosticRepoScopeSpecification.DiagnosticRepoScopeSpecification.__has_repo_uri_or_slug()`
 def dfh_decode_file_uri(reference: str, *, reject_remote: bool=False) -> str:
@@ -99,6 +100,7 @@ def dfh_iter_inline_segments(tokens, *, include_images: bool=True):
 # @used-by :func:`Df.Harness.lib.grounding.dfh_markdown_parser()`
 # @used-by :func:`agent_tools.markdown_links.parser()`
 # @used-by :func:`dfh_numeric_text()`
+# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.covers_unit()`
 # @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.__collect_authored_targets()`
 # @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.references()`
 # @used-by :meth:`Df.Harness.Research.MarkdownHeadingParser.MarkdownHeadingParser.__collect_rows()`
@@ -106,6 +108,7 @@ def dfh_iter_inline_segments(tokens, *, include_images: bool=True):
 # @used-by tests/101–120/108.py
 # @used-by tests/101–120/108.py::T108::t1
 # @used-by tests/101–120/108.py::T108::t2
+# @used-by tests/101–120/110.py
 def dfh_markdown_it_parser(*, preserve_links: bool=False, allow_file_links: bool=False, html: bool=True):
 	try:
 		from markdown_it import MarkdownIt

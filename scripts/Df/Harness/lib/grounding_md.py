@@ -234,7 +234,9 @@ def dfh_markdown_table_issues(text: str) -> list[str]:
 # @used-by :func:`dfh_parse_explicit_items()`
 # @used-by :func:`dfh_parse_section_items()`
 # @used-by :func:`dfh_strip_aux_subsections()`
+# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__has_proposal_prose()`
 # @used-by :meth:`Df.Harness.Arch.ParadigmInvariantSpecification.ParadigmInvariantSpecification.__strip_fenced()`
+# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__has_affirmative_m_line()`
 # @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__has_proposal_markers()`
 # @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.__extract_slice_lines()`
 # @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.extract_child_slice_binding()`

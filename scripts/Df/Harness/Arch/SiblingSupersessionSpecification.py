@@ -153,6 +153,7 @@ class SiblingSupersessionSpecification:
 			r = not NotPlannedArchiver.has_unclean_worktree({str(f_repo_raw)})
 		return r
 	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
+	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__pkg_superseded()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_blocking_item()`
 	# @used-by tests/21–40/24.py::T24::t4
 	# @used-by tests/21–40/24.py::T24::t6

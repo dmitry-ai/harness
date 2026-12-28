@@ -83,6 +83,8 @@ class RepoReceiptSpecification:
 		base = idx_p.parents[3].resolve()
 		return base.parent if '_' == base.name and 4 < len(idx_p.parents) else base
 	# @used-by :meth:`RepoReceiptSpecification.__merge_modules()`
+	# @used-by :meth:`RepoReceiptSpecification.__put_if_newer()`
+	# @used-by :meth:`RepoReceiptSpecification.merge_approved_modules()`
 	@staticmethod
 	def __should_replace_module(existing: Any, candidate: dict[str, Any]) -> bool:
 		if not isinstance(existing, dict):
@@ -141,6 +143,28 @@ class RepoReceiptSpecification:
 			# 2026-12-13 "Preserve matching-slug bare approved_modules in cross-root RepoReceiptSpecification merges": https://github.com/dmitry-ai/harness/issues/712
 			elif RepoReceiptSpecification.__matches_entry(item.get('issue_url'), slug, cross_repo=cross_repo) and RepoReceiptSpecification.__should_replace_module(dest.get(raw_key), item):
 				dest[raw_key] = item
+	# 2026-12-28
+	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+	# https://github.com/dmitry-ai/harness/issues/1159
+	# @used-by :meth:`RepoReceiptSpecification.merge_approved_modules()`
+	@staticmethod
+	def __merge_bare_module(dest: dict[str, Any], raw_key: str, item: dict[str, Any], bare_scopes: dict[str, dict[str, Any]]) -> None:
+		RepoReceiptSpecification.__put_if_newer(dest, raw_key, item)
+		sc = RepoReceiptSpecification.issue_slug(item.get('issue_url'))
+		if sc:
+			sc_k = f'{sc}::{raw_key}'
+			RepoReceiptSpecification.__put_if_newer(bare_scopes, sc_k, item)
+			if sc_k in dest:
+				RepoReceiptSpecification.__put_if_newer(dest, sc_k, item)
+	# 2026-12-28
+	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+	# https://github.com/dmitry-ai/harness/issues/1159
+	# @used-by :meth:`RepoReceiptSpecification.__merge_bare_module()`
+	# @used-by :meth:`RepoReceiptSpecification.merge_approved_modules()`
+	@staticmethod
+	def __put_if_newer(dest: dict[str, Any], key: str, item: dict[str, Any]) -> None:
+		if RepoReceiptSpecification.__should_replace_module(dest.get(key), item):
+			dest[key] = item
 	# @used-by :meth:`RepoReceiptSpecification.__merge_cross_root()`
 	# @used-by :meth:`RepoReceiptSpecification.__merge_local_index()`
 	@staticmethod
@@ -179,16 +203,37 @@ class RepoReceiptSpecification:
 		except (KeyError, OSError, ValueError):
 			r = None
 		return r
+	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__collect_approved_and_roots()`
+	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__digest_matches()`
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__same_repo_scope()`
 	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__unified_design_supersedes()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.module_scope()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__select_default_or_slug()`
 	# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.supersedes()`
 	# @used-by :meth:`RepoReceiptSpecification.__matches_entry()`
+	# @used-by :meth:`RepoReceiptSpecification.__merge_bare_module()`
 	@staticmethod
 	def issue_slug(issue_url: Any) -> str | None:
 		m = RepoReceiptSpecification.__ISSUE_SLUG_RE.match(str(issue_url or '').strip())
 		return m.group(1).lower() if None is not m else None
+	# 2026-12-28
+	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+	# https://github.com/dmitry-ai/harness/issues/1159
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.load_merged_index()`
+	# @used-by tests/101–120/110.py::T110::t6
+	@staticmethod
+	def merge_approved_modules(dest: dict[str, Any], raw_mods: dict[str, Any], bare_scopes: dict[str, dict[str, Any]]) -> None:
+		for raw_key, item in (raw_mods or {}).items():
+			if not isinstance(item, dict):
+				continue
+			if '::' in raw_key:
+				scope_p, bare_rel = raw_key.split('::', 1)
+				norm_k = f'{scope_p.strip().lower()}::{bare_rel}'
+				cand = bare_scopes[norm_k] if norm_k in bare_scopes and (not RepoReceiptSpecification.__should_replace_module(bare_scopes[norm_k], item)) else item
+				RepoReceiptSpecification.__put_if_newer(dest, norm_k, cand)
+				RepoReceiptSpecification.__put_if_newer(dest, bare_rel, cand)
+			else:
+				RepoReceiptSpecification.__merge_bare_module(dest, raw_key, item, bare_scopes)
 	# @used-by :meth:`Df.Harness.Arch.EvidenceMementoHydrator.EvidenceMementoHydrator.hydrate()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__select_default_or_slug()`
 	# @used-by :meth:`RepoReceiptSpecification.load_scoped_index()`
@@ -221,6 +266,7 @@ class RepoReceiptSpecification:
 			r = RepoReceiptSpecification.__sole_workspace_repo(Path(root))
 		return r
 	# 2026-12-01 "Clear superseded null-issue response findings in ReviewStore.__update_approved_state": https://github.com/dmitry-ai/harness/issues/491
+	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__build_ledger_ctx()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__index_owners()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.load_merged_index()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.is_satisfied_by()`

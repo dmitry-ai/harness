@@ -227,6 +227,7 @@ class ReviewPackageState:
 		stamp = existing.get('created_at') or created_at or ReviewPackageState.__utc_now()
 		pkgs[pkg_sha] = {**existing, 'package': pkg_rel, 'subject_kind': payload['subject_kind'], 'subject_sha256': payload['subject_sha256'], 'parent_id': payload.get('parent_id'), 'issue_url': payload.get('issue_url'), 'target_repo': payload.get('target_repo'), 'module_hashes': payload['module_hashes'], 'state': state, 'scope_key': scope, 'created_at': stamp}
 		return state
+	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__pkg_superseded()`
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
 	# @used-by :meth:`ReviewPackageState.__entry_scope_key()`
 	# @used-by :meth:`ReviewPackageState.pending_dispatched()`
