@@ -84,6 +84,7 @@ class InitialScaffoldSpecification:
 		norm = norm.lstrip('/')
 		return 'non_code' == str(classification or '').strip().lower() and bool(norm) and ('/' not in norm) and norm.lower() in cls.INITIAL_SCAFFOLD_FILES
 	# @used-by :meth:`InitialScaffoldSpecification.is_exempt()`
+	# @used-by tests/101–120/111.py::T111::t8
 	@classmethod
 	def matches_repo_init(cls, slug: str, repo_root: str | Path | None, repo_inits: Sequence[Mapping[str, Any]]) -> bool:
 		slug_low = str(slug or '').strip().lower()

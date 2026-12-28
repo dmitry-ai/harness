@@ -11,6 +11,10 @@ from agent_tools.tdd.outcomes import parse_command_outcome
 import configparser
 import re
 _GH_CREATE_URL_RE = re.compile(r'https?://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?:/|\s|$)', re.IGNORECASE)
+# 2026-12-28
+# "Extract git_init repo root from Git stdout":
+# https://github.com/dmitry-ai/harness/issues/1193
+_GIT_INIT_OUT_RE = re.compile(r'(?im)^\s*Initialized empty Git repository in\s+(.+?)\s*$')
 _SLUG_RE = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
 class RepoInitExtractor:
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
@@ -26,6 +30,8 @@ class RepoInitExtractor:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__extract_shell_parts()`
 	# @used-by tests/101–120/109.py
 	# @used-by tests/101–120/111.py
+	# @used-by tests/101–120/111.py::T111::t8
+	# @used-by tests/101–120/111.py::T111::t9
 	# @used-by tests/61–80/62.py::T62::t15
 	# @used-by tests/61–80/62.py::T62::t17
 	# @used-by tests/61–80/62.py::T62::t20
@@ -134,8 +140,15 @@ class RepoInitExtractor:
 			low_out = joined_out.lower()
 			ok_out = ('initialized empty git repository' in low_out) if self.__require_success else ('reinitialized existing' not in low_out)
 			if ok_out:
-				pos = self.__first_git_init_dir(args[sub_idx + 1:])
-				r = self.__base_event('git_init', repo_root=self.__ensure_dir_path(pos or git_dir))
+				# 2026-12-28
+				# "Extract git_init repo root from Git stdout":
+				# https://github.com/dmitry-ai/harness/issues/1193
+				cli_dir = self.__first_git_init_dir(args[sub_idx + 1:]) or git_dir
+				is_unexpanded = (not cli_dir) or ('$' in cli_dir) or ('%' in cli_dir)
+				hits = _GIT_INIT_OUT_RE.findall(joined_out) if is_unexpanded else []
+				out_dir = hits[0].replace('\\', '/').rstrip('/') if 1 == len(hits) else ''
+				out_root = out_dir[:-5] if out_dir.lower().endswith('/.git') else ''
+				r = self.__base_event('git_init', repo_root=self.__ensure_dir_path(out_root or cli_dir))
 		return r
 	# @used-by :meth:`RepoInitExtractor.__extract_invocation()`
 	def __extract_git_remote(self, args: tuple[str, ...]) -> dict[str, Any] | None:
@@ -269,6 +282,8 @@ class RepoInitExtractor:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__extract_shell_parts()`
 	# @used-by tests/101–120/109.py
 	# @used-by tests/101–120/111.py
+	# @used-by tests/101–120/111.py::T111::t8
+	# @used-by tests/101–120/111.py::T111::t9
 	# @used-by tests/61–80/62.py::T62::t15
 	# @used-by tests/61–80/62.py::T62::t17
 	# @used-by tests/61–80/62.py::T62::t20

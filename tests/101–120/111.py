@@ -10,6 +10,7 @@ from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator as _warm_h
 from Df.Harness.Gate.RepoOwnershipSpecification import RepoOwnershipSpecification as _warm_ros
 from Df.Harness.Git.RepoGate import RepoGate as _warm_rg
 from Df.Harness.Hook.PostToolDeltaHook import PostToolDeltaHook
+from Df.Harness.Issue.InitialScaffoldSpecification import InitialScaffoldSpecification
 from Df.Harness.Issue.IssueFirstPostToolReceipt import IssueFirstPostToolReceipt
 from Df.Harness.Issue.IssueFirstPreToolEvaluator import IssueFirstPreToolEvaluator as _warm_ipe
 from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
@@ -162,3 +163,28 @@ class T111(unittest.TestCase):
 		self.assertEqual([], hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(self._WT, ('scripts/check_post_tool_delta.py', 'scripts/Df/Harness/Hook/PostToolDeltaHook.py')))
 		self.assertEqual([], hook_budget_ops.dfh_evaluate_hook_importtime('check_post_tool_delta.py', ('json', 'pathlib', 'sys')))
 		self.assertTrue(bool(hook_budget_ops.dfh_evaluate_hook_importtime('check_post_tool_delta.py', ('json', 'Df.Harness.Hook.PostToolDeltaHook'))))
+	# 2026-12-28
+	# "Extract git_init repo root from Git stdout":
+	# https://github.com/dmitry-ai/harness/issues/1193
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		root = 'C:/work/m/\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef/2/latest'
+		out = f'Initialized empty Git repository in {root}/.git/\n'
+		evs = _warm_rie(221, 'git -C $store init -b main', (out,), cwd=self._TMP_ROOT).extract()
+		self.assertEqual(1, len(evs))
+		self.assertEqual(Path(root).resolve().as_posix().lower(), Path(evs[0]['repo_root']).resolve().as_posix().lower())
+		self.assertTrue(InitialScaffoldSpecification.matches_repo_init('mage2pro/sandbox--latest', root, evs))
+		fb = _warm_rie(222, f'git -C "{root}" init -b main', ('',), cwd=self._TMP_ROOT, require_success=False).extract()
+		self.assertEqual(Path(root).resolve().as_posix().lower(), Path(fb[0]['repo_root']).resolve().as_posix().lower())
+	# 2026-12-28
+	# "Extract git_init repo root from Git stdout":
+	# https://github.com/dmitry-ai/harness/issues/1193
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		norm = lambda p: Path(p).resolve().as_posix().lower()
+		chain = _warm_rie(222, 'git -C C:/work/a init; git -C C:/work/b init', ('Initialized empty Git repository in C:/work/a/.git/\nInitialized empty Git repository in C:/work/b/.git/\n',), cwd=self._TMP_ROOT).extract()
+		self.assertEqual([norm('C:/work/a'), norm('C:/work/b')], [norm(e['repo_root']) for e in chain])
+		spoof = _warm_rie(223, 'echo "Initialized empty Git repository in C:/work/victim/.git/"; git -C C:/work/real init', ('Initialized empty Git repository in C:/work/victim/.git/\nInitialized empty Git repository in C:/work/real/.git/\n',), cwd=self._TMP_ROOT).extract()
+		self.assertEqual([norm('C:/work/real')], [norm(e['repo_root']) for e in spoof])
+		amb = _warm_rie(224, 'git -C $a init; git -C $b init', ('Initialized empty Git repository in C:/work/a/.git/\nInitialized empty Git repository in C:/work/b/.git/\n',), cwd=self._TMP_ROOT).extract()
+		self.assertEqual([norm(self._TMP_ROOT / '$a'), norm(self._TMP_ROOT / '$b')], [norm(e['repo_root']) for e in amb])
