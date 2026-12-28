@@ -21,6 +21,10 @@ class CommandRegexBanPreToolGate:
 			errs.extend(CommandRegexBanPreToolGate.__evaluate_nl(repo_root, rel, new_text))
 		if InlinePythonBlobSpecification.is_target(rel):
 			errs.extend(CommandRegexBanPreToolGate.__evaluate_inline_py(repo_root, rel, new_text))
+		# 2026-12-28
+		# "Add JsonlSplitlinesBanSpecification static AST guard":
+		# https://github.com/dmitry-ai/harness/issues/1169
+		errs.extend(CommandRegexBanPreToolGate.__evaluate_jsonl(repo_root, rel, new_text))
 		return errs
 	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
 	# @used-by :meth:`CommandRegexBanPreToolGate.__evaluate_all()`
@@ -33,6 +37,20 @@ class CommandRegexBanPreToolGate:
 			base_text = Enforcement.git_head_text(repo_root, rel)
 			if None is not base_text:
 				errs = InlinePythonBlobSpecification.evaluate_source(new_text, rel_path=rel, baseline_source=base_text)
+		return errs
+	# 2026-12-28
+	# "Add JsonlSplitlinesBanSpecification static AST guard":
+	# https://github.com/dmitry-ai/harness/issues/1169
+	# @used-by :meth:`CommandRegexBanPreToolGate.__evaluate_all()`
+	@staticmethod
+	def __evaluate_jsonl(repo_root: Path | None, rel: str, new_text: str) -> list[str]:
+		from Df.Harness.Gate.JsonlSplitlinesBanSpecification import JsonlSplitlinesBanSpecification
+		errs = JsonlSplitlinesBanSpecification.evaluate_source(new_text, rel_path=rel)
+		if errs and None is not repo_root:
+			from Df.Harness.Tdd.Enforcement import Enforcement
+			base_text = Enforcement.git_head_text(repo_root, rel)
+			if None is not base_text:
+				errs = JsonlSplitlinesBanSpecification.evaluate_source(new_text, rel_path=rel, baseline_source=base_text)
 		return errs
 	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
 	# @used-by :meth:`CommandRegexBanPreToolGate.__evaluate_all()`
@@ -51,8 +69,12 @@ class CommandRegexBanPreToolGate:
 	@staticmethod
 	def __is_any_target(rel: str) -> bool:
 		from Df.Harness.Gate.InlinePythonBlobSpecification import InlinePythonBlobSpecification
+		# 2026-12-28
+		# "Add JsonlSplitlinesBanSpecification static AST guard":
+		# https://github.com/dmitry-ai/harness/issues/1169
+		from Df.Harness.Gate.JsonlSplitlinesBanSpecification import JsonlSplitlinesBanSpecification
 		from Df.Harness.Gate.NlParserBanSpecification import NlParserBanSpecification
-		return CommandRegexBanSpecification.is_target(rel) or NlParserBanSpecification.is_target(rel) or InlinePythonBlobSpecification.is_target(rel)
+		return CommandRegexBanSpecification.is_target(rel) or NlParserBanSpecification.is_target(rel) or InlinePythonBlobSpecification.is_target(rel) or JsonlSplitlinesBanSpecification.is_target(rel)
 	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
 	# @used-by :meth:`CommandRegexBanPreToolGate.check()`
 	@staticmethod
@@ -74,6 +96,7 @@ class CommandRegexBanPreToolGate:
 			r = (None, rel)
 		return r
 	# @used-by :func:`agent_tools.gates.command_regex_ban.check()`
+	# @used-by tests/101–120/102.py::T102::t11
 	# @used-by tests/21–40/21.py::T21::t15
 	# @used-by tests/21–40/22.py::T22::t6
 	# @used-by tests/41–60/43.py::T43::t10

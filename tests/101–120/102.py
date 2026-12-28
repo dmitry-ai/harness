@@ -1,6 +1,11 @@
 # 2026-12-28 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 # 2026-12-28
+# "Add JsonlSplitlinesBanSpecification static AST guard":
+# https://github.com/dmitry-ai/harness/issues/1169
+from Df.Harness.Aspect.Checks.StagedAstGuardsCheck import StagedAstGuardsCheck
+from Df.Harness.Aspect.StageAdapter import StageAdapter
+# 2026-12-28
 # "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
 # https://github.com/dmitry-ai/harness/issues/1143
 from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
@@ -9,6 +14,11 @@ from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecific
 # "Migrate Codex and checkpoint JSONL readers to JsonlLineCodec":
 # https://github.com/dmitry-ai/harness/issues/1142
 from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
+# 2026-12-28
+# "Add JsonlSplitlinesBanSpecification static AST guard":
+# https://github.com/dmitry-ai/harness/issues/1169
+from Df.Harness.Gate.CommandRegexBanPreToolGate import CommandRegexBanPreToolGate
+from Df.Harness.Gate.JsonlSplitlinesBanSpecification import JsonlSplitlinesBanSpecification
 from Df.Harness.Issue.IssueFirstCheckpointStore import IssueFirstCheckpointStore
 # 2026-12-28
 # "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
@@ -19,9 +29,17 @@ from Df.Harness.Perf.TelemetryBackfillCli import TelemetryBackfillCli
 from Df.Harness.Perf.TelemetryDigestWriter import TelemetryDigestWriter
 from Df.Harness.Platform.Codex.TokenSummarizer import TokenSummarizer
 from Df.Harness.Platform.Codex.TurnScanner import TurnScanner
+# 2026-12-28
+# "Add JsonlSplitlinesBanSpecification static AST guard":
+# https://github.com/dmitry-ai/harness/issues/1169
+from Df.Harness.Tdd.Enforcement import Enforcement
 from Df.Harness.Tdd.TddCheckpointProjection import TddCheckpointProjection
 from Df.Harness.lib.codex_trace import SUBAGENT_PARENT_CACHE, _parse_codex_rollout_rows
 from pathlib import Path
+# 2026-12-28
+# "Add JsonlSplitlinesBanSpecification static AST guard":
+# https://github.com/dmitry-ai/harness/issues/1169
+from unittest.mock import patch
 import hashlib
 import json
 import tempfile
@@ -157,3 +175,58 @@ class T102(unittest.TestCase):
 			rp.write_bytes(('\ufeff' + json.dumps(meta, ensure_ascii=False) + '\n{corrupt-tail\n').encode('utf-8'))
 			rec = PivotDivergenceSpecification._PivotDivergenceSpecification__read_codex_meta_line(rp, 'b-1')
 			self.assertEqual(('code-worker', 'p-1'), (rec['agent'], rec['parent_id']))
+	# 2026-12-28
+	# "Add JsonlSplitlinesBanSpecification static AST guard":
+	# https://github.com/dmitry-ai/harness/issues/1169
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		rel = 'scripts/Df/Harness/Receipt/Demo.py'
+		bad = (
+			'import json\ndef rows(transcript_path):\n\treturn [json.loads(x) for x in transcript_path.read_bytes().decode().splitlines()]\n',
+			"import json\ndef rows(tdir):\n\twith open(tdir / 'execution-receipts.jsonl', encoding='utf-8') as fh:\n\t\treturn [json.loads(x) for x in fh]\n",
+			"import json\ndef rows(p):\n\treturn [json.loads(x) for x in (p / 'a.jsonl').read_text(encoding='utf-8').split('\\n')]\n",
+		)
+		for src in bad:
+			self.assertTrue(JsonlSplitlinesBanSpecification.evaluate_source(src, rel_path=rel), src)
+		good = (
+			"def lines(md_path):\n\treturn md_path.read_text(encoding='utf-8').splitlines()\n",
+			"import json\ndef rows(tdir):\n\twith open(tdir / 'execution-receipts.jsonl', 'rb') as fh:\n\t\treturn [json.loads(x) for x in fh]\n",
+			"import json\ndef save(tdir, rec):\n\twith open(tdir / 'turn-metrics.jsonl', 'a', encoding='utf-8') as fh:\n\t\tfh.write(json.dumps(rec))\n\treturn json.loads('{}')\n",
+			"import json\ndef cfg(p):\n\treturn json.loads((p / 'config.json').read_text(encoding='utf-8'))\n",
+		)
+		for src in good:
+			self.assertEqual([], JsonlSplitlinesBanSpecification.evaluate_source(src, rel_path=rel), src)
+		for rel_x in ('scripts/Df/Harness/Codec/JsonlLineCodec.py', 'scripts/Df/Harness/Gate/JsonlSplitlinesBanSpecification.py', 'tests/101\u2013120/102.py'):
+			self.assertEqual([], JsonlSplitlinesBanSpecification.evaluate_source(bad[0], rel_path=rel_x), rel_x)
+	# 2026-12-28
+	# "Add JsonlSplitlinesBanSpecification static AST guard":
+	# https://github.com/dmitry-ai/harness/issues/1169
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		rel = 'scripts/Df/Harness/Receipt/Demo.py'
+		legacy = 'import json\ndef rows(transcript_path):\n\treturn [json.loads(x) for x in transcript_path.read_text().splitlines()]\n'
+		self.assertEqual([], JsonlSplitlinesBanSpecification.evaluate_source(legacy + 'X = 1\n', rel_path=rel, baseline_source=legacy))
+		grown = legacy.replace('splitlines()]', 'splitlines()] + transcript_path.read_text().splitlines()')
+		self.assertTrue(JsonlSplitlinesBanSpecification.evaluate_source(grown, rel_path=rel, baseline_source=legacy))
+		self.assertEqual([], JsonlSplitlinesBanSpecification.evaluate_source('def broken(:\n', rel_path=rel))
+	# 2026-12-28
+	# "Add JsonlSplitlinesBanSpecification static AST guard":
+	# https://github.com/dmitry-ai/harness/issues/1169
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		rel = 'scripts/Df/Harness/Receipt/Demo.py'
+		bad = 'import json\ndef rows(transcript_path):\n\treturn [json.loads(x) for x in transcript_path.read_text().splitlines()]\n'
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			(repo / '.git').mkdir()
+			fp = repo / rel
+			fp.parent.mkdir(parents=True)
+			fp.write_text('X = 1\n', encoding='utf-8')
+			with patch.object(Enforcement, 'git_head_text', return_value='X = 1\n'):
+				self.assertIn('JsonlSplitlinesBanSpecification', str(CommandRegexBanPreToolGate().check('write_file', {'Content': bad, 'Path': str(fp)}, {'cwd': str(repo)}) or ''))
+			with patch.object(Enforcement, 'git_head_text', return_value=bad):
+				self.assertIsNone(CommandRegexBanPreToolGate().check('write_file', {'Content': bad + 'Y = 2\n', 'Path': str(fp)}, {'cwd': str(repo)}))
+		_, ctx_bad = StageAdapter.for_git_staged(rel, bad, baseline_text='X = 1\n')
+		self.assertTrue(any(('JsonlSplitlinesBanSpecification' in v.message for v in StagedAstGuardsCheck().evaluate(ctx_bad))))
+		_, ctx_ok = StageAdapter.for_git_staged(rel, bad + 'Y = 2\n', baseline_text=bad)
+		self.assertEqual((), StagedAstGuardsCheck().evaluate(ctx_ok))
