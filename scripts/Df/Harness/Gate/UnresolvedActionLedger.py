@@ -348,6 +348,8 @@ class UnresolvedActionLedger:
 	# @used-by :meth:`UnresolvedActionLedger.record_outcome()`
 	# @used-by tests/101–120/106.py::T106::t3
 	# @used-by tests/101–120/106.py::T106::t5
+	# @used-by tests/101–120/106.py::T106::t8
+	# @used-by tests/101–120/106.py::T106::t9
 	# @used-by tests/61–80/66.py::T66::t12
 	# @used-by tests/61–80/66.py::T66::t14
 	@classmethod
@@ -358,6 +360,8 @@ class UnresolvedActionLedger:
 	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__has_active_blocker()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_unfinished_work_banner()`
 	# @used-by :meth:`Df.Harness.Policy.PriorAssistantContextReader.PriorAssistantContextReader.__collect_recent_denials()`
+	# @used-by tests/101–120/106.py::T106::t8
+	# @used-by tests/101–120/106.py::T106::t9
 	# @used-by tests/61–80/63.py::T63::t1
 	# @used-by tests/61–80/63.py::T63::t12
 	# @used-by tests/61–80/63.py::T63::t14

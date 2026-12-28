@@ -179,6 +179,7 @@ class ExecutionReceiptRepository:
 			in_test_mod = (not from_runner) and ('unittest' in sys.modules)
 			r = bool(cls.__SUPPRESS.get() or '1' == str(eff_env.get('HARNESS_RECEIPT_SUPPRESS') or '').strip() or '1' == str(eff_env.get('HARNESS_TEST_IN_WORKER') or '').strip() or str(eff_env.get('PYTEST_CURRENT_TEST') or '').strip() or str(eff_env.get('PYTEST_XDIST_WORKER') or '').strip() or in_test_mod)
 		return r
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__collect_cleanup()`
 	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__record_ts()`
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.read_unresolved()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__receipts_require_replay()`

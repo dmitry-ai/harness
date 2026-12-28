@@ -12,6 +12,26 @@ class LandedRepoResolutionSpecification:
 	__LAND_KINDS = (ExecutionReceiptRepository.WORKTREE_LAND_KIND, ExecutionReceiptRepository.WORKTREE_MERGE_KIND)
 	__QUERY_KINDS = ('worktree_cleanup', ExecutionReceiptRepository.WORKTREE_LAND_KIND, ExecutionReceiptRepository.WORKTREE_MERGE_KIND)
 	# 2026-12-28
+	# "Resolve superseded worktree_cleanup denials in LandedRepoResolutionSpecification after same-repo landing":
+	# https://github.com/dmitry-ai/harness/issues/1176
+	# @used-by :meth:`LandedRepoResolutionSpecification.resolve_landed_times()`
+	@staticmethod
+	def __apply_superseded_cleanups(times: dict[str, float], cleanups: Sequence[tuple[str, str, float]]) -> None:
+		for m_key, w_key, c_ts in cleanups:
+			land_ts = times.get(m_key)
+			if None is not land_ts and land_ts >= c_ts:
+				times[w_key] = max(times.get(w_key, -1.0), c_ts)
+	# 2026-12-28
+	# "Resolve superseded worktree_cleanup denials in LandedRepoResolutionSpecification after same-repo landing":
+	# https://github.com/dmitry-ai/harness/issues/1176
+	# @used-by :meth:`LandedRepoResolutionSpecification.resolve_landed_times()`
+	@staticmethod
+	def __collect_cleanup(rec: Mapping[str, Any], cleanups: list[tuple[str, str, float]], norm_path_fn: Callable[[Path | str], str]) -> None:
+		if True is rec.get('ok') and 'worktree_cleanup' == rec.get('kind'):
+			m_raw, w_raw, c_ts = (str(rec.get('main_repo') or '').strip(), str(rec.get('worktree_path') or '').strip(), ExecutionReceiptRepository.parse_iso_ts(rec.get('ts')))
+			if m_raw and w_raw and None is not c_ts:
+				cleanups.append((norm_path_fn(m_raw), norm_path_fn(w_raw), c_ts))
+	# 2026-12-28
 	# "Resolve clean non-tested worktree landings in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1135
 	# @used-by :meth:`LandedRepoResolutionSpecification.__reflog_ff_merge_ts()`
@@ -97,11 +117,17 @@ class LandedRepoResolutionSpecification:
 	@classmethod
 	def resolve_landed_times(cls, turns_dirs: Sequence[Path], cid: str, norm_path_fn: Callable[[Path | str], str]) -> dict[str, float]:
 		times: dict[str, float] = {}
+		# 2026-12-28
+		# "Resolve superseded worktree_cleanup denials in LandedRepoResolutionSpecification after same-repo landing":
+		# https://github.com/dmitry-ai/harness/issues/1176
+		cleanups: list[tuple[str, str, float]] = []
 		for td in turns_dirs:
 			for rec in ExecutionReceiptRepository.query(turns_dir=td, kinds=cls.__QUERY_KINDS, conversation_id=cid or None):
+				cls.__collect_cleanup(rec, cleanups, norm_path_fn)
 				ts = cls.__record_ts(rec)
 				if None is not ts:
 					for raw in (str(rec.get(k) or '').strip() for k in ('main_repo', 'worktree_path') if str(rec.get(k) or '').strip()):
 						nk = norm_path_fn(raw)
 						times[nk] = max(times.get(nk, -1.0), ts)
+		cls.__apply_superseded_cleanups(times, cleanups)
 		return times

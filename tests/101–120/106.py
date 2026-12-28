@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
 from Df.Harness.Gate.UnresolvedActionLedger import UnresolvedActionLedger
@@ -13,9 +14,12 @@ from Df.Harness.Policy.PolicyReportValidator import PolicyReportValidator
 from Df.Harness.Policy.PriorAssistantContextReader import PriorAssistantContextReader
 from Df.Harness.Policy.PriorTurnContext import PriorTurnContext
 import atexit
+import importlib
 import json
 import tempfile
 import unittest
+for _m in ('Df.Harness.Gate.GeneratedArtifactSpecification', 'Df.Harness.Gate.LandedRepoResolutionSpecification'):
+	importlib.import_module(_m)
 # 2026-12-28
 # "Implement Emergency Mode policy compiler and recent gate denials":
 # https://github.com/dmitry-ai/harness/issues/1146
@@ -39,6 +43,8 @@ class T106(unittest.TestCase):
 	# @used-by :meth:`T106.t5()`
 	# @used-by :meth:`T106.t6()`
 	# @used-by :meth:`T106.t7()`
+	# @used-by :meth:`T106.t8()`
+	# @used-by :meth:`T106.t9()`
 	@classmethod
 	def _tmp_turns(cls, name: str) -> tuple[Path, Path]:
 		if None is cls._td:
@@ -157,5 +163,39 @@ class T106(unittest.TestCase):
 		dig = PolicyCompilerService.sync_begin_projection(root, {'conversation_id': cid}, {'aspect_policy': cached_on, 'conversation_id': cid, 'key': tk}, ops={'folder': lambda _r: tdir})
 		self.assertNotIn('emergency', dig['presets'])
 		self.assertNotIn('emergency', (ActivePolicyProjection.read_digest(tdir, cid, tk) or {}).get('presets') or ())
+	# 2026-12-28
+	# "Resolve superseded worktree_cleanup denials in LandedRepoResolutionSpecification after same-repo landing":
+	# https://github.com/dmitry-ai/harness/issues/1176
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		root, tdir = self._tmp_turns('superseded_wt_cleanup')
+		cid, tk = ('88888888-8888-8888-8888-888888888888', 'tk_sup')
+		m_repo, wt1, wt2, wt3 = (root / 'main_repo', root / 'wt1', root / 'wt2', root / 'wt3')
+		UnresolvedActionLedger.ledger_path(tdir, tk).write_text(json.dumps({'conversation_id': cid, 'entries': {'file:wt1': {'denied_at': '2026-12-28T03:11:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'reason': 'ratchet', 'repo_root': wt1.as_posix(), 'resolved': False, 'target_display': 'wt1/a.py', 'target_key': 'file:wt1', 'tool_name': 'edit_file'}, 'file:wt3': {'denied_at': '2026-12-28T03:20:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'reason': 'abandoned', 'repo_root': wt3.as_posix(), 'resolved': False, 'target_display': 'wt3/b.py', 'target_key': 'file:wt3', 'tool_name': 'edit_file'}}, 'turn_key': tk}), encoding='utf-8')
+		rec_p = tdir / 'execution-receipts.jsonl'
+		r_c1 = {'branch': 'task/wt1', 'conversation_id': cid, 'kind': 'worktree_cleanup', 'main_repo': m_repo.as_posix(), 'ok': True, 'ts': '2026-12-28T03:12:00+00:00', 'worktree_path': wt1.as_posix()}
+		r_c3 = {'branch': 'task/wt3', 'conversation_id': cid, 'kind': 'worktree_cleanup', 'main_repo': m_repo.as_posix(), 'ok': True, 'ts': '2026-12-28T03:21:00+00:00', 'worktree_path': wt3.as_posix()}
+		rec_p.write_text('\n'.join((json.dumps(r) for r in (r_c1, r_c3))) + '\n', encoding='utf-8')
+		with patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir):
+			self.assertEqual(2, len(UnresolvedActionLedger.read_unresolved(tdir, tk, conversation_id=cid)))
+			r_land = {'branch': 'task/wt2', 'conversation_id': cid, 'kind': 'worktree_land', 'main_repo': m_repo.as_posix(), 'ok': True, 'ts': '2026-12-28T03:16:00+00:00', 'worktree_path': wt2.as_posix()}
+			rec_p.write_text('\n'.join((json.dumps(r) for r in (r_c1, r_land, r_c3))) + '\n', encoding='utf-8')
+			rem = UnresolvedActionLedger.read_unresolved(tdir, tk, conversation_id=cid)
+		self.assertEqual(['file:wt3'], [it['target_key'] for it in rem])
+	# 2026-12-28
+	# "Resolve superseded worktree_cleanup denials in LandedRepoResolutionSpecification after same-repo landing":
+	# https://github.com/dmitry-ai/harness/issues/1176
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		root, tdir = self._tmp_turns('reused_wt_post_cleanup')
+		cid, tk = ('99999999-9999-9999-9999-999999999999', 'tk_reuse')
+		m_repo, wt1, wt2 = (root / 'main_repo', root / 'wt1', root / 'wt2')
+		UnresolvedActionLedger.ledger_path(tdir, tk).write_text(json.dumps({'conversation_id': cid, 'entries': {'file:wt1_old': {'denied_at': '2026-12-28T03:11:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'reason': 'old', 'repo_root': wt1.as_posix(), 'resolved': False, 'target_display': 'wt1/old.py', 'target_key': 'file:wt1_old', 'tool_name': 'edit_file'}, 'file:wt1_reused': {'denied_at': '2026-12-28T03:14:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'reason': 'new', 'repo_root': wt1.as_posix(), 'resolved': False, 'target_display': 'wt1/new.py', 'target_key': 'file:wt1_reused', 'tool_name': 'edit_file'}}, 'turn_key': tk}), encoding='utf-8')
+		r_c1 = {'branch': 'task/wt1', 'conversation_id': cid, 'kind': 'worktree_cleanup', 'main_repo': m_repo.as_posix(), 'ok': True, 'ts': '2026-12-28T03:12:00+00:00', 'worktree_path': wt1.as_posix()}
+		r_land = {'branch': 'task/wt2', 'conversation_id': cid, 'kind': 'worktree_land', 'main_repo': m_repo.as_posix(), 'ok': True, 'ts': '2026-12-28T03:16:00+00:00', 'worktree_path': wt2.as_posix()}
+		(tdir / 'execution-receipts.jsonl').write_text('\n'.join((json.dumps(r) for r in (r_c1, r_land))) + '\n', encoding='utf-8')
+		with patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir):
+			rem = UnresolvedActionLedger.read_unresolved(tdir, tk, conversation_id=cid)
+		self.assertEqual(['file:wt1_reused'], [it['target_key'] for it in rem])
 if '__main__' == __name__:
 	unittest.main()
