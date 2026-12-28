@@ -327,6 +327,7 @@ class AbstractDeployOrchestrator(ABC):
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
+	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t14
 	# @used-by tests/1–20/15.py::T15::t15
@@ -373,8 +374,8 @@ class AbstractDeployOrchestrator(ABC):
 	def registry(self) -> EnvironmentRegistry:
 		return self.__registry
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__capture_remote_preflight()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__execute_detached_plan()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__init__()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__poll_detached_worker()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__recover_failed_launch()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._execute_plan()`

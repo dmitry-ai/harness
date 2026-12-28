@@ -84,11 +84,12 @@ class PayloadWorkspace:
 		return out_dir
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_stage()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight.MagentoDbPrivilegePreflight.capture()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight.MagentoDbPrivilegePreflight.save_preflight_rollback()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight.MagentoDbPrivilegePreflight.should_skip_db()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_owned_touches()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__capture_remote_preflight()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__save_preflight_rollback()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_remote_plan()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._capture_preflight()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.compute_non_git_digests()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.validate_safety()`
@@ -103,6 +104,7 @@ class PayloadWorkspace:
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
+	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t11
 	# @used-by tests/1–20/15.py::T15::t12
@@ -207,6 +209,7 @@ class PayloadWorkspace:
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_stage()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
+	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t14
@@ -246,7 +249,7 @@ class PayloadWorkspace:
 		raw = self.__uploads[rel].read_bytes()
 		return raw if self.__is_binary_bytes(rel, raw) else raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__save_preflight_rollback()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight.MagentoDbPrivilegePreflight.save_preflight_rollback()`
 	# @used-by tests/1–20/7.py::T7::t4
 	def save_rollback_blob(self, run_id: str, rel_path: str, content_bytes: bytes, *, existed: bool=True) -> dict[str, Any]:
 		rel = self.normalize_rel_path(rel_path)
@@ -270,6 +273,7 @@ class PayloadWorkspace:
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__resolve_run_payload()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.stage_payload()`
 	# @used-by tests/101–120/117.py::T117::t4
+	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t11
 	# @used-by tests/1–20/15.py::T15::t13
@@ -313,6 +317,7 @@ class PayloadWorkspace:
 		return out
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_owned_touches()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_remote_plan()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.compute_non_git_digests()`
@@ -323,9 +328,9 @@ class PayloadWorkspace:
 		return {rel: self.read_upload_bytes(rel) for rel in self.upload_paths}
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_stage()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__capture_remote_preflight()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__save_preflight_rollback()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._capture_preflight()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight.MagentoDbPrivilegePreflight.capture()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight.MagentoDbPrivilegePreflight.save_preflight_rollback()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight.MagentoDbPrivilegePreflight.should_skip_db()`
 	# @used-by :meth:`PayloadWorkspace.payload_sha256()`
 	# @used-by :meth:`PayloadWorkspace.upload_map()`
 	# @used-by tests/1–20/7.py::T7::t4

@@ -68,7 +68,7 @@ class HyvaLocalBuilder:
 				extra.update(changed)
 		return (hashes, extra)
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._capture_preflight()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight.MagentoDbPrivilegePreflight.should_skip_db()`
 	# @used-by tests/21–40/40.py::T40::t2
 	@classmethod
 	def needs_static_topology(cls, paths: Sequence[str]) -> bool:

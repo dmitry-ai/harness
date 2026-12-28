@@ -96,7 +96,7 @@ class VendorOverlayRestorer:
 			r = SshPosixTransport.build_atomic_switch_script(root_dir, confinement_prefix, overlay_bytes, (), run_id=f'{run_id}_ovr', post_switch_cmds=verify_cmds)
 		return r
 	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_remote_plan()`
 	# @used-by tests/21–40/39.py::T39::t13
 	# @used-by tests/21–40/39.py::T39::t14
 	# @used-by tests/21–40/40.py::T40::t12
@@ -110,7 +110,7 @@ class VendorOverlayRestorer:
 			r = tuple((rel for rel in overlays if cls.__overlay_package(rel) in touched))
 		return r
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_remote_plan()`
 	# @used-by tests/1–20/15.py::T15::t7
 	# @used-by tests/21–40/32.py::T32::t6
 	# @used-by tests/21–40/39.py::T39::t13
@@ -137,7 +137,7 @@ class VendorOverlayRestorer:
 					out.append(rel)
 		return tuple(out)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_remote_plan()`
 	# @used-by tests/1–20/15.py::T15::t11
 	@classmethod
 	def load_overlay_bytes(cls, store_root: Path | str, rel_paths: Sequence[str], *, staged_uploads: Mapping[str, bytes] | None=None, git_blob_fn: Callable[[Path, str], bytes | None] | None=None) -> dict[str, bytes]:
@@ -155,7 +155,7 @@ class VendorOverlayRestorer:
 				out[rel] = cls.__normalize_bytes(rel, raw)
 		return out
 	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_remote_plan()`
 	# @used-by tests/21–40/40.py::T40::t14
 	@staticmethod
 	def touched_for_goal(goal: Any, uploads: Mapping[str, Any]) -> tuple[str, ...] | None:

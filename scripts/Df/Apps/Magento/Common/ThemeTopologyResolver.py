@@ -188,7 +188,7 @@ class ThemeTopologyResolver:
 					ids.add(sid)
 		return sorted(ids)
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__parse_preflight_json()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight.MagentoDbPrivilegePreflight.parse_preflight_json()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._capture_preflight()`
 	# @used-by tests/1–20/14.py::T14::t15
 	# @used-by tests/1–20/14.py::T14::t4

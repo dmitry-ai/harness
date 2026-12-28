@@ -113,6 +113,7 @@ class MagentoProjectConfig:
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.for_project()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__init__()`
 	# @used-by tests/101–120/104.py::T104::_seed
+	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/1–20/12.py::T12::t1
 	# @used-by tests/1–20/12.py::T12::t15
 	# @used-by tests/1–20/15.py::T15::_seed_project

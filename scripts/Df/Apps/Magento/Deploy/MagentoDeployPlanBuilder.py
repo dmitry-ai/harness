@@ -245,7 +245,7 @@ class MagentoDeployPlanBuilder:
 		launcher = '\n'.join((f'mkdir -p {SshPosixTransport.posix_quote(log_dir)}', f"cat <<'{eof}' > {q_sh}", 'set -euo pipefail', body, eof, f'chmod 700 {q_sh}', f'nohup bash {q_sh} > {q_log} 2>&1 < /dev/null &', 'echo "DF_WORKER_PID=$!"')) + '\n'
 		return (launcher, w_log)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_remote_plan()`
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t8

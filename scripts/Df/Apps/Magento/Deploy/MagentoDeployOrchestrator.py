@@ -10,6 +10,10 @@ from Df.Apps.Magento.Common.ThemeTopologyResolver import ThemeTopologyResolver
 from Df.Apps.Magento.Deploy.ComposerBypassEvaluator import ComposerBypassEvaluator
 from Df.Apps.Magento.Deploy.DeployGoalResolver import DeployGoalResolver
 from Df.Apps.Magento.Deploy.HyvaLocalBuilder import HyvaLocalBuilder
+# 2026-12-28
+# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
+# https://github.com/dmitry-ai/harness/issues/1182
+from Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight import MagentoDbPrivilegePreflight
 from Df.Apps.Magento.Deploy.MagentoDeployPlanBuilder import MagentoDeployPlanBuilder
 from Df.Apps.Magento.Deploy.PayloadProvenanceValidator import PayloadProvenanceValidator
 from Df.Apps.Magento.Deploy.VendorOverlayRestorer import VendorOverlayRestorer
@@ -29,7 +33,6 @@ from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 from Df.Harness.Deploy.ProvenanceValidationOptions import ProvenanceValidationOptions
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.Deploy.StorefrontVerifier import StorefrontVerifier
-import base64
 import json
 import re
 import time
@@ -37,13 +40,17 @@ import uuid
 import xml.etree.ElementTree as ET
 # 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
-	__PREFLIGHT_PHP = r"""$r=getcwd();$l=@json_decode(@file_get_contents("$r/composer.lock"),true)?:[];$c=@json_decode(@file_get_contents("$r/composer.json"),true)?:[];$pkgs=[];foreach($l["packages"]??[] as $p){$n=strtolower($p["name"]??"");$v=ltrim($p["version"]??"","v");$mods=[];$pd="$r/vendor/$n";if(is_dir($pd)){$it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pd,FilesystemIterator::SKIP_DOTS));foreach($it as $fi){if($fi->isFile()&&"module.xml"===$fi->getFilename()&&"etc"===basename($fi->getPath())){$mxml=@file_get_contents($fi->getPathname());if($mxml&&preg_match('/<module\b[^>]*\bname=["\']([^"\']+)["\']/',$mxml,$mm)){$mods[]=$mm[1];}}}}$mods=array_values(array_unique($mods));sort($mods);$pkgs[$n]=["version"=>$v,"composer_json"=>@json_decode(@file_get_contents("$pd/composer.json"),true)?:[],"modules"=>$mods];}$cv=$pkgs["magento/product-community-edition"]["version"]??$pkgs["magento/product-enterprise-edition"]["version"]??$pkgs["magento/magento2-base"]["version"]??"";if(!$cv){foreach(["magento/product-community-edition","magento/product-enterprise-edition","magento/magento2-base"] as $k){if(!empty($c["require"][$k])){$cv=ltrim((string)$c["require"][$k],"^~>=< v");break;}}}$cm=is_file("$r/vendor/composer/autoload_classmap.php")?(array)@include "$r/vendor/composer/autoload_classmap.php":[];$cmf=[];$rp=$r."/";foreach($cm as $fp){if(is_string($fp)&&0===strpos($fp,$rp)){$cmf[]=substr($fp,strlen($rp));}}$fs=[];foreach(json_decode(base64_decode($argv[1]),true)?:[] as $rel){$fp="$r/$rel";if(is_file($fp)){$fs[$rel]=base64_encode(file_get_contents($fp));}}$tr=[];$sc=[];$st=[];$al=[];$dbe="";$skipDb=!empty($argv[2])&&"1"===$argv[2];$env=is_file("$r/app/etc/env.php")?@include "$r/app/etc/env.php":null;$db=is_array($env)?($env["db"]["connection"]["default"]??null):null;if(!$skipDb&&is_array($db)){try{$pfx=$env["db"]["table_prefix"]??"";$h=trim((string)($db["host"]??"127.0.0.1"));$dn=(string)($db["dbname"]??"");if(!empty($db["unix_socket"])){$dsn="mysql:unix_socket=".$db["unix_socket"].";dbname=".$dn;}elseif(0===strpos($h,"/")){$dsn="mysql:unix_socket=".$h.";dbname=".$dn;}elseif(false!==strrpos($h,":")&&ctype_digit(substr($h,strrpos($h,":")+1))){$dsn="mysql:host=".trim(substr($h,0,strrpos($h,":")),"[]").";port=".substr($h,strrpos($h,":")+1).";dbname=".$dn;}else{$dsn="mysql:host=".$h.";dbname=".$dn;}$pdo=new PDO($dsn,(string)($db["username"]??""),(string)($db["password"]??""),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$tr=$pdo->query("SELECT theme_id,parent_id,theme_path AS code,area FROM {$pfx}theme")->fetchAll(PDO::FETCH_ASSOC)?:[];$sc=$pdo->query("SELECT scope,scope_id,path,value FROM {$pfx}core_config_data WHERE path IN ('design/theme/theme_id','general/locale/code','dev/js/minify_files','dev/css/minify_files','dev/static/sign')")->fetchAll(PDO::FETCH_ASSOC)?:[];$st=$pdo->query("SELECT store_id,website_id,is_active FROM {$pfx}store")->fetchAll(PDO::FETCH_ASSOC)?:[];$al=$pdo->query("SELECT DISTINCT interface_locale FROM {$pfx}admin_user WHERE is_active=1")->fetchAll(PDO::FETCH_COLUMN)?:[];foreach($tr as $trow){if("frontend"===strtolower((string)($trow["area"]??""))&&!empty($trow["code"])){$cr="app/design/frontend/".trim((string)$trow["code"],"/")."/web/css/styles.css";if(!isset($fs[$cr])&&is_file("$r/$cr")){$fs[$cr]=base64_encode(file_get_contents("$r/$cr"));}}}}catch(\Throwable $e){$dbe=$e->getMessage();}}elseif(!$skipDb&&is_file("$r/app/etc/env.php")){$dbe="Missing db.connection.default in app/etc/env.php";}echo json_encode(["admin_locales"=>$al,"autoload_classmap_files"=>array_values(array_unique($cmf)),"classmap_authoritative"=>!empty($c["config"]["classmap-authoritative"]),"core_version"=>$cv,"db_error"=>$dbe,"files_b64"=>$fs,"installed_packages"=>$pkgs,"store_configs"=>$sc,"stores"=>$st,"theme_rows"=>$tr]);"""
+	# 2026-12-28
+	# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
+	# https://github.com/dmitry-ai/harness/issues/1182
+	__PREFLIGHT_PHP = MagentoDbPrivilegePreflight.PREFLIGHT_PHP
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_run()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_stage()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_deploy_lease()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
+	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
@@ -84,17 +91,18 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	@override
 	def __init__(self, project_root: Path | str, *, store_root: Path | str | None=None, config: MagentoProjectConfig | None=None, registry: EnvironmentRegistry | None=None, receipts: DeployReceiptStore | None=None, leases: DualEnvironmentLease | None=None, transport: SshPosixTransport | None=None, verifier: StorefrontVerifier | None=None, purger: EdgeCachePurger | None=None, git_blob_fn: Callable[[Path, str], bytes | None] | None=None, release_spec: Any=None, preflight_fn: Callable[[dict[str, Any], PayloadWorkspace, dict[str, Any]], dict[str, Any]] | None=None, hyva_builder_fn: Callable[[Path, str], Mapping[str, bytes]] | None=None, poll_interval: float=2.0, poll_max_seconds: float=1800.0, poll_sleep_fn: Callable[[float], None] | None=None) -> None:
 		super().__init__(project_root, registry=registry, receipts=receipts, leases=leases, transport=transport, verifier=verifier, purger=purger)
-		self.__config = config if None is not config else MagentoProjectConfig.load(self._project_root)
-		self.__store = self.__resolve_store_root(store_root)
+		self.__config, self.__store = (config if None is not config else MagentoProjectConfig.load(self._project_root), self.__resolve_store_root(store_root))
 		self.__git_blob_fn = git_blob_fn
 		self.__validator = PayloadProvenanceValidator(self.__store, self.__config, project_root=self._project_root, git_blob_fn=git_blob_fn, release_spec=release_spec)
 		self.__preflight_fn = preflight_fn
+		# 2026-12-28
+		# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
+		# https://github.com/dmitry-ai/harness/issues/1182
+		self.__preflight = MagentoDbPrivilegePreflight(self.transport, self.__store)
 		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 		self.__hyva_builder_fn = hyva_builder_fn
 		self.__verifier = verifier if None is not verifier else StorefrontVerifier()
-		self.__poll_interval = max(0.01, float(poll_interval))
-		self.__poll_max_seconds = max(1.0, float(poll_max_seconds))
-		self.__poll_sleep = poll_sleep_fn if None is not poll_sleep_fn else time.sleep
+		self.__poll_interval, self.__poll_max_seconds, self.__poll_sleep = (max(0.01, float(poll_interval)), max(1.0, float(poll_max_seconds)), poll_sleep_fn if None is not poll_sleep_fn else time.sleep)
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`MagentoDeployOrchestrator.__interpret_probe_payload()`
 	# @used-by :meth:`MagentoDeployOrchestrator.__recover_failed_launch()`
@@ -132,18 +140,21 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	@staticmethod
 	def __build_probe_script(q_st: str, pid: str) -> str:
 		return f"_st=''; if [ -f {q_st} ]; then _st=$(cat {q_st}); fi\n_p='{pid}'\nif [ -z \"$_p\" ] && [ -n \"$_st\" ]; then _p=$(printf '%s' \"$_st\" | sed -n 's/.*\"pid\":\\([0-9][0-9]*\\).*/\\1/p'); fi\nif [ -z \"$_p\" ]; then _alive=null; elif kill -0 \"$_p\" 2>/dev/null; then _alive=true; else _alive=false; if [ -f {q_st} ]; then _st=$(cat {q_st}); fi; fi\nprintf '{{\"alive\":%s,\"status\":%s}}\\n' \"$_alive\" \"${{_st:-null}}\"\n"
-	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`MagentoDeployOrchestrator._capture_preflight()`
-	def __capture_remote_preflight(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, *, skip_db: bool=False) -> dict[str, Any]:
-		root_dir = SshPosixTransport.assert_confined(env_cfg['root_dir'], env_cfg['confinement_prefix'])
-		paths_b64 = base64.b64encode(json.dumps(sorted(set(workspace.upload_paths).union(workspace.delete_paths))).encode('utf-8')).decode('ascii')
-		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-		script = f"cd {SshPosixTransport.posix_quote(root_dir)}\nphp -r {SshPosixTransport.posix_quote(self.__PREFLIGHT_PHP)} {SshPosixTransport.posix_quote(paths_b64)} {SshPosixTransport.posix_quote('1' if skip_db else '0')}\n"
-		res = self.transport.run_script(env_cfg['ssh_target'], script, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'])
-		if not res.get('ok'):
-			r: dict[str, Any] = {'core_version': '', 'errors': [f"PREFLIGHT_SSH_FAILED: {res.get('stderr') or res.get('exit_code')}"], 'files': {}, 'installed_packages': {}, 'topology': {}}
+	# 2026-12-28
+	# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
+	# https://github.com/dmitry-ai/harness/issues/1182
+	# @used-by :meth:`MagentoDeployOrchestrator._build_execution_plan()`
+	def __build_remote_plan(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, goal: Any, ctx: tuple[dict[str, Any], dict[str, Any], dict[str, bytes]]) -> dict[str, Any]:
+		preflight, context, hyva_up = ctx
+		priv_errs = MagentoDbPrivilegePreflight.missing_upgrade_privileges(preflight, goal)
+		if priv_errs:
+			r: dict[str, Any] = {'blocked': True, 'errors': priv_errs, 'goal': goal.to_dict(), 'maintenance': False, 'script': '', 'strategy': 'BlockedPreflight'}
 		else:
-			r = self.__parse_preflight_json(str(res.get('stdout') or ''))
+			if hyva_up and (not context.get('dry_run')):
+				MagentoDbPrivilegePreflight.save_preflight_rollback(workspace, context['run_id'], preflight.get('files') or {}, tuple(sorted(hyva_up)))
+			eff_up = {**workspace.upload_map(), **hyva_up}
+			ov_bytes = VendorOverlayRestorer.load_overlay_bytes(self.__store, VendorOverlayRestorer.filter_overlays_for_remote(VendorOverlayRestorer.list_whitelisted_overlays(self.__store, self.__config, extra_uploads=tuple(sorted(eff_up)), deletes=workspace.delete_paths, git_blob_fn=self.__git_blob_fn), touched_packages=VendorOverlayRestorer.touched_for_goal(goal, eff_up)), staged_uploads=eff_up, git_blob_fn=self.__git_blob_fn) if goal.composer else {}
+			r = {**MagentoDeployPlanBuilder.build(env_cfg, goal, uploads=eff_up, deletes=workspace.delete_paths, overlay_bytes=ov_bytes, run_id=context['run_id'], topology=preflight.get('topology') or {}), 'blocked': False}
 		return r
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`MagentoDeployOrchestrator._execute_plan()`
@@ -173,23 +184,6 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			r = (cls.__build_killed_result(st, pid, status_file), st)
 		else:
 			r = (None, st)
-		return r
-	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`MagentoDeployOrchestrator.__capture_remote_preflight()`
-	def __parse_preflight_json(self, raw_stdout: str) -> dict[str, Any]:
-		try:
-			doc = json.loads(raw_stdout)
-		except ValueError as exc:
-			r: dict[str, Any] = {'core_version': '', 'errors': [f'PREFLIGHT_JSON_INVALID: {exc}'], 'files': {}, 'installed_packages': {}, 'topology': {}}
-		else:
-			if not isinstance(doc, Mapping):
-				r = {'core_version': '', 'errors': ['PREFLIGHT_JSON_INVALID: expected JSON object'], 'files': {}, 'installed_packages': {}, 'topology': {}}
-			else:
-				errs = [f"PREFLIGHT_DB_ERROR: {doc['db_error']}"] if str(doc.get('db_error') or '').strip() else []
-				files = {k: base64.b64decode(v) for k, v in (doc.get('files_b64') or {}).items()}
-				# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-				topo = doc.get('topology') or ThemeTopologyResolver.resolve(theme_rows=doc.get('theme_rows') or (), store_configs=doc.get('store_configs') or (), stores=doc.get('stores') or (), admin_locales=doc.get('admin_locales') or (), magento_root=self.__store)
-				r = {'autoload_classmap_files': set(doc.get('autoload_classmap_files') or ()), 'classmap_authoritative': bool(doc.get('classmap_authoritative')), 'core_version': str(doc.get('core_version') or ''), 'errors': errs, 'files': files, 'installed_packages': doc.get('installed_packages') or {}, 'topology': topo}
 		return r
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`MagentoDeployOrchestrator.__poll_detached_worker()`
@@ -275,18 +269,6 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			r = Path(raw).resolve()
 		return r
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`MagentoDeployOrchestrator._build_execution_plan()`
-	# @used-by :meth:`MagentoDeployOrchestrator._capture_preflight()`
-	@staticmethod
-	def __save_preflight_rollback(workspace: PayloadWorkspace, run_id: str, s_files: Mapping[str, Any], paths: Sequence[str] | None=None) -> None:
-		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-		for rel in sorted(set(workspace.upload_paths).union(workspace.delete_paths) if None is paths else set(paths)):
-			if rel in s_files and None is not s_files[rel]:
-				raw = s_files[rel] if isinstance(s_files[rel], bytes) else str(s_files[rel]).encode('utf-8')
-				workspace.save_rollback_blob(run_id, rel, raw, existed=True)
-			else:
-				workspace.save_rollback_blob(run_id, rel, b'', existed=False)
-	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployOrchestrator.deploy()`
 	# @used-by tests/21–40/32.py::T32::t11
 	# @used-by tests/21–40/39.py::T39::t11
@@ -318,12 +300,10 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 				if 'local' == env_cfg['kind']:
 					r = {'blocked': False, 'goal': goal.to_dict(), 'maintenance': goal.maintenance, 'script': '', 'strategy': 'LocalVerifyPlan'}
 				else:
-					if hyva_up and (not context.get('dry_run')):
-						self.__save_preflight_rollback(workspace, context['run_id'], preflight.get('files') or {}, tuple(sorted(hyva_up)))
-					eff_up = {**up_map, **hyva_up}
-					# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
-					ov_bytes = VendorOverlayRestorer.load_overlay_bytes(self.__store, VendorOverlayRestorer.filter_overlays_for_remote(VendorOverlayRestorer.list_whitelisted_overlays(self.__store, self.__config, extra_uploads=tuple(sorted(eff_up)), deletes=workspace.delete_paths, git_blob_fn=self.__git_blob_fn), touched_packages=VendorOverlayRestorer.touched_for_goal(goal, eff_up)), staged_uploads=eff_up, git_blob_fn=self.__git_blob_fn) if goal.composer else {}
-					r = {**MagentoDeployPlanBuilder.build(env_cfg, goal, uploads=eff_up, deletes=workspace.delete_paths, overlay_bytes=ov_bytes, run_id=context['run_id'], topology=topo), 'blocked': False}
+					# 2026-12-28
+					# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
+					# https://github.com/dmitry-ai/harness/issues/1182
+					r = self.__build_remote_plan(env_cfg, workspace, goal, (preflight, context, hyva_up))
 		return r
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployOrchestrator.deploy()`
@@ -338,15 +318,17 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
 			sb = {'core_version': self.__validator.local_core_version(), 'env_kind': 'local', 'errors': [], 'files': {}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve(magento_root=self.__store)}
 		else:
-			skip_db = bool(context.get('dry_run')) and (not HyvaLocalBuilder.needs_static_topology((*workspace.upload_paths, *workspace.delete_paths)))
-			sb = self.__capture_remote_preflight(env_cfg, workspace, skip_db=skip_db)
+			# 2026-12-28
+			# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
+			# https://github.com/dmitry-ai/harness/issues/1182
+			sb = self.__preflight.capture(env_cfg, workspace, skip_db=MagentoDbPrivilegePreflight.should_skip_db(workspace, dry_run=bool(context.get('dry_run'))))
 		errs = list(sb.get('errors') or ())
 		if not errs:
 			if context.get('allow_core_mismatch'):
 				context.setdefault('preflight_warnings', []).append('CORE_VERSION_MISMATCH_ALLOWED_BY_USER')
 			else:
 				errs.extend(self.__validator.check_core_version_parity(self.__validator.local_core_version(), str(sb.get('core_version') or '')))
-			self.__save_preflight_rollback(workspace, context['run_id'], sb.get('files') or {})
+			MagentoDbPrivilegePreflight.save_preflight_rollback(workspace, context['run_id'], sb.get('files') or {})
 		sb['errors'] = errs
 		return sb
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
@@ -415,6 +397,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		return self.__config
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_run()`
+	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
