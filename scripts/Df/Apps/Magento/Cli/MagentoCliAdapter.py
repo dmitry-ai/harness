@@ -5,6 +5,10 @@ from pathlib import Path
 from typing import Any
 from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
 from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrchestrator
+# 2026-12-28
+# "Add bounded-flock idempotent magento-deploy recover command":
+# https://github.com/dmitry-ai/harness/issues/1186
+from Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer import MagentoEmergencyRecoverer
 # 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 from Df.Apps.Magento.Deploy.PayloadProvenanceValidator import PayloadProvenanceValidator
 from Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification import ModuleReleaseSpecification
@@ -65,6 +69,19 @@ class MagentoCliAdapter:
 			r: dict[str, Any] = {'checks': [], 'errors': [], 'expected_root': '', 'skipped': True, 'valid': True}
 		else:
 			r = MagentoLocalVhostCheck.evaluate(project_root, ec, store_root=store_root)
+		return r
+	# 2026-12-28
+	# "Add bounded-flock idempotent magento-deploy recover command":
+	# https://github.com/dmitry-ai/harness/issues/1186
+	# @used-by :meth:`MagentoCliAdapter.exec_deploy()`
+	@classmethod
+	def __exec_deploy_recover(cls, args: Any, *, recoverer_factory: Callable[..., Any] | None=None) -> dict[str, Any]:
+		env_name = str(getattr(args, 'env', '') or '').strip()
+		if not env_name:
+			r: dict[str, Any] = {'errors': ['MISSING_ENV: --env is required for magento-deploy recover'], 'exit_code': 2, 'valid': False}
+		else:
+			rec = recoverer_factory(args.project) if None is not recoverer_factory else MagentoEmergencyRecoverer(args.project)
+			r = rec.recover(env_name, force=bool(getattr(args, 'force', False)), reason=str(getattr(args, 'reason', '') or ''))
 		return r
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :meth:`MagentoCliAdapter.exec_deploy()`
@@ -248,6 +265,7 @@ class MagentoCliAdapter:
 				heads[repo.as_posix()] = sha
 		return heads
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+	# @used-by tests/101–120/118.py::T118::t10
 	# @used-by tests/1–20/17.py::T17::t11
 	# @used-by tests/1–20/17.py::T17::t13
 	# @used-by tests/1–20/17.py::T17::t14
@@ -258,7 +276,7 @@ class MagentoCliAdapter:
 	# @used-by tests/21–40/32.py::T32::t9
 	# @used-by tests/21–40/40.py::T40::t5
 	@classmethod
-	def exec_deploy(cls, args: Any, *, orchestrator_factory: Callable[..., Any] | None=None, head_reader: Callable[[Path], str] | None=None) -> dict[str, Any]:
+	def exec_deploy(cls, args: Any, *, orchestrator_factory: Callable[..., Any] | None=None, head_reader: Callable[[Path], str] | None=None, recoverer_factory: Callable[..., Any] | None=None) -> dict[str, Any]:
 		action = str(getattr(args, 'action', '') or '').strip().lower()
 		if 'stage' == action:
 			r = cls.__exec_deploy_stage(args, orchestrator_factory=orchestrator_factory)
@@ -266,6 +284,11 @@ class MagentoCliAdapter:
 			r = cls.__exec_deploy_run(args, orchestrator_factory=orchestrator_factory, head_reader=head_reader)
 		elif 'verify-local' == action:
 			r = cls.exec_verify_local(args, orchestrator_factory=orchestrator_factory, head_reader=head_reader)
+		# 2026-12-28
+		# "Add bounded-flock idempotent magento-deploy recover command":
+		# https://github.com/dmitry-ai/harness/issues/1186
+		elif 'recover' == action:
+			r = cls.__exec_deploy_recover(args, recoverer_factory=recoverer_factory)
 		else:
 			raise ValueError(f'Unknown magento-deploy action: {args.action!r}')
 		return r

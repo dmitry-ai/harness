@@ -2,6 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
+from Df.Apps.Magento.Cli.MagentoCliAdapter import MagentoCliAdapter
 from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
 from Df.Apps.Magento.Common.ThemeTopologyResolver import ThemeTopologyResolver
 from Df.Apps.Magento.Deploy.DeployGoalResolver import DeployGoalResolver
@@ -9,11 +10,14 @@ from Df.Apps.Magento.Deploy.DeployGoalVector import DeployGoalVector
 from Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight import MagentoDbPrivilegePreflight
 from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrchestrator
 from Df.Apps.Magento.Deploy.MagentoDeployPlanBuilder import MagentoDeployPlanBuilder
+from Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer import MagentoEmergencyRecoverer
 from Df.Harness.Deploy.DeployRunOptions import DeployRunOptions
+from Df.Harness.Deploy.DualEnvironmentLease import DualEnvironmentLease
 from Df.Harness.Deploy.EdgeCachePurger import EdgeCachePurger
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.Deploy.StorefrontVerifier import StorefrontVerifier
+from Df.Harness.lib.cli_registry_defs import REGISTRY, dfh_ensure_builtin_plugins
 import atexit
 import json
 import tempfile
@@ -29,6 +33,8 @@ class T118(unittest.TestCase):
 	# @used-by :meth:`T118.t3()`
 	# @used-by :meth:`T118.t5()`
 	# @used-by :meth:`T118.t7()`
+	# @used-by :meth:`T118.t8()`
+	# @used-by :meth:`T118.t9()`
 	@classmethod
 	def _tmp_root(cls, name: str) -> Path:
 		if None is cls._td:
@@ -160,3 +166,60 @@ class T118(unittest.TestCase):
 		probe_status['code'] = 503
 		r_503 = orch.deploy('production', payload_dir=pdir, repo_heads={'s': '1' * 40})
 		self.assertTrue((not r_503['valid']) and (not r_503['exec']['rolled_back']) and r_503['quarantined'] and (not r_503['post_failure_probe']['valid']) and r_503.get('emergency_recovery_required'))
+	# 2026-12-28
+	# "Add bounded-flock idempotent magento-deploy recover command":
+	# https://github.com/dmitry-ai/harness/issues/1186
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		root = self._tmp_root('m4_guards')
+		(root / '\ua616').mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': (root / 's').as_posix()}, 'production': {'confinement_prefix': '/srv/app', 'kind': 'remote', 'opcache_reset_cmd': 'cachetool opcache:reset', 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod/']}}, 'schema_version': 1}), encoding='utf-8')
+		rec = MagentoEmergencyRecoverer(root, transport=SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda *_a, **_kw: SimpleNamespace(returncode=0, stdout='', stderr='')), verifier=StorefrontVerifier(probe_fn=lambda u, _t: {'bytes': 8, 'errors': [], 'ok': True, 'status': 200, 'url': u}))
+		r_loc = rec.recover('local')
+		self.assertTrue((not r_loc['valid']) and any(('RECOVER_REMOTE_ONLY' in e for e in r_loc['errors'])))
+		leases = DualEnvironmentLease(root / '\ua616/data/deploy/leases')
+		leases.acquire('production', owner='other-agent', env_kind='remote')
+		r_act = rec.recover('production')
+		self.assertTrue((not r_act['valid']) and any(('ACTIVE_LEASE_RECOVERY_REQUIRES_FORCE' in e for e in r_act['errors'])))
+		leases.quarantine('production', owner='other-agent', reason='setup_upgrade failed')
+		r_q1 = rec.recover('production', force=True, reason='')
+		r_q2 = rec.recover('production', force=False, reason='verified dead')
+		self.assertTrue((not r_q1['valid']) and any(('QUARANTINE_RECOVERY_REQUIRES_CONFIRMATION' in e for e in r_q1['errors'])))
+		self.assertTrue((not r_q2['valid']) and any(('QUARANTINE_RECOVERY_REQUIRES_CONFIRMATION' in e for e in r_q2['errors'])))
+	# 2026-12-28
+	# "Add bounded-flock idempotent magento-deploy recover command":
+	# https://github.com/dmitry-ai/harness/issues/1186
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		root = self._tmp_root('m4_exec')
+		(root / '\ua616').mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'production': {'confinement_prefix': '/srv/app', 'kind': 'remote', 'opcache_reset_cmd': 'cachetool opcache:reset', 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_headers': {'X-Key': 'ok'}, 'verify_urls': ['https://prod/']}}, 'schema_version': 1}), encoding='utf-8')
+		leases = DualEnvironmentLease(root / '\ua616/data/deploy/leases')
+		leases.quarantine('production', owner='a', reason='hung')
+		scripts, code = ([], {'status': 503})
+		tr = SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda _a, **kw: (scripts.append(str(kw.get('input_text') or '')) or SimpleNamespace(returncode=0, stdout='RECOVER_OK\n', stderr='')))
+		ver = StorefrontVerifier(probe_fn=lambda u, _t: {'bytes': 12, 'errors': [] if 200 == code['status'] else ['HTTP_STATUS: 503'], 'ok': 200 == code['status'], 'status': code['status'], 'url': u})
+		rec = MagentoEmergencyRecoverer(root, transport=tr, verifier=ver)
+		r_503 = rec.recover('production', force=True, reason='confirmed pid exited')
+		self.assertTrue((not r_503['valid']) and (not r_503['quarantine_cleared']) and r_503['emergency_recovery_required'] and leases.status('production', env_kind='remote')['quarantined'])
+		code['status'] = 200
+		r_ok = rec.recover('production', force=True, reason='confirmed pid exited')
+		self.assertTrue(r_ok['valid'] and r_ok['quarantine_cleared'] and (not r_ok['emergency_recovery_required']) and (not leases.status('production', env_kind='remote')['quarantined']))
+		sc = scripts[-1]
+		self.assertTrue('flock -w 15 9' in sc and 'RECOVER_FLOCK_BUSY' in sc and 'exit 75' in sc and 'maintenance:disable || rm -f var/.maintenance.flag' in sc and 'cachetool opcache:reset' in sc)
+		self.assertTrue('AMBIGUOUS_MAINT_IP_STASH' in MagentoEmergencyRecoverer.build_recovery_script({'confinement_prefix': '/srv/app', 'opcache_reset_cmd': 'cachetool opcache:reset', 'root_dir': '/srv/app/html'}, force=False))
+	# 2026-12-28
+	# "Add bounded-flock idempotent magento-deploy recover command":
+	# https://github.com/dmitry-ai/harness/issues/1186
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		dfh_ensure_builtin_plugins('core')
+		spec = REGISTRY['magento-deploy']['specs']
+		act_meta = next((meta for name, meta in spec if 'action' == name))
+		opt_names = {name for name, _meta in spec if isinstance(name, str)}
+		self.assertTrue('recover' in act_meta['choices'] and '--force' in opt_names and '--reason' in opt_names)
+		seen: list[tuple[str, bool, str]] = []
+		r_miss = MagentoCliAdapter.exec_deploy(SimpleNamespace(action='recover', env='', force=False, project=Path('.'), reason=''))
+		self.assertTrue((not r_miss['valid']) and any(('MISSING_ENV' in e for e in r_miss['errors'])))
+		r_ok = MagentoCliAdapter.exec_deploy(SimpleNamespace(action='recover', env='production', force=True, project=Path('.'), reason='worker dead'), recoverer_factory=lambda _p: SimpleNamespace(recover=lambda env, **kw: (seen.append((env, bool(kw.get('force')), str(kw.get('reason') or ''))) or {'env': env, 'exit_code': 0, 'valid': True})))
+		self.assertTrue(r_ok['valid'] and [('production', True, 'worker dead')] == seen)

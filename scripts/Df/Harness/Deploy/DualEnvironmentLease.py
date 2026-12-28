@@ -14,9 +14,12 @@ class DualEnvironmentLease:
 	__ALLOWED_ENV_CHARS = frozenset('abcdefghijklmnopqrstuvwxyz0123456789._-')
 	__ALLOWED_KINDS = frozenset({'local', 'remote'})
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer.MagentoEmergencyRecoverer.__init__()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
 	# @used-by :meth:`DualEnvironmentLease.for_emergency()`
 	# @used-by tests/101–120/117.py::T117::t3
+	# @used-by tests/101–120/118.py::T118::t8
+	# @used-by tests/101–120/118.py::T118::t9
 	# @used-by tests/1–20/7.py::T7::t11
 	# @used-by tests/1–20/7.py::T7::t3
 	def __init__(self, leases_dir: Path | str, *, allow_quarantined: bool=False) -> None:
@@ -113,6 +116,7 @@ class DualEnvironmentLease:
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_locked()`
 	# @used-by tests/101–120/117.py::T117::t3
+	# @used-by tests/101–120/118.py::T118::t8
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t11
 	# @used-by tests/1–20/7.py::T7::t16
@@ -132,6 +136,7 @@ class DualEnvironmentLease:
 		return res
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer.MagentoEmergencyRecoverer.__finalize_verified_lease()`
 	# @used-by tests/1–20/7.py::T7::t16
 	# @used-by tests/1–20/7.py::T7::t3
 	# @used-by tests/1–20/7.py::T7::t8
@@ -160,6 +165,8 @@ class DualEnvironmentLease:
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__quarantine_timeout()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_rollback_checked()`
 	# @used-by tests/101–120/117.py::T117::t3
+	# @used-by tests/101–120/118.py::T118::t8
+	# @used-by tests/101–120/118.py::T118::t9
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/17.py::T17::t4
 	# @used-by tests/1–20/7.py::T7::t16
@@ -172,6 +179,7 @@ class DualEnvironmentLease:
 		return doc
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer.MagentoEmergencyRecoverer.__finalize_verified_lease()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_locked()`
 	# @used-by tests/101–120/117.py::T117::t3
 	# @used-by tests/1–20/7.py::T7::t10
@@ -190,7 +198,9 @@ class DualEnvironmentLease:
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer.MagentoEmergencyRecoverer.__check_lease_preconditions()`
 	# @used-by tests/101–120/117.py::T117::t3
+	# @used-by tests/101–120/118.py::T118::t9
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t7
 	# @used-by tests/1–20/7.py::T7::t8

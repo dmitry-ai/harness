@@ -310,6 +310,7 @@ class MagentoDeployPlanBuilder:
 		return r
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer.MagentoEmergencyRecoverer.build_recovery_script()`
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_hot_overlay()`
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	# @used-by :meth:`MagentoDeployPlanBuilder.__exit_handler_lines()`
