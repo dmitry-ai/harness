@@ -81,7 +81,10 @@ class TurnScanner:
 		last = segment[-1] if segment else {}
 		final_step = last.get('step_index')
 		# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
-		completed, resp_text = self.__resolve_segment_completion(start, end, segment, seg)
+		# 2026-12-28
+		# "Remove unused segment accumulator parameter in Antigravity TurnScanner":
+		# https://github.com/dmitry-ai/harness/issues/1164
+		completed, resp_text = self.__resolve_segment_completion(start, end, segment)
 		start_row = self.__row_by_step.get(start)
 		req_ts = start_row.get('created_at') if isinstance(start_row, dict) and isinstance(start_row.get('created_at'), str) and start_row['created_at'].strip() else None
 		resp_ts = last.get('created_at') if completed and isinstance(last.get('created_at'), str) and last['created_at'].strip() else None
@@ -253,17 +256,20 @@ class TurnScanner:
 		for act_item in IssueActionExtractor.extract_for_calls(calls, outputs, bg_index=seg.get('bg_tdd_index')):
 			seg['issue_actions'].append({**act_item, 'step': step_idx})
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+	# 2026-12-28
+	# "Remove unused segment accumulator parameter in Antigravity TurnScanner":
+	# https://github.com/dmitry-ai/harness/issues/1164
 	# @used-by :meth:`TurnScanner.__finalize_segment()`
 	# @used-by tests/41–60/51.py::T51::t14
 	# @used-by tests/41–60/51.py::T51::t4
 	# @used-by tests/41–60/51.py::T51::t8
-	def __resolve_segment_completion(self, start: int, end, segment: list, seg: dict) -> tuple[bool, str | None]:
+	def __resolve_segment_completion(self, start: int, end, segment: list) -> tuple[bool, str | None]:
 		last = segment[-1] if segment else {}
 		final, idle = self.__is_final_idle(start, last)
 		req_id = f'{self.__conversation_id}-{start}'
 		j_entry = self.__journal_groups.get(req_id)
 		# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
-		if self.__should_defer_segment(start, end, segment, seg):
+		if self.__should_defer_segment(start, end, segment):
 			r = (False, None)
 		elif None is not j_entry and (not final):
 			completed = None is not end or idle
@@ -323,8 +329,12 @@ class TurnScanner:
 			self.__record_tool_calls(step_idx, calls, self.__collect_outputs(segment, pos, step_idx=step_idx, file_reads=seg['file_reads']), seg)
 	# 2026-12-02 "Guard TurnScanner fallback and add PostSubagentProseSpecification in StopGate": https://github.com/dmitry-ai/harness/issues/518
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+	# 2026-12-28
+	# "Remove unused segment accumulator parameter in Antigravity TurnScanner":
+	# https://github.com/dmitry-ai/harness/issues/1164
 	# @used-by :meth:`TurnScanner.__resolve_segment_completion()`
-	def __should_defer_segment(self, start: int, end, segment: list, seg: dict) -> bool:
+	# @used-by tests/41–60/51.py::T51::t4
+	def __should_defer_segment(self, start: int, end, segment: list) -> bool:
 		req_id = f'{self.__conversation_id}-{start}'
 		j_entry = self.__journal_groups.get(req_id)
 		turn_state = self.__load_segment_turn_state(start) if None is j_entry else None

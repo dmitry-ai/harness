@@ -125,15 +125,18 @@ class T51(unittest.TestCase):
 			root = Path(td).resolve()
 			sc = self._make_scanner(root, root / 'missing.db', {})
 			seg_rows = [{'step_index': 520, 'type': 'PLANNER_RESPONSE', 'content': 'I dispatched arch-auditor while waiting for its verdict.'}]
-			seg_unprep = {'answer_prepared_in_segment': False}
+			# 2026-12-28
+			# "Remove unused segment accumulator parameter in Antigravity TurnScanner":
+			# https://github.com/dmitry-ai/harness/issues/1164
 			self._write_turn_state(root, 0, {'journal_required': True, 'prepared': None, 'status': 'open'})
-			self.assertEqual((False, None), sc._TurnScanner__resolve_segment_completion(0, 521, seg_rows, seg_unprep))
+			self.assertTrue(sc._TurnScanner__should_defer_segment(0, 521, seg_rows))
+			self.assertEqual((False, None), sc._TurnScanner__resolve_segment_completion(0, 521, seg_rows))
 			self._write_turn_state(root, 0, {'journal_required': True, 'prepared': {'response_sha256': 'a' * 64}, 'status': 'prepared'})
 			with patch('Df.Harness.Hook.SubagentChecker.dfh_query_summary_children') as q_mock:
-				self.assertEqual((True, seg_rows[-1]['content']), sc._TurnScanner__resolve_segment_completion(0, 521, seg_rows, {'answer_prepared_in_segment': True}))
+				self.assertEqual((True, seg_rows[-1]['content']), sc._TurnScanner__resolve_segment_completion(0, 521, seg_rows))
 				self._write_turn_state(root, 0, {'journal_required': True, 'prepared': None, 'status': 'open'})
 				sc_rec = self._make_scanner(root, root / 'missing.db', {f'{self._CID}-0': ({'request_ids': [f'{self._CID}-0']}, 1)})
-				self.assertEqual((True, seg_rows[-1]['content']), sc_rec._TurnScanner__resolve_segment_completion(0, 521, seg_rows, seg_unprep))
+				self.assertEqual((True, seg_rows[-1]['content']), sc_rec._TurnScanner__resolve_segment_completion(0, 521, seg_rows))
 				self.assertEqual(0, q_mock.call_count)
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :mod:`unittest`
@@ -180,15 +183,17 @@ class T51(unittest.TestCase):
 			root = Path(td).resolve()
 			sc = self._make_scanner(root, root / 'missing.db', {})
 			seg_rows = [{'step_index': 520, 'type': 'PLANNER_RESPONSE', 'content': 'Opted-out final reply.'}]
-			seg_unprep = {'answer_prepared_in_segment': False}
-			self.assertEqual((True, 'Opted-out final reply.'), sc._TurnScanner__resolve_segment_completion(0, 521, seg_rows, seg_unprep))
+			# 2026-12-28
+			# "Remove unused segment accumulator parameter in Antigravity TurnScanner":
+			# https://github.com/dmitry-ai/harness/issues/1164
+			self.assertEqual((True, 'Opted-out final reply.'), sc._TurnScanner__resolve_segment_completion(0, 521, seg_rows))
 			self._write_turn_state(root, 0, {'aspect_policy': {'effective': {'grants': {'file3.journal_required': ['chat_reply']}}}, 'prepared': None, 'status': 'open'})
-			self.assertEqual((True, 'Opted-out final reply.'), sc._TurnScanner__resolve_segment_completion(0, 521, seg_rows, seg_unprep))
+			self.assertEqual((True, 'Opted-out final reply.'), sc._TurnScanner__resolve_segment_completion(0, 521, seg_rows))
 			self._write_turn_state(root, 0, {'admission_failure': {'detail': 'gate'}, 'prepared': None, 'status': 'open'})
-			self.assertEqual((True, 'Opted-out final reply.'), sc._TurnScanner__resolve_segment_completion(0, 521, seg_rows, seg_unprep))
+			self.assertEqual((True, 'Opted-out final reply.'), sc._TurnScanner__resolve_segment_completion(0, 521, seg_rows))
 			seg_sub = [{'step_index': 518, 'type': 'PLANNER_RESPONSE', 'tool_calls': [{'name': 'invoke_subagent', 'args': {}}]}, {'step_index': 519, 'type': 'GENERIC', 'content': json.dumps({'conversationId': self._SUB_A})}, {'step_index': 520, 'type': 'PLANNER_RESPONSE', 'content': 'Dispatched while waiting.'}]
 			self._write_turn_state(root, 0, {'journal_required': True, 'prepared': None, 'status': 'open'})
-			self.assertEqual((False, None), sc._TurnScanner__resolve_segment_completion(0, 521, seg_sub, seg_unprep))
+			self.assertEqual((False, None), sc._TurnScanner__resolve_segment_completion(0, 521, seg_sub))
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
@@ -268,7 +273,10 @@ class T51(unittest.TestCase):
 			self.assertTrue(EventsExtractor.antigravity_segment_is_interrupted(seg_cli))
 			sc = self._make_scanner(root, root / 'missing.db', {})
 			sc._TurnScanner__pending_start = 0
-			self.assertEqual((False, None), sc._TurnScanner__resolve_segment_completion(5, 10, [{'step_index': 8, 'type': 'PLANNER_RESPONSE', 'content': 'Mid chain.'}], {}))
+			# 2026-12-28
+			# "Remove unused segment accumulator parameter in Antigravity TurnScanner":
+			# https://github.com/dmitry-ai/harness/issues/1164
+			self.assertEqual((False, None), sc._TurnScanner__resolve_segment_completion(5, 10, [{'step_index': 8, 'type': 'PLANNER_RESPONSE', 'content': 'Mid chain.'}]))
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :mod:`unittest`
 	def t15(self) -> None:
