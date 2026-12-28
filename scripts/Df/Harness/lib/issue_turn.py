@@ -234,9 +234,10 @@ def dfh_issue_evidence_files(root: Path | str | None, repo_slug: str, issue_num:
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_issue_state_and_parent()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__is_open_own_defect_parent()`
 # @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.is_valid_open_parent_issue()`
-# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__has_turn_parents()`
+# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__project_closed_epic()`
 # @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__project_closed_predecessor()`
 # @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__project_open_tail()`
+# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__resolve_epic_parent()`
 def dfh_issue_parent_num(iss_obj: dict[str, Any] | None, repo_slug: str, issue_num: int | None) -> int | None:
 	r: int | None = None
 	if isinstance(iss_obj, dict) and None is not issue_num:
