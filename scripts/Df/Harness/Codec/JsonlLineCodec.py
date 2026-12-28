@@ -56,6 +56,7 @@ class JsonlLineCodec:
 	# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
 	# https://github.com/dmitry-ai/harness/issues/1143
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__jsonl_compacted()`
+	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.detect_proof_compaction()`
 	# @used-by tests/101–120/102.py::T102::t5
 	@classmethod
 	def iter_file_dicts(cls, path: Path | str) -> Iterator[dict[str, Any]]:
