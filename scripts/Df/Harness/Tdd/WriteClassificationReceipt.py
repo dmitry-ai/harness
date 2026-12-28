@@ -83,11 +83,15 @@ class WriteClassificationReceipt:
 			cand = normalize_host_path(raw_p)
 			r = (cand.resolve() if cand.is_absolute() else ((cwd_p / cand).resolve() if None is not cwd_p else cand.resolve()), cwd_p)
 		return r
+	# 2026-12-29
+	# "Reduce WriteClassificationReceipt signatures to four total parameters":
+	# https://github.com/dmitry-ai/harness/issues/1204
 	# @used-by :meth:`WriteClassificationReceipt.__apply_edits()`
 	# @used-by :meth:`WriteClassificationReceipt.__find_chunk_spans()`
+	# @used-by tests/1–20/19.py::T19::t15
 	@staticmethod
-	def __find_all_spans(text: str, tgt: str, repl: str, *, lo: int=0, hi: int | None=None) -> list[tuple[int, int, str]]:
-		end = len(text) if None is hi else hi
+	def __find_all_spans(text: str, tgt: str, repl: str, *, window: tuple[int, int] | None=None) -> list[tuple[int, int, str]]:
+		lo, end = (0, len(text)) if None is window else window
 		spans: list[tuple[int, int, str]] = []
 		pos = text.find(tgt, lo, end)
 		while -1 != pos:
@@ -102,7 +106,10 @@ class WriteClassificationReceipt:
 		if isinstance(tgt, str) and tgt and isinstance(repl, str):
 			win = cls.__line_window(old_disk, chunk.get('StartLine'), chunk.get('EndLine'))
 			if None is not win:
-				hits = cls.__find_all_spans(old_disk, tgt, repl, lo=win[0], hi=win[1])
+				# 2026-12-29
+				# "Reduce WriteClassificationReceipt signatures to four total parameters":
+				# https://github.com/dmitry-ai/harness/issues/1204
+				hits = cls.__find_all_spans(old_disk, tgt, repl, window=win)
 				if hits and (bool(chunk.get('AllowMultiple')) or 1 == len(hits)):
 					r = hits
 		return r
@@ -158,16 +165,20 @@ class WriteClassificationReceipt:
 		else:
 			r = (old_disk + raw) if bool(args.get('Append')) and None is not old_disk else raw
 		return r
+	# 2026-12-29
+	# "Reduce WriteClassificationReceipt signatures to four total parameters":
+	# https://github.com/dmitry-ai/harness/issues/1204
 	# @used-by :meth:`WriteClassificationReceipt.__resolve_payload_identity()`
-	@classmethod
-	def __resolve_parent_for_platform(cls, norm_pay: Mapping[str, Any], plat: str, raw_cid: str, t_path: Path | None) -> tuple[str, str | None, Path | None]:
+	# @used-by tests/1–20/19.py::T19::t15
+	@staticmethod
+	def __resolve_parent_for_platform(norm_pay: Mapping[str, Any], plat: str, raw_cid: str, t_path: Path | None) -> tuple[str, str | None, Path | None]:
 		if not raw_cid:
 			r: tuple[str, str | None, Path | None] = ('', None, None)
 		elif 'opencode' == plat:
 			from Df.Harness.lib.hook_opencode_pretool_ops import dfh_oc_root_parent_cid
 			r = (dfh_oc_root_parent_cid(norm_pay, raw_cid) or raw_cid, None, None)
 		elif 'antigravity' == plat:
-			r = cls.__resolve_antigravity_parent(norm_pay, raw_cid, t_path)
+			r = WriteClassificationReceipt.__resolve_antigravity_parent(norm_pay, raw_cid, t_path)
 		elif 'codex' == plat:
 			from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
 			r = (TurnScopeResolver.resolve_primary_cid('codex', raw_cid) or raw_cid, None, None)
@@ -238,14 +249,18 @@ class WriteClassificationReceipt:
 		else:
 			r = ''
 		return r
+	# 2026-12-29
+	# "Reduce WriteClassificationReceipt signatures to four total parameters":
+	# https://github.com/dmitry-ai/harness/issues/1204
 	# @used-by :meth:`WriteClassificationReceipt.record_allowed_write()`
+	# @used-by tests/1–20/19.py::T19::t15
 	# @used-by tests/61–80/68.py
-	@classmethod
-	def classify_write(cls, name: str, args: Mapping[str, Any], target_path: Path, *, cwd: Path | None=None) -> dict[str, Any] | None:
+	@staticmethod
+	def classify_write(name: str, args: Mapping[str, Any], target_path: Path, *, cwd: Path | None=None) -> dict[str, Any] | None:
 		from Df.Harness.Tdd.CodeClassifier import CodeClassifier
 		from Df.Harness.Tdd.DiffExecutability import DiffExecutability
 		from Df.Harness.Tdd.WorktreeScope import WorktreeScope
-		old_disk, new_text = cls.resolve_write_texts(name, args, target_path)
+		old_disk, new_text = WriteClassificationReceipt.resolve_write_texts(name, args, target_path)
 		hint = new_text if None is not new_text else old_disk
 		path_cls = CodeClassifier(target_path, content=hint).classify()
 		if 'non_code' == path_cls:
@@ -255,22 +270,27 @@ class WriteClassificationReceipt:
 			cat = DiffExecutability.classify_text_diff(target_path, old_disk, new_text, repo_root=scope, project_root=cwd or scope)
 			r = {'classification': path_cls, 'diff_category': cat, 'non_executable': cat in DiffExecutability.NON_EXECUTABLE_CATEGORIES, 'path': str(target_path), 'scope': str(scope), 'scope_key': WorktreeScope.resolve_key(target_path, scope), 'tool': name}
 		return r
+	# 2026-12-29
+	# "Reduce WriteClassificationReceipt signatures to four total parameters":
+	# https://github.com/dmitry-ai/harness/issues/1204
 	# @used-by :meth:`Df.Harness.Aspect.Observers.PreToolReceiptObserver.PreToolReceiptObserver.__record_write_classification()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_write_classification()`
-	@classmethod
-	def record_allowed_write(cls, name: str, args: Mapping[str, Any], payload: Mapping[str, Any], decision: Mapping[str, Any]) -> dict[str, Any] | None:
+	# @used-by tests/1–20/19.py::T19::t15
+	@staticmethod
+	def record_allowed_write(name: str, args: Mapping[str, Any], payload: Mapping[str, Any], decision: Mapping[str, Any]) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
-		if 'allow' == decision.get('decision') and name in cls.WRITE_TOOLS:
-			target, cwd_p = cls.__extract_target_and_cwd(args, payload)
+		if 'allow' == decision.get('decision') and name in WriteClassificationReceipt.WRITE_TOOLS:
+			target, cwd_p = WriteClassificationReceipt.__extract_target_and_cwd(args, payload)
 			if None is not target:
 				from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 				if not ExecutionReceiptRepository.is_suppressed(from_runner=True):
-					info = cls.classify_write(name, args or {}, target, cwd=cwd_p)
+					info = WriteClassificationReceipt.classify_write(name, args or {}, target, cwd=cwd_p)
 					if None is not info:
-						plat, prim_cid, act_cid, eff_turns, eff_tk = cls.__resolve_payload_identity(payload, target)
+						plat, prim_cid, act_cid, eff_turns, eff_tk = WriteClassificationReceipt.__resolve_payload_identity(payload, target)
 						r = ExecutionReceiptRepository.record('write_classification', info, target_path=target, turns_dir=eff_turns, conversation_id=prim_cid or None, actor_conversation_id=act_cid or None, platform=plat or None, turn_key=eff_tk, from_runner=True, skip_session_lookup=True)
 		return r
 	# @used-by :meth:`WriteClassificationReceipt.classify_write()`
+	# @used-by tests/1–20/19.py::T19::t15
 	@classmethod
 	def resolve_write_texts(cls, name: str, args: Mapping[str, Any], target_path: Path) -> tuple[str | None, str | None]:
 		old_disk = target_path.read_text(encoding='utf-8', errors='replace') if target_path.is_file() else None

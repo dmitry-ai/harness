@@ -50,7 +50,10 @@ class T19(unittest.TestCase):
 	# "Pre-seed module fixtures for remaining borderline duration tests":
 	# https://github.com/dmitry-ai/harness/issues/1138
 	_T10_BASE: Path | None = None
-	_WARM = (ActiveTurnPointer, PreToolSnapshotCache, RepoTouchLedger, *(importlib.import_module(m) for m in ('Df.Harness.Aspect.Observers.PreToolReceiptObserver', 'Df.Harness.Aspect.StageAdapter', 'Df.Harness.Gate.HookWorkspaceLocator', 'Df.Harness.Gate.StallCircuitGate', 'Df.Harness.Gate.TurnTelemetryRecorder')), EnvIsolationAuditor(Path(__file__).resolve().parents[2] / 'tests', scripts_dir=Path(__file__).resolve().parents[2] / 'scripts').run())
+	# 2026-12-29
+	# "Reduce WriteClassificationReceipt signatures to four total parameters":
+	# https://github.com/dmitry-ai/harness/issues/1204
+	_WARM = (ActiveTurnPointer, PreToolSnapshotCache, RepoTouchLedger, *(importlib.import_module(m) for m in ('Df.Harness.Aspect.Observers.PreToolReceiptObserver', 'Df.Harness.Aspect.StageAdapter', 'Df.Harness.Gate.HookWorkspaceLocator', 'Df.Harness.Gate.StallCircuitGate', 'Df.Harness.Gate.TurnTelemetryRecorder', 'Df.Harness.Tdd.CodeClassifier', 'Df.Harness.Tdd.DiffExecutability', 'Df.Harness.Tdd.WorktreeScope', 'agent_tools.shell_audit')), EnvIsolationAuditor(Path(__file__).resolve().parents[2] / 'tests', scripts_dir=Path(__file__).resolve().parents[2] / 'scripts').run())
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
 	# @used-by :meth:`T19.t1()`
@@ -68,6 +71,7 @@ class T19(unittest.TestCase):
 	# "Pre-seed module fixtures for remaining borderline duration tests":
 	# https://github.com/dmitry-ai/harness/issues/1138
 	# @used-by :meth:`T19.t10()`
+	# @used-by :meth:`T19.t15()`
 	# @used-by tests/1–20/19.py
 	@classmethod
 	def _tmp_root(cls, name: str) -> Path:
@@ -294,6 +298,25 @@ class T19(unittest.TestCase):
 			orig_scan = os.scandir
 			with patch('Df.Harness.Tdd.TestLayoutSpecification.os.scandir', side_effect=lambda p: nullcontext(iter([b2, junc])) if Path(p) == tdir else orig_scan(p)):
 				self.assertEqual([f21, f1], TestLayoutSpecification.discover_test_files(tdir))
+	# 2026-12-29
+	# "Reduce WriteClassificationReceipt signatures to four total parameters":
+	# https://github.com/dmitry-ai/harness/issues/1204
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		base = self._tmp_root('t15')
+		turns, py_f, new_f, cid = (base / 'turns', base / 'mod.py', base / 'new_mod.py', '11111111-1111-4111-8111-111111111204')
+		for d in (turns, base / '.git'):
+			d.mkdir(parents=True, exist_ok=True)
+		py_f.write_text('x = 1\nx = 1\n', encoding='utf-8')
+		self.assertEqual([(0, 5, 'X')], WriteClassificationReceipt._WriteClassificationReceipt__find_all_spans('alpha beta alpha', 'alpha', 'X', window=(0, 10)))
+		self.assertEqual(('x = 1\nx = 1\n', 'x = 1\ny = 2\n'), WriteClassificationReceipt.resolve_write_texts('replace_file_content', {'AllowMultiple': False, 'EndLine': 2, 'ReplacementContent': 'y = 2', 'StartLine': 2, 'TargetContent': 'x = 1'}, py_f))
+		info = WriteClassificationReceipt.classify_write('write_file', {'Content': 'x = 2\n', 'Path': str(new_f)}, new_f, cwd=base)
+		self.assertTrue(None is not info and 'write_file' == info['tool'] and 'production' == info['classification'])
+		bind = {'session_id': cid, 'turn_key': 'tk-1204', 'turns_dir': str(turns)}
+		with patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns)}), patch.object(ExecutionReceiptRepository, 'is_suppressed', return_value=False), patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind), patch('Df.Harness.Gate.HookWorkspaceLocator.HookWorkspaceLocator.resolve_payload_workspace', return_value=('', None, None, None)):
+			rec = WriteClassificationReceipt.record_allowed_write('write_file', {'Content': 'x = 2\n', 'Path': str(new_f)}, {'conversationId': cid, 'cwd': str(base), 'turn_key': 'tk-1204'}, {'decision': 'allow'})
+		self.assertTrue(None is not rec and 'write_classification' == rec['kind'] and 'write_file' == rec['tool'])
+		self.assertEqual((cid, None, None), WriteClassificationReceipt._WriteClassificationReceipt__resolve_parent_for_platform({'conversationId': cid}, 'other', cid, None))
 # 2026-12-28
 # "Pre-seed module fixtures for remaining borderline duration tests":
 # https://github.com/dmitry-ai/harness/issues/1138
