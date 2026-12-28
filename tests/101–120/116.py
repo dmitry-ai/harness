@@ -1,7 +1,9 @@
 # 2026-12-28 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
+from Df.Harness.Aspect import AspectPolicyPresenter as _warm_app
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Completion.AnswerPreparer import AnswerPreparer
 from Df.Harness.Gate.AnswerChecksGate import AnswerChecksGate
@@ -10,8 +12,13 @@ from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecific
 from Df.Harness.Gate.StopChecksGate import StopChecksGate
 from Df.Harness.Hook.EmergencyCapturer import EmergencyCapturer
 from Df.Harness.Hook.StopGate import StopGate
+# 2026-12-28
+# "Project Emergency Mode metadata into journal response headers in Builders":
+# https://github.com/dmitry-ai/harness/issues/1174
+from Df.Harness.Meta.Builders import Builders
 from Df.Harness.lib import hook_stop_ops
 from Df.Harness.lib.journal_sync_ops import dfh_resolve_sync_provenance
+from agent_tools import completion as _warm_comp, journal as _warm_j, path_registry as _warm_pr
 import atexit
 import json
 import tempfile
@@ -52,6 +59,7 @@ class T116(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1166
 	# @used-by :meth:`T116.t1()`
 	# @used-by :meth:`T116.t10()`
+	# @used-by :meth:`T116.t11()`
 	# @used-by :meth:`T116.t2()`
 	# @used-by :meth:`T116.t3()`
 	# @used-by :meth:`T116.t4()`
@@ -242,3 +250,20 @@ class T116(unittest.TestCase):
 		self.assertEqual('emergency_mode', val['emergency_capture']['provenance'])
 		self.assertEqual('stop_gate_emergency_capture', val['completion_provenance'])
 		self.assertEqual('stop_gate_emergency_capture', dfh_resolve_sync_provenance(val, adopt_conflict=False))
+	# 2026-12-28
+	# "Project Emergency Mode metadata into journal response headers in Builders":
+	# https://github.com/dmitry-ai/harness/issues/1174
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		root, tdir = self._tmp_turns('builders_em_meta')
+		cid, jdir = ('dddddddd-dddd-dddd-dddd-dddddddddddd', root / '\ua66e')
+		jdir.mkdir(parents=True, exist_ok=True)
+		nat = {'conversation_id': cid, 'platform': 'codex', 'source_file': str(root / 'rollout.jsonl')}
+		trn = {'final_step': 2, 'requests': [{'text': 'fix'}], 'start_step': 1, 'turn_id': f'cx-{cid}-1'}
+		with patch('agent_tools.path_registry.canonicalize_root_dir', return_value=root), patch('agent_tools.path_registry.project_paths', return_value=SimpleNamespace(turns_dir=tdir)), patch('Df.Harness.Meta.Blocks.Blocks.build_issues', return_value=None), patch('Df.Harness.Meta.Builders.Builders._Builders__resolve_journal_platform', return_value=(None, 'C1', None)), patch('Df.Harness.Meta.Builders.Builders._Builders__fn', side_effect=lambda name: (lambda r, **_k: {'Name': 'Demo', 'Path': str(r)}) if 'resolve_project_identity' == name else (lambda *_a, **_k: {})):
+			no_em = Builders.build_journal(root, nat, trn, journal_dir=jdir, steps=[1], turn_key='tk_b1', conversation_steps=[1])
+			EmergencyOverrideStore.enable(tdir, cid, reason='Prod 503', options={'activated_step': 1, 'trigger_source': 'agent_cli'})
+			with_em = Builders.build_journal(root, nat, trn, journal_dir=jdir, steps=[1], turn_key='tk_b1', conversation_steps=[1])
+		self.assertNotIn('Emergency Mode', no_em)
+		self.assertEqual('active', with_em['Emergency Mode']['Status'])
+		self.assertEqual('agent_cli', with_em['Emergency Mode']['Trigger'])

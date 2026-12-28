@@ -160,6 +160,7 @@ class EmergencyOverrideStore:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
 	# @used-by tests/101–120/103.py::T103::t1
 	@classmethod
 	def build_journal_metadata(cls, project_root: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
@@ -187,6 +188,7 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/106.py::T106::t7
 	# @used-by tests/101–120/116.py::T116::t1
 	# @used-by tests/101–120/116.py::T116::t10
+	# @used-by tests/101–120/116.py::T116::t11
 	# @used-by tests/101–120/116.py::T116::t2
 	# @used-by tests/101–120/116.py::T116::t3
 	# @used-by tests/101–120/116.py::T116::t4
