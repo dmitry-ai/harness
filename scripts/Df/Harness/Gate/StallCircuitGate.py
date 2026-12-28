@@ -17,6 +17,7 @@ class StallCircuitGate:
 	# @used-by :meth:`Df.Harness.Aspect.Observers.StallCircuitObserver.StallCircuitObserver.on_decision()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_stall_outcome()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
+	# @used-by tests/101–120/120.py::T120::t2
 	# @used-by tests/61–80/68.py
 	def __init__(self, *, backend_override: Path | None=None, settings_fn=None, max_consecutive_denials: int=StallCircuitState.MAX_CONSECUTIVE_IDENTICAL_DENIALS) -> None:
 		self.__backend_override = backend_override
@@ -33,6 +34,7 @@ class StallCircuitGate:
 				r = StallCircuitState(binding['turns_dir'], binding['turn_key'], binding['session_id'], max_consecutive_denials=self.__max_denials)
 		return r
 	# @used-by :func:`agent_tools.gates.stall_circuit.check()`
+	# @used-by tests/101–120/120.py::T120::t2
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		state = self.__resolve_state(name, args, payload)
 		return state.check_allowed() if None is not state else None

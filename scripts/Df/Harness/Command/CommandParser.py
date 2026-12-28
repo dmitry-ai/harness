@@ -322,6 +322,7 @@ class CommandParser:
 			resolver.consume_assignment(seg)
 		return {'env': dict(resolver.env_vars), 'local': dict(resolver.local_vars)}
 	# @used-by :meth:`Df.Harness.Gate.RecoveryExemptionPolicy.RecoveryExemptionPolicy.is_recovery_command()`
+	# @used-by tests/101–120/120.py::T120::t1
 	@classmethod
 	def is_clean_harness_recovery(cls, command: str) -> bool:
 		invs = cls.parse_all(command)

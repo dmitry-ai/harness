@@ -41,6 +41,7 @@ class RecoveryExemptionPolicy:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.record_allowed_step_telemetry()`
+	# @used-by tests/101–120/120.py::T120::t1
 	@classmethod
 	def is_recovery_exempt(cls, name: str, args: dict[str, Any] | None) -> bool:
 		eff_args = args or {}

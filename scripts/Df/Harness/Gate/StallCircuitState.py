@@ -22,6 +22,7 @@ class StallCircuitState:
 	OPEN = 'OPEN'
 	TRIPPED_STALL = 'TRIPPED_STALL'
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.__resolve_state()`
+	# @used-by tests/101–120/120.py::T120::t2
 	def __init__(self, turns_dir: Path, turn_key: str, conversation_id: str='', *, max_consecutive_denials: int=MAX_CONSECUTIVE_IDENTICAL_DENIALS) -> None:
 		self.__turns_dir = Path(turns_dir)
 		self.__turn_key = str(turn_key).strip()
@@ -97,6 +98,7 @@ class StallCircuitState:
 		except OSError:
 			pass
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.check()`
+	# @used-by tests/101–120/120.py::T120::t2
 	def check_allowed(self) -> str | None:
 		r: str | None = None
 		if self.__state_path.is_file():
@@ -123,6 +125,7 @@ class StallCircuitState:
 		norm = _WS_RE.sub(' ', text).strip().casefold()
 		return hashlib.sha256(f'{gate}\n{norm}'.encode('utf-8')).hexdigest()
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.record_outcome()`
+	# @used-by tests/101–120/120.py::T120::t2
 	def record_denial(self, gate_name: str, reason: str) -> dict[str, Any]:
 		gate = str(gate_name or '').strip().upper()
 		if (not gate) or 'STALL-CIRCUIT-GATE' == gate:
