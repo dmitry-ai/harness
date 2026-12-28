@@ -308,8 +308,13 @@ class T40(unittest.TestCase):
 			loc_cj = json.dumps({'require': {'php': '^8.3', 'ngp/core': '*', 'mageworx/module-geoip': '2.3.12'}}).encode('utf-8')
 			g_diff = DeployGoalResolver.resolve({'files': {'composer.json': rem_cj}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve()}, {'composer.json': loc_cj}, ())
 			p_diff = MagentoDeployPlanBuilder.build(env, g_diff, uploads={'composer.json': loc_cj}, deletes=(), overlay_bytes={}, run_id='cu1', topology=ThemeTopologyResolver.resolve())
-			g_lock = DeployGoalResolver.resolve({'files': {'composer.json': loc_cj}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve()}, {'composer.json': loc_cj}, ())
-			p_lock = MagentoDeployPlanBuilder.build(env, g_lock, uploads={'composer.json': loc_cj}, deletes=(), overlay_bytes={}, run_id='cu2', topology=ThemeTopologyResolver.resolve())
+			# 2026-12-28
+			# "Strip unchanged root composer.json uploads via full JSON semantic equality":
+			# https://github.com/dmitry-ai/harness/issues/1183
+			# RATCHET-OK: Issue #1183 skips composer update --lock on identical root composer.json; vary scripts to exercise --lock
+			loc_lock = json.dumps({'require': {'php': '^8.3', 'ngp/core': '*', 'mageworx/module-geoip': '2.3.12'}, 'scripts': {'x': ['y']}}).encode('utf-8')
+			g_lock = DeployGoalResolver.resolve({'files': {'composer.json': loc_cj}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve()}, {'composer.json': loc_lock}, ())
+			p_lock = MagentoDeployPlanBuilder.build(env, g_lock, uploads={'composer.json': loc_lock}, deletes=(), overlay_bytes={}, run_id='cu2', topology=ThemeTopologyResolver.resolve())
 			p_no = MagentoDeployPlanBuilder.build(env, DeployGoalVector(composer=True, maintenance=True), uploads={}, deletes=(), overlay_bytes={}, run_id='cu3', topology=ThemeTopologyResolver.resolve())
 			self.assertTrue("composer update 'mageworx/module-geoip' 'mageworx/module-info' --no-dev --no-interaction" in p_diff['script'] and 'composer require' not in p_diff['script'] and '--update-with-dependencies' not in p_diff['script'])
 			self.assertTrue('composer update --lock --no-dev --no-interaction' in p_lock['script'] and 'composer install --no-dev --no-interaction' in p_no['script'])

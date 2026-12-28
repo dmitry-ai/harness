@@ -70,40 +70,51 @@ class DeployGoalResolver:
 	# https://github.com/dmitry-ai/harness/issues/1115
 	# @used-by :meth:`DeployGoalResolver.__eval_composer()`
 	@classmethod
-	def __diff_root_composer_manifest(cls, uploads: Mapping[str, bytes], s_files: Mapping[str, Any], *, is_local: bool=False) -> tuple[tuple[str, ...], bool]:
+	def __diff_root_composer_manifest(cls, uploads: Mapping[str, bytes], s_files: Mapping[str, Any], *, is_local: bool=False) -> tuple[tuple[str, ...], bool, bool]:
 		loc_raw = cls.__find_composer_json(uploads)
 		if None is loc_raw:
-			r: tuple[tuple[str, ...], bool] = ((), False)
+			r: tuple[tuple[str, ...], bool, bool] = ((), False, False)
 		else:
-			loc_d, loc_s = cls.__composer_sections(cls.__parse_composer_doc(loc_raw, 'LOCAL_COMPOSER_JSON_INVALID: staged composer.json must be a valid JSON object'))
+			# 2026-12-28
+			# "Strip unchanged root composer.json uploads via full JSON semantic equality":
+			# https://github.com/dmitry-ai/harness/issues/1183
+			loc_doc = cls.__parse_composer_doc(loc_raw, 'LOCAL_COMPOSER_JSON_INVALID: staged composer.json must be a valid JSON object')
 			rem_raw = cls.__find_composer_json(s_files)
 			if None is rem_raw:
-				if (not is_local) and any((loc_d, loc_s)):
+				if (not is_local) and bool(loc_doc):
 					raise ValueError('REMOTE_COMPOSER_JSON_MISSING: cannot diff staged composer.json without remote composer.json')
-				r = ((), False)
+				r = ((), False, False)
 			else:
-				rem_d, rem_s = cls.__composer_sections(cls.__parse_composer_doc(rem_raw, 'REMOTE_COMPOSER_JSON_INVALID: remote composer.json is not a valid JSON object'))
-				pkgs = tuple(sorted({k.split(':', 1)[1] for k in set(loc_d).union(rem_d) if loc_d.get(k) != rem_d.get(k)}))
-				r = (pkgs, loc_s != rem_s)
+				rem_doc = cls.__parse_composer_doc(rem_raw, 'REMOTE_COMPOSER_JSON_INVALID: remote composer.json is not a valid JSON object')
+				if loc_doc == rem_doc:
+					r = ((), False, True)
+				else:
+					(loc_d, loc_s), (rem_d, rem_s) = (cls.__composer_sections(loc_doc), cls.__composer_sections(rem_doc))
+					pkgs = tuple(sorted({k.split(':', 1)[1] for k in set(loc_d).union(rem_d) if loc_d.get(k) != rem_d.get(k)}))
+					r = (pkgs, loc_s != rem_s, False)
 		return r
 	# 2026-12-27
 	# "Harden Magento remote Composer plan diffing and removal guard":
 	# https://github.com/dmitry-ai/harness/issues/1115
 	# @used-by :meth:`DeployGoalResolver.resolve()`
 	@classmethod
-	def __eval_composer(cls, s_before: Mapping[str, Any], uploads: Mapping[str, bytes], all_paths: tuple[str, ...], ctx: tuple[Mapping[str, Mapping[str, Any]] | None, Sequence[str]]) -> tuple[dict[str, Any], list[str]]:
+	def __eval_composer(cls, s_before: Mapping[str, Any], uploads: Mapping[str, bytes], all_paths: tuple[str, ...], ctx: tuple[Mapping[str, Mapping[str, Any]] | None, Sequence[str]]) -> tuple[dict[str, Any], list[str], bool]:
 		owned_touches, prior_deferred = ctx
 		lows = {p.replace('\\', '/').lstrip('/').lower() for p in all_paths}
-		diff_pkgs, struct_chg = cls.__diff_root_composer_manifest(uploads, s_before.get('files', {}), is_local='local' == s_before.get('env_kind'))
+		# 2026-12-28
+		# "Strip unchanged root composer.json uploads via full JSON semantic equality":
+		# https://github.com/dmitry-ai/harness/issues/1183
+		diff_pkgs, struct_chg, root_unchanged = cls.__diff_root_composer_manifest(uploads, s_before.get('files', {}), is_local='local' == s_before.get('env_kind'))
 		extra_pkgs = cls.__extra_composer_packages(s_before)
 		eff_def = tuple(dict.fromkeys((*prior_deferred, *diff_pkgs, *extra_pkgs)))
-		comp = ComposerBypassEvaluator.evaluate(owned_touches or {}, s_before, root_composer_changed=('composer.json' in lows) or bool(extra_pkgs), config_php_changed='app/etc/config.php' in lows, prior_deferred=eff_def)
+		root_chg = (('composer.json' in lows) and (not root_unchanged)) or bool(extra_pkgs)
+		comp = ComposerBypassEvaluator.evaluate(owned_touches or {}, s_before, root_composer_changed=root_chg, config_php_changed='app/etc/config.php' in lows, prior_deferred=eff_def)
 		reasons = list(comp['reasons'])
 		if struct_chg:
 			reasons.append('root_composer_structural_changed')
 		if extra_pkgs:
 			reasons.append('explicit_composer_packages')
-		return (comp, reasons)
+		return (comp, reasons, root_unchanged)
 	# 2026-12-27
 	# "Harden Magento remote Composer plan diffing and removal guard":
 	# https://github.com/dmitry-ai/harness/issues/1115
@@ -191,6 +202,7 @@ class DeployGoalResolver:
 		return r
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
+	# @used-by tests/101–120/118.py::T118::t4
 	# @used-by tests/1–20/15.py::T15::t11
 	# @used-by tests/1–20/15.py::T15::t6
 	# @used-by tests/21–40/39.py::T39::t5
@@ -205,7 +217,10 @@ class DeployGoalResolver:
 		# 2026-12-27
 		# "Harden Magento remote Composer plan diffing and removal guard":
 		# https://github.com/dmitry-ai/harness/issues/1115
-		comp, reasons = cls.__eval_composer(s_before, uploads, all_paths, (owned_touches, prior_deferred))
+		# 2026-12-28
+		# "Strip unchanged root composer.json uploads via full JSON semantic equality":
+		# https://github.com/dmitry-ai/harness/issues/1183
+		comp, reasons, root_unchanged = cls.__eval_composer(s_before, uploads, all_paths, (owned_touches, prior_deferred))
 		caches: set[str] = set()
 		di, upg, opcache = cls.__scan_files(uploads, deletes, s_before.get('files') or {}, reasons, caches)
 		topo = s_before.get('topology') if isinstance(s_before.get('topology'), Mapping) else {}
@@ -216,4 +231,4 @@ class DeployGoalResolver:
 		req_comp, req_st = (bool(comp['requires_composer']), bool(th['requires_static']))
 		maint = req_comp or upg or di or ('frontend' in th['static_areas'])
 		eff_cache = ('all',) if req_comp or upg or di or req_st else tuple(sorted(caches))
-		return DeployGoalVector(affected_themes=th['affected_themes'], allow_package_removal=bool(s_before.get('allow_package_removal')), cache=eff_cache, composer=req_comp, composer_packages=comp['composer_packages'], deferred_lock_sync=comp['deferred_lock_sync'], di=di, dump_autoload=bool(comp['dump_autoload']), hyva_build_themes=th['hyva_build_themes'], maintenance=maint, opcache_reset=opcache or req_comp or di, reasons=tuple(dict.fromkeys(reasons)), static=req_st, static_areas=th['static_areas'], upgrade=upg)
+		return DeployGoalVector(affected_themes=th['affected_themes'], allow_package_removal=bool(s_before.get('allow_package_removal')), cache=eff_cache, composer=req_comp, composer_packages=comp['composer_packages'], deferred_lock_sync=comp['deferred_lock_sync'], di=di, dump_autoload=bool(comp['dump_autoload']), hyva_build_themes=th['hyva_build_themes'], maintenance=maint, opcache_reset=opcache or req_comp or di, reasons=tuple(dict.fromkeys(reasons)), root_composer_unchanged=root_unchanged, static=req_st, static_areas=th['static_areas'], upgrade=upg)

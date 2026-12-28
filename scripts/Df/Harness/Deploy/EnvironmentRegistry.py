@@ -199,6 +199,7 @@ class EnvironmentRegistry:
 	# @used-by :meth:`Df.Harness.Deploy.SucuriWafClient.SucuriWafClient.from_project()`
 	# @used-by :meth:`EnvironmentRegistry.direct_upstreams()`
 	# @used-by :meth:`EnvironmentRegistry.upstream_chain()`
+	# @used-by tests/101–120/118.py::T118::t5
 	# @used-by tests/1–20/7.py::T7::t9
 	# @used-by tests/21–40/30.py::T30::t14
 	# @used-by tests/21–40/30.py::T30::t7

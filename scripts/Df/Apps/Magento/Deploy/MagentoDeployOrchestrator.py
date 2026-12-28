@@ -51,6 +51,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_deploy_lease()`
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
 	# @used-by tests/101–120/118.py::T118::t3
+	# @used-by tests/101–120/118.py::T118::t5
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
@@ -152,7 +153,10 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		else:
 			if hyva_up and (not context.get('dry_run')):
 				MagentoDbPrivilegePreflight.save_preflight_rollback(workspace, context['run_id'], preflight.get('files') or {}, tuple(sorted(hyva_up)))
-			eff_up = {**workspace.upload_map(), **hyva_up}
+			# 2026-12-28
+			# "Strip unchanged root composer.json uploads via full JSON semantic equality":
+			# https://github.com/dmitry-ai/harness/issues/1183
+			eff_up = {k: v for k, v in {**workspace.upload_map(), **hyva_up}.items() if not (goal.root_composer_unchanged and 'composer.json' == k.lower())}
 			ov_bytes = VendorOverlayRestorer.load_overlay_bytes(self.__store, VendorOverlayRestorer.filter_overlays_for_remote(VendorOverlayRestorer.list_whitelisted_overlays(self.__store, self.__config, extra_uploads=tuple(sorted(eff_up)), deletes=workspace.delete_paths, git_blob_fn=self.__git_blob_fn), touched_packages=VendorOverlayRestorer.touched_for_goal(goal, eff_up)), staged_uploads=eff_up, git_blob_fn=self.__git_blob_fn) if goal.composer else {}
 			r = {**MagentoDeployPlanBuilder.build(env_cfg, goal, uploads=eff_up, deletes=workspace.delete_paths, overlay_bytes=ov_bytes, run_id=context['run_id'], topology=preflight.get('topology') or {}), 'blocked': False}
 		return r
@@ -270,6 +274,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		return r
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployOrchestrator.deploy()`
+	# @used-by tests/101–120/118.py::T118::t5
 	# @used-by tests/21–40/32.py::T32::t11
 	# @used-by tests/21–40/39.py::T39::t11
 	# @used-by tests/21–40/40.py::T40::t1
