@@ -141,7 +141,10 @@ class TddCheckpointProjection:
 		return r
 	# @used-by :meth:`TddCheckpointProjection.__merge_delta_receipts()`
 	@staticmethod
-	def __load_receipts(transcript_path: Path, cwd: Path | None, payload: Mapping[str, Any] | None, turns_dir: Path | None, turn_key: str | None, start_ts: str | None) -> tuple[list[dict[str, Any]], str]:
+	# 2026-12-28
+	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+	# https://github.com/dmitry-ai/harness/issues/1107
+	def __load_receipts(transcript_path: Path, cwd: Path | Sequence[Path] | None, payload: Mapping[str, Any] | None, turns_dir: Path | None, turn_key: str | None, start_ts: str | None) -> tuple[list[dict[str, Any]], str]:
 		cid = str((payload or {}).get('conversationId') or (payload or {}).get('conversation_id') or '').strip() or next((p for p in reversed(transcript_path.parts[:-1]) if 36 == len(p) and 4 == p.count('-')), '')
 		eff_tk = turn_key or (str((payload or {}).get('turn_key') or (payload or {}).get('turnKey') or '').strip() or None)
 		from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
@@ -154,9 +157,14 @@ class TddCheckpointProjection:
 		need_replay, merged, new_cnt = (False, events, prev_cnt)
 		skip = None is not prev_cp and prev_cp.get('receipts_sig') == rec_sig
 		if (not skip) and (has_cmd or (None is not prev_cp and prev_cp.get('has_cmd')) or any(('file_write' == e.get('kind') for e in events))):
-			all_recs, cid = cls.__load_receipts(transcript_path, cwd, payload, turns_dir, turn_key, start_ts)
+			# 2026-12-28
+			# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+			# https://github.com/dmitry-ai/harness/issues/1107
+			from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
+			sc_evs = [{'scope': sk} for sk in (prev_cp.get('scopes') or ())] if None is not prev_cp else []
+			all_recs, cid = cls.__load_receipts(transcript_path, CrossRepoReceiptLocator.collect_target_paths(cwd, [*sc_evs, *events], payload=payload), payload, turns_dir, turn_key, start_ts)
 			new_cnt = len(all_recs)
-			if None is not prev_cp and cls.__receipts_require_replay(all_recs, prev_cnt, prev_cp.get('last_committed_ts'), events, step_ts):
+			if None is not prev_cp and (CrossRepoReceiptLocator.signature_requires_replay(prev_cp.get('receipts_sig'), rec_sig) or cls.__receipts_require_replay(all_recs, prev_cnt, prev_cp.get('last_committed_ts'), events, step_ts)):
 				need_replay = True
 			elif all_recs[prev_cnt:]:
 				from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
@@ -200,18 +208,12 @@ class TddCheckpointProjection:
 	# @used-by :meth:`TddCheckpointProjection.__run_fast_tail()`
 	# @used-by :meth:`TddCheckpointProjection.__run_segment()`
 	@staticmethod
-	def __receipts_sig(turns_dir: Path | None, cwd: Path | None) -> list[Any]:
-		from Df.Harness.Receipt.AtomicJsonlAppender import AtomicJsonlAppender
-		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
-		tdir = ExecutionReceiptRepository.resolve_turns_dir(cwd, explicit_turns_dir=turns_dir)
-		r: list[Any] = [None, None]
-		if None is not tdir:
-			rp = tdir / ExecutionReceiptRepository.RECEIPT_FILENAME
-			try:
-				r = [[int(st.st_mtime_ns), int(st.st_size)] if p.exists() and (st := p.stat()) else None for p in (AtomicJsonlAppender(rp).backup_path(), rp)]
-			except OSError:
-				r = [None, None]
-		return r
+	def __receipts_sig(turns_dir: Path | None, cwd: Path | Sequence[Path] | None) -> list[Any]:
+		# 2026-12-28
+		# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+		# https://github.com/dmitry-ai/harness/issues/1107
+		from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
+		return CrossRepoReceiptLocator.receipts_signature(turns_dir, cwd)
 	# @used-by :meth:`TddCheckpointProjection.evaluate_pre_tool_with_stats()`
 	@classmethod
 	def __resolve_cp_path(cls, t_path: Path, cwd: Path | None, payload: Mapping[str, Any] | None, turns_dir: Path | None, turn_key: str | None) -> tuple[Path, Path | None]:
@@ -233,7 +235,11 @@ class TddCheckpointProjection:
 		base_st = {'failfast_warnings': list(cp.get('failfast_warnings') or ()), 'orders': cp['orders'], 'scopes': cp['scopes'], 'violations': list(cp['violations'])}
 		with CodeClassifier.scoped_scope_cache():
 			delta_evs, step_ts, sub_steps, denied, has_cmd, rel_cur = cls.__extract_delta(delta_rows, 0, cwd)
-			rec_sig = cls.__receipts_sig(turns_dir, cwd)
+			# 2026-12-28
+			# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+			# https://github.com/dmitry-ai/harness/issues/1107
+			from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
+			rec_sig = cls.__receipts_sig(turns_dir, CrossRepoReceiptLocator.collect_target_paths(cwd, [{'scope': sk} for sk in (cp.get('scopes') or ())] + delta_evs, payload=payload))
 			merged, new_cnt, replay = cls.__merge_delta_receipts(transcript_path, cwd, payload, turns_dir, turn_key, cp.get('start_ts'), delta_evs, step_ts, has_cmd, sub_steps, denied, cp, rec_sig)
 		if replay:
 			r: tuple[dict, int] | None = None
@@ -252,7 +258,11 @@ class TddCheckpointProjection:
 		start_pos = int(cp['safe_row_cursor']) if None is not cp else 0
 		base_st = {'failfast_warnings': list(cp.get('failfast_warnings') or ()), 'orders': cp['orders'], 'scopes': cp['scopes'], 'violations': list(cp['violations'])} if None is not cp else None
 		delta_evs, step_ts, sub_steps, denied, has_cmd, new_cur = cls.__extract_delta(segment, start_pos, cwd)
-		rec_sig = cls.__receipts_sig(turns_dir, cwd)
+		# 2026-12-28
+		# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+		# https://github.com/dmitry-ai/harness/issues/1107
+		from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
+		rec_sig = cls.__receipts_sig(turns_dir, CrossRepoReceiptLocator.collect_target_paths(cwd, ([{'scope': sk} for sk in (cp.get('scopes') or ())] if None is not cp else []) + delta_evs, payload=payload))
 		merged, new_cnt, replay = cls.__merge_delta_receipts(transcript_path, cwd, payload, turns_dir, turn_key, start_ts, delta_evs, step_ts, has_cmd, sub_steps, denied, cp, rec_sig)
 		if replay and allow_cp:
 			r = cls.__run_segment(transcript_path, eff_t, cp_path, segment, start_ts, cwd, payload, turns_dir, turn_key, allow_cp=False)
@@ -309,6 +319,9 @@ class TddCheckpointProjection:
 			pass
 		return r
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
+	# @used-by tests/101–120/119.py
+	# @used-by tests/101–120/119.py::T119::t10
+	# @used-by tests/101–120/119.py::T119::t5
 	@classmethod
 	def evaluate_pre_tool(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turns_dir: Path | None=None, turn_key: str | None=None) -> dict:
 		return cls.evaluate_pre_tool_with_stats(transcript_path, cwd=cwd, payload=payload, turns_dir=turns_dir, turn_key=turn_key)[0]

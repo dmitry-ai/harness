@@ -131,10 +131,14 @@ class IssueFirstCheckpointStore:
 		skip = None is not prev_cp and prev_cp.get('receipts_sig') == rec_sig
 		cid, eff_tk = (cls.__extract_cid(transcript_path, payload), turn_key or (str((payload or {}).get('turn_key') or (payload or {}).get('turnKey') or '').strip() or None))
 		if (not skip) and (has_cmd or bool(prev_cp and prev_cp.get('has_cmd'))) and (cid or eff_tk):
+			# 2026-12-28
+			# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+			# https://github.com/dmitry-ai/harness/issues/1107
+			from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
 			from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
-			receipts = ReceiptEventAdapter.load_issue_receipts(target_path=cwd, turns_dir=turns_dir, conversation_id=cid, turn_key=eff_tk, start_ts=start_ts)
+			receipts = ReceiptEventAdapter.load_issue_receipts(target_path=CrossRepoReceiptLocator.collect_target_paths(cwd, (*base_evs, *delta_evs), payload=payload), turns_dir=turns_dir, conversation_id=cid, turn_key=eff_tk, start_ts=start_ts)
 			new_cnt = len(receipts)
-			if None is not prev_cp and cls.__receipts_require_replay(receipts, prev_cnt, prev_cp.get('last_committed_ts'), step_ts):
+			if None is not prev_cp and (CrossRepoReceiptLocator.signature_requires_replay(prev_cp.get('receipts_sig'), rec_sig) or cls.__receipts_require_replay(receipts, prev_cnt, prev_cp.get('last_committed_ts'), step_ts)):
 				need_replay = True
 			elif receipts[prev_cnt:]:
 				def_st = max((int(prev_cp.get('last_committed_step') or 0) if None is not prev_cp else 0, max(step_ts, default=0), max((int(e.get('step', 0)) for e in delta_evs), default=0)))
@@ -175,18 +179,12 @@ class IssueFirstCheckpointStore:
 	# @used-by :meth:`IssueFirstCheckpointStore.__run_fast_tail()`
 	# @used-by :meth:`IssueFirstCheckpointStore.__run_segment()`
 	@staticmethod
-	def __receipts_sig(turns_dir: Path | None, cwd: Path | None) -> list[Any]:
-		from Df.Harness.Receipt.AtomicJsonlAppender import AtomicJsonlAppender
-		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
-		tdir = ExecutionReceiptRepository.resolve_turns_dir(cwd, explicit_turns_dir=turns_dir)
-		r: list[Any] = [None, None]
-		if None is not tdir:
-			rp = tdir / ExecutionReceiptRepository.RECEIPT_FILENAME
-			try:
-				r = [[int(st.st_mtime_ns), int(st.st_size)] if p.exists() and (st := p.stat()) else None for p in (AtomicJsonlAppender(rp).backup_path(), rp)]
-			except OSError:
-				r = [None, None]
-		return r
+	def __receipts_sig(turns_dir: Path | None, cwd: Path | Sequence[Path] | None) -> list[Any]:
+		# 2026-12-28
+		# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+		# https://github.com/dmitry-ai/harness/issues/1107
+		from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
+		return CrossRepoReceiptLocator.receipts_signature(turns_dir, cwd)
 	# @used-by :meth:`IssueFirstCheckpointStore.extract_incremental_with_stats()`
 	@classmethod
 	def __resolve_cp_path(cls, t_path: Path, cwd: Path | None, payload: Mapping[str, Any] | None, turns_dir: Path | None, turn_key: str | None) -> tuple[Path, Path | None]:
@@ -209,7 +207,11 @@ class IssueFirstCheckpointStore:
 		prior_inits = [ev for ev in base_evs if 'repo_init' == ev.get('kind')]
 		delta_evs = IssueFirstBgScanner(delta_rows, cwd, IssueFirstPreToolEvaluator.build_code_write_event, IssueFirstPreToolEvaluator.build_issue_action_events, pending_repo_inits=prior_inits).extract()
 		step_ts, has_cmd, rel_cur = cls.__safe_cursor_for_slice(delta_rows, 0)
-		rec_sig = cls.__receipts_sig(turns_dir, cwd)
+		# 2026-12-28
+		# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+		# https://github.com/dmitry-ai/harness/issues/1107
+		from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
+		rec_sig = cls.__receipts_sig(turns_dir, CrossRepoReceiptLocator.collect_target_paths(cwd, (*base_evs, *delta_evs), payload=payload))
 		delta_merged, new_cnt, replay = cls.__merge_receipts(transcript_path, cwd, payload, turns_dir, turn_key, cp.get('start_ts'), base_evs, delta_evs, step_ts, has_cmd, cp, rec_sig)
 		if replay:
 			r: tuple[list[dict], list[dict], int] | None = None
@@ -230,7 +232,11 @@ class IssueFirstCheckpointStore:
 		prior_inits = [ev for ev in base_evs if 'repo_init' == ev.get('kind')] if None is not cp else list(pending_repo_inits)
 		delta_evs = IssueFirstBgScanner(segment[start_pos:], cwd, IssueFirstPreToolEvaluator.build_code_write_event, IssueFirstPreToolEvaluator.build_issue_action_events, pending_repo_inits=prior_inits).extract()
 		step_ts, has_cmd, new_cur = cls.__safe_cursor_for_slice(segment, start_pos)
-		rec_sig = cls.__receipts_sig(turns_dir, cwd)
+		# 2026-12-28
+		# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+		# https://github.com/dmitry-ai/harness/issues/1107
+		from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
+		rec_sig = cls.__receipts_sig(turns_dir, CrossRepoReceiptLocator.collect_target_paths(cwd, (*base_evs, *delta_evs), payload=payload))
 		delta_merged, new_cnt, replay = cls.__merge_receipts(transcript_path, cwd, payload, turns_dir, turn_key, start_ts, base_evs, delta_evs, step_ts, has_cmd, cp, rec_sig)
 		if replay and use_cp:
 			r = cls.__run_segment(transcript_path, eff_t, cp_path, segment, requests, start_ts, cwd, payload, turns_dir, turn_key, pending_repo_inits, allow_cp=False)
@@ -305,6 +311,9 @@ class IssueFirstCheckpointStore:
 			pass
 		return r
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
+	# @used-by tests/101–120/119.py
+	# @used-by tests/101–120/119.py::T119::t11
+	# @used-by tests/101–120/119.py::T119::t6
 	@classmethod
 	def extract_incremental(cls, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None, pending_repo_inits: Sequence[Mapping[str, Any]]=()) -> tuple[list[dict], list[dict]]:
 		return cls.extract_incremental_with_stats(transcript_path, cwd=cwd, payload=payload, turn_key=turn_key, turns_dir=turns_dir, pending_repo_inits=pending_repo_inits)[:2]

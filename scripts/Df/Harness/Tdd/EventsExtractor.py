@@ -19,6 +19,7 @@ class EventsExtractor:
 	__WRITE_TOOL_NAMES = frozenset({'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write_file', 'write_to_file'})
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :func:`agent_tools.tdd.events.extract_antigravity_tdd_events()`
+	# @used-by tests/101–120/119.py::T119::t9
 	def __init__(self, transcript_path: Path, *, cwd: Path | None=None, payload: Mapping[str, Any] | None=None, turn_key: str | None=None, turns_dir: Path | None=None) -> None:
 		self.__transcript_path, self.__cwd, self.__payload = (transcript_path, cwd, payload)
 		self.__turn_key, self.__turns_dir = (turn_key, turns_dir)
@@ -26,6 +27,7 @@ class EventsExtractor:
 	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# 2026-12-22 "Eliminate quadratic PreToolUse trace indexing via append-only journal and shared span reader": https://github.com/dmitry-ai/harness/issues/835
 	# @used-by :func:`agent_tools.tdd.events.extract_antigravity_tdd_events()`
+	# @used-by tests/101–120/119.py::T119::t9
 	def extract(self) -> list[dict]:
 		# 2026-12-24 "Memoize WorktreeScope extraction and scope caches in PreToolUse TDD path": https://github.com/dmitry-ai/harness/issues/877
 		with TranscriptSpanReader.session(), CodeClassifier.scoped_scope_cache():
@@ -102,8 +104,12 @@ class EventsExtractor:
 		eff_tk = self.__turn_key or (str((self.__payload or {}).get('turn_key') or (self.__payload or {}).get('turnKey') or '').strip() or None)
 		# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 		if (has_cmd or any(('file_write' == e.get('kind') for e in events))) and (cid or eff_tk):
+			# 2026-12-28
+			# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+			# https://github.com/dmitry-ai/harness/issues/1107
+			from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
 			from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
-			recs = ReceiptEventAdapter.load_tdd_receipts(target_path=self.__cwd, turns_dir=self.__turns_dir, conversation_id=cid or None, turn_key=eff_tk, start_ts=start_ts)
+			recs = ReceiptEventAdapter.load_tdd_receipts(target_path=CrossRepoReceiptLocator.collect_target_paths(self.__cwd, events, payload=self.__payload), turns_dir=self.__turns_dir, conversation_id=cid or None, turn_key=eff_tk, start_ts=start_ts)
 			if recs:
 				# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 				r = ReceiptEventAdapter.merge_tdd_events(events, recs, step_timestamps=step_ts, has_run_command=has_cmd, self_actor_id=cid or None, subagent_steps=sub_steps, denied_writes=denied_writes)
@@ -167,6 +173,8 @@ class EventsExtractor:
 	# 2026-11-28 "Reset TDD cycle on variable worktree commits and support rebase conflict state": https://github.com/dmitry-ai/harness/issues/441
 	# @used-by :func:`agent_tools.tdd.events.build_command_tdd_event()`
 	# @used-by :meth:`EventsExtractor.__append_command_tool_event()`
+	# @used-by tests/101–120/119.py::T119::t13
+	# @used-by tests/101–120/119.py::T119::t7
 	# @used-by tests/21–40/28.py::T28::t3
 	# @used-by tests/21–40/35.py::T35::_run_ag_scenario
 	@staticmethod
@@ -189,6 +197,8 @@ class EventsExtractor:
 	# @used-by :func:`agent_tools.tdd.events.build_file_write_tdd_event()`
 	# @used-by :meth:`EventsExtractor.__append_write_tool_event()`
 	# @used-by :meth:`EventsExtractor.record_tool_write_event()`
+	# @used-by tests/101–120/119.py::T119::t13
+	# @used-by tests/101–120/119.py::T119::t7
 	# @used-by tests/21–40/28.py::T28::t3
 	@staticmethod
 	def build_file_write_event(step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, sub_step: int | None=None, subagent_id: str | None=None, non_executable: bool | None=None, non_executable_source: str | None=None, tool: str | None=None) -> dict:

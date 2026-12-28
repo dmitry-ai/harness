@@ -18,6 +18,10 @@ class ReceiptEventAdapter:
 	__RUNNER_SKIP = frozenset({'bash', 'cd', 'cmd', 'discover', 'git', 'harness.py', 'powershell', 'pwsh', 'py', 'pytest', 'python', 'python.exe', 'python3', 'run-tests', 'set-location', 'sh', 'test-watchdog', 'unittest', 'worktree-land'})
 	__SCRIPT_EXTS = frozenset({'.bat', '.cmd', '.js', '.mjs', '.php', '.ps1', '.py', '.rb', '.sh', '.ts'})
 	__SHELL_EXES = frozenset({'bash', 'deno', 'php', 'powershell', 'pwsh', 'ruby', 'sh', 'ts-node', 'tsx'})
+	# 2026-12-28
+	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+	# https://github.com/dmitry-ai/harness/issues/1107
+	collect_target_paths = ExecutionReceiptRepository.collect_target_paths
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`ReceiptEventAdapter.__resolve_same_step_anchor()`
 	@staticmethod
@@ -332,8 +336,12 @@ class ReceiptEventAdapter:
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_issue_first_status()`
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._merge_oc_receipts()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__merge_receipts()`
+	# @used-by tests/101–120/119.py::T119::t3
 	@staticmethod
-	def load_issue_receipts(*, target_path: Path | None=None, turns_dir: Path | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None) -> list[dict[str, Any]]:
+	# 2026-12-28
+	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+	# https://github.com/dmitry-ai/harness/issues/1107
+	def load_issue_receipts(*, target_path: str | Path | Sequence[str | Path] | None=None, turns_dir: str | Path | Sequence[str | Path] | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None) -> list[dict[str, Any]]:
 		return ExecutionReceiptRepository.query(turns_dir=turns_dir, target_path=target_path, kind='issue_action', conversation_id=conversation_id, actor_conversation_id=actor_conversation_id, turn_key=turn_key, start_ts=start_ts, end_ts=end_ts) if conversation_id or actor_conversation_id or turn_key else []
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_tdd_status()`
@@ -341,9 +349,13 @@ class ReceiptEventAdapter:
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__merge_receipts()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__load_receipts()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__extract_events()`
+	# @used-by tests/101–120/119.py::T119::t3
 	# @used-by tests/61–80/63.py::T63::t18
 	@classmethod
-	def load_tdd_receipts(cls, *, target_path: Path | None=None, turns_dir: Path | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None) -> list[dict[str, Any]]:
+	# 2026-12-28
+	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+	# https://github.com/dmitry-ai/harness/issues/1107
+	def load_tdd_receipts(cls, *, target_path: str | Path | Sequence[str | Path] | None=None, turns_dir: str | Path | Sequence[str | Path] | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None) -> list[dict[str, Any]]:
 		# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 		rows = ExecutionReceiptRepository.query(turns_dir=turns_dir, target_path=target_path, kinds=('test_run', 'worktree_cleanup', 'worktree_land', 'write_classification'), conversation_id=conversation_id, actor_conversation_id=actor_conversation_id, turn_key=turn_key, start_ts=start_ts, end_ts=end_ts) if conversation_id or actor_conversation_id or turn_key else []
 		q_ids = {s for s in (str(conversation_id or '').strip().lower(), str(actor_conversation_id or '').strip().lower()) if s}

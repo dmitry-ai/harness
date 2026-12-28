@@ -19,6 +19,7 @@ import json
 import os
 class WorktreeLandParityChecker:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.verify_worktree_land_parity()`
+	# @used-by tests/101–120/119.py::T119::t13
 	# @used-by tests/61–80/78.py::T78::t6
 	def __init__(self, main_repo: Path, wt_path: Path, *, project_root: Path | None=None, target_branch: str='main', env: Mapping[str, str] | None=None) -> None:
 		self.__main_repo = Path(main_repo).resolve()
@@ -27,6 +28,7 @@ class WorktreeLandParityChecker:
 		self.__target_branch = target_branch
 		self.__env = dict(os.environ) if None is env else dict(env)
 	# @used-by :meth:`WorktreeLandParityChecker.verify()`
+	# @used-by tests/101–120/119.py::T119::t13
 	def __extract_events(self, proj: Path, plat: str, cid: str, turn_key: str, state: dict[str, Any]) -> list[dict[str, Any]]:
 		from Df.Harness.lib.completion_core import dfh_native_scan
 		backend_raw = str(state.get('native_backend') or '').strip()
@@ -39,7 +41,11 @@ class WorktreeLandParityChecker:
 			turn = None
 		if isinstance(turn, dict):
 			events = list(turn.get('tdd_events') or ())
-			receipts = ReceiptEventAdapter.load_tdd_receipts(target_path=proj, conversation_id=cid, turn_key=turn_key, start_ts=turn.get('request_timestamp'), end_ts=turn.get('response_timestamp'))
+			# 2026-12-28
+			# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+			# https://github.com/dmitry-ai/harness/issues/1107
+			tgts = (*ReceiptEventAdapter.collect_target_paths(proj, events), self.__wt_path, self.__main_repo)
+			receipts = ReceiptEventAdapter.load_tdd_receipts(target_path=tgts, conversation_id=cid, turn_key=turn_key, start_ts=turn.get('request_timestamp'), end_ts=turn.get('response_timestamp'))
 			# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 			r = ReceiptEventAdapter.merge_tdd_events(events, receipts, step_timestamps=turn.get('step_timestamps'), default_step=int(turn.get('start_step') or 0), denied_writes=turn.get('denied_writes')) if receipts else events
 		return r

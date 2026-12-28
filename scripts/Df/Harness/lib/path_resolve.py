@@ -387,6 +387,7 @@ def dfh_tool_value(name: str, *, project_root: str | Path | None=None, registry:
 # @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.resolve_primary()`
 # @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.harness_turns_dir()`
 # @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__resolve_store()`
+# @used-by :meth:`Df.Harness.Receipt.CrossRepoReceiptLocator.CrossRepoReceiptLocator.__harness_turns_dir()`
 # @used-by :meth:`Df.Harness.Receipt.HermeticTestFirewall.HermeticTestFirewall.__harness_roots()`
 # @used-by :meth:`Df.Harness.Runtime.SettingsLoader.SettingsLoader.__resolve_file()`
 def dfh_var_value(name: str, *, registry: Any=None) -> str:

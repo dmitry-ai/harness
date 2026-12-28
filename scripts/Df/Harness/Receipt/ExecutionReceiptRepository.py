@@ -1,6 +1,9 @@
 # 2026-12-07 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from collections.abc import Collection, Iterator, Mapping
+# 2026-12-28
+# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+# https://github.com/dmitry-ai/harness/issues/1107
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
@@ -208,6 +211,14 @@ class ExecutionReceiptRepository:
 			except ValueError:
 				r = None
 		return r
+	# 2026-12-28
+	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+	# https://github.com/dmitry-ai/harness/issues/1107
+	# @used-by :mod:`Df.Harness.Receipt.ReceiptEventAdapter`
+	@staticmethod
+	def collect_target_paths(cwd: str | Path | None, events: Sequence[Mapping[str, Any]]=(), *, payload: Mapping[str, Any] | None=None) -> tuple[Path, ...]:
+		from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
+		return CrossRepoReceiptLocator.collect_target_paths(cwd, events, payload=payload)
 	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.resolve_landed_times()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_receipt()`
 	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__has_open_harness_issue()`
@@ -219,6 +230,8 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.load_tdd_receipts()`
 	# @used-by tests/101–120/109.py::T109::t10
 	# @used-by tests/101–120/111.py::T111::t1
+	# @used-by tests/101–120/119.py::T119::t12
+	# @used-by tests/101–120/119.py::T119::t2
 	# @used-by tests/61–80/68.py::T68::t12
 	# @used-by tests/61–80/68.py::T68::t13
 	# @used-by tests/61–80/68.py::T68::t4
@@ -226,20 +239,16 @@ class ExecutionReceiptRepository:
 	# @used-by tests/61–80/68.py::T68::t8
 	# @used-by tests/61–80/68.py::T68::t9
 	@classmethod
-	def query(cls, *, turns_dir: str | Path | None=None, target_path: str | Path | None=None, kind: str | None=None, kinds: Collection[str] | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None, env: Mapping[str, str] | None=None) -> list[dict[str, Any]]:
-		tdir = cls.resolve_turns_dir(target_path, explicit_turns_dir=turns_dir, env=env)
+	def query(cls, *, turns_dir: str | Path | Sequence[str | Path] | None=None, target_path: str | Path | Sequence[str | Path] | None=None, kind: str | None=None, kinds: Collection[str] | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None, env: Mapping[str, str] | None=None) -> list[dict[str, Any]]:
+		# 2026-12-28
+		# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+		# https://github.com/dmitry-ai/harness/issues/1107
+		from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
+		tdirs = CrossRepoReceiptLocator.resolve_tagged_turns_dirs(turns_dir, target_path, env=env)
 		r: list[dict[str, Any]] = []
-		if None is not tdir and tdir.is_dir():
-			cid_l = str(conversation_id).strip().lower() if conversation_id else None
-			actor_l = str(actor_conversation_id).strip().lower() if actor_conversation_id else None
-			tk_l = str(turn_key).strip().lower() if turn_key else None
-			kind_set = frozenset(kinds) if None is not kinds else None
-			s_ts = cls.parse_iso_ts(start_ts)
-			e_ts = cls.parse_iso_ts(end_ts)
-			# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
-			rows = cls.__read_records_cached(tdir / cls.RECEIPT_FILENAME)
-			r = [rec for rec in rows if cls.__matches_filters(rec, kind, kind_set, cid_l, actor_l, tk_l, s_ts, e_ts)]
-			r.sort(key=lambda item: str(item.get('ts') or ''))
+		if tdirs:
+			filters = {'actor_cid': str(actor_conversation_id).strip().lower() if actor_conversation_id else None, 'cid': str(conversation_id).strip().lower() if conversation_id else None, 'end_ts': cls.parse_iso_ts(end_ts), 'kind': kind, 'kinds': frozenset(kinds) if None is not kinds else None, 'match_fn': cls.__matches_filters, 'read_fn': cls.__read_records_cached, 'start_ts': cls.parse_iso_ts(start_ts), 'turn_key': str(turn_key).strip().lower() if turn_key else None}
+			r = CrossRepoReceiptLocator.query_aggregated(cls, tdirs, filters)
 		return r
 	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__record_batch_receipts()`
@@ -296,14 +305,13 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__record_batch_receipts()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.__resolve_turns_dir()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__record_land_receipt()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__receipts_sig()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_identity()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__shell_ctx()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__resolve_turn_roots()`
-	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__receipts_sig()`
+	# @used-by :meth:`Df.Harness.Receipt.CrossRepoReceiptLocator.CrossRepoReceiptLocator.__resolve_one_target()`
+	# @used-by :meth:`Df.Harness.Receipt.CrossRepoReceiptLocator.CrossRepoReceiptLocator.resolve_tagged_turns_dirs()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.__resolve_turns_dir()`
 	# @used-by :meth:`ExecutionReceiptRepository.has_run_id()`
-	# @used-by :meth:`ExecutionReceiptRepository.query()`
 	# @used-by :meth:`ExecutionReceiptRepository.record()`
 	# @used-by tests/61–80/63.py
 	@classmethod

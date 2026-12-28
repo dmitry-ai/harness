@@ -14,11 +14,10 @@ import time
 class AtomicJsonlAppender:
 	DEFAULT_MAX_BYTES = 4_194_304
 	__THREAD_LOCK = threading.RLock()
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__receipts_sig()`
+	# @used-by :meth:`Df.Harness.Receipt.CrossRepoReceiptLocator.CrossRepoReceiptLocator.__dir_sig()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__read_records_cached()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.has_run_id()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.record()`
-	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__receipts_sig()`
 	# @used-by tests/81–100/99.py::T99::t6
 	def __init__(self, path: Path | str, *, max_bytes: int=DEFAULT_MAX_BYTES) -> None:
 		self.__path = Path(path)
@@ -113,9 +112,8 @@ class AtomicJsonlAppender:
 		return r
 	# @used-by :meth:`AtomicJsonlAppender.__rotate_if_needed()`
 	# @used-by :meth:`AtomicJsonlAppender.read_records()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__receipts_sig()`
+	# @used-by :meth:`Df.Harness.Receipt.CrossRepoReceiptLocator.CrossRepoReceiptLocator.__dir_sig()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__read_records_cached()`
-	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__receipts_sig()`
 	def backup_path(self) -> Path:
 		return self.__path.with_name(self.__path.name + '.1')
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__read_records_cached()`

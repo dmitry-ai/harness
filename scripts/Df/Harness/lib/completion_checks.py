@@ -285,18 +285,25 @@ def dfh_is_client_deliverable_path(path_text: Any, root: Any=None) -> bool:
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
 # @used-by tests/101–120/109.py
 # @used-by tests/101–120/109.py::T109::t10
+# @used-by tests/101–120/119.py
+# @used-by tests/101–120/119.py::T119::t8
 # @used-by tests/61–80/68.py
 # @used-by tests/61–80/68.py::T68::t1
 # @used-by tests/61–80/68.py::T68::t2
 # @used-by tests/61–80/68.py::T68::t3
 # @used-by tests/61–80/68.py::T68::t7
 def dfh_issue_first_status(root: str | Path, turn: dict[str, Any], *, conversation_id: str | None=None, turn_key: str | None=None) -> dict[str, Any]:
+	# 2026-12-28
+	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+	# https://github.com/dmitry-ai/harness/issues/1107
+	from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
 	from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 	from agent_tools.issue_first_gate import evaluate_issue_first_events
 	events = list(turn.get('issue_first_events') or [])
 	cid = conversation_id or str(turn.get('conversation_id') or '').strip() or None
 	tk = turn_key or str(turn.get('turn_key') or '').strip() or None
-	receipts = ReceiptEventAdapter.load_issue_receipts(target_path=Path(root), conversation_id=cid, turn_key=tk, start_ts=turn.get('request_timestamp'), end_ts=turn.get('response_timestamp'))
+	tgts = CrossRepoReceiptLocator.collect_target_paths(Path(root), (*events, *(turn.get('tdd_events') or ()), *(turn.get('issue_actions') or ()), *({'path': p} for p in (turn.get('touched_files') or ()))))
+	receipts = ReceiptEventAdapter.load_issue_receipts(target_path=tgts, conversation_id=cid, turn_key=tk, start_ts=turn.get('request_timestamp'), end_ts=turn.get('response_timestamp'))
 	if receipts:
 		events = ReceiptEventAdapter.merge_issue_first_events(events, receipts, step_timestamps=turn.get('step_timestamps'), default_step=int(turn.get('start_step') or 0))
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
@@ -342,13 +349,20 @@ def dfh_similar_projects_metadata(root: str | Path) -> tuple[list[str], list[str
 # @used-by :func:`agent_tools.completion._completion_ops()`
 # @used-by :func:`dfh_call_turn_status()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
+# @used-by tests/101–120/119.py
+# @used-by tests/101–120/119.py::T119::t7
 def dfh_tdd_status(root: str | Path, turn: dict[str, Any], *, conversation_id: str | None=None, turn_key: str | None=None) -> dict[str, Any]:
+	# 2026-12-28
+	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+	# https://github.com/dmitry-ai/harness/issues/1107
+	from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
 	from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 	from agent_tools.tdd_gate import evaluate_tdd_events
 	events = list(turn.get('tdd_events') or [])
 	cid = conversation_id or str(turn.get('conversation_id') or '').strip() or None
 	tk = turn_key or str(turn.get('turn_key') or '').strip() or None
-	receipts = ReceiptEventAdapter.load_tdd_receipts(target_path=Path(root), conversation_id=cid, turn_key=tk, start_ts=turn.get('request_timestamp'), end_ts=turn.get('response_timestamp'))
+	tgts = CrossRepoReceiptLocator.collect_target_paths(Path(root), (*events, *({'path': p} for p in (turn.get('touched_files') or ()))))
+	receipts = ReceiptEventAdapter.load_tdd_receipts(target_path=tgts, conversation_id=cid, turn_key=tk, start_ts=turn.get('request_timestamp'), end_ts=turn.get('response_timestamp'))
 	if receipts:
 		# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 		events = ReceiptEventAdapter.merge_tdd_events(events, receipts, step_timestamps=turn.get('step_timestamps'), default_step=int(turn.get('start_step') or 0), denied_writes=turn.get('denied_writes'))
