@@ -24,18 +24,46 @@ class TestLayoutSpecification:
 	__PYTEST_SKIP_DIRS = frozenset({'.git', '.pytest_cache', '.venv', '__pycache__', 'node_modules', 'venv'})
 	# @used-by :meth:`TestLayoutSpecification.__discover_default()`
 	@staticmethod
-	def __bucket_files(bucket_dir: Path) -> list[Path]:
-		return [fp.resolve() for fp in sorted(bucket_dir.glob('*.py')) if fp.is_file() and TestLayoutSpecification.is_valid_bucket_pair(bucket_dir.name, fp.stem)]
+	def __bucket_files(bucket_dir: Path, *, bucket_name: str | None=None) -> tuple[list[Path], bool]:
+		# 2026-12-28
+		# "Use os.scandir in TestLayoutSpecification bucket discovery":
+		# https://github.com/dmitry-ai/harness/issues/1150
+		bn, out, linked = (bucket_dir.name if None is bucket_name else bucket_name, [], False)
+		with os.scandir(bucket_dir) as it:
+			entries = sorted(it, key=lambda d: d.name)
+		for e in entries:
+			if e.name.endswith('.py') and e.is_file() and TestLayoutSpecification.is_valid_bucket_pair(bn, e.name[:-3]):
+				is_lnk = TestLayoutSpecification.__entry_is_link(e)
+				linked = linked or is_lnk
+				out.append(Path(e.path).resolve() if is_lnk else bucket_dir / e.name)
+		return (out, linked)
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :meth:`TestLayoutSpecification.discover_test_files()`
 	@staticmethod
 	def __discover_default(root: Path, *, include_live: bool=False) -> list[Path]:
 		_ = include_live
-		out = TestLayoutSpecification.__bucket_files(root) if TestLayoutSpecification.is_bucket_dir_name(root.name) else []
-		for child in sorted(root.iterdir()):
-			if child.is_dir() and child.name not in TestLayoutSpecification.SKIP_DIRS and TestLayoutSpecification.is_bucket_dir_name(child.name):
-				out.extend(TestLayoutSpecification.__bucket_files(child))
-		return sorted(dict.fromkeys(out), key=lambda p: p.relative_to(root).as_posix())
+		out, has_link = TestLayoutSpecification.__bucket_files(root) if TestLayoutSpecification.is_bucket_dir_name(root.name) else ([], False)
+		# 2026-12-28
+		# "Use os.scandir in TestLayoutSpecification bucket discovery":
+		# https://github.com/dmitry-ai/harness/issues/1150
+		with os.scandir(root) as it:
+			entries = sorted(it, key=lambda d: d.name)
+		for e in entries:
+			if e.name not in TestLayoutSpecification.SKIP_DIRS and TestLayoutSpecification.is_bucket_dir_name(e.name) and e.is_dir():
+				is_lnk = TestLayoutSpecification.__entry_is_link(e)
+				b_files, b_lnk = TestLayoutSpecification.__bucket_files(Path(e.path).resolve() if is_lnk else root / e.name, bucket_name=e.name)
+				has_link = has_link or is_lnk or b_lnk
+				out.extend(b_files)
+		dedup = list(dict.fromkeys(out))
+		return sorted(dedup, key=lambda p: p.relative_to(root).as_posix() if p.is_relative_to(root) else p.as_posix()) if has_link else dedup
+	# 2026-12-28
+	# "Use os.scandir in TestLayoutSpecification bucket discovery":
+	# https://github.com/dmitry-ai/harness/issues/1150
+	# @used-by :meth:`TestLayoutSpecification.__bucket_files()`
+	# @used-by :meth:`TestLayoutSpecification.__discover_default()`
+	@staticmethod
+	def __entry_is_link(entry: os.DirEntry[str]) -> bool:
+		return entry.is_symlink() or (hasattr(entry, 'is_junction') and entry.is_junction())
 	# @used-by :meth:`TestLayoutSpecification.can_collapse_pytest_dir()`
 	# @used-by :meth:`TestLayoutSpecification.discover_test_files()`
 	@staticmethod
@@ -90,6 +118,8 @@ class TestLayoutSpecification:
 	# @used-by :meth:`TestLayoutSpecification.can_collapse_pytest_dir()`
 	# @used-by :meth:`TestLayoutSpecification.has_discoverable_tests()`
 	# @used-by tests/1–20/1.py::T1::t9
+	# @used-by tests/1–20/19.py::T19::t13
+	# @used-by tests/1–20/19.py::T19::t14
 	@staticmethod
 	def discover_test_files(tests_dir: Path | str, *, pattern: str=DEFAULT_PATTERN, include_live: bool=False) -> list[Path]:
 		root = Path(tests_dir).resolve()
@@ -225,10 +255,19 @@ class TestLayoutSpecification:
 		return r
 	# @used-by :func:`Df.Harness.lib.env_isolation_ops.dfh_audit_metadata_test_env_isolation()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
+	# @used-by tests/1–20/19.py::T19::t13
+	# @used-by tests/1–20/19.py::T19::t14
 	@staticmethod
 	def module_selector(mod_path: Path, tests_root: Path) -> str:
-		res_m, res_t = (mod_path.resolve(), tests_root.resolve())
-		return res_m.relative_to(res_t).as_posix() if res_m.is_relative_to(res_t) else mod_path.name
+		# 2026-12-28
+		# "Use os.scandir in TestLayoutSpecification bucket discovery":
+		# https://github.com/dmitry-ai/harness/issues/1150
+		if mod_path.is_absolute() and tests_root.is_absolute() and ('..' not in mod_path.parts) and ('..' not in tests_root.parts) and (not mod_path.is_symlink()) and mod_path.is_relative_to(tests_root):
+			r = mod_path.relative_to(tests_root).as_posix()
+		else:
+			res_m, res_t = (mod_path.resolve(), tests_root.resolve())
+			r = res_m.relative_to(res_t).as_posix() if res_m.is_relative_to(res_t) else mod_path.name
+		return r
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.is_wildcard_target()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.match_target()`

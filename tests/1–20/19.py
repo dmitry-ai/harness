@@ -1,5 +1,9 @@
 # 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-28
+# "Use os.scandir in TestLayoutSpecification bucket discovery":
+# https://github.com/dmitry-ai/harness/issues/1150
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -21,6 +25,10 @@ from Df.Harness.Grounding.Tier0Index import Tier0Index
 from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
 from Df.Harness.Platform.OpenCode.PreToolSnapshotCache import PreToolSnapshotCache
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+# 2026-12-28
+# "Use os.scandir in TestLayoutSpecification bucket discovery":
+# https://github.com/dmitry-ai/harness/issues/1150
+from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.Tdd.WriteClassificationReceipt import WriteClassificationReceipt
 from Df.Harness.lib.env_isolation_ops import WORKTREE_LAND_GATE_CONTRACTS, _has_env_audit_signal, dfh_audit_metadata_test_env_isolation, dfh_audit_worktree_land_gate_contracts
 # 2026-12-28
@@ -28,6 +36,10 @@ from Df.Harness.lib.env_isolation_ops import WORKTREE_LAND_GATE_CONTRACTS, _has_
 # https://github.com/dmitry-ai/harness/issues/1138
 import atexit
 import importlib
+# 2026-12-28
+# "Use os.scandir in TestLayoutSpecification bucket discovery":
+# https://github.com/dmitry-ai/harness/issues/1150
+import os
 import sys
 import tempfile
 import unittest
@@ -242,6 +254,46 @@ class T19(unittest.TestCase):
 			found = {p.relative_to(root).as_posix() for p in Tier0Index.for_root(root).candidate_files()}
 			Tier0Index._INDICES.pop(str(root), None)
 			self.assertEqual(set(keep), found)
+	# 2026-12-28
+	# "Use os.scandir in TestLayoutSpecification bucket discovery":
+	# https://github.com/dmitry-ai/harness/issues/1150
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir = root / 'tests'
+			p1, p2, bad = (tdir / '1\u201320/1.py', tdir / '21\u201340/21.py', tdir / '1\u201320/25.py')
+			for fp in (p1, p2, bad):
+				fp.parent.mkdir(parents=True, exist_ok=True)
+				fp.write_text('pass\n', encoding='utf-8')
+			orig, calls = (Path.resolve, [])
+			with patch.object(Path, 'resolve', autospec=True, side_effect=lambda p, *a, **k: (calls.append(p), orig(p, *a, **k))[1]):
+				got = TestLayoutSpecification.discover_test_files(tdir)
+				direct = TestLayoutSpecification.discover_test_files(tdir / '1\u201320')
+				sel = TestLayoutSpecification.module_selector(p1, tdir)
+			self.assertEqual([p1, p2], got)
+			self.assertEqual([p1], direct)
+			self.assertEqual('1\u201320/1.py', sel)
+			self.assertEqual(2, len(calls), calls)
+	# 2026-12-28
+	# "Use os.scandir in TestLayoutSpecification bucket discovery":
+	# https://github.com/dmitry-ai/harness/issues/1150
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir, shared = (root / 'tests', root / 'tests/_shared')
+			f1, f21 = (shared / '1.py', tdir / '21\u201340/21.py')
+			for fp in (f1, f21):
+				fp.parent.mkdir(parents=True, exist_ok=True)
+				fp.write_text('pass\n', encoding='utf-8')
+			self.assertEqual('foo.py', TestLayoutSpecification.module_selector(tdir / '../scripts/foo.py', tdir))
+			self.assertEqual('21\u201340/21.py', TestLayoutSpecification.module_selector(tdir / '1\u201320/../21\u201340/21.py', tdir))
+			junc = SimpleNamespace(is_dir=lambda: True, is_file=lambda: False, is_junction=lambda: True, is_symlink=lambda: False, name='1\u201320', path=str(shared))
+			b2 = SimpleNamespace(is_dir=lambda: True, is_file=lambda: False, is_junction=lambda: False, is_symlink=lambda: False, name='21\u201340', path=str(tdir / '21\u201340'))
+			orig_scan = os.scandir
+			with patch('Df.Harness.Tdd.TestLayoutSpecification.os.scandir', side_effect=lambda p: nullcontext(iter([b2, junc])) if Path(p) == tdir else orig_scan(p)):
+				self.assertEqual([f21, f1], TestLayoutSpecification.discover_test_files(tdir))
 # 2026-12-28
 # "Pre-seed module fixtures for remaining borderline duration tests":
 # https://github.com/dmitry-ai/harness/issues/1138
