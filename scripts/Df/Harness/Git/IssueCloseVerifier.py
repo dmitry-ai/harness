@@ -19,6 +19,7 @@ class IssueCloseVerifier:
 	# @used-by tests/21–40/37.py::T37::t11
 	# @used-by tests/21–40/37.py::T37::t6
 	# @used-by tests/61–80/73.py::T73::t13
+	# @used-by tests/61–80/73.py::T73::t16
 	# @used-by tests/61–80/73.py::T73::t9
 	def __init__(self, gate) -> None:
 		self.__gate = gate
@@ -40,8 +41,13 @@ class IssueCloseVerifier:
 			pass
 		return [d.resolve() for d in cands if d.is_dir()]
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# 2026-12-29
+	# "Compact IssueCloseVerifier release verification signatures to four total parameters":
+	# https://github.com/dmitry-ai/harness/issues/1205
 	# @used-by :meth:`IssueCloseVerifier.__verify_release_or_raise()`
-	def __find_bound_releases(self, repo: str, number: int, issue_url: str, project_root: str | Path | None) -> list[dict[str, Any]]:
+	# @used-by tests/61–80/73.py::T73::t16
+	def __find_bound_releases(self, target: tuple[str, int, str], project_root: str | Path | None) -> list[dict[str, Any]]:
+		repo, number, issue_url = target
 		norm_url = issue_url.rstrip('/').lower()
 		found: list[dict[str, Any]] = []
 		for fp in self.__release_evidence_files(repo, project_root):
@@ -103,9 +109,14 @@ class IssueCloseVerifier:
 					err = spec().verify_release_error(self.__gate.root)
 					if None is not err:
 						raise ValueError(err)
+	# 2026-12-29
+	# "Compact IssueCloseVerifier release verification signatures to four total parameters":
+	# https://github.com/dmitry-ai/harness/issues/1205
 	# @used-by :meth:`IssueCloseVerifier.verify()`
-	def __verify_parent_children(self, repo: str, issue_url: str, commit_sha: str | None, children: list[dict], *, project_root: str | Path | None, visiting: set[int], cache) -> dict:
+	# @used-by tests/61–80/73.py::T73::t16
+	def __verify_parent_children(self, target: tuple[str, str, str | None], state: tuple[list[dict], str | Path | None, set[int]], cache) -> dict:
 		from agent_tools.repo_tag_gate import finalize_commit_close_check
+		(repo, issue_url, commit_sha), (children, project_root, visiting) = (target, state)
 		on_up = bool(commit_sha) and hasattr(cache, 'is_commit_on_upstream') and cache.is_commit_on_upstream(self.__gate.root, commit_sha)
 		completed, reconcile_parent = ParentChildCommitSpecification.evaluate_parent_closure(issue_url, commit_sha, children, commit_on_upstream=on_up, visiting=visiting)
 		child_shas = [c_res['commit_sha'] for child in completed for c_res in (self.verify(repo, child['number'], project_root=project_root, visiting=visiting, git_cache=cache),) if c_res.get('commit_sha')]
@@ -115,11 +126,16 @@ class IssueCloseVerifier:
 			r.update(reconciled_parent_commit=commit_sha, parent_commit_tag=parent_res.get('tag'))
 		return r
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# 2026-12-29
+	# "Compact IssueCloseVerifier release verification signatures to four total parameters":
+	# https://github.com/dmitry-ai/harness/issues/1205
 	# @used-by :meth:`IssueCloseVerifier.verify()`
-	def __verify_release_or_raise(self, repo: str, number: int, issue_url: str, project_root: str | Path | None) -> dict:
+	# @used-by tests/61–80/73.py::T73::t16
+	def __verify_release_or_raise(self, target: tuple[str, int, str], project_root: str | Path | None) -> dict:
 		from Df.Harness.Git.GitHubReleaseService import GitHubReleaseService
+		_, _, issue_url = target
 		r: dict | None = None
-		for rel in self.__find_bound_releases(repo, number, issue_url, project_root):
+		for rel in self.__find_bound_releases(target, project_root):
 			tag = str(rel.get('tag_name') or '').strip()
 			pushed_sha = str(GitHubReleaseService.resolve_pushed_tag_sha(self.__gate.root, tag) or '').strip().lower()
 			tc = str(rel.get('target_commitish') or '').strip().lower()
@@ -156,10 +172,16 @@ class IssueCloseVerifier:
 		seen = set(visiting or ())
 		if children and int(number) not in seen:
 			seen.add(int(number))
-			r = self.__verify_parent_children(repo, issue_url, commit_sha, children, project_root=project_root, visiting=seen, cache=cache)
+			# 2026-12-29
+			# "Compact IssueCloseVerifier release verification signatures to four total parameters":
+			# https://github.com/dmitry-ai/harness/issues/1205
+			r = self.__verify_parent_children((repo, issue_url, commit_sha), (children, project_root, seen), cache)
 		elif not commit_sha:
 			# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-			r = self.__verify_release_or_raise(repo, number, issue_url, project_root)
+			# 2026-12-29
+			# "Compact IssueCloseVerifier release verification signatures to four total parameters":
+			# https://github.com/dmitry-ai/harness/issues/1205
+			r = self.__verify_release_or_raise((repo, number, issue_url), project_root)
 		else:
 			r = finalize_commit_close_check(self.__gate.root, commit_sha, issue_url, cache)
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984

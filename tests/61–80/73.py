@@ -63,6 +63,7 @@ class T73(unittest.TestCase):
 	# @used-by :meth:`T73.t13()`
 	# @used-by :meth:`T73.t14()`
 	# @used-by :meth:`T73.t15()`
+	# @used-by :meth:`T73.t16()`
 	# @used-by :meth:`T73.t2()`
 	# @used-by :meth:`T73.t3()`
 	# @used-by :meth:`T73.t6()`
@@ -87,12 +88,15 @@ class T73(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1081
 	# @used-by :meth:`T73.t14()`
 	# @used-by :meth:`T73.t15()`
+	# @used-by :meth:`T73.t16()`
+	# @used-by :meth:`T73.t9()`
 	@staticmethod
 	def _fast_pp(root: Path) -> SimpleNamespace:
 		return SimpleNamespace(agent_dir=root / '\ua616', code_repos=(), evidence_dir=root / '\ua616/KB/Evidence', fs_version=2, grounding_cache_json=root / '\ua616/data/grounding-cache.json', has_overlay=False, journal_dir=root / '\ua66e', kb_dir=root / '\ua616/KB', root=root, turns_dir=root / '\ua616/data/turns')
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`T73.t11()`
 	# @used-by :meth:`T73.t13()`
+	# @used-by :meth:`T73.t16()`
 	# @used-by :meth:`T73.t2()`
 	# @used-by :meth:`T73.t4()`
 	# @used-by :meth:`T73.t5()`
@@ -258,13 +262,16 @@ class T73(unittest.TestCase):
 		rel_p.write_text(json.dumps({'draft': False, 'html_url': 'https://github.com/dmitry-ai/mod/releases/tag/1.0.0', 'issue_number': 7, 'issue_url': 'https://github.com/dmitry-ai/mod/issues/7', 'kind': 'release', 'repo': 'dmitry-ai/mod', 'tag_name': '1.0.0', 'target_commitish': sha, 'verified': True}), encoding='utf-8')
 		fake_cache = SimpleNamespace(dirty_referencing_issue=lambda *a, **k: [], find_commit_for_issue=lambda *a, **k: None)
 		ver = IssueCloseVerifier(SimpleNamespace(root=repo))
-		with mock.patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=None), mock.patch.object(GitHubReleaseService, 'resolve_pushed_tag_sha', return_value=sha):
+		# 2026-12-29
+		# "Compact IssueCloseVerifier release verification signatures to four total parameters":
+		# https://github.com/dmitry-ai/harness/issues/1205
+		with mock.patch.object(path_registry, 'project_paths', side_effect=lambda p, **_k: self._fast_pp(Path(p).resolve())), mock.patch.object(path_registry, 'workspace_override', return_value=None), mock.patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=None), mock.patch.object(GitHubReleaseService, 'resolve_pushed_tag_sha', return_value=sha):
 			out = ver.verify('dmitry-ai/mod', 7, project_root=root, git_cache=fake_cache)
 		self.assertEqual((True, sha, '1.0.0'), (out['verified'], out['commit_sha'], out['release_tag']))
-		with mock.patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=None), mock.patch.object(GitHubReleaseService, 'resolve_pushed_tag_sha', return_value='f' * 40), self.assertRaisesRegex(ValueError, 'no commit'):
+		with mock.patch.object(path_registry, 'project_paths', side_effect=lambda p, **_k: self._fast_pp(Path(p).resolve())), mock.patch.object(path_registry, 'workspace_override', return_value=None), mock.patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=None), mock.patch.object(GitHubReleaseService, 'resolve_pushed_tag_sha', return_value='f' * 40), self.assertRaisesRegex(ValueError, 'no commit'):
 			ver.verify('dmitry-ai/mod', 7, project_root=root, git_cache=fake_cache)
 		rel_p.write_text(json.dumps({'draft': True, 'html_url': 'https://github.com/dmitry-ai/mod/releases/tag/1.0.0', 'issue_number': 7, 'kind': 'release', 'repo': 'dmitry-ai/mod', 'tag_name': '1.0.0', 'target_commitish': sha}), encoding='utf-8')
-		with mock.patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=None), mock.patch.object(GitHubReleaseService, 'resolve_pushed_tag_sha', return_value=sha), self.assertRaisesRegex(ValueError, 'no commit'):
+		with mock.patch.object(path_registry, 'project_paths', side_effect=lambda p, **_k: self._fast_pp(Path(p).resolve())), mock.patch.object(path_registry, 'workspace_override', return_value=None), mock.patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=None), mock.patch.object(GitHubReleaseService, 'resolve_pushed_tag_sha', return_value=sha), self.assertRaisesRegex(ValueError, 'no commit'):
 			ver.verify('dmitry-ai/mod', 7, project_root=root, git_cache=fake_cache)
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :mod:`unittest`
@@ -376,3 +383,20 @@ class T73(unittest.TestCase):
 		self.assertIn(str(repo), res['touched_repos'])
 		self.assertEqual([], res['orphan_open_urls'])
 		self.assertFalse(any(('ORPHAN_OPEN_TURN_ISSUE' in v for v in res['violations'])))
+	# 2026-12-29
+	# "Compact IssueCloseVerifier release verification signatures to four total parameters":
+	# https://github.com/dmitry-ai/harness/issues/1205
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		root, sha = (self._case_dir('w5c_sig'), 'a' * 40)
+		repo, ev_dir = (self._make_git_repo('w5c_repo', 'dmitry-ai/mod', sha), root / 'ꘖ/KB/Evidence/GitHub/dmitry-ai__mod')
+		ev_dir.mkdir(parents=True, exist_ok=True)
+		(ev_dir / 'release-2.0.0.json').write_text(json.dumps({'draft': False, 'html_url': 'https://github.com/dmitry-ai/mod/releases/tag/2.0.0', 'issue_number': 12, 'issue_url': 'https://github.com/dmitry-ai/mod/issues/12', 'kind': 'release', 'repo': 'dmitry-ai/mod', 'tag_name': '2.0.0', 'target_commitish': sha, 'verified': True}), encoding='utf-8')
+		ver, url = (IssueCloseVerifier(SimpleNamespace(root=repo)), 'https://github.com/dmitry-ai/mod/issues/12')
+		with mock.patch.object(path_registry, 'project_paths', side_effect=lambda p, **_k: self._fast_pp(Path(p).resolve())), mock.patch.object(path_registry, 'workspace_override', return_value=None), mock.patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=None), mock.patch.object(GitHubReleaseService, 'resolve_pushed_tag_sha', return_value=sha):
+			rels, res = (ver._IssueCloseVerifier__find_bound_releases(('dmitry-ai/mod', 12, url), root), ver._IssueCloseVerifier__verify_release_or_raise(('dmitry-ai/mod', 12, url), root))
+		self.assertEqual((1, True, '2.0.0'), (len(rels), res['verified'], res['release_tag']))
+		c_cache = SimpleNamespace(dirty_referencing_issue=lambda *a, **k: [], find_commit_for_issue=lambda *a, **k: sha, is_commit_on_upstream=lambda *a, **k: True)
+		with mock.patch.object(EvidenceWorkspace, 'find_tracked_child_issues', return_value=[]), mock.patch.object(repo_tag_gate, 'finalize_commit_close_check', return_value={'commit_sha': sha, 'pushed': True, 'verified': True}):
+			p_res = ver._IssueCloseVerifier__verify_parent_children(('dmitry-ai/mod', url, None), ([{'number': 13, 'state': 'closed', 'state_reason': 'completed'}], root, {12}), c_cache)
+		self.assertEqual((True, [13], sha), (p_res['verified'], p_res['child_issues'], p_res['commit_sha']))
