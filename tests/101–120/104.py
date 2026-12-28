@@ -14,6 +14,10 @@ from Df.Apps.Magento.Sync.CoreBaselineStager import CoreBaselineStager
 from Df.Apps.Magento.Sync.CoreModificationAuditor import CoreModificationAuditor
 from Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer import GitignoreRegistrySynchronizer
 from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconciler
+# 2026-12-29
+# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+# https://github.com/dmitry-ai/harness/issues/1201
+from Df.Apps.Magento.Sync.SnapshotPullRequest import SnapshotPullRequest
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.lib import cli_registry_defs
 from agent_tools.path_registry import project_paths
@@ -180,7 +184,10 @@ class T104(unittest.TestCase):
 		inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
 		tar_gz = self._make_tar_gz({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './pub/get.php': clean_get.encode('utf-8')})
 		tr = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda a, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=json.dumps(inv), stderr=''), stream_runner_fn=lambda a, input_bytes, on_chunk, timeout=60.0: (on_chunk(tar_gz), (0, '', False))[1])
-		pulled = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr, local_versions_root=ref_root).pull_snapshot('production', dry_run=False)
+		# 2026-12-29
+		# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+		# https://github.com/dmitry-ai/harness/issues/1201
+		pulled = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr, local_versions_root=ref_root).pull_snapshot('production', SnapshotPullRequest(dry_run=False))
 		gi_sync = pulled['gitignore_sync']
 		self.assertTrue(pulled['valid'] and gi_sync['read_only'] and (not gi_sync['changed']) and ('pub/get.php' in gi_sync['added']) and orig_gi == (store / '.gitignore').read_text(encoding='utf-8'))
 	# 2026-12-28

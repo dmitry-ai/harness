@@ -22,6 +22,10 @@ from Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer import GitignoreRegistry
 # https://github.com/dmitry-ai/harness/issues/1116
 from Df.Apps.Magento.Sync.MagentoLogPruner import MagentoLogPruner
 from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconciler
+# 2026-12-29
+# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+# https://github.com/dmitry-ai/harness/issues/1201
+from Df.Apps.Magento.Sync.SnapshotPullRequest import SnapshotPullRequest
 # 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 from Df.Apps.Magento.Verify.MagentoLocalVhostCheck import MagentoLocalVhostCheck
 from Df.Core.lib.git import df_git_read_text
@@ -138,13 +142,13 @@ class MagentoCliAdapter:
 	# @used-by :meth:`MagentoCliAdapter.exec_sync()`
 	@staticmethod
 	def __exec_sync_remote(args: Any, action: str, rec: Any, env_name: str) -> dict[str, Any]:
-		inc = tuple(getattr(args, 'include_path', None) or ())
-		mfb, mtb, mf = (int(getattr(args, 'max_file_bytes', 10485760)), int(getattr(args, 'max_total_bytes', 536870912)), int(getattr(args, 'max_files', 150000)))
 		if 'audit-drift' == action:
 			r: dict[str, Any] = rec.audit_drift(env_name, extra_paths=tuple(getattr(args, 'path', None) or ()))
 		elif 'inspect-remote' == action:
-			from Df.Apps.Magento.Sync.SnapshotPolicySpecification import SnapshotPolicySpecification
-			r = rec.inspect_remote(env_name, policy=SnapshotPolicySpecification(extra_includes=inc, max_file_bytes=mfb, max_total_bytes=mtb, max_files=mf))
+			# 2026-12-29
+			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+			# https://github.com/dmitry-ai/harness/issues/1201
+			r = rec.inspect_remote(env_name, policy=SnapshotPullRequest.from_cli_args(args).to_policy())
 		# 2026-12-27
 		# "Add confined remote log pruning to magento-sync":
 		# https://github.com/dmitry-ai/harness/issues/1116
@@ -152,7 +156,10 @@ class MagentoCliAdapter:
 			r = rec.prune_logs(env_name, tuple(getattr(args, 'path', None) or ()), dry_run=bool(getattr(args, 'dry_run', False)))
 		else:
 			# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-			r = rec.pull_snapshot(env_name, mode=str(getattr(args, 'mode', 'delta')), apply_win_adaptations=not bool(getattr(args, 'no_win_adaptations', False)), reconcile_gitignore=not bool(getattr(args, 'no_reconcile_gitignore', False)), allow_anomalies=bool(getattr(args, 'allow_anomalies', False)), force=bool(getattr(args, 'force', False)), include_paths=inc, max_file_bytes=mfb, max_total_bytes=mtb, max_files=mf, dry_run=bool(getattr(args, 'dry_run', False)))
+			# 2026-12-29
+			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+			# https://github.com/dmitry-ai/harness/issues/1201
+			r = rec.pull_snapshot(env_name, SnapshotPullRequest.from_cli_args(args))
 		return r
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :meth:`MagentoCliAdapter.__resolve_store_root()`

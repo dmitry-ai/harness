@@ -9,6 +9,10 @@ from Df.Apps.Magento.Sync.CoreModificationAuditor import CoreModificationAuditor
 from Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer import GitignoreRegistrySynchronizer
 from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconciler
 from Df.Apps.Magento.Sync.SnapshotPolicySpecification import SnapshotPolicySpecification
+# 2026-12-29
+# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+# https://github.com/dmitry-ai/harness/issues/1201
+from Df.Apps.Magento.Sync.SnapshotPullRequest import SnapshotPullRequest
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 import io
 import json
@@ -56,10 +60,14 @@ class T38(unittest.TestCase):
 			inv = {'core_version': '2.4.8-p5', 'estimated_allowlist_bytes': 128, 'estimated_allowlist_files': 3, 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
 			tr_ok = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda a, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=json.dumps(inv), stderr=''), stream_runner_fn=lambda a, input_bytes, on_chunk, timeout=60.0: (on_chunk(self._tar_gz({'./.htaccess': b'RewriteEngine on\n', './Gruntfile.js.sample': b'module.exports={};\n'})), (0, '', False))[1])
 			# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-			res_ok = MagentoSnapshotReconciler(root, store_root=root / 'ok_snap', config=cfg, transport=tr_ok, local_versions_root=ref_root).pull_snapshot('production', apply_win_adaptations=False, reconcile_gitignore=False)
+			# 2026-12-29
+			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+			# https://github.com/dmitry-ai/harness/issues/1201
+			req = SnapshotPullRequest(apply_win_adaptations=False, reconcile_gitignore=False)
+			res_ok = MagentoSnapshotReconciler(root, store_root=root / 'ok_snap', config=cfg, transport=tr_ok, local_versions_root=ref_root).pull_snapshot('production', req)
 			self.assertTrue(res_ok['valid'] and (root / 'ok_snap/.htaccess').is_file() and (root / 'ok_snap/Gruntfile.js.sample').is_file())
 			tr_bad = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda a, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=json.dumps(inv), stderr=''), stream_runner_fn=lambda a, input_bytes, on_chunk, timeout=60.0: (on_chunk(self._tar_gz({'../app/code/Evil.php': b'<?php\n'})), (0, '', False))[1])
-			res_bad = MagentoSnapshotReconciler(root, store_root=root / 'bad_snap', config=cfg, transport=tr_bad, local_versions_root=ref_root).pull_snapshot('production', apply_win_adaptations=False, reconcile_gitignore=False)
+			res_bad = MagentoSnapshotReconciler(root, store_root=root / 'bad_snap', config=cfg, transport=tr_bad, local_versions_root=ref_root).pull_snapshot('production', req)
 			self.assertTrue((not res_bad['valid']) and (not (root / 'bad_snap/app/code/Evil.php').exists()))
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :mod:`unittest`
@@ -72,7 +80,10 @@ class T38(unittest.TestCase):
 			inv = {'core_version': '2.4.8-p5', 'estimated_allowlist_bytes': 64, 'estimated_allowlist_files': 1, 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
 			tr = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda a, input_text=None, timeout=60.0: SimpleNamespace(returncode=0, stdout=json.dumps(inv), stderr=''), stream_runner_fn=lambda a, input_bytes, on_chunk, timeout=60.0: (seen.append(input_bytes.decode('utf-8')), on_chunk(self._tar_gz({'./composer.lock': b'{}'})), (0, '', False))[2])
 			# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-			res = MagentoSnapshotReconciler(root, store_root=root / 's1', config=cfg, transport=tr, local_versions_root=ref_root).pull_snapshot('production', mode='delta', apply_win_adaptations=False, reconcile_gitignore=False)
+			# 2026-12-29
+			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+			# https://github.com/dmitry-ai/harness/issues/1201
+			res = MagentoSnapshotReconciler(root, store_root=root / 's1', config=cfg, transport=tr, local_versions_root=ref_root).pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, mode='delta', reconcile_gitignore=False))
 			script = seen[0] if seen else ''
 			self.assertTrue(res['valid'] and ('__DF_BASE_EOF__' in script) and ('"$_DF_BASE"' in script) and ('_TAR_PRE=' in script) and ('|| nice -n 19 tar' not in script) and ('-iname' in script) and ('*.pem' in script) and ('id_rsa*' in script))
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
@@ -106,3 +117,23 @@ class T38(unittest.TestCase):
 			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=tr, local_versions_root=ref_root)
 			args = SimpleNamespace(action='inspect-remote', env='production', include_path=['custom_dir'], m2_versions_root=ref_root, max_file_bytes=0, max_files=0, max_total_bytes=0, project=root, store_root=store)
 			self.assertTrue(MagentoCliAdapter.exec_sync(args, reconciler_factory=lambda *a, **k: rec)['valid'])
+	# 2026-12-29
+	# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+	# https://github.com/dmitry-ai/harness/issues/1201
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		req = SnapshotPullRequest()
+		self.assertEqual(('delta', True, True, False, False, (), False), (req.mode, req.apply_win_adaptations, req.reconcile_gitignore, req.allow_anomalies, req.force, req.include_paths, req.dry_run))
+		with self.assertRaises(AttributeError):
+			setattr(req, 'mode', 'full')
+		with self.assertRaises(ValueError):
+			SnapshotPullRequest(mode='bogus')
+		for bad_kw in ({'snapshot_name': 's'}, {'target_dir': 'd'}):
+			with self.assertRaises(TypeError):
+				SnapshotPullRequest(**bad_kw)
+		ns = SimpleNamespace(allow_anomalies=True, dry_run=True, force=True, include_path=['custom_a', 'custom_b'], max_file_bytes=1024, max_files=50, max_total_bytes=4096, mode='full', no_reconcile_gitignore=True, no_win_adaptations=True)
+		cli_req = SnapshotPullRequest.from_cli_args(ns)
+		self.assertEqual(('full', False, False, True, True, ('custom_a', 'custom_b'), True), (cli_req.mode, cli_req.apply_win_adaptations, cli_req.reconcile_gitignore, cli_req.allow_anomalies, cli_req.force, cli_req.include_paths, cli_req.dry_run))
+		pol = cli_req.to_policy()
+		self.assertEqual((1024, 4096, True), (pol.max_file_bytes, pol.max_total_bytes, pol.is_path_allowed('custom_a/x.php')[0]))
+		self.assertEqual(('only_one',), SnapshotPullRequest(include_paths='only_one').include_paths)

@@ -14,6 +14,10 @@ from Df.Apps.Magento.Sync.CoreModificationAuditor import CoreModificationAuditor
 from Df.Apps.Magento.Sync.MagentoLogPruner import MagentoLogPruner
 from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconciler
 from Df.Apps.Magento.Sync.SnapshotPolicySpecification import SnapshotPolicySpecification
+# 2026-12-29
+# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+# https://github.com/dmitry-ai/harness/issues/1201
+from Df.Apps.Magento.Sync.SnapshotPullRequest import SnapshotPullRequest
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.lib import cli_registry_defs
 from unittest.mock import patch
@@ -111,7 +115,10 @@ class T46(unittest.TestCase):
 				rec.pull_snapshot('production', snapshot_name='2026-12-26')
 			with self.assertRaises(TypeError):
 				rec.pull_snapshot('production', target_dir=root / 'other')
-			res = rec.pull_snapshot('production', apply_win_adaptations=False, reconcile_gitignore=False)
+			# 2026-12-29
+			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+			# https://github.com/dmitry-ai/harness/issues/1201
+			res = rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, reconcile_gitignore=False))
 			siblings = sorted((p.name for p in store.parent.parent.iterdir()))
 			self.assertTrue(res['valid'] and store.as_posix() == res['target_dir'] and (store / 'app/code/Inno/New.php').is_file() and ['2025-09-03'] == siblings)
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
@@ -126,13 +133,19 @@ class T46(unittest.TestCase):
 			calls: list[str] = []
 			inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
 			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, b'', calls), local_versions_root=ref_root)
-			dry = rec.pull_snapshot('production', dry_run=True)
+			# 2026-12-29
+			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+			# https://github.com/dmitry-ai/harness/issues/1201
+			dry = rec.pull_snapshot('production', SnapshotPullRequest(dry_run=True))
 			self.assertTrue(dry['valid'] and dry['dry_run'] and ['run'] == calls and store.as_posix() == dry['target_dir'] and stale.is_file())
 			self.assertEqual(('2.4.3', '2.4.8-p5', False), (dry['local_core_version'], dry['remote_core_version'], dry['core_version_match']))
 			inv_bad = {**inv, 'top_level': [{'bytes': 0, 'name': 'rogue_dir', 'type': 'dir'}]}
 			rec_bad = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv_bad, b''), local_versions_root=ref_root)
-			self.assertFalse(rec_bad.pull_snapshot('production', dry_run=True)['valid'])
-			self.assertTrue(rec_bad.pull_snapshot('production', dry_run=True, allow_anomalies=True)['valid'])
+			# 2026-12-29
+			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+			# https://github.com/dmitry-ai/harness/issues/1201
+			self.assertFalse(rec_bad.pull_snapshot('production', SnapshotPullRequest(dry_run=True))['valid'])
+			self.assertTrue(rec_bad.pull_snapshot('production', SnapshotPullRequest(allow_anomalies=True, dry_run=True))['valid'])
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
@@ -144,7 +157,10 @@ class T46(unittest.TestCase):
 			inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
 			tar_gz = self._make_tar_gz({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './app/code/Inno/Fresh.php': b'<?php\n', './pub/errors/fresh.html': b'ok'})
 			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, tar_gz), local_versions_root=ref_root)
-			res = rec.pull_snapshot('production', mode='delta', apply_win_adaptations=False, reconcile_gitignore=False)
+			# 2026-12-29
+			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+			# https://github.com/dmitry-ai/harness/issues/1201
+			res = rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, mode='delta', reconcile_gitignore=False))
 			kept_keys = ('env', 'auth', 'dotenv', 'git', 'nested_git', 'nested_file', 'idea', 'var', 'gen', 'media', 'static', 'gi')
 			self.assertTrue(res['valid'] and (store / 'app/code/Inno/Fresh.php').is_file() and (store / 'vendor/magento/module-email/Clean.php').is_file())
 			self.assertTrue(all((items[k].is_file() for k in kept_keys)))
@@ -162,7 +178,10 @@ class T46(unittest.TestCase):
 			inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
 			evil_tar = self._make_tar_gz({'./app/code/New/A.php': b'<?php\n', '../escape.txt': b'bad'})
 			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, evil_tar), local_versions_root=ref_root)
-			res = rec.pull_snapshot('production', apply_win_adaptations=False, reconcile_gitignore=False)
+			# 2026-12-29
+			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+			# https://github.com/dmitry-ai/harness/issues/1201
+			res = rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, reconcile_gitignore=False))
 			self.assertTrue((not res['valid']) and existing.is_file() and (not (store / 'app/code/New/A.php').exists()))
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :mod:`unittest`
@@ -215,10 +234,16 @@ class T46(unittest.TestCase):
 			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, tar_ok, seen=seen), local_versions_root=ref_root)
 			orig_resolve, orig_sym, link_root, real_root = (Path.resolve, Path.is_symlink, store / 'custom_link', store / 'vendor/ngp/core/etc')
 			with patch.object(Path, 'resolve', autospec=True, side_effect=lambda p, *a, **k: orig_resolve(real_root / p.relative_to(link_root), *a, **k) if p == link_root or link_root in p.parents else orig_resolve(p, *a, **k)), patch.object(Path, 'is_symlink', autospec=True, side_effect=lambda p: True if p == link_root else orig_sym(p)):
-				res = rec.pull_snapshot('production', mode='full', include_paths=('pub', 'var', 'vendor/ngp/core/etc', 'custom_link/Sub'), apply_win_adaptations=False, reconcile_gitignore=False)
+				# 2026-12-29
+				# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+				# https://github.com/dmitry-ai/harness/issues/1201
+				res = rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, include_paths=('pub', 'var', 'vendor/ngp/core/etc', 'custom_link/Sub'), mode='full', reconcile_gitignore=False))
 			self.assertTrue(res['valid'] and any(("'.idea'" in s or '".idea"' in s for s in seen)) and extra_files['nested_sub'].is_file() and extra_files['ec'].is_file() and extra_files['junk'].is_file() and extra_files['real_f'].is_file() and items['media'].is_file() and items['static'].is_file() and items['var'].is_file() and items['gi'].is_file())
 			bad_tar = self._make_tar_gz({'./.gitignore': b'overwritten\n'})
-			res_gi = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, bad_tar), local_versions_root=ref_root).pull_snapshot('production', mode='full', apply_win_adaptations=False, reconcile_gitignore=False)
+			# 2026-12-29
+			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+			# https://github.com/dmitry-ai/harness/issues/1201
+			res_gi = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, bad_tar), local_versions_root=ref_root).pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, mode='full', reconcile_gitignore=False))
 			self.assertTrue((not res_gi['valid']) and 'keep-gi\n' == items['gi'].read_text(encoding='utf-8'))
 	# 2026-12-27
 	# "Add confined remote log pruning to magento-sync":

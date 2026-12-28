@@ -22,9 +22,8 @@ class SnapshotPolicySpecification:
 	DENIED_SECRET_SUFFIXES = ('.kdbx', '.key', '.p12', '.pfx')
 	KNOWN_TOP_LEVEL_NAMES = frozenset({'.editorconfig', '.git', '.gitignore', '.htaccess', '.php-cs-fixer.dist.php', '.user.ini', 'app', 'auth.json', 'auth.json.sample', 'bin', 'changelog.md', 'composer.json', 'composer.lock', 'copying.txt', 'generated', 'grunt-config.json', 'grunt-config.json.sample', 'gruntfile.js', 'gruntfile.js.sample', 'index.php', 'lib', 'license.txt', 'license_afl.txt', 'nginx.conf.sample', 'package.json', 'package.json.sample', 'php.ini', 'php.ini.sample', 'phpserver', 'pub', 'readme.md', 'robots.txt', 'security.md', 'setup', 'var', 'vendor'})
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_sync_remote()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.inspect_remote()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.pull_snapshot()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.SnapshotPullRequest.SnapshotPullRequest.to_policy()`
 	# @used-by tests/1–20/16.py::T16::t11
 	# @used-by tests/21–40/38.py::T38::t1
 	# @used-by tests/21–40/38.py::T38::t4
@@ -112,6 +111,7 @@ class SnapshotPolicySpecification:
 	# @used-by :meth:`SnapshotPolicySpecification.validate_member()`
 	# @used-by tests/1–20/16.py::T16::t11
 	# @used-by tests/21–40/38.py::T38::t1
+	# @used-by tests/21–40/38.py::T38::t5
 	# @used-by tests/41–60/46.py::T46::t6
 	def is_path_allowed(self, rel_path: str) -> tuple[bool, str]:
 		norm = WinAdaptationCatalog.normalize_path(rel_path)
@@ -133,11 +133,12 @@ class SnapshotPolicySpecification:
 		return r
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.inspect_remote()`
+	# @used-by tests/21–40/38.py::T38::t5
 	@property
 	def max_file_bytes(self) -> int:
 		return self.__max_file_bytes
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__stream_and_finalize()`
+	# @used-by tests/21–40/38.py::T38::t5
 	@property
 	def max_total_bytes(self) -> int:
 		return self.__max_total_bytes
