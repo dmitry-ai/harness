@@ -78,7 +78,12 @@ class StopChecksGate:
 	@staticmethod
 	def __call_stop_gate(gate_id: str, fn, state: dict, extra: tuple) -> dict | None:
 		receipt_ver, turns_dir = extra
-		if 'unfinished_work_banner' == gate_id:
+		# 2026-12-28
+		# "Implement Emergency Mode accountability gate across completion and stop planes":
+		# https://github.com/dmitry-ai/harness/issues/1166
+		if 'emergency_report' == gate_id:
+			r = fn(state, turns_dir=turns_dir)
+		elif 'unfinished_work_banner' == gate_id:
 			r = fn(state, receipt_ver=receipt_ver, turns_dir=turns_dir)
 		elif gate_id in StopChecksGate.__RECEIPT_AWARE_GATES:
 			r = fn(state, receipt_ver=receipt_ver)
@@ -107,6 +112,14 @@ class StopChecksGate:
 			detail = '; '.join((str(v) for v in (clc.get('violations') or ()))) or 'code/issue or similar_projects parity lifecycle incomplete'
 			r = {'decision': 'continue', 'reason': f'EXEC-5 Stop Gate: {detail}. Resolve pending code/issue or similar_projects parity checks and re-run harness.py answer-prepare.'}
 		return r
+	# 2026-12-28
+	# "Implement Emergency Mode accountability gate across completion and stop planes":
+	# https://github.com/dmitry-ai/harness/issues/1166
+	# @used-by :mod:`Df.Harness.Gate.StopChecksGate`
+	@staticmethod
+	def __check_emergency_report(state: dict, *, turns_dir: Path | None=None) -> dict | None:
+		from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
+		return EmergencyReportSpecification.check_stop_state(state, turns_dir=turns_dir)
 	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# @used-by :meth:`StopChecksGate.run()`
@@ -275,12 +288,11 @@ class StopChecksGate:
 		from Df.Harness.Aspect.StageAdapter import StageAdapter
 		from Df.Harness.lib import journal as dfh_journal
 		ap = state.get('aspect_policy') if isinstance(state.get('aspect_policy'), dict) else None
-		if None is not ap:
-			r = StageAdapter.resolve_policy(policy_doc=ap)
-		else:
-			eff_dir = Path(turns_dir) if None is not turns_dir else (dfh_journal.dfh_turns_dir(Path(str(state['project_root']))) if state.get('project_root') else None)
-			r = StageAdapter.resolve_policy(turns_dir=eff_dir, conversation_id=str(state.get('conversation_id') or '').strip() or None, turn_key=str(state.get('key') or '').strip() or None)
-		return r
+		# 2026-12-28
+		# "Implement Emergency Mode accountability gate across completion and stop planes":
+		# https://github.com/dmitry-ai/harness/issues/1166
+		eff_dir = Path(turns_dir) if None is not turns_dir else (dfh_journal.dfh_turns_dir(Path(str(state['project_root']))) if state.get('project_root') else None)
+		return StageAdapter.resolve_policy(policy_doc=ap, turns_dir=eff_dir, conversation_id=str(state.get('conversation_id') or '').strip() or None, turn_key=str(state.get('key') or '').strip() or None)
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# @used-by :meth:`StopChecksGate.__check_receipt()`
 	# @used-by :meth:`StopChecksGate.__is_uwb_fast_ok()`
@@ -296,6 +308,10 @@ class StopChecksGate:
 		(10, 'prepared', __check_prepared),
 		# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 		(12, 'answer_prepare_receipt', __check_receipt),
+		# 2026-12-28
+		# "Implement Emergency Mode accountability gate across completion and stop planes":
+		# https://github.com/dmitry-ai/harness/issues/1166
+		(14, 'emergency_report', __check_emergency_report),
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 		(15, 'scatter_banner', __check_scatter_banner),
 		# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
@@ -314,6 +330,8 @@ class StopChecksGate:
 	)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.stop_checks.run_stop_gates()`
+	# @used-by tests/101–120/116.py::T116::t5
+	# @used-by tests/101–120/116.py::T116::t9
 	# @used-by tests/21–40/37.py::T37::t4
 	# @used-by tests/61–80/66.py::T66::t6
 	# @used-by tests/61–80/66.py::T66::t7
@@ -331,13 +349,15 @@ class StopChecksGate:
 	def run(self, state: dict, *, turns_dir: Path | None=None) -> dict | None:
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 		lite_lease, pol = (StopChecksGate.__resolve_lite_lease(state, turns_dir), StopChecksGate.__resolve_policy(state, turns_dir))
-		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
-		unr = GateEnforcementPolicy.is_unrestricted_lease(lite_lease)
 		# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 		receipt_ver = StopChecksGate.__verify_receipt(state)
 		r = None
 		for _, gate_id, fn in sorted(StopChecksGate.STOP_GATES, key=lambda item: item[0]):
-			if unr or GateEnforcementPolicy.allows_answer_gate(gate_id, pol) or (None is not lite_lease and GateEnforcementPolicy.can_defer_answer_gate(gate_id)):
+			# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+			# 2026-12-28
+			# "Implement Emergency Mode accountability gate across completion and stop planes":
+			# https://github.com/dmitry-ai/harness/issues/1166
+			if GateEnforcementPolicy.is_answer_gate_waived(gate_id, pol, lite_lease) or (None is not lite_lease and GateEnforcementPolicy.can_defer_answer_gate(gate_id)):
 				continue
 			# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
 			hit = StopChecksGate.__call_stop_gate(gate_id, fn, state, (receipt_ver, turns_dir))

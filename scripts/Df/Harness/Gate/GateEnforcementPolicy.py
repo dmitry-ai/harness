@@ -140,9 +140,6 @@ class GateEnforcementPolicy:
 				r = cls.__resolve_routed_binding(ctx, payload, log_file) if None is not log_file else None
 		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
-	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__is_gate_waived()`
-	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__is_policy_waived()`
-	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
 	# @used-by :meth:`GateEnforcementPolicy.is_answer_gate_waived()`
 	# @used-by tests/101–120/103.py::T103::t5
 	# @used-by tests/21–40/36.py::T36::t11
@@ -256,6 +253,9 @@ class GateEnforcementPolicy:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__is_gate_waived()`
+	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__is_policy_waived()`
+	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
 	# @used-by tests/101–120/103.py::T103::t5
 	@classmethod
 	def is_answer_gate_waived(cls, gate_name: str | None, policy: Any, lite_lease: dict[str, Any] | None, *, surface: str='chat_reply') -> bool:
@@ -272,9 +272,6 @@ class GateEnforcementPolicy:
 	def is_emergency_policy(policy: Any) -> bool:
 		return None is not policy and hasattr(policy, 'is_emergency') and bool(policy.is_emergency())
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
-	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__is_gate_waived()`
-	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__is_policy_waived()`
-	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.run()`
 	# @used-by :meth:`GateEnforcementPolicy.is_answer_gate_waived()`
 	# @used-by tests/21–40/36.py::T36::t11
 	@staticmethod

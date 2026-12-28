@@ -16,6 +16,9 @@ from Df.Harness.lib.hook_subagent_ops import dfh_extract_segment_subagent_state
 class StopGate:
 	# @used-by :func:`check_stop_gate.evaluate_stop_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_stop_gate()`
+	# @used-by tests/101–120/116.py::T116::t6
+	# @used-by tests/101–120/116.py::T116::t7
+	# @used-by tests/101–120/116.py::T116::t8
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/41–60/51.py::T51::t15
 	# @used-by tests/41–60/51.py::T51::t2
@@ -41,9 +44,25 @@ class StopGate:
 			if not SubagentChecker.is_silent_wait(segment, sub_state, has_sub, fully_idle):
 				t_dir = dfh_journal.dfh_turns_dir(ctx['canon_root'])
 				matched_state = dfh_find_turn_state(t_dir, ctx['session_id'], last_user_step, rows=rows)
-				if not dfh_is_journal_opt_out(self.__payload, rows, last_user_step, matched_state):
-					r = {'active_background_work': has_sub or False is fully_idle, 'last_planner_text': sub_state['last_planner_text'], 'last_user_step': last_user_step, 'log_file': log_file, 'matched_state': matched_state, 'rows': rows, 'segment': segment, 't_dir': t_dir}
+				# 2026-12-28
+				# "Implement Emergency Mode accountability gate across completion and stop planes":
+				# https://github.com/dmitry-ai/harness/issues/1166
+				r = {'active_background_work': has_sub or False is fully_idle, 'journal_opt_out': dfh_is_journal_opt_out(self.__payload, rows, last_user_step, matched_state), 'last_planner_text': sub_state['last_planner_text'], 'last_user_step': last_user_step, 'log_file': log_file, 'matched_state': matched_state, 'rows': rows, 'segment': segment, 't_dir': t_dir}
 		return r
+	# 2026-12-28
+	# "Implement Emergency Mode accountability gate across completion and stop planes":
+	# https://github.com/dmitry-ai/harness/issues/1166
+	# @used-by :meth:`StopGate.__evaluate_emergency_mode()`
+	@staticmethod
+	def __capture_unprepared_emergency(ctx: dict, state_ctx: dict, em_rec: dict, eff_ectx: dict | None) -> None:
+		st = state_ctx['matched_state']
+		is_prep = isinstance(st, dict) and st.get('status') in ('prepared', 'delivered') and isinstance(st.get('prepared'), dict) and bool((st.get('readiness_check') or {}).get('verified'))
+		if (not is_prep) and (not state_ctx.get('journal_opt_out')) and None is not eff_ectx:
+			from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
+			from Df.Harness.Hook.EmergencyCapturer import EmergencyCapturer
+			cap_dec = {'decision': 'allow', 'reason': f"Emergency Mode ({em_rec.get('trigger_source') or 'active'}): {em_rec.get('reason') or ''}"}
+			with EmergencyReportSpecification.capture_scope(eff_ectx):
+				EmergencyCapturer(state_ctx['t_dir'], ctx['session_id'], state_ctx['last_user_step'], st, cap_dec, eff_ectx).run()
 	# 2026-12-27
 	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
 	# https://github.com/dmitry-ai/harness/issues/1109
@@ -54,6 +73,25 @@ class StopGate:
 		name = log_file.name if isinstance(log_file, Path) else 'transcript_full.jsonl'
 		detail = str(state_ctx.get('corrupt_transcript_error') or 'invalid JSONL')
 		return {'decision': 'continue', 'reason': f'FILE-3 / SCOPE-3 Stop Gate: Native transcript {name} is corrupted ({detail}) and cannot be parsed. Save continuation.md and run harness.py answer-prepare --blocked-report before finishing the response.'}
+	# 2026-12-28
+	# "Implement Emergency Mode accountability gate across completion and stop planes":
+	# https://github.com/dmitry-ai/harness/issues/1166
+	# @used-by :meth:`StopGate.__evaluate_matched_state()`
+	def __evaluate_emergency_mode(self, ctx: dict, state_ctx: dict, emergency_ctx: dict | None) -> dict | None:
+		from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+		from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
+		em_tdir = state_ctx.get('emergency_turns_dir') or state_ctx['t_dir']
+		em_rec = EmergencyOverrideStore.load_active(em_tdir, ctx['session_id'])
+		eff_ectx = {**emergency_ctx, 'completion_provenance': 'emergency_mode', 'emergency_turns_dir': em_tdir} if None is not emergency_ctx and None is not em_rec else emergency_ctx
+		rep_hit = EmergencyReportSpecification.evaluate_stop_text(em_tdir, ctx['session_id'], state_ctx['last_planner_text'], turn_step=state_ctx['last_user_step'])
+		if None is not rep_hit:
+			r: dict | None = ContinuationGuard(state_ctx['t_dir'], ctx['session_id'], state_ctx['last_user_step'], state_ctx['matched_state'], rep_hit, self.__payload, segment=state_ctx['segment'], emergency_ctx=eff_ectx).run()
+		elif None is not em_rec:
+			self.__capture_unprepared_emergency(ctx, state_ctx, em_rec, eff_ectx)
+			r = {'decision': 'allow'}
+		else:
+			r = {'decision': 'allow'} if state_ctx.get('journal_opt_out') else None
+		return r
 	# @used-by :meth:`StopGate.run()`
 	def __evaluate_handoff(self, ctx: dict, state_ctx: dict) -> dict | None:
 		matched_state = state_ctx['matched_state']
@@ -64,19 +102,21 @@ class StopGate:
 			if handoff_raw:
 				handoff_root = Path(handoff_raw).resolve()
 				# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-				handoff_t_dir = dfh_journal.dfh_turns_dir(handoff_root)
+				orig_t_dir, handoff_t_dir = (state_ctx['t_dir'], dfh_journal.dfh_turns_dir(handoff_root))
 				target_state = dfh_find_turn_state(handoff_t_dir, ctx['session_id'], state_ctx['last_user_step'])
-				if None is target_state:
+				# 2026-12-28
+				# "Implement Emergency Mode accountability gate across completion and stop planes":
+				# https://github.com/dmitry-ai/harness/issues/1166
+				em_tdir, em_active = self.__resolve_handoff_emergency_dir(orig_t_dir, handoff_t_dir, ctx['session_id'], state_ctx['last_user_step'])
+				if None is target_state and (not em_active):
 					reason = f'FILE-3 / SCOPE-3 Stop Gate: Launcher turn was handed off to {handoff_root}, which has no turn-begin / answer-prepare record for the active turn. Run turn-begin and answer-prepare (or answer-prepare --blocked-report after saving continuation.md if blocked) in {handoff_root} before finishing the response.'
-					r = ContinuationGuard(state_ctx['t_dir'], ctx['session_id'], state_ctx['last_user_step'], matched_state, {'decision': 'continue', 'reason': reason}, self.__payload, segment=state_ctx['segment']).run()
+					r = ContinuationGuard(orig_t_dir, ctx['session_id'], state_ctx['last_user_step'], matched_state, {'decision': 'continue', 'reason': reason}, self.__payload, segment=state_ctx['segment']).run()
 				else:
 					# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-					ctx['canon_root'] = handoff_root
-					state_ctx['t_dir'] = handoff_t_dir
-					state_ctx['matched_state'] = target_state
+					ctx['canon_root'], state_ctx['t_dir'], state_ctx['matched_state'] = (handoff_root, handoff_t_dir, target_state)
+					state_ctx['emergency_turns_dir'] = em_tdir
 					# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
-					if dfh_is_journal_opt_out(self.__payload, state_ctx['rows'], state_ctx['last_user_step'], target_state):
-						r = {'decision': 'allow'}
+					state_ctx['journal_opt_out'] = None is not target_state and dfh_is_journal_opt_out(self.__payload, state_ctx['rows'], state_ctx['last_user_step'], target_state)
 		return r
 	# @used-by :meth:`StopGate.run()`
 	def __evaluate_matched_state(self, ctx: dict, state_ctx: dict) -> dict:
@@ -87,8 +127,16 @@ class StopGate:
 		# https://github.com/dmitry-ai/harness/issues/1109
 		no_emergency = bool(state_ctx.get('active_background_work')) or bool(state_ctx.get('corrupt_transcript_error'))
 		emergency_ctx = None if no_emergency else {'backend': ctx['backend'], 'last_planner_text': state_ctx['last_planner_text'], 'log_file': state_ctx['log_file'], 'platform': ctx.get('platform', 'antigravity'), 'root': ctx['canon_root'], 'rows': state_ctx['rows']}
-		decision = self.__select_matched_decision(state_ctx)
-		return ContinuationGuard(state_ctx['t_dir'], ctx['session_id'], state_ctx['last_user_step'], matched_state, decision, self.__payload, segment=state_ctx['segment'], emergency_ctx=emergency_ctx).run()
+		# 2026-12-28
+		# "Implement Emergency Mode accountability gate across completion and stop planes":
+		# https://github.com/dmitry-ai/harness/issues/1166
+		em_dec = self.__evaluate_emergency_mode(ctx, state_ctx, emergency_ctx)
+		if None is not em_dec:
+			r = em_dec
+		else:
+			decision = self.__select_matched_decision(state_ctx)
+			r = ContinuationGuard(state_ctx['t_dir'], ctx['session_id'], state_ctx['last_user_step'], matched_state, decision, self.__payload, segment=state_ctx['segment'], emergency_ctx=emergency_ctx).run()
+		return r
 	# @used-by :meth:`StopGate.__load_state_context()`
 	def __load_ag_state_context(self, ctx: dict) -> dict | None:
 		t_path = ctx['t_path']
@@ -115,13 +163,12 @@ class StopGate:
 		t_dir = dfh_journal.dfh_turns_dir(ctx['canon_root'])
 		found = dfh_find_open_turn_state_for_session(t_dir, ctx['session_id'], include_prepared=True)
 		matched_state = found[1] if None is not found else None
-		if dfh_is_journal_opt_out(self.__payload, [], 0, matched_state):
-			r: dict | None = None
-		else:
-			step_raw = matched_state.get('native_start_step') if isinstance(matched_state, dict) else None
-			last_step = step_raw if int is type(step_raw) else 0
-			r = {'active_background_work': False, 'corrupt_transcript_error': detail, 'last_planner_text': '', 'last_user_step': last_step, 'log_file': log_file, 'matched_state': matched_state, 'rows': [], 'segment': [], 't_dir': t_dir}
-		return r
+		step_raw = matched_state.get('native_start_step') if isinstance(matched_state, dict) else None
+		last_step = step_raw if int is type(step_raw) else 0
+		# 2026-12-28
+		# "Implement Emergency Mode accountability gate across completion and stop planes":
+		# https://github.com/dmitry-ai/harness/issues/1166
+		return {'active_background_work': False, 'corrupt_transcript_error': detail, 'journal_opt_out': dfh_is_journal_opt_out(self.__payload, [], 0, matched_state), 'last_planner_text': '', 'last_user_step': last_step, 'log_file': log_file, 'matched_state': matched_state, 'rows': [], 'segment': [], 't_dir': t_dir}
 	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
 	# @used-by :meth:`StopGate.__load_state_context()`
 	def __load_opencode_state_context(self, ctx: dict) -> dict | None:
@@ -134,13 +181,34 @@ class StopGate:
 				t_dir = dfh_journal.dfh_turns_dir(ctx['canon_root'])
 				rows, last_u = (seg_info['rows'], seg_info['last_user_step'])
 				matched_state = dfh_find_turn_state(t_dir, ctx['session_id'], last_u, rows=rows)
-				if not dfh_is_journal_opt_out(self.__payload, rows, last_u, matched_state):
-					# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
-					r = {'active_background_work': bool(seg_info['has_active_work']), 'last_planner_text': seg_info['last_planner_text'], 'last_user_step': last_u, 'log_file': ctx.get('db_path'), 'matched_state': matched_state, 'rows': rows, 'segment': seg_info['segment'], 't_dir': t_dir}
+				# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+				# 2026-12-28
+				# "Implement Emergency Mode accountability gate across completion and stop planes":
+				# https://github.com/dmitry-ai/harness/issues/1166
+				r = {'active_background_work': bool(seg_info['has_active_work']), 'journal_opt_out': dfh_is_journal_opt_out(self.__payload, rows, last_u, matched_state), 'last_planner_text': seg_info['last_planner_text'], 'last_user_step': last_u, 'log_file': ctx.get('db_path'), 'matched_state': matched_state, 'rows': rows, 'segment': seg_info['segment'], 't_dir': t_dir}
 		return r
 	# @used-by :meth:`StopGate.run()`
 	def __load_state_context(self, ctx: dict) -> dict | None:
 		return self.__load_opencode_state_context(ctx) if 'opencode' == ctx.get('platform') else self.__load_ag_state_context(ctx)
+	# 2026-12-28
+	# "Implement Emergency Mode accountability gate across completion and stop planes":
+	# https://github.com/dmitry-ai/harness/issues/1166
+	# @used-by :meth:`StopGate.__evaluate_handoff()`
+	@staticmethod
+	def __resolve_handoff_emergency_dir(orig_t_dir: Path, handoff_t_dir: Path, session_id: str, last_user_step: int) -> tuple[Path | None, bool]:
+		from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+		from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
+		if None is not EmergencyOverrideStore.load_active(handoff_t_dir, session_id):
+			r: tuple[Path | None, bool] = (handoff_t_dir, True)
+		elif None is not EmergencyOverrideStore.load_active(orig_t_dir, session_id):
+			r = (orig_t_dir, True)
+		elif EmergencyReportSpecification.has_applicable_record(handoff_t_dir, session_id, last_user_step):
+			r = (handoff_t_dir, False)
+		elif EmergencyReportSpecification.has_applicable_record(orig_t_dir, session_id, last_user_step):
+			r = (orig_t_dir, False)
+		else:
+			r = (None, False)
+		return r
 	# 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
 	# @used-by :meth:`StopGate.run()`
 	def __resolve_tracked_context(self) -> dict | None:
@@ -170,6 +238,9 @@ class StopGate:
 		return r
 	# @used-by :func:`check_stop_gate.evaluate_stop_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_stop_gate()`
+	# @used-by tests/101–120/116.py::T116::t6
+	# @used-by tests/101–120/116.py::T116::t7
+	# @used-by tests/101–120/116.py::T116::t8
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/41–60/51.py::T51::t15
 	# @used-by tests/41–60/51.py::T51::t2

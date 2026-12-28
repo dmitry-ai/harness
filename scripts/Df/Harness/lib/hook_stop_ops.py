@@ -32,7 +32,11 @@ def _build_emergency_response(root: Path, native: dict[str, Any], turn: dict[str
 	eff_turn = {**turn, 'embedded_artifacts': embedded} if embedded else turn
 	meta = build_journal_metadata(root, native, eff_turn, journal_dir=jdir, steps=steps, turn_key=turn_key, turn_state_path=state_path, group_file=group_file, conversation_steps=conv_steps)
 	j_sec = meta.setdefault('Journal', {})
-	j_sec['Provenance'] = 'stop_gate_emergency_capture'
+	# 2026-12-28
+	# "Implement Emergency Mode accountability gate across completion and stop planes":
+	# https://github.com/dmitry-ai/harness/issues/1166
+	from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
+	j_sec['Provenance'] = EmergencyReportSpecification.resolve_capture_provenance(root, native)
 	j_sec['Preparation Verified'] = False
 	j_sec['FILE-3 Warning'] = reason
 	return prepend_metadata_header(body_text, meta)
@@ -80,14 +84,20 @@ def _match_ag_instance_by_transcript(t_res: Path, ag_insts: dict, conversation_i
 			break
 	return r
 # @used-by :func:`dfh_record_emergency_locked()`
+# @used-by tests/101–120/116.py::T116::t10
 def _persist_emergency_state(path: Path, value: dict[str, Any], recorded: dict[str, Any], *, reason: str, jdir: Path, request_ids: list[str]) -> dict[str, Any]:
+	from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
 	from Df.Harness.lib.completion_core import dfh_persist
 	value['prepared'] = None
 	value['journal_record'] = recorded
+	# 2026-12-28
+	# "Implement Emergency Mode accountability gate across completion and stop planes":
+	# https://github.com/dmitry-ai/harness/issues/1166
+	prov = EmergencyReportSpecification.resolve_capture_provenance(path.parents[2] if 2 < len(path.parents) else path.parent, value, turns_dir=path.parent)
 	value['completion_provenance'] = 'stop_gate_emergency_capture'
 	value['preparation_verified'] = False
 	value['recovered_after_delivery'] = True
-	value['emergency_capture'] = {'captured_at': recorded['recorded_at'], 'journal_steps': list(recorded['journal_steps']), 'reason': reason}
+	value['emergency_capture'] = {'captured_at': recorded['recorded_at'], 'journal_steps': list(recorded['journal_steps']), 'provenance': prov, 'reason': reason}
 	value.pop('reserved_journal_steps', None)
 	dfh_persist(path, value)
 	dfh_release_turn_steps(jdir, value['key'], request_ids=request_ids)
@@ -145,7 +155,12 @@ def dfh_evaluate_continuation_reentry(gfile: Path, fp: str, last_user_step: int,
 	exec_num = exec_raw if isinstance(exec_raw, int) and (not isinstance(exec_raw, bool)) else 0
 	prev_fp, prev_total = (str(prev.get('fingerprint') or ''), int(prev.get('total_count') or 0))
 	if (prev_fp and prev_fp == fp) or MAX_TOTAL_CONTINUATIONS <= prev_total or MAX_TOTAL_CONTINUATIONS <= exec_num:
-		EmergencyCapturer(gfile.parents[1], session_id, last_user_step, matched_state, decision, emergency_ctx).run()
+		# 2026-12-28
+		# "Implement Emergency Mode accountability gate across completion and stop planes":
+		# https://github.com/dmitry-ai/harness/issues/1166
+		from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
+		with EmergencyReportSpecification.capture_scope(emergency_ctx):
+			EmergencyCapturer(gfile.parents[1], session_id, last_user_step, matched_state, decision, emergency_ctx).run()
 		r = {'decision': 'allow'}
 	else:
 		dfh_save_guard(gfile, {'fingerprint': fp, 'last_step': last_step, 'last_user_step': last_user_step, 'total_count': prev_total + 1, 'unchanged_count': 1})
@@ -295,11 +310,16 @@ def dfh_record_emergency_locked(root: Path, native: dict[str, Any], turn: dict[s
 	r = None
 	path, value = dfh_load_turn_state(root, native, turn, recovered=True, allow_extended=True)
 	if None is dfh_recorded(value) and 'handed_off' != value.get('status'):
+		# 2026-12-28
+		# "Implement Emergency Mode accountability gate across completion and stop planes":
+		# https://github.com/dmitry-ai/harness/issues/1166
+		from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
 		jdir = dfh_journal_dir(root, value['journal'])
 		dfh_ensure_project_journal_upgraded(root, selected=jdir)
-		written = _record_emergency_files(root, native, turn, raw_text, reason, jdir=jdir, turn_key=value['key'], state_path=path)
-		if None is not written:
-			r = _persist_emergency_state(path, value, written[0], reason=reason, jdir=jdir, request_ids=written[1])
+		with EmergencyReportSpecification.resolved_capture_scope(root, native):
+			written = _record_emergency_files(root, native, turn, raw_text, reason, jdir=jdir, turn_key=value['key'], state_path=path)
+			if None is not written:
+				r = _persist_emergency_state(path, value, written[0], reason=reason, jdir=jdir, request_ids=written[1])
 	return r
 # @used-by :func:`check_pre_invocation._resolve_ag_paths()`
 # @used-by :func:`check_stop_gate._resolve_stop_paths()`

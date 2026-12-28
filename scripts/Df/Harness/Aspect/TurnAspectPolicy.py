@@ -138,9 +138,9 @@ class TurnAspectPolicy:
 	def empty(cls) -> TurnAspectPolicy:
 		return cls()
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
-	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__resolve_policy()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__resolve_policy()`
 	# @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.read_policy()`
+	# @used-by tests/101–120/116.py::T116::_answer_ctx
 	# @used-by tests/1–20/20.py::T20::t9
 	# @used-by tests/21–40/25.py::T25::t2
 	# @used-by tests/21–40/25.py::T25::t3

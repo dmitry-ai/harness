@@ -6,6 +6,7 @@ from Df.Harness.lib.hook_stop_ops import dfh_evaluate_continuation_reentry, dfh_
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class ContinuationGuard:
 	# @used-by :func:`agent_tools.stop_hook_guard.apply_continuation_guard()`
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_emergency_mode()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_handoff()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_matched_state()`
 	def __init__(self, t_dir: Path, session_id: str, last_user_step: int, matched_state: dict | None, decision: dict, payload: dict, *, segment: list[dict] | None=None, emergency_ctx: dict[str, Any] | None=None) -> None:
@@ -18,6 +19,7 @@ class ContinuationGuard:
 		self.__segment = segment
 		self.__emergency_ctx = emergency_ctx
 	# @used-by :func:`agent_tools.stop_hook_guard.apply_continuation_guard()`
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_emergency_mode()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_handoff()`
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_matched_state()`
 	def run(self) -> dict:

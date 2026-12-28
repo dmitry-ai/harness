@@ -6,6 +6,10 @@ from typing import Any
 from Df.Harness.Aspect.AnswerPrepareReceipt import AnswerPrepareReceipt
 # 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
 from Df.Harness.Completion.PrimaryDeliverableCheckpoint import PrimaryDeliverableCheckpoint
+# 2026-12-28
+# "Implement Emergency Mode accountability gate across completion and stop planes":
+# https://github.com/dmitry-ai/harness/issues/1166
+from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
 from Df.Harness.Gate.EphemeralArtifactLinkSpecification import EphemeralArtifactLinkSpecification
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
@@ -24,6 +28,7 @@ import sqlite3
 class AnswerPreparer:
 	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+	# @used-by tests/101–120/116.py::T116::t4
 	# @used-by tests/21–40/26.py::T26::t11
 	# @used-by tests/21–40/33.py::T33::t11
 	# @used-by tests/21–40/33.py::T33::t3
@@ -151,6 +156,10 @@ class AnswerPreparer:
 		# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
 		self.__seal_primary_deliverables()
 		# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
+		# 2026-12-28
+		# "Implement Emergency Mode accountability gate across completion and stop planes":
+		# https://github.com/dmitry-ai/harness/issues/1166
+		EmergencyReportSpecification.check_runner(self)
 		EphemeralArtifactLinkSpecification.check_runner(self)
 		PlanDeliverableSpecification.check_runner(self)
 		self.__check_violation_gates()
@@ -220,7 +229,10 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer._record_journal_entry()`
 	def __is_gate_waived(self, gate_id: str) -> bool:
 		# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
-		return GateEnforcementPolicy.allows_answer_gate(gate_id, self.active_policy()) or GateEnforcementPolicy.is_unrestricted_lease(self.__active_lite_lease())
+		# 2026-12-28
+		# "Implement Emergency Mode accountability gate across completion and stop planes":
+		# https://github.com/dmitry-ai/harness/issues/1166
+		return GateEnforcementPolicy.is_answer_gate_waived(gate_id, self.active_policy(), self.__active_lite_lease())
 	# @used-by :meth:`AnswerPreparer.run()`
 	# @used-by tests/21–40/33.py::T33::t4
 	def __finalize_prepared_state(self) -> dict[str, Any]:
@@ -367,6 +379,7 @@ class AnswerPreparer:
 	# @used-by :meth:`AnswerPreparer.__sync_authorized_workflow()`
 	# @used-by :meth:`AnswerPreparer._record_journal_entry()`
 	# @used-by :meth:`AnswerPreparer.run()`
+	# @used-by tests/101–120/116.py::T116::t4
 	# @used-by tests/21–40/33.py::T33::t6
 	# @used-by tests/21–40/37.py::T37::t3
 	def _fail_gate(self, gate_id: str, detail: str, *, admission_failed: bool=False, status: str | None=None, extra: dict | None=None, cause: BaseException | None=None) -> None:

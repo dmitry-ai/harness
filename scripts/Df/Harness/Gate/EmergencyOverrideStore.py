@@ -185,6 +185,16 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/103.py::T103::t7
 	# @used-by tests/101–120/106.py::T106::t6
 	# @used-by tests/101–120/106.py::T106::t7
+	# @used-by tests/101–120/116.py::T116::t1
+	# @used-by tests/101–120/116.py::T116::t10
+	# @used-by tests/101–120/116.py::T116::t2
+	# @used-by tests/101–120/116.py::T116::t3
+	# @used-by tests/101–120/116.py::T116::t4
+	# @used-by tests/101–120/116.py::T116::t5
+	# @used-by tests/101–120/116.py::T116::t6
+	# @used-by tests/101–120/116.py::T116::t7
+	# @used-by tests/101–120/116.py::T116::t8
+	# @used-by tests/101–120/116.py::T116::t9
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now
@@ -260,6 +270,7 @@ class EmergencyOverrideStore:
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_disable()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_status()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyReportSpecification.EmergencyReportSpecification.__applicable_record()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__emergency_revoked_step()`
 	# @used-by :meth:`EmergencyOverrideStore.build_journal_metadata()`
 	# @used-by :meth:`EmergencyOverrideStore.enable()`
@@ -286,7 +297,10 @@ class EmergencyOverrideStore:
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :func:`Df.Harness.lib.lite_lease._emergency_store_lease()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_status()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyReportSpecification.EmergencyReportSpecification.resolve_capture_provenance()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__has_lite_candidate()`
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_emergency_mode()`
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_handoff_emergency_dir()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__reconcile_emergency_doc()`
 	# @used-by tests/101–120/103.py::T103::t1
 	# @used-by tests/101–120/103.py::T103::t10
@@ -368,6 +382,9 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/106.py::T106::t5
 	# @used-by tests/101–120/106.py::T106::t6
 	# @used-by tests/101–120/106.py::T106::t7
+	# @used-by tests/101–120/116.py::T116::t2
+	# @used-by tests/101–120/116.py::T116::t7
+	# @used-by tests/101–120/116.py::T116::t8
 	@classmethod
 	def revoke(cls, turns_dir: Path | str, conversation_id: str, *, reason: str='', revoked_step: int | None=None) -> dict[str, Any] | None:
 		cid, r = (str(conversation_id or '').strip().lower(), None)

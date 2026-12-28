@@ -1,5 +1,9 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-28
+# "Implement Emergency Mode accountability gate across completion and stop planes":
+# https://github.com/dmitry-ai/harness/issues/1166
+from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class AnswerChecksGate:
 	__BLOCKED_REPORT_DEFERRED_GATES = frozenset({'code_lifecycle', 'issue_first', 'tdd'})
@@ -47,16 +51,17 @@ class AnswerChecksGate:
 			'addon_observability': bool((ctx.get('addon_obs_chk') or {}).get('verified', True)), 'architecture': bool((ctx.get('arch_chk') or {}).get('verified', True)),
 			'causal_probability': not ctx['prob_errs'], 'code_lifecycle': bool(ctx['lifecycle_chk'].get('verified', True)),
 			'compaction': bool(ctx['comp_chk'].get('verified', True) and (not ctx['evicted_cited'])), 'delegation': bool(ctx['del_chk'].get('verified', True) and (not ctx['del_chk'].get('aa_partial_read_violations'))),
-			'doc4': not (ctx.get('doc4_errs') or []), 'ephemeral_artifact_link': bool((ctx.get('ephemeral_artifact_link_chk') or {}).get('verified', True)), 'exec5': bool(ctx['exec5_chk'].get('verified', True)),
+			# 2026-12-28
+			# "Implement Emergency Mode accountability gate across completion and stop planes":
+			# https://github.com/dmitry-ai/harness/issues/1166
+			'doc4': not (ctx.get('doc4_errs') or []), 'emergency_report': bool((ctx.get('emergency_report_chk') or {}).get('verified', True)), 'ephemeral_artifact_link': bool((ctx.get('ephemeral_artifact_link_chk') or {}).get('verified', True)), 'exec5': bool(ctx['exec5_chk'].get('verified', True)),
 			# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
-			'heading_numbering': bool((ctx.get('heading_numbering_chk') or {}).get('verified', True)),
-			'hook_crash': bool((ctx.get('hook_crash_chk') or {}).get('verified', True)), 'http_fetch': bool(ctx['http_chk'].get('verified', True)),
+			'heading_numbering': bool((ctx.get('heading_numbering_chk') or {}).get('verified', True)), 'hook_crash': bool((ctx.get('hook_crash_chk') or {}).get('verified', True)), 'http_fetch': bool(ctx['http_chk'].get('verified', True)),
 			'issue_first': bool(ctx['issue_first_chk'].get('verified', True)), 'language_and_stub': not ctx['lang_errs'],
 			# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 			'links': not ctx['link_errs'], 'plan_deliverable': bool((ctx.get('plan_deliverable_chk') or {}).get('verified', True)), 'problem_report': bool((ctx.get('problem_report_chk') or {}).get('verified', True)),
 			# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-			'scatter_banner': bool((ctx.get('scatter_banner_chk') or {}).get('valid', True)),
-			'scope_deferral': bool((ctx.get('scope_deferral_chk') or {}).get('verified', True)),
+			'scatter_banner': bool((ctx.get('scatter_banner_chk') or {}).get('valid', True)), 'scope_deferral': bool((ctx.get('scope_deferral_chk') or {}).get('verified', True)),
 			# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
 			'source_grounding': not ctx['source_errs'], 'tdd': bool(ctx['tdd_chk'].get('verified', True)), 'unfinished_work_banner': bool((ctx.get('unfinished_work_banner_chk') or {}).get('verified', True)),
 			'verification_observability': bool((ctx.get('verification_observability_chk') or {}).get('verified', True)), 'workflow': not ctx['wf_errs'],
@@ -172,7 +177,10 @@ class AnswerChecksGate:
 	@staticmethod
 	def __is_policy_waived(gate_id: str, pol, lite_lease: dict | None) -> bool:
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-		return GateEnforcementPolicy.is_unrestricted_lease(lite_lease) or GateEnforcementPolicy.allows_answer_gate(gate_id, pol)
+		# 2026-12-28
+		# "Implement Emergency Mode accountability gate across completion and stop planes":
+		# https://github.com/dmitry-ai/harness/issues/1166
+		return GateEnforcementPolicy.is_answer_gate_waived(gate_id, pol, lite_lease)
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :meth:`AnswerChecksGate.__classify_wf_err()`
 	@classmethod
@@ -258,11 +266,13 @@ class AnswerChecksGate:
 		from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 		pol = ctx.get('aspect_policy')
 		if not isinstance(pol, TurnAspectPolicy):
-			if isinstance(pol, dict):
-				pol = TurnAspectPolicy.from_dict(pol)
-			else:
-				from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
-				pol = PlanDeliverableSpecification.resolve_answer_policy(root=ctx.get('root'), turns_dir=ctx.get('turns_dir'), conversation_id=ctx.get('conversation_id'), turn_key=ctx.get('turn_key'), turn=ctx.get('turn'), native=ctx.get('native'), turn_state=ctx.get('value'))
+			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+			# 2026-12-28
+			# "Implement Emergency Mode accountability gate across completion and stop planes":
+			# https://github.com/dmitry-ai/harness/issues/1166
+			val = ctx.get('value') if isinstance(ctx.get('value'), dict) else {}
+			ts = {**val, 'aspect_policy': pol} if isinstance(pol, dict) else val
+			pol = PlanDeliverableSpecification.resolve_answer_policy(root=ctx.get('root'), turns_dir=ctx.get('turns_dir'), conversation_id=ctx.get('conversation_id'), turn_key=ctx.get('turn_key'), turn=ctx.get('turn'), native=ctx.get('native'), turn_state=ts)
 			ctx['aspect_policy'] = pol
 		return pol
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
@@ -329,6 +339,10 @@ class AnswerChecksGate:
 		blk = bool(ctx.get('blocked_report'))
 		return [m for m in (ctx.get('wf_errs') or ()) if isinstance(m, str) and bucket == AnswerChecksGate.__classify_wf_err(m, blocked_report=blk)]
 	ANSWER_GATES = (
+		# 2026-12-28
+		# "Implement Emergency Mode accountability gate across completion and stop planes":
+		# https://github.com/dmitry-ai/harness/issues/1166
+		('emergency_report', 'response.emergency_report', EmergencyReportSpecification.check_context),
 		# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 		('doc4', 'response.doc4', __doc4_messages),
 		# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
@@ -367,6 +381,8 @@ class AnswerChecksGate:
 	)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.answer_checks.run_answer_gates()`
+	# @used-by tests/101–120/116.py::T116::t3
+	# @used-by tests/101–120/116.py::T116::t9
 	# @used-by tests/21–40/26.py::T26::t10
 	# @used-by tests/21–40/37.py
 	# @used-by tests/21–40/37.py::T37::t10

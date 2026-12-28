@@ -293,6 +293,7 @@ def dfh_reconcile_foreign_open_reservations(root: Path, current_cid: str | None,
 	return synced
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
 # @used-by :mod:`agent_tools.journal_sync_all`
+# @used-by tests/101–120/116.py::T116::t10
 def dfh_resolve_sync_provenance(value: dict[str, Any], *, adopt_conflict: bool) -> str:
 	if value.get('prepared') and (not adopt_conflict):
 		r = 'prepared'
