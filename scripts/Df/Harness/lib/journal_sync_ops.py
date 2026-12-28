@@ -294,11 +294,15 @@ def dfh_reconcile_foreign_open_reservations(root: Path, current_cid: str | None,
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
 # @used-by :mod:`agent_tools.journal_sync_all`
 # @used-by tests/101–120/116.py::T116::t10
+# @used-by tests/41–60/51.py::T51::t18
 def dfh_resolve_sync_provenance(value: dict[str, Any], *, adopt_conflict: bool) -> str:
 	if value.get('prepared') and (not adopt_conflict):
 		r = 'prepared'
-	elif 'stop_gate_emergency_capture' == value.get('completion_provenance') and (not adopt_conflict):
-		r = 'stop_gate_emergency_capture'
+	# 2026-12-28
+	# "Preserve emergency_mode completion provenance in dfh_resolve_sync_provenance":
+	# https://github.com/dmitry-ai/harness/issues/1170
+	elif value.get('completion_provenance') in ('emergency_mode', 'stop_gate_emergency_capture') and (not adopt_conflict):
+		r = str(value['completion_provenance'])
 	elif value.get('recovered_after_delivery'):
 		r = 'recovered_native'
 	else:

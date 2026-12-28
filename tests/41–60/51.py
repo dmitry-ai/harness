@@ -18,6 +18,10 @@ from Df.Harness.Tdd.EventsExtractor import EventsExtractor
 from Df.Harness.Tdd.OutcomeParser import OutcomeParser as _warm_op
 from Df.Harness.lib import completion_checks, hook_opencode_ops as _warm_oc, hook_runtime_ops as _warm_hr, hook_subagent_ops, hook_trace_cache, journal as _warm_j, path_resolve, trace_common, turn_routing_ops as _warm_tr
 from Df.Harness.lib.hook_pre_invocation_ops import dfh_expected_turn_key
+# 2026-12-28
+# "Preserve emergency_mode completion provenance in dfh_resolve_sync_provenance":
+# https://github.com/dmitry-ai/harness/issues/1170
+from Df.Harness.lib.journal_sync_ops import dfh_resolve_sync_provenance
 from agent_tools import cli_output_json as _warm_coj, gates as _warm_gates, path_registry as _warm_pr, source_grounding as _warm_sg
 from agent_tools.platforms import trace_common as legacy_trace_common
 import json
@@ -318,3 +322,13 @@ class T51(unittest.TestCase):
 			with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_canonicalize_root_dir', return_value=root), patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_antigravity_liveness', return_value='idle_has_completed_turns'):
 				r_idle = JournalReconciler(root, self._CID, preloaded_native={**base, 'source_file': str(tx_live)}, _ops=ops).run()
 			self.assertEqual((False, False, False, False, False), (r_ui['valid'], r_sup['valid'], r_oc['valid'], r_suf['valid'], r_idle['valid']))
+	# 2026-12-28
+	# "Preserve emergency_mode completion provenance in dfh_resolve_sync_provenance":
+	# https://github.com/dmitry-ai/harness/issues/1170
+	# @used-by :mod:`unittest`
+	def t18(self) -> None:
+		em = {'completion_provenance': 'emergency_mode', 'prepared': None, 'recovered_after_delivery': True}
+		cap = {'completion_provenance': 'stop_gate_emergency_capture', 'prepared': None, 'recovered_after_delivery': True}
+		self.assertEqual('emergency_mode', dfh_resolve_sync_provenance(em, adopt_conflict=False))
+		self.assertEqual('recovered_native', dfh_resolve_sync_provenance(em, adopt_conflict=True))
+		self.assertEqual('stop_gate_emergency_capture', dfh_resolve_sync_provenance(cap, adopt_conflict=False))
