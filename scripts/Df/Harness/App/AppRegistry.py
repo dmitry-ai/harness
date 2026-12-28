@@ -253,6 +253,7 @@ class AppRegistry:
 	# @used-by :meth:`AppRegistry.merged_registry_for_root()`
 	# @used-by :meth:`AppRegistry.sub_registry_for_apps()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
+	# @used-by tests/1–20/14.py::T14::t19
 	# @used-by tests/1–20/16.py::T16::t5
 	# @used-by tests/21–40/36.py::T36::t5
 	# @used-by tests/41–60/41.py::T41::t1
@@ -398,6 +399,10 @@ class AppRegistry:
 	def skill_dirs_for_root(cls, root: Path | str | None, primary: Path | str | None=None) -> tuple[Path, ...]:
 		return cls.__app_subdirs(root, 'skills_dir', 'skills', primary)
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__evaluate()`
+	# @used-by tests/1–20/14.py::T14::t18
+	# @used-by tests/1–20/14.py::T14::t19
+	# @used-by tests/1–20/14.py::T14::t20
+	# @used-by tests/1–20/14.py::T14::t21
 	# @used-by tests/41–60/41.py
 	# @used-by tests/41–60/41.py::T41::t4
 	# @used-by tests/41–60/57.py::T57::t7

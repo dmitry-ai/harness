@@ -290,7 +290,7 @@ class CommandParser:
 	# 2026-12-14 "Track positive primary inspection steps across platform turn scanners": https://github.com/dmitry-ai/harness/issues/718
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
 	# @used-by :func:`Df.Harness.lib.trace_inspection.dfh_classify_shell_tracking()`
-	# @used-by :meth:`Df.Apps.Magento.Common.MagentoCommandClassifier.MagentoCommandClassifier.__classify_one()`
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoDeployInvocationInspector.MagentoDeployInvocationInspector.__is_harness_cli()`
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__pull_snapshot_tokens()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.is_clean_emergency_cli()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__check_inv()`
@@ -383,7 +383,8 @@ class CommandParser:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__collect_shell_targets()`
 	# @used-by :meth:`Df.Apps.Magento.Common.MagentoCommandClassifier.MagentoCommandClassifier.__eval_ssh()`
 	# @used-by :meth:`Df.Apps.Magento.Common.MagentoCommandClassifier.MagentoCommandClassifier.__eval_ssh_shell()`
-	# @used-by :meth:`Df.Apps.Magento.Common.MagentoCommandClassifier.MagentoCommandClassifier.classify()`
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoDeployInvocationInspector.MagentoDeployInvocationInspector.__expand_into()`
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoDeployInvocationInspector.MagentoDeployInvocationInspector.expand_invocations()`
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__extract_command_paths()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewerCallFilter.ReviewerCallFilter.is_unsafe_reviewer_command()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__shell_violates_raw()`

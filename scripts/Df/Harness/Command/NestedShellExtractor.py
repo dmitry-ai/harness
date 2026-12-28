@@ -99,6 +99,7 @@ class NestedShellExtractor:
 		else:
 			r = False
 		return r
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoDeployInvocationInspector.MagentoDeployInvocationInspector.__nested_commands()`
 	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.__check_nested()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_nested()`
 	# @used-by :meth:`NestedShellExtractor.__extract_py_argv_cmd()`
@@ -113,6 +114,7 @@ class NestedShellExtractor:
 				saw_c, idx = (saw_c or ((not tok.startswith('--')) and 'c' in tok[1:]), idx + 1)
 		idx += int(idx < len(args) and '--' == args[idx])
 		return args[idx] if saw_c and idx < len(args) else ''
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoDeployInvocationInspector.MagentoDeployInvocationInspector.__nested_commands()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_nested()`
 	@staticmethod
 	def extract_cmd_payload(inv: ParsedInvocation) -> str:
@@ -125,11 +127,13 @@ class NestedShellExtractor:
 		else:
 			r = ' '.join((t.raw if t.quote in ('single', 'double') and t.raw[1:-1] == t.value else t.value for t in tail))
 		return r
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoDeployInvocationInspector.MagentoDeployInvocationInspector.__nested_commands()`
 	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.__check_nested()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_nested()`
 	@classmethod
 	def extract_pwsh_cmd(cls, inv: ParsedInvocation) -> str:
 		return cls.__extract_pwsh_argv_cmd(inv.args)
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoDeployInvocationInspector.MagentoDeployInvocationInspector.__extract_python_inline()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_nested()`
 	@classmethod
 	def extract_python_subprocess_cmds(cls, code: str) -> list[str]:

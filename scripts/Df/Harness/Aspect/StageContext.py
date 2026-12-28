@@ -16,6 +16,10 @@ class StageContext:
 	# @used-by :meth:`StageContext.with_tool_args()`
 	# @used-by tests/1–20/14.py::T14::t10
 	# @used-by tests/1–20/14.py::T14::t14
+	# @used-by tests/1–20/14.py::T14::t18
+	# @used-by tests/1–20/14.py::T14::t19
+	# @used-by tests/1–20/14.py::T14::t20
+	# @used-by tests/1–20/14.py::T14::t21
 	# @used-by tests/1–20/14.py::T14::t5
 	# @used-by tests/1–20/14.py::T14::t6
 	# @used-by tests/1–20/14.py::T14::t7
@@ -140,6 +144,7 @@ class StageContext:
 		from Df.Harness.Aspect.Providers.JsLexerProvider import JsLexerProvider
 		return self.get_or_compute('js_tokens', lambda: JsLexerProvider.tokenize(self.raw_text()))
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoDeployLockdownCheck.MagentoDeployLockdownCheck.evaluate()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoEnvConfigTransferCheck.MagentoEnvConfigTransferCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.evaluate()`
 	def parsed_commands(self) -> tuple[Any, ...]:
 		from Df.Harness.Aspect.Providers.CommandAstProvider import CommandAstProvider

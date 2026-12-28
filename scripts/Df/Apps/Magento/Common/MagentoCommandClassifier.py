@@ -2,6 +2,10 @@
 from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
+# 2026-12-28
+# "Enforce SCOPE-1 gating for privileged magento-deploy flags and setup:db:status classification":
+# https://github.com/dmitry-ai/harness/issues/1158
+from Df.Apps.Magento.Common.MagentoDeployInvocationInspector import MagentoDeployInvocationInspector
 from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Command.ShellLexer import ShellLexer
 # 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
@@ -11,7 +15,10 @@ class MagentoCommandClassifier:
 	__GIT_BRANCH_RO = frozenset({'--all', '--list', '--remotes', '--show-current', '--verbose', '-a', '-l', '-r', '-v', '-vv'})
 	__GIT_RO = frozenset({'cat-file', 'describe', 'diff', 'log', 'ls-files', 'ls-tree', 'rev-list', 'rev-parse', 'show', 'status'})
 	__GIT_TAG_RO = frozenset({'--list', '-l', '-n'})
-	__MAGENTO_RO = frozenset({'--version', '-V', 'cache:status', 'config:show', 'deploy:mode:show', 'indexer:info', 'indexer:status', 'info:adminuri', 'info:backups:list', 'info:currency:list', 'info:dependencies:show-framework', 'info:dependencies:show-modules', 'info:language:list', 'info:timezone:list', 'list', 'maintenance:status', 'module:status'})
+	# 2026-12-28
+	# "Enforce SCOPE-1 gating for privileged magento-deploy flags and setup:db:status classification":
+	# https://github.com/dmitry-ai/harness/issues/1158
+	__MAGENTO_RO = frozenset({'--version', '-V', 'cache:status', 'config:show', 'deploy:mode:show', 'indexer:info', 'indexer:status', 'info:adminuri', 'info:backups:list', 'info:currency:list', 'info:dependencies:show-framework', 'info:dependencies:show-modules', 'info:language:list', 'info:timezone:list', 'list', 'maintenance:status', 'module:status', 'setup:db:status'})
 	__PHP_LONG_RO = frozenset({'--ini', '--modules', '--syntax-check', '--version'})
 	__PHP_RO_SHORT = frozenset('ilmv')
 	__PHP_SAFE_INI = frozenset({'date.timezone', 'display_errors', 'error_reporting', 'max_execution_time', 'memory_limit', 'opcache.enable_cli'})
@@ -29,15 +36,33 @@ class MagentoCommandClassifier:
 	@classmethod
 	def __classify_one(cls, command: str, inv: Any) -> dict[str, Any] | None:
 		exe = str(getattr(inv, 'executable', '') or '').lower()
-		hit = CommandParser.classify_invocation(inv)
-		if None is not hit and 'harness' == hit[0] and hit[1] in cls.__SANCTIONED_SUBS:
-			r: dict[str, Any] | None = {'blocked': False, 'kind': 'sanctioned_harness_cli', 'read_only': False, 'reason': ''}
+		# 2026-12-28
+		# "Enforce SCOPE-1 gating for privileged magento-deploy flags and setup:db:status classification":
+		# https://github.com/dmitry-ai/harness/issues/1158
+		dep_info = MagentoDeployInvocationInspector.inspect_invocation(inv)
+		sub = 'magento-deploy' if dep_info['is_magento_deploy'] else MagentoDeployInvocationInspector.harness_subcommand(inv)
+		if sub in cls.__SANCTIONED_SUBS:
+			r: dict[str, Any] | None = cls.__classify_sanctioned(sub, inv)
 		elif exe in cls.__REMOTE_XFER:
 			r = {'blocked': True, 'kind': 'raw_remote_transfer', 'read_only': False, 'reason': f'Raw remote transfer ({exe}) blocked; use harness.py magento-deploy'}
 		elif 'ssh' == exe:
 			r = cls.__eval_ssh(command, inv)
 		else:
 			r = None
+		return r
+	# 2026-12-28
+	# "Enforce SCOPE-1 gating for privileged magento-deploy flags and setup:db:status classification":
+	# https://github.com/dmitry-ai/harness/issues/1158
+	# @used-by :meth:`MagentoCommandClassifier.__classify_one()`
+	@classmethod
+	def __classify_sanctioned(cls, sub: str, inv: Any) -> dict[str, Any]:
+		info = MagentoDeployInvocationInspector.inspect_invocation(inv) if 'magento-deploy' == sub else {'dynamic': False, 'flags': ()}
+		if info['dynamic']:
+			r = {'blocked': True, 'kind': 'magento_deploy_dynamic_args', 'read_only': False, 'reason': 'magento-deploy dynamic or subshell arguments blocked; pass literal flags'}
+		elif any((f.startswith('--allow-p') for f in info['flags'])):
+			r = {'blocked': True, 'kind': 'magento_deploy_package_removal', 'read_only': False, 'reason': 'magento-deploy --allow-package-removal requires explicit SCOPE-1 user grant (magento.deploy_lockdown)'}
+		else:
+			r = {'blocked': False, 'kind': 'sanctioned_harness_cli', 'read_only': False, 'reason': ''}
 		return r
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`MagentoCommandClassifier.__direct_stdin_payload()`
@@ -332,17 +357,29 @@ class MagentoCommandClassifier:
 	# @used-by tests/1–20/14.py::T14::t13
 	# @used-by tests/1–20/14.py::T14::t16
 	# @used-by tests/1–20/14.py::T14::t17
+	# @used-by tests/1–20/14.py::T14::t18
 	# @used-by tests/1–20/14.py::T14::t5
 	# @used-by tests/1–20/14.py::T14::t9
 	# @used-by tests/21–40/40.py::T40::t12
 	@classmethod
 	def classify(cls, command: str, *, invocations: Sequence[Any] | None=None) -> dict[str, Any]:
-		invs = tuple(invocations) if None is not invocations else tuple(CommandParser.parse_all(command or ''))
-		r: dict[str, Any] = {'blocked': False, 'kind': 'local_other', 'read_only': True, 'reason': ''}
-		for inv in invs:
-			res = cls.__classify_one(command or '', inv)
-			if None is not res:
-				r = res
-				if r['blocked']:
-					break
+		# 2026-12-28
+		# "Enforce SCOPE-1 gating for privileged magento-deploy flags and setup:db:status classification":
+		# https://github.com/dmitry-ai/harness/issues/1158
+		pairs, opaque = MagentoDeployInvocationInspector.expand_invocations(command or '', invocations=invocations)
+		r: dict[str, Any] = {'blocked': True, 'kind': 'magento_deploy_dynamic_args', 'read_only': False, 'reason': 'Opaque nested subprocess or excessive shell nesting depth blocked; pass literal commands'} if opaque else {'blocked': False, 'kind': 'local_other', 'read_only': True, 'reason': ''}
+		if not r['blocked']:
+			for src, inv in pairs:
+				res = cls.__classify_one(src, inv)
+				if None is not res:
+					r = res
+					if r['blocked']:
+						break
 		return r
+	# 2026-12-28
+	# "Enforce SCOPE-1 gating for privileged magento-deploy flags and setup:db:status classification":
+	# https://github.com/dmitry-ai/harness/issues/1158
+	# @used-by tests/1–20/14.py::T14::t19
+	@classmethod
+	def extract_magento_deploy_flags(cls, command: str, *, invocations: Sequence[Any] | None=None) -> tuple[str, ...]:
+		return MagentoDeployInvocationInspector.inspect_command(command, invocations=invocations)['flags']

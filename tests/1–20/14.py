@@ -3,12 +3,20 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Apps.Magento.Aspect.ForeignVendorPatchCheck import ForeignVendorPatchCheck
 from Df.Apps.Magento.Aspect.MagentoDeployLockdownCheck import MagentoDeployLockdownCheck
+# 2026-12-28
+# "Enforce SCOPE-1 gating for privileged magento-deploy flags and setup:db:status classification":
+# https://github.com/dmitry-ai/harness/issues/1158
+from Df.Apps.Magento.Aspect.MagentoEnvConfigTransferCheck import MagentoEnvConfigTransferCheck
 from Df.Apps.Magento.Aspect.VendorPatchHygieneCheck import VendorPatchHygieneCheck
 from Df.Apps.Magento.Common.MagentoCommandClassifier import MagentoCommandClassifier
 from Df.Apps.Magento.Common.PhpAstAbiExtractor import PhpAstAbiExtractor
 from Df.Apps.Magento.Common.ThemeTopologyResolver import ThemeTopologyResolver
 from Df.Apps.Magento.Common.WinAdaptationCatalog import WinAdaptationCatalog
 from Df.Apps.Magento.Common.XmlDomClassifier import XmlDomClassifier
+# 2026-12-28
+# "Enforce SCOPE-1 gating for privileged magento-deploy flags and setup:db:status classification":
+# https://github.com/dmitry-ai/harness/issues/1158
+from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Aspect.AspectRegistry import AspectRegistry
 from Df.Harness.Aspect.AspectSpec import AspectSpec
 from Df.Harness.Aspect.GateEngine import GateEngine
@@ -166,6 +174,84 @@ class T14(unittest.TestCase):
 		self.assertFalse(MagentoCommandClassifier.classify('ssh u@h "php -d memory_limit=-1 bin/magento cache:status"')['blocked'])
 		self.assertTrue(MagentoCommandClassifier.classify('ssh u@h "sort -uo /html/evil.php /etc/passwd"')['blocked'])
 		self.assertTrue(MagentoCommandClassifier.classify('ssh u@h "rg --pre sh pattern /html/app/etc/env.php"')['blocked'])
+	# 2026-12-28
+	# "Enforce SCOPE-1 gating for privileged magento-deploy flags and setup:db:status classification":
+	# https://github.com/dmitry-ai/harness/issues/1158
+	# @used-by :mod:`unittest`
+	def t18(self) -> None:
+		self.assertFalse(MagentoCommandClassifier.classify('ssh u@h "cd /html && php bin/magento setup:db:status"')['blocked'])
+		self.assertFalse(MagentoCommandClassifier.classify('ssh u@h "bin/magento setup:db:status"')['blocked'])
+		for cmd in ('python harness.py magento-deploy run C:/p --env prod --allow-package-removal', 'python harness.py magento-deploy run C:/p --env prod --allow-pack'):
+			self.assertTrue(MagentoCommandClassifier.classify(cmd)['blocked'], cmd)
+		eng = GateEngine(AppRegistry.sub_registry_for_apps(('magento',), primary=Path(__file__).resolve().parents[2]))
+		tgt = TargetDescriptor(surface='shell', path='', tool_name='run_command', repo_root='.')
+		mk = lambda c: StageContext(stage=Stage.PRE_TOOL, target=tgt, tool_args={'CommandLine': c})
+		for cmd in ('python harness.py magento-deploy run C:/p --env prod --allow-env-path pub/.htaccess', 'python harness.py magento-deploy run C:/p --env prod --allow-env-path=pub/.htaccess', 'python harness.py magento-deploy run C:/p --env prod --allow-env-config', 'python harness.py magento-deploy run C:/p --env prod --allow-e pub/.htaccess'):
+			res = eng.evaluate(Stage.PRE_TOOL, tgt, mk(cmd))
+			self.assertEqual(('deny', ('magento.env_config_transfer',)), (res['decision'], tuple((v.aspect_id for v in res['violations']))), cmd)
+			self.assertEqual('allow', eng.evaluate(Stage.PRE_TOOL, tgt, mk(cmd), policy=TurnAspectPolicy(grants={'magento.env_config_transfer': frozenset({'any'})}))['decision'], cmd)
+		pkg_cmd = 'python harness.py magento-deploy run C:/p --env prod --allow-package-removal'
+		self.assertEqual('deny', eng.evaluate(Stage.PRE_TOOL, tgt, mk(pkg_cmd))['decision'])
+		self.assertEqual('allow', eng.evaluate(Stage.PRE_TOOL, tgt, mk(pkg_cmd), policy=TurnAspectPolicy(grants={'magento.deploy_lockdown': frozenset({'any'})}))['decision'])
+		for ok_cmd in ('python harness.py magento-deploy run C:/p --env prod --allow-core-mismatch', 'python harness.py magento-deploy run C:/p --env prod --owner=--allow-env-path'):
+			self.assertEqual('allow', eng.evaluate(Stage.PRE_TOOL, tgt, mk(ok_cmd))['decision'], ok_cmd)
+		self.assertEqual(1, len(MagentoEnvConfigTransferCheck().evaluate(mk('python harness.py magento-deploy run C:/p --env prod --allow-env-path pub/.htaccess'))))
+	# 2026-12-28
+	# "Enforce SCOPE-1 gating for privileged magento-deploy flags and setup:db:status classification":
+	# https://github.com/dmitry-ai/harness/issues/1158
+	# @used-by :mod:`unittest`
+	def t19(self) -> None:
+		wt = Path(__file__).resolve().parents[2]
+		specs = {s.id: s for s in AppRegistry.aspect_specs_for_apps(('magento',), primary=wt)}
+		self.assertIn('--allow-package-removal', specs['magento.deploy_lockdown'].description)
+		eng = GateEngine(AppRegistry.sub_registry_for_apps(('magento',), primary=wt))
+		tgt = TargetDescriptor(surface='shell', path='', tool_name='run_command', repo_root='.')
+		mk = lambda c: StageContext(stage=Stage.PRE_TOOL, target=tgt, tool_args={'CommandLine': c})
+		env_cmds = ('python scripts/upwork_project.py magento-deploy run C:/p --env prod --allow-env-path pub/.htaccess', 'python scripts/agent_tools/harness_cli.py magento-deploy run C:/p --env prod --allow-env-path pub/.htaccess', 'python -m agent_tools.harness_cli magento-deploy run C:/p --env prod --allow-env-path pub/.htaccess', 'bash -c "python harness.py magento-deploy run C:/p --env prod --allow-env-path pub/.htaccess"', 'cmd /c "python harness.py magento-deploy run C:/p --env prod --allow-env-path pub/.htaccess"')
+		for cmd in env_cmds:
+			res = eng.evaluate(Stage.PRE_TOOL, tgt, mk(cmd))
+			self.assertEqual(('deny', ('magento.env_config_transfer',)), (res['decision'], tuple((v.aspect_id for v in res['violations']))), cmd)
+		pkg_cmds = ('python scripts/upwork_project.py magento-deploy run C:/p --env prod --allow-package-removal', 'python -m agent_tools.upwork_project magento-deploy run C:/p --env prod --allow-package-removal', 'pwsh -Command "python harness.py magento-deploy run C:/p --env prod --allow-package-removal"')
+		for cmd in pkg_cmds:
+			res = eng.evaluate(Stage.PRE_TOOL, tgt, mk(cmd))
+			self.assertEqual(('deny', ('magento.deploy_lockdown',)), (res['decision'], tuple((v.aspect_id for v in res['violations']))), cmd)
+		for dyn_cmd in ('python harness.py magento-deploy run C:/p --env prod $(echo --allow-env-path) pub/.htaccess', 'python harness.py magento-deploy run C:/p --env prod $FLAG pub/.htaccess'):
+			res = eng.evaluate(Stage.PRE_TOOL, tgt, mk(dyn_cmd))
+			self.assertEqual(('deny', ('magento.deploy_lockdown', 'magento.env_config_transfer')), (res['decision'], tuple((v.aspect_id for v in res['violations']))), dyn_cmd)
+		self.assertEqual(('--env', '--allow-env-path'), MagentoCommandClassifier.extract_magento_deploy_flags(env_cmds[3]))
+	# 2026-12-28
+	# "Enforce SCOPE-1 gating for privileged magento-deploy flags and setup:db:status classification":
+	# https://github.com/dmitry-ai/harness/issues/1158
+	# @used-by :mod:`unittest`
+	def t20(self) -> None:
+		eng = GateEngine(AppRegistry.sub_registry_for_apps(('magento',), primary=Path(__file__).resolve().parents[2]))
+		tgt = TargetDescriptor(surface='shell', path='', tool_name='run_command', repo_root='.')
+		mk = lambda c: StageContext(stage=Stage.PRE_TOOL, target=tgt, tool_args={'CommandLine': c})
+		both = ('bash -c \'python harness.py magento-deploy run C:/p --env prod `printf %s--allow-env-path ""` pub/.htaccess\'', 'python harness.py magento-deploy run C:/p --env prod "`echo --allow-env-path`" pub/.htaccess', 'python harness.py magento-deploy run C:/p --env prod --allow-\\env-path pub/.htaccess', 'python harness.py magento-deploy run C:/p --env prod <(echo --allow-env-path)', 'python harness.py $(echo magento-deploy) run C:/p --env prod --allow-env-path pub/.htaccess', 'python harness.py $SUB run C:/p --env prod --allow-package-removal', 'python -c "import subprocess; subprocess.run(dyn)"', 'cmd /c cmd /c cmd /c cmd /c cmd /c echo')
+		for cmd in both:
+			self.assertEqual('deny', eng.evaluate(Stage.PRE_TOOL, tgt, mk(cmd))['decision'], cmd)
+		env_only = ('python -m harness magento-deploy run C:/p --env prod --allow-env-path pub/.htaccess', 'python -m upwork_project magento-deploy run C:/p --env prod --allow-env-path pub/.htaccess', 'python -c "import subprocess; subprocess.run([\'python\', \'harness.py\', \'magento-deploy\', \'run\', \'C:/p\', \'--env\', \'prod\', \'--allow-env-path\', \'pub/.htaccess\'])"', 'python -c "import subprocess; subprocess.run([\'powershell\', \'-Command\', \'python harness.py magento-deploy run C:/p --env prod --allow-env-path pub/.htaccess\'])"')
+		for cmd in env_only:
+			res = eng.evaluate(Stage.PRE_TOOL, tgt, mk(cmd))
+			self.assertEqual(('deny', ('magento.env_config_transfer',)), (res['decision'], tuple((v.aspect_id for v in res['violations']))), cmd)
+		for cmd in ('python -c "import subprocess; subprocess.run([\'python\', \'harness.py\', \'magento-deploy\', \'run\', \'C:/p\', \'--env\', \'prod\', \'--allow-package-removal\'])"', 'python -c "import subprocess; subprocess.run([\'ssh\', \'u@h\', \'php bin/magento setup:upgrade\'])"'):
+			self.assertEqual('deny', eng.evaluate(Stage.PRE_TOOL, tgt, mk(cmd))['decision'], cmd)
+		self.assertEqual('allow', eng.evaluate(Stage.PRE_TOOL, tgt, mk('python harness.py magento-deploy run C:/p --env prod --payload-dir=C:\\work\\p'))['decision'])
+	# 2026-12-28
+	# "Enforce SCOPE-1 gating for privileged magento-deploy flags and setup:db:status classification":
+	# https://github.com/dmitry-ai/harness/issues/1158
+	# @used-by :mod:`unittest`
+	def t21(self) -> None:
+		eng = GateEngine(AppRegistry.sub_registry_for_apps(('magento',), primary=Path(__file__).resolve().parents[2]))
+		tgt = TargetDescriptor(surface='shell', path='', tool_name='run_command', repo_root='.')
+		mk = lambda c: StageContext(stage=Stage.PRE_TOOL, target=tgt, tool_args={'CommandLine': c})
+		for ok_py in ('python -c "import platform; print(platform.system())"', 'python -c "import asyncio; asyncio.run(f())"', 'python -c "import unittest; unittest.TextTestRunner().run(s)"', 'python -c "from Df.Harness.Upwork.CliRunner import CliRunner; CliRunner(a).run()"'):
+			self.assertEqual('allow', eng.evaluate(Stage.PRE_TOOL, tgt, mk(ok_py))['decision'], ok_py)
+		for bad_env in ('python -c "import os; os.execl(\'/usr/bin/python\', \'python\', \'harness.py\', \'magento-deploy\', \'run\', \'C:/p\', \'--env\', \'prod\', \'--allow-env-path\', \'pub/.htaccess\')"', 'python -c "import os; os.execle(\'/usr/bin/python\', \'python\', \'harness.py\', \'magento-deploy\', \'run\', \'C:/p\', \'--env\', \'prod\', \'--allow-env-path\', \'pub/.htaccess\', {})"'):
+			res = eng.evaluate(Stage.PRE_TOOL, tgt, mk(bad_env))
+			self.assertEqual(('deny', ('magento.env_config_transfer',)), (res['decision'], tuple((v.aspect_id for v in res['violations']))), bad_env)
+		for bad_any in ('python -c "import os; os.execlp(\'python\', \'python\', \'harness.py\', \'magento-deploy\', \'run\', \'C:/p\', \'--env\', \'prod\', \'--allow-package-removal\')"', 'python harness.py magento-deploy run C:/p --env prod -\\-allow-env-path pub/.htaccess', 'python harness.py magento-deploy run C:/p --env prod -^-allow-env-path pub/.htaccess'):
+			self.assertEqual('deny', eng.evaluate(Stage.PRE_TOOL, tgt, mk(bad_any))['decision'], bad_any)
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
