@@ -293,5 +293,9 @@ class T94(unittest.TestCase):
 			res = IdeaPhpInspectionRunner(opts=opts, runner_fn=_run).run_target(env['ml_core'] / 'Method.php')
 			vm_p = Path(str(seen['env'].get('IDEA_VM_OPTIONS', '')))
 			self.assertTrue(res['valid'] and 'inspect' == seen['cmd'][1] and vm_p.is_file() and '-Xmx4096m' in vm_p.read_text(encoding='utf-8'))
+			# 2026-12-28
+			# "Update IdeaPhpInspectionRunner DEFAULT_M_LATEST to C:/work/m":
+			# https://github.com/dmitry-ai/harness/issues/1191
+			self.assertEqual(Path('C:/work/m'), IdeaPhpInspectionRunner.DEFAULT_M_LATEST)
 		finally:
 			idea_exe.unlink(missing_ok=True)

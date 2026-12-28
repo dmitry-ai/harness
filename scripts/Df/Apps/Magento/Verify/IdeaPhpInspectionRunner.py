@@ -21,7 +21,10 @@ import xml.etree.ElementTree as ET
 class IdeaPhpInspectionRunner:
 	DEFAULT_DF_IDEA_JAR = JvmMacroVerifier.DEFAULT_DF_IDEA_JAR
 	DEFAULT_JB_BASE = Path('C:/Program Files/JetBrains')
-	DEFAULT_M_LATEST = Path('C:/work/clients/m/latest')
+	# 2026-12-28
+	# "Update IdeaPhpInspectionRunner DEFAULT_M_LATEST to C:/work/m":
+	# https://github.com/dmitry-ai/harness/issues/1191
+	DEFAULT_M_LATEST = Path('C:/work/m')
 	DEFAULT_RUNNER = staticmethod(subprocess.run)
 	DEFAULT_TIMEOUT = 600.0
 	SEVERITY_RANK = {'ERROR': 5, 'INFO': 2, 'INFORMATION': 1, 'TYPO': 1, 'WARNING': 4, 'WEAK WARNING': 3}
