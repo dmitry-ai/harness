@@ -8,7 +8,7 @@ The `Ꙩ` (`V2`) filesystem standard unifies agent metadata, user journals, huma
 Every `Ꙩ` project root organizes files into six distinct top-level zones:  
 - `Ⰿ/` (`U+2C0F`, materials): primary project materials split by direction into `Ⰿ/≻/` (outgoing/owned deliverables and authored assets) and `Ⰿ/≺/` (incoming materials, logs, and external drops).  
 - `Ⰿ/≻/♕/⛯/` (`♕` `U+2655`, `⛯` `U+26EF`): primary owned technical deliverables, subdivided by domain when multiple stacks coexist:  
-  - `Ⰿ/≻/♕/⛯/𝐖/` (`U+1D416`, websites): web application codebases, either direct (`Ⰿ/≻/♕/⛯/𝐖/⛯/2/latest` for canonical stacks such as `C:/work/m`) or dated per-domain (`Ⰿ/≻/♕/⛯/𝐖/<domain>/<YYYY-MM-DD>/⛯` for client snapshots).  
+  - `Ⰿ/≻/♕/⛯/𝐖/` (`U+1D416`, websites): web application codebases, either direct (`Ⰿ/≻/♕/⛯/𝐖/2/latest/⛯` for canonical stacks such as `C:/work/m`) or dated per-domain (`Ⰿ/≻/♕/⛯/𝐖/<domain>/<YYYY-MM-DD>/⛯` for client snapshots).  
   - `Ⰿ/≻/♕/⛯/𝐒/` (`U+1D412`, servers): server configuration repositories (`Ⰿ/≻/♕/⛯/𝐒/<host>` or `Ⰿ/≻/♕/⛯/𝐒/<provider>/<id>`).  
   - `Ⰿ/≻/♕/⛯/` directly (or `Ⰿ/≻/♕/⛯/𝐏/⛯` / `Ⰿ/≻/♕/⛯/𝐄`): standalone software repository (`v2_software` profile, e.g. `harness`, `vm`, `Antigravity/Addons`, `IntelliJ IDEA`, `Chrome`).  
 - `ꘖ/` (`U+A616`, agent workspace): machine-owned Harness state and structured configuration:  
@@ -34,7 +34,7 @@ Every `Ꙩ` project root organizes files into six distinct top-level zones:
 ## Reference Migrated Projects from `BP.md`
 
 Use these migrated projects from `C:/work/research/provision/code/_my/context/BP.md` as empirical layout examples (inspect read-only; never modify them unless explicitly instructed):  
-- Direct Magento 2 workspace: `C:/work/m` (`Ⰿ/≻/♕/⛯/𝐖/⛯/2/latest`, prefix `ML`, `mage2pro` vendor ecosystem).  
+- Direct Magento 2 workspace: `C:/work/m` (`Ⰿ/≻/♕/⛯/𝐖/2/latest/⛯`, prefix `ML`, `mage2pro` vendor ecosystem).  
 - Dated Magento 2 client workspaces: `C:/work/clients/nationalglasspartitions.co.uk` (`Ⰿ/≻/♕/⛯/𝐖/nationalglasspartitions.co.uk/2026-05-01/⛯` plus server repo `Ⰿ/≻/♕/⛯/𝐒/Nexcess/19432193`, prefix `NGP`), `C:/work/clients/smokeday.com` (`Ⰿ/≻/♕/⛯/𝐖/smokeday.com/2026-10-26/⛯`), and `C:/work/clients/innomuebles.com` (`Ⰿ/≻/♕/⛯/𝐖/innomuebles.com/2025-09-03/⛯`).  
 - Multi-server fleet workspace: `C:/work/p/df-servers` (`Ⰿ/≻/♕/⛯/𝐒/5.9.188.84`, prefix `𝐒`).  
 - Standalone software V2 workspaces: `C:/work/research/provision/code/AI/harness` (`Ⰿ/≻/♕/⛯`), `C:/work/git/dmitrii-fediuk/code/vm` (`Ⰿ/≻/♕/⛯`), `C:/work/research/provision/code/AI/products/Google/Antigravity/Addons` (`Ⰿ/≻/♕/⛯`), `C:/work/research/provision/code/Software/IntelliJ IDEA` (`Ⰿ/≻/♕/⛯/𝐏/⛯`), and `C:/work/research/provision/code/Software/Google/Chrome` (`Ⰿ/≻/♕/⛯/𝐄`).  

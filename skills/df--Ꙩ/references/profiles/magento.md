@@ -7,7 +7,7 @@ Every Magento 2 `Ꙩ` workspace MUST satisfy all structural, IDE, PHP, Composer,
 ## Supported Magento 2 `Ꙩ` Layouts
 
 `ProjectContext` and `MagentoHelper.find_magento_roots` detect Magento roots under `Ⰿ/≻/♕/⛯/𝐖/` by checking canonical markers (`app/etc/di.xml`, `bin/magento`, `app/etc/env.php`, `app/etc/config.php`):  
-- Direct layout (`C:/work/m`): Magento root at `Ⰿ/≻/♕/⛯/𝐖/⛯/2/latest`, macro `df.m=../Ⰿ/≻/♕/⛯/𝐖/⛯/2/latest`.  
+- Direct layout (`C:/work/m`): Magento root at `Ⰿ/≻/♕/⛯/𝐖/2/latest/⛯`, macro `df.m=../Ⰿ/≻/♕/⛯/𝐖/2/latest/⛯`.  
 - Dated client snapshot layout (`nationalglasspartitions.co.uk`, `smokeday.com`, `innomuebles.com`): Magento root at `Ⰿ/≻/♕/⛯/𝐖/<domain>/<YYYY-MM-DD>/⛯`, macro `df.m=../Ⰿ/≻/♕/⛯/𝐖/<domain>/<YYYY-MM-DD>/⛯`.  
 - In `.idea/_.iml`, `MagentoProfile.root_excludes` excludes `Ⰿ/≻/♕/⛯/𝐖` (or a strict ancestor such as `Ⰿ/≻/♕/⛯/𝐖/<domain>`) so the Magento tree is indexed exclusively inside `Magento.iml`.  
 
