@@ -164,6 +164,8 @@ class AtomicIssueContractSpecification:
 		return r
 	# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_decomposition_required_record()`
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__is_architectural_parent()`
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__is_governed_workspace()`
 	@classmethod
 	def is_decomposition_required_record(cls, record: Mapping[str, Any] | None) -> bool:
 		if not isinstance(record, Mapping):
@@ -202,6 +204,7 @@ class AtomicIssueContractSpecification:
 		return r
 	# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
 	# @used-by :meth:`AtomicIssueContractSpecification.validate_leaf_passport()`
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__is_non_architectural_child()`
 	@classmethod
 	def parse_leaf_passport(cls, body: str | None) -> dict[str, Any]:
 		clean = cls.strip_leading_metadata(body)

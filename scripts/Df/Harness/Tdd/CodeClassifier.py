@@ -75,6 +75,7 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.__prod_rels()`
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__dedup_paths()`
 	# @used-by :meth:`Df.Harness.Issue.AtomicIssueContractSpecification.AtomicIssueContractSpecification.__prod_unit_count()`
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__is_non_architectural_child()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.__diff_repo_entries()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.__expand_status_pairs()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_concrete()`
@@ -98,6 +99,7 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.__prod_rels()`
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__dedup_paths()`
 	# @used-by :meth:`Df.Harness.Issue.AtomicIssueContractSpecification.AtomicIssueContractSpecification.__prod_unit_count()`
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__is_non_architectural_child()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.__diff_repo_entries()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.__expand_status_pairs()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_concrete()`

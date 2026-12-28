@@ -310,6 +310,7 @@ class TriggerClassifier:
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__is_candidate()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__matches_unit_pred()`
 	# @used-by :meth:`Df.Harness.Grounding.EpistemicRegimeSpecification.EpistemicRegimeSpecification.__validate_single_canonical()`
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__is_architectural_parent()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.check_arch_policy()`
 	# @used-by tests/101–120/110.py
 	# @used-by tests/21–40/29.py::T29::t10

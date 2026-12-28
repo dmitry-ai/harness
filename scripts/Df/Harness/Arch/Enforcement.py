@@ -250,6 +250,7 @@ class Enforcement:
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__dedupe_index_paths()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__merged_index()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__pivot_index_paths()`
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__load_merged_index()`
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	# @used-by :meth:`Enforcement.verify_staged()`
 	@staticmethod
@@ -332,6 +333,7 @@ class Enforcement:
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__response_receipt_violations()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__merged_index()`
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__load_merged_index()`
 	# @used-by tests/101–120/110.py::T110::t6
 	@staticmethod
 	def load_merged_index(idx_paths: list[Path]) -> tuple[dict[str, Any], list[Path]]:

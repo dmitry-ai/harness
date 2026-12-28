@@ -18,10 +18,17 @@ class SubtaskSliceSpecification:
 	__BIND_RE = re.compile(r'(?im)^\s*(?:[-*+]\s+)?(?:\*\*|__)?slice(?:\*\*|__)?\s*:\s*`?([A-Za-z0-9_.-]+)`?(?:\s|$)')
 	__CODE_EXTS = ('.cs', '.go', '.java', '.js', '.mjs', '.php', '.ps1', '.py', '.rs', '.sh', '.ts')
 	__ISSUE_REF_RE = re.compile(r'(?:(?<![A-Za-z0-9_/])#(\d+)\b|https://github\.com/[^/\s]+/[^/\s]+/issues/(\d+)\b)')
-	__LABEL_RE = re.compile(r'^(?:\*\*|__)?`?([A-Za-z][A-Za-z0-9_.-]*)`?(?:\*\*|__)?\s*[:\u2014\u2013-]')
+	# 2026-12-28
+	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1168
+	__LABEL_RE = re.compile(r'^(?:\*\*|__)?`?([A-Za-z][A-Za-z0-9_.-]*)`?(?:\*\*|__)?(?:\s*(?:\[\s*parallel\s*\]|\(\s*parallel\s*\)))?\s*[:\u2014\u2013-]', re.I)
 	__LINK_PATH_RE = re.compile(r'\[[^\]\r\n]+\]\(<?https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/blob/[^/\s#)]+/([^#\s)>]+)(?:#[^)\s>]*)?>?\)', re.I)
 	__LIST_ITEM_RE = re.compile(r'^\s*(?:[-*+]|\d+[.)])\s+(.+?)\s*$')
-	__SLICE_HEAD_RE = re.compile(r'(?i)^(?:\d+(?:\.\d+)*\.?\s+)?subtask\s+slices\b')
+	# 2026-12-28
+	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1168
+	__PARALLEL_RE = re.compile(r'(?i)(?:\[\s*parallel\s*\]|\(\s*parallel\s*\))')
+	__SLICE_HEAD_RE = re.compile(r'(?i)^(?:\d+(?:\.\d+)*\.?\s+)?(?:subtask|parallel)\s+slices\b')
 	__WAIVE_ASPECTS = ('exec5.issue_atomic_scope', 'gate.arch_audit')
 	__WAIVE_SURFACES = ('any', 'code_file', 'markdown_file')
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
@@ -124,6 +131,7 @@ class SubtaskSliceSpecification:
 		return r
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
 	# @used-by :meth:`SubtaskSliceSpecification.__match_slices()`
+	# @used-by :meth:`SubtaskSliceSpecification.__paths_disjoint()`
 	# @used-by :meth:`SubtaskSliceSpecification.__slot_covers_all()`
 	@classmethod
 	def __path_covered(cls, rel: str, slot_paths: Sequence[str]) -> bool:
@@ -152,11 +160,51 @@ class SubtaskSliceSpecification:
 				r = hit
 				break
 		return r
+	# 2026-12-28
+	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1168
+	# @used-by :meth:`SubtaskSliceSpecification.allows_parallel_siblings()`
+	@classmethod
+	def __paths_disjoint(cls, paths_a: Sequence[str], paths_b: Sequence[str]) -> bool:
+		return not any((cls.__path_covered(pa, paths_b) or cls.__path_covered(pb, paths_a) for pa in paths_a for pb in paths_b))
+	# 2026-12-28
+	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1168
+	# @used-by :meth:`SubtaskSliceSpecification.allows_parallel_siblings()`
+	@classmethod
+	def __resolve_sibling_slice(cls, slices: Sequence[Mapping[str, Any]], by_id: Mapping[str, Mapping[str, Any]], sib: Mapping[str, Any]) -> Mapping[str, Any] | None:
+		num = sib.get('number')
+		hit = next((s for s in slices if isinstance(num, int) and num in s['issue_nums']), None)
+		if None is hit:
+			bid = cls.extract_child_slice_binding(str(sib.get('body') or ''))
+			hit = by_id.get(bid.casefold()) if None is not bid else None
+		return hit
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
 	# @used-by :meth:`SubtaskSliceSpecification.__match_slices()`
 	@classmethod
 	def __slot_covers_all(cls, prod_rels: Sequence[str], slot_paths: Sequence[str]) -> bool:
 		return all((cls.__path_covered(rel, slot_paths) for rel in prod_rels))
+	# 2026-12-28
+	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1168
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__enforce_sibling_cap()`
+	# @used-by tests/101–120/114.py::T114::t5
+	@classmethod
+	def allows_parallel_siblings(cls, spec_text: str | None, open_siblings: Sequence[Mapping[str, Any]], child_body: str | None) -> bool:
+		slices = cls.parse_slices(spec_text)
+		by_id = {str(s['id']).casefold(): s for s in slices}
+		cbid = cls.extract_child_slice_binding(child_body)
+		c_sl = by_id.get(cbid.casefold()) if None is not cbid else None
+		if 2 > len(slices) or (not open_siblings) or None is c_sl or (not c_sl.get('parallel')):
+			r = False
+		else:
+			sib_sls = [cls.__resolve_sibling_slice(slices, by_id, sib) for sib in open_siblings]
+			if any((None is s or (not s.get('parallel')) or s['id'] == c_sl['id'] for s in sib_sls)):
+				r = False
+			else:
+				group = [c_sl, *(s for s in sib_sls if None is not s)]
+				r = all((cls.__paths_disjoint(group[i]['paths'], group[j]['paths']) for i in range(len(group)) for j in range(i + 1, len(group))))
+		return r
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__design_mismatch_reason()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__first_slice_error()`
@@ -175,12 +223,15 @@ class SubtaskSliceSpecification:
 		return r
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
 	# @used-by :meth:`SubtaskSliceSpecification.__resolve_bound_slice()`
+	# @used-by :meth:`SubtaskSliceSpecification.__resolve_sibling_slice()`
+	# @used-by :meth:`SubtaskSliceSpecification.allows_parallel_siblings()`
 	@classmethod
 	def extract_child_slice_binding(cls, body: str | None) -> str | None:
 		clean = '\n'.join((raw for _, raw, fenced in dfh_mask_fenced_lines(body or '') if not fenced))
 		m = cls.__BIND_RE.search(clean)
 		return m.group(1).strip() if None is not m else None
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__should_enforce()`
 	# @used-by :meth:`SubtaskSliceSpecification.check_membership()`
 	@classmethod
 	def is_waived(cls, repo: Path | None, roots: Sequence[Path]=(), conversation_id: str | None=None) -> bool:
@@ -193,7 +244,9 @@ class SubtaskSliceSpecification:
 				break
 		return r
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+	# @used-by :meth:`SubtaskSliceSpecification.allows_parallel_siblings()`
 	# @used-by :meth:`SubtaskSliceSpecification.check_membership()`
+	# @used-by tests/101–120/114.py::T114::t5
 	# @used-by tests/61–80/75.py::T75::t1
 	@classmethod
 	def parse_slices(cls, spec_text: str | None) -> list[dict[str, Any]]:
@@ -204,7 +257,10 @@ class SubtaskSliceSpecification:
 				m_lbl = cls.__LABEL_RE.match(item)
 				sid = m_lbl.group(1).strip() if None is not m_lbl else f'slot-{idx}'
 				nums = frozenset((int(g1 or g2) for g1, g2 in cls.__ISSUE_REF_RE.findall(item)))
-				out.append({'id': sid, 'issue_nums': nums, 'paths': paths})
+				# 2026-12-28
+				# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+				# https://github.com/dmitry-ai/harness/issues/1168
+				out.append({'id': sid, 'issue_nums': nums, 'parallel': bool(cls.__PARALLEL_RE.search(item)), 'paths': paths})
 		return out
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
 	# @used-by :meth:`SubtaskSliceSpecification.__oversized_slot_error()`

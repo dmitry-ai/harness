@@ -318,7 +318,6 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__finalize_close()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__post_close_comment()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__verify_mutation_readback()`
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.verify_and_persist_parent_issue()`
 	def persist_issue_evidence(self, source_files: list[tuple[Path, bytes]], repo: str, fetched: dict[str, Any], *, kind: str='issue', action: str | None=None, project_root: str | Path | None=None, parent_number: int | None=None, conversation_id: str | None=None) -> str | None:
 		ident = fetched.get('number') if isinstance(fetched, dict) and 'issue' == kind else fetched.get('id') if isinstance(fetched, dict) else None
 		r: str | None = None
@@ -364,7 +363,6 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__release_evidence_files()`
 	# @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.__saved_issue_meta()`
 	# @used-by :meth:`Df.Harness.Issue.PendingPeerFinder.PendingPeerFinder.find()`
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.__load_cached_parent_issue()`
 	# @used-by :meth:`EvidenceWorkspace.find_existing_issue_comments()`
 	# @used-by :meth:`EvidenceWorkspace.find_tracked_child_issues()`
 	# @used-by :meth:`EvidenceWorkspace.load_saved_issue_container_text()`

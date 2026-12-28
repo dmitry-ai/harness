@@ -4,10 +4,12 @@ from pathlib import Path
 from typing import Any
 # 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
 from Df.Harness.Arch.NotPlannedArchiver import NotPlannedArchiver
-# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Issue.AcceptanceGate import AcceptanceGate
+# 2026-12-28
+# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+# https://github.com/dmitry-ai/harness/issues/1168
+from Df.Harness.Issue.ChildCreatePolicySpecification import ChildCreatePolicySpecification
 from Df.Harness.Issue.CloseCommentValidator import CloseCommentValidator
 from Df.Harness.Issue.CommentGrounder import CommentGrounder
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
@@ -23,13 +25,17 @@ from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptReposi
 from Df.Harness.lib.issue import dfh_build_create_payload, dfh_build_edit_payload, dfh_extract_issue_fields, dfh_gh_api_call, dfh_labels_match, dfh_parse_csv_args, dfh_resolve_title
 from agent_tools.cli_common import consume_unchanged_files, dump_json
 import argparse
-import json
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class Service:
 	__dump_fn = None
 	__verify_fn = None
 	# @used-by :func:`agent_tools.github_issue._service()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__close_bound_issue()`
+	# @used-by tests/101–120/114.py::T114::t1
+	# @used-by tests/101–120/114.py::T114::t2
+	# @used-by tests/101–120/114.py::T114::t3
+	# @used-by tests/101–120/114.py::T114::t4
+	# @used-by tests/101–120/114.py::T114::t6
 	# @used-by tests/61–80/80.py::T80::t3
 	# @used-by tests/81–100/82.py::T82::t1
 	# @used-by tests/81–100/82.py::T82::t2
@@ -88,7 +94,10 @@ class Service:
 			r = 2
 		else:
 			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-			self.verify_and_persist_parent_issue(consumable, repo, parent_num, self_number=number, project_root=project_root, require_design_ready=True)
+			# 2026-12-28
+			# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+			# https://github.com/dmitry-ai/harness/issues/1168
+			self.__verify_parent({'child_body': remote_body, 'parent_number': parent_num, 'project_root': project_root, 'repo': repo, 'require_design_ready': True, 'self_number': number, 'source_files': consumable})
 			linked = self.try_link_sub_issue(repo, parent_num, fetched.get('id'))
 			self.workspace.persist_issue_evidence(consumable, repo, fetched, kind='issue', action='edit', project_root=project_root, parent_number=parent_num, conversation_id=self.__conversation_id)
 			# 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
@@ -109,13 +118,16 @@ class Service:
 	# @used-by :meth:`Service.cmd_edit()`
 	def __execute_edit(self, ctx: dict[str, Any]) -> int:
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-		b_errs = self.__lint_remote_body_for_parent(ctx['repo'], ctx['number'], ctx['parent_num'], ctx['target_locale'], project_root=ctx['project_root']) if None is not ctx['parent_num'] and None is ctx['body'] else []
+		# 2026-12-28
+		# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+		# https://github.com/dmitry-ai/harness/issues/1168
+		b_errs, remote_body = self.__lint_remote_body_for_parent(ctx['repo'], ctx['number'], ctx['parent_num'], ctx['target_locale'], project_root=ctx['project_root']) if None is not ctx['parent_num'] and None is ctx['body'] else ([], None)
 		if b_errs:
 			self.__dump({'ok': False, 'action': 'edit', 'stage': 'pre_flight_lint', 'repo': ctx['repo'], 'number': ctx['number'], 'body_errors': b_errs})
 			r = 2
 		else:
 			container_text, state = (self.workspace.load_saved_issue_container_text(ctx['consumable'], ctx['repo'], ctx['number'], project_root=ctx['project_root']), {'body': ctx['body']})
-			ctx = {**ctx, 'payload': dfh_build_edit_payload(ctx['title'], ctx['body'], ctx['args'].state, ctx['labels'])}
+			ctx = {**ctx, 'payload': dfh_build_edit_payload(ctx['title'], ctx['body'], ctx['args'].state, ctx['labels']), 'remote_body': remote_body}
 			after = (lambda _i, fetched: {'sub_issue_linked': self.try_link_sub_issue(ctx['repo'], ctx['active_parent'], fetched.get('id'))}) if None is not ctx['active_parent'] else None
 			r = self.run_verified_mutation(action='edit', repo=ctx['repo'], consumable=ctx['consumable'], target_locale=ctx['target_locale'], container_text=container_text, expected_title=ctx['title'], expected_body=ctx['body'], expected_body_fn=lambda _i: state['body'], write_fn=lambda: self.__write_edited_issue(ctx, state), read_fn=lambda num: self.__api(f"repos/{ctx['repo']}/issues/{num}", method='GET'), kind='issue', id_key='number', consume_input=ctx['args'].consume_input, project_root=ctx['project_root'], parent_number=ctx['eff_parent'], self_number=ctx['number'], post_write_fn=after, expected_labels=ctx['labels'] if ctx['labels'] else None)
 		return r
@@ -141,23 +153,12 @@ class Service:
 		return r
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# @used-by :meth:`Service.__execute_edit()`
-	def __lint_remote_body_for_parent(self, repo: str, number: int, parent_num: int, target_locale: str, *, project_root: str | Path | None=None) -> list[dict[str, Any]]:
+	def __lint_remote_body_for_parent(self, repo: str, number: int, parent_num: int, target_locale: str, *, project_root: str | Path | None=None) -> tuple[list[dict[str, Any]], str]:
+		# 2026-12-28
+		# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+		# https://github.com/dmitry-ai/harness/issues/1168
 		remote_body = self.__api(f'repos/{repo}/issues/{number}', method='GET').get('body') or ''
-		return self.linter.lint(remote_body, is_title=False, target_locale=target_locale, parent_number=parent_num, repo=repo, self_number=number, workspace_root=Path(project_root).resolve() if project_root else None)
-	# @used-by :meth:`Service.verify_and_persist_parent_issue()`
-	def __load_cached_parent_issue(self, source_files: list[tuple[Path, bytes]], repo: str, pnum: int, project_root: str | Path | None) -> dict[str, Any] | None:
-		r, safe_repo = (None, repo.replace('/', '__'))
-		for gh_root, _ in self.workspace.resolve_issue_targets(source_files, repo, project_root=project_root):
-			cand = gh_root / safe_repo / f'issue-{pnum}.json'
-			if cand.is_file():
-				try:
-					loaded = json.loads(cand.read_text(encoding='utf-8'))
-					if isinstance(loaded, dict) and (loaded.get('html_url') or loaded.get('url')):
-						r = loaded.get('issue') if isinstance(loaded.get('issue'), dict) else loaded
-						break
-				except (OSError, ValueError):
-					continue
-		return r
+		return (self.linter.lint(remote_body, is_title=False, target_locale=target_locale, parent_number=parent_num, repo=repo, self_number=number, workspace_root=Path(project_root).resolve() if project_root else None), remote_body)
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
@@ -226,6 +227,15 @@ class Service:
 			self.__dump(post_out)
 			r = 2
 		return r
+	# 2026-12-28
+	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1168
+	# @used-by :meth:`Service.__edit_parent_only()`
+	# @used-by :meth:`Service.__write_created_issue()`
+	# @used-by :meth:`Service.__write_edited_issue()`
+	# @used-by :meth:`Service.verify_and_persist_parent_issue()`
+	def __verify_parent(self, req: dict[str, Any]) -> dict[str, Any]:
+		return ChildCreatePolicySpecification.verify_and_persist_parent({**req, 'api_fn': self.__api, 'conversation_id': self.__conversation_id, 'repo_root': self.__repo_root, 'workspace': self.workspace})
 	# @used-by :meth:`Service.cmd_comment()`
 	def __write_comment(self, args: argparse.Namespace, repo: str, body: str) -> int:
 		if None is not args.comment_id:
@@ -239,7 +249,10 @@ class Service:
 	def __write_created_issue(self, repo: str, payload: dict[str, Any], body: str, eff_parent: int | None, no_meta: bool, consumable: list[tuple[Path, bytes]], project_root: str | Path | None, state: dict[str, Any]) -> int:
 		if None is not eff_parent:
 			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-			self.verify_and_persist_parent_issue(consumable, repo, eff_parent, project_root=project_root, require_open=True, require_design_ready=True)
+			# 2026-12-28
+			# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+			# https://github.com/dmitry-ai/harness/issues/1168
+			self.__verify_parent({'child_body': body, 'parent_number': eff_parent, 'project_root': project_root, 'repo': repo, 'require_design_ready': True, 'require_open': True, 'source_files': consumable})
 		created = self.__api(f'repos/{repo}/issues', method='POST', payload=payload)
 		num = created['number']
 		if not no_meta:
@@ -252,7 +265,10 @@ class Service:
 	def __write_edited_issue(self, ctx: dict[str, Any], state: dict[str, Any]) -> int:
 		if None is not ctx['active_parent']:
 			# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-			self.verify_and_persist_parent_issue(ctx['consumable'], ctx['repo'], ctx['active_parent'], self_number=ctx['number'], project_root=ctx['project_root'], require_design_ready=True)
+			# 2026-12-28
+			# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+			# https://github.com/dmitry-ai/harness/issues/1168
+			self.__verify_parent({'child_body': ctx['body'] if None is not ctx['body'] else ctx.get('remote_body'), 'parent_number': ctx['active_parent'], 'project_root': ctx['project_root'], 'repo': ctx['repo'], 'require_design_ready': True, 'self_number': ctx['number'], 'source_files': ctx['consumable']})
 		payload, state['body'] = IssueMetadataPrepender(self.workspace, self.__api).prepare_edit_payload(IssueMetadataPrepender.EditMetadataRequest(body=ctx['body'], consumable=tuple(ctx['consumable']), no_metadata=bool(getattr(ctx['args'], 'no_metadata', False)), number=ctx['number'], project_root=ctx['project_root'], repo=ctx['repo']), ctx['payload']) if None is not ctx['body'] else (ctx['payload'], None)
 		self.__api(f"repos/{ctx['repo']}/issues/{ctx['number']}", method='PATCH', payload=payload)
 		return ctx['number']
@@ -294,6 +310,9 @@ class Service:
 			r = self.run_verified_mutation(action='comment', repo=repo, consumable=consumable, target_locale=target_locale, container_text=container_text, expected_title=None, expected_body=body, write_fn=lambda: self.__write_comment(args, repo, body), read_fn=lambda cid: self.__api(f'repos/{repo}/issues/comments/{cid}', method='GET'), kind='comment', id_key='comment_id', consume_input=args.consume_input, project_root=project_root)
 		return r
 	# @used-by :func:`agent_tools.github_issue.cmd_create()`
+	# @used-by tests/101–120/114.py::T114::t1
+	# @used-by tests/101–120/114.py::T114::t2
+	# @used-by tests/101–120/114.py::T114::t4
 	def cmd_create(self, args: argparse.Namespace) -> int:
 		repo, consumable = (self.linter.validate_repo(args.repo), [])
 		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
@@ -315,6 +334,7 @@ class Service:
 			r = self.__execute_create(args, repo, title, body, eff_parent, consumable, target_locale, project_root)
 		return r
 	# @used-by :func:`agent_tools.github_issue.cmd_edit()`
+	# @used-by tests/101–120/114.py::T114::t3
 	# @used-by tests/81–100/82.py::T82::t6
 	# @used-by tests/81–100/82.py::T82::t7
 	# @used-by tests/81–100/82.py::T82::t8
@@ -384,21 +404,9 @@ class Service:
 				r = False
 		return r
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-	# @used-by :meth:`Service.__edit_parent_only()`
-	# @used-by :meth:`Service.__write_created_issue()`
-	# @used-by :meth:`Service.__write_edited_issue()`
+	# @used-by tests/101–120/114.py::T114::t6
 	def verify_and_persist_parent_issue(self, source_files: list[tuple[Path, bytes]], repo: str, parent_number: int, *, self_number: int | None=None, project_root: str | Path | None=None, require_open: bool=False, require_design_ready: bool=False) -> dict[str, Any]:
-		pnum = int(parent_number)
-		if None is not self_number and pnum == int(self_number):
-			raise ValueError(f'Issue #{self_number} cannot reference itself as --parent')
-		existing = self.__load_cached_parent_issue(source_files, repo, pnum, project_root)
-		if None is existing:
-			fetched = self.__api(f'repos/{repo}/issues/{pnum}', method='GET')
-			if not isinstance(fetched, dict) or 'pull_request' in fetched:
-				raise ValueError(f'Parent target #{pnum} in {repo} is not a valid GitHub issue')
-			self.workspace.persist_issue_evidence(source_files, repo, fetched, kind='issue', action=None, project_root=project_root, conversation_id=self.__conversation_id)
-			existing = fetched
-		if require_open and 'closed' == str((existing or {}).get('state') or '').strip().lower():
-			raise ValueError(f'EXEC-5 ISSUE-FIRST-GATE: Parent issue #{pnum} in {repo} is closed; open a new parent problem issue before creating new subtasks')
-		TriageIssuePolicy.assert_design_ready(existing, repo=repo, number=pnum, require_design_ready=require_design_ready)
-		return existing
+		# 2026-12-28
+		# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+		# https://github.com/dmitry-ai/harness/issues/1168
+		return self.__verify_parent({'parent_number': parent_number, 'project_root': project_root, 'repo': repo, 'require_design_ready': require_design_ready, 'require_open': require_open, 'self_number': self_number, 'source_files': source_files})

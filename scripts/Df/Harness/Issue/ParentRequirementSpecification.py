@@ -13,7 +13,6 @@ from Df.Harness.lib.path_template import dfh_is_linked
 from Df.Harness.lib.shell import dfh_extract_issue_urls, dfh_parse_issue_url
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 class ParentRequirementSpecification:
-	__GENERIC_FILENAMES = frozenset({'__init__.py', '__main__.py', 'conftest.py', 'index.js', 'index.ts', 'main.py', 'setup.py'})
 	__REPLACE_REF_RE = re.compile(r'\b(?:replac(?:e|es|ed|ing|ement(?:\s+for)?)|supersed(?:e|es|ed|ing)|unblock(?:s|ed|ing)?|follow(?:-|\s*)up(?:\s+(?:to|for|from))?|retry(?:ing)?|re-?implement(?:s|ed|ing)?|continuation\s+of|\u0437\u0430\u043c\u0435\u043d(?:\u0430|\u044f\u0435\u0442|\u0438\u0442\u044c|\u044f\u044e\u0449\u0438\u0439)|\u043f\u0435\u0440\u0435\u043e\u0442\u043a\u0440\u044b\u0432(?:\u0430\u0435\u0442|\u0430\u0442\u044c)|\u0440\u0430\u0437\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432(?:\u043a\u0430|\u0430\u0442\u044c))\b[^.\n]{0,80}?(?:https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\d+)|#(\d+)\b)', re.I)
 	# @used-by :meth:`ParentRequirementSpecification.check_commit_requires_parent()`
 	@classmethod
@@ -42,20 +41,6 @@ class ParentRequirementSpecification:
 		return r
 	# @used-by :meth:`ParentRequirementSpecification.check_create_preflight()`
 	@classmethod
-	def __check_not_planned_overlap(cls, repo: str, text: str, raw_proj: str | Path | None, code_repo: Path | None) -> dict[str, Any] | None:
-		eff_root = Path(str(raw_proj)).resolve() if raw_proj else (Path(code_repo).resolve() if None is not code_repo else None)
-		store_root, link_err = cls.__select_unlinked_store(eff_root, code_repo, repo) if None is not eff_root else (None, None)
-		if None is not link_err:
-			r: dict[str, Any] | None = {'ok': False, 'action': 'create', 'stage': 'pre_flight_parent_required', 'repo': repo, 'reason': link_err, 'error': f'EXEC-5 ISSUE-FIRST-GATE: Refusing linked project, repo, or arch-reviews path while validating parent requirement in {repo}.'}
-		elif None is store_root:
-			r = None
-		else:
-			from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
-			slots = ReviewIndexRepository.load(store_root).get('not_planned_replacements') or {}
-			r = next((pay for p_key, entries in sorted(slots.items()) if None is not (pay := cls.__match_slot_entry(eff_root, repo, code_repo, str(p_key), entries, text))), None)
-		return r
-	# @used-by :meth:`ParentRequirementSpecification.check_create_preflight()`
-	@classmethod
 	def __check_replacement_refs(cls, workspace: Any, repo: str, title: str, body: str, consumable: list[tuple[Path, bytes]], code_repo: Path | None, project_root: str | Path | None) -> dict[str, Any] | None:
 		from Df.Harness.Issue.Linter import Linter
 		r: dict[str, Any] | None = None
@@ -67,7 +52,10 @@ class ParentRequirementSpecification:
 				continue
 			ref_num = int(match.group(2) or match.group(3))
 			ref_parent = cls.__saved_parent_number(workspace, repo, ref_num, consumable, code_repo, project_root, gh_roots=gh_roots)
-			if None is not ref_parent and ref_parent != ref_num and cls.__parent_is_open_and_ready(proj_roots, code_repo, repo, ref_parent, gh_roots=gh_roots):
+			# 2026-12-28
+			# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+			# https://github.com/dmitry-ai/harness/issues/1168
+			if None is not ref_parent and ref_parent != ref_num and cls.parent_is_open_and_ready((proj_roots, code_repo, gh_roots), repo, ref_parent):
 				r = {'ok': False, 'action': 'create', 'stage': 'pre_flight_parent_required', 'repo': repo, 'referenced_issue': ref_num, 'required_parent': ref_parent, 'error': f'EXEC-5 ISSUE-FIRST-GATE: Issue replaces or supersedes child issue #{ref_num} (parent #{ref_parent}); pass --parent {ref_parent} instead of creating an unparented issue.'}
 				break
 		return r
@@ -177,14 +165,17 @@ class ParentRequirementSpecification:
 		if None is not TriageIssuePolicy.deferred_design_mode(ev) or ('not_planned' == reason and (None is pnum or pnum == other_num)):
 			r = False
 		else:
-			is_child = None is not pnum and pnum != other_num and ('closed' != state or 'close' in acts or 'create' in acts) and cls.__parent_is_open_and_ready(proj_roots, repo_root, slug, pnum)
+			# 2026-12-28
+			# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+			# https://github.com/dmitry-ai/harness/issues/1168
+			is_child = None is not pnum and pnum != other_num and ('closed' != state or 'close' in acts or 'create' in acts) and cls.parent_is_open_and_ready((proj_roots, repo_root, ()), slug, pnum)
 			is_parent = 'closed' != state and bool(EvidenceWorkspace().find_tracked_child_issues(slug, other_num, project_root=proj_roots[0], code_repo=repo_root))
 			r = other_num in committed or ('close' in acts and 'not_planned' != reason) or is_child or is_parent
 		return r
 	# @used-by :meth:`ParentRequirementSpecification.__is_blocking_sibling()`
-	# @used-by :meth:`ParentRequirementSpecification.__parent_is_open_and_ready()`
 	# @used-by :meth:`ParentRequirementSpecification.__saved_parent_number()`
 	# @used-by :meth:`ParentRequirementSpecification.check_commit_requires_parent()`
+	# @used-by :meth:`ParentRequirementSpecification.parent_is_open_and_ready()`
 	@classmethod
 	def __load_evidence(cls, proj_roots: Sequence[Path], repo_root: Path | None, slug: str, num: int, *, gh_roots: Sequence[Path]=()) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
@@ -197,39 +188,6 @@ class ParentRequirementSpecification:
 				r = loaded
 				break
 		return r
-	# @used-by :meth:`ParentRequirementSpecification.__check_not_planned_overlap()`
-	@classmethod
-	def __match_slot_entry(cls, eff_proj: Path, repo: str, code_repo: Path | None, p_key: str, entries: Any, text: str) -> dict[str, Any] | None:
-		r: dict[str, Any] | None = None
-		parsed = dfh_parse_issue_url(p_key)
-		if None is not parsed and parsed[0].lower() == repo.lower() and cls.__parent_is_open_and_ready([eff_proj], code_repo, repo, parsed[1]):
-			mods = [str(m) for ent in (entries or ()) if isinstance(ent, Mapping) for m in (ent.get('modules') or ())]
-			hit = cls.__matched_modules(mods, text)
-			if hit:
-				r = {'ok': False, 'action': 'create', 'stage': 'pre_flight_parent_required', 'repo': repo, 'parent_url': p_key, 'required_parent': parsed[1], 'matched_modules': hit, 'error': f"EXEC-5 ISSUE-FIRST-GATE: New issue references module(s) ({', '.join(hit[:5])}) covered by active not_planned replacement slot under {p_key}; pass --parent {parsed[1]}."}
-		return r
-	# @used-by :meth:`ParentRequirementSpecification.__match_slot_entry()`
-	@classmethod
-	def __matched_modules(cls, modules: Sequence[str], text: str) -> list[str]:
-		text_low = text.replace('\\', '/').lower()
-		hits: set[str] = set()
-		for raw_mod in modules:
-			mod = str(raw_mod or '').replace('\\', '/').strip()
-			mod_low = mod.lower()
-			name_low = Path(mod_low).name if mod_low else ''
-			if mod_low and (mod_low in text_low or (name_low not in cls.__GENERIC_FILENAMES and None is not re.search(rf'(?<![a-z0-9_./-]){re.escape(name_low)}(?![a-z0-9_])', text_low))):
-				hits.add(mod)
-		return sorted(hits)
-	# @used-by :meth:`ParentRequirementSpecification.__check_replacement_refs()`
-	# @used-by :meth:`ParentRequirementSpecification.__is_blocking_sibling()`
-	# @used-by :meth:`ParentRequirementSpecification.__match_slot_entry()`
-	@classmethod
-	def __parent_is_open_and_ready(cls, proj_roots: Sequence[Path], code_repo: Path | None, repo: str, parent_num: int, *, gh_roots: Sequence[Path]=()) -> bool:
-		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
-		ev = cls.__load_evidence(proj_roots, code_repo, repo, parent_num, gh_roots=gh_roots)
-		iss_obj = ev.get('issue') if isinstance(ev, Mapping) and isinstance(ev.get('issue'), Mapping) else (ev or {})
-		state = str((ev or {}).get('state') or iss_obj.get('state') or '').strip().lower()
-		return 'closed' != state and None is TriageIssuePolicy.deferred_design_mode(ev)
 	# @used-by :meth:`ParentRequirementSpecification.check_create_preflight()`
 	@staticmethod
 	def __path_is_linked(path: str | Path | None) -> bool:
@@ -271,25 +229,6 @@ class ParentRequirementSpecification:
 			roots = [Path(str(project_root or code_repo)).resolve()] if (project_root or code_repo) else []
 			r = cls.__extract_parent_from_evidence(cls.__load_evidence(roots, code_repo, repo, ref_num, gh_roots=gh_roots), repo)
 		return r
-	# @used-by :meth:`ParentRequirementSpecification.__check_not_planned_overlap()`
-	@staticmethod
-	def __select_unlinked_store(eff_root: Path, code_repo: Path | None, repo: str) -> tuple[Path | None, str | None]:
-		from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
-		from Df.Harness.Arch.ReviewStorageRouter import ReviewStorageRouter
-		r: tuple[Path | None, str | None] = (None, None)
-		try:
-			cand = ReviewStorageRouter.resolve_storage_root(eff_root, code_repo, kind='code_diff', issue_url=f'https://github.com/{repo}/issues/0')
-			for rt in (cand, eff_root) if cand != eff_root else (cand,):
-				idx_p = ReviewIndexRepository.index_path(rt)
-				if dfh_is_linked(rt) or dfh_is_linked(idx_p):
-					r = (None, 'linked_path_refused')
-					break
-				if idx_p.is_file():
-					r = (rt, None)
-					break
-		except (OSError, ValueError):
-			r = (None, 'linked_path_refused')
-		return r
 	# @used-by :meth:`Df.Harness.Git.IssueWorkflowVerifier.IssueWorkflowVerifier.__verify_direct_parent_commit()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__check_parent_requirement()`
 	# @used-by tests/21–40/29.py::T29::t6
@@ -327,6 +266,24 @@ class ParentRequirementSpecification:
 				joined = ', '.join(dirty[:5])
 				r = {'ok': False, 'action': 'create', 'stage': 'pre_flight_issue_first', 'repo': repo, 'dirty_files': dirty, 'error': f'EXEC-5 ISSUE-FIRST-GATE: Refusing to create a parent problem issue in {repo} after local code/test files were already modified ({joined}). State the problem as a parent GitHub issue BEFORE writing tests or code (or create a child subtask linked to an existing open parent with --parent <N>).'}
 			else:
+				# 2026-12-28
+				# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+				# https://github.com/dmitry-ai/harness/issues/1168
+				from Df.Harness.Issue.ChildCreatePolicySpecification import ChildCreatePolicySpecification
 				code_repo = workspace.find_local_code_repo(repo, project_root=project_root, source_files=consumable, repo_root=raw_repo)
-				r = cls.__check_replacement_refs(workspace, repo, title, body, consumable, code_repo, project_root) or cls.__check_not_planned_overlap(repo, f'{title}\n{body}', project_root, code_repo)
+				r = cls.__check_replacement_refs(workspace, repo, title, body, consumable, code_repo, project_root) or ChildCreatePolicySpecification.check_not_planned_overlap(repo, f'{title}\n{body}', project_root, code_repo)
 		return r
+	# 2026-12-28
+	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1168
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__match_slot_entry()`
+	# @used-by :meth:`ParentRequirementSpecification.__check_replacement_refs()`
+	# @used-by :meth:`ParentRequirementSpecification.__is_blocking_sibling()`
+	@classmethod
+	def parent_is_open_and_ready(cls, roots_spec: tuple[Sequence[Path], Path | None, Sequence[Path]], repo: str, parent_num: int) -> bool:
+		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
+		proj_roots, code_repo, gh_roots = roots_spec
+		ev = cls.__load_evidence(proj_roots, code_repo, repo, parent_num, gh_roots=gh_roots)
+		iss_obj = ev.get('issue') if isinstance(ev, Mapping) and isinstance(ev.get('issue'), Mapping) else (ev or {})
+		state = str((ev or {}).get('state') or iss_obj.get('state') or '').strip().lower()
+		return 'closed' != state and None is TriageIssuePolicy.deferred_design_mode(ev)

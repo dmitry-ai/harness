@@ -75,6 +75,8 @@ class TurnAspectPolicy:
 	# @used-by :meth:`TurnAspectPolicy.from_digest()`
 	# @used-by tests/101–120/103.py::T103::t3
 	# @used-by tests/101–120/103.py::T103::t5
+	# @used-by tests/101–120/114.py
+	# @used-by tests/101–120/114.py::T114::_iso
 	# @used-by tests/21–40/26.py::T26::t8
 	# @used-by tests/21–40/31.py::T31::t10
 	# @used-by tests/21–40/36.py::T36::t10

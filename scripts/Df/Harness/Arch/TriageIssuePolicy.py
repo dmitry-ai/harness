@@ -199,7 +199,7 @@ class TriageIssuePolicy:
 			r = next((p for p in cands if p.is_dir()), None)
 		return r
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.verify_and_persist_parent_issue()`
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.verify_and_persist_parent()`
 	# @used-by tests/61–80/76.py::T76::t4
 	@classmethod
 	def assert_design_ready(cls, issue_record: Mapping[str, Any] | None, *, repo: str='', number: int | None=None, require_design_ready: bool=False) -> None:
@@ -216,7 +216,7 @@ class TriageIssuePolicy:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__parse_evidence_file()`
 	# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.__is_deferred_design_parent()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__is_blocking_sibling()`
-	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__parent_is_open_and_ready()`
+	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.parent_is_open_and_ready()`
 	# @used-by :meth:`TriageIssuePolicy.assert_design_ready()`
 	# @used-by :meth:`TriageIssuePolicy.is_deferred_design_record()`
 	# @used-by :meth:`TriageIssuePolicy.resolve_turn_issue_mode()`
@@ -256,6 +256,8 @@ class TriageIssuePolicy:
 			r = (False, None)
 		return r
 	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__is_architectural_parent()`
+	# @used-by :meth:`Df.Harness.Issue.ChildCreatePolicySpecification.ChildCreatePolicySpecification.__is_governed_workspace()`
 	# @used-by :meth:`TriageIssuePolicy.__is_mode_record()`
 	# @used-by :meth:`TriageIssuePolicy.__is_mode_text()`
 	@classmethod

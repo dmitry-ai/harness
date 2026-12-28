@@ -226,6 +226,7 @@ class Linter:
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.run_verified_mutation()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
+	# @used-by tests/101–120/114.py
 	# @used-by tests/21–40/24.py::T24::t10
 	# @used-by tests/21–40/25.py::T25::t4
 	# @used-by tests/61–80/80.py::T80::t1
@@ -246,6 +247,7 @@ class Linter:
 	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__mutation_readback_check()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.run_verified_mutation()`
+	# @used-by tests/101–120/114.py
 	# @used-by tests/61–80/80.py::T80::t2
 	# @used-by tests/81–100/82.py
 	# @used-by tests/81–100/82.py::T82::t3
