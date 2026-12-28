@@ -17,7 +17,10 @@ import xml.etree.ElementTree as ET
 # "Implement Mage2ProWorkspaceSynchronizer CLI facade":
 # https://github.com/dmitry-ai/harness/issues/1101
 class Mage2ProWorkspaceSynchronizer:
-	DEFAULT_M_LATEST = Path('C:/work/clients/m/latest')
+	# 2026-12-28
+	# "Update paths.json and Mage2ProWorkspaceSynchronizer default root":
+	# https://github.com/dmitry-ai/harness/issues/1190
+	DEFAULT_M_LATEST = Path('C:/work/m')
 	DEFAULT_RUNNER = staticmethod(subprocess.run)
 	DEFAULT_TIMEOUT = 120.0
 	__PHP_LT_RE = re.compile(r'<\s*(?!=)[78]\.\d+(?:\.\d+)?')

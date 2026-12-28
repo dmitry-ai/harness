@@ -20,7 +20,7 @@
     "DF_GIT_ROOT": "${GIT_WORK_ROOT}/dmitrii-fediuk",
     "DF_GIT_CODE_ROOT": "${DF_GIT_ROOT}/code",
     "P_ROOT": "${WORK_ROOT}/p",
-    "M2_VERSIONS_ROOT": "${WORK_ROOT}/m2/v",
+    "M2_VERSIONS_ROOT": "${WORK_ROOT}/v/m/2",
     "PROVISION_ROOT": "${WORK_ROOT}/research/provision",
     "PROVISION_CODE": "${PROVISION_ROOT}/code",
     "AI_ROOT": "${PROVISION_CODE}/AI",
@@ -292,6 +292,7 @@
       "${DF_GIT_CODE_ROOT}/*",
       "${DF_CLIENTS}*",
       "${DF_CLIENTS}m/*",
+      "${WORK_ROOT}/m",
       "${P_ROOT}/*"
     ]
   },
