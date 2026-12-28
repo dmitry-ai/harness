@@ -28,6 +28,7 @@ class RulesAuditor:
 	# @used-by tests/41–60/41.py::T41::t6
 	# @used-by tests/41–60/47.py::T47::t2
 	# @used-by tests/41–60/47.py::T47::t3
+	# @used-by tests/41–60/58.py::T58::t7
 	# @used-by tests/41–60/60.py
 	# @used-by tests/41–60/60.py::T60::t1
 	# @used-by tests/41–60/60.py::T60::t2
@@ -363,6 +364,7 @@ class RulesAuditor:
 	# @used-by tests/41–60/41.py::T41::t6
 	# @used-by tests/41–60/47.py::T47::t2
 	# @used-by tests/41–60/47.py::T47::t3
+	# @used-by tests/41–60/58.py::T58::t7
 	# @used-by tests/41–60/60.py
 	# @used-by tests/41–60/60.py::T60::t1
 	# @used-by tests/41–60/60.py::T60::t2

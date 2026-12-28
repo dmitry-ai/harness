@@ -3,6 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 # 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 from Df.Harness.Gate.RulesBudgetPolicy import RulesBudgetPolicy
+# 2026-12-28
+# "Project Codex-free OpenCode workspace AGENTS.md adapter in NativeBuilder":
+# https://github.com/dmitry-ai/harness/issues/1157
+from Df.Harness.Gate.RulesManifest import RulesManifest
 from agent_tools import links
 import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
@@ -19,7 +23,6 @@ class RulesAuditChecker:
 	WORKSPACE_AUTO_FILES = ('AGENTS.md', 'GEMINI.md')
 	__BACKTICK_DOC_RE = re.compile(r'`((?:scripts|references|skills|platforms)/[^`\s]+|runtime\.json|paths\.json|validate_links\.py)`')
 	__BARE_LEAD_RE = re.compile(r'^(?:see|read|check|refer\s+to|consult|also\s+see)\s+', re.I)
-	__CODEX_LEAK_RE = re.compile(r'(?:--platform\s+codex\b|\bCODEX_THREAD_ID\b|\bCODEX_HOME\b|^#\s*Codex\b)', re.I | re.M)
 	__CONTEXT_HINT_RE = re.compile(r'\b(?:when|before|after|only|for\s+(?:the|a|any|all|turning|creating|editing|handling|resolving|validating|checking|running)|unless|whenever|during|per|via|defined\s+in|documented\s+in|configured\s+in)\b', re.I)
 	__FENCE_BLOCK_RE = re.compile(r'```[^\n]*\n([\s\S]*?)```')
 	__MD_DOC_LINK_RE = re.compile(r'\[[^\]]+\]\(\s*<?\.\./[^)>\s]+>?\s*\)')
@@ -135,6 +138,7 @@ class RulesAuditChecker:
 		return r
 	# @used-by :func:`agent_tools.rules_audit_checks.check_cross_platform_leaks()`
 	# @used-by :meth:`RulesAuditChecker.check()`
+	# @used-by tests/41–60/58.py::T58::t7
 	@staticmethod
 	def check_cross_platform_leaks(entries: list[dict], workspace_files: list[dict]) -> list[dict]:
 		r: list[dict] = []
@@ -142,7 +146,10 @@ class RulesAuditChecker:
 		ag_ws = [(w['label'], w['text']) for w in workspace_files if not RulesAuditChecker.is_generated_codex_adapter(Path(str(w.get('label') or '')).name, str(w.get('text') or ''))]
 		targets = [(RulesAuditChecker.__entry_label(e), e['text']) for e in entries] + ag_ws
 		for label, text in targets:
-			m = RulesAuditChecker.__CODEX_LEAK_RE.search(RulesAuditChecker.FENCE_RE.sub('', text))
+			# 2026-12-28
+			# "Project Codex-free OpenCode workspace AGENTS.md adapter in NativeBuilder":
+			# https://github.com/dmitry-ai/harness/issues/1157
+			m = RulesManifest.CODEX_LEAK_RE.search(RulesAuditChecker.FENCE_RE.sub('', text))
 			if m:
 				r.append(RulesAuditChecker.__issue('CROSS_PLATFORM_CODEX_LEAK', label, f'Antigravity-loaded file contains Codex-only directive {m.group(0)!r}'))
 		return r
@@ -276,13 +283,13 @@ class RulesAuditChecker:
 	# @used-by :meth:`RulesAuditChecker.check_budget_smells()`
 	# @used-by :meth:`RulesAuditChecker.check_cross_platform_leaks()`
 	# @used-by tests/41–60/41.py::T41::t7
+	# @used-by tests/41–60/58.py::T58::t7
 	@staticmethod
 	def is_generated_codex_adapter(filename: str, text: str) -> bool:
-		r = False
-		if 'agents.md' == str(filename or '').strip().lower():
-			lines = [ln.strip() for ln in (text or '').splitlines() if ln.strip()][:2]
-			r = 2 == len(lines) and lines[0].lower().startswith('# codex:') and lines[1].startswith('<!-- Generated from ') and lines[1].endswith('; run harness.py build-native to update. -->')
-		return r
+		# 2026-12-28
+		# "Project Codex-free OpenCode workspace AGENTS.md adapter in NativeBuilder":
+		# https://github.com/dmitry-ai/harness/issues/1157
+		return RulesManifest.is_generated_workspace_adapter(filename, text)
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.audit()`
 	def check(self) -> list[dict]:
 		return [

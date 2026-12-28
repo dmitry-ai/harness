@@ -119,6 +119,7 @@ def dfh_primary_settings(primary: str | Path, *, settings_fn: Any=None) -> dict:
 # @used-by :func:`Df.Harness.lib.completion_checks._collect_base_instruction_sources()`
 # @used-by :func:`dfh_configure_codex_project()`
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__prepare_codex_outputs()`
+# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__prepare_opencode_outputs()`
 # @used-by tests/1–20/8.py::T8::t11
 def dfh_project_rule_paths(root: str | Path, primary: str | Path) -> list[Path]:
 	pp = dfh_project_paths(root, exact_root=True)

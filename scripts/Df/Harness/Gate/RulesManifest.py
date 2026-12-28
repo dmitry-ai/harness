@@ -9,6 +9,10 @@ import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class RulesManifest:
 	ALLOWED_TRIGGERS = frozenset({'always_on', 'model_decision'})
+	# 2026-12-28
+	# "Project Codex-free OpenCode workspace AGENTS.md adapter in NativeBuilder":
+	# https://github.com/dmitry-ai/harness/issues/1157
+	CODEX_LEAK_RE = re.compile(r'(?:--platform\s+codex\b|\bCODEX_THREAD_ID\b|\bCODEX_HOME\b|^#\s*Codex\b)', re.I | re.M)
 	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 	DEFAULT_POLICY = RulesBudgetPolicy()
 	__FRONTMATTER_RE = re.compile(r'^---\r?\n(.*?)\r?\n---\r?\n?', re.S)
@@ -29,6 +33,7 @@ class RulesManifest:
 	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
 	# @used-by :meth:`RulesManifest.render_codex_loader()`
 	# @used-by :meth:`RulesManifest.render_on_demand_catalog()`
+	# @used-by :meth:`RulesManifest.render_opencode_loader()`
 	@staticmethod
 	def __classify_local_rules(local, prim: Path, disp: Path) -> tuple[list[Path], list[tuple[Path, str]]]:
 		always: list[Path] = []
@@ -64,6 +69,7 @@ class RulesManifest:
 	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
 	# @used-by :meth:`RulesManifest.render_codex_loader()`
 	# @used-by :meth:`RulesManifest.render_on_demand_catalog()`
+	# @used-by :meth:`RulesManifest.render_opencode_loader()`
 	@staticmethod
 	def __format_on_demand_lines(entries: list[tuple[Path, str]]) -> list[str]:
 		merged = RulesManifest.__dedup_on_demand(entries)
@@ -94,6 +100,7 @@ class RulesManifest:
 		return r
 	# @used-by :meth:`RulesManifest.render_codex_loader()`
 	# @used-by :meth:`RulesManifest.render_on_demand_catalog()`
+	# @used-by :meth:`RulesManifest.render_opencode_loader()`
 	@staticmethod
 	def __split_codex_rule_paths(primary: Path, display_root: Path | None=None) -> tuple[list[Path], list[tuple[Path, str]]]:
 		disp = Path(display_root) if None is not display_root else Path(primary)
@@ -139,6 +146,20 @@ class RulesManifest:
 		text = raw.decode('utf-8-sig', errors='replace')
 		meta = RulesManifest.parse_frontmatter(text)
 		return {'path': Path(path), 'name': Path(path).name, 'bytes': len(raw), 'lines': len(text.splitlines()), 'words': len(text.split()), 'estimated_tokens': RulesManifest.estimate_tokens(text), 'trigger': str(meta.get('trigger') or '').strip(), 'description': str(meta.get('description') or '').strip()}
+	# 2026-12-28
+	# "Project Codex-free OpenCode workspace AGENTS.md adapter in NativeBuilder":
+	# https://github.com/dmitry-ai/harness/issues/1157
+	# @used-by :meth:`Df.Harness.Gate.RulesAuditChecker.RulesAuditChecker.is_generated_codex_adapter()`
+	# @used-by tests/41–60/58.py::T58::t7
+	@staticmethod
+	def is_generated_workspace_adapter(filename: str, text: str) -> bool:
+		r = False
+		if 'agents.md' == str(filename or '').strip().lower():
+			lines = [ln.strip() for ln in (text or '').splitlines() if ln.strip()][:2]
+			hdr = lines[0].lower() if lines else ''
+			has_gen = 2 == len(lines) and lines[1].startswith('<!-- Generated from ') and lines[1].endswith('; run harness.py build-native to update. -->')
+			r = has_gen and (hdr.startswith('# codex:') or ('# harness: opencode' == hdr and None is RulesManifest.CODEX_LEAK_RE.search(text or '')))
+		return r
 	# @used-by :func:`agent_tools.rules_manifest.parse_rule_frontmatter()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__build_rule_entry()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__check_shared_rule_content()`
@@ -185,6 +206,23 @@ class RulesManifest:
 		_, shared_od = RulesManifest.__split_codex_rule_paths(prim, disp)
 		_, loc_od = RulesManifest.__classify_local_rules(local, prim, disp)
 		return RulesManifest.__format_on_demand_lines([*shared_od, *loc_od])
+	# 2026-12-28
+	# "Project Codex-free OpenCode workspace AGENTS.md adapter in NativeBuilder":
+	# https://github.com/dmitry-ai/harness/issues/1157
+	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__prepare_opencode_outputs()`
+	# @used-by tests/41–60/58.py::T58::t7
+	@staticmethod
+	def render_opencode_loader(primary: Path, local=(), *, display_root: Path | None=None) -> str:
+		prim = Path(primary)
+		disp = Path(display_root) if None is not display_root else prim
+		always_paths, shared_od = RulesManifest.__split_codex_rule_paths(prim, disp)
+		loc_always, loc_od = RulesManifest.__classify_local_rules(local, prim, disp)
+		paths = [*always_paths, disp / 'platforms/opencode.md', *loc_always]
+		lines = ['Read the listed canonical rule sources before executing the task.  ', 'Shared always_on rules and the OpenCode adapter are mandatory in every new session, including child subagents.  ', 'For project-specific sources, honor the frontmatter trigger; links are not copies of the rules.  ']
+		lines.extend((f'- {path.as_posix()}' for path in dict.fromkeys(paths)))
+		lines.extend(RulesManifest.__format_on_demand_lines([*shared_od, *loc_od]))
+		lines.extend(['Then, in the exact project root of the current session, read local .agents/rules/*.md and .agents/rules.json.  ', 'Read all additional path sources from rules.json while honoring their trigger; you do not need to re-read the shared rules directory.  ', 'Never pick a neighboring project.  ', 'If the root of the current task is unknown, determine it from the explicit session binding.  ', f'''For the established root of every turn, run the Python tool "{(disp / 'scripts/harness.py').as_posix()}" turn-begin "<exact root of current session>" --platform opencode; the session ID is read from OPENCODE_SESSION_ID.  ''', 'FILE-3 and EXEC-5 also apply to ordinary analytical responses and .agents investigations; the article/proposal profile does not define their scope.  ', 'Run read-only Git checks with `--no-optional-locks` so the index is not updated as a side effect (or via harness.py git-read).  ', 'Before publishing the final response, the primary agent runs answer-prepare with the exact UTF-8 bytes and --platform opencode per references/turn-completion.md; a child subagent does not maintain the user journal.  '])
+		return '\n'.join(lines)
 	# @used-by :func:`agent_tools.rules_manifest.resolve_rules_primary()`
 	@staticmethod
 	def resolve_primary(primary: str | Path | None, fallback: Path) -> Path:

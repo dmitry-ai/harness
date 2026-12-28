@@ -211,6 +211,7 @@ class AppRegistry:
 	# @used-by :meth:`AppRegistry.__app_subdirs()`
 	# @used-by :meth:`AppRegistry.__resolve_repo_apps_and_root()`
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__prepare_codex_outputs()`
+	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__prepare_opencode_outputs()`
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__sync_workspace_manifests()`
 	@classmethod
 	def active_app_ids(cls, root: Path | str | None) -> tuple[str, ...]:

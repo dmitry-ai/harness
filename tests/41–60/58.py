@@ -2,9 +2,12 @@
 from __future__ import annotations
 from contextlib import nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.Arch.NativeRole import NativeRole
 from Df.Harness.Config.NativeBuilder import NativeBuilder
+from Df.Harness.Gate.RulesAuditChecker import RulesAuditChecker
+from Df.Harness.Gate.RulesAuditor import RulesAuditor
 from Df.Harness.Gate.RulesManifest import RulesManifest
 import atexit
 import importlib
@@ -16,10 +19,12 @@ class T58(unittest.TestCase):
 	_TD = tempfile.TemporaryDirectory()
 	_TD_REG = atexit.register(_TD.cleanup)
 	_WT = Path(__file__).resolve().parents[2]
-	_WARM = (tuple((importlib.import_module(m) for m in ('Df.Harness.App.AppRegistry', 'Df.Harness.Config.NativeProfile.Applier', 'Df.Harness.Config.NativeProfile.ManagedLink', 'Df.Harness.Config.NativeProfile.Plan', 'Df.Harness.Config.ProjectionPublisher', 'Df.Harness.Path.CacheStore', 'Df.Harness.Path.ProjectPaths', 'Df.Harness.Path.Registry', 'Df.Harness.Runtime.LauncherRenderer', 'Df.Harness.Runtime.SettingsLoader', 'Df.Harness.lib.config_blocks', 'Df.Harness.lib.config_codex', 'Df.Harness.lib.native_ag_plan', 'Df.Harness.lib.native_codex_plan', 'Df.Harness.lib.native_codex_roles', 'Df.Harness.lib.native_links', 'Df.Harness.lib.native_opencode_plan', 'Df.Harness.lib.path_resolve', 'Df.Harness.lib.runtime_context', 'Df.Harness.lib.runtime_instances', 'Df.Harness.lib.runtime_launcher_templates', 'Df.Harness.lib.storage', 'agent_tools.arch.native_role', 'agent_tools.path_registry', 'agent_tools.rules_manifest', 'tomllib'))), importlib.import_module('Df.Harness.lib.path_resolve').dfh_project_paths(_WT))
+	_WARM = (tuple((importlib.import_module(m) for m in ('Df.Harness.App.AppRegistry', 'Df.Harness.Config.NativeProfile.Applier', 'Df.Harness.Config.NativeProfile.ManagedLink', 'Df.Harness.Config.NativeProfile.Plan', 'Df.Harness.Config.ProjectionPublisher', 'Df.Harness.Config.WorkspaceManifestSyncer', 'Df.Harness.Gate.RepoLinkGate', 'Df.Harness.Path.CacheStore', 'Df.Harness.Path.ProjectPaths', 'Df.Harness.Path.Registry', 'Df.Harness.Runtime.LauncherRenderer', 'Df.Harness.Runtime.SettingsLoader', 'Df.Harness.lib.config_blocks', 'Df.Harness.lib.config_codex', 'Df.Harness.lib.native_ag_plan', 'Df.Harness.lib.native_codex_plan', 'Df.Harness.lib.native_codex_roles', 'Df.Harness.lib.native_links', 'Df.Harness.lib.native_opencode_plan', 'Df.Harness.lib.path_resolve', 'Df.Harness.lib.runtime_context', 'Df.Harness.lib.runtime_instances', 'Df.Harness.lib.runtime_launcher_templates', 'Df.Harness.lib.storage', 'agent_tools.arch.native_role', 'agent_tools.links', 'agent_tools.path_registry', 'agent_tools.repo_link_gate', 'agent_tools.rules_manifest', 'markdown_it', 'tomllib'))), importlib.import_module('Df.Harness.lib.path_resolve').dfh_project_paths(_WT), importlib.import_module('agent_tools.links').validate_content('# Warm\n', local_anchors=True, readable_links=True))
 	_REG = importlib.import_module('Df.Harness.lib.path_resolve').dfh_load_registry()
 	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
 	# @used-by :meth:`T58._run_builder()`
+	# @used-by :meth:`T58.t7()`
+	# @used-by :meth:`T58.t8()`
 	@staticmethod
 	def _fast_write(path: Path, data: bytes) -> None:
 		path.parent.mkdir(parents=True, exist_ok=True)
@@ -61,6 +66,25 @@ class T58(unittest.TestCase):
 		rt = {'platforms': {'codex': {'roles': c_roles, 'subagents': {'selection': 'parent'}}, 'opencode': {'roles': o_roles, 'subagents': {'selection': 'parent'}}}, 'version': 2, 'workspace_root': str(proj)}
 		(prim / 'runtime.json').write_text(json.dumps(rt), encoding='utf-8')
 		return (base, prim, proj)
+	# 2026-12-28
+	# "Project Codex-free OpenCode workspace AGENTS.md adapter in NativeBuilder":
+	# https://github.com/dmitry-ai/harness/issues/1157
+	# @used-by :meth:`T58.t7()`
+	# @used-by :meth:`T58.t8()`
+	@staticmethod
+	def _seed_opencode_only(base: Path) -> tuple[Path, Path, Path]:
+		prim, proj, empty = (base / 'prim', base / 'proj', base / 'empty')
+		for d in (prim / 'rules', prim / 'apps/magento/rules', prim / 'platforms', prim / 'skills', proj / '\ua616/data', proj / '.agents/rules', empty / '\ua616/data'):
+			d.mkdir(parents=True, exist_ok=True)
+		(prim / 'rules/00-scope.md').write_text('---\ntrigger: always_on\ndescription: "Scope"\n---\n# Scope\n', encoding='utf-8', newline='\n')
+		(prim / 'rules/11-code-formatting.md').write_text('---\ntrigger: model_decision\ndescription: "Code style"\n---\n# Code\n', encoding='utf-8', newline='\n')
+		(prim / 'apps/magento/app.json').write_text(json.dumps({'aspects': [], 'entrypoints': {}, 'id': 'magento', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
+		(prim / 'apps/magento/rules/20-magento-boundaries.md').write_text('---\ntrigger: model_decision\ndescription: "Magento bounds"\n---\n# Magento\n', encoding='utf-8', newline='\n')
+		(prim / 'platforms/opencode.md').write_text('# OpenCode\n', encoding='utf-8', newline='\n')
+		(prim / 'runtime.json').write_text('{}\n', encoding='utf-8')
+		(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		(proj / '.agents/rules/90-project.md').write_text('---\ntrigger: always_on\ndescription: "Local"\n---\n# Local\n', encoding='utf-8', newline='\n')
+		return (prim, proj, empty)
 	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -153,6 +177,43 @@ class T58(unittest.TestCase):
 		NativeRole.populate_opencode(oc_out, prim, canon, oc_cfg)
 		for rel, out_map in (('agents/arch-auditor.md', ag_out), ('agents/arch-strategist.md', ag_out), ('platforms/opencode/agents/arch-auditor.md', oc_out), ('platforms/opencode/agents/arch-strategist.md', oc_out)):
 			self.assertIn('--no-optional-locks', out_map[prim / rel], rel)
+	# 2026-12-28
+	# "Project Codex-free OpenCode workspace AGENTS.md adapter in NativeBuilder":
+	# https://github.com/dmitry-ai/harness/issues/1157
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			prim, proj, empty = self._seed_opencode_only(Path(td).resolve())
+			rt_oc = {'platforms': {'opencode': {'roles': {'BUILDER': {'agent': 'code-worker'}}, 'subagents': {'selection': 'parent'}}}, 'version': 2, 'workspace_root': str(proj)}
+			ok_sh, pp_fn, dd_fn = ({'issues': [], 'removed': [], 'valid': True, 'written': []}, lambda r, **_k: SimpleNamespace(agents_config_dir=Path(r) / '.agents', codex_config_toml=Path(r) / '.codex/config.toml'), lambda r: Path(r) / '\ua616/data')
+			with patch('Df.Harness.lib.native_codex_plan.dfh_build_shared_native', return_value=ok_sh), patch('Df.Harness.lib.native_ag_plan.dfh_shared_native_outputs', return_value={}), patch('Df.Harness.lib.native_ag_plan.dfh_legacy_project_projection_paths', return_value=[]), patch('Df.Harness.Config.NativeBuilder.dfh_is_linked_path', return_value=False), patch('Df.Harness.Config.WorkspaceManifestSyncer.dfh_is_linked_path', return_value=False), patch('Df.Harness.Config.NativeBuilder.dfh_project_paths', side_effect=pp_fn), patch('Df.Harness.lib.config_codex.dfh_project_paths', side_effect=pp_fn), patch('Df.Harness.Config.ProjectionPublisher.dfh_project_paths', side_effect=pp_fn), patch('Df.Harness.lib.config_blocks.dfh_data_dir_for', side_effect=dd_fn), patch('Df.Harness.Config.ProjectionPublisher.dfh_data_dir_for', side_effect=dd_fn), patch('Df.Harness.Config.WorkspaceManifestSyncer.dfh_relocated_harness_code_dirs', return_value=[]), patch('Df.Harness.lib.config_codex.dfh_relocated_harness_code_dirs', return_value=[]), patch('Df.Harness.Config.ProjectionPublisher.dfh_has_linked_ancestor', return_value=None), patch('Df.Harness.Config.WorkspaceManifestSyncer.dfh_has_linked_ancestor', return_value=None), patch('Df.Harness.Config.ProjectionPublisher.dfh_locked', lambda _p: nullcontext()), patch('Df.Harness.Config.ProjectionPublisher.dfh_replace_bytes', self._fast_write), patch('Df.Harness.Config.WorkspaceManifestSyncer.dfh_replace_bytes', self._fast_write):
+				self.assertTrue(NativeBuilder(proj, prim, check=False, settings_fn=lambda _p=None: rt_oc).run()['valid'] and NativeBuilder(proj, prim, check=True, settings_fn=lambda _p=None: rt_oc).run()['valid'])
+				self.assertTrue(NativeBuilder(empty, prim, check=False, settings_fn=lambda _p=None: {'platforms': {}, 'version': 2, 'workspace_root': str(empty)}).run()['valid'] and (not (empty / 'AGENTS.md').exists()))
+			agents_md = (proj / 'AGENTS.md').read_text(encoding='utf-8')
+			head, sep, tail = agents_md.partition('On-demand ')
+			self.assertTrue(sep and agents_md.startswith('# Harness: OpenCode\n') and 'platforms/opencode.md' in head and '20-magento-boundaries.md' in tail and ('20-magento-boundaries.md' not in head) and ('--platform codex' not in agents_md) and ('CODEX_THREAD_ID' not in agents_md))
+			self.assertTrue(RulesManifest.is_generated_workspace_adapter('AGENTS.md', agents_md) and RulesAuditChecker.is_generated_codex_adapter('AGENTS.md', agents_md) and (not RulesManifest.is_generated_workspace_adapter('GEMINI.md', agents_md)))
+			self.assertFalse(RulesManifest.is_generated_workspace_adapter('AGENTS.md', agents_md + '--platform codex\n'))
+			self.assertFalse(RulesManifest.is_generated_workspace_adapter('AGENTS.md', agents_md + '# Codex\n'))
+			self.assertTrue(any(('CROSS_PLATFORM_CODEX_LEAK' == i['code'] for i in RulesAuditChecker.check_cross_platform_leaks([], [{'label': 'AGENTS.md', 'text': agents_md + '# Codex\n'}]))))
+			self.assertIn((prim.parent / 'canon/platforms/opencode.md').as_posix(), RulesManifest.render_opencode_loader(prim, display_root=prim.parent / 'canon'))
+			rep = RulesAuditor(prim, workspace=proj).audit()
+			self.assertTrue(rep['valid'] and 0 == rep['workspace_auto_bytes'] and [] == rep['issues'], rep)
+	# 2026-12-28
+	# "Project Codex-free OpenCode workspace AGENTS.md adapter in NativeBuilder":
+	# https://github.com/dmitry-ai/harness/issues/1157
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			prim, proj, empty = self._seed_opencode_only(Path(td).resolve())
+			rt_off_c = {'platforms': {'codex': {'enabled': False, 'roles': {}}, 'opencode': {'enabled': True, 'roles': {'BUILDER': {'agent': 'code-worker'}}, 'subagents': {'selection': 'parent'}}}, 'version': 2, 'workspace_root': str(proj)}
+			rt_off_o = {'platforms': {'opencode': {'enabled': False, 'roles': {'BUILDER': {'agent': 'code-worker'}}}}, 'version': 2, 'workspace_root': str(empty)}
+			ok_sh, pp_fn, dd_fn = ({'issues': [], 'removed': [], 'valid': True, 'written': []}, lambda r, **_k: SimpleNamespace(agents_config_dir=Path(r) / '.agents', codex_config_toml=Path(r) / '.codex/config.toml'), lambda r: Path(r) / '\ua616/data')
+			with patch('Df.Harness.lib.native_codex_plan.dfh_build_shared_native', return_value=ok_sh), patch('Df.Harness.lib.native_ag_plan.dfh_shared_native_outputs', return_value={}), patch('Df.Harness.lib.native_ag_plan.dfh_legacy_project_projection_paths', return_value=[]), patch('Df.Harness.Config.NativeBuilder.dfh_is_linked_path', return_value=False), patch('Df.Harness.Config.WorkspaceManifestSyncer.dfh_is_linked_path', return_value=False), patch('Df.Harness.Config.NativeBuilder.dfh_project_paths', side_effect=pp_fn), patch('Df.Harness.lib.config_codex.dfh_project_paths', side_effect=pp_fn), patch('Df.Harness.Config.ProjectionPublisher.dfh_project_paths', side_effect=pp_fn), patch('Df.Harness.lib.config_blocks.dfh_data_dir_for', side_effect=dd_fn), patch('Df.Harness.Config.ProjectionPublisher.dfh_data_dir_for', side_effect=dd_fn), patch('Df.Harness.Config.WorkspaceManifestSyncer.dfh_relocated_harness_code_dirs', return_value=[]), patch('Df.Harness.lib.config_codex.dfh_relocated_harness_code_dirs', return_value=[]), patch('Df.Harness.Config.ProjectionPublisher.dfh_has_linked_ancestor', return_value=None), patch('Df.Harness.Config.WorkspaceManifestSyncer.dfh_has_linked_ancestor', return_value=None), patch('Df.Harness.Config.ProjectionPublisher.dfh_locked', lambda _p: nullcontext()), patch('Df.Harness.Config.ProjectionPublisher.dfh_replace_bytes', self._fast_write), patch('Df.Harness.Config.WorkspaceManifestSyncer.dfh_replace_bytes', self._fast_write):
+				self.assertTrue(NativeBuilder(proj, prim, check=False, settings_fn=lambda _p=None: rt_off_c).run()['valid'])
+				self.assertTrue(NativeBuilder(empty, prim, check=False, settings_fn=lambda _p=None: rt_off_o).run()['valid'])
+			self.assertTrue((proj / 'AGENTS.md').read_text(encoding='utf-8').startswith('# Harness: OpenCode\n'))
+			self.assertFalse((proj / '.codex/config.toml').exists() or (empty / 'AGENTS.md').exists())
 T58._T4_FIXTURE = T58._seed_fixture('t4', minimal_roles=True)
 T58._T4_PP = importlib.import_module('Df.Harness.lib.path_resolve').dfh_project_paths(T58._T4_FIXTURE[2], exact_root=True)
 T58._T5_FIXTURE = T58._seed_fixture('t5', minimal_roles=True)
