@@ -25,10 +25,15 @@ class GlobalCustomizationManager:
 	# 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
 	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
 	# @used-by :meth:`GlobalCustomizationManager.canonical_global_hooks()`
+	# @uses :mod:`check_post_tool_delta`
 	@staticmethod
 	def __build_runner_hooks(python_cmd: str) -> dict:
 		return {
 			'rules-and-server-gate': {'PreToolUse': [{'matcher': 'write_file|edit_file|run_command|read_file|mcp_.*|invoke_subagent|schedule|send_message|ask_question', 'hooks': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_rules_and_server_gate.py', 'timeout': 30}]}]},
+			# 2026-12-28
+			# "Wire Antigravity PostToolUse Git-delta hook producer":
+			# https://github.com/dmitry-ai/harness/issues/1162
+			'post-tool-delta-receipt': {'PostToolUse': [{'matcher': 'run_command', 'hooks': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_post_tool_delta.py', 'timeout': 10}]}]},
 			'final-turn-gate': {
 				'PreInvocation': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_pre_invocation.py', 'timeout': 30}],
 				'Stop': [{'type': 'command', 'command': f'{python_cmd} harness_hook_runner.py check_stop_gate.py', 'timeout': 30}],
@@ -55,6 +60,9 @@ class GlobalCustomizationManager:
 	# 2026-12-06 "Consolidate doc4-anti-slop-gate into RulesServerGate and skip scratch root scan": https://github.com/dmitry-ai/harness/issues/557
 	# 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
 	# @used-by :func:`agent_tools.upwork_project.canonical_global_hooks()`
+	# @used-by tests/101–120/111.py
+	# @used-by tests/101–120/111.py::T111::t5
+	# @used-by tests/101–120/111.py::T111::t6
 	@staticmethod
 	def canonical_global_hooks(primary=PRIMARY_AGENTS_DIR, *, config_dir: str | Path | None=None) -> dict:
 		from Df.Harness.lib.runtime_launcher_templates import dfh_python_cmd_prefix

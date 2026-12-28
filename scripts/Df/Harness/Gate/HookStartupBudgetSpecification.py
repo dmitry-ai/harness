@@ -48,7 +48,7 @@ class HookStartupBudgetSpecification:
 	@staticmethod
 	def parse_importtime(stderr_text: str) -> tuple[str, ...]:
 		return dfh_parse_importtime(stderr_text)
-	# @used-by unused
+	# @used-by tests/101–120/111.py::T111::t7
 	@classmethod
 	def verify_staged(cls, repo_root: Path, staged_paths: Sequence[str], *, use_index: bool=True) -> list[str]:
 		repo = Path(repo_root).resolve()

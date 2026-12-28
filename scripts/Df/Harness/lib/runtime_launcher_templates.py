@@ -170,7 +170,10 @@ HOOK_DISCOVERY = (
 )
 # 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
 HOOK_TIMING = '\n'.join((
-	"_EVENT_BY_SCRIPT = {'check_markdown_slop.py': 'PreToolUse', 'check_pre_invocation.py': 'PreInvocation', 'check_rules_and_server_gate.py': 'PreToolUse', 'check_stop_gate.py': 'Stop'}",
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	"_EVENT_BY_SCRIPT = {'check_markdown_slop.py': 'PreToolUse', 'check_post_tool_delta.py': 'PostToolUse', 'check_pre_invocation.py': 'PreInvocation', 'check_rules_and_server_gate.py': 'PreToolUse', 'check_stop_gate.py': 'Stop'}",
 	'def _extract_timing_cid(raw_stdin: str) -> str | None:',
 	'\tr = None',
 	'\ttry:',
@@ -330,7 +333,7 @@ GIT_MAIN = (
 )
 _COMPILED_COMMON: dict[str, object] | None = None
 # 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
-# @used-by unused
+# @used-by tests/101–120/111.py::T111::t6
 def dfh_compile_runner_common() -> dict[str, object]:
 	global _COMPILED_COMMON
 	if None is _COMPILED_COMMON:

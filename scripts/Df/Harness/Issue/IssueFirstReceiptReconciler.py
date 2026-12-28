@@ -389,6 +389,7 @@ class IssueFirstReceiptReconciler:
 	# https://github.com/dmitry-ai/harness/issues/1156
 	# @used-by :meth:`IssueFirstReceiptReconciler.__prepare_receipts()`
 	# @used-by tests/101–120/109.py
+	# @used-by tests/101–120/111.py
 	@staticmethod
 	def pair_receipts(pre_recs: Sequence[dict[str, Any]], post_recs: Sequence[dict[str, Any]], self_cid: str | None) -> list[dict[str, Any]]:
 		used_pre, paired, extra = (set(), {}, [])

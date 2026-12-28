@@ -110,6 +110,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__changed_files()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__merge_base_ref()`
 	# @used-by tests/101–120/109.py
+	# @used-by tests/101–120/111.py
 	# @used-by tests/21–40/37.py::T37::t14
 	# @used-by tests/21–40/37.py::T37::t15
 	# @used-by tests/21–40/37.py::T37::t16
@@ -236,6 +237,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_repos_and_issues()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__collect_touched_repos()`
 	# @used-by tests/101–120/109.py
+	# @used-by tests/101–120/111.py
 	# @used-by tests/61–80/71.py::T71::t2
 	def is_issue_tracked(self) -> bool:
 		from agent_tools.path_registry import canonicalize_root_dir, project_paths

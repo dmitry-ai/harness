@@ -292,6 +292,7 @@ class IssueFirstPostToolReceipt:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstReceiptReconciler.IssueFirstReceiptReconciler.__merge_paired_targets()`
 	# @used-by :meth:`IssueFirstPostToolReceipt.record_post_tool_delta()`
 	# @used-by tests/101–120/109.py
+	# @used-by tests/101–120/111.py
 	@staticmethod
 	def merge_targets(first: Sequence[Mapping[str, Any]] | None, second: Sequence[Mapping[str, Any]] | None) -> list[dict[str, Any]]:
 		seen, out = (set(), [])

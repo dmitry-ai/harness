@@ -2,7 +2,10 @@
 # 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
 from __future__ import annotations
 WATCHDOG_ROUTING = (
-	"_WATCHDOG_DEFAULTS = {'check_markdown_slop.py': 25.0, 'check_pre_invocation.py': 25.0, 'check_rules_and_server_gate.py': 25.0, 'check_stop_gate.py': 25.0}\n"
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	"_WATCHDOG_DEFAULTS = {'check_markdown_slop.py': 25.0, 'check_post_tool_delta.py': 8.0, 'check_pre_invocation.py': 25.0, 'check_rules_and_server_gate.py': 25.0, 'check_stop_gate.py': 25.0}\n"
 	'def _watchdog_seconds(script_name: str) -> float | None:\n'
 	"\traw = os.environ.get('HARNESS_HOOK_WATCHDOG_SECONDS', '').strip()\n"
 	'\tif raw:\n'
@@ -164,7 +167,10 @@ WATCHDOG_ROUTING = (
 	'\t\t\t\tr = True\n'
 	'\treturn r\n'
 	'def _watchdog_timeout_response(script_name: str, raw_stdin: str) -> tuple[str, int, str]:\n'
-	"\tif 'check_pre_invocation.py' == script_name:\n"
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	"\tif script_name in ('check_post_tool_delta.py', 'check_pre_invocation.py'):\n"
 	"\t\treturn ('{}', 0, 'timeout_fallback')\n"
 	"\tif 'check_stop_gate.py' == script_name:\n"
 	"\t\treturn ('', 1, 'timeout_fallback')\n"

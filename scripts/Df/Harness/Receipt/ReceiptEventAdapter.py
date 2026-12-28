@@ -397,6 +397,7 @@ class ReceiptEventAdapter:
 	# @used-by :meth:`ReceiptEventAdapter.__resolve_tdd_step()`
 	# @used-by :meth:`ReceiptEventAdapter.__score_step_match()`
 	# @used-by tests/101–120/109.py
+	# @used-by tests/101–120/111.py
 	@staticmethod
 	def receipt_actor(rec: Mapping[str, Any], *, self_actor_id: str | None=None) -> tuple[str, bool]:
 		actor, prim, self_low = (str(rec.get('actor_conversation_id') or '').strip(), str(rec.get('conversation_id') or '').strip(), str(self_actor_id or '').strip().lower())

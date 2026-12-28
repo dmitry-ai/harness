@@ -271,6 +271,7 @@ class RepoOwnershipSpecification:
 	# @used-by tests/101–120/105.py
 	# @used-by tests/101–120/107.py
 	# @used-by tests/101–120/109.py
+	# @used-by tests/101–120/111.py
 	@staticmethod
 	def governed_origin_slug(repo_root: Path, *, fallback_slug: str | None=None) -> str | None:
 		slug = RepoOwnershipSpecification.origin_slug(repo_root) or fallback_slug

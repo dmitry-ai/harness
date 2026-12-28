@@ -13,6 +13,20 @@
       }
     ]
   },
+  "post-tool-delta-receipt": {
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -X lazy_imports=all harness_hook_runner.py check_post_tool_delta.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
   "final-turn-gate": {
     "PreInvocation": [
       {

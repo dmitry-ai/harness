@@ -25,6 +25,7 @@ class RepoInitExtractor:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.evaluate()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__extract_shell_parts()`
 	# @used-by tests/101–120/109.py
+	# @used-by tests/101–120/111.py
 	# @used-by tests/61–80/62.py::T62::t15
 	# @used-by tests/61–80/62.py::T62::t17
 	# @used-by tests/61–80/62.py::T62::t20
@@ -267,6 +268,7 @@ class RepoInitExtractor:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.evaluate()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__extract_shell_parts()`
 	# @used-by tests/101–120/109.py
+	# @used-by tests/101–120/111.py
 	# @used-by tests/61–80/62.py::T62::t15
 	# @used-by tests/61–80/62.py::T62::t17
 	# @used-by tests/61–80/62.py::T62::t20

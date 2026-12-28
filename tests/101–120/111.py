@@ -1,0 +1,164 @@
+# 2026-12-28 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from unittest import mock
+from Df.Harness.Command.ShellWriteTargetInspector import ShellWriteTargetInspector as _warm_swti
+from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer as _warm_atp
+from Df.Harness.Gate.HookManifestOverlapSpecification import HookManifestOverlapSpecification
+from Df.Harness.Gate.HookStartupBudgetSpecification import HookStartupBudgetSpecification
+from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator as _warm_hwl
+from Df.Harness.Gate.RepoOwnershipSpecification import RepoOwnershipSpecification as _warm_ros
+from Df.Harness.Git.RepoGate import RepoGate as _warm_rg
+from Df.Harness.Hook.PostToolDeltaHook import PostToolDeltaHook
+from Df.Harness.Issue.IssueFirstPostToolReceipt import IssueFirstPostToolReceipt
+from Df.Harness.Issue.IssueFirstPreToolEvaluator import IssueFirstPreToolEvaluator as _warm_ipe
+from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
+from Df.Harness.Issue.IssueFirstReceiptReconciler import IssueFirstReceiptReconciler as _warm_irr
+from Df.Harness.Issue.RepoInitExtractor import RepoInitExtractor as _warm_rie
+from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter as _warm_rea
+from Df.Harness.Tdd.CodeClassifier import CodeClassifier as _warm_cc
+from Df.Harness.Upwork.GlobalCustomizationManager import GlobalCustomizationManager
+from Df.Harness.lib import hook_budget_ops, native_links, runtime_launcher_templates
+from agent_tools.path_registry import project_paths as _warm_pp
+import atexit
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+# 2026-12-28
+# "Wire Antigravity PostToolUse Git-delta hook producer":
+# https://github.com/dmitry-ai/harness/issues/1162
+class T111(unittest.TestCase):
+	_TMP_ROOT = Path(tempfile.mkdtemp(prefix='df_t111_')).resolve()
+	_WT = Path(__file__).resolve().parents[2]
+	_WARM = (_warm_atp.resolve_turn_context({'conversationId': 'conv-w', 'cwd': str(_TMP_ROOT)}), _warm_hwl.resolve_payload_workspace({'cwd': str(_TMP_ROOT)}), _warm_swti.concrete_write_targets('echo ok', cwd=_TMP_ROOT), _warm_rie(0, 'echo ok', (), cwd=_TMP_ROOT, require_success=False).extract(), _warm_ipe.resolve_target(_TMP_ROOT / 'w.py'), _warm_pp(_TMP_ROOT), _warm_rg(_TMP_ROOT).is_issue_tracked(), _warm_ros.governed_origin_slug(_TMP_ROOT), _warm_cc(_TMP_ROOT / 'w.py').classify(), _warm_rea.receipt_actor({}), _warm_irr.pair_receipts((), (), None), GlobalCustomizationManager.canonical_global_hooks(), IssueFirstPostToolReceipt.merge_targets((), ()), IssueFirstPreToolReceipt.load_and_apply([], _TMP_ROOT, {'conversation_id': 'w', 'turn_key': 'w'}), PostToolDeltaHook.evaluate({}), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, ('scripts/check_post_tool_delta.py',)))
+	atexit.register(shutil.rmtree, _TMP_ROOT, True)
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	# @used-by :meth:`T111.t1()`
+	@classmethod
+	def _seed_live(cls, name: str, cid: str, tk: str, call: tuple[str, int]) -> tuple[Path, Path, Path, dict]:
+		root = cls._TMP_ROOT / name
+		turns, repo, be = (root / '\ua616/data/turns', root / 'repo', root / 'ag')
+		turns.mkdir(parents=True, exist_ok=True)
+		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
+		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
+		(repo / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8')
+		(repo / '.git/config').write_text('[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/acme/m2.git\n', encoding='utf-8')
+		tp, db = (be / f'brain/{cid}/.system_generated/logs/transcript_full.jsonl', be / f'conversations/{cid}.db')
+		db.parent.mkdir(parents=True, exist_ok=True)
+		db.write_bytes(b'')
+		(turns / f'{cid}-active-context.json').write_text(json.dumps({'backend': str(be), 'canon_root': str(root), 'conversation_id': cid, 'native_start_step': 1, 'role': 'primary', 'schema_version': 1, 'state_sig': None, 't_path': str(tp), 'turn_key': tk, 'turns_dir': str(turns)}), encoding='utf-8')
+		pay = {'conversationId': cid, 'cwd': str(root), 'stepIdx': call[1], 'toolCall': {'args': {'CommandLine': 'python gen.py'}, 'id': call[0], 'name': 'run_command'}, 'transcriptPath': str(tp), 'turn_key': tk, 'workspacePaths': [str(root), str(repo)]}
+		return (root, turns, repo, pay)
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		from Df.Harness.Hook.PostToolDeltaHook import PostToolDeltaHook
+		cid = '11111111-1111-1111-1111-111111111301'
+		root, turns, repo, pay = self._seed_live('live_roundtrip', cid, 'tk-1', ('tc-live-1', 7))
+		state = [b'']
+		db_m = mock.patch.object(_warm_atp, '_ActiveTurnPointer__latest_user_step', staticmethod(lambda p: 1 if Path(p).is_file() else None))
+		with mock.patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns)}), mock.patch.object(IssueFirstPostToolReceipt, '_IssueFirstPostToolReceipt__run_git_status', side_effect=lambda _: (True, state[0])), _warm_atp.scoped_turn_context(), db_m:
+			IssueFirstPreToolReceipt.record_allowed_call('run_command', {'CommandLine': 'python gen.py'}, pay, {'decision': 'allow'})
+			(repo / 'created.py').write_text('x = 1\n', encoding='utf-8')
+			state[0] = b'?? created.py\x00'
+			self.assertEqual({}, PostToolDeltaHook.evaluate({**pay, 'error': True, 'toolCall': {'args': json.dumps({'CommandLine': 'python gen.py'}), 'id': 'tc-live-1', 'name': 'run_command'}}))
+			out = IssueFirstPreToolReceipt.load_and_apply([], root, {'conversation_id': cid, 'turn_key': 'tk-1'})
+			rows = ExecutionReceiptRepository.query(kind=IssueFirstPostToolReceipt.RECEIPT_KIND, conversation_id=cid, turn_key='tk-1')
+			self.assertEqual(([(7, 'created.py', True)], 1, []), ([(e['step'], e['rel_path'], e['from_receipt']) for e in out], len(rows), list((turns / IssueFirstPostToolReceipt.SNAPSHOT_DIR).glob('*.json'))))
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		from Df.Harness.Hook.PostToolDeltaHook import PostToolDeltaHook
+		seen: list[tuple] = []
+		with mock.patch.object(IssueFirstPreToolReceipt, 'record_post_tool_call', side_effect=lambda *a: seen.append(a)) as m_rec:
+			for bad in (None, [], 'raw', {}, {'toolCall': 'bad'}, {'toolCall': {'args': {}, 'id': 't1', 'name': 'read_file'}}):
+				self.assertEqual({}, PostToolDeltaHook.evaluate(bad))
+			self.assertEqual(0, m_rec.call_count)
+			self.assertEqual({}, PostToolDeltaHook.evaluate({'stepIdx': 3, 'toolCall': {'args': '{bad-json', 'id': 't2', 'name': 'run_command'}}))
+			self.assertEqual(('run_command', {}), (seen[0][0], seen[0][1]))
+		with mock.patch.object(IssueFirstPreToolReceipt, 'record_post_tool_call', side_effect=RuntimeError('boom')):
+			self.assertEqual({}, PostToolDeltaHook.evaluate({'stepIdx': 4, 'toolCall': {'args': {'CommandLine': 'echo 1'}, 'id': 't3', 'name': 'run_command'}}))
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		import check_post_tool_delta
+		from Df.Harness.Hook.PostToolDeltaHook import PostToolDeltaHook
+		for raw in ('', 'not-json', '[]', json.dumps({'stepIdx': 2, 'toolCall': {'args': {'CommandLine': 'echo 1'}, 'id': 'tc-3', 'name': 'run_command'}})):
+			buf = io.StringIO()
+			with mock.patch.object(sys, 'stdin', io.StringIO(raw)), mock.patch.object(sys, 'stdout', buf), mock.patch.object(PostToolDeltaHook, 'evaluate', return_value={}):
+				check_post_tool_delta.main()
+			self.assertEqual('{}', buf.getvalue())
+		buf_err = io.StringIO()
+		with mock.patch.object(sys, 'stdin', io.StringIO(json.dumps({'stepIdx': 2, 'toolCall': {'args': {}, 'id': 'tc-e', 'name': 'run_command'}}))), mock.patch.object(sys, 'stdout', buf_err), mock.patch.object(PostToolDeltaHook, 'evaluate', side_effect=RuntimeError('fail')):
+			check_post_tool_delta.main()
+		self.assertEqual('{}', buf_err.getvalue())
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		import check_post_tool_delta
+		loaded: list[str] = []
+		real_imp = __import__
+		# @used-by :meth:`T111.t4()`
+		def _spy(name, *a, **k):
+			if name.startswith(('Df', 'agent_tools')):
+				loaded.append(name)
+			return real_imp(name, *a, **k)
+		with mock.patch('builtins.__import__', side_effect=_spy):
+			for pay in ({}, {'toolCall': {'args': {}, 'id': 'x', 'name': 'read_file'}}, {'toolCall': {'args': {}, 'name': 'run_command'}}, {'stepIdx': True, 'toolCall': {'args': {}, 'name': 'run_command'}}):
+				self.assertEqual({}, check_post_tool_delta.evaluate_post_tool_payload(pay))
+		self.assertEqual([], loaded)
+		self.assertTrue(check_post_tool_delta._should_dispatch({'stepIdx': 0, 'toolCall': {'args': {}, 'name': 'run_command'}}))
+		self.assertTrue(check_post_tool_delta._should_dispatch({'toolCall': {'args': {}, 'id': 'tc-1', 'name': 'bash'}}))
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		hooks = GlobalCustomizationManager.canonical_global_hooks()
+		self.assertIn('post-tool-delta-receipt', hooks)
+		pt = hooks['post-tool-delta-receipt']['PostToolUse']
+		self.assertEqual(('run_command', 10), (pt[0]['matcher'], pt[0]['hooks'][0]['timeout']))
+		self.assertIn('harness_hook_runner.py check_post_tool_delta.py', pt[0]['hooks'][0]['command'])
+		hooks_p = self._WT / 'platforms/antigravity/hooks.json'
+		self.assertEqual(native_links.dfh_json_bytes(hooks).decode('utf-8'), hooks_p.read_text(encoding='utf-8'))
+		self.assertEqual([], HookManifestOverlapSpecification.verify_staged(self._WT, ('platforms/antigravity/hooks.json', 'scripts/Df/Harness/Upwork/GlobalCustomizationManager.py'), use_index=False))
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		ns = dict(runtime_launcher_templates.dfh_compile_runner_common())
+		exec(compile(runtime_launcher_templates.HOOK_TIMING, '<hook_timing>', 'exec'), ns)
+		self.assertEqual('PostToolUse', ns['_EVENT_BY_SCRIPT'].get('check_post_tool_delta.py'))
+		host_timeout = GlobalCustomizationManager.canonical_global_hooks()['post-tool-delta-receipt']['PostToolUse'][0]['hooks'][0]['timeout']
+		self.assertEqual(8.0, ns['_WATCHDOG_DEFAULTS'].get('check_post_tool_delta.py'))
+		self.assertTrue(ns['_watchdog_seconds']('check_post_tool_delta.py') < host_timeout)
+		self.assertEqual(('{}', 0, 'timeout_fallback'), ns['_watchdog_timeout_response']('check_post_tool_delta.py', json.dumps({'toolCall': {'args': {'CommandLine': 'python x.py'}, 'name': 'run_command'}})))
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		self.assertIn('check_post_tool_delta.py', hook_budget_ops.HOOK_IMPORTTIME_BUDGETS)
+		self.assertIn('scripts/check_post_tool_delta.py', hook_budget_ops.HOOK_TARGET_RULES)
+		self.assertIn('check_post_tool_delta.py', hook_budget_ops.HOOK_TRANSITIVE_POLICIES)
+		self.assertIn('PostToolDeltaHook.py', hook_budget_ops.HOOK_TRANSITIVE_POLICIES)
+		self.assertEqual([], HookStartupBudgetSpecification.verify_staged(self._WT, ('scripts/check_post_tool_delta.py',), use_index=False))
+		self.assertEqual([], hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(self._WT, ('scripts/check_post_tool_delta.py', 'scripts/Df/Harness/Hook/PostToolDeltaHook.py')))
+		self.assertEqual([], hook_budget_ops.dfh_evaluate_hook_importtime('check_post_tool_delta.py', ('json', 'pathlib', 'sys')))
+		self.assertTrue(bool(hook_budget_ops.dfh_evaluate_hook_importtime('check_post_tool_delta.py', ('json', 'Df.Harness.Hook.PostToolDeltaHook'))))

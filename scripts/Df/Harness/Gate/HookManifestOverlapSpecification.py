@@ -267,7 +267,7 @@ class HookManifestOverlapSpecification:
 	def is_target(cls, rel_path: str) -> bool:
 		return cls.__norm_rel(rel_path) in cls.TARGET_PATHS
 	# 2026-12-23 "Register markdown_slop builtin gate and remove embedded RulesServerGate hook": https://github.com/dmitry-ai/harness/issues/859
-	# @used-by unused
+	# @used-by tests/101–120/111.py::T111::t5
 	@classmethod
 	def verify_staged(cls, repo_root: Path, staged_paths: Sequence[str], *, use_index: bool=True) -> list[str]:
 		touched = {cls.__norm_rel(p) for p in (staged_paths or ()) if cls.is_target(p)}

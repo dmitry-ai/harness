@@ -236,6 +236,8 @@ class IssueFirstPreToolReceipt:
 	# @used-by tests/101–120/109.py::T109::t7
 	# @used-by tests/101–120/109.py::T109::t8
 	# @used-by tests/101–120/109.py::T109::t9
+	# @used-by tests/101–120/111.py
+	# @used-by tests/101–120/111.py::T111::t1
 	# @used-by tests/61–80/68.py::T68::t10
 	# @used-by tests/61–80/68.py::T68::t11
 	# @used-by tests/61–80/68.py::T68::t12
@@ -255,6 +257,7 @@ class IssueFirstPreToolReceipt:
 	# @used-by tests/101–120/109.py::T109::t10
 	# @used-by tests/101–120/109.py::T109::t5
 	# @used-by tests/101–120/109.py::T109::t6
+	# @used-by tests/101–120/111.py::T111::t1
 	# @used-by tests/61–80/68.py::T68::t1
 	# @used-by tests/61–80/68.py::T68::t10
 	# @used-by tests/61–80/68.py::T68::t12
@@ -284,6 +287,7 @@ class IssueFirstPreToolReceipt:
 	# 2026-12-28
 	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1156
+	# @used-by :meth:`Df.Harness.Hook.PostToolDeltaHook.PostToolDeltaHook.evaluate()`
 	# @used-by tests/101–120/109.py::T109::t10
 	# @used-by tests/101–120/109.py::T109::t14
 	# @used-by tests/101–120/109.py::T109::t6

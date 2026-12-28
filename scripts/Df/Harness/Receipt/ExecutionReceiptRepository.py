@@ -218,6 +218,7 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.load_issue_receipts()`
 	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.load_tdd_receipts()`
 	# @used-by tests/101–120/109.py::T109::t10
+	# @used-by tests/101–120/111.py::T111::t1
 	# @used-by tests/61–80/68.py::T68::t12
 	# @used-by tests/61–80/68.py::T68::t13
 	# @used-by tests/61–80/68.py::T68::t4

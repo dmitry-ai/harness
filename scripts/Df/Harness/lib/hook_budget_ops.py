@@ -11,6 +11,10 @@ import os
 import sys
 HOOK_IMPORTTIME_BUDGETS: dict[str, dict[str, Any]] = {
 	'check_markdown_slop.py': {'forbidden_prefixes': ('agent_tools', 'Df.Harness.Analysis', 'Df.Harness.Completion', 'Df.Harness.Gate', 'Df.Harness.Git', 'Df.Harness.Path', 'Df.Harness.Runtime', 'Df.Harness.Tdd'), 'max_modules': 150},
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	'check_post_tool_delta.py': {'forbidden_prefixes': ('agent_tools', 'Df'), 'max_modules': 160},
 	'check_pre_invocation.py': {'forbidden_prefixes': ('agent_tools', 'Df'), 'max_modules': 160},
 	'check_rules_and_server_gate.py': {'forbidden_prefixes': ('agent_tools.completion', 'agent_tools.failfast_gate', 'agent_tools.git_gate', 'agent_tools.issue_first_gate', 'agent_tools.path_registry', 'agent_tools.runtime', 'agent_tools.statements', 'agent_tools.tdd_gate', 'agent_tools.workflow', 'Df.Harness.Analysis', 'Df.Harness.Completion', 'Df.Harness.Git', 'Df.Harness.Path', 'Df.Harness.Tdd'), 'max_modules': 175},
 	'check_stop_gate.py': {'forbidden_prefixes': ('agent_tools.completion', 'agent_tools.statements', 'agent_tools.upwork_project', 'agent_tools.workflow', 'Df.Harness.Analysis', 'Df.Harness.Arch', 'Df.Harness.Shadow', 'Df.Harness.Upwork'), 'max_modules': 245},
@@ -19,6 +23,10 @@ HOOK_TARGET_RULES: dict[str, dict[str, Any]] = {
 	'scripts/Df/Harness/Upwork/CliRunner.py': {'allowed_top_prefixes': ('agent_tools.runtime',), 'forbidden_top_prefixes': ('agent_tools', 'Df')},
 	'scripts/agent_tools/__init__.py': {'allowed_top_exact': frozenset({'__future__', 'importlib'}), 'forbid_relative': True, 'forbid_top_dynamic': True},
 	'scripts/check_markdown_slop.py': {'forbidden_top_prefixes': ('agent_tools', 'Df.Harness.Analysis', 'Df.Harness.Completion', 'Df.Harness.Gate', 'Df.Harness.Git', 'Df.Harness.Path', 'Df.Harness.Runtime', 'Df.Harness.Tdd')},
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	'scripts/check_post_tool_delta.py': {'fast_fns': frozenset({'_should_dispatch', 'main'}), 'forbidden_in_payload_fn': ('agent_tools', 'Df.Harness.Analysis', 'Df.Harness.Arch', 'Df.Harness.Completion', 'Df.Harness.Meta', 'Df.Harness.Shadow'), 'forbidden_top_prefixes': ('agent_tools', 'Df'), 'payload_fn': 'evaluate_post_tool_payload'},
 	# 2026-12-23 "Clarify REVIEW-1 control-plane boundary and fix hook AST startup budgets": https://github.com/dmitry-ai/harness/issues/850
 	'scripts/check_pre_invocation.py': {'fast_fn_prefixes': ('_fast_',), 'fast_fns': frozenset({'_try_fast_exit', 'main'}), 'forbidden_in_payload_fn': ('agent_tools.completion', 'agent_tools.runtime', 'agent_tools.statements', 'Df.Harness.Completion', 'Df.Harness.Policy', 'Df.Harness.lib.completion_commands', 'Df.Harness.lib.completion_core'), 'forbidden_top_prefixes': ('agent_tools', 'Df'), 'payload_fn': 'evaluate_pre_invocation_payload'},
 	'scripts/check_rules_and_server_gate.py': {'forbidden_top_prefixes': ('agent_tools', 'Df.Harness.Analysis', 'Df.Harness.Completion', 'Df.Harness.Gate', 'Df.Harness.Git', 'Df.Harness.Hook.MarkdownSlopGate', 'Df.Harness.Hook.PreInvocationGate', 'Df.Harness.Hook.StopGate', 'Df.Harness.Path', 'Df.Harness.Runtime', 'Df.Harness.Tdd')},
@@ -28,6 +36,11 @@ HOOK_TARGET_RULES: dict[str, dict[str, Any]] = {
 # 2026-12-23 "Clarify REVIEW-1 control-plane boundary and fix hook AST startup budgets": https://github.com/dmitry-ai/harness/issues/850
 HOOK_TRANSITIVE_POLICIES: dict[str, dict[str, Any]] = {
 	'check_markdown_slop.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_markdown_slop.py']['forbidden_prefixes'] + ('Df.Harness.Arch', 'Df.Harness.Meta', 'markdown_it'), 'max_static_modules': 24, 'roots': ('scripts/check_markdown_slop.py', 'scripts/Df/Harness/Hook/MarkdownSlopGate.py')},
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	'check_post_tool_delta.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_post_tool_delta.py']['forbidden_prefixes'], 'max_static_modules': 16, 'roots': ('scripts/check_post_tool_delta.py',)},
+	'PostToolDeltaHook.py': {'forbidden': HOOK_TARGET_RULES['scripts/check_post_tool_delta.py']['forbidden_in_payload_fn'] + ('markdown_it',), 'max_static_modules': 24, 'roots': ('scripts/Df/Harness/Hook/PostToolDeltaHook.py',)},
 	'check_pre_invocation.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_pre_invocation.py']['forbidden_prefixes'], 'max_static_modules': 16, 'roots': ('scripts/check_pre_invocation.py', 'scripts/pre_invocation_oc_fast.py')},
 	'PreInvocationGate.py': {'forbidden': HOOK_TARGET_RULES['scripts/check_pre_invocation.py']['forbidden_in_payload_fn'] + ('Df.Harness.Analysis', 'Df.Harness.Arch', 'Df.Harness.Meta', 'Df.Harness.Shadow', 'markdown_it'), 'max_static_modules': 50, 'roots': ('scripts/Df/Harness/Hook/PreInvocationGate.py',)},
 	'check_rules_and_server_gate.py': {'forbidden': HOOK_IMPORTTIME_BUDGETS['check_rules_and_server_gate.py']['forbidden_prefixes'] + ('Df.Harness.Arch', 'Df.Harness.Meta', 'markdown_it'), 'max_static_modules': 24, 'roots': ('scripts/check_rules_and_server_gate.py', 'scripts/Df/Harness/Hook/RulesServerGate.py', 'scripts/Df/Harness/Gate/PreToolRegistry.py')},
@@ -295,6 +308,7 @@ def _walk_hook_closure(repo_p: Path, scripts_dir: Path, entry_rels: tuple[str, .
 				queue.append(nxt)
 	return (seen_rels, seen_mods)
 # @used-by :meth:`Df.Harness.Gate.HookStartupBudgetSpecification.HookStartupBudgetSpecification.evaluate_importtime()`
+# @used-by tests/101–120/111.py::T111::t7
 def dfh_evaluate_hook_importtime(hook_name: str, imported_modules: Collection[str]) -> list[str]:
 	budget = HOOK_IMPORTTIME_BUDGETS.get(Path(hook_name).name)
 	r: list[str] = []
@@ -326,6 +340,8 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 	return r
 # 2026-12-20 "Filter comment-only diffs and harden Tier-0 architecture preflight": https://github.com/dmitry-ai/harness/issues/798
 # @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
+# @used-by tests/101–120/111.py
+# @used-by tests/101–120/111.py::T111::t7
 # @used-by tests/1–20/17.py
 # @used-by tests/1–20/17.py::T17::t12
 # @used-by tests/21–40/25.py::T25::t6

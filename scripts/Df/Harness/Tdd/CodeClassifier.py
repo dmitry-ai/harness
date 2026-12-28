@@ -83,6 +83,7 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_file_write_event()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.classify_write()`
 	# @used-by tests/101–120/109.py
+	# @used-by tests/101–120/111.py
 	def __init__(self, path: str | Path, *, content: str | None=None) -> None:
 		self.__path = path
 		self.__content = content
@@ -105,6 +106,7 @@ class CodeClassifier:
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_file_write_event()`
 	# @used-by :meth:`Df.Harness.Tdd.WriteClassificationReceipt.WriteClassificationReceipt.classify_write()`
 	# @used-by tests/101–120/109.py
+	# @used-by tests/101–120/111.py
 	def classify(self) -> str:
 		if not CodeClassifier.is_software_code_file(self.__path, content=self.__content):
 			r = 'non_code'
