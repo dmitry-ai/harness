@@ -22,6 +22,10 @@ class VendorPathClassifier:
 	WIN_ADAPTATION = 'WIN_ADAPTATION'
 	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
 	__CORE_PREFIXES = ('app/code/magento/', 'bin/', 'lib/', 'phpserver/', 'setup/')
+	# 2026-12-29
+	# "Exempt upstream Magento core files from personal style, param, and arch gates":
+	# https://github.com/dmitry-ai/harness/issues/1225
+	__OWNED_CACHE: dict[tuple[str, int, int], frozenset[str]] = {}
 	__REF_CACHE: dict[tuple[str, str, str, int, int], CleanCoreReferenceProvider] = {}
 	__REF_CACHE_MAX = 32
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
@@ -90,6 +94,43 @@ class VendorPathClassifier:
 		# "Permit verified Magento clean-core restoration across boundary guards":
 		# https://github.com/dmitry-ai/harness/issues/1147
 		return bool(pkg) or lower.startswith('vendor/') or is_pub or cls.is_extra_core_path(lower) or cls.__is_patch_artifact(lower, candidate_text) or any((lower.startswith(p) for p in cls.__CORE_PREFIXES))
+	# 2026-12-29
+	# "Exempt upstream Magento core files from personal style, param, and arch gates":
+	# https://github.com/dmitry-ai/harness/issues/1225
+	# @used-by :meth:`VendorPathClassifier.is_upstream_store_path()`
+	@classmethod
+	def __is_magento_store_root(cls, root: Path) -> bool:
+		r = False
+		if (root / 'bin/magento').is_file() or (root / 'app/etc/env.php').is_file() or (root / 'app/etc/config.php').is_file():
+			r = True
+			cj = root / 'composer.json'
+			if cj.is_file():
+				try:
+					r = 'magento2-module' != str(json.loads(cj.read_text(encoding='utf-8', errors='replace')).get('type') or '').lower()
+				except (OSError, ValueError):
+					r = True
+		return r
+	# 2026-12-29
+	# "Exempt upstream Magento core files from personal style, param, and arch gates":
+	# https://github.com/dmitry-ai/harness/issues/1225
+	# @used-by :meth:`VendorPathClassifier.is_upstream_store_path()`
+	@classmethod
+	def __owned_packages_for_store(cls, root: Path) -> frozenset[str]:
+		cfg_p = next((anc / 'ꘖ/apps/magento/config.json' for anc in (root, *root.parents) if (anc / 'ꘖ/apps/magento/config.json').is_file()), None)
+		if None is cfg_p:
+			r: frozenset[str] = frozenset()
+		else:
+			st = cfg_p.stat()
+			key = (cfg_p.as_posix().lower(), st.st_mtime_ns, st.st_size)
+			if key not in cls.__OWNED_CACHE:
+				try:
+					doc = json.loads(cfg_p.read_text(encoding='utf-8'))
+					mods = doc.get('owned_modules') if isinstance(doc, Mapping) else None
+					cls.__OWNED_CACHE[key] = frozenset((str(k).lower() for k in mods)) if isinstance(mods, Mapping) else frozenset()
+				except (OSError, ValueError):
+					cls.__OWNED_CACHE[key] = frozenset()
+			r = cls.__OWNED_CACHE[key]
+		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`VendorPathClassifier.__classify_core_bytes()`
 	# @used-by :meth:`VendorPathClassifier.__is_core_or_vendor_path()`
@@ -162,6 +203,7 @@ class VendorPathClassifier:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`VendorPathClassifier.classify()`
 	# @used-by :meth:`VendorPathClassifier.classify_bytes()`
+	# @used-by :meth:`VendorPathClassifier.is_upstream_store_path()`
 	@staticmethod
 	def __vendor_package(rel: str) -> str:
 		parts = rel.split('/')
@@ -265,7 +307,23 @@ class VendorPathClassifier:
 	# https://github.com/dmitry-ai/harness/issues/1147
 	# @used-by :meth:`Df.Apps.Magento.Aspect.GitignoreHygieneSpecification.GitignoreHygieneSpecification.is_governed_path()`
 	# @used-by :meth:`VendorPathClassifier.__is_core_or_vendor_path()`
+	# @used-by :meth:`VendorPathClassifier.is_upstream_store_path()`
 	@classmethod
 	def is_extra_core_path(cls, rel_path: str) -> bool:
 		low = str(rel_path or '').replace('\\', '/').lstrip('/').lower()
 		return low in cls.EXTRA_CORE_FILES or (any((low.startswith(p) for p in cls.EXTRA_CORE_PREFIXES)) and 'pub/errors/local.xml' != low)
+	# 2026-12-29
+	# "Exempt upstream Magento core files from personal style, param, and arch gates":
+	# https://github.com/dmitry-ai/harness/issues/1225
+	# @used-by tests/121–140/126.py::T126::t1
+	@classmethod
+	def is_upstream_store_path(cls, repo_root: Path | str | None, rel_path: str) -> bool:
+		r = False
+		if None is not repo_root and rel_path:
+			root = Path(repo_root).resolve()
+			low = WinAdaptationCatalog.normalize_path(rel_path).lower()
+			pkg = cls.__vendor_package(low)
+			is_pub = low.startswith('pub/') and low.endswith('.php') and 1 == low.count('/')
+			if cls.__is_magento_store_root(root) and (not low.startswith('vendor/mage2pro/')):
+				r = cls.is_extra_core_path(low) or is_pub or any((low.startswith(p) for p in cls.__CORE_PREFIXES)) or (low.startswith('vendor/') and pkg not in cls.__owned_packages_for_store(root))
+		return r

@@ -10,11 +10,12 @@ class Code4FuncParamsCheck:
 	RULE_REF = 'CODE-4'
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__non_py_code_style_specs()`
+	# @used-by tests/121–140/126.py::T126::t2
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		rel = NonPyCodeStyleSpecification.rel_for_context(ctx)
 		suf = df_path_suffix(rel)
 		out: list[Violation] = []
-		if suf in NonPyCodeStyleSpecification.PARAM_CHECK_EXTS and NonPyCodeStyleSpecification.is_supported_rel(rel):
+		if suf in NonPyCodeStyleSpecification.PARAM_CHECK_EXTS and NonPyCodeStyleSpecification.is_supported_rel(rel) and (not NonPyCodeStyleSpecification.is_upstream_magento_core_file(ctx)):
 			from Df.Harness.Gate.PolyglotFuncParamsAnalyzer import PolyglotFuncParamsAnalyzer
 			js_toks = ctx.js_tokens() if suf in PolyglotFuncParamsAnalyzer.JS_EXTS else None
 			cur = PolyglotFuncParamsAnalyzer.analyze_source(rel, ctx.raw_text(), js_tokens=js_toks)

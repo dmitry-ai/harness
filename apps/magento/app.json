@@ -150,6 +150,7 @@
 		"module_release_spec": "Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification:ModuleReleaseSpecification",
 		"phpunit_duration_gate": "Df.Apps.Magento.Verify.PhpUnitDurationGate:PhpUnitDurationGate",
 		"snapshot_reconciler": "Df.Apps.Magento.Sync.MagentoSnapshotReconciler:MagentoSnapshotReconciler",
+		"vendor_path_classifier": "Df.Apps.Magento.Common.VendorPathClassifier:VendorPathClassifier",
 		"win_adaptation_catalog": "Df.Apps.Magento.Common.WinAdaptationCatalog:WinAdaptationCatalog"
 	},
 	"id": "magento",

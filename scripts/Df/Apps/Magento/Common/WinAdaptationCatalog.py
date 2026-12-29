@@ -239,6 +239,7 @@ class WinAdaptationCatalog:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.classify()`
 	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.classify_bytes()`
+	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.is_upstream_store_path()`
 	# @used-by :meth:`Df.Apps.Magento.Common.XmlDomClassifier.XmlDomClassifier.analyze_change()`
 	# @used-by :meth:`Df.Apps.Magento.Common.XmlDomClassifier.XmlDomClassifier.classify_path()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.__validate_one_target()`

@@ -111,6 +111,7 @@ class StageContext:
 	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.for_context()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.__analyze_ctx_cached()`
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.is_magento_context()`
+	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.is_upstream_magento_core_file()`
 	# @used-by :meth:`StageContext.baseline_text()`
 	# @used-by :meth:`StageContext.commonmark_tokens()`
 	# @used-by :meth:`StageContext.doc4_sentence_issues()`

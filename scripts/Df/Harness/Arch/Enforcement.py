@@ -12,6 +12,7 @@ from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
 from Df.Harness.Arch.RepoReceiptSpecification import RepoReceiptSpecification
 from Df.Harness.Arch.TriggerClassifier import TriggerClassifier
 # 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
+from Df.Harness.Gate.NonPyCodeStyleSpecification import NonPyCodeStyleSpecification
 from Df.Harness.Tdd.CommentDiff import CommentDiff
 from agent_tools.shell_audit import normalize_host_path
 from agent_tools.tdd.classifier import classify_code_path
@@ -192,6 +193,7 @@ class Enforcement:
 			cid = m.group(1) if m else None
 		return cid
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
+	# @used-by tests/121–140/126.py::T126::t3
 	@staticmethod
 	def __resolve_pre_tool_target(args: dict, payload: dict) -> tuple[Path | None, Path, str, Path | None] | None:
 		raw_p = str(args.get('Path') or '').strip()
@@ -204,7 +206,7 @@ class Enforcement:
 			repo = Enforcement.__find_git_root(target)
 			rel = target.relative_to(repo).as_posix() if None is not repo and target.is_relative_to(repo) else target.name
 			skipped = any((part in Enforcement.__SKIP_PARTS or part.lower() in Enforcement.__SKIP_PARTS for part in Path(rel).parts))
-			if (not skipped) and 'production' == classify_code_path(Path(rel)):
+			if (not skipped) and 'production' == classify_code_path(Path(rel)) and (not NonPyCodeStyleSpecification.is_upstream_magento_core_path(repo, rel)):
 				r = (repo, target, rel, cwd)
 		return r
 	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
@@ -230,6 +232,7 @@ class Enforcement:
 	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 	# 2026-12-07 "Skip comment-only staged files in Enforcement.__build_staged_entry": https://github.com/dmitry-ai/harness/issues/578
 	# @used-by :meth:`Enforcement.verify_staged()`
+	# @used-by tests/121–140/126.py::T126::t3
 	@staticmethod
 	def __staged_code_entries(repo: Path, staged_paths: list[str], use_index: bool) -> tuple[list[dict[str, Any]], int, list[str]]:
 		entries: list[dict[str, Any]] = []
@@ -238,7 +241,7 @@ class Enforcement:
 		clf = TriggerClassifier()
 		for raw in staged_paths or ():
 			rel = Path(raw).as_posix()
-			if any((part in Enforcement.__SKIP_PARTS or part.lower() in Enforcement.__SKIP_PARTS for part in Path(rel).parts)) or 'production' != classify_code_path(Path(rel)) or Enforcement.__is_comment_only_staged(repo, rel, use_index):
+			if any((part in Enforcement.__SKIP_PARTS or part.lower() in Enforcement.__SKIP_PARTS for part in Path(rel).parts)) or 'production' != classify_code_path(Path(rel)) or NonPyCodeStyleSpecification.is_upstream_magento_core_path(repo, rel) or Enforcement.__is_comment_only_staged(repo, rel, use_index):
 				continue
 			entry, urls = Enforcement.__build_staged_entry(repo, rel, use_index, clf)
 			if None is not entry:

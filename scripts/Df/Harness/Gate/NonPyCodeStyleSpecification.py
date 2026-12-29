@@ -16,9 +16,11 @@ class NonPyCodeStyleSpecification:
 	PARAM_CHECK_EXTS = frozenset({'.cjs', '.java', '.js', '.jsx', '.mjs', '.php', '.phtml', '.ts', '.tsx'})
 	EXTS = MAGENTO_EOF_EXTS | PARAM_CHECK_EXTS
 	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+	__UPSTREAM_PREFIXES = ('app/', 'bin/', 'lib/', 'phpserver/', 'pub/', 'setup/', 'vendor/')
 	__WIN_ADAPTATION_NAMES = frozenset({'classesscanner.php', 'gd2.php', 'get.php', 'image.php', 'pluginlistgenerator.php', 'validator.php'})
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
+	# @used-by tests/121–140/126.py::T126::t2
 	# @used-by tests/1–20/20.py::T20::t4
 	# @used-by tests/41–60/45.py::T45::t8
 	# @used-by tests/61–80/71.py::T71::t11
@@ -50,8 +52,43 @@ class NonPyCodeStyleSpecification:
 	def is_magento_context(cls, ctx: StageContext) -> bool:
 		raw_root = str(ctx.target.repo_root or '').strip()
 		# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
-		return bool(ctx.get_or_compute('is_magento_repo', lambda: cls.is_magento_repo(Path(raw_root) if raw_root else None))) and (not cls.__is_canonical_win_file(ctx))
+		# 2026-12-29
+	# "Exempt upstream Magento core files from personal style, param, and arch gates":
+	# https://github.com/dmitry-ai/harness/issues/1225
+		return bool(ctx.get_or_compute('is_magento_repo', lambda: cls.is_magento_repo(Path(raw_root) if raw_root else None))) and (not cls.__is_canonical_win_file(ctx)) and (not cls.is_upstream_magento_core_file(ctx))
+	# 2026-12-29
+	# "Exempt upstream Magento core files from personal style, param, and arch gates":
+	# https://github.com/dmitry-ai/harness/issues/1225
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
 	# @used-by :meth:`NonPyCodeStyleSpecification.is_magento_context()`
+	@classmethod
+	def is_upstream_magento_core_file(cls, ctx: StageContext) -> bool:
+		raw_root = str(ctx.target.repo_root or '').strip()
+		rel = cls.rel_for_context(ctx)
+		return bool(ctx.get_or_compute('is_upstream_magento_core', lambda: cls.is_upstream_magento_core_path(Path(raw_root) if raw_root else None, rel)))
+	# 2026-12-29
+	# "Exempt upstream Magento core files from personal style, param, and arch gates":
+	# https://github.com/dmitry-ai/harness/issues/1225
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__resolve_pre_tool_target()`
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__staged_code_entries()`
+	# @used-by :meth:`NonPyCodeStyleSpecification.is_upstream_magento_core_file()`
+	# @used-by tests/121–140/126.py::T126::t1
+	@classmethod
+	def is_upstream_magento_core_path(cls, repo_root: Path | str | None, rel: str) -> bool:
+		r = False
+		low = str(rel or '').replace('\\', '/').lstrip('/').lower()
+		if None is not repo_root and low.startswith(cls.__UPSTREAM_PREFIXES) and (not low.startswith('vendor/mage2pro/')):
+			root = Path(repo_root)
+			if cls.is_magento_repo(root):
+				from Df.Harness.App.AppRegistry import AppRegistry
+				try:
+					clf = AppRegistry.load_symbol('magento', 'vendor_path_classifier')
+				except (AttributeError, ImportError, KeyError, OSError, ValueError):
+					clf = None
+				r = bool(clf.is_upstream_store_path(root, rel)) if None is not clf else False
+		return r
+	# @used-by :meth:`NonPyCodeStyleSpecification.is_magento_context()`
+	# @used-by :meth:`NonPyCodeStyleSpecification.is_upstream_magento_core_path()`
 	# @used-by tests/1–20/20.py::T20::t8
 	@staticmethod
 	def is_magento_repo(repo_root: Path | None) -> bool:
@@ -78,6 +115,7 @@ class NonPyCodeStyleSpecification:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck.Code2PhpUseAliasCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
 	# @used-by :meth:`NonPyCodeStyleSpecification.__is_canonical_win_file()`
+	# @used-by :meth:`NonPyCodeStyleSpecification.is_upstream_magento_core_file()`
 	@staticmethod
 	def rel_for_context(ctx: StageContext) -> str:
 		raw_p = str(ctx.target.path or '').strip()
@@ -122,6 +160,7 @@ class NonPyCodeStyleSpecification:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
+	# @used-by tests/121–140/126.py::T126::t2
 	# @used-by tests/1–20/20.py::T20::t4
 	# @used-by tests/41–60/45.py::T45::t8
 	# @used-by tests/61–80/71.py::T71::t11
