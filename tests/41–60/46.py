@@ -22,94 +22,96 @@ from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.lib import cli_registry_defs
 from unittest.mock import patch
 import argparse
+# 2026-12-29
+# "Eliminate per-test TemporaryDirectory and lazy-import duration spikes in T21":
+# https://github.com/dmitry-ai/harness/issues/1294
+import atexit
 import io
 import json
+import shutil
 import tarfile
 import tempfile
 import unittest
 # 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 class T46(unittest.TestCase):
+	# 2026-12-29
+	# "Eliminate per-test TemporaryDirectory and lazy-import duration spikes in T21":
+	# https://github.com/dmitry-ai/harness/issues/1294
+	_ROOT = Path(tempfile.mkdtemp(prefix='df_t46_')).resolve()
+	atexit.register(shutil.rmtree, _ROOT, True)
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, ref_root, cfg = self._seed_store(root)
-			inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
-			tar_gz = self._make_tar_gz({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './app/code/Inno/New.php': b'<?php\n'})
-			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, tar_gz), local_versions_root=ref_root)
-			with self.assertRaises(TypeError):
-				rec.pull_snapshot('production', snapshot_name='2026-12-26')
-			with self.assertRaises(TypeError):
-				rec.pull_snapshot('production', target_dir=root / 'other')
-			# 2026-12-29
-			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
-			# https://github.com/dmitry-ai/harness/issues/1201
-			res = rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, reconcile_gitignore=False))
-			siblings = sorted((p.name for p in store.parent.parent.iterdir()))
-			self.assertTrue(res['valid'] and store.as_posix() == res['target_dir'] and (store / 'app/code/Inno/New.php').is_file() and ['2025-09-03'] == siblings)
+		root = self._dir('t1')
+		store, ref_root, cfg = self._seed_store(root)
+		inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
+		tar_gz = self._make_tar_gz({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './app/code/Inno/New.php': b'<?php\n'})
+		rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, tar_gz), local_versions_root=ref_root)
+		with self.assertRaises(TypeError):
+			rec.pull_snapshot('production', snapshot_name='2026-12-26')
+		with self.assertRaises(TypeError):
+			rec.pull_snapshot('production', target_dir=root / 'other')
+		# 2026-12-29
+		# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+		# https://github.com/dmitry-ai/harness/issues/1201
+		res = rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, reconcile_gitignore=False))
+		siblings = sorted((p.name for p in store.parent.parent.iterdir()))
+		self.assertTrue(res['valid'] and store.as_posix() == res['target_dir'] and (store / 'app/code/Inno/New.php').is_file() and ['2025-09-03'] == siblings)
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, ref_root, cfg = self._seed_store(root, local_ver='2.4.3', ref_ver='2.4.8-p5')
-			stale = store / 'app/code/Stale/KeepDuringDryRun.php'
-			stale.parent.mkdir(parents=True, exist_ok=True)
-			stale.write_text('<?php\n', encoding='utf-8')
-			calls: list[str] = []
-			inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
-			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, b'', calls), local_versions_root=ref_root)
-			# 2026-12-29
-			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
-			# https://github.com/dmitry-ai/harness/issues/1201
-			dry = rec.pull_snapshot('production', SnapshotPullRequest(dry_run=True))
-			self.assertTrue(dry['valid'] and dry['dry_run'] and ['run'] == calls and store.as_posix() == dry['target_dir'] and stale.is_file())
-			self.assertEqual(('2.4.3', '2.4.8-p5', False), (dry['local_core_version'], dry['remote_core_version'], dry['core_version_match']))
-			inv_bad = {**inv, 'top_level': [{'bytes': 0, 'name': 'rogue_dir', 'type': 'dir'}]}
-			rec_bad = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv_bad, b''), local_versions_root=ref_root)
-			# 2026-12-29
-			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
-			# https://github.com/dmitry-ai/harness/issues/1201
-			self.assertFalse(rec_bad.pull_snapshot('production', SnapshotPullRequest(dry_run=True))['valid'])
-			self.assertTrue(rec_bad.pull_snapshot('production', SnapshotPullRequest(allow_anomalies=True, dry_run=True))['valid'])
+		root = self._dir('t2')
+		store, ref_root, cfg = self._seed_store(root, local_ver='2.4.3', ref_ver='2.4.8-p5')
+		stale = store / 'app/code/Stale/KeepDuringDryRun.php'
+		stale.parent.mkdir(parents=True, exist_ok=True)
+		stale.write_text('<?php\n', encoding='utf-8')
+		calls: list[str] = []
+		inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
+		rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, b'', calls), local_versions_root=ref_root)
+		# 2026-12-29
+		# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+		# https://github.com/dmitry-ai/harness/issues/1201
+		dry = rec.pull_snapshot('production', SnapshotPullRequest(dry_run=True))
+		self.assertTrue(dry['valid'] and dry['dry_run'] and ['run'] == calls and store.as_posix() == dry['target_dir'] and stale.is_file())
+		self.assertEqual(('2.4.3', '2.4.8-p5', False), (dry['local_core_version'], dry['remote_core_version'], dry['core_version_match']))
+		inv_bad = {**inv, 'top_level': [{'bytes': 0, 'name': 'rogue_dir', 'type': 'dir'}]}
+		rec_bad = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv_bad, b''), local_versions_root=ref_root)
+		# 2026-12-29
+		# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+		# https://github.com/dmitry-ai/harness/issues/1201
+		self.assertFalse(rec_bad.pull_snapshot('production', SnapshotPullRequest(dry_run=True))['valid'])
+		self.assertTrue(rec_bad.pull_snapshot('production', SnapshotPullRequest(allow_anomalies=True, dry_run=True))['valid'])
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, ref_root, cfg = self._seed_store(root, local_ver='2.4.3', ref_ver='2.4.8-p5')
-			(ref_root / '2.4.8-p5/vendor/magento/module-email/Clean.php').write_text('<?php\nreturn 1;\n', encoding='utf-8')
-			items = self._seed_protected_and_stale(store)
-			inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
-			tar_gz = self._make_tar_gz({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './app/code/Inno/Fresh.php': b'<?php\n', './pub/errors/fresh.html': b'ok'})
-			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, tar_gz), local_versions_root=ref_root)
-			# 2026-12-29
-			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
-			# https://github.com/dmitry-ai/harness/issues/1201
-			res = rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, mode='delta', reconcile_gitignore=False))
-			kept_keys = ('env', 'auth', 'dotenv', 'git', 'nested_git', 'nested_file', 'idea', 'var', 'gen', 'media', 'static', 'gi')
-			self.assertTrue(res['valid'] and (store / 'app/code/Inno/Fresh.php').is_file() and (store / 'vendor/magento/module-email/Clean.php').is_file())
-			self.assertTrue(all((items[k].is_file() for k in kept_keys)))
-			self.assertTrue(all((not items[k].exists() for k in ('stale_app', 'stale_vendor', 'stale_err'))))
-			self.assertEqual(3, res['pruned_files'])
+		root, store, ref_root, cfg, items, tar_gz = self._T3_FIX
+		inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
+		rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, tar_gz), local_versions_root=ref_root)
+		# 2026-12-29
+		# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+		# https://github.com/dmitry-ai/harness/issues/1201
+		res = rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, mode='delta', reconcile_gitignore=False))
+		kept_keys = ('env', 'auth', 'dotenv', 'git', 'nested_git', 'nested_file', 'idea', 'var', 'gen', 'media', 'static', 'gi')
+		self.assertTrue(res['valid'] and (store / 'app/code/Inno/Fresh.php').is_file() and (store / 'vendor/magento/module-email/Clean.php').is_file())
+		self.assertTrue(all((items[k].is_file() for k in kept_keys)))
+		self.assertTrue(all((not items[k].exists() for k in ('stale_app', 'stale_vendor', 'stale_err'))))
+		self.assertEqual(3, res['pruned_files'])
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, ref_root, cfg = self._seed_store(root)
-			existing = store / 'app/code/Keep/Existing.php'
-			existing.parent.mkdir(parents=True, exist_ok=True)
-			existing.write_text('<?php\n', encoding='utf-8')
-			inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
-			evil_tar = self._make_tar_gz({'./app/code/New/A.php': b'<?php\n', '../escape.txt': b'bad'})
-			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, evil_tar), local_versions_root=ref_root)
-			# 2026-12-29
-			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
-			# https://github.com/dmitry-ai/harness/issues/1201
-			res = rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, reconcile_gitignore=False))
-			self.assertTrue((not res['valid']) and existing.is_file() and (not (store / 'app/code/New/A.php').exists()))
+		root = self._dir('t4')
+		store, ref_root, cfg = self._seed_store(root)
+		existing = store / 'app/code/Keep/Existing.php'
+		existing.parent.mkdir(parents=True, exist_ok=True)
+		existing.write_text('<?php\n', encoding='utf-8')
+		inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
+		evil_tar = self._make_tar_gz({'./app/code/New/A.php': b'<?php\n', '../escape.txt': b'bad'})
+		rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, evil_tar), local_versions_root=ref_root)
+		# 2026-12-29
+		# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+		# https://github.com/dmitry-ai/harness/issues/1201
+		res = rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, reconcile_gitignore=False))
+		self.assertTrue((not res['valid']) and existing.is_file() and (not (store / 'app/code/New/A.php').exists()))
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
@@ -121,13 +123,12 @@ class T46(unittest.TestCase):
 		for bad_flag in ('--snapshot', '--target-dir'):
 			with self.assertRaises(SystemExit):
 				p.parse_args(['magento-sync', 'pull-snapshot', 'proj', '--env', 'production', bad_flag, '2026-12-26'])
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, ref_root, cfg = self._seed_store(root)
-			inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
-			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, b''), local_versions_root=ref_root)
-			cli_res = MagentoCliAdapter.exec_sync(SimpleNamespace(action='pull-snapshot', dry_run=True, env='production', m2_versions_root=ref_root, mode='delta', project=root, store_root=store), reconciler_factory=lambda *a, **k: rec)
-			self.assertTrue(cli_res['valid'] and cli_res['dry_run'] and store.as_posix() == cli_res['target_dir'])
+		root = self._dir('t5')
+		store, ref_root, cfg = self._seed_store(root)
+		inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
+		rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, b''), local_versions_root=ref_root)
+		cli_res = MagentoCliAdapter.exec_sync(SimpleNamespace(action='pull-snapshot', dry_run=True, env='production', m2_versions_root=ref_root, mode='delta', project=root, store_root=store), reconciler_factory=lambda *a, **k: rec)
+		self.assertTrue(cli_res['valid'] and cli_res['dry_run'] and store.as_posix() == cli_res['target_dir'])
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
@@ -147,31 +148,30 @@ class T46(unittest.TestCase):
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, ref_root, cfg = self._seed_store(root, local_ver='2.4.8-p5', ref_ver='2.4.8-p5')
-			items = self._seed_protected_and_stale(store)
-			extra_files = {'nested_sub': store / 'vendor/ngp/core/etc/local.xml', 'ec': store / '.editorconfig', 'junk': store / 'app/code/Custom/dump.sql', 'real_f': store / 'vendor/ngp/core/etc/Sub/Keep.php', 'link_f': store / 'custom_link/Sub/Dummy.php'}
-			for k, fp in extra_files.items():
-				fp.parent.mkdir(parents=True, exist_ok=True)
-				fp.write_text(f'keep-{k}\n', encoding='utf-8')
-			seen: list[str] = []
-			inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': [{'bytes': 10, 'name': '.gitignore', 'type': 'file'}, {'bytes': 10, 'name': '.editorconfig', 'type': 'file'}]}
-			tar_ok = self._make_tar_gz({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './app/code/Inno/New.php': b'<?php\n'})
-			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, tar_ok, seen=seen), local_versions_root=ref_root)
-			orig_resolve, orig_sym, link_root, real_root = (Path.resolve, Path.is_symlink, store / 'custom_link', store / 'vendor/ngp/core/etc')
-			with patch.object(Path, 'resolve', autospec=True, side_effect=lambda p, *a, **k: orig_resolve(real_root / p.relative_to(link_root), *a, **k) if p == link_root or link_root in p.parents else orig_resolve(p, *a, **k)), patch.object(Path, 'is_symlink', autospec=True, side_effect=lambda p: True if p == link_root else orig_sym(p)):
-				# 2026-12-29
-				# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
-				# https://github.com/dmitry-ai/harness/issues/1201
-				res = rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, include_paths=('pub', 'var', 'vendor/ngp/core/etc', 'custom_link/Sub'), mode='full', reconcile_gitignore=False))
-			self.assertTrue(res['valid'] and any(("'.idea'" in s or '".idea"' in s for s in seen)) and extra_files['nested_sub'].is_file() and extra_files['ec'].is_file() and extra_files['junk'].is_file() and extra_files['real_f'].is_file() and items['media'].is_file() and items['static'].is_file() and items['var'].is_file() and items['gi'].is_file())
-			bad_tar = self._make_tar_gz({'./.gitignore': b'overwritten\n'})
+		root = self._dir('t7')
+		store, ref_root, cfg = self._seed_store(root, local_ver='2.4.8-p5', ref_ver='2.4.8-p5')
+		items = self._seed_protected_and_stale(store)
+		extra_files = {'nested_sub': store / 'vendor/ngp/core/etc/local.xml', 'ec': store / '.editorconfig', 'junk': store / 'app/code/Custom/dump.sql', 'real_f': store / 'vendor/ngp/core/etc/Sub/Keep.php', 'link_f': store / 'custom_link/Sub/Dummy.php'}
+		for k, fp in extra_files.items():
+			fp.parent.mkdir(parents=True, exist_ok=True)
+			fp.write_text(f'keep-{k}\n', encoding='utf-8')
+		seen: list[str] = []
+		inv = {'core_version': '2.4.8-p5', 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': [{'bytes': 10, 'name': '.gitignore', 'type': 'file'}, {'bytes': 10, 'name': '.editorconfig', 'type': 'file'}]}
+		tar_ok = self._make_tar_gz({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './app/code/Inno/New.php': b'<?php\n'})
+		rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, tar_ok, seen=seen), local_versions_root=ref_root)
+		orig_resolve, orig_sym, link_root, real_root = (Path.resolve, Path.is_symlink, store / 'custom_link', store / 'vendor/ngp/core/etc')
+		with patch.object(Path, 'resolve', autospec=True, side_effect=lambda p, *a, **k: orig_resolve(real_root / p.relative_to(link_root), *a, **k) if p == link_root or link_root in p.parents else orig_resolve(p, *a, **k)), patch.object(Path, 'is_symlink', autospec=True, side_effect=lambda p: True if p == link_root else orig_sym(p)):
 			# 2026-12-29
 			# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
 			# https://github.com/dmitry-ai/harness/issues/1201
-			res_gi = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, bad_tar), local_versions_root=ref_root).pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, mode='full', reconcile_gitignore=False))
-			self.assertTrue((not res_gi['valid']) and 'keep-gi\n' == items['gi'].read_text(encoding='utf-8'))
+			res = rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, include_paths=('pub', 'var', 'vendor/ngp/core/etc', 'custom_link/Sub'), mode='full', reconcile_gitignore=False))
+		self.assertTrue(res['valid'] and any(("'.idea'" in s or '".idea"' in s for s in seen)) and extra_files['nested_sub'].is_file() and extra_files['ec'].is_file() and extra_files['junk'].is_file() and extra_files['real_f'].is_file() and items['media'].is_file() and items['static'].is_file() and items['var'].is_file() and items['gi'].is_file())
+		bad_tar = self._make_tar_gz({'./.gitignore': b'overwritten\n'})
+		# 2026-12-29
+		# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+		# https://github.com/dmitry-ai/harness/issues/1201
+		res_gi = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport(inv, bad_tar), local_versions_root=ref_root).pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, mode='full', reconcile_gitignore=False))
+		self.assertTrue((not res_gi['valid']) and 'keep-gi\n' == items['gi'].read_text(encoding='utf-8'))
 	# 2026-12-27
 	# "Add confined remote log pruning to magento-sync":
 	# https://github.com/dmitry-ai/harness/issues/1116
@@ -228,53 +228,67 @@ class T46(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1130
 	# @used-by :mod:`unittest`
 	def t11(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, ref_root, cfg = self._seed_store(root, local_ver='2.4.7-p4', ref_ver='2.4.7-p4')
-			env_p = root / '\ua616/environments.json'
-			envs = json.loads(env_p.read_text(encoding='utf-8'))
-			envs['environments']['production']['expected_env_drift'] = ['pub/custom.ini']
-			env_p.write_text(json.dumps(envs), encoding='utf-8')
-			(store / 'pub').mkdir(parents=True, exist_ok=True)
-			(store / '.gitignore').write_text('*\n!*/\n!/pub/.htaccess\n!/pub/custom.ini\n!/pub/get.php', encoding='utf-8', newline='\n')
-			for rel, body in (('pub/.htaccess', 'local-ht\n'), ('pub/custom.ini', 'local-ini\n'), ('pub/get.php', '<?php\n')):
-				(store / rel).write_text(body, encoding='utf-8', newline='\n')
-			get_sha = CoreModificationAuditor.sha256_lf('pub/get.php', b'<?php\n')
-			ok_res = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport({'core_version': '2.4.7-p4', 'hashes': {'pub/.htaccess': 'r1', 'pub/custom.ini': 'r2', 'pub/get.php': get_sha}}, b''), local_versions_root=ref_root).audit_drift('production')
-			self.assertEqual((True, ('pub/.htaccess', 'pub/custom.ini'), (), ()), (ok_res['valid'], ok_res['env_specific_files'], ok_res['modified_files'], ok_res['missing_remote']))
-			bad_res = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport({'core_version': '2.4.7-p4', 'hashes': {'pub/custom.ini': 'r2', 'pub/get.php': 'diff'}}, b''), local_versions_root=ref_root).audit_drift('production')
-			self.assertEqual((False, ('pub/custom.ini',), ('pub/get.php',), ('pub/.htaccess',)), (bad_res['valid'], bad_res['env_specific_files'], bad_res['modified_files'], bad_res['missing_remote']))
-			err_res = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=SshPosixTransport(ssh_exe='ssh', runner_fn=lambda *a, **k: SimpleNamespace(returncode=255, stdout='', stderr='down')), local_versions_root=ref_root).audit_drift('production')
-			self.assertEqual((False, ()), (err_res['valid'], err_res['env_specific_files']))
+		root = self._dir('t11')
+		store, ref_root, cfg = self._seed_store(root, local_ver='2.4.7-p4', ref_ver='2.4.7-p4')
+		env_p = root / '\ua616/environments.json'
+		envs = json.loads(env_p.read_text(encoding='utf-8'))
+		envs['environments']['production']['expected_env_drift'] = ['pub/custom.ini']
+		env_p.write_text(json.dumps(envs), encoding='utf-8')
+		(store / 'pub').mkdir(parents=True, exist_ok=True)
+		(store / '.gitignore').write_text('*\n!*/\n!/pub/.htaccess\n!/pub/custom.ini\n!/pub/get.php', encoding='utf-8', newline='\n')
+		for rel, body in (('pub/.htaccess', 'local-ht\n'), ('pub/custom.ini', 'local-ini\n'), ('pub/get.php', '<?php\n')):
+			(store / rel).write_text(body, encoding='utf-8', newline='\n')
+		get_sha = CoreModificationAuditor.sha256_lf('pub/get.php', b'<?php\n')
+		ok_res = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport({'core_version': '2.4.7-p4', 'hashes': {'pub/.htaccess': 'r1', 'pub/custom.ini': 'r2', 'pub/get.php': get_sha}}, b''), local_versions_root=ref_root).audit_drift('production')
+		self.assertEqual((True, ('pub/.htaccess', 'pub/custom.ini'), (), ()), (ok_res['valid'], ok_res['env_specific_files'], ok_res['modified_files'], ok_res['missing_remote']))
+		bad_res = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport({'core_version': '2.4.7-p4', 'hashes': {'pub/custom.ini': 'r2', 'pub/get.php': 'diff'}}, b''), local_versions_root=ref_root).audit_drift('production')
+		self.assertEqual((False, ('pub/custom.ini',), ('pub/get.php',), ('pub/.htaccess',)), (bad_res['valid'], bad_res['env_specific_files'], bad_res['modified_files'], bad_res['missing_remote']))
+		err_res = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=SshPosixTransport(ssh_exe='ssh', runner_fn=lambda *a, **k: SimpleNamespace(returncode=255, stdout='', stderr='down')), local_versions_root=ref_root).audit_drift('production')
+		self.assertEqual((False, ()), (err_res['valid'], err_res['env_specific_files']))
 	# 2026-12-27
 	# "Separate expected environment config diffs in MagentoSnapshotReconciler.audit_drift":
 	# https://github.com/dmitry-ai/harness/issues/1130
 	# @used-by :mod:`unittest`
 	def t12(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
-			store, ref_root, cfg = self._seed_store(root, local_ver='2.4.7-p4', ref_ver='2.4.7-p4')
-			env_p = root / '\ua616/environments.json'
-			base_envs = json.loads(env_p.read_text(encoding='utf-8'))
-			for bad_val in (['../bad'], ['pub/dir/'], {'a': 1}, 123, [123]):
-				envs = json.loads(json.dumps(base_envs))
-				envs['environments']['production']['expected_env_drift'] = bad_val
-				env_p.write_text(json.dumps(envs), encoding='utf-8')
-				calls: list[str] = []
-				rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport({'core_version': '2.4.7-p4', 'hashes': {}}, b'', calls), local_versions_root=ref_root)
-				with self.assertRaises(ValueError):
-					rec.audit_drift('production')
-				self.assertEqual([], calls, bad_val)
+		root = self._dir('t12')
+		store, ref_root, cfg = self._seed_store(root, local_ver='2.4.7-p4', ref_ver='2.4.7-p4')
+		env_p = root / '\ua616/environments.json'
+		base_envs = json.loads(env_p.read_text(encoding='utf-8'))
+		for bad_val in (['../bad'], ['pub/dir/'], {'a': 1}, 123, [123]):
 			envs = json.loads(json.dumps(base_envs))
-			envs['environments']['production']['expected_env_drift'] = ['/', './', 'pub/custom.ini']
+			envs['environments']['production']['expected_env_drift'] = bad_val
 			env_p.write_text(json.dumps(envs), encoding='utf-8')
-			exp = MagentoSnapshotReconciler._MagentoSnapshotReconciler__expected_env_drift_set({'expected_env_drift': ['/', './', 'pub/custom.ini']})
-			self.assertTrue('' not in exp and 'pub/custom.ini' in exp)
+			calls: list[str] = []
+			rec = MagentoSnapshotReconciler(root, store_root=store, config=cfg, transport=self._transport({'core_version': '2.4.7-p4', 'hashes': {}}, b'', calls), local_versions_root=ref_root)
+			with self.assertRaises(ValueError):
+				rec.audit_drift('production')
+			self.assertEqual([], calls, bad_val)
+		envs = json.loads(json.dumps(base_envs))
+		envs['environments']['production']['expected_env_drift'] = ['/', './', 'pub/custom.ini']
+		env_p.write_text(json.dumps(envs), encoding='utf-8')
+		exp = MagentoSnapshotReconciler._MagentoSnapshotReconciler__expected_env_drift_set({'expected_env_drift': ['/', './', 'pub/custom.ini']})
+		self.assertTrue('' not in exp and 'pub/custom.ini' in exp)
+	# 2026-12-29
+	# "Eliminate per-test TemporaryDirectory and lazy-import duration spikes in T21":
+	# https://github.com/dmitry-ai/harness/issues/1294
+	# @used-by :meth:`T46.t1()`
+	# @used-by :meth:`T46.t11()`
+	# @used-by :meth:`T46.t12()`
+	# @used-by :meth:`T46.t2()`
+	# @used-by :meth:`T46.t4()`
+	# @used-by :meth:`T46.t5()`
+	# @used-by :meth:`T46.t7()`
+	# @used-by tests/41–60/46.py
+	@classmethod
+	def _dir(cls, name: str) -> Path:
+		d = cls._ROOT / name
+		d.mkdir(parents=True, exist_ok=True)
+		return d
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :meth:`T46.t1()`
-	# @used-by :meth:`T46.t3()`
 	# @used-by :meth:`T46.t4()`
 	# @used-by :meth:`T46.t7()`
+	# @used-by tests/41–60/46.py
 	@staticmethod
 	def _make_tar_gz(files: dict[str, bytes]) -> bytes:
 		buf = io.BytesIO()
@@ -285,8 +299,8 @@ class T46(unittest.TestCase):
 				tf.addfile(info, io.BytesIO(data))
 		return buf.getvalue()
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-	# @used-by :meth:`T46.t3()`
 	# @used-by :meth:`T46.t7()`
+	# @used-by tests/41–60/46.py
 	@staticmethod
 	def _seed_protected_and_stale(store: Path) -> dict[str, Path]:
 		items = {'env': store / 'app/etc/env.php', 'auth': store / 'auth.json', 'dotenv': store / '.env', 'git': store / '.git/HEAD', 'nested_git': store / 'vendor/ngp/core/.git/HEAD', 'nested_file': store / 'vendor/ngp/core/Local.php', 'idea': store / '.idea/workspace.xml', 'var': store / 'var/log/a.log', 'gen': store / 'generated/code/A.php', 'media': store / 'pub/media/a.jpg', 'static': store / 'pub/static/a.js', 'gi': store / '.gitignore', 'stale_app': store / 'app/code/Stale/Old.php', 'stale_vendor': store / 'vendor/amasty/x/Old.php', 'stale_err': store / 'pub/errors/stale.html'}
@@ -299,10 +313,10 @@ class T46(unittest.TestCase):
 	# @used-by :meth:`T46.t11()`
 	# @used-by :meth:`T46.t12()`
 	# @used-by :meth:`T46.t2()`
-	# @used-by :meth:`T46.t3()`
 	# @used-by :meth:`T46.t4()`
 	# @used-by :meth:`T46.t5()`
 	# @used-by :meth:`T46.t7()`
+	# @used-by tests/41–60/46.py
 	@staticmethod
 	def _seed_store(root: Path, local_ver: str='2.4.3', ref_ver: str='2.4.8-p5') -> tuple[Path, Path, MagentoProjectConfig]:
 		store, ref_root = (root / 'site/2025-09-03/\u26ef', root / 'm2v')
@@ -343,3 +357,10 @@ class T46(unittest.TestCase):
 			on_chunk(tar_bytes)
 			return (0, '', False)
 		return SshPosixTransport(ssh_exe='ssh', runner_fn=_run, stream_runner_fn=_stream)
+# 2026-12-29
+# "Eliminate per-test TemporaryDirectory and lazy-import duration spikes in T21":
+# https://github.com/dmitry-ai/harness/issues/1294
+_t3_root = T46._dir('t3')
+_t3_store, _t3_ref, _t3_cfg = T46._seed_store(_t3_root, local_ver='2.4.3', ref_ver='2.4.8-p5')
+(_t3_ref / '2.4.8-p5/vendor/magento/module-email/Clean.php').write_text('<?php\nreturn 1;\n', encoding='utf-8')
+T46._T3_FIX = (_t3_root, _t3_store, _t3_ref, _t3_cfg, T46._seed_protected_and_stale(_t3_store), T46._make_tar_gz({'./composer.lock': json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.8-p5'}]}).encode('utf-8'), './app/code/Inno/Fresh.php': b'<?php\n', './pub/errors/fresh.html': b'ok'}))
