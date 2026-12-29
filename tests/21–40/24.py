@@ -207,6 +207,27 @@ class T24(unittest.TestCase):
 		self.assertFalse({'INVALID_ARCH_PATTERN_SPEC', 'MISSING_ARCH_PATTERN_SPEC'} & {e['code'] for e in linter.lint(good_issue, is_title=False, check_structure_policy=True, parent_number=None)})
 		bug_issue = '## Problem\nCommand `harness.py status` exited with code 1 when `foo` is empty.\n'
 		self.assertEqual([], [e for e in linter.lint(bug_issue, is_title=False, check_structure_policy=True, parent_number=None) if 'ARCH' in e['code']])
+	# 2026-12-29
+	# "Recognize en-dash numbered test bucket paths in FindingScopeSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1263
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			wt_live = Path(td).resolve() / 'ꘖ/data/worktrees/wt-live'
+			wt_live.mkdir(parents=True)
+			f_test = T24._finding(wt_live.as_posix(), 'tests/121–140/132.py', recorded_at='2026-12-29T14:39:00+00:00')
+			f_prod = T24._finding(wt_live.as_posix(), 'scripts/Df/Harness/A.py', recorded_at='2026-12-29T14:39:00+00:00')
+			pkg = {'issue_url': T24._ISSUE_B, 'subject_kind': 'code_diff', 'subject_sha256': 'newsha', 'target_repo': wt_live.as_posix()}
+			self.assertTrue(FindingScopeSpecification.is_test_target('tests/121–140/132.py'))
+			self.assertFalse(FindingScopeSpecification.is_test_target('scripts/Df/Harness/A.py'))
+			self.assertTrue(FindingScopeSpecification.is_superseded_by_approval(f_test, pkg, T24._PARENT, {'scripts/Df/Harness/A.py'}, {}, roots=(Path(td).resolve(),)))
+			idx = {'approved_subjects': {'newsha': {'issue_url': T24._ISSUE_B, 'kind': 'code_diff', 'parent_id': T24._PARENT, 'recorded_at': '2026-12-29T14:42:00+00:00', 'target_repo': wt_live.as_posix()}}, 'open_findings': [f_test, f_prod]}
+			self.assertTrue(SiblingSupersessionSpecification.is_superseded_by_same_issue_approval(idx, f_test))
+			self.assertFalse(SiblingSupersessionSpecification.is_superseded_by_same_issue_approval(idx, f_prod))
+			self.assertEqual([f_prod], ArchEnforcement.blocking_findings(idx, conversation_id=T24._PARENT))
+			wt_live.rmdir()
+			self.assertTrue(SiblingSupersessionSpecification.is_superseded_by_same_issue_approval(idx, f_test))
+			self.assertEqual([f_prod], ArchEnforcement.blocking_findings(idx, conversation_id=T24._PARENT))
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :meth:`T24.t9()`
 	@staticmethod
@@ -231,6 +252,7 @@ class T24(unittest.TestCase):
 			'wf_errs': [],
 		}
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :meth:`T24.t11()`
 	# @used-by :meth:`T24.t4()`
 	# @used-by :meth:`T24.t5()`
 	# @used-by :meth:`T24.t6()`

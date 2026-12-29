@@ -286,7 +286,7 @@ class CodeClassifier:
 	# @used-by :meth:`CodeClassifier.__count_dir_tests()`
 	# @used-by :meth:`CodeClassifier.classify()`
 	# @used-by :meth:`Df.Harness.Arch.FactualClaimVerifier.FactualClaimVerifier.__verify_sloc()`
-	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.__is_test_target()`
+	# @used-by :meth:`Df.Harness.Arch.FindingScopeSpecification.FindingScopeSpecification.is_test_target()`
 	# @used-by :meth:`Df.Harness.Arch.SpecScopeShrinkageSpecification.SpecScopeShrinkageSpecification.__changed_prod_modules()`
 	# @used-by :meth:`Df.Harness.Arch.SpecScopeShrinkageSpecification.SpecScopeShrinkageSpecification.__check_zero_ast_diff()`
 	# @used-by :meth:`Df.Harness.Gate.CodeSizeChecker.CodeSizeChecker.check()`

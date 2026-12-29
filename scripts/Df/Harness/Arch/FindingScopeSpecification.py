@@ -19,7 +19,10 @@ class FindingScopeSpecification:
 	__DOTTED_BAD_FIRST = frozenset({'cls', 'http', 'https', 'self', 'super', 'this', 'www'})
 	__HOOK_DIRS = frozenset({'git_hooks', 'hooks'})
 	__NON_CODE_LAST = frozenset({'adoc', 'ai', 'app', 'bak', 'biz', 'cfg', 'cloud', 'co', 'com', 'conf', 'csv', 'db', 'de', 'dev', 'dll', 'dylib', 'edu', 'exe', 'fr', 'gg', 'gif', 'gov', 'gz', 'htm', 'html', 'ico', 'info', 'ini', 'io', 'jpeg', 'jpg', 'json', 'jsonl', 'lock', 'log', 'ly', 'map', 'md', 'me', 'net', 'online', 'org', 'pdf', 'png', 'rst', 'ru', 'site', 'so', 'sqlite', 'sqlite3', 'svg', 'tar', 'tips', 'tmp', 'to', 'toml', 'tsv', 'tv', 'txt', 'uk', 'webp', 'whl', 'xml', 'xyz', 'yaml', 'yml', 'zip'})
-	__PATH_TOKEN_RE = re.compile(r'[A-Za-z0-9_.\-/\\\u2c0f\u227b\u2655\u26ef\ua616\ua66e\U0001f56e]+')
+	# 2026-12-29
+	# "Recognize en-dash numbered test bucket paths in FindingScopeSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1263
+	__PATH_TOKEN_RE = re.compile(r'[A-Za-z0-9_.\-/\\\u2013\u2c0f\u227b\u2655\u26ef\ua616\ua66e\U0001f56e]+')
 	__ROUND_KINDS = frozenset({'design', 'response'})
 	__SKIP_DIRS = CodeClassifier.SKIP_SCAN_DIRS | frozenset({'.agents'})
 	__URL_RE = re.compile(r'https?://\S+', re.I)
@@ -40,8 +43,8 @@ class FindingScopeSpecification:
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`FindingScopeSpecification.__is_module_target()`
-	# @used-by :meth:`FindingScopeSpecification.__is_test_target()`
 	# @used-by :meth:`FindingScopeSpecification.__target_modules_covered()`
+	# @used-by :meth:`FindingScopeSpecification.is_test_target()`
 	# @used-by :meth:`FindingScopeSpecification.target_matches()`
 	@staticmethod
 	def __extract_target_groups(target: Any) -> tuple[tuple[tuple[str, bool], ...], ...]:
@@ -156,13 +159,6 @@ class FindingScopeSpecification:
 		owner = FindingScopeSpecification.finding_owner(finding, owners)
 		cid = FindingScopeSpecification.__norm(conversation_id)
 		return bool(cid) and bool(owner) and cid == owner
-	# 2026-12-16 "FindingScopeSpecification.is_superseded_by_approval leaves code_diff test-file findings open": https://github.com/dmitry-ai/harness/issues/767
-	# @used-by :meth:`FindingScopeSpecification.__same_code_diff_round()`
-	# @used-by :meth:`FindingScopeSpecification.is_superseded_by_approval()`
-	@staticmethod
-	def __is_test_target(target: Any) -> bool:
-		groups = FindingScopeSpecification.__extract_target_groups(target)
-		return bool(groups) and all((any((CodeClassifier.is_test_file(cand[0]) for cand in grp)) for grp in groups))
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`FindingScopeSpecification.__target_modules_covered()`
@@ -252,7 +248,10 @@ class FindingScopeSpecification:
 		same_repo = FindingScopeSpecification.__norm_repo(finding.get('target_repo')) == FindingScopeSpecification.__norm_repo(pkg.get('target_repo'))
 		rels = set((pkg.get('module_hashes') or {}).keys()) if None is covered_rels else covered_rels
 		has_covered = any((FindingScopeSpecification.__norm_rel(item) for item in rels))
-		covered = FindingScopeSpecification.__target_modules_covered(finding.get('target'), rels, repo_root=pkg.get('target_repo') or finding.get('target_repo')) or (has_covered and FindingScopeSpecification.__is_test_target(finding.get('target')))
+		# 2026-12-29
+		# "Recognize en-dash numbered test bucket paths in FindingScopeSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1263
+		covered = FindingScopeSpecification.__target_modules_covered(finding.get('target'), rels, repo_root=pkg.get('target_repo') or finding.get('target_repo')) or (has_covered and FindingScopeSpecification.is_test_target(finding.get('target')))
 		return 'code_diff' == kind and kind == finding.get('subject_kind') and same_owner and same_issue and same_repo and covered
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# @used-by :meth:`FindingScopeSpecification.is_superseded_by_approval()`
@@ -387,6 +386,7 @@ class FindingScopeSpecification:
 	# 2026-12-08 "Harden unified design supersession and Round 2 convergence gates": https://github.com/dmitry-ai/harness/issues/616
 	# 2026-12-17 "Supersede resolved findings on approved verdicts and auto-collect code_diff files in arch-prepare": https://github.com/dmitry-ai/harness/issues/771
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.__update_approved_state()`
+	# @used-by tests/21–40/24.py::T24::t11
 	# @used-by tests/21–40/24.py::T24::t4
 	@staticmethod
 	def is_superseded_by_approval(finding: Mapping[str, Any], pkg: Mapping[str, Any], parent_id: str | None, covered_rels: Collection[str], owners: Mapping[str, Any], *, roots: Sequence[Path] | None=None, resolved_findings: Sequence[Mapping[str, Any]] | None=None) -> bool:
@@ -399,7 +399,10 @@ class FindingScopeSpecification:
 		repo_root = pkg.get('target_repo') or finding.get('target_repo')
 		target_cov = FindingScopeSpecification.__is_module_target(finding.get('target')) and FindingScopeSpecification.__target_modules_covered(finding.get('target'), covered_rels, repo_root=repo_root)
 		by_module = 'code_diff' == kind and same_kind and same_scope and same_issue and target_cov
-		by_issue = bool(issue) and same_issue and same_kind and ('code_diff' != kind or (has_covered and same_scope and ((not FindingScopeSpecification.__is_module_target(finding.get('target'))) or FindingScopeSpecification.__is_test_target(finding.get('target')))))
+		# 2026-12-29
+		# "Recognize en-dash numbered test bucket paths in FindingScopeSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1263
+		by_issue = bool(issue) and same_issue and same_kind and ('code_diff' != kind or (has_covered and same_scope and ((not FindingScopeSpecification.__is_module_target(finding.get('target'))) or FindingScopeSpecification.is_test_target(finding.get('target')))))
 		# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
 		from Df.Harness.Arch.ResolvedFindingSpecification import ResolvedFindingSpecification
 		from Df.Harness.Arch.SiblingSupersessionSpecification import SiblingSupersessionSpecification
@@ -412,6 +415,18 @@ class FindingScopeSpecification:
 	@staticmethod
 	def is_superseded_by_rejection(finding: Mapping[str, Any], pkg: Mapping[str, Any], parent_id: str | None, owners: Mapping[str, Any], *, covered_rels: Collection[str] | None=None) -> bool:
 		return finding.get('subject_sha256') == pkg.get('subject_sha256') or FindingScopeSpecification.__same_round(finding, pkg, parent_id, owners) or FindingScopeSpecification.__same_code_diff_round(finding, pkg, parent_id, owners, covered_rels)
+	# 2026-12-16 "FindingScopeSpecification.is_superseded_by_approval leaves code_diff test-file findings open": https://github.com/dmitry-ai/harness/issues/767
+	# 2026-12-29
+	# "Recognize en-dash numbered test bucket paths in FindingScopeSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1263
+	# @used-by :meth:`Df.Harness.Arch.SiblingSupersessionSpecification.SiblingSupersessionSpecification.__is_test_finding_target()`
+	# @used-by :meth:`FindingScopeSpecification.__same_code_diff_round()`
+	# @used-by :meth:`FindingScopeSpecification.is_superseded_by_approval()`
+	# @used-by tests/21–40/24.py::T24::t11
+	@staticmethod
+	def is_test_target(target: Any) -> bool:
+		groups = FindingScopeSpecification.__extract_target_groups(target)
+		return bool(groups) and all((any((CodeClassifier.is_test_file(cand[0]) for cand in grp)) for grp in groups))
 	# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceMetricsEvaluator.ConvergenceMetricsEvaluator.update_cycle_baseline()`

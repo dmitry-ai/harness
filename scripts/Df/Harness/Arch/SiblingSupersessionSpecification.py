@@ -15,7 +15,7 @@ class SiblingSupersessionSpecification:
 	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
 	__WORKTREE_MARKER = '/\ua616/data/worktrees/'
 	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
-	# @used-by :meth:`SiblingSupersessionSpecification.is_superseded_by_same_issue_approval()`
+	# @used-by :meth:`SiblingSupersessionSpecification.__entry_supersedes()`
 	@staticmethod
 	def __approval_matches_same_issue(entry: Any, f_issue: str, f_owner: str, f_repo: str, f_ts: float | None, owners: Mapping[str, Any]) -> bool:
 		if not isinstance(entry, Mapping) or 'code_diff' != entry.get('kind') or (not f_owner) or None is f_ts:
@@ -27,6 +27,31 @@ class SiblingSupersessionSpecification:
 			e_ts = SiblingSupersessionSpecification.__parse_ts(entry.get('recorded_at'))
 			r = e_issue == f_issue and bool(e_owner) and f_owner == e_owner and bool(e_repo) and e_repo != f_repo and None is not e_ts and e_ts >= f_ts
 		return r
+	# 2026-12-29
+	# "Recognize en-dash numbered test bucket paths in FindingScopeSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1263
+	# @used-by :meth:`SiblingSupersessionSpecification.__entry_supersedes()`
+	@staticmethod
+	def __approval_matches_same_repo_test(entry: Any, meta: tuple[str, str, str, float], owners: Mapping[str, Any]) -> bool:
+		f_issue, f_owner, f_repo, f_ts = meta
+		if not isinstance(entry, Mapping) or 'code_diff' != entry.get('kind') or (not f_owner):
+			r = False
+		else:
+			e_issue = SiblingSupersessionSpecification.__norm(entry.get('issue_url'))
+			e_owner = SiblingSupersessionSpecification.__norm(entry.get('parent_id') or owners.get(str(entry.get('review_id') or '')))
+			e_repo = SiblingSupersessionSpecification.__norm_repo(entry.get('target_repo'))
+			e_ts = SiblingSupersessionSpecification.__parse_ts(entry.get('recorded_at'))
+			r = e_issue == f_issue and bool(e_owner) and f_owner == e_owner and bool(e_repo) and e_repo == f_repo and None is not e_ts and e_ts >= f_ts
+		return r
+	# 2026-12-29
+	# "Recognize en-dash numbered test bucket paths in FindingScopeSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1263
+	# @used-by :meth:`SiblingSupersessionSpecification.is_superseded_by_same_issue_approval()`
+	@staticmethod
+	def __entry_supersedes(entry: Any, meta: tuple[str, str, str, float], flags: tuple[bool, bool], owners: Mapping[str, Any]) -> bool:
+		is_del, is_test = flags
+		f_issue, f_owner, f_repo, f_ts = meta
+		return (is_del and SiblingSupersessionSpecification.__approval_matches_same_issue(entry, f_issue, f_owner, f_repo, f_ts, owners)) or (is_test and SiblingSupersessionSpecification.__approval_matches_same_repo_test(entry, meta, owners))
 	# @used-by :meth:`SiblingSupersessionSpecification.__load_unlinked_issue()`
 	@staticmethod
 	def __evidence_candidates(eff_roots: Sequence[Path], slug: str, num: int) -> list[Path] | None:
@@ -68,6 +93,14 @@ class SiblingSupersessionSpecification:
 			except OSError:
 				r = False
 		return r
+	# 2026-12-29
+	# "Recognize en-dash numbered test bucket paths in FindingScopeSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1263
+	# @used-by :meth:`SiblingSupersessionSpecification.is_superseded_by_same_issue_approval()`
+	@staticmethod
+	def __is_test_finding_target(target: Any) -> bool:
+		from Df.Harness.Arch.FindingScopeSpecification import FindingScopeSpecification
+		return FindingScopeSpecification.is_test_target(target)
 	# @used-by :meth:`SiblingSupersessionSpecification.__is_closed_issue()`
 	# @used-by :meth:`SiblingSupersessionSpecification.resolve_unlinked_parent_url()`
 	@staticmethod
@@ -88,12 +121,14 @@ class SiblingSupersessionSpecification:
 						break
 		return r
 	# @used-by :meth:`SiblingSupersessionSpecification.__approval_matches_same_issue()`
+	# @used-by :meth:`SiblingSupersessionSpecification.__approval_matches_same_repo_test()`
 	# @used-by :meth:`SiblingSupersessionSpecification.is_superseded_by_same_issue_approval()`
 	# @used-by :meth:`SiblingSupersessionSpecification.supersedes()`
 	@staticmethod
 	def __norm(value: Any) -> str:
 		return str(value or '').strip().lower()
 	# @used-by :meth:`SiblingSupersessionSpecification.__approval_matches_same_issue()`
+	# @used-by :meth:`SiblingSupersessionSpecification.__approval_matches_same_repo_test()`
 	# @used-by :meth:`SiblingSupersessionSpecification.__is_deleted_worktree()`
 	# @used-by :meth:`SiblingSupersessionSpecification.__sibling_repo_clean()`
 	# @used-by :meth:`SiblingSupersessionSpecification.is_superseded_by_same_issue_approval()`
@@ -109,6 +144,7 @@ class SiblingSupersessionSpecification:
 		return r
 	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
 	# @used-by :meth:`SiblingSupersessionSpecification.__approval_matches_same_issue()`
+	# @used-by :meth:`SiblingSupersessionSpecification.__approval_matches_same_repo_test()`
 	# @used-by :meth:`SiblingSupersessionSpecification.is_superseded_by_same_issue_approval()`
 	@staticmethod
 	def __parse_ts(raw: Any) -> float | None:
@@ -155,6 +191,7 @@ class SiblingSupersessionSpecification:
 	# 2026-12-22 "Supersede deleted-worktree code_diff findings on same-issue approved receipts": https://github.com/dmitry-ai/harness/issues/829
 	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__pkg_superseded()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_blocking_item()`
+	# @used-by tests/21–40/24.py::T24::t11
 	# @used-by tests/21–40/24.py::T24::t4
 	# @used-by tests/21–40/24.py::T24::t6
 	@staticmethod
@@ -163,14 +200,19 @@ class SiblingSupersessionSpecification:
 		if isinstance(finding, Mapping) and 'code_diff' == finding.get('subject_kind'):
 			f_issue = SiblingSupersessionSpecification.__norm(finding.get('issue_url'))
 			f_repo_raw = finding.get('target_repo')
-			if f_issue and SiblingSupersessionSpecification.__is_deleted_worktree(f_repo_raw):
+			# 2026-12-29
+			# "Recognize en-dash numbered test bucket paths in FindingScopeSpecification":
+			# https://github.com/dmitry-ai/harness/issues/1263
+			is_del = bool(f_issue) and SiblingSupersessionSpecification.__is_deleted_worktree(f_repo_raw)
+			is_test = bool(f_issue) and SiblingSupersessionSpecification.__is_test_finding_target(finding.get('target'))
+			if is_del or is_test:
 				eff_owners = owners if None is not owners else ((index.get('review_owners') or RepoReceiptSpecification.review_owners(index)) if isinstance(index, Mapping) else {})
 				f_owner = SiblingSupersessionSpecification.__norm(finding.get('parent_id') or eff_owners.get(str(finding.get('review_id') or '')))
 				f_repo = SiblingSupersessionSpecification.__norm_repo(f_repo_raw)
 				f_ts = SiblingSupersessionSpecification.__parse_ts(finding.get('recorded_at'))
 				approvals = index.get('approved_subjects') if isinstance(index, Mapping) else None
 				if f_owner and None is not f_ts and isinstance(approvals, Mapping):
-					r = any((SiblingSupersessionSpecification.__approval_matches_same_issue(e, f_issue, f_owner, f_repo, f_ts, eff_owners) for e in approvals.values()))
+					r = any((SiblingSupersessionSpecification.__entry_supersedes(e, (f_issue, f_owner, f_repo, f_ts), (is_del, is_test), eff_owners) for e in approvals.values()))
 		return r
 	# @used-by :meth:`Df.Harness.Arch.NotPlannedArchiver.NotPlannedArchiver.__resolve_parent_key()`
 	# @used-by :meth:`SiblingSupersessionSpecification.__shared_parent_url()`
