@@ -22,6 +22,10 @@ from Df.Harness.Gate.RulesAuditor import RulesAuditor
 from Df.Harness.lib import hook_budget_ops
 from agent_tools import links
 from agent_tools.gates import app_aspects
+# 2026-12-29
+# "Eliminate per-test TemporaryDirectory cleanup spikes in T41":
+# https://github.com/dmitry-ai/harness/issues/1297
+import atexit
 # 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 import importlib
 import json
@@ -31,8 +35,16 @@ import unittest
 class T41(unittest.TestCase):
 	_EXPECTED_TOOLS = frozenset({'apply_patch', 'bash', 'edit', 'edit_file', 'exec_command', 'multi_replace_file_content', 'patch', 'replace_file_content', 'run_command', 'shell', 'write', 'write_file', 'write_to_file'})
 	_WT = Path(__file__).resolve().parents[2]
+	# 2026-12-29
+	# "Eliminate per-test TemporaryDirectory cleanup spikes in T41":
+	# https://github.com/dmitry-ai/harness/issues/1297
+	_td = tempfile.TemporaryDirectory()
+	atexit.register(_td.cleanup)
 	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
-	_WARM = (AppRegistry.sub_registry_for_apps(('magento',), primary=_WT), PreToolRegistry.discover(tool_name='write_file'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), links.validate_file(_WT / 'rules/12-architecture.md', local_anchors=True, readable_links=True), tuple((importlib.import_module(m) for m in ('Df.Apps.Magento.Aspect.PhpDiAbiCompatibilityCheck', 'Df.Apps.Magento.Aspect.PhpTestHygieneCheck', 'Df.Apps.Magento.Common.ComposerModuleLocator', 'Df.Apps.Magento.Common.MagentoProjectConfig', 'Df.Apps.Magento.Common.VendorPathClassifier', 'Df.Apps.Magento.Common.WinAdaptationCatalog', 'Df.Harness.Aspect.StageAdapter', 'agent_tools.path_registry'))))
+	# 2026-12-29
+	# "Eliminate per-test TemporaryDirectory cleanup spikes in T41":
+	# https://github.com/dmitry-ai/harness/issues/1297
+	_WARM = (AppRegistry.sub_registry_for_apps(('magento',), primary=_WT), PreToolRegistry.discover(tool_name='write_file'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), links.validate_file(_WT / 'rules/12-architecture.md', local_anchors=True, readable_links=True), tuple((importlib.import_module(m) for m in ('Df.Apps.Magento.Aspect.MagentoEnvConfigTransferCheck', 'Df.Apps.Magento.Aspect.PhpDiAbiCompatibilityCheck', 'Df.Apps.Magento.Aspect.PhpTestHygieneCheck', 'Df.Apps.Magento.Common.ComposerModuleLocator', 'Df.Apps.Magento.Common.MagentoProjectConfig', 'Df.Apps.Magento.Common.VendorPathClassifier', 'Df.Apps.Magento.Common.WinAdaptationCatalog', 'Df.Harness.Aspect.StageAdapter', 'Df.Harness.Command.CommandParser', 'Df.Harness.Gate.HookWorkspaceLocator', 'Df.Harness.Policy.DenialPolicyRefresher', 'agent_tools.path_registry'))))
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -50,8 +62,11 @@ class T41(unittest.TestCase):
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-29
+		# "Eliminate per-test TemporaryDirectory cleanup spikes in T41":
+		# https://github.com/dmitry-ai/harness/issues/1297
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t2')
 			store = self._seed_magento(root)
 			bad_p = (store / 'vendor/third/pkg/Evil.php').as_posix()
 			ok_d = (store / 'vendor/ngp/core/Ok.php').as_posix()
@@ -69,8 +84,11 @@ class T41(unittest.TestCase):
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-29
+		# "Eliminate per-test TemporaryDirectory cleanup spikes in T41":
+		# https://github.com/dmitry-ai/harness/issues/1297
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t3')
 			store = self._seed_magento(root)
 			chk = ForeignVendorPatchCheck()
 			mk = lambda tool, cmd, cwd: StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='shell', path='', tool_name=tool, repo_root=str(cwd)), tool_args={'CommandLine': cmd})
@@ -81,8 +99,11 @@ class T41(unittest.TestCase):
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-29
+		# "Eliminate per-test TemporaryDirectory cleanup spikes in T41":
+		# https://github.com/dmitry-ai/harness/issues/1297
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t4')
 			store = self._seed_magento(root)
 			reg = AppRegistry.sub_registry_for_apps(('magento',), primary=self._WT)
 			eng = GateEngine(reg)
@@ -101,41 +122,45 @@ class T41(unittest.TestCase):
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			base = Path(td).resolve()
-			prim = self._seed_rules_primary(base)
-			ws = base / 'ws'
-			ws.mkdir()
-			gen_agents = f'# Codex: Upwork\n\n<!-- Generated from {prim.as_posix()}; run harness.py build-native to update. -->\n\nRun --platform codex with CODEX_THREAD_ID.\n'
-			(ws / 'AGENTS.md').write_text(gen_agents, encoding='utf-8', newline='\n')
-			rep_ok = RulesAuditor(prim, workspace=ws).audit()
-			self.assertTrue(rep_ok['valid'] and 0 == rep_ok['workspace_auto_bytes'] and [] == rep_ok['issues'])
-			(ws / 'AGENTS.md').write_text('# Codex manual\nUse CODEX_THREAD_ID.\n', encoding='utf-8', newline='\n')
-			rep_man = RulesAuditor(prim, workspace=ws).audit()
-			self.assertTrue((not rep_man['valid']) and any(('CROSS_PLATFORM_CODEX_LEAK' == i['code'] for i in rep_man['issues'])))
-			(ws / 'AGENTS.md').write_text(gen_agents, encoding='utf-8', newline='\n')
-			(ws / 'GEMINI.md').write_text('Always pass --platform codex.\n', encoding='utf-8', newline='\n')
-			rep_gem = RulesAuditor(prim, workspace=ws).audit()
-			self.assertTrue((not rep_gem['valid']) and any(('CROSS_PLATFORM_CODEX_LEAK' == i['code'] and 'GEMINI.md' == i['file'] for i in rep_gem['issues'])))
+		# 2026-12-29
+		# "Eliminate per-test TemporaryDirectory cleanup spikes in T41":
+		# https://github.com/dmitry-ai/harness/issues/1297
+		base = self._tmp_root('t5')
+		prim = self._seed_rules_primary(base)
+		ws = base / 'ws'
+		ws.mkdir()
+		gen_agents = f'# Codex: Upwork\n\n<!-- Generated from {prim.as_posix()}; run harness.py build-native to update. -->\n\nRun --platform codex with CODEX_THREAD_ID.\n'
+		(ws / 'AGENTS.md').write_text(gen_agents, encoding='utf-8', newline='\n')
+		rep_ok = RulesAuditor(prim, workspace=ws).audit()
+		self.assertTrue(rep_ok['valid'] and 0 == rep_ok['workspace_auto_bytes'] and [] == rep_ok['issues'])
+		(ws / 'AGENTS.md').write_text('# Codex manual\nUse CODEX_THREAD_ID.\n', encoding='utf-8', newline='\n')
+		rep_man = RulesAuditor(prim, workspace=ws).audit()
+		self.assertTrue((not rep_man['valid']) and any(('CROSS_PLATFORM_CODEX_LEAK' == i['code'] for i in rep_man['issues'])))
+		(ws / 'AGENTS.md').write_text(gen_agents, encoding='utf-8', newline='\n')
+		(ws / 'GEMINI.md').write_text('Always pass --platform codex.\n', encoding='utf-8', newline='\n')
+		rep_gem = RulesAuditor(prim, workspace=ws).audit()
+		self.assertTrue((not rep_gem['valid']) and any(('CROSS_PLATFORM_CODEX_LEAK' == i['code'] and 'GEMINI.md' == i['file'] for i in rep_gem['issues'])))
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			base = Path(td).resolve()
-			prim = self._seed_rules_primary(base)
-			ws = base / 'proj'
-			(ws / '\ua616').mkdir(parents=True)
-			(ws / '.agents/rules').mkdir(parents=True)
-			(ws / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
-			(ws / '.agents/rules/90-project.md').write_text('---\ntrigger: always_on\ndescription: "Proj"\n---\n<!-- comment -->\n# Proj\nHello.\n', encoding='utf-8', newline='\n')
-			rep_bad = RulesAuditor(prim, workspace=ws).audit()
-			self.assertTrue((not rep_bad['valid']) and any(('NON_STRIPPED_HTML_COMMENT' == i['code'] and '.agents/rules/90-project.md' == i['file'] for i in rep_bad['issues'])))
-			(ws / '.agents/rules/90-project.md').write_text('---\ntrigger: always_on\ndescription: "Proj"\n---\n# Proj\nHello.\n', encoding='utf-8', newline='\n')
-			rep_ok = RulesAuditor(prim, workspace=ws).audit()
-			# 2026-12-29
-			# "Remove live-prose and live-config mirror tests from Harness test suite":
-			# https://github.com/dmitry-ai/harness/issues/1236
-			self.assertTrue(rep_ok['valid'] and 1 == rep_ok['app_rule_count'] and 1 == rep_ok['workspace_rule_count'] and 1 == rep_ok['model_decision_count'])
+		# 2026-12-29
+		# "Eliminate per-test TemporaryDirectory cleanup spikes in T41":
+		# https://github.com/dmitry-ai/harness/issues/1297
+		base = self._tmp_root('t6')
+		prim = self._seed_rules_primary(base)
+		ws = base / 'proj'
+		(ws / '\ua616').mkdir(parents=True)
+		(ws / '.agents/rules').mkdir(parents=True)
+		(ws / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		(ws / '.agents/rules/90-project.md').write_text('---\ntrigger: always_on\ndescription: "Proj"\n---\n<!-- comment -->\n# Proj\nHello.\n', encoding='utf-8', newline='\n')
+		rep_bad = RulesAuditor(prim, workspace=ws).audit()
+		self.assertTrue((not rep_bad['valid']) and any(('NON_STRIPPED_HTML_COMMENT' == i['code'] and '.agents/rules/90-project.md' == i['file'] for i in rep_bad['issues'])))
+		(ws / '.agents/rules/90-project.md').write_text('---\ntrigger: always_on\ndescription: "Proj"\n---\n# Proj\nHello.\n', encoding='utf-8', newline='\n')
+		rep_ok = RulesAuditor(prim, workspace=ws).audit()
+		# 2026-12-29
+		# "Remove live-prose and live-config mirror tests from Harness test suite":
+		# https://github.com/dmitry-ai/harness/issues/1236
+		self.assertTrue(rep_ok['valid'] and 1 == rep_ok['app_rule_count'] and 1 == rep_ok['workspace_rule_count'] and 1 == rep_ok['model_decision_count'])
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
@@ -149,8 +174,11 @@ class T41(unittest.TestCase):
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-29
+		# "Eliminate per-test TemporaryDirectory cleanup spikes in T41":
+		# https://github.com/dmitry-ai/harness/issues/1297
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t8')
 			store = self._seed_magento(root)
 			p_evil = '*** Begin Patch\n*** Add File: vendor/third/pkg/Evil.php\n+<?php\n*** End Patch'
 			self.assertIsNotNone(AppAspectPreToolGate.check('patch', {'patchText': p_evil}, {'cwd': str(store)}))
@@ -168,8 +196,11 @@ class T41(unittest.TestCase):
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-29
+		# "Eliminate per-test TemporaryDirectory cleanup spikes in T41":
+		# https://github.com/dmitry-ai/harness/issues/1297
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t9')
 			store = self._seed_magento(root)
 			chk = ForeignVendorPatchCheck()
 			mk = lambda tool, args, cwd: StageContext(stage=Stage.PRE_TOOL, target=TargetDescriptor(surface='shell', path='', tool_name=tool, repo_root=str(cwd)), tool_args=args)
@@ -185,8 +216,11 @@ class T41(unittest.TestCase):
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
-		with tempfile.TemporaryDirectory() as td, patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
-			root = Path(td).resolve()
+		# 2026-12-29
+		# "Eliminate per-test TemporaryDirectory cleanup spikes in T41":
+		# https://github.com/dmitry-ai/harness/issues/1297
+		with patch('agent_tools.path_registry.project_paths', side_effect=FileNotFoundError):
+			root = self._tmp_root('t10')
 			store = self._seed_magento(root)
 			for tool, args in (('bash', {'command': 'echo x >> vendor/third/pkg/B.php'}), ('exec_command', {'cmd': 'rm vendor/third/pkg/B.php'}), ('shell', {'cmd': 'echo "!/vendor/third/pkg/B.php" | tee -a .gitignore'}), ('run_command', {'CommandLine': 'patch -p1 -i /tmp/fix.txt'}), ('exec_command', {'cmd': 'echo x >> B.php', 'workdir': 'vendor/third/pkg'}), ('exec_command', {'CommandLine': '', 'cmd': 'rsync -avz . user@host:/html/'})):
 				self.assertIsNotNone(AppAspectPreToolGate.check(tool, args, {'cwd': str(store)}), (tool, args))
@@ -204,20 +238,23 @@ class T41(unittest.TestCase):
 		mag_dep = (self._WT / 'apps/magento/rules/21-magento-deploy-lockdown.md').resolve()
 		self.assertTrue({'magento-deploy', 'magento-sync'}.issubset(AppRegistry.deploy_subcommands(primary=self._WT)))
 		self.assertEqual(((mag_dep,), (mag_dep,), ()), (AppRegistry.deploy_rules_for_subcommand('magento-deploy', primary=self._WT), AppRegistry.deploy_rules_for_subcommand('MAGENTO-SYNC', primary=self._WT), AppRegistry.deploy_rules_for_subcommand('pytest', primary=self._WT)))
-		with tempfile.TemporaryDirectory() as td:
-			prim, ws = (Path(td).resolve() / 'prim', Path(td).resolve() / 'ws')
-			(prim / 'apps/demo/rules').mkdir(parents=True)
-			(ws / '\ua616').mkdir(parents=True)
-			demo_r = (prim / 'apps/demo/rules/25-demo-deploy.md').resolve()
-			demo_r.write_text('---\ntrigger: model_decision\ndescription: "Demo"\n---\n# Demo\n', encoding='utf-8')
-			m_doc = {'aspects': [], 'deploy_rules': ['rules/25-demo-deploy.md'], 'deploy_subcommands': ['demo-push'], 'entrypoints': {}, 'id': 'demo', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}
-			(prim / 'apps/demo/app.json').write_text(json.dumps(m_doc), encoding='utf-8')
-			self.assertEqual((frozenset({'demo-push'}), (demo_r,), ()), (AppRegistry.deploy_subcommands(primary=prim), AppRegistry.deploy_rules_for_subcommand('demo-push', primary=prim), AppRegistry.deploy_rule_files_for_root(ws, primary=prim)))
-			(ws / '\ua616/project.json').write_text(json.dumps({'apps': ['demo']}), encoding='utf-8')
-			self.assertEqual((demo_r,), AppRegistry.deploy_rule_files_for_root(ws, primary=prim))
-			(prim / 'apps/demo/app.json').write_text(json.dumps({**m_doc, 'deploy_rules': ['../../../rules/00-scope.md']}), encoding='utf-8')
-			with self.assertRaises(ValueError):
-				AppRegistry.deploy_rules_for_subcommand('demo-push', primary=prim)
+		# 2026-12-29
+		# "Eliminate per-test TemporaryDirectory cleanup spikes in T41":
+		# https://github.com/dmitry-ai/harness/issues/1297
+		t11_root = self._tmp_root('t11')
+		prim, ws = (t11_root / 'prim', t11_root / 'ws')
+		(prim / 'apps/demo/rules').mkdir(parents=True)
+		(ws / '\ua616').mkdir(parents=True)
+		demo_r = (prim / 'apps/demo/rules/25-demo-deploy.md').resolve()
+		demo_r.write_text('---\ntrigger: model_decision\ndescription: "Demo"\n---\n# Demo\n', encoding='utf-8')
+		m_doc = {'aspects': [], 'deploy_rules': ['rules/25-demo-deploy.md'], 'deploy_subcommands': ['demo-push'], 'entrypoints': {}, 'id': 'demo', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}
+		(prim / 'apps/demo/app.json').write_text(json.dumps(m_doc), encoding='utf-8')
+		self.assertEqual((frozenset({'demo-push'}), (demo_r,), ()), (AppRegistry.deploy_subcommands(primary=prim), AppRegistry.deploy_rules_for_subcommand('demo-push', primary=prim), AppRegistry.deploy_rule_files_for_root(ws, primary=prim)))
+		(ws / '\ua616/project.json').write_text(json.dumps({'apps': ['demo']}), encoding='utf-8')
+		self.assertEqual((demo_r,), AppRegistry.deploy_rule_files_for_root(ws, primary=prim))
+		(prim / 'apps/demo/app.json').write_text(json.dumps({**m_doc, 'deploy_rules': ['../../../rules/00-scope.md']}), encoding='utf-8')
+		with self.assertRaises(ValueError):
+			AppRegistry.deploy_rules_for_subcommand('demo-push', primary=prim)
 		for rel in ('scripts/Df/Harness/App/AppManifestCatalog.py', 'scripts/Df/Harness/App/AppRegistry.py'):
 			self.assertEqual([], AppBoundarySpecification.evaluate_source((self._WT / rel).read_text(encoding='utf-8'), rel_path=rel), rel)
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
@@ -251,3 +288,20 @@ class T41(unittest.TestCase):
 		(prim / 'apps/magento/app.json').write_text(json.dumps({'aspects': [], 'entrypoints': {}, 'id': 'magento', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
 		(prim / 'apps/magento/rules/20-magento-boundaries.md').write_text('---\ntrigger: model_decision\ndescription: "Magento boundaries"\n---\n# Magento\nOn demand.\n', encoding='utf-8', newline='\n')
 		return prim
+	# 2026-12-29
+	# "Eliminate per-test TemporaryDirectory cleanup spikes in T41":
+	# https://github.com/dmitry-ai/harness/issues/1297
+	# @used-by :meth:`T41.t10()`
+	# @used-by :meth:`T41.t11()`
+	# @used-by :meth:`T41.t2()`
+	# @used-by :meth:`T41.t3()`
+	# @used-by :meth:`T41.t4()`
+	# @used-by :meth:`T41.t5()`
+	# @used-by :meth:`T41.t6()`
+	# @used-by :meth:`T41.t8()`
+	# @used-by :meth:`T41.t9()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
