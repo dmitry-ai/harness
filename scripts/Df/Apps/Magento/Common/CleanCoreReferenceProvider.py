@@ -364,6 +364,7 @@ class CleanCoreReferenceProvider:
 	# 2026-12-28
 	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
 	# https://github.com/dmitry-ai/harness/issues/1140
+	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.__audit_unmatched_or_added()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__audit_unmatched()`
 	# @used-by tests/101–120/104.py::T104::t1
 	# @used-by tests/101–120/104.py::T104::t14

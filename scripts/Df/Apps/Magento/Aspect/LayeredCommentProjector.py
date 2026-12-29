@@ -15,8 +15,12 @@ class LayeredCommentProjector:
 	__JS_MIME = frozenset({'', 'application/ecmascript', 'application/javascript', 'application/x-javascript', 'module', 'text/ecmascript', 'text/javascript', 'text/jscript', 'text/livescript', 'text/x-javascript'})
 	__JS_NUM_RE = re.compile(r'(?:0[xXbBoO][\da-fA-F_]+|\d[\d_]*(?:\.[\d_]*)?(?:[eE][+-]?[\d_]+)?|\.\d[\d_]*(?:[eE][+-]?[\d_]+)?)')
 	__JS_REGEX_WORDS = frozenset({'await', 'case', 'delete', 'do', 'else', 'in', 'instanceof', 'new', 'of', 'return', 'throw', 'typeof', 'void', 'yield'})
-	__PHP_OPEN_RE = re.compile(r'<\?(?:php\b|=)?(?!xml\b)', re.IGNORECASE)
+	# 2026-12-29
+	# "Align LayeredCommentProjector and CorePatchAnnotationSpecification precision with MagentoCommentDiffSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1227
+	__PHP_OPEN_RE = re.compile(r'<\?(?:php(?:\s|$)|=)', re.IGNORECASE)
 	__PHP_VAL_RE = re.compile(r'\b(?:echo|print)\b', re.IGNORECASE)
+	__RAWTEXT_TAGS = frozenset({'iframe', 'noembed', 'noframes', 'noscript', 'plaintext', 'textarea', 'title', 'xmp'})
 	__TAG_NAME_RE = re.compile(r'<([A-Za-z][\w:-]*)')
 	__TYPE_ATTR_RE = re.compile(r'(?<=\s)type\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>"\']+))', re.IGNORECASE)
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
@@ -221,9 +225,22 @@ class LayeredCommentProjector:
 			i = (n if 0 > (e := CommentScanners.scan_quoted(src, i, src[i], backslash=False)) else e) if src[i] in ("'", '"') else i + 1
 		oe, hdr = (min(n, i + 1), src[pos:min(n, i + 1)])
 		m = self.__TAG_NAME_RE.match(hdr) if is_html and (not hdr.rstrip().endswith('/>')) else None
-		return self.__scan_embed(src, hdr, oe, out) if None is not m and m.group(1).lower() in ('script', 'style') else oe
+		tl = '' if None is m else m.group(1).lower()
+		# 2026-12-29
+		# "Align LayeredCommentProjector and CorePatchAnnotationSpecification precision with MagentoCommentDiffSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1227
+		if tl in ('script', 'style'):
+			r = self.__scan_embed(src, hdr, oe, out)
+		elif tl in self.__RAWTEXT_TAGS:
+			me = None if 'plaintext' == tl else re.search(rf'</{tl}\s*>', src[oe:], re.IGNORECASE)
+			r = n if None is me else oe + me.end()
+		else:
+			r = oe
+		return r
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.__audit_unmatched_or_added()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.__check_hunks()`
+	# @used-by tests/121–140/127.py::T127::t1
 	# @used-by tests/81–100/100.py::T100::t16
 	# @used-by tests/81–100/100.py::T100::t19
 	# @used-by tests/81–100/100.py::T100::t7

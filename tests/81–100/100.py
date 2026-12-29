@@ -5,6 +5,7 @@ from unittest.mock import patch
 from Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification import CorePatchAnnotationSpecification
 from Df.Apps.Magento.Aspect.GitignoreHygieneSpecification import GitignoreHygieneSpecification
 from Df.Apps.Magento.Aspect.LayeredCommentProjector import LayeredCommentProjector
+from Df.Apps.Magento.Aspect.MagentoCommentDiffSpecification import MagentoCommentDiffSpecification
 from Df.Apps.Magento.Aspect.VendorPatchHygieneCheck import VendorPatchHygieneCheck
 from Df.Apps.Magento.Common.CleanCoreReferenceProvider import CleanCoreReferenceProvider
 from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
@@ -172,7 +173,9 @@ class T100(unittest.TestCase):
 		self.assertEqual((), spec.validate_staged('vendor/m/varnish6.vcl', b'// 2026-12-27 A https://x.test/1\nsub vcl_recv { return (pass); }\n', head_bytes=b'sub vcl_recv { return (hash); }\n', status='M'))
 		self.assertEqual((), spec.validate_staged('vendor/m/q.sql', b'-- 2026-12-27 A https://x.test/1\nSELECT 2;\n', head_bytes=b'SELECT 1;\n', status='M'))
 		self.assertEqual((), spec.validate_staged('vendor/m/note.txt', b'updated text\n', head_bytes=b'old text\n', status='M'))
-		self.assertEqual((), spec.validate_staged('vendor/m/t.phtml', b'<?php // note only ?>\n<div/>\n', head_bytes=b'<div/>\n', status='M'))
+		pt = [[('T_INLINE_HTML', 0, 7)], [('T_OPEN_TAG', 0, 6), ('T_COMMENT', 6, 13), ('T_CLOSE_TAG', 19, 3), ('T_INLINE_HTML', 22, 7)]]
+		with patch.object(MagentoCommentDiffSpecification, '_MagentoCommentDiffSpecification__run_php_tokenize', return_value=pt):
+			self.assertEqual((), spec.validate_staged('vendor/m/t.phtml', b'<?php // note only ?>\n<div/>\n', head_bytes=b'<div/>\n', status='M'))
 		self.assertEqual((), spec.validate_staged('vendor/m/t.phtml', b'<?php\n// 2026-12-27 A https://x.test/1\n?>\n<span>b</span>\n', head_bytes=b'<span>a</span>\n', status='M'))
 		self.assertEqual((), spec.validate_staged('vendor/m/t.phtml', b'<?php\n// 2026-12-27 A https://x.test/1\necho 2;\n?>\n', head_bytes=b'<?php\necho 1;\n?>\n', status='M'))
 		self.assertTrue(spec.validate_staged('vendor/m/t.phtml', b'<?php\necho 2;\n?>\n', head_bytes=b'<?php\necho 1;\n?>\n', status='M'))
@@ -271,7 +274,9 @@ class T100(unittest.TestCase):
 		self.assertEqual((), spec.validate_staged('vendor/m/a.xml', b'<c><!-- 2026-12-27 A https://x.test/1 -->\n<n v="2"/></c>\n', head_bytes=b'<c><n v="1"/></c>\n', status='M'))
 		self.assertEqual((), spec.validate_staged('vendor/m/a.yml', b'# 2026-12-27 A https://x.test/1\nk: 2\n', head_bytes=b'k: 1\n', status='M'))
 		self.assertEqual((), spec.validate_staged('pub/.htaccess', b'# 2026-12-27 A https://x.test/1\nRewriteEngine On\n', head_bytes=b'RewriteEngine Off\n', status='M'))
-		self.assertEqual((), spec.validate_staged('vendor/m/A.php', b'<?php\n// note only\n$a = 1;\n', head_bytes=b'<?php\n$a = 1;\n', status='M'))
+		toks = [[('T_OPEN_TAG', 0, 6), ('T_VARIABLE', 6, 2), ('=', 9, 1), ('T_LNUMBER', 11, 1), (';', 12, 1)], [('T_OPEN_TAG', 0, 6), ('T_COMMENT', 6, 13), ('T_VARIABLE', 19, 2), ('=', 22, 1), ('T_LNUMBER', 24, 1), (';', 25, 1)]]
+		with patch.object(MagentoCommentDiffSpecification, '_MagentoCommentDiffSpecification__run_php_tokenize', return_value=toks):
+			self.assertEqual((), spec.validate_staged('vendor/m/A.php', b'<?php\n// note only\n$a = 1;\n', head_bytes=b'<?php\n$a = 1;\n', status='M'))
 		self.assertEqual((), spec.validate_staged('vendor/magento/module-email/Model/A.php', b'<?php\n$a = 1;\n', head_bytes=b'<?php\n$a = 2;\n', status='M'))
 		self.assertEqual((), spec.validate_staged('vendor/m/a.json', b'{"a":2}\n', head_bytes=b'{"a":1}\n', status='M'))
 		self.assertEqual((), spec.validate_staged('vendor/m/a.png', b'\x89PNG\x00\x02', head_bytes=b'\x89PNG\x00\x01', status='M'))

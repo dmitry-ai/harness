@@ -259,6 +259,7 @@ class MagentoCommentDiffSpecification:
 	# 2026-12-28
 	# "Permit verified Magento clean-core restoration across boundary guards":
 	# https://github.com/dmitry-ai/harness/issues/1147
+	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.__check_hunks()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__is_comment_only_whitelisted()`
 	# @used-by tests/121–140/125.py::T125::t10
 	# @used-by tests/121–140/125.py::T125::t11
