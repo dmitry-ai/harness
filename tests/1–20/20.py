@@ -13,7 +13,7 @@ from Df.Harness.Gate.CodeStyleStagedGate import CodeStyleStagedGate
 from Df.Harness.Gate.NonPyCodeStyleSpecification import NonPyCodeStyleSpecification
 from Df.Harness.Tdd.Enforcement import Enforcement
 from Df.Harness.Xref.Js.Lexer import Lexer as JsLexer
-from agent_tools.code_style_gate import check_python_style_violations
+from agent_tools.code_style_gate import check_python_style_violations, verify_staged_code_style_ratchet
 from git_fixture_cache import clone_template_git_repo
 # 2026-12-27
 # "Pre-seed module fixtures for slow unit test cases":
@@ -232,6 +232,26 @@ class T20(unittest.TestCase):
 				self.assertEqual(2, len(CodeStyleStagedGate(repo, ['scripts/bad.py', 'scripts/p6.php'], use_index=False, policy=pol_md).verify()))
 				with patch.object(StageAdapter, 'resolve_live_policy', return_value=pol_p4):
 					self.assertEqual([], CodeStyleStagedGate(repo, ['scripts/p6.php'], use_index=False).verify())
+	# 2026-12-29
+	# "Forward TurnAspectPolicy in agent_tools code_style_gate":
+	# https://github.com/dmitry-ai/harness/issues/1218
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		py_bad, php_p6 = ('def f(x):\n\treturn x == 1\n', '<?php\nfunction p6($a, $b, $c, $d, $e, $f) {}\n')
+		pol_yoda = TurnAspectPolicy(grants={'code1.yoda': frozenset({'code_file'})}, policy_sha256='y11')
+		pol_agg = TurnAspectPolicy(grants={'gate.code_style': frozenset({'code_file'})}, policy_sha256='a11')
+		pol_md = TurnAspectPolicy(grants={'gate.code_style': frozenset({'markdown_file'})}, policy_sha256='m11')
+		self.assertEqual([], check_python_style_violations('scripts/bad.py', py_bad, policy=pol_yoda))
+		self.assertEqual([], check_python_style_violations('scripts/bad.py', py_bad, policy=pol_agg))
+		self.assertTrue(check_python_style_violations('scripts/bad.py', py_bad, policy=pol_md))
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			(repo / 'scripts').mkdir()
+			(repo / 'scripts/bad.py').write_text(py_bad, encoding='utf-8')
+			(repo / 'scripts/p6.php').write_text(php_p6, encoding='utf-8')
+			with patch.object(Enforcement, 'git_head_text', return_value=None):
+				self.assertEqual([], verify_staged_code_style_ratchet(repo, ['scripts/bad.py', 'scripts/p6.php'], use_index=False, policy=pol_agg))
+				self.assertEqual(2, len(verify_staged_code_style_ratchet(repo, ['scripts/bad.py', 'scripts/p6.php'], use_index=False, policy=pol_md)))
 # 2026-12-27
 # "Pre-seed module fixtures for slow unit test cases":
 # https://github.com/dmitry-ai/harness/issues/1128
