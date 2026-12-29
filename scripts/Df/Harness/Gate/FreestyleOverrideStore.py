@@ -138,6 +138,8 @@ class FreestyleOverrideStore:
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.exec_enable()`
+	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__apply_freestyle_enter()`
+	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__sync_freestyle_nl()`
 	# @used-by tests/141–160/145.py::T145::t1
 	# @used-by tests/141–160/145.py::T145::t10
 	# @used-by tests/141–160/145.py::T145::t12
@@ -147,6 +149,9 @@ class FreestyleOverrideStore:
 	# @used-by tests/141–160/151.py::T151::t3
 	# @used-by tests/141–160/151.py::T151::t6
 	# @used-by tests/141–160/151.py::T151::t7
+	# @used-by tests/141–160/153.py::T153::t3
+	# @used-by tests/141–160/153.py::T153::t5
+	# @used-by tests/141–160/153.py::T153::t6
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now
@@ -166,6 +171,8 @@ class FreestyleOverrideStore:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__try_freestyle()`
+	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.filter_revoked_requests()`
 	# @used-by tests/141–160/145.py::T145::t10
 	# @used-by tests/141–160/145.py::T145::t2
 	@classmethod
@@ -182,6 +189,7 @@ class FreestyleOverrideStore:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__try_freestyle()`
 	# @used-by tests/141–160/145.py::T145::t10
 	# @used-by tests/141–160/145.py::T145::t2
 	@classmethod
@@ -236,10 +244,14 @@ class FreestyleOverrideStore:
 	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.revoked_step_for()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.exec_disable()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.exec_status()`
+	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__apply_freestyle_enter()`
+	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__sync_freestyle_nl()`
+	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__try_freestyle()`
 	# @used-by :meth:`FreestyleOverrideStore.build_journal_metadata()`
 	# @used-by :meth:`FreestyleOverrideStore.enable()`
 	# @used-by :meth:`FreestyleOverrideStore.load_active()`
 	# @used-by :meth:`FreestyleOverrideStore.revoke()`
+	# @used-by tests/141–160/153.py::T153::t3
 	@classmethod
 	def load(cls, turns_dir: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
 		r, cid = (None, str(conversation_id or '').strip().lower())
@@ -257,8 +269,14 @@ class FreestyleOverrideStore:
 	# https://github.com/dmitry-ai/harness/issues/1283
 	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.is_step_exempt()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.exec_status()`
+	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__apply_freestyle_exit()`
+	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.reconcile_doc()`
 	# @used-by :meth:`FreestyleOverrideStore.__is_active_for_cid()`
 	# @used-by tests/141–160/145.py::T145::t1
+	# @used-by tests/141–160/153.py::T153::t2
+	# @used-by tests/141–160/153.py::T153::t3
+	# @used-by tests/141–160/153.py::T153::t4
+	# @used-by tests/141–160/153.py::T153::t6
 	@classmethod
 	def load_active(cls, turns_dir: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
 		rec = cls.load(turns_dir, conversation_id)
@@ -283,9 +301,12 @@ class FreestyleOverrideStore:
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.exec_disable()`
+	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__apply_freestyle_exit()`
 	# @used-by tests/141–160/145.py::T145::t1
 	# @used-by tests/141–160/145.py::T145::t12
 	# @used-by tests/141–160/145.py::T145::t4
+	# @used-by tests/141–160/153.py::T153::t4
+	# @used-by tests/141–160/153.py::T153::t5
 	@classmethod
 	def revoke(cls, turns_dir: Path | str, conversation_id: str, *, reason: str='', revoked_step: int | None=None) -> dict[str, Any] | None:
 		cid, r = (str(conversation_id or '').strip().lower(), None)

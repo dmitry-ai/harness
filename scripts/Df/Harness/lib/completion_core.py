@@ -370,6 +370,7 @@ def dfh_native_stat_fingerprint(native: dict[str, Any] | None, *, ops: dict[str,
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.revoke()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_sibling_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_target_state()`
+# @used-by tests/141–160/153.py
 def dfh_now() -> str:
 	return datetime.now(timezone.utc).isoformat()
 # @used-by :func:`Df.Harness.lib.completion_commands._persist_begin_state()`

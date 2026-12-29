@@ -194,6 +194,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.run()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.snapshot()`
 # @used-by tests/121–140/139.py
+# @used-by tests/141–160/153.py
 # @used-by tests/41–60/55.py::T55::t8
 @contextmanager
 def dfh_locked(path: Path, timeout: float=15, *, create: bool=True):

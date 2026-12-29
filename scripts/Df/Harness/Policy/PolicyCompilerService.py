@@ -16,6 +16,9 @@ from Df.Harness.Policy.PolicyCircuitBreaker import PolicyCircuitBreaker
 from Df.Harness.Policy.PolicyExtractorPort import PolicyExtractorPort
 from Df.Harness.Policy.PolicyPromptBuilder import PolicyPromptBuilder
 from Df.Harness.Policy.PolicyReportValidator import PolicyReportValidator
+# 2026-12-30 "Reconcile freestyle preset at turn-begin in PolicyCompilerService":
+# https://github.com/dmitry-ai/harness/issues/1301
+from Df.Harness.Policy.PresetPolicyReconciler import PresetPolicyReconciler
 # 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 from Df.Harness.Policy.PriorAssistantContextReader import PriorAssistantContextReader
 from Df.Harness.Policy.PriorTurnContext import PriorTurnContext
@@ -69,21 +72,23 @@ class PolicyCompilerService:
 		# 2026-12-28
 		# "Implement Emergency Mode policy compiler and recent gate denials":
 		# https://github.com/dmitry-ai/harness/issues/1146
-		from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
-		slash_doc = EmergencyOverrideStore.try_slash_emergency(ops, requests, {'circuit_key': circuit_key, 'clar_count': clar_count, 'platform': platform, 'prior_deltas': prior_deltas, 'prior_eff': prior_eff, 'prior_presets': prior_presets, 'reg_ver': reg_ver, 'user_step': user_step})
+		# 2026-12-30 "Reconcile freestyle preset at turn-begin in PolicyCompilerService":
+		# https://github.com/dmitry-ai/harness/issues/1301
+		slash_doc = PresetPolicyReconciler.reconcile_before_compile(ops, requests, {'circuit_key': circuit_key, 'clar_count': clar_count, 'platform': platform, 'prior_deltas': prior_deltas, 'prior_eff': prior_eff, 'prior_presets': prior_presets, 'reg_ver': reg_ver, 'user_step': user_step})
 		if None is not slash_doc:
 			r = slash_doc
 		elif not registry.waivable_specs() and None is extractor and None is ops.get('policy_extractor'):
 			r = cls.__build_policy_doc(effective=prior_eff, presets=list(prior_presets), deltas=[], conversation_deltas=prior_deltas, conversation_presets=prior_presets, circuit_key=circuit_key, compiled_user_step=user_step, compiled_clarifications_count=clar_count, registry_version=reg_ver, pending_retry=False, retry_attempts=0, platform=platform)
 		else:
 			# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
-			em_rev = cls.__emergency_revoked_step(ops)
-			p_reqs, em_step = cls.__filter_revoked_emergency(requests, clarifications, em_rev)
-			carried = {'effective': prior_eff, **({'emergency_revoked_step': em_rev} if None is not em_rev else {}), 'presets': list(prior_presets), 'revoked_aspects': cls.__extract_revoked_aspects(prior_deltas)} if (prior_deltas or prior_presets or None is not em_rev) else None
+			# 2026-12-30 "Reconcile freestyle preset at turn-begin in PolicyCompilerService":
+			# https://github.com/dmitry-ai/harness/issues/1301
+			filt = PresetPolicyReconciler.filter_revoked_requests(ops, requests, clarifications)
+			carried = {'effective': prior_eff, **filt['revoked_steps'], 'presets': list(prior_presets), 'revoked_aspects': cls.__extract_revoked_aspects(prior_deltas)} if (prior_deltas or prior_presets or filt['revoked_steps']) else None
 			# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 			# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
-			built = PolicyPromptBuilder.build(registry, p_reqs, clarifications=clarifications, prior_policy=pctx.with_policy(carried), extra_attachments=extra_attachments)
-			r = cls.__compile_via_extractor(registry=registry, platform=platform, built=built, prior_deltas=prior_deltas, prior_presets=prior_presets, prior_eff=prior_eff, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops={**ops, '_emergency_nl_step': em_step}, circuit_key=circuit_key, user_step=user_step, clar_count=clar_count, reg_ver=reg_ver, prior_retries=prior_retries, is_retry=is_retry)
+			built = PolicyPromptBuilder.build(registry, filt['requests'], clarifications=clarifications, prior_policy=pctx.with_policy(carried), extra_attachments=extra_attachments)
+			r = cls.__compile_via_extractor(registry=registry, platform=platform, built=built, prior_deltas=prior_deltas, prior_presets=prior_presets, prior_eff=prior_eff, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops={**ops, '_emergency_nl_step': filt['em_step'], '_freestyle_nl_step': filt['fs_step']}, circuit_key=circuit_key, user_step=user_step, clar_count=clar_count, reg_ver=reg_ver, prior_retries=prior_retries, is_retry=is_retry)
 		return r
 	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
 	@classmethod
@@ -97,10 +102,11 @@ class PolicyCompilerService:
 			# 2026-12-28
 			# "Implement Emergency Mode policy compiler and recent gate denials":
 			# https://github.com/dmitry-ai/harness/issues/1146
-			from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
-			em_step = ops['_emergency_nl_step'] if '_emergency_nl_step' in ops else user_step
-			presets = EmergencyOverrideStore.sync_nl_presets(ops, prior_presets, cur_presets, em_step)
-			conv_presets = [p for p in presets if 'emergency' != p]
+			# 2026-12-30 "Reconcile freestyle preset at turn-begin in PolicyCompilerService":
+			# https://github.com/dmitry-ai/harness/issues/1301
+			nl_steps = (ops.get('_emergency_nl_step', user_step), ops.get('_freestyle_nl_step', user_step))
+			presets = PresetPolicyReconciler.sync_nl_presets(ops, prior_presets, cur_presets, nl_steps)
+			conv_presets = [p for p in presets if p not in PresetPolicyReconciler.STORE_PRESETS]
 			eff = cls.__fold_deltas(prior_deltas, cur_deltas)
 			r = cls.__build_policy_doc(effective=eff, presets=presets, deltas=cur_deltas, conversation_deltas=conv_deltas, conversation_presets=conv_presets, circuit_key=circuit_key, compiled_user_step=user_step, compiled_clarifications_count=clar_count, registry_version=reg_ver, pending_retry=False, retry_attempts=0, package_sha256=built['package_sha256'], model=str(raw_res.get('model') or ''), platform=str(raw_res.get('platform') or platform), latency_ms=int(raw_res.get('latency_ms') or 0))
 			# 2026-12-29
@@ -122,7 +128,9 @@ class PolicyCompilerService:
 			# 2026-12-28
 			# "Implement Emergency Mode policy compiler and recent gate denials":
 			# https://github.com/dmitry-ai/harness/issues/1146
-			r = ([dict(d) for d in (raw_d or ()) if isinstance(d, Mapping) and 'conversation' == d.get('lifetime')], sorted({q for p in (raw_p or ()) if isinstance(p, str) and (q := p.strip().lower()) and 'emergency' != q}))
+			# 2026-12-30 "Reconcile freestyle preset at turn-begin in PolicyCompilerService":
+			# https://github.com/dmitry-ai/harness/issues/1301
+			r = ([dict(d) for d in (raw_d or ()) if isinstance(d, Mapping) and 'conversation' == d.get('lifetime')], sorted({q for p in (raw_p or ()) if isinstance(p, str) and (q := p.strip().lower()) and q not in PresetPolicyReconciler.STORE_PRESETS}))
 		return r
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
@@ -131,35 +139,11 @@ class PolicyCompilerService:
 		# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 		base, root = (AspectCatalog.default_registry(), JournalReferenceAttachmentReader.resolve_project_root(tdir, turn_key))
 		return AppRegistry.merged_registry_for_root(root, base) if None is not root else base
-	# 2026-12-28
-	# "Implement Emergency Mode policy compiler and recent gate denials":
-	# https://github.com/dmitry-ai/harness/issues/1146
-	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
-	@staticmethod
-	def __emergency_revoked_step(ops: Mapping[str, Any]) -> int | None:
-		from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
-		rec = EmergencyOverrideStore.load(ops.get('turns_dir'), ops.get('conversation_id'))
-		rs = rec.get('revoked_step') if isinstance(rec, dict) and 'revoked' == rec.get('status') else None
-		return rs if int is type(rs) and 0 <= rs else None
 	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
 	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
 	@staticmethod
 	def __extract_revoked_aspects(prior_deltas: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 		return [{'aspect_id': aid, 'native_step': st if int is type(st) and 0 <= st else 0, 'surfaces': surfs} for d in (prior_deltas or ()) if isinstance(d, Mapping) and 'REVOKE' == str(d.get('action') or '').strip().upper() and (aid := str(d.get('aspect_id') or '').strip()) and (surfs := sorted({str(s).strip() for s in (d.get('surfaces') or ()) if str(s).strip()})) for st in (d.get('native_step'),)]
-	# 2026-12-28
-	# "Implement Emergency Mode policy compiler and recent gate denials":
-	# https://github.com/dmitry-ai/harness/issues/1146
-	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
-	@classmethod
-	def __filter_revoked_emergency(cls, requests: Sequence[Mapping[str, Any]], clarifications: Sequence[Mapping[str, Any]], em_rev: int | None) -> tuple[list[Mapping[str, Any]], int | None]:
-		steps = [s for it in (*(requests or ()), *(clarifications or ())) if None is not (s := cls.__item_step(it))]
-		if None is em_rev:
-			r: tuple[list[Mapping[str, Any]], int | None] = (list(requests or ()), max(steps) if steps else None)
-		else:
-			from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
-			filt = [req for idx, req in enumerate(requests or ()) if not (None is not EmergencyOverrideStore.has_slash_emergency((req,)) and cls.__item_step(req, idx) <= em_rev)]
-			r = (filt, max((s for s in steps if em_rev < s), default=None))
-		return r
 	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
 	# @used-by :meth:`PolicyCompilerService.__compile_via_extractor()`
 	@classmethod
@@ -190,7 +174,6 @@ class PolicyCompilerService:
 	# "Implement Emergency Mode policy compiler and recent gate denials":
 	# https://github.com/dmitry-ai/harness/issues/1146
 	# @used-by :meth:`PolicyCompilerService.__compile_unlocked()`
-	# @used-by :meth:`PolicyCompilerService.__filter_revoked_emergency()`
 	@staticmethod
 	def __item_step(item: Any, default: int | None=None) -> int | None:
 		raw = item.get('answer_step') if isinstance(item, Mapping) and 'answer_step' in item else (item.get('native_step', item.get('step')) if isinstance(item, Mapping) else None)
@@ -218,24 +201,6 @@ class PolicyCompilerService:
 		except (OSError, ValueError):
 			r = None
 		return r
-	# 2026-12-28
-	# "Implement Emergency Mode policy compiler and recent gate denials":
-	# https://github.com/dmitry-ai/harness/issues/1146
-	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
-	# @used-by :meth:`PolicyCompilerService.sync_begin_projection()`
-	@staticmethod
-	def __reconcile_emergency_doc(doc: Mapping[str, Any], turns_dir: Path | None, conversation_id: str | None) -> dict[str, Any]:
-		out, cid = (dict(doc), str(conversation_id or '').strip())
-		if None is not turns_dir and cid:
-			from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
-			active = None is not EmergencyOverrideStore.load_active(turns_dir, cid)
-			cur_p = [q for p in (out.get('presets') or ()) if isinstance(p, str) and (q := p.strip().lower())]
-			want_p = sorted((set(cur_p) | {'emergency'}) if active else (set(cur_p) - {'emergency'}))
-			want_cp = [p for p in (out.get('conversation_presets') or ()) if 'emergency' != str(p).strip().lower()]
-			if want_p != cur_p or want_cp != list(out.get('conversation_presets') or ()):
-				eff = out.get('effective') if isinstance(out.get('effective'), Mapping) else {}
-				out.update({'conversation_presets': want_cp, 'policy_sha256': hashlib.sha256(json.dumps({'effective': eff, 'presets': want_p}, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest(), 'presets': want_p})
-		return out
 	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
 	@staticmethod
 	def __requests_hash(requests: Sequence[Mapping[str, Any]]) -> str:
@@ -337,6 +302,10 @@ class PolicyCompilerService:
 	# @used-by tests/101–120/106.py::T106::t6
 	# @used-by tests/101–120/106.py::T106::t7
 	# @used-by tests/141–160/146.py::T146::t3
+	# @used-by tests/141–160/153.py::T153::t2
+	# @used-by tests/141–160/153.py::T153::t3
+	# @used-by tests/141–160/153.py::T153::t4
+	# @used-by tests/141–160/153.py::T153::t6
 	# @used-by tests/41–60/42.py::T42::t10
 	# @used-by tests/41–60/42.py::T42::t13
 	# @used-by tests/41–60/42.py::T42::t15
@@ -368,7 +337,9 @@ class PolicyCompilerService:
 		else:
 			cur_key = str(cb['circuit_key'])
 			raw = cls.__compile_unlocked(registry=reg, platform=platform, requests=requests, clarifications=clarifications, prior_policy=prior_ctx, extra_attachments=extra_attachments, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops=eff_ops, circuit_key=cur_key, clar_count=clar_cnt, prior_retries=cls.__prior_retries_for_key(existing, cur_key), is_retry=is_retry)
-		r = cls.__reconcile_emergency_doc(raw, tdir, conversation_id)
+		# 2026-12-30 "Reconcile freestyle preset at turn-begin in PolicyCompilerService":
+		# https://github.com/dmitry-ai/harness/issues/1301
+		r = PresetPolicyReconciler.reconcile_doc(raw, tdir, conversation_id)
 		if persist and ((not reused) or (isinstance(existing, Mapping) and r.get('presets') != existing.get('presets'))):
 			# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 			# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
@@ -413,7 +384,9 @@ class PolicyCompilerService:
 			# 2026-12-28
 			# "Implement Emergency Mode policy compiler and recent gate denials":
 			# https://github.com/dmitry-ai/harness/issues/1146
-			eff_doc = cls.__reconcile_emergency_doc(doc, tdir, cid) if cid else dict(doc)
+			# 2026-12-30 "Reconcile freestyle preset at turn-begin in PolicyCompilerService":
+			# https://github.com/dmitry-ai/harness/issues/1301
+			eff_doc = PresetPolicyReconciler.reconcile_doc(doc, tdir, cid) if cid else dict(doc)
 			if cid and tk:
 				ActivePolicyProjection.sync(tdir, cid, tk, eff_doc)
 			eff_path = state_path if None is not state_path else (tdir / f'{tk}.json' if tk else None)
