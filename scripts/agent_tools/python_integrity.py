@@ -18,10 +18,18 @@ def verify_python_file_integrity(path: Path, *, rel_label: str | None=None) -> l
 	return PythonIntegrity.verify_file(path, rel_label=rel_label)
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_repo_commits_and_files()`
 # @used-by :mod:`agent_tools.python_integrity`
-def verify_touched_python_files(repo_root: Path, rel_paths: list[str] | set[str]) -> list[str]:
-	return PythonIntegrity.verify_touched(repo_root, rel_paths)
+# @used-by tests/81–100/89.py::T89::t11
+def verify_touched_python_files(repo_root: Path, rel_paths: list[str] | set[str], *, policy=None) -> list[str]:
+	# 2026-12-29
+	# "Forward TurnAspectPolicy in agent_tools python_integrity":
+	# https://github.com/dmitry-ai/harness/issues/1219
+	return PythonIntegrity.verify_touched(repo_root, rel_paths, policy=policy)
 # @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.verify()`
 # @used-by :mod:`agent_tools.python_integrity`
-def verify_worktree_python_changes(wt_path: Path, target_branch: str) -> list[str]:
-	return PythonIntegrity.verify_worktree(wt_path, target_branch)
+# @used-by tests/81–100/89.py::T89::t11
+def verify_worktree_python_changes(wt_path: Path, target_branch: str, *, policy=None) -> list[str]:
+	# 2026-12-29
+	# "Forward TurnAspectPolicy in agent_tools python_integrity":
+	# https://github.com/dmitry-ai/harness/issues/1219
+	return PythonIntegrity.verify_worktree(wt_path, target_branch, policy=policy)
 __all__ = ['check_python_integrity', 'verify_directory_python_integrity', 'verify_python_file_integrity', 'verify_touched_python_files', 'verify_worktree_python_changes']

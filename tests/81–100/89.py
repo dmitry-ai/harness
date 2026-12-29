@@ -20,6 +20,7 @@ from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Tdd.Enforcement import Enforcement
 from Df.Harness.lib import code_size_ops, hook_budget_ops
 from agent_tools.code_size_gate import check_python_size_violations, verify_staged_code_size_ratchet
+from agent_tools.python_integrity import verify_touched_python_files, verify_worktree_python_changes
 import tempfile
 import unittest
 # 2026-12-27
@@ -219,5 +220,24 @@ class T89(unittest.TestCase):
 		self.assertTrue(check_python_size_violations('scripts/big.py', self._BIG_FN, policy=p_waive))
 		self.assertEqual([], check_python_size_violations('scripts/big.py', self._BIG_FN, policy=s_waive))
 		self.assertEqual([], check_python_size_violations('scripts/p6.py', self._P6_FN, policy=s_waive))
+	# 2026-12-29
+	# "Forward TurnAspectPolicy in agent_tools python_integrity":
+	# https://github.com/dmitry-ai/harness/issues/1219
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		p_waive = TurnAspectPolicy(grants={'code4.func_params': frozenset({'code_file'})}, policy_sha256='p11')
+		s_waive = TurnAspectPolicy(grants={'gate.code_size': frozenset({'code_file'})}, policy_sha256='s11')
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			(repo / 'scripts').mkdir()
+			(repo / 'scripts/p6.py').write_text(self._P6_FN, encoding='utf-8')
+			(repo / 'scripts/big.py').write_text(self._BIG_FN, encoding='utf-8')
+			with patch.object(Enforcement, 'git_head_text', return_value=None), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+				self.assertEqual([], verify_touched_python_files(repo, ['scripts/p6.py'], policy=p_waive))
+				self.assertTrue(verify_touched_python_files(repo, ['scripts/big.py'], policy=p_waive))
+				self.assertEqual([], verify_touched_python_files(repo, ['scripts/big.py'], policy=s_waive))
+			with patch('Df.Harness.Gate.PythonIntegrity.df_git_read_text', return_value='scripts/p6.py\x00scripts/big.py\x00'), patch.object(GitBatchBlobReader, 'read_batch_text', return_value={}):
+				self.assertEqual([], verify_worktree_python_changes(repo, 'main', policy=s_waive))
+				self.assertEqual(1, len(verify_worktree_python_changes(repo, 'main', policy=p_waive)))
 if '__main__' == __name__:
 	unittest.main()
