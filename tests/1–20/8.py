@@ -223,8 +223,12 @@ class T8(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1096
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
-		expected = ('\u2c0f/\u227b/\u2659/deploy/', '\ua616/data/deploy/dry-run-stage/', '\ua616/data/deploy/rollback-blobs/', '\ua616/data/deploy/rollback-stage/')
-		self.assertTrue(all((p in HARNESS_GLOBAL_IGNORE_PATTERNS for p in expected)))
+		# 2026-12-29
+		# "Replace legacy deploy staging ignore pattern in GlobalIgnoreSyncer":
+		# https://github.com/dmitry-ai/harness/issues/1298
+		# RATCHET-OK: Issue #1298 replaces legacy Ⰿ/≻/♙/deploy/ ignore pattern with ꘖ/data/deploy/staged/
+		expected = ('ꘖ/data/deploy/dry-run-stage/', 'ꘖ/data/deploy/rollback-blobs/', 'ꘖ/data/deploy/rollback-stage/', 'ꘖ/data/deploy/staged/')
+		self.assertTrue(all((p in HARNESS_GLOBAL_IGNORE_PATTERNS for p in expected)) and ('Ⰿ/≻/♙/deploy/' not in HARNESS_GLOBAL_IGNORE_PATTERNS))
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			repo = T8._mk_git(root / 'meta')
@@ -235,7 +239,11 @@ class T8(unittest.TestCase):
 			(dual / '_/\ua616').mkdir(parents=True, exist_ok=True)
 			GlobalIgnoreSyncer.sync_project_gitignore(dual)
 			d_body = (dual / '.gitignore').read_text(encoding='utf-8')
-			self.assertTrue('\u2c0f/\u227b/\u2659/deploy/' in d_body and '_/\ua616/data/deploy/rollback-blobs/' in d_body)
+			# 2026-12-29
+			# "Replace legacy deploy staging ignore pattern in GlobalIgnoreSyncer":
+			# https://github.com/dmitry-ai/harness/issues/1298
+			# RATCHET-OK: Issue #1298 moves deploy staging under ꘖ/ so dual-layout repos prefix it with _/
+			self.assertTrue('_/ꘖ/data/deploy/staged/' in d_body and '_/ꘖ/data/deploy/rollback-blobs/' in d_body and ('Ⰿ/≻/♙/deploy/' not in d_body))
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 	# @used-by :meth:`T8._seed_manifest_cases()`
 	# @used-by :meth:`T8.t2()`
