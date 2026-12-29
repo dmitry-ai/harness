@@ -15,7 +15,7 @@ def _search_registry_and_roots(repo: str, seen: set[Path] | None=None) -> Path |
 # @used-by tests/21–40/34.py::T34::t2
 def clear_repo_locator_cache() -> None:
 	RepoLocator.clear_cache()
-# @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.resolve_blob()`
+# @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.resolve_blob_with_path()`
 # @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.validate_github_url()`
 # @used-by tests/21–40/34.py::T34::t2
 def find_local_code_repo(repo: str, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, *, repo_root: str | Path | None=None) -> Path | None:

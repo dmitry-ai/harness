@@ -183,6 +183,7 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :meth:`Df.Harness.Git.WorktreePathResolver.WorktreePathResolver.__resolve_deleted()`
 # @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__check_parent_requirement()`
 # @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
+# @used-by :meth:`Df.Harness.Grounding.ActiveCorpusBuilder.ActiveCorpusBuilder.__evidence_dirs()`
 # @used-by :meth:`Df.Harness.Grounding.DeliveredIssueTracker.DeliveredIssueTracker.__append_registry_turns_dir()`
 # @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__evidence_dirs()`
 # @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_verified_probe_errors()`
@@ -303,6 +304,7 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by tests/101–120/107.py
 # @used-by tests/101–120/109.py
 # @used-by tests/101–120/111.py
+# @used-by tests/141–160/141.py
 # @used-by tests/1–20/14.py
 # @used-by tests/1–20/16.py::T16::_seed_t4_fix
 # @used-by tests/61–80/67.py

@@ -7,6 +7,9 @@ class StopChecksGate:
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
 	__RECEIPT_AWARE_GATES = frozenset({'answer_prepare_receipt', 'ephemeral_artifact_link', 'heading_numbering', 'scatter_banner', 'unfinished_work_banner'})
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# 2026-12-29
+	# "Reorder StopChecksGate class body to place instance run before static helpers":
+	# https://github.com/dmitry-ai/harness/issues/1266
 	# @used-by :func:`agent_tools.gates.stop_checks.run_stop_gates()`
 	# @used-by tests/101–120/103.py::T103::t15
 	# @used-by tests/101–120/116.py::T116::t5
@@ -28,9 +31,6 @@ class StopChecksGate:
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_receipt()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_scatter_banner()`
 	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_tdd()`
-	# 2026-12-29
-	# "Reorder StopChecksGate class body to place instance run before static helpers":
-	# https://github.com/dmitry-ai/harness/issues/1266
 	def run(self, state: dict, *, turns_dir: Path | None=None) -> dict | None:
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 		lite_lease, pol = (StopChecksGate.__resolve_lite_lease(state, turns_dir), StopChecksGate.__resolve_policy(state, turns_dir))

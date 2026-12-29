@@ -117,6 +117,8 @@ def evaluate_safe_arithmetic(expr: str, env: dict[str, Decimal] | None=None) -> 
 # @used-by :mod:`agent_tools.claims`
 def evidence_contract_issues(root, value, *, skip_structural=False):
 	return ClaimGraphValidator(value, root=root).evidence_issues(skip_structural=skip_structural)
+# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_corpus_independent_calc()`
+# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_line_numbers_or_calc()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.line_grounded_numbers_check()`
 # @used-by :mod:`agent_tools.claims`
 def extract_verified_inline_calc_numbers(text: str, grounded_nums: set[str]) -> tuple[set[str], list[str]]:

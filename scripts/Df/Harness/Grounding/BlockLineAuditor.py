@@ -1,11 +1,14 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
-from Df.Core.lib.array.other.unique_fast import dfa_unique_fast
 from Df.Harness.Grounding.ActiveCorpusBuilder import ActiveCorpusBuilder
+# 2026-12-29
+# "Stratify grounding attribution scope and unify active corpus hydration":
+# https://github.com/dmitry-ai/harness/issues/1277
+from Df.Harness.Grounding.AttributionScopeSpecification import AttributionScopeSpecification
 from Df.Harness.Grounding.DomainFactExtractor import DomainFactExtractor
 from Df.Harness.Grounding.FactContradictionChecker import FactContradictionChecker
-from Df.Harness.lib.grounding import CLIENT_DELIVERABLE_METRIC_RE, META_REFUTATION_RE, TECHNICAL_SPAN_RE, dfh_clean_line_for_number_grounding, dfh_extract_blockquote_quotes, dfh_filter_primary_sources, dfh_is_client_deliverable_doc, dfh_norm_quote_text, dfh_quote_segments_present
+from Df.Harness.lib.grounding import CLIENT_DELIVERABLE_METRIC_RE, META_REFUTATION_RE, TECHNICAL_SPAN_RE, dfh_clean_line_for_number_grounding, dfh_extract_blockquote_quotes, dfh_is_client_deliverable_doc, dfh_norm_quote_text, dfh_quote_segments_present
 from agent_tools.claims import extract_verified_inline_calc_numbers, standalone_numbers
 import re
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
@@ -23,6 +26,10 @@ class BlockLineAuditor:
 		self.__active_primary = active_primary
 		self.__norm_fn = norm_fn
 		self.__num_fn = num_fn
+		# 2026-12-29
+		# "Stratify grounding attribution scope and unify active corpus hydration":
+		# https://github.com/dmitry-ai/harness/issues/1277
+		self.__strict_numbers = True
 	# @used-by :meth:`BlockLineAuditor.__check_prose_line()`
 	def __check_backtick_and_guillemet_quotes(self, sline: str, combined_norm: str, src_label: str, any_cyrillic_source: bool) -> None:
 		for bq_str in _BACKTICK_QUOTE_RE.findall(sline):
@@ -39,6 +46,21 @@ class BlockLineAuditor:
 				if not dfh_quote_segments_present(bq, combined_norm, 12):
 					preview = ' '.join(bq.split())[:80]
 					self.__auditor.errors.append(f'VERIFY-1 / LINK-1: Blockquote \u00ab{preview}\u00bb attributed to {src_label} is absent from the primary source')
+	# 2026-12-29
+	# "Stratify grounding attribution scope and unify active corpus hydration":
+	# https://github.com/dmitry-ai/harness/issues/1277
+	# @used-by :meth:`BlockLineAuditor.audit()`
+	def __check_corpus_independent_calc(self) -> None:
+		if 0 == self.__auditor.quote_depth:
+			bmap = getattr(self.__block, 'map', None)
+			base_line = (int(bmap[0]) + 1) if isinstance(bmap, (list, tuple)) and bmap else None
+			for offset, line in enumerate(self.__block.content.split('\n')):
+				sline = line.strip()
+				if sline and (not META_REFUTATION_RE.search(sline)):
+					before = len(self.__auditor.errors)
+					for calc_err in extract_verified_inline_calc_numbers(sline, set())[1]:
+						self.__auditor.errors.append(f'VERIFY-1 / DOC-1: {calc_err} (inline arithmetic mismatch)')
+					self.__tag_new_errors(self.__auditor.errors, before, None if None is base_line else base_line + offset)
 	# @used-by :meth:`BlockLineAuditor.__check_backtick_and_guillemet_quotes()`
 	def __check_guillemet_quote(self, sline: str, gq: str, combined_norm: str, src_label: str, any_cyrillic_source: bool) -> None:
 		has_cyr = bool(re.search('[\\u0400-\\u04ff]', gq))
@@ -50,15 +72,30 @@ class BlockLineAuditor:
 			if not dfh_quote_segments_present(gq, combined_norm, 15):
 				preview = ' '.join(gq.split())[:80]
 				self.__auditor.errors.append(f'VERIFY-1 / LINK-1: Verbatim quote \u00ab{preview}\u00bb attributed to {src_label} is absent from the primary source')
+	# 2026-12-29
+	# "Stratify grounding attribution scope and unify active corpus hydration":
+	# https://github.com/dmitry-ai/harness/issues/1277
+	# @used-by :meth:`BlockLineAuditor.__check_prose_line()`
+	def __check_line_numbers_or_calc(self, sline: str, ev_nums: set[str], src_label: str, ticket_ctx: tuple[set[int], set[str], bool]) -> None:
+		valid_msg_nums, bound_ticket_ids, is_ticket = ticket_ctx
+		if self.__strict_numbers:
+			for ungrounded_num in self.line_grounded_numbers_check(sline, ev_nums, valid_msg_nums, bound_ticket_ids, is_ticket):
+				self.__auditor.errors.append(f'VERIFY-1 / DOC-1: Unverified numeric figure or identifier ({ungrounded_num}) attributed to {src_label} is absent from the primary source')
+		else:
+			for calc_err in extract_verified_inline_calc_numbers(sline, ev_nums)[1]:
+				self.__auditor.errors.append(f'VERIFY-1 / DOC-1: {calc_err} (inline arithmetic mismatch)')
 	# @used-by :meth:`BlockLineAuditor.audit_lines()`
 	def __check_prose_line(self, sline: str, infos: list[dict], combined_raw: str, combined_norm: str, ev_nums: set[str], src_label: str, ticket_infos: list[dict], valid_msg_nums: set[int], bound_ticket_ids: set[str], any_cyrillic_source: bool) -> None:
 		if sline and (not META_REFUTATION_RE.search(sline)):
 			self.__check_backtick_and_guillemet_quotes(sline, combined_norm, src_label, any_cyrillic_source)
 			if ticket_infos:
 				self.__auditor.errors.extend(DomainFactExtractor.ticket_author_issues(sline, combined_norm, src_label))
-			for ungrounded_num in self.line_grounded_numbers_check(sline, ev_nums, valid_msg_nums, bound_ticket_ids, bool(ticket_infos)):
-				self.__auditor.errors.append(f'VERIFY-1 / DOC-1: Unverified numeric figure or identifier ({ungrounded_num}) attributed to {src_label} is absent from the primary source')
-			self.__auditor.errors.extend(DomainFactExtractor.order_url_issues(sline, ev_nums, combined_raw, src_label))
+			# 2026-12-29
+			# "Stratify grounding attribution scope and unify active corpus hydration":
+			# https://github.com/dmitry-ai/harness/issues/1277
+			self.__check_line_numbers_or_calc(sline, ev_nums, src_label, (valid_msg_nums, bound_ticket_ids, bool(ticket_infos)))
+			if self.__strict_numbers:
+				self.__auditor.errors.extend(DomainFactExtractor.order_url_issues(sline, ev_nums, combined_raw, src_label))
 			self.__auditor.errors.extend(FactContradictionChecker(sline, infos, ledger_tuples=self.__auditor.ledger_tuples).check())
 			self.__check_technical_spans(sline, combined_raw, combined_norm, src_label)
 	# @used-by :meth:`BlockLineAuditor.__check_prose_line()`
@@ -76,19 +113,21 @@ class BlockLineAuditor:
 	# @used-by :func:`agent_tools.grounding_helpers.audit_active_block()`
 	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__audit_inline_block()`
 	def audit(self) -> None:
-		if self.__active_primary:
-			active_locals = dfh_filter_primary_sources(list(dict.fromkeys(self.__filtered_locals + self.__auditor.section_all_locals + self.__active_primary)))
-			active_exts = list(dict.fromkeys(self.__ext_urls + self.__auditor.section_ext_urls))
-			infos, combined_raw, combined_norm, ev_nums, src_label = ActiveCorpusBuilder(self.__auditor, active_locals, active_exts, self.__active_primary, self.__norm_fn, self.__num_fn).build()
+		# 2026-12-29
+		# "Stratify grounding attribution scope and unify active corpus hydration":
+		# https://github.com/dmitry-ai/harness/issues/1277
+		inherit = not bool(getattr(self.__auditor, 'block_pure_discourse', False))
+		active_locals = list(dict.fromkeys(self.__filtered_locals + (self.__auditor.section_all_locals if inherit and self.__active_primary else []) + self.__active_primary))
+		active_exts = list(dict.fromkeys(self.__ext_urls + (self.__auditor.section_ext_urls if inherit else [])))
+		builder = ActiveCorpusBuilder(self.__auditor, active_locals, active_exts, self.__active_primary, self.__norm_fn, self.__num_fn)
+		infos, combined_raw, combined_norm, ev_nums, src_label = builder.build()
+		self.__auditor.block_strict_numbers = AttributionScopeSpecification.requires_strict_prose_numbers(self.__auditor.doc_path, builder.has_evidential_source)
+		if combined_raw.strip() or infos:
 			self.audit_lines(self.__auditor, self.__block, infos, combined_raw, combined_norm, ev_nums, src_label)
 		else:
-			active_exts = dfa_unique_fast(self.__ext_urls + self.__auditor.section_ext_urls)
-			repo_entries, labels = ActiveCorpusBuilder.collect_local_repo_entries(self.__auditor.root, active_exts, self.__norm_fn, self.__num_fn)
-			if repo_entries:
-				infos, combined_raw, combined_norm, ev_nums = ActiveCorpusBuilder.assemble([], repo_entries)
-				self.audit_lines(self.__auditor, self.__block, infos, combined_raw, combined_norm, ev_nums, ', '.join(labels[:2]))
-			else:
-				self.__check_unlinked_deliverable_metrics(self.__block.content)
+			self.__check_unlinked_deliverable_metrics(self.__block.content)
+			self.__check_corpus_independent_calc()
+	# @used-by :meth:`BlockLineAuditor.__check_corpus_independent_calc()`
 	# @used-by :meth:`BlockLineAuditor.audit_lines()`
 	@staticmethod
 	def __tag_new_errors(errors: list[str], start_idx: int, line_no: int | None) -> None:
@@ -102,6 +141,10 @@ class BlockLineAuditor:
 	@classmethod
 	def audit_lines(cls, auditor, block, infos: list[dict], combined_raw: str, combined_norm: str, ev_nums: set[str], src_label: str) -> None:
 		runner = cls(auditor, block, [], [], [])
+		# 2026-12-29
+		# "Stratify grounding attribution scope and unify active corpus hydration":
+		# https://github.com/dmitry-ai/harness/issues/1277
+		runner.__strict_numbers = bool(getattr(auditor, 'block_strict_numbers', True))
 		bmap = getattr(block, 'map', None)
 		base_line = (int(bmap[0]) + 1) if isinstance(bmap, (list, tuple)) and bmap else None
 		if 0 < auditor.quote_depth:
@@ -118,7 +161,7 @@ class BlockLineAuditor:
 				runner.__check_prose_line(line.strip(), infos, combined_raw, combined_norm, ev_nums, src_label, ticket_infos, valid_msg_nums, bound_ticket_ids, any_cyrillic_source)
 				cls.__tag_new_errors(auditor.errors, before, None if None is base_line else base_line + offset)
 	# @used-by :func:`agent_tools.source_grounding._line_grounded_numbers_check()`
-	# @used-by :meth:`BlockLineAuditor.__check_prose_line()`
+	# @used-by :meth:`BlockLineAuditor.__check_line_numbers_or_calc()`
 	@staticmethod
 	def line_grounded_numbers_check(sline: str, ev_nums: set[str], valid_msg_nums: set[int], bound_ticket_ids: set[str], is_ticket: bool) -> list[str]:
 		r: list[str] = []

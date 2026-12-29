@@ -16,21 +16,36 @@ class RepoLinkResolver:
 	__LINE_FRAG_RE = re.compile(r'^L(\d+)(?:-L?(\d+))?$')
 	__SKIP_STAGED_RE = re.compile(r'(?:^|/)(?:\ua66e|req|res|evidence|plans|scratch)/', re.I)
 	# @used-by :func:`agent_tools.repo_link_gate.resolve_local_github_blob()`
+	# @used-by :meth:`Df.Harness.Grounding.ActiveCorpusBuilder.ActiveCorpusBuilder.__resolve_blob_cached()`
 	# @used-by :meth:`RepoLinkResolver.hydrate_local_urls()`
+	# @used-by tests/141–160/141.py::T141::t5
 	def __init__(self, root: Path | None) -> None:
 		self.__root = root
 	# @used-by :func:`agent_tools.repo_link_gate.resolve_local_github_blob()`
 	# @used-by :meth:`RepoLinkResolver.hydrate_local_urls()`
+	# @used-by tests/141–160/141.py::T141::t5
 	def resolve_blob(self, url: str) -> tuple[str, str] | None:
+		# 2026-12-29
+		# "Stratify grounding attribution scope and unify active corpus hydration":
+		# https://github.com/dmitry-ai/harness/issues/1277
+		hit = self.resolve_blob_with_path(url)
+		return (hit[0], hit[2]) if None is not hit else None
+	# 2026-12-29
+	# "Stratify grounding attribution scope and unify active corpus hydration":
+	# https://github.com/dmitry-ai/harness/issues/1277
+	# @used-by :meth:`Df.Harness.Grounding.ActiveCorpusBuilder.ActiveCorpusBuilder.__resolve_blob_cached()`
+	# @used-by :meth:`RepoLinkResolver.resolve_blob()`
+	# @used-by tests/141–160/141.py::T141::t5
+	def resolve_blob_with_path(self, url: str) -> tuple[str, str, str] | None:
 		info = RepoLinkResolver.__parse_github_ref_url(url)
-		r: tuple[str, str] | None = None
+		r: tuple[str, str, str] | None = None
 		if None is not info and 'blob' == info['kind'] and info['path']:
 			slug, ref, rel_path = (info['slug'], info['ref'], info['path'])
 			local_repo = find_local_code_repo(slug, project_root=self.__root)
 			if None is not local_repo and is_valid_repo_tag(ref) and RepoLinkResolver.__repo_has_tag(local_repo, ref):
 				text = RepoLinkResolver.__load_blob_text(local_repo, ref, rel_path)
 				if None is not text:
-					r = (f'{slug}@{ref}:{rel_path}', text)
+					r = (f'{slug}@{ref}:{rel_path}', rel_path, text)
 		return r
 	# @used-by :meth:`RepoLinkResolver.__validate_github_object()`
 	@staticmethod
@@ -39,14 +54,14 @@ class RepoLinkResolver:
 		proc = run_git_read(repo, ['-c', 'core.quotepath=false', 'cat-file', '-t', spec], check=False)
 		return proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else None
 	# @used-by :meth:`RepoLinkResolver.__validate_github_object()`
-	# @used-by :meth:`RepoLinkResolver.resolve_blob()`
+	# @used-by :meth:`RepoLinkResolver.resolve_blob_with_path()`
 	# @used-by tests/1–20/6.py::T6::t10
 	@staticmethod
 	def __load_blob_text(repo: Path, ref: str, rel_path: str) -> str | None:
 		# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
 		spec = f'{ref}:{rel_path}'
 		return GitBatchBlobReader.read_batch_text(repo, (spec,)).get(spec)
-	# @used-by :meth:`RepoLinkResolver.resolve_blob()`
+	# @used-by :meth:`RepoLinkResolver.resolve_blob_with_path()`
 	# @used-by :meth:`RepoLinkResolver.validate_github_url()`
 	@staticmethod
 	def __parse_github_ref_url(url: str) -> dict | None:
@@ -57,7 +72,7 @@ class RepoLinkResolver:
 			owner, repo_name = (m.group('owner'), m.group('repo'))
 			r = {'slug': f'{owner}/{repo_name}', 'kind': m.group('kind').lower(), 'ref': unquote(m.group('ref')), 'path': unquote(m.group('path') or '').strip('/'), 'fragment': unquote(m.group('fragment') or '').strip()}
 		return r
-	# @used-by :meth:`RepoLinkResolver.resolve_blob()`
+	# @used-by :meth:`RepoLinkResolver.resolve_blob_with_path()`
 	# @used-by :meth:`RepoLinkResolver.validate_github_url()`
 	@staticmethod
 	def __repo_has_tag(repo: Path, tag: str) -> bool:

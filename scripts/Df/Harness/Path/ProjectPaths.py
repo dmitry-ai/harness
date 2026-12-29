@@ -336,6 +336,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.__load_raw()`
 	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__write_run()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__evidence_dirs_for_root()`
+	# @used-by :meth:`Df.Harness.Grounding.ActiveCorpusBuilder.ActiveCorpusBuilder.__evidence_dirs()`
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__evidence_dirs()`
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__prune_names()`
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.candidate_files()`

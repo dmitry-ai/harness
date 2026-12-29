@@ -115,7 +115,6 @@ def dfh_extract_blockquote_quotes(content: str, *, min_guillemet_len: int=8, all
 			r.append(m_orig.group(1).strip(' "\u00ab\u00bb'))
 	return r
 # @used-by :func:`agent_tools.source_grounding._filter_primary_sources()`
-# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.audit()`
 # @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__resolve_block_sources()`
 def dfh_filter_primary_sources(paths: list[Path]) -> list[Path]:
 	src_dirs = {p.parent for p in paths if 'source.md' == p.name.lower()}
@@ -124,6 +123,8 @@ def dfh_filter_primary_sources(paths: list[Path]) -> list[Path]:
 		r = [p for p in r if 'tier_2' != dfh_classify_provenance_tier(p)]
 	return r
 # @used-by :func:`agent_tools.source_grounding._is_client_deliverable_doc()`
+# @used-by :meth:`Df.Harness.Grounding.AttributionScopeSpecification.AttributionScopeSpecification.is_pure_discourse_block()`
+# @used-by :meth:`Df.Harness.Grounding.AttributionScopeSpecification.AttributionScopeSpecification.requires_strict_prose_numbers()`
 # @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.__check_unlinked_deliverable_metrics()`
 def dfh_is_client_deliverable_doc(doc_path: Path | None) -> bool:
 	if None is doc_path or dfh_is_normative_harness_doc(doc_path):
@@ -142,6 +143,8 @@ def dfh_is_normative_harness_doc(path: Path) -> bool:
 	norm = '/' + path.as_posix().lower().lstrip('/')
 	return '/.agents/rules/' not in norm and any((seg in norm for seg in ('/rules/', '/skills/', '/references/', '/platforms/')))
 # @used-by :func:`agent_tools.source_grounding.is_primary_local_source()`
+# @used-by :meth:`Df.Harness.Grounding.ActiveCorpusBuilder.ActiveCorpusBuilder.__collect_local_entries()`
+# @used-by :meth:`Df.Harness.Grounding.AttributionScopeSpecification.AttributionScopeSpecification.is_evidential_repo_path()`
 # @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__resolve_block_sources()`
 def dfh_is_primary_local_source(path: Path) -> bool:
 	tier = dfh_classify_provenance_tier(path)
@@ -173,6 +176,7 @@ def dfh_load_fact_ledger(root: Path) -> list[dict]:
 # @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.extract_markdown_refs()`
 # @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.run()`
 # @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__extract_body_prose()`
+# @used-by tests/141–160/141.py
 def dfh_markdown_parser():
 	from Df.Harness.lib.markdown import dfh_markdown_it_parser
 	return dfh_markdown_it_parser(preserve_links=True)

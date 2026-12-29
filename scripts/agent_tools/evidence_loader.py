@@ -19,6 +19,7 @@ def is_valid_observation_status(meta: dict) -> bool:
 # @used-by :mod:`agent_tools.evidence_loader`
 def load_analysis_card_validation(root, path: Path, prevalidated, *, analysis_issues_fn, evidence_issues_fn) -> tuple[dict | None, list, list]:
 	return CardValidationLoader(root, path, prevalidated, analysis_issues_fn=analysis_issues_fn, evidence_issues_fn=evidence_issues_fn).load()
+# @used-by :meth:`Df.Harness.Grounding.ActiveCorpusBuilder.ActiveCorpusBuilder.__ingest_http_file()`
 # @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_observation_bundle()`
 # @used-by :mod:`agent_tools.evidence_loader`
 def load_observation_bundle(jfile: Path, data: dict, *, max_bytes: int) -> dict:

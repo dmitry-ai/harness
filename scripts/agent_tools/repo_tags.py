@@ -46,7 +46,7 @@ def is_valid_date_tag(tag: str) -> bool:
 		except ValueError:
 			r = False
 	return r
-# @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.resolve_blob()`
+# @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.resolve_blob_with_path()`
 # @used-by :meth:`Df.Harness.Gate.RepoLinkResolver.RepoLinkResolver.validate_github_url()`
 def is_valid_repo_tag(tag: str) -> bool:
 	clean = (tag or '').strip()

@@ -1,6 +1,10 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+# 2026-12-29
+# "Stratify grounding attribution scope and unify active corpus hydration":
+# https://github.com/dmitry-ai/harness/issues/1277
+from Df.Harness.Grounding.AttributionScopeSpecification import AttributionScopeSpecification
 from Df.Harness.Grounding.BlockLineAuditor import BlockLineAuditor
 from Df.Harness.Grounding.Tier0Index import Tier0Index
 from Df.Harness.lib.grounding import META_REFUTATION_RE, RELATIONAL_MOD_RE, TIER2_NUMERIC_DOMAIN_RE, dfh_classify_provenance_tier, dfh_extract_block_links, dfh_filter_primary_sources, dfh_is_normative_harness_doc, dfh_is_primary_local_source, dfh_load_fact_ledger, dfh_markdown_parser
@@ -17,24 +21,24 @@ class LocalSourceAuditor:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
 	# @used-by :meth:`LocalSourceAuditor.__audit_linked_analyses()`
+	# @used-by tests/141–160/141.py::T141::t1
+	# @used-by tests/141–160/141.py::T141::t2
+	# @used-by tests/141–160/141.py::T141::t3
+	# @used-by tests/141–160/141.py::T141::t4
+	# @used-by tests/141–160/141.py::T141::t5
 	def __init__(self, root: Path, content: str, *, doc_path: Path | None=None, observed_texts: dict | None=None, cache: dict | None=None, visited: set | None=None, dedupe: bool=True) -> None:
-		self.root = Path(root).resolve()
-		self.content = content
+		self.root, self.content = (Path(root).resolve(), content)
 		self.doc_path = Path(doc_path).resolve() if None is not doc_path else None
-		self.observed_texts = observed_texts
+		self.observed_texts, self.__dedupe = (observed_texts, bool(dedupe))
 		self.cache = cache if None is not cache else {}
 		self.visited = visited if None is not visited else set()
-		self.__dedupe = bool(dedupe)
-		self.index = Tier0Index.for_root(self.root)
-		self.errors: list[str] = []
-		self.default_sources: list[Path] = []
-		if None is not self.doc_path and (self.doc_path.parent / 'source.md').is_file() and 'source.md' != self.doc_path.name.lower():
-			self.default_sources = [(self.doc_path.parent / 'source.md').resolve()]
-		self.section_sources: list[Path] = list(self.default_sources)
-		self.section_all_locals: list[Path] = list(self.default_sources)
-		self.section_ext_urls: list[str] = []
-		self.quote_depth = 0
-		self.list_depth = 0
+		self.index, self.errors = (Tier0Index.for_root(self.root), [])
+		# 2026-12-29
+		# "Stratify grounding attribution scope and unify active corpus hydration":
+		# https://github.com/dmitry-ai/harness/issues/1277
+		self.default_sources = self.__resolve_default_sources(self.doc_path)
+		self.__reset_section_scope()
+		self.quote_depth, self.list_depth, self.block_pure_discourse = (0, 0, False)
 		self.linked_analyses: list[Path] = []
 		# 2026-11-29 "Lazy-load LocalSourceAuditor.ledger_tuples to prevent PreToolUse hook timeouts": https://github.com/dmitry-ai/harness/issues/471
 		self.__ledger_tuples: list[dict] | None = None
@@ -56,16 +60,23 @@ class LocalSourceAuditor:
 	def __audit_inline_block(self, block) -> None:
 		local_all, ext_urls, filtered_locals, primary_here, orphan_analyses = self.__resolve_block_sources(block)
 		self.__check_tier2_sole_evidence(block.content, local_all, orphan_analyses, primary_here, ext_urls)
+		# 2026-12-29
+		# "Stratify grounding attribution scope and unify active corpus hydration":
+		# https://github.com/dmitry-ai/harness/issues/1277
+		local_disc = AttributionScopeSpecification.local_discourse_refs(local_all, primary_here)
+		ev_exts = AttributionScopeSpecification.evidential_ext_urls(ext_urls)
 		if not primary_here:
-			if ext_urls and (not self.section_ext_urls):
-				self.section_ext_urls = list(ext_urls)
+			if ev_exts and (not self.section_ext_urls):
+				self.section_ext_urls = list(ev_exts)
 		else:
 			self.section_sources = primary_here
 			self.section_all_locals = list(dict.fromkeys(filtered_locals + primary_here))
-			self.section_ext_urls = list(ext_urls)
+			self.section_ext_urls = list(ev_exts)
 		self.__check_relational_operands(block.content, filtered_locals, ext_urls)
-		active_primary = primary_here or self.section_sources or self.default_sources
-		BlockLineAuditor(self, block, filtered_locals, ext_urls, active_primary).audit()
+		self.block_pure_discourse = AttributionScopeSpecification.is_pure_discourse_block(self.doc_path, primary_here, local_disc, ext_urls)
+		active_primary = [] if self.block_pure_discourse else (primary_here or self.section_sources or self.default_sources)
+		block_locals = local_disc if self.block_pure_discourse else list(dict.fromkeys(filtered_locals + local_disc))
+		BlockLineAuditor(self, block, block_locals, ext_urls, active_primary).audit()
 	# @used-by :meth:`LocalSourceAuditor.run()`
 	def __audit_linked_analyses(self) -> None:
 		for ap in self.linked_analyses:
@@ -126,6 +137,7 @@ class LocalSourceAuditor:
 					self.__append_unique_tuple(tup, seen_keys, r)
 		return r
 	# @used-by :meth:`LocalSourceAuditor.__audit_block()`
+	# @used-by :meth:`LocalSourceAuditor.__init__()`
 	def __reset_section_scope(self) -> None:
 		self.section_sources = list(self.default_sources)
 		self.section_all_locals = list(self.default_sources)
@@ -156,6 +168,11 @@ class LocalSourceAuditor:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
 	# @used-by :meth:`LocalSourceAuditor.__audit_linked_analyses()`
+	# @used-by tests/141–160/141.py::T141::t1
+	# @used-by tests/141–160/141.py::T141::t2
+	# @used-by tests/141–160/141.py::T141::t3
+	# @used-by tests/141–160/141.py::T141::t4
+	# @used-by tests/141–160/141.py::T141::t5
 	def run(self) -> list[str]:
 		r: list[str] = []
 		if self.content and isinstance(self.content, str):
@@ -180,3 +197,14 @@ class LocalSourceAuditor:
 		if tkey not in seen_keys:
 			seen_keys.add(tkey)
 			out.append(tup)
+	# 2026-12-29
+	# "Stratify grounding attribution scope and unify active corpus hydration":
+	# https://github.com/dmitry-ai/harness/issues/1277
+	# @used-by :meth:`LocalSourceAuditor.__init__()`
+	@staticmethod
+	def __resolve_default_sources(doc_path: Path | None) -> list[Path]:
+		if None is not doc_path and (not AttributionScopeSpecification.is_plan_doc_path(doc_path)) and (doc_path.parent / 'source.md').is_file() and 'source.md' != doc_path.name.lower():
+			r = [(doc_path.parent / 'source.md').resolve()]
+		else:
+			r = []
+		return r
