@@ -147,6 +147,7 @@ class Lexer:
 	# @used-by :meth:`Df.Harness.Gate.NonPySymbolScanner.NonPySymbolScanner.__java_type_span()`
 	# @used-by :meth:`Df.Harness.Gate.PolyglotFuncParamsAnalyzer.PolyglotFuncParamsAnalyzer.__extract_java()`
 	# @used-by :meth:`Df.Harness.Gate.PolyglotFuncParamsAnalyzer.PolyglotFuncParamsAnalyzer.__scan_java_lambdas()`
+	# @used-by :meth:`Df.Harness.Xref.Java.EnumConstScanner.EnumConstScanner.scan()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Graph.Graph.__record_java_call()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__extract_type_spec()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__find_decl_end()`
@@ -159,7 +160,6 @@ class Lexer:
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__record_method_def()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__scan_anon_classes()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__scan_type_header()`
-	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__skip_enum_constants()`
 	# @used-by :meth:`Df.Harness.Xref.Java.TypeResolver.TypeResolver.__resolve_cast_prefix()`
 	# @used-by :meth:`Lexer.__parse_single_param()`
 	# @used-by :meth:`Lexer.skip_annotation()`
@@ -168,6 +168,7 @@ class Lexer:
 		return df_match_delim(toks, start, open_ch, close_ch)
 	# @used-by :func:`agent_tools.xref.java_lex.skip_annotation()`
 	# @used-by :meth:`Df.Harness.Gate.PolyglotFuncParamsAnalyzer.PolyglotFuncParamsAnalyzer.__java_header_info()`
+	# @used-by :meth:`Df.Harness.Xref.Java.EnumConstScanner.EnumConstScanner.scan()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__consume_modifiers()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__extract_type_spec()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__find_method_paren()`

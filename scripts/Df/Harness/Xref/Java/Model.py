@@ -2,6 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Core.lib.text.source import df_line_indent
+# 2026-12-28
+# "Extract Java EnumConstScanner to harden Java CODE-4 checks":
+# https://github.com/dmitry-ai/harness/issues/1167
+from Df.Harness.Xref.Java.EnumConstScanner import EnumConstScanner
 from Df.Harness.Xref.Java.Lexer import Lexer
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class Model:
@@ -106,10 +110,6 @@ class Model:
 				break
 			i += 1
 		return r
-	# @used-by :meth:`Model.__parse_type_body()`
-	@staticmethod
-	def __is_enum_const_region(toks: list[tuple[str, str, int]], i: int, end: int) -> bool:
-		return 'word' == toks[i][0] and i + 1 < end and toks[i + 1][1] in (',', ';', '}')
 	# @used-by :meth:`Model.__parse_type_body_item()`
 	@staticmethod
 	def __parse_member(toks: list[tuple[str, str, int]], i: int, end: int, anchor_ln: int, mods: set[str], has_ov: bool, ctx: dict) -> int:
@@ -154,12 +154,13 @@ class Model:
 	# @used-by :meth:`Model.index_file()`
 	@staticmethod
 	def __parse_type_body(toks: list[tuple[str, str, int]], start: int, end: int, ctx: dict) -> None:
-		i = start
+		# 2026-12-28
+		# "Extract Java EnumConstScanner to harden Java CODE-4 checks":
+		# https://github.com/dmitry-ai/harness/issues/1167
+		i = EnumConstScanner.scan(toks, (start, end), ctx, (Model.__parse_type_body, Model.__scan_anon_classes)) if 'enum' == ctx['kind'] else start
 		while i < end:
 			if ';' == toks[i][1]:
 				i += 1
-			elif 'enum' == ctx['kind'] and Model.__is_enum_const_region(toks, i, end):
-				i = Model.__skip_enum_constants(toks, i, end)
 			else:
 				i = Model.__parse_type_body_item(toks, i, end, ctx)
 	# @used-by :meth:`Model.__parse_type_body()`
@@ -262,6 +263,7 @@ class Model:
 		if has_body:
 			Model.__scan_anon_classes(toks, body_i + 1, b_end, ctx['state'], ctx['type_qual'], ctx['enclosing_res'] if ctx['is_anon'] else skey)
 		return b_end + 1
+	# @used-by :meth:`Model.__parse_type_body()`
 	# @used-by :meth:`Model.__parse_type_body_item()`
 	# @used-by :meth:`Model.__record_method_def()`
 	@staticmethod
@@ -296,16 +298,6 @@ class Model:
 			else:
 				i += 1
 		return (bases, i)
-	# @used-by :meth:`Model.__parse_type_body()`
-	@staticmethod
-	def __skip_enum_constants(toks: list[tuple[str, str, int]], start: int, end: int) -> int:
-		i, r = (start, end)
-		while i < end:
-			if ';' == toks[i][1]:
-				r = i + 1
-				break
-			i = Lexer.match_delim(toks, i, '{', '}') + 1 if '{' == toks[i][1] else i + 1
-		return r
 	# @used-by :meth:`Model.__parse_member()`
 	@staticmethod
 	def __skip_throws(toks: list[tuple[str, str, int]], start: int, end: int) -> int:

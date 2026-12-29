@@ -481,3 +481,36 @@ class T45(unittest.TestCase):
 		)
 		for src in bad:
 			self.assertTrue(PolyglotFuncParamsAnalyzer.check('app/NsBad.php', src), src)
+	# 2026-12-28
+	# "Extract Java EnumConstScanner to harden Java CODE-4 checks":
+	# https://github.com/dmitry-ai/harness/issues/1167
+	# @used-by :mod:`unittest`
+	# @uses :class:`Df.Harness.Xref.Java.EnumConstScanner.EnumConstScanner`
+	def t25(self) -> None:
+		ok = 'public enum Calc implements Api {\n\tSUM {\n\t\t@Override\n\t\tpublic int apply(int a, int b, int c, int d, int e) { return 0; }\n\t};\n}\n'
+		self.assertEqual([], PolyglotFuncParamsAnalyzer.check('src/main/java/Calc.java', ok))
+		bad = (
+			'public class Sub extends Base {\n\t@Override\n\tpublic static void fake(int a, int b, int c, int d, int e) {}\n}\n',
+			'public class Sub extends Base {\n\t@Override\n\tpublic Sub(int a, int b, int c, int d, int e) {}\n}\n',
+			'public class Sub extends Base {\n\t/** @override */\n\tpublic Sub(int a, int b, int c, int d, int e) {}\n}\n',
+			'public enum Calc {\n\tSUM {\n\t\tvoid helper(int a, int b, int c, int d, int e) {}\n\t};\n}\n',
+			'public enum Op {\n\t@Ann PLUS("+") {\n\t\tvoid helper(int a, int b, int c, int d, int e) {}\n\t};\n\tOp(String s) {}\n}\n',
+		)
+		for src in bad:
+			self.assertTrue(PolyglotFuncParamsAnalyzer.check('src/main/java/Bad.java', src), src)
+		base = 'public class L {\n\tvoid a() { var f = (p1, p2, p3, p4, p5) -> p1; }\n\tvoid b() {}\n}\n'
+		self.assertEqual([], PolyglotFuncParamsAnalyzer.check('src/main/java/L.java', base + '// ok\n', baseline_source=base))
+		cur = base.replace('void b() {}', 'void b() { var g = (q1, q2, q3, q4, q5) -> q1; }')
+		self.assertTrue(PolyglotFuncParamsAnalyzer.check('src/main/java/L.java', cur, baseline_source=base))
+	# 2026-12-29
+	# "Extract Java EnumConstScanner to harden Java CODE-4 checks":
+	# https://github.com/dmitry-ai/harness/issues/1167
+	# @used-by :mod:`unittest`
+	# @uses :class:`Df.Harness.Xref.Java.EnumConstScanner.EnumConstScanner`
+	def t26(self) -> None:
+		anon_arg = 'public enum Op {\n\tADD(new Helper() {\n\t\tvoid bad(int a, int b, int c, int d, int e) {}\n\t});\n\tOp(Object o) {}\n}\n'
+		self.assertTrue(PolyglotFuncParamsAnalyzer.check('src/main/java/Op.java', anon_arg))
+		ov_base = 'public class O {\n\tvoid f(int x) { var a = (p1, p2, p3, p4, p5) -> p1; }\n\tvoid f(String s) {}\n}\n'
+		ov_cur = ov_base.replace('void f(String s) {}', 'void f(String s) { var b = (q1, q2, q3, q4, q5) -> q1; }')
+		self.assertEqual([], PolyglotFuncParamsAnalyzer.check('src/main/java/O.java', ov_base + '// ok\n', baseline_source=ov_base))
+		self.assertTrue(PolyglotFuncParamsAnalyzer.check('src/main/java/O.java', ov_cur, baseline_source=ov_base))

@@ -90,7 +90,10 @@ class PolyglotFuncParamsAnalyzer:
 			seen[qname] = seq
 			key = qname if 1 == seq else f'{qname}#{seq}'
 			funcs[key] = {'exempt': cls.__is_java_exempt(finfo, dinfo, p_open), 'lineno': dinfo['lineno'], 'params': cnt}
-		cls.__scan_java_lambdas(toks, lams)
+		# 2026-12-28
+		# "Extract Java EnumConstScanner to harden Java CODE-4 checks":
+		# https://github.com/dmitry-ai/harness/issues/1167
+		cls.__scan_java_lambdas(toks, finfo['defs'], lams)
 		return {'functions': funcs, 'lambdas': lams}
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# @used-by :meth:`PolyglotFuncParamsAnalyzer.__extract_java()`
@@ -124,9 +127,12 @@ class PolyglotFuncParamsAnalyzer:
 		# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 		# https://github.com/dmitry-ai/harness/issues/1083
 		tinfo = finfo['types'].get(dinfo['type_fqn'], {})
-		has_ov_ann, has_di_ann, has_test_ann, is_priv = cls.__java_header_info(finfo['tokens'], p_open)
+		# 2026-12-28
+		# "Extract Java EnumConstScanner to harden Java CODE-4 checks":
+		# https://github.com/dmitry-ai/harness/issues/1167
+		has_ov_ann, has_di_ann, has_test_ann, is_priv, is_static = cls.__java_header_info(finfo['tokens'], p_open)
 		has_super = any((b not in cls.__JAVA_OBJ_BASES for b in tinfo.get('bases', ())))
-		can_ov = has_super and (not is_priv)
+		can_ov = has_super and (not is_priv) and (not is_static) and (not dinfo['is_ctor'])
 		ov_ok = can_ov and (dinfo['has_override'] or has_ov_ann or cls.__has_javadoc_override(finfo['lines'], dinfo['doc_anchor_line']))
 		test_ok = has_test_ann and cls.__is_java_test_path(finfo['rel_path'])
 		return ov_ok or ('record' == tinfo.get('kind', '') and dinfo['is_ctor']) or has_di_ann or test_ok
@@ -143,8 +149,11 @@ class PolyglotFuncParamsAnalyzer:
 	# https://github.com/dmitry-ai/harness/issues/1083
 	# @used-by :meth:`PolyglotFuncParamsAnalyzer.__is_java_exempt()`
 	@classmethod
-	def __java_header_info(cls, toks: list[tuple[str, str, int]], p_open: int) -> tuple[bool, bool, bool, bool]:
-		i, has_ov, has_di, has_test, is_priv = (cls.__java_header_start(toks, p_open), False, False, False, False)
+	def __java_header_info(cls, toks: list[tuple[str, str, int]], p_open: int) -> tuple[bool, bool, bool, bool, bool]:
+		# 2026-12-28
+		# "Extract Java EnumConstScanner to harden Java CODE-4 checks":
+		# https://github.com/dmitry-ai/harness/issues/1167
+		i, has_ov, has_di, has_test, mods = (cls.__java_header_start(toks, p_open), False, False, False, set())
 		while i < p_open:
 			if '@' == toks[i][1] and i + 1 < p_open and 'word' == toks[i + 1][0]:
 				j = i + 1
@@ -156,9 +165,9 @@ class PolyglotFuncParamsAnalyzer:
 				has_test = has_test or ann in cls.__JAVA_TEST_ANNS
 				i = JavaLexer.skip_annotation(toks, i, p_open)
 			else:
-				is_priv = is_priv or ('word' == toks[i][0] and 'private' == toks[i][1])
+				mods.add(toks[i][1] if 'word' == toks[i][0] else '')
 				i += 1
-		return (has_ov, has_di, has_test, is_priv)
+		return (has_ov, has_di, has_test, 'private' in mods, 'static' in mods)
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# @used-by :meth:`PolyglotFuncParamsAnalyzer.__java_header_info()`
 	@staticmethod
@@ -174,10 +183,18 @@ class PolyglotFuncParamsAnalyzer:
 				break
 			start -= 1
 		return start + 1
+	# 2026-12-28
+	# "Extract Java EnumConstScanner to harden Java CODE-4 checks":
+	# https://github.com/dmitry-ai/harness/issues/1167
+	# @used-by :meth:`PolyglotFuncParamsAnalyzer.__scan_java_lambdas()`
+	@staticmethod
+	def __java_lambda_scope(defs: list[dict[str, Any]], idx: int) -> str:
+		best = max((d for d in defs if d['body_start'] < idx < d['body_end']), key=lambda d: d['body_start'], default=None)
+		return f"{best['type_qual']}.{best['sig']}" if None is not best else '<lambda>'
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# @used-by :meth:`PolyglotFuncParamsAnalyzer.__extract_java()`
 	@classmethod
-	def __scan_java_lambdas(cls, toks: list[tuple[str, str, int]], lams: dict[str, list[tuple[int, int]]]) -> None:
+	def __scan_java_lambdas(cls, toks: list[tuple[str, str, int]], defs: list[dict[str, Any]], lams: dict[str, list[tuple[int, int]]]) -> None:
 		n = len(toks)
 		for i, (_, txt, ln) in enumerate(toks):
 			prev = toks[i - 1][1] if 0 < i else ''
@@ -185,7 +202,10 @@ class PolyglotFuncParamsAnalyzer:
 			if '(' == txt and ok_prev:
 				cl = JavaLexer.match_delim(toks, i, '(', ')')
 				if cl + 2 < n and '-' == toks[cl + 1][1] and '>' == toks[cl + 2][1]:
-					lams.setdefault('<lambda>', []).append((cls.__count_java_params(toks, i, cl), ln))
+					# 2026-12-28
+					# "Extract Java EnumConstScanner to harden Java CODE-4 checks":
+					# https://github.com/dmitry-ai/harness/issues/1167
+					lams.setdefault(cls.__java_lambda_scope(defs, i), []).append((cls.__count_java_params(toks, i, cl), ln))
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
@@ -221,6 +241,8 @@ class PolyglotFuncParamsAnalyzer:
 	# @used-by tests/41–60/45.py::T45::t22
 	# @used-by tests/41–60/45.py::T45::t23
 	# @used-by tests/41–60/45.py::T45::t24
+	# @used-by tests/41–60/45.py::T45::t25
+	# @used-by tests/41–60/45.py::T45::t26
 	# @used-by tests/41–60/45.py::T45::t3
 	# @used-by tests/41–60/45.py::T45::t4
 	# @used-by tests/41–60/45.py::T45::t5

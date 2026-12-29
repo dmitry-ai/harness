@@ -1,6 +1,7 @@
 # 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from Df.Harness.Gate.NonPySymbolScanner import NonPySymbolScanner
 from Df.Harness.Xref.Java.Graph import Graph as JavaGraph
 from Df.Harness.Xref.Java.Model import Model as JavaModel
 from Df.Harness.Xref.Js.Graph import Graph as JsGraph
@@ -185,6 +186,25 @@ class T13(unittest.TestCase):
 		used = self._js_graph(files)
 		self.assertIn('sub.js::Sub#ping', used.get('lazy.js::LazyCls#ping', set()))
 		self.assertIn('sub.js::run', used.get('sub.js::Sub#ping', set()))
+	# 2026-12-28
+	# "Extract Java EnumConstScanner to harden Java CODE-4 checks":
+	# https://github.com/dmitry-ai/harness/issues/1167
+	# @used-by :mod:`unittest`
+	# @uses :class:`Df.Harness.Xref.Java.EnumConstScanner.EnumConstScanner`
+	def t15(self) -> None:
+		files = {
+			'p/Adapter.java': 'package p;\npublic class Adapter { public void run() {} }\n'
+			,'p/Api.java': 'package p;\npublic interface Api { int apply(int x); }\n'
+			,'p/Calc.java': 'package p;\npublic enum Calc implements Api {\n\t@Deprecated SUM(1) {\n\t\t@Override\n\t\tpublic int apply(int x) { return x; }\n\t\tvoid helper(Adapter a) { a.run(); }\n\t};\n\tCalc(int k) {}\n\tpublic void after() {}\n}\n'
+		}
+		idx, used = self._java_index_and_graph(files)
+		self.assertIn('p.Calc.SUM', idx['types'])
+		self.assertEqual(['Calc', 'Api'], idx['types']['p.Calc.SUM']['bases'])
+		self.assertTrue(idx['types']['p.Calc.SUM']['is_anon'])
+		self.assertIn('p.Calc', used.get('p.Adapter#run()', set()))
+		self.assertIn('p.Calc', used.get('p.Api#apply(int)', set()))
+		self.assertIn('p.Calc#after()', idx['symbols'])
+		self.assertNotIn('Calc.SUM', NonPySymbolScanner.build_info('p/Calc.java', files['p/Calc.java'], '.java')['symbols'])
 	# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
@@ -215,6 +235,7 @@ class T13(unittest.TestCase):
 	# 2026-12-26 "Implement sound lexical type inference for polyglot Xref graphs": https://github.com/dmitry-ai/harness/issues/949
 	# @used-by :meth:`T13.t10()`
 	# @used-by :meth:`T13.t13()`
+	# @used-by :meth:`T13.t15()`
 	# @used-by :meth:`T13.t4()`
 	# @used-by :meth:`T13.t5()`
 	def _java_index_and_graph(self, files: dict[str, str]) -> tuple[dict, dict[str, set[str]]]:

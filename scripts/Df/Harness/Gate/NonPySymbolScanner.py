@@ -359,6 +359,7 @@ class NonPySymbolScanner:
 	# @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.__build_baseline_slices()`
 	# @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.check_file_local()`
 	# @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.sync_source()`
+	# @used-by tests/1–20/13.py::T13::t15
 	@classmethod
 	def build_info(cls, rel_label: str, source: str, suffix: str) -> dict:
 		if suffix in cls.JS_SUFFIXES:
