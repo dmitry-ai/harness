@@ -134,7 +134,7 @@ def dfh_evaluate_worktree_removal_audit(root: Path, native: dict[str, Any] | Non
 			summary = '; '.join((f"step {e['step']}: {e['error']}" for e in errors[:3]))
 			r = {'detail': f'EXEC-5 / DOC-5 worktree_removal_audit: unhandled worktree removal failure(s) occurred during the active turn ({summary}). Diagnose the locking process or explicitly disclose the error in the response.', 'errors': errors, 'verified': False}
 	return r
-# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_format_turn_begin_message()`
+# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._format_turn_begin_tail()`
 # @used-by :mod:`agent_tools.addon_observability`
 def dfh_format_pre_invocation_companion_warning(runtime_json: str | Path | None=None, *, pid_alive_fn=None) -> str:
 	health = dfh_inspect_companion_runtime_health(runtime_json, pid_alive_fn=pid_alive_fn)

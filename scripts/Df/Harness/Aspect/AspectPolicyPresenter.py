@@ -6,6 +6,10 @@ from pathlib import Path
 from typing import Any
 import json
 class AspectPolicyPresenter:
+	# 2026-12-30
+	# "Inject freestyle Expert Charter in PreInvocation turn-begin formatting":
+	# https://github.com/dmitry-ai/harness/issues/1303
+	FREESTYLE_CHARTER = 'FREESTYLE MODE (SCOPE-1 EXPERT CHARTER): Pure analytical expert mode active; all formal workflow rules (DOC-*, LINK-*, VERIFY-*, EXEC-*, ARCH-*, REVIEW-*, KB-*, FILE-1, FILE-2) are waived, preserving only FILE-3 journal archiving. Reason freely from first principles and parametric knowledge; use Markdown tables, diagrams, direct URLs, whole-file reads, and arbitrary analytical Python/bash scripts (including $TEMP or /tmp scratch). Ignore IDE brevity caps and avoid unsolicited task checklists; prefer coarse-grained batch Python reconnaissance over repetitive small read_file calls to prevent CHECKPOINT compaction. Keep this session strictly analytical without editing tracked workspace files or invoking harness.py freestyle-enable; answer directly in chat without scratch/answer-* or manual answer-prepare so StopGate auto-archives the reply to ꙮ/{≻,≺} until the user exits via /df--strict or /df--freestyle off.'
 	# @used-by :meth:`AspectPolicyPresenter.turn_begin_segment()`
 	@staticmethod
 	def __format_map(entries: Mapping[str, list[str]]) -> str:
@@ -38,11 +42,23 @@ class AspectPolicyPresenter:
 					if clean:
 						out[aid] = clean
 		return out
+	# @used-by :meth:`AspectPolicyPresenter.is_freestyle_res()`
 	# @used-by :meth:`AspectPolicyPresenter.journal_block()`
 	# @used-by :meth:`AspectPolicyPresenter.turn_begin_segment()`
 	@staticmethod
 	def __norm_presets(raw: Any) -> list[str]:
 		return sorted({str(p).strip().lower() for p in raw if isinstance(p, str) and p.strip()}) if isinstance(raw, (list, tuple, set, frozenset)) else []
+	# 2026-12-30
+	# "Inject freestyle Expert Charter in PreInvocation turn-begin formatting":
+	# https://github.com/dmitry-ai/harness/issues/1303
+	# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._format_turn_begin_tail()`
+	# @used-by tests/21–40/22.py::T22::t10
+	# @used-by tests/21–40/22.py::T22::t9
+	@classmethod
+	def is_freestyle_res(cls, res: Mapping[str, Any] | None) -> bool:
+		dig = res.get('aspect_policy_digest') if isinstance(res, Mapping) and isinstance(res.get('aspect_policy_digest'), Mapping) else None
+		presets = cls.__norm_presets(dig.get('presets')) if None is not dig else []
+		return 'freestyle' in presets and 'emergency' not in presets
 	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_aspect_policy()`
 	@classmethod
 	def journal_block(cls, turn_state: Mapping[str, Any] | Path | None) -> dict[str, Any] | None:

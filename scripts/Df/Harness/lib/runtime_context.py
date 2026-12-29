@@ -54,7 +54,7 @@ def _resolve_registration_default(plat_cfg: dict, cx_plat: str) -> str:
 		raise ValueError('Select a Codex registration profile or configure registration_profile')
 	return name
 # @used-by :func:`Df.Harness.lib.completion_checks.dfh_intermediate_or_language_issues()`
-# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_format_turn_begin_message()`
+# @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops._format_turn_begin_tail()`
 # @used-by :func:`agent_tools.runtime.default_user_locale()`
 def dfh_default_user_locale(config: dict | None=None, *, settings_fn: Any=None) -> str | None:
 	cfg_all = config

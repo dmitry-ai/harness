@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from Df.Harness.Aspect.AspectPolicyPresenter import AspectPolicyPresenter
 from Df.Harness.Gate.CommandRegexBanPreToolGate import CommandRegexBanPreToolGate
 from Df.Harness.Gate.CommandRegexBanSpecification import CommandRegexBanSpecification
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
@@ -212,12 +213,46 @@ class T22(unittest.TestCase):
 		with patch.object(Enforcement, 'git_index_text', return_value=clean), patch.object(Enforcement, 'git_head_text', return_value=clean):
 			self.assertEqual([], SingleCodecAstVisitor.verify_staged(repo, [rel], use_index=True))
 			self.assertEqual([], [e for e in StagedGates(repo, [rel], use_index=True).verify() if 'SingleCodecAstVisitor' in e])
+	# 2026-12-30
+	# "Inject freestyle Expert Charter in PreInvocation turn-begin formatting":
+	# https://github.com/dmitry-ai/harness/issues/1303
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		repo, cid, tk = (self._tmp_root('t9'), '11111111-2222-4333-8444-555555555555', 'c' * 40)
+		self.assertTrue(AspectPolicyPresenter.is_freestyle_res({'aspect_policy_digest': {'presets': ['freestyle']}}))
+		self.assertFalse(AspectPolicyPresenter.is_freestyle_res({'aspect_policy_digest': {'presets': ['lite']}}))
+		self.assertFalse(AspectPolicyPresenter.is_freestyle_res({}))
+		fs_res = {'turn_key': tk, 'conversation_id': cid, 'similar_projects': ['peer/a'], 'aspect_policy_digest': {'presets': ['freestyle'], 'policy_sha256': 'a' * 64}}
+		fs_msg = hook_pre_invocation_ops.dfh_format_turn_begin_message(repo, fs_res)['injectSteps'][0]['systemMessage']['systemMessage']
+		self.assertIn(AspectPolicyPresenter.FREESTYLE_CHARTER, fs_msg)
+		self.assertIn('aspect_policy=presets=freestyle', fs_msg)
+		for omitted in ('active_worktrees=', 'similar_peers=', 'scratch_answer=', 'answer_prepare_cmd='):
+			self.assertNotIn(omitted, fs_msg)
+		std_msg = hook_pre_invocation_ops.dfh_format_turn_begin_message(repo, {'turn_key': tk, 'conversation_id': cid, 'similar_projects': ['peer/a']})['injectSteps'][0]['systemMessage']['systemMessage']
+		self.assertIn('similar_peers=peer/a', std_msg)
+		self.assertIn('answer_prepare_cmd=', std_msg)
+		self.assertNotIn(AspectPolicyPresenter.FREESTYLE_CHARTER, std_msg)
+	# 2026-12-30
+	# "Inject freestyle Expert Charter in PreInvocation turn-begin formatting":
+	# https://github.com/dmitry-ai/harness/issues/1303
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		repo, cid, tk = (self._tmp_root('t10'), '11111111-2222-4333-8444-555555555555', 'd' * 40)
+		em_res = {'turn_key': tk, 'conversation_id': cid, 'aspect_policy_digest': {'presets': ['emergency', 'freestyle']}}
+		self.assertFalse(AspectPolicyPresenter.is_freestyle_res(em_res))
+		em_msg = hook_pre_invocation_ops.dfh_format_turn_begin_message(repo, em_res)['injectSteps'][0]['systemMessage']['systemMessage']
+		self.assertIn('answer_prepare_cmd=', em_msg)
+		self.assertNotIn(AspectPolicyPresenter.FREESTYLE_CHARTER, em_msg)
+		for tok in ('DOC-*', 'FILE-3', 'first principles', 'Markdown tables', 'brevity', 'checklists', 'CHECKPOINT', '$TEMP or /tmp'):
+			self.assertIn(tok, AspectPolicyPresenter.FREESTYLE_CHARTER)
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+	# @used-by :meth:`T22.t10()`
 	# @used-by :meth:`T22.t3()`
 	# @used-by :meth:`T22.t5()`
 	# @used-by :meth:`T22.t6()`
 	# @used-by :meth:`T22.t7()`
 	# @used-by :meth:`T22.t8()`
+	# @used-by :meth:`T22.t9()`
 	@classmethod
 	def _tmp_root(cls, name: str) -> Path:
 		if None is cls._td:

@@ -1,5 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from collections.abc import Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from Df.Harness.lib import journal as dfh_journal
@@ -31,7 +32,7 @@ def _diagnose_no_active_turn(msg: str, canon_root: Path, conversation_id: str, b
 		r = None
 	return r
 # 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
-# @used-by :func:`dfh_format_turn_begin_message()`
+# @used-by :func:`_format_turn_begin_tail()`
 def _format_active_worktrees_part(canon_root: Path) -> str:
 	from Df.Harness.Git.ActiveWorktreeLocator import ActiveWorktreeLocator
 	wts = ActiveWorktreeLocator.list_active_worktrees(canon_root)
@@ -40,7 +41,7 @@ def _format_active_worktrees_part(canon_root: Path) -> str:
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # 2026-12-06 "Enable Python 3.15 lazy_imports flag on hook and launcher boundaries": https://github.com/dmitry-ai/harness/issues/558
 # 2026-12-07 "Encapsulate CLI lazy_imports and add CommandRegexBanSpecification": https://github.com/dmitry-ai/harness/issues/567
-# @used-by :func:`dfh_format_turn_begin_message()`
+# @used-by :func:`_format_turn_begin_tail()`
 def _format_answer_prepare_cmd(canon_root: Path, scratch_ans: str, turn_key: str, cid: str, *, platform: str='antigravity') -> str:
 	try:
 		cli_path = (Path(dfh_var_value('HARNESS_SCRIPTS_DIR')) / 'harness.py').as_posix()
@@ -50,12 +51,34 @@ def _format_answer_prepare_cmd(canon_root: Path, scratch_ans: str, turn_key: str
 	eff_plat = 'opencode' if 'opencode' == platform else 'antigravity'
 	return f'python "{cli_path}" answer-prepare "{canon_root.as_posix()}" --response-file "{scratch_ans}" --consume-input {target_flag} --platform {eff_plat}'
 # 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
-# @used-by :func:`dfh_format_turn_begin_message()`
-def _format_aspect_policy_part(res: dict) -> str:
+# @used-by :func:`_format_turn_begin_tail()`
+def _format_aspect_policy_part(res: Mapping) -> str:
 	r = ''
-	if isinstance(res.get('aspect_policy_digest'), dict):
+	if isinstance(res.get('aspect_policy_digest'), Mapping):
 		from Df.Harness.Aspect.AspectPolicyPresenter import AspectPolicyPresenter
 		r = AspectPolicyPresenter.turn_begin_segment(res)
+	return r
+# 2026-12-30
+# "Inject freestyle Expert Charter in PreInvocation turn-begin formatting":
+# https://github.com/dmitry-ai/harness/issues/1303
+# @used-by :func:`dfh_format_turn_begin_message()`
+def _format_turn_begin_tail(canon_root: Path, res: Mapping, ctx: tuple[str, str, str]) -> str:
+	from Df.Harness.Aspect.AspectPolicyPresenter import AspectPolicyPresenter
+	def_loc = dfh_default_user_locale()
+	loc_part = f', user_default_locale={def_loc}' if def_loc else ''
+	ap_part = _format_aspect_policy_part(res)
+	if AspectPolicyPresenter.is_freestyle_res(res):
+		r = f'{loc_part}{ap_part}). {AspectPolicyPresenter.FREESTYLE_CHARTER}'
+	else:
+		from Df.Harness.lib.hook_addon_ops import dfh_format_pre_invocation_companion_warning
+		turn_key, cid, platform = ctx
+		sim_peers = [str(p) for p in (res.get('similar_project_repos') or res.get('similar_projects') or ()) if str(p).strip()]
+		peer_part = f", similar_peers={','.join(sim_peers)}" if sim_peers else ''
+		wt_part = _format_active_worktrees_part(canon_root) + ap_part
+		comp_part = dfh_format_pre_invocation_companion_warning()
+		scratch_ans = dfh_scratch_answer_path(canon_root, turn_key)
+		prep_cmd = _format_answer_prepare_cmd(canon_root, scratch_ans, turn_key, cid, platform=platform)
+		r = f'{peer_part}{loc_part}{wt_part}{comp_part}, scratch_answer={scratch_ans}, answer_prepare_cmd={prep_cmd}).'
 	return r
 # @used-by :func:`dfh_pre_flush_begin_context()`
 def _has_planner_steps(conversations_dir: Path, conversation_id: str) -> bool:
@@ -99,26 +122,21 @@ def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int, 
 # 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 # @used-by :func:`check_pre_invocation._format_turn_begin_message()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
+# @used-by tests/21–40/22.py::T22::t10
 # @used-by tests/21–40/22.py::T22::t7
+# @used-by tests/21–40/22.py::T22::t9
 def dfh_format_turn_begin_message(canon_root: Path, res: dict, *, conversation_id: str | None=None, platform: str='antigravity') -> dict:
-	from Df.Harness.lib.hook_addon_ops import dfh_format_pre_invocation_companion_warning
 	turn_key = str(res['turn_key'])
 	cid = str(res.get('conversation_id') or conversation_id or '').strip()
 	cid_part = f', conversation_id={cid}' if cid else ''
-	scratch_ans = dfh_scratch_answer_path(canon_root, turn_key)
 	title_info = res.get('conversation_title_sync') if isinstance(res.get('conversation_title_sync'), dict) else {}
 	title_val = title_info.get('title')
 	title_part = f', journal_title={title_val}' if title_val else ''
-	sim_peers = [str(p) for p in (res.get('similar_project_repos') or res.get('similar_projects') or ()) if str(p).strip()]
-	peer_part = f", similar_peers={','.join(sim_peers)}" if sim_peers else ''
-	def_loc = dfh_default_user_locale()
-	loc_part = f', user_default_locale={def_loc}' if def_loc else ''
-	# 2026-12-21 "Implement SHA-256 COMPACT-1 verification and live active_worktrees diagnostics": https://github.com/dmitry-ai/harness/issues/806
-	# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
-	wt_part = _format_active_worktrees_part(canon_root) + _format_aspect_policy_part(res)
-	comp_part = dfh_format_pre_invocation_companion_warning()
-	prep_cmd = _format_answer_prepare_cmd(canon_root, scratch_ans, turn_key, cid, platform=platform)
-	return {'injectSteps': [{'systemMessage': {'systemMessage': f'Harness PreInvocation: turn-begin initialized (turn_key={turn_key}{cid_part}{title_part}{peer_part}{loc_part}{wt_part}{comp_part}, scratch_answer={scratch_ans}, answer_prepare_cmd={prep_cmd}).'}}]}
+	# 2026-12-30
+	# "Inject freestyle Expert Charter in PreInvocation turn-begin formatting":
+	# https://github.com/dmitry-ai/harness/issues/1303
+	tail = _format_turn_begin_tail(canon_root, res, (turn_key, cid, platform))
+	return {'injectSteps': [{'systemMessage': {'systemMessage': f'Harness PreInvocation: turn-begin initialized (turn_key={turn_key}{cid_part}{title_part}{tail}'}}]}
 # @used-by :func:`check_pre_invocation._latest_completed_user_step()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__resolve_step_and_target()`
 def dfh_latest_completed_user_step(conversations_dir: Path, conversation_id: str) -> int | None:
@@ -209,8 +227,8 @@ def dfh_routed_pre_invocation_root(canon_root: Path, conversation_id: str, max_u
 	from Df.Harness.lib.turn_routing_ops import dfh_resolve_handoff_target_root
 	routed = dfh_resolve_handoff_target_root(dfh_journal.dfh_turns_dir(canon_root, explicit_only=True), conversation_id, max_user_step, brain_dir=brain_dir, conversations_dir=conversations_dir, t_path=t_path)
 	return routed if None is not routed else canon_root
+# @used-by :func:`_format_turn_begin_tail()`
 # @used-by :func:`check_pre_invocation._scratch_answer_path()`
-# @used-by :func:`dfh_format_turn_begin_message()`
 def dfh_scratch_answer_path(canon_root: Path, turn_key: str) -> str:
 	try:
 		r = (dfh_project_paths(canon_root, exact_root=True).scratch_dir / f'answer-{turn_key}.md').as_posix()
