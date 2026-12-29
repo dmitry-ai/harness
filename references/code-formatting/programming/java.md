@@ -7,7 +7,9 @@ Inherits all general rules from [CODE-1](../../../rules/11-code-formatting.md#co
 
 1. Indent all Java source with tab characters (`\t`) and write zero completely blank lines anywhere in a file.  
 1. Place `package ...;` immediately after the file author header (`// YYYY-MM-DD Dmitrii Fediuk https://github.com/dmitrii-fediuk`), followed by alphabetically sorted `import ...;` statements without wildcards or unused imports so `javac -encoding UTF-8 -Xlint:all -Werror` passes cleanly.  
+<!-- 2026-12-29 "Codify non-static-before-static class member ordering in Coding Standards": https://github.com/dmitry-ai/harness/issues/1239 -->  
 1. Use Yoda comparisons (`null != value`, `0 == count`, `"foo".equals(name)`), single return variable `r` when branching, and `}\nelse {` / `}\ncatch (...) {` brace placement per [CODE-1](../../../rules/11-code-formatting.md#code-1).  
+1. Inside every Java `class`, `enum`, `interface`, or `record`, place all non-static (instance) methods and constructors before all `static` methods (`code1.member_static_order`), keeping visibility tiers and alphabetical order within each partition.  
 
 ## Cross-Reference Annotations (Javadoc)
 

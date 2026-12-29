@@ -18,7 +18,8 @@ Derived from `google-ads-negative-keywords-pipeline/main.py` (primary hand-autho
 1. Place constants, literals, and types on the left in comparisons and identity checks (`None is tz_env`, `None is not x`, `200 != response.status_code`, `200 == response.status_code`, `1 == len(items)`, `0 < len(summaries)`, `dict == type(err)`, `'' != asin`, `'__main__' == __name__`).  
 1. Place the shorter branch above the longer branch in `if` / `else` blocks, and prefer concise conditional expressions (`a if cond else b`), comprehensions, and `list(dict.fromkeys(r))` for order-preserving deduplication.  
 1. Keep at most one `return` statement per function and name the accumulated result variable `r`, omitting `r` whenever `return <expression>` directly suffices; bare `return` to terminate a generator loop (`yield`) is permissible where Python generator semantics require it.  
-1. Keep functions modular rather than monolithic, and maintain alphabetical order for top-level constants, functions at the same scope level, methods within a class, and non-ordered dict keys.  
+<!-- 2026-12-29 "Codify non-static-before-static class member ordering in Coding Standards": https://github.com/dmitry-ai/harness/issues/1239 -->  
+1. Keep functions modular rather than monolithic, maintain alphabetical order for top-level constants, functions at the same scope level, methods within a class partition, and non-ordered dict keys, and inside every class place all non-static (instance) methods (including `__init__` and `@property`) before all `@classmethod` and `@staticmethod` methods (`code1.member_static_order`; never interleave instance and static/class methods).  
 
 ## Literals, Helpers, I/O, and Identifiers
 

@@ -19,7 +19,8 @@ Derived from `mage2pro/core` (`765` `.php` files).
 1. Place the opening `{` on the same line as the `class`, `interface`, or `trait` header.  
 1. Omit the redundant `public` keyword on public methods and class constants (`function file():string`, `const KEY = 'value';`); always write `protected` and `private` explicitly.  
 1. Prefer `private` properties over `protected` or `public`, prefixing non-public property names with a leading underscore (`private $_a;`).  
-1. Order class methods by visibility (public/implicit, then `protected`, then `private`) and alphabetically within each visibility group; order standalone functions in a file alphabetically.  
+<!-- 2026-12-29 "Codify non-static-before-static class member ordering in Coding Standards": https://github.com/dmitry-ai/harness/issues/1239 -->  
+1. Order class methods strictly with all non-static (instance) methods (including `__construct`) before all `static` methods (`code1.member_static_order`, `mage2pro/Programming/PHP.md#II/A.2.6`), ordered public/implicit -> `protected` -> `private` and alphabetically within each visibility tier; place non-static properties before `static` properties, and order standalone functions in a file alphabetically.  
 1. In multi-member PHP classes (`mage2pro` *lex specialis* `II/A.1.3`), separate consecutive class members (constants, properties, methods) with exactly one blank line while keeping zero blank lines inside method bodies and zero trailing newline at EOF.  
 
 ## Functions, Return Types, Closures, and Casts
