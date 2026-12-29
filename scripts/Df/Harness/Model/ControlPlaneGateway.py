@@ -117,6 +117,7 @@ class ControlPlaneGateway:
 	# @used-by :meth:`Df.Harness.Completion.CompletionRefusalClassifier.CompletionRefusalClassifier.__invoke_port()`
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__extract_semantic_flags()`
 	# @used-by :meth:`Df.Harness.Issue.IssueAtomicityVerifier.IssueAtomicityVerifier.__attempt_extract()`
+	# @used-by :meth:`Df.Harness.Model.ControlPlaneCanaryCorpus.ControlPlaneCanaryCorpus.__run_one()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__invoke_extractor()`
 	# @used-by tests/141–160/144.py::T144::t4
 	@staticmethod
@@ -139,6 +140,7 @@ class ControlPlaneGateway:
 	# @used-by :meth:`Df.Harness.Completion.CompletionRefusalClassifier.CompletionRefusalClassifier.__parse_raw()`
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__parse_semantic_flags()`
 	# @used-by :meth:`Df.Harness.Issue.IssueAtomicityVerifier.IssueAtomicityVerifier.__parse_raw()`
+	# @used-by :meth:`Df.Harness.Model.ControlPlaneCanaryCorpus.ControlPlaneCanaryCorpus.__run_one()`
 	# @used-by tests/141–160/144.py::T144::t7
 	@staticmethod
 	def strip_json_fences(raw_text: Any) -> str:

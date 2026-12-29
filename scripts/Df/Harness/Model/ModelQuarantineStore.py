@@ -20,6 +20,7 @@ class ModelQuarantineStore:
 	# "Implement model-agnostic ControlPlaneGateway, LiveModelCatalog, and CapabilityModelRanker core":
 	# https://github.com/dmitry-ai/harness/issues/1286
 	# @used-by :meth:`Df.Harness.Model.ControlPlaneGateway.ControlPlaneGateway.__init__()`
+	# @used-by :meth:`Df.Harness.Model.ControlPlaneHealthAuditor.ControlPlaneHealthAuditor.__audit_quarantine()`
 	# @used-by tests/141–160/144.py::T144::t10
 	# @used-by tests/141–160/144.py::T144::t2
 	# @used-by tests/141–160/144.py::T144::t3
@@ -29,6 +30,9 @@ class ModelQuarantineStore:
 	# @used-by tests/141–160/146.py::T146::t2
 	# @used-by tests/141–160/146.py::T146::t6
 	# @used-by tests/141–160/146.py::T146::t7
+	# @used-by tests/141–160/149.py::T149::t2
+	# @used-by tests/141–160/149.py::T149::t3
+	# @used-by tests/141–160/149.py::T149::t5
 	def __init__(self, store_path: Path | str | None=None) -> None:
 		self.__path = Path(store_path).resolve() if None is not store_path else self.__default_store_path()
 	# 2026-12-29
@@ -82,6 +86,8 @@ class ModelQuarantineStore:
 	# "Implement model-agnostic ControlPlaneGateway, LiveModelCatalog, and CapabilityModelRanker core":
 	# https://github.com/dmitry-ai/harness/issues/1286
 	# @used-by :meth:`Df.Harness.Model.ControlPlaneGateway.ControlPlaneGateway.__run_candidates()`
+	# @used-by tests/141–160/149.py::T149::t2
+	# @used-by tests/141–160/149.py::T149::t5
 	def record_failure(self, key: str, model_id: str, *, opts: Mapping[str, Any] | None=None) -> None:
 		o = opts if isinstance(opts, Mapping) else {}
 		ts = time.time() if None is o.get('now') else float(o['now'])
@@ -118,6 +124,7 @@ class ModelQuarantineStore:
 	# 2026-12-29
 	# "Implement model-agnostic ControlPlaneGateway, LiveModelCatalog, and CapabilityModelRanker core":
 	# https://github.com/dmitry-ai/harness/issues/1286
+	# @used-by :meth:`Df.Harness.Model.ControlPlaneHealthAuditor.ControlPlaneHealthAuditor.__audit_quarantine()`
 	# @used-by tests/141–160/144.py::T144::t10
 	# @used-by tests/141–160/144.py::T144::t8
 	def snapshot(self, *, now: float | None=None) -> dict[str, Any]:

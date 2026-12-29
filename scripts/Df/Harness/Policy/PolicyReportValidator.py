@@ -85,6 +85,7 @@ class PolicyReportValidator:
 		if not isinstance(parsed, dict):
 			raise ValueError('PolicyDeltaReport root must be a JSON object')
 		return parsed
+	# @used-by :meth:`Df.Harness.Model.ControlPlaneCanaryCorpus.ControlPlaneCanaryCorpus.__run_one()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__compile_via_extractor()`
 	@classmethod
 	def validate_raw(cls, raw_text: Any, *, expected_package_sha256: str, registry: AspectRegistry) -> dict[str, Any]:

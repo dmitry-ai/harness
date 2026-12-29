@@ -58,6 +58,14 @@ def dfh_exec_chrome_sync_settings(args: Any) -> dict:
 def dfh_exec_code_outline(args: Any) -> dict:
 	from Df.Harness.Analysis.CodeOutlineCli import CodeOutlineCli
 	return CodeOutlineCli.code_outline(args.target, repo_root=getattr(args, 'repo', None))
+# 2026-12-29
+# "Add control-plane-status health auditor with bilingual SCOPE-1 canary scoring":
+# https://github.com/dmitry-ai/harness/issues/1291
+# @used-by tests/141–160/149.py::T149::t4
+# @used-by tests/141–160/149.py::T149::t5
+def dfh_exec_control_plane_status(args: Any) -> dict:
+	from Df.Harness.Model.ControlPlaneHealthAuditor import ControlPlaneHealthAuditor
+	return ControlPlaneHealthAuditor.audit(project=getattr(args, 'project', None), run_canary=bool(getattr(args, 'run_canary', False)), opts={'platform': getattr(args, 'platform', None)})
 # 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
 # @used-by unused
 def dfh_exec_evidence_excerpt(args: Any) -> dict:
@@ -286,6 +294,17 @@ def dfh_format_code_outline(res: dict, args: Any) -> str | None:
 	else:
 		from Df.Harness.Analysis.CodeOutlineCli import CodeOutlineCli
 		r = CodeOutlineCli.format_outline(res)
+	return r
+# 2026-12-29
+# "Add control-plane-status health auditor with bilingual SCOPE-1 canary scoring":
+# https://github.com/dmitry-ai/harness/issues/1291
+# @used-by tests/141–160/149.py::T149::t4
+def dfh_format_control_plane_status(res: dict, args: Any) -> str | None:
+	if 'json' == args.format:
+		r: str | None = None
+	else:
+		from Df.Harness.Model.ControlPlaneHealthAuditor import ControlPlaneHealthAuditor
+		r = ControlPlaneHealthAuditor.format_text(res)
 	return r
 # 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
 # @used-by unused

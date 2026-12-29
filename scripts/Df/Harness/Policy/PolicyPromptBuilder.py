@@ -136,6 +136,7 @@ class PolicyPromptBuilder:
 	@staticmethod
 	def __norm_surface_map(raw: Any) -> dict[str, list[str]]:
 		return {str(k): sorted({str(v) for v in vs}) for k, vs in sorted(raw.items()) if isinstance(vs, Sequence) and (not isinstance(vs, str))} if isinstance(raw, Mapping) else {}
+	# @used-by :meth:`Df.Harness.Model.ControlPlaneCanaryCorpus.ControlPlaneCanaryCorpus.__run_one()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__compile_unlocked()`
 	# @used-by tests/101–120/106.py::T106::t2
 	# @used-by tests/21–40/25.py::T25::t7

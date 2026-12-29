@@ -53,6 +53,7 @@ class CognitiveProfile:
 	# https://github.com/dmitry-ai/harness/issues/1286
 	# @used-by :meth:`CognitiveProfile.for_name()`
 	# @used-by :meth:`Df.Harness.Model.ControlPlaneGateway.ControlPlaneGateway.__resolve_ttl()`
+	# @used-by :meth:`Df.Harness.Model.ControlPlaneHealthAuditor.ControlPlaneHealthAuditor.__audit_profiles()`
 	# @used-by tests/141–160/144.py::T144::t5
 	@classmethod
 	def control_plane_config(cls, config: Mapping[str, Any] | None=None) -> dict[str, Any]:
@@ -63,6 +64,7 @@ class CognitiveProfile:
 	# "Implement model-agnostic ControlPlaneGateway, LiveModelCatalog, and CapabilityModelRanker core":
 	# https://github.com/dmitry-ai/harness/issues/1286
 	# @used-by :meth:`Df.Harness.Model.ControlPlaneGateway.ControlPlaneGateway.resolve_candidates()`
+	# @used-by :meth:`Df.Harness.Model.ControlPlaneHealthAuditor.ControlPlaneHealthAuditor.__audit_profiles()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.DaemonPolicyAdapter.DaemonPolicyAdapter.__build_run_cfg()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.DaemonPolicyAdapter.DaemonPolicyAdapter.extract()`
 	# @used-by tests/141–160/144.py::T144::t1

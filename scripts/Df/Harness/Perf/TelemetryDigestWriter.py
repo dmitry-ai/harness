@@ -269,6 +269,7 @@ class TelemetryDigestWriter:
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
 	# @used-by tests/141–160/148.py::T148::t3
 	# @used-by tests/141–160/148.py::T148::t4
+	# @used-by tests/141–160/149.py::T149::t2
 	@classmethod
 	def build_digest_from_rows(cls, rows: Sequence[Mapping[str, Any]], *, turn_key: str, conversation_id: str, platform: str, phase: str, started_at: str | None=None, completed_at: str | None=None, quota_start: Mapping[str, Any] | None=None, quota_end: Mapping[str, Any] | None=None, model_pricing: Mapping[str, Any] | None=None, existing_metrics: Sequence[Mapping[str, Any]]=()) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
 		state: dict[str, Any] = {'bash_heredoc_calls': 0, 'full_file_reads_over_20kb': 0, 'incidents': [], 'model_tokens': {}, 'models': {}, 'tokens': {'cache_read_tokens': 0, 'fresh_input_tokens': 0, 'output_tokens': 0, 'peak_context_tokens': 0, 'thinking_tokens': 0}}
@@ -302,6 +303,7 @@ class TelemetryDigestWriter:
 			if buckets:
 				r = {'buckets': dict(sorted(buckets.items())), 'captured_at': captured_at or datetime.now(timezone.utc).isoformat()}
 		return r
+	# @used-by :meth:`Df.Harness.Model.ControlPlaneHealthAuditor.ControlPlaneHealthAuditor.__audit_telemetry()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.run()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
 	# @used-by tests/101–120/102.py::T102::t6
@@ -320,16 +322,19 @@ class TelemetryDigestWriter:
 	@classmethod
 	def record_prepared(cls, root: Path, native: Mapping[str, Any], turn: Mapping[str, Any], value: Mapping[str, Any], *, ops: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		return cls.__record_phase(root, native, turn, value, phase='prepared', ops=ops)
+	# @used-by :meth:`Df.Harness.Model.ControlPlaneHealthAuditor.ControlPlaneHealthAuditor.__audit_telemetry()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.run()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
 	# @used-by tests/121–140/124.py::T124::t7
 	# @used-by tests/121–140/124.py::T124::t8
 	# @used-by tests/121–140/124.py::T124::t9
+	# @used-by tests/141–160/149.py::T149::t2
 	@classmethod
 	def telemetry_dir(cls, root: str | Path) -> Path:
 		return dfh_project_paths(root, exact_root=True).data_dir / cls.TELEMETRY_SUBDIR
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.run()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
+	# @used-by tests/141–160/149.py::T149::t2
 	@classmethod
 	def write_bundle(cls, t_dir: Path, metric: Mapping[str, Any], timeline: Sequence[Mapping[str, Any]], incidents: Sequence[Mapping[str, Any]]) -> None:
 		base, tl_dir = (Path(t_dir), Path(t_dir) / cls.TIMELINES_SUBDIR)

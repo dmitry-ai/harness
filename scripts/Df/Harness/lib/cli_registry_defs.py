@@ -218,6 +218,10 @@ def _register_magento_builtins() -> None:
 def _register_runtime_builtins() -> None:
 	# 2026-12-21 "Implement backfill-telemetry CLI and clean ephemeral artifacts in H.Meta": https://github.com/dmitry-ai/harness/issues/813
 	dfh_register_command('backfill-telemetry', 'Idempotently backfill historical transcripts and hook timings into telemetry digests and timelines', (('project', {'type': Path}), ('--dry-run', {'action': 'store_true', 'help': 'Preview backfill counts without writing telemetry files'}), ('--limit', {'type': int, 'default': 0, 'help': 'Optional maximum number of historical turns to process (0 = all)'}), ('--timing-store', {'type': Path, 'help': 'Optional runtime-snapshots directory containing hook-timings.jsonl'})), _handler('dfh_exec_backfill_telemetry'), exit_code_fn=_exit_if_valid)
+	# 2026-12-29
+	# "Add control-plane-status health auditor with bilingual SCOPE-1 canary scoring":
+	# https://github.com/dmitry-ai/harness/issues/1291
+	dfh_register_command('control-plane-status', 'Audit model-agnostic Control Plane profiles, quarantine state, unpriced telemetry model drift, and optional bilingual SCOPE-1 canary accuracy', (('--project', {'type': Path, 'help': 'Optional project root for scanning recent TelemetryDigestWriter unpriced model drift'}), ('--platform', {'choices': ('antigravity', 'opencode'), 'default': 'antigravity', 'help': 'Target platform daemon adapter for --run-canary (default: antigravity)'}), ('--run-canary', {'action': 'store_true', 'help': 'Execute deterministic bilingual RU/EN SCOPE-1 policy compiler canary suite'}), ('--format', {'choices': ('json', 'text'), 'default': 'json', 'help': 'Output format (default: json)'})), _handler('dfh_exec_control_plane_status'), exit_code_fn=_exit_if_valid, text_fn=_handler('dfh_format_control_plane_status'))
 	# 2026-12-20 "Implement transactional ArtifactBackfillReconciler and journal-backfill-artifacts CLI": https://github.com/dmitry-ai/harness/issues/792
 	dfh_register_command('journal-backfill-artifacts', 'Transactionally backfill out-of-band user-facing plan artifacts into historical journal steps with admission and state parity', (('project', {'type': Path}), ('--step', {'type': int, 'help': 'Specific journal step number to backfill'}), ('--conversation', {'help': 'Filter steps by native conversation UUID'}), ('--all', {'action': 'store_true', 'help': 'Scan all journal steps with unrewritten ephemeral artifact links or /plan requests'}), ('--dry-run', {'action': 'store_true', 'help': 'Preview heading shifts, rewritten URIs, and ARCH-1 telemetry without writing to disk'}), ('--journal', {'type': Path, 'help': 'Optional explicit journal directory'}), ('--backend', {'type': Path, 'help': 'Optional explicit native backend directory override'})), _handler('dfh_exec_journal_backfill_artifacts'), exit_code_fn=lambda res: 0 if res.get('valid') else 2)
 	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
@@ -254,6 +258,7 @@ def _register_runtime_builtins() -> None:
 # @used-by tests/121–140/134.py::T134::t1
 # @used-by tests/121–140/139.py::T139::t12
 # @used-by tests/141–160/145.py::T145::t6
+# @used-by tests/141–160/149.py::T149::t4
 # @used-by tests/1–20/16.py::T16::t14
 # @used-by tests/1–20/17.py::T17::_build_parser
 # @used-by tests/21–40/40.py::T40::t12
