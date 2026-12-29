@@ -338,6 +338,7 @@ def clone_template_committed_pair(work_dest: Path, bare_dest: Path, *, key: str,
 # @used-by tests/1–20/20.py
 # @used-by tests/1–20/20.py::T20::_make_magento_repo
 # @used-by tests/1–20/8.py::T8::t1
+# @used-by tests/21–40/21.py
 # @used-by tests/21–40/21.py::T21::_seed_ab_repo
 # @used-by tests/21–40/21.py::T21::t10
 # @used-by tests/21–40/21.py::T21::t11
