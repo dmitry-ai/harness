@@ -384,7 +384,7 @@ class EvidenceWorkspace:
 		if None is r:
 			r = proj_root / '_/\ua616' if (proj_root / '_/\ua616').is_dir() or (proj_root / '_').is_dir() else proj_root / '\ua616' if (proj_root / '\ua616').is_dir() else None
 		return r
-	# @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_is_live_runtime_data_file()`
+	# @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_live_runtime_data_files()`
 	# @used-by :func:`agent_tools.issue_lifecycle.origin_repo_slug()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.evaluate_repo()`
 	# @used-by :meth:`Df.Harness.Gate.RepoOwnershipSpecification.RepoOwnershipSpecification.origin_slug()`

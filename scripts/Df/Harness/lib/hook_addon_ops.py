@@ -21,11 +21,24 @@ _PYTEST_NOISE_RE = re.compile(r'(?i)(?:^|\n)\s*(?:Ran\s+\d+\s+tests?|={3,}\s*(?:
 _STILL_ACTIVE = 259
 _WT_ERR_RE = re.compile(r"(?:error:\s+failed\s+to\s+delete\s+'[^']*(?:worktrees|ꘖ/data/worktrees)[^']*':\s*Permission\s+denied|fatal:[^\r\n]*worktree[^\r\n]*remove[^\r\n]*(?:denied|failed))", re.IGNORECASE)
 _WT_PATH_RE = re.compile(r'(?:^|/)(?:\ua616/data/worktrees|\.git/worktrees)/', re.IGNORECASE)
+# @used-by :func:`_registry_runtime_files()`
 # @used-by :func:`_runtime_issues_from_data()`
 # @used-by :func:`dfh_is_live_runtime_data_file()`
 # @used-by :func:`dfh_touches_antigravity_addons()`
 def _norm_posix(value: str | Path) -> str:
 	return df_path_posix(value or '').casefold()
+# 2026-12-29
+# "Exclude Magento app/etc/env.php live runtime mutations in Issue-First checks":
+# https://github.com/dmitry-ai/harness/issues/1268
+# @used-by :func:`dfh_live_runtime_data_files()`
+def _registry_runtime_files(slug: str) -> set[str]:
+	raw_map = dfh_load_registry().raw.get('repo_runtime_data_files')
+	out: set[str] = set()
+	if isinstance(raw_map, dict):
+		for k, vals in raw_map.items():
+			if str(k).strip().lower() == slug and isinstance(vals, list):
+				out.update((_norm_posix(p).lstrip('./') for p in vals if isinstance(p, str)))
+	return out
 # @used-by :func:`dfh_inspect_companion_runtime_health()`
 def _runtime_issues_from_data(data: dict[str, Any], pid_alive_fn) -> tuple[list[str], str, int | None, str]:
 	issues: list[str] = []
@@ -148,19 +161,30 @@ def dfh_inspect_companion_runtime_health(runtime_json: str | Path | None=None, *
 				issues, state, pid, rt_path = _runtime_issues_from_data(data, alive_fn)
 				r = {'healthy': not issues, 'issues': issues, 'path': str(target), 'pid': pid, 'runtime_path': rt_path, 'state': state}
 	return r
+# 2026-12-29
+# "Exclude Magento app/etc/env.php live runtime mutations in Issue-First checks":
+# https://github.com/dmitry-ai/harness/issues/1268
 # @used-by :meth:`Df.Harness.Issue.DirtyIssueFirstScanner.DirtyIssueFirstScanner.__parse_dirty_porcelain()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstEvaluator.IssueFirstEvaluator.__is_live_runtime_write()`
 # @used-by :mod:`agent_tools.addon_observability`
-def dfh_is_live_runtime_data_file(code_repo: Path, rel_posix: str) -> bool:
-	from agent_tools.issues.workspace import IssueEvidenceWorkspace
+# @used-by tests/121–140/138.py::T138::t1
+def dfh_is_live_runtime_data_file(code_repo: Path, rel_posix: str, *, slug: str | None=None) -> bool:
 	rel_low = _norm_posix(rel_posix).lstrip('./')
-	slug = (IssueEvidenceWorkspace.origin_repo_slug(code_repo) or '').strip().lower()
-	r = False
-	if slug and rel_low:
-		raw_map = dfh_load_registry().raw.get('repo_runtime_data_files') or {}
-		if isinstance(raw_map, dict):
-			allowed = {_norm_posix(p).lstrip('./') for k, vals in raw_map.items() if str(k).strip().lower() == slug and isinstance(vals, list) for p in vals if isinstance(p, str)}
-			r = rel_low in allowed
-	return r
+	return bool(rel_low) and rel_low in dfh_live_runtime_data_files(code_repo, slug=slug)
+# 2026-12-29
+# "Exclude Magento app/etc/env.php live runtime mutations in Issue-First checks":
+# https://github.com/dmitry-ai/harness/issues/1268
+# @used-by :func:`dfh_is_live_runtime_data_file()`
+# @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.__expand_status_pairs()`
+def dfh_live_runtime_data_files(code_repo: Path, *, slug: str | None=None) -> frozenset[str]:
+	eff_slug = str(slug or '').strip().lower()
+	if not eff_slug:
+		from agent_tools.issues.workspace import IssueEvidenceWorkspace
+		eff_slug = (IssueEvidenceWorkspace.origin_repo_slug(code_repo) or '').strip().lower()
+	out = _registry_runtime_files(eff_slug) if eff_slug else set()
+	if (code_repo / 'bin/magento').is_file() or (code_repo / 'app/etc/config.php').is_file():
+		out.add('app/etc/env.php')
+	return frozenset(out)
 # @used-by :func:`dfh_inspect_companion_runtime_health()`
 # @used-by :mod:`agent_tools.addon_observability`
 def dfh_is_pid_alive(pid: int) -> bool:

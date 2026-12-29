@@ -56,18 +56,22 @@ class IssueFirstPostToolReceipt:
 	# 2026-12-28
 	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1156
+	# 2026-12-29
+	# "Exclude Magento app/etc/env.php live runtime mutations in Issue-First checks":
+	# https://github.com/dmitry-ai/harness/issues/1268
 	# @used-by :meth:`IssueFirstPostToolReceipt.__snapshot_repo()`
 	@staticmethod
-	def __expand_status_pairs(repo_root: Path, raw: bytes | str) -> list[tuple[str, str]]:
+	def __expand_status_pairs(repo_root: Path, raw: bytes | str, slug: str='') -> list[tuple[str, str]]:
 		from Df.Harness.Git.RepoGate import RepoGate
 		from Df.Harness.Tdd.CodeClassifier import CodeClassifier
+		from Df.Harness.lib.hook_addon_ops import dfh_live_runtime_data_files
 		from Df.Harness.lib.issue import dfh_is_excluded_meta_rel
-		tracked, out = (None, [])
+		tracked, out, rt_files = (None, [], dfh_live_runtime_data_files(repo_root, slug=slug))
 		for xy, rel, old_rel in IssueFirstPostToolReceipt.__parse_porcelain_z(raw):
-			new_excl = (not rel) or dfh_is_excluded_meta_rel(rel.replace('\\', '/'))
+			new_excl = IssueFirstPostToolReceipt.__is_excluded_rel(rel, rt_files, dfh_is_excluded_meta_rel)
 			if not new_excl:
 				out.append((xy, rel))
-			if old_rel and (not dfh_is_excluded_meta_rel(old_rel.replace('\\', '/'))):
+			if old_rel and (not IssueFirstPostToolReceipt.__is_excluded_rel(old_rel, rt_files, dfh_is_excluded_meta_rel)):
 				if None is tracked:
 					tracked = RepoGate(repo_root).is_issue_tracked()
 				if new_excl or ((not tracked) and 'non_code' == CodeClassifier(repo_root / rel).classify()):
@@ -101,6 +105,14 @@ class IssueFirstPostToolReceipt:
 		except OSError:
 			r = {'exists': False, 'sha': None, 'st': xy}
 		return r
+	# 2026-12-29
+	# "Exclude Magento app/etc/env.php live runtime mutations in Issue-First checks":
+	# https://github.com/dmitry-ai/harness/issues/1268
+	# @used-by :meth:`IssueFirstPostToolReceipt.__expand_status_pairs()`
+	@staticmethod
+	def __is_excluded_rel(rel: str, rt_files: frozenset[str], meta_fn: Any) -> bool:
+		norm = rel.replace('\\', '/')
+		return (not norm) or meta_fn(norm) or (bool(rt_files) and norm.casefold().lstrip('./') in rt_files)
 	# 2026-12-28
 	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1156
@@ -220,7 +232,10 @@ class IssueFirstPostToolReceipt:
 		if not ok:
 			r: dict[str, Any] = {'entries': {}, 'ok': False, 'slug': slug, 'truncated': False}
 		else:
-			pairs = IssueFirstPostToolReceipt.__expand_status_pairs(repo_root, raw)
+			# 2026-12-29
+			# "Exclude Magento app/etc/env.php live runtime mutations in Issue-First checks":
+			# https://github.com/dmitry-ai/harness/issues/1268
+			pairs = IssueFirstPostToolReceipt.__expand_status_pairs(repo_root, raw, slug)
 			if IssueFirstPostToolReceipt.MAX_SNAPSHOT_ENTRIES < len(pairs):
 				r = {'entries': {}, 'ok': True, 'slug': slug, 'truncated': True}
 			else:
@@ -256,6 +271,7 @@ class IssueFirstPostToolReceipt:
 	# @used-by tests/101–120/109.py::T109::t3
 	# @used-by tests/101–120/109.py::T109::t4
 	# @used-by tests/101–120/109.py::T109::t9
+	# @used-by tests/121–140/138.py::T138::t2
 	@staticmethod
 	def capture_pre_call_snapshot(args: Mapping[str, Any], payload: Mapping[str, Any], ctx: Mapping[str, Any], status_fn: Any=None) -> Path | None:
 		from Df.Harness.lib.storage import dfh_replace_bytes
@@ -293,6 +309,7 @@ class IssueFirstPostToolReceipt:
 	# @used-by :meth:`IssueFirstPostToolReceipt.record_post_tool_delta()`
 	# @used-by tests/101–120/109.py
 	# @used-by tests/101–120/111.py
+	# @used-by tests/121–140/138.py
 	@staticmethod
 	def merge_targets(first: Sequence[Mapping[str, Any]] | None, second: Sequence[Mapping[str, Any]] | None) -> list[dict[str, Any]]:
 		seen, out = (set(), [])
@@ -314,6 +331,7 @@ class IssueFirstPostToolReceipt:
 	# @used-by tests/101–120/109.py::T109::t2
 	# @used-by tests/101–120/109.py::T109::t3
 	# @used-by tests/101–120/109.py::T109::t4
+	# @used-by tests/121–140/138.py::T138::t2
 	@staticmethod
 	def record_post_tool_delta(args: Mapping[str, Any], payload: Mapping[str, Any], ctx: Mapping[str, Any], status_fn: Any=None) -> dict[str, Any] | None:
 		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository

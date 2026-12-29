@@ -15,6 +15,8 @@ class IssueFirstEvaluator:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__check_pending_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__evaluate_with_transcript()`
 	# @used-by tests/101–120/109.py
+	# @used-by tests/121–140/138.py
+	# @used-by tests/121–140/138.py::T138::t3
 	# @used-by tests/61–80/68.py
 	def __init__(self, events: list[dict] | tuple[dict, ...] | None, *, requests: list | tuple | None=None, project_root: Path | None=None) -> None:
 		self.__events = events or ()
@@ -97,10 +99,13 @@ class IssueFirstEvaluator:
 	# @used-by :meth:`IssueFirstEvaluator.evaluate()`
 	def __handle_code_write(self, ev: dict, step: int, sub_step: int | None) -> None:
 		slug = str(ev.get('repo_slug') or '').strip()
-		if slug:
+		rel_path = str(ev.get('rel_path') or Path(str(ev.get('path') or '')).name)
+		# 2026-12-29
+		# "Exclude Magento app/etc/env.php live runtime mutations in Issue-First checks":
+		# https://github.com/dmitry-ai/harness/issues/1268
+		if slug and (not self.__is_live_runtime_write(ev, rel_path, slug)):
 			st = self.__ensure_repo(slug, str(ev.get('repo_root') or ''))
 			st['code_write_count'] += 1
-			rel_path = str(ev.get('rel_path') or Path(str(ev.get('path') or '')).name)
 			cls_name = str(ev.get('classification') or 'production')
 			# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 			if 'production' == cls_name:
@@ -260,6 +265,8 @@ class IssueFirstEvaluator:
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__check_pending_target()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__evaluate_with_transcript()`
 	# @used-by tests/101–120/109.py
+	# @used-by tests/121–140/138.py
+	# @used-by tests/121–140/138.py::T138::t3
 	# @used-by tests/61–80/68.py
 	def evaluate(self) -> dict:
 		self.__collect_known_repos()
@@ -316,6 +323,15 @@ class IssueFirstEvaluator:
 	def __is_established_before(est: tuple[int, int | None], step: int, sub_step: int | None) -> bool:
 		est_step, est_sub = est
 		return est_step < step or (est_step == step and None is not est_sub and None is not sub_step and est_sub < sub_step)
+	# 2026-12-29
+	# "Exclude Magento app/etc/env.php live runtime mutations in Issue-First checks":
+	# https://github.com/dmitry-ai/harness/issues/1268
+	# @used-by :meth:`IssueFirstEvaluator.__handle_code_write()`
+	@staticmethod
+	def __is_live_runtime_write(ev: dict, rel_path: str, slug: str) -> bool:
+		from Df.Harness.lib.hook_addon_ops import dfh_is_live_runtime_data_file
+		repo_root_raw = str(ev.get('repo_root') or '').strip()
+		return bool(repo_root_raw) and dfh_is_live_runtime_data_file(Path(repo_root_raw), rel_path, slug=slug)
 	# @used-by :meth:`IssueFirstEvaluator.__load_evidence_info()`
 	@classmethod
 	def __parse_evidence_file(cls, ev_path: Path, slug: str, number: int) -> dict | None:

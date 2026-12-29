@@ -107,7 +107,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_load_turn_state()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_persist_turn_recovery()`
-# @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_is_live_runtime_data_file()`
+# @used-by :func:`Df.Harness.lib.hook_addon_ops._registry_runtime_files()`
 # @used-by :func:`Df.Harness.lib.journal_core.dfh_canonicalize_journal_dir_identity()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade._overlay_needs_sync()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade._sync_overlay_journal_slot()`
