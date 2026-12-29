@@ -272,6 +272,7 @@ def _is_closed_standalone_issue(root: Path, workspace: Any, candidate_repos: lis
 	st = workspace.evidence_issue_state(root, slug, num, candidate_repos) or str(c_info.get('state') or '').strip().lower()
 	return None is resolve_parent_fn(slug, num, require_parent_evidence=False) and ev_ok and ('closed' == st)
 # 2026-12-16 "Exempt external closed standalone repairs from TurnAuditor multi-commit check": https://github.com/dmitry-ai/harness/issues/770
+# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__is_external_closed_with_epics()`
 # @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.unparented_multi_commit_urls()`
 def dfh_is_external_standalone_defects(root: Path, workspace: Any, workspace_code_repos: set[Path], candidate_repos: list[Path], turn_issues: dict[str, dict], resolve_parent_fn: Any, code_repo: Path, slug: str, committed_urls: set[str], parent_nums: set[int]) -> bool:
 	cr_res, rt_res, slug_low = (code_repo.resolve(), root.resolve(), slug.lower())

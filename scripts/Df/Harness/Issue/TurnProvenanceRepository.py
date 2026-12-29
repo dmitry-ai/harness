@@ -14,6 +14,10 @@ class TurnProvenanceRepository:
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.check_commit_requires_parent()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__inspect_latest_commits()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.check_multi_subtask_decomposition()`
+	# @used-by tests/121–140/123.py::T123::t1
+	# @used-by tests/121–140/123.py::T123::t2
+	# @used-by tests/121–140/123.py::T123::t3
+	# @used-by tests/121–140/123.py::T123::t4
 	# @used-by tests/21–40/29.py::T29::t12
 	# @used-by tests/21–40/29.py::T29::t13
 	# @used-by tests/21–40/29.py::T29::t14
@@ -27,10 +31,16 @@ class TurnProvenanceRepository:
 		self.__candidate_repos = tuple((Path(r).resolve() for r in candidate_repos))
 		self.__git_cache = git_cache if None is not git_cache else ReadCache()
 		self.__record_cache: dict[tuple[str, int, Path], dict[str, Any] | None] = {}
+	# 2026-12-29
+	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1208
+	# @used-by :meth:`TurnProvenanceRepository.unparented_multi_commit_urls()`
+	def __allows_parented_turn_unparented(self, code_repo: Path, slug: str, ctx: tuple[Mapping[str, dict[str, Any]], set[str], Any, set[int]], ext_ctx: tuple[list[str], set[Path]]) -> bool:
+		return self.__allows_post_epic_unparented(code_repo, slug, ctx) or self.__is_external_closed_with_epics(code_repo, slug, ctx, ext_ctx)
 	# 2026-12-28
 	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
 	# https://github.com/dmitry-ai/harness/issues/1184
-	# @used-by :meth:`TurnProvenanceRepository.unparented_multi_commit_urls()`
+	# @used-by :meth:`TurnProvenanceRepository.__allows_parented_turn_unparented()`
 	def __allows_post_epic_unparented(self, code_repo: Path, slug: str, ctx: tuple[Mapping[str, dict[str, Any]], set[str], Any, set[int]]) -> bool:
 		turn_by_low, turn_repo_urls, resolve_parent_fn, turn_parents = ctx
 		epic_groups = self.__collect_epic_groups([int(info['number']) for info in turn_by_low.values()], lambda n: resolve_parent_fn(slug, n, require_parent_evidence=False), turn_parents)
@@ -47,6 +57,7 @@ class TurnProvenanceRepository:
 	# 2026-12-28
 	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
 	# https://github.com/dmitry-ai/harness/issues/1184
+	# @used-by :meth:`TurnProvenanceRepository.__is_external_closed_with_epics()`
 	# @used-by :meth:`TurnProvenanceRepository.__project_closed_epic()`
 	# @used-by :meth:`TurnProvenanceRepository.__project_closed_epic_child()`
 	# @used-by :meth:`TurnProvenanceRepository.__project_closed_predecessor()`
@@ -77,7 +88,10 @@ class TurnProvenanceRepository:
 	# @used-by :meth:`TurnProvenanceRepository.unparented_multi_commit_urls()`
 	@staticmethod
 	def __created_unparented_urls(turn_by_low: Mapping[str, dict[str, Any]], turn_repo_urls: set[str], resolve_parent_fn: Any) -> list[str]:
-		return [u for u in sorted(turn_repo_urls) if 'create' in set(turn_by_low[u.lower()].get('actions') or ()) and None is resolve_parent_fn(turn_by_low[u.lower()]['repo'], int(turn_by_low[u.lower()]['number']))]
+		# 2026-12-29
+		# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
+		# https://github.com/dmitry-ai/harness/issues/1208
+		return [u for u in sorted(turn_repo_urls, key=lambda item: (item.lower(), item)) if 'create' in set(turn_by_low[u.lower()].get('actions') or ()) and None is resolve_parent_fn(turn_by_low[u.lower()]['repo'], int(turn_by_low[u.lower()]['number']))]
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`TurnProvenanceRepository.is_post_closure_repair_commit()`
 	def __eval_current_repair_chain(self, code_repo: Path, slug: str, current_num: int, preds: Sequence[tuple[datetime, datetime, str, str, frozenset[str]]], current_ev: Mapping[str, Any] | None) -> bool:
@@ -124,6 +138,16 @@ class TurnProvenanceRepository:
 			max_end = max(max_end, cp[0])
 			files.update(cp[1])
 		return (max_end, ok)
+	# 2026-12-29
+	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1208
+	# @used-by :meth:`TurnProvenanceRepository.__allows_parented_turn_unparented()`
+	def __is_external_closed_with_epics(self, code_repo: Path, slug: str, ctx: tuple[Mapping[str, dict[str, Any]], set[str], Any, set[int]], ext_ctx: tuple[list[str], set[Path]]) -> bool:
+		turn_by_low, _, resolve_parent_fn, turn_parents = ctx
+		unparented, ws_repos = ext_ctx
+		ext_ok = dfh_is_external_standalone_defects(self.__root, self.__workspace, ws_repos, list(self.__candidate_repos), dict(turn_by_low), resolve_parent_fn, code_repo, slug, {u.lower() for u in unparented}, set())
+		epic_nums = set(turn_parents) | {int(info['number']) for info in turn_by_low.values() if resolve_parent_fn(info['repo'], int(info['number']), require_parent_evidence=False) in turn_parents} if ext_ok else set()
+		return ext_ok and all((None is not self.__closed_interval(self.__load_issue_record(slug, num, code_repo)) for num in epic_nums))
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`TurnProvenanceRepository.scope_turn_commit_urls()`
 	def __is_foreign_upstream_commit(self, code_repo: Path, url: str, active_cid: str) -> bool:
@@ -193,6 +217,7 @@ class TurnProvenanceRepository:
 		labels = [str(lb.get('name') if isinstance(lb, Mapping) else lb) for lb in (rec.get('labels') or ())]
 		return RegressionGenealogySpecification.classify_issue_kind(str(rec.get('title') or ''), labels)
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`TurnProvenanceRepository.__is_external_closed_with_epics()`
 	# @used-by :meth:`TurnProvenanceRepository.__is_foreign_upstream_commit()`
 	# @used-by :meth:`TurnProvenanceRepository.__project_closed_epic()`
 	# @used-by :meth:`TurnProvenanceRepository.__project_closed_epic_child()`
@@ -363,6 +388,10 @@ class TurnProvenanceRepository:
 		return scoped
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.check_multi_subtask_decomposition()`
+	# @used-by tests/121–140/123.py::T123::t1
+	# @used-by tests/121–140/123.py::T123::t2
+	# @used-by tests/121–140/123.py::T123::t3
+	# @used-by tests/121–140/123.py::T123::t4
 	# @used-by tests/21–40/29.py::T29::t14
 	# @used-by tests/21–40/29.py::T29::t7
 	def unparented_multi_commit_urls(self, code_repo: Path, slug: str, committed_urls: set[str], turn_issues: Mapping[str, dict[str, Any]], workspace_code_repos: set[Path], resolve_parent_fn: Any, *, impl_m_roots: Sequence[str]=()) -> list[str]:
@@ -377,7 +406,10 @@ class TurnProvenanceRepository:
 		elif 2 <= len(impl_m_roots):
 			r = unparented
 		elif (turn_parents := self.__turn_issue_parents(turn_by_low, resolve_parent_fn)):
-			r = [] if self.__allows_post_epic_unparented(code_repo, slug, (turn_by_low, turn_repo_urls, resolve_parent_fn, turn_parents)) else unparented
+			# 2026-12-29
+			# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
+			# https://github.com/dmitry-ai/harness/issues/1208
+			r = [] if self.__allows_parented_turn_unparented(code_repo, slug, (turn_by_low, turn_repo_urls, resolve_parent_fn, turn_parents), (unparented, workspace_code_repos)) else unparented
 		elif dfh_is_external_standalone_defects(self.__root, self.__workspace, workspace_code_repos, list(self.__candidate_repos), dict(turn_issues), resolve_parent_fn, code_repo, slug, turn_repo_urls, turn_parents):
 			r = []
 		else:
