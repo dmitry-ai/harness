@@ -194,6 +194,8 @@ class ThemeTopologyResolver:
 	# @used-by tests/101–120/118.py::T118::t5
 	# @used-by tests/101–120/118.py::T118::t6
 	# @used-by tests/101–120/118.py::T118::t7
+	# @used-by tests/121–140/129.py::T129::t1
+	# @used-by tests/121–140/129.py::T129::t2
 	# @used-by tests/1–20/14.py::T14::t15
 	# @used-by tests/1–20/14.py::T14::t4
 	# @used-by tests/1–20/14.py::T14::t9

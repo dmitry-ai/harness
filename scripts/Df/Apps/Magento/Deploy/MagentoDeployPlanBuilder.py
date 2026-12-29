@@ -68,26 +68,37 @@ class MagentoDeployPlanBuilder:
 		lines.extend(cls.__composer_preflight_lines(goal, uploads, safe_id, env_cfg))
 		lines.extend(['_df_phase maintenance_enable 0 0', f'if [ -f {q_ip} ]; then mv -f {q_ip} {q_bak}; fi', 'php bin/magento maintenance:enable'])
 		lines.extend(['if [ 1 -eq "$_DF_HAS_COMP_SNAP" ]; then _df_phase composer 1 0; else _df_phase composer 1 1; fi', *cls.__composer_step_lines(root_dir, conf, goal, uploads, deletes, overlay_bytes, run_id, env_cfg=env_cfg)] if goal.composer else ['_df_phase files 1 0', *cls.__direct_upload_lines(root_dir, conf, goal, uploads, deletes, run_id)])
-		lines.extend(cls.__compile_and_scd_lines(goal))
-		lines.extend(['_df_phase pre_open_gate 1 1', *cls.__pre_open_gate_lines(root_dir, conf, env_cfg, goal, topology), '_df_phase cache_and_opcache 1 0', 'php -d memory_limit=-1 bin/magento cache:flush'])
+		lines.extend(cls.__compile_and_scd_lines(goal, q_snap))
+		lines.extend(['_df_phase pre_open_gate 1 0', *cls.__pre_open_gate_lines(root_dir, conf, env_cfg, goal, topology), '_df_phase cache_and_opcache 1 0', 'php -d memory_limit=-1 bin/magento cache:flush'])
 		lines.extend(cls.opcache_commands(env_cfg, required=goal.opcache_reset or goal.composer or goal.di or goal.upgrade))
 		lines.extend(['_df_phase maintenance_disable 1 0', 'php bin/magento maintenance:disable', f'if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi', "_DF_PHASE='done'", '_df_write_state true 0 true'])
 		launcher, w_log = cls.__wrap_detached_launcher(root_dir, conf, '\n'.join(lines) + '\n', safe_id)
 		return {'detached': True, 'goal': goal.to_dict(), 'maintenance': True, 'script': launcher, 'status_file': st_file, 'strategy': 'GuardedMaintenancePlan', 'worker_log': w_log}
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
+	# 2026-12-29
+	# "Make MagentoDeployPlanBuilder rollback-safe for generated/ and pre-DB-mutation setup:upgrade failures":
+	# https://github.com/dmitry-ai/harness/issues/1230
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@classmethod
-	def __compile_and_scd_lines(cls, goal: DeployGoalVector) -> list[str]:
+	def __compile_and_scd_lines(cls, goal: DeployGoalVector, q_snap: str) -> list[str]:
 		lines: list[str] = []
 		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 		if goal.upgrade:
-			lines.extend(['_df_phase setup_upgrade 1 1', 'php -d memory_limit=-1 bin/magento setup:upgrade --keep-generated --no-interaction'])
+			q_fp = SshPosixTransport.posix_quote(cls.__db_fingerprint_php())
+			lines.extend(['_df_phase setup_upgrade 1 0', f'_df_db_pre=$(php -r {q_fp} 2>/dev/null || echo ERR)', f'if ! php -d memory_limit=-1 bin/magento setup:upgrade --keep-generated --no-interaction; then _df_db_post=$(php -r {q_fp} 2>/dev/null || echo ERR); if [ -z "$_df_db_pre" ] || [ "ERR" = "$_df_db_pre" ] || [ "$_df_db_pre" != "$_df_db_post" ]; then _DF_IRREV=1; fi; exit 1; fi', '_DF_IRREV=1'])
 		if goal.di:
-			lines.extend(['_df_phase di_compile 1 1', 'rm -rf generated/code/* generated/metadata/*', 'php -d memory_limit=-1 bin/magento setup:di:compile --no-interaction'])
+			lines.extend(['_df_phase di_compile 1 0', f'rm -rf {q_snap}/gen_bak && mkdir -p {q_snap}/gen_bak && if [ -d generated/code ]; then mv -f generated/code {q_snap}/gen_bak/code; fi && if [ -d generated/metadata ]; then mv -f generated/metadata {q_snap}/gen_bak/metadata; fi && mkdir -p generated/code generated/metadata && _DF_HAS_GEN_SNAP=1', 'php -d memory_limit=-1 bin/magento setup:di:compile --no-interaction'])
 		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 		if goal.static:
-			lines.extend(['_df_phase static_deploy 1 1', *cls.__scd_commands(goal)])
+			lines.extend(['_df_phase static_deploy 1 0', *cls.__scd_commands(goal)])
 		return lines
+	# 2026-12-29
+	# "Make MagentoDeployPlanBuilder rollback-safe for generated/ and pre-DB-mutation setup:upgrade failures":
+	# https://github.com/dmitry-ai/harness/issues/1230
+	# @used-by :meth:`MagentoDeployPlanBuilder.__compile_and_scd_lines()`
+	@staticmethod
+	def __db_fingerprint_php() -> str:
+		return r"""$e=@include "app/etc/env.php";$d=is_array($e)?($e["db"]["connection"]["default"]??null):null;if(!is_array($d)){echo "ERR";exit(0);}try{$pfx=$e["db"]["table_prefix"]??"";$h=trim((string)($d["host"]??"127.0.0.1"));$dn=(string)($d["dbname"]??"");$dsn=!empty($d["unix_socket"])?"mysql:unix_socket=".$d["unix_socket"].";dbname=".$dn:(0===strpos($h,"/")?"mysql:unix_socket=".$h.";dbname=".$dn:"mysql:host=".$h.";dbname=".$dn);$p=new PDO($dsn,(string)($d["username"]??""),(string)($d["password"]??""),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$m=$p->query("SELECT module,schema_version,data_version FROM {$pfx}setup_module ORDER BY module")->fetchAll(PDO::FETCH_NUM);$pl=$p->query("SELECT patch_id,patch_name FROM {$pfx}patch_list ORDER BY patch_id")->fetchAll(PDO::FETCH_NUM);echo hash("sha256",json_encode([$m,$pl]));}catch(\Throwable $x){echo "ERR";}"""
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@classmethod
@@ -225,19 +236,24 @@ class MagentoDeployPlanBuilder:
 	# 2026-12-28
 	# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
 	# https://github.com/dmitry-ai/harness/issues/1185
+	# 2026-12-29
+	# "Make MagentoDeployPlanBuilder rollback-safe for generated/ and pre-DB-mutation setup:upgrade failures":
+	# https://github.com/dmitry-ai/harness/issues/1230
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@classmethod
 	def __exit_handler_lines(cls, env_cfg: Mapping[str, Any], q_paths: tuple[str, str, str], safe_id: str, include_composer_restore: bool) -> list[str]:
 		q_ip, q_bak, q_snap = q_paths
 		q_pf_j, q_pf_l = (SshPosixTransport.posix_quote(f'.df_preflight_{safe_id}_composer.json'), SshPosixTransport.posix_quote(f'.df_preflight_{safe_id}_composer.lock'))
+		op_cmds = '; '.join((f'( {c} ) || _df_rb_ok=0' for c in cls.opcache_commands(env_cfg, required=True)))
+		gen_fn = f'_df_restore_gen_snap() {{ _df_g_ok=1; if [ 1 -eq "$_DF_HAS_GEN_SNAP" ]; then rm -rf generated/code generated/metadata; if [ -d {q_snap}/gen_bak/code ]; then mv -f {q_snap}/gen_bak/code generated/code || _df_g_ok=0; fi; if [ -d {q_snap}/gen_bak/metadata ]; then mv -f {q_snap}/gen_bak/metadata generated/metadata || _df_g_ok=0; fi; fi; [ 1 -eq "$_df_g_ok" ]; }}'
 		pre_rb = f'if [ 0 -eq "$_DF_MUTATED" ] && [ 0 -eq "$_DF_IRREV" ]; then php bin/magento maintenance:disable || rm -f var/.maintenance.flag; if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi;'
 		if not include_composer_restore:
-			r = [f'_df_on_exit() {{ rc=$?; rm -f {q_pf_j} {q_pf_l}; set +e; if [ 0 -ne "$rc" ]; then {pre_rb} fi; rm -rf {q_snap}; _df_write_state true "$rc" false; else rm -rf {q_snap}; fi; }}', 'trap _df_on_exit EXIT', "trap 'exit 130' INT", "trap 'exit 143' TERM"]
+			gen_rb = f'elif [ 1 -eq "$_DF_HAS_GEN_SNAP" ] && [ 0 -eq "$_DF_IRREV" ]; then _df_rb_ok=1; _df_restore_gen_snap || _df_rb_ok=0; {op_cmds}; if [ 1 -eq "$_df_rb_ok" ]; then php bin/magento maintenance:disable || rm -f var/.maintenance.flag; if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi; _DF_ROLLED_BACK=1; else _DF_IRREV=1; _DF_ROLLED_BACK=0; fi;'
+			r = [gen_fn, f'_df_on_exit() {{ rc=$?; rm -f {q_pf_j} {q_pf_l}; set +e; if [ 0 -ne "$rc" ]; then {pre_rb} {gen_rb} fi; rm -rf {q_snap}; _df_write_state true "$rc" false; else rm -rf {q_snap}; fi; }}', 'trap _df_on_exit EXIT', "trap 'exit 130' INT", "trap 'exit 143' TERM"]
 		else:
-			op_cmds = '; '.join((f'( {c} ) || _df_rb_ok=0' for c in cls.opcache_commands(env_cfg, required=True)))
-			restore_fn = f'_df_restore_composer_snap() {{ _df_rb_ok=1; if [ -f {q_snap}/composer.json ]; then cp -pf {q_snap}/composer.json composer.json || _df_rb_ok=0; fi; if [ -f {q_snap}/composer.lock ]; then cp -pf {q_snap}/composer.lock composer.lock || _df_rb_ok=0; fi; if [ -f {q_snap}/vendor/autoload.php ]; then cp -pf {q_snap}/vendor/autoload.php vendor/autoload.php || _df_rb_ok=0; fi; if [ -d {q_snap}/vendor/composer ]; then rm -rf vendor/composer && cp -a {q_snap}/vendor/composer vendor/composer || _df_rb_ok=0; fi; if [ -d {q_snap}/vendor/bin ]; then rm -rf vendor/bin && cp -a {q_snap}/vendor/bin vendor/bin || _df_rb_ok=0; fi; if [ -f {q_snap}/existed_pkgs.list ]; then while IFS= read -r _p; do [ -n "$_p" ] || continue; rm -rf "vendor/$_p" && mkdir -p "vendor/$(dirname "$_p")" && cp -a {q_snap}/pkgs/"$_p" "vendor/$_p" || _df_rb_ok=0; done < {q_snap}/existed_pkgs.list; fi; if [ -f {q_snap}/new_pkgs.list ]; then while IFS= read -r _p; do [ -n "$_p" ] || continue; rm -rf "vendor/$_p" || _df_rb_ok=0; done < {q_snap}/new_pkgs.list; fi; {op_cmds}; [ 1 -eq "$_df_rb_ok" ]; }}'
+			restore_fn = f'_df_restore_composer_snap() {{ _df_rb_ok=1; _df_restore_gen_snap || _df_rb_ok=0; if [ -f {q_snap}/composer.json ]; then cp -pf {q_snap}/composer.json composer.json || _df_rb_ok=0; fi; if [ -f {q_snap}/composer.lock ]; then cp -pf {q_snap}/composer.lock composer.lock || _df_rb_ok=0; fi; if [ -f {q_snap}/vendor/autoload.php ]; then cp -pf {q_snap}/vendor/autoload.php vendor/autoload.php || _df_rb_ok=0; fi; if [ -d {q_snap}/vendor/composer ]; then rm -rf vendor/composer && cp -a {q_snap}/vendor/composer vendor/composer || _df_rb_ok=0; fi; if [ -d {q_snap}/vendor/bin ]; then rm -rf vendor/bin && cp -a {q_snap}/vendor/bin vendor/bin || _df_rb_ok=0; fi; if [ -f {q_snap}/existed_pkgs.list ]; then while IFS= read -r _p; do [ -n "$_p" ] || continue; rm -rf "vendor/$_p" && mkdir -p "vendor/$(dirname "$_p")" && cp -a {q_snap}/pkgs/"$_p" "vendor/$_p" || _df_rb_ok=0; done < {q_snap}/existed_pkgs.list; fi; if [ -f {q_snap}/new_pkgs.list ]; then while IFS= read -r _p; do [ -n "$_p" ] || continue; rm -rf "vendor/$_p" || _df_rb_ok=0; done < {q_snap}/new_pkgs.list; fi; {op_cmds}; [ 1 -eq "$_df_rb_ok" ]; }}'
 			on_exit = f'_df_on_exit() {{ rc=$?; rm -f {q_pf_j} {q_pf_l}; set +e; if [ 0 -ne "$rc" ]; then {pre_rb} elif [ 1 -eq "$_DF_HAS_COMP_SNAP" ] && [ 0 -eq "$_DF_IRREV" ]; then if _df_restore_composer_snap; then php bin/magento maintenance:disable || rm -f var/.maintenance.flag; if [ -f {q_bak} ]; then mv -f {q_bak} {q_ip}; fi; _DF_MUTATED=0; _DF_ROLLED_BACK=1; else _DF_IRREV=1; _DF_MUTATED=1; _DF_ROLLED_BACK=0; fi; fi; rm -rf {q_snap}; _df_write_state true "$rc" false; else rm -rf {q_snap}; fi; }}'
-			r = [restore_fn, on_exit, 'trap _df_on_exit EXIT', "trap 'exit 130' INT", "trap 'exit 143' TERM"]
+			r = [gen_fn, restore_fn, on_exit, 'trap _df_on_exit EXIT', "trap 'exit 130' INT", "trap 'exit 143' TERM"]
 		return r
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
@@ -248,7 +264,7 @@ class MagentoDeployPlanBuilder:
 		# 2026-12-28
 		# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
 		# https://github.com/dmitry-ai/harness/issues/1185
-		return [f'cd {SshPosixTransport.posix_quote(root_dir)}', "trap '' HUP", 'unset DF_DEVELOPER', 'mkdir -p var/log "$(dirname ' + q_lock + ')"', "_DF_PHASE='init'", '_DF_MUTATED=0', '_DF_IRREV=0', '_DF_ROLLED_BACK=0', '_DF_HAS_COMP_SNAP=0', '_df_bool() { [ 1 -eq "$1" ] && echo true || echo false; }', f'_df_write_state() {{ printf \'{{"done":%s,"exit_code":%s,"irreversible":%s,"mutated":%s,"ok":%s,"phase":"%s","pid":%s,"rolled_back":%s,"run_id":"%s"}}\\n\' "$1" "$2" "$(_df_bool "$_DF_IRREV")" "$(_df_bool "$_DF_MUTATED")" "$3" "$_DF_PHASE" "$$" "$(_df_bool "$_DF_ROLLED_BACK")" {q_id} > {q_tmp} && mv -f {q_tmp} {q_st}; }}', '_df_phase() { _DF_PHASE="$1"; if [ "1" = "${2:-0}" ]; then _DF_MUTATED=1; fi; if [ "1" = "${3:-0}" ]; then _DF_IRREV=1; fi; _df_write_state false 0 false; }', f'exec 9>{q_lock}', f"flock -w {max(1, int(wait_seconds))} 9 || {{ _DF_PHASE='flock_wait'; _df_write_state true 75 false; exit 75; }}"]
+		return [f'cd {SshPosixTransport.posix_quote(root_dir)}', "trap '' HUP", 'unset DF_DEVELOPER', 'mkdir -p var/log "$(dirname ' + q_lock + ')"', "_DF_PHASE='init'", '_DF_MUTATED=0', '_DF_IRREV=0', '_DF_ROLLED_BACK=0', '_DF_HAS_COMP_SNAP=0', '_DF_HAS_GEN_SNAP=0', '_df_bool() { [ 1 -eq "$1" ] && echo true || echo false; }', f'_df_write_state() {{ printf \'{{"done":%s,"exit_code":%s,"irreversible":%s,"mutated":%s,"ok":%s,"phase":"%s","pid":%s,"rolled_back":%s,"run_id":"%s"}}\\n\' "$1" "$2" "$(_df_bool "$_DF_IRREV")" "$(_df_bool "$_DF_MUTATED")" "$3" "$_DF_PHASE" "$$" "$(_df_bool "$_DF_ROLLED_BACK")" {q_id} > {q_tmp} && mv -f {q_tmp} {q_st}; }}', '_df_phase() { _DF_PHASE="$1"; if [ "1" = "${2:-0}" ]; then _DF_MUTATED=1; fi; if [ "1" = "${3:-0}" ]; then _DF_IRREV=1; fi; _df_write_state false 0 false; }', f'exec 9>{q_lock}', f"flock -w {max(1, int(wait_seconds))} 9 || {{ _DF_PHASE='flock_wait'; _df_write_state true 75 false; exit 75; }}"]
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@classmethod
@@ -290,6 +306,8 @@ class MagentoDeployPlanBuilder:
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_remote_plan()`
 	# @used-by tests/101–120/118.py::T118::t6
+	# @used-by tests/121–140/129.py::T129::t1
+	# @used-by tests/121–140/129.py::T129::t2
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t8

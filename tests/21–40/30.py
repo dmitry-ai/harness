@@ -127,9 +127,12 @@ class T30(unittest.TestCase):
 		s = pm['script']
 		self.assertTrue(pm.get('detached') and '/srv/app/html/var/log/df-deploy-r42.json' == pm.get('status_file'))
 		self.assertTrue('nohup' in s and "trap '' HUP" in s and 'var/.maintenance.flag' in s)
-		self.assertTrue('rm -rf generated/code/* generated/metadata/*' in s and 'rm -rf var/view_preprocessed/pub/static/*' in s)
+		# 2026-12-29
+		# "Make MagentoDeployPlanBuilder rollback-safe for generated/ and pre-DB-mutation setup:upgrade failures":
+		# https://github.com/dmitry-ai/harness/issues/1230
+		self.assertTrue('gen_bak/code' in s and 'gen_bak/metadata' in s and 'rm -rf var/view_preprocessed/pub/static/*' in s)
 		self.assertTrue('php -d memory_limit=-1 bin/magento setup:di:compile' in s and 'php -d memory_limit=-1 bin/magento setup:static-content:deploy' in s)
-		self.assertTrue(s.index('_df_phase cache_and_opcache') < s.index('cache:flush') < s.index('cachetool opcache:reset') < s.index('_df_phase maintenance_disable') < s.rindex('maintenance:disable'))
+		self.assertTrue(s.index('_df_phase cache_and_opcache') < s.index('cache:flush') < s.rindex('cachetool opcache:reset') < s.index('_df_phase maintenance_disable') < s.rindex('maintenance:disable'))
 		self.assertNotIn('opcache_reset()', s)
 		ph = MagentoDeployPlanBuilder.build(env, DeployGoalVector(cache=('block_html',), opcache_reset=True), uploads={'vendor/ngp/core/A.php': b'<?php\n'}, deletes=(), overlay_bytes={}, run_id='r43', topology=topo)
 		self.assertTrue('cachetool opcache:reset' in ph['script'] and 'opcache_reset()' not in ph['script'])
@@ -195,7 +198,10 @@ class T30(unittest.TestCase):
 			topo = ThemeTopologyResolver.resolve()
 			env = {'confinement_prefix': '/srv/app', 'critical_assets': [], 'extra': {}, 'lock_wait_seconds': 300, 'name': 'production', 'root_dir': '/srv/app/html'}
 			s = MagentoDeployPlanBuilder.build(env, DeployGoalVector(di=True, maintenance=True), uploads={'a.php': b'<?php\n'}, deletes=(), overlay_bytes={}, run_id='r8', topology=topo)['script']
-			self.assertTrue('_DF_MUTATED=0' in s and '_df_phase di_compile 1 1' in s and '_df_phase pre_open_gate 1 1' in s and 'flock_wait' in s and s.index('flock -w') < s.index('trap _df_on_exit EXIT'))
+			# 2026-12-29
+			# "Make MagentoDeployPlanBuilder rollback-safe for generated/ and pre-DB-mutation setup:upgrade failures":
+			# https://github.com/dmitry-ai/harness/issues/1230
+			self.assertTrue('_DF_MUTATED=0' in s and '_df_phase di_compile 1 0' in s and '_df_phase pre_open_gate 1 0' in s and '_df_restore_gen_snap' in s and 'flock_wait' in s and s.index('flock -w') < s.index('trap _df_on_exit EXIT'))
 			seq_kill = [SimpleNamespace(returncode=0, stdout='DF_WORKER_PID=77\n', stderr=''), SimpleNamespace(returncode=0, stdout='{"alive":false,"status":{"done":false,"irreversible":true,"mutated":true,"phase":"di_compile"}}\n', stderr='')]
 			idx = {'n': 0}
 			# @used-by :meth:`T30.t8()`
