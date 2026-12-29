@@ -3,9 +3,7 @@ from __future__ import annotations
 import re
 # 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
 _EFFORT_PATTERN = 'minimal|low|medium|high|xhigh|max|ultra'
-_EFFORT_SET = frozenset(_EFFORT_PATTERN.split('|'))
 _GEMINI_DISPLAY_RE = re.compile(f'^Gemini\\s+(.+?)\\s*\\(({_EFFORT_PATTERN})\\)$', re.IGNORECASE)
-_ORCHESTRATOR_EXECUTORS = {'carbon': frozenset({'carbon', 'neon', 'helium', 'hydrogen', 'flash', 'flash-lite'}), 'neon': frozenset({'neon', 'helium', 'hydrogen', 'flash', 'flash-lite'})}
 _ORCHESTRATOR_PAREN_RE = re.compile('^Orchestrator\\s*\\((.+)\\)$', re.IGNORECASE)
 _ORCHESTRATOR_SLUG_RE = re.compile('^orchestrator[-:/\\s]+(.+)$', re.IGNORECASE)
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
@@ -94,22 +92,6 @@ def _first_planner_text(fields: list[tuple]) -> str | None:
 			r = non_empty[0]
 			break
 	return r
-# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
-# @used-by :func:`dfh_generation_matches_executor()`
-def _gemini_family(value: str) -> str | None:
-	r: str | None = None
-	match = re.match('^gemini-(?:\\d+(?:\\.\\d+)?-)?([a-z0-9-]+)$', value.strip().lower())
-	if match:
-		tokens = match.group(1).split('-')
-		while 1 < len(tokens) and (tokens[-1] in _EFFORT_SET or 'tiered' == tokens[-1] or 1 == len(tokens[-1])):
-			tokens.pop()
-		r = '-'.join(tokens) if tokens else None
-	return r
-# 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
-# @used-by :func:`dfh_generation_matches_executor()`
-def _orchestrator_allowed_families(families: list[str]) -> frozenset[str]:
-	primary = families[0]
-	return frozenset(families) if 1 < len(families) else _ORCHESTRATOR_EXECUTORS.get(primary, frozenset({primary, 'helium', 'hydrogen', 'flash', 'flash-lite'}))
 # 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
 # @used-by :func:`_parse_orchestrator_config()`
 def _orchestrator_raw_spec(text: str) -> str:
@@ -259,6 +241,7 @@ def dfh_extract_user_step_meta(msg_fields: list) -> dict:
 	return {'has_structured_items': True, 'slash_commands': slash_commands} if has_items else {}
 # 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_observed_matches_executor()`
+# @used-by tests/141–160/147.py::T147::t2
 def dfh_generation_matches_executor(generation_model, executor_model) -> bool:
 	r = False
 	if isinstance(generation_model, str) and generation_model.strip() and isinstance(executor_model, str) and executor_model.strip():
@@ -266,12 +249,16 @@ def dfh_generation_matches_executor(generation_model, executor_model) -> bool:
 		if g_val == e_val or g_val.startswith(e_val + '-'):
 			r = True
 		else:
+			# 2026-12-29
+			# "Implement structural ModelFamilyClassifier across ag_wire, QuotaCachePolicy, and ag_inputs":
+			# https://github.com/dmitry-ai/harness/issues/1289
+			from Df.Harness.Model.ModelFamilyClassifier import ModelFamilyClassifier
 			cfg = dfh_configuration(e_val)
-			g_fam = _gemini_family(g_val)
 			if cfg.get('dual_model'):
-				r = None is not g_fam and g_fam in _orchestrator_allowed_families(cfg['orchestrator_families'])
-			elif None is not g_fam:
-				r = g_fam == _gemini_family(str(cfg.get('model') or ''))
+				r = ModelFamilyClassifier.generation_matches_orchestrator(g_val, cfg['orchestrator_families'])
+			else:
+				g_fam = ModelFamilyClassifier.gemini_family(g_val)
+				r = None is not g_fam and g_fam == ModelFamilyClassifier.gemini_family(str(cfg.get('model') or ''))
 	return r
 # @used-by :func:`Df.Harness.lib.ag_metadata._read_step_model_history()`
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_query_step_model_ids()`

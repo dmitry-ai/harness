@@ -17,8 +17,6 @@ class QuotaCachePolicy:
 	DEFAULT_EMERGENCY_WEEKLY = 0.05
 	DEFAULT_TTL_SECONDS = 60.0
 	SUBDIR = 'subagent-concurrency'
-	__FAMILY_3P_RE = re.compile(r'(?i)(?:^|[^a-z0-9])(3p|anthropic|claude|codex|gpt|haiku|o1|o3|o4|openai|opus|sonnet)(?:$|[^a-z0-9])')
-	__FAMILY_GEMINI_RE = re.compile(r'(?i)(?:^|[^a-z0-9])(carbon|flash|gemini|helium|hydrogen|neon|orchestrator|pro)(?:$|[^a-z0-9])')
 	__INST_PATH_RE = re.compile(r'(?:^|[\\/])(Antigravity|OpenCode)-([A-Za-z0-9._-]+)(?:[\\/]|$)', re.I)
 	__PROFILE_NUM_RE = re.compile(r'^[aA](\d+)$')
 	__SAFE_ID_RE = re.compile(r'^[A-Za-z0-9._-]+$')
@@ -29,13 +27,6 @@ class QuotaCachePolicy:
 	def __backend_from_transcript(transcript_path: str | Path | None) -> Path | None:
 		p = Path(str(transcript_path)).resolve() if transcript_path else None
 		return p.parents[4] if None is not p and 5 <= len(p.parents) and 'brain' == p.parents[3].name.lower() else None
-	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
-	# @used-by :meth:`QuotaCachePolicy.extract_buckets()`
-	# @used-by :meth:`QuotaCachePolicy.present_bucket_families()`
-	@classmethod
-	def __bucket_family(cls, bucket: Mapping[str, Any], group_label: str) -> str | None:
-		probe = f"{bucket.get('bucketId') or ''} {group_label}".strip()
-		return '3p' if cls.__FAMILY_3P_RE.search(probe) else ('gemini' if cls.__FAMILY_GEMINI_RE.search(probe) else None)
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`QuotaCachePolicy.cache_path()`
 	# @used-by :meth:`QuotaCachePolicy.pivot_breach_path()`
@@ -94,17 +85,6 @@ class QuotaCachePolicy:
 			rem_5h, wk_pairs = cls.extract_buckets(c_data, model_family=eff_fam)
 			r = ((None is not rem_5h) or bool(wk_pairs)) and None is cls.check_emergency_floors(rem_5h, wk_pairs, pol, label='PIVOT_BUILDER')
 		return r
-	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
-	# @used-by :meth:`QuotaCachePolicy.extract_buckets()`
-	# @used-by :meth:`QuotaCachePolicy.present_bucket_families()`
-	@staticmethod
-	def __iter_quota_buckets(q: Mapping[str, Any]) -> list[tuple[Mapping[str, Any], str]]:
-		summary = q.get('quota_summary') if isinstance(q.get('quota_summary'), Mapping) else q
-		resp = next((summary[k] for k in ('response', 'quotaSummary') if isinstance(summary.get(k), Mapping)), summary)
-		out: list[tuple[Mapping[str, Any], str]] = [(b, '') for b in (resp.get('buckets') or ()) if isinstance(b, Mapping)]
-		groups = resp.get('groups') if isinstance(resp.get('groups'), list) else ()
-		out.extend(((b, str(g.get('displayName') or g.get('label') or '').strip()) for g in groups if isinstance(g, Mapping) for b in (g.get('buckets') or ()) if isinstance(b, Mapping)))
-		return out
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`QuotaCachePolicy.resolve_instance_key()`
 	@classmethod
@@ -257,21 +237,30 @@ class QuotaCachePolicy:
 	# @used-by :meth:`QuotaCachePolicy.is_parent_family_worker()`
 	# @used-by :meth:`QuotaCachePolicy.resolve_model_family()`
 	# @used-by :meth:`QuotaCachePolicy.resolve_parent_model_family()`
+	# @used-by tests/141–160/147.py::T147::t3
 	# @used-by tests/1–20/11.py::T11::t7
 	@classmethod
 	def classify_model_family(cls, raw_model: Any) -> str | None:
-		text = str(raw_model or '').strip()
-		return None if (not text) or text.lower() in ('auto', 'default', 'inherit') else ('3p' if cls.__FAMILY_3P_RE.search(text) else ('gemini' if cls.__FAMILY_GEMINI_RE.search(text) else None))
+		# 2026-12-29
+		# "Implement structural ModelFamilyClassifier across ag_wire, QuotaCachePolicy, and ag_inputs":
+		# https://github.com/dmitry-ai/harness/issues/1289
+		from Df.Harness.Model.ModelFamilyClassifier import ModelFamilyClassifier
+		return ModelFamilyClassifier.classify_family(raw_model)
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__evaluate_quota_payload()`
 	# @used-by :meth:`QuotaCachePolicy.__is_recovered_by_cache()`
 	# @used-by :meth:`QuotaCachePolicy.__verify_cached_breach()`
+	# @used-by tests/141–160/147.py::T147::t3
+	# @used-by tests/141–160/147.py::T147::t5
 	# @used-by tests/1–20/11.py::T11::t7
 	@classmethod
 	def extract_buckets(cls, q: Mapping[str, Any], *, model_family: str | None=None) -> tuple[float | None, list[tuple[float, float]]]:
+		# 2026-12-29
+		# "Implement structural ModelFamilyClassifier across ag_wire, QuotaCachePolicy, and ag_inputs":
+		# https://github.com/dmitry-ai/harness/issues/1289
+		from Df.Harness.Model.ModelFamilyClassifier import ModelFamilyClassifier
 		rem_5h, wk_pairs = (None, [])
-		for b, grp_lbl in cls.__iter_quota_buckets(q):
-			bfam = cls.__bucket_family(b, grp_lbl)
+		for b, bfam in ModelFamilyClassifier.iter_quota_buckets(q):
 			if None is not model_family and None is not bfam and model_family != bfam:
 				continue
 			win, bid, raw_f = (str(b.get('window') or '').lower(), str(b.get('bucketId') or '').lower(), b.get('remainingFraction'))
@@ -315,9 +304,14 @@ class QuotaCachePolicy:
 		return turns_dir / cls.SUBDIR / f"pivot-breach-{cls.__canon_instance_slug(parent_id).lower() or 'unknown'}.json"
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`QuotaCachePolicy.__verify_cached_breach()`
+	# @used-by tests/141–160/147.py::T147::t3
 	@classmethod
 	def present_bucket_families(cls, q: Mapping[str, Any]) -> set[str]:
-		return {fam for b, lbl in cls.__iter_quota_buckets(q) if None is not (fam := cls.__bucket_family(b, lbl))}
+		# 2026-12-29
+		# "Implement structural ModelFamilyClassifier across ag_wire, QuotaCachePolicy, and ag_inputs":
+		# https://github.com/dmitry-ai/harness/issues/1289
+		from Df.Harness.Model.ModelFamilyClassifier import ModelFamilyClassifier
+		return {fam for _, fam in ModelFamilyClassifier.iter_quota_buckets(q) if None is not fam}
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__resolve_pointer_turn()`
 	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__scan_open_turn()`

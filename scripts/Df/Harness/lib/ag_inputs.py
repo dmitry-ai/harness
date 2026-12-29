@@ -15,14 +15,12 @@ COMPLETED_STEP_STATUSES = (3, 5)
 # 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
 DEFAULT_FAIL_CLOSED_TIER_ROLES = ('ARCH', 'STRATEGIST', 'AA', 'AF')
 # 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
-# @used-by :func:`dfh_antigravity_model_tiers()`
 # @used-by :func:`dfh_fail_closed_tier_roles()`
 def _antigravity_platform_cfg(settings_fn=None) -> dict:
-	load_cfg = settings_fn if None is not settings_fn else (lambda: SettingsLoader().run())
-	try:
-		cfg = load_cfg()
-	except (OSError, ValueError):
-		cfg = None
+	# 2026-12-29
+	# "Implement structural ModelFamilyClassifier across ag_wire, QuotaCachePolicy, and ag_inputs":
+	# https://github.com/dmitry-ai/harness/issues/1289
+	cfg = _load_runtime_cfg(settings_fn)
 	plats = cfg.get('platforms') if isinstance(cfg, dict) else None
 	ag = plats.get('antigravity') if isinstance(plats, dict) else None
 	return ag if isinstance(ag, dict) else {}
@@ -52,6 +50,18 @@ def _extract_invoke_output_uuids(rows_list: list, pos: int, uuid_re, out: list[s
 			for m_u in _uuids_from_generic_text(str(cand.get('content')), uuid_re):
 				if m_u.lower() not in out:
 					out.append(m_u.lower())
+# 2026-12-29
+# "Implement structural ModelFamilyClassifier across ag_wire, QuotaCachePolicy, and ag_inputs":
+# https://github.com/dmitry-ai/harness/issues/1289
+# @used-by :func:`_antigravity_platform_cfg()`
+# @used-by :func:`dfh_antigravity_model_tiers()`
+def _load_runtime_cfg(settings_fn=None) -> dict:
+	load_cfg = settings_fn if None is not settings_fn else (lambda: SettingsLoader().run())
+	try:
+		cfg = load_cfg()
+	except (OSError, ValueError):
+		cfg = None
+	return cfg if isinstance(cfg, dict) else {}
 # @used-by :func:`dfh_find_subagent_invocations()`
 def _match_event_subagents(parent_rows: list, i: int, event: dict, child_id: str, agent_name: str, initial_prompt: str, require_inherit_error: str | None, matches: list, extra_messages: list) -> None:
 	for call in event.get('tool_calls', []):
@@ -95,9 +105,23 @@ def _uuids_from_generic_text(cand_text: str, uuid_re) -> list[str]:
 	return r
 # 2026-12-21 "Support dual-model Orchestrator in ag_wire and move model tiers to runtime.json": https://github.com/dmitry-ai/harness/issues/807
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ExecutorMetadataReader.ExecutorMetadataReader.__resolve_child_requested()`
+# @used-by tests/141–160/147.py::T147::t4
 def dfh_antigravity_model_tiers(settings_fn=None) -> tuple[str, ...]:
-	raw = _antigravity_platform_cfg(settings_fn).get('model_tiers')
-	return tuple(dict.fromkeys((item.strip().lower() for item in raw if isinstance(item, str) and item.strip()))) if isinstance(raw, (list, tuple)) else ANTIGRAVITY_MODEL_TIERS
+	# 2026-12-29
+	# "Implement structural ModelFamilyClassifier across ag_wire, QuotaCachePolicy, and ag_inputs":
+	# https://github.com/dmitry-ai/harness/issues/1289
+	cfg = _load_runtime_cfg(settings_fn)
+	plats = cfg.get('platforms') if isinstance(cfg.get('platforms'), dict) else {}
+	ag = plats.get('antigravity') if isinstance(plats.get('antigravity'), dict) else {}
+	raw = ag.get('model_tiers')
+	if isinstance(raw, (list, tuple)):
+		r = tuple(dict.fromkeys((item.strip().lower() for item in raw if isinstance(item, str) and item.strip())))
+	else:
+		cp = cfg.get('control_plane')
+		profs = cp.get('profiles') if isinstance(cp, dict) and isinstance(cp.get('profiles'), dict) else {}
+		derived = tuple(sorted({str(v.get('preferred_tier') or '').strip().lower() for v in profs.values() if isinstance(v, dict) and str(v.get('preferred_tier') or '').strip()}))
+		r = tuple(dict.fromkeys((*ANTIGRAVITY_MODEL_TIERS, *derived)))
+	return r
 # @used-by :func:`Df.Harness.lib.ag_daemon.dfh_discover_live_daemon()`
 # @used-by :func:`Df.Harness.lib.ag_metadata._match_log_path_to_instance()`
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_native_invocation()`

@@ -9,7 +9,7 @@ from Df.Harness.lib.runtime_validate import dfh_validate_runtime
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class SettingsLoader:
 	# @used-by :func:`Df.Harness.lib.ag_daemon.dfh_default_folders_json()`
-	# @used-by :func:`Df.Harness.lib.ag_inputs._antigravity_platform_cfg()`
+	# @used-by :func:`Df.Harness.lib.ag_inputs._load_runtime_cfg()`
 	# @used-by :func:`Df.Harness.lib.ag_inputs.dfh_antigravity_paths()`
 	# @used-by :func:`Df.Harness.lib.ag_metadata.dfh_native_invocation()`
 	# @used-by :func:`Df.Harness.lib.ag_metadata.dfh_proof_paths()`
@@ -62,7 +62,7 @@ class SettingsLoader:
 			r = fn(prim, self.__code_anchor or CODE_ANCHOR, self.__registry_file or DEFAULT_REGISTRY_FILE)
 		return r
 	# @used-by :func:`Df.Harness.lib.ag_daemon.dfh_default_folders_json()`
-	# @used-by :func:`Df.Harness.lib.ag_inputs._antigravity_platform_cfg()`
+	# @used-by :func:`Df.Harness.lib.ag_inputs._load_runtime_cfg()`
 	# @used-by :func:`Df.Harness.lib.ag_inputs.dfh_antigravity_paths()`
 	# @used-by :func:`Df.Harness.lib.ag_metadata.dfh_native_invocation()`
 	# @used-by :func:`Df.Harness.lib.ag_metadata.dfh_proof_paths()`
