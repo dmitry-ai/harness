@@ -26,6 +26,10 @@ class ReviewValidator:
 		'arch-2:external_spec_conformance',
 		'arch-2:isolation_breach',
 		'arch-2:liveness_no_self_lock',
+		# 2026-12-29
+		# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
+		# https://github.com/dmitry-ai/harness/issues/1235
+		'arch-2:meaningless_or_harmful_test',
 		'arch-2:producer_consumer_roundtrip',
 		'arch-2:runtime_budget',
 		'arch-2:source_of_truth_boundary',
@@ -154,6 +158,7 @@ class ReviewValidator:
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__reject_if_valid_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
 	# @used-by tests/121–140/129.py::T129::t6
+	# @used-by tests/121–140/129.py::T129::t9
 	# @used-by tests/61–80/74.py::T74::t1
 	# @used-by tests/61–80/74.py::T74::t2
 	def validate(self, verdict: Any, package: dict[str, Any] | None=None, *, package_rel: str='', package_sha256: str='') -> list[str]:

@@ -2,6 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier
+# 2026-12-29
+# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
+# https://github.com/dmitry-ai/harness/issues/1235
+from Df.Harness.Tdd.TestMeaningfulnessSpecification import TestMeaningfulnessSpecification
 import ast
 import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
@@ -270,6 +274,8 @@ class SubstantiveTestChecker:
 	# @used-by :func:`agent_tools.tdd.substantive.source_text_assertion_issues()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__eval_pre_test_write()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__verify_staged_test_file()`
+	# @used-by tests/121–140/129.py::T129::t10
+	# @used-by tests/121–140/129.py::T129::t9
 	@staticmethod
 	def source_text_assertion_issues(path: str | Path, added_lines: list[str] | tuple[str, ...], *, full_content: str | None=None, added_line_numbers: set[int] | None=None) -> list[str]:
 		p = Path(str(path))
@@ -278,4 +284,10 @@ class SubstantiveTestChecker:
 			r = SubstantiveTestChecker.__py_source_text_issues(p.name, full_content, added_line_numbers)
 		if None is r:
 			r = SubstantiveTestChecker.__nonpy_source_text_issues(p.name, added_lines)
+		# 2026-12-29
+		# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
+		# https://github.com/dmitry-ai/harness/issues/1235
+		has_full = isinstance(full_content, str) and bool(full_content.strip())
+		eff = full_content if has_full else '\n'.join((str(ln) for ln in (added_lines or ())))
+		r.extend(TestMeaningfulnessSpecification.check_content(p, eff, added_line_numbers=added_line_numbers if has_full else None))
 		return r

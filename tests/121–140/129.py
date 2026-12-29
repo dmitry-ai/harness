@@ -12,6 +12,12 @@ from Df.Harness.Arch.ResourceAtomicitySpecification import ResourceAtomicitySpec
 from Df.Harness.Arch.ReviewValidator import ReviewValidator
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
+from Df.Harness.Tdd.DiffExecutability import DiffExecutability
+from Df.Harness.Tdd.Exemption import Exemption
+from Df.Harness.Tdd.MagentoDiffClassifier import MagentoDiffClassifier
+from Df.Harness.Tdd.SubstantiveTestChecker import SubstantiveTestChecker
+from Df.Harness.Tdd.TestMeaningfulnessSpecification import TestMeaningfulnessSpecification
+import agent_tools.issue_lifecycle
 import tempfile
 import unittest
 # 2026-12-29
@@ -132,5 +138,74 @@ class T129(unittest.TestCase):
 		self.assertTrue(bool(MagentoDbPrivilegePreflight.missing_upgrade_privileges({**pf, 'files': {MagentoDbPrivilegePreflight.DB_VALIDATOR_REL: patched}}, upg, staged_files={MagentoDbPrivilegePreflight.DB_VALIDATOR_REL: b'<?php $requiredPrivileges = self::PRIVS;'})))
 		self.assertTrue(bool(MagentoDbPrivilegePreflight.missing_upgrade_privileges(pf, upg)))
 		self.assertIn(MagentoDbPrivilegePreflight.DB_VALIDATOR_REL, MagentoDbPrivilegePreflight.PREFLIGHT_PHP)
+	# 2026-12-29
+	# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
+	# https://github.com/dmitry-ai/harness/issues/1235
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		patch_php = '<?php namespace NGP\\Core\\Setup\\Patch\\Data; use Magento\\Framework\\Setup\\Patch\\DataPatchInterface; class Fix implements DataPatchInterface { function apply() {} }\n'
+		self.assertEqual('one_shot_data_patch', MagentoDiffClassifier.classify('Setup/Patch/Data/Fix.php', (None, patch_php), Path.cwd()))
+		self.assertIn('one_shot_data_patch', DiffExecutability.NON_EXECUTABLE_CATEGORIES)
+		self.assertIsNone(MagentoDiffClassifier.classify('Model/Regular.php', (None, '<?php class Regular {}\n'), Path.cwd()))
+		php_dp = '<?php use NGP\\Core\\Setup\\Patch\\Data\\Fix; class FixTest { function t01() { self::assertTrue(true); } }\n'
+		php_lint = '<?php class CTest { private function readModFile($r){ return file_get_contents(__DIR__."/$r"); } function t01(){ self::assertMatchesRegularExpression("/use/", $this->readModFile("a.php")); } }\n'
+		js_lint = 'const files = fs.readdirSync(__dirname).filter(f => f.endsWith(".js")); for (const f of files) { const s = fs.readFileSync(path.join(__dirname, f), "utf8"); assert.ok(360 >= s.split("\\n").length); }\n'
+		py_mock = 'def t1(self):\n\twith ' + ', '.join((f'patch("m.f{i}")' for i in range(10))) + ':\n\t\tself.assertTrue(True)\n'
+		py_priv = 'def t2(self):\n\twith patch.object(TurnAuditor, "_TurnAuditor__check_x"):\n\t\tself.assertTrue(True)\n'
+		py_cfg = 'def t3(self):\n\td = json.loads((HARNESS_CODE / "paths.json").read_text())\n\tself.assertIn("x", d)\n'
+		self.assertTrue(any(('ONE_SHOT_DATA_PATCH_TEST' in e for e in TestMeaningfulnessSpecification.check_content('FixTest.php', php_dp))))
+		self.assertTrue(any(('SOURCE_TEXT_LINTER_TEST' in e for e in TestMeaningfulnessSpecification.check_content('CTest.php', php_lint))))
+		self.assertTrue(any(('SOURCE_TEXT_LINTER_TEST' in e for e in TestMeaningfulnessSpecification.check_content('a.test.js', js_lint))))
+		self.assertTrue(any(('MOCK_THEATER_EXCESSIVE_PATCHES' in e for e in TestMeaningfulnessSpecification.check_content('t.py', py_mock))))
+		self.assertTrue(any(('PRIVATE_SUT_MANGLING_TEST' in e for e in TestMeaningfulnessSpecification.check_content('t.py', py_priv))))
+		self.assertTrue(any(('LIVE_CONFIG_READ_IN_TEST' in e for e in TestMeaningfulnessSpecification.check_content('t.py', py_cfg))))
+		self.assertEqual([], TestMeaningfulnessSpecification.check_content('t.py', 'def t1(self):\n\tself.assertEqual(2, add(1, 1))\n'))
+	# 2026-12-29
+	# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
+	# https://github.com/dmitry-ai/harness/issues/1235
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		php_dp = '<?php use NGP\\Core\\Setup\\Patch\\Data\\Fix; class FixTest { function t01() { self::assertTrue(true); } }\n'
+		self.assertTrue(any(('ONE_SHOT_DATA_PATCH_TEST' in e for e in SubstantiveTestChecker.source_text_assertion_issues('FixTest.php', php_dp.splitlines(), full_content=php_dp))))
+		self.assertIn('meaningless_or_harmful_test', ARCH_FINDING_CLASSES)
+		self.assertIn('arch-2:meaningless_or_harmful_test', ReviewValidator.CANONICAL_RULE_IDS)
+		v_bad = {'findings': [{'description': 'Fake-SQL one-shot DataPatch test', 'id': 'F1', 'rule_id': 'arch-2:meaningless_or_harmful_test', 'severity': 'significant', 'status': 'open', 'symbol': 't01', 'target': 'FixTest.php', 'violation_class': 'meaningless_or_harmful_test'}], 'package': 'p.json', 'package_sha256': 'x', 'pattern_checks': [{'category': 'Behavioral', 'evidence': 'ok', 'outcome': 'grounded', 'overengineering_risk': 'low', 'participants_verified': True, 'pattern': 'Specification'}], 'result': 'needs_changes', 'review_mode': 'falsifier', 'schema_version': 1, 'summary': 'blocked'}
+		self.assertEqual([], ReviewValidator().validate(v_bad, package_rel='p.json', package_sha256='x'))
+		self.assertTrue(bool(ReviewValidator().validate({**v_bad, 'result': 'approved'}, package_rel='p.json', package_sha256='x')))
+	# 2026-12-29
+	# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
+	# https://github.com/dmitry-ai/harness/issues/1235
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		patch_php = '<?php namespace NGP\\Core\\Setup\\Patch\\Data; class Fix implements DataPatchInterface {}\n'
+		self.assertIsNone(MagentoDiffClassifier.classify('Test/Unit/Setup/Patch/Data/FixTest.php', (None, patch_php), Path.cwd()))
+		py_qual = 'def t1(self):\n\twith unittest.mock.patch.object(C, "_C__priv"):\n\t\tpass\n'
+		py_http = 'def t2(self):\n\t' + '\n\t'.join((f'client.patch("/u/{i}")' for i in range(12))) + '\n'
+		py_2ln = 'def t3(self):\n\tp = HARNESS_CODE / "paths.json"\n\tx = p.read_text()\n'
+		self.assertTrue(any(('PRIVATE_SUT_MANGLING_TEST' in e for e in TestMeaningfulnessSpecification.check_content('t.py', py_qual))))
+		self.assertEqual([], TestMeaningfulnessSpecification.check_content('t.py', py_http))
+		self.assertTrue(any(('LIVE_CONFIG_READ_IN_TEST' in e for e in TestMeaningfulnessSpecification.check_content('t.py', py_2ln))))
+		self.assertEqual([], TestMeaningfulnessSpecification.check_content('GTest.php', '<?php $h = file_get_contents(__DIR__."/data/sample.html"); self::assertStringContainsString("index.php", $h);\n'))
+		self.assertEqual([], TestMeaningfulnessSpecification.check_content('g.test.js', 'const files = fs.readdirSync(__dirname).filter(f => f.endsWith(".json")); const h = fs.readFileSync(path.join(__dirname, files[0]), "utf8"); assert.ok(h.includes("ok"));\n'))
+		py_dec = '@unittest.mock.patch.object(C, "_C__priv")\ndef t4(self):\n\tp = HARNESS_CODE / "paths.json"\n\tq = p\n\treturn q.read_text()\n'
+		dec_errs = TestMeaningfulnessSpecification.check_content('t.py', py_dec, added_line_numbers={1})
+		self.assertTrue(any(('PRIVATE_SUT_MANGLING_TEST' in e for e in dec_errs)) and any(('LIVE_CONFIG_READ_IN_TEST' in e for e in dec_errs)))
+		js_mix = 'const fixture = 1;\nconst s = fs.readFileSync(path.join(__dirname, "launcher.js"), "utf8"); assert.ok(s.includes("x"));\n'
+		self.assertTrue(any(('SOURCE_TEXT_LINTER_TEST' in e for e in TestMeaningfulnessSpecification.check_content('a.test.js', js_mix))))
+		self.assertTrue(any(('SOURCE_TEXT_LINTER_TEST' in e for e in SubstantiveTestChecker.source_text_assertion_issues('a.test.js', [js_mix], full_content=None, added_line_numbers={50}))))
+	# 2026-12-29
+	# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
+	# https://github.com/dmitry-ai/harness/issues/1235
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		patch_php = '<?php namespace NGP\\Core\\Setup\\Patch\\Data; class Fix implements DataPatchInterface {}\n'
+		with tempfile.TemporaryDirectory() as td:
+			dp = Path(td) / 'Setup/Patch/Data/Fix.php'
+			dp.parent.mkdir(parents=True, exist_ok=True)
+			dp.write_text(patch_php, encoding='utf-8')
+			gate = MagicMock(root=Path(td))
+			with patch.object(agent_tools.issue_lifecycle, 'origin_repo_slug', return_value='national-glass-partitions/core'), patch.object(DiffExecutability, 'classify_git_path', return_value='one_shot_data_patch'):
+				with self.assertRaises(ValueError):
+					Exemption.verify_staged_issue_urls(gate, ['Setup/Patch/Data/Fix.php'], 'https://github.com/national-glass-partitions/core/issues/99')
 if '__main__' == __name__:
 	unittest.main()

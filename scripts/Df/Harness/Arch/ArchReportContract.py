@@ -7,7 +7,10 @@ class ArchReportContract:
 	# 2026-12-29
 	# "Enforce operational atomicity and resource-leak rejection in Tier-0 preflight and arch-auditor":
 	# https://github.com/dmitry-ai/harness/issues/1232
-	ARCH_FINDING_CLASSES = frozenset({'atomicity_or_resource_leak', 'bundled_concerns', 'missing_pattern', 'other', 'overengineering', 'participant_mismatch', 'pattern_washing', 'strawman_alternative', 'suboptimal_paradigm'})
+	# 2026-12-29
+	# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
+	# https://github.com/dmitry-ai/harness/issues/1235
+	ARCH_FINDING_CLASSES = frozenset({'atomicity_or_resource_leak', 'bundled_concerns', 'meaningless_or_harmful_test', 'missing_pattern', 'other', 'overengineering', 'participant_mismatch', 'pattern_washing', 'strawman_alternative', 'suboptimal_paradigm'})
 	ARCH_FINDING_FIELDS = ('id', 'target', 'violation_class', 'severity', 'description', 'status')
 	ARCH_FINDING_SEVERITIES = frozenset({'critical', 'minor', 'significant'})
 	ARCH_FINDING_STATUSES = frozenset({'open', 'resolved'})

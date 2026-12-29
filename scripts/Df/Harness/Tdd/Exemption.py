@@ -90,7 +90,9 @@ class Exemption:
 	@staticmethod
 	def __read_staged_code_text(root: Path, name: str, in_git: bool) -> str | None:
 		from Df.Harness.Gate.NonPyCodeStyleSpecification import NonPyCodeStyleSpecification
-		if not (is_code_file(name) or NonPyCodeStyleSpecification.is_upstream_magento_core_path(root, name)):
+		low = name.lower()
+		is_dp = low.endswith('.php') and '/setup/patch/data/' in f'/{low}'
+		if not (is_code_file(name) or is_dp or NonPyCodeStyleSpecification.is_upstream_magento_core_path(root, name)):
 			r: str | None = None
 		elif in_git:
 			r = GitBatchBlobReader.read_cached_index(root, name)
@@ -100,6 +102,7 @@ class Exemption:
 		return r
 	# @used-by :func:`agent_tools.tdd.exemption.verify_staged_issue_urls()`
 	# @used-by tests/121–140/128.py::T128::t2
+	# @used-by tests/121–140/129.py::T129::t11
 	@staticmethod
 	def verify_staged_issue_urls(gate, relative: list[str], stripped_msg: str | None, *, project_root: Path | None=None) -> set[str]:
 		from agent_tools.issue_lifecycle import origin_repo_slug
@@ -108,7 +111,10 @@ class Exemption:
 			content = Exemption.__read_staged_code_text(gate.root, name, in_git)
 			if None is not content and content.strip():
 				cat = DiffExecutability.classify_git_path(gate.root, name, disk_text=content, use_index=in_git, message=stripped_msg, project_root=project_root)
-				if cat not in DiffExecutability.NON_EXECUTABLE_CATEGORIES or 'upstream_core_patch' == cat:
+				# 2026-12-29
+				# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
+				# https://github.com/dmitry-ai/harness/issues/1235
+				if cat not in DiffExecutability.NON_EXECUTABLE_CATEGORIES or cat in ('one_shot_data_patch', 'upstream_core_patch'):
 					Exemption.__verify_single_file_issue_urls(gate, name, content, stripped_msg, all_new, repo_slug)
 		if 1 < len(all_new):
 			raise ValueError(f'Staged files mix changes from multiple GitHub Issues: {sorted(all_new)}')

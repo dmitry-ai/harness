@@ -20,7 +20,10 @@ class DiffExecutability:
 	# 2026-12-29
 	# "Delegate Magento clean-core and upstream-patch TDD exemptions via AppRegistry and index-only staged checks":
 	# https://github.com/dmitry-ai/harness/issues/1228
-	NON_EXECUTABLE_CATEGORIES = frozenset({'canonical_win_adaptation', 'clean_core_restore', 'comment_only', 'mechanical_exempt', 'non_code', 'unchanged', 'upstream_core_patch', 'whitespace_only'})
+	# 2026-12-29
+	# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
+	# https://github.com/dmitry-ai/harness/issues/1235
+	NON_EXECUTABLE_CATEGORIES = frozenset({'canonical_win_adaptation', 'clean_core_restore', 'comment_only', 'mechanical_exempt', 'non_code', 'one_shot_data_patch', 'unchanged', 'upstream_core_patch', 'whitespace_only'})
 	__NO_TESTS_SLOP_RE = re.compile(r'(?i)\b(?:hurry|faster|lazy|skip\s+tests?\s+(?:because|to\s+save)|bypass\s+(?:tdd|tests?|gate))\b')
 	__NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 	# @used-by unused
