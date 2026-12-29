@@ -21,7 +21,10 @@ ABBR_RE = re.compile(ABBREVIATIONS, re.IGNORECASE)
 # 2026-12-27
 # "Implement core Emergency Mode store and PreToolUse filter bypass":
 # https://github.com/dmitry-ai/harness/issues/1134
-AUX_TURN_SUFFIXES = ('-recovery.json', '-checkpoint-recovery.json', '-violation-recovery.json', '-similar-exemptions.json', '-ratchet-ok.json', '-mechanical-exempt.json', 'pending-sync.json', '-trace-index.json', '-budget.json', '-lite-override.json', '-emergency.json', '-stall.json', '-active-context.json', '-tdd-checkpoint.json', '-issue-first-checkpoint.json', '-repo-touches.json', '-unresolved-actions.json')
+# 2026-12-29
+# "Implement FreestyleOverrideStore policy preset and CLI":
+# https://github.com/dmitry-ai/harness/issues/1283
+AUX_TURN_SUFFIXES = ('-recovery.json', '-checkpoint-recovery.json', '-violation-recovery.json', '-similar-exemptions.json', '-ratchet-ok.json', '-mechanical-exempt.json', 'pending-sync.json', '-trace-index.json', '-budget.json', '-lite-override.json', '-emergency.json', '-freestyle.json', '-stall.json', '-active-context.json', '-tdd-checkpoint.json', '-issue-first-checkpoint.json', '-repo-touches.json', '-unresolved-actions.json')
 MULTI_SENT_RE = re.compile('(?:[\\u0410-\\u044f\\u0401\\u0451A-Za-z0-9\\u00ab\\u00bb"(),:-]+\\s+){2,}[\\u0410-\\u044f\\u0401\\u0451A-Za-z0-9]+[.!?]\\s+[\\u0410-\\u042f\\u0401A-Z][a-z\\u0430-\\u044f\\u0451A-Za-z0-9]')
 # 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
 _ANCHOR_LINE_RE = re.compile("^<a\\s+name=['\"][^'\"]+['\"]>\\s*</a>$")
@@ -91,6 +94,7 @@ def _update_fence(stripped: str, in_fence: bool, marker: str) -> tuple[bool, str
 # "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
 # https://github.com/dmitry-ai/harness/issues/1109
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__find_matching_state()`
+# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__is_active_open_turn()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__load_corrupt_ag_state_context()`
 # @used-by tests/81–100/97.py::T97::t1
 def dfh_find_open_turn_state_for_session(turns_dir: Path, session_id: str, *, include_prepared: bool=False) -> tuple[Path, dict] | None:
@@ -111,6 +115,7 @@ def dfh_find_open_turn_state_for_session(turns_dir: Path, session_id: str, *, in
 # @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__iter_candidate_issue_nums()`
 # @used-by :mod:`agent_tools.hook_runtime`
 # @used-by tests/101–120/103.py::T103::t1
+# @used-by tests/141–160/145.py::T145::t1
 # @used-by tests/21–40/26.py::T26::t3
 # @used-by tests/61–80/63.py::T63::t3
 def dfh_iter_turn_state_files(turns_dir: Path, *, exclude_hyphen: bool=False) -> list[tuple[Path, dict]]:

@@ -243,6 +243,7 @@ def dfh_platform_active(platform: str, *, config: dict | None=None, settings_fn:
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__resolve_fallback_cid()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__validate_platform_and_cid()`
 # @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.__resolve_cid_and_adapter()`
+# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__resolve_cid_and_adapter()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__abandoned_open_reason()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__classify_le_step_entry()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__collect_unreserved_abandon_skips()`

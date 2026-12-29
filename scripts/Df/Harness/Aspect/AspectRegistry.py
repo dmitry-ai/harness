@@ -39,6 +39,7 @@ class AspectRegistry:
 		return tuple(sorted(self.__specs.values(), key=lambda s: (s.priority, s.id)))
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
 	# @used-by tests/141–160/142.py::T142::t2
+	# @used-by tests/141–160/145.py::T145::t9
 	# @used-by tests/1–20/2.py::T2::t4
 	# @used-by tests/1–20/20.py::T20::t7
 	# @used-by tests/21–40/25.py::T25::t1

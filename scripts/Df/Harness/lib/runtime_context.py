@@ -79,6 +79,7 @@ def dfh_default_user_locale(config: dict | None=None, *, settings_fn: Any=None) 
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__matches_requested_target()`
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__resolve_fallback_cid()`
 # @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.__resolve_cid_and_adapter()`
+# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__resolve_cid_and_adapter()`
 def dfh_platform_name(value: str | None=None, *, config: dict | None=None, settings_fn: Any=None) -> str:
 	from Df.Harness.lib.runtime_instances import dfh_instance_entry, dfh_platform_key_for_adapter
 	cfg_all = _load_cfg(config, settings_fn)

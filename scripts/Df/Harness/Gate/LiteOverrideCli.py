@@ -134,7 +134,7 @@ class LiteOverrideCli:
 			turn_key = dfh_turn_key(native, turn)
 			state = LiteOverrideCli.__read_turn_state_readonly(root_p, turn_key) if load_state else None
 		return (root_p, native, turn_key, turn, state)
-	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_cli_group()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_override_group()`
 	@staticmethod
 	def register_commands(register_fn: Callable) -> None:
 		LiteOverrideCli().register(register_fn)

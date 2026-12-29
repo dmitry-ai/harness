@@ -277,6 +277,7 @@ def _oc_match_instance_for_db(db_p: Path, inst_hint: str | None, configured: lis
 	hit = next((iid for iid, p in configured if p == db_res), None)
 	return hit or (str(inst_hint or '').strip() or None)
 # @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.__resolve_oc_db()`
+# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__resolve_oc_db()`
 # @used-by :meth:`Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.__walk_opencode_parent()`
 # @used-by :meth:`Df.Harness.Meta.MetricsSummarizer.MetricsSummarizer.__resolve_opencode_ci_match()`
 # @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.collect_issue_ctx()`

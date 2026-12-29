@@ -14,6 +14,10 @@ ARCH_COMMANDS = frozenset({'arch-abort-dispatch', 'arch-check', 'arch-dispatch',
 # "Implement Emergency Mode CLI commands and lazy registry wiring":
 # https://github.com/dmitry-ai/harness/issues/1154
 EMERGENCY_COMMANDS = frozenset({'emergency-disable', 'emergency-enable', 'emergency-status'})
+# 2026-12-29
+# "Implement FreestyleOverrideStore policy preset and CLI":
+# https://github.com/dmitry-ai/harness/issues/1283
+FREESTYLE_COMMANDS = frozenset({'freestyle-disable', 'freestyle-enable', 'freestyle-status'})
 # 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 IDEA_COMMANDS = frozenset({'idea-apply', 'idea-audit', 'idea-detect'})
 LITE_COMMANDS = frozenset({'lite-disable', 'lite-enable', 'lite-status'})
@@ -30,7 +34,10 @@ WAF_COMMANDS = frozenset({'sucuri-waf'})
 # 2026-12-29
 # "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 # https://github.com/dmitry-ai/harness/issues/1247
-_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('idea', IDEA_COMMANDS), ('lite', LITE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
+# 2026-12-29
+# "Implement FreestyleOverrideStore policy preset and CLI":
+# https://github.com/dmitry-ai/harness/issues/1283
+_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('idea', IDEA_COMMANDS), ('lite', LITE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
 _LOADED_GROUPS: set[str] = set()
 # @used-by :func:`_register_analysis_builtins()`
 def _exec_cli_docs(_args) -> dict:
@@ -104,7 +111,10 @@ def _register_builtins(group: str | None=None) -> None:
 	# 2026-12-29
 	# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 	# https://github.com/dmitry-ai/harness/issues/1247
-	groups = ('core', 'arch', 'emergency', 'idea', 'lite', 'member_order', 'waf') if None is group else (group,)
+	# 2026-12-29
+	# "Implement FreestyleOverrideStore policy preset and CLI":
+	# https://github.com/dmitry-ai/harness/issues/1283
+	groups = ('core', 'arch', 'emergency', 'freestyle', 'idea', 'lite', 'member_order', 'waf') if None is group else (group,)
 	for g in groups:
 		if g not in _LOADED_GROUPS:
 			_LOADED_GROUPS.add(g)
@@ -117,15 +127,14 @@ def _register_cli_group(g: str) -> None:
 	if 'arch' == g:
 		from agent_tools.arch.review_cli import register_arch_commands
 		register_arch_commands(dfh_register_command)
-	elif 'emergency' == g:
-		from Df.Harness.Gate.EmergencyOverrideCli import EmergencyOverrideCli
-		EmergencyOverrideCli.register_commands(dfh_register_command)
+	elif g in ('emergency', 'freestyle', 'lite'):
+		# 2026-12-29
+		# "Implement FreestyleOverrideStore policy preset and CLI":
+		# https://github.com/dmitry-ai/harness/issues/1283
+		_register_override_group(g)
 	elif 'idea' == g:
 		from Df.Harness.Idea.IdeaCli import IdeaCli
 		IdeaCli().register(dfh_register_command)
-	elif 'lite' == g:
-		from Df.Harness.Gate.LiteOverrideCli import LiteOverrideCli
-		LiteOverrideCli.register_commands(dfh_register_command)
 	# 2026-12-29
 	# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 	# https://github.com/dmitry-ai/harness/issues/1247
@@ -135,6 +144,20 @@ def _register_cli_group(g: str) -> None:
 	elif 'waf' == g:
 		from Df.Harness.Deploy.SucuriWafClient import SucuriWafClient
 		SucuriWafClient.register_commands(dfh_register_command)
+# 2026-12-29
+# "Implement FreestyleOverrideStore policy preset and CLI":
+# https://github.com/dmitry-ai/harness/issues/1283
+# @used-by :func:`_register_cli_group()`
+def _register_override_group(g: str) -> None:
+	if 'emergency' == g:
+		from Df.Harness.Gate.EmergencyOverrideCli import EmergencyOverrideCli
+		EmergencyOverrideCli.register_commands(dfh_register_command)
+	elif 'freestyle' == g:
+		from Df.Harness.Gate.FreestyleOverrideCli import FreestyleOverrideCli
+		FreestyleOverrideCli.register_commands(dfh_register_command)
+	else:
+		from Df.Harness.Gate.LiteOverrideCli import LiteOverrideCli
+		LiteOverrideCli.register_commands(dfh_register_command)
 # 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
 # @used-by :func:`_register_builtins()`
 def _register_lazy_group(g: str) -> None:
@@ -230,6 +253,7 @@ def _register_runtime_builtins() -> None:
 # @used-by tests/101–120/112.py::T112::t1
 # @used-by tests/121–140/134.py::T134::t1
 # @used-by tests/121–140/139.py::T139::t12
+# @used-by tests/141–160/145.py::T145::t6
 # @used-by tests/1–20/16.py::T16::t14
 # @used-by tests/1–20/17.py::T17::_build_parser
 # @used-by tests/21–40/40.py::T40::t12
@@ -286,6 +310,7 @@ def dfh_ensure_builtin_plugins(target_cmd: str | None=None) -> None:
 # @used-by :func:`_register_browser_builtins()`
 # @used-by :func:`_register_cli_group()`
 # @used-by :func:`_register_magento_builtins()`
+# @used-by :func:`_register_override_group()`
 # @used-by :func:`_register_runtime_builtins()`
 def dfh_register_command(name: str, help_text: str, specs: tuple | list, handler: Callable, *, exit_code_fn: Callable | None=None, text_fn: Callable | None=None) -> None:
 	REGISTRY[name] = {'help': help_text, 'specs': specs, 'handler': handler, 'exit_code_fn': exit_code_fn, 'text_fn': text_fn}

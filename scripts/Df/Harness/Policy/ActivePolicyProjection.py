@@ -11,20 +11,27 @@ class ActivePolicyProjection:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
-	__NON_PRIMARY_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'child', 'strategist'})
+	# 2026-12-29
+	# "Implement FreestyleOverrideStore policy preset and CLI":
+	# https://github.com/dmitry-ai/harness/issues/1283
+	__NON_PRIMARY_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'child', 'freestyle-oracle', 'strategist', 'upwork-aa'})
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
-	# @used-by :meth:`ActivePolicyProjection.__sync_emergency_single()`
+	# @used-by :meth:`ActivePolicyProjection.__sync_preset_single()`
 	@classmethod
 	def __is_primary_ptr(cls, ptr: Any) -> bool:
 		return isinstance(ptr, dict) and str(ptr.get('role') or '').strip().lower() not in cls.__NON_PRIMARY_ROLES and str(ptr.get('agent') or '').strip().lower() not in cls.__NON_PRIMARY_ROLES
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
-	# @used-by :meth:`ActivePolicyProjection.__sync_emergency_single()`
+	# 2026-12-29
+	# "Implement FreestyleOverrideStore policy preset and CLI":
+	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`ActivePolicyProjection.__sync_preset_single()`
 	@classmethod
-	def __merge_emergency_digest(cls, ptr: dict[str, Any], active: bool, st_path: Path | None, sig: list[int] | None) -> tuple[dict[str, Any], bool]:
+	def __merge_preset_digest(cls, ptr: dict[str, Any], preset_spec: tuple[str, bool], st_path: Path | None, sig: list[int] | None) -> tuple[dict[str, Any], bool]:
+		preset_name, active = preset_spec
 		raw = ptr.get(cls.DIGEST_KEY)
 		fresh = isinstance(raw, dict) and None is not sig and sig == ptr.get('state_sig') and sig == raw.get('policy_state_sig')
 		if fresh:
@@ -33,7 +40,7 @@ class ActivePolicyProjection:
 			ap = cls.__read_turn_aspect_policy(st_path)
 			dig, stamp = (cls.project_digest(ap), None is not sig and None is not ap)
 		presets = {str(p).strip().lower() for p in (dig.get('presets') or ()) if str(p).strip()}
-		presets.add('emergency') if active else presets.discard('emergency')
+		presets.add(preset_name) if active else presets.discard(preset_name)
 		dig['presets'] = sorted(presets)
 		if stamp:
 			dig['policy_state_sig'] = sig
@@ -41,7 +48,7 @@ class ActivePolicyProjection:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
-	# @used-by :meth:`ActivePolicyProjection.__merge_emergency_digest()`
+	# @used-by :meth:`ActivePolicyProjection.__merge_preset_digest()`
 	@staticmethod
 	def __read_turn_aspect_policy(st_path: Path | None) -> Mapping[str, Any] | None:
 		r: Mapping[str, Any] | None = None
@@ -66,7 +73,7 @@ class ActivePolicyProjection:
 					if clean:
 						out[aid] = clean
 		return out
-	# @used-by :meth:`ActivePolicyProjection.__sync_emergency_single()`
+	# @used-by :meth:`ActivePolicyProjection.__sync_preset_single()`
 	# @used-by :meth:`ActivePolicyProjection.read_digest()`
 	# @used-by :meth:`ActivePolicyProjection.sync()`
 	@staticmethod
@@ -80,16 +87,19 @@ class ActivePolicyProjection:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
-	# @used-by :meth:`ActivePolicyProjection.sync_emergency()`
+	# 2026-12-29
+	# "Implement FreestyleOverrideStore policy preset and CLI":
+	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`ActivePolicyProjection.__sync_preset()`
 	@classmethod
-	def __sync_emergency_single(cls, target_dir: Path, cid: str, active: bool) -> tuple[Path | None, Path | None]:
+	def __sync_preset_single(cls, target_dir: Path, cid: str, preset_name: str, active: bool) -> tuple[Path | None, Path | None]:
 		ptr = ActiveTurnPointer.read(target_dir, cid)
 		written, launcher = (None, None)
 		if cls.__is_primary_ptr(ptr):
 			tk = str(ptr.get('turn_key') or '').strip()
 			st_p = Path(str(ptr.get('turns_dir') or target_dir)).resolve() / f'{tk}.json' if tk else None
 			sig = cls.__state_sig(st_p) if None is not st_p else None
-			dig, stamp = cls.__merge_emergency_digest(ptr, active, st_p, sig)
+			dig, stamp = cls.__merge_preset_digest(ptr, (preset_name, active), st_p, sig)
 			updated = {**ptr, cls.DIGEST_KEY: dig}
 			if stamp and None is not sig:
 				updated['state_sig'] = sig
@@ -97,6 +107,20 @@ class ActivePolicyProjection:
 			l_raw = str(ptr.get('launcher_turns_dir') or '').strip()
 			launcher = Path(l_raw).resolve() if l_raw else None
 		return (written, launcher)
+	# 2026-12-29
+	# "Implement FreestyleOverrideStore policy preset and CLI":
+	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`ActivePolicyProjection.sync_emergency()`
+	# @used-by :meth:`ActivePolicyProjection.sync_freestyle()`
+	@classmethod
+	def __sync_preset(cls, turns_dir: Path | str, conversation_id: str, preset_name: str, active: bool) -> Path | None:
+		tdir, cid = (Path(turns_dir).resolve(), str(conversation_id or '').strip().lower())
+		r: Path | None = None
+		if cid and tdir.is_dir():
+			r, launcher = cls.__sync_preset_single(tdir, cid, preset_name, active)
+			if None is not launcher and launcher.is_dir() and launcher != tdir:
+				cls.__sync_preset_single(launcher, cid, preset_name, active)
+		return r
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`ActivePolicyProjection.sync()`
 	@staticmethod
@@ -116,7 +140,7 @@ class ActivePolicyProjection:
 			launcher = Path(l_raw).resolve() if l_raw else None
 		return (written, launcher)
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
-	# @used-by :meth:`ActivePolicyProjection.__merge_emergency_digest()`
+	# @used-by :meth:`ActivePolicyProjection.__merge_preset_digest()`
 	# @used-by :meth:`ActivePolicyProjection.sync()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.sync_begin_projection()`
@@ -178,10 +202,16 @@ class ActivePolicyProjection:
 	# @used-by tests/101–120/103.py::T103::t9
 	@staticmethod
 	def sync_emergency(turns_dir: Path | str, conversation_id: str, active: bool) -> Path | None:
-		tdir, cid = (Path(turns_dir).resolve(), str(conversation_id or '').strip().lower())
-		r: Path | None = None
-		if cid and tdir.is_dir():
-			r, launcher = ActivePolicyProjection.__sync_emergency_single(tdir, cid, active)
-			if None is not launcher and launcher.is_dir() and launcher != tdir:
-				ActivePolicyProjection.__sync_emergency_single(launcher, cid, active)
-		return r
+		# 2026-12-29
+		# "Implement FreestyleOverrideStore policy preset and CLI":
+		# https://github.com/dmitry-ai/harness/issues/1283
+		return ActivePolicyProjection.__sync_preset(turns_dir, conversation_id, 'emergency', active)
+	# 2026-12-29
+	# "Implement FreestyleOverrideStore policy preset and CLI":
+	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.__sync_projection()`
+	# @used-by tests/141–160/145.py::T145::t5
+	# @used-by tests/141–160/145.py::T145::t9
+	@staticmethod
+	def sync_freestyle(turns_dir: Path | str, conversation_id: str, active: bool) -> Path | None:
+		return ActivePolicyProjection.__sync_preset(turns_dir, conversation_id, 'freestyle', active)

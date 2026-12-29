@@ -14,6 +14,11 @@ class TurnAspectPolicy:
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
 	EMERGENCY_PRESET = 'emergency'
+	# 2026-12-29
+	# "Implement FreestyleOverrideStore policy preset and CLI":
+	# https://github.com/dmitry-ai/harness/issues/1283
+	FREESTYLE_PRESET = 'freestyle'
+	FREESTYLE_PROTECTED_ASPECTS = frozenset({'browser.mcp_config_autoconnect', 'browser.profile_access', 'browser.user_tab_guard', 'cdp.active_port', 'cdp.cookie_storage', 'cdp.loopback_script', 'cdp.windows_lnk_max_path', 'file3.journal_required', 'file3.turn_state_perimeter', 'gate.browser_mcp', 'gate.cdp_bypass', 'gate.epistemic_convergence', 'gate.journal_write', 'gate.review_prompt', 'gate.reviewer_isolation'})
 	UNRESTRICTED_PRESET = 'unrestricted'
 	grants: dict[str, frozenset[str]] = field(default_factory=dict)
 	restrictions: dict[str, frozenset[str]] = field(default_factory=dict)
@@ -23,6 +28,8 @@ class TurnAspectPolicy:
 	pending_retry: bool = False
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_checks()`
 	# @used-by tests/101–120/103.py::T103::t3
+	# @used-by tests/141–160/145.py::T145::t5
+	# @used-by tests/141–160/145.py::T145::t9
 	# @used-by tests/21–40/36.py::T36::t4
 	# @used-by tests/21–40/36.py::T36::t8
 	def applied_event(self, spec: AspectSpec, target: TargetDescriptor) -> dict[str, Any] | None:
@@ -33,11 +40,19 @@ class TurnAspectPolicy:
 		# https://github.com/dmitry-ai/harness/issues/1134
 		if self.is_emergency():
 			r = {'action': 'PRESET_EMERGENCY', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
-		elif Polarity.OPT_IN_RESTRICTION == spec.polarity and (not self.is_unrestricted()) and TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface):
+		# 2026-12-29
+		# "Implement FreestyleOverrideStore policy preset and CLI":
+		# https://github.com/dmitry-ai/harness/issues/1283
+		elif Polarity.OPT_IN_RESTRICTION == spec.polarity and (not self.is_unrestricted()) and (not self.is_freestyle()) and TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface):
 			r = {'action': 'RESTRICT', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
 		elif Polarity.DEFAULT_ENFORCED == spec.polarity and spec.waivable:
 			if self.is_unrestricted():
 				r = {'action': 'PRESET_UNRESTRICTED', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
+			# 2026-12-29
+			# "Implement FreestyleOverrideStore policy preset and CLI":
+			# https://github.com/dmitry-ai/harness/issues/1283
+			elif self.is_freestyle() and spec.id not in self.FREESTYLE_PROTECTED_ASPECTS:
+				r = {'action': 'PRESET_FREESTYLE', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
 			elif TurnAspectPolicy.__matches_surface(self.grants.get(spec.id), target.surface):
 				r = {'action': 'GRANT', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
 		return r
@@ -65,6 +80,8 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_checks()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
 	# @used-by tests/101–120/103.py::T103::t3
+	# @used-by tests/141–160/145.py::T145::t5
+	# @used-by tests/141–160/145.py::T145::t9
 	# @used-by tests/21–40/36.py::T36::t3
 	# @used-by tests/21–40/36.py::T36::t4
 	# @used-by tests/21–40/36.py::T36::t8
@@ -78,9 +95,16 @@ class TurnAspectPolicy:
 		elif Polarity.HARD_INVARIANT == spec.polarity:
 			r = True
 		elif Polarity.OPT_IN_RESTRICTION == spec.polarity:
-			r = (not self.is_unrestricted()) and TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface)
+			# 2026-12-29
+			# "Implement FreestyleOverrideStore policy preset and CLI":
+			# https://github.com/dmitry-ai/harness/issues/1283
+			r = (not self.is_unrestricted()) and (not self.is_freestyle()) and TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface)
 		else:
-			waived = spec.waivable and (self.is_unrestricted() or TurnAspectPolicy.__matches_surface(self.grants.get(spec.id), target.surface))
+			# 2026-12-29
+			# "Implement FreestyleOverrideStore policy preset and CLI":
+			# https://github.com/dmitry-ai/harness/issues/1283
+			fs_waived = self.is_freestyle() and spec.id not in self.FREESTYLE_PROTECTED_ASPECTS
+			waived = spec.waivable and (self.is_unrestricted() or fs_waived or TurnAspectPolicy.__matches_surface(self.grants.get(spec.id), target.surface))
 			r = not waived
 		return r
 	# 2026-12-27
@@ -99,8 +123,21 @@ class TurnAspectPolicy:
 	# @used-by tests/101–120/103.py::T103::t15
 	# @used-by tests/101–120/103.py::T103::t3
 	# @used-by tests/101–120/103.py::T103::t4
+	# @used-by tests/141–160/145.py::T145::t5
 	def is_emergency(self) -> bool:
 		return any((self.EMERGENCY_PRESET == str(p or '').strip().lower() for p in self.presets))
+	# 2026-12-29
+	# "Implement FreestyleOverrideStore policy preset and CLI":
+	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.overlay_policy()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.overlay_policy()`
+	# @used-by :meth:`TurnAspectPolicy.applied_event()`
+	# @used-by :meth:`TurnAspectPolicy.is_active()`
+	# @used-by tests/141–160/145.py::T145::t10
+	# @used-by tests/141–160/145.py::T145::t4
+	# @used-by tests/141–160/145.py::T145::t5
+	def is_freestyle(self) -> bool:
+		return any((self.FREESTYLE_PRESET == str(p or '').strip().lower() for p in self.presets))
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__is_waived()`
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.is_aspect_waived()`
@@ -115,6 +152,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`
 	# @used-by :meth:`TurnAspectPolicy.is_active()`
 	# @used-by tests/101–120/103.py::T103::t3
+	# @used-by tests/141–160/145.py::T145::t5
 	# @used-by tests/21–40/36.py::T36::t4
 	# @used-by tests/21–40/36.py::T36::t8
 	def is_unrestricted(self) -> bool:
@@ -134,6 +172,18 @@ class TurnAspectPolicy:
 	def with_emergency(self, active: bool) -> TurnAspectPolicy:
 		nxt = set(self.presets)
 		nxt.add(self.EMERGENCY_PRESET) if active else nxt.discard(self.EMERGENCY_PRESET)
+		return TurnAspectPolicy(grants=self.grants, restrictions=self.restrictions, presets=frozenset(nxt), policy_sha256=self.policy_sha256, policy_verification_required=self.policy_verification_required, pending_retry=self.pending_retry)
+	# 2026-12-29
+	# "Implement FreestyleOverrideStore policy preset and CLI":
+	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.overlay_policy()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.overlay_policy()`
+	# @used-by tests/141–160/145.py::T145::t10
+	# @used-by tests/141–160/145.py::T145::t5
+	# @used-by tests/141–160/145.py::T145::t9
+	def with_freestyle(self, active: bool) -> TurnAspectPolicy:
+		nxt = set(self.presets)
+		nxt.add(self.FREESTYLE_PRESET) if active else nxt.discard(self.FREESTYLE_PRESET)
 		return TurnAspectPolicy(grants=self.grants, restrictions=self.restrictions, presets=frozenset(nxt), policy_sha256=self.policy_sha256, policy_verification_required=self.policy_verification_required, pending_retry=self.pending_retry)
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
 	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`
@@ -179,6 +229,10 @@ class TurnAspectPolicy:
 	# @used-by tests/101–120/117.py::T117::t1
 	# @used-by tests/101–120/117.py::T117::t2
 	# @used-by tests/141–160/142.py::T142::t2
+	# @used-by tests/141–160/145.py::T145::t10
+	# @used-by tests/141–160/145.py::T145::t4
+	# @used-by tests/141–160/145.py::T145::t5
+	# @used-by tests/141–160/145.py::T145::t9
 	# @used-by tests/21–40/26.py::T26::t8
 	# @used-by tests/21–40/31.py::T31::t10
 	# @used-by tests/21–40/36.py::T36::t10

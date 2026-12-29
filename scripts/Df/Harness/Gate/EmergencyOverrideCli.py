@@ -191,7 +191,7 @@ class EmergencyOverrideCli:
 	# 2026-12-28
 	# "Implement Emergency Mode CLI commands and lazy registry wiring":
 	# https://github.com/dmitry-ai/harness/issues/1154
-	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_cli_group()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_override_group()`
 	@staticmethod
 	def register_commands(register_fn: Callable) -> None:
 		EmergencyOverrideCli().register(register_fn)
