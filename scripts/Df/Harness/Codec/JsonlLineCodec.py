@@ -251,7 +251,8 @@ class JsonlLineCodec:
 	# "Migrate hook and ledger JSONL readers to JsonlLineCodec":
 	# https://github.com/dmitry-ai/harness/issues/1139
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__read_lines()`
-	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__read_text_lines()`
+	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__load_turn_rows()`
+	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__read_jsonl_file()`
 	# @used-by :meth:`JsonlLineCodec.read_file_dicts()`
 	# @used-by tests/81–100/99.py::T99::t7
 	@classmethod

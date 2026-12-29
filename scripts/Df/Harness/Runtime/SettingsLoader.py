@@ -34,8 +34,8 @@ class SettingsLoader:
 	# @used-by :func:`agent_tools.runtime.settings()`
 	# @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.__init__()`
 	# @used-by :meth:`Df.Harness.Model.CognitiveProfile.CognitiveProfile.__load_runtime_cfg()`
+	# @used-by :meth:`Df.Harness.Perf.ModelPricingMatcher.ModelPricingMatcher.load_pricing()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__resolve_pricing()`
-	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__load_pricing()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__register_multi()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__resolve_day()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.run()`
@@ -87,8 +87,8 @@ class SettingsLoader:
 	# @used-by :func:`agent_tools.runtime.settings()`
 	# @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.__init__()`
 	# @used-by :meth:`Df.Harness.Model.CognitiveProfile.CognitiveProfile.__load_runtime_cfg()`
+	# @used-by :meth:`Df.Harness.Perf.ModelPricingMatcher.ModelPricingMatcher.load_pricing()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__resolve_pricing()`
-	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__load_pricing()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__register_multi()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__resolve_day()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.run()`

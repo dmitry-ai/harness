@@ -9,6 +9,10 @@ from typing import Any
 # "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
 # https://github.com/dmitry-ai/harness/issues/1143
 from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
+# 2026-12-29
+# "Extract ModelPricingMatcher with unpriced model drift detection for TelemetryDigestWriter":
+# https://github.com/dmitry-ai/harness/issues/1290
+from Df.Harness.Perf.ModelPricingMatcher import ModelPricingMatcher
 from Df.Harness.lib.path_resolve import dfh_project_paths
 from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
 import json
@@ -45,16 +49,6 @@ class TelemetryDigestWriter:
 					found.add(other)
 		return sorted(found)
 	# @used-by :meth:`TelemetryDigestWriter.build_digest_from_rows()`
-	@classmethod
-	def __compute_pricing_usd(cls, model_tokens: Mapping[str, dict[str, int]], pricing: Mapping[str, Any]) -> float | None:
-		total, matched = (0.0, False)
-		for model, counts in model_tokens.items():
-			rate = cls.__match_price_rate(model, pricing)
-			if None is not rate:
-				matched = True
-				total += (counts['input'] * float(rate.get('input', 0.0)) + counts['cache_read'] * float(rate.get('cache_read', 0.0)) + counts['output'] * float(rate.get('output', 0.0)) + counts['thinking'] * float(rate.get('thinking', rate.get('output', 0.0)))) / 1_000_000.0
-		return round(total, 6) if matched else None
-	# @used-by :meth:`TelemetryDigestWriter.build_digest_from_rows()`
 	@staticmethod
 	def __compute_quota_delta(q_start: Mapping[str, Any] | None, q_end: Mapping[str, Any] | None) -> dict[str, float] | None:
 		b0 = q_start.get('buckets') if isinstance(q_start, Mapping) else None
@@ -90,18 +84,6 @@ class TelemetryDigestWriter:
 		groups = [g for g in (resp.get('groups') or ()) if isinstance(g, Mapping)]
 		return [b for src in (resp, *groups) for b in (src.get('buckets') or ()) if isinstance(b, Mapping)]
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
-	@staticmethod
-	def __load_pricing(ops: Mapping[str, Any]) -> Mapping[str, Any]:
-		r: Mapping[str, Any] = ops['model_pricing'] if isinstance(ops.get('model_pricing'), Mapping) else {}
-		if 'model_pricing' not in ops:
-			try:
-				from Df.Harness.Runtime.SettingsLoader import SettingsLoader
-				cfg = (ops.get('settings') or (lambda: SettingsLoader().run()))()
-				r = cfg.get('model_pricing') if isinstance(cfg, Mapping) and isinstance(cfg.get('model_pricing'), Mapping) else {}
-			except (ImportError, OSError, ValueError):
-				r = {}
-		return r
-	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
 	@classmethod
 	def __load_turn_rows(cls, native: Mapping[str, Any], turn: Mapping[str, Any]) -> list[dict[str, Any]]:
 		src, plat = (str(native.get('source_file') or '').strip(), str(native.get('platform') or '').strip().lower())
@@ -116,20 +98,10 @@ class TelemetryDigestWriter:
 			r = TurnTelemetryReader.load_rows(Path(src), str(native.get('conversation_id') or '').strip(), start_step=start, end_step=end_i)
 		elif 'codex' == plat:
 			stop = None if None is end_i else end_i + 1
-			r = cls.__parse_lines(cls.__read_text_lines(Path(src))[max(0, start):stop])
+			r = cls.__parse_lines(JsonlLineCodec.read_lines(Path(src))[max(0, start):stop])
 		else:
 			r = [obj for obj in cls.__read_jsonl_file(Path(src)) if cls.__step_in_range(obj, start, end_i)]
 		return r
-	# @used-by :meth:`TelemetryDigestWriter.__compute_pricing_usd()`
-	@staticmethod
-	def __match_price_rate(model: str, pricing: Mapping[str, Any]) -> Mapping[str, Any] | None:
-		norm = re.sub(r'[^a-z0-9]+', '-', str(model or '').strip().lower()).strip('-')
-		best_key, best_rate = ('', None)
-		for key, rate in pricing.items():
-			k_norm = str(key).strip().lower()
-			if isinstance(rate, Mapping) and k_norm and norm.startswith(k_norm) and len(k_norm) > len(best_key):
-				best_key, best_rate = (k_norm, rate)
-		return best_rate
 	# @used-by :meth:`TelemetryDigestWriter.__scan_planner_calls()`
 	@classmethod
 	def __parse_args(cls, raw: Any) -> Mapping[str, Any]:
@@ -176,15 +148,10 @@ class TelemetryDigestWriter:
 	# @used-by :meth:`TelemetryDigestWriter.read_metrics()`
 	@classmethod
 	def __read_jsonl_file(cls, path: Path) -> list[dict[str, Any]]:
-		return cls.__parse_lines(cls.__read_text_lines(path))
-	# @used-by :meth:`TelemetryDigestWriter.__load_turn_rows()`
-	# @used-by :meth:`TelemetryDigestWriter.__read_jsonl_file()`
-	@staticmethod
-	def __read_text_lines(path: Path) -> list[str]:
 		# 2026-12-28
 		# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
 		# https://github.com/dmitry-ai/harness/issues/1143
-		return JsonlLineCodec.read_lines(path)
+		return cls.__parse_lines(JsonlLineCodec.read_lines(path))
 	# @used-by :meth:`TelemetryDigestWriter.record_delivered()`
 	# @used-by :meth:`TelemetryDigestWriter.record_prepared()`
 	@classmethod
@@ -199,7 +166,10 @@ class TelemetryDigestWriter:
 			completed = deliv_at or turn.get('response_timestamp') or (rows[-1].get('created_at') if rows else None)
 			q_start = value.get('quota_start') if isinstance(value.get('quota_start'), Mapping) else None
 			q_end = cls.__query_quota(native, eff_ops) if 'delivered' == phase else None
-			metric, timeline, incidents = cls.build_digest_from_rows(rows, turn_key=tk, conversation_id=cid, platform=plat, phase=phase, started_at=started, completed_at=completed, quota_start=q_start, quota_end=q_end, model_pricing=cls.__load_pricing(eff_ops), existing_metrics=cls.read_metrics(t_dir))
+			# 2026-12-29
+			# "Extract ModelPricingMatcher with unpriced model drift detection for TelemetryDigestWriter":
+			# https://github.com/dmitry-ai/harness/issues/1290
+			metric, timeline, incidents = cls.build_digest_from_rows(rows, turn_key=tk, conversation_id=cid, platform=plat, phase=phase, started_at=started, completed_at=completed, quota_start=q_start, quota_end=q_end, model_pricing=ModelPricingMatcher.load_pricing(eff_ops), existing_metrics=cls.read_metrics(t_dir))
 			cls.write_bundle(t_dir, metric, timeline, incidents)
 			r = metric
 		except (OSError, ValueError):
@@ -297,15 +267,21 @@ class TelemetryDigestWriter:
 		dfh_replace_bytes(path, ('\n'.join((json.dumps(row, ensure_ascii=False, sort_keys=True) for row in existing)) + ('\n' if existing else '')).encode('utf-8'))
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__build_turn_bundle()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
+	# @used-by tests/141–160/148.py::T148::t3
+	# @used-by tests/141–160/148.py::T148::t4
 	@classmethod
 	def build_digest_from_rows(cls, rows: Sequence[Mapping[str, Any]], *, turn_key: str, conversation_id: str, platform: str, phase: str, started_at: str | None=None, completed_at: str | None=None, quota_start: Mapping[str, Any] | None=None, quota_end: Mapping[str, Any] | None=None, model_pricing: Mapping[str, Any] | None=None, existing_metrics: Sequence[Mapping[str, Any]]=()) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
 		state: dict[str, Any] = {'bash_heredoc_calls': 0, 'full_file_reads_over_20kb': 0, 'incidents': [], 'model_tokens': {}, 'models': {}, 'tokens': {'cache_read_tokens': 0, 'fresh_input_tokens': 0, 'output_tokens': 0, 'peak_context_tokens': 0, 'thinking_tokens': 0}}
 		timeline = [cls.__scan_row(i, r, rows, turn_key, conversation_id, phase, state) for i, r in enumerate(rows)]
 		t0, t1 = (cls.__parse_iso(started_at), cls.__parse_iso(completed_at))
 		dur_s = round(max(0.0, t1 - t0), 3) if None is not t0 and None is not t1 else None
-		q_delta, usd = (cls.__compute_quota_delta(quota_start, quota_end), cls.__compute_pricing_usd(state['model_tokens'], model_pricing or {}))
+		# 2026-12-29
+		# "Extract ModelPricingMatcher with unpriced model drift detection for TelemetryDigestWriter":
+		# https://github.com/dmitry-ai/harness/issues/1290
+		q_delta = cls.__compute_quota_delta(quota_start, quota_end)
+		usd, unpriced = ModelPricingMatcher.compute_usage_cost(state['model_tokens'], model_pricing or {})
 		conc_keys = cls.__compute_overlap(turn_key, started_at, completed_at, existing_metrics)
-		metric: dict[str, Any] = {'api_usd_equivalent': usd, 'bash_heredoc_calls': state['bash_heredoc_calls'], 'completed_at': completed_at, 'concurrent_turn_keys': conc_keys, 'concurrent_turns': bool(conc_keys), 'conversation_id': conversation_id, 'duration_s': dur_s, 'full_file_reads_over_20kb': state['full_file_reads_over_20kb'], 'models': dict(sorted(state['models'].items())), 'phase': phase, 'platform': platform, 'quota_delta': q_delta, 'quota_end': dict(quota_end) if isinstance(quota_end, Mapping) else None, 'quota_start': dict(quota_start) if isinstance(quota_start, Mapping) else None, 'schema_version': cls.SCHEMA_VERSION, 'started_at': started_at, 'step_count': len(rows), 'timeline_file': f'{cls.TIMELINES_SUBDIR}/{cls.__safe_key(turn_key)}.jsonl', 'tokens': state['tokens'], 'turn_key': turn_key, 'usd_per_quota_pct': cls.__compute_usd_per_pct(usd, q_delta)}
+		metric: dict[str, Any] = {'api_usd_equivalent': usd, 'bash_heredoc_calls': state['bash_heredoc_calls'], 'completed_at': completed_at, 'concurrent_turn_keys': conc_keys, 'concurrent_turns': bool(conc_keys), 'conversation_id': conversation_id, 'duration_s': dur_s, 'full_file_reads_over_20kb': state['full_file_reads_over_20kb'], 'models': dict(sorted(state['models'].items())), 'phase': phase, 'platform': platform, 'quota_delta': q_delta, 'quota_end': dict(quota_end) if isinstance(quota_end, Mapping) else None, 'quota_start': dict(quota_start) if isinstance(quota_start, Mapping) else None, 'schema_version': cls.SCHEMA_VERSION, 'started_at': started_at, 'step_count': len(rows), 'timeline_file': f'{cls.TIMELINES_SUBDIR}/{cls.__safe_key(turn_key)}.jsonl', 'tokens': state['tokens'], 'turn_key': turn_key, 'unpriced_models': unpriced, 'unpriced_models_detected': bool(unpriced), 'usd_per_quota_pct': cls.__compute_usd_per_pct(usd, q_delta)}
 		return (metric, timeline, state['incidents'])
 	# @used-by :func:`Df.Harness.lib.completion_commands._capture_begin_quota()`
 	@classmethod
