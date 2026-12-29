@@ -21,6 +21,8 @@ class StopGate:
 	# @used-by tests/101–120/116.py::T116::t6
 	# @used-by tests/101–120/116.py::T116::t7
 	# @used-by tests/101–120/116.py::T116::t8
+	# @used-by tests/121–140/132.py::T132::t3
+	# @used-by tests/121–140/132.py::T132::t5
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/41–60/51.py::T51::t15
 	# @used-by tests/41–60/51.py::T51::t2
@@ -257,6 +259,8 @@ class StopGate:
 	# @used-by tests/101–120/116.py::T116::t6
 	# @used-by tests/101–120/116.py::T116::t7
 	# @used-by tests/101–120/116.py::T116::t8
+	# @used-by tests/121–140/132.py::T132::t3
+	# @used-by tests/121–140/132.py::T132::t5
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/41–60/51.py::T51::t15
 	# @used-by tests/41–60/51.py::T51::t2

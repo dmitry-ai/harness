@@ -222,6 +222,9 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/117.py::T117::t4
 	# @used-by tests/121–140/132.py::T132::t1
 	# @used-by tests/121–140/132.py::T132::t2
+	# @used-by tests/121–140/132.py::T132::t3
+	# @used-by tests/121–140/132.py::T132::t4
+	# @used-by tests/121–140/132.py::T132::t5
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now
@@ -444,6 +447,9 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/116.py::T116::t8
 	# @used-by tests/121–140/132.py::T132::t1
 	# @used-by tests/121–140/132.py::T132::t2
+	# @used-by tests/121–140/132.py::T132::t3
+	# @used-by tests/121–140/132.py::T132::t4
+	# @used-by tests/121–140/132.py::T132::t5
 	@classmethod
 	def revoke(cls, turns_dir: Path | str, conversation_id: str, *, reason: str='', revoked_step: int | None=None) -> dict[str, Any] | None:
 		cid, r = (str(conversation_id or '').strip().lower(), None)

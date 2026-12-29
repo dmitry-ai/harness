@@ -339,6 +339,8 @@ class StopChecksGate:
 	# @used-by tests/101–120/103.py::T103::t15
 	# @used-by tests/101–120/116.py::T116::t5
 	# @used-by tests/101–120/116.py::T116::t9
+	# @used-by tests/121–140/132.py::T132::t4
+	# @used-by tests/121–140/132.py::T132::t5
 	# @used-by tests/21–40/37.py::T37::t4
 	# @used-by tests/61–80/66.py::T66::t6
 	# @used-by tests/61–80/66.py::T66::t7
