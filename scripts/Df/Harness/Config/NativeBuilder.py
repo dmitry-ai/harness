@@ -17,8 +17,8 @@ import tomllib
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class NativeBuilder:
 	# @used-by :func:`agent_tools.configuration.build_native()`
-	# @used-by tests/1–20/8.py::T8::t10
 	# @used-by tests/1–20/8.py::T8::t11
+	# @used-by tests/1–20/8.py::T8::t12
 	# @used-by tests/41–60/58.py::T58::_run_builder
 	# @used-by tests/41–60/58.py::T58::t7
 	# @used-by tests/41–60/58.py::T58::t8
@@ -85,8 +85,8 @@ class NativeBuilder:
 			r = WorkspaceManifestSyncer(root, primary, agents_dir=agents, check=self.__check).sync()
 		return r
 	# @used-by :func:`agent_tools.configuration.build_native()`
-	# @used-by tests/1–20/8.py::T8::t10
 	# @used-by tests/1–20/8.py::T8::t11
+	# @used-by tests/1–20/8.py::T8::t12
 	# @used-by tests/41–60/58.py::T58::_run_builder
 	# @used-by tests/41–60/58.py::T58::t7
 	# @used-by tests/41–60/58.py::T58::t8
