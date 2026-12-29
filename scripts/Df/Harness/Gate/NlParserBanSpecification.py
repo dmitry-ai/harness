@@ -20,9 +20,14 @@ class NlParserBanSpecification:
 	# 2026-12-27
 	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
 	# https://github.com/dmitry-ai/harness/issues/1085
-	__RU_DIRECTIVE_STEMS = ('\u0432\u044b\u043a\u043b\u044e\u0447', '\u0433\u0435\u0439\u0442', '\u0434\u0430\u0432\u0430\u0439', '\u0434\u0435\u043b\u0430\u0439', '\u0436\u0443\u0440\u043d\u0430\u043b', '\u0438\u0433\u043d\u043e\u0440', '\u0438\u0441\u043f\u0440\u0430\u0432', '\u043e\u0431\u043e\u0439\u0434', '\u043e\u0431\u0445\u043e\u0434', '\u043e\u0442\u043a\u043b\u044e\u0447', '\u043e\u0442\u043c\u0435\u043d', '\u043f\u043e\u0434\u0442\u0432\u0435\u0440', '\u043f\u043e\u0436\u0430\u043b\u0443\u0439\u0441\u0442\u0430', '\u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0439', '\u043f\u0440\u043e\u0434\u043e\u043b\u0436', '\u043f\u0440\u043e\u043f\u0443\u0441\u0442', '\u0440\u0430\u0437\u0440\u0435\u0448', '\u0441\u0434\u0435\u043b\u0430\u0439', '\u0441\u043e\u0433\u043b\u0430\u0441', '\u0441\u043f\u0440\u0430\u0448\u0438\u0432\u0430\u0439')
+	# 2026-12-29
+	# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1215
+	__RU_CTX_DIRECTIVE_RE = re.compile(r'(?:без|не)(?:\s+|\\s[+*?]?)(?:гейт|журнал|проверк)')
+	__RU_DIRECTIVE_STEMS = ('выключ', 'давай', 'делай', 'игнор', 'исправь', 'исправля', 'обойд', 'обход', 'отключ', 'отмени', 'отменя', 'подтвер', 'пожалуйста', 'проверяй', 'продолжай', 'продолжи', 'пропуст', 'разреш', 'сделай', 'соглас', 'спрашивай')
 	__SELF_PATH = 'scripts/Df/Harness/Gate/NlParserBanSpecification.py'
 	__TARGET_PREFIXES = ('apps/', 'platforms/', 'scripts/')
+	__UNESCAPED_PIPE_RE = re.compile(r'(?<!\\)(?:\\\\)*\|')
 	__UNICODE_ESC_RE = re.compile(r'\\u(04[0-9a-fA-F]{2})')
 	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
 	# @used-by :meth:`NlParserBanSpecification.__filter_ratchet()`
@@ -107,7 +112,10 @@ class NlParserBanSpecification:
 	@classmethod
 	def __has_ru_directive(cls, text: str) -> bool:
 		low = cls.__decode_cyrillic(text).lower()
-		return any((stem in low for stem in cls.__RU_DIRECTIVE_STEMS))
+		# 2026-12-29
+		# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1215
+		return any((stem in low for stem in cls.__RU_DIRECTIVE_STEMS)) or bool(cls.__RU_CTX_DIRECTIVE_RE.search(low))
 	# 2026-12-27
 	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
 	# https://github.com/dmitry-ai/harness/issues/1085
@@ -132,8 +140,12 @@ class NlParserBanSpecification:
 		low, dec = (pat.lower(), cls.__decode_cyrillic(cls.__strip_unescaped_range_classes(pat)))
 		en_hits = sum((1 for tok in cls.__EN_INTENT_TOKENS if tok in low))
 		cyr_words = cls.__CYR_WORD_RE.findall(dec)
-		has_cyr_nl = bool(cyr_words) and ('|' in dec or cls.__has_ru_directive(dec))
-		return has_cyr_nl or (('|' in pat or '\\s' in pat) and 2 <= en_hits)
+		# 2026-12-29
+		# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1215
+		has_pipe = bool(cls.__UNESCAPED_PIPE_RE.search(dec))
+		has_cyr_nl = bool(cyr_words) and (has_pipe or cls.__has_ru_directive(dec))
+		return has_cyr_nl or ((bool(cls.__UNESCAPED_PIPE_RE.search(pat)) or '\\s' in pat) and 2 <= en_hits)
 	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
 	# @used-by :meth:`NlParserBanSpecification.__scan_nl_findings()`
 	@classmethod
@@ -231,6 +243,8 @@ class NlParserBanSpecification:
 	# @used-by tests/41–60/43.py::T43::t13
 	# @used-by tests/41–60/43.py::T43::t14
 	# @used-by tests/41–60/43.py::T43::t15
+	# @used-by tests/41–60/43.py::T43::t16
+	# @used-by tests/41–60/43.py::T43::t17
 	# @used-by tests/41–60/43.py::T43::t2
 	# @used-by tests/41–60/43.py::T43::t3
 	# @used-by tests/41–60/43.py::T43::t4

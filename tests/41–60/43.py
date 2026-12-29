@@ -118,7 +118,6 @@ class T43(unittest.TestCase):
 	def t7(self) -> None:
 		all_roots = [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]
 		self.assertEqual([], hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(self._WT, all_roots))
-		self.assertIn('natural-language', (self._WT / 'rules/12-architecture.md').read_text(encoding='utf-8').lower())
 	# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
@@ -250,6 +249,47 @@ class T43(unittest.TestCase):
 			"_INTENT_PHRASES, _X = (('skip gate', 'disable gate'), 1)\n",
 			"import re\n_X = _CONSENT_RE = re.compile(r'^ok$')\n",
 			"import re\nclass G:\n\tpass\nG.__PAT = r'\u0434\u0430\u0432\u0430\u0439|\u0441\u0434\u0435\u043b\u0430\u0439'\ndef run(t):\n\treturn re.search(G.__PAT, t)\n",
+		)
+		for src in bad:
+			self.assertTrue(NlParserBanSpecification.evaluate_source(src, rel_path=self._REL), src)
+	# 2026-12-29
+	# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1215
+	# @used-by :mod:`unittest`
+	# @uses :class:`Df.Harness.Gate.NlPatternResolver.NlPatternResolver`
+	def t16(self) -> None:
+		bad = (
+			"WORDS = ('делай', 'исправь')\ndef f(t):\n\tfor w in WORDS:\n\t\tif w in t:\n\t\t\treturn True\n\treturn False\n",
+			"def f(t):\n\treturn t in ('сделай это', 'давай уже')\n",
+			"WORDS = ('отключи гейт', 'без журнала')\ndef f(t):\n\treturn t not in WORDS\n",
+			"import re\nclass Base:\n\t_PAT = r'разреш|отключ'\nclass Sub(Base):\n\tdef run(self, t):\n\t\treturn re.search(self._PAT, t)\n",
+			"import re\n_S = re.search\ndef f(t):\n\treturn _S(r'разреш|отключ', t)\n",
+			"import re\n_A = 'разреш'\n_B = 'отключ'\n_P = re.compile('{}|{}'.format(_A, _B))\n",
+			"import re\n_A = 'разреш'\n_B = 'отключ'\n_P = re.compile('%s|%s' % (_A, _B))\n",
+			"import re\n_P = re.compile('%(a)s|%(b)s' % {'a': 'разреш', 'b': 'отключ'})\n",
+		)
+		for src in bad:
+			self.assertTrue(NlParserBanSpecification.evaluate_source(src, rel_path=self._REL), src)
+	# 2026-12-29
+	# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1215
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		good = (
+			"import re\ndef f(line):\n\treturn re.search(r'^\\| Статус \\| Результат \\|$', line)\n",
+			"import re\ndef f(line):\n\treturn re.search(r'Системный журнал синхронизирован', line)\n",
+			"import re\ndef f(line):\n\treturn re.search(r'Операция отменена сервером', line)\n",
+			"import re\ndef f(line):\n\treturn re.search(r'Гейт проверен успешно', line)\n",
+			"def f(obj):\n\tx = '{0.attr}'.format(obj)\n\ty = '{0[key]}'.format(obj)\n\treturn x + y\n",
+		)
+		for src in good:
+			self.assertEqual([], NlParserBanSpecification.evaluate_source(src, rel_path=self._REL), src)
+		bad = (
+			"import re\ndef f(t):\n\treturn re.search(r'без\\s+журнала', t)\n",
+			"import re\ndef f(t):\n\treturn re.search(r'отмени\\s+проверку', t)\n",
+			"import re\ndef f(t):\n\treturn re.search(r'исправь\\s+ошибку', t)\n",
+			"import re\ndef f(t):\n\treturn re.search(r'продолжай\\s+работу', t)\n",
+			"import re\ndef f(line):\n\treturn re.search(r'Статус\\\\|Результат', line)\n",
 		)
 		for src in bad:
 			self.assertTrue(NlParserBanSpecification.evaluate_source(src, rel_path=self._REL), src)

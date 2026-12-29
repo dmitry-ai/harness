@@ -58,6 +58,13 @@ class NlPatternResolver:
 		if isinstance(tgt, ast.Name):
 			scope['strs'][tgt.id] = sval
 			scope['seqs'][tgt.id] = qval
+			# 2026-12-29
+			# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+			# https://github.com/dmitry-ai/harness/issues/1215
+			if None is not val and cls.__is_re_ref(val, scope):
+				scope['fn_names'].add(tgt.id)
+			else:
+				scope['fn_names'].discard(tgt.id)
 			if in_class and scope['cur_cls']:
 				cls.__store_cls_attr(scope, (scope['cur_cls'], tgt.id), sval, qval)
 		elif isinstance(tgt, ast.Attribute) and (owner := cls.__attr_owner(tgt, scope)):
@@ -94,7 +101,7 @@ class NlPatternResolver:
 			if None is not dval:
 				strs[param.arg] = cls.resolve_str(dval, def_scope)
 				seqs[param.arg] = cls.extract_str_items(dval, def_scope)
-		return {**outer, 'seqs': seqs, 'strs': strs}
+		return {**outer, 'fn_names': set(outer['fn_names']) - all_names, 'seqs': seqs, 'strs': strs}
 	# 2026-12-27
 	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
 	# https://github.com/dmitry-ai/harness/issues/1085
@@ -105,15 +112,15 @@ class NlPatternResolver:
 		blocks = [blk for a in ('body', 'orelse', 'finalbody') if (blk := getattr(stmt, a, None))]
 		blocks.extend((sub.body for sub in (*getattr(stmt, 'handlers', ()), *getattr(stmt, 'cases', ())) if getattr(sub, 'body', None)))
 		return blocks
-	# 2026-12-27
-	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
-	# https://github.com/dmitry-ai/harness/issues/1085
+	# 2026-12-29
+	# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1215
+	# @used-by :meth:`NlPatternResolver.__bind_single()`
 	# @used-by :meth:`NlPatternResolver.__scan_call()`
 	@classmethod
-	def __is_re_call(cls, call: ast.Call, mod_names: set[str], fn_names: set[str]) -> bool:
-		fn = call.func
-		by_mod = isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id in mod_names and fn.attr in cls.RE_FUNCS
-		return by_mod or (isinstance(fn, ast.Name) and fn.id in fn_names)
+	def __is_re_ref(cls, node: ast.AST, scope: dict[str, Any]) -> bool:
+		by_mod = isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in scope['mod_names'] and node.attr in cls.RE_FUNCS
+		return by_mod or (isinstance(node, ast.Name) and node.id in scope['fn_names'])
 	# 2026-12-27
 	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
 	# https://github.com/dmitry-ai/harness/issues/1085
@@ -128,14 +135,18 @@ class NlPatternResolver:
 	# https://github.com/dmitry-ai/harness/issues/1085
 	# @used-by :meth:`NlPatternResolver.collect_events()`
 	@classmethod
-	def __prescan_classes(cls, tree: ast.Module) -> tuple[dict[str, dict[str, str | None]], dict[str, dict[str, list[str]]]]:
+	def __prescan_classes(cls, tree: ast.Module) -> tuple[dict[str, dict[str, str | None]], dict[str, dict[str, list[str]]], dict[str, list[str]]]:
 		cdefs = [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]
 		cls_strs: dict[str, dict[str, str | None]] = {n.name: {} for n in cdefs}
 		cls_seqs: dict[str, dict[str, list[str]]] = {n.name: {} for n in cdefs}
+		# 2026-12-29
+		# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1215
+		cls_bases: dict[str, list[str]] = {n.name: [b.id for b in n.bases if isinstance(b, ast.Name)] for n in cdefs}
 		for node in cdefs:
-			tmp: dict[str, Any] = {'cls_seqs': cls_seqs, 'cls_strs': cls_strs, 'cur_cls': node.name, 'seqs': {}, 'strs': {}}
+			tmp: dict[str, Any] = {'cls_bases': cls_bases, 'cls_seqs': cls_seqs, 'cls_strs': cls_strs, 'cur_cls': node.name, 'fn_names': set(), 'mod_names': set(), 'seqs': {}, 'strs': {}}
 			cls.__prescan_body(node.body, tmp, in_class=True)
-		return (cls_strs, cls_seqs)
+		return (cls_strs, cls_seqs, cls_bases)
 	# 2026-12-27
 	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
 	# https://github.com/dmitry-ai/harness/issues/1085
@@ -159,19 +170,53 @@ class NlPatternResolver:
 	# @used-by :meth:`NlPatternResolver.resolve_str()`
 	@staticmethod
 	def __resolve_attr(node: ast.Attribute, scope: dict[str, Any], table_key: str) -> Any:
-		return scope[table_key].get(scope['cur_cls'] if node.value.id in ('cls', 'self') else node.value.id, {}).get(node.attr) if isinstance(node.value, ast.Name) else None
-	# 2026-12-27
-	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
-	# https://github.com/dmitry-ai/harness/issues/1085
+		# 2026-12-29
+		# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1215
+		r = None
+		if isinstance(node.value, ast.Name):
+			owner = scope['cur_cls'] if node.value.id in ('cls', 'self') else node.value.id
+			queue, seen, bases = ([owner], set(), scope.get('cls_bases') or {})
+			while queue:
+				cur = queue.pop(0)
+				if cur and cur not in seen:
+					seen.add(cur)
+					if node.attr in (tbl := scope[table_key].get(cur, {})):
+						r = tbl[node.attr]
+						break
+					queue.extend(bases.get(cur, ()))
+		return r
+	# 2026-12-29
+	# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1215
 	# @used-by :meth:`NlPatternResolver.resolve_str()`
 	@classmethod
-	def __resolve_join(cls, node: ast.Call, scope: dict[str, Any]) -> str | None:
+	def __resolve_binop_str(cls, node: ast.BinOp, scope: dict[str, Any]) -> str | None:
 		r: str | None = None
-		if isinstance(node.func, ast.Attribute) and 'join' == node.func.attr and 1 == len(node.args):
-			sep = cls.resolve_str(node.func.value, scope)
-			items = cls.extract_str_items(node.args[0], scope)
-			if None is not sep and items:
-				r = sep.join(items)
+		if isinstance(node.op, ast.Add):
+			left, right = (cls.resolve_str(node.left, scope), cls.resolve_str(node.right, scope))
+			r = left + right if None is not left and None is not right else None
+		elif isinstance(node.op, ast.Mod):
+			r = cls.__resolve_mod_str(node, scope)
+		return r
+	# 2026-12-29
+	# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1215
+	# @used-by :meth:`NlPatternResolver.resolve_str()`
+	@classmethod
+	def __resolve_call_str(cls, node: ast.Call, scope: dict[str, Any]) -> str | None:
+		r: str | None = None
+		if isinstance(node.func, ast.Attribute) and None is not (base := cls.resolve_str(node.func.value, scope)):
+			if 'join' == node.func.attr and 1 == len(node.args):
+				items = cls.extract_str_items(node.args[0], scope)
+				r = base.join(items) if items else None
+			elif 'format' == node.func.attr:
+				f_args = [cls.resolve_str(a, scope) or '' for a in node.args]
+				f_kw = {kw.arg: cls.resolve_str(kw.value, scope) or '' for kw in node.keywords if kw.arg}
+				try:
+					r = base.format(*f_args, **f_kw)
+				except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+					r = None
 		return r
 	# 2026-12-27
 	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
@@ -182,6 +227,25 @@ class NlPatternResolver:
 		parts = [v.value if isinstance(v, ast.Constant) and isinstance(v.value, str) else (cls.resolve_str(v.value, scope) or '' if isinstance(v, ast.FormattedValue) else '') for v in node.values]
 		joined = ''.join(parts)
 		return joined if joined else None
+	# 2026-12-29
+	# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1215
+	# @used-by :meth:`NlPatternResolver.__resolve_binop_str()`
+	@classmethod
+	def __resolve_mod_str(cls, node: ast.BinOp, scope: dict[str, Any]) -> str | None:
+		r: str | None = None
+		if None is not (tmpl := cls.resolve_str(node.left, scope)):
+			if isinstance(node.right, ast.Tuple):
+				rhs: Any = tuple((cls.resolve_str(el, scope) or '' for el in node.right.elts))
+			elif isinstance(node.right, ast.Dict):
+				rhs = {k: cls.resolve_str(v, scope) or '' for kn, v in zip(node.right.keys, node.right.values) if None is not kn and None is not (k := cls.resolve_str(kn, scope))}
+			else:
+				rhs = cls.resolve_str(node.right, scope) or ''
+			try:
+				r = tmpl % rhs
+			except (KeyError, TypeError, ValueError):
+				r = None
+		return r
 	# 2026-12-27
 	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
 	# https://github.com/dmitry-ai/harness/issues/1085
@@ -189,7 +253,10 @@ class NlPatternResolver:
 	@classmethod
 	def __scan_call(cls, node: ast.Call, syms: tuple[str, ...], scope: dict[str, Any]) -> None:
 		events = scope['events']
-		if cls.__is_re_call(node, scope['mod_names'], scope['fn_names']):
+		# 2026-12-29
+		# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1215
+		if cls.__is_re_ref(node.func, scope):
 			pat_node = cls.call_arg(node, 0, 'pattern')
 			pat = cls.resolve_str(pat_node, scope) or '' if None is not pat_node else ''
 			for sym in (syms or ('',)):
@@ -198,6 +265,15 @@ class NlPatternResolver:
 			items = cls.extract_str_items(node.args[0], scope)
 			if items:
 				events['affix_calls'].append((int(node.lineno), items))
+	# 2026-12-29
+	# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1215
+	# @used-by :meth:`NlPatternResolver.__scan_expr()`
+	@classmethod
+	def __scan_compare(cls, node: ast.Compare, scope: dict[str, Any]) -> None:
+		for op, comp in zip(node.ops, node.comparators):
+			if isinstance(op, (ast.In, ast.NotIn)) and (items := cls.extract_str_items(comp, scope)):
+				scope['events']['iter_seqs'].append((int(getattr(comp, 'lineno', node.lineno)), items))
 	# 2026-12-27
 	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
 	# https://github.com/dmitry-ai/harness/issues/1085
@@ -216,6 +292,11 @@ class NlPatternResolver:
 					items = cls.extract_str_items(node.iter, scope)
 					if items:
 						scope['events']['iter_seqs'].append((int(getattr(node.iter, 'lineno', 1)), items))
+				# 2026-12-29
+				# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+				# https://github.com/dmitry-ai/harness/issues/1215
+				elif isinstance(node, ast.Compare):
+					cls.__scan_compare(node, scope)
 	# 2026-12-27
 	# "Decompose NlParserBanSpecification with pure AST NlPatternResolver":
 	# https://github.com/dmitry-ai/harness/issues/1085
@@ -241,12 +322,17 @@ class NlPatternResolver:
 	# @used-by :meth:`NlPatternResolver.__walk_stmt()`
 	@classmethod
 	def __walk_compound(cls, stmt: ast.stmt, scope: dict[str, Any], outer: dict[str, Any], *, in_class: bool=False) -> None:
+		# 2026-12-29
+		# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1215
+		if isinstance(stmt, (ast.For, ast.AsyncFor)) and (items := cls.extract_str_items(stmt.iter, scope)):
+			scope['events']['iter_seqs'].append((int(getattr(stmt.iter, 'lineno', stmt.lineno)), items))
 		for attr in ('test', 'iter', 'subject'):
 			cls.__scan_expr(getattr(stmt, attr, None), scope)
 		for item in getattr(stmt, 'items', ()):
 			cls.__scan_expr(getattr(item, 'context_expr', None), scope)
 		for blk in cls.__child_blocks(stmt):
-			b_scope = {**scope, 'seqs': dict(scope['seqs']), 'strs': dict(scope['strs'])}
+			b_scope = {**scope, 'fn_names': set(scope['fn_names']), 'seqs': dict(scope['seqs']), 'strs': dict(scope['strs'])}
 			b_outer = outer if in_class else b_scope
 			for sub_stmt in blk:
 				cls.__walk_stmt(sub_stmt, b_scope, b_outer, in_class=in_class)
@@ -261,7 +347,7 @@ class NlPatternResolver:
 		if isinstance(stmt, ast.ClassDef):
 			for expr in (*stmt.bases, *(kw.value for kw in stmt.keywords)):
 				cls.__scan_expr(expr, scope)
-			c_scope = {**scope, 'cur_cls': stmt.name, 'seqs': dict(scope['seqs']), 'strs': dict(scope['strs'])}
+			c_scope = {**scope, 'cur_cls': stmt.name, 'fn_names': set(scope['fn_names']), 'seqs': dict(scope['seqs']), 'strs': dict(scope['strs'])}
 			c_outer = {**outer, 'cur_cls': stmt.name}
 			for sub in stmt.body:
 				cls.__walk_stmt(sub, c_scope, c_outer, in_class=True)
@@ -316,9 +402,12 @@ class NlPatternResolver:
 	@classmethod
 	def collect_events(cls, tree: ast.Module) -> dict[str, Any]:
 		mod_names, fn_names = cls.collect_aliases(tree, cls.RE_MODULES, cls.RE_FUNCS)
-		cls_strs, cls_seqs = cls.__prescan_classes(tree)
+		# 2026-12-29
+		# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1215
+		cls_strs, cls_seqs, cls_bases = cls.__prescan_classes(tree)
 		events: dict[str, Any] = {'affix_calls': [], 'iter_seqs': [], 'named_seqs': [], 're_calls': []}
-		scope: dict[str, Any] = {'cls_seqs': cls_seqs, 'cls_strs': cls_strs, 'cur_cls': '', 'events': events, 'fn_names': fn_names, 'mod_names': mod_names, 'seqs': {}, 'strs': {}}
+		scope: dict[str, Any] = {'cls_bases': cls_bases, 'cls_seqs': cls_seqs, 'cls_strs': cls_strs, 'cur_cls': '', 'events': events, 'fn_names': fn_names, 'mod_names': mod_names, 'seqs': {}, 'strs': {}}
 		for stmt in tree.body:
 			cls.__walk_stmt(stmt, scope, scope)
 		return events
@@ -329,9 +418,11 @@ class NlPatternResolver:
 	# @used-by :meth:`NlPatternResolver.__bind_pair()`
 	# @used-by :meth:`NlPatternResolver.__bind_single()`
 	# @used-by :meth:`NlPatternResolver.__build_fn_scope()`
-	# @used-by :meth:`NlPatternResolver.__resolve_join()`
+	# @used-by :meth:`NlPatternResolver.__resolve_call_str()`
 	# @used-by :meth:`NlPatternResolver.__scan_call()`
+	# @used-by :meth:`NlPatternResolver.__scan_compare()`
 	# @used-by :meth:`NlPatternResolver.__scan_expr()`
+	# @used-by :meth:`NlPatternResolver.__walk_compound()`
 	@classmethod
 	def extract_str_items(cls, node: ast.AST, scope: dict[str, Any]) -> list[str]:
 		if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
@@ -352,8 +443,10 @@ class NlPatternResolver:
 	# https://github.com/dmitry-ai/harness/issues/1085
 	# @used-by :meth:`NlPatternResolver.__bind_single()`
 	# @used-by :meth:`NlPatternResolver.__build_fn_scope()`
-	# @used-by :meth:`NlPatternResolver.__resolve_join()`
+	# @used-by :meth:`NlPatternResolver.__resolve_binop_str()`
+	# @used-by :meth:`NlPatternResolver.__resolve_call_str()`
 	# @used-by :meth:`NlPatternResolver.__resolve_joined_str()`
+	# @used-by :meth:`NlPatternResolver.__resolve_mod_str()`
 	# @used-by :meth:`NlPatternResolver.__scan_call()`
 	# @used-by :meth:`NlPatternResolver.extract_str_items()`
 	@classmethod
@@ -364,13 +457,15 @@ class NlPatternResolver:
 			r = scope['strs'].get(node.id)
 		elif isinstance(node, ast.Attribute):
 			r = cls.__resolve_attr(node, scope, 'cls_strs')
-		elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-			left, right = (cls.resolve_str(node.left, scope), cls.resolve_str(node.right, scope))
-			r = left + right if None is not left and None is not right else None
+		# 2026-12-29
+		# "Harden NlPatternResolver AST coverage in NlParserBanSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1215
+		elif isinstance(node, ast.BinOp):
+			r = cls.__resolve_binop_str(node, scope)
 		elif isinstance(node, ast.JoinedStr):
 			r = cls.__resolve_joined_str(node, scope)
 		elif isinstance(node, ast.Call):
-			r = cls.__resolve_join(node, scope)
+			r = cls.__resolve_call_str(node, scope)
 		else:
 			r = None
 		return r
