@@ -23,7 +23,7 @@ import unittest
 # 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
 class T71(unittest.TestCase):
 	_FX: tuple[Path, Path, Path, Path, Path] | None = None
-	_WARM = (load_registry(), AppRegistry.load_symbol('magento', 'win_adaptation_catalog'), CleanCoreReferenceProvider)
+	_WARM = (load_registry(), AppRegistry.load_symbol('magento', 'win_adaptation_catalog'), AppRegistry.load_symbol('magento', 'vendor_path_classifier'), CleanCoreReferenceProvider, NonPyCodeStyleSpecification(None, 'a.php', '', stage=Stage.PRE_TOOL).violations())
 	_GET_CLEAN = "<?php\n$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n"
 	_GET_ADAPT = "<?php\n$fileAbsolutePath = str_replace('\\\\', '/', __DIR__) . '/' . $relativePath;\n"
 	_GET_TAMPER = "<?php\n$fileAbsolutePath = str_replace('\\\\', '/', __DIR__) . '/' . $relativePath;\n$x = 1;\n"

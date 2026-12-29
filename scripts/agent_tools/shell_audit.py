@@ -53,7 +53,7 @@ def extract_issue_urls(text: str) -> list[str]:
 def has_cdp_protocol_target(text: str) -> bool:
 	return CdpBypassAudit.has_cdp_protocol_target(text)
 # @used-by :meth:`Df.Harness.Aspect.Checks.CdpLoopbackScriptCheck.CdpLoopbackScriptCheck.__check_write()`
-# @used-by :meth:`Df.Harness.Tdd.Exemption.Exemption.verify_staged_issue_urls()`
+# @used-by :meth:`Df.Harness.Tdd.Exemption.Exemption.__read_staged_code_text()`
 def is_code_file(rel_path: str | Path) -> bool:
 	return (Path(rel_path).suffix.lower() or (Path(rel_path).name.lower() if Path(rel_path).name.startswith('.') else '')) in _ISSUE_LINKED_CODE_SUFFIXES
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.find_matching_recipes()`

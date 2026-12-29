@@ -264,6 +264,7 @@ class GitBatchBlobReader:
 	# 2026-12-26 "Replace per-file git show loops with batch cat-file blob reader": https://github.com/dmitry-ai/harness/issues/947
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__read_current_git_text()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.git_index_text()`
+	# @used-by :meth:`Df.Harness.Tdd.Exemption.Exemption.__read_staged_code_text()`
 	# @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.is_git_file_exempt()`
 	# @used-by tests/1–20/6.py::T6::t6
 	@staticmethod

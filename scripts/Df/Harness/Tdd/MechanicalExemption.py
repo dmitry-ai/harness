@@ -234,6 +234,7 @@ class MechanicalExemption:
 	# @used-by :func:`agent_tools.tdd.mechanical.is_mechanical_diff_exempt()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__classify_modified_text()`
 	# @used-by :meth:`MechanicalExemption.__is_last_commit_exempt()`
+	# @used-by tests/121–140/128.py
 	@staticmethod
 	def is_mechanical_diff_exempt(old_text: str | None, new_text: str | None, *, repo_root: Path | None=None, message: str | None=None, project_root: Path | None=None) -> bool:
 		recipes = MechanicalExemption.find_matching_recipes(repo_root, message=message, project_root=project_root)

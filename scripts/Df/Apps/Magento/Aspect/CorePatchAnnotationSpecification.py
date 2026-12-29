@@ -25,6 +25,7 @@ class CorePatchAnnotationSpecification:
 	# https://github.com/dmitry-ai/harness/issues/1227
 	__PREAMBLE_RE = re.compile(r'^(?:<\?php\b|<\?xml\b|#!|declare\s*\(|namespace\b|use\b|[\'"]use strict[\'"]\s*;?)', re.IGNORECASE)
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+	# @used-by :meth:`CorePatchAnnotationSpecification.classify_store_diff()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__validate_code_file()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.audit_repository()`
 	# @used-by tests/101–120/104.py::T104::t7
@@ -114,6 +115,7 @@ class CorePatchAnnotationSpecification:
 		return r
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	# @used-by :meth:`CorePatchAnnotationSpecification.__audit_file()`
+	# @used-by :meth:`CorePatchAnnotationSpecification.__classify_against_clean()`
 	# @used-by :meth:`CorePatchAnnotationSpecification.__validate_added()`
 	# @used-by :meth:`CorePatchAnnotationSpecification.__validate_modified()`
 	@classmethod
@@ -234,6 +236,7 @@ class CorePatchAnnotationSpecification:
 	# @used-by :meth:`CorePatchAnnotationSpecification.__audit_file()`
 	# @used-by :meth:`CorePatchAnnotationSpecification.__validate_added()`
 	# @used-by :meth:`CorePatchAnnotationSpecification.__validate_modified()`
+	# @used-by :meth:`CorePatchAnnotationSpecification.classify_store_diff()`
 	def __resolve_clean(self, rel: str) -> tuple[bool, bytes | None, str]:
 		ver = str(getattr(self.__ref, 'core_version', '') or 'unknown')
 		has_ref = None is not self.__ref and (self.__ref.has_reference_source() if hasattr(self.__ref, 'has_reference_source') else True)
@@ -264,6 +267,7 @@ class CorePatchAnnotationSpecification:
 		return r
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	# @used-by :meth:`CorePatchAnnotationSpecification.__audit_file()`
+	# @used-by :meth:`CorePatchAnnotationSpecification.__classify_against_clean()`
 	# @used-by :meth:`CorePatchAnnotationSpecification.validate_staged()`
 	def __validate_modified(self, rel: str, staged_bytes: bytes, head_bytes: bytes | None) -> tuple[str, ...]:
 		ref_ok, clean_b, _ = self.__resolve_clean(rel) if None is not self.__ref else (False, None, '')
@@ -304,3 +308,35 @@ class CorePatchAnnotationSpecification:
 	def validate_staged(self, rel_path: str, staged_bytes: bytes, *, head_bytes: bytes | None=None, status: str='') -> tuple[str, ...]:
 		eff = status.strip().upper() if status else ('A' if None is head_bytes else 'M')
 		return self.__validate_added(rel_path, staged_bytes) if 'A' == eff else self.__validate_modified(rel_path, staged_bytes, head_bytes)
+	# 2026-12-29
+	# "Delegate Magento clean-core and upstream-patch TDD exemptions via AppRegistry and index-only staged checks":
+	# https://github.com/dmitry-ai/harness/issues/1228
+	# @used-by :meth:`CorePatchAnnotationSpecification.classify_store_diff()`
+	def __classify_against_clean(self, rel: str, clean_b: bytes, diff: tuple[str | None, str]) -> str | None:
+		old_text, new_text = diff
+		raw_b = new_text.encode('utf-8')
+		if self.__bytes_match(rel, raw_b, clean_b):
+			r: str | None = 'clean_core_restore'
+		elif not self.__validate_modified(rel, raw_b, old_text.encode('utf-8') if None is not old_text else clean_b):
+			r = 'upstream_core_patch'
+		else:
+			r = None
+		return r
+	# 2026-12-29
+	# "Delegate Magento clean-core and upstream-patch TDD exemptions via AppRegistry and index-only staged checks":
+	# https://github.com/dmitry-ai/harness/issues/1228
+	# @used-by tests/121–140/128.py::T128::t1
+	@classmethod
+	def classify_store_diff(cls, repo_root: Path | str, rel_path: str, diff: tuple[str | None, str | None], *, project_root: Path | str | None=None) -> str | None:
+		old_text, new_text = diff
+		r: str | None = None
+		store, rel = (Path(repo_root).resolve(), WinAdaptationCatalog.normalize_path(rel_path))
+		if None is not new_text and rel and VendorPathClassifier.is_upstream_store_path(store, rel):
+			cands = [Path(project_root).resolve()] if None is not project_root else []
+			proj = next((p for p in (*cands, store, *store.parents) if (p / 'ꘖ/apps/magento/config.json').is_file()), None)
+			if None is not proj:
+				spec = cls(VendorPathClassifier.for_store(MagentoProjectConfig.load(proj), store, project_root=proj)._VendorPathClassifier__ref)
+				ref_ok, clean_b, _ = spec.__resolve_clean(rel)
+				if ref_ok and None is not clean_b:
+					r = spec.__classify_against_clean(rel, clean_b, (old_text, new_text))
+		return r

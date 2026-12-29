@@ -321,8 +321,9 @@ class AppRegistry:
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__magento_spec()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__audit_magento_module_release()`
-	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.__is_canonical_win_adaptation()`
+	# @used-by :meth:`Df.Harness.Tdd.MagentoDiffClassifier.MagentoDiffClassifier.__load()`
 	# @used-by tests/101–120/101.py::T101::t1
+	# @used-by tests/121–140/128.py
 	# @used-by tests/1–20/16.py::T16::t5
 	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/17.py::T17::t1

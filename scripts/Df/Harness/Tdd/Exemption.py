@@ -1,6 +1,7 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
 from Df.Harness.Tdd.DiffExecutability import DiffExecutability
 from agent_tools.shell_audit import _GITHUB_ISSUE_URL_RE, is_code_file, parse_issue_url
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
@@ -67,7 +68,6 @@ class Exemption:
 		fn = non_exec_fn if None is not non_exec_fn else DiffExecutability.is_non_executable_diff
 		return fn(path, old_text, new_text, repo_root=repo_root, message=message, project_root=project_root)
 	# @used-by :meth:`Exemption.is_write_event_exempt()`
-	# @used-by :meth:`Exemption.verify_staged_issue_urls()`
 	@staticmethod
 	def is_git_path_exempt(repo_root: Path, rel_posix: str, *, disk_text: str | None=None, use_index: bool=False, message: str | None=None, project_root: Path | None=None, non_exec_fn=None) -> bool:
 		fn = non_exec_fn if None is not non_exec_fn else DiffExecutability.is_git_path_non_executable
@@ -83,17 +83,32 @@ class Exemption:
 			if rel and (scope / '.git').exists():
 				r = Exemption.is_git_path_exempt(scope, rel, project_root=project_root, non_exec_fn=git_non_exec_fn)
 		return r
+	# 2026-12-29
+	# "Delegate Magento clean-core and upstream-patch TDD exemptions via AppRegistry and index-only staged checks":
+	# https://github.com/dmitry-ai/harness/issues/1228
+	# @used-by :meth:`Exemption.verify_staged_issue_urls()`
+	@staticmethod
+	def __read_staged_code_text(root: Path, name: str, in_git: bool) -> str | None:
+		from Df.Harness.Gate.NonPyCodeStyleSpecification import NonPyCodeStyleSpecification
+		if not (is_code_file(name) or NonPyCodeStyleSpecification.is_upstream_magento_core_path(root, name)):
+			r: str | None = None
+		elif in_git:
+			r = GitBatchBlobReader.read_cached_index(root, name)
+		else:
+			fpath = root / name
+			r = fpath.read_text(encoding='utf-8', errors='replace') if fpath.is_file() else None
+		return r
 	# @used-by :func:`agent_tools.tdd.exemption.verify_staged_issue_urls()`
+	# @used-by tests/121–140/128.py::T128::t2
 	@staticmethod
 	def verify_staged_issue_urls(gate, relative: list[str], stripped_msg: str | None, *, project_root: Path | None=None) -> set[str]:
 		from agent_tools.issue_lifecycle import origin_repo_slug
-		repo_slug = origin_repo_slug(gate.root)
-		all_new: set[str] = set()
+		repo_slug, in_git, all_new = (origin_repo_slug(gate.root), (gate.root / '.git').exists(), set())
 		for name in relative:
-			path = gate.root / name
-			if path.is_file() and is_code_file(name):
-				content = path.read_text(encoding='utf-8', errors='replace')
-				if content.strip() and (not Exemption.is_git_path_exempt(gate.root, name, disk_text=content, message=stripped_msg, project_root=project_root)):
+			content = Exemption.__read_staged_code_text(gate.root, name, in_git)
+			if None is not content and content.strip():
+				cat = DiffExecutability.classify_git_path(gate.root, name, disk_text=content, use_index=in_git, message=stripped_msg, project_root=project_root)
+				if cat not in DiffExecutability.NON_EXECUTABLE_CATEGORIES or 'upstream_core_patch' == cat:
 					Exemption.__verify_single_file_issue_urls(gate, name, content, stripped_msg, all_new, repo_slug)
 		if 1 < len(all_new):
 			raise ValueError(f'Staged files mix changes from multiple GitHub Issues: {sorted(all_new)}')

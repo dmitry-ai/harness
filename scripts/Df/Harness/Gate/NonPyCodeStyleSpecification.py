@@ -23,6 +23,7 @@ class NonPyCodeStyleSpecification:
 	# @used-by tests/121–140/126.py::T126::t2
 	# @used-by tests/1–20/20.py::T20::t4
 	# @used-by tests/41–60/45.py::T45::t8
+	# @used-by tests/61–80/71.py
 	# @used-by tests/61–80/71.py::T71::t11
 	# @used-by tests/61–80/71.py::T71::t7
 	def __init__(self, repo_root: Path | None, rel: str, source: str, *, policy: Any=None, stage: Stage | None=None, tool_name: str | None=None) -> None:
@@ -76,8 +77,12 @@ class NonPyCodeStyleSpecification:
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__staged_code_entries()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.__eval_resolved()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
+	# @used-by :meth:`Df.Harness.Tdd.DiffExecutability.DiffExecutability.classify_git_path()`
+	# @used-by :meth:`Df.Harness.Tdd.Exemption.Exemption.__read_staged_code_text()`
+	# @used-by :meth:`Df.Harness.Tdd.MagentoDiffClassifier.MagentoDiffClassifier.classify()`
 	# @used-by :meth:`NonPyCodeStyleSpecification.is_upstream_magento_core_file()`
 	# @used-by tests/121–140/126.py::T126::t1
+	# @used-by tests/121–140/128.py
 	@classmethod
 	def is_upstream_magento_core_path(cls, repo_root: Path | str | None, rel: str) -> bool:
 		r = False
@@ -168,6 +173,7 @@ class NonPyCodeStyleSpecification:
 	# @used-by tests/121–140/126.py::T126::t2
 	# @used-by tests/1–20/20.py::T20::t4
 	# @used-by tests/41–60/45.py::T45::t8
+	# @used-by tests/61–80/71.py
 	# @used-by tests/61–80/71.py::T71::t11
 	# @used-by tests/61–80/71.py::T71::t7
 	def violations(self) -> list[str]:

@@ -281,6 +281,7 @@ class VendorPathClassifier:
 	# 2026-12-28
 	# "Permit verified Magento clean-core restoration across boundary guards":
 	# https://github.com/dmitry-ai/harness/issues/1147
+	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.classify_store_diff()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_governed_target()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.__clean_classifier()`
 	# @used-by tests/121–140/125.py::T125::t1
@@ -315,6 +316,7 @@ class VendorPathClassifier:
 	# 2026-12-29
 	# "Exempt upstream Magento core files from personal style, param, and arch gates":
 	# https://github.com/dmitry-ai/harness/issues/1225
+	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.classify_store_diff()`
 	# @used-by tests/121–140/126.py::T126::t1
 	@classmethod
 	def is_upstream_store_path(cls, repo_root: Path | str | None, rel_path: str) -> bool:
