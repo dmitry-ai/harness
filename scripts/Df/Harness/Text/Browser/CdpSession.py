@@ -4,7 +4,8 @@ from copy import deepcopy
 import json
 import os
 import subprocess
-from Df.Harness.lib.browser import NODE_MUX_SESSION, NO_WINDOW, dfh_node_binary
+from Df.Harness.TestRunner.ProcessTree import ProcessTree
+from Df.Harness.lib.browser import NODE_MUX_SESSION, dfh_node_binary
 from agent_tools.runtime import settings
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class CdpSession:
@@ -19,6 +20,7 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
 	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__mux()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__run_mux()`
+	# @used-by tests/1–20/5.py::T5::t14
 	def __init__(self, browser_ws, config=None, *, cdp_call=None):
 		self.browser_ws = browser_ws
 		self.config = settings() if None is config else config
@@ -37,21 +39,27 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
 	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__mux()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__run_mux()`
+	# @used-by tests/1–20/5.py::T5::t14
 	def __enter__(self):
 		if None is self.__override:
 			node = dfh_node_binary(self.config)
 			if not node:
 				raise ValueError('Configure a Node runtime for the persistent CDP session')
-			self.__proc = subprocess.Popen([node, '--input-type=module', '-e', NODE_MUX_SESSION], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', bufsize=1, env={**os.environ, 'HARNESS_CDP_WS': self.browser_ws}, creationflags=NO_WINDOW)
-			ready_line = self.__proc.stdout.readline() if self.__proc.stdout else ''
-			if not ready_line.strip():
-				err = self.__proc.stderr.read().strip() if self.__proc.stderr else 'no ready signal'
+			self.__proc = subprocess.Popen([node, '--input-type=module', '-e', NODE_MUX_SESSION], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', bufsize=1, env={**os.environ, 'HARNESS_CDP_WS': self.browser_ws}, **ProcessTree.normal_popen_kwargs())
+			# 2026-12-29
+			# "Enforce try-finally subprocess teardown in WatchdogRunner, PytestWorkstealRunner, and CdpSession":
+			# https://github.com/dmitry-ai/harness/issues/1238
+			try:
+				ready_line = self.__proc.stdout.readline() if self.__proc.stdout else ''
+				if not ready_line.strip():
+					err = self.__proc.stderr.read().strip() if self.__proc.stderr else 'no ready signal'
+					raise RuntimeError('CDP session startup failed: ' + err)
+				ready_obj = json.loads(ready_line)
+				if not isinstance(ready_obj, dict) or not ready_obj.get('ready'):
+					raise RuntimeError('CDP session did not report ready')
+			except BaseException:
 				self.close()
-				raise RuntimeError('CDP session startup failed: ' + err)
-			ready_obj = json.loads(ready_line)
-			if not isinstance(ready_obj, dict) or not ready_obj.get('ready'):
-				self.close()
-				raise RuntimeError('CDP session did not report ready')
+				raise
 		return self
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__bind_anchor()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__init_sentinel()`
@@ -90,6 +98,18 @@ class CdpSession:
 				r = msg.get('result', {})
 				break
 		return r
+	# 2026-12-29
+	# "Enforce try-finally subprocess teardown in WatchdogRunner, PytestWorkstealRunner, and CdpSession":
+	# https://github.com/dmitry-ai/harness/issues/1238
+	# @used-by :meth:`CdpSession.close()`
+	@staticmethod
+	def __send_close(proc) -> None:
+		if None is proc.poll() and proc.stdin and (not proc.stdin.closed):
+			try:
+				proc.stdin.write(json.dumps({'close': True}) + '\n')
+				proc.stdin.flush()
+			except OSError:
+				pass
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__set_sentinel_cookie()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__poll_target()`
@@ -114,19 +134,21 @@ class CdpSession:
 		proc = self.__proc
 		self.__proc = None
 		if None is not proc:
-			if None is proc.poll():
-				try:
-					if proc.stdin and (not proc.stdin.closed):
-						proc.stdin.write(json.dumps({'close': True}) + '\n')
-						proc.stdin.flush()
-				except OSError:
-					pass
+			# 2026-12-29
+			# "Enforce try-finally subprocess teardown in WatchdogRunner, PytestWorkstealRunner, and CdpSession":
+			# https://github.com/dmitry-ai/harness/issues/1238
 			try:
-				proc.wait(timeout=3)
-			except subprocess.TimeoutExpired:
-				proc.kill()
-				proc.wait(timeout=2)
-			self.__close_streams(proc)
+				CdpSession.__send_close(proc)
+				try:
+					proc.wait(timeout=3)
+				except subprocess.TimeoutExpired:
+					pass
+			finally:
+				try:
+					if None is proc.poll():
+						ProcessTree(proc).kill()
+				finally:
+					self.__close_streams(proc)
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__set_sentinel_cookie()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__poll_target()`

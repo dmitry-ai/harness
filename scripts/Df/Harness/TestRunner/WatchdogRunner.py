@@ -18,6 +18,7 @@ class WatchdogRunner:
 	__UNITTEST_VALUE_FLAGS = frozenset({'-k', '-p', '-s', '-t'})
 	# @used-by :func:`agent_tools.watchdog_runner.run_test_watchdog()`
 	# @used-by :meth:`WatchdogRunner.run_cli()`
+	# @used-by tests/1–20/5.py::T5::t13
 	def __init__(self, argv: list[str] | tuple[str, ...], *, timeout: float=DEFAULT_WATCHDOG_TIMEOUT, timeout_sec: float | None=None, cwd: Path | str | None=None, env: dict[str, str] | None=None) -> None:
 		self.__argv = argv
 		self.__timeout = timeout_sec if None is not timeout_sec else timeout
@@ -83,23 +84,41 @@ class WatchdogRunner:
 	@staticmethod
 	def __poll_until_exit(proc: subprocess.Popen, deadline: float) -> tuple[bool, int]:
 		timed_out = False
-		while None is proc.poll():
-			if time.monotonic() >= deadline:
-				timed_out = True
-				ProcessTree(proc).kill()
-				break
-			time.sleep(0.05)
+		# 2026-12-29
+		# "Enforce try-finally subprocess teardown in WatchdogRunner, PytestWorkstealRunner, and CdpSession":
+		# https://github.com/dmitry-ai/harness/issues/1238
 		try:
-			rc = proc.wait(timeout=5)
-		except (OSError, subprocess.TimeoutExpired):
-			rc = 124 if timed_out else -1
+			while None is proc.poll():
+				if time.monotonic() >= deadline:
+					timed_out = True
+					ProcessTree(proc).kill()
+					break
+				time.sleep(0.05)
+			try:
+				rc = proc.wait(timeout=5)
+			except (OSError, subprocess.TimeoutExpired):
+				rc = 124 if timed_out else -1
+		finally:
+			if None is proc.poll():
+				ProcessTree(proc).kill()
 		return (timed_out, 124 if timed_out else int(rc))
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`WatchdogRunner.__emit_fallback_receipt()`
-	# @used-by :meth:`WatchdogRunner.run()`
+	# @used-by :meth:`WatchdogRunner.__prepare_env()`
 	@staticmethod
 	def __quote_cmd(cmd: list[str]) -> str:
 		return ' '.join(("'" + s.replace("'", "'\"'\"'") + "'" if (not s) or any((c in s for c in ' \t\n\r\'"&|;<>()$`\\*?[]{}~#')) else s for s in cmd))
+	# 2026-12-29
+	# "Enforce try-finally subprocess teardown in WatchdogRunner, PytestWorkstealRunner, and CdpSession":
+	# https://github.com/dmitry-ai/harness/issues/1238
+	# @used-by :meth:`WatchdogRunner.run()`
+	def __prepare_env(self, cmd: list[str]) -> tuple[dict[str, str], str, str]:
+		base_env = dict(os.environ) if None is self.__env else dict(self.__env)
+		run_id = str(base_env.get('HARNESS_RECEIPT_RUN_ID') or '').strip() or uuid.uuid4().hex
+		started_ts = datetime.now(timezone.utc).isoformat()
+		cmd_text = str(base_env.get('HARNESS_RECEIPT_COMMAND_TEXT') or '').strip() or WatchdogRunner.__quote_cmd(cmd)
+		base_env.update(HARNESS_RECEIPT_RUN_ID=run_id, HARNESS_RECEIPT_STARTED_TS=started_ts, HARNESS_RECEIPT_COMMAND_TEXT=cmd_text)
+		return (base_env, run_id, started_ts)
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`WatchdogRunner.__emit_fallback_receipt()`
 	@staticmethod
@@ -116,19 +135,20 @@ class WatchdogRunner:
 		return scope
 	# @used-by :func:`agent_tools.watchdog_runner.run_test_watchdog()`
 	# @used-by :meth:`WatchdogRunner.run_cli()`
+	# @used-by tests/1–20/5.py::T5::t13
 	def run(self) -> dict:
-		cmd = WatchdogRunner.__normalize_cmd(self.__argv)
-		eff_timeout = max(0.1, float(self.__timeout))
-		base_env = dict(os.environ) if None is self.__env else dict(self.__env)
-		run_id = str(base_env.get('HARNESS_RECEIPT_RUN_ID') or '').strip() or uuid.uuid4().hex
-		base_env['HARNESS_RECEIPT_RUN_ID'] = run_id
-		# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
-		started_ts = datetime.now(timezone.utc).isoformat()
-		base_env['HARNESS_RECEIPT_STARTED_TS'] = started_ts
-		base_env['HARNESS_RECEIPT_COMMAND_TEXT'] = str(base_env.get('HARNESS_RECEIPT_COMMAND_TEXT') or '').strip() or WatchdogRunner.__quote_cmd(cmd)
+		cmd, eff_timeout = (WatchdogRunner.__normalize_cmd(self.__argv), max(0.1, float(self.__timeout)))
+		base_env, run_id, started_ts = self.__prepare_env(cmd)
 		started = time.monotonic()
+		# 2026-12-29
+		# "Enforce try-finally subprocess teardown in WatchdogRunner, PytestWorkstealRunner, and CdpSession":
+		# https://github.com/dmitry-ai/harness/issues/1238
 		proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, **WatchdogRunner.__build_popen_kwargs(self.__cwd, base_env))
-		timed_out, rc = WatchdogRunner.__poll_until_exit(proc, started + eff_timeout)
+		try:
+			timed_out, rc = WatchdogRunner.__poll_until_exit(proc, started + eff_timeout)
+		finally:
+			if None is proc.poll():
+				ProcessTree(proc).kill()
 		elapsed = round(time.monotonic() - started, 3)
 		if timed_out:
 			sys.stderr.write(f'TIMEOUT: test command exceeded --timeout={eff_timeout:g}s ({elapsed:.3f}s); process tree terminated.\n')

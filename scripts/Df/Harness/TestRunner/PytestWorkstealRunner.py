@@ -31,6 +31,7 @@ class PytestWorkstealRunner:
 	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
 	# @used-by tests/1–20/5.py::T5::t12
+	# @used-by tests/1–20/5.py::T5::t13
 	def __init__(self, tests_dir: Path, modules: list[Path], *, workers: int, failfast: bool=True, timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=False) -> None:
 		self.__tests_dir = tests_dir
 		self.__modules = modules
@@ -43,6 +44,7 @@ class PytestWorkstealRunner:
 	# @used-by :meth:`PytestWorkstealRunner.run_for_parallel()`
 	# @used-by :meth:`PytestWorkstealRunner.run_for_suite()`
 	# @used-by tests/1–20/5.py::T5::t12
+	# @used-by tests/1–20/5.py::T5::t13
 	def run(self) -> dict:
 		# 2026-12-20 "Avoid Windows WinError 206 command-line overflow in PytestWorkstealRunner": https://github.com/dmitry-ai/harness/issues/797
 		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
@@ -109,7 +111,14 @@ class PytestWorkstealRunner:
 				# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 				popen_kw = ProcessTree.worker_popen_kwargs() if low_priority else ProcessTree.normal_popen_kwargs()
 				proc = subprocess.Popen(cmd, cwd=str(run_cwd), stdin=subprocess.DEVNULL, stdout=out_file, stderr=subprocess.STDOUT, env=env, **popen_kw)
-				rc, timed_out = PytestWorkstealRunner.__wait_proc(proc, log_path, timeout=timeout, failfast=failfast)
+				# 2026-12-29
+				# "Enforce try-finally subprocess teardown in WatchdogRunner, PytestWorkstealRunner, and CdpSession":
+				# https://github.com/dmitry-ai/harness/issues/1238
+				try:
+					rc, timed_out = PytestWorkstealRunner.__wait_proc(proc, log_path, timeout=timeout, failfast=failfast)
+				finally:
+					if None is proc.poll():
+						ProcessTree(proc).kill()
 			output = log_path.read_text(encoding='utf-8', errors='replace') if log_path.is_file() else ''
 		return (rc, timed_out, output)
 	# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795

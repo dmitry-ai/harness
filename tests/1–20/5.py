@@ -2,7 +2,7 @@
 from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from Df.Harness.Aspect.Checks.StagedGatePolicyCheck import StagedGatePolicyCheck
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Gate.TestPolicyInvariantSpecification import TestPolicyInvariantSpecification
@@ -14,8 +14,11 @@ from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
 from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 # 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 from Df.Harness.TestRunner.ParallelRunner import ParallelRunner
+from Df.Harness.TestRunner.ProcessTree import ProcessTree
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.TestRunner.SuiteRunner import SuiteRunner
+from Df.Harness.TestRunner.WatchdogRunner import WatchdogRunner
+from Df.Harness.Text.Browser.CdpSession import CdpSession
 # 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 import conftest
 import contextlib
@@ -250,3 +253,41 @@ class T5(unittest.TestCase):
 				ParallelRunner(tdir, workers=1, emit_receipt=False, slot_budget_fn=slot).run()
 				SuiteRunner(tdir, workers=1, slot_budget_fn=slot).run()
 			self.assertEqual(([False], [False]), (pr_low, sr_low))
+	# 2026-12-29
+	# "Enforce try-finally subprocess teardown in WatchdogRunner, PytestWorkstealRunner, and CdpSession":
+	# https://github.com/dmitry-ai/harness/issues/1238
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		import Df.Harness.TestRunner.PytestWorkstealRunner as pw_mod
+		import Df.Harness.TestRunner.WatchdogRunner as wd_mod
+		mk_p = lambda: MagicMock(poll=lambda: None, wait=lambda **_k: (_ for _ in ()).throw(wd_mod.subprocess.TimeoutExpired('x', 1)))
+		with tempfile.TemporaryDirectory() as td:
+			with patch.object(wd_mod.subprocess, 'Popen', side_effect=lambda *_a, **_k: mk_p()), patch.object(wd_mod.time, 'sleep', side_effect=KeyboardInterrupt), patch.object(ProcessTree, 'kill') as k1:
+				with self.assertRaises(KeyboardInterrupt):
+					WatchdogRunner(['python', '-V'], timeout=5.0, cwd=td, env={}).run()
+				self.assertGreaterEqual(k1.call_count, 1)
+			p_hang = mk_p()
+			with patch.object(wd_mod.subprocess, 'Popen', return_value=p_hang), patch.object(wd_mod.time, 'monotonic', side_effect=[0.0, 10.0, 10.0]), patch.object(ProcessTree, 'kill'):
+				res = WatchdogRunner(['python', '-V'], timeout=1.0, cwd=td, env={}).run()
+				self.assertTrue(res['timed_out'] and 124 == res['exit_code'] and (not p_hang.__enter__.called))
+			t1 = Path(td) / 'tests/1\u201320/1.py'
+			t1.parent.mkdir(parents=True)
+			with patch('Df.Harness.TestRunner.PytestWorkstealRunner.subprocess.Popen', return_value=mk_p()), patch.object(pw_mod.time, 'sleep', side_effect=KeyboardInterrupt), patch.object(ProcessTree, 'kill') as k2:
+				with self.assertRaises(KeyboardInterrupt):
+					PytestWorkstealRunner(Path(td) / 'tests', [t1], workers=1, timeout=5.0).run()
+				self.assertEqual(1, k2.call_count)
+	# 2026-12-29
+	# "Enforce try-finally subprocess teardown in WatchdogRunner, PytestWorkstealRunner, and CdpSession":
+	# https://github.com/dmitry-ai/harness/issues/1238
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		import Df.Harness.Text.Browser.CdpSession as cdp_mod
+		closed: list[str] = []
+		fake_s = lambda n: SimpleNamespace(closed=False, close=lambda: closed.append(n), flush=lambda: None, read=lambda: '', readline=lambda: '{bad-json', write=lambda _x: None)
+		proc = MagicMock(poll=lambda: None, stdin=fake_s('in'), stdout=fake_s('out'), stderr=fake_s('err'), wait=lambda **_k: (_ for _ in ()).throw(cdp_mod.subprocess.TimeoutExpired('x', 1)))
+		with patch.object(cdp_mod, 'dfh_node_binary', return_value='node'), patch.object(cdp_mod.subprocess, 'Popen', return_value=proc) as popen, patch.object(ProcessTree, 'kill', side_effect=OSError('kill failed')):
+			with self.assertRaises(OSError):
+				CdpSession('ws://127.0.0.1:9222').__enter__()
+			for k, v in ProcessTree.normal_popen_kwargs().items():
+				self.assertEqual(v, popen.call_args.kwargs.get(k))
+			self.assertEqual(['in', 'out', 'err'], closed)
