@@ -17,6 +17,7 @@ class CLikeCommentLexer:
 	# @used-by :meth:`Df.Harness.Tdd.CommentDiff.CommentDiff.lex_language()`
 	# @used-by :meth:`Df.Harness.Tdd.MarkupCommentLexer.MarkupCommentLexer.__consume_astro_frontmatter()`
 	# @used-by :meth:`Df.Harness.Tdd.MarkupCommentLexer.MarkupCommentLexer.lex_sfc()`
+	# @used-by :meth:`Df.Harness.Tdd.MemberOrderRefactorSpecification.MemberOrderRefactorSpecification.__js_tokenize()`
 	def __init__(self, source: str, cfg: dict) -> None:
 		self.__source = source
 		self.__cfg = cfg
@@ -24,6 +25,7 @@ class CLikeCommentLexer:
 	# @used-by :meth:`Df.Harness.Tdd.CommentDiff.CommentDiff.lex_language()`
 	# @used-by :meth:`Df.Harness.Tdd.MarkupCommentLexer.MarkupCommentLexer.__consume_astro_frontmatter()`
 	# @used-by :meth:`Df.Harness.Tdd.MarkupCommentLexer.MarkupCommentLexer.lex_sfc()`
+	# @used-by :meth:`Df.Harness.Tdd.MemberOrderRefactorSpecification.MemberOrderRefactorSpecification.__js_tokenize()`
 	def lex(self) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
 		src, cfg = (self.__source, self.__cfg)
 		n, tokens, comments, ok = (len(src), [], [], True)

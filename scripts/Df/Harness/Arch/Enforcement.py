@@ -182,7 +182,11 @@ class Enforcement:
 		if None is head_txt or None is new_txt or head_txt == new_txt:
 			r = False
 		else:
-			r = CommentDiff(rel, head_txt, new_txt).classify() in ('comment_only', 'whitespace_only')
+			# 2026-12-29
+			# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
+			# https://github.com/dmitry-ai/harness/issues/1247
+			from Df.Harness.Tdd.MemberOrderRefactorSpecification import MemberOrderRefactorSpecification
+			r = CommentDiff(rel, head_txt, new_txt).classify() in ('comment_only', 'whitespace_only') or MemberOrderRefactorSpecification.is_member_order_only(rel, head_txt, new_txt)
 		return r
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	@staticmethod
@@ -369,6 +373,7 @@ class Enforcement:
 		return (merged, roots)
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
+	# @used-by tests/121–140/131.py::T131::t7
 	# @used-by tests/61–80/75.py::T75::t5
 	def verify_staged(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, strict: bool=False, conversation_id: str | None=None) -> list[str]:
 		repo = Path(repo_root).resolve()

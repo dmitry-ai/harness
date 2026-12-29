@@ -38,6 +38,7 @@ def df_path_posix(path: str | Path) -> str:
 # @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.is_supported_rel()`
 # @used-by :meth:`Df.Harness.Gate.PolyglotFuncParamsAnalyzer.PolyglotFuncParamsAnalyzer.analyze_source()`
 # @used-by :meth:`Df.Harness.Gate.PolyglotMemberStaticOrderAnalyzer.PolyglotMemberStaticOrderAnalyzer.analyze_source()`
+# @used-by :meth:`Df.Harness.Gate.PythonMemberOrderFixer.PythonMemberOrderFixer.__discover_files()`
 # @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__needs_head_baseline()`
 # @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.__iter_repo_source_files()`
 # @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.lang_for_rel()`
@@ -45,6 +46,7 @@ def df_path_posix(path: str | Path) -> str:
 # @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__iter_untracked_files()`
 # @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.dirty_referencing_issue()`
 # @used-by :meth:`Df.Harness.Tdd.CommentDiff.CommentDiff.detect_language()`
+# @used-by :meth:`Df.Harness.Tdd.MemberOrderRefactorSpecification.MemberOrderRefactorSpecification.is_member_order_only()`
 # @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.__apply_overrides()`
 # @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.__build_baseline_slices()`
 # @used-by :meth:`Df.Harness.Xref.Php.Syncer.Syncer.__iter_repo_php_files()`

@@ -23,7 +23,10 @@ class DiffExecutability:
 	# 2026-12-29
 	# "Enforce semantic unit-test quality gate and exempt one-shot Magento DataPatches":
 	# https://github.com/dmitry-ai/harness/issues/1235
-	NON_EXECUTABLE_CATEGORIES = frozenset({'canonical_win_adaptation', 'clean_core_restore', 'comment_only', 'mechanical_exempt', 'non_code', 'one_shot_data_patch', 'unchanged', 'upstream_core_patch', 'whitespace_only'})
+	# 2026-12-29
+	# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
+	# https://github.com/dmitry-ai/harness/issues/1247
+	NON_EXECUTABLE_CATEGORIES = frozenset({'canonical_win_adaptation', 'clean_core_restore', 'comment_only', 'mechanical_exempt', 'member_order_refactor', 'non_code', 'one_shot_data_patch', 'unchanged', 'upstream_core_patch', 'whitespace_only'})
 	__NO_TESTS_SLOP_RE = re.compile(r'(?i)\b(?:hurry|faster|lazy|skip\s+tests?\s+(?:because|to\s+save)|bypass\s+(?:tdd|tests?|gate))\b')
 	__NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 	# @used-by unused
@@ -76,8 +79,14 @@ class DiffExecutability:
 			r = 'executable'
 		else:
 			cw = CommentDiff(rel, old_txt, new_txt).classify()
+			# 2026-12-29
+			# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
+			# https://github.com/dmitry-ai/harness/issues/1247
+			from Df.Harness.Tdd.MemberOrderRefactorSpecification import MemberOrderRefactorSpecification
 			if None is not cw:
 				r = cw
+			elif MemberOrderRefactorSpecification.is_member_order_only(rel, old_txt, new_txt):
+				r = 'member_order_refactor'
 			elif recipes and MechanicalExemption.matches_any_recipes(old_txt, new_txt, recipes):
 				r = 'mechanical_exempt'
 			else:
@@ -88,8 +97,14 @@ class DiffExecutability:
 	@staticmethod
 	def __classify_modified_text(path: str | Path, old_text: str, new_text: str, ctx: tuple[Path | None, str | None, Path | None]) -> str:
 		cw = CommentDiff(path, old_text, new_text).classify()
+		# 2026-12-29
+		# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
+		# https://github.com/dmitry-ai/harness/issues/1247
+		from Df.Harness.Tdd.MemberOrderRefactorSpecification import MemberOrderRefactorSpecification
 		if None is not cw:
 			r = cw
+		elif MemberOrderRefactorSpecification.is_member_order_only(path, old_text, new_text):
+			r = 'member_order_refactor'
 		elif None is not (mg := MagentoDiffClassifier.classify(path, (old_text, new_text), ctx[0], ctx[2])):
 			r = mg
 		elif MechanicalExemption.is_mechanical_diff_exempt(old_text, new_text, repo_root=ctx[0], message=ctx[1], project_root=ctx[2]):
@@ -275,6 +290,7 @@ class DiffExecutability:
 	# @used-by :meth:`DiffExecutability.is_non_executable_diff()`
 	# @used-by tests/121–140/128.py
 	# @used-by tests/121–140/128.py::T128::t1
+	# @used-by tests/121–140/131.py::T131::t6
 	# @used-by tests/61–80/71.py::T71::t10
 	# @used-by tests/61–80/71.py::T71::t11
 	# @used-by tests/61–80/71.py::T71::t12
@@ -312,17 +328,23 @@ class DiffExecutability:
 		return DiffExecutability.classify_git_path(repo_root, rel_posix, disk_text=disk_text, use_index=use_index, message=message, project_root=project_root) in DiffExecutability.NON_EXECUTABLE_CATEGORIES
 	# @used-by :func:`agent_tools.tdd.diff_executability.is_non_executable_diff()`
 	# @used-by :meth:`Df.Harness.Tdd.Exemption.Exemption.is_diff_exempt()`
+	# @used-by tests/121–140/131.py::T131::t6
 	# @used-by tests/61–80/71.py::T71::t5
 	@staticmethod
 	def is_non_executable_diff(path: str | Path, old_text: str | None, new_text: str | None, *, repo_root: Path | None=None, message: str | None=None, project_root: Path | None=None) -> bool:
 		return DiffExecutability.classify_text_diff(path, old_text, new_text, repo_root=repo_root, message=message, project_root=project_root) in DiffExecutability.NON_EXECUTABLE_CATEGORIES
 	# @used-by :func:`agent_tools.tdd.diff_executability.resolve_land_test_plan()`
+	# @used-by tests/121–140/131.py::T131::t6
 	@staticmethod
 	def resolve_land_test_plan(wt_path: Path, target_branch: str, *, run_tests: bool, no_tests_reason: str | None=None, project_root: Path | None=None, classify_range_fn=None) -> dict[str, Any]:
 		fn = classify_range_fn if None is not classify_range_fn else DiffExecutability.classify_git_range
 		diff_info = fn(wt_path, target_branch, 'HEAD', project_root=project_root)
 		blocked_err: str | None = None
-		if diff_info['is_executable']:
+		# 2026-12-29
+		# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
+		# https://github.com/dmitry-ai/harness/issues/1247
+		needs_tests = bool(diff_info['is_executable']) or 0 < int((diff_info.get('category_counts') or {}).get('member_order_refactor') or 0)
+		if needs_tests:
 			if run_tests:
 				should_run, skip_reason = (True, None)
 			else:

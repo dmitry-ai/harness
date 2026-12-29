@@ -152,6 +152,8 @@ class PolyglotMemberStaticOrderAnalyzer:
 	# "Enforce polyglot non-static-before-static class member ordering via AspectCatalog gate":
 	# https://github.com/dmitry-ai/harness/issues/1240
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Gate.PythonMemberOrderFixer.PythonMemberOrderFixer.fix_python_source()`
+	# @used-by :meth:`Df.Harness.Tdd.MemberOrderRefactorSpecification.MemberOrderRefactorSpecification.__strictly_reduces_violations()`
 	# @used-by :meth:`PolyglotMemberStaticOrderAnalyzer.check()`
 	# @used-by :meth:`PolyglotMemberStaticOrderAnalyzer.check_analyzed()`
 	@classmethod
@@ -171,11 +173,13 @@ class PolyglotMemberStaticOrderAnalyzer:
 	# 2026-12-29
 	# "Enforce polyglot non-static-before-static class member ordering via AspectCatalog gate":
 	# https://github.com/dmitry-ai/harness/issues/1240
+	# @used-by :meth:`Df.Harness.Gate.PythonMemberOrderFixer.PythonMemberOrderFixer.audit_repo()`
 	# @used-by tests/121–140/130.py::T130::t1
 	# @used-by tests/121–140/130.py::T130::t2
 	# @used-by tests/121–140/130.py::T130::t3
 	# @used-by tests/121–140/130.py::T130::t4
 	# @used-by tests/121–140/130.py::T130::t5
+	# @used-by tests/121–140/131.py::T131::t4
 	@classmethod
 	def check(cls, rel_path: str, source: str, *, baseline_source: str | None=None, js_tokens: Sequence[tuple[str, str, int]] | None=None) -> list[str]:
 		cur = cls.analyze_source(rel_path, source, js_tokens=js_tokens)
@@ -200,6 +204,7 @@ class PolyglotMemberStaticOrderAnalyzer:
 	# "Enforce polyglot non-static-before-static class member ordering via AspectCatalog gate":
 	# https://github.com/dmitry-ai/harness/issues/1240
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Gate.PythonMemberOrderFixer.PythonMemberOrderFixer.fix_python_source()`
 	# @used-by :meth:`PolyglotMemberStaticOrderAnalyzer.check()`
 	@staticmethod
 	def has_violations(cur: dict[str, list[tuple[int, str, str]]]) -> bool:

@@ -17,13 +17,20 @@ EMERGENCY_COMMANDS = frozenset({'emergency-disable', 'emergency-enable', 'emerge
 # 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 IDEA_COMMANDS = frozenset({'idea-apply', 'idea-audit', 'idea-detect'})
 LITE_COMMANDS = frozenset({'lite-disable', 'lite-enable', 'lite-status'})
+# 2026-12-29
+# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
+# https://github.com/dmitry-ai/harness/issues/1247
+MEMBER_ORDER_COMMANDS = frozenset({'member-order-fix'})
 REGISTRY: dict[str, dict] = {}
 # 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
 WAF_COMMANDS = frozenset({'sucuri-waf'})
 # 2026-12-28
 # "Implement Emergency Mode CLI commands and lazy registry wiring":
 # https://github.com/dmitry-ai/harness/issues/1154
-_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('idea', IDEA_COMMANDS), ('lite', LITE_COMMANDS), ('waf', WAF_COMMANDS))
+# 2026-12-29
+# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
+# https://github.com/dmitry-ai/harness/issues/1247
+_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('idea', IDEA_COMMANDS), ('lite', LITE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
 _LOADED_GROUPS: set[str] = set()
 # @used-by :func:`_register_analysis_builtins()`
 def _exec_cli_docs(_args) -> dict:
@@ -94,7 +101,10 @@ def _register_builtins(group: str | None=None) -> None:
 	# 2026-12-28
 	# "Implement Emergency Mode CLI commands and lazy registry wiring":
 	# https://github.com/dmitry-ai/harness/issues/1154
-	groups = ('core', 'arch', 'emergency', 'idea', 'lite', 'waf') if None is group else (group,)
+	# 2026-12-29
+	# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
+	# https://github.com/dmitry-ai/harness/issues/1247
+	groups = ('core', 'arch', 'emergency', 'idea', 'lite', 'member_order', 'waf') if None is group else (group,)
 	for g in groups:
 		if g not in _LOADED_GROUPS:
 			_LOADED_GROUPS.add(g)
@@ -116,6 +126,12 @@ def _register_cli_group(g: str) -> None:
 	elif 'lite' == g:
 		from Df.Harness.Gate.LiteOverrideCli import LiteOverrideCli
 		LiteOverrideCli.register_commands(dfh_register_command)
+	# 2026-12-29
+	# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
+	# https://github.com/dmitry-ai/harness/issues/1247
+	elif 'member_order' == g:
+		from Df.Harness.Gate.PythonMemberOrderFixer import PythonMemberOrderFixer
+		PythonMemberOrderFixer.register_commands(dfh_register_command)
 	elif 'waf' == g:
 		from Df.Harness.Deploy.SucuriWafClient import SucuriWafClient
 		SucuriWafClient.register_commands(dfh_register_command)
@@ -236,6 +252,7 @@ def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 # @used-by :func:`dfh_render_cli_index()`
 # @used-by :meth:`Df.Harness.Cli.RegistryExecutor.RegistryExecutor.run()`
 # @used-by tests/101–120/118.py::T118::t10
+# @used-by tests/121–140/131.py::T131::t5
 # @used-by tests/1–20/10.py::T10::t3
 # @used-by tests/1–20/10.py::T10::t6
 # @used-by tests/1–20/17.py

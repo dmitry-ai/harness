@@ -89,9 +89,13 @@ class DiffPlanePuritySpecification:
 			r = None
 		else:
 			cw = CommentDiff(rel, old_txt, new_txt).classify() if None is not old_txt and None is not new_txt else None
+			# 2026-12-29
+			# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
+			# https://github.com/dmitry-ai/harness/issues/1247
+			from Df.Harness.Tdd.MemberOrderRefactorSpecification import MemberOrderRefactorSpecification
 			if cw in ('comment_only', 'whitespace_only'):
 				r = 'comment_only'
-			elif 'unchanged' == cw:
+			elif 'unchanged' == cw or MemberOrderRefactorSpecification.is_member_order_only(rel, old_txt, new_txt):
 				r = None
 			else:
 				r = 'exec_test' if CodeClassifier.is_test_file(rel, content=eff) else 'exec_prod'
@@ -240,6 +244,7 @@ class DiffPlanePuritySpecification:
 		return r
 	# 2026-12-27 "Enforce single-pass staged diff plane purity in StagedGates": https://github.com/dmitry-ai/harness/issues/1053
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
+	# @used-by tests/121–140/131.py::T131::t7
 	# @used-by tests/61–80/79.py::T79::t1
 	# @used-by tests/61–80/79.py::T79::t2
 	# @used-by tests/61–80/79.py::T79::t3

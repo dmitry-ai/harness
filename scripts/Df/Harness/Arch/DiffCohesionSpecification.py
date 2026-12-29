@@ -35,7 +35,11 @@ class DiffCohesionSpecification:
 				continue
 			cur = fp.read_text(encoding='utf-8', errors='replace')
 			base = base_texts.get(rel) if None is not base_texts else None
-			if None is not base and (base == cur or CommentDiff(rel, base, cur).classify() in cls.__NO_CHANGE):
+			# 2026-12-29
+			# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
+			# https://github.com/dmitry-ai/harness/issues/1247
+			from Df.Harness.Tdd.MemberOrderRefactorSpecification import MemberOrderRefactorSpecification
+			if None is not base and (base == cur or CommentDiff(rel, base, cur).classify() in cls.__NO_CHANGE or MemberOrderRefactorSpecification.is_member_order_only(rel, base, cur)):
 				continue
 			out[rel] = cur
 		return out
@@ -180,6 +184,7 @@ class DiffCohesionSpecification:
 	# 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
 	# @used-by :meth:`DiffCohesionSpecification.check_worktree()`
+	# @used-by tests/121–140/131.py::T131::t7
 	# @used-by tests/61–80/78.py::T78::t1
 	# @used-by tests/61–80/78.py::T78::t2
 	@classmethod

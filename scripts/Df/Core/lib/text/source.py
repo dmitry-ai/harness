@@ -8,6 +8,8 @@ import re
 def df_line_indent(line: str) -> str:
 	return line[:len(line) - len(line.lstrip(' \t'))]
 # Find the matching closing delimiter token index starting from `start` in a `(kind, text, line)` token stream.
+# @used-by :meth:`Df.Harness.Tdd.MemberOrderRefactorSpecification.MemberOrderRefactorSpecification.__js_find_class_brace()`
+# @used-by :meth:`Df.Harness.Tdd.MemberOrderRefactorSpecification.MemberOrderRefactorSpecification.__js_step_member()`
 # @used-by :meth:`Df.Harness.Xref.Java.Lexer.Lexer.match_delim()`
 # @used-by :meth:`Df.Harness.Xref.Js.Lexer.Lexer.match_delim()`
 def df_match_delim(toks: list[tuple[str, str, int]], start: int, open_ch: str, close_ch: str) -> int:
