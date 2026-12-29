@@ -1,11 +1,14 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from Df.Apps.Magento.Verify.IdeaInspectionReportParser import IdeaInspectionReportParser
 from Df.Apps.Magento.Verify.IdeaPhpInspectionRunner import IdeaPhpInspectionRunner
 from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Idea.JvmMacroVerifier import JvmMacroVerifier
+from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
 from Df.Harness.lib import cli_registry_defs, cli_registry_handlers
 import argparse
 # 2026-12-27
@@ -263,12 +266,47 @@ class T94(unittest.TestCase):
 			self.assertEqual(Path('C:/work/m'), IdeaPhpInspectionRunner.DEFAULT_M_LATEST)
 		finally:
 			idea_exe.unlink(missing_ok=True)
+	# 2026-12-29
+	# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
+	# https://github.com/dmitry-ai/harness/issues/1269
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		env, events = (self._env(), [])
+		opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
+		r_ok = IdeaPhpInspectionRunner(opts=opts, runner_fn=self._ok_runner(events), slot_ctx_fn=lambda t: self._trace_slot(events, t)).run_target(env['ml_core'] / 'Method.php', timeout=15.0)
+		self.assertTrue(r_ok['valid'] and ['enter', 'run', 'exit'] == [e[0] for e in events] and 0.0 < events[0][1] <= 15.0)
+		r_to = IdeaPhpInspectionRunner(opts=opts, runner_fn=self._ok_runner(events), slot_ctx_fn=lambda t: self._trace_slot(events, t, busy=True)).run_target(env['ml_core'] / 'Method.php', timeout=5.0)
+		self.assertTrue((not r_to['valid']) and 124 == r_to['exit_code'] and 3 == len(events) and any(('Full-suite slot busy' in e for e in r_to['errors'])))
+	# 2026-12-29
+	# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
+	# https://github.com/dmitry-ai/harness/issues/1269
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		env, called = (self._env(), [])
+		opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
+		# @used-by :meth:`T94.t13()`
+		@contextmanager
+		def _fake_fs(*, timeout: float=180.0, **_kw):
+			called.append(timeout)
+			yield {'reserved': True}
+		with patch.object(WorkerSemaphore, 'full_suite_slot', side_effect=_fake_fs):
+			res = IdeaPhpInspectionRunner(opts=opts, runner_fn=self._ok_runner()).run_target(env['ml_core'] / 'Method.php', timeout=25.0)
+		self.assertTrue(res['valid'] and 1 == len(called) and 0.0 < called[0] <= 25.0)
+		with tempfile.TemporaryDirectory() as td:
+			out_d = Path(td)
+			(out_d / '.descriptions.json').write_text('{}', encoding='utf-8')
+			(out_d / 'p.json').write_text(json.dumps({'problems': [{'description': 'Bad', 'file': 'file://$df.m$/vendor/mage2pro/core/Method.php', 'line': 7, 'problem_class': {'id': 'PhpBad', 'severity': 'ERROR'}}]}), encoding='utf-8')
+			ctx = IdeaPhpInspectionRunner.resolve_context(env['ml_core'] / 'Method.php', m_latest_root=env['ml'])[0]
+			probs, errs, has_desc = IdeaInspectionReportParser.collect_outputs(out_d, ctx, IdeaInspectionReportParser.SEVERITY_RANK['WARNING'])
+		self.assertTrue(has_desc and (not errs) and 1 == len(probs) and 7 == probs[0]['line'])
 	# 2026-12-27
 	# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
 	# https://github.com/dmitry-ai/harness/issues/1124
 	# @used-by :meth:`T94.t1()`
 	# @used-by :meth:`T94.t10()`
 	# @used-by :meth:`T94.t11()`
+	# @used-by :meth:`T94.t12()`
+	# @used-by :meth:`T94.t13()`
 	# @used-by :meth:`T94.t4()`
 	# @used-by :meth:`T94.t5()`
 	# @used-by :meth:`T94.t6()`
@@ -285,6 +323,7 @@ class T94(unittest.TestCase):
 	# 2026-12-29
 	# "Add descriptor-closure IdeaPluginPruner and per-run idea.log verification":
 	# https://github.com/dmitry-ai/harness/issues/1264
+	# @used-by :meth:`T94._ok_runner()`
 	# @used-by :meth:`T94.t1()`
 	# @used-by :meth:`T94.t11()`
 	# @used-by :meth:`T94.t5()`
@@ -295,6 +334,21 @@ class T94(unittest.TestCase):
 		props = Path(str((kw.get('env') or {}).get('IDEA_PROPERTIES', ''))).read_text(encoding='utf-8')
 		ldir = Path(next((ln.split('=', 1)[1].strip() for ln in props.splitlines() if ln.startswith('idea.log.path='))))
 		(ldir / 'idea.log').write_text('INFO - Loaded custom plugins: PHP (com.jetbrains.php, 263.8311.111)\n', encoding='utf-8')
+	# 2026-12-29
+	# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
+	# https://github.com/dmitry-ai/harness/issues/1269
+	# @used-by :meth:`T94.t12()`
+	# @used-by :meth:`T94.t13()`
+	@classmethod
+	def _ok_runner(cls, events: list[tuple[str, float]] | None=None):
+		# @used-by :meth:`T94._ok_runner()`
+		def _run(cmd, **kw):
+			if None is not events:
+				events.append(('run', float(len(cmd))))
+			Path(cmd[3], '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
+			cls._mark_php_log(kw)
+			return SimpleNamespace(returncode=0, stdout='', stderr='')
+		return _run
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
@@ -323,3 +377,17 @@ class T94(unittest.TestCase):
 		(appd / 'inspection/dfediuk.xml').write_text(cls._PROFILE_XML, encoding='utf-8')
 		jar.write_bytes(b'x')
 		return {'appdata': root / 'appdata', 'jar': jar, 'jb': root / 'jb', 'ml': ml, 'ml_core': ml_core}
+	# 2026-12-29
+	# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
+	# https://github.com/dmitry-ai/harness/issues/1269
+	# @used-by :meth:`T94.t12()`
+	@staticmethod
+	@contextmanager
+	def _trace_slot(events: list[tuple[str, float]], timeout: float, *, busy: bool=False):
+		if busy:
+			raise TimeoutError('Full-suite slot busy')
+		events.append(('enter', timeout))
+		try:
+			yield {'reserved': True}
+		finally:
+			events.append(('exit', timeout))

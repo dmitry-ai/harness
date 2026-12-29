@@ -296,6 +296,7 @@ class WorkerSemaphore:
 	# 2026-12-29
 	# "Enforce fail-closed host worker admission and barriered duration confirmation":
 	# https://github.com/dmitry-ai/harness/issues/1259
+	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.__init__()`
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.run_suite()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_suite_targets()`
 	# @used-by tests/121–140/135.py::T135::t4

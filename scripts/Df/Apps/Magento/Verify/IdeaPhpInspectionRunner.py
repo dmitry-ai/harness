@@ -4,16 +4,19 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 from Df.Apps.Magento.Common.MagentoWorkspaceRouter import MagentoWorkspaceRouter
+# 2026-12-29
+# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
+# https://github.com/dmitry-ai/harness/issues/1269
+from Df.Apps.Magento.Verify.IdeaInspectionReportParser import IdeaInspectionReportParser
 from Df.Apps.Magento.Verify.IdeaPluginPruner import IdeaPluginPruner
-from Df.Harness.Idea.IdeaModels import IdeaModels
 from Df.Harness.Idea.JvmMacroVerifier import JvmMacroVerifier
-from Df.Harness.Idea.PropertiesResolver import PropertiesResolver
+from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
 from Df.Harness.lib.storage import dfh_locked
-import json
 import os
 import re
 import subprocess
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 # 2026-12-27
 # "Implement IdeaPhpInspectionRunner CLI verifier":
@@ -30,9 +33,10 @@ class IdeaPhpInspectionRunner:
 	DEFAULT_M_LATEST = MagentoWorkspaceRouter.DEFAULT_M_LATEST
 	DEFAULT_RUNNER = staticmethod(subprocess.run)
 	DEFAULT_TIMEOUT = 600.0
-	SEVERITY_RANK = {'ERROR': 5, 'INFO': 2, 'INFORMATION': 1, 'TYPO': 1, 'WARNING': 4, 'WEAK WARNING': 3}
-	__DESC_NAMES = frozenset({'.descriptions.json', '.descriptions.xml'})
-	__PHP_EXTS = frozenset({'.php', '.phtml'})
+	# 2026-12-29
+	# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
+	# https://github.com/dmitry-ai/harness/issues/1269
+	SEVERITY_RANK = IdeaInspectionReportParser.SEVERITY_RANK
 	__VER_RE = re.compile(r'\d+')
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
@@ -40,17 +44,23 @@ class IdeaPhpInspectionRunner:
 	# @used-by :meth:`IdeaPhpInspectionRunner.exec_cli()`
 	# @used-by tests/121–140/136.py::T136::t4
 	# @used-by tests/81–100/94.py::T94::t11
+	# @used-by tests/81–100/94.py::T94::t12
+	# @used-by tests/81–100/94.py::T94::t13
 	# @used-by tests/81–100/94.py::T94::t5
 	# @used-by tests/81–100/94.py::T94::t6
 	# @used-by tests/81–100/94.py::T94::t7
 	# @used-by tests/81–100/94.py::T94::t9
-	def __init__(self, *, opts: dict[str, Any] | None=None, runner_fn: Callable[..., Any] | None=None) -> None:
+	def __init__(self, *, opts: dict[str, Any] | None=None, runner_fn: Callable[..., Any] | None=None, slot_ctx_fn: Callable[[float], Any] | None=None) -> None:
 		self.__opts = dict(opts or {})
 		self.__runner = self.DEFAULT_RUNNER if None is runner_fn else runner_fn
+		# 2026-12-29
+		# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
+		# https://github.com/dmitry-ai/harness/issues/1269
+		self.__slot_ctx = (lambda t: WorkerSemaphore.full_suite_slot(timeout=t)) if None is slot_ctx_fn else slot_ctx_fn
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__run_locked()`
+	# @used-by :meth:`IdeaPhpInspectionRunner.__run_in_slot()`
 	def __exec_runner(self, plan: dict[str, Any], ctx: dict[str, Any], min_severity: str, timeout: float) -> dict[str, Any]:
 		# 2026-12-27
 		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
@@ -81,12 +91,34 @@ class IdeaPhpInspectionRunner:
 		if has_macros or None is not o.get('df_idea_jar'):
 			checks.append(('df-idea.jar', jar, Path.is_file))
 		return ({'df_idea_jar': jar, 'inspect_bat': ibat, 'plugins_dir': plug, 'profile_xml': prof}, [f'Required {lbl} not found: {p}' for lbl, p, chk in checks if None is p or (not chk(p))])
+	# 2026-12-29
+	# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
+	# https://github.com/dmitry-ai/harness/issues/1269
+	# @used-by :meth:`IdeaPhpInspectionRunner.__run_locked()`
+	def __run_in_slot(self, iso_dir: Path, paths: dict[str, Path | None], ctx: dict[str, Any], meta: dict[str, Any]) -> dict[str, Any]:
+		(iso_dir / 'output').mkdir(parents=True, exist_ok=True)
+		(iso_dir / 'log').mkdir(parents=True, exist_ok=True)
+		with tempfile.TemporaryDirectory(dir=iso_dir / 'output') as out_td, tempfile.TemporaryDirectory(dir=iso_dir / 'log') as log_td:
+			prop_p = self.write_isolated_properties(iso_dir, paths['plugins_dir'], paths['df_idea_jar'], log_dir=Path(log_td))
+			rem_slot = meta['deadline'] - time.monotonic()
+			if 0.0 >= rem_slot:
+				raise TimeoutError('IDEA inspection timeout budget exhausted before acquiring host worker slot')
+			with self.__slot_ctx(rem_slot):
+				rem_run = meta['deadline'] - time.monotonic()
+				if 0.0 >= rem_run:
+					raise TimeoutError('IDEA inspection timeout budget exhausted while waiting for host worker slot')
+				r = self.__exec_runner({'inspect_bat': paths['inspect_bat'], 'log_dir': Path(log_td), 'out_dir': Path(out_td), 'php_profile': meta['php_profile'], 'php_tool_count': meta['php_tool_count'], 'properties_file': prop_p}, ctx, meta['sev'], rem_run)
+		return r
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.run_target()`
 	def __run_locked(self, iso_dir: Path, paths: dict[str, Path | None], ctx: dict[str, Any], cfg: tuple[str, float]) -> dict[str, Any]:
 		sev, timeout = cfg
+		# 2026-12-29
+		# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
+		# https://github.com/dmitry-ai/harness/issues/1269
+		deadline = time.monotonic() + max(0.0, float(timeout))
 		try:
 			with dfh_locked(iso_dir / '.inspect.lock', timeout=timeout):
 				php_prof = iso_dir / 'dfediuk-php-only.xml'
@@ -99,13 +131,12 @@ class IdeaPhpInspectionRunner:
 				if all_errs:
 					r = self.__empty_result(all_errs, min_severity=sev)
 				else:
-					(iso_dir / 'output').mkdir(parents=True, exist_ok=True)
-					(iso_dir / 'log').mkdir(parents=True, exist_ok=True)
-					with tempfile.TemporaryDirectory(dir=iso_dir / 'output') as out_td, tempfile.TemporaryDirectory(dir=iso_dir / 'log') as log_td:
-						prop_p = self.write_isolated_properties(iso_dir, paths['plugins_dir'], paths['df_idea_jar'], log_dir=Path(log_td))
-						r = self.__exec_runner({'inspect_bat': paths['inspect_bat'], 'log_dir': Path(log_td), 'out_dir': Path(out_td), 'php_profile': php_prof, 'php_tool_count': cnt, 'properties_file': prop_p}, ctx, sev, timeout)
+					# 2026-12-29
+					# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
+					# https://github.com/dmitry-ai/harness/issues/1269
+					r = self.__run_in_slot(iso_dir, paths, ctx, {'deadline': deadline, 'php_profile': php_prof, 'php_tool_count': cnt, 'sev': sev})
 		except TimeoutError as exc:
-			r = self.__empty_result([f'Timed out waiting for IDEA inspection lock: {exc}'], exit_code=124, min_severity=sev)
+			r = self.__empty_result([f'Timed out waiting for IDEA inspection lock or host worker slot: {exc}'], exit_code=124, min_severity=sev)
 		return r
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
@@ -113,6 +144,8 @@ class IdeaPhpInspectionRunner:
 	# @used-by :meth:`IdeaPhpInspectionRunner.exec_cli()`
 	# @used-by tests/121–140/136.py::T136::t4
 	# @used-by tests/81–100/94.py::T94::t11
+	# @used-by tests/81–100/94.py::T94::t12
+	# @used-by tests/81–100/94.py::T94::t13
 	# @used-by tests/81–100/94.py::T94::t5
 	# @used-by tests/81–100/94.py::T94::t6
 	# @used-by tests/81–100/94.py::T94::t7
@@ -129,43 +162,12 @@ class IdeaPhpInspectionRunner:
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__merge_proc_result()`
-	@classmethod
-	def __collect_outputs(cls, out_dir: Path, ctx: dict[str, Any], min_rank: int) -> tuple[list[dict[str, Any]], list[str], bool]:
-		problems, errors, has_desc = ([], [], False)
-		for entry in sorted(out_dir.iterdir(), key=lambda p: p.name.lower()) if out_dir.is_dir() else ():
-			if entry.is_file() and entry.name.lower() in cls.__DESC_NAMES:
-				has_desc = True
-			elif entry.is_file() and (not entry.name.startswith('.')):
-				if '.xml' == entry.suffix.lower():
-					cls.__parse_xml_report(entry, ctx, min_rank, (problems, errors))
-				elif '.json' == entry.suffix.lower():
-					cls.__parse_json_report(entry, ctx, min_rank, (problems, errors))
-		problems.sort(key=lambda p: (p['file'].lower(), int(p['line']), p['inspection']))
-		return (problems, errors, has_desc)
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.__exec_runner()`
 	# @used-by :meth:`IdeaPhpInspectionRunner.__run_locked()`
 	# @used-by :meth:`IdeaPhpInspectionRunner.run_target()`
 	@staticmethod
 	def __empty_result(errors: list[str], *, cmd: list[str] | None=None, exit_code: int=2, min_severity: str='WARNING') -> dict[str, Any]:
 		return {'command': list(cmd or ()), 'errors': list(errors), 'exit_code': exit_code, 'idea_exit_code': None, 'instance_dir': '', 'min_severity': min_severity, 'php_tool_count': 0, 'problem_count': 0, 'problems': [], 'profile_xml': '', 'valid': False, 'workspace_root': ''}
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__record_problem()`
-	@staticmethod
-	def __expand_problem_file(raw_file: str, ctx: dict[str, Any]) -> Path | None:
-		clean = str(raw_file or '').strip()
-		if clean.startswith('file:///') and 10 <= len(clean) and ':' == clean[9]:
-			clean = 'file://' + clean[8:]
-		try:
-			r: Path | None = PropertiesResolver.expand_url(clean, IdeaModels.MacroDirs(base_dir=ctx['workspace_root'], project_dir=ctx['instance_dir'], props_dir=ctx['workspace_root'] / '.idea'), ctx['idea_macros']).resolve() if clean else None
-		except (OSError, ValueError):
-			r = None
-		return r
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
@@ -184,20 +186,14 @@ class IdeaPhpInspectionRunner:
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__record_problem()`
-	@classmethod
-	def __is_in_scope(cls, fpath: Path, ctx: dict[str, Any]) -> bool:
-		is_php = fpath.suffix.lower() in cls.__PHP_EXTS
-		targets: tuple[Path, ...] = ctx['target_files']
-		return any((fpath.as_posix().lower() == t.as_posix().lower() or (t.is_dir() and is_php and fpath.is_relative_to(t)) for t in targets)) if targets else (is_php and fpath.is_relative_to(ctx['scope_dir']))
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.__exec_runner()`
 	@classmethod
 	def __merge_proc_result(cls, proc: Any, cmd: list[str], bundle: tuple[dict[str, Any], dict[str, Any]], min_severity: str) -> dict[str, Any]:
 		plan, ctx, rc = (bundle[0], bundle[1], int(getattr(proc, 'returncode', 2)))
-		problems, errors, has_desc = cls.__collect_outputs(plan['out_dir'], ctx, cls.SEVERITY_RANK[min_severity])
+		# 2026-12-29
+		# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
+		# https://github.com/dmitry-ai/harness/issues/1269
+		problems, errors, has_desc = IdeaInspectionReportParser.collect_outputs(plan['out_dir'], ctx, cls.SEVERITY_RANK[min_severity])
 		if 0 != rc:
 			tail = (str(getattr(proc, 'stderr', '') or '') or str(getattr(proc, 'stdout', '') or '')).strip()[:240]
 			errors.append(f'IntelliJ inspect.bat exited with code {rc}: {tail}' if tail else f'IntelliJ inspect.bat exited with code {rc}')
@@ -210,50 +206,6 @@ class IdeaPhpInspectionRunner:
 			errors.extend(IdeaPluginPruner.verify_php_plugin_loaded(plan['log_dir']))
 		valid = 0 == rc and (not errors) and (not problems)
 		return {'command': cmd, 'errors': errors, 'exit_code': rc if 0 != rc else (0 if valid else 2), 'idea_exit_code': rc, 'instance_dir': ctx['instance_dir'].as_posix(), 'min_severity': min_severity, 'php_tool_count': plan['php_tool_count'], 'problem_count': len(problems), 'problems': problems, 'profile_xml': plan['php_profile'].as_posix(), 'valid': valid, 'workspace_root': ctx['workspace_root'].as_posix()}
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__collect_outputs()`
-	@classmethod
-	def __parse_json_report(cls, path: Path, ctx: dict[str, Any], min_rank: int, acc: tuple[list[dict[str, Any]], list[str]]) -> None:
-		try:
-			data = json.loads(path.read_text(encoding='utf-8-sig'))
-		except (OSError, ValueError) as exc:
-			acc[1].append(f'Invalid JSON inspection report {path.name}: {exc}')
-		else:
-			for it in (data.get('problems') or () if isinstance(data, dict) else ()):
-				if isinstance(it, dict):
-					pc = it.get('problem_class') if isinstance(it.get('problem_class'), dict) else {}
-					cls.__record_problem({'description': str(it.get('description') or ''), 'file': str(it.get('file') or ''), 'inspection': str(pc.get('id') or path.stem), 'line': it.get('line', 0), 'severity': str(pc.get('severity') or 'WARNING')}, ctx, min_rank, acc)
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__collect_outputs()`
-	@classmethod
-	def __parse_xml_report(cls, path: Path, ctx: dict[str, Any], min_rank: int, acc: tuple[list[dict[str, Any]], list[str]]) -> None:
-		try:
-			root = ET.parse(path).getroot()
-		except (ET.ParseError, OSError) as exc:
-			acc[1].append(f'Invalid XML inspection report {path.name}: {exc}')
-		else:
-			for el in root.findall('.//problem'):
-				pc = el.find('problem_class')
-				cls.__record_problem({'description': str(el.findtext('description') or ''), 'file': str(el.findtext('file') or ''), 'inspection': str((pc.attrib.get('id') if None is not pc else None) or path.stem), 'line': el.findtext('line') or 0, 'severity': str((pc.attrib.get('severity') if None is not pc else None) or 'WARNING')}, ctx, min_rank, acc)
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__parse_json_report()`
-	# @used-by :meth:`IdeaPhpInspectionRunner.__parse_xml_report()`
-	@classmethod
-	def __record_problem(cls, rec: dict[str, Any], ctx: dict[str, Any], min_rank: int, acc: tuple[list[dict[str, Any]], list[str]]) -> None:
-		sev = str(rec.get('severity') or 'WARNING').strip().upper().replace('_', ' ')
-		if min_rank <= cls.SEVERITY_RANK.get(sev, 4):
-			raw_f = str(rec.get('file') or '').strip()
-			fpath = cls.__expand_problem_file(raw_f, ctx)
-			if None is fpath:
-				acc[1].append(f'Unresolvable inspection problem file URI: {raw_f!r}')
-			elif cls.__is_in_scope(fpath, ctx):
-				acc[0].append({'description': str(rec.get('description') or '').strip(), 'file': fpath.as_posix(), 'inspection': str(rec.get('inspection') or '').strip(), 'line': int(ln) if (ln := str(rec.get('line') or '0').strip()).isdigit() else 0, 'severity': sev})
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
@@ -325,6 +277,7 @@ class IdeaPhpInspectionRunner:
 	# @used-by :meth:`IdeaPhpInspectionRunner.run_target()`
 	# @used-by tests/121–140/133.py::T133::t4
 	# @used-by tests/81–100/94.py::T94::t10
+	# @used-by tests/81–100/94.py::T94::t13
 	# @used-by tests/81–100/94.py::T94::t4
 	# @used-by tests/81–100/94.py::T94::t8
 	@classmethod
@@ -337,7 +290,7 @@ class IdeaPhpInspectionRunner:
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__run_locked()`
+	# @used-by :meth:`IdeaPhpInspectionRunner.__run_in_slot()`
 	# @used-by tests/81–100/94.py::T94::t3
 	@staticmethod
 	def write_isolated_properties(iso_dir: Path | str, plugins_dir: Path | str, df_idea_jar: Path | str | None=None, *, log_dir: Path | str | None=None) -> Path:
