@@ -299,3 +299,38 @@ class T5(unittest.TestCase):
 			for k, v in ProcessTree.normal_popen_kwargs().items():
 				self.assertEqual(v, popen.call_args.kwargs.get(k))
 			self.assertEqual(['in', 'out', 'err'], closed)
+	# 2026-12-29
+	# "Enforce cross-process liveness invariants on landing and test-runner changes":
+	# https://github.com/dmitry-ai/harness/issues/1249
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		ws_rel, wq_rel = ('scripts/Df/Harness/TestRunner/WorkerSemaphore.py', 'scripts/Df/Harness/TestRunner/WorkerSlotQueue.py')
+		ok_ws = "class WorkerSemaphore:\n\t@staticmethod\n\tdef full_suite_slot():\n\t\tyield {'owner': 'nested-worker', 'reserved': False}\n\t@staticmethod\n\tdef slot_budget():\n\t\tdef _ctx():\n\t\t\tyield {'owner': 'nested-worker', 'reserved': False}\n\t\treturn _ctx()\n"
+		bad_ws1 = "class WorkerSemaphore:\n\tdef acquire(self):\n\t\treturn {'granted': 1, 'owner': 'fallback', 'reserved': False}\n"
+		bad_ws2 = "class WorkerSemaphore:\n\t@staticmethod\n\tdef slot_budget():\n\t\treturn {'owner': 'other', 'reserved': False}\n"
+		bad_wq = "class WorkerSlotQueue:\n\tdef acquire_slots(self):\n\t\treturn {'owner': 'nested-worker', 'reserved': False}\n"
+		ok_wq = "class WorkerSlotQueue:\n\tdef acquire_slots(self):\n\t\treturn {'owner': 'w1', 'reserved': True}\n"
+		self.assertEqual([], TestPolicyInvariantSpecification.evaluate_source(ok_ws, rel_path=ws_rel))
+		self.assertEqual([], TestPolicyInvariantSpecification.evaluate_source(ok_wq, rel_path=wq_rel))
+		for rel, src in ((ws_rel, bad_ws1), (ws_rel, bad_ws2), (wq_rel, bad_wq)):
+			self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(src, rel_path=rel)), rel)
+	# 2026-12-29
+	# "Enforce cross-process liveness invariants on landing and test-runner changes":
+	# https://github.com/dmitry-ai/harness/issues/1249
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		dg_rel = 'scripts/Df/Harness/Tdd/PerTestDurationGate.py'
+		lg_rel = 'scripts/Df/Harness/Git/LandAttemptLedger.py'
+		es_rel = 'scripts/Df/Harness/Git/LandTimeoutEscalationSpecification.py'
+		ok_dg = 'class PerTestDurationGate:\n\tHARD_MAX_TEST_SECONDS = 0.100\n\tMAX_CONFIRM_CANDIDATES = 25\n\tdef c(self):\n\t\treturn WorkerSemaphore.exclusive_barrier()\n'
+		bad_dg = 'class PerTestDurationGate:\n\tHARD_MAX_TEST_SECONDS = 0.100\n\tMAX_CONFIRM_CANDIDATES = 25\n\tdef c(self):\n\t\treturn None\n'
+		ok_lg = "class LandAttemptLedger:\n\t__TEST_STAGES = frozenset({'', 'duration_ratchet', 'tests'})\n"
+		bad_lg = "class LandAttemptLedger:\n\t__TEST_STAGES = frozenset({'', 'tests'})\n"
+		ok_es = "class LandTimeoutEscalationSpecification:\n\t__SKIP_RECORD_STAGES = frozenset({'lease_timeout', 'queued_pending', 'worker_slot_timeout'})\n\t__TRACKED_TEST_STAGES = frozenset({'', 'duration_ratchet', 'tests'})\n"
+		bad_es1 = ok_es.replace("'duration_ratchet', ", '')
+		bad_es2 = ok_es.replace("'queued_pending', ", '')
+		self.assertEqual([], TestPolicyInvariantSpecification.evaluate_source(ok_dg, rel_path=dg_rel))
+		self.assertEqual([], TestPolicyInvariantSpecification.evaluate_source(ok_lg, rel_path=lg_rel))
+		self.assertEqual([], TestPolicyInvariantSpecification.evaluate_source(ok_es, rel_path=es_rel))
+		for rel, src in ((dg_rel, bad_dg), (lg_rel, bad_lg), (es_rel, bad_es1), (es_rel, bad_es2)):
+			self.assertTrue(bool(TestPolicyInvariantSpecification.evaluate_source(src, rel_path=rel)), rel)
