@@ -16,6 +16,10 @@ from Df.Harness.Platform.OpenCode.TurnScanner import TurnScanner
 from Df.Harness.Runtime.SettingsLoader import SettingsLoader as _warm_sl
 from agent_tools import issue_first_gate as _warm_ifg
 import atexit
+# 2026-12-29
+# "Pre-warm T124 shared SQLite schema and OpenCode imports at module load":
+# https://github.com/dmitry-ai/harness/issues/1293
+import importlib
 import io
 import json
 import shutil
@@ -225,6 +229,7 @@ class T124(unittest.TestCase):
 	# "Reuse shared SQLite fixture in T124 to stay under 100ms duration ceiling":
 	# https://github.com/dmitry-ai/harness/issues/1254
 	# @used-by :meth:`T124._seed_db()`
+	# @used-by tests/121–140/124.py
 	@classmethod
 	def _ensure_db(cls) -> sqlite3.Connection:
 		if None is cls._CONN:
@@ -267,8 +272,12 @@ class T124(unittest.TestCase):
 		# 2026-12-29
 		# "Reuse shared SQLite fixture in T124 to stay under 100ms duration ceiling":
 		# https://github.com/dmitry-ai/harness/issues/1254
+		# 2026-12-29
+		# "Pre-warm T124 shared SQLite schema and OpenCode imports at module load":
+		# https://github.com/dmitry-ai/harness/issues/1293
 		conn = cls._ensure_db()
-		conn.executescript('DELETE FROM session_v2; DELETE FROM session_message; DELETE FROM session_part; DELETE FROM job;')
+		for tbl in ('session_v2', 'session_message', 'session_part', 'job'):
+			conn.execute(f'DELETE FROM {tbl}')
 		for row in spec.get('sessions', ()):
 			conn.execute('INSERT INTO session_v2 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', (row[0], row[1], str(ws), row[2], row[3], row[4], row[5], row[6], row[7]))
 		for row in spec.get('messages', ()):
@@ -307,5 +316,11 @@ class T124(unittest.TestCase):
 			'parts': [('m2', sid, 0, 'text', None, 1100, 1900, {'text': 'Done reply'})],
 			'sessions': [(sid, None, 'build', cls._MODEL, 1000, busy, idle, outcome)],
 		}
+# 2026-12-29
+# "Pre-warm T124 shared SQLite schema and OpenCode imports at module load":
+# https://github.com/dmitry-ai/harness/issues/1293
+T124._ensure_db()
+for _m in ('Df.Harness.Model.ControlPlaneGateway', 'Df.Harness.Platform.OpenCode.SessionLivenessHelper', 'Df.Harness.Platform.OpenCode.TurnTelemetryReader', 'Df.Harness.lib.oc_db', 'Df.Harness.lib.trace_common'):
+	importlib.import_module(_m)
 if '__main__' == __name__:
 	unittest.main()

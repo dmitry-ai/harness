@@ -411,6 +411,7 @@ class IssueFirstPreToolEvaluator:
 	# @used-by :func:`agent_tools.issue_first_gate.extract_antigravity_issue_first_events()`
 	# @used-by :meth:`IssueFirstPreToolEvaluator.__evaluate_with_payload()`
 	# @used-by tests/21–40/36.py::T36::t18
+	# @used-by tests/61–80/68.py
 	# @used-by tests/61–80/68.py::T68::t13
 	# @used-by tests/61–80/68.py::T68::t14
 	# @used-by tests/61–80/68.py::T68::t7

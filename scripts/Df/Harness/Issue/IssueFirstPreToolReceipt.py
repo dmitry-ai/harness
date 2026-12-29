@@ -258,6 +258,7 @@ class IssueFirstPreToolReceipt:
 	# @used-by tests/101–120/109.py::T109::t5
 	# @used-by tests/101–120/109.py::T109::t6
 	# @used-by tests/101–120/111.py::T111::t1
+	# @used-by tests/61–80/68.py
 	# @used-by tests/61–80/68.py::T68::t1
 	# @used-by tests/61–80/68.py::T68::t10
 	# @used-by tests/61–80/68.py::T68::t12

@@ -159,6 +159,7 @@ def dfh_audit_runner_workflow_scope(runner: Any, *, factual_kb_fn, is_deliv_fn) 
 # @used-by :func:`dfh_evaluate_check_workflow_errors()`
 # @used-by :meth:`Df.Harness.Analysis.SchemaHelp.SchemaHelp.__blocked_report()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportAuditor.BlockedReportAuditor.run()`
+# @used-by tests/101–120/113.py
 # @used-by tests/101–120/113.py::T113::t5
 # @used-by tests/81–100/97.py::T97::t5
 def dfh_blocked_report_issues(pp: Any, response: str, *, workflow_exists: bool, is_finalized: bool, response_path: Path | str | None=None, turn: Any=None, turn_state: Any=None) -> list[str]:

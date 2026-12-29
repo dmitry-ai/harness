@@ -262,6 +262,7 @@ def _register_runtime_builtins() -> None:
 # @used-by tests/41–60/46.py::T46::t5
 # @used-by tests/41–60/46.py::T46::t9
 # @used-by tests/41–60/55.py::T55::t5
+# @used-by tests/61–80/64.py
 # @used-by tests/61–80/64.py::T64::t6
 # @used-by tests/61–80/65.py::T65::t8
 # @used-by tests/81–100/92.py::T92::t1

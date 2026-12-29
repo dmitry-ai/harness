@@ -193,6 +193,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.activate_staged()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.run()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.snapshot()`
+# @used-by tests/121–140/139.py
 # @used-by tests/41–60/55.py::T55::t8
 @contextmanager
 def dfh_locked(path: Path, timeout: float=15, *, create: bool=True):
@@ -288,6 +289,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.__capture_new()`
 # @used-by tests/121–140/129.py::T129::t12
 # @used-by tests/121–140/129.py::T129::t13
+# @used-by tests/121–140/139.py
 def dfh_replace_bytes(path: Path, data: bytes) -> None:
 	AtomicWriter(path, data, mode='replace').run()
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_conflict()`

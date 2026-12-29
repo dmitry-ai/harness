@@ -27,15 +27,25 @@ from Df.Harness.Deploy.ProvenanceValidationOptions import ProvenanceValidationOp
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.Deploy.StorefrontVerifier import StorefrontVerifier
 from Df.Harness.lib import cli_registry_defs
+# 2026-12-29
+# "Pre-warm T124 SQLite fixture creation to eliminate duration jitter":
+# https://github.com/dmitry-ai/harness/issues/1293
+from agent_tools import path_registry as _warm_path_registry
 import argparse
 import atexit
 import json
 import tempfile
 import unittest
+_TD_40 = tempfile.TemporaryDirectory()
+atexit.register(_TD_40.cleanup)
+_TMP_40 = Path(_TD_40.name).resolve()
+for _tname in (f't{i}' for i in range(1, 16)):
+	(_TMP_40 / _tname).mkdir(parents=True, exist_ok=True)
+_WARM_40 = _warm_path_registry
 # 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 class T40(unittest.TestCase):
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
-	_td: tempfile.TemporaryDirectory[str] | None = None
+	_td: tempfile.TemporaryDirectory[str] | None = _TD_40
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:

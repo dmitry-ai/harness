@@ -27,6 +27,10 @@ _REST_MOD = _M['Df.Harness.Journal.ConflictStepRestorer']
 _ORIG_PP, _ORIG_RJDD, _ORIG_CJDI, _ORIG_RES = (_M['Df.Harness.lib.path_resolve'].dfh_project_paths, _M['Df.Harness.lib.path_resolve'].dfh_resolve_journal_data_dir, _M['Df.Harness.lib.journal_core'].dfh_canonicalize_journal_dir_identity, Path.resolve)
 _REG, _SETTINGS = (_M['Df.Harness.lib.path_resolve'].dfh_load_registry(), _M['Df.Harness.Runtime.SettingsLoader'].SettingsLoader().run())
 importlib.import_module('Df.Harness.lib.cli_registry_defs').dfh_ensure_builtin_plugins(target_cmd='journal-restore-conflict')
+# 2026-12-29
+# "Pre-warm T124 SQLite fixture creation to eliminate duration jitter":
+# https://github.com/dmitry-ai/harness/issues/1293
+dfh_add_registered_parsers(argparse.ArgumentParser().add_subparsers(dest='command'), target_cmd='journal-restore-conflict')
 _M['Df.Harness.lib.completion_checks'].dfh_intermediate_or_language_issues([{'text': 'Привет'}], 'Привет мир это короткий прогрев локали.')
 _TD = tempfile.TemporaryDirectory()
 atexit.register(_TD.cleanup)

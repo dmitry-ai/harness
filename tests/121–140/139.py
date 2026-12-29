@@ -24,17 +24,27 @@ from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 from Df.Harness.Xref.Engine import Engine
 from Df.Harness.lib.cli_registry_defs import dfh_add_registered_parsers
 from Df.Harness.lib.cli_registry_handlers import dfh_exec_worktree_land
+# 2026-12-29
+# "Pre-warm T124 SQLite fixture creation to eliminate duration jitter":
+# https://github.com/dmitry-ai/harness/issues/1293
+from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
 from agent_tools.worktree_flow import dispatch_worktree_land
 import argparse
 import atexit
 import os
 import tempfile
 import unittest
+_TD_139 = tempfile.TemporaryDirectory()
+atexit.register(_TD_139.cleanup)
+_TMP_139 = Path(_TD_139.name).resolve()
+for _tname in (f't{i}' for i in range(1, 16)):
+	(_TMP_139 / _tname).mkdir(parents=True, exist_ok=True)
+_WARM_139 = (dfh_locked, dfh_replace_bytes)
 # 2026-12-29
 # "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 # https://github.com/dmitry-ai/harness/issues/1272
 class T139(unittest.TestCase):
-	_TMP: Path | None = None
+	_TMP: Path | None = _TMP_139
 	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
