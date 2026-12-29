@@ -16,6 +16,9 @@ from Df.Harness.Gate.StopChecksGate import StopChecksGate
 from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
 from Df.Harness.lib import blocked_report_ops as bops
 from Df.Harness.lib.hook_budget_ops import dfh_evaluate_hot_hook_transitive_budgets
+# 2026-12-29 "Register Emergency Mode metadata key in HeaderRenderer.HARNESS_TOP_KEYS":
+# https://github.com/dmitry-ai/harness/issues/1207
+from Df.Harness.lib.hook_stop_ops import dfh_evaluate_prepared_match
 from Df.Harness.lib.path_resolve import dfh_project_paths
 import importlib
 for _mod in ('Df.Harness.Arch.Enforcement', 'Df.Harness.Arch.RepoOwnerResolver', 'Df.Harness.Arch.ReviewStorageRouter', 'Df.Harness.Aspect.AspectCatalog', 'Df.Harness.Aspect.Checks.RefusalBannerCheck', 'Df.Harness.Aspect.GateEngine', 'Df.Harness.Aspect.StageAdapter', 'Df.Harness.Completion.BlockedReportInputSpecification', 'Df.Harness.Completion.CompletionRefusalClassifier', 'Df.Harness.Completion.CorruptTranscriptFallbackState', 'Df.Harness.Gate.HookWorkspaceLocator', 'Df.Harness.Gate.PlanDeliverableSpecification', 'Df.Harness.Gate.RepoLinkResolver', 'Df.Harness.Gate.RepoOwnershipSpecification', 'Df.Harness.Gate.UnresolvedActionLedger', 'Df.Harness.Grounding.CommandHygieneAuditSpecification', 'Df.Harness.Grounding.ContinuationBlockerSpecification', 'Df.Harness.Grounding.HeadingNumberingSpecification', 'Df.Harness.Grounding.HeadingTreeParser', 'Df.Harness.Grounding.LocalHarnessDefectBlockerSpecification', 'Df.Harness.Grounding.MixedTurnProblemSchema', 'Df.Harness.Grounding.ProblemIssueSpecification', 'Df.Harness.Grounding.ProblemTrackAuditor', 'Df.Harness.Grounding.StandaloneProblemSchema', 'Df.Harness.Issue.CompetingTurnChecker', 'Df.Harness.Issue.Linter', 'Df.Harness.Issue.TurnAuditor', 'Df.Harness.Receipt.ExecutionReceiptRepository'):
@@ -160,5 +163,20 @@ class T113(unittest.TestCase):
 		repo = Path(__file__).resolve().parents[2]
 		targets = ('scripts/Df/Harness/Gate/BlockedEscalationBannerSpecification.py', 'scripts/Df/Harness/Gate/RefusalBannerSpecification.py', 'scripts/Df/Harness/Aspect/Checks/RefusalBannerCheck.py')
 		self.assertEqual([], dfh_evaluate_hot_hook_transitive_budgets(repo, targets))
+	# 2026-12-29 "Register Emergency Mode metadata key in HeaderRenderer.HARNESS_TOP_KEYS":
+	# https://github.com/dmitry-ai/harness/issues/1207
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			rf = Path(td).resolve() / '599.md'
+			body = '# 1. Report\n\nEmergency Mode 𝗘 was revoked after deadlock recovery.  \n'
+			meta = {'Emergency Mode': {'Bypassed Gates': ['EXEC-5-MAIN-CHECKOUT-GIT-GATE'], 'Epoch': 2, 'Status': 'revoked', 'Trigger': 'agent_cli'}, 'Journal': {'Step': [599]}, 'Project': {'Name': 'Demo', 'Path': 'C:/work/demo'}, 'Time': {'Response': '2026-12-29 03:01:18 UTC+3'}}
+			rendered = HeaderRenderer(meta).render() + body
+			parsed, clean = HeaderRenderer.extract_leading(rendered)
+			self.assertIsNotNone(parsed)
+			self.assertEqual(body, clean)
+			self.assertEqual(body, HeaderRenderer.strip_leading(rendered))
+			rf.write_text(rendered, encoding='utf-8', newline='\n')
+			self.assertEqual({'decision': 'allow'}, dfh_evaluate_prepared_match({'prepared': {'response_file': str(rf)}}, body.rstrip('\n')))
 if '__main__' == __name__:
 	unittest.main()

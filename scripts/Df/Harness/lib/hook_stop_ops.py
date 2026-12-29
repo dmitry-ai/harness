@@ -169,6 +169,7 @@ def dfh_evaluate_continuation_reentry(gfile: Path, fp: str, last_user_step: int,
 # 2026-12-20 "Wire composite deliverable envelope parity across delivery reconcilers": https://github.com/dmitry-ai/harness/issues/789
 # @used-by :func:`check_stop_gate._evaluate_prepared_match()`
 # @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__select_matched_decision()`
+# @used-by tests/101–120/113.py::T113::t7
 def dfh_evaluate_prepared_match(matched_state: dict, last_planner_text: str) -> dict:
 	from Df.Harness.Meta.HeaderRenderer import HeaderRenderer
 	from Df.Harness.lib.artifact_envelope_ops import dfh_response_bodies_match

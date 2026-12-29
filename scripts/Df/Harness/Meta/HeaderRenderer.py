@@ -9,7 +9,9 @@ class HeaderRenderer:
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# 2026-12-20 "Implement composite deliverable envelope codec and journal artifact header metadata": https://github.com/dmitry-ai/harness/issues/788
 	# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
-	HARNESS_TOP_KEYS = frozenset(('Time', 'Issue', 'Issues', 'Lite Override', 'Aspect Policy', 'Project', 'Journal', 'Agent', 'Clarifications', 'Artifacts', 'Trace'))
+	# 2026-12-29 "Register Emergency Mode metadata key in HeaderRenderer.HARNESS_TOP_KEYS":
+	# https://github.com/dmitry-ai/harness/issues/1207
+	HARNESS_TOP_KEYS = frozenset(('Time', 'Issue', 'Issues', 'Lite Override', 'Aspect Policy', 'Emergency Mode', 'Project', 'Journal', 'Agent', 'Clarifications', 'Artifacts', 'Trace'))
 	LEADING_JSON_FENCE_RE = re.compile(r'^```json[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*(?:\r?\n\r?\n|\r?\n|$)')
 	# @used-by :func:`agent_tools.meta.headers.render_metadata_header()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__finalize_built_step()`
@@ -19,6 +21,7 @@ class HeaderRenderer:
 	# @used-by tests/101–120/113.py::T113::t1
 	# @used-by tests/101–120/113.py::T113::t2
 	# @used-by tests/101–120/113.py::T113::t4
+	# @used-by tests/101–120/113.py::T113::t7
 	# @used-by tests/61–80/64.py::T64::_hdr_text
 	def __init__(self, data: dict[str, Any]) -> None:
 		self.__data = data
@@ -30,6 +33,7 @@ class HeaderRenderer:
 	# @used-by tests/101–120/113.py::T113::t1
 	# @used-by tests/101–120/113.py::T113::t2
 	# @used-by tests/101–120/113.py::T113::t4
+	# @used-by tests/101–120/113.py::T113::t7
 	# @used-by tests/61–80/64.py::T64::_hdr_text
 	def render(self) -> str:
 		return '```json\n' + json.dumps(self.__data, ensure_ascii=False, indent='\t') + '\n```\n\n'
@@ -46,6 +50,7 @@ class HeaderRenderer:
 	# @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__response_matches_group()`
 	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_sibling_entry()`
 	# @used-by :meth:`HeaderRenderer.strip_leading()`
+	# @used-by tests/101–120/113.py::T113::t7
 	# @used-by tests/61–80/64.py::T64::t10
 	# @used-by tests/61–80/64.py::T64::t2
 	@staticmethod
@@ -93,6 +98,7 @@ class HeaderRenderer:
 	# @used-by :meth:`Df.Harness.Policy.JournalReferenceAttachmentReader.JournalReferenceAttachmentReader.__load_excerpt()`
 	# @used-by :meth:`Df.Harness.Policy.PriorAssistantContextReader.PriorAssistantContextReader.__read_excerpt()`
 	# @used-by :meth:`HeaderRenderer.prepend()`
+	# @used-by tests/101–120/113.py::T113::t7
 	@staticmethod
 	def strip_leading(text: str) -> str:
 		return HeaderRenderer.extract_leading(text)[1]
