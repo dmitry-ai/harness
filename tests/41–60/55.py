@@ -1,7 +1,8 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.App.AppBoundarySpecification import AppBoundarySpecification
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
@@ -15,7 +16,11 @@ from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 from Df.Harness.Gate.NlParserBanSpecification import NlParserBanSpecification
 from Df.Harness.Gate.OnDemandRuleReadGate import OnDemandRuleReadGate
 from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
+from Df.Harness.Git.RepoGate import RepoGate
+from Df.Harness.Git.WorktreeCleaner import WorktreeCleaner
 from Df.Harness.Git.WorktreeCreator import WorktreeCreator
+from Df.Harness.Git.WorktreeRegistryLock import WorktreeRegistryLock
+from Df.Harness.Git.WorktreeRemovalGuard import WorktreeRemovalGuard
 from Df.Harness.lib import cli_registry_defs, hook_budget_ops
 import argparse
 import importlib
@@ -70,6 +75,68 @@ class T55(unittest.TestCase):
 				OnDemandRuleReadGate.record_allowed_read(str(prim / 'rules/11-code-formatting.md'), {'EndLine': 100, 'StartLine': 1}, oc_pay)
 				self.assertTrue(OnDemandRuleReadGate.has_rule_read(binding['turns_dir'], binding['turn_key'], 'rules/11-code-formatting.md', watermark=0))
 				self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(other / 'scripts/ok.py')}, {'conversationId': self._CID, 'cwd': str(proj)}, primary=prim))
+	# 2026-12-29
+	# "Serialize git worktree registry mutations with WorktreeRegistryLock":
+	# https://github.com/dmitry-ai/harness/issues/1267
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			repo, wt, sep, wt2, events = (base / 'repo', base / 'w1', base / 'sep_git', base / 'w2', [])
+			for d, g in ((wt, repo / '.git/worktrees/w1'), (wt2, sep / 'worktrees/w2')):
+				g.mkdir(parents=True)
+				d.mkdir()
+				(d / '.git').write_text(f'gitdir: {g.as_posix()}\n', encoding='utf-8')
+			(sep / 'worktrees/w2/commondir').write_text('../..\n', encoding='utf-8')
+			expected = (repo / '.git' / WorktreeRegistryLock.LOCK_FILENAME).resolve()
+			self.assertEqual((expected, expected, (sep / WorktreeRegistryLock.LOCK_FILENAME).resolve()), (WorktreeRegistryLock(repo).lock_path(), WorktreeRegistryLock(wt).lock_path(), WorktreeRegistryLock(wt2).lock_path()))
+			self.assertEqual(Path('C:/work/r'), WorktreeRegistryLock._WorktreeRegistryLock__normalize_git_path('/cygdrive/c/work/r'))
+			reg_lk = WorktreeRegistryLock(repo, lock_fn=lambda p, timeout=30.0: T55._trace_lock(events, p, timeout))
+			with reg_lk.hold() as outer, reg_lk.hold() as inner:
+				self.assertEqual((expected, expected), (outer, inner))
+			self.assertEqual([('enter', expected, 30.0), ('exit', expected, 30.0)], events)
+	# 2026-12-29
+	# "Serialize git worktree registry mutations with WorktreeRegistryLock":
+	# https://github.com/dmitry-ai/harness/issues/1267
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			repo, wts, ev, rb, rb_pre = (Path(td).resolve() / 'repo', Path(td).resolve() / 'wts', [], [], [])
+			(repo / '.git').mkdir(parents=True)
+			# @used-by :meth:`T55.t12()`
+			def _git(_r, *a):
+				ev.append(':'.join(a[:2]))
+				if ('worktree', 'add') == a[:2]:
+					Path(a[4]).mkdir(parents=True, exist_ok=True)
+					(Path(a[4]) / '.git').write_text(f"gitdir: {(repo / '.git/worktrees/t1').as_posix()}\n", encoding='utf-8')
+				return SimpleNamespace(returncode=1 if 'show-ref' == a[0] else 0, stderr='', stdout='')
+			with patch('Df.Harness.Git.WorktreeCreator.dfh_prepare_worktrees_base_dir', return_value=(wts, {})), patch.object(WorktreeRegistryLock, 'hold', T55._trace_hold(ev)), patch.object(RepoGate, 'git', return_value=b'a' * 40), patch.object(RepoGate, 'run_read', return_value=SimpleNamespace(returncode=0, stdout=b'task/t1\n')):
+				self.assertTrue(WorktreeCreator(repo, 't1', worktrees_dir=wts, git_exec_fn=_git).begin()['valid'])
+			for task, exists, log in (('t2', False, rb), ('t3', True, rb_pre)):
+				with patch('Df.Harness.Git.WorktreeCreator.dfh_prepare_worktrees_base_dir', return_value=(wts, {})), patch.object(WorktreeRegistryLock, 'hold', T55._trace_hold(log)), self.assertRaises(RuntimeError):
+					WorktreeCreator(repo, task, worktrees_dir=wts, git_exec_fn=T55._fail_creator_git(log, exists=exists)).begin()
+			self.assertEqual(['lock_enter', 'show-ref:--verify', 'worktree:add', 'worktree:lock', 'lock_exit'], ev)
+			self.assertEqual(['lock_enter', 'show-ref:--verify', 'worktree:add', 'worktree:lock', 'worktree:unlock', 'worktree:remove:--force:--force', 'worktree:prune', 'branch:-D', 'lock_exit'], rb)
+			self.assertEqual(['lock_enter', 'show-ref:--verify', 'worktree:add', 'worktree:unlock', 'worktree:remove:--force:--force', 'worktree:prune', 'lock_exit'], rb_pre)
+	# 2026-12-29
+	# "Serialize git worktree registry mutations with WorktreeRegistryLock":
+	# https://github.com/dmitry-ai/harness/issues/1267
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			repo, wt, ev, ev2, ev3, out = (Path(td).resolve() / 'repo', Path(td).resolve() / 'w1', [], [], [], [])
+			(repo / '.git/worktrees/w1').mkdir(parents=True)
+			wt.mkdir()
+			(wt / '.git').write_text(f"gitdir: {(repo / '.git/worktrees/w1').as_posix()}\n", encoding='utf-8')
+			mk_git = lambda log, urc=0: (lambda _r, *a: (log.append(':'.join(a[:2])) or SimpleNamespace(returncode=urc if ('worktree', 'unlock') == a[:2] else 0, stderr='', stdout='')))
+			mk_rem = lambda log, ok=True: (lambda _s: (log.append('guard:remove') or {'error': '' if ok else 'busy', 'locking_processes': [], 'ok': ok, 'removal_errors': []}))
+			for tgt, log, ok, urc in ((wt, ev, True, 128), (wt, ev2, False, 0), (repo.parent / 'gone_wt', ev3, True, 0)):
+				with patch.object(WorktreeRegistryLock, 'hold', T55._trace_hold(log)), patch.object(WorktreeRemovalGuard, 'remove', mk_rem(log, ok)), patch.object(RepoGate, 'run_read', return_value=SimpleNamespace(returncode=0, stdout=b'task/w1\n')):
+					out.append(WorktreeCleaner(repo, tgt, merged=True, git_exec_fn=mk_git(log, urc)).cleanup())
+			self.assertTrue(out[0]['valid'] and out[0]['branch_deleted'] and (not out[1]['valid']) and out[2]['valid'])
+			self.assertEqual(['lock_enter', 'worktree:unlock', 'guard:remove', 'worktree:prune', 'lock_exit', 'branch:-d'], ev)
+			self.assertEqual(['lock_enter', 'worktree:unlock', 'guard:remove', 'worktree:lock', 'lock_exit'], ev2)
+			self.assertEqual(['lock_enter', 'worktree:unlock', 'guard:remove', 'worktree:prune', 'lock_exit'], ev3)
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
@@ -215,6 +282,20 @@ class T55(unittest.TestCase):
 			self.assertEqual(19, OnDemandRuleReadGate.current_watermark(binding['turns_dir'], binding['turn_key'], binding=oc_bind))
 			with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=oc_bind):
 				self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('write', {'file_path': str(proj / 'scripts/x.py')}, {'sessionId': 'ses_demo1', 'cwd': str(proj)}, primary=prim) or ''))
+	# 2026-12-29
+	# "Serialize git worktree registry mutations with WorktreeRegistryLock":
+	# https://github.com/dmitry-ai/harness/issues/1267
+	# @used-by :meth:`T55.t12()`
+	@staticmethod
+	def _fail_creator_git(log: list[str], *, exists: bool):
+		# @used-by :meth:`T55._fail_creator_git()`
+		def _fn(_r, *a):
+			log.append(':'.join(a[:4] if ('worktree', 'remove') == a[:2] else a[:2]))
+			if ('worktree', 'unlock') == a[:2]:
+				raise OSError('unlock err')
+			rc = (0 if exists else 1) if 'show-ref' == a[0] else (128 if exists and ('worktree', 'add') == a[:2] else (1 if ('worktree', 'lock') == a[:2] else 0))
+			return SimpleNamespace(returncode=rc, stderr='err', stdout='')
+		return _fn
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :meth:`T55.t8()`
 	@classmethod
@@ -254,3 +335,31 @@ class T55(unittest.TestCase):
 		ActiveTurnPointer.write(tdir, cls._CID, {'canon_root': str(proj), 'conversation_id': cls._CID, 'role': 'primary', 'turn_key': tk, 'turns_dir': str(tdir)})
 		binding = {'canon_root': proj, 'log_file': None, 'rows': [], 'session_id': cls._CID, 'turn_id': f'ag-{cls._CID}-1', 'turn_key': tk, 'turns_dir': tdir}
 		return (proj, prim, binding)
+	# 2026-12-29
+	# "Serialize git worktree registry mutations with WorktreeRegistryLock":
+	# https://github.com/dmitry-ai/harness/issues/1267
+	# @used-by :meth:`T55.t12()`
+	# @used-by :meth:`T55.t13()`
+	@staticmethod
+	def _trace_hold(events: list[str]):
+		# @used-by :meth:`T55._trace_hold()`
+		@contextmanager
+		def _hold(self_lk):
+			events.append('lock_enter')
+			try:
+				yield self_lk.lock_path()
+			finally:
+				events.append('lock_exit')
+		return _hold
+	# 2026-12-29
+	# "Serialize git worktree registry mutations with WorktreeRegistryLock":
+	# https://github.com/dmitry-ai/harness/issues/1267
+	# @used-by :meth:`T55.t11()`
+	@staticmethod
+	@contextmanager
+	def _trace_lock(events: list, path: Path, timeout: float):
+		events.append(('enter', path, timeout))
+		try:
+			yield
+		finally:
+			events.append(('exit', path, timeout))

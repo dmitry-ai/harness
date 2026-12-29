@@ -169,6 +169,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__update_ramp_file()`
 # @used-by :meth:`Df.Harness.Gate.TurnBudgetCounter.TurnBudgetCounter.__update_sidecar()`
 # @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.record_outcome()`
+# @used-by :meth:`Df.Harness.Git.WorktreeRegistryLock.WorktreeRegistryLock.__init__()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
 # @used-by :meth:`Df.Harness.Hook.TraceStepJournal.TraceStepJournal.append_delta()`
 # @used-by :meth:`Df.Harness.Hook.TraceStepJournal.TraceStepJournal.save_full()`

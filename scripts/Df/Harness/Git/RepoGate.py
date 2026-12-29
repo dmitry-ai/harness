@@ -85,6 +85,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__push_and_finish()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.merge()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__check_parent_requirement()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRegistryLock.WorktreeRegistryLock.lock_path()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeStatusInspector.WorktreeStatusInspector.__current_branch()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeStatusInspector.WorktreeStatusInspector.__enrich_entry()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeStatusInspector.WorktreeStatusInspector.__rev_distance()`
@@ -246,6 +247,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__map_path_to_repo()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.cleanup()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.begin()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRegistryLock.WorktreeRegistryLock.lock_path()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeStatusInspector.WorktreeStatusInspector.inspect()`
 	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__normalize_touched_repos()`
 	# @used-by :meth:`RepoGate.is_issue_tracked()`

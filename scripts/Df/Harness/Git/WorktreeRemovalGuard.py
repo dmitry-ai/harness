@@ -8,7 +8,7 @@ import stat
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorktreeRemovalGuard:
 	# @used-by :func:`agent_tools.worktree_guard.remove_worktree_fail_closed()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.cleanup()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.__remove_locked()`
 	def __init__(self, main_repo: Path, wt_path: Path, *, force: bool, git_exec_fn, lock_finder_fn=None) -> None:
 		self.__main_repo = main_repo
 		self.__wt_path = wt_path
@@ -31,7 +31,7 @@ class WorktreeRemovalGuard:
 			self.__unlink_strict(self.__wt_path, True, errors)
 		return errors
 	# @used-by :func:`agent_tools.worktree_guard.remove_worktree_fail_closed()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.cleanup()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.__remove_locked()`
 	def remove(self) -> dict[str, Any]:
 		git_err, rem_errors = ('', [])
 		if self.__wt_path.exists():
