@@ -40,7 +40,10 @@ class PolicyPromptBuilder:
 	@staticmethod
 	def __catalog_entries(registry: AspectRegistry) -> list[dict[str, Any]]:
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
-		return [{'allowed_surfaces': sorted(spec.allowed_surfaces), 'default_lifetime': spec.default_lifetime, **({'description': spec.description} if spec.description else {}), 'id': spec.id, 'polarity': spec.polarity.value, 'rule_ref': spec.rule_ref} for spec in registry.waivable_specs()]
+		# 2026-12-29
+		# "Populate bilingual semantic descriptions for atomic AspectCatalog entries":
+		# https://github.com/dmitry-ai/harness/issues/1284
+		return [{'allowed_surfaces': sorted(spec.allowed_surfaces), 'default_lifetime': spec.default_lifetime, **({'description': spec.description} if spec.description else {}), 'id': spec.id, 'polarity': spec.polarity.value, 'rule_ref': spec.rule_ref} for spec in sorted(registry.waivable_specs(), key=lambda s: (s.rule_ref, s.id))]
 	# @used-by :meth:`PolicyPromptBuilder.build()`
 	@staticmethod
 	def __norm_attachments(items: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
@@ -139,6 +142,8 @@ class PolicyPromptBuilder:
 	# @used-by :meth:`Df.Harness.Model.ControlPlaneCanaryCorpus.ControlPlaneCanaryCorpus.__run_one()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__compile_unlocked()`
 	# @used-by tests/101–120/106.py::T106::t2
+	# @used-by tests/141–160/150.py::T150::t2
+	# @used-by tests/141–160/150.py::T150::t3
 	# @used-by tests/21–40/25.py::T25::t7
 	# @used-by tests/21–40/36.py::T36::t9
 	# @used-by tests/41–60/42.py::T42::t12

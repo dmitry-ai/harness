@@ -17,6 +17,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_binary_app_files()`
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__merged_registry()`
+	# @used-by tests/141–160/150.py::T150::t3
 	# @used-by tests/1–20/14.py::T14::t7
 	# @used-by tests/81–100/91.py::T91::t1
 	# @used-by tests/81–100/97.py::T97::_fast_ops
@@ -76,6 +77,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_binary_app_files()`
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__merged_registry()`
+	# @used-by tests/141–160/150.py::T150::t3
 	# @used-by tests/1–20/14.py::T14::t7
 	# @used-by tests/81–100/91.py::T91::t1
 	def register(self, spec: AspectSpec) -> None:
@@ -105,5 +107,6 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__compile_unlocked()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyPromptBuilder.PolicyPromptBuilder.__catalog_entries()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyReportValidator.PolicyReportValidator.validate_report()`
+	# @used-by tests/141–160/150.py::T150::t1
 	def waivable_specs(self) -> tuple[AspectSpec, ...]:
 		return tuple(sorted((s for s in self.all_specs() if s.waivable and Polarity.HARD_INVARIANT != s.polarity), key=lambda s: s.id))
