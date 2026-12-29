@@ -1,5 +1,6 @@
 # 2026-12-28 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -8,6 +9,10 @@ from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
 from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResolutionSpecification
 from Df.Harness.Gate.UnresolvedActionLedger import UnresolvedActionLedger
 from Df.Harness.Git.BatchWorktreeLander import BatchWorktreeLander
+# 2026-12-28
+# "Resolve landed worktree git denials in UnresolvedActionLedger":
+# https://github.com/dmitry-ai/harness/issues/1149
+from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
 from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
 from Df.Harness.Policy.PolicyCircuitBreaker import PolicyCircuitBreaker
 from Df.Harness.Policy.PolicyCompilerService import PolicyCompilerService
@@ -19,9 +24,10 @@ from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptReposi
 import atexit
 import importlib
 import json
+import os
 import tempfile
 import unittest
-for _m in ('Df.Harness.Gate.GeneratedArtifactSpecification', 'Df.Harness.Gate.LandedRepoResolutionSpecification'):
+for _m in ('Df.Harness.Codec.PathUriCodec', 'Df.Harness.Command.CommandParser', 'Df.Harness.Command.GitWriteCommandInspector', 'Df.Harness.Gate.GeneratedArtifactSpecification', 'Df.Harness.Gate.LandedRepoResolutionSpecification', 'Df.Harness.Git.HostPathNormalizer', 'Df.Harness.Git.MainCheckoutMutationSpecification'):
 	importlib.import_module(_m)
 # 2026-12-28
 # "Implement Emergency Mode policy compiler and recent gate denials":
@@ -46,6 +52,10 @@ class T106(unittest.TestCase):
 	# @used-by :meth:`T106.t12()`
 	# @used-by :meth:`T106.t13()`
 	# @used-by :meth:`T106.t14()`
+	# @used-by :meth:`T106.t15()`
+	# @used-by :meth:`T106.t16()`
+	# @used-by :meth:`T106.t17()`
+	# @used-by :meth:`T106.t18()`
 	# @used-by :meth:`T106.t3()`
 	# @used-by :meth:`T106.t4()`
 	# @used-by :meth:`T106.t5()`
@@ -295,5 +305,84 @@ class T106(unittest.TestCase):
 		with patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir):
 			rem = UnresolvedActionLedger.read_unresolved(tdir, tk, conversation_id=cid)
 		self.assertEqual([], rem)
+	# 2026-12-28
+	# "Resolve landed worktree git denials in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1149
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		root, tdir = self._tmp_turns('git_v1_single')
+		cid, code, wt1, wt1_s, wt10 = ('11111111-1111-4111-8111-111111111111', root / 'code', root / 'ꘖ/data/worktrees/wt-1', root / 'ꘖ/data/worktrees/wt-1/sub', root / 'ꘖ/data/worktrees/wt-10')
+		for d in (tdir, code / '.git'):
+			d.mkdir(parents=True, exist_ok=True)
+		bind, deny = ({'session_id': cid, 'turn_key': 'tk15', 'turns_dir': tdir}, {'decision': 'deny', 'reason': 'REJECTED (EXEC-5-MAIN-CHECKOUT-GIT-GATE): blocked'})
+		rec_f = tdir / ExecutionReceiptRepository.RECEIPT_FILENAME
+		add_land = lambda m, w, ts: rec_f.write_text((rec_f.read_text(encoding='utf-8') if rec_f.is_file() else '') + json.dumps({'conversation_id': cid, 'kind': 'worktree_land', 'main_repo': str(m), 'ok': True, 'ts': ts, 'worktree_path': str(w)}) + '\n', encoding='utf-8')
+		with patch.object(UnresolvedActionLedger, '_UnresolvedActionLedger__resolve_binding', return_value=bind), patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir), patch('Df.Harness.Gate.UnresolvedActionLedger.dfh_locked', side_effect=lambda *_a, **_k: nullcontext()), patch('Df.Harness.Gate.UnresolvedActionLedger.dfh_replace_bytes', side_effect=lambda p, b: p.write_bytes(b)):
+			add_land(code, wt1, '2020-01-01T00:00:00+00:00')
+			for cmd in (f'git -C "{wt1_s}" commit -m "' + ('a' * 170) + '"', f'Set-Location -Path:"{wt10}"; git merge main'):
+				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': cmd}, {'cwd': str(root)}, deny)
+			self.assertEqual(2, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk15', conversation_id=cid)))
+			add_land(code, wt1, '2099-01-01T00:00:01+00:00')
+			self.assertEqual(1, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk15', conversation_id=cid)))
+	# 2026-12-28
+	# "Resolve landed worktree git denials in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1149
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		root, _ = self._tmp_turns('git_target_extraction')
+		meta, wt1, wt1_s, mg = (root, root / 'ꘖ/data/worktrees/wt-1', root / 'ꘖ/data/worktrees/wt-1/sub', root / '.git')
+		mg.mkdir(parents=True, exist_ok=True)
+		ex = MainCheckoutMutationSpecification.extract_mutating_target_paths
+		with patch.dict(os.environ, {'GIT_DIR': str(meta / 'poison/.git'), 'GIT_WORK_TREE': str(meta / 'poison')}):
+			wt1_cyg = f'/CYGDRIVE/{wt1.resolve().drive[0]}/{wt1.resolve().as_posix().split(":/", 1)[1]}' if wt1.resolve().drive else wt1.resolve().as_posix()
+			for cmd, exp in ((f'$wt = "{wt1}"; git -C $wt commit -m x', [wt1.resolve()]), (f'git -C "{wt1_cyg}" commit -m x', [wt1.resolve()]), (f'Set-Location -Path:"{wt1_s}"; git commit -m x', [wt1.resolve()]), (f'& {{ cd "{wt1}"; git commit -m x }}', [wt1.resolve()]), (f'(cd "{wt1}/sub/.."; git commit -m x)', [wt1.resolve()]), (f'pushd "{wt1}"; git add .; popd; git commit -m x', [wt1.resolve(), meta.resolve()]), (f'Set-Item Env:GIT_DIR "{mg}"; git -C "{wt1}" commit -m x', [wt1.resolve(), meta.resolve()]), (f'$env:GIT_DIR = "{mg}"; git -C "{wt1}" commit -m x', [wt1.resolve(), meta.resolve()]), (f'git -C "{wt1}" push "{meta}" main', [wt1.resolve(), meta.resolve()])):
+				self.assertEqual(exp, ex(cmd, meta), cmd)
+			for bad in (f'HARNESS_MERGER_LEASE_TOKEN=x git -C "{wt1}" commit -m x', f'cd "{wt1}"; cd ~; git commit -m x', 'git -C ~/other commit -m x', 'git -C %MAIN_REPO% commit -m x', 'git -C C:other_rel commit -m x', f'cd "{wt1}"; cd; git commit -m x', f'cd "{wt1}"; cd -; git commit -m x', f'Set-Location -ErrorAction Stop -Path "{meta}"; git commit -m x', f'& {{ cd "{meta}" }}; git commit -m x', f'& {{ & cd "{meta}" }}; git commit -m x', f'builtin cd "{meta}"; git commit -m x', f'env -u FOO cd "{meta}"; git commit -m x', f'& {{ $env:GIT_DIR = "{mg}" }}; git -C "{wt1}" commit -m x', f'$env:GIT_DIR = (Resolve-Path "{mg}"); git -C "{wt1}" commit -m x', f'Set-Item -Path:Env:GIT_DIR -Value:"{mg}"; git -C "{wt1}" commit -m x', f'si Env:GIT_DIR "{mg}"; git -C "{wt1}" commit -m x', f'[Environment]::SetEnvironmentVariable("GIT_DIR", "{mg}"); git -C "{wt1}" commit -m x', f'$d = "{wt1}"; if ($true) {{ $d = "{meta}" }}; git -C $d commit -m x', f'$d = "{wt1}"; if ($true) {{ $d = "{meta}" }}; git -C $d commit -m x; $d = $(echo x)', f'$d = "{wt1}"; foreach ($d in @("{meta}")) {{ echo hi }}; git -C $d commit -m x', f'd="{wt1}"; for d in "{meta}"; do echo hi; done; git -C "$d" commit -m x', f'$d = "{wt1}"; Set-Variable d "{meta}"; git -C $d commit -m x', f'$d = "{wt1}"; $d += "/.."; git -C $d commit -m x', f'git -C (Resolve-Path "{meta}") commit -m x', f'git --git-dir (Resolve-Path "{mg}") commit -m x', f'git -C "{wt1}" push (Resolve-Path "{meta}") main'):
+				self.assertEqual([], ex(bad, wt1), bad)
+			self.assertEqual(([], [], [wt1.resolve()]), (ex('git commit -m x', ''), ex('git -C "ꘖ/data/worktrees/wt-1" commit -m x', ''), ex(f'git -C "{wt1}" commit -m x', '')))
+	# 2026-12-28
+	# "Resolve landed worktree git denials in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1149
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		root, tdir = self._tmp_turns('git_v0_collision_and_cwd')
+		cid, meta, wt1, wt2, other_wt = ('11111111-1111-4111-8111-111111111111', root / 'meta', root / 'meta/ꘖ/data/worktrees/wt-1', root / 'meta/ꘖ/data/worktrees/wt-2', root / 'x/meta/ꘖ/data/worktrees/wt-1')
+		for d in (tdir, meta / '.git', wt1 / '.git'):
+			d.mkdir(parents=True, exist_ok=True)
+		(tdir / ExecutionReceiptRepository.RECEIPT_FILENAME).write_text(json.dumps({'conversation_id': cid, 'kind': 'worktree_land', 'main_repo': str(meta), 'ok': True, 'ts': '2099-01-01T00:00:00+00:00', 'worktree_path': str(wt1)}) + '\n', encoding='utf-8')
+		base_e = {'denied_at': '2026-12-28T00:00:00+00:00', 'gate_name': 'EXEC-5-MAIN-CHECKOUT-GIT-GATE', 'repo_root': str(meta), 'resolved': False, 'tool_name': 'run_command'}
+		lp = UnresolvedActionLedger.ledger_path(tdir, 'tk17')
+		lp.write_text(json.dumps({'conversation_id': cid, 'entries': {'v1_empty': {**base_e, 'target_display': f'git -C "{wt1}" commit -m x', 'target_key': 'v1_empty', 'target_repos': []}, 'v1_rev': {**base_e, 'gate_name': 'EXEC-2-TDD-GATE', 'repo_root': str(wt1), 'target_display': f'git -C "{wt1}" commit -m b', 'target_key': 'v1_rev', 'target_repos': []}, 'v1_ok': {**base_e, 'target_display': 'truncated ' + ('z' * 150), 'target_key': 'v1_ok', 'target_repos': [str(wt1)]}, 'v0_short': {**base_e, 'target_display': f'git -C "{wt1}" commit -m ok', 'target_key': 'v0_short'}, 'v0_cmpd': {**base_e, 'repo_root': str(wt1), 'target_display': f'git commit -m x && git -C "{wt1}" add .', 'target_key': 'v0_cmpd'}, 'v0_wt2': {**base_e, 'target_display': f'Set-Location -Path:"{wt2}"; git merge main', 'target_key': 'v0_wt2'}, 'v0_trunc': {**base_e, 'target_display': (f'git -C "{wt1}" commit -m ' + ('a' * 160))[:UnresolvedActionLedger.TARGET_DISPLAY_MAX_LEN], 'target_key': 'v0_trunc'}, 'v0_left': {**base_e, 'target_display': f'git -C "{other_wt}" commit -m x', 'target_key': 'v0_left'}}, 'turn_key': 'tk17'}), encoding='utf-8')
+		with patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir):
+			self.assertEqual(['v0_cmpd', 'v0_left', 'v0_trunc', 'v0_wt2', 'v1_empty', 'v1_rev'], [e['target_key'] for e in UnresolvedActionLedger.read_unresolved(tdir, 'tk17', conversation_id=cid)])
+		self.assertEqual((None, None, 'C:/a', 'D:/b', '\\a\\sub'), (UnresolvedActionLedger._UnresolvedActionLedger__effective_cwd({'Cwd': 'sub'}, {'cwd': 'rel_base'}), UnresolvedActionLedger._UnresolvedActionLedger__effective_cwd({'Cwd': 'D:sub'}, {'cwd': str(wt1)}), UnresolvedActionLedger._UnresolvedActionLedger__fix_msys_path('/CYGDRIVE/C/a'), UnresolvedActionLedger._UnresolvedActionLedger__fix_msys_path('/MNT/d/b'), UnresolvedActionLedger._UnresolvedActionLedger__fix_msys_path('\\a\\sub')))
+		self.assertEqual(([str(meta).lower(), str(wt1).lower()], [], []), ([p.lower() for p in LandedRepoResolutionSpecification.enrich_denied_entry(base_e, {**base_e, 'target_repos': [str(meta)]}, {'command': f'git -C "{wt1}" commit -m x', 'cwd': str(meta)}, lambda p: str(p).lower())['target_repos']], LandedRepoResolutionSpecification.enrich_denied_entry(base_e, {**base_e, 'gate_name': 'EXEC-2-TDD-GATE'}, {'command': f'git -C "{wt1}" commit -m x', 'cwd': str(meta)}, lambda p: str(p).lower())['target_repos'], LandedRepoResolutionSpecification.enrich_denied_entry({**base_e, 'gate_name': 'EXEC-2-TDD-GATE'}, {**base_e, 'target_repos': [str(wt1), str(meta)]}, {'command': f'git -C "{wt1}" commit -m b', 'cwd': str(meta)}, lambda p: str(p).lower())['target_repos']))
+		sh = UnresolvedActionLedger._UnresolvedActionLedger__resolve_shell_targets
+		self.assertEqual((f'cmd:git:{meta.resolve().as_posix().casefold()}:commit', f'cmd:git:{wt1.resolve().as_posix().casefold()}:commit', f'cmd:git:{wt1.resolve().as_posix().casefold()}:commit'), (sh({'CommandLine': f'pushd "{wt1}"; git add .; popd; git commit -m x'}, {'cwd': str(meta)}, 'deny')[0]['target_key'], sh({'CommandLine': f'Push-Location "{wt1}"; git commit -m x'}, {'cwd': str(meta)}, 'allow')[0]['target_key'], sh({'CommandLine': f'git -C"{wt1}" commit -m x'}, {'cwd': str(meta)}, 'allow')[0]['target_key']))
+		with patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir), patch.object(MainCheckoutMutationSpecification, 'extract_mutating_target_paths', side_effect=AssertionError('must not parse v1')):
+			lp.write_text(json.dumps({'conversation_id': cid, 'entries': {'v1_only': {**base_e, 'target_display': f'git -C "{wt1}" commit -m x', 'target_key': 'v1_only', 'target_repos': [str(wt1)]}}, 'turn_key': 'tk17'}), encoding='utf-8')
+			self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, 'tk17', conversation_id=cid))
+	# 2026-12-28
+	# "Resolve landed worktree git denials in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1149
+	# @used-by :mod:`unittest`
+	def t18(self) -> None:
+		root, tdir = self._tmp_turns('git_v1_compound')
+		cid, code, wt1, wt2, wtm = ('11111111-1111-4111-8111-111111111111', root / 'code', root / 'ꘖ/data/worktrees/wt-1', root / 'ꘖ/data/worktrees/wt-2', root / 'ꘖ/data/worktrees/wt-m')
+		rsub, rgit = (root / 'sub', root / '.git')
+		for d in (tdir, rgit, rsub, code / '.git'):
+			d.mkdir(parents=True, exist_ok=True)
+		bind, deny = ({'session_id': cid, 'turn_key': 'tk18', 'turns_dir': tdir}, {'decision': 'deny', 'reason': 'REJECTED (EXEC-5-MAIN-CHECKOUT-GIT-GATE): blocked'})
+		rec_f = tdir / ExecutionReceiptRepository.RECEIPT_FILENAME
+		add_land = lambda m, w, ts: rec_f.write_text((rec_f.read_text(encoding='utf-8') if rec_f.is_file() else '') + json.dumps({'conversation_id': cid, 'kind': 'worktree_land', 'main_repo': str(m), 'ok': True, 'ts': ts, 'worktree_path': str(w)}) + '\n', encoding='utf-8')
+		with patch.object(UnresolvedActionLedger, '_UnresolvedActionLedger__resolve_binding', return_value=bind), patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir), patch('Df.Harness.Gate.UnresolvedActionLedger.dfh_locked', side_effect=lambda *_a, **_k: nullcontext()), patch('Df.Harness.Gate.UnresolvedActionLedger.dfh_replace_bytes', side_effect=lambda p, b: p.write_bytes(b)):
+			for cmd in (f'git -C "{wt1}" commit -m "' + ('b' * 150) + f'" && git -C "{wt2}" reset --hard', f'git -C "{rsub}" --git-dir="{rgit}" rebase main'):
+				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': cmd}, {'cwd': str(root)}, deny)
+			add_land(code, wt1, '2099-01-01T00:00:01+00:00')
+			self.assertEqual(2, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk18', conversation_id=cid)))
+			add_land(root, wtm, '2099-01-01T00:00:02+00:00')
+			self.assertEqual(1, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk18', conversation_id=cid)))
+			add_land(code, wt2, '2099-01-01T00:00:03+00:00')
+			self.assertEqual(0, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk18', conversation_id=cid)))
 if '__main__' == __name__:
 	unittest.main()

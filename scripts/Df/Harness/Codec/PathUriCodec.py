@@ -30,6 +30,7 @@ class PathUriCodec:
 		return Path(FileUriCodec.strip_win_extended_prefix(str(Path(raw).resolve())))
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__decode_path()`
 	# @used-by :meth:`Df.Harness.Git.HostPathNormalizer.HostPathNormalizer.normalize()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.normalize_host_path_str()`
 	@staticmethod
 	def normalize_host_path(value: str | Path) -> Path:
 		raw = str(value).strip('\r\n')

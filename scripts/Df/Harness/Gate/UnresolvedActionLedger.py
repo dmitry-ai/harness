@@ -17,8 +17,16 @@ class UnresolvedActionLedger:
 	LOCK_TIMEOUT_SECONDS = 1.5
 	SHELL_TOOLS = frozenset({'bash', 'exec_command', 'run_command', 'shell'})
 	SUFFIX = '-unresolved-actions.json'
+	# 2026-12-28
+	# "Resolve landed worktree git denials in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1149
+	TARGET_DISPLAY_MAX_LEN = 160
 	WRITE_TOOLS = frozenset({'apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
-	__CD_EXES = frozenset({'cd', 'chdir', 'pushd', 'set-location', 'sl'})
+	__CD_EXES = frozenset({'cd', 'chdir', 'push-location', 'pushd', 'set-location', 'sl'})
+	# 2026-12-28
+	# "Resolve landed worktree git denials in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1149
+	__CMD_ARG_KEYS = ('CommandLine', 'command', 'cmd')
 	__DEL_EXES = frozenset({'del', 'erase', 'rd', 'remove-item', 'ri', 'rm', 'rmdir'})
 	__DIR_ARG_KEYS = ('Cwd', 'DirectoryPath', 'cwd', 'workdir')
 	__GIT_READ_SUBCMDS = frozenset({'cat-file', 'check-ignore', 'describe', 'diff', 'grep', 'log', 'ls-files', 'ls-remote', 'ls-tree', 'merge-base', 'rev-list', 'rev-parse', 'show', 'status'})
@@ -27,7 +35,7 @@ class UnresolvedActionLedger:
 	__NULL_SINKS = frozenset({'$null', '/dev/null', 'nul', 'nul:'})
 	__PATCH_FILE_PREFIXES = ('*** Add File:', '*** Delete File:', '*** Move to:', '*** Update File:')
 	__PATCH_KEYS = ('diff', 'input', 'patch', 'patchText')
-	__READONLY_EXES = frozenset({'cat', 'cd', 'chdir', 'dir', 'echo', 'find', 'findstr', 'get-childitem', 'get-content', 'get-item', 'get-location', 'grep', 'head', 'ls', 'popd', 'printf', 'pushd', 'pwd', 'pytest', 'rg', 'select-string', 'set-location', 'sl', 'stat', 'tail', 'test-path', 'type', 'unittest', 'wc', 'where', 'which'})
+	__READONLY_EXES = frozenset({'cat', 'cd', 'chdir', 'dir', 'echo', 'find', 'findstr', 'get-childitem', 'get-content', 'get-item', 'get-location', 'grep', 'head', 'ls', 'pop-location', 'popd', 'printf', 'push-location', 'pushd', 'pwd', 'pytest', 'rg', 'select-string', 'set-location', 'sl', 'stat', 'tail', 'test-path', 'type', 'unittest', 'wc', 'where', 'which'})
 	__SHELL_WRAPPERS = frozenset({'bash', 'bash.exe', 'cmd', 'cmd.exe', 'powershell', 'powershell.exe', 'pwsh', 'pwsh.exe', 'sh'})
 	# 2026-12-27 "Resolve rebuilt generated artifacts and non-retryable FILE-3 denials in UnresolvedActionLedger": https://github.com/dmitry-ai/harness/issues/1046
 	# 2026-12-28
@@ -51,20 +59,48 @@ class UnresolvedActionLedger:
 		p = turns_dir / f'{raw_cid.strip().lower()}-active-context.json'
 		is_prim = p.is_file() and (not HookWorkspaceLocator.is_link(p)) and 'primary' == str(cls.__read_raw(p).get('role') or '').strip().lower()
 		return turns_dir.is_dir() and any(turns_dir.glob('*.json')) and (not is_prim)
+	# 2026-12-28
+	# "Resolve landed worktree git denials in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1149
+	# @used-by :meth:`UnresolvedActionLedger.__step_cwd_stack()`
+	@staticmethod
+	def __cd_target(args: tuple[str, ...]) -> str:
+		return next((a.split(':', 1)[1] if a.lower().startswith(('-path:', '-literalpath:')) else a for a in args if a and '/d' != a.lower() and (a.lower().startswith(('-path:', '-literalpath:')) or (not a.startswith('-')))), '')
+	# 2026-12-28
+	# "Resolve landed worktree git denials in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1149
+	# @used-by :meth:`UnresolvedActionLedger.__update_locked()`
+	@classmethod
+	def __denied_entry(cls, prev: Mapping[str, Any], target: Mapping[str, str], outcome: Mapping[str, Any], now: str) -> dict[str, Any]:
+		from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResolutionSpecification
+		r: dict[str, Any] = {'denied_at': now, 'first_denied_at': str(prev.get('first_denied_at') or now), 'gate_name': str(outcome['gate']), 'reason': str(outcome['reason'])[:400], 'repo_root': target['repo_root'], 'resolved': False, 'resolved_at': None, 'resolved_by': None, 'target_display': target['target_display'], 'target_key': target['target_key'], 'tool_name': str(outcome['tool'])}
+		prev_git = isinstance(prev, Mapping) and (not prev.get('resolved')) and ('target_repos' in prev or 'EXEC-5-MAIN-CHECKOUT-GIT-GATE' == str(prev.get('gate_name') or ''))
+		return LandedRepoResolutionSpecification.enrich_denied_entry(r, prev, outcome, cls.__norm_path) if prev_git or ('EXEC-5-MAIN-CHECKOUT-GIT-GATE' == outcome['gate'] and outcome['tool'] in cls.SHELL_TOOLS) else r
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.__resolve_file_targets()`
 	# @used-by :meth:`UnresolvedActionLedger.__resolve_shell_targets()`
+	# @used-by :meth:`UnresolvedActionLedger.record_outcome()`
+	# @used-by tests/101–120/106.py::T106::t17
 	@classmethod
 	def __effective_cwd(cls, args: Mapping[str, Any], payload: Mapping[str, Any]) -> Path | None:
-		pay_raw, arg_raw = (str(payload.get('cwd') or '').strip(), cls.__first_arg(args, cls.__DIR_ARG_KEYS))
-		base = cls.__resolve_abs_path(pay_raw, None) if pay_raw else None
-		return cls.__resolve_abs_path(arg_raw, base) if arg_raw else base
+		# 2026-12-28
+		# "Resolve landed worktree git denials in UnresolvedActionLedger":
+		# https://github.com/dmitry-ai/harness/issues/1149
+		base = p.resolve() if (s := cls.__fix_msys_path(str(payload.get('cwd') or '').strip())) and (p := Path(s)).is_absolute() else None
+		arg = Path(a) if (a := cls.__fix_msys_path(cls.__first_arg(args, cls.__DIR_ARG_KEYS))) else None
+		return (arg.resolve() if arg.is_absolute() else ((base / arg).resolve() if None is not base and (not arg.drive) else None)) if None is not arg else base
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.__shell_inv_target()`
 	@classmethod
-	def __extract_git_repo(cls, invs: list[Any], cwd: Path | None) -> str:
-		c_arg = next((inv.args[i + 1].strip() for inv in invs if 'git' == inv.executable for i, tok in enumerate(inv.args) if '-C' == tok and i + 1 < len(inv.args) and inv.args[i + 1].strip()), '')
-		cand = cls.__resolve_abs_path(c_arg, cwd) if c_arg else cwd
+	def __extract_git_repo(cls, inv: Any, cwd: Path | None) -> str:
+		# 2026-12-28
+		# "Resolve landed worktree git denials in UnresolvedActionLedger":
+		# https://github.com/dmitry-ai/harness/issues/1149
+		from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
+		cand = cwd
+		for k, raw in (GitWriteCommandInspector.parse_git_argv(inv.args)[1] if 'git' == inv.executable else ()):
+			if '-C' == k and raw.strip():
+				cand = cls.__resolve_abs_path(raw.strip(), cand)
 		repo = df_git_root(cand) if None is not cand else None
 		return cls.__norm_path(repo) if None is not repo else ''
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
@@ -78,51 +114,53 @@ class UnresolvedActionLedger:
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.__effective_cwd()`
 	# @used-by :meth:`UnresolvedActionLedger.__resolve_file_targets()`
+	# @used-by :meth:`UnresolvedActionLedger.__resolve_shell_targets()`
+	# @used-by :meth:`UnresolvedActionLedger.record_outcome()`
 	@staticmethod
 	def __first_arg(args: Mapping[str, Any], keys: tuple[str, ...]) -> str:
 		return next((str(args.get(k) or '').strip() for k in keys if str(args.get(k) or '').strip()), '')
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
+	# @used-by :meth:`UnresolvedActionLedger.__effective_cwd()`
 	# @used-by :meth:`UnresolvedActionLedger.__resolve_abs_path()`
+	# @used-by tests/101–120/106.py::T106::t17
 	# @used-by tests/61–80/63.py::T63::t8
 	@staticmethod
 	def __fix_msys_path(raw: str) -> str:
-		return f'{raw[1]}:{raw[2:]}' if df_is_windows() and 3 <= len(raw) and '/' == raw[0] and raw[1].isalpha() and '/' == raw[2] else raw
+		# 2026-12-28
+		# "Resolve landed worktree git denials in UnresolvedActionLedger":
+		# https://github.com/dmitry-ai/harness/issues/1149
+		if df_is_windows() and str(raw).startswith('/'):
+			from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
+			r = MainCheckoutMutationSpecification.normalize_host_path_str(raw)
+		else:
+			r = raw
+		return r
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.__is_mutating_inv()`
 	# @used-by :meth:`UnresolvedActionLedger.__shell_key()`
 	@staticmethod
 	def __git_subcommand(args: tuple[str, ...]) -> str:
-		i, r = (0, '')
-		while i < len(args):
-			tok = args[i]
-			if tok in ('-C', '-c', '--git-dir', '--work-tree'):
-				i += 2
-			elif tok.startswith('-'):
-				i += 1
-			else:
-				r = tok.lower()
-				break
-		return r
+		# 2026-12-28
+		# "Resolve landed worktree git denials in UnresolvedActionLedger":
+		# https://github.com/dmitry-ai/harness/issues/1149
+		from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
+		sub_idx, _ = GitWriteCommandInspector.parse_git_argv(args)
+		return str(args[sub_idx]).lower() if None is not sub_idx else ''
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.__resolve_shell_targets()`
 	@classmethod
 	def __is_mutating_inv(cls, inv: Any, cwd: Path | None=None) -> bool:
+		# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+		from Df.Harness.Command.CommandParser import CommandParser
+		hit = None if inv.is_non_exec else CommandParser.classify_invocation(inv)
 		if any((None is not cls.__is_mutating_redirect(op, tgt, cwd) for op, tgt in inv.redirects)):
 			r = True
-		elif inv.is_non_exec:
+		elif inv.is_non_exec or (inv.is_python and 'module' == inv.python_target_kind and inv.python_target in ('pytest', 'unittest')):
 			r = False
+		elif None is not hit:
+			r = not (('harness' == hit[0] and hit[1] in cls.__HARNESS_READ_CMDS) or ('df_github_issue' == hit[0] and hit[1] in cls.__ISSUE_READ_CMDS) or 'validate_links' == hit[0])
 		else:
-			# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
-			from Df.Harness.Command.CommandParser import CommandParser
-			hit = CommandParser.classify_invocation(inv)
-			if None is not hit:
-				r = not (('harness' == hit[0] and hit[1] in cls.__HARNESS_READ_CMDS) or ('df_github_issue' == hit[0] and hit[1] in cls.__ISSUE_READ_CMDS) or 'validate_links' == hit[0])
-			elif 'git' == inv.executable:
-				r = cls.__git_subcommand(inv.args) not in cls.__GIT_READ_SUBCMDS
-			elif inv.is_python and 'module' == inv.python_target_kind and inv.python_target in ('pytest', 'unittest'):
-				r = False
-			else:
-				r = inv.executable not in cls.__READONLY_EXES
+			r = cls.__git_subcommand(inv.args) not in cls.__GIT_READ_SUBCMDS if 'git' == inv.executable else inv.executable not in cls.__READONLY_EXES
 		return r
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.__is_mutating_inv()`
@@ -138,20 +176,11 @@ class UnresolvedActionLedger:
 	@staticmethod
 	def __is_scratch_path(full: Path) -> bool:
 		parts = [p.casefold() for p in full.parts]
-		return any((2 + idx < len(parts) and ('\ua616', 'data', 'scratch') == (parts[idx], parts[idx + 1], parts[idx + 2]) for idx in range(len(parts))))
-	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
-	# @used-by :meth:`UnresolvedActionLedger.read_unresolved()`
-	@classmethod
-	def __landed_repo_times(cls, turns_dir: Path, cid: str, entries: Mapping[str, Any]) -> dict[str, float]:
-		# 2026-12-28
-		# "Resolve clean non-tested worktree landings in UnresolvedActionLedger":
-		# https://github.com/dmitry-ai/harness/issues/1135
-		from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResolutionSpecification
-		return LandedRepoResolutionSpecification.resolve_landed_times(cls.__receipt_turns_dirs(turns_dir, entries), cid, cls.__norm_path)
+		return any((2 + idx < len(parts) and ('ꘖ', 'data', 'scratch') == (parts[idx], parts[idx + 1], parts[idx + 2]) for idx in range(len(parts))))
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.__build_file_target()`
+	# @used-by :meth:`UnresolvedActionLedger.__denied_entry()`
 	# @used-by :meth:`UnresolvedActionLedger.__extract_git_repo()`
-	# @used-by :meth:`UnresolvedActionLedger.__landed_repo_times()`
 	# @used-by :meth:`UnresolvedActionLedger.__receipt_turns_dirs()`
 	# @used-by :meth:`UnresolvedActionLedger.__shell_inv_target()`
 	# @used-by :meth:`UnresolvedActionLedger.read_unresolved()`
@@ -226,24 +255,25 @@ class UnresolvedActionLedger:
 			doc = None
 		return doc if isinstance(doc, dict) else {}
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
-	# @used-by :meth:`UnresolvedActionLedger.__landed_repo_times()`
+	# @used-by :meth:`UnresolvedActionLedger.read_unresolved()`
 	@classmethod
 	def __receipt_turns_dirs(cls, turns_dir: Path, entries: Mapping[str, Any]) -> list[Path]:
 		seen, dirs = ({cls.__norm_path(turns_dir)}, [turns_dir])
-		for it in entries.values():
-			rr = str(it.get('repo_root') or '').strip() if isinstance(it, dict) and (not it.get('resolved')) else ''
-			cand = ExecutionReceiptRepository.resolve_turns_dir(Path(rr)) if rr else None
+		# 2026-12-28
+		# "Resolve landed worktree git denials in UnresolvedActionLedger":
+		# https://github.com/dmitry-ai/harness/issues/1149
+		for raw in dict.fromkeys((str(v).strip() for it in entries.values() if isinstance(it, dict) and (not it.get('resolved')) for v in (it.get('repo_root'), *(it.get('target_repos') if isinstance(it.get('target_repos'), list) else ())) if isinstance(v, (str, Path)) and str(v).strip())):
+			cand = ExecutionReceiptRepository.resolve_turns_dir(Path(raw))
 			if None is not cand and (nk := cls.__norm_path(cand)) not in seen:
 				seen.add(nk)
 				dirs.append(cand)
 		return dirs
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
-	# @used-by :meth:`UnresolvedActionLedger.__effective_cwd()`
 	# @used-by :meth:`UnresolvedActionLedger.__extract_git_repo()`
 	# @used-by :meth:`UnresolvedActionLedger.__extract_patch_paths()`
 	# @used-by :meth:`UnresolvedActionLedger.__is_mutating_redirect()`
 	# @used-by :meth:`UnresolvedActionLedger.__resolve_file_targets()`
-	# @used-by :meth:`UnresolvedActionLedger.__resolve_shell_targets()`
+	# @used-by :meth:`UnresolvedActionLedger.__step_cwd_stack()`
 	@classmethod
 	def __resolve_abs_path(cls, raw: str, cwd: Path | None) -> Path:
 		p = Path(cls.__fix_msys_path(raw))
@@ -267,18 +297,19 @@ class UnresolvedActionLedger:
 		return list({t['target_key']: t for fp in paths if None is not (t := cls.__build_file_target(fp))}.values())
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.__resolve_targets()`
+	# @used-by tests/101–120/106.py::T106::t17
 	@classmethod
 	def __resolve_shell_targets(cls, args: dict, payload: dict, verdict: str) -> list[dict[str, str]]:
 		# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
 		from Df.Harness.Command.CommandParser import CommandParser
-		cmd = str(args.get('CommandLine') or args.get('command') or args.get('cmd') or '').strip()
-		cur, muts = (cls.__effective_cwd(args, payload), [])
+		# 2026-12-28
+		# "Resolve landed worktree git denials in UnresolvedActionLedger":
+		# https://github.com/dmitry-ai/harness/issues/1149
+		cmd = cls.__first_arg(args, cls.__CMD_ARG_KEYS)
+		stack, muts = ([cls.__effective_cwd(args, payload)], [])
 		for inv in (CommandParser.parse_all(cmd) if cmd else ()):
-			if inv.executable in cls.__CD_EXES:
-				nxt = next((a for a in inv.args if a and (not a.startswith('-'))), '')
-				cur = cls.__resolve_abs_path(nxt, cur) if nxt and '-' != nxt else cur
-			elif cls.__is_mutating_inv(inv, cur):
-				muts.append((inv, cur))
+			if (not cls.__step_cwd_stack(stack, inv)) and cls.__is_mutating_inv(inv, stack[-1]):
+				muts.append((inv, stack[-1]))
 		norm_cmd, chosen = (' '.join(cmd.split()), [muts[-1]] if muts and 'deny' == verdict else muts)
 		return list({t['target_key']: t for t in (cls.__shell_inv_target(inv, icwd, norm_cmd) for inv, icwd in chosen)}.values())
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
@@ -298,13 +329,12 @@ class UnresolvedActionLedger:
 	def __shell_inv_target(cls, inv: Any, cwd: Path | None, norm_cmd: str) -> dict[str, str]:
 		redir = next((rp for op, tgt in inv.redirects if None is not (rp := cls.__is_mutating_redirect(op, tgt, cwd))), None)
 		ft = cls.__build_file_target(redir) if None is not redir else None
-		if None is not ft:
-			r = ft
-		else:
-			repo = cls.__extract_git_repo([inv], cwd)
-			scope = repo or (cls.__norm_path(cwd) if None is not cwd else '')
-			r = {'repo_root': repo, 'target_display': norm_cmd[:160], 'target_key': cls.__shell_key(inv, scope, norm_cmd)}
-		return r
+		# 2026-12-28
+		# "Resolve landed worktree git denials in UnresolvedActionLedger":
+		# https://github.com/dmitry-ai/harness/issues/1149
+		repo = '' if None is not ft else cls.__extract_git_repo(inv, cwd)
+		scope = repo or (cls.__norm_path(cwd) if None is not cwd else '')
+		return ft if None is not ft else {'repo_root': repo, 'target_display': norm_cmd[:cls.TARGET_DISPLAY_MAX_LEN], 'target_key': cls.__shell_key(inv, scope, norm_cmd)}
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.__shell_inv_target()`
 	@classmethod
@@ -324,6 +354,20 @@ class UnresolvedActionLedger:
 		else:
 			r = f"cmd:exe:{Path(inv.executable).stem.lower() or 'cmd'}:{scope}"
 		return r
+	# 2026-12-28
+	# "Resolve landed worktree git denials in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1149
+	# @used-by :meth:`UnresolvedActionLedger.__resolve_shell_targets()`
+	@classmethod
+	def __step_cwd_stack(cls, stack: list[Path | None], inv: Any) -> bool:
+		exe = inv.executable
+		r = exe in cls.__CD_EXES or exe in ('pop-location', 'popd')
+		if exe in ('pop-location', 'popd') and 1 < len(stack):
+			stack.pop()
+		elif exe in cls.__CD_EXES and (nxt := cls.__cd_target(inv.args)) and '-' != nxt:
+			dest = cls.__resolve_abs_path(nxt, stack[-1])
+			stack.append(dest) if exe in ('push-location', 'pushd') else stack.__setitem__(-1, dest)
+		return r
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.record_outcome()`
 	@classmethod
@@ -335,7 +379,10 @@ class UnresolvedActionLedger:
 			tk_key = target['target_key']
 			if 'deny' == verdict:
 				prev = entries.get(tk_key) if isinstance(entries.get(tk_key), dict) else {}
-				entries[tk_key] = {'denied_at': now, 'first_denied_at': str(prev.get('first_denied_at') or now), 'gate_name': str(outcome['gate']), 'reason': str(outcome['reason'])[:400], 'repo_root': target['repo_root'], 'resolved': False, 'resolved_at': None, 'resolved_by': None, 'target_display': target['target_display'], 'target_key': tk_key, 'tool_name': str(outcome['tool'])}
+				# 2026-12-28
+				# "Resolve landed worktree git denials in UnresolvedActionLedger":
+				# https://github.com/dmitry-ai/harness/issues/1149
+				entries[tk_key] = cls.__denied_entry(prev, target, outcome, now)
 				changed = True
 			elif tk_key in entries and isinstance(entries[tk_key], dict) and (not entries[tk_key].get('resolved')):
 				entries[tk_key] = {**entries[tk_key], 'resolved': True, 'resolved_at': now, 'resolved_by': f"allow:{outcome['tool']}"}
@@ -351,6 +398,7 @@ class UnresolvedActionLedger:
 	# @used-by tests/101–120/106.py::T106::t12
 	# @used-by tests/101–120/106.py::T106::t13
 	# @used-by tests/101–120/106.py::T106::t14
+	# @used-by tests/101–120/106.py::T106::t17
 	# @used-by tests/101–120/106.py::T106::t3
 	# @used-by tests/101–120/106.py::T106::t5
 	# @used-by tests/101–120/106.py::T106::t8
@@ -370,6 +418,9 @@ class UnresolvedActionLedger:
 	# @used-by tests/101–120/106.py::T106::t12
 	# @used-by tests/101–120/106.py::T106::t13
 	# @used-by tests/101–120/106.py::T106::t14
+	# @used-by tests/101–120/106.py::T106::t15
+	# @used-by tests/101–120/106.py::T106::t17
+	# @used-by tests/101–120/106.py::T106::t18
 	# @used-by tests/101–120/106.py::T106::t8
 	# @used-by tests/101–120/106.py::T106::t9
 	# @used-by tests/61–80/63.py::T63::t1
@@ -394,12 +445,12 @@ class UnresolvedActionLedger:
 			doc = cls.__read_raw(cls.ledger_path(Path(turns_dir), str(turn_key)))
 			raw = doc.get('entries') if isinstance(doc.get('entries'), dict) else {}
 			eff_cid = str(conversation_id or doc.get('conversation_id') or '').strip()
-			landed = cls.__landed_repo_times(Path(turns_dir), eff_cid, raw) if raw else {}
 			from Df.Harness.Gate.GeneratedArtifactSpecification import GeneratedArtifactSpecification
 			# 2026-12-29
 			# "Resolve rotated worktree landings in LandedRepoResolutionSpecification":
 			# https://github.com/dmitry-ai/harness/issues/1210
 			from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResolutionSpecification
+			landed = LandedRepoResolutionSpecification.resolve_landed_times(cls.__receipt_turns_dirs(Path(turns_dir), raw), eff_cid, cls.__norm_path) if raw else {}
 			spec = LandedRepoResolutionSpecification(landed, cls.__norm_path)
 			for _, it in sorted(raw.items()):
 				# 2026-12-27 "Resolve rebuilt generated artifacts and non-retryable FILE-3 denials in UnresolvedActionLedger": https://github.com/dmitry-ai/harness/issues/1046
@@ -409,11 +460,16 @@ class UnresolvedActionLedger:
 				# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 				# https://github.com/dmitry-ai/harness/issues/1210
 				d_ts = ExecutionReceiptRepository.parse_iso_ts(it.get('denied_at'))
-				if (not spec.is_entry_resolved(it, d_ts)) and (not GeneratedArtifactSpecification.is_rebuilt_generated(it, d_ts)):
+				# 2026-12-28
+				# "Resolve landed worktree git denials in UnresolvedActionLedger":
+				# https://github.com/dmitry-ai/harness/issues/1149
+				if (not spec.is_entry_resolved(it, d_ts, cls.TARGET_DISPLAY_MAX_LEN)) and (not GeneratedArtifactSpecification.is_rebuilt_generated(it, d_ts)):
 					out.append(dict(it))
 		return out
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_unresolved_action()`
+	# @used-by tests/101–120/106.py::T106::t15
+	# @used-by tests/101–120/106.py::T106::t18
 	# @used-by tests/61–80/63.py::T63::t1
 	# @used-by tests/61–80/63.py::T63::t11
 	# @used-by tests/61–80/63.py::T63::t12
@@ -443,6 +499,9 @@ class UnresolvedActionLedger:
 					if not ('deny' == verdict and gate in cls.__SKIP_DENY_GATES):
 						try:
 							with dfh_locked(tdir / f'{cls.__safe_key(tk)}-unresolved-actions.lock', timeout=cls.LOCK_TIMEOUT_SECONDS):
-								cls.__update_locked(path, binding, targets, {'gate': gate, 'reason': reason, 'tool': name, 'verdict': verdict})
+								# 2026-12-28
+								# "Resolve landed worktree git denials in UnresolvedActionLedger":
+								# https://github.com/dmitry-ai/harness/issues/1149
+								cls.__update_locked(path, binding, targets, {'command': cls.__first_arg(args or {}, cls.__CMD_ARG_KEYS), 'cwd': cls.__effective_cwd(args or {}, payload), 'gate': gate, 'reason': reason, 'tool': name, 'verdict': verdict})
 						except (OSError, TimeoutError):
 							pass

@@ -265,7 +265,10 @@ class GitWriteCommandInspector:
 				out.append(tok)
 		out.extend(tokens[limit:])
 		return out
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__legacy_v0_base_cwd()`
 	# @used-by :meth:`Df.Harness.Gate.MainCheckoutGitMutationGate.MainCheckoutGitMutationGate.__check_mutating_git()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_unparsed_env_seg()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.extract_mutating_target_paths()`
 	# @used-by :meth:`GitWriteCommandInspector.__collect_segment()`
 	@classmethod
 	def extract_git_invocations(cls, cmd: str, *, inherited_env: dict[str, str] | None=None, inherited_cwd: str | None=None) -> list[tuple[list[str], dict[str, str], str | None]]:
@@ -277,6 +280,7 @@ class GitWriteCommandInspector:
 			for seg in ShellLexer(cmd).split_token_segments():
 				cls.__collect_segment(seg, out, shared_env, cwd_stack)
 		return out
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__extract_inv_target_paths()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.check_argv()`
 	# @used-by :meth:`GitWriteCommandInspector.__is_mutating_push()`
 	@classmethod
@@ -296,6 +300,7 @@ class GitWriteCommandInspector:
 					r = remote
 		return r
 	# @used-by :meth:`Df.Harness.Gate.MainCheckoutGitMutationGate.MainCheckoutGitMutationGate.check()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.extract_mutating_target_paths()`
 	# @used-by :meth:`GitWriteCommandInspector.__segment_assigns_lease_token()`
 	@classmethod
 	def has_lease_token_injection(cls, cmd: str) -> bool:
@@ -306,6 +311,7 @@ class GitWriteCommandInspector:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.MainCheckoutGitMutationGate.MainCheckoutGitMutationGate.__check_mutating_git()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.check_argv()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.extract_mutating_target_paths()`
 	@classmethod
 	def is_mutating_argv(cls, argv: list[str] | tuple[str, ...]) -> bool:
 		norm = cls.normalize_git_argv(argv)
@@ -316,6 +322,8 @@ class GitWriteCommandInspector:
 			checkers = {'branch': cls.__is_mutating_branch, 'fetch': cls.__is_mutating_fetch, 'push': cls.__is_mutating_push, 'stash': cls.__is_mutating_stash, 'symbolic-ref': cls.__is_mutating_symbolic_ref, 'tag': cls.__is_mutating_tag}
 			r = True if sub in cls.__ALWAYS_MUTATING else (checkers[sub](rest) if sub in checkers else False)
 		return r
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__legacy_v0_base_cwd()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__extract_inv_target_paths()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.check_argv()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
 	# @used-by :meth:`GitWriteCommandInspector.is_mutating_argv()`
@@ -328,6 +336,10 @@ class GitWriteCommandInspector:
 				tokens = tokens[1:]
 		return tokens
 	# @used-by :meth:`Df.Harness.Cli.GitShim.GitShim.__prepare()`
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__legacy_v0_base_cwd()`
+	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__extract_git_repo()`
+	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__git_subcommand()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__extract_inv_target_paths()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.check_argv()`
 	# @used-by :meth:`Df.Harness.Git.PushValidator.PushValidator.validate()`
 	# @used-by :meth:`GitWriteCommandInspector.expand_attached_global_opts()`
