@@ -59,6 +59,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/1–20/15.py::T15::t14
 	# @used-by tests/1–20/15.py::T15::t15
 	# @used-by tests/1–20/15.py::T15::t16
+	# @used-by tests/1–20/15.py::T15::t17
 	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/17.py::T17::t11
 	# @used-by tests/1–20/17.py::T17::t13
@@ -431,11 +432,19 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_stage()`
 	# @used-by tests/1–20/15.py::T15::t12
+	# @used-by tests/1–20/15.py::T15::t17
 	# @used-by tests/21–40/40.py::T40::t3
 	# @used-by tests/21–40/40.py::T40::t6
 	def stage_payload(self, files: Mapping[str, bytes], *, delete_paths: Sequence[str]=(), run_id: str | None=None) -> Path:
-		rid = str(run_id).strip() if run_id else f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}"
-		target = self._project_root / '\u2c0f/\u227b/\u2659/deploy' / rid
+		# 2026-12-29
+		# "Relocate Magento deploy payload staging directory into ꘖ/data/deploy/staged":
+		# https://github.com/dmitry-ai/harness/issues/1295
+		rid = f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:8]}" if None is run_id else str(run_id).strip()
+		staged_root = (self._project_root / 'ꘖ/data/deploy/staged').resolve()
+		bad = (not rid) or rid in ('.', '..') or any((t in rid for t in ('/', '\\', '..', '\x00', ':'))) or Path(rid).is_absolute()
+		target = staged_root if bad else (staged_root / rid).resolve()
+		if bad or staged_root == target or (not target.is_relative_to(staged_root)):
+			raise ValueError(f'Unsafe run_id: {run_id!r}')
 		return PayloadWorkspace.stage_files(target, dict(files), delete_paths=delete_paths)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by tests/1–20/15.py::T15::t12

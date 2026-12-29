@@ -178,6 +178,21 @@ class T15(unittest.TestCase):
 		# https://github.com/dmitry-ai/harness/issues/1092
 		res_db = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'h'}, options=DeployRunOptions(dry_run=True))
 		self.assertTrue((not res_db['valid']) and any(('PREFLIGHT_DB_ERROR' in e for e in res_db['errors'])))
+	# 2026-12-29
+	# "Relocate Magento deploy payload staging directory into ꘖ/data/deploy/staged":
+	# https://github.com/dmitry-ai/harness/issues/1295
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		root = self._tmp_root('t17')
+		store, cfg = self._seed_project(root)
+		orch = MagentoDeployOrchestrator(root, store_root=store, config=cfg, git_blob_fn=lambda r, p: None)
+		pdir = orch.stage_payload({'pub/get.php': b'<?php\n'}, run_id='stage-loc')
+		self.assertEqual(root / 'ꘖ/data/deploy/staged/stage-loc', pdir)
+		self.assertTrue((pdir / 'files/pub/get.php').is_file())
+		self.assertFalse((root / 'Ⰿ/≻/♙/deploy').exists())
+		for bad in ('', '   ', '.', '..', '../escape', 'a/b', 'a\\b', 'C:/abs', 'bad\x00id'):
+			with self.assertRaises(ValueError):
+				orch.stage_payload({'pub/get.php': b'<?php\n'}, run_id=bad)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
@@ -321,6 +336,7 @@ class T15(unittest.TestCase):
 	# @used-by :meth:`T15.t14()`
 	# @used-by :meth:`T15.t15()`
 	# @used-by :meth:`T15.t16()`
+	# @used-by :meth:`T15.t17()`
 	# @used-by :meth:`T15.t2()`
 	# @used-by :meth:`T15.t3()`
 	# @used-by :meth:`T15.t7()`
@@ -347,6 +363,7 @@ class T15(unittest.TestCase):
 	# @used-by :meth:`T15.t14()`
 	# @used-by :meth:`T15.t15()`
 	# @used-by :meth:`T15.t16()`
+	# @used-by :meth:`T15.t17()`
 	# @used-by :meth:`T15.t2()`
 	# @used-by :meth:`T15.t3()`
 	# @used-by :meth:`T15.t7()`
