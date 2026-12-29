@@ -346,6 +346,11 @@ class UnresolvedActionLedger:
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`UnresolvedActionLedger.read_unresolved()`
 	# @used-by :meth:`UnresolvedActionLedger.record_outcome()`
+	# @used-by tests/101–120/106.py::T106::t10
+	# @used-by tests/101–120/106.py::T106::t11
+	# @used-by tests/101–120/106.py::T106::t12
+	# @used-by tests/101–120/106.py::T106::t13
+	# @used-by tests/101–120/106.py::T106::t14
 	# @used-by tests/101–120/106.py::T106::t3
 	# @used-by tests/101–120/106.py::T106::t5
 	# @used-by tests/101–120/106.py::T106::t8
@@ -360,6 +365,11 @@ class UnresolvedActionLedger:
 	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__has_active_blocker()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_unfinished_work_banner()`
 	# @used-by :meth:`Df.Harness.Policy.PriorAssistantContextReader.PriorAssistantContextReader.__collect_recent_denials()`
+	# @used-by tests/101–120/106.py::T106::t10
+	# @used-by tests/101–120/106.py::T106::t11
+	# @used-by tests/101–120/106.py::T106::t12
+	# @used-by tests/101–120/106.py::T106::t13
+	# @used-by tests/101–120/106.py::T106::t14
 	# @used-by tests/101–120/106.py::T106::t8
 	# @used-by tests/101–120/106.py::T106::t9
 	# @used-by tests/61–80/63.py::T63::t1
@@ -386,12 +396,20 @@ class UnresolvedActionLedger:
 			eff_cid = str(conversation_id or doc.get('conversation_id') or '').strip()
 			landed = cls.__landed_repo_times(Path(turns_dir), eff_cid, raw) if raw else {}
 			from Df.Harness.Gate.GeneratedArtifactSpecification import GeneratedArtifactSpecification
+			# 2026-12-29
+			# "Resolve rotated worktree landings in LandedRepoResolutionSpecification":
+			# https://github.com/dmitry-ai/harness/issues/1210
+			from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResolutionSpecification
+			spec = LandedRepoResolutionSpecification(landed, cls.__norm_path)
 			for _, it in sorted(raw.items()):
 				# 2026-12-27 "Resolve rebuilt generated artifacts and non-retryable FILE-3 denials in UnresolvedActionLedger": https://github.com/dmitry-ai/harness/issues/1046
 				if not isinstance(it, dict) or it.get('resolved') or it.get('gate_name') in cls.__SKIP_DENY_GATES:
 					continue
-				rr, d_ts = (cls.__norm_path(it['repo_root']) if it.get('repo_root') else '', ExecutionReceiptRepository.parse_iso_ts(it.get('denied_at')))
-				if (not (rr and rr in landed and None is not d_ts and landed[rr] >= d_ts)) and (not GeneratedArtifactSpecification.is_rebuilt_generated(it, d_ts)):
+				# 2026-12-29
+				# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
+				# https://github.com/dmitry-ai/harness/issues/1210
+				d_ts = ExecutionReceiptRepository.parse_iso_ts(it.get('denied_at'))
+				if (not spec.is_entry_resolved(it, d_ts)) and (not GeneratedArtifactSpecification.is_rebuilt_generated(it, d_ts)):
 					out.append(dict(it))
 		return out
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024

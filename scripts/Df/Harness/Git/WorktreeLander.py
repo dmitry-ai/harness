@@ -114,11 +114,17 @@ class WorktreeLander:
 		# https://github.com/dmitry-ai/harness/issues/1135
 		verified = OutcomeParser.is_verified_land_result(res)
 		if verified or (isinstance(res, dict) and True is res.get('valid') and True is res.get('landed')):
-			target_p = self.__wt_path if None is not ExecutionReceiptRepository.resolve_turns_dir(self.__wt_path) else self.__main_repo
+			# 2026-12-29
+			# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
+			# https://github.com/dmitry-ai/harness/issues/1210
+			from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResolutionSpecification
+			tdir = ExecutionReceiptRepository.resolve_turns_dir(self.__wt_path)
+			target_p = self.__wt_path if None is not tdir else self.__main_repo
 			kind = ExecutionReceiptRepository.WORKTREE_LAND_KIND if verified else ExecutionReceiptRepository.WORKTREE_MERGE_KIND
 			# 2026-12-23 "Implement tree-addressed Phase1VerificationCache preserving TDD-FULL-GATE receipts (WT-5)": https://github.com/dmitry-ai/harness/issues/841
 			# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
-			ExecutionReceiptRepository.record(kind, self.__build_land_receipt_payload(res['test_result'] if verified else {}, int(res.get('test_runs') or 0), started_ts), target_path=target_p, from_runner=True)
+			rec = ExecutionReceiptRepository.record(kind, self.__build_land_receipt_payload(res['test_result'] if verified else {}, int(res.get('test_runs') or 0), started_ts), target_path=target_p, from_runner=True)
+			LandedRepoResolutionSpecification.mirror_landing(tdir or ExecutionReceiptRepository.resolve_turns_dir(self.__main_repo), rec)
 	# @used-by :meth:`WorktreeLander.land()`
 	def __run_optimistic_loop(self) -> dict:
 		total_runs, r, last_plan = (0, None, None)

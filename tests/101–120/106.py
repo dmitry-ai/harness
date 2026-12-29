@@ -5,7 +5,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
 from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResolutionSpecification
 from Df.Harness.Gate.UnresolvedActionLedger import UnresolvedActionLedger
+from Df.Harness.Git.BatchWorktreeLander import BatchWorktreeLander
 from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
 from Df.Harness.Policy.PolicyCircuitBreaker import PolicyCircuitBreaker
 from Df.Harness.Policy.PolicyCompilerService import PolicyCompilerService
@@ -13,6 +15,7 @@ from Df.Harness.Policy.PolicyPromptBuilder import PolicyPromptBuilder
 from Df.Harness.Policy.PolicyReportValidator import PolicyReportValidator
 from Df.Harness.Policy.PriorAssistantContextReader import PriorAssistantContextReader
 from Df.Harness.Policy.PriorTurnContext import PriorTurnContext
+from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 import atexit
 import importlib
 import json
@@ -38,6 +41,11 @@ class T106(unittest.TestCase):
 	# 2026-12-28
 	# "Implement Emergency Mode policy compiler and recent gate denials":
 	# https://github.com/dmitry-ai/harness/issues/1146
+	# @used-by :meth:`T106.t10()`
+	# @used-by :meth:`T106.t11()`
+	# @used-by :meth:`T106.t12()`
+	# @used-by :meth:`T106.t13()`
+	# @used-by :meth:`T106.t14()`
 	# @used-by :meth:`T106.t3()`
 	# @used-by :meth:`T106.t4()`
 	# @used-by :meth:`T106.t5()`
@@ -197,5 +205,95 @@ class T106(unittest.TestCase):
 		with patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir):
 			rem = UnresolvedActionLedger.read_unresolved(tdir, tk, conversation_id=cid)
 		self.assertEqual(['file:wt1_reused'], [it['target_key'] for it in rem])
+	# 2026-12-29
+	# "Resolve rotated worktree landings in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1210
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		root, tdir = self._tmp_turns('rotated_wt_reflog')
+		cid, tk = ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'tk_rot')
+		m_repo = root / 'code_repo'
+		(m_repo / '.git/logs').mkdir(parents=True, exist_ok=True)
+		wt_ok, wt_nomerge, wt_live, wt_later = (root / 'ꘖ/data/worktrees/w_ok', root / 'ꘖ/data/worktrees/w_no', root / 'ꘖ/data/worktrees/w_live', root / 'ꘖ/data/worktrees/w_later')
+		wt_live.mkdir(parents=True, exist_ok=True)
+		(m_repo / '.git/logs/HEAD').write_text(f"{'1' * 40} {'2' * 40} Dev <d@e> 1798414325 +0300\tmerge task/w_ok: Fast-forward\n{'2' * 40} {'3' * 40} Dev <d@e> 1798414325 +0300\tmerge task/w_live: Fast-forward\n", encoding='utf-8')
+		entries = {f'file:{k}': {'denied_at': '2026-12-27T19:11:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'reason': 'x', 'repo_root': p.as_posix(), 'resolved': False, 'target_display': p.name, 'target_key': f'file:{k}', 'tool_name': 'edit_file'} for k, p in (('ok', wt_ok), ('no', wt_nomerge), ('live', wt_live))}
+		UnresolvedActionLedger.ledger_path(tdir, tk).write_text(json.dumps({'conversation_id': cid, 'entries': entries, 'turn_key': tk}), encoding='utf-8')
+		(tdir / 'execution-receipts.jsonl').write_text(json.dumps({'branch': 'task/w_later', 'conversation_id': cid, 'kind': 'worktree_land', 'main_repo': m_repo.as_posix(), 'ok': True, 'ts': '2026-12-28T05:00:00+00:00', 'worktree_path': wt_later.as_posix()}) + '\n', encoding='utf-8')
+		with patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir):
+			rem = UnresolvedActionLedger.read_unresolved(tdir, tk, conversation_id=cid)
+		self.assertEqual(['file:live', 'file:no'], [it['target_key'] for it in rem])
+	# 2026-12-29
+	# "Resolve rotated worktree landings in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1210
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		root, tdir = self._tmp_turns('ws_wt_cleanup_supersede')
+		cid, tk = ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'tk_wsc')
+		m_repo, wt_landed = (root / 'code_repo', root / 'ꘖ/data/worktrees/w_done')
+		entries = {'cmd:harness:worktree-cleanup': {'denied_at': '2026-12-28T01:42:20+00:00', 'gate_name': 'EXEC-5-WORKTREE-GATE', 'reason': 'rm wt', 'repo_root': root.as_posix(), 'resolved': False, 'target_display': 'rm wt', 'target_key': 'cmd:harness:worktree-cleanup', 'tool_name': 'run_command'}, 'file:meta_doc': {'denied_at': '2026-12-28T01:42:20+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'reason': 'meta', 'repo_root': root.as_posix(), 'resolved': False, 'target_display': 'meta.md', 'target_key': 'file:meta_doc', 'tool_name': 'edit_file'}}
+		UnresolvedActionLedger.ledger_path(tdir, tk).write_text(json.dumps({'conversation_id': cid, 'entries': entries, 'turn_key': tk}), encoding='utf-8')
+		rec_p = tdir / 'execution-receipts.jsonl'
+		rec_p.write_text('', encoding='utf-8')
+		with patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir):
+			self.assertEqual(2, len(UnresolvedActionLedger.read_unresolved(tdir, tk, conversation_id=cid)))
+			rec_p.write_text(json.dumps({'branch': 'task/w_done', 'conversation_id': cid, 'kind': 'worktree_land', 'main_repo': m_repo.as_posix(), 'ok': True, 'ts': '2026-12-28T05:00:00+00:00', 'worktree_path': wt_landed.as_posix()}) + '\n', encoding='utf-8')
+			rem = UnresolvedActionLedger.read_unresolved(tdir, tk, conversation_id=cid)
+		self.assertEqual(['file:meta_doc'], [it['target_key'] for it in rem])
+	# 2026-12-29
+	# "Resolve rotated worktree landings in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1210
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		root, tdir = self._tmp_turns('durable_batch_land_and_cache')
+		cid, tk = ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'tk_dur')
+		m_repo, wt_b, wt_u = (root / 'repo', root / 'ꘖ/data/worktrees/w_batch', root / 'ꘖ/data/worktrees/w_unmerged')
+		(root / '.git/logs').mkdir(parents=True, exist_ok=True)
+		(root / '.git/logs/HEAD').write_text(f"{'1' * 40} {'2' * 40} Dev <d@e> 1798440000 +0300\tmerge task/batch-land-deadbeef: Fast-forward\n", encoding='utf-8')
+		LandedRepoResolutionSpecification.mirror_landing(tdir, {'batch': True, 'branch': 'task/w_batch', 'conversation_id': cid, 'kind': 'worktree_land', 'main_repo': m_repo.as_posix(), 'ok': True, 'ts': '2026-12-28T05:00:00+00:00', 'worktree_path': wt_b.as_posix()})
+		(tdir / ExecutionReceiptRepository.RECEIPT_FILENAME).write_text('', encoding='utf-8')
+		entries = {f'file:{k}': {'denied_at': '2026-12-27T00:00:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'reason': 'x', 'repo_root': p.as_posix(), 'resolved': False, 'target_display': p.name, 'target_key': f'file:{k}', 'tool_name': 'edit_file'} for k, p in (('b', wt_b), ('u1', wt_u), ('u2', root / 'ꘖ/data/worktrees/w_u2'))}
+		UnresolvedActionLedger.ledger_path(tdir, tk).write_text(json.dumps({'conversation_id': cid, 'entries': entries, 'turn_key': tk}), encoding='utf-8')
+		orig = LandedRepoResolutionSpecification._LandedRepoResolutionSpecification__read_head_log
+		with patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir), patch.object(LandedRepoResolutionSpecification, '_LandedRepoResolutionSpecification__read_head_log', side_effect=orig) as spy:
+			rem = UnresolvedActionLedger.read_unresolved(tdir, tk, conversation_id=cid)
+		self.assertEqual(['file:u1', 'file:u2'], [it['target_key'] for it in rem])
+		self.assertEqual(1, spy.call_count)
+	# 2026-12-29
+	# "Resolve rotated worktree landings in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1210
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		root, tdir = self._tmp_turns('ws_iso_empty_receipts_and_cleanup')
+		other, cid, tk = (root.parent / 'foreign_ws', 'dddddddd-dddd-dddd-dddd-dddddddddddd', 'tk_iso')
+		(root / '.git/logs').mkdir(parents=True, exist_ok=True)
+		(other / '.git/logs').mkdir(parents=True, exist_ok=True)
+		wt_ok, wt_no, wt_clean = (root / 'ꘖ/data/worktrees/w_self', root / 'ꘖ/data/worktrees/w_foreign', root / 'ꘖ/data/worktrees/w_clean')
+		(root / '.git/logs/HEAD').write_text(f"{'1' * 40} {'2' * 40} Dev <d@e> 1798440000 +0300\tmerge task/w_self: Fast-forward\n{'2' * 40} {'3' * 40} Dev <d@e> 1798440000 +0300\tmerge task/w_clean: Fast-forward\n", encoding='utf-8')
+		(other / '.git/logs/HEAD').write_text(f"{'4' * 40} {'5' * 40} Dev <d@e> 1798440000 +0300\tmerge task/w_foreign: Fast-forward\n", encoding='utf-8')
+		entries = {'cmd:harness:worktree-cleanup': {'denied_at': '2026-12-28T01:42:20+00:00', 'gate_name': 'EXEC-5-WORKTREE-GATE', 'reason': 'rm', 'repo_root': wt_clean.as_posix(), 'resolved': False, 'target_display': 'rm', 'target_key': 'cmd:harness:worktree-cleanup', 'tool_name': 'run_command'}, 'file:no': {'denied_at': '2026-12-27T19:11:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'reason': 'x', 'repo_root': wt_no.as_posix(), 'resolved': False, 'target_display': 'w_foreign', 'target_key': 'file:no', 'tool_name': 'edit_file'}, 'file:ok': {'denied_at': '2026-12-27T19:11:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'reason': 'x', 'repo_root': wt_ok.as_posix(), 'resolved': False, 'target_display': 'w_self', 'target_key': 'file:ok', 'tool_name': 'edit_file'}}
+		UnresolvedActionLedger.ledger_path(tdir, tk).write_text(json.dumps({'conversation_id': cid, 'entries': entries, 'turn_key': tk}), encoding='utf-8')
+		(tdir / 'execution-receipts.jsonl').write_text(json.dumps({'branch': 'task/other_done', 'conversation_id': cid, 'kind': 'worktree_land', 'main_repo': other.as_posix(), 'ok': True, 'ts': '2026-12-28T05:00:00+00:00', 'worktree_path': (other / 'ꘖ/data/worktrees/other_done').as_posix()}) + '\n', encoding='utf-8')
+		with patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir):
+			rem = UnresolvedActionLedger.read_unresolved(tdir, tk, conversation_id=cid)
+		self.assertEqual(['file:no'], [it['target_key'] for it in rem])
+	# 2026-12-29
+	# "Resolve rotated worktree landings in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1210
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		root, tdir = self._tmp_turns('casefold_v1_and_batch_merge')
+		cid, tk = ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'tk_cf')
+		m_repo, wt_mix, wt_bm = (root / 'code', root / '_/ꘖ/data/worktrees/Mix-Case', root / 'ꘖ/data/worktrees/w_bmerge')
+		(m_repo / '.git/logs').mkdir(parents=True, exist_ok=True)
+		(m_repo / '.git/logs/HEAD').write_text(f"{'1' * 40} {'2' * 40} Dev <d@e> 1798440000 +0300\tmerge task/Mix-Case: Fast-forward\n", encoding='utf-8')
+		with patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir), patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.is_suppressed', return_value=False), patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository._ExecutionReceiptRepository__resolve_session_identity', return_value=('antigravity', cid, cid)):
+			BatchWorktreeLander._BatchWorktreeLander__record_batch_receipts(m_repo, [{'branch': 'task/w_bmerge', 'wt': wt_bm}], {'landed': True, 'test_runs': 0, 'valid': True}, started_ts='2026-12-28T05:00:00+00:00')
+		(tdir / ExecutionReceiptRepository.RECEIPT_FILENAME).write_text('', encoding='utf-8')
+		entries = {'cmd:harness:worktree-cleanup': {'denied_at': '2026-12-27T00:00:00+00:00', 'gate_name': 'EXEC-5-WORKTREE-GATE', 'reason': 'rm', 'repo_root': root.as_posix().lower(), 'resolved': False, 'target_display': 'rm', 'target_key': 'cmd:harness:worktree-cleanup', 'tool_name': 'run_command'}, 'file:bm': {'denied_at': '2026-12-27T00:00:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'reason': 'x', 'repo_root': wt_bm.as_posix().lower(), 'resolved': False, 'target_display': 'bm', 'target_key': 'file:bm', 'tool_name': 'edit_file'}, 'file:mix': {'denied_at': '2026-12-27T00:00:00+00:00', 'gate_name': 'EXEC-2-TDD-GATE', 'reason': 'x', 'repo_root': wt_mix.as_posix().lower(), 'resolved': False, 'target_display': 'mix', 'target_key': 'file:mix', 'tool_name': 'edit_file'}}
+		UnresolvedActionLedger.ledger_path(tdir, tk).write_text(json.dumps({'conversation_id': cid, 'entries': entries, 'turn_key': tk}), encoding='utf-8')
+		with patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir):
+			rem = UnresolvedActionLedger.read_unresolved(tdir, tk, conversation_id=cid)
+		self.assertEqual([], rem)
 if '__main__' == __name__:
 	unittest.main()

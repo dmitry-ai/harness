@@ -245,15 +245,20 @@ class BatchWorktreeLander:
 			r = (self.__fail(main_repo, items[0]['wt'], items[0]['branch'], 'batch_overlap', f"Semantically overlapping files across batch worktrees: {', '.join(overlaps[:8])}", worktrees=[i['wt'] for i in items]), None, []) if overlaps else (None, main_repo, items)
 		return r
 	# @used-by :meth:`BatchWorktreeLander.land()`
+	# @used-by tests/101–120/106.py::T106::t14
 	@staticmethod
 	def __record_batch_receipts(main_repo: Path, items: list[dict], res: dict, *, started_ts: str) -> None:
 		# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
-		if OutcomeParser.is_verified_land_result(res):
-			test_runs, tr = (int(res.get('test_runs') or 0), res['test_result'])
+		# 2026-12-29
+		# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1210
+		if (verified := OutcomeParser.is_verified_land_result(res)) or (isinstance(res, dict) and True is res.get('valid') and True is res.get('landed')):
+			from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResolutionSpecification
+			kind, test_runs, tr = (ExecutionReceiptRepository.WORKTREE_LAND_KIND if verified else ExecutionReceiptRepository.WORKTREE_MERGE_KIND, int(res.get('test_runs') or 0), res['test_result'] if verified else {})
 			for it in items:
-				target_p = it['wt'] if None is not ExecutionReceiptRepository.resolve_turns_dir(it['wt']) else main_repo
+				tdir = ExecutionReceiptRepository.resolve_turns_dir(it['wt'])
 				# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
-				ExecutionReceiptRepository.record('worktree_land', {'main_repo': str(main_repo), 'worktree_path': str(it['wt']), 'branch': it['branch'], 'ok': True, 'test_runs': test_runs, 'exit_code': 0, 'batch': True, 'started_ts': started_ts, **({k: tr[k] for k in ('selection_mode',) if tr.get(k)})}, target_path=target_p, from_runner=True)
+				LandedRepoResolutionSpecification.mirror_landing(tdir or ExecutionReceiptRepository.resolve_turns_dir(main_repo), ExecutionReceiptRepository.record(kind, {'main_repo': str(main_repo), 'worktree_path': str(it['wt']), 'branch': it['branch'], 'ok': True, 'test_runs': test_runs, 'exit_code': 0, 'batch': True, 'started_ts': started_ts, **({k: tr[k] for k in ('selection_mode',) if tr.get(k)})}, target_path=it['wt'] if None is not tdir else main_repo, from_runner=True))
 	# @used-by :meth:`BatchWorktreeLander.__replay_worktrees()`
 	def __replay_item_commits(self, main_repo: Path, staging: Path, item: dict) -> tuple[str | None, int]:
 		err, n_commits, skip = (None, 0, item['xref_only'])

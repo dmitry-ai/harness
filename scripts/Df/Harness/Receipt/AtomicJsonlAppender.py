@@ -14,6 +14,8 @@ import time
 class AtomicJsonlAppender:
 	DEFAULT_MAX_BYTES = 4_194_304
 	__THREAD_LOCK = threading.RLock()
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.mirror_landing()`
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.read_worktree_landings()`
 	# @used-by :meth:`Df.Harness.Receipt.CrossRepoReceiptLocator.CrossRepoReceiptLocator.__dir_sig()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__read_records_cached()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.has_run_id()`
@@ -98,6 +100,7 @@ class AtomicJsonlAppender:
 				fcntl.flock(fd, fcntl.LOCK_UN)
 		except OSError:
 			pass
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.mirror_landing()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.record()`
 	# @used-by tests/81–100/99.py::T99::t6
 	def append_line(self, record: dict[str, Any]) -> bool:
@@ -116,6 +119,7 @@ class AtomicJsonlAppender:
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__read_records_cached()`
 	def backup_path(self) -> Path:
 		return self.__path.with_name(self.__path.name + '.1')
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.read_worktree_landings()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__read_records_cached()`
 	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.has_run_id()`
 	# @used-by tests/81–100/99.py::T99::t6
