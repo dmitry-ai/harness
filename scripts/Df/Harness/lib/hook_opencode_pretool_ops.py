@@ -172,15 +172,19 @@ def _collect_oc_tdd_from_parts(parts: list[tuple[int, int | None, dict[str, Any]
 # 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 # @used-by :func:`dfh_oc_extract_issue_first_events()`
 # @used-by :func:`dfh_oc_extract_tdd_events()`
+# @used-by tests/101–120/119.py::T119::t14
 def _merge_oc_receipts(kind: str, events: list[dict], payload: Mapping[str, Any], cwd: Path | None, root_p: str | None, real_id: str, parent_ts: str | None, start_iso: str | None, step_ts: dict[int, str], *, subagent_steps: set[int] | None=None, has_run_command: bool=True, denied_writes: Any=None) -> list[dict]:
 	from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 	eff_tk = str(payload.get('turn_key') or payload.get('turnKey') or '').strip() or None
+	# 2026-12-29 "Wire cross-repo receipt targets into OpenCode _merge_oc_receipts":
+	# https://github.com/dmitry-ai/harness/issues/1151
+	tgts = ReceiptEventAdapter.collect_target_paths(cwd, events, payload=payload)
 	if 'issue' == kind:
-		recs = ReceiptEventAdapter.load_issue_receipts(target_path=cwd, conversation_id=root_p or real_id, turn_key=eff_tk, start_ts=parent_ts if None is not root_p else start_iso)
+		recs = ReceiptEventAdapter.load_issue_receipts(target_path=tgts, conversation_id=root_p or real_id, turn_key=eff_tk, start_ts=parent_ts if None is not root_p else start_iso)
 		r = ReceiptEventAdapter.merge_issue_first_events(events, recs, step_timestamps=step_ts, has_run_command=True) if recs else events
 	else:
 		q_kw = {'actor_conversation_id': real_id, 'start_ts': start_iso} if None is not root_p else {'conversation_id': real_id, 'start_ts': start_iso}
-		recs = ReceiptEventAdapter.load_tdd_receipts(target_path=cwd, turn_key=eff_tk, **q_kw)
+		recs = ReceiptEventAdapter.load_tdd_receipts(target_path=tgts, turn_key=eff_tk, **q_kw)
 		r = ReceiptEventAdapter.merge_tdd_events(events, recs, step_timestamps=step_ts, has_run_command=has_run_command, self_actor_id=real_id, subagent_steps=subagent_steps, denied_writes=denied_writes) if recs else events
 	return r
 # 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749

@@ -174,6 +174,7 @@ class EventsExtractor:
 	# @used-by :func:`agent_tools.tdd.events.build_command_tdd_event()`
 	# @used-by :meth:`EventsExtractor.__append_command_tool_event()`
 	# @used-by tests/101–120/119.py::T119::t13
+	# @used-by tests/101–120/119.py::T119::t14
 	# @used-by tests/101–120/119.py::T119::t7
 	# @used-by tests/21–40/28.py::T28::t3
 	# @used-by tests/21–40/35.py::T35::_run_ag_scenario
@@ -198,6 +199,7 @@ class EventsExtractor:
 	# @used-by :meth:`EventsExtractor.__append_write_tool_event()`
 	# @used-by :meth:`EventsExtractor.record_tool_write_event()`
 	# @used-by tests/101–120/119.py::T119::t13
+	# @used-by tests/101–120/119.py::T119::t14
 	# @used-by tests/101–120/119.py::T119::t7
 	# @used-by tests/21–40/28.py::T28::t3
 	@staticmethod

@@ -10,7 +10,9 @@ from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 from Df.Harness.Tdd.EventsExtractor import EventsExtractor
 from Df.Harness.Tdd.TddCheckpointProjection import TddCheckpointProjection
 from Df.Harness.Tdd.WorktreeLandParityChecker import WorktreeLandParityChecker
-from Df.Harness.lib import completion_checks, hook_budget_ops
+# 2026-12-29 "Wire cross-repo receipt targets into OpenCode _merge_oc_receipts":
+# https://github.com/dmitry-ai/harness/issues/1151
+from Df.Harness.lib import completion_checks, hook_budget_ops, hook_opencode_pretool_ops
 from pathlib import Path
 from unittest.mock import patch
 import atexit
@@ -28,7 +30,7 @@ class T119(unittest.TestCase):
 	_PAIRS: dict[str, tuple[Path, Path, Path, Path]] = {}
 	_TMP = Path(tempfile.mkdtemp(prefix='df_t119_')).resolve()
 	_WT = Path(__file__).resolve().parents[2]
-	_WARM = (CrossRepoReceiptLocator, EventsExtractor, ExecutionReceiptRepository, IssueFirstCheckpointStore, ReceiptEventAdapter, TddCheckpointProjection, WorktreeLandParityChecker, completion_checks, hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), *(importlib.import_module(m) for m in ('agent_tools.issue_first_gate', 'agent_tools.path_registry', 'agent_tools.tdd_gate', 'agent_tools.trace_event_cache', 'Df.Harness.Command.CommandParser', 'Df.Harness.Hook.ActiveSegmentCache', 'Df.Harness.Issue.IssueFirstBgScanner', 'Df.Harness.Issue.IssueFirstPreToolEvaluator', 'Df.Harness.Issue.IssueFirstPreToolReceipt', 'Df.Harness.Tdd.CodeClassifier', 'Df.Harness.Tdd.Evaluator', 'Df.Harness.Tdd.WorktreeScope')), importlib.import_module('agent_tools.path_registry').project_paths(_TMP), completion_checks.dfh_issue_first_status(_TMP, {'issue_first_events': []}), completion_checks.dfh_tdd_status(_TMP, {'tdd_events': []}), TddCheckpointProjection.evaluate_pre_tool(_TMP / 'none.jsonl', cwd=_TMP), IssueFirstCheckpointStore.extract_incremental(_TMP / 'none.jsonl', cwd=_TMP))
+	_WARM = (CrossRepoReceiptLocator, EventsExtractor, ExecutionReceiptRepository, IssueFirstCheckpointStore, ReceiptEventAdapter, TddCheckpointProjection, WorktreeLandParityChecker, completion_checks, hook_opencode_pretool_ops, hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), *(importlib.import_module(m) for m in ('agent_tools.issue_first_gate', 'agent_tools.path_registry', 'agent_tools.tdd_gate', 'agent_tools.trace_event_cache', 'Df.Harness.Command.CommandParser', 'Df.Harness.Hook.ActiveSegmentCache', 'Df.Harness.Issue.IssueFirstBgScanner', 'Df.Harness.Issue.IssueFirstPreToolEvaluator', 'Df.Harness.Issue.IssueFirstPreToolReceipt', 'Df.Harness.Tdd.CodeClassifier', 'Df.Harness.Tdd.Evaluator', 'Df.Harness.Tdd.WorktreeScope')), importlib.import_module('agent_tools.path_registry').project_paths(_TMP), completion_checks.dfh_issue_first_status(_TMP, {'issue_first_events': []}), completion_checks.dfh_tdd_status(_TMP, {'tdd_events': []}), TddCheckpointProjection.evaluate_pre_tool(_TMP / 'none.jsonl', cwd=_TMP), IssueFirstCheckpointStore.extract_incremental(_TMP / 'none.jsonl', cwd=_TMP))
 	atexit.register(shutil.rmtree, _TMP, True)
 	# 2026-12-28
 	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
@@ -37,13 +39,15 @@ class T119(unittest.TestCase):
 	@classmethod
 	def _init_pairs(cls) -> dict[str, tuple[Path, Path, Path, Path]]:
 		out: dict[str, tuple[Path, Path, Path, Path]] = {}
-		for name in ('t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 't10', 't11', 't12', 't13'):
+		# 2026-12-29 "Wire cross-repo receipt targets into OpenCode _merge_oc_receipts":
+		# https://github.com/dmitry-ai/harness/issues/1151
+		for name in ('t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 't10', 't11', 't12', 't13', 't14'):
 			base = cls._TMP / name
 			cli, cli_t = (base / 'client', base / 'client/\ua616/data/turns')
 			har_t, wt = (base / 'harness/\ua616/data/turns', base / 'harness/\ua616/data/worktrees/wt-fix')
 			for d in (cli_t, har_t, wt / 'scripts', wt / 'tests'):
 				d.mkdir(parents=True, exist_ok=True)
-			if name in ('t5', 't6', 't7', 't8', 't9', 't10', 't11', 't13'):
+			if name in ('t5', 't6', 't7', 't8', 't9', 't10', 't11', 't13', 't14'):
 				cls._seed_git(cli, 'acme/client')
 				cls._seed_git(wt, 'dmitry-ai/harness')
 			out[name] = (cli, cli_t, har_t, wt)
@@ -56,6 +60,7 @@ class T119(unittest.TestCase):
 	# @used-by :meth:`T119.t11()`
 	# @used-by :meth:`T119.t12()`
 	# @used-by :meth:`T119.t13()`
+	# @used-by :meth:`T119.t14()`
 	# @used-by :meth:`T119.t2()`
 	# @used-by :meth:`T119.t3()`
 	# @used-by :meth:`T119.t4()`
@@ -84,6 +89,7 @@ class T119(unittest.TestCase):
 	# @used-by :meth:`T119.t11()`
 	# @used-by :meth:`T119.t12()`
 	# @used-by :meth:`T119.t13()`
+	# @used-by :meth:`T119.t14()`
 	# @used-by :meth:`T119.t2()`
 	# @used-by :meth:`T119.t3()`
 	# @used-by :meth:`T119.t4()`
@@ -304,4 +310,22 @@ class T119(unittest.TestCase):
 		with patch('Df.Harness.lib.completion_core.dfh_native_scan', return_value=fake_nat):
 			got = checker._WorktreeLandParityChecker__extract_events(cli, 'antigravity', self._CID, 'tk-cli', {'native_turn_id': 't1'})
 		self.assertTrue(any((e.get('from_receipt') and (e.get('outcome') or {}).get('is_failure') for e in got)))
+	# 2026-12-29 "Wire cross-repo receipt targets into OpenCode _merge_oc_receipts":
+	# https://github.com/dmitry-ai/harness/issues/1151
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		cli, _, har_t, wt = self._pair('t14')
+		tf, pf = (wt / 'tests/test_a.py', wt / 'scripts/mod.py')
+		tf.write_text('def test_x():\n\tassert False\n', encoding='utf-8')
+		self._write_receipts(har_t, [
+			{'action': 'create', 'conversation_id': self._CID, 'exit_code': 0, 'kind': 'issue_action', 'number': 1151, 'pid': 90, 'repo': 'dmitry-ai/harness', 'state': 'open', 'ts': '2026-12-28T01:00:01+00:00', 'turn_key': 'tk-har'},
+			{'conversation_id': self._CID, 'exit_code': 1, 'failed': 1, 'kind': 'test_run', 'passed': 0, 'pid': 91, 'run_id': 'r-oc', 'scope_root': str(wt), 'started_ts': '2026-12-28T01:00:02+00:00', 'targets': [str(tf)], 'ts': '2026-12-28T01:00:02+00:00', 'turn_key': 'tk-har'},
+		])
+		pay = {'cwd': str(cli), 'toolCall': {'args': {'Path': str(pf)}, 'name': 'edit_file'}, 'turn_key': 'tk-cli'}
+		sts = {1: '2026-12-28T01:00:01+00:00', 2: '2026-12-28T01:00:02+00:00'}
+		iss = hook_opencode_pretool_ops._merge_oc_receipts('issue', [], pay, cli, None, self._CID, None, '2026-12-28T01:00:00+00:00', sts)
+		self.assertEqual([1151], [e['number'] for e in iss if 'issue_action' == e.get('kind')])
+		tdd_in = [EventsExtractor.build_file_write_event(1, tf, cwd=cli, non_executable=False), EventsExtractor.build_command_event(2, f'pytest "{tf}"', 'done', cwd=cli)]
+		tdd = hook_opencode_pretool_ops._merge_oc_receipts('tdd', tdd_in, pay, cli, None, self._CID, None, '2026-12-28T01:00:00+00:00', sts)
+		self.assertTrue(any((e.get('from_receipt') and (e.get('outcome') or {}).get('is_failure') for e in tdd)))
 T119._PAIRS = T119._init_pairs()
