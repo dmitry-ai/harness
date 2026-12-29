@@ -124,9 +124,10 @@ class T44(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
 		all_roots = [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]
+		# 2026-12-29
+		# "Remove live-prose and live-config mirror tests from Harness test suite":
+		# https://github.com/dmitry-ai/harness/issues/1236
 		self.assertEqual([], hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(self._WT, all_roots))
-		self.assertIn('4', (self._WT / 'rules/11-code-formatting.md').read_text(encoding='utf-8'))
-		self.assertIn('@override', (self._WT / 'rules/11-code-formatting.md').read_text(encoding='utf-8'))
 	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:

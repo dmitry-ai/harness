@@ -244,13 +244,7 @@ class T101(unittest.TestCase):
 		r_vm = Mage2ProWorkspaceSynchronizer(opts={'m_latest_root': env['ml_m']}, runner_fn=self._fake_git(st, log)).sync(env['ml_core'])
 		self.assertTrue(r_vm['valid'] and 'm_latest' == r_vm['mode'] and ['mage2pro/core'] == [p['package'] for p in r_vm['packages']])
 		r_sub = Mage2ProWorkspaceSynchronizer(opts={'m_latest_root': env['ml_m']}, runner_fn=self._fake_git(st, log)).sync(env['cl'] / 'm')
+		# 2026-12-29
+		# "Remove live-prose and live-config mirror tests from Harness test suite":
+		# https://github.com/dmitry-ai/harness/issues/1236
 		self.assertTrue(r_sub['valid'] and 0 == r_sub['updated_count'])
-	# 2026-12-28
-	# "Update paths.json and Mage2ProWorkspaceSynchronizer default root":
-	# https://github.com/dmitry-ai/harness/issues/1190
-	# @used-by :mod:`unittest`
-	def t11(self) -> None:
-		paths_doc = json.loads((self._WT / 'paths.json').read_text(encoding='utf-8'))
-		self.assertEqual(Path('C:/work/m'), Mage2ProWorkspaceSynchronizer.DEFAULT_M_LATEST)
-		self.assertEqual('${WORK_ROOT}/v/m/2', paths_doc['variables']['M2_VERSIONS_ROOT'])
-		self.assertIn('${WORK_ROOT}/m', paths_doc['project_overlays']['discovery_globs'])

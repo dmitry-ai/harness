@@ -78,10 +78,6 @@ def validate_content(content: str, *, local_anchors: bool=False, unique_urls: bo
 # @used-by :mod:`agent_tools.links`
 # @used-by tests/41–60/41.py
 # @used-by tests/41–60/60.py::T60::t2
-# @used-by tests/61–80/61.py
-# @used-by tests/61–80/61.py::T61::t2
-# @used-by tests/61–80/61.py::T61::t6
-# @used-by tests/61–80/61.py::T61::t7
 def validate_file(file_path: Path, **options) -> list[str]:
 	return LinkAuditor(file_path, **options).validate_file()
 __all__ = ['HTMLReferences', 'Page', '_bare_urls', '_document_urls', 'chat_reply_link_issues', 'check_network', 'decode_file_uri', 'fetch_page', 'heading_anchors', 'markdown_link', 'parse_markdown_headings', 'readable_link_issues', 'readable_reference', 'references', 'validate_content', 'validate_file']

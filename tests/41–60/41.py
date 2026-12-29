@@ -163,10 +163,10 @@ class T41(unittest.TestCase):
 			self.assertTrue((not rep_bad['valid']) and any(('NON_STRIPPED_HTML_COMMENT' == i['code'] and '.agents/rules/90-project.md' == i['file'] for i in rep_bad['issues'])))
 			(ws / '.agents/rules/90-project.md').write_text('---\ntrigger: always_on\ndescription: "Proj"\n---\n# Proj\nHello.\n', encoding='utf-8', newline='\n')
 			rep_ok = RulesAuditor(prim, workspace=ws).audit()
+			# 2026-12-29
+			# "Remove live-prose and live-config mirror tests from Harness test suite":
+			# https://github.com/dmitry-ai/harness/issues/1236
 			self.assertTrue(rep_ok['valid'] and 1 == rep_ok['app_rule_count'] and 1 == rep_ok['workspace_rule_count'] and 1 == rep_ok['model_decision_count'])
-			b_20 = (self._WT / 'apps/magento/rules/20-magento-boundaries.md').read_text(encoding='utf-8')
-			b_21 = (self._WT / 'apps/magento/rules/21-magento-deploy-lockdown.md').read_text(encoding='utf-8')
-			self.assertTrue('trigger: model_decision' in b_20 and 'trigger: model_decision' in b_21 and 'HARD_INVARIANT' not in b_20 and 'HARD_INVARIANT' not in b_21)
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:

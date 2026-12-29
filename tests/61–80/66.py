@@ -248,10 +248,10 @@ class T66(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
 		all_roots = [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]
+		# 2026-12-29
+		# "Remove live-prose and live-config mirror tests from Harness test suite":
+		# https://github.com/dmitry-ai/harness/issues/1236
 		self.assertEqual([], hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(self._WT, all_roots))
-		scope_txt = (self._WT / 'rules/00-scope.md').read_text(encoding='utf-8')
-		self.assertIn(self._LN2, scope_txt)
-		self.assertIn('unfinished_work_banner', scope_txt)
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:

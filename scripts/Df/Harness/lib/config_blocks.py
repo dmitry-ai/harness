@@ -104,7 +104,6 @@ def dfh_extract_managed_block(value: str, start_marker: str=START, end_marker: s
 # @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_skills()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_legacy_skill()`
 # @used-by :meth:`Df.Harness.Text.DiagnosticsScanner.DiagnosticsScanner.__populate_source_metadata()`
-# @used-by tests/61–80/61.py::T61::_rule_entries
 def dfh_frontmatter(path: Path) -> dict[str, Any]:
 	text = Path(path).read_text(encoding='utf-8-sig')
 	match = re.match('^---\\r?\\n(.*?)\\r?\\n---\\r?\\n', text, re.S)
