@@ -232,7 +232,8 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__apply_files()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__commit_receipt()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__rollback_files()`
-# @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__commit()`
+# @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__finalize_commit()`
+# @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__rollback_commit()`
 # @used-by :meth:`Df.Harness.Config.ProjectionPublisher.ProjectionPublisher.__write_backups_and_planned()`
 # @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.__sync_existing_manifest()`
 # @used-by :meth:`Df.Harness.Config.WorkspaceManifestSyncer.WorkspaceManifestSyncer.__sync_kind()`
@@ -247,6 +248,8 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__update_ramp_file()`
 # @used-by :meth:`Df.Harness.Gate.TurnBudgetCounter.TurnBudgetCounter.__update_sidecar()`
 # @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__update_locked()`
+# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__persist_if_dirty()`
+# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.sync_ledger()`
 # @used-by :meth:`Df.Harness.Issue.IssueAtomicityVerifier.IssueAtomicityVerifier.__write_disk_cache()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__save_checkpoint()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.capture_pre_call_snapshot()`
@@ -269,6 +272,8 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__stage_and_check()`
 # @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__save_checkpoint()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.__capture_new()`
+# @used-by tests/121–140/129.py::T129::t12
+# @used-by tests/121–140/129.py::T129::t13
 def dfh_replace_bytes(path: Path, data: bytes) -> None:
 	AtomicWriter(path, data, mode='replace').run()
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_conflict()`

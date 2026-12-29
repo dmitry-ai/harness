@@ -3,6 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Grounding.DomainFactExtractor import DomainFactExtractor
 from Df.Harness.lib.grounding import dfh_classify_provenance_tier, dfh_is_read_only_grounding, dfh_norm_quote_text
+# 2026-12-29
+# "Enforce rollback and atomic commit safety in ProjectionPublisher, LandingLease, and Tier0Index":
+# https://github.com/dmitry-ai/harness/issues/1237
+from Df.Harness.lib.storage import dfh_replace_bytes
 from agent_tools.claims import source_numeric_tokens
 import hashlib
 import json
@@ -23,6 +27,7 @@ class Tier0Index:
 	__ARTIFACTS_IN_PRUNE_DIRS = frozenset({'logs', 'vendor', '\u26ef', '\ua66e'})
 	__EVIDENCE_TOP_PRUNE_DIRS = frozenset({'github', 'reviews'})
 	# @used-by :meth:`Tier0Index.for_root()`
+	# @used-by tests/121–140/129.py::T129::t13
 	# @uses :meth:`Df.Harness.Path.ProjectPaths.ProjectPaths.grounding_cache_json()`
 	def __init__(self, root: Path) -> None:
 		from agent_tools.path_registry import project_paths
@@ -117,7 +122,10 @@ class Tier0Index:
 		if (not dfh_is_read_only_grounding()) and (dirty or (self.entries and (not self.cache_file.is_file()))) and (self.cache_file.parent.is_dir() or self.pp.agent_dir.is_dir()):
 			try:
 				self.cache_file.parent.mkdir(parents=True, exist_ok=True)
-				self.cache_file.write_text(json.dumps({'version': self.CACHE_SCHEMA_VERSION, 'files': self.entries}, ensure_ascii=False) + '\n', encoding='utf-8')
+				# 2026-12-29
+				# "Enforce rollback and atomic commit safety in ProjectionPublisher, LandingLease, and Tier0Index":
+				# https://github.com/dmitry-ai/harness/issues/1237
+				dfh_replace_bytes(self.cache_file, (json.dumps({'version': self.CACHE_SCHEMA_VERSION, 'files': self.entries}, ensure_ascii=False) + '\n').encode('utf-8'))
 			except OSError:
 				pass
 	# 2026-12-27
@@ -299,6 +307,7 @@ class Tier0Index:
 	# @used-by :func:`agent_tools.source_grounding._load_tier0_index()`
 	# @used-by :meth:`Tier0Index.discover_entities()`
 	# @used-by :meth:`Tier0Index.sync_ledger()`
+	# @used-by tests/121–140/129.py::T129::t13
 	def load_index(self, tickets: list[str] | tuple[str, ...]=()) -> tuple[list[Path], dict[str, dict]]:
 		self.__ensure_disk_loaded()
 		candidates = self.candidate_files(tickets)
@@ -344,6 +353,7 @@ class Tier0Index:
 		_TIER0_INDEX_CACHE[self.root_key] = mem_idx
 		self._disk_loaded = True
 	# @used-by :func:`agent_tools.source_grounding.sync_fact_ledger()`
+	# @used-by tests/121–140/129.py::T129::t13
 	def sync_ledger(self) -> dict:
 		candidates, mem_idx = self.load_index()
 		tuples = [t for rp in candidates if isinstance(mem_idx.get(self.locator_for(rp)), dict) and isinstance(mem_idx[self.locator_for(rp)].get('fact_tuples'), list) for t in mem_idx[self.locator_for(rp)]['fact_tuples']]
@@ -351,5 +361,5 @@ class Tier0Index:
 		facts_file = self.pp.facts_json
 		if tuples or facts_file.parent.is_dir() or self.pp.agent_dir.is_dir():
 			facts_file.parent.mkdir(parents=True, exist_ok=True)
-			facts_file.write_text(json.dumps(r, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+			dfh_replace_bytes(facts_file, (json.dumps(r, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
 		return r

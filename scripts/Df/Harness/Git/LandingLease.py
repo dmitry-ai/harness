@@ -24,6 +24,7 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__wait_active_leases()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
+	# @used-by tests/121–140/129.py::T129::t13
 	def __init__(self, repo: Path | str, owner: str | None=None, *, leases_dir: Path | None=None) -> None:
 		resolved = Path(repo).resolve()
 		self.__main_repo = RepoGate(resolved).main_repo() if (resolved / '.git').exists() else resolved
@@ -111,20 +112,28 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
+	# @used-by tests/121–140/129.py::T129::t13
 	def acquire(self, *, wait: bool=False, timeout: float=600.0, ttl: float=DEFAULT_TTL_SECONDS, poll_interval: float=DEFAULT_POLL_SECONDS, pid: int | None=None) -> dict:
-		eff_pid = os.getpid() if None is pid else int(pid)
-		eff_ttl = float(ttl)
+		eff_pid, eff_ttl, timed_out = (os.getpid() if None is pid else int(pid), float(ttl), False)
 		deadline = time.monotonic() + max(0.0, float(timeout))
-		timed_out = False
 		acquired, pos, state = self.__try_once(time.time(), eff_pid, eff_ttl)
-		while wait and (not acquired):
-			rem = deadline - time.monotonic()
-			if 0 >= rem:
-				timed_out = True
-				self.__unqueue()
-				break
-			time.sleep(min(max(0.01, float(poll_interval)), rem))
-			acquired, pos, state = self.__try_once(time.time(), eff_pid, eff_ttl)
+		# 2026-12-29
+		# "Enforce rollback and atomic commit safety in ProjectionPublisher, LandingLease, and Tier0Index":
+		# https://github.com/dmitry-ai/harness/issues/1237
+		try:
+			while wait and (not acquired):
+				rem = deadline - time.monotonic()
+				if 0 >= rem:
+					timed_out = True
+					break
+				time.sleep(min(max(0.01, float(poll_interval)), rem))
+				acquired, pos, state = self.__try_once(time.time(), eff_pid, eff_ttl)
+		finally:
+			if wait and (not acquired):
+				try:
+					self.__unqueue()
+				except OSError:
+					pass
 		return {'valid': acquired, 'acquired': acquired, 'timed_out': timed_out, 'owner': self.__owner, 'repo': self.__main_repo.as_posix(), 'lease_file': self.__path.as_posix(), 'position': pos, 'holder': state.get('holder'), 'queue_length': len(state.get('queue') or [])}
 	# @used-by :func:`agent_tools.landing_lease.release_lease()`
 	# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.__try_acquire_locked()`
@@ -135,6 +144,7 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
+	# @used-by tests/121–140/129.py::T129::t13
 	def release(self, *, force: bool=False) -> dict:
 		with locked(self.__path.with_suffix('.lock')):
 			state = self.__load()
@@ -153,6 +163,7 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__probe()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__has_active_lease()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__wait_active_leases()`
+	# @used-by tests/121–140/129.py::T129::t13
 	def status(self) -> dict:
 		state = self.__load()
 		self.__prune(state, time.time())

@@ -10,8 +10,11 @@ from Df.Harness.Arch.ArchReportContract import ARCH_FINDING_CLASSES
 from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
 from Df.Harness.Arch.ResourceAtomicitySpecification import ResourceAtomicitySpecification
 from Df.Harness.Arch.ReviewValidator import ReviewValidator
+from Df.Harness.Config.ProjectionPublisher import ProjectionPublisher
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
+from Df.Harness.Git.LandingLease import LandingLease
+from Df.Harness.Grounding.Tier0Index import Tier0Index
 from Df.Harness.Tdd.DiffExecutability import DiffExecutability
 from Df.Harness.Tdd.Exemption import Exemption
 from Df.Harness.Tdd.MagentoDiffClassifier import MagentoDiffClassifier
@@ -207,5 +210,51 @@ class T129(unittest.TestCase):
 			with patch.object(agent_tools.issue_lifecycle, 'origin_repo_slug', return_value='national-glass-partitions/core'), patch.object(DiffExecutability, 'classify_git_path', return_value='one_shot_data_patch'):
 				with self.assertRaises(ValueError):
 					Exemption.verify_staged_issue_urls(gate, ['Setup/Patch/Data/Fix.php'], 'https://github.com/national-glass-partitions/core/issues/99')
+	# 2026-12-29
+	# "Enforce rollback and atomic commit safety in ProjectionPublisher, LandingLease, and Tier0Index":
+	# https://github.com/dmitry-ai/harness/issues/1237
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		import Df.Harness.Config.ProjectionPublisher as pp_mod
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			f1, f2 = (root / 'a.md', root / 'b.md')
+			self.assertTrue(ProjectionPublisher(root, {f1: 'v1'}).run()['valid'])
+			calls = []
+			orig = pp_mod.dfh_replace_bytes
+			# @used-by :meth:`T129.t12()`
+			def _fail_second(path: Path, data: bytes) -> None:
+				calls.append(path)
+				if path == f2:
+					raise OSError('disk full')
+				orig(path, data)
+			with patch.object(pp_mod, 'dfh_replace_bytes', side_effect=_fail_second):
+				with self.assertRaises(OSError):
+					ProjectionPublisher(root, {f1: 'v2', f2: 'new'}).run()
+			self.assertEqual('v1', f1.read_text(encoding='utf-8'))
+			self.assertFalse(f2.exists())
+	# 2026-12-29
+	# "Enforce rollback and atomic commit safety in ProjectionPublisher, LandingLease, and Tier0Index":
+	# https://github.com/dmitry-ai/harness/issues/1237
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		import Df.Harness.Git.LandingLease as ll_mod
+		import Df.Harness.Grounding.Tier0Index as ti_mod
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			(root / 'ꘖ/data').mkdir(parents=True)
+			h1, h2 = (LandingLease(root, owner='w1'), LandingLease(root, owner='w2'))
+			self.assertTrue(h1.acquire(wait=False)['acquired'])
+			with patch.object(ll_mod.time, 'sleep', side_effect=KeyboardInterrupt):
+				with self.assertRaises(KeyboardInterrupt):
+					h2.acquire(wait=True, timeout=5.0)
+			self.assertEqual([], h2.status()['queue'])
+			h1.release()
+			idx = Tier0Index(root)
+			idx.entries = {'a.md': {'sha256': 'x'}}
+			with patch.object(ti_mod, 'dfh_replace_bytes', wraps=ti_mod.dfh_replace_bytes) as rep:
+				idx.load_index([])
+				idx.sync_ledger()
+				self.assertGreaterEqual(rep.call_count, 2)
 if '__main__' == __name__:
 	unittest.main()

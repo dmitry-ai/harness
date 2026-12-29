@@ -14,6 +14,7 @@ class ProjectionPublisher:
 	# @used-by :func:`agent_tools.configuration._publish()`
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__build_codex_disabled()`
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__build_codex_enabled()`
+	# @used-by tests/121–140/129.py::T129::t12
 	def __init__(self, root: str | Path, outputs: dict, *, check: bool=False, merge: dict | None=None, retire: Any=(), disown: Any=(), preflight: bool=False) -> None:
 		self.__root = Path(root).resolve()
 		self.__outputs = outputs
@@ -22,7 +23,7 @@ class ProjectionPublisher:
 		self.__retire = tuple(retire)
 		self.__disown = tuple(disown)
 		self.__preflight = preflight
-	# @used-by :meth:`ProjectionPublisher.__commit()`
+	# @used-by :meth:`ProjectionPublisher.__finalize_commit()`
 	def __finalize_codex_receipt(self, previous: dict) -> None:
 		config = dfh_project_paths(self.__root, exact_root=True).codex_config_toml
 		if config in self.__outputs:
@@ -30,14 +31,37 @@ class ProjectionPublisher:
 				value = tomllib.loads(self.__outputs[config]).get('developer_instructions', '')
 				previous[str(config)] = {'block_sha256': dfh_digest(dfh_extract_managed_block(value).encode()), 'sha256': dfh_digest(self.__outputs[config].encode())}
 			else:
-				if config.read_bytes() != self.__outputs[config].encode('utf-8'):
+				raw = config.read_bytes()
+				if raw != self.__outputs[config].encode('utf-8'):
 					raise ValueError('Empty projection changed during retirement; external edit preserved')
+				# 2026-12-29
+				# "Enforce rollback and atomic commit safety in ProjectionPublisher, LandingLease, and Tier0Index":
+				# https://github.com/dmitry-ai/harness/issues/1237
+				if config not in self.__written:
+					self.__removed_backups[config] = raw
 				config.unlink()
 				previous.pop(str(config), None)
 				try:
 					config.parent.rmdir()
 				except OSError:
 					pass
+	# 2026-12-29
+	# "Enforce rollback and atomic commit safety in ProjectionPublisher, LandingLease, and Tier0Index":
+	# https://github.com/dmitry-ai/harness/issues/1237
+	# @used-by :meth:`ProjectionPublisher.__commit()`
+	def __finalize_commit(self, manifest: Path, receipt_bytes: bytes | None, previous: dict, removed: list[Path]) -> None:
+		for target in removed:
+			if dfh_digest(target.read_bytes()) != dfh_receipt_sha256(previous[str(target)]):
+				raise ValueError('Legacy file changed during migration')
+			target.unlink()
+			previous.pop(str(target), None)
+		self.__finalize_codex_receipt(previous)
+		if (manifest.read_bytes() if manifest.exists() else None) != receipt_bytes:
+			raise ValueError('Ownership receipt changed during publication; external edit preserved')
+		if previous:
+			dfh_replace_bytes(manifest, (json.dumps(previous, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
+		elif manifest.exists():
+			manifest.unlink()
 	# @used-by :meth:`ProjectionPublisher.__publish_locked()`
 	def __plan_outputs(self, previous: dict, issues: list[dict], planned: dict, preimages: dict) -> None:
 		for raw_target, text in self.__outputs.items():
@@ -76,22 +100,19 @@ class ProjectionPublisher:
 						removed.append(resolved)
 	# @used-by :meth:`ProjectionPublisher.__publish_locked()`
 	def __commit(self, manifest: Path, receipt_bytes: bytes | None, previous: dict, disowned: set[str], planned: dict, preimages: dict, removed: list[Path]) -> None:
-		self.__write_backups_and_planned(previous, planned, preimages, removed)
-		for key in disowned:
-			previous.pop(key, None)
-		previous.update({str(Path(p).resolve()): dfh_digest(text.encode('utf-8')) for p, text in self.__outputs.items()})
-		for target in removed:
-			if dfh_digest(target.read_bytes()) != dfh_receipt_sha256(previous[str(target)]):
-				raise ValueError('Legacy file changed during migration')
-			target.unlink()
-			previous.pop(str(target), None)
-		self.__finalize_codex_receipt(previous)
-		if (manifest.read_bytes() if manifest.exists() else None) != receipt_bytes:
-			raise ValueError('Ownership receipt changed during publication; external edit preserved')
-		if previous:
-			dfh_replace_bytes(manifest, (json.dumps(previous, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
-		elif manifest.exists():
-			manifest.unlink()
+		# 2026-12-29
+		# "Enforce rollback and atomic commit safety in ProjectionPublisher, LandingLease, and Tier0Index":
+		# https://github.com/dmitry-ai/harness/issues/1237
+		self.__written, self.__removed_backups = ([], {})
+		try:
+			self.__write_backups_and_planned(previous, planned, preimages, removed)
+			for key in disowned:
+				previous.pop(key, None)
+			previous.update({str(Path(p).resolve()): dfh_digest(text.encode('utf-8')) for p, text in self.__outputs.items()})
+			self.__finalize_commit(manifest, receipt_bytes, previous, removed)
+		except BaseException:
+			self.__rollback_commit(preimages)
+			raise
 	# @used-by :meth:`ProjectionPublisher.run()`
 	def __publish_locked(self) -> dict:
 		manifest, receipt_bytes, previous = dfh_load_project_receipt(self.__root)
@@ -111,6 +132,26 @@ class ProjectionPublisher:
 				self.__commit(manifest, receipt_bytes, previous, disowned, planned, preimages, removed)
 			r = {'issues': [], 'outputs': [str(p) for p in self.__outputs], 'removed': [] if self.__preflight else [str(p) for p in removed], 'valid': True, 'written': [] if self.__preflight else [str(p) for p in planned]}
 		return r
+	# 2026-12-29
+	# "Enforce rollback and atomic commit safety in ProjectionPublisher, LandingLease, and Tier0Index":
+	# https://github.com/dmitry-ai/harness/issues/1237
+	# @used-by :meth:`ProjectionPublisher.__commit()`
+	def __rollback_commit(self, preimages: dict[Path, bytes | None]) -> None:
+		for target in reversed(self.__written):
+			prev = preimages.get(target)
+			try:
+				if None is prev:
+					target.unlink(missing_ok=True)
+				else:
+					dfh_replace_bytes(target, prev)
+			except OSError:
+				pass
+		for target, payload in self.__removed_backups.items():
+			if not target.exists():
+				try:
+					dfh_replace_bytes(target, payload)
+				except OSError:
+					pass
 	# @used-by :meth:`ProjectionPublisher.__commit()`
 	def __write_backups_and_planned(self, previous: dict, planned: dict, preimages: dict, removed: list[Path]) -> None:
 		for target in removed:
@@ -118,14 +159,20 @@ class ProjectionPublisher:
 			if dfh_digest(payload) != dfh_receipt_sha256(previous[str(target)]):
 				raise ValueError('Legacy file changed before backup; external edit preserved')
 			dfh_store_content_backup(dfh_data_dir_for(self.__root) / 'native-retired', target, payload, error_message='Retired native backup differs; configuration preserved')
+			# 2026-12-29
+			# "Enforce rollback and atomic commit safety in ProjectionPublisher, LandingLease, and Tier0Index":
+			# https://github.com/dmitry-ai/harness/issues/1237
+			self.__removed_backups[target] = payload
 		for target, payload in planned.items():
 			if (target.read_bytes() if target.exists() else None) != preimages[target]:
 				raise ValueError('Native configuration changed during publication; external edit preserved')
 			dfh_replace_bytes(target, payload)
+			self.__written.append(target)
 	# @used-by :func:`Df.Harness.lib.config_codex._run_codex_project_publish()`
 	# @used-by :func:`agent_tools.configuration._publish()`
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__build_codex_disabled()`
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__build_codex_enabled()`
+	# @used-by tests/121–140/129.py::T129::t12
 	def run(self) -> dict:
 		if not self.__outputs and (not any((Path(path).exists() for path in self.__retire))):
 			r: dict[str, Any] = {'issues': [], 'outputs': [], 'removed': [], 'valid': True, 'written': []}
