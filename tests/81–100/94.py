@@ -16,6 +16,7 @@ import json
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+import zipfile
 # 2026-12-27
 # "Implement IdeaPhpInspectionRunner CLI verifier":
 # https://github.com/dmitry-ai/harness/issues/1094
@@ -39,8 +40,9 @@ class T94(unittest.TestCase):
 		env = self._env()
 		ns = p.parse_args(['magento-idea-inspect', str(env['ml_core'] / 'Method.php'), '--inspect-bat', str(env['jb'] / 'IntelliJ IDEA 2026.3/bin/inspect.bat'), '--profile-xml', str(env['appdata'] / 'JetBrains/IntelliJIdea2026.3/inspection/dfediuk.xml'), '--plugins-dir', str(env['appdata'] / 'JetBrains/IntelliJIdea2026.3/plugins'), '--df-idea-jar', str(env['jar']), '--m-latest', str(env['ml']), '--format', 'text'])
 		# @used-by :meth:`T94.t1()`
-		def _ok(cmd, **_k):
+		def _ok(cmd, **kw):
 			(Path(cmd[3]) / '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
+			self._mark_php_log(kw)
 			return SimpleNamespace(returncode=0, stdout='', stderr='')
 		with patch.object(IdeaPhpInspectionRunner, 'DEFAULT_RUNNER', staticmethod(_ok)):
 			res = cli_registry_handlers.dfh_exec_magento_idea_inspect(ns)
@@ -122,6 +124,7 @@ class T94(unittest.TestCase):
 			out_d = Path(cmd[3])
 			(out_d / '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
 			(out_d / 'PhpUndefinedMethodInspection.xml').write_text("<problems><problem><file>file://$df.m$/vendor/mage2pro/core/Method.php</file><line>12</line><problem_class severity='WARNING'>Undefined method</problem_class><description>Method foo not found</description></problem><problem><file>file://$df.m$/vendor/mage2pro/core/Method.php</file><line>14</line><problem_class severity='WEAK_WARNING'>Weak</problem_class><description>Ignore weak</description></problem><problem><file>file://$df.m$/vendor/mage2pro/core/Other.php</file><line>9</line><problem_class severity='ERROR'>Other</problem_class><description>Other file</description></problem></problems>", encoding='utf-8')
+			self._mark_php_log(kw)
 			return SimpleNamespace(returncode=0, stdout='', stderr='')
 		opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
 		res = IdeaPhpInspectionRunner(opts=opts, runner_fn=_run).run_target(env['ml_core'] / 'Method.php')
@@ -139,9 +142,10 @@ class T94(unittest.TestCase):
 		env = self._env()
 		opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
 		# @used-by :meth:`T94.t6()`
-		def _run_json(cmd, **_kw):
+		def _run_json(cmd, **kw):
 			Path(cmd[3], '.descriptions.json').write_text('{}', encoding='utf-8')
 			Path(cmd[3], 'php.json').write_text(json.dumps({'problems': [{'description': 'Static call', 'file': 'file://$df.m$/vendor/mage2pro/core/Method.php', 'line': 5, 'problem_class': {'id': 'PhpStatic', 'severity': 'ERROR'}}]}), encoding='utf-8')
+			self._mark_php_log(kw)
 			return SimpleNamespace(returncode=0, stdout='', stderr='')
 		res_j = IdeaPhpInspectionRunner(opts=opts, runner_fn=_run_json).run_target(env['ml_core'] / 'Method.php')
 		txt = IdeaPhpInspectionRunner.format_text(res_j)
@@ -203,9 +207,10 @@ class T94(unittest.TestCase):
 		(acme / 'Mod.php').write_text('<?php\n', encoding='utf-8')
 		opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
 		# @used-by :meth:`T94.t9()`
-		def _xml(cmd, **_k):
+		def _xml(cmd, **kw):
 			Path(cmd[3], '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
 			Path(cmd[3], 'P.xml').write_text('<problems><problem><file>file://$MODULE_DIR$/Mod.php</file><line>3</line><problem_class>NoSev</problem_class><description>Warn</description></problem><problem><file>file://$MODULE_DIR$/composer.json</file><line>1</line><problem_class severity="ERROR">J</problem_class><description>Skip</description></problem><problem><file>file://$BAD$/x.php</file><line>1</line><problem_class severity="ERROR">B</problem_class><description>Bad</description></problem></problems>', encoding='utf-8')
+			self._mark_php_log(kw)
 			return SimpleNamespace(returncode=0, stdout='', stderr='')
 		r1 = IdeaPhpInspectionRunner(opts=opts, runner_fn=_xml).run_target(acme)
 		self.assertTrue((not r1['valid']) and 1 == r1['problem_count'] and 'WARNING' == r1['problems'][0]['severity'] and any(('Unresolvable' in e for e in r1['errors'])))
@@ -246,6 +251,7 @@ class T94(unittest.TestCase):
 			def _run(cmd, **kw):
 				seen['cmd'], seen['env'] = (list(cmd), dict(kw.get('env') or {}))
 				Path(cmd[4], '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
+				self._mark_php_log(kw)
 				return SimpleNamespace(returncode=0, stdout='', stderr='')
 			opts = {'appdata': env['appdata'], 'df_idea_jar': env['jar'], 'jb_base': env['jb'], 'm_latest_root': env['ml']}
 			res = IdeaPhpInspectionRunner(opts=opts, runner_fn=_run).run_target(env['ml_core'] / 'Method.php')
@@ -276,6 +282,19 @@ class T94(unittest.TestCase):
 			atexit.register(td.cleanup)
 			cls._SHARED = cls._seed_env(Path(td.name).resolve())
 		return cls._SHARED
+	# 2026-12-29
+	# "Add descriptor-closure IdeaPluginPruner and per-run idea.log verification":
+	# https://github.com/dmitry-ai/harness/issues/1264
+	# @used-by :meth:`T94.t1()`
+	# @used-by :meth:`T94.t11()`
+	# @used-by :meth:`T94.t5()`
+	# @used-by :meth:`T94.t6()`
+	# @used-by :meth:`T94.t9()`
+	@staticmethod
+	def _mark_php_log(kw: dict[str, object]) -> None:
+		props = Path(str((kw.get('env') or {}).get('IDEA_PROPERTIES', ''))).read_text(encoding='utf-8')
+		ldir = Path(next((ln.split('=', 1)[1].strip() for ln in props.splitlines() if ln.startswith('idea.log.path='))))
+		(ldir / 'idea.log').write_text('INFO - Loaded custom plugins: PHP (com.jetbrains.php, 263.8311.111)\n', encoding='utf-8')
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
@@ -295,7 +314,12 @@ class T94(unittest.TestCase):
 		jb.mkdir(parents=True)
 		(jb / 'inspect.bat').write_bytes(b'')
 		(appd / 'inspection').mkdir(parents=True)
-		(appd / 'plugins').mkdir(parents=True)
+		(appd / 'plugins/php-impl/lib').mkdir(parents=True)
+		# 2026-12-29
+		# "Add descriptor-closure IdeaPluginPruner and per-run idea.log verification":
+		# https://github.com/dmitry-ai/harness/issues/1264
+		with zipfile.ZipFile(appd / 'plugins/php-impl/lib/php.jar', 'w') as zf:
+			zf.writestr('META-INF/plugin.xml', '<idea-plugin><id>com.jetbrains.php</id></idea-plugin>')
 		(appd / 'inspection/dfediuk.xml').write_text(cls._PROFILE_XML, encoding='utf-8')
 		jar.write_bytes(b'x')
 		return {'appdata': root / 'appdata', 'jar': jar, 'jb': root / 'jb', 'ml': ml, 'ml_core': ml_core}

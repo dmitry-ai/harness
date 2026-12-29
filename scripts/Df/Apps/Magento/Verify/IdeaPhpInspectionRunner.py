@@ -4,6 +4,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 from Df.Apps.Magento.Common.MagentoWorkspaceRouter import MagentoWorkspaceRouter
+from Df.Apps.Magento.Verify.IdeaPluginPruner import IdeaPluginPruner
 from Df.Harness.Idea.IdeaModels import IdeaModels
 from Df.Harness.Idea.JvmMacroVerifier import JvmMacroVerifier
 from Df.Harness.Idea.PropertiesResolver import PropertiesResolver
@@ -37,6 +38,7 @@ class IdeaPhpInspectionRunner:
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.exec_cli()`
+	# @used-by tests/121–140/136.py::T136::t4
 	# @used-by tests/81–100/94.py::T94::t11
 	# @used-by tests/81–100/94.py::T94::t5
 	# @used-by tests/81–100/94.py::T94::t6
@@ -87,10 +89,21 @@ class IdeaPhpInspectionRunner:
 		sev, timeout = cfg
 		try:
 			with dfh_locked(iso_dir / '.inspect.lock', timeout=timeout):
-				prop_p, php_prof = (self.write_isolated_properties(iso_dir, paths['plugins_dir'], paths['df_idea_jar']), iso_dir / 'dfediuk-php-only.xml')
+				php_prof = iso_dir / 'dfediuk-php-only.xml'
 				cnt, perrs = self.build_php_only_profile(paths['profile_xml'], php_prof)
-				with tempfile.TemporaryDirectory(dir=iso_dir / 'output') as out_td:
-					r = self.__empty_result(perrs, min_severity=sev) if perrs else self.__exec_runner({'inspect_bat': paths['inspect_bat'], 'out_dir': Path(out_td), 'php_profile': php_prof, 'php_tool_count': cnt, 'properties_file': prop_p}, ctx, sev, timeout)
+				# 2026-12-29
+				# "Add descriptor-closure IdeaPluginPruner and per-run idea.log verification":
+				# https://github.com/dmitry-ai/harness/issues/1264
+				pruned = {'active': False, 'errors': []} if perrs else IdeaPluginPruner.prepare_disabled_plugins(iso_dir / 'config', paths['inspect_bat'], paths['plugins_dir'], {'df_idea_jar': paths['df_idea_jar'], 'profile_xml': php_prof})
+				all_errs = [*perrs, *pruned['errors']]
+				if all_errs:
+					r = self.__empty_result(all_errs, min_severity=sev)
+				else:
+					(iso_dir / 'output').mkdir(parents=True, exist_ok=True)
+					(iso_dir / 'log').mkdir(parents=True, exist_ok=True)
+					with tempfile.TemporaryDirectory(dir=iso_dir / 'output') as out_td, tempfile.TemporaryDirectory(dir=iso_dir / 'log') as log_td:
+						prop_p = self.write_isolated_properties(iso_dir, paths['plugins_dir'], paths['df_idea_jar'], log_dir=Path(log_td))
+						r = self.__exec_runner({'inspect_bat': paths['inspect_bat'], 'log_dir': Path(log_td), 'out_dir': Path(out_td), 'php_profile': php_prof, 'php_tool_count': cnt, 'properties_file': prop_p}, ctx, sev, timeout)
 		except TimeoutError as exc:
 			r = self.__empty_result([f'Timed out waiting for IDEA inspection lock: {exc}'], exit_code=124, min_severity=sev)
 		return r
@@ -98,6 +111,7 @@ class IdeaPhpInspectionRunner:
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.exec_cli()`
+	# @used-by tests/121–140/136.py::T136::t4
 	# @used-by tests/81–100/94.py::T94::t11
 	# @used-by tests/81–100/94.py::T94::t5
 	# @used-by tests/81–100/94.py::T94::t6
@@ -189,6 +203,11 @@ class IdeaPhpInspectionRunner:
 			errors.append(f'IntelliJ inspect.bat exited with code {rc}: {tail}' if tail else f'IntelliJ inspect.bat exited with code {rc}')
 		elif not has_desc:
 			errors.append('IntelliJ inspect.bat produced no .descriptions artifact in output directory')
+		# 2026-12-29
+		# "Add descriptor-closure IdeaPluginPruner and per-run idea.log verification":
+		# https://github.com/dmitry-ai/harness/issues/1264
+		if 0 == rc and None is not plan.get('log_dir'):
+			errors.extend(IdeaPluginPruner.verify_php_plugin_loaded(plan['log_dir']))
 		valid = 0 == rc and (not errors) and (not problems)
 		return {'command': cmd, 'errors': errors, 'exit_code': rc if 0 != rc else (0 if valid else 2), 'idea_exit_code': rc, 'instance_dir': ctx['instance_dir'].as_posix(), 'min_severity': min_severity, 'php_tool_count': plan['php_tool_count'], 'problem_count': len(problems), 'problems': problems, 'profile_xml': plan['php_profile'].as_posix(), 'valid': valid, 'workspace_root': ctx['workspace_root'].as_posix()}
 	# 2026-12-27
@@ -321,11 +340,15 @@ class IdeaPhpInspectionRunner:
 	# @used-by :meth:`IdeaPhpInspectionRunner.__run_locked()`
 	# @used-by tests/81–100/94.py::T94::t3
 	@staticmethod
-	def write_isolated_properties(iso_dir: Path | str, plugins_dir: Path | str, df_idea_jar: Path | str | None=None) -> Path:
+	def write_isolated_properties(iso_dir: Path | str, plugins_dir: Path | str, df_idea_jar: Path | str | None=None, *, log_dir: Path | str | None=None) -> Path:
 		base = Path(iso_dir).resolve()
 		for sub in ('config', 'log', 'output', 'system'):
 			(base / sub).mkdir(parents=True, exist_ok=True)
-		lines = [f"idea.config.path={(base / 'config').as_posix()}", f"idea.system.path={(base / 'system').as_posix()}", f"idea.log.path={(base / 'log').as_posix()}", f'idea.plugins.path={Path(plugins_dir).resolve().as_posix()}', 'idea.max.intellisense.filesize=999999', *([f'plugin.path={Path(df_idea_jar).resolve().as_posix()}'] if None is not df_idea_jar and Path(df_idea_jar).is_file() else ())]
+		# 2026-12-29
+		# "Add descriptor-closure IdeaPluginPruner and per-run idea.log verification":
+		# https://github.com/dmitry-ai/harness/issues/1264
+		eff_log = Path(log_dir).resolve() if None is not log_dir else (base / 'log')
+		lines = [f"idea.config.path={(base / 'config').as_posix()}", f"idea.system.path={(base / 'system').as_posix()}", f'idea.log.path={eff_log.as_posix()}', f'idea.plugins.path={Path(plugins_dir).resolve().as_posix()}', 'idea.max.intellisense.filesize=999999', *([f'plugin.path={Path(df_idea_jar).resolve().as_posix()}'] if None is not df_idea_jar and Path(df_idea_jar).is_file() else ())]
 		# 2026-12-27
 		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
 		# https://github.com/dmitry-ai/harness/issues/1124

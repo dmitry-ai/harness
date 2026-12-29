@@ -230,6 +230,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_deploy_git_hooks()`
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_persist_shadow_replay_receipt()`
 # @used-by :func:`agent_tools.storage.replace_bytes()`
+# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPluginPruner.IdeaPluginPruner.__write_disabled_file()`
 # @used-by :meth:`Df.Apps.Magento.Verify.PhpStanRunner.PhpStanRunner.write_neon_config()`
 # @used-by :meth:`Df.Harness.Completion.CompactionHashVerifier.CompactionHashVerifier.__persist_read_digest()`
 # @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__merge_into_target()`
