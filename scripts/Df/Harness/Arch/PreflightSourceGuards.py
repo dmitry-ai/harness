@@ -75,9 +75,15 @@ class PreflightSourceGuards:
 	# 2026-12-27
 	# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 	# https://github.com/dmitry-ai/harness/issues/1074
+	# 2026-12-29
+	# "Forward TurnAspectPolicy in PreflightSourceGuards and PrePrepareStaticGate":
+	# https://github.com/dmitry-ai/harness/issues/1216
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_python_modules()`
+	# @used-by tests/81–100/89.py::T89::t9
 	@classmethod
-	def evaluate_python_modules(cls, repo: Path | None, targets: Sequence[str], base_texts: Mapping[str, str | None] | None, root: Path | None) -> tuple[list[str], bool]:
+	def evaluate_python_modules(cls, repo: Path | None, targets: Sequence[str], opts: Mapping[str, Any] | None=None) -> tuple[list[str], bool]:
+		o = opts or {}
+		base_texts, root, pol = (o.get('base_texts'), o.get('root'), o.get('policy'))
 		syn_errs, mod_errs, has_syntax = ([], [], False)
 		if None is not repo:
 			repo_p = Path(repo).resolve()
@@ -90,16 +96,23 @@ class PreflightSourceGuards:
 						f_errs, syn = SingleClassModuleSpecification.evaluate_source(src, rel_path=rel, baseline_source=base)
 					(syn_errs if syn else mod_errs).extend(f_errs)
 					has_syntax = has_syntax or syn
-			if mod_errs and cls.is_aspect_waived(repo, root, ('gate.arch_audit',)):
+			if mod_errs and cls.is_aspect_waived(repo, root, ('gate.arch_audit',), policy=pol):
 				mod_errs = []
 		return (syn_errs + mod_errs, has_syntax)
 	# 2026-12-27
 	# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 	# https://github.com/dmitry-ai/harness/issues/1074
+	# 2026-12-29
+	# "Forward TurnAspectPolicy in PreflightSourceGuards and PrePrepareStaticGate":
+	# https://github.com/dmitry-ai/harness/issues/1216
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_code_budgets()`
+	# @used-by tests/81–100/89.py::T89::t9
 	@classmethod
-	def evaluate_targets(cls, repo_p: Path, targets: Sequence[str], base_texts: Mapping[str, str | None] | None, root: Path | None) -> list[str]:
-		py_size_on, py_params_on, nonpy_params_on, ast_on = cls.__policy_flags(cls.resolve_policy(repo_p, root))
+	def evaluate_targets(cls, repo_p: Path, targets: Sequence[str], opts: Mapping[str, Any] | None=None) -> list[str]:
+		o = opts or {}
+		base_texts, root, pol = (o.get('base_texts'), o.get('root'), o.get('policy'))
+		eff_pol = pol if None is not pol else cls.resolve_policy(repo_p, root)
+		py_size_on, py_params_on, nonpy_params_on, ast_on = cls.__policy_flags(eff_pol)
 		errs: list[str] = []
 		for rel in targets:
 			fp = repo_p / rel
@@ -115,10 +128,14 @@ class PreflightSourceGuards:
 	# 2026-12-27
 	# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 	# https://github.com/dmitry-ai/harness/issues/1074
+	# 2026-12-29
+	# "Forward TurnAspectPolicy in PreflightSourceGuards and PrePrepareStaticGate":
+	# https://github.com/dmitry-ai/harness/issues/1216
 	# @used-by :meth:`PreflightSourceGuards.evaluate_python_modules()`
+	# @used-by tests/81–100/89.py::T89::t9
 	@classmethod
-	def is_aspect_waived(cls, repo: Path | None, root: Path | None, aspect_ids: tuple[str, ...]) -> bool:
-		pol = cls.resolve_policy(repo, root)
+	def is_aspect_waived(cls, repo: Path | None, root: Path | None, aspect_ids: tuple[str, ...], *, policy: TurnAspectPolicy | None=None) -> bool:
+		pol = policy if None is not policy else cls.resolve_policy(repo, root)
 		return bool(pol.is_unrestricted()) or any((pol.grants_aspect(aid, 'code_file') for aid in aspect_ids))
 	# 2026-12-27
 	# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
@@ -143,6 +160,7 @@ class PreflightSourceGuards:
 	# 2026-12-27
 	# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 	# https://github.com/dmitry-ai/harness/issues/1074
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__guard_opts()`
 	# @used-by :meth:`PreflightSourceGuards.evaluate_targets()`
 	# @used-by :meth:`PreflightSourceGuards.is_aspect_waived()`
 	# @used-by tests/61–80/70.py

@@ -135,6 +135,7 @@ class TurnAspectPolicy:
 	# @used-by tests/81–100/89.py::T89::t5
 	# @used-by tests/81–100/89.py::T89::t6
 	# @used-by tests/81–100/89.py::T89::t8
+	# @used-by tests/81–100/89.py::T89::t9
 	# @used-by tests/81–100/97.py::T97::_hermetic
 	@classmethod
 	def empty(cls) -> TurnAspectPolicy:

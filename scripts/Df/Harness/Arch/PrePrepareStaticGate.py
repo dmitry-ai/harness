@@ -53,17 +53,19 @@ class PrePrepareStaticGate:
 	# 2026-12-08 "Extract acyclic code_size_ops and hook_budget_ops with Tier-0 AST manifest": https://github.com/dmitry-ai/harness/issues/612
 	# @used-by :meth:`PrePrepareStaticGate.check()`
 	@staticmethod
-	def __filter_code_budgets(kind: str, repo: Path | None, targets: list[str], opts: tuple[bool, Mapping[str, str | None] | None, Path | None]) -> list[str]:
-		has_syntax_err, base_texts, root = opts
+	def __filter_code_budgets(kind: str, repo: Path | None, targets: list[str], opts: Mapping[str, Any]) -> list[str]:
+		# 2026-12-29
+		# "Forward TurnAspectPolicy in PreflightSourceGuards and PrePrepareStaticGate":
+		# https://github.com/dmitry-ai/harness/issues/1216
 		errs: list[str] = []
-		if 'code_diff' == kind and (not has_syntax_err) and None is not repo:
+		if 'code_diff' == kind and (not opts.get('has_syntax')) and None is not repo:
 			repo_p = Path(repo).resolve()
 			# 2026-12-27
 			# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 			# https://github.com/dmitry-ai/harness/issues/1074
-			errs.extend(PreflightSourceGuards.evaluate_targets(repo_p, targets, base_texts, root))
+			errs.extend(PreflightSourceGuards.evaluate_targets(repo_p, targets, opts))
 			# 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
-			errs.extend((*dfh_evaluate_hot_hook_transitive_budgets(repo_p, targets), *DiffCohesionSpecification.check_preflight(repo_p, targets, {'base_texts': base_texts, 'root': root})))
+			errs.extend((*dfh_evaluate_hot_hook_transitive_budgets(repo_p, targets), *DiffCohesionSpecification.check_preflight(repo_p, targets, opts)))
 		return errs
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# @used-by :meth:`PrePrepareStaticGate.check()`
@@ -84,12 +86,23 @@ class PrePrepareStaticGate:
 		return r
 	# @used-by :meth:`PrePrepareStaticGate.check()`
 	@staticmethod
-	def __filter_python_modules(repo: Path | None, targets: list[str], base_texts: Mapping[str, str | None] | None=None, root: Path | None=None) -> tuple[list[str], bool]:
+	def __filter_python_modules(repo: Path | None, targets: list[str], opts: Mapping[str, Any] | None=None) -> tuple[list[str], bool]:
 		# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
 		# 2026-12-27
 		# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 		# https://github.com/dmitry-ai/harness/issues/1074
-		return PreflightSourceGuards.evaluate_python_modules(repo, targets, base_texts, root)
+		# 2026-12-29
+		# "Forward TurnAspectPolicy in PreflightSourceGuards and PrePrepareStaticGate":
+		# https://github.com/dmitry-ai/harness/issues/1216
+		return PreflightSourceGuards.evaluate_python_modules(repo, targets, opts)
+	# 2026-12-29
+	# "Forward TurnAspectPolicy in PreflightSourceGuards and PrePrepareStaticGate":
+	# https://github.com/dmitry-ai/harness/issues/1216
+	# @used-by :meth:`PrePrepareStaticGate.check()`
+	@staticmethod
+	def __guard_opts(kind: str, repo: Path | None, base_texts: Mapping[str, str | None] | None, root: Path | None) -> dict[str, Any]:
+		pol = PreflightSourceGuards.resolve_policy(repo, root) if 'code_diff' == kind else None
+		return {'base_texts': base_texts, 'policy': pol, 'root': root}
 	# @used-by :meth:`PrePrepareStaticGate.check()`
 	@staticmethod
 	def __filter_spec(kind: str, spec_text: str | None, spec_validation: dict[str, Any] | None) -> list[str]:
@@ -222,6 +235,7 @@ class PrePrepareStaticGate:
 	# @used-by tests/61–80/78.py::T78::t3
 	# @used-by tests/81–100/89.py::T89::t5
 	# @used-by tests/81–100/89.py::T89::t6
+	# @used-by tests/81–100/89.py::T89::t9
 	@staticmethod
 	def check(kind: str, *, spec_text: str | None=None, repo: Path | None=None, target_rels: Sequence[str]=(), spec_validation: dict[str, Any] | None=None, root: Path | None=None, strict_paradigms: bool | None=None, unified_design: bool=False, require_unified_spec: bool=False, pivot_target_sloc_cap: int | None=None, banned_boundary_classes: Sequence[str]=(), base_texts: Mapping[str, str | None] | None=None) -> dict[str, Any]:
 		eff_spec = spec_validation if None is not spec_validation else (SpecValidator().validate(spec_text or '', require_full_fields=True) if 'design' == kind or ('code_diff' == kind and None is not spec_text) else None)
@@ -233,8 +247,12 @@ class PrePrepareStaticGate:
 		targets = PrePrepareStaticGate.__effective_targets(kind, repo, target_rels, sel_src)
 		# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
 		resolved_bases = PrePrepareStaticGate.__manifest_base_texts(kind, repo, targets, base_texts)
-		mod_errs, has_syntax = PrePrepareStaticGate.__filter_python_modules(repo, targets, resolved_bases, root)
-		violations.extend((*mod_errs, *(SymbolContractVerifier.verify(repo, sel_src, spec_validation=eff_spec, kind=kind, unified_design=unified_design) if not has_syntax else ()), *PrePrepareStaticGate.__filter_code_budgets(kind, repo, targets, (has_syntax, resolved_bases, root))))
+		# 2026-12-29
+		# "Forward TurnAspectPolicy in PreflightSourceGuards and PrePrepareStaticGate":
+		# https://github.com/dmitry-ai/harness/issues/1216
+		guard_opts = PrePrepareStaticGate.__guard_opts(kind, repo, resolved_bases, root)
+		mod_errs, has_syntax = PrePrepareStaticGate.__filter_python_modules(repo, targets, guard_opts)
+		violations.extend((*mod_errs, *(SymbolContractVerifier.verify(repo, sel_src, spec_validation=eff_spec, kind=kind, unified_design=unified_design) if not has_syntax else ()), *PrePrepareStaticGate.__filter_code_budgets(kind, repo, targets, {**guard_opts, 'has_syntax': has_syntax})))
 		declared = list((eff_spec or {}).get('participants') or ())
 		paradigm = ParadigmInvariantSpecification.evaluate(kind, spec_text, target_rels=targets, declared_participants=declared, repo=repo, workspace_root=root, strict=strict_paradigms, unified_design=unified_design)
 		violations.extend(paradigm['violations'])

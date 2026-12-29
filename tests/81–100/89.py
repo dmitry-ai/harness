@@ -180,5 +180,27 @@ class T89(unittest.TestCase):
 				rg.verify_agent_staged(['scripts/p6.py'], use_index=False, policy=p_waive)
 				with self.assertRaises(ValueError):
 					rg.verify_agent_staged(['scripts/big.py'], use_index=False, policy=p_waive)
+	# 2026-12-29
+	# "Forward TurnAspectPolicy in PreflightSourceGuards and PrePrepareStaticGate":
+	# https://github.com/dmitry-ai/harness/issues/1216
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		p_waive = TurnAspectPolicy(grants={'code4.func_params': frozenset({'code_file'})}, policy_sha256='p9')
+		a_waive = TurnAspectPolicy(grants={'gate.arch_audit': frozenset({'code_file'})}, policy_sha256='a9')
+		two_cls = 'class A:\n\tpass\nclass B:\n\tpass\n'
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			for rel, src in (('scripts/p6.py', self._P6_FN), ('scripts/Df/Harness/Arch/TwoCls.py', two_cls)):
+				fp = repo / rel
+				fp.parent.mkdir(parents=True, exist_ok=True)
+				fp.write_text(src, encoding='utf-8')
+			with patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()) as m_pol:
+				self.assertTrue(PreflightSourceGuards.is_aspect_waived(repo, repo, ('gate.arch_audit',), policy=a_waive))
+				self.assertEqual(([], False), PreflightSourceGuards.evaluate_python_modules(repo, ['scripts/Df/Harness/Arch/TwoCls.py'], {'policy': a_waive, 'root': repo}))
+				self.assertEqual([], PreflightSourceGuards.evaluate_targets(repo, ['scripts/p6.py'], {'policy': p_waive, 'root': repo}))
+				self.assertEqual(0, m_pol.call_count)
+			with patch.object(StageAdapter, 'resolve_live_policy', return_value=a_waive) as m_once:
+				res = PrePrepareStaticGate.check('code_diff', repo=repo, root=repo, target_rels=['scripts/Df/Harness/Arch/TwoCls.py'])
+			self.assertEqual((1, True), (m_once.call_count, res['valid']))
 if '__main__' == __name__:
 	unittest.main()
