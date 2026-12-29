@@ -59,6 +59,7 @@ class StageContext:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpDiAbiCompatibilityCheck.PhpDiAbiCompatibilityCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__read_head_text()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.__resolve_baseline()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck.Code3XrefRemovalNoCommentCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
@@ -139,6 +140,7 @@ class StageContext:
 		from Df.Harness.Aspect.Providers.HeadingTreeProvider import HeadingTreeProvider
 		return HeadingTreeProvider.for_context(self)
 	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
 	# @used-by tests/1–20/20.py::T20::t7
@@ -152,6 +154,7 @@ class StageContext:
 		from Df.Harness.Aspect.Providers.CommandAstProvider import CommandAstProvider
 		cmd = str(self.tool_args.get('CommandLine') or self.tool_args.get('command') or '')
 		return self.get_or_compute('parsed_commands', lambda: CommandAstProvider.parse(cmd))
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestQualityHygieneCheck.TestQualityHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestSleepBudgetCheck.TestSleepBudgetCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
@@ -168,6 +171,7 @@ class StageContext:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__validate_code_file()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__validate_file()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck.Code2PhpUseAliasCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck.Code3BlockCommentContinuityCheck.evaluate()`

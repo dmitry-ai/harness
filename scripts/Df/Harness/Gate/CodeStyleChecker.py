@@ -12,6 +12,8 @@ class CodeStyleChecker:
 	# @used-by :func:`agent_tools.code_style_gate.check_python_style_violations()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_python()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
+	# @used-by tests/121–140/130.py::T130::t6
+	# @used-by tests/121–140/130.py::T130::t8
 	# @used-by tests/1–20/2.py::T2::t12
 	# @used-by tests/1–20/20.py
 	# @used-by tests/1–20/20.py::T20::t1
@@ -51,6 +53,8 @@ class CodeStyleChecker:
 	# @used-by :func:`agent_tools.code_style_gate.check_python_style_violations()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_python()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
+	# @used-by tests/121–140/130.py::T130::t6
+	# @used-by tests/121–140/130.py::T130::t8
 	# @used-by tests/1–20/2.py::T2::t12
 	# @used-by tests/1–20/20.py
 	# @used-by tests/1–20/20.py::T20::t1

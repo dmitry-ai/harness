@@ -14,12 +14,14 @@ class Lexer:
 	# @used-by :func:`agent_tools.xref.js_lex.tokenize_js()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.JsLexerProvider.JsLexerProvider.tokenize()`
 	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.extract()`
+	# @used-by :meth:`Df.Harness.Gate.PhpJsMemberOrderScanner.PhpJsMemberOrderScanner.extract_js()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.index_file()`
 	def __init__(self, source: str) -> None:
 		self.__source = source
 	# @used-by :func:`agent_tools.xref.js_lex.tokenize_js()`
 	# @used-by :meth:`Df.Harness.Aspect.Providers.JsLexerProvider.JsLexerProvider.tokenize()`
 	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.extract()`
+	# @used-by :meth:`Df.Harness.Gate.PhpJsMemberOrderScanner.PhpJsMemberOrderScanner.extract_js()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Model.Model.index_file()`
 	# @used-by tests/1–20/20.py::T20::t7
 	# @used-by tests/1–20/20.py::T20::t8
@@ -201,6 +203,8 @@ class Lexer:
 	# @used-by :meth:`Df.Harness.Gate.JsOverrideContextResolver.JsOverrideContextResolver.scan_class_header()`
 	# @used-by :meth:`Df.Harness.Gate.JsTypeContextTracker.JsTypeContextTracker.__is_balanced_generic()`
 	# @used-by :meth:`Df.Harness.Gate.JsTypeContextTracker.JsTypeContextTracker.collect_type_parens()`
+	# @used-by :meth:`Df.Harness.Gate.PhpJsMemberOrderScanner.PhpJsMemberOrderScanner.__js_find_class_brace()`
+	# @used-by :meth:`Df.Harness.Gate.PhpJsMemberOrderScanner.PhpJsMemberOrderScanner.__js_method_end()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Imports.Imports.parse_destruct_require()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Imports.Imports.parse_esm_export_list()`
 	# @used-by :meth:`Df.Harness.Xref.Js.Imports.Imports.parse_module_exports_rhs()`

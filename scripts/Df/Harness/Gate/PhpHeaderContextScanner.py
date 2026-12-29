@@ -278,6 +278,7 @@ class PhpHeaderContextScanner:
 	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 	# https://github.com/dmitry-ai/harness/issues/1083
 	# @used-by :meth:`Df.Harness.Gate.PhpFuncParamsScanner.PhpFuncParamsScanner.__store_fn()`
+	# @used-by :meth:`Df.Harness.Gate.PhpJsMemberOrderScanner.PhpJsMemberOrderScanner.__php_step_class_body()`
 	# @used-by :meth:`PhpHeaderContextScanner.__skip_scoped_decl()`
 	# @used-by :meth:`PhpHeaderContextScanner.scan_class_header()`
 	@classmethod
@@ -296,6 +297,7 @@ class PhpHeaderContextScanner:
 	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 	# https://github.com/dmitry-ai/harness/issues/1083
 	# @used-by :meth:`Df.Harness.Gate.PhpFuncParamsScanner.PhpFuncParamsScanner.__mark_class_body()`
+	# @used-by :meth:`Df.Harness.Gate.PhpJsMemberOrderScanner.PhpJsMemberOrderScanner.extract_php()`
 	# @used-by :meth:`PhpHeaderContextScanner.__is_scoped_decl()`
 	@classmethod
 	def is_class_decl(cls, toks: list[tuple[str, str, int]], idx: int) -> bool:
@@ -315,6 +317,7 @@ class PhpHeaderContextScanner:
 	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 	# https://github.com/dmitry-ai/harness/issues/1083
 	# @used-by :meth:`Df.Harness.Gate.PhpFuncParamsScanner.PhpFuncParamsScanner.__record_fn()`
+	# @used-by :meth:`Df.Harness.Gate.PhpJsMemberOrderScanner.PhpJsMemberOrderScanner.__php_step_class_body()`
 	# @used-by :meth:`PhpHeaderContextScanner.__header_has_super()`
 	# @used-by :meth:`PhpHeaderContextScanner.__parse_ns_header()`
 	# @used-by :meth:`PhpHeaderContextScanner.__parse_use_stmt()`
@@ -336,6 +339,7 @@ class PhpHeaderContextScanner:
 	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 	# https://github.com/dmitry-ai/harness/issues/1083
 	# @used-by :meth:`Df.Harness.Gate.PhpFuncParamsScanner.PhpFuncParamsScanner.__mark_class_body()`
+	# @used-by :meth:`Df.Harness.Gate.PhpJsMemberOrderScanner.PhpJsMemberOrderScanner.extract_php()`
 	@classmethod
 	def scan_class_header(cls, toks: list[tuple[str, str, int]], idx: int) -> tuple[str, int, bool]:
 		kw, j = (toks[idx][1].lower(), idx + 1)
@@ -348,6 +352,7 @@ class PhpHeaderContextScanner:
 	# "Decompose PHP header scanner for polyglot CODE-4 taxonomy hardening":
 	# https://github.com/dmitry-ai/harness/issues/1083
 	# @used-by :meth:`Df.Harness.Gate.PhpFuncParamsScanner.PhpFuncParamsScanner.__scan_php_value()`
+	# @used-by :meth:`Df.Harness.Gate.PhpJsMemberOrderScanner.PhpJsMemberOrderScanner.__php_scan_val()`
 	@classmethod
 	def scan_heredoc(cls, src: str, i: int, line: int) -> tuple[int, int]:
 		m = cls.__HEREDOC_OPEN_RE.match(src, i)

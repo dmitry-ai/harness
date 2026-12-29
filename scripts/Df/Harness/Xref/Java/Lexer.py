@@ -168,6 +168,7 @@ class Lexer:
 		return df_match_delim(toks, start, open_ch, close_ch)
 	# @used-by :func:`agent_tools.xref.java_lex.skip_annotation()`
 	# @used-by :meth:`Df.Harness.Gate.PolyglotFuncParamsAnalyzer.PolyglotFuncParamsAnalyzer.__java_header_info()`
+	# @used-by :meth:`Df.Harness.Gate.PolyglotMemberStaticOrderAnalyzer.PolyglotMemberStaticOrderAnalyzer.__java_header_is_static()`
 	# @used-by :meth:`Df.Harness.Xref.Java.EnumConstScanner.EnumConstScanner.scan()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__consume_modifiers()`
 	# @used-by :meth:`Df.Harness.Xref.Java.Model.Model.__extract_type_spec()`

@@ -21,6 +21,8 @@ class NonPyCodeStyleSpecification:
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
 	# @used-by tests/121–140/126.py::T126::t2
+	# @used-by tests/121–140/130.py::T130::t6
+	# @used-by tests/1–20/20.py
 	# @used-by tests/1–20/20.py::T20::t4
 	# @used-by tests/41–60/45.py::T45::t8
 	# @used-by tests/61–80/71.py
@@ -60,6 +62,7 @@ class NonPyCodeStyleSpecification:
 	# 2026-12-29
 	# "Exempt upstream Magento core files from personal style, param, and arch gates":
 	# https://github.com/dmitry-ai/harness/issues/1225
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.__is_candidate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck.Code3BlockCommentContinuityCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3IssueCommentWrapCheck.Code3IssueCommentWrapCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
@@ -121,6 +124,7 @@ class NonPyCodeStyleSpecification:
 	def is_supported_rel(rel: str) -> bool:
 		return (not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/'))) and df_path_suffix(rel) in NonPyCodeStyleSpecification.EXTS
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck.Code2PhpUseAliasCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
@@ -171,6 +175,8 @@ class NonPyCodeStyleSpecification:
 	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_nonpy()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
 	# @used-by tests/121–140/126.py::T126::t2
+	# @used-by tests/121–140/130.py::T130::t6
+	# @used-by tests/1–20/20.py
 	# @used-by tests/1–20/20.py::T20::t4
 	# @used-by tests/41–60/45.py::T45::t8
 	# @used-by tests/61–80/71.py

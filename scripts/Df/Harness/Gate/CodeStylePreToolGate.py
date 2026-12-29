@@ -29,6 +29,7 @@ class CodeStylePreToolGate:
 	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
 	# @used-by :func:`agent_tools.code_style_gate.evaluate_pre_tool_use_code_style()`
 	# @used-by :func:`agent_tools.gates.code_style.check()`
+	# @used-by tests/121–140/130.py::T130::t6
 	# @used-by tests/1–20/20.py::T20::t3
 	# @used-by tests/1–20/20.py::T20::t4
 	# @used-by tests/1–20/20.py::T20::t5

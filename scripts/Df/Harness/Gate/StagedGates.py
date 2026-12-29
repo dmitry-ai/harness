@@ -39,6 +39,8 @@ class StagedGates:
 	__STAGED_AGGREGATE_MAP = {'code3.block_comment_continuity': 'gate.issue_comment', 'code3.issue_comment_wrap': 'gate.issue_comment', 'code3.xref_removal_no_comment': 'gate.issue_comment', 'staged.ast_guards': 'gate.command_regex_ban', 'staged.issue_comment': 'gate.issue_comment', 'staged.subprocess_hygiene': 'gate.subprocess_hygiene'}
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
+	# @used-by tests/121–140/130.py::T130::t6
+	# @used-by tests/121–140/130.py::T130::t8
 	# @used-by tests/21–40/22.py::T22::t3
 	# @used-by tests/21–40/22.py::T22::t6
 	# @used-by tests/21–40/22.py::T22::t8
@@ -221,6 +223,8 @@ class StagedGates:
 		return violations
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`StagedGates.verify()`
+	# @used-by tests/121–140/130.py::T130::t6
+	# @used-by tests/121–140/130.py::T130::t8
 	# @used-by tests/21–40/37.py::T37::t12
 	# @used-by tests/41–60/45.py::T45::t8
 	# @used-by tests/81–100/100.py::T100::t20

@@ -200,6 +200,7 @@ class JsTypeContextTracker:
 	# @used-by :meth:`Df.Harness.Gate.JsOverrideContextResolver.JsOverrideContextResolver.__typed_lhs_var()`
 	# @used-by :meth:`Df.Harness.Gate.JsOverrideContextResolver.JsOverrideContextResolver.is_amd_callback()`
 	# @used-by :meth:`Df.Harness.Gate.JsOverrideContextResolver.JsOverrideContextResolver.step_back_decorator()`
+	# @used-by :meth:`Df.Harness.Gate.PhpJsMemberOrderScanner.PhpJsMemberOrderScanner.__js_step_back_dec()`
 	# @used-by :meth:`JsTypeContextTracker.__is_type_alias_eq()`
 	# @used-by :meth:`JsTypeContextTracker.__step_back_field_mods()`
 	# @used-by :meth:`JsTypeContextTracker.is_class_field_type_colon()`
@@ -251,6 +252,7 @@ class JsTypeContextTracker:
 	# "Decompose JsFuncParamsScanner for Magento JS and TypeScript CODE-4 taxonomy":
 	# https://github.com/dmitry-ai/harness/issues/1088
 	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__record_method()`
+	# @used-by :meth:`Df.Harness.Gate.PhpJsMemberOrderScanner.PhpJsMemberOrderScanner.__js_step_class_member()`
 	# @used-by :meth:`JsTypeContextTracker.is_class_field_type_colon()`
 	@classmethod
 	def is_class_member_start(cls, toks: list[tuple[str, str, int]], name_i: int) -> bool:
@@ -304,6 +306,7 @@ class JsTypeContextTracker:
 	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__record_arrow()`
 	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__record_function()`
 	# @used-by :meth:`Df.Harness.Gate.JsFuncParamsScanner.JsFuncParamsScanner.__record_method()`
+	# @used-by :meth:`Df.Harness.Gate.PhpJsMemberOrderScanner.PhpJsMemberOrderScanner.__js_method_end()`
 	@classmethod
 	def skip_ret_type(cls, toks: list[tuple[str, str, int]], idx: int, seen_parens: set[int], *, for_arrow: bool) -> int:
 		n = len(toks)
