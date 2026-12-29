@@ -226,7 +226,7 @@ class DiffCoverage:
 	# 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
 	# @used-by :func:`agent_tools.tdd.diff_coverage.select_targeted_test_modules()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__related_test_stems()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__select_preflight_tests()`
+	# @used-by :meth:`Df.Harness.Git.XrefCallerSelector.XrefCallerSelector.select_preflight_tests()`
 	# @used-by :meth:`DiffCoverage.verify_repo()`
 	# @used-by :meth:`DiffCoverage.verify_worktree()`
 	@staticmethod

@@ -10,7 +10,12 @@ from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 from Df.Harness.Git.WorktreeMerger import WorktreeMerger
 # 2026-12-27 "Isolate coverage preflight duration shards in WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1025
 from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
+# 2026-12-29
+# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
+# https://github.com/dmitry-ai/harness/issues/1270
+from Df.Harness.Git.XrefCallerSelector import XrefCallerSelector
 from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
+from Df.Harness.Tdd.DiffCoverageHook import DiffCoverageHook
 from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 # 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 from Df.Harness.TestRunner.ParallelRunner import ParallelRunner
@@ -221,7 +226,10 @@ class T5(unittest.TestCase):
 			dur_env, seen_pre, seen_post = ({PerTestDurationPlugin.SHARDS_DIR_ENV: str(dur_dir), 'EXTRA_LAND_KEY': '1'}, [], [])
 			fake_pr = lambda _td, **kw: (seen_pre.append(dict(kw.get('env_extra') or {})) or SimpleNamespace(run=lambda: {'ok': True}))
 			v = WorktreeRebaseVerifier(root, root, 'task/x', 'main', run_tests=True, workers=2)
-			with patch('Df.Harness.Tdd.TestLayoutSpecification.TestLayoutSpecification.discover_test_files', return_value=[t1, *(tdir / f'1\u201320/{i}.py' for i in range(2, 6))]), patch.object(WorktreeRebaseVerifier, '_WorktreeRebaseVerifier__select_preflight_tests', return_value=([t1], True)), patch('Df.Harness.TestRunner.ParallelRunner.ParallelRunner', fake_pr), patch('Df.Harness.Tdd.DiffCoverage.DiffCoverage.evaluate_collected', return_value={'checked_functions': 1, 'uncovered': [], 'valid': True}), patch('agent_tools.parallel_runner.run_parallel_tests', side_effect=lambda *_a, **kw: (seen_post.append(kw.get('env_extra')) or {'ok': True})):
+			# 2026-12-29
+			# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
+			# https://github.com/dmitry-ai/harness/issues/1270
+			with patch.object(DiffCoverageHook, 'resolve_trace_backend', return_value='sys.settrace'), patch('Df.Harness.Tdd.TestLayoutSpecification.TestLayoutSpecification.discover_test_files', return_value=[t1, *(tdir / f'1\u201320/{i}.py' for i in range(2, 6))]), patch.object(XrefCallerSelector, 'select_preflight_tests', return_value=([t1], True)), patch('Df.Harness.TestRunner.ParallelRunner.ParallelRunner', fake_pr), patch('Df.Harness.Tdd.DiffCoverage.DiffCoverage.evaluate_collected', return_value={'checked_functions': 1, 'uncovered': [], 'valid': True}), patch('agent_tools.parallel_runner.run_parallel_tests', side_effect=lambda *_a, **kw: (seen_post.append(kw.get('env_extra')) or {'ok': True})):
 				ok, runs, _, cov = v._WorktreeRebaseVerifier__run_added_cov_suite(tdir, {'scripts/m.py': [{'name': 'f'}]}, dur_env=dur_env)
 				v._WorktreeRebaseVerifier__run_preflight_cov(tdir, {'scripts/m.py': [{'name': 'f'}]}, [t1], dur_env=None)
 			self.assertTrue(ok and 2 == runs and cov['valid'])

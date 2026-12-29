@@ -112,6 +112,7 @@ if _raw_t and _out_d:
 		overlay = {'PYTHONPATH': f'{site_dir}{os.pathsep}{prev_pp}' if prev_pp else str(site_dir), 'HARNESS_DIFF_COV_TARGETS': json.dumps(targets), 'HARNESS_DIFF_COV_DIR': str(cov_dir), 'HARNESS_DIFF_COV_BACKEND': backend_tag, 'HARNESS_RECEIPT_SUPPRESS': '1', 'HARNESS_TEST_IN_WORKER': '1', 'HARNESS_TEST_NO_FSYNC': '1', 'GIT_OPTIONAL_LOCKS': '0', 'PYTHONDONTWRITEBYTECODE': '1'}
 		return (overlay, cov_dir)
 	# @used-by :func:`agent_tools.tdd.diff_coverage_hook.resolve_trace_backend()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_added_cov_suite()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.__slot_timeout_result()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.evaluate_collected()`
 	# @used-by :meth:`DiffCoverageHook.prepare_env_overlay()`

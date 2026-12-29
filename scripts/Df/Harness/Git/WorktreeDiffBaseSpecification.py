@@ -19,6 +19,7 @@ class WorktreeDiffBaseSpecification:
 	# @used-by tests/61–80/78.py::T78::t6
 	# @used-by tests/61–80/78.py::T78::t7
 	# @used-by tests/61–80/78.py::T78::t8
+	# @used-by tests/61–80/78.py::T78::t9
 	def __init__(self, wt_path: Path, target_branch: str, *, head_ref: str='HEAD', git_exec_fn=None) -> None:
 		self.__wt = Path(wt_path).resolve()
 		self.__target = str(target_branch or '').strip()
@@ -49,6 +50,7 @@ class WorktreeDiffBaseSpecification:
 	# https://github.com/dmitry-ai/harness/issues/1129
 	# @used-by :meth:`WorktreeDiffBaseSpecification.__commit_sha()`
 	# @used-by :meth:`WorktreeDiffBaseSpecification.__is_ancestor()`
+	# @used-by :meth:`WorktreeDiffBaseSpecification.probe_merge_tree()`
 	def __run_git(self, *args: str) -> tuple[int, str]:
 		is_flow = 'agent_tools.worktree_flow' == getattr(self.__git, '__module__', '') and '_git_exec' == getattr(self.__git, '__name__', '')
 		use_read = None is self.__git or dfh_git_exec is self.__git or is_flow
@@ -56,12 +58,17 @@ class WorktreeDiffBaseSpecification:
 			r = (1, '')
 		else:
 			proc = RepoGate(self.__wt).run_read(list(args), check=False) if use_read else self.__git(self.__wt, *args)
-			raw = proc.stdout.decode('utf-8', errors='replace') if isinstance(proc.stdout, bytes) else str(proc.stdout or '')
-			r = (int(proc.returncode), raw.strip())
+			# 2026-12-29
+			# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
+			# https://github.com/dmitry-ai/harness/issues/1270
+			raw_out = proc.stdout.decode('utf-8', errors='replace') if isinstance(proc.stdout, bytes) else str(proc.stdout or '')
+			raw_err = proc.stderr.decode('utf-8', errors='replace') if isinstance(getattr(proc, 'stderr', None), bytes) else str(getattr(proc, 'stderr', None) or '')
+			r = (int(proc.returncode), raw_out.strip() or raw_err.strip())
 		return r
 	# 2026-12-27
 	# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
 	# https://github.com/dmitry-ai/harness/issues/1129
+	# @used-by :meth:`WorktreeDiffBaseSpecification.probe_merge_tree()`
 	# @used-by :meth:`WorktreeDiffBaseSpecification.resolve()`
 	# @used-by tests/61–80/78.py::T78::t7
 	# @used-by tests/61–80/78.py::T78::t8
@@ -75,6 +82,15 @@ class WorktreeDiffBaseSpecification:
 			if head_sha:
 				r = self.__is_ancestor(tgt_sha, rem_sha) and self.__is_ancestor(rem_sha, head_sha)
 		return r
+	# 2026-12-29
+	# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
+	# https://github.com/dmitry-ai/harness/issues/1270
+	# @used-by tests/61–80/78.py::T78::t9
+	def probe_merge_tree(self, head_ref: str | None=None) -> tuple[bool, str]:
+		eff_head = str(head_ref).strip() if None is not head_ref and str(head_ref).strip() else self.__head
+		eff_base = f'origin/{self.__target}' if self.is_satisfied_by(eff_head) else self.__target
+		rc, out = self.__run_git('merge-tree', '--write-tree', eff_base, eff_head)
+		return (0 == rc, out if out else ('' if 0 == rc else f'git merge-tree failed (exit {rc})'))
 	# 2026-12-27
 	# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
 	# https://github.com/dmitry-ai/harness/issues/1129

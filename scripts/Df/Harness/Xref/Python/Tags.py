@@ -268,7 +268,7 @@ class Tags:
 				r = {'lineno': lineno, 'note': sm.group(3).strip(), 'raw': raw_line, 'raw_value': rest, 'role': sm.group(1), 'sphinx_target': sm.group(2).strip(), 'tag': tag}
 		return r
 	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
-	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__resolve_xref_target()`
+	# @used-by :meth:`Df.Harness.Git.XrefCallerSelector.XrefCallerSelector.resolve_xref_target()`
 	# @used-by :meth:`Tags.is_auto_used_by_line()`
 	@staticmethod
 	def parse_xref_target(raw_rest: str) -> tuple[str, str, list[str]] | None:

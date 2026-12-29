@@ -8,24 +8,23 @@ from Df.Harness.Git.PolyglotTestRunner import PolyglotTestRunner
 # "Resolve upstream origin diff base in WorktreeRebaseVerifier":
 # https://github.com/dmitry-ai/harness/issues/1129
 from Df.Harness.Git.WorktreeDiffBaseSpecification import WorktreeDiffBaseSpecification
+# 2026-12-29
+# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
+# https://github.com/dmitry-ai/harness/issues/1270
+from Df.Harness.Git.XrefCallerSelector import XrefCallerSelector
 # 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795
 from Df.Harness.Tdd.DiffCoverage import DiffCoverage
 from Df.Harness.Tdd.DiffCoverageHook import DiffCoverageHook
 # 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
-# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
-from Df.Harness.Xref.Python.Tags import Tags
 from Df.Harness.lib.worktree import dfh_fail_land, dfh_git_exec
 from agent_tools.path_registry import project_paths
 import os
-import re
 import tempfile
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 # 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 class WorktreeRebaseVerifier:
-	__MAX_XREF_FILES = 64
-	__XREF_LINE_RE = re.compile(r'^\s*#\s*@used-by\s+(.+?)\s*$', re.M)
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
@@ -36,6 +35,7 @@ class WorktreeRebaseVerifier:
 	# @used-by tests/1–20/1.py::T1::t8
 	# @used-by tests/1–20/5.py::T5::t11
 	# @used-by tests/61–80/70.py::T70::t8
+	# @used-by tests/61–80/78.py::T78::t10
 	# @used-by tests/61–80/78.py::T78::t4
 	# @used-by tests/61–80/78.py::T78::t5
 	# @used-by tests/61–80/78.py::T78::t6
@@ -45,7 +45,11 @@ class WorktreeRebaseVerifier:
 		# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
 		# https://github.com/dmitry-ai/harness/issues/1129
 		self.__branch, self.__target_branch, self.__diff_base = (branch, target_branch, target_branch)
-		self.__run_tests, self.__workers, self.__no_tests_reason = (run_tests, workers, no_tests_reason)
+		# 2026-12-29
+		# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
+		# https://github.com/dmitry-ai/harness/issues/1270
+		eff_w = WorktreeRebaseVerifier.default_optimal_workers() if None is workers else workers
+		self.__run_tests, self.__workers, self.__no_tests_reason = (run_tests, eff_w, no_tests_reason)
 		self.__git_exec = git_exec_fn if None is not git_exec_fn else dfh_git_exec
 		self.__polyglot_test = polyglot_test_fn
 		# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
@@ -85,103 +89,25 @@ class WorktreeRebaseVerifier:
 						r = err
 						break
 		return r
-	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
-	# @used-by :meth:`WorktreeRebaseVerifier.__process_xref_node()`
-	def __collect_node_tags(self, cur: Path, seed_line: int | None, sym: str | None) -> list[str]:
-		lines = cur.read_text(encoding='utf-8', errors='replace').splitlines()
-		if None is not seed_line:
-			r = WorktreeRebaseVerifier.__extract_header_tags(lines, seed_line)
-		elif None is not sym:
-			r = WorktreeRebaseVerifier.__extract_local_symbol_tags(lines, sym)
-		else:
-			r = WorktreeRebaseVerifier.__XREF_LINE_RE.findall('\n'.join(lines))
-		return r
-	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
-	# @used-by :meth:`WorktreeRebaseVerifier.__process_xref_node()`
-	def __dispatch_xref_tags(self, tests_dir: Path, cur: Path, tags: list[str], hits: dict[Path, Path], queue: list[tuple[Path, int | None, str | None]]) -> bool:
-		closed = bool(tags)
-		for raw in tags:
-			kind, target = self.__resolve_xref_target(tests_dir, raw, cur)
-			if 'test' == kind and isinstance(target, Path):
-				hits[target.resolve()] = target
-			elif 'prod' == kind and isinstance(target, tuple):
-				queue.append((target[0], None, target[1]))
-			elif 'local' == kind and isinstance(target, str):
-				queue.append((cur, None, target))
-			elif 'unresolved' == kind:
-				closed = False
-		return closed
 	# @used-by :meth:`WorktreeRebaseVerifier.__check_diff_coverage()`
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_uncached_land_checks()`
 	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
 	def __fail_land(self, stage: str, error: str, *, test_runs: int=0, test_result: dict | None=None, plan: dict | None=None) -> dict:
 		return dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, stage, error, test_runs=test_runs, test_result=test_result, plan=plan)
-	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
-	# @used-by :meth:`WorktreeRebaseVerifier.__resolve_sphinx_target()`
-	def __find_prod_module(self, parts: list[str]) -> Path | None:
-		r: Path | None = None
-		for base in (self.__wt_path / 'scripts', self.__wt_path / 'src', self.__wt_path):
-			hit = next((p for k in range(len(parts), 0, -1) for p in (base / ('/'.join(parts[:k]) + '.py'), base / '/'.join(parts[:k]) / '__init__.py') if p.is_file()), None)
-			if None is not hit:
-				r = hit
-				break
-		return r
 	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by tests/61–80/70.py::T70::t8
 	def __missing_regression_test_error(self, plan: dict) -> str | None:
 		return TestLayoutSpecification.missing_harness_regression_test_error(self.__main_repo, self.__wt_path, plan)
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
-	# @used-by :meth:`WorktreeRebaseVerifier.__walk_xref_callers()`
-	def __process_xref_node(self, tests_dir: Path, node: tuple[Path, int | None, str | None], seen_files: set[Path], seen_syms: set[tuple[Path, str]], hits: dict[Path, Path], queue: list[tuple[Path, int | None, str | None]]) -> bool:
-		cur, seed_line, sym = node
-		ok = True
-		if cur.is_file():
-			res_p = cur.resolve()
-			if None is not sym:
-				if (res_p, sym) not in seen_syms:
-					seen_syms.add((res_p, sym))
-					ok = self.__dispatch_xref_tags(tests_dir, cur, self.__collect_node_tags(cur, None, sym), hits, queue)
-			elif None is not seed_line:
-				ok = self.__dispatch_xref_tags(tests_dir, cur, self.__collect_node_tags(cur, seed_line, None), hits, queue)
-			elif res_p not in seen_files:
-				seen_files.add(res_p)
-				ok = self.__dispatch_xref_tags(tests_dir, cur, self.__collect_node_tags(cur, None, None), hits, queue)
-		return ok
-	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
-	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
-	# @used-by :meth:`WorktreeRebaseVerifier.__resolve_xref_target()`
-	def __resolve_sphinx_target(self, tests_dir: Path, role: str, parts: list[str], cur_file: Path) -> tuple[str, str | Path | tuple[Path, str | None] | None]:
-		head = parts[0]
-		if 'unittest' == head:
-			r: tuple[str, str | Path | tuple[Path, str | None] | None] = ('ignore', None)
-		elif 'mod' != role and (1 == len(parts) or head == cur_file.stem):
-			r = ('local', parts[-1])
-		else:
-			hit = self.__find_prod_module(parts)
-			if None is hit or ('mod' == role and hit.resolve() == cur_file.resolve()):
-				r = ('unresolved', None)
-			else:
-				r = ('prod', (hit, None if 'mod' == role else parts[-1]))
-		return r
-	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
-	# @used-by :meth:`WorktreeRebaseVerifier.__dispatch_xref_tags()`
 	# @used-by tests/1–20/1.py::T1::t7
 	# @used-by tests/1–20/1.py::T1::t8
 	def __resolve_xref_target(self, tests_dir: Path, raw_rest: str, cur_file: Path) -> tuple[str, str | Path | tuple[Path, str | None] | None]:
-		# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
-		parsed = None if 'unused' == raw_rest else Tags.parse_xref_target(raw_rest)
-		if 'unused' == raw_rest:
-			r: tuple[str, str | Path | tuple[Path, str | None] | None] = ('ignore', None)
-		elif None is not parsed and 'py_file' == parsed[0] and parsed[1].startswith('tests/'):
-			cand = (self.__wt_path / parsed[1]).resolve()
-			r = ('test', cand) if cand.is_file() and cand.is_relative_to(tests_dir.resolve()) else ('unresolved', None)
-		elif None is not parsed and 'sphinx' == parsed[0]:
-			r = self.__resolve_sphinx_target(tests_dir, parsed[1], parsed[2], cur_file)
-		else:
-			r = ('unresolved', None)
-		return r
+		# 2026-12-29
+		# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
+		# https://github.com/dmitry-ai/harness/issues/1270
+		return XrefCallerSelector(self.__wt_path).resolve_xref_target(tests_dir, raw_rest, cur_file)
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
@@ -189,18 +115,25 @@ class WorktreeRebaseVerifier:
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_full_anchor()`
 	# @used-by tests/1–20/5.py::T5::t11
+	# @used-by tests/61–80/78.py::T78::t10
 	def __run_added_cov_suite(self, tests_dir: Path, added: dict, *, dur_env: dict[str, str] | None=None) -> tuple[bool, int, dict | None, dict]:
-		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
-		all_tests = TestLayoutSpecification.discover_test_files(tests_dir)
-		targeted, xref_closed = self.__select_preflight_tests(tests_dir, added, len(all_tests))
-		if (not targeted) and all_tests:
-			r: tuple[bool, int, dict | None, dict] = (True, 0, None, self.__uncovered_summary(added)) if xref_closed else self.__run_single_pass_cov(tests_dir, added, dur_env=dur_env)
-		elif DiffCoverageHook.should_run_preflight(len(targeted), len(all_tests)):
-			# 2026-12-27 "Isolate coverage preflight duration shards in WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1025
-			pre_ok, pre_res, cov = self.__run_preflight_cov(tests_dir, added, targeted, dur_env=dur_env)
-			r = (False, 1, pre_res, cov) if (not pre_ok) else self.__run_post_preflight(tests_dir, added, dur_env, pre_res, cov, xref_closed)
+		# 2026-12-29
+		# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
+		# https://github.com/dmitry-ai/harness/issues/1270
+		if 'sys.monitoring' == DiffCoverageHook.resolve_trace_backend():
+			r: tuple[bool, int, dict | None, dict] = self.__run_single_pass_cov(tests_dir, added, dur_env=dur_env)
 		else:
-			r = self.__run_single_pass_cov(tests_dir, added, dur_env=dur_env)
+			# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
+			all_tests = TestLayoutSpecification.discover_test_files(tests_dir)
+			targeted, xref_closed = self.__select_preflight_tests(tests_dir, added, len(all_tests))
+			if (not targeted) and all_tests:
+				r = (True, 0, None, self.__uncovered_summary(added)) if xref_closed else self.__run_single_pass_cov(tests_dir, added, dur_env=dur_env)
+			elif DiffCoverageHook.should_run_preflight(len(targeted), len(all_tests)):
+				# 2026-12-27 "Isolate coverage preflight duration shards in WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1025
+				pre_ok, pre_res, cov = self.__run_preflight_cov(tests_dir, added, targeted, dur_env=dur_env)
+				r = (False, 1, pre_res, cov) if (not pre_ok) else self.__run_post_preflight(tests_dir, added, dur_env, pre_res, cov, xref_closed)
+			else:
+				r = self.__run_single_pass_cov(tests_dir, added, dur_env=dur_env)
 		return r
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
 	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
@@ -345,28 +278,10 @@ class WorktreeRebaseVerifier:
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
 	def __select_preflight_tests(self, tests_dir: Path, added: dict, total_tests: int) -> tuple[list[Path], bool]:
-		# 2026-12-27
-		# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
-		# https://github.com/dmitry-ai/harness/issues/1129
-		raw_sel = DiffCoverage.select_targeted_test_modules(self.__wt_path, list(added), base_ref=self.__diff_base, include_working_tree=False)
-		xref_tests, xref_closed = self.__walk_xref_callers(tests_dir, added, max_tests=max(1, min(32, total_tests // 4)))
-		found: dict[Path, Path] = {}
-		for cand in (*raw_sel, *xref_tests):
-			found.setdefault(cand.resolve(), cand)
-		return (sorted(found.values()), xref_closed)
-	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
-	# @used-by :meth:`WorktreeRebaseVerifier.__select_preflight_tests()`
-	def __walk_xref_callers(self, tests_dir: Path, added: dict, *, max_tests: int) -> tuple[list[Path], bool]:
-		queue: list[tuple[Path, int | None, str | None]] = [(self.__wt_path / rel, int(fn.get('start_line', fn.get('lineno', 1))), None) for rel, funcs in sorted(added.items()) for fn in funcs]
-		seen_files: set[Path] = set()
-		seen_syms: set[tuple[Path, str]] = set()
-		hits: dict[Path, Path] = {}
-		closed = True
-		while queue and len(hits) <= max_tests and len(seen_files) + len(seen_syms) < WorktreeRebaseVerifier.__MAX_XREF_FILES:
-			closed = self.__process_xref_node(tests_dir, queue.pop(0), seen_files, seen_syms, hits, queue) and closed
-		if len(hits) > max_tests or len(seen_files) + len(seen_syms) >= WorktreeRebaseVerifier.__MAX_XREF_FILES:
-			closed = False
-		return (sorted(hits.values()), closed)
+		# 2026-12-29
+		# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
+		# https://github.com/dmitry-ai/harness/issues/1270
+		return XrefCallerSelector(self.__wt_path).select_preflight_tests(tests_dir, added, self.__diff_base, total_tests)
 	# @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
@@ -398,32 +313,17 @@ class WorktreeRebaseVerifier:
 					r = (self.__fail_land('parent_required', parent_err), 0, None, None) if None is not parent_err else self.__run_land_checks()
 		return r
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
-	# @used-by :meth:`WorktreeRebaseVerifier.__collect_node_tags()`
-	# @used-by :meth:`WorktreeRebaseVerifier.__extract_local_symbol_tags()`
-	@staticmethod
-	def __extract_header_tags(lines: list[str], start_line: int) -> list[str]:
-		tags: list[str] = []
-		idx = start_line - 2
-		while 0 <= idx and (not lines[idx].strip() or lines[idx].lstrip().startswith(('#', '@'))):
-			if lines[idx].lstrip().startswith('#'):
-				m = WorktreeRebaseVerifier.__XREF_LINE_RE.match(lines[idx])
-				if None is not m:
-					tags.append(m.group(1))
-			idx -= 1
-		return tags
-	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
-	# @used-by :meth:`WorktreeRebaseVerifier.__collect_node_tags()`
-	@staticmethod
-	def __extract_local_symbol_tags(lines: list[str], sym: str) -> list[str]:
-		pat = re.compile(rf'^\s*(?:async\s+)?(?:def|class)\s+{re.escape(sym)}\b')
-		tags: list[str] = []
-		for idx, line in enumerate(lines, start=1):
-			if None is not pat.match(line):
-				tags.extend(WorktreeRebaseVerifier.__extract_header_tags(lines, idx))
-		return tags
-	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
 	@staticmethod
 	def __uncovered_summary(added: dict) -> dict:
 		uncovered = [f"{rel}:{fn['name']} (L{fn.get('start_line', fn.get('lineno', 1))})" for rel, v in sorted(added.items()) for fn in v]
 		return {'valid': False, 'checked_functions': len(uncovered), 'uncovered': uncovered}
+	# 2026-12-29
+	# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
+	# https://github.com/dmitry-ai/harness/issues/1270
+	# @used-by :meth:`WorktreeRebaseVerifier.__init__()`
+	# @used-by tests/61–80/78.py::T78::t10
+	@staticmethod
+	def default_optimal_workers() -> int:
+		phys = max(1, (os.cpu_count() or 4) // 2)
+		return min(4, max(2, phys - 2))

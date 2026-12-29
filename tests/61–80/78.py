@@ -17,6 +17,11 @@ from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalat
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.WorktreeDiffBaseSpecification import WorktreeDiffBaseSpecification
 from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
+# 2026-12-29
+# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
+# https://github.com/dmitry-ai/harness/issues/1270
+from Df.Harness.Git.XrefCallerSelector import XrefCallerSelector
+from Df.Harness.Tdd.DiffCoverageHook import DiffCoverageHook
 from Df.Harness.Tdd.Enforcement import Enforcement
 from Df.Harness.Tdd.WorktreeLandParityChecker import WorktreeLandParityChecker
 from Df.Harness.lib.worktree import dfh_git_exec
@@ -179,11 +184,70 @@ class T78(unittest.TestCase):
 				self.assertFalse(WorktreeDiffBaseSpecification(non_git, 'master', git_exec_fn=dfh_git_exec).is_satisfied_by())
 				self.assertFalse(WorktreeDiffBaseSpecification(non_git, 'master', git_exec_fn=worktree_flow._git_exec).is_satisfied_by())
 			self.assertEqual(0, m_read.call_count)
+	# 2026-12-29
+	# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
+	# https://github.com/dmitry-ai/harness/issues/1270
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		seen: list[tuple[str, ...]] = []
+		# @used-by :meth:`T78.t9()`
+		def _mk_git(rc: int, out: str, err: str=''):
+			return lambda _r, *a: (seen.append(a) or SimpleNamespace(returncode=rc, stderr=err, stdout=out))
+		root = Path('.').resolve()
+		self.assertEqual((True, 'a' * 40), WorktreeDiffBaseSpecification(root, 'main', git_exec_fn=_mk_git(0, f"{'a' * 40}\n")).probe_merge_tree('task/a'))
+		self.assertEqual(('merge-tree', '--write-tree', 'main', 'task/a'), seen[-1])
+		ok_c, msg_c = WorktreeDiffBaseSpecification(root, 'main', git_exec_fn=_mk_git(1, 'deadbeef\nCONFLICT (content): Merge conflict in a.py\n')).probe_merge_tree('task/b')
+		self.assertTrue((not ok_c) and 'CONFLICT' in msg_c)
+		ok_e, msg_e = WorktreeDiffBaseSpecification(root, 'main', git_exec_fn=_mk_git(128, '', 'fatal: not a valid object')).probe_merge_tree('bad')
+		self.assertTrue((not ok_e) and 'not a valid object' in msg_e)
+		with tempfile.TemporaryDirectory() as td:
+			wt = Path(td).resolve()
+			with patch.object(RepoGate, 'run_read', side_effect=AssertionError('must not spawn git')):
+				self.assertFalse(WorktreeDiffBaseSpecification(wt, 'main').probe_merge_tree()[0])
+			self._write_mods(wt, {'scripts/pkg/a.py': '# @used-by tests/1\u201320/1.py::T1::t1\ndef fn():\n\treturn 1\n', 'tests/1\u201320/1.py': 'import unittest\n'})
+			hits, closed = XrefCallerSelector(wt).walk_xref_callers(wt / 'tests', {'scripts/pkg/a.py': [{'name': 'fn', 'start_line': 2}]}, max_tests=4)
+			self.assertTrue(closed and [(wt / 'tests/1\u201320/1.py').resolve()] == hits)
+	# 2026-12-29
+	# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
+	# https://github.com/dmitry-ai/harness/issues/1270
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		for cpus, want in ((4, 2), (8, 2), (12, 4), (32, 4)):
+			with patch('Df.Harness.Git.WorktreeRebaseVerifier.os.cpu_count', return_value=cpus):
+				self.assertEqual(want, WorktreeRebaseVerifier.default_optimal_workers())
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tdir = root / 'tests'
+			(tdir / '1\u201320').mkdir(parents=True)
+			(tdir / '1\u201320/1.py').write_text('import unittest\n', encoding='utf-8')
+			seen_w: list[int | None] = []
+			with patch('Df.Harness.Git.WorktreeRebaseVerifier.os.cpu_count', return_value=12):
+				v = WorktreeRebaseVerifier(root, root, 'task/x', 'main', run_tests=True, workers=None)
+			with patch.object(DiffCoverageHook, 'resolve_trace_backend', return_value='sys.monitoring'), patch('Df.Harness.TestRunner.ParallelRunner.ParallelRunner', side_effect=AssertionError('no preflight')), patch('agent_tools.parallel_runner.run_parallel_tests', side_effect=lambda *_a, **kw: (seen_w.append(kw.get('workers')) or {'ok': True})), patch('Df.Harness.Tdd.DiffCoverage.DiffCoverage.evaluate_collected', return_value={'checked_functions': 1, 'uncovered': [], 'valid': True}):
+				ok, runs, _, cov = v._WorktreeRebaseVerifier__run_added_cov_suite(tdir, {'scripts/m.py': [{'name': 'f'}]})
+			self.assertTrue(ok and 1 == runs and cov['valid'] and [4] == seen_w)
+	# 2026-12-29
+	# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
+	# https://github.com/dmitry-ai/harness/issues/1270
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			wt = Path(td).resolve()
+			self._write_mods(wt, {
+				'scripts/pkg/a.py': '# @used-by :func:`pkg.b.caller()`\ndef fn():\n\treturn 1\n',
+				'scripts/pkg/b.py': '# @used-by :func:`local_entry()`\ndef caller():\n\treturn 1\n# @used-by tests/1\u201320/1.py::T1::t1\ndef local_entry():\n\treturn 1\n',
+				'tests/1\u201320/1.py': 'import unittest\n',
+			})
+			with patch('Df.Harness.Tdd.DiffCoverage.DiffCoverage.select_targeted_test_modules', return_value=[]):
+				hits, closed = XrefCallerSelector(wt).select_preflight_tests(wt / 'tests', {'scripts/pkg/a.py': [{'name': 'fn', 'start_line': 2}]}, 'main', 8)
+			self.assertTrue(closed and [(wt / 'tests/1\u201320/1.py').resolve()] == hits)
 	# 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
 	# @used-by :meth:`T78.t1()`
+	# @used-by :meth:`T78.t11()`
 	# @used-by :meth:`T78.t2()`
 	# @used-by :meth:`T78.t3()`
 	# @used-by :meth:`T78.t4()`
+	# @used-by :meth:`T78.t9()`
 	@staticmethod
 	def _write_mods(root: Path, files: dict[str, str]) -> list[str]:
 		for rel, txt in files.items():
