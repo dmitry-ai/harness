@@ -21,6 +21,10 @@ from Df.Harness.Arch.EvidenceMementoHydrator import EvidenceMementoHydrator
 from Df.Harness.Arch.ImpactManifestBuilder import ImpactManifestBuilder
 # 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 from Df.Harness.Arch.ParadigmInvariantSpecification import ParadigmInvariantSpecification
+# 2026-12-29
+# "Enforce operational atomicity and resource-leak rejection in Tier-0 preflight and arch-auditor":
+# https://github.com/dmitry-ai/harness/issues/1232
+from Df.Harness.Arch.ResourceAtomicitySpecification import ResourceAtomicitySpecification
 # 2026-12-27
 # "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 # https://github.com/dmitry-ai/harness/issues/1074
@@ -227,6 +231,7 @@ class PrePrepareStaticGate:
 	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 	# @used-by :meth:`PrePrepareStaticGate.prepare_artifacts()`
 	# @used-by :meth:`PrePrepareStaticGate.validate()`
+	# @used-by tests/121–140/129.py::T129::t6
 	# @used-by tests/21–40/31.py::T31::t10
 	# @used-by tests/21–40/31.py::T31::t11
 	# @used-by tests/21–40/31.py::T31::t2
@@ -260,6 +265,11 @@ class PrePrepareStaticGate:
 		violations.extend(imp_errs)
 		# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 		ast_man = dfh_build_ast_module_manifest(repo, targets, base_texts=resolved_bases) if not has_syntax else {}
+		# 2026-12-29
+		# "Enforce operational atomicity and resource-leak rejection in Tier-0 preflight and arch-auditor":
+		# https://github.com/dmitry-ai/harness/issues/1232
+		if 'code_diff' == kind and (not has_syntax) and None is not repo:
+			violations.extend(ResourceAtomicitySpecification.check_files(repo, targets))
 		# 2026-12-22 "Implement Lyapunov pivot divergence trigger and clean-head builder gate": https://github.com/dmitry-ai/harness/issues/827
 		violations.extend(PrePrepareStaticGate.__check_pivot_constraints(spec_text, ast_man, pivot_target_sloc_cap, banned_boundary_classes))
 		return {'valid': not violations, 'violations': violations, 'impact_manifest': manifest, 'paradigm': paradigm, 'ast_manifest': ast_man}

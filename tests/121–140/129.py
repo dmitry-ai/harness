@@ -6,6 +6,10 @@ from Df.Apps.Magento.Common.ThemeTopologyResolver import ThemeTopologyResolver
 from Df.Apps.Magento.Deploy.DeployGoalVector import DeployGoalVector
 from Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight import MagentoDbPrivilegePreflight
 from Df.Apps.Magento.Deploy.MagentoDeployPlanBuilder import MagentoDeployPlanBuilder
+from Df.Harness.Arch.ArchReportContract import ARCH_FINDING_CLASSES
+from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
+from Df.Harness.Arch.ResourceAtomicitySpecification import ResourceAtomicitySpecification
+from Df.Harness.Arch.ReviewValidator import ReviewValidator
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 import tempfile
@@ -83,5 +87,35 @@ class T129(unittest.TestCase):
 				ws.save_rollback_blob('r1', 'app/a.php', b'<?php old\n', existed=True)
 				ws.build_rollback_payload('r1', root / 'rb')
 			self.assertEqual(2, seen.count('a.php'))
+	# 2026-12-29
+	# "Enforce operational atomicity and resource-leak rejection in Tier-0 preflight and arch-auditor":
+	# https://github.com/dmitry-ai/harness/issues/1232
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		bad_open = "def leak(p):\n\tfh = open(p, 'r')\n\treturn fh.read()\n"
+		ok_with = "def safe(p):\n\twith open(p, 'r') as fh:\n\t\treturn fh.read()\n"
+		ok_fin = "def safe2(p):\n\tfh = open(p, 'r')\n\ttry:\n\t\treturn fh.read()\n\tfinally:\n\t\tfh.close()\n"
+		bad_m = "def d():\n\treturn 'php bin/magento maintenance:enable'\n"
+		ok_m = "def d():\n\treturn 'trap cleanup EXIT; php bin/magento maintenance:enable; php bin/magento maintenance:disable'\n"
+		self.assertTrue(any(('ATOMICITY_UNGUARDED_RESOURCE' in e for e in ResourceAtomicitySpecification.check_source('a.py', bad_open))))
+		self.assertEqual([], ResourceAtomicitySpecification.check_source('a.py', ok_with))
+		self.assertEqual([], ResourceAtomicitySpecification.check_source('a.py', ok_fin))
+		self.assertTrue(any(('ATOMICITY_MAINTENANCE_NO_TRAP' in e for e in ResourceAtomicitySpecification.check_source('b.py', bad_m))))
+		self.assertEqual([], ResourceAtomicitySpecification.check_source('b.py', ok_m))
+	# 2026-12-29
+	# "Enforce operational atomicity and resource-leak rejection in Tier-0 preflight and arch-auditor":
+	# https://github.com/dmitry-ai/harness/issues/1232
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		self.assertIn('atomicity_or_resource_leak', ARCH_FINDING_CLASSES)
+		self.assertIn('arch-2:atomicity_or_resource_leak', ReviewValidator.CANONICAL_RULE_IDS)
+		v_ok = {'findings': [{'description': 'Missing try..finally leaves maintenance on', 'id': 'F1', 'rule_id': 'arch-2:atomicity_or_resource_leak', 'severity': 'critical', 'status': 'open', 'symbol': 'run', 'target': 'a.py', 'violation_class': 'atomicity_or_resource_leak'}], 'package': 'p.json', 'package_sha256': 'x', 'pattern_checks': [{'category': 'Behavioral', 'evidence': 'ok', 'outcome': 'grounded', 'overengineering_risk': 'low', 'participants_verified': True, 'pattern': 'Memento'}], 'result': 'needs_changes', 'review_mode': 'falsifier', 'schema_version': 1, 'summary': 'blocked'}
+		self.assertEqual([], ReviewValidator().validate(v_ok, package_rel='p.json', package_sha256='x'))
+		self.assertTrue(bool(ReviewValidator().validate({**v_ok, 'result': 'approved'}, package_rel='p.json', package_sha256='x')))
+		with tempfile.TemporaryDirectory() as td:
+			repo = Path(td).resolve()
+			(repo / 'bad.py').write_text("import sqlite3\ndef f():\n\tc = sqlite3.connect(':memory:')\n\treturn c.execute('SELECT 1').fetchall()\n", encoding='utf-8')
+			res = PrePrepareStaticGate.check('code_diff', repo=repo, target_rels=('bad.py',))
+			self.assertTrue((not res['valid']) and any(('ATOMICITY_UNGUARDED_RESOURCE' in e for e in res['violations'])))
 if '__main__' == __name__:
 	unittest.main()
