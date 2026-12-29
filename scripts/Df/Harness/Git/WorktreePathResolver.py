@@ -17,6 +17,7 @@ class WorktreePathResolver:
 	# @used-by tests/121–140/122.py::T122::t1
 	# @used-by tests/121–140/122.py::T122::t2
 	# @used-by tests/121–140/122.py::T122::t3
+	# @used-by tests/121–140/122.py::T122::t4
 	def __init__(self, path: Path, is_tracked_fn) -> None:
 		self.__path = path
 		self.__is_tracked = is_tracked_fn
@@ -40,6 +41,13 @@ class WorktreePathResolver:
 	def __is_resolvable_rel(rel: str) -> bool:
 		return bool(rel and '.' != rel and (not rel.startswith(_SKIP_PREFIXES)))
 	# 2026-12-29
+	# "Skip unmerged worktree_cleanup receipts in WorktreePathResolver":
+	# https://github.com/dmitry-ai/harness/issues/1213
+	# @used-by :meth:`WorktreePathResolver.__receipt_main_repo()`
+	@staticmethod
+	def __is_unmerged_cleanup(rec: dict) -> bool:
+		return 'worktree_cleanup' == rec.get('kind') and False is rec.get('merged') and True is rec.get('ok')
+	# 2026-12-29
 	# "Resolve deleted worktree files via ExecutionReceiptRepository before code_repos fallback":
 	# https://github.com/dmitry-ai/harness/issues/1209
 	# @used-by :meth:`WorktreePathResolver.__receipt_main_repo()`
@@ -60,16 +68,23 @@ class WorktreePathResolver:
 	# "Resolve deleted worktree files via ExecutionReceiptRepository before code_repos fallback":
 	# https://github.com/dmitry-ai/harness/issues/1209
 	# @used-by :meth:`WorktreePathResolver.__resolve_deleted()`
-	def __receipt_main_repo(self, turns_dir: Path | None, wt_dir: Path) -> Path | None:
-		r: Path | None = None
+	def __receipt_main_repo(self, turns_dir: Path | None, wt_dir: Path) -> tuple[Path | None, bool]:
+		r: tuple[Path | None, bool] = (None, False)
 		if None is not turns_dir and turns_dir.is_dir():
 			from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 			wt_key = self.__norm_key(wt_dir)
 			for rec in reversed(ExecutionReceiptRepository.query(turns_dir=turns_dir, kinds=_WORKTREE_RECEIPT_KINDS)):
 				cand = self.__match_receipt_repo(rec, wt_key)
-				if None is not cand and self.__is_tracked(cand):
-					r = cand
-					break
+				if None is not cand:
+					# 2026-12-29
+					# "Skip unmerged worktree_cleanup receipts in WorktreePathResolver":
+					# https://github.com/dmitry-ai/harness/issues/1213
+					if self.__is_unmerged_cleanup(rec):
+						r = (None, True)
+						break
+					if self.__is_tracked(cand):
+						r = (cand, False)
+						break
 		return r
 	# @used-by :meth:`WorktreePathResolver.resolve()`
 	def __resolve_deleted(self) -> tuple[Path, str] | None:
@@ -83,7 +98,11 @@ class WorktreePathResolver:
 				wt_dir, rel = (Path(*parts[:idx + 4]).resolve(), Path(*parts[idx + 4:]).as_posix())
 				if self.__is_resolvable_rel(rel) and (not (wt_dir / '.git').exists()):
 					pp = project_paths(Path(*parts[:idx]).resolve())
-					repo = self.__receipt_main_repo(getattr(pp, 'turns_dir', None), wt_dir) or self.__fallback_code_repo(pp.code_repos, rel)
+					# 2026-12-29
+					# "Skip unmerged worktree_cleanup receipts in WorktreePathResolver":
+					# https://github.com/dmitry-ai/harness/issues/1213
+					repo, retired = self.__receipt_main_repo(getattr(pp, 'turns_dir', None), wt_dir)
+					repo = None if retired else (repo or self.__fallback_code_repo(pp.code_repos, rel))
 					r = (repo, rel) if None is not repo else None
 				break
 		return r
@@ -94,6 +113,7 @@ class WorktreePathResolver:
 	# @used-by tests/121–140/122.py::T122::t1
 	# @used-by tests/121–140/122.py::T122::t2
 	# @used-by tests/121–140/122.py::T122::t3
+	# @used-by tests/121–140/122.py::T122::t4
 	def resolve(self) -> tuple[Path, str] | None:
 		r: tuple[Path, str] | None = None
 		for anc in (self.__path, *self.__path.parents):

@@ -19,6 +19,7 @@ class T122(unittest.TestCase):
 	# @used-by :meth:`T122.t1()`
 	# @used-by :meth:`T122.t2()`
 	# @used-by :meth:`T122.t3()`
+	# @used-by :meth:`T122.t4()`
 	@staticmethod
 	def _write_receipts(turns_dir: Path, rows: list[dict]) -> None:
 		turns_dir.mkdir(parents=True, exist_ok=True)
@@ -82,5 +83,23 @@ class T122(unittest.TestCase):
 					self.assertIsNone(WorktreePathResolver(wt_del / rel, tracked).resolve(), rel)
 					self.assertIsNone(WorktreePathResolver(wt_live / rel, tracked).resolve(), rel)
 				self.assertIsNone(WorktreePathResolver(wt_live / 'composer.json', lambda r: r.resolve() in (site, mod)).resolve())
+	# 2026-12-29
+	# "Skip unmerged worktree_cleanup receipts in WorktreePathResolver":
+	# https://github.com/dmitry-ai/harness/issues/1213
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			proj = Path(td).resolve()
+			site, mod = (proj / 'site', proj / 'site/vendor/mage2pro/core')
+			for repo in (site, mod):
+				repo.mkdir(parents=True, exist_ok=True)
+			(mod / 'only_mod.php').write_text('<?php', encoding='utf-8')
+			wt_ab, wt_mg, wt_rl, turns = (proj / 'ꘖ/data/worktrees/abandoned', proj / 'ꘖ/data/worktrees/merged', proj / 'ꘖ/data/worktrees/relanded', proj / 'ꘖ/data/turns')
+			self._write_receipts(turns, [{'kind': 'worktree_cleanup', 'main_repo': str(mod), 'merged': False, 'ok': True, 'ts': '2026-12-29T02:00:00+00:00', 'worktree_path': str(wt_ab)}, {'kind': 'worktree_cleanup', 'main_repo': str(mod), 'merged': True, 'ok': True, 'ts': '2026-12-29T02:01:00+00:00', 'worktree_path': str(wt_mg)}, {'kind': 'worktree_cleanup', 'main_repo': str(mod), 'merged': False, 'ok': True, 'ts': '2026-12-29T02:02:00+00:00', 'worktree_path': str(wt_rl)}, {'kind': ExecutionReceiptRepository.WORKTREE_LAND_KIND, 'main_repo': str(mod), 'ts': '2026-12-29T02:03:00+00:00', 'worktree_path': str(wt_rl)}])
+			pp, trk = (SimpleNamespace(code_repos=(site, mod), turns_dir=turns), lambda r: r.resolve() in (site, mod))
+			with patch('Df.Harness.Git.WorktreePathResolver.project_paths', return_value=pp):
+				self.assertIsNone(WorktreePathResolver(wt_ab / 'only_mod.php', trk).resolve())
+				self.assertEqual((mod, 'only_mod.php'), WorktreePathResolver(wt_mg / 'only_mod.php', trk).resolve())
+				self.assertEqual((mod, 'only_mod.php'), WorktreePathResolver(wt_rl / 'only_mod.php', trk).resolve())
 if '__main__' == __name__:
 	unittest.main()
