@@ -178,5 +178,21 @@ class T86(unittest.TestCase):
 		blobs = {f'HEAD:{prod}': p_old, f':{prod}': p_new, f'HEAD:{doc}': d_old, f':{doc}': d_new}
 		with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=blobs):
 			self.assertEqual([], DiffPlanePuritySpecification.verify_staged(self._REPO, [prod, doc], use_index=True))
+	# 2026-12-29
+	# "Resolve JS and PHP test-to-production imports in DiffPlanePuritySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1234
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		js_p, js_t, js_bad = ('Multi-Account/update-guard.js', 'Multi-Account/launcher.test.js', 'Folders/other.test.js')
+		blobs = {f'HEAD:{js_p}': 'const a = 1;\n', f':{js_p}': 'const a = 2;\n', f'HEAD:{js_t}': 'const g = require("./update-guard");\n', f':{js_t}': 'const g = require("./update-guard");\nassert.ok(g);\n', f'HEAD:{js_bad}': 'const x = require("./folders");\n', f':{js_bad}': 'const x = require("./folders");\nassert.ok(x);\n'}
+		extra = {'HEAD:src/utils/index.js': 'export const a = 1;\n', ':src/utils/index.js': 'export const a = 2;\n', 'HEAD:src/Button.tsx': 'export const B = 1;\n', ':src/Button.tsx': 'export const B = 2;\n', 'HEAD:index.js': 'module.exports = 1;\n', ':index.js': 'module.exports = 2;\n', 'HEAD:index.test.js': 'const x = require(".");\n', ':index.test.js': 'const x = require(".");\nassert.ok(x);\n', 'HEAD:test/ui.test.tsx': 'import "../src/utils";\nimport {B} from "../src/Button";\nrequire("..");\n', ':test/ui.test.tsx': 'import "../src/utils";\nimport {B} from "../src/Button";\nrequire("..");\nassert.ok(B);\n'}
+		php_p, php_t = ('Model/Config/Source/Status.php', 'Test/Unit/StatusTest.php')
+		php_b = {f'HEAD:{php_p}': '<?php namespace NGP\\Core\\Model\\Config\\Source; class Status {function a(){return 1;}}\n', f':{php_p}': '<?php namespace NGP\\Core\\Model\\Config\\Source; class Status {function a(){return 2;}}\n', f'HEAD:{php_t}': '<?php use function NGP\\Core\\Model\\Config\\Source\\Status;\n', f':{php_t}': '<?php use function NGP\\Core\\Model\\Config\\Source\\Status;\nself::assertSame(2, Status());\n'}
+		with patch.object(GitBatchBlobReader, 'read_batch_text', return_value={**blobs, **extra}):
+			self.assertEqual([], DiffPlanePuritySpecification.verify_staged(self._REPO, [js_p, js_t], use_index=True))
+			self.assertEqual([], DiffPlanePuritySpecification.verify_staged(self._REPO, ['src/utils/index.js', 'src/Button.tsx', 'index.js', 'index.test.js', 'test/ui.test.tsx'], use_index=True))
+			self.assertTrue(any(('UNRELATED_TEST_REFACTOR_DIFF' in e for e in DiffPlanePuritySpecification.verify_staged(self._REPO, [js_p, js_bad], use_index=True))))
+		with patch.object(GitBatchBlobReader, 'read_batch_text', return_value=php_b):
+			self.assertEqual([], DiffPlanePuritySpecification.verify_staged(self._REPO, [php_p, php_t], use_index=True))
 if '__main__' == __name__:
 	unittest.main()
