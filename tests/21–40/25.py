@@ -19,6 +19,10 @@ from Df.Harness.Platform.Antigravity.ExecutorMetadataReader import ExecutorMetad
 from Df.Harness.Platform.Codex.ExecutorMetadataReader import ExecutorMetadataReader as CxReader
 from Df.Harness.Platform.OpenCode.ExecutorMetadataReader import ExecutorMetadataReader as OcReader
 from Df.Harness.Policy.PolicyCircuitBreaker import PolicyCircuitBreaker
+# 2026-12-29
+# "Direct turn-begin PolicyPromptBuilder to proactively match adopted referenced specs":
+# https://github.com/dmitry-ai/harness/issues/1257
+from Df.Harness.Policy.PolicyPromptBuilder import PolicyPromptBuilder
 from Df.Harness.Policy.TurnPolicyRepository import TurnPolicyRepository
 from Df.Harness.lib.hook_budget_ops import dfh_evaluate_hot_hook_transitive_budgets
 from Df.Harness.lib.request_binding import dfh_review_project_id
@@ -148,3 +152,12 @@ class T25(unittest.TestCase):
 			fp.parent.mkdir(parents=True)
 			fp.write_text('def ok() -> int:\n\treturn 1\n', encoding='utf-8')
 			self.assertEqual([], dfh_evaluate_hot_hook_transitive_budgets(repo, ['scripts/Df/Harness/Policy/Small.py']))
+	# 2026-12-29
+	# "Direct turn-begin PolicyPromptBuilder to proactively match adopted referenced specs":
+	# https://github.com/dmitry-ai/harness/issues/1257
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		hdr = PolicyPromptBuilder.build(AspectCatalog.build_registry(), [{'native_step': 1, 'text': 'apply ꙮ.20.4.1'}])['prompt'].split('INPUT_JSON:\n', 1)[0]
+		self.assertIn('proactively compare', hdr)
+		self.assertIn('referenced_journal_specs', hdr)
+		self.assertIn('waivable_aspects', hdr)
