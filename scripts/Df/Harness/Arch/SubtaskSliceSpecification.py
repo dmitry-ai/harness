@@ -23,7 +23,10 @@ class SubtaskSliceSpecification:
 	# https://github.com/dmitry-ai/harness/issues/1168
 	__LABEL_RE = re.compile(r'^(?:\*\*|__)?`?([A-Za-z][A-Za-z0-9_.-]*)`?(?:\*\*|__)?(?:\s*(?:\[\s*parallel\s*\]|\(\s*parallel\s*\)))?\s*[:\u2014\u2013-]', re.I)
 	__LINK_PATH_RE = re.compile(r'\[[^\]\r\n]+\]\(<?https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/blob/[^/\s#)]+/([^#\s)>]+)(?:#[^)\s>]*)?>?\)', re.I)
-	__LIST_ITEM_RE = re.compile(r'^\s*(?:[-*+]|\d+[.)])\s+(.+?)\s*$')
+	# 2026-12-29
+	# "Merge nested Markdown bullets in SubtaskSliceSpecification slice extraction":
+	# https://github.com/dmitry-ai/harness/issues/1260
+	__LIST_ITEM_RE = re.compile(r'^([ \t]*)(?:[-*+]|\d+[.)])\s+(.+?)\s*$')
 	# 2026-12-28
 	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
 	# https://github.com/dmitry-ai/harness/issues/1168
@@ -44,6 +47,20 @@ class SubtaskSliceSpecification:
 			if None is not parsed and (None is des_parsed or parsed[1] != des_parsed[1]) and parsed not in out:
 				out.append(parsed)
 		return out
+	# 2026-12-29
+	# "Merge nested Markdown bullets in SubtaskSliceSpecification slice extraction":
+	# https://github.com/dmitry-ai/harness/issues/1260
+	# @used-by :meth:`SubtaskSliceSpecification.__extract_slice_lines()`
+	@staticmethod
+	def __append_slice_item(out: list[str], top_indent: int | None, m_item: re.Match[str]) -> int:
+		indent = len(m_item.group(1).expandtabs(4))
+		if out and None is not top_indent and indent > top_indent:
+			out[-1] = f'{out[-1]} {m_item.group(2)}'
+			r = top_indent
+		else:
+			out.append(m_item.group(2))
+			r = indent
+		return r
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
 	# @used-by :meth:`SubtaskSliceSpecification.parse_slices()`
 	@classmethod
@@ -61,20 +78,21 @@ class SubtaskSliceSpecification:
 	def __extract_slice_lines(cls, spec_text: str | None) -> list[str]:
 		out: list[str] = []
 		sec_lvl: int | None = None
+		# 2026-12-29
+		# "Merge nested Markdown bullets in SubtaskSliceSpecification slice extraction":
+		# https://github.com/dmitry-ai/harness/issues/1260
+		top_indent: int | None = None
 		for _, raw, fenced in dfh_mask_fenced_lines(spec_text or ''):
 			if fenced:
 				continue
-			m_hd = cls.__ATX_RE.match(raw)
-			if None is not m_hd:
+			if None is not (m_hd := cls.__ATX_RE.match(raw)):
 				lvl = len(m_hd.group(1))
 				if None is not sec_lvl and lvl <= sec_lvl:
 					break
 				if None is sec_lvl and cls.__SLICE_HEAD_RE.match(m_hd.group(2).strip()):
 					sec_lvl = lvl
-			elif None is not sec_lvl:
-				m_item = cls.__LIST_ITEM_RE.match(raw)
-				if None is not m_item:
-					out.append(m_item.group(1))
+			elif None is not sec_lvl and None is not (m_item := cls.__LIST_ITEM_RE.match(raw)):
+				top_indent = cls.__append_slice_item(out, top_indent, m_item)
 		return out
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
 	# @used-by :meth:`SubtaskSliceSpecification.__resolve_bound_slice()`
@@ -209,6 +227,7 @@ class SubtaskSliceSpecification:
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__design_mismatch_reason()`
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__first_slice_error()`
 	# @used-by tests/61–80/75.py::T75::t1
+	# @used-by tests/61–80/75.py::T75::t11
 	# @used-by tests/61–80/75.py::T75::t2
 	# @used-by tests/61–80/75.py::T75::t3
 	@classmethod
@@ -248,6 +267,7 @@ class SubtaskSliceSpecification:
 	# @used-by :meth:`SubtaskSliceSpecification.check_membership()`
 	# @used-by tests/101–120/114.py::T114::t5
 	# @used-by tests/61–80/75.py::T75::t1
+	# @used-by tests/61–80/75.py::T75::t11
 	@classmethod
 	def parse_slices(cls, spec_text: str | None) -> list[dict[str, Any]]:
 		out: list[dict[str, Any]] = []

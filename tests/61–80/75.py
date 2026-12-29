@@ -223,6 +223,27 @@ class T75(unittest.TestCase):
 				self.assertEqual(('matched', None), DesignProxyEvaluator.evaluate_pre_tool_write('scripts/Df/Harness/lib/code_size_ops.py', None, f'# {url}\ndef check() -> int:\n\treturn 1\n', {'triggered': True}, idx, [root], repo=root, conversation_id=None))
 				for rel, src in (('scripts/Df/Harness/Codec/JsonlLineCodec.py', f'# {url}\nclass JsonlLineCodec:\n\tdef other(self) -> int:\n\t\treturn 1\n'), ('scripts/Df/Harness/Hook/TraceEventCache.py', f'# {url}\nclass split_lines:\n\tpass\n'), ('scripts/Df/Harness/Hook/TraceEventCache.py', f'# {url}\nclass required_method:\n\tpass\n'), ('scripts/Df/Harness/Hook/BoundMod.py', f'# {url}\nclass BoundMod:\n\tdef other(self) -> int:\n\t\treturn 1\n')):
 					self.assertEqual('design_mismatch', DesignProxyEvaluator.evaluate_pre_tool_write(rel, None, src, {'triggered': True}, idx, [root], repo=root, conversation_id=None)[0], rel)
+	# 2026-12-29
+	# "Merge nested Markdown bullets in SubtaskSliceSpecification slice extraction":
+	# https://github.com/dmitry-ai/harness/issues/1260
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		a, b, g = ('scripts/Df/Harness/Arch/Alpha.py', 'scripts/Df/Harness/Arch/Beta.py', 'scripts/Df/Harness/Arch/Gamma.py')
+		nested = (
+			'## Subtask Slices\n'
+			'1. **Slice 1 — First (`<= 2` prod files):**\n'
+			f'   - `{a}`\n'
+			f'   - `{b}`\n'
+			'1. **Slice 2 — Second (`<= 1` prod file):**\n'
+			f'   - `{g}`\n'
+		)
+		slices = SubtaskSliceSpecification.parse_slices(nested)
+		self.assertEqual(2, len(slices))
+		self.assertEqual((a, b), slices[0]['paths'])
+		self.assertEqual((g,), slices[1]['paths'])
+		self.assertIsNone(SubtaskSliceSpecification.check_membership(nested, [a, b]))
+		err = SubtaskSliceSpecification.check_membership(nested, [a, g])
+		self.assertTrue(None is not err and 'CROSS_SLICE_BUNDLING_DETECTED' in err)
 	# 2026-12-27
 	# "Pre-warm lazy tdd enforcement imports in T75 to prevent 100ms duration spikes":
 	# https://github.com/dmitry-ai/harness/issues/1079
