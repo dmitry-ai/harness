@@ -63,6 +63,8 @@ class CognitiveProfile:
 	# "Implement model-agnostic ControlPlaneGateway, LiveModelCatalog, and CapabilityModelRanker core":
 	# https://github.com/dmitry-ai/harness/issues/1286
 	# @used-by :meth:`Df.Harness.Model.ControlPlaneGateway.ControlPlaneGateway.resolve_candidates()`
+	# @used-by :meth:`Df.Harness.Platform.Antigravity.DaemonPolicyAdapter.DaemonPolicyAdapter.__build_run_cfg()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.DaemonPolicyAdapter.DaemonPolicyAdapter.extract()`
 	# @used-by tests/141–160/144.py::T144::t1
 	# @used-by tests/141–160/144.py::T144::t3
 	# @used-by tests/141–160/144.py::T144::t4

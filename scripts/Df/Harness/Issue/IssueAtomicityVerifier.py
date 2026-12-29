@@ -35,7 +35,11 @@ class IssueAtomicityVerifier:
 	def __attempt_extract(cls, port: Any, built: Mapping[str, str], binding: Mapping[str, Any], rem: float) -> tuple[dict[str, Any], bool]:
 		sha = built['package_sha256']
 		try:
-			raw = port.extract(built['prompt'], timeout=max(0.01, rem))
+			# 2026-12-29
+			# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+			# https://github.com/dmitry-ai/harness/issues/1287
+			from Df.Harness.Model.ControlPlaneGateway import ControlPlaneGateway
+			raw = ControlPlaneGateway.invoke_extractor(port, built['prompt'], timeout=max(0.01, rem), profile='fast_classifier')
 			parsed = cls.__parse_raw(raw.get('raw_text') if isinstance(raw, Mapping) else None, sha)
 			r: tuple[dict[str, Any], bool] = (cls.__fallback(sha, 'invalid_verifier_json', reason='invalid_verifier_json'), False) if None is parsed else (cls.__ok_result(raw, parsed, binding, sha), False)
 		except (TimeoutError, ValueError) as exc:
@@ -110,11 +114,12 @@ class IssueAtomicityVerifier:
 	# @used-by :meth:`IssueAtomicityVerifier.__attempt_extract()`
 	@classmethod
 	def __parse_raw(cls, raw_text: Any, expected_sha: str) -> dict[str, Any] | None:
-		txt = str(raw_text or '').strip()
-		if txt.startswith('```'):
-			txt = '\n'.join((ln for ln in txt.splitlines() if not ln.strip().startswith('```'))).strip()
+		# 2026-12-29
+		# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+		# https://github.com/dmitry-ai/harness/issues/1287
+		from Df.Harness.Model.ControlPlaneGateway import ControlPlaneGateway
 		try:
-			obj = json.loads(txt)
+			obj = json.loads(ControlPlaneGateway.strip_json_fences(raw_text))
 		except ValueError:
 			obj = None
 		r: dict[str, Any] | None = None
@@ -151,10 +156,10 @@ class IssueAtomicityVerifier:
 			plat = str(binding.get('platform') or '').strip().lower()
 			if 'antigravity' == plat:
 				from Df.Harness.Platform.Antigravity.DaemonPolicyAdapter import DaemonPolicyAdapter
-				r = DaemonPolicyAdapter(backend=binding.get('backend'), instance=binding.get('instance'), _ops=dict(ops))
+				r = DaemonPolicyAdapter(backend=binding.get('backend'), instance=binding.get('instance'), _ops={'expect_json': True, **ops})
 			elif 'opencode' == plat:
 				from Df.Harness.Platform.OpenCode.DaemonPolicyAdapter import DaemonPolicyAdapter as OcAdapter
-				r = OcAdapter(backend=binding.get('backend'), instance=binding.get('instance'), _ops=dict(ops))
+				r = OcAdapter(backend=binding.get('backend'), instance=binding.get('instance'), _ops={'expect_json': True, **ops})
 			else:
 				r = None
 		return r
@@ -240,6 +245,7 @@ class IssueAtomicityVerifier:
 			r.append({'code': 'BUNDLED_CONCERNS_DETECTED', 'message': f'Issue bundles multiple unrelated concerns ({tasks}){suffix}; split into separate atomic issues.'})
 		return r
 	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
+	# @used-by tests/141–160/146.py::T146::t4
 	# @used-by tests/61–80/77.py::T77::t2
 	# @used-by tests/61–80/77.py::T77::t3
 	# @used-by tests/61–80/77.py::T77::t4
@@ -255,6 +261,7 @@ class IssueAtomicityVerifier:
 		cls._CACHE.clear()
 	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
 	# @used-by :meth:`IssueAtomicityVerifier.check_violations()`
+	# @used-by tests/141–160/146.py::T146::t4
 	# @used-by tests/61–80/77.py::T77::t3
 	# @used-by tests/61–80/77.py::T77::t4
 	# @used-by tests/81–100/82.py::T82::t5

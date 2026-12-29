@@ -5,6 +5,9 @@ from typing import Any, Protocol, runtime_checkable
 @runtime_checkable
 class PolicyExtractorPort(Protocol):
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
-	# @used-by unused
-	def extract(self, prompt: str, *, timeout: float=12.0) -> dict[str, Any]:
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by tests/141–160/146.py::T146::t5
+	def extract(self, prompt: str, *, expect_json: bool=False, profile: str='semantic_compiler', timeout: float=12.0) -> dict[str, Any]:
 		...

@@ -5,6 +5,10 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
+from Df.Harness.Model.CognitiveProfile import CognitiveProfile
+from Df.Harness.Model.ControlPlaneGateway import ControlPlaneGateway
+from Df.Harness.Model.LiveModelCatalog import LiveModelCatalog
+from Df.Harness.Model.ModelQuarantineStore import ModelQuarantineStore
 import base64
 import http.client
 import json
@@ -12,7 +16,6 @@ import time
 import urllib.error
 import urllib.request
 class DaemonPolicyAdapter:
-	DEFAULT_MODEL: dict[str, str] = {'id': 'gemini-2.5-flash-lite', 'providerID': 'google-ai-plan'}
 	ENDPOINT = '/api/experimental/generate/text'
 	# 2026-12-29
 	# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
@@ -28,6 +31,8 @@ class DaemonPolicyAdapter:
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__resolve_extractor()`
 	# @used-by tests/121–140/124.py::T124::t5
 	# @used-by tests/121–140/124.py::T124::t6
+	# @used-by tests/141–160/146.py::T146::t2
+	# @used-by tests/141–160/146.py::T146::t7
 	def __init__(self, *, service: Mapping[str, Any] | None=None, backend: Any=None, instance: Any=None, **opts: Any) -> None:
 		# 2026-12-29
 		# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
@@ -41,7 +46,51 @@ class DaemonPolicyAdapter:
 		self.__model = dict(raw_model) if isinstance(raw_model, Mapping) else None
 		self.__ops = dict(opts.get('_ops') or {})
 		self.__conversation_id = str(opts.get('conversation_id') or self.__ops.get('conversation_id') or '').strip() or None
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
 	# @used-by :meth:`DaemonPolicyAdapter.extract()`
+	def __invoke_candidate(self, conn: tuple[str, dict[str, str]], prompt: str, entry: LiveModelCatalog.Entry, rem: float) -> tuple[str, str]:
+		base_url, headers = conn
+		deadline = time.monotonic() + max(0.01, rem)
+		model_obj = self.__split_model_id(entry.model_id)
+		if None is not model_obj:
+			text, resp_model = self.__post_with_model(f'{base_url}{self.ENDPOINT}', {'model': model_obj, 'prompt': prompt}, headers, deadline)
+		else:
+			text, resp_model = self.__post_default_endpoints(base_url, prompt, headers, deadline)
+		return (self.__format_model_name(resp_model, model_obj), text)
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by :meth:`DaemonPolicyAdapter.extract()`
+	def __load_config(self) -> Mapping[str, Any] | None:
+		settings_fn = self.__ops.get('settings')
+		r: Mapping[str, Any] | None = None
+		if callable(settings_fn):
+			try:
+				loaded = settings_fn()
+				r = loaded if isinstance(loaded, Mapping) else None
+			except (OSError, ValueError):
+				r = None
+		return r
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by :meth:`DaemonPolicyAdapter.__invoke_candidate()`
+	def __post_default_endpoints(self, base_url: str, prompt: str, headers: dict[str, str], deadline: float) -> tuple[str, Any]:
+		body = {'prompt': prompt}
+		try:
+			r = self.__post_generate(f'{base_url}{self.ENDPOINT}', body, headers, deadline)
+		except urllib.error.HTTPError as exc:
+			if 404 != exc.code:
+				raise RuntimeError(f'OpenCode daemon generate/text failed: {exc}') from exc
+			try:
+				r = self.__post_generate(f'{base_url}{self.FALLBACK_ENDPOINT}', body, headers, deadline)
+			except urllib.error.HTTPError as fb_exc:
+				raise RuntimeError(f'OpenCode daemon generate failed: {fb_exc}') from fb_exc
+		return r
+	# @used-by :meth:`DaemonPolicyAdapter.__post_default_endpoints()`
+	# @used-by :meth:`DaemonPolicyAdapter.__post_with_model()`
 	def __post_generate(self, url: str, body: Mapping[str, Any], headers: dict[str, str], deadline: float) -> tuple[str, Any]:
 		rem = deadline - time.monotonic()
 		if 0.0 >= rem:
@@ -62,18 +111,15 @@ class DaemonPolicyAdapter:
 				raise TimeoutError(f'OpenCode daemon generate/text timed out: {exc}') from exc
 			raise RuntimeError(f'OpenCode daemon generate/text failed: {exc}') from exc
 		return self.__parse_text_payload(raw, status)
-	# @used-by :meth:`DaemonPolicyAdapter.extract()`
-	def __resolve_model(self, svc: Mapping[str, Any]) -> dict[str, str] | None:
-		# 2026-12-29
-		# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
-		# https://github.com/dmitry-ai/harness/issues/1221
-		cand = self.__model or (svc.get('policy_model') if isinstance(svc.get('policy_model'), Mapping) else None)
-		r: dict[str, str] | None = None
-		if None is not cand:
-			pid, mid = (str(cand.get('providerID') or '').strip(), str(cand.get('id') or '').strip())
-			if pid and mid:
-				r = {'id': mid, 'providerID': pid}
-		return r
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by :meth:`DaemonPolicyAdapter.__invoke_candidate()`
+	def __post_with_model(self, url: str, body: Mapping[str, Any], headers: dict[str, str], deadline: float) -> tuple[str, Any]:
+		try:
+			return self.__post_generate(url, body, headers, deadline)
+		except urllib.error.HTTPError as exc:
+			raise RuntimeError(f'OpenCode daemon generate/text failed: {exc}') from exc
 	# @used-by :meth:`DaemonPolicyAdapter.extract()`
 	def __resolve_service(self) -> tuple[str, str, Mapping[str, Any]]:
 		if None is not self.__service:
@@ -97,39 +143,30 @@ class DaemonPolicyAdapter:
 			raise ValueError(f'Non-loopback OpenCode service URL is prohibited: {base_url!r}')
 		return (base_url, str(svc.get('password') or ''), svc)
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
-	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__invoke_extractor()`
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
 	# @used-by tests/121–140/124.py::T124::t5
 	# @used-by tests/121–140/124.py::T124::t6
-	def extract(self, prompt: str, *, timeout: float=12.0) -> dict[str, Any]:
-		t0 = time.monotonic()
-		deadline = t0 + min(max(0.01, float(timeout)), self.MAX_TIMEOUT_S)
+	# @used-by tests/141–160/146.py::T146::t2
+	# @used-by tests/141–160/146.py::T146::t5
+	# @used-by tests/141–160/146.py::T146::t7
+	def extract(self, prompt: str, *, expect_json: bool | None=None, profile: str='semantic_compiler', timeout: float=12.0) -> dict[str, Any]:
 		base_url, password, svc = self.__resolve_service()
-		# 2026-12-29
-		# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
-		# https://github.com/dmitry-ai/harness/issues/1221
-		headers, plan = (self.__auth_headers(password), self.__attempt_plan(prompt, self.__resolve_model(svc)))
-		text, resp_model, used_model = ('', None, None)
-		for idx, (ep, body) in enumerate(plan):
-			try:
-				text, resp_model = self.__post_generate(f'{base_url}{ep}', body, headers, deadline)
-				used_model = body.get('model')
-				break
-			except urllib.error.HTTPError as exc:
-				if 404 != exc.code or idx == len(plan) - 1:
-					raise RuntimeError(f'OpenCode daemon generate/text failed: {exc}') from exc
-		return {'latency_ms': int((time.monotonic() - t0) * 1000), 'model': self.__format_model_name(resp_model, used_model), 'platform': 'opencode', 'raw_text': text}
-	# 2026-12-29
-	# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
-	# https://github.com/dmitry-ai/harness/issues/1221
-	# @used-by :meth:`DaemonPolicyAdapter.extract()`
-	@classmethod
-	def __attempt_plan(cls, prompt: str, model_obj: dict[str, str] | None) -> list[tuple[str, dict[str, Any]]]:
-		plan: list[tuple[str, dict[str, Any]]] = []
-		if None is not model_obj:
-			plan.append((cls.ENDPOINT, {'model': model_obj, 'prompt': prompt}))
-		plan.append((cls.ENDPOINT, {'prompt': prompt}))
-		plan.append((cls.FALLBACK_ENDPOINT, {'prompt': prompt}))
-		return plan
+		conn, cfg = ((base_url, self.__auth_headers(password)), self.__load_config())
+		prof_cfg = CognitiveProfile.for_name(profile, config=cfg)
+		budget = min(max(0.01, float(timeout)), prof_cfg.timeout_seconds, self.MAX_TIMEOUT_S)
+		catalog = LiveModelCatalog.from_opencode(svc, explicit_pins=prof_cfg.explicit_pins, model_override=self.__model)
+		gw = ControlPlaneGateway(config=cfg, quarantine=self.__ops.get('quarantine_store'))
+		ikey = ModelQuarantineStore.make_instance_key(base_url=base_url)
+		prof, ranked = gw.resolve_candidates(catalog, profile, ikey, config=cfg)
+		eff_json = bool(self.__ops.get('expect_json')) if None is expect_json else bool(expect_json)
+		try:
+			return gw.execute(ranked, lambda e, rem: self.__invoke_candidate(conn, prompt, e, rem), {'catalog': catalog, 'expect_json': eff_json, 'instance_key': ikey, 'profile': prof, 'timeout': budget})
+		except RuntimeError as exc:
+			if isinstance(exc.__cause__, TimeoutError):
+				raise exc.__cause__ from exc
+			raise
 	# @used-by :meth:`DaemonPolicyAdapter.extract()`
 	@staticmethod
 	def __auth_headers(password: str) -> dict[str, str]:
@@ -141,7 +178,7 @@ class DaemonPolicyAdapter:
 	# 2026-12-29
 	# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
 	# https://github.com/dmitry-ai/harness/issues/1221
-	# @used-by :meth:`DaemonPolicyAdapter.extract()`
+	# @used-by :meth:`DaemonPolicyAdapter.__invoke_candidate()`
 	@staticmethod
 	def __format_model_name(raw_model: Any, fallback: dict[str, str] | None) -> str:
 		if isinstance(raw_model, Mapping):
@@ -190,4 +227,17 @@ class DaemonPolicyAdapter:
 					r = parsed
 			except (OSError, ValueError):
 				r = None
+		return r
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by :meth:`DaemonPolicyAdapter.__invoke_candidate()`
+	@staticmethod
+	def __split_model_id(model_id: str) -> dict[str, str] | None:
+		txt = str(model_id or '').strip()
+		if '/' not in txt:
+			r: dict[str, str] | None = None
+		else:
+			pid, mid = (p.strip() for p in txt.split('/', 1))
+			r = {'id': mid, 'providerID': pid} if pid and mid else None
 		return r

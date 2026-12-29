@@ -119,6 +119,12 @@ class T124(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1221
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
+		# 2026-12-29
+		# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+		# https://github.com/dmitry-ai/harness/issues/1287
+		qp = patch('Df.Harness.Model.ModelQuarantineStore.dfh_var_value', return_value=str(self._TMP / 'q5'))
+		qp.start()
+		self.addCleanup(qp.stop)
 		seen: list[tuple[str, dict]] = []
 		rune_body = json.dumps({'data': {'model': {'id': 'gemini-helium', 'providerID': 'google-ai-plan'}, 'text': '{"ok":true}'}})
 		legacy_body = json.dumps({'text': 'legacy-ok'})
@@ -140,6 +146,12 @@ class T124(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1221
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
+		# 2026-12-29
+		# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+		# https://github.com/dmitry-ai/harness/issues/1287
+		qp = patch('Df.Harness.Model.ModelQuarantineStore.dfh_var_value', return_value=str(self._TMP / 'q6'))
+		qp.start()
+		self.addCleanup(qp.stop)
 		seen: list[tuple[str, dict]] = []
 		svc = {'password': 'pw', 'url': 'http://127.0.0.1:28907'}
 		ok_body = json.dumps({'data': {'text': 'fallback-ok'}})

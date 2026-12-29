@@ -13,6 +13,7 @@ from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
 # 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 from Df.Harness.Policy.JournalReferenceAttachmentReader import JournalReferenceAttachmentReader
 from Df.Harness.Policy.PolicyCircuitBreaker import PolicyCircuitBreaker
+from Df.Harness.Policy.PolicyExtractorPort import PolicyExtractorPort
 from Df.Harness.Policy.PolicyPromptBuilder import PolicyPromptBuilder
 from Df.Harness.Policy.PolicyReportValidator import PolicyReportValidator
 # 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
@@ -102,6 +103,10 @@ class PolicyCompilerService:
 			conv_presets = [p for p in presets if 'emergency' != p]
 			eff = cls.__fold_deltas(prior_deltas, cur_deltas)
 			r = cls.__build_policy_doc(effective=eff, presets=presets, deltas=cur_deltas, conversation_deltas=conv_deltas, conversation_presets=conv_presets, circuit_key=circuit_key, compiled_user_step=user_step, compiled_clarifications_count=clar_count, registry_version=reg_ver, pending_retry=False, retry_attempts=0, package_sha256=built['package_sha256'], model=str(raw_res.get('model') or ''), platform=str(raw_res.get('platform') or platform), latency_ms=int(raw_res.get('latency_ms') or 0))
+			# 2026-12-29
+			# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+			# https://github.com/dmitry-ai/harness/issues/1287
+			r.update(cls.__telemetry_fields(raw_res))
 		except (OSError, RuntimeError, TimeoutError, ValueError) as exc:
 			still_pending = next_retries < cls.MAX_PRETOOL_RETRIES
 			r = cls.__build_policy_doc(effective=prior_eff, presets=list(prior_presets), deltas=[], conversation_deltas=prior_deltas, conversation_presets=prior_presets, circuit_key=None if still_pending else circuit_key, compiled_user_step=user_step, compiled_clarifications_count=clar_count, registry_version=reg_ver, pending_retry=still_pending, retry_attempts=next_retries, package_sha256=built['package_sha256'], platform=platform, last_error=str(exc), failed_circuit_key=circuit_key if still_pending else None)
@@ -170,10 +175,11 @@ class PolicyCompilerService:
 		if None is extractor and None is ops.get('policy_extractor') and (not str(backend or '').strip()) and (not str(instance or '').strip()):
 			raise RuntimeError('Daemon policy extraction requires an explicit profile backend or instance')
 		port = cls.__resolve_extractor(platform, extractor, backend=backend, instance=instance, ops=ops)
-		res = port.extract(prompt, timeout=min(max(0.01, float(timeout)), cls.DEFAULT_TIMEOUT_S))
-		if not isinstance(res, Mapping):
-			raise RuntimeError('PolicyExtractorPort.extract must return a mapping')
-		return dict(res)
+		# 2026-12-29
+		# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+		# https://github.com/dmitry-ai/harness/issues/1287
+		from Df.Harness.Model.ControlPlaneGateway import ControlPlaneGateway
+		return ControlPlaneGateway.invoke_extractor(port, prompt, timeout=min(max(0.01, float(timeout)), cls.DEFAULT_TIMEOUT_S), profile='semantic_compiler')
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 	# @used-by :meth:`PolicyCompilerService.__run_locked_retry()`
 	# @used-by :meth:`PolicyCompilerService.maybe_retry_pending()`
@@ -237,16 +243,16 @@ class PolicyCompilerService:
 		return hashlib.sha256(json.dumps(norm, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
 	# @used-by :meth:`PolicyCompilerService.__invoke_extractor()`
 	@staticmethod
-	def __resolve_extractor(platform: str, extractor: Any, *, backend: Any, instance: Any, ops: Mapping[str, Any]) -> Any:
+	def __resolve_extractor(platform: str, extractor: Any, *, backend: Any, instance: Any, ops: Mapping[str, Any]) -> PolicyExtractorPort:
 		eff, plat = (extractor if None is not extractor else ops.get('policy_extractor'), str(platform or '').strip().lower())
 		if None is not eff:
 			r = eff
 		elif 'antigravity' == plat:
 			from Df.Harness.Platform.Antigravity.DaemonPolicyAdapter import DaemonPolicyAdapter
-			r = DaemonPolicyAdapter(backend=backend, instance=instance, _ops=dict(ops))
+			r = DaemonPolicyAdapter(backend=backend, instance=instance, _ops={'expect_json': True, **ops})
 		elif 'opencode' == plat:
 			from Df.Harness.Platform.OpenCode.DaemonPolicyAdapter import DaemonPolicyAdapter as OcAdapter
-			r = OcAdapter(backend=backend, instance=instance, _ops=dict(ops))
+			r = OcAdapter(backend=backend, instance=instance, _ops={'expect_json': True, **ops})
 		else:
 			raise RuntimeError(f'No stateless loopback daemon policy adapter configured for platform {platform!r}')
 		return r
@@ -301,6 +307,13 @@ class PolicyCompilerService:
 		except OSError:
 			r = None
 		return r
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by :meth:`PolicyCompilerService.__compile_via_extractor()`
+	@staticmethod
+	def __telemetry_fields(raw_res: Mapping[str, Any]) -> dict[str, Any]:
+		return {k: raw_res[k] for k in ('catalog_sha256', 'cognitive_profile', 'fallback_attempts') if k in raw_res}
 	# @used-by :meth:`PolicyCompilerService.finalize_begin_locked()`
 	# @used-by tests/41–60/42.py::T42::t15
 	@classmethod
@@ -323,6 +336,7 @@ class PolicyCompilerService:
 	# @used-by tests/101–120/106.py::T106::t5
 	# @used-by tests/101–120/106.py::T106::t6
 	# @used-by tests/101–120/106.py::T106::t7
+	# @used-by tests/141–160/146.py::T146::t3
 	# @used-by tests/41–60/42.py::T42::t10
 	# @used-by tests/41–60/42.py::T42::t13
 	# @used-by tests/41–60/42.py::T42::t15

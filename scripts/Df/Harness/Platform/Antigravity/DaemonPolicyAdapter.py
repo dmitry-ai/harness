@@ -1,8 +1,12 @@
 # 2026-12-23 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-23 "Implement stateless loopback daemon policy adapters and report validator": https://github.com/dmitry-ai/harness/issues/851
 from __future__ import annotations
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any
+from Df.Harness.Model.CognitiveProfile import CognitiveProfile
+from Df.Harness.Model.ControlPlaneGateway import ControlPlaneGateway
+from Df.Harness.Model.LiveModelCatalog import LiveModelCatalog
+from Df.Harness.Model.ModelQuarantineStore import ModelQuarantineStore
 import http.client
 import json
 import ssl
@@ -14,13 +18,19 @@ class DaemonPolicyAdapter:
 	MAX_TIMEOUT_S = 12.0
 	METHOD_FALLBACK_MODELS = 'GetCascadeModelConfigs'
 	METHOD_MODELS = 'GetUserStatus'
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	METHOD_QUOTA = 'RetrieveUserQuotaSummary'
 	METHOD_RESPONSE = 'GetModelResponse'
-	_MODEL_CACHE: dict[tuple[int, str], str] = {}
+	QUOTA_RPC_TIMEOUT_S = 1.5
 	__SERVICE = '/exa.language_server_pb.LanguageServerService'
 	# @used-by :meth:`Df.Harness.Completion.CompletionRefusalClassifier.CompletionRefusalClassifier.__resolve_extractor()`
 	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__resolve_ag_extractor()`
 	# @used-by :meth:`Df.Harness.Issue.IssueAtomicityVerifier.IssueAtomicityVerifier.__resolve_extractor()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__resolve_extractor()`
+	# @used-by tests/141–160/146.py::T146::t1
+	# @used-by tests/141–160/146.py::T146::t6
 	def __init__(self, daemon: Mapping[str, Any] | None=None, *, backend: Any=None, instance: Any=None, paths: Any=None, model: str | None=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__daemon = daemon
 		self.__backend = backend
@@ -28,6 +38,34 @@ class DaemonPolicyAdapter:
 		self.__paths = paths
 		self.__model = str(model or '').strip() or None
 		self.__ops = _ops or {}
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by :meth:`DaemonPolicyAdapter.extract()`
+	def __build_run_cfg(self, daemon: Mapping[str, Any], profile: str, timeout: float, expect_json: bool | None) -> tuple[ControlPlaneGateway, dict[str, Any]]:
+		csrf = str(daemon.get('csrf_token') or '').strip()
+		if not csrf:
+			raise RuntimeError('Antigravity daemon missing csrf_token')
+		cfg = self.__load_config()
+		prof_cfg = CognitiveProfile.for_name(profile, config=cfg)
+		budget = min(max(0.01, float(timeout)), prof_cfg.timeout_seconds, self.MAX_TIMEOUT_S)
+		gw = ControlPlaneGateway(config=cfg, quarantine=self.__ops.get('quarantine_store'))
+		raw_pid = daemon.get('pid')
+		pid = raw_pid if int is type(raw_pid) else None
+		eff_json = bool(self.__ops.get('expect_json')) if None is expect_json else bool(expect_json)
+		return (gw, {'config': cfg, 'csrf': csrf, 'deadline': time.monotonic() + budget, 'expect_json': eff_json, 'instance_key': ModelQuarantineStore.make_instance_key(pid=pid), 'profile': profile})
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by :meth:`DaemonPolicyAdapter.__run_endpoint()`
+	def __discover_catalog(self, ep: tuple[str, int], csrf: str, deadline: float) -> LiveModelCatalog:
+		if None is not self.__model:
+			r = LiveModelCatalog.from_antigravity({'clientModelConfigs': [{'label': self.__model, 'modelOrAlias': {'model': self.__model}}]})
+		else:
+			status_data = self.__query_status(ep, csrf, deadline)
+			quota_data = self.__query_optional_quota(ep, csrf, deadline) if None is not status_data else None
+			r = LiveModelCatalog.from_antigravity(status_data, quota_summary=quota_data)
+		return r
 	# @used-by :meth:`DaemonPolicyAdapter.extract()`
 	def __discover_daemon(self) -> Mapping[str, Any]:
 		if None is not self.__daemon:
@@ -41,9 +79,38 @@ class DaemonPolicyAdapter:
 		if not isinstance(found, Mapping):
 			raise RuntimeError('Antigravity live daemon unavailable for policy extraction')
 		return found
-	# @used-by :meth:`DaemonPolicyAdapter.__query_models()`
-	# @used-by :meth:`DaemonPolicyAdapter.extract()`
-	def __post_json(self, scheme: str, port: int, method: str, body: Mapping[str, Any], csrf: str, deadline: float) -> tuple[int, dict[str, Any] | None]:
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by :meth:`DaemonPolicyAdapter.__run_endpoint()`
+	def __invoke_response(self, ep: tuple[str, int], csrf: str, prompt: str, req_ctx: tuple[str, float]) -> tuple[str, str]:
+		model_id, rem = req_ctx
+		status, data = self.__post_json(ep, self.METHOD_RESPONSE, {'model': model_id, 'prompt': prompt}, csrf, time.monotonic() + max(0.01, rem))
+		if 200 != status or (not isinstance(data, dict)) or (not isinstance(data.get('response'), str)) or (not data['response'].strip()):
+			raise RuntimeError(f'Antigravity daemon GetModelResponse failed for {model_id} (HTTP {status})')
+		return (model_id, data['response'])
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by :meth:`DaemonPolicyAdapter.__build_run_cfg()`
+	def __load_config(self) -> Mapping[str, Any] | None:
+		settings_fn = self.__ops.get('settings')
+		r: Mapping[str, Any] | None = None
+		if callable(settings_fn):
+			try:
+				loaded = settings_fn()
+				r = loaded if isinstance(loaded, Mapping) else None
+			except (OSError, ValueError):
+				r = None
+		return r
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by :meth:`DaemonPolicyAdapter.__invoke_response()`
+	# @used-by :meth:`DaemonPolicyAdapter.__query_optional_quota()`
+	# @used-by :meth:`DaemonPolicyAdapter.__query_status()`
+	def __post_json(self, ep: tuple[str, int], method: str, body: Mapping[str, Any], csrf: str, deadline: float) -> tuple[int, dict[str, Any] | None]:
+		scheme, port = ep
 		rem = deadline - time.monotonic()
 		if 0.0 >= rem:
 			raise TimeoutError(f'Antigravity daemon RPC {method} exceeded timeout budget')
@@ -61,50 +128,71 @@ class DaemonPolicyAdapter:
 				raise TimeoutError(f'Antigravity daemon RPC {method} timed out: {exc}') from exc
 			r = (0, None)
 		return r
-	# @used-by :meth:`DaemonPolicyAdapter.__resolve_model()`
-	def __query_models(self, scheme: str, port: int, csrf: str, deadline: float) -> list[Mapping[str, Any]]:
-		r: list[Mapping[str, Any]] = []
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by :meth:`DaemonPolicyAdapter.__discover_catalog()`
+	def __query_optional_quota(self, ep: tuple[str, int], csrf: str, deadline: float) -> Mapping[str, Any] | None:
+		rem = deadline - time.monotonic()
+		r: Mapping[str, Any] | None = None
+		if 0.2 < rem:
+			try:
+				st, q_raw = self.__post_json(ep, self.METHOD_QUOTA, {}, csrf, min(deadline, time.monotonic() + self.QUOTA_RPC_TIMEOUT_S))
+				r = q_raw if 200 == st and isinstance(q_raw, Mapping) else None
+			except TimeoutError:
+				r = None
+		return r
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by :meth:`DaemonPolicyAdapter.__discover_catalog()`
+	def __query_status(self, ep: tuple[str, int], csrf: str, deadline: float) -> Mapping[str, Any] | None:
+		r: Mapping[str, Any] | None = None
 		for method in (self.METHOD_MODELS, self.METHOD_FALLBACK_MODELS):
-			status, data = self.__post_json(scheme, port, method, {}, csrf, deadline)
-			cfgs = self.__extract_model_configs(data) if 200 == status else []
-			if cfgs:
-				r = cfgs
+			status, data = self.__post_json(ep, method, {}, csrf, deadline)
+			if 200 == status and isinstance(data, Mapping) and LiveModelCatalog.from_antigravity(data).entries:
+				r = data
 				break
 		return r
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
 	# @used-by :meth:`DaemonPolicyAdapter.extract()`
-	def __resolve_model(self, daemon: Mapping[str, Any], scheme: str, port: int, csrf: str, deadline: float) -> str | None:
-		key = (int(daemon.get('pid') or 0), str(daemon.get('discovery_file') or ''))
-		cached = self._MODEL_CACHE.get(key) if 0 < key[0] else None
-		if None is not self.__model:
-			r: str | None = self.__model
-		elif None is not cached:
-			r = cached
-		else:
-			cfgs = self.__query_models(scheme, port, csrf, deadline)
-			r = self.__pick_light_model(cfgs)
-			if None is not r and 0 < key[0]:
-				self._MODEL_CACHE[key] = r
+	def __run_endpoint(self, ep: tuple[str, int], prompt: str, gw: ControlPlaneGateway, run_cfg: Mapping[str, Any]) -> dict[str, Any] | None:
+		catalog = self.__discover_catalog(ep, str(run_cfg['csrf']), float(run_cfg['deadline']))
+		r: dict[str, Any] | None = None
+		if catalog.entries:
+			prof, ranked = gw.resolve_candidates(catalog, str(run_cfg['profile']), str(run_cfg['instance_key']), config=run_cfg['config'])
+			rem = float(run_cfg['deadline']) - time.monotonic()
+			if 0.0 >= rem:
+				raise TimeoutError('Antigravity daemon exceeded timeout budget before GetModelResponse')
+			ctx = {'catalog': catalog, 'expect_json': bool(run_cfg['expect_json']), 'instance_key': str(run_cfg['instance_key']), 'profile': prof, 'timeout': min(rem, prof.timeout_seconds)}
+			r = gw.execute(ranked, lambda e, t: self.__invoke_response(ep, str(run_cfg['csrf']), prompt, (e.model_id, t)), ctx)
 		return r
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
-	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__invoke_extractor()`
-	def extract(self, prompt: str, *, timeout: float=12.0) -> dict[str, Any]:
-		t0 = time.monotonic()
-		deadline = t0 + min(max(0.01, float(timeout)), self.MAX_TIMEOUT_S)
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by tests/141–160/146.py::T146::t1
+	# @used-by tests/141–160/146.py::T146::t5
+	# @used-by tests/141–160/146.py::T146::t6
+	def extract(self, prompt: str, *, expect_json: bool | None=None, profile: str='semantic_compiler', timeout: float=12.0) -> dict[str, Any]:
 		daemon = self.__discover_daemon()
-		csrf = str(daemon.get('csrf_token') or '').strip()
-		if not csrf:
-			raise RuntimeError('Antigravity daemon missing csrf_token')
-		res: dict[str, Any] | None = None
-		for scheme, port in self.__endpoints(daemon):
-			model_enum = self.__resolve_model(daemon, scheme, port, csrf, deadline)
-			if None is model_enum:
-				continue
-			status, data = self.__post_json(scheme, port, self.METHOD_RESPONSE, {'model': model_enum, 'prompt': prompt}, csrf, deadline)
-			if 200 == status and isinstance(data, dict) and isinstance(data.get('response'), str):
-				res = {'latency_ms': int((time.monotonic() - t0) * 1000), 'model': model_enum, 'platform': 'antigravity', 'raw_text': data['response']}
+		gw, run_cfg = self.__build_run_cfg(daemon, profile, timeout, expect_json)
+		res, last_err = (None, None)
+		for ep in self.__endpoints(daemon):
+			try:
+				res = self.__run_endpoint(ep, prompt, gw, run_cfg)
+			except TimeoutError:
+				raise
+			except RuntimeError as exc:
+				self.__reraise_runtime(exc)
+			except (OSError, ValueError) as exc:
+				last_err = exc
+			if None is not res:
 				break
 		if None is res:
-			raise RuntimeError('Antigravity daemon GetModelResponse failed across loopback endpoints')
+			raise RuntimeError('Antigravity daemon GetModelResponse failed across loopback endpoints') from last_err
 		return res
 	# @used-by :meth:`DaemonPolicyAdapter.__post_json()`
 	@staticmethod
@@ -120,40 +208,17 @@ class DaemonPolicyAdapter:
 		if not eps:
 			raise RuntimeError('Antigravity daemon missing valid loopback port')
 		return eps
-	# @used-by :meth:`DaemonPolicyAdapter.__query_models()`
-	@staticmethod
-	def __extract_model_configs(data: Mapping[str, Any] | None) -> list[Mapping[str, Any]]:
-		if not isinstance(data, Mapping):
-			r: list[Mapping[str, Any]] = []
-		else:
-			us = data.get('userStatus') if isinstance(data.get('userStatus'), Mapping) else {}
-			cmd = us.get('cascadeModelConfigData') if isinstance(us.get('cascadeModelConfigData'), Mapping) else {}
-			raw = cmd.get('clientModelConfigs') or data.get('clientModelConfigs') or data.get('configs') or ()
-			r = [c for c in raw if isinstance(c, Mapping)] if isinstance(raw, Sequence) else []
-		return r
 	# @used-by :meth:`DaemonPolicyAdapter.__post_json()`
 	@staticmethod
 	def __is_timeout_exc(exc: BaseException) -> bool:
 		reason = getattr(exc, 'reason', None)
 		return isinstance(exc, TimeoutError) or isinstance(reason, TimeoutError) or 'timed out' in str(exc).lower()
-	# @used-by :meth:`DaemonPolicyAdapter.__pick_light_model()`
+	# 2026-12-29
+	# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+	# https://github.com/dmitry-ai/harness/issues/1287
+	# @used-by :meth:`DaemonPolicyAdapter.extract()`
 	@staticmethod
-	def __model_rank(label: str, enum_id: str) -> int:
-		low = f'{label} {enum_id}'.lower()
-		tiers = (('flash-lite', 'flash_lite', 'flash lite'), ('helium (low)', 'helium-low', 'helium_low'), ('hydrogen (low)', 'hydrogen-low', 'hydrogen_low'), ('carbon (low)', 'carbon-low', 'carbon_low'), ('neon (low)', 'neon-low', 'neon_low'), ('(low)', '-low', '_low'))
-		return next((idx for idx, keys in enumerate(tiers) if any((k in low for k in keys))), len(tiers))
-	# @used-by :meth:`DaemonPolicyAdapter.__resolve_model()`
-	@classmethod
-	def __pick_light_model(cls, configs: Sequence[Mapping[str, Any]]) -> str | None:
-		cands: list[tuple[int, int, str]] = []
-		for idx, cfg in enumerate(configs):
-			moa = cfg.get('modelOrAlias') if isinstance(cfg.get('modelOrAlias'), Mapping) else {}
-			enum_id = str(moa.get('model') or moa.get('alias') or '').strip()
-			if enum_id:
-				cands.append((cls.__model_rank(str(cfg.get('label') or ''), enum_id), idx, enum_id))
-		cands.sort()
-		return cands[0][2] if cands else None
-	# @used-by unused
-	@classmethod
-	def clear_model_cache(cls) -> None:
-		cls._MODEL_CACHE.clear()
+	def __reraise_runtime(exc: RuntimeError) -> None:
+		if isinstance(exc.__cause__, TimeoutError):
+			raise exc.__cause__ from exc
+		raise exc

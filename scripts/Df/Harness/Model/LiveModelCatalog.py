@@ -260,6 +260,8 @@ class LiveModelCatalog:
 	# 2026-12-29
 	# "Implement model-agnostic ControlPlaneGateway, LiveModelCatalog, and CapabilityModelRanker core":
 	# https://github.com/dmitry-ai/harness/issues/1286
+	# @used-by :meth:`Df.Harness.Platform.Antigravity.DaemonPolicyAdapter.DaemonPolicyAdapter.__discover_catalog()`
+	# @used-by :meth:`Df.Harness.Platform.Antigravity.DaemonPolicyAdapter.DaemonPolicyAdapter.__query_status()`
 	# @used-by tests/141–160/144.py::T144::t1
 	# @used-by tests/141–160/144.py::T144::t10
 	# @used-by tests/141–160/144.py::T144::t2
@@ -283,6 +285,7 @@ class LiveModelCatalog:
 	# 2026-12-29
 	# "Implement model-agnostic ControlPlaneGateway, LiveModelCatalog, and CapabilityModelRanker core":
 	# https://github.com/dmitry-ai/harness/issues/1286
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.DaemonPolicyAdapter.DaemonPolicyAdapter.extract()`
 	# @used-by tests/141–160/144.py::T144::t4
 	@classmethod
 	def from_opencode(cls, service: Mapping[str, Any] | None=None, *, explicit_pins: Sequence[str]=(), model_override: Mapping[str, Any] | None=None) -> LiveModelCatalog:

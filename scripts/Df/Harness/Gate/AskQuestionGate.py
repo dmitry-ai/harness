@@ -19,6 +19,7 @@ class AskQuestionGate:
 	__SEMANTIC_KEYS = ('pads_with_prior_progress_before_blocker', 'proposes_scope_deferral_or_turn_split', 'requests_gate_waiver_or_lite')
 	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
 	# @used-by :func:`agent_tools.gates.ask_question_gate.check()`
+	# @used-by tests/141–160/146.py::T146::t4
 	def __init__(self, *, extractor: Any=None, timing_repo: Any=None) -> None:
 		self.__extractor = extractor
 		self.__timing_repo = timing_repo
@@ -55,7 +56,11 @@ class AskQuestionGate:
 		rem = self.SEMANTIC_TIMEOUT_S if None is budget else (0.0 if budget['timed_out'] else budget['deadline'] - time.monotonic())
 		if 0.0 < rem:
 			try:
-				res = ext.extract(self.__build_semantic_prompt(q_text, opts), timeout=rem)
+				# 2026-12-29
+				# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+				# https://github.com/dmitry-ai/harness/issues/1287
+				from Df.Harness.Model.ControlPlaneGateway import ControlPlaneGateway
+				res = ControlPlaneGateway.invoke_extractor(ext, self.__build_semantic_prompt(q_text, opts), timeout=rem, profile='fast_classifier')
 				r = self.__parse_semantic_flags(res.get('raw_text') if isinstance(res, Mapping) else None)
 			except TimeoutError:
 				if None is not budget:
@@ -88,6 +93,7 @@ class AskQuestionGate:
 					r = parsed
 		return r
 	# @used-by :func:`agent_tools.gates.ask_question_gate.check()`
+	# @used-by tests/141–160/146.py::T146::t4
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		if 'ask_question' == name:
@@ -117,12 +123,12 @@ class AskQuestionGate:
 	# @used-by :meth:`AskQuestionGate.__extract_semantic_flags()`
 	@classmethod
 	def __parse_semantic_flags(cls, raw_text: Any) -> dict[str, bool] | None:
-		txt = str(raw_text or '').strip()
-		if txt.startswith('```'):
-			lines = [ln for ln in txt.splitlines() if not ln.strip().startswith('```')]
-			txt = '\n'.join(lines).strip()
+		# 2026-12-29
+		# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+		# https://github.com/dmitry-ai/harness/issues/1287
+		from Df.Harness.Model.ControlPlaneGateway import ControlPlaneGateway
 		try:
-			obj = json.loads(txt)
+			obj = json.loads(ControlPlaneGateway.strip_json_fences(raw_text))
 		except ValueError:
 			obj = None
 		return {k: bool(obj[k]) for k in cls.__SEMANTIC_KEYS} if isinstance(obj, dict) and all((isinstance(obj.get(k), bool) for k in cls.__SEMANTIC_KEYS)) else None
@@ -135,7 +141,7 @@ class AskQuestionGate:
 			be = HookWorkspaceLocator.active_backend(Path(str(payload['transcriptPath'])).resolve(), None)
 		if None is not payload.get('daemon') or None is not be or None is not payload.get('instance'):
 			from Df.Harness.Platform.Antigravity.DaemonPolicyAdapter import DaemonPolicyAdapter
-			r: Any = DaemonPolicyAdapter(daemon=payload.get('daemon'), backend=be, instance=payload.get('instance'))
+			r: Any = DaemonPolicyAdapter(daemon=payload.get('daemon'), backend=be, instance=payload.get('instance'), _ops={'expect_json': True})
 		else:
 			r = None
 		return r
@@ -148,11 +154,11 @@ class AskQuestionGate:
 			be, _ = HookWorkspaceLocator.active_opencode_backend(payload, None)
 		if None is not payload.get('service') or None is not be or None is not payload.get('instance'):
 			from Df.Harness.Platform.OpenCode.DaemonPolicyAdapter import DaemonPolicyAdapter as OcAdapter
-			r: Any = OcAdapter(service=payload.get('service'), backend=be, instance=payload.get('instance'))
+			r: Any = OcAdapter(service=payload.get('service'), backend=be, instance=payload.get('instance'), _ops={'expect_json': True})
 		else:
 			r = None
 		return r
-	# @used-by unused
+	# @used-by tests/141–160/146.py::T146::t4
 	@classmethod
 	def clear_semantic_cache(cls) -> None:
 		cls._SEMANTIC_CACHE.clear()

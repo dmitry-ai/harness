@@ -106,7 +106,11 @@ class CompletionRefusalClassifier:
 	def __invoke_port(cls, port: Any, built: Mapping[str, str], data: CompletionRefusalClassifier.Input, timeout: float) -> dict[str, Any]:
 		sha = built['package_sha256']
 		try:
-			raw = port.extract(built['prompt'], timeout=min(max(0.01, float(timeout)), cls.DEFAULT_TIMEOUT_S))
+			# 2026-12-29
+			# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+			# https://github.com/dmitry-ai/harness/issues/1287
+			from Df.Harness.Model.ControlPlaneGateway import ControlPlaneGateway
+			raw = ControlPlaneGateway.invoke_extractor(port, built['prompt'], timeout=min(max(0.01, float(timeout)), cls.DEFAULT_TIMEOUT_S), profile='fast_classifier')
 			parsed = cls.__parse_raw(raw.get('raw_text') if isinstance(raw, Mapping) else None, sha)
 			if None is parsed:
 				r = cls.__fallback(sha, 'invalid_classifier_json')
@@ -138,11 +142,12 @@ class CompletionRefusalClassifier:
 	# @used-by :meth:`CompletionRefusalClassifier.__invoke_port()`
 	@classmethod
 	def __parse_raw(cls, raw_text: Any, expected_sha: str) -> dict[str, Any] | None:
-		txt = str(raw_text or '').strip()
-		if txt.startswith('```'):
-			txt = '\n'.join((ln for ln in txt.splitlines() if not ln.strip().startswith('```'))).strip()
+		# 2026-12-29
+		# "Route daemon policy adapters and classifiers through ControlPlaneGateway":
+		# https://github.com/dmitry-ai/harness/issues/1287
+		from Df.Harness.Model.ControlPlaneGateway import ControlPlaneGateway
 		try:
-			obj = json.loads(txt)
+			obj = json.loads(ControlPlaneGateway.strip_json_fences(raw_text))
 		except ValueError:
 			obj = None
 		r: dict[str, Any] | None = None
@@ -164,10 +169,10 @@ class CompletionRefusalClassifier:
 			plat = str(data.platform or '').strip().lower()
 			if 'antigravity' == plat:
 				from Df.Harness.Platform.Antigravity.DaemonPolicyAdapter import DaemonPolicyAdapter
-				r = DaemonPolicyAdapter(backend=data.backend, instance=data.instance, _ops=dict(ops))
+				r = DaemonPolicyAdapter(backend=data.backend, instance=data.instance, _ops={'expect_json': True, **ops})
 			elif 'opencode' == plat:
 				from Df.Harness.Platform.OpenCode.DaemonPolicyAdapter import DaemonPolicyAdapter as OcAdapter
-				r = OcAdapter(backend=data.backend, instance=data.instance, _ops=dict(ops))
+				r = OcAdapter(backend=data.backend, instance=data.instance, _ops={'expect_json': True, **ops})
 			else:
 				r = None
 		return r
@@ -186,6 +191,7 @@ class CompletionRefusalClassifier:
 		return {'package_sha256': sha, 'prompt': f'{header}\npackage_sha256: {sha}\nINPUT_JSON:\n{encoded}'}
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :meth:`CompletionRefusalClassifier.classify_turn_context()`
+	# @used-by tests/141–160/146.py::T146::t4
 	# @used-by tests/61–80/63.py::T63::t4
 	@classmethod
 	def classify(cls, data: CompletionRefusalClassifier.Input, *, extractor: Any=None, timeout: float=DEFAULT_TIMEOUT_S, ops: Mapping[str, Any] | None=None) -> dict[str, Any]:
@@ -212,6 +218,7 @@ class CompletionRefusalClassifier:
 		cinp = cls.Input(candidate_response=str(ctx_data.get('response') or ''), current_requests=cctx['current_requests'], prior_turns=cctx['prior_turns'], clarifications=cctx['clarifications'], unresolved_actions=unresolved_actions, deferred_children=deferred_children, platform=str(nat.get('platform') or ts.get('platform') or ''), backend=nat.get('native_backend') if None is not nat.get('native_backend') else (ts.get('native_backend') if None is not ts.get('native_backend') else ts.get('backend')), instance=nat.get('instance') if None is not nat.get('instance') else ts.get('instance'))
 		return cls.classify(cinp, extractor=ctx_data.get('classifier_extractor'), ops=m('ops') or None)
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
+	# @used-by tests/141–160/146.py::T146::t4
 	# @used-by tests/61–80/63.py::T63::t13
 	# @used-by tests/61–80/63.py::T63::t4
 	# @used-by tests/61–80/66.py::T66::t4

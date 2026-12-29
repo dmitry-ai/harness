@@ -16,6 +16,8 @@ class ControlPlaneGateway:
 	# 2026-12-29
 	# "Implement model-agnostic ControlPlaneGateway, LiveModelCatalog, and CapabilityModelRanker core":
 	# https://github.com/dmitry-ai/harness/issues/1286
+	# @used-by :meth:`Df.Harness.Platform.Antigravity.DaemonPolicyAdapter.DaemonPolicyAdapter.__build_run_cfg()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.DaemonPolicyAdapter.DaemonPolicyAdapter.extract()`
 	# @used-by tests/141–160/144.py::T144::t10
 	# @used-by tests/141–160/144.py::T144::t3
 	# @used-by tests/141–160/144.py::T144::t7
@@ -55,6 +57,8 @@ class ControlPlaneGateway:
 	# 2026-12-29
 	# "Implement model-agnostic ControlPlaneGateway, LiveModelCatalog, and CapabilityModelRanker core":
 	# https://github.com/dmitry-ai/harness/issues/1286
+	# @used-by :meth:`Df.Harness.Platform.Antigravity.DaemonPolicyAdapter.DaemonPolicyAdapter.__run_endpoint()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.DaemonPolicyAdapter.DaemonPolicyAdapter.extract()`
 	# @used-by tests/141–160/144.py::T144::t3
 	# @used-by tests/141–160/144.py::T144::t7
 	def execute(self, candidates: Sequence[LiveModelCatalog.Entry], invoke_fn: Callable[[LiveModelCatalog.Entry, float], tuple[str, str]], ctx: Mapping[str, Any]) -> dict[str, Any]:
@@ -70,6 +74,8 @@ class ControlPlaneGateway:
 	# 2026-12-29
 	# "Implement model-agnostic ControlPlaneGateway, LiveModelCatalog, and CapabilityModelRanker core":
 	# https://github.com/dmitry-ai/harness/issues/1286
+	# @used-by :meth:`Df.Harness.Platform.Antigravity.DaemonPolicyAdapter.DaemonPolicyAdapter.__run_endpoint()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.DaemonPolicyAdapter.DaemonPolicyAdapter.extract()`
 	# @used-by tests/141–160/144.py::T144::t10
 	def resolve_candidates(self, catalog: LiveModelCatalog, profile_name: str, instance_key: str, *, config: Mapping[str, Any] | None=None) -> tuple[CognitiveProfile, list[LiveModelCatalog.Entry]]:
 		profile = CognitiveProfile.for_name(profile_name, config=config)
@@ -108,6 +114,10 @@ class ControlPlaneGateway:
 	# 2026-12-29
 	# "Implement model-agnostic ControlPlaneGateway, LiveModelCatalog, and CapabilityModelRanker core":
 	# https://github.com/dmitry-ai/harness/issues/1286
+	# @used-by :meth:`Df.Harness.Completion.CompletionRefusalClassifier.CompletionRefusalClassifier.__invoke_port()`
+	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__extract_semantic_flags()`
+	# @used-by :meth:`Df.Harness.Issue.IssueAtomicityVerifier.IssueAtomicityVerifier.__attempt_extract()`
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__invoke_extractor()`
 	# @used-by tests/141–160/144.py::T144::t4
 	@staticmethod
 	def invoke_extractor(port: Any, prompt: str, *, timeout: float=12.0, profile: str=CognitiveProfile.SEMANTIC_COMPILER) -> dict[str, Any]:
@@ -126,6 +136,9 @@ class ControlPlaneGateway:
 	# "Implement model-agnostic ControlPlaneGateway, LiveModelCatalog, and CapabilityModelRanker core":
 	# https://github.com/dmitry-ai/harness/issues/1286
 	# @used-by :meth:`ControlPlaneGateway.__try_candidate()`
+	# @used-by :meth:`Df.Harness.Completion.CompletionRefusalClassifier.CompletionRefusalClassifier.__parse_raw()`
+	# @used-by :meth:`Df.Harness.Gate.AskQuestionGate.AskQuestionGate.__parse_semantic_flags()`
+	# @used-by :meth:`Df.Harness.Issue.IssueAtomicityVerifier.IssueAtomicityVerifier.__parse_raw()`
 	# @used-by tests/141–160/144.py::T144::t7
 	@staticmethod
 	def strip_json_fences(raw_text: Any) -> str:
