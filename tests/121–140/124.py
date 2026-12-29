@@ -2,16 +2,23 @@
 from __future__ import annotations
 from contextlib import closing
 from pathlib import Path
+from unittest.mock import patch
 from Df.Harness.Journal.OpenCodeLiveness import OpenCodeLiveness
+# 2026-12-29
+# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
+# https://github.com/dmitry-ai/harness/issues/1221
+from Df.Harness.Platform.OpenCode.DaemonPolicyAdapter import DaemonPolicyAdapter
 from Df.Harness.Platform.OpenCode.TurnScanner import TurnScanner
 from Df.Harness.Runtime.SettingsLoader import SettingsLoader as _warm_sl
 from agent_tools import issue_first_gate as _warm_ifg
 import atexit
+import io
 import json
 import shutil
 import sqlite3
 import tempfile
 import unittest
+import urllib.error
 # 2026-12-29
 # "Extract OpenCode SessionLivenessHelper for single-turn completion":
 # https://github.com/dmitry-ai/harness/issues/1220
@@ -20,6 +27,22 @@ class T124(unittest.TestCase):
 	_TMP = Path(tempfile.mkdtemp(prefix='df_t124_')).resolve()
 	_WARM = (_warm_ifg, _warm_sl().run())
 	atexit.register(shutil.rmtree, _TMP, True)
+	# 2026-12-29
+	# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
+	# https://github.com/dmitry-ai/harness/issues/1221
+	# @used-by :meth:`T124.t5()`
+	# @used-by :meth:`T124.t6()`
+	@staticmethod
+	def _fake_opener(replies: list[tuple[int, str]], seen: list[tuple[str, dict]]):
+		it = iter(replies)
+		# @used-by :meth:`T124._fake_opener()`
+		def _open(req, timeout=None):
+			seen.append((req.full_url, json.loads(req.data.decode('utf-8'))))
+			status, body = next(it)
+			if 400 <= status:
+				raise urllib.error.HTTPError(req.full_url, status, f'HTTP {status}', {}, io.BytesIO(body.encode('utf-8')))
+			return type('_R', (), {'__enter__': lambda s: s, '__exit__': lambda *a: False, 'read': lambda s: body.encode('utf-8'), 'status': status})()
+		return type('_Op', (), {'open': staticmethod(_open)})()
 	# 2026-12-29
 	# "Extract OpenCode SessionLivenessHelper for single-turn completion":
 	# https://github.com/dmitry-ai/harness/issues/1220
@@ -126,5 +149,44 @@ class T124(unittest.TestCase):
 		ws_e, db_e = self._seed_db('t4_err', sp_err)
 		self.assertEqual('idle_no_completed_turns', OpenCodeLiveness.classify({'native_backend': str(db_e)}, 'ses_wt5a_err', 1))
 		self.assertFalse(TurnScanner(ws_e, 'ses_wt5a_err', backend=db_e).scan()['turns'][0]['completed'])
+	# 2026-12-29
+	# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
+	# https://github.com/dmitry-ai/harness/issues/1221
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		seen: list[tuple[str, dict]] = []
+		rune_body = json.dumps({'data': {'model': {'id': 'gemini-helium', 'providerID': 'google-ai-plan'}, 'text': '{"ok":true}'}})
+		legacy_body = json.dumps({'text': 'legacy-ok'})
+		svc = {'password': 'pw', 'url': 'http://127.0.0.1:28907'}
+		with patch('urllib.request.build_opener', return_value=self._fake_opener([(200, rune_body), (200, legacy_body)], seen)):
+			r1 = DaemonPolicyAdapter(service=svc).extract('hi')
+			r2 = DaemonPolicyAdapter(service=svc).extract('hi2')
+		self.assertEqual(('{"ok":true}', 'google-ai-plan/gemini-helium', 'legacy-ok'), (r1['raw_text'], r1['model'], r2['raw_text']))
+		self.assertEqual([{'prompt': 'hi'}, {'prompt': 'hi2'}], [b for _, b in seen])
+		svc_f = self._TMP / 't5_svc.json'
+		svc_f.write_text(json.dumps(svc), encoding='utf-8')
+		cids: list[str | None] = []
+		with patch('Df.Harness.lib.oc_db.dfh_oc_paths', side_effect=lambda *a, **k: (cids.append(k.get('conversation_id')), {'service_json': str(svc_f)})[1]), patch('urllib.request.build_opener', return_value=self._fake_opener([(200, rune_body), (200, rune_body)], [])):
+			DaemonPolicyAdapter(conversation_id='ses_cid1').extract('p1')
+			DaemonPolicyAdapter(_ops={'conversation_id': 'ses_cid2'}).extract('p2')
+		self.assertEqual(['ses_cid1', 'ses_cid2'], cids)
+	# 2026-12-29
+	# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
+	# https://github.com/dmitry-ai/harness/issues/1221
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		seen: list[tuple[str, dict]] = []
+		svc = {'password': 'pw', 'url': 'http://127.0.0.1:28907'}
+		ok_body = json.dumps({'data': {'text': 'fallback-ok'}})
+		with patch('urllib.request.build_opener', return_value=self._fake_opener([(404, ''), (404, ''), (200, ok_body)], seen)):
+			res = DaemonPolicyAdapter(service=svc, model={'id': 'bad-m', 'providerID': 'google-ai-plan'}).extract('hi')
+		self.assertEqual('fallback-ok', res['raw_text'])
+		self.assertEqual([('http://127.0.0.1:28907/api/experimental/generate/text', {'model': {'id': 'bad-m', 'providerID': 'google-ai-plan'}, 'prompt': 'hi'}), ('http://127.0.0.1:28907/api/experimental/generate/text', {'prompt': 'hi'}), ('http://127.0.0.1:28907/api/experimental/generate', {'prompt': 'hi'})], seen)
+		with self.assertRaises(ValueError):
+			DaemonPolicyAdapter(service={'url': 'http://example.com:28907'}).extract('hi')
+		seen500: list[tuple[str, dict]] = []
+		with patch('urllib.request.build_opener', return_value=self._fake_opener([(500, 'err')], seen500)), self.assertRaises(RuntimeError):
+			DaemonPolicyAdapter(service=svc).extract('hi')
+		self.assertEqual(1, len(seen500))
 if '__main__' == __name__:
 	unittest.main()
