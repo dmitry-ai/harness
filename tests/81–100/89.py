@@ -19,7 +19,7 @@ from Df.Harness.Gate.StagedGates import StagedGates
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Tdd.Enforcement import Enforcement
 from Df.Harness.lib import code_size_ops, hook_budget_ops
-from agent_tools.code_size_gate import verify_staged_code_size_ratchet
+from agent_tools.code_size_gate import check_python_size_violations, verify_staged_code_size_ratchet
 import tempfile
 import unittest
 # 2026-12-27
@@ -202,5 +202,22 @@ class T89(unittest.TestCase):
 			with patch.object(StageAdapter, 'resolve_live_policy', return_value=a_waive) as m_once:
 				res = PrePrepareStaticGate.check('code_diff', repo=repo, root=repo, target_rels=['scripts/Df/Harness/Arch/TwoCls.py'])
 			self.assertEqual((1, True), (m_once.call_count, res['valid']))
+	# 2026-12-29
+	# "Forward TurnAspectPolicy in CodeSizeChecker and code_size_gate":
+	# https://github.com/dmitry-ai/harness/issues/1217
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		p_waive = TurnAspectPolicy(grants={'code4.func_params': frozenset({'code_file'})}, policy_sha256='p10')
+		s_waive = TurnAspectPolicy(grants={'gate.code_size': frozenset({'code_file'})}, policy_sha256='s10')
+		m_waive = TurnAspectPolicy(grants={'gate.code_size': frozenset({'markdown_file'})}, policy_sha256='m10')
+		self.assertEqual([], CodeSizeChecker('scripts/p6.py', self._P6_FN).check(policy=p_waive))
+		self.assertTrue(CodeSizeChecker('scripts/big.py', self._BIG_FN).check(policy=p_waive))
+		self.assertEqual([], CodeSizeChecker('scripts/big.py', self._BIG_FN).check(policy=s_waive))
+		self.assertEqual([], CodeSizeChecker('scripts/p6.py', self._P6_FN).check(policy=s_waive))
+		self.assertTrue(CodeSizeChecker('scripts/p6.py', self._P6_FN).check(policy=m_waive))
+		self.assertEqual([], check_python_size_violations('scripts/p6.py', self._P6_FN, policy=p_waive))
+		self.assertTrue(check_python_size_violations('scripts/big.py', self._BIG_FN, policy=p_waive))
+		self.assertEqual([], check_python_size_violations('scripts/big.py', self._BIG_FN, policy=s_waive))
+		self.assertEqual([], check_python_size_violations('scripts/p6.py', self._P6_FN, policy=s_waive))
 if '__main__' == __name__:
 	unittest.main()

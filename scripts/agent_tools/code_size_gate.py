@@ -29,8 +29,12 @@ def analyze_python_source(source: str) -> dict:
 	return CodeSizeAnalyzer(source).analyze()
 # @used-by :mod:`agent_tools.code_size_gate`
 # @used-by tests/21–40/21.py::T21::t1
-def check_python_size_violations(path: str | Path, source: str, *, baseline_source: str | None=None) -> list[str]:
-	return CodeSizeChecker(path, source, baseline_source=baseline_source).check()
+# @used-by tests/81–100/89.py::T89::t10
+def check_python_size_violations(path: str | Path, source: str, *, baseline_source: str | None=None, policy=None) -> list[str]:
+	# 2026-12-29
+	# "Forward TurnAspectPolicy in CodeSizeChecker and code_size_gate":
+	# https://github.com/dmitry-ai/harness/issues/1217
+	return CodeSizeChecker(path, source, baseline_source=baseline_source).check(policy=policy)
 # @used-by :mod:`agent_tools.code_size_gate`
 def evaluate_pre_tool_use_code_size(name: str, args: dict, payload: dict) -> str | None:
 	return CodeSizePreToolGate().check(name, args, payload)

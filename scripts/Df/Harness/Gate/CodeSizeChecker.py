@@ -30,6 +30,7 @@ class CodeSizeChecker:
 	# @used-by tests/21–40/21.py::T21::t2
 	# @used-by tests/21–40/21.py::T21::t9
 	# @used-by tests/81–100/89.py::T89::t1
+	# @used-by tests/81–100/89.py::T89::t10
 	def __init__(self, path: str | Path, source: str, *, baseline_source: str | None=None) -> None:
 		self.__path = path
 		self.__source = source
@@ -52,9 +53,16 @@ class CodeSizeChecker:
 	# @used-by tests/21–40/21.py::T21::t2
 	# @used-by tests/21–40/21.py::T21::t9
 	# @used-by tests/81–100/89.py::T89::t1
-	def check(self, *, check_size: bool=True, check_params: bool=True) -> list[str]:
-		r = dfh_check_python_size(self.__path, self.__source, baseline_source=self.__baseline_source, is_test=CodeClassifier.is_test_file(self.__path)) if check_size else []
-		if check_params and (not any(('syntax error' in e.lower() for e in r))):
+	# @used-by tests/81–100/89.py::T89::t10
+	def check(self, *, check_size: bool=True, check_params: bool=True, policy=None) -> list[str]:
+		# 2026-12-29
+		# "Forward TurnAspectPolicy in CodeSizeChecker and code_size_gate":
+		# https://github.com/dmitry-ai/harness/issues/1217
+		size_waived = (None is not policy) and policy.grants_aspect('gate.code_size', 'code_file')
+		eff_size = check_size and (not size_waived)
+		eff_params = check_params and (not size_waived) and ((None is policy) or (not policy.grants_aspect('code4.func_params', 'code_file')))
+		r = dfh_check_python_size(self.__path, self.__source, baseline_source=self.__baseline_source, is_test=CodeClassifier.is_test_file(self.__path)) if eff_size else []
+		if eff_params and (not any(('syntax error' in e.lower() for e in r))):
 			r = r + self.check_params()
 		return r
 	# 2026-12-26 "Enforce Python four-parameter limit and exception taxonomy in CODE-4": https://github.com/dmitry-ai/harness/issues/996
