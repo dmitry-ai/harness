@@ -2,8 +2,14 @@
 from __future__ import annotations
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
+from Df.Apps.Magento.Verify.IdeaPhpInspectionRunner import IdeaPhpInspectionRunner
+from Df.Harness.Git.LandAttemptLedger import LandAttemptLedger
 from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
+from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
+from Df.Harness.Git.LandingLease import LandingLease
+from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Tdd.DiffCoverage import DiffCoverage
 from Df.Harness.Tdd.PerTestDurationGate import PerTestDurationGate
 from Df.Harness.TestRunner.ParallelRunner import ParallelRunner
@@ -162,6 +168,72 @@ class T135(unittest.TestCase):
 				ok_fs, _, res_fs, _ = LandSuiteRunner(sdir, 'main', workers=1).run_suite(sdir, anchor_fn=lambda _e: (True, 1, {'ok': True, 'total_tests': 1}, {'valid': True}))
 			self.assertTrue((not ok_fs) and 'worker_slot_timeout' == res_fs['failure_stage'])
 	# 2026-12-29
+	# "Add deterministic contention verification tests for worktree-land components":
+	# https://github.com/dmitry-ai/harness/issues/1250
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			sdir, ws, clk = (root / 'slots', root / 'ws', FakeClock(1_700_000_000.0))
+			(ws / '.idea/ws--1/.idea').mkdir(parents=True)
+			(ws / 'A.php').write_text('<?php\n', encoding='utf-8')
+			(root / 'df-idea.jar').write_text('j', encoding='utf-8')
+			(root / 'inspect.bat').write_text('b', encoding='utf-8')
+			(root / 'prof.xml').write_text('<profile version="1.0"><inspection_tool class="PhpUndefinedVariableInspection" enabled="true" level="ERROR"/></profile>', encoding='utf-8')
+			q = WorkerSlotQueue(sdir, clock_fn=clk.monotonic, sleep_fn=clk.sleep)
+			fs_a = q.acquire_full_suite('repo-a', ttl_s=60.0, timeout=1.0, poll_interval=0.1)
+			opts = {'df_idea_jar': root / 'df-idea.jar', 'inspect_bat': root / 'inspect.bat', 'plugins_dir': root, 'profile_xml': root / 'prof.xml', 'project_root': ws}
+			with patch('Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPluginPruner.prepare_disabled_plugins', return_value={'active': False, 'errors': []}):
+				r_to = IdeaPhpInspectionRunner(opts=opts, runner_fn=lambda *_a, **_k: (_ for _ in ()).throw(AssertionError('must not launch')), slot_ctx_fn=lambda _t: WorkerSemaphore.full_suite_slot(slots_dir=sdir, timeout=0.2, queue=q)).run_target(ws / 'A.php', timeout=0.2)
+			self.assertTrue((not r_to['valid']) and 124 == r_to['exit_code'] and any(('full-suite slot' in e for e in r_to['errors'])) and q.release_named(fs_a))
+			(sdir / WorkerSlotQueue.FULL_SUITE_LEASE).write_text(json.dumps({'acquired_at': clk.time(), 'expires_at': clk.time() + 120.0, 'owner': 'dead-fs', 'pid': 999999}), encoding='utf-8')
+			with patch('Df.Harness.TestRunner.WorkerSlotQueue._pid_is_alive', side_effect=lambda p: p == os.getpid()):
+				fs_b = q.acquire_full_suite('repo-b', ttl_s=60.0, timeout=0.5, poll_interval=0.1)
+			self.assertTrue(fs_b['reserved'] and q.release_named(fs_b))
+	# 2026-12-29
+	# "Add deterministic contention verification tests for worktree-land components":
+	# https://github.com/dmitry-ai/harness/issues/1250
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, clk = (Path(td).resolve(), FakeClock(1_700_000_000.0))
+			ldir = root / 'leases'
+			a = LandingLease(root, owner='agent-a', leases_dir=ldir, clock=clk)
+			b = LandingLease(root, owner='agent-b', leases_dir=ldir, clock=clk)
+			self.assertTrue(a.acquire(wait=False, ttl=600.0)['acquired'])
+			for _ in range(3):
+				clk.advance(250.0)
+				self.assertTrue(a.renew(ttl=600.0))
+			self.assertFalse(b.acquire(wait=False, ttl=600.0)['acquired'])
+			ep0 = int(a.status()['queue_epoch'])
+			self.assertTrue(a.release()['released'])
+			self.assertEqual(ep0 + 1, int(b.status()['queue_epoch']))
+			self.assertTrue(b.acquire(wait=False, ttl=600.0)['acquired'])
+			b.release()
+	# 2026-12-29
+	# "Add deterministic contention verification tests for worktree-land components":
+	# https://github.com/dmitry-ai/harness/issues/1250
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, sdir, lp = (Path(td).resolve(), Path(td).resolve() / 'sh', Path(td).resolve() / 'la.jsonl')
+			wt = root / 'wt1'
+			sdir.mkdir()
+			wt.mkdir()
+			(sdir / 'w0.json').write_text(json.dumps({f'tests/1–20/4.py::T4::t{i}': {'call': 0.14, 'setup': 0.0, 'teardown': 0.0, 'total': 0.14} for i in range(1, 29)}), encoding='utf-8')
+			ok_cf = lambda _t, nids: {n: {'call': 0.01, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.01} for n in nids}
+			with patch.object(PerTestDurationGate, 'BARRIER_FN', staticmethod(lambda: T135._trace_ctx([]))):
+				ok1, viol1, tel1 = PerTestDurationGate.evaluate(root, root / 'tests', sdir, total_tests=28, diff_files=(), confirm_fn=ok_cf)
+			self.assertTrue(ok1 and (not viol1) and tel1['host_contention_recovered'])
+			with patch.object(RepoGate, 'run_read', return_value=SimpleNamespace(returncode=0, stdout=b'')):
+				for stg in ('queued_pending', 'worker_slot_timeout'):
+					LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/w', target_branch='main', workers=2, run_fn=lambda s=stg: {'error': s, 'landed': False, 'stage': s, 'valid': False}, ledger_path=lp, turn_key='tk10')
+				self.assertEqual([], LandAttemptLedger.read_recent(root, ledger_path=lp))
+				for _ in range(2):
+					LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/w', target_branch='main', workers=2, run_fn=lambda: {'error': 'slow', 'landed': False, 'stage': 'duration_ratchet', 'test_result': {'failed_module': '4', 'ok': False}, 'valid': False}, ledger_path=lp, turn_key='tk10')
+				esc = LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/w', target_branch='main', workers=2, run_fn=lambda: {'landed': True, 'valid': True}, ledger_path=lp, turn_key='tk10')
+			self.assertEqual(LandTimeoutEscalationSpecification.ESCALATION_STAGE, esc['stage'])
+	# 2026-12-29
 	# "Enforce fail-closed host worker admission and barriered duration confirmation":
 	# https://github.com/dmitry-ai/harness/issues/1259
 	# @used-by :meth:`T135.t5()`
@@ -184,6 +256,7 @@ class T135(unittest.TestCase):
 	# 2026-12-29
 	# "Enforce fail-closed host worker admission and barriered duration confirmation":
 	# https://github.com/dmitry-ai/harness/issues/1259
+	# @used-by :meth:`T135.t10()`
 	# @used-by :meth:`T135.t5()`
 	# @used-by :meth:`T135.t6()`
 	@staticmethod

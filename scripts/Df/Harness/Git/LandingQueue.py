@@ -27,6 +27,7 @@ class LandingQueue:
 	# @used-by tests/121–140/129.py::T129::t16
 	# @used-by tests/121–140/139.py::T139::t12
 	# @used-by tests/121–140/139.py::T139::t14
+	# @used-by tests/121–140/139.py::T139::t15
 	# @used-by tests/121–140/139.py::T139::t2
 	# @used-by tests/121–140/139.py::T139::t3
 	# @used-by tests/121–140/139.py::T139::t4
@@ -110,6 +111,7 @@ class LandingQueue:
 	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.drain_for_ticket()`
 	# @used-by tests/121–140/129.py::T129::t15
 	# @used-by tests/121–140/129.py::T129::t16
+	# @used-by tests/121–140/139.py::T139::t15
 	def claim_batch(self, ticket_ids: Sequence[str], leader_pid: int | None=None) -> list[LandingTicket]:
 		want, eff_pid, claimed = (set(ticket_ids), os.getpid() if None is leader_pid else int(leader_pid), [])
 		self.__dir.mkdir(parents=True, exist_ok=True)

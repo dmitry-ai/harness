@@ -18,6 +18,7 @@ class CooperativeBatchCoordinator:
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__try_lead_ticket()`
+	# @used-by tests/121–140/139.py::T139::t15
 	# @used-by tests/121–140/139.py::T139::t2
 	# @used-by tests/121–140/139.py::T139::t3
 	# @used-by tests/121–140/139.py::T139::t7
@@ -138,6 +139,7 @@ class CooperativeBatchCoordinator:
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__try_lead_ticket()`
+	# @used-by tests/121–140/139.py::T139::t15
 	# @used-by tests/121–140/139.py::T139::t2
 	# @used-by tests/121–140/139.py::T139::t3
 	# @used-by tests/121–140/139.py::T139::t7

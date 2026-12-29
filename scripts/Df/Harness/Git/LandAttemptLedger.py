@@ -154,6 +154,7 @@ class LandAttemptLedger:
 		return bool(LandAttemptLedger.TIMEOUT_SIGNATURE_RE.search(str(text or '')))
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.check_preflight()`
 	# @used-by :meth:`Df.Harness.Perf.LandTimeoutIncidentDetector.LandTimeoutIncidentDetector.detect()`
+	# @used-by tests/121–140/135.py::T135::t10
 	# @used-by tests/121–140/139.py::T139::t10
 	# @used-by tests/121–140/139.py::T139::t11
 	# @used-by tests/121–140/139.py::T139::t6

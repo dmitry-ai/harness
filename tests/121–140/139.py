@@ -304,12 +304,32 @@ class T139(unittest.TestCase):
 			res = dispatch_worktree_land(ns)
 		self.assertTrue(res['valid'] and res['landed'] and 'landed' == q.get_ticket(tk.ticket_id).status)
 	# 2026-12-29
+	# "Add deterministic contention verification tests for worktree-land components":
+	# https://github.com/dmitry-ai/harness/issues/1250
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		root, clk = (T139._dir('t15'), T139._clock(1_700_001_000.0))
+		ldir = root / 'ꘖ/data/repo-leases'
+		q = LandingQueue(root, leases_dir=ldir, clock=clk, git_read_fn=lambda a: SimpleNamespace(returncode=0 if 'dead0' in str(a) else 1))
+		tks = [T139._enqueue((q, clk, root), f'ag{i}', push=True) for i in range(5)]
+		q.claim_batch([tks[0].ticket_id], leader_pid=999999)
+		batch_sizes: list[int] = []
+		hooks = {'batch_land_fn': lambda ts: (batch_sizes.append(len(ts)) or T139._ok_batch(root, ts)), 'probe_merge_fn': lambda _t: (True, 'tr'), 'semantic_files_fn': lambda t: {f'scripts/{t.branch}.py'}, 'single_land_fn': lambda t: T139._ok_single(root, t)}
+		with patch('Df.Harness.Git.LandingQueue.dfh_pid_is_alive', return_value=False):
+			done = CooperativeBatchCoordinator(root, q, {'target_branch': 'main'}, hooks=hooks).drain_for_ticket(tks[0].ticket_id)
+		self.assertTrue(None is not done and 'landed' == done.status and [5] == batch_sizes)
+		gone = root / 'ꘖ/data/worktrees/deleted-ag4'
+		ns = SimpleNamespace(keep=False, no_tests=False, no_tests_reason=None, owner='ag4', push=True, record_impact=False, remove=False, repo=None, shell_wait_budget=None, suite_timeout=None, tag=True, target='main', timeout=5.0, wait_ticket=tks[4].ticket_id, workers=2, worktree=[gone])
+		res = dispatch_worktree_land(ns)
+		self.assertTrue(res['valid'] and res['landed'] and '2026-12-29--5' == res['tag'])
+	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
 	# @used-by :meth:`T139.t10()`
 	# @used-by :meth:`T139.t11()`
 	# @used-by :meth:`T139.t12()`
 	# @used-by :meth:`T139.t14()`
+	# @used-by :meth:`T139.t15()`
 	# @used-by :meth:`T139.t2()`
 	# @used-by :meth:`T139.t3()`
 	# @used-by :meth:`T139.t4()`
@@ -332,6 +352,7 @@ class T139(unittest.TestCase):
 	# @used-by :meth:`T139.t12()`
 	# @used-by :meth:`T139.t13()`
 	# @used-by :meth:`T139.t14()`
+	# @used-by :meth:`T139.t15()`
 	# @used-by :meth:`T139.t2()`
 	# @used-by :meth:`T139.t3()`
 	# @used-by :meth:`T139.t4()`
@@ -354,6 +375,7 @@ class T139(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1272
 	# @used-by :meth:`T139.t12()`
 	# @used-by :meth:`T139.t14()`
+	# @used-by :meth:`T139.t15()`
 	# @used-by :meth:`T139.t2()`
 	# @used-by :meth:`T139.t3()`
 	# @used-by :meth:`T139.t4()`
@@ -369,6 +391,7 @@ class T139(unittest.TestCase):
 	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
+	# @used-by :meth:`T139.t15()`
 	# @used-by :meth:`T139.t2()`
 	# @used-by :meth:`T139.t3()`
 	# @used-by :meth:`T139.t8()`
@@ -379,6 +402,7 @@ class T139(unittest.TestCase):
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
 	# @used-by :meth:`T139.t12()`
+	# @used-by :meth:`T139.t15()`
 	# @used-by :meth:`T139.t2()`
 	# @used-by :meth:`T139.t3()`
 	# @used-by :meth:`T139.t4()`

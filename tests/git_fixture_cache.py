@@ -35,6 +35,8 @@ class FakeClock:
 	# @used-by tests/121–140/135.py::T135::t2
 	# @used-by tests/121–140/135.py::T135::t3
 	# @used-by tests/121–140/135.py::T135::t7
+	# @used-by tests/121–140/135.py::T135::t8
+	# @used-by tests/121–140/135.py::T135::t9
 	# @used-by tests/1–20/1.py::T1::t1
 	# @used-by tests/21–40/27.py::T27::_poll_dom
 	# @used-by tests/21–40/27.py::T27::t5
@@ -44,6 +46,7 @@ class FakeClock:
 	# @used-by tests/121–140/129.py::T129::t14
 	# @used-by tests/121–140/129.py::T129::t15
 	# @used-by tests/121–140/129.py::T129::t16
+	# @used-by tests/121–140/135.py::T135::t9
 	# @used-by tests/1–20/1.py::T1::t1
 	def advance(self, seconds: float) -> float:
 		self.__now += float(seconds)
@@ -53,6 +56,7 @@ class FakeClock:
 	# @used-by tests/121–140/135.py::T135::t2
 	# @used-by tests/121–140/135.py::T135::t3
 	# @used-by tests/121–140/135.py::T135::t7
+	# @used-by tests/121–140/135.py::T135::t8
 	# @used-by tests/1–20/1.py::T1::t1
 	def monotonic(self) -> float:
 		return self.__now
@@ -61,6 +65,7 @@ class FakeClock:
 	# @used-by tests/121–140/135.py::T135::t2
 	# @used-by tests/121–140/135.py::T135::t3
 	# @used-by tests/121–140/135.py::T135::t7
+	# @used-by tests/121–140/135.py::T135::t8
 	# @used-by tests/1–20/1.py::T1::t1
 	def sleep(self, seconds: float) -> None:
 		val = max(0.0, float(seconds))
@@ -68,6 +73,7 @@ class FakeClock:
 		self.__now += val
 	# @used-by tests/121–140/129.py::T129::t14
 	# @used-by tests/121–140/135.py::T135::t2
+	# @used-by tests/121–140/135.py::T135::t8
 	# @used-by tests/1–20/1.py::T1::t1
 	# @used-by tests/21–40/27.py::T27::_poll_dom
 	# @used-by tests/21–40/27.py::T27::t5

@@ -140,6 +140,7 @@ def _runtime_land_opts(kw: dict) -> dict:
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_worktree_land()`
 # @used-by tests/121–140/139.py::T139::t13
 # @used-by tests/121–140/139.py::T139::t14
+# @used-by tests/121–140/139.py::T139::t15
 def dispatch_worktree_land(args) -> dict:
 	from .worktree_land_flow import execute_wait_ticket
 	if bool(getattr(args, 'keep', False)) and bool(getattr(args, 'remove', False)):

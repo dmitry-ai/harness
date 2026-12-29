@@ -28,6 +28,7 @@ class WorkerSlotQueue:
 	# @used-by tests/121–140/135.py::T135::t2
 	# @used-by tests/121–140/135.py::T135::t3
 	# @used-by tests/121–140/135.py::T135::t7
+	# @used-by tests/121–140/135.py::T135::t8
 	def __init__(self, slots_dir: Path, *, clock_fn: Callable[[], float] | None=None, sleep_fn: Callable[[float], None] | None=None) -> None:
 		self.__sdir = Path(slots_dir).resolve()
 		self.__clock_fn = clock_fn
@@ -188,6 +189,7 @@ class WorkerSlotQueue:
 	# "Enforce fail-closed host worker admission and barriered duration confirmation":
 	# https://github.com/dmitry-ai/harness/issues/1259
 	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.full_suite_slot()`
+	# @used-by tests/121–140/135.py::T135::t8
 	def acquire_full_suite(self, owner: str, *, ttl_s: float=120.0, timeout: float=180.0, poll_interval: float=0.1) -> dict[str, Any]:
 		eff_ttl, deadline = (max(1.0, float(ttl_s)), self.__now() + max(0.0, float(timeout)))
 		wf, lease = (self.__enqueue_waiter(owner, 'full_suite', timeout), None)
@@ -232,6 +234,7 @@ class WorkerSlotQueue:
 	# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__guarded_named_lease()`
 	# @used-by :meth:`WorkerSlotQueue.acquire_barrier()`
 	# @used-by tests/121–140/135.py::T135::t3
+	# @used-by tests/121–140/135.py::T135::t8
 	def release_named(self, lease: dict[str, Any] | None) -> bool:
 		r, raw_file = (False, lease.get('slot_file') if isinstance(lease, dict) else None)
 		if raw_file:

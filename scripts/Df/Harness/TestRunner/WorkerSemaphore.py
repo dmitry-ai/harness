@@ -300,6 +300,7 @@ class WorkerSemaphore:
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.run_suite()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_suite_targets()`
 	# @used-by tests/121–140/135.py::T135::t4
+	# @used-by tests/121–140/135.py::T135::t8
 	@staticmethod
 	@contextmanager
 	def full_suite_slot(*, slots_dir: Path | str | None=None, timeout: float=180.0, ttl_s: float=120.0, queue: WorkerSlotQueue | None=None):

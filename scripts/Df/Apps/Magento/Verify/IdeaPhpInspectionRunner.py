@@ -42,6 +42,7 @@ class IdeaPhpInspectionRunner:
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.exec_cli()`
+	# @used-by tests/121–140/135.py::T135::t8
 	# @used-by tests/121–140/136.py::T136::t4
 	# @used-by tests/81–100/94.py::T94::t11
 	# @used-by tests/81–100/94.py::T94::t12
@@ -142,6 +143,7 @@ class IdeaPhpInspectionRunner:
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.exec_cli()`
+	# @used-by tests/121–140/135.py::T135::t8
 	# @used-by tests/121–140/136.py::T136::t4
 	# @used-by tests/81–100/94.py::T94::t11
 	# @used-by tests/81–100/94.py::T94::t12

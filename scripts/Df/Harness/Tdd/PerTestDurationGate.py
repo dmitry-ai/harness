@@ -182,6 +182,7 @@ class PerTestDurationGate:
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__apply_duration_gate()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__apply_duration_gate()`
+	# @used-by tests/121–140/135.py::T135::t10
 	# @used-by tests/121–140/135.py::T135::t6
 	# @used-by tests/1–20/4.py::T4::t3
 	# @used-by tests/1–20/4.py::T4::t4

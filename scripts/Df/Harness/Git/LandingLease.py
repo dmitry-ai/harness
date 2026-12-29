@@ -36,6 +36,7 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__drive_ticket()`
 	# @used-by tests/121–140/129.py::T129::t13
 	# @used-by tests/121–140/129.py::T129::t14
+	# @used-by tests/121–140/135.py::T135::t9
 	# @used-by tests/121–140/139.py::T139::t10
 	# @used-by tests/121–140/139.py::T139::t4
 	# @used-by tests/121–140/139.py::T139::t7
@@ -192,6 +193,7 @@ class LandingLease:
 	# @used-by :meth:`LandingLease.hold()`
 	# @used-by tests/121–140/129.py::T129::t13
 	# @used-by tests/121–140/129.py::T129::t14
+	# @used-by tests/121–140/135.py::T135::t9
 	# @used-by tests/121–140/139.py::T139::t10
 	# @used-by tests/121–140/139.py::T139::t4
 	def acquire(self, *, wait: bool=False, timeout: float=600.0, ttl: float=DEFAULT_TTL_SECONDS, poll_interval: float=DEFAULT_POLL_SECONDS, pid: int | None=None) -> dict:
@@ -245,6 +247,7 @@ class LandingLease:
 	# @used-by :meth:`LandingLease.__hold_acquired()`
 	# @used-by tests/121–140/129.py::T129::t13
 	# @used-by tests/121–140/129.py::T129::t14
+	# @used-by tests/121–140/135.py::T135::t9
 	# @used-by tests/121–140/139.py::T139::t10
 	# @used-by tests/121–140/139.py::T139::t4
 	def release(self, *, force: bool=False) -> dict:
@@ -269,6 +272,7 @@ class LandingLease:
 	# https://github.com/dmitry-ai/harness/issues/1271
 	# @used-by :meth:`LandingLease.__start_heartbeat()`
 	# @used-by tests/121–140/129.py::T129::t14
+	# @used-by tests/121–140/135.py::T135::t9
 	def renew(self, *, ttl: float=DEFAULT_TTL_SECONDS, pid: int | None=None, stop_ev: threading.Event | None=None) -> bool:
 		r = False
 		try:
@@ -295,6 +299,7 @@ class LandingLease:
 	# @used-by :meth:`LandingLease.hold()`
 	# @used-by tests/121–140/129.py::T129::t13
 	# @used-by tests/121–140/129.py::T129::t14
+	# @used-by tests/121–140/135.py::T135::t9
 	# @used-by tests/121–140/139.py::T139::t7
 	def status(self) -> dict:
 		state = self.__load()

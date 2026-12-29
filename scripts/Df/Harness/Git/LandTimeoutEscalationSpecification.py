@@ -167,6 +167,7 @@ class LandTimeoutEscalationSpecification:
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.land()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land_single_under_lease()`
+	# @used-by tests/121–140/135.py::T135::t10
 	# @used-by tests/121–140/139.py::T139::t6
 	@classmethod
 	def run_guarded(cls, main_repo: Path, wt_path: Path, branch: str, *, target_branch: str, workers: int | None, run_fn: Callable[[], dict[str, Any]], ledger_path: Path | None=None, turn_key: str | None=None, extra_fail_fields: dict[str, Any] | None=None, extra_worktrees: Sequence[Path]=()) -> dict[str, Any]:
