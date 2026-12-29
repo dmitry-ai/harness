@@ -28,12 +28,15 @@ class PerTestDurationGate:
 	BARRIER_FN: Callable | None = None
 	CANARY_PROBE_SIZE = 10
 	HARD_MAX_TEST_SECONDS = 0.100
+	# 2026-12-29
+	# "Harden PerTestDurationGate isolated confirmation against single-sample jitter":
+	# https://github.com/dmitry-ai/harness/issues/1296
+	MAX_CONFIRM_ATTEMPTS = 3
 	MAX_CONFIRM_CANDIDATES = 25
 	# 2026-12-29
 	# "Enforce fail-closed host worker admission and barriered duration confirmation":
 	# https://github.com/dmitry-ai/harness/issues/1259
-	# @used-by :meth:`PerTestDurationGate.__confirm_candidates()`
-	# @used-by :meth:`PerTestDurationGate.__confirm_overflow()`
+	# @used-by :meth:`PerTestDurationGate.__run_confirmed_batch()`
 	@staticmethod
 	def __apply_batch(cands: Sequence[tuple[str, dict[str, float]]], confirmed: dict[str, dict[str, float]], records: dict[str, dict[str, float]], breaches: dict[str, dict[str, float]]) -> int:
 		added = 0
@@ -126,37 +129,40 @@ class PerTestDurationGate:
 			r = PerTestDurationGate.load_shards(conf_dir) if 0 == rc else {}
 		return r
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
+	# 2026-12-29
+	# "Harden PerTestDurationGate isolated confirmation against single-sample jitter":
+	# https://github.com/dmitry-ai/harness/issues/1296
 	# @used-by :meth:`PerTestDurationGate.evaluate()`
 	@staticmethod
 	def __confirm_candidates(tests_dir: Path, cands: list[tuple[str, dict[str, float]]], records: dict[str, dict[str, float]], confirm_fn: Callable | None) -> dict[str, dict[str, float]]:
-		breaches: dict[str, dict[str, float]] = {}
 		# 2026-12-29
 		# "Enforce fail-closed host worker admission and barriered duration confirmation":
 		# https://github.com/dmitry-ai/harness/issues/1259
 		eff_fn = confirm_fn if None is not confirm_fn else PerTestDurationGate.__confirm_batch
 		with PerTestDurationGate.__barrier_ctx(confirm_fn):
 			if PerTestDurationGate.MAX_CONFIRM_CANDIDATES < len(cands):
-				breaches = PerTestDurationGate.__confirm_overflow(tests_dir, cands, records, eff_fn)
+				r = PerTestDurationGate.__confirm_overflow(tests_dir, cands, records, eff_fn)
 			else:
-				confirmed = eff_fn(tests_dir, [nid for nid, _ in cands]) or {}
-				PerTestDurationGate.__apply_batch(cands, confirmed, records, breaches)
-		return breaches
+				r = PerTestDurationGate.__run_confirmed_batch(tests_dir, cands, records, eff_fn)
+		return r
 	# 2026-12-29
 	# "Enforce fail-closed host worker admission and barriered duration confirmation":
 	# https://github.com/dmitry-ai/harness/issues/1259
+	# 2026-12-29
+	# "Harden PerTestDurationGate isolated confirmation against single-sample jitter":
+	# https://github.com/dmitry-ai/harness/issues/1296
 	# @used-by :meth:`PerTestDurationGate.__confirm_candidates()`
 	@staticmethod
 	def __confirm_overflow(tests_dir: Path, cands: list[tuple[str, dict[str, float]]], records: dict[str, dict[str, float]], eff_fn: Callable) -> dict[str, dict[str, float]]:
-		breaches: dict[str, dict[str, float]] = {}
 		canary, rest = (cands[:PerTestDurationGate.CANARY_PROBE_SIZE], cands[PerTestDurationGate.CANARY_PROBE_SIZE:])
-		if 0 < PerTestDurationGate.__apply_batch(canary, eff_fn(tests_dir, [nid for nid, _ in canary]) or {}, records, breaches):
+		breaches = PerTestDurationGate.__run_confirmed_batch(tests_dir, canary, records, eff_fn)
+		if breaches:
 			for nid, init_rec in rest:
 				breaches[nid] = init_rec
 		else:
 			step = PerTestDurationGate.MAX_CONFIRM_CANDIDATES
 			for idx in range(0, len(rest), step):
-				chunk = rest[idx:idx + step]
-				PerTestDurationGate.__apply_batch(chunk, eff_fn(tests_dir, [nid for nid, _ in chunk]) or {}, records, breaches)
+				breaches.update(PerTestDurationGate.__run_confirmed_batch(tests_dir, rest[idx:idx + step], records, eff_fn))
 		return breaches
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationGate.evaluate()`
@@ -179,11 +185,30 @@ class PerTestDurationGate:
 			raw_tot = max(0.0, float(raw.get('total') or 0.0))
 			r = {'call': round(call, 6), 'passed': False is not raw.get('passed', True), 'setup': round(setup, 6), 'teardown': round(td, 6), 'total': round(max(raw_tot, setup + call + td), 6)}
 		return r
+	# 2026-12-29
+	# "Harden PerTestDurationGate isolated confirmation against single-sample jitter":
+	# https://github.com/dmitry-ai/harness/issues/1296
+	# @used-by :meth:`PerTestDurationGate.__confirm_candidates()`
+	# @used-by :meth:`PerTestDurationGate.__confirm_overflow()`
+	@staticmethod
+	def __run_confirmed_batch(tests_dir: Path, cands: Sequence[tuple[str, dict[str, float]]], records: dict[str, dict[str, float]], eff_fn: Callable) -> dict[str, dict[str, float]]:
+		rem, hard, breaches = (list(cands), {}, {})
+		for _ in range(PerTestDurationGate.MAX_CONFIRM_ATTEMPTS):
+			step_b: dict[str, dict[str, float]] = {}
+			confirmed = eff_fn(tests_dir, [nid for nid, _ in rem]) or {}
+			PerTestDurationGate.__apply_batch(rem, confirmed, records, step_b)
+			breaches = {**hard, **step_b}
+			hard.update({k: v for k, v in step_b.items() if False is v.get('passed', True)})
+			rem = [(nid, step_b[nid]) for nid, _ in rem if nid in step_b and nid not in hard]
+			if (not rem) or (not confirmed) or PerTestDurationGate.CANARY_PROBE_SIZE < len(rem):
+				break
+		return breaches
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__apply_duration_gate()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__apply_duration_gate()`
 	# @used-by tests/121–140/135.py::T135::t10
 	# @used-by tests/121–140/135.py::T135::t6
+	# @used-by tests/1–20/4.py::T4::t13
 	# @used-by tests/1–20/4.py::T4::t3
 	# @used-by tests/1–20/4.py::T4::t4
 	# @used-by tests/1–20/4.py::T4::t5

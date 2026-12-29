@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
 from Df.Harness.Tdd.PerTestDurationGate import PerTestDurationGate
@@ -242,8 +243,29 @@ class T4(unittest.TestCase):
 			loaded = PerTestDurationGate.load_shards(sdir)
 			self.assertFalse(loaded['tests/1\u201320/6.py::T6::t1']['passed'])
 			self.assertFalse(loaded['tests/1\u201320/6.py::T6::t2']['passed'])
+	# 2026-12-29
+	# "Harden PerTestDurationGate isolated confirmation against single-sample jitter":
+	# https://github.com/dmitry-ai/harness/issues/1296
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		n1, n2 = ('tests/1–20/4.py::T4::t1', 'tests/1–20/4.py::T4::t2')
+		with tempfile.TemporaryDirectory() as td:
+			root, sdir = (Path(td).resolve(), Path(td).resolve() / 'shards')
+			sdir.mkdir()
+			T4._write_shard(sdir, 'w0.json', {n1: {'call': 0.14, 'setup': 0.0, 'teardown': 0.0, 'total': 0.14}, n2: {'call': 0.13, 'setup': 0.0, 'teardown': 0.0, 'total': 0.13}})
+			jit_seen: list[list[str]] = []
+			jit_fn = lambda _t, nids: (jit_seen.append(list(nids)) or {n: {'call': 0.04 if (n == n2 or 1 < len(jit_seen)) else 0.12, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.04 if (n == n2 or 1 < len(jit_seen)) else 0.12} for n in nids})
+			ok_jit, v_jit, _ = PerTestDurationGate.evaluate(root, root / 'tests', sdir, total_tests=2, diff_files=(), confirm_fn=jit_fn)
+			slow_seen: list[list[str]] = []
+			ok_slow, _, _ = PerTestDurationGate.evaluate(root, root / 'tests', sdir, total_tests=2, diff_files=(), confirm_fn=lambda _t, nids: (slow_seen.append(list(nids)) or {n: {'call': 0.14, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.14} for n in nids}))
+			fail_seen: list[list[str]] = []
+			ok_fail, _, _ = PerTestDurationGate.evaluate(root, root / 'tests', sdir, total_tests=2, diff_files=(), confirm_fn=lambda _t, nids: (fail_seen.append(list(nids)) or {n: {'call': 0.02, 'passed': False, 'setup': 0.0, 'teardown': 0.0, 'total': 0.02} for n in nids}))
+		self.assertTrue(ok_jit and (not v_jit) and [[n1, n2], [n1]] == jit_seen)
+		self.assertTrue((not ok_slow) and 3 == len(slow_seen) and (not ok_fail) and 1 == len(fail_seen))
+		self.assertTrue(LandTimeoutEscalationSpecification._LandTimeoutEscalationSpecification__is_repair_worktree(['scripts/Df/Harness/Tdd/PerTestDurationGate.py'], {'46'}))
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`T4.t1()`
+	# @used-by :meth:`T4.t13()`
 	# @used-by :meth:`T4.t3()`
 	# @used-by :meth:`T4.t4()`
 	# @used-by :meth:`T4.t5()`

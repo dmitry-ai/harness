@@ -17,7 +17,10 @@ from Df.Harness.lib.worktree import dfh_fail_land
 class LandTimeoutEscalationSpecification:
 	ESCALATION_STAGE = 'exec1_harness_defect_escalation'
 	REPEAT_THRESHOLD = 2
-	__REPAIR_PREFIXES = ('scripts/Df/Harness/TestRunner/', 'scripts/Df/Harness/Text/Browser/')
+	# 2026-12-29
+	# "Harden PerTestDurationGate isolated confirmation against single-sample jitter":
+	# https://github.com/dmitry-ai/harness/issues/1296
+	__REPAIR_PREFIXES = ('scripts/Df/Harness/Tdd/PerTestDurationGate.py', 'scripts/Df/Harness/TestRunner/', 'scripts/Df/Harness/Text/Browser/')
 	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
@@ -100,6 +103,7 @@ class LandTimeoutEscalationSpecification:
 		return r
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__is_repair_landing()`
 	# @used-by :meth:`LandTimeoutEscalationSpecification.check_preflight()`
+	# @used-by tests/1–20/4.py::T4::t13
 	@classmethod
 	def __is_repair_worktree(cls, changed: list[str], timed_out_stems: set[str]) -> bool:
 		return any((p.startswith(cls.__REPAIR_PREFIXES) or Path(p).stem in timed_out_stems or any((Path(p).stem in m for m in timed_out_stems if 3 <= len(Path(p).stem))) for p in changed))
