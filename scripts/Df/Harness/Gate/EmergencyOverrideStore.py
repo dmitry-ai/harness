@@ -22,6 +22,14 @@ class EmergencyOverrideStore:
 	__SAFE_ID_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 	__UNQUOTED_META = frozenset(';&|<>(){}\n\r`')
 	__VALID_STATUSES = frozenset({'active', 'revoked'})
+	# 2026-12-29
+	# "Preserve Emergency Mode bypassed_gates audit trail across epoch re-activation":
+	# https://github.com/dmitry-ai/harness/issues/1244
+	# @used-by :meth:`EmergencyOverrideStore.enable()`
+	@staticmethod
+	def __carry_turn_audit(prev: Mapping[str, Any] | None, step: int | None, src: str) -> tuple[list[str], str]:
+		same = isinstance(prev, Mapping) and ('active' == prev.get('status') or (int is type(step) and step in (prev.get('activated_step'), prev.get('revoked_step'), prev.get('revoked_turn_step'))))
+		return (list(prev.get('bypassed_gates') or ()) if same else [], str(prev.get('initial_trigger_source') or prev.get('trigger_source') or src) if same else src)
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
@@ -164,6 +172,8 @@ class EmergencyOverrideStore:
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
 	# @used-by tests/101–120/103.py::T103::t1
+	# @used-by tests/121–140/132.py::T132::t1
+	# @used-by tests/121–140/132.py::T132::t2
 	@classmethod
 	def build_journal_metadata(cls, project_root: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
@@ -172,7 +182,11 @@ class EmergencyOverrideStore:
 			from Df.Harness.lib import journal as dfh_journal
 			rec = cls.load(dfh_journal.dfh_turns_dir(Path(project_root)), cid)
 			if None is not rec:
-				r = {'Activated At': rec.get('activated_at'), 'Bypassed Gates': list(rec.get('bypassed_gates') or ()), 'Epoch': rec.get('epoch'), 'Reason': rec.get('reason'), 'Status': rec.get('status'), 'Trigger': rec.get('trigger_source'), **({'Revoked At': rec['revoked_at']} if rec.get('revoked_at') else {})}
+				# 2026-12-29
+				# "Preserve Emergency Mode bypassed_gates audit trail across epoch re-activation":
+				# https://github.com/dmitry-ai/harness/issues/1244
+				init_src = rec.get('initial_trigger_source')
+				r = {'Activated At': rec.get('activated_at'), 'Bypassed Gates': list(rec.get('bypassed_gates') or ()), 'Epoch': rec.get('epoch'), **({'Initial Trigger': init_src} if init_src and init_src != rec.get('trigger_source') else {}), 'Reason': rec.get('reason'), 'Status': rec.get('status'), 'Trigger': rec.get('trigger_source'), **({'Revoked At': rec['revoked_at']} if rec.get('revoked_at') else {})}
 		return r
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
@@ -206,6 +220,8 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/116.py::T116::t8
 	# @used-by tests/101–120/116.py::T116::t9
 	# @used-by tests/101–120/117.py::T117::t4
+	# @used-by tests/121–140/132.py::T132::t1
+	# @used-by tests/121–140/132.py::T132::t2
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now
@@ -218,7 +234,11 @@ class EmergencyOverrideStore:
 		with dfh_locked(cls.__lock_path(tdir, cid)):
 			prev = cls.load(tdir, cid)
 			now = dfh_now()
-			doc = {'activated_at': now, 'activated_step': step if int is type(step) else None, 'bypassed_gates': list(prev.get('bypassed_gates') or ()) if isinstance(prev, dict) and 'active' == prev.get('status') else [], 'conversation_id': cid, 'epoch': (int(prev.get('epoch') or 0) if isinstance(prev, dict) else 0) + 1, 'reason': clean_reason, 'revoked_at': None, 'revoked_reason': None, 'revoked_step': prev.get('revoked_step') if isinstance(prev, dict) else None, 'schema_version': cls.SCHEMA_VERSION, 'status': 'active', 'trigger_source': src, 'updated_at': now}
+			# 2026-12-29
+			# "Preserve Emergency Mode bypassed_gates audit trail across epoch re-activation":
+			# https://github.com/dmitry-ai/harness/issues/1244
+			gates, init_src = cls.__carry_turn_audit(prev, step, src)
+			doc = {'activated_at': now, 'activated_step': step if int is type(step) else None, 'bypassed_gates': gates, 'conversation_id': cid, 'epoch': (int(prev.get('epoch') or 0) if isinstance(prev, dict) else 0) + 1, 'initial_trigger_source': init_src, 'reason': clean_reason, 'revoked_at': None, 'revoked_reason': None, 'revoked_step': prev.get('revoked_step') if isinstance(prev, dict) else None, 'schema_version': cls.SCHEMA_VERSION, 'status': 'active', 'trigger_source': src, 'updated_at': now}
 			cls.__persist(tdir, cid, doc)
 		cls.__sync_projection(tdir, cid, True)
 		return doc
@@ -384,6 +404,8 @@ class EmergencyOverrideStore:
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :meth:`EmergencyOverrideStore.record_bypassed_for_payload()`
 	# @used-by tests/101–120/103.py::T103::t1
+	# @used-by tests/121–140/132.py::T132::t1
+	# @used-by tests/121–140/132.py::T132::t2
 	@classmethod
 	def record_bypassed_gate(cls, turns_dir: Path | str, conversation_id: str, gate_name: str) -> None:
 		cid, clean = (str(conversation_id or '').strip().lower(), str(gate_name or '').strip())
@@ -420,6 +442,8 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/116.py::T116::t2
 	# @used-by tests/101–120/116.py::T116::t7
 	# @used-by tests/101–120/116.py::T116::t8
+	# @used-by tests/121–140/132.py::T132::t1
+	# @used-by tests/121–140/132.py::T132::t2
 	@classmethod
 	def revoke(cls, turns_dir: Path | str, conversation_id: str, *, reason: str='', revoked_step: int | None=None) -> dict[str, Any] | None:
 		cid, r = (str(conversation_id or '').strip().lower(), None)
