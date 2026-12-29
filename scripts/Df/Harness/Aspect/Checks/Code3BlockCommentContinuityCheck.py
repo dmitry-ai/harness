@@ -147,6 +147,7 @@ class Code3BlockCommentContinuityCheck:
 		return (i, ln, item)
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__issue_comment_style_specs()`
+	# @used-by tests/81–100/83.py::T83::t15
 	# @used-by tests/81–100/83.py::T83::t4
 	# @used-by tests/81–100/83.py::T83::t7
 	# @used-by tests/81–100/83.py::T83::t8

@@ -25,6 +25,7 @@ def df_git_read_text(repo: str | Path, *args: str, timeout: int=30) -> str | Non
 # @used-by :meth:`Df.Apps.Magento.Common.ComposerModuleLocator.ComposerModuleLocator.__collect_candidates()`
 # @used-by :meth:`Df.Harness.Gate.CodeSizeAnalyzer.CodeSizeAnalyzer.resolve_python_target()`
 # @used-by :meth:`Df.Harness.Gate.CommandRegexBanPreToolGate.CommandRegexBanPreToolGate.__resolve_target()`
+# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.__resolve_extra_target()`
 # @used-by :meth:`Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.resolve_target()`
 # @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.resolve_target()`
 # @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.__resolve_target()`

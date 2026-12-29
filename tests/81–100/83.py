@@ -9,6 +9,8 @@ from Df.Harness.Aspect.AspectRegistry import AspectRegistry
 from Df.Harness.Aspect.AspectSpec import AspectSpec
 from Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck import Code3BlockCommentContinuityCheck
 from Df.Harness.Aspect.Checks.Code3IssueCommentWrapCheck import Code3IssueCommentWrapCheck
+# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+from Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck import Code3XrefRemovalNoCommentCheck
 from Df.Harness.Aspect.Checks.TestStructureHeaderCheck import TestStructureHeaderCheck
 from Df.Harness.Aspect.GateEngine import GateEngine
 from Df.Harness.Aspect.Polarity import Polarity
@@ -23,6 +25,8 @@ from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Tdd.Enforcement import Enforcement
 import tempfile
 import unittest
+# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+[AspectCatalog.default_registry().load_check(s) for s in AspectCatalog.sub_registry(AspectCatalog.GIT_STAGED_ASPECT_IDS).all_specs()]
 # 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 class T83(unittest.TestCase):
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
@@ -78,12 +82,14 @@ class T83(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
 		reg = AspectCatalog.build_registry()
-		self.assertEqual(frozenset({'code3.block_comment_continuity', 'code3.issue_comment_wrap'}), AspectCatalog.ISSUE_COMMENT_STYLE_ASPECT_IDS)
+		# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+		# RATCHET-OK: #1211 registers code3.xref_removal_no_comment (ratchet_legacy=False diff check) in ISSUE_COMMENT_STYLE_ASPECT_IDS
+		self.assertEqual(frozenset({'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.xref_removal_no_comment'}), AspectCatalog.ISSUE_COMMENT_STYLE_ASPECT_IDS)
 		for aid in AspectCatalog.ISSUE_COMMENT_STYLE_ASPECT_IDS:
 			self.assertIn(aid, AspectCatalog.GIT_STAGED_ASPECT_IDS)
 			spec = reg.get(aid)
 			self.assertIsNotNone(spec)
-			self.assertEqual(('CODE-3', True, True), (spec.rule_ref, spec.waivable, spec.ratchet_legacy))
+			self.assertEqual(('CODE-3', True, 'code3.xref_removal_no_comment' != aid), (spec.rule_ref, spec.waivable, spec.ratchet_legacy))
 			self.assertEqual(frozenset({Stage.PRE_TOOL, Stage.GIT_STAGED}), spec.stages)
 			self.assertEqual(frozenset({'any', 'code_file'}), spec.allowed_surfaces)
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
@@ -180,3 +186,78 @@ class T83(unittest.TestCase):
 		self.assertIn('1 line', chk.evaluate(StageAdapter.for_git_staged('scripts/a.py', bad_2_to_1, surface='code_file')[1])[0].message)
 		self.assertIn('1 line', chk.evaluate(StageAdapter.for_git_staged('scripts/a.py', bad_3_to_1, surface='code_file')[1])[0].message)
 		self.assertIn('3-line form', chk.evaluate(StageAdapter.for_git_staged('scripts/a.py', bad_tab_2, surface='code_file')[1])[0].message)
+	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		chk = Code3XrefRemovalNoCommentCheck()
+		cases = (
+			('Core/lib/reflection/text/check.php', '<?php\n/**\n * Note.\n * @used-by df_con()\n * @used-by Df\\Framework\\Log\\Record::__construct()\n */\nfunction df_class_exists() {}\n', '<?php\n/**\n * Note.\n * 2026-12-29\n * "Use native instanceof":\n * https://github.com/mage2pro/core/issues/500\n * @used-by df_con()\n */\nfunction df_class_exists() {}\n'),
+			('scripts/a.py', '# @used-by :func:`a()`\n# @used-by :func:`b()`\ndef f():\n\treturn 1\n', '# 2026-12-29 "Fix": https://github.com/o/r/issues/1\n# @used-by :func:`a()`\ndef f():\n\treturn 1\n'),
+			('web/a.js', '/**\n * @used-by {@link a}\n * @used-by {@link b}\n */\nexport function f() {}\n', '/**\n * 2026-12-29 "Fix": https://github.com/o/r/issues/1\n * @used-by {@link a}\n */\nexport function f() {}\n'),
+			('src/A.java', 'class A {\n\t/**\n\t * - @used-by {@link B#x()}\n\t * - @used-by {@link C#y()}\n\t */\n\tvoid f() {}\n}\n', 'class A {\n\t/**\n\t * 2026-12-29 removed caller\n\t * - @used-by {@link B#x()}\n\t */\n\tvoid f() {}\n}\n'),
+			('bin/a.sh', '# @used-by run.sh\necho hi\n', '# 2026-12-29\necho hi\n'),
+			('db/a.sql', '-- @used-by job.sql\nSELECT 1;\n', '-- removed ref\nSELECT 1;\n'),
+			('etc/a.xml', '<root>\n<!-- @used-by a.php -->\n<a/>\n</root>\n', '<root>\n<!-- 2026-12-29 https://github.com/o/r/issues/1 -->\n<a/>\n</root>\n'),
+			('pkg/a.go', '// @used-by main.go\npackage p\n', '// 2026-12-29 https://github.com/o/r/issues/1\npackage p\n'),
+			('src/a.rs', '/// @used-by main.rs\nfn f() {}\n', '/// removed\nfn f() {}\n'),
+			('web/doc.js', '/**\n * @used-by {@link a}\n */\nexport function f() {}\n', '// 2026-12-29 "Fix": https://github.com/o/r/issues/1\nexport function f() {}\n'),
+			('etc/b.xml', '<root>\n<!--\n@used-by a.php\n-->\n<a/>\n</root>\n', '<root>\n<!-- 2026-12-29 https://github.com/o/r/issues/1 -->\n<a/>\n</root>\n'),
+		)
+		for rel, base, cur in cases:
+			viols = chk.evaluate(StageAdapter.for_git_staged(rel, cur, baseline_text=base, surface='code_file')[1])
+			self.assertTrue(any(('code3.xref_removal_no_comment' == v.aspect_id for v in viols)), (rel, viols))
+	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		chk = Code3XrefRemovalNoCommentCheck()
+		ok_cases = (
+			('Core/check.php', '<?php\n/**\n * @used-by a()\n * @used-by b()\n */\nfunction f() {}\n', '<?php\n/**\n * @used-by a()\n */\nfunction f() {}\n'),
+			('scripts/a.py', '# @used-by :func:`old()`\ndef f():\n\treturn 1\n', '# @used-by unused\ndef f():\n\treturn 1\n'),
+			('scripts/b.py', '# @used-by :func:`old()`\ndef f():\n\treturn 1\n', '# @used-by :func:`new()`\ndef f():\n\treturn 1\n'),
+			('web/a.ts', '/**\n * @used-by {@link old}\n */\nexport function f() {}\n', 'export function f() {}\n'),
+			('Core/refmt.php', '<?php\n/** @used-by a() */\nfunction f() {}\n', '<?php\n/**\n * @used-by unused\n */\nfunction f() {}\n'),
+			('etc/refmt.xml', '<root>\n<!-- @used-by a.php -->\n<a/>\n</root>\n', '<root>\n<!--\n@used-by b.php\n-->\n<a/>\n</root>\n'),
+			('Core/doc.php', '<?php\n/**\n * @used-by a()\n */\nfunction f() {}\n', '<?php\n/**\n * 2026-12-29 Forensic proof.\n * @used-by a()\n */\nfunction f() {}\n'),
+			('Core/exec.php', '<?php\n/**\n * @used-by a()\n */\nfunction f() {return 1;}\n', '<?php\n/**\n * 2026-12-29 "Fix": https://github.com/o/r/issues/1\n */\nfunction f() {return 2;}\n'),
+			('scripts/new.py', None, '# 2026-12-29 "New": https://github.com/o/r/issues/1\ndef f():\n\treturn 1\n'),
+		)
+		for rel, base, cur in ok_cases:
+			self.assertEqual((), chk.evaluate(StageAdapter.for_git_staged(rel, cur, baseline_text=base, surface='code_file')[1]), rel)
+	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		base_php = '<?php\n/**\n * @used-by a()\n * @used-by b()\n */\nfunction f() {}\n'
+		bad_php = '<?php\n/**\n * 2026-12-29 "Fix": https://github.com/o/r/issues/1\n * @used-by a()\n */\nfunction f() {}\n'
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			fp = root / 'Core/check.php'
+			fp.parent.mkdir(parents=True, exist_ok=True)
+			fp.write_text(bad_php, encoding='utf-8')
+			with patch('Df.Harness.Gate.IssueCommentScanner.IssueCommentScanner.resolve_target', return_value=(root, fp, 'Core/check.php')), patch.object(Enforcement, 'git_head_text', return_value=base_php), patch.object(RepoGate, 'is_issue_tracked', return_value=True):
+				err = IssueCommentPreToolGate().check('write_file', {'Path': str(fp), 'Content': bad_php}, {'cwd': str(root)})
+				self.assertIn('cross-reference', str(err or '').lower())
+			with patch.object(Enforcement, 'git_head_text', return_value=base_php), patch.object(RepoGate, 'is_issue_tracked', return_value=True):
+				cs_pol = TurnAspectPolicy(grants={'gate.code_style': frozenset({'any', 'code_file'})}, policy_sha256='cs-2')
+				self.assertTrue(any(('cross-reference' in e.lower() for e in StagedGates(root, ['Core/check.php'], use_index=False, policy=cs_pol).verify_per_file())))
+				ic_pol = TurnAspectPolicy(grants={'gate.issue_comment': frozenset({'any', 'code_file'})}, policy_sha256='ic-2')
+				self.assertEqual([], StagedGates(root, ['Core/check.php'], use_index=False, policy=ic_pol).verify_per_file())
+				ax_pol = TurnAspectPolicy(grants={'code3.xref_removal_no_comment': frozenset({'any', 'code_file'})}, policy_sha256='ax-1')
+				self.assertEqual([], StagedGates(root, ['Core/check.php'], use_index=False, policy=ax_pol).verify_per_file())
+	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		go_raw = 'package p\nconst s = `/**\n * 2017-01-01 Note.\n */\n// 2026-12-29 "Very long raw string exceeding one hundred visual characters in Go backtick literal": https://github.com/o/r/issues/1\n`\n'
+		rs_base = "/// @used-by main.rs\nfn f<'a>(s: &'a str) -> &'a str { s }\n"
+		rs_bad = "/// 2026-12-29 removed\nfn f<'a>(s: &'a str) -> &'a str { s }\n"
+		self.assertEqual((), Code3BlockCommentContinuityCheck().evaluate(StageAdapter.for_git_staged('pkg/a.go', go_raw, surface='code_file')[1]))
+		self.assertEqual((), Code3IssueCommentWrapCheck().evaluate(StageAdapter.for_git_staged('pkg/a.go', go_raw, surface='code_file')[1]))
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			fp = root / 'src/a.rs'
+			fp.parent.mkdir(parents=True, exist_ok=True)
+			fp.write_text(rs_bad, encoding='utf-8')
+			with patch('Df.Core.lib.git.df_git_root', return_value=root), patch.object(Enforcement, 'git_head_text', return_value=rs_base):
+				err = IssueCommentPreToolGate().check('write_file', {'Path': str(fp), 'Content': rs_bad}, {'cwd': str(root)})
+				self.assertIn('cross-reference', str(err or '').lower())
+				errs_st = StagedGates(root, ['src/a.rs'], use_index=False, policy=TurnAspectPolicy()).verify_per_file()
+				self.assertTrue(any(('cross-reference' in e.lower() for e in errs_st)), errs_st)

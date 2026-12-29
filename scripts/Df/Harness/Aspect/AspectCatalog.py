@@ -22,9 +22,11 @@ class AspectCatalog:
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
 	# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
-	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code1.magento_eof_newline', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.test_structure_header', 'code4.func_params', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
+	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code1.magento_eof_newline', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.test_structure_header', 'code3.xref_removal_no_comment', 'code4.func_params', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
-	ISSUE_COMMENT_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code3.block_comment_continuity', 'code3.issue_comment_wrap'})
+	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+	ISSUE_COMMENT_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.xref_removal_no_comment'})
 	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
 	ISSUE_SCOPE_ASPECT_IDS: frozenset[str] = frozenset({'exec5.issue_atomic_scope'})
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
@@ -94,6 +96,7 @@ class AspectCatalog:
 	# @used-by :meth:`AspectCatalog.build_registry()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck.Code3BlockCommentContinuityCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code3IssueCommentWrapCheck.Code3IssueCommentWrapCheck.evaluate()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck.Code3XrefRemovalNoCommentCheck.evaluate()`
 	@staticmethod
 	def __issue_comment_style_specs() -> tuple[AspectSpec, ...]:
 		stages = frozenset({Stage.PRE_TOOL, Stage.GIT_STAGED})
@@ -102,6 +105,8 @@ class AspectCatalog:
 		return (
 			AspectSpec(id='code3.issue_comment_wrap', rule_ref='CODE-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=True, priority=267, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code3IssueCommentWrapCheck', class_name='Code3IssueCommentWrapCheck'),
 			AspectSpec(id='code3.block_comment_continuity', rule_ref='CODE-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=True, priority=268, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck', class_name='Code3BlockCommentContinuityCheck'),
+			# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+			AspectSpec(id='code3.xref_removal_no_comment', rule_ref='CODE-3', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=269, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck', class_name='Code3XrefRemovalNoCommentCheck', description='Forbid adding issue or explanatory comments when the only diff is removing cross-reference annotations'),
 		)
 	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
 	# @used-by :meth:`AspectCatalog.build_registry()`
@@ -281,6 +286,7 @@ class AspectCatalog:
 	# @used-by tests/101–120/106.py::T106::t2
 	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/2.py::T2::t4
+	# @used-by tests/81–100/83.py
 	# @used-by tests/81–100/89.py::T89::t1
 	@classmethod
 	def default_registry(cls) -> AspectRegistry:
@@ -315,6 +321,7 @@ class AspectCatalog:
 	# @used-by tests/61–80/66.py
 	# @used-by tests/61–80/77.py::T77::t5
 	# @used-by tests/81–100/82.py
+	# @used-by tests/81–100/83.py
 	# @used-by tests/81–100/83.py::T83::t3
 	# @used-by tests/81–100/83.py::T83::t4
 	@classmethod

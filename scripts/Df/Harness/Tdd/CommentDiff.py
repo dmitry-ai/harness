@@ -153,6 +153,7 @@ class CommentDiff:
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_diff.detect_comment_language()`
 	# @used-by :meth:`CommentDiff.classify()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck.Code3XrefRemovalNoCommentCheck.is_target_rel()`
 	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.strip_code_comments()`
 	@staticmethod
 	def detect_language(path: str | Path, *, content: str | None=None) -> str | None:
@@ -176,6 +177,7 @@ class CommentDiff:
 	def git_read_text(repo: Path, args: list[str]) -> str | None:
 		return df_git_read_text(repo, *args) if (repo / '.git').exists() else None
 	# @used-by :func:`agent_tools.tdd.comment_diff.is_comment_only_diff()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck.Code3XrefRemovalNoCommentCheck.__is_comment_only_diff()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.__check_diff_issue_lines()`
 	@staticmethod
 	def is_comment_only(path: str | Path, old_text: str | None, new_text: str | None) -> bool:

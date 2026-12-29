@@ -11,7 +11,7 @@ class IssueCommentChecker:
 	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
 	# @used-by :func:`agent_tools.issue_comment_gate.check_issue_comment_violations()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.__eval_resolved()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
 	# @used-by tests/1–20/3.py::T3::t1
 	# @used-by tests/1–20/3.py::T3::t10
@@ -197,7 +197,7 @@ class IssueCommentChecker:
 		return sorted(added, key=lambda x: x[1])
 	# @used-by :func:`agent_tools.issue_comment_gate.check_issue_comment_violations()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.__eval_resolved()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
 	# @used-by tests/1–20/3.py::T3::t1
 	# @used-by tests/1–20/3.py::T3::t10

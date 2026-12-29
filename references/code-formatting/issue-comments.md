@@ -19,6 +19,7 @@ Derived from the author's production convention in `mage2pro/core` (`925` of `92
    - Inside multi-line conditions, call argument lists, or object literals immediately before the added or fixed operand/entry.  
    - In the file header strictly when an entire file is newly created or rewritten wholesale as one indivisible unit.  
 1. **Prohibited file-header dumping:** Never prepend or append issue URL comments to the top-of-file header above unchanged imports, package declarations, pragmas, or unrelated code during a partial edit; Harness enforces this deterministically in `PreToolUse` (`ISSUE-COMMENT-GATE`) and Git `pre-commit`.  
+1. **No comment on cross-reference-removal-only edits (`code3.xref_removal_no_comment`):** When the only change in a file is removing cross-reference annotations (`@used-by`, `@uses`, or `@see`) in any language, do not add a dated issue URL comment or any explanatory comment; `Code3XrefRemovalNoCommentCheck` enforces this across all supported languages in `PreToolUse` (`ISSUE-COMMENT-GATE`) and Git `pre-commit` (`StagedGates`).  
 
 ## Format, Chronology, and Historical Survival
 

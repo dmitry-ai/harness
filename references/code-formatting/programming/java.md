@@ -19,6 +19,7 @@ Writing new Java code without navigable cross-reference annotations is prohibite
 1. Every constructor and method without exception must carry a complete, alphabetically sorted `- @used-by` list covering every static caller, every `- @uses` caller, and any non-Java entry point in plain text without `{@link ...}` (such as `* - @used-by META-INF/plugin.xml` or `* - @used-by build.ps1`).  
 1. Every overriding or interface-implementing method must carry the native `@Override` annotation AND a native Javadoc `@see SuperType#method(ParamTypes)` tag referencing the exact overridden parent or interface method.  
 1. Document direct, non-trivial, or dynamic dependencies invisible to static analysis (`Class.forName`, `getMethod`, `Method.invoke`, reflective service lookups, dynamic proxies) with `* - @uses {@link ...}` for compile-classpath targets or plain fully-qualified text (without `{@link ...}`) for optional runtime-only internal classes so `JavaDocReferenceInspection` never reports unresolved symbols.  
+1. Omit adding any dated issue or explanatory comment when the only change in a file is removing cross-reference annotations (`@used-by`, `@uses`, `@see`), enforced by `code3.xref_removal_no_comment` (`Code3XrefRemovalNoCommentCheck`).  
 
 ## Illustrative Example
 

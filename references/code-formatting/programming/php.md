@@ -46,7 +46,7 @@ Follow `Ⰿ/≻/♙/Coding Conventions/mage2pro/General.md` (`5.4`) and `Program
 
 1. Every new or modified PHP function and method (exempting `@test` unit-test entry points) must carry a complete `@used-by` list ordered in four canonical `mage2pro` tiers: (1) `self::...`, (2) bare procedural functions `df_*()`, (3) `\FQN` / `Class::method()`, and (4) non-PHP paths or external callers.  
 1. Every overriding method must carry the full triad: `@override` (or PHP 8.3+ `#[\Override]`), `@see` referencing the exact overridden parent method, and `@used-by` naming its caller or framework dispatcher (for example `@used-by \PHPUnit\Framework\TestCase::runBare()` on `setUp()` / `tearDown()`), enforced unconditionally even on legacy-ratcheted files.  
-1. Place dated issue URLs and five-element [Forensic Proof Blocks](../issue-comments.md#forensic-proof-block) chronologically inside existing `/** ... */` blocks (`code3.block_comment_continuity`), wrapping dated issue comments to `106` visual columns (`1-line` -> `2-line` -> `3-line`, `code3.issue_comment_wrap`).  
+1. Place dated issue URLs and five-element [Forensic Proof Blocks](../issue-comments.md#forensic-proof-block) chronologically inside existing `/** ... */` blocks (`code3.block_comment_continuity`), wrapping dated issue comments to `106` visual columns (`1-line` -> `2-line` -> `3-line`, `code3.issue_comment_wrap`), and omit adding any issue or explanatory comment when the only change in a file is removing cross-reference annotations (`code3.xref_removal_no_comment`).  
 
 ## Unit Testing Standards (mage2pro)
 

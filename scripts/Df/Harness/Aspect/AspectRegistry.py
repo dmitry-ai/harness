@@ -31,6 +31,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__expand_aggregate_policy()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	# @used-by tests/21–40/36.py::T36::t3
+	# @used-by tests/81–100/83.py
 	def all_specs(self) -> tuple[AspectSpec, ...]:
 		return tuple(sorted(self.__specs.values(), key=lambda s: (s.priority, s.id)))
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
@@ -47,6 +48,7 @@ class AspectRegistry:
 	def get(self, aspect_id: str) -> AspectSpec | None:
 		return self.__specs.get(aspect_id)
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__eval_single()`
+	# @used-by tests/81–100/83.py
 	# @uses :meth:`Df.Harness.Aspect.AtomicCheck.AtomicCheck.evaluate()`
 	def load_check(self, spec: AspectSpec) -> AtomicCheck:
 		cached = self.__checks.get(spec.id)

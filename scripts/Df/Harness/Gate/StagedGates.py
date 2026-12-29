@@ -35,7 +35,8 @@ from agent_tools.arch.enforcement import verify_staged_arch_audit
 class StagedGates:
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
-	__STAGED_AGGREGATE_MAP = {'code3.block_comment_continuity': 'gate.issue_comment', 'code3.issue_comment_wrap': 'gate.issue_comment', 'staged.ast_guards': 'gate.command_regex_ban', 'staged.issue_comment': 'gate.issue_comment', 'staged.subprocess_hygiene': 'gate.subprocess_hygiene'}
+	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+	__STAGED_AGGREGATE_MAP = {'code3.block_comment_continuity': 'gate.issue_comment', 'code3.issue_comment_wrap': 'gate.issue_comment', 'code3.xref_removal_no_comment': 'gate.issue_comment', 'staged.ast_guards': 'gate.command_regex_ban', 'staged.issue_comment': 'gate.issue_comment', 'staged.subprocess_hygiene': 'gate.subprocess_hygiene'}
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
 	# @used-by tests/21–40/22.py::T22::t3
@@ -50,6 +51,8 @@ class StagedGates:
 	# @used-by tests/61–80/79.py::T79::t4
 	# @used-by tests/81–100/100.py::T100::t20
 	# @used-by tests/81–100/83.py::T83::t10
+	# @used-by tests/81–100/83.py::T83::t14
+	# @used-by tests/81–100/83.py::T83::t15
 	# @used-by tests/81–100/83.py::T83::t6
 	def __init__(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, policy: TurnAspectPolicy | None=None) -> None:
 		self.__repo_root = Path(repo_root).resolve()
@@ -115,7 +118,9 @@ class StagedGates:
 	# @used-by :meth:`StagedGates.__is_per_file_target()`
 	@staticmethod
 	def __needs_head_baseline(rel: str) -> bool:
-		return rel.lower().endswith('.py') or SubprocessHygieneChecker.is_target(rel) or df_path_suffix(rel) in IssueCommentScanner.SUPPORTED_SUFFIXES
+		# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+		from Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck import Code3XrefRemovalNoCommentCheck
+		return rel.lower().endswith('.py') or SubprocessHygieneChecker.is_target(rel) or df_path_suffix(rel) in IssueCommentScanner.SUPPORTED_SUFFIXES or Code3XrefRemovalNoCommentCheck.is_target_rel(rel)
 	# @used-by :meth:`StagedGates.verify_per_file()`
 	def __normalized_paths(self) -> list[str]:
 		out: list[str] = []
@@ -220,6 +225,8 @@ class StagedGates:
 	# @used-by tests/41–60/45.py::T45::t8
 	# @used-by tests/81–100/100.py::T100::t20
 	# @used-by tests/81–100/83.py::T83::t10
+	# @used-by tests/81–100/83.py::T83::t14
+	# @used-by tests/81–100/83.py::T83::t15
 	# @used-by tests/81–100/83.py::T83::t6
 	def verify_per_file(self, *, policy: TurnAspectPolicy | None=None) -> list[str]:
 		reg, app_specs = self.__staged_registry()
