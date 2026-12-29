@@ -313,6 +313,7 @@ class CliRunner:
 			'policy-instructions': ('Read only the current profile global developer_instructions key', ()),
 		}
 	# @used-by :func:`agent_tools.upwork_project.main()`
+	# @used-by tests/141–160/149.py::T149::t6
 	@classmethod
 	def main(cls, argv=None, *, settings_fn=None, daily_root: Path | None=None, run_fn=None, description=None) -> int:
 		cfg = (settings if None is settings_fn else settings_fn)()

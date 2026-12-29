@@ -6,6 +6,10 @@ from Df.Harness.Model.ControlPlaneCanaryCorpus import ControlPlaneCanaryCorpus
 from Df.Harness.Model.ControlPlaneHealthAuditor import ControlPlaneHealthAuditor
 from Df.Harness.Model.ModelQuarantineStore import ModelQuarantineStore
 from Df.Harness.Perf.TelemetryDigestWriter import TelemetryDigestWriter
+# 2026-12-29
+# "Remove duplicate --platform option from control-plane-status CLI registration":
+# https://github.com/dmitry-ai/harness/issues/1302
+from Df.Harness.Upwork.CliRunner import CliRunner
 from Df.Harness.lib import cli_registry_defs, cli_registry_handlers
 import argparse
 import json
@@ -101,6 +105,18 @@ class T149(unittest.TestCase):
 		with patch.object(ControlPlaneHealthAuditor, 'audit', side_effect=lambda **k: (seen_plat.append((k.get('opts') or {}).get('platform')) or {'valid': True})):
 			cli_registry_handlers.dfh_exec_control_plane_status(SimpleNamespace(platform='opencode', project=None, run_canary=True))
 		self.assertEqual(['opencode'], seen_plat)
+	# 2026-12-29
+	# "Remove duplicate --platform option from control-plane-status CLI registration":
+	# https://github.com/dmitry-ai/harness/issues/1302
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		from unittest.mock import patch
+		seen: list[dict] = []
+		cfg = {'daily_root': 'proposals', 'platforms': {'antigravity': {}, 'opencode': {}}, 'workspace_root': '.'}
+		with patch.object(ControlPlaneHealthAuditor, 'audit', side_effect=lambda **k: (seen.append(k) or {'profiles': {}, 'quarantine': {'active_quarantine_count': 0, 'entries': []}, 'telemetry_drift': {'unpriced_models': [], 'unpriced_models_detected': False}, 'valid': True, 'warnings': []})), patch('builtins.print'):
+			rc = CliRunner.main(['control-plane-status', '--platform', 'opencode', '--format', 'text'], settings_fn=lambda: cfg)
+		self.assertEqual(0, rc)
+		self.assertEqual('opencode', (seen[0].get('opts') or {}).get('platform'))
 	# 2026-12-29
 	# "Add control-plane-status health auditor with bilingual SCOPE-1 canary scoring":
 	# https://github.com/dmitry-ai/harness/issues/1291
