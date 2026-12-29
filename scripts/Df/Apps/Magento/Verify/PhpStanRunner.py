@@ -1,0 +1,243 @@
+# 2026-12-29 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+from Df.Apps.Magento.Common.MagentoWorkspaceRouter import MagentoWorkspaceRouter
+from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import time
+# 2026-12-29
+# "Implement fast cached magento-phpstan-check CLI adapter":
+# https://github.com/dmitry-ai/harness/issues/1262
+class PhpStanRunner:
+	DEFAULT_LEVEL = '2'
+	DEFAULT_M_LATEST = MagentoWorkspaceRouter.DEFAULT_M_LATEST
+	DEFAULT_MEMORY_LIMIT = '2G'
+	DEFAULT_RUNNER = staticmethod(subprocess.run)
+	DEFAULT_TIMEOUT = 120.0
+	__BIN_CANDIDATES = ('vendor/phpstan/phpstan/phpstan', 'vendor/bin/phpstan')
+	__SLUG_RE = re.compile(r'[^a-zA-Z0-9._-]+')
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`PhpStanRunner.exec_cli()`
+	# @used-by tests/121–140/134.py::T134::t3
+	# @used-by tests/121–140/134.py::T134::t4
+	# @used-by tests/121–140/134.py::T134::t5
+	# @used-by tests/121–140/134.py::T134::t6
+	# @used-by tests/121–140/134.py::T134::t7
+	def __init__(self, *, opts: dict[str, Any] | None=None, runner_fn: Callable[..., Any] | None=None) -> None:
+		self.__opts = dict(opts or {})
+		self.__runner = self.DEFAULT_RUNNER if None is runner_fn else runner_fn
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`PhpStanRunner.__run_locked()`
+	def __exec_runner(self, plan: dict[str, Any], ctx: dict[str, Any], cfg: tuple[str, str, float]) -> dict[str, Any]:
+		level, mem, timeout = cfg
+		cmd = [plan['php_bin'], '-d', f'memory_limit={mem}', str(plan['phpstan_bin']), 'analyse', '--configuration', str(plan['neon_path']), '--error-format=json', '--no-progress', '--level', level, '--memory-limit', mem, *(str(p) for p in ctx['target_files'])]
+		meta = {'cache_dir': plan['cache_dir'].as_posix(), 'config_neon': plan['neon_path'].as_posix(), 'level': level, 'magento_root': plan['m_root'].as_posix(), 'memory_limit': mem, 'workspace_root': ctx['workspace_root'].as_posix()}
+		t0 = time.monotonic()
+		try:
+			proc = self.__runner(cmd, cwd=str(plan['m_root']), stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, check=False)
+		except (subprocess.TimeoutExpired, TimeoutError) as exc:
+			r = self.__empty_result([f'PHPStan timed out after {timeout:.1f}s: {exc}'], cmd=cmd, exit_code=124, meta={**meta, 'elapsed_seconds': round(time.monotonic() - t0, 3)})
+		except OSError as exc:
+			r = self.__empty_result([f'Failed to launch PHPStan: {exc}'], cmd=cmd, meta={**meta, 'elapsed_seconds': round(time.monotonic() - t0, 3)})
+		else:
+			r = self.__merge_proc_result(proc, cmd, {**meta, 'elapsed_seconds': round(time.monotonic() - t0, 3)})
+		return r
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`PhpStanRunner.run_targets()`
+	def __run_locked(self, cache_dir: Path, plan: dict[str, Any], ctx: dict[str, Any], cfg: tuple[str, str, float]) -> dict[str, Any]:
+		level, mem, timeout = cfg
+		cache_dir.mkdir(parents=True, exist_ok=True)
+		try:
+			with dfh_locked(cache_dir / '.phpstan.lock', timeout=timeout):
+				neon_p = self.write_neon_config(cache_dir, plan['m_root'])
+				r = self.__exec_runner({**plan, 'cache_dir': cache_dir, 'neon_path': neon_p}, ctx, cfg)
+		except TimeoutError as exc:
+			r = self.__empty_result([f'Timed out waiting for PHPStan cache lock: {exc}'], exit_code=124, meta={'cache_dir': cache_dir.as_posix(), 'level': level, 'magento_root': plan['m_root'].as_posix(), 'memory_limit': mem, 'workspace_root': ctx['workspace_root'].as_posix()})
+		return r
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`PhpStanRunner.exec_cli()`
+	# @used-by tests/121–140/134.py::T134::t3
+	# @used-by tests/121–140/134.py::T134::t4
+	# @used-by tests/121–140/134.py::T134::t5
+	# @used-by tests/121–140/134.py::T134::t6
+	# @used-by tests/121–140/134.py::T134::t7
+	def run_targets(self, targets: Sequence[Path | str], *, level: str=DEFAULT_LEVEL, memory_limit: str=DEFAULT_MEMORY_LIMIT, timeout: float=DEFAULT_TIMEOUT) -> dict[str, Any]:
+		lv, mem = (str(level or self.DEFAULT_LEVEL).strip(), str(memory_limit or self.DEFAULT_MEMORY_LIMIT).strip())
+		eff_ml = self.DEFAULT_M_LATEST if None is self.__opts.get('m_latest_root') else self.__opts.get('m_latest_root')
+		ctx, errs = MagentoWorkspaceRouter.resolve_targets(targets, project_root=self.__opts.get('project_root'), m_latest_root=eff_ml, require_idea=False)
+		if errs or None is ctx:
+			r = self.__empty_result(errs or ['Failed to resolve PHPStan target workspace'], meta={'level': lv, 'memory_limit': mem})
+		else:
+			raw_m = self.__opts.get('magento_root')
+			m_root = Path(raw_m).resolve() if None is not raw_m else ctx['magento_root']
+			pbin = self.__resolve_phpstan_bin(m_root, self.__opts.get('phpstan_bin')) if None is not m_root else None
+			if None is m_root or None is pbin:
+				msg = 'Magento root not found for PHPStan target' if None is m_root else f'PHPStan binary not found under {m_root.as_posix()}'
+				r = self.__empty_result([msg], meta={'level': lv, 'magento_root': m_root.as_posix() if None is not m_root else '', 'memory_limit': mem, 'workspace_root': ctx['workspace_root'].as_posix()})
+			else:
+				php_bin = str(self.__opts.get('php_exe') or '').strip() or shutil.which('php') or 'php'
+				cache_dir = ctx['workspace_root'] / 'ꘖ/data/phpstan-cache' / self.__cache_slug(m_root)
+				r = self.__run_locked(cache_dir, {'m_root': m_root, 'php_bin': php_bin, 'phpstan_bin': pbin}, ctx, (lv, mem, float(timeout)))
+		return r
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`PhpStanRunner.write_neon_config()`
+	@classmethod
+	def __build_neon_text(cls, cache_dir: Path, m_root: Path) -> str:
+		s_boot = m_root / 'dev/tests/static/framework/autoload.php'
+		use_s = s_boot.is_file() and (m_root / 'app/autoload.php').is_file() and (m_root / 'vendor/squizlabs/php_codesniffer/autoload.php').is_file()
+		p_boot = m_root / 'dev/tests/static/framework/Magento/PhpStan/autoload.php'
+		do_ext = m_root / 'dev/tests/static/framework/Magento/PhpStan/Reflection/Php/DataObjectClassReflectionExtension.php'
+		boots = [*(([s_boot] if use_s else ())), *(([p_boot] if p_boot.is_file() else ()))]
+		scans = [m_root / 'generated/code'] if (m_root / 'generated/code').is_dir() else []
+		lines = ['parameters:', f"    tmpDir: {cls.__neon_str(cache_dir / 'tmp')}"]
+		if boots:
+			lines.extend(['    bootstrapFiles:', *(f'        - {cls.__neon_str(b)}' for b in boots)])
+		if scans:
+			lines.extend(['    scanDirectories:', *(f'        - {cls.__neon_str(s)}' for s in scans)])
+		if use_s and do_ext.is_file():
+			lines.extend(['services:', '    -', '        class: Magento\\PhpStan\\Reflection\\Php\\DataObjectClassReflectionExtension', '        tags: {phpstan.broker.methodsClassReflectionExtension: {priority: 100}}'])
+		return '\n'.join(lines) + '\n'
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`PhpStanRunner.run_targets()`
+	@classmethod
+	def __cache_slug(cls, m_root: Path) -> str:
+		base = cls.__SLUG_RE.sub('-', m_root.name).strip('-').lower() or 'magento'
+		h = hashlib.sha256(m_root.as_posix().lower().encode('utf-8')).hexdigest()[:8]
+		return f'{base}-{h}'
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`PhpStanRunner.__parse_json_stdout()`
+	@staticmethod
+	def __collect_file_problems(files: Mapping[str, Any]) -> list[dict[str, Any]]:
+		out: list[dict[str, Any]] = []
+		for fpath, finfo in files.items():
+			msgs = finfo.get('messages') if isinstance(finfo, Mapping) else ()
+			for m in (msgs or ()):
+				if isinstance(m, Mapping):
+					out.append({'file': Path(str(fpath)).as_posix(), 'ignorable': bool(m.get('ignorable', True)), 'line': int(m.get('line') or 0), 'message': str(m.get('message') or '').strip()})
+		out.sort(key=lambda p: (p['file'].lower(), int(p['line']), p['message']))
+		return out
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`PhpStanRunner.__exec_runner()`
+	# @used-by :meth:`PhpStanRunner.__run_locked()`
+	# @used-by :meth:`PhpStanRunner.run_targets()`
+	@staticmethod
+	def __empty_result(errors: list[str], *, cmd: list[str] | None=None, exit_code: int=2, meta: dict[str, Any] | None=None) -> dict[str, Any]:
+		m = meta or {}
+		return {'cache_dir': str(m.get('cache_dir') or ''), 'command': list(cmd or ()), 'config_neon': str(m.get('config_neon') or ''), 'elapsed_seconds': float(m.get('elapsed_seconds') or 0.0), 'errors': list(errors), 'exit_code': exit_code, 'level': str(m.get('level') or PhpStanRunner.DEFAULT_LEVEL), 'magento_root': str(m.get('magento_root') or ''), 'memory_limit': str(m.get('memory_limit') or PhpStanRunner.DEFAULT_MEMORY_LIMIT), 'phpstan_exit_code': None, 'problem_count': 0, 'problems': [], 'valid': False, 'workspace_root': str(m.get('workspace_root') or '')}
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`PhpStanRunner.__exec_runner()`
+	@classmethod
+	def __merge_proc_result(cls, proc: Any, cmd: list[str], meta: dict[str, Any]) -> dict[str, Any]:
+		rc = int(getattr(proc, 'returncode', 2))
+		out_s, err_s = (str(getattr(proc, 'stdout', '') or ''), str(getattr(proc, 'stderr', '') or ''))
+		problems, errors, parsed = cls.__parse_json_stdout(out_s)
+		if rc not in (0, 1):
+			tail = (err_s or out_s).strip()[:240]
+			errors.append(f'PHPStan exited with fatal code {rc}: {tail}' if tail else f'PHPStan exited with fatal code {rc}')
+		elif 0 != rc and (not problems) and (not errors):
+			errors.append(f'PHPStan exited with code {rc} without reported errors')
+		valid = 0 == rc and parsed and (not errors) and (not problems)
+		ex = rc if rc not in (0, 1) else (0 if valid else 2)
+		return {**meta, 'command': cmd, 'errors': errors, 'exit_code': ex, 'phpstan_exit_code': rc, 'problem_count': len(problems), 'problems': problems, 'valid': valid}
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`PhpStanRunner.__build_neon_text()`
+	@staticmethod
+	def __neon_str(p: Path) -> str:
+		return "'" + p.resolve().as_posix().replace("'", "''") + "'"
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`PhpStanRunner.__merge_proc_result()`
+	@classmethod
+	def __parse_json_stdout(cls, raw: str) -> tuple[list[dict[str, Any]], list[str], bool]:
+		problems, errors, parsed = ([], [], False)
+		if not raw.strip():
+			errors.append('PHPStan produced empty non-JSON stdout')
+		else:
+			try:
+				data = json.loads(raw)
+			except ValueError as exc:
+				errors.append(f'Invalid JSON from PHPStan: {exc}: {raw.strip()[:200]}')
+			else:
+				raw_f = data.get('files') if isinstance(data, Mapping) else None
+				ok_f = isinstance(raw_f, Mapping) or (isinstance(raw_f, list) and (not raw_f))
+				if isinstance(data, Mapping) and isinstance(data.get('totals'), Mapping) and ok_f:
+					parsed = True
+					errors.extend((s for e in (data.get('errors') or ()) if (s := str(e or '').strip())))
+					problems = cls.__collect_file_problems(raw_f if isinstance(raw_f, Mapping) else {})
+				else:
+					errors.append('Unexpected PHPStan JSON structure: missing totals/files')
+		return (problems, errors, parsed)
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`PhpStanRunner.run_targets()`
+	@classmethod
+	def __resolve_phpstan_bin(cls, m_root: Path, explicit: Path | str | None) -> Path | None:
+		if None is not explicit:
+			cand = Path(explicit).resolve()
+			r: Path | None = cand if cand.is_file() else None
+		else:
+			r = next(((m_root / rel).resolve() for rel in cls.__BIN_CANDIDATES if (m_root / rel).is_file()), None)
+		return r
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_phpstan_check()`
+	@classmethod
+	def exec_cli(cls, args: Any) -> dict[str, Any]:
+		opts = {'m_latest_root': getattr(args, 'm_latest', None), 'magento_root': getattr(args, 'magento_root', None), 'php_exe': getattr(args, 'php', None), 'phpstan_bin': getattr(args, 'phpstan', None), 'project_root': getattr(args, 'project_root', None)}
+		raw_t = getattr(args, 'target', ())
+		targets = list(raw_t) if isinstance(raw_t, (list, tuple)) else ([raw_t] if None is not raw_t else [])
+		return cls(opts=opts).run_targets(targets, level=str(getattr(args, 'level', cls.DEFAULT_LEVEL) or cls.DEFAULT_LEVEL), memory_limit=str(getattr(args, 'memory_limit', cls.DEFAULT_MEMORY_LIMIT) or cls.DEFAULT_MEMORY_LIMIT), timeout=float(getattr(args, 'timeout', cls.DEFAULT_TIMEOUT)))
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_phpstan_check()`
+	# @used-by tests/121–140/134.py::T134::t4
+	@staticmethod
+	def format_text(res: dict[str, Any], _args: Any=None) -> str:
+		lines = [f"magento-phpstan-check: {'PASS' if res.get('valid') else 'FAIL'} ({res.get('problem_count', 0)} problems, level={res.get('level', PhpStanRunner.DEFAULT_LEVEL)}, elapsed={float(res.get('elapsed_seconds', 0.0)):.3f}s)"]
+		lines.extend((f"  {p['file']}:{p['line']} {p['message']}" for p in res.get('problems') or ()))
+		lines.extend((f'  ERROR: {e}' for e in res.get('errors') or ()))
+		return '\n'.join(lines) + '\n'
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`PhpStanRunner.__run_locked()`
+	# @used-by tests/121–140/134.py::T134::t2
+	@classmethod
+	def write_neon_config(cls, cache_dir: Path | str, magento_root: Path | str) -> Path:
+		cdir, m_root = (Path(cache_dir).resolve(), Path(magento_root).resolve())
+		(cdir / 'tmp').mkdir(parents=True, exist_ok=True)
+		neon_p = cdir / 'phpstan.neon'
+		raw = cls.__build_neon_text(cdir, m_root).encode('utf-8')
+		if (not neon_p.is_file()) or neon_p.read_bytes() != raw:
+			dfh_replace_bytes(neon_p, raw)
+		return neon_p

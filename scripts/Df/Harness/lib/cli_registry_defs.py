@@ -169,6 +169,10 @@ def _register_magento_builtins() -> None:
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	dfh_register_command('magento-idea-inspect', 'Run isolated headless IntelliJ IDEA PHP inspections using the locked dfediuk profile', (('target', {'type': Path, 'help': 'Target PHP file, package, or module directory to inspect'}), ('--file', {'action': 'append', 'default': [], 'help': 'Optional specific PHP file filter (repeatable)'}), ('--project-root', {'type': Path, 'help': 'Optional explicit IDEA workspace root override'}), ('--m-latest', {'type': Path, 'help': 'Optional m/latest workspace root override'}), ('--inspect-bat', {'type': Path, 'help': 'Optional explicit path to IntelliJ IDEA inspect.bat'}), ('--profile-xml', {'type': Path, 'help': 'Optional explicit path to dfediuk.xml inspection profile'}), ('--plugins-dir', {'type': Path, 'help': 'Optional explicit IntelliJ IDEA plugins directory'}), ('--df-idea-jar', {'type': Path, 'help': 'Optional explicit path to df-idea.jar'}), ('--min-severity', {'choices': ('ERROR', 'WARNING', 'WEAK WARNING', 'INFO', 'TYPO', 'INFORMATION'), 'default': 'WARNING', 'help': 'Minimum failing severity (default: WARNING)'}), ('--timeout', {'type': float, 'default': 600.0, 'help': 'Inspection timeout in seconds (default: 600)'}), ('--format', {'choices': ('json', 'text'), 'default': 'json', 'help': 'Output format (default: json)'})), _handler('dfh_exec_magento_idea_inspect'), exit_code_fn=lambda res: int(res.get('exit_code', 0 if res.get('valid') else 2)), text_fn=_handler('dfh_format_magento_idea_inspect'))
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	dfh_register_command('magento-phpstan-check', 'Run cached Magento PHPStan static analysis via MagentoWorkspaceRouter with fail-closed JSON validation', (('target', {'nargs': '+', 'type': Path, 'help': 'Target PHP file(s) or module directory(ies) to analyze'}), ('--project-root', {'type': Path, 'help': 'Optional explicit Magento/IDEA workspace root override'}), ('--m-latest', {'type': Path, 'help': 'Optional m/latest workspace root override'}), ('--magento-root', {'type': Path, 'help': 'Optional explicit Magento root hosting vendor/phpstan'}), ('--phpstan', {'type': Path, 'help': 'Optional explicit path to vendor/phpstan/phpstan/phpstan'}), ('--php', {'help': 'Optional explicit PHP CLI binary'}), ('--level', {'default': '2', 'help': 'PHPStan rule level (default: 2)'}), ('--memory-limit', {'default': '2G', 'help': 'PHPStan memory limit (default: 2G)'}), ('--timeout', {'type': float, 'default': 120.0, 'help': 'Analysis timeout in seconds (default: 120)'}), ('--format', {'choices': ('json', 'text'), 'default': 'json', 'help': 'Output format (default: json)'})), _handler('dfh_exec_magento_phpstan_check'), exit_code_fn=lambda res: int(res.get('exit_code', 0 if res.get('valid') else 2)), text_fn=_handler('dfh_format_magento_phpstan_check'))
 	# 2026-12-27
 	# "Implement PhpUnitDurationGate CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1090
@@ -221,6 +225,7 @@ def _register_runtime_builtins() -> None:
 # @used-by tests/101–120/101.py::T101::t1
 # @used-by tests/101–120/104.py::T104::t11
 # @used-by tests/101–120/112.py::T112::t1
+# @used-by tests/121–140/134.py::T134::t1
 # @used-by tests/1–20/16.py::T16::t14
 # @used-by tests/1–20/17.py::T17::_build_parser
 # @used-by tests/21–40/40.py::T40::t12

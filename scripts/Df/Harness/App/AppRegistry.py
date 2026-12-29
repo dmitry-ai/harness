@@ -307,6 +307,7 @@ class AppRegistry:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy_lease()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_idea_inspect()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_module_release_check()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_phpstan_check()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_phpunit_check()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_sync()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_sync_mage2pro()`
@@ -314,6 +315,7 @@ class AppRegistry:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_deploy()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_idea_inspect()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_module_release_check()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_phpstan_check()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_phpunit_check()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_sync_mage2pro()`
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__is_canonical_win_file()`
@@ -324,6 +326,7 @@ class AppRegistry:
 	# @used-by :meth:`Df.Harness.Tdd.MagentoDiffClassifier.MagentoDiffClassifier.__load()`
 	# @used-by tests/101–120/101.py::T101::t1
 	# @used-by tests/121–140/128.py
+	# @used-by tests/121–140/134.py::T134::t1
 	# @used-by tests/1–20/16.py::T16::t5
 	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/17.py::T17::t1

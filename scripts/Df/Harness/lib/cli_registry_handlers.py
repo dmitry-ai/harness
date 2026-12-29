@@ -121,6 +121,14 @@ def dfh_exec_magento_module_release_check(args: Any) -> dict:
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	from Df.Harness.App.AppRegistry import AppRegistry
 	return AppRegistry.load_symbol('magento', 'cli_adapter').exec_module_release_check(args)
+# 2026-12-29
+# "Implement fast cached magento-phpstan-check CLI adapter":
+# https://github.com/dmitry-ai/harness/issues/1262
+# @used-by tests/121–140/134.py::T134::t1
+# @uses :meth:`Df.Apps.Magento.Verify.PhpStanRunner.PhpStanRunner.exec_cli()`
+def dfh_exec_magento_phpstan_check(args: Any) -> dict:
+	from Df.Harness.App.AppRegistry import AppRegistry
+	return AppRegistry.load_symbol('magento', 'phpstan_runner').exec_cli(args)
 # 2026-12-27
 # "Implement PhpUnitDurationGate CLI verifier":
 # https://github.com/dmitry-ai/harness/issues/1090
@@ -335,6 +343,14 @@ def dfh_format_magento_module_release_check(res: dict, args: Any) -> str | None:
 		from Df.Harness.App.AppRegistry import AppRegistry
 		r = AppRegistry.load_symbol('magento', 'cli_adapter').format_module_release_text(res, args)
 	return r
+# 2026-12-29
+# "Implement fast cached magento-phpstan-check CLI adapter":
+# https://github.com/dmitry-ai/harness/issues/1262
+# @used-by tests/121–140/134.py::T134::t1
+# @uses :meth:`Df.Apps.Magento.Verify.PhpStanRunner.PhpStanRunner.format_text()`
+def dfh_format_magento_phpstan_check(res: dict, args: Any) -> str | None:
+	from Df.Harness.App.AppRegistry import AppRegistry
+	return None if 'json' == args.format else AppRegistry.load_symbol('magento', 'phpstan_runner').format_text(res, args)
 # 2026-12-27
 # "Implement PhpUnitDurationGate CLI verifier":
 # https://github.com/dmitry-ai/harness/issues/1090

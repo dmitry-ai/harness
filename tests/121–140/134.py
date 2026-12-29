@@ -1,0 +1,175 @@
+# 2026-12-29 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from Df.Apps.Magento.Verify.PhpStanRunner import PhpStanRunner
+from Df.Harness.App.AppRegistry import AppRegistry
+from Df.Harness.lib import cli_registry_defs, cli_registry_handlers
+import argparse
+import atexit
+import json
+import os
+import tempfile
+import unittest
+# 2026-12-29
+# "Implement fast cached magento-phpstan-check CLI adapter":
+# https://github.com/dmitry-ai/harness/issues/1262
+class T134(unittest.TestCase):
+	_TMP: Path | None = None
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		wt = Path(__file__).resolve().parents[2]
+		self.assertIs(PhpStanRunner, AppRegistry.load_symbol('magento', 'phpstan_runner', primary=wt))
+		p = argparse.ArgumentParser(prog='harness')
+		sub = p.add_subparsers(dest='cmd')
+		self.assertTrue(cli_registry_defs.dfh_add_registered_parsers(sub, target_cmd='magento-phpstan-check'))
+		self.assertEqual(124, cli_registry_defs.REGISTRY['magento-phpstan-check']['exit_code_fn']({'exit_code': 124, 'valid': False}))
+		env = self._seed_store(self._base() / 't1')
+		ns = p.parse_args(['magento-phpstan-check', str(env['core'] / 'Info.php'), '--m-latest', str(env['ml']), '--php', 'php', '--format', 'text'])
+		ok_out = json.dumps({'errors': [], 'files': [], 'totals': {'errors': 0, 'file_errors': 0}})
+		with patch.object(PhpStanRunner, 'DEFAULT_RUNNER', staticmethod(lambda *_a, **_k: SimpleNamespace(returncode=0, stderr='', stdout=ok_out))):
+			res = cli_registry_handlers.dfh_exec_magento_phpstan_check(ns)
+		txt = cli_registry_handlers.dfh_format_magento_phpstan_check(res, ns)
+		self.assertTrue(res['valid'] and 0 == res['problem_count'] and None is not txt and 'PASS' in txt)
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		env = self._seed_store(self._base() / 't2', full_static=True)
+		cache = env['ml'] / 'ꘖ/data/phpstan-cache/test-slug'
+		neon1 = PhpStanRunner.write_neon_config(cache, env['m_dir'])
+		txt = neon1.read_text(encoding='utf-8')
+		self.assertTrue('dev/tests/static/framework/autoload.php' in txt and 'Magento/PhpStan/autoload.php' in txt and 'DataObjectClassReflectionExtension' in txt and 'generated/code' in txt)
+		old_mt = neon1.stat().st_mtime_ns - 10_000_000_000
+		os.utime(neon1, ns=(old_mt, old_mt))
+		neon2 = PhpStanRunner.write_neon_config(cache, env['m_dir'])
+		self.assertEqual((neon1, old_mt), (neon2, neon2.stat().st_mtime_ns))
+		env_min = self._seed_store(self._base() / 't2_min', full_static=False)
+		neon_min = PhpStanRunner.write_neon_config(env_min['ml'] / 'ꘖ/data/phpstan-cache/min', env_min['m_dir']).read_text(encoding='utf-8')
+		self.assertTrue('dev/tests/static/framework/autoload.php' not in neon_min and 'DataObjectClassReflectionExtension' not in neon_min)
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		env = self._seed_store(self._base() / 't3')
+		sa = env['root'] / 'sa/core'
+		sa.mkdir(parents=True)
+		(sa / 'composer.json').write_text('{"name":"mage2pro/core"}', encoding='utf-8')
+		(sa / 'Info.php').write_text('<?php\n', encoding='utf-8')
+		seen: list[list[str]] = []
+		ok_out = json.dumps({'errors': [], 'files': [], 'totals': {'errors': 0, 'file_errors': 0}})
+		res = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda cmd, **_k: (seen.append(list(cmd)) or SimpleNamespace(returncode=0, stderr='', stdout=ok_out))).run_targets((sa / 'Info.php',), level='4', memory_limit='1G')
+		self.assertTrue(res['valid'] and 1 == len(seen) and '--level' in seen[0] and '4' in seen[0] and '--memory-limit' in seen[0] and '1G' in seen[0])
+		self.assertEqual(str((env['core'] / 'Info.php').resolve()), seen[0][-1])
+		(sa / 'Info.php').write_text('<?php // drift\n', encoding='utf-8')
+		res_bad = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda *_a, **_k: SimpleNamespace(returncode=0, stderr='', stdout=ok_out)).run_targets((sa / 'Info.php',))
+		self.assertTrue((not res_bad['valid']) and any(('differs from m/latest mirror' in e for e in res_bad['errors'])))
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		env = self._seed_store(self._base() / 't4')
+		f_php = (env['core'] / 'Info.php').resolve()
+		err_out = json.dumps({'errors': ['General bootstrap notice'], 'files': {str(f_php): {'errors': 1, 'messages': [{'ignorable': True, 'line': 42, 'message': 'Call to an undefined method foo().'}]}}, 'totals': {'errors': 1, 'file_errors': 1}})
+		res = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda *_a, **_k: SimpleNamespace(returncode=1, stderr='', stdout=err_out)).run_targets((f_php,))
+		txt = PhpStanRunner.format_text(res)
+		self.assertTrue((not res['valid']) and 2 == res['exit_code'] and 1 == res['phpstan_exit_code'] and 1 == res['problem_count'] and 42 == res['problems'][0]['line'])
+		self.assertTrue('FAIL' in txt and 'undefined method foo()' in txt and 'General bootstrap notice' in txt)
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		env = self._seed_store(self._base() / 't5')
+		f_php = env['core'] / 'Info.php'
+		res_oom = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda *_a, **_k: SimpleNamespace(returncode=255, stderr='Allowed memory size exhausted', stdout='Fatal error: OOM')).run_targets((f_php,))
+		self.assertTrue((not res_oom['valid']) and 255 == res_oom['exit_code'] and any(('non-JSON' in e or 'Invalid JSON' in e for e in res_oom['errors'])))
+		res_to = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda *_a, **_k: (_ for _ in ()).throw(TimeoutError('slow'))).run_targets((f_php,), timeout=3.0)
+		self.assertTrue((not res_to['valid']) and 124 == res_to['exit_code'] and any(('timed out' in e for e in res_to['errors'])))
+		res_bad = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda *_a, **_k: SimpleNamespace(returncode=0, stderr='', stdout='not json')).run_targets((f_php,))
+		self.assertTrue((not res_bad['valid']) and 2 == res_bad['exit_code'])
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		root = self._base() / 't6'
+		m2 = root / 'bare_store'
+		(m2 / 'app/etc').mkdir(parents=True)
+		(m2 / 'vendor/acme/mod').mkdir(parents=True)
+		(m2 / 'vendor/autoload.php').write_text('<?php\n', encoding='utf-8')
+		f_php = m2 / 'vendor/acme/mod/A.php'
+		f_php.write_text('<?php\n', encoding='utf-8')
+		res_no_bin = PhpStanRunner(opts={'m_latest_root': root / 'no_ml', 'php_exe': 'php'}).run_targets((f_php,))
+		self.assertTrue((not res_no_bin['valid']) and any(('PHPStan binary not found' in e for e in res_no_bin['errors'])))
+		(m2 / 'vendor/bin').mkdir(parents=True)
+		(m2 / 'vendor/bin/phpstan').write_text('#!/usr/bin/env php\n', encoding='utf-8')
+		ok_out = json.dumps({'errors': [], 'files': [], 'totals': {'errors': 0, 'file_errors': 0}})
+		res_ok = PhpStanRunner(opts={'m_latest_root': root / 'no_ml', 'php_exe': 'php'}, runner_fn=lambda *_a, **_k: SimpleNamespace(returncode=0, stderr='', stdout=ok_out)).run_targets((f_php,))
+		self.assertTrue(res_ok['valid'] and m2.resolve().as_posix() == res_ok['magento_root'])
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		env = self._seed_store(self._base() / 't7')
+		f_php = env['core'] / 'Info.php'
+		seen: list[list[str]] = []
+		gen_err = json.dumps({'errors': ['Autoload failed'], 'files': [], 'totals': {'errors': 1, 'file_errors': 0}})
+		r_gen = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda cmd, **_k: (seen.append(list(cmd)) or SimpleNamespace(returncode=1, stderr='', stdout=gen_err))).run_targets((f_php,), memory_limit='3G')
+		self.assertTrue((not r_gen['valid']) and 'Autoload failed' in r_gen['errors'] and ['-d', 'memory_limit=3G'] == seen[0][1:3])
+		bad_f = json.dumps({'errors': [], 'files': ['bad'], 'totals': {'errors': 0, 'file_errors': 0}})
+		r_bad = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda *_a, **_k: SimpleNamespace(returncode=0, stderr='', stdout=bad_f)).run_targets((f_php,))
+		self.assertTrue((not r_bad['valid']) and any(('Unexpected PHPStan JSON' in e for e in r_bad['errors'])))
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`T134.t1()`
+	# @used-by :meth:`T134.t2()`
+	# @used-by :meth:`T134.t3()`
+	# @used-by :meth:`T134.t4()`
+	# @used-by :meth:`T134.t5()`
+	# @used-by :meth:`T134.t6()`
+	# @used-by :meth:`T134.t7()`
+	@classmethod
+	def _base(cls) -> Path:
+		if None is cls._TMP:
+			td = tempfile.TemporaryDirectory()
+			atexit.register(td.cleanup)
+			cls._TMP = Path(td.name).resolve()
+		return cls._TMP
+	# 2026-12-29
+	# "Implement fast cached magento-phpstan-check CLI adapter":
+	# https://github.com/dmitry-ai/harness/issues/1262
+	# @used-by :meth:`T134.t1()`
+	# @used-by :meth:`T134.t2()`
+	# @used-by :meth:`T134.t3()`
+	# @used-by :meth:`T134.t4()`
+	# @used-by :meth:`T134.t5()`
+	# @used-by :meth:`T134.t7()`
+	@staticmethod
+	def _seed_store(root: Path, *, full_static: bool=False) -> dict[str, Path]:
+		ml, m_dir = (root / 'ml', root / 'ml/m')
+		(ml / '.idea/ml--1/.idea').mkdir(parents=True)
+		(ml / '.idea/.properties').write_text('df.m=../m\n', encoding='utf-8')
+		for rel in ('app/etc', 'vendor/mage2pro/core', 'vendor/phpstan/phpstan'):
+			(m_dir / rel).mkdir(parents=True, exist_ok=True)
+		(m_dir / 'vendor/autoload.php').write_text('<?php\n', encoding='utf-8')
+		(m_dir / 'vendor/phpstan/phpstan/phpstan').write_text('#!/usr/bin/env php\n', encoding='utf-8')
+		(m_dir / 'vendor/mage2pro/core/composer.json').write_text('{"name":"mage2pro/core"}', encoding='utf-8')
+		(m_dir / 'vendor/mage2pro/core/Info.php').write_text('<?php\n', encoding='utf-8')
+		if full_static:
+			for rel in ('app/autoload.php', 'vendor/squizlabs/php_codesniffer/autoload.php', 'dev/tests/static/framework/autoload.php', 'dev/tests/static/framework/Magento/PhpStan/autoload.php', 'dev/tests/static/framework/Magento/PhpStan/Reflection/Php/DataObjectClassReflectionExtension.php'):
+				(p := m_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+				p.write_text('<?php\n', encoding='utf-8')
+			(m_dir / 'generated/code').mkdir(parents=True, exist_ok=True)
+		return {'core': m_dir / 'vendor/mage2pro/core', 'm_dir': m_dir, 'ml': ml, 'root': root}
+if '__main__' == __name__:
+	unittest.main()
