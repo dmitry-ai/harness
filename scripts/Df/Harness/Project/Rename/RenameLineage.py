@@ -5,6 +5,23 @@ import json
 from pathlib import Path
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class RenameLineage:
+	# 2026-12-29
+	# "Allow Harness protocol doc reads in RenameLineage.find_sibling_project_path":
+	# https://github.com/dmitry-ai/harness/issues/1252
+	_HARNESS_DOC_DIRS = frozenset({'agents', 'references', 'rules', 'skills'})
+	# 2026-12-29
+	# "Allow Harness protocol doc reads in RenameLineage.find_sibling_project_path":
+	# https://github.com/dmitry-ai/harness/issues/1252
+	# @used-by :meth:`RenameLineage.find_sibling_project_path()`
+	@classmethod
+	def __harness_doc_roots(cls) -> tuple[Path, ...]:
+		code_root = Path(__file__).resolve().parents[5]
+		roots = [code_root]
+		if 'worktrees' == code_root.parent.name and 'ꘖ' == code_root.parents[2].name:
+			main_root = code_root.parents[3] / 'Ⰿ/≻/♕/⛯'
+			if main_root.is_dir():
+				roots.append(main_root)
+		return tuple((root / d for root in roots for d in cls._HARNESS_DOC_DIRS))
 	# @used-by :meth:`RenameLineage.same_journal_identity_with_rename()`
 	# @used-by :meth:`RenameLineage.same_project_root_check()`
 	@classmethod
@@ -45,6 +62,7 @@ class RenameLineage:
 		return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
 	# 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
 	# @used-by :func:`agent_tools.project_rename_state.find_sibling_project_path()`
+	# @used-by tests/121–140/137.py::T137::t1
 	@classmethod
 	def find_sibling_project_path(cls, raw_val: str, project_root: Path, daily_root: Path, *, extra_allowed_roots: tuple[Path, ...]=()) -> Path | None:
 		r: Path | None = None
@@ -56,7 +74,11 @@ class RenameLineage:
 			allowed = (project_root, *cls.__rename_lineage_roots(project_root))
 			in_project = any((candidate.is_relative_to(root_p) or root_p.is_relative_to(candidate) for root_p in allowed))
 			in_extra = any((candidate.is_relative_to(extra_p) for extra_p in extra_allowed_roots))
-			if (not in_project) and (not in_extra):
+			# 2026-12-29
+			# "Allow Harness protocol doc reads in RenameLineage.find_sibling_project_path":
+			# https://github.com/dmitry-ai/harness/issues/1252
+			in_harness_docs = any((candidate.is_relative_to(doc_p) for doc_p in cls.__harness_doc_roots()))
+			if (not in_project) and (not in_extra) and (not in_harness_docs):
 				r = candidate
 		return r
 	# @used-by :func:`agent_tools.project_rename_state._path_pairs()`
