@@ -81,6 +81,9 @@ class PreToolRegistry:
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
 	# @used-by :meth:`PreToolRegistry.discover()`
 	# @used-by tests/101–120/103.py::T103::t7
+	# @used-by tests/141–160/152.py::T152::t3
+	# @used-by tests/141–160/152.py::T152::t4
+	# @used-by tests/141–160/152.py::T152::t5
 	# @used-by tests/1–20/19.py::T19::t10
 	# @used-by tests/1–20/19.py::T19::t11
 	# @used-by tests/21–40/23.py
@@ -105,14 +108,12 @@ class PreToolRegistry:
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`PreToolRegistry.__try_defer_gate()`
 	def __builtin_mod_key(self, gate: dict) -> str | None:
-		r: str | None = None
-		mod_name = str(gate.get('module') or '')
-		prefix = 'agent_tools.gates.'
-		if 'agent_tools.gates' == self.__pkg_name and mod_name.startswith(prefix):
-			suffix = mod_name[len(prefix):]
-			if suffix and '.' not in suffix:
-				r = suffix
-		return r
+		# 2026-12-29
+		# "Wire bounded DenialPolicyRefresher proxy into PreToolRegistry":
+		# https://github.com/dmitry-ai/harness/issues/1285
+		mod_name, prefix = (str(gate.get('module') or ''), 'agent_tools.gates.')
+		suffix = mod_name[len(prefix):] if 'agent_tools.gates' == self.__pkg_name and mod_name.startswith(prefix) else ''
+		return suffix if suffix and '.' not in suffix else None
 	# @used-by :meth:`PreToolRegistry.__load_builtins()`
 	# @uses :func:`agent_tools.gates.app_aspects.check()`
 	# @uses :func:`agent_tools.gates.arch_audit.check()`
@@ -289,7 +290,11 @@ class PreToolRegistry:
 		# "Implement core Emergency Mode store and PreToolUse filter bypass":
 		# https://github.com/dmitry-ai/harness/issues/1134
 		pbox = policy_box if None is not policy_box else []
-		if self.__allowed_by_policy(payload, mod_key, pbox, tool_name=tool_name, tool_args=tool_args):
+		# 2026-12-29
+		# "Wire bounded DenialPolicyRefresher proxy into PreToolRegistry":
+		# https://github.com/dmitry-ai/harness/issues/1285
+		allowed = self.__allowed_by_policy(payload, mod_key, pbox, tool_name=tool_name, tool_args=tool_args) or PreToolRegistry.__try_refresh_policy(payload, mod_key, pbox, (gate, tool_name, tool_args, reason))
+		if allowed:
 			if pbox and pbox[0][0].is_emergency():
 				from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
 				EmergencyOverrideStore.record_bypassed_for_payload(payload, str(gate.get('name') or mod_key or 'gate'))
@@ -308,6 +313,9 @@ class PreToolRegistry:
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
 	# @used-by tests/101–120/103.py::T103::t7
+	# @used-by tests/141–160/152.py::T152::t3
+	# @used-by tests/141–160/152.py::T152::t4
+	# @used-by tests/141–160/152.py::T152::t5
 	# @used-by tests/1–20/19.py::T19::t10
 	# @used-by tests/1–20/19.py::T19::t11
 	# @used-by tests/21–40/23.py
@@ -347,6 +355,7 @@ class PreToolRegistry:
 		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`PreToolRegistry.__try_defer_gate()`
+	# @used-by :meth:`PreToolRegistry.__try_refresh_policy()`
 	# @used-by tests/41–60/47.py::T47::t13
 	# @used-by tests/41–60/47.py::T47::t15
 	@staticmethod
@@ -357,7 +366,7 @@ class PreToolRegistry:
 		# https://github.com/dmitry-ai/harness/issues/1071
 		if not policy_box:
 			policy_box.append(PreToolRegistry.__policy_and_surfaces(payload, str(tool_name or ''), dict(tool_args) if isinstance(tool_args, dict) else {}))
-		pol, surfs = policy_box[0]
+		pol, surfs = policy_box[0][:2]
 		if None is mod_key:
 			r = bool(pol.is_unrestricted())
 		else:
@@ -425,17 +434,17 @@ class PreToolRegistry:
 	# https://github.com/dmitry-ai/harness/issues/1071
 	# @used-by :meth:`PreToolRegistry.__allowed_by_policy()`
 	@staticmethod
-	def __policy_and_surfaces(payload: dict, tname: str, eff_args: dict) -> tuple[object, tuple[str, ...]]:
+	def __policy_and_surfaces(payload: dict, tname: str, eff_args: dict) -> tuple[object, tuple[str, ...], str | None, bool]:
 		from Df.Harness.Aspect.StageAdapter import StageAdapter
 		eff = {**(payload if isinstance(payload, dict) else {}), 'toolCall': {'args': eff_args, 'name': tname}}
-		surf_hint = 'shell' if tname in ('bash', 'exec_command', 'run_command', 'shell') else None
-		tgt, _ = StageAdapter.for_pre_tool(eff, surface=surf_hint)
+		tgt, _ = StageAdapter.for_pre_tool(eff, surface='shell' if tname in PreToolRegistry.__SHELL_TOOLS else None)
 		tpaths: tuple[str, ...] = ()
 		if tname in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['rules_budget']:
 			from Df.Harness.App.AppWriteContentProjector import AppWriteContentProjector
 			tpaths = AppWriteContentProjector.target_paths(tname, eff_args, payload)
+		tpath = tpaths[0] if tpaths else (tgt.path or None)
 		surfs = tuple(dict.fromkeys((StageAdapter.infer_surface(p) for p in tpaths))) if tpaths else (tgt.surface,)
-		return (StageAdapter.resolve_policy_for_pre_tool(payload, target_path=(tpaths[0] if tpaths else (tgt.path or None))), surfs)
+		return (StageAdapter.resolve_policy_for_pre_tool(payload, target_path=tpath), surfs, tpath, False)
 	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
 	# @used-by :meth:`PreToolRegistry.__record_issue_first_receipt()`
 	# @used-by :meth:`PreToolRegistry.__record_write_classification()`
@@ -458,10 +467,26 @@ class PreToolRegistry:
 	# @used-by :meth:`PreToolRegistry.__load_extra_dir()`
 	@staticmethod
 	def __tool_matches(tool_name: str | None, tools: frozenset[str] | None) -> bool:
-		if None is tool_name or None is tools:
-			r = True
-		else:
-			r = any((tool_name.startswith(pat[:-1]) if pat.endswith('*') else tool_name == pat for pat in tools))
+		# 2026-12-29
+		# "Wire bounded DenialPolicyRefresher proxy into PreToolRegistry":
+		# https://github.com/dmitry-ai/harness/issues/1285
+		return True if None is tool_name or None is tools else any((tool_name.startswith(pat[:-1]) if pat.endswith('*') else tool_name == pat for pat in tools))
+	# 2026-12-29
+	# "Wire bounded DenialPolicyRefresher proxy into PreToolRegistry":
+	# https://github.com/dmitry-ai/harness/issues/1285
+	# @used-by :meth:`PreToolRegistry.__try_defer_gate()`
+	@staticmethod
+	def __try_refresh_policy(payload: dict, mod_key: str | None, pbox: list, ctx: tuple) -> bool:
+		r, (gate, tname, targs, reason) = (False, ctx)
+		if None is not mod_key and 'app_aspects' != mod_key and pbox and (not (3 < len(pbox[0]) and pbox[0][3])):
+			pol, surfs, tpath = (pbox[0][0], pbox[0][1], pbox[0][2] if 2 < len(pbox[0]) else None)
+			pbox[0] = (pol, surfs, tpath, True)
+			from Df.Harness.Aspect.StageAdapter import StageAdapter
+			eff_args = {**(dict(targs) if isinstance(targs, dict) else {}), **({'Path': tpath} if tpath else {})}
+			ref = StageAdapter.refresh_on_pre_tool_denial({**(payload if isinstance(payload, dict) else {}), 'toolCall': {'args': eff_args, 'name': str(tname or '')}}, mod_key, surfs, reason)
+			if None is not ref and ref.policy_sha256 != pol.policy_sha256:
+				pbox[0] = (ref, surfs, tpath, True)
+				r = PreToolRegistry.__allowed_by_policy(payload, mod_key, pbox, tool_name=tname, tool_args=targs) or (not gate['check'](tname, targs, payload))
 		return r
 	# @used-by :func:`agent_tools.gates.discover_pre_tool_gates()`
 	# @used-by :meth:`PreToolRegistry.__run_chain()`

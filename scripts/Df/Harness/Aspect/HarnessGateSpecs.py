@@ -175,6 +175,7 @@ class HarnessGateSpecs:
 	def aspect_ids_for_hook(cls, hook_id: str | None) -> tuple[str, ...]:
 		return cls.HOOK_MAP.get(str(hook_id or '').strip(), ())
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.refresh_on_pre_tool_denial()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.allows_pre_tool_module()`
 	# @used-by tests/21–40/36.py::T36::t2
 	# @used-by tests/41–60/50.py::T50::t6

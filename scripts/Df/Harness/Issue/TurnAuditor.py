@@ -34,6 +34,7 @@ class TurnAuditor:
 	# @used-by :func:`agent_tools.issue_lifecycle._check_multi_subtask_decomposition()`
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
 	# @used-by tests/141–160/143.py::T143::t3
+	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/17.py::T17::t10
 	# @used-by tests/21–40/29.py::T29::t11
 	# @used-by tests/21–40/37.py
@@ -242,6 +243,7 @@ class TurnAuditor:
 					self.violations.append(f'GitHub issue {issue_url} remains {eff_state}; close it via df_github_issue.py close after git push before answer-prepare')
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
 	# @used-by tests/141–160/143.py::T143::t3
+	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/17.py::T17::t10
 	# @used-by tests/61–80/73.py::T73::t14
 	# @used-by tests/61–80/73.py::T73::t15

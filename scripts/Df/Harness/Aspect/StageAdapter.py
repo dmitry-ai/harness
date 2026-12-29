@@ -1,6 +1,9 @@
 # 2026-12-23 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from collections.abc import Mapping
+# 2026-12-29
+# "Wire bounded DenialPolicyRefresher proxy into PreToolRegistry":
+# https://github.com/dmitry-ai/harness/issues/1285
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from Df.Harness.Aspect.Stage import Stage
@@ -17,6 +20,7 @@ class StageAdapter:
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	__SCRATCH_ANSWER_RE = re.compile(r'^answer-([A-Za-z0-9_-]+)\.md$', re.IGNORECASE)
 	# @used-by :meth:`StageAdapter.for_pre_tool()`
+	# @used-by :meth:`StageAdapter.refresh_on_pre_tool_denial()`
 	@staticmethod
 	def __extract_path(args: dict[str, Any], cwd: str) -> str:
 		raw = str(args.get('Path') or args.get('TargetFile') or args.get('AbsolutePath') or args.get('path') or '').strip()
@@ -79,6 +83,7 @@ class StageAdapter:
 					out.append(item)
 		return tuple(out)
 	# @used-by :meth:`StageAdapter.for_pre_tool()`
+	# @used-by :meth:`StageAdapter.refresh_on_pre_tool_denial()`
 	@staticmethod
 	def __normalize_args(args: dict[str, Any]) -> dict[str, Any]:
 		norm = dict(args)
@@ -362,6 +367,25 @@ class StageAdapter:
 				r = PlanArtifactSurfaceSpecification.infer_markdown_surface(norm)
 			else:
 				r = 'code_file' if ext else 'any'
+		return r
+	# 2026-12-29
+	# "Wire bounded DenialPolicyRefresher proxy into PreToolRegistry":
+	# https://github.com/dmitry-ai/harness/issues/1285
+	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_refresh_policy()`
+	# @used-by tests/141–160/152.py::T152::t2
+	@classmethod
+	def refresh_on_pre_tool_denial(cls, payload: Mapping[str, Any] | None, mod_key: str | None, surfaces: Sequence[str], reason: str='') -> TurnAspectPolicy | None:
+		key, r = (str(mod_key or '').strip(), None)
+		if key and 'app_aspects' != key and isinstance(payload, Mapping):
+			from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
+			from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+			if key not in GateEnforcementPolicy.EMERGENCY_IMMUNE_PRE_TOOL_MODULES and (aids := HarnessGateSpecs.aspect_ids_for_pre_tool(key)):
+				from Df.Harness.Policy.DenialPolicyRefresher import DenialPolicyRefresher
+				tc = payload.get('toolCall') if isinstance(payload.get('toolCall'), Mapping) else {}
+				args = cls.__normalize_args(dict(tc.get('args'))) if isinstance(tc.get('args'), Mapping) else {}
+				tpath = cls.__extract_path(args, str(payload.get('cwd') or '').strip())
+				denial = {'aspect_ids': list(aids), 'gate_name': f'PRE-TOOL:{key}', 'reason': str(reason or ''), 'surfaces': list(surfaces or ()), 'target_display': tpath, 'tool_name': str(tc.get('name') or '').strip()}
+				r = DenialPolicyRefresher.recompile_for_pre_tool(payload, denial, target_path=tpath or None)
 		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__is_waived()`

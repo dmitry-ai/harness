@@ -9,6 +9,10 @@ from Df.Harness.Codec.PathUriCodec import PathUriCodec
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
 from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
+# 2026-12-29
+# "Wire bounded DenialPolicyRefresher proxy into PreToolRegistry":
+# https://github.com/dmitry-ai/harness/issues/1285
+from Df.Harness.Model.CognitiveProfile import CognitiveProfile
 from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
 from Df.Harness.Policy.JournalReferenceAttachmentReader import JournalReferenceAttachmentReader
 from Df.Harness.Policy.PolicyCompilerService import PolicyCompilerService
@@ -17,6 +21,10 @@ from Df.Harness.Policy.PriorTurnContext import PriorTurnContext
 from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
 import dataclasses
 import json
+# 2026-12-29
+# "Wire bounded DenialPolicyRefresher proxy into PreToolRegistry":
+# https://github.com/dmitry-ai/harness/issues/1285
+import math
 import time
 # 2026-12-29
 # "Add bounded PreToolUse denial policy refresh proxy via DenialPolicyRefresher":
@@ -24,7 +32,10 @@ import time
 class DenialPolicyRefresher:
 	MAX_REFRESH_PER_ASPECT = 1
 	REFRESH_STATE_KEY = 'denial_refresh_aspects'
-	REFRESH_TIMEOUT_S = PolicyCompilerService.RETRY_LOCK_TIMEOUT_S
+	# 2026-12-29
+	# "Wire bounded DenialPolicyRefresher proxy into PreToolRegistry":
+	# https://github.com/dmitry-ai/harness/issues/1285
+	REFRESH_TIMEOUT_S = CognitiveProfile.DEFAULT_DENIAL_REFRESH_TIMEOUT_S
 	__NON_PRIMARY_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'child', 'strategist'})
 	# 2026-12-29
 	# "Add bounded PreToolUse denial policy refresh proxy via DenialPolicyRefresher":
@@ -257,6 +268,17 @@ class DenialPolicyRefresher:
 			r = dfh_journal.dfh_turns_dir(root, explicit_only=True)
 		return r
 	# 2026-12-29
+	# "Wire bounded DenialPolicyRefresher proxy into PreToolRegistry":
+	# https://github.com/dmitry-ai/harness/issues/1285
+	# @used-by :meth:`DenialPolicyRefresher.maybe_recompile()`
+	# @used-by tests/141–160/152.py::T152::t1
+	# @used-by tests/141–160/152.py::T152::t5
+	@classmethod
+	def default_timeout_seconds(cls, config: Mapping[str, Any] | None=None) -> float:
+		raw = CognitiveProfile.control_plane_config(config).get('denial_refresh_timeout_s')
+		val = float(raw) if isinstance(raw, (int, float)) and (not isinstance(raw, bool)) else float('nan')
+		return val if math.isfinite(val) and 0.05 <= val <= PolicyCompilerService.DEFAULT_TIMEOUT_S else cls.REFRESH_TIMEOUT_S
+	# 2026-12-29
 	# "Add bounded PreToolUse denial policy refresh proxy via DenialPolicyRefresher":
 	# https://github.com/dmitry-ai/harness/issues/1255
 	# @used-by :meth:`DenialPolicyRefresher.recompile_for_pre_tool()`
@@ -266,7 +288,11 @@ class DenialPolicyRefresher:
 	@classmethod
 	def maybe_recompile(cls, turns_dir: Path | str, turn_key: str, denial: Mapping[str, Any], opts: Mapping[str, Any] | None=None) -> TurnAspectPolicy | None:
 		tdir, eff_opts, r = (Path(turns_dir).resolve(), dict(opts or {}), None)
-		budget = min(max(0.05, float(eff_opts.get('timeout') or cls.REFRESH_TIMEOUT_S)), cls.REFRESH_TIMEOUT_S)
+		# 2026-12-29
+		# "Wire bounded DenialPolicyRefresher proxy into PreToolRegistry":
+		# https://github.com/dmitry-ai/harness/issues/1285
+		cap = cls.default_timeout_seconds(eff_opts.get('config') if isinstance(eff_opts.get('config'), Mapping) else None)
+		budget = min(max(0.05, float(eff_opts.get('timeout') or cap)), cap)
 		deadline = time.monotonic() + budget
 		try:
 			tk, st_path = cls.__resolve_state_path(tdir, turn_key)
@@ -287,6 +313,7 @@ class DenialPolicyRefresher:
 	# "Add bounded PreToolUse denial policy refresh proxy via DenialPolicyRefresher":
 	# https://github.com/dmitry-ai/harness/issues/1255
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__maybe_refresh_denial()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.refresh_on_pre_tool_denial()`
 	# @used-by tests/41–60/56.py::T56::t14
 	# @used-by tests/41–60/56.py::T56::t15
 	@classmethod

@@ -54,7 +54,9 @@ class CognitiveProfile:
 	# @used-by :meth:`CognitiveProfile.for_name()`
 	# @used-by :meth:`Df.Harness.Model.ControlPlaneGateway.ControlPlaneGateway.__resolve_ttl()`
 	# @used-by :meth:`Df.Harness.Model.ControlPlaneHealthAuditor.ControlPlaneHealthAuditor.__audit_profiles()`
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.default_timeout_seconds()`
 	# @used-by tests/141–160/144.py::T144::t5
+	# @used-by tests/141–160/152.py
 	@classmethod
 	def control_plane_config(cls, config: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		src = config if isinstance(config, Mapping) else cls.__load_runtime_cfg()
