@@ -116,7 +116,7 @@
 			"allowed_surfaces": ["any"],
 			"class_name": "PhpDiAbiCompatibilityCheck",
 			"default_lifetime": "turn",
-			"description": "Block Magento di.xml constructor argument breaks and non-private PHP return/parameter signature narrowing in mage2pro/* packages",
+			"description": "Block Magento di.xml constructor argument breaks in mage2pro/* packages",
 			"id": "magento.php_di_abi_compatibility",
 			"module_path": "Df.Apps.Magento.Aspect.PhpDiAbiCompatibilityCheck",
 			"polarity": "DEFAULT_ENFORCED",

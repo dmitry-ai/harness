@@ -53,12 +53,18 @@ class T91(unittest.TestCase):
 		self.assertEqual((Polarity.DEFAULT_ENFORCED, True, frozenset({Stage.PRE_TOOL, Stage.GIT_STAGED}), 'MAGENTO-2'), (sp.polarity, sp.waivable, sp.stages, sp.rule_ref))
 		with tempfile.TemporaryDirectory() as td:
 			pkg = self._seed(Path(td).resolve())
-			old = '<?php\nnamespace Df\\Payment\\Block;\nuse Magento\\Payment\\Model\\MethodInterface as IM;\nclass Info { function m():IM {return $this->x;} }'
-			new = '<?php\nnamespace Df\\Payment\\Block;\nuse Df\\Payment\\Method as M;\nclass Info { function m():M {return $this->x;} }'
+			# 2026-12-29
+			# "Narrow PhpDiAbiCompatibilityCheck to di.xml constructor arguments":
+			# https://github.com/dmitry-ai/harness/issues/1251
+			di = pkg / 'etc/frontend/di.xml'
+			di.parent.mkdir(parents=True, exist_ok=True)
+			di.write_text("<config xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'><type name='Df\\Payment\\ConfigProvider'><arguments><argument name='module' xsi:type='string'>Dfe_Test</argument></arguments></type></config>", encoding='utf-8')
+			old = '<?php\nnamespace Df\\Payment;\nclass ConfigProvider { final function __construct($module = null) {} }'
+			new = '<?php\nnamespace Df\\Payment;\nclass ConfigProvider { final function __construct($m = null) {} }'
 			reg = AspectRegistry()
 			reg.register(sp)
 			eng = GateEngine(reg)
-			tgt = TargetDescriptor(surface='code_file', path='Payment/Block/Info.php', file_ext='.php', repo_root=pkg.as_posix())
+			tgt = TargetDescriptor(surface='code_file', path='Payment/ConfigProvider.php', file_ext='.php', repo_root=pkg.as_posix())
 			ctx = StageContext(stage=Stage.GIT_STAGED, target=tgt, raw_text=new, baseline_text=old)
 			self.assertEqual('deny', eng.evaluate(Stage.GIT_STAGED, tgt, ctx)['decision'])
 			pol = TurnAspectPolicy(grants={PhpDiAbiCompatibilityCheck.ASPECT_ID: frozenset({'code_file'})}, policy_sha256='wt3b')
@@ -97,41 +103,34 @@ class T91(unittest.TestCase):
 	def t4(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			pkg = self._seed(Path(td).resolve())
-			cases_bad = (
-				('<?php\nnamespace Df\\P;\nuse Magento\\Payment\\Model\\MethodInterface as IM;\nclass B { function m():IM {} }', '<?php\nnamespace Df\\P;\nuse Df\\Payment\\Method as M;\nclass B { function m():M {} }'),
+			# 2026-12-29
+			# "Narrow PhpDiAbiCompatibilityCheck to di.xml constructor arguments":
+			# https://github.com/dmitry-ai/harness/issues/1251
+			cases = (
+				('<?php\nnamespace Df\\P;\nuse Magento\\Payment\\Model\\MethodInterface as IM;\nclass B { final function getMethod():IM {} }', '<?php\nnamespace Df\\P;\nuse Df\\Payment\\Method as M;\nclass B { final function getMethod():M {} }'),
+				('<?php\nnamespace Df\\P;\nuse Magento\\Payment\\Model\\MethodInterface as IM;\nclass B { protected function m():IM {} }', '<?php\nnamespace Df\\P;\nuse Df\\Payment\\Method as M;\nclass B { protected function m():M {} }'),
 				('<?php\nnamespace Df\\P;\nclass B { protected function s():?string {} }', '<?php\nnamespace Df\\P;\nclass B { protected function s():string {} }'),
 				('<?php\nnamespace Df\\P;\nclass B { function v():int|string {} }', '<?php\nnamespace Df\\P;\nclass B { function v():int {} }'),
 				('<?php\nnamespace Df\\P;\nclass B { function u() {} }', '<?php\nnamespace Df\\P;\nclass B { function u():string {} }'),
 			)
-			for old, new in cases_bad:
-				self.assertTrue(any(('return type' in v.message.lower() for v in self._eval(pkg, 'P/B.php', new, base=old))), new)
-			cases_ok = (
-				('<?php\nnamespace Df\\P;\nuse Df\\Payment\\Method as M;\nclass B { function m():M {} }', '<?php\nnamespace Df\\P;\nuse Magento\\Payment\\Model\\MethodInterface as IM;\nclass B { function m():IM {} }'),
-				('<?php\nnamespace Df\\P;\nclass B { function s():string {} }', '<?php\nnamespace Df\\P;\nclass B { function s():?string {} }'),
-				('<?php\nnamespace Df\\P;\nclass B { function a():array {} }', '<?php\nnamespace Df\\P;\nclass B { function a():iterable {} }'),
-				('<?php\nnamespace Df\\P;\nclass B { private function p():?string {} }', '<?php\nnamespace Df\\P;\nclass B { private function p():string {} }'),
-			)
-			for old, new in cases_ok:
+			for old, new in cases:
 				self.assertEqual((), self._eval(pkg, 'P/B.php', new, base=old), new)
 	# 2026-12-27 "Magento DI/ABI compatibility": https://github.com/dmitry-ai/harness/issues/1084
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			pkg = self._seed(Path(td).resolve())
-			cases_bad = (
+			# 2026-12-29
+			# "Narrow PhpDiAbiCompatibilityCheck to di.xml constructor arguments":
+			# https://github.com/dmitry-ai/harness/issues/1251
+			cases = (
 				('<?php\nnamespace Df\\P;\nclass B { function f($x) {} }', '<?php\nnamespace Df\\P;\nclass B { function f(string $x) {} }'),
 				('<?php\nnamespace Df\\P;\nclass B { function f(?string $x) {} }', '<?php\nnamespace Df\\P;\nclass B { function f(string $x) {} }'),
 				('<?php\nnamespace Df\\P;\nclass B { function f(string $x = "") {} }', '<?php\nnamespace Df\\P;\nclass B { function f(string $x) {} }'),
 				('<?php\nnamespace Df\\P;\nclass B { function f(string $x) {} }', '<?php\nnamespace Df\\P;\nclass B { function f(string $x, int $y) {} }'),
+				('<?php\nnamespace Df\\P;\nclass B { function f(string ...$x) {} }', '<?php\nnamespace Df\\P;\nclass B { function f(string $x) {} }'),
 			)
-			for old, new in cases_bad:
-				self.assertTrue(any(('parameter' in v.message.lower() for v in self._eval(pkg, 'P/B.php', new, base=old))), new)
-			cases_ok = (
-				('<?php\nnamespace Df\\P;\nclass B { function f(string $x) {} }', '<?php\nnamespace Df\\P;\nclass B { function f(?string $x) {} }'),
-				('<?php\nnamespace Df\\P;\nclass B { function f(string $x) {} }', '<?php\nnamespace Df\\P;\nclass B { function f($x) {} }'),
-				('<?php\nnamespace Df\\P;\nclass B { function f(string $x) {} }', '<?php\nnamespace Df\\P;\nclass B { function f(string $x, int $y = 0) {} }'),
-			)
-			for old, new in cases_ok:
+			for old, new in cases:
 				self.assertEqual((), self._eval(pkg, 'P/B.php', new, base=old), new)
 	# 2026-12-27 "Magento DI/ABI compatibility": https://github.com/dmitry-ai/harness/issues/1084
 	# @used-by :mod:`unittest`
@@ -151,22 +150,17 @@ class T91(unittest.TestCase):
 	def t7(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
 			pkg = self._seed(Path(td).resolve())
-			bad = (
+			# 2026-12-29
+			# "Narrow PhpDiAbiCompatibilityCheck to di.xml constructor arguments":
+			# https://github.com/dmitry-ai/harness/issues/1251
+			ok = (
 				('<?php\nnamespace Df\\P;\nclass B { function f():string {} }', '<?php\nnamespace Df\\P;\nclass B { function f():object {} }'),
 				('<?php\nnamespace Df\\P;\nclass B { function f():object {} }', '<?php\nnamespace Df\\P;\nclass B { function f():self {} }'),
-				('<?php\nnamespace Df\\P;\nclass B { function f():int {} }', '<?php\nnamespace Df\\P;\nclass B { function f():MethodInterface {} }'),
-				('<?php\nnamespace Df\\P;\nclass B { function f(string ...$x) {} }', '<?php\nnamespace Df\\P;\nclass B { function f(string $x) {} }'),
 				('<?php\nnamespace Df\\P;\nclass B { function f(string $x = null) {} }', '<?php\nnamespace Df\\P;\nclass B { function f(string $x = "") {} }'),
 			)
-			for old, new in bad:
-				self.assertTrue(self._eval(pkg, 'P/B.php', new, base=old), new)
-			ok = (
-				('<?php\nnamespace Df\\P;\nuse Df\\Payment\\Method as M;\nclass B { function m():?M {} }', '<?php\nnamespace Df\\P;\nuse Magento\\Payment\\Model\\MethodInterface as IM;\nclass B { function m():?IM {} }'),
-				('<?php\nnamespace Df\\P;\nclass B { function f():self {} }', '<?php\nnamespace Df\\P;\nclass B { function f():object {} }'),
-				('<?php\nnamespace Df\\P;\nclass B { function f(string $x = null) {} }', '<?php\nnamespace Df\\P;\nclass B { function f(?string $x = "") {} }'),
-			)
-			for old, new in ok:
-				self.assertEqual((), self._eval(pkg, 'P/B.php', new, base=old), new)
+			with patch.object(ComposerModuleLocator, 'read_manifest', side_effect=AssertionError('unexpected manifest I/O')):
+				for old, new in ok:
+					self.assertEqual((), self._eval(pkg, 'P/B.php', new, base=old), new)
 	# 2026-12-27 "Magento DI/ABI compatibility": https://github.com/dmitry-ai/harness/issues/1084
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:

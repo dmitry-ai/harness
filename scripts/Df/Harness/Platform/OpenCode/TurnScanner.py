@@ -23,6 +23,8 @@ class TurnScanner:
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`agent_tools.platforms.opencode.native_answers()`
 	# @used-by tests/121–140/124.py::T124::t1
+	# @used-by tests/121–140/124.py::T124::t10
+	# @used-by tests/121–140/124.py::T124::t11
 	# @used-by tests/121–140/124.py::T124::t2
 	# @used-by tests/121–140/124.py::T124::t3
 	# @used-by tests/121–140/124.py::T124::t4
@@ -346,6 +348,8 @@ class TurnScanner:
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`agent_tools.platforms.opencode.native_answers()`
 	# @used-by tests/121–140/124.py::T124::t1
+	# @used-by tests/121–140/124.py::T124::t10
+	# @used-by tests/121–140/124.py::T124::t11
 	# @used-by tests/121–140/124.py::T124::t2
 	# @used-by tests/121–140/124.py::T124::t3
 	# @used-by tests/121–140/124.py::T124::t4

@@ -95,6 +95,8 @@ class OpenCodeLiveness:
 		return completed or (session_idle_ok and has_resp and (not idle_seen))
 	# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_opencode_liveness()`
 	# @used-by tests/121–140/124.py::T124::t1
+	# @used-by tests/121–140/124.py::T124::t10
+	# @used-by tests/121–140/124.py::T124::t11
 	# @used-by tests/121–140/124.py::T124::t2
 	# @used-by tests/121–140/124.py::T124::t3
 	# @used-by tests/121–140/124.py::T124::t4
