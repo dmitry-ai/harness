@@ -157,6 +157,28 @@ class AppAspectPreToolGate:
 			joined = (base / p) if None is not base and (not p.is_absolute()) else p
 			r = joined.resolve() if resolve and None is not base and (not p.is_absolute()) else joined
 		return r
+	# 2026-12-29
+	# "Add proactive referenced-spec prompt mapping and bounded PreToolUse denial policy refresh":
+	# https://github.com/dmitry-ai/harness/issues/1255
+	# @used-by :meth:`AppAspectPreToolGate.__run_selected()`
+	@classmethod
+	def __maybe_refresh_denial(cls, sub_reg: Any, selected: tuple[Any, ...], res: dict[str, Any], ctx_pack: dict[str, Any]) -> dict[str, Any]:
+		from Df.Harness.Aspect.GateEngine import GateEngine
+		from Df.Harness.Aspect.Polarity import Polarity
+		from Df.Harness.Aspect.Stage import Stage
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		waiv_ids = {s.id for s in selected if s.waivable and Polarity.HARD_INVARIANT != s.polarity}
+		all_waiv = all((v.aspect_id in waiv_ids for v in res['violations']))
+		denied_ids = sorted({v.aspect_id for v in res['violations']}) if all_waiv else []
+		r = res
+		if denied_ids:
+			from Df.Harness.Policy.DenialPolicyRefresher import DenialPolicyRefresher
+			denial = {'aspect_ids': denied_ids, 'gate_name': 'APP-ASPECTS-GATE', 'reason': '; '.join((v.message for v in res['violations'][:3])), 'target_display': ctx_pack['target_path'], 'tool_name': ctx_pack['name']}
+			ref_pol = DenialPolicyRefresher.recompile_for_pre_tool(ctx_pack['norm_eff'], denial, target_path=ctx_pack['target_path'] or None, opts={'extra_registry': sub_reg})
+			if None is not ref_pol and ref_pol.policy_sha256 != ctx_pack['policy'].policy_sha256:
+				tgt2, ctx2 = StageAdapter.for_pre_tool(ctx_pack['norm_eff'], raw_text=ctx_pack['raw_text'], baseline_text=ctx_pack['baseline_text'], allow_disk_baseline=False, policy=ref_pol)
+				r = GateEngine(sub_reg).evaluate(Stage.PRE_TOOL, tgt2, ctx2)
+		return r
 	# @used-by :meth:`AppAspectPreToolGate.__evaluate()`
 	@classmethod
 	def __normalize_eff(cls, eff: dict[str, Any], args: dict[str, Any], app_root: Path | None, target_path: str, eff_cwd: str) -> dict[str, Any]:
@@ -277,6 +299,11 @@ class AppAspectPreToolGate:
 		policy = StageAdapter.resolve_policy_for_pre_tool(norm_eff, target_path=target_path or None) if needs_policy else TurnAspectPolicy.empty()
 		tgt, ctx = StageAdapter.for_pre_tool(norm_eff, raw_text=raw_text, baseline_text=baseline_text, allow_disk_baseline=False, policy=policy)
 		res = GateEngine(sub_reg).evaluate(Stage.PRE_TOOL, tgt, ctx)
+		# 2026-12-29
+		# "Add proactive referenced-spec prompt mapping and bounded PreToolUse denial policy refresh":
+		# https://github.com/dmitry-ai/harness/issues/1255
+		if 'deny' == res['decision'] and res['violations'] and needs_policy:
+			res = cls.__maybe_refresh_denial(sub_reg, selected, res, {'baseline_text': baseline_text, 'name': name, 'norm_eff': norm_eff, 'policy': policy, 'raw_text': raw_text, 'target_path': target_path})
 		return '; '.join((v.message for v in res['violations'][:3])) if 'deny' == res['decision'] and res['violations'] else None
 	# @used-by :meth:`AppAspectPreToolGate.__fallback_native_db_apps()`
 	# @used-by :meth:`AppAspectPreToolGate.__resolve_fallback_apps()`
@@ -299,6 +326,7 @@ class AppAspectPreToolGate:
 	# @used-by tests/41–60/41.py::T41::t10
 	# @used-by tests/41–60/41.py::T41::t2
 	# @used-by tests/41–60/41.py::T41::t8
+	# @used-by tests/41–60/56.py::T56::t13
 	@classmethod
 	def check(cls, name: str, args: dict[str, Any], payload: dict[str, Any] | None=None) -> str | None:
 		eff = {**(payload if isinstance(payload, dict) else {}), 'toolCall': {'args': args or {}, 'name': name}}

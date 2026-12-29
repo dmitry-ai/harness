@@ -316,6 +316,7 @@ class PolicyCompilerService:
 		value['aspect_policy'] = doc
 		return ActivePolicyProjection.project_digest(doc)
 	# @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__refresh_compiled_policy()`
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__run_locked()`
 	# @used-by :meth:`PolicyCompilerService.__run_locked_retry()`
 	# @used-by :meth:`PolicyCompilerService.compile_in_begin()`
 	# @used-by tests/101–120/106.py::T106::t4

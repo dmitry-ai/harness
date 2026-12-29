@@ -217,11 +217,13 @@ class JournalReferenceAttachmentReader:
 					atts.append({'kind': cls.KIND, 'label': label, 'text': excerpt})
 		return (atts, cls.hash_attachments(atts))
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__merged_registry()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__default_registry_for_turn()`
 	@classmethod
 	def resolve_project_root(cls, turns_dir: Path, turn_key: str) -> Path | None:
 		return cls.__read_turn_scope(turns_dir, turn_key)[0]
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__has_refresh_signal()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
 	@classmethod
 	def resolve_referenced_specs(cls, turns_dir: Path, turn_key: str, inputs: Mapping[str, Any], scope: Mapping[str, Any] | None=None) -> tuple[list[dict[str, str]], str]:

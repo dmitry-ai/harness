@@ -180,6 +180,8 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
 # @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.write_bundle()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__register_single()`
+# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__commit_atomic()`
+# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.maybe_recompile()`
 # @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.maybe_retry_pending()`
 # @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.write_policy()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.activate_staged()`
@@ -268,6 +270,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.write_bundle()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__upsert_project_file()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__write_folders()`
+# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__commit_atomic()`
 # @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.write_policy()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__activate_release()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__stage_and_check()`

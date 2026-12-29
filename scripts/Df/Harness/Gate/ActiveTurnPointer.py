@@ -333,6 +333,7 @@ class ActiveTurnPointer:
 	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.__sync_emergency_single()`
 	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.__sync_single()`
 	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.read_digest()`
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__follow_pointer()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__active_cid_turn_file()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__unscoped_dir_receipts()`
 	# @used-by tests/101–120/103.py::T103::t10
@@ -430,6 +431,10 @@ class ActiveTurnPointer:
 	# @used-by tests/41–60/42.py::T42::t6
 	# @used-by tests/41–60/55.py::T55::_seed_handoff
 	# @used-by tests/41–60/55.py::T55::_seed_workspace
+	# @used-by tests/41–60/56.py::T56::t11
+	# @used-by tests/41–60/56.py::T56::t13
+	# @used-by tests/41–60/56.py::T56::t14
+	# @used-by tests/41–60/56.py::T56::t15
 	# @used-by tests/61–80/77.py::T77::t4
 	# @used-by tests/81–100/81.py::T81::t3
 	@classmethod

@@ -155,6 +155,7 @@ class HookWorkspaceLocator:
 		return r
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__resolve_fallback_apps()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.resolve_turn_context()`
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__resolve_pre_tool_turn()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__payload_identity()`
 	# @used-by :meth:`HookWorkspaceLocator.resolve_payload_workspace()`
 	@classmethod
@@ -181,6 +182,7 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__scan_parent_open_turn()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__find_active_pointer()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__follow_handoff_ptr()`
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__turns_dir_for_root()`
 	# @used-by :meth:`HookWorkspaceLocator.resolve_payload_workspace()`
 	@classmethod
 	def fast_turns_dir(cls, start_root: Path) -> tuple[Path, Path] | None:
@@ -205,6 +207,7 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.__can_have_parent()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__collect_cid_turns()`
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__can_have_parent_binding()`
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__load_state()`
 	# @used-by :meth:`Df.Harness.Policy.JournalReferenceAttachmentReader.JournalReferenceAttachmentReader.__is_confined_regular_file()`
 	# @used-by :meth:`Df.Harness.Policy.JournalReferenceAttachmentReader.JournalReferenceAttachmentReader.__norm_dir()`
 	# @used-by :meth:`Df.Harness.Policy.JournalReferenceAttachmentReader.JournalReferenceAttachmentReader.__read_json_dict()`

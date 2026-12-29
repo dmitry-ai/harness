@@ -369,6 +369,7 @@ class EmergencyOverrideStore:
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.recompile_for_pre_tool()`
 	@classmethod
 	def overlay_policy(cls, policy: Any, turns_dir: Path | str | None, conversation_id: str | None) -> Any:
 		r, cid = (policy, str(conversation_id or '').strip().lower())

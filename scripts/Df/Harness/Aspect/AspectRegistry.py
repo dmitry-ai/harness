@@ -16,6 +16,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_binary_app_files()`
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__merged_registry()`
 	# @used-by tests/1–20/14.py::T14::t7
 	# @used-by tests/81–100/91.py::T91::t1
 	# @used-by tests/81–100/97.py::T97::_fast_ops
@@ -30,6 +31,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__expand_aggregate_policy()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__merged_registry()`
 	# @used-by tests/121–140/130.py
 	# @used-by tests/21–40/36.py::T36::t3
 	# @used-by tests/81–100/83.py
@@ -71,6 +73,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.sub_registry()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_binary_app_files()`
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__merged_registry()`
 	# @used-by tests/1–20/14.py::T14::t7
 	# @used-by tests/81–100/91.py::T91::t1
 	def register(self, spec: AspectSpec) -> None:

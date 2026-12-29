@@ -31,6 +31,7 @@ class PathUriCodec:
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__decode_path()`
 	# @used-by :meth:`Df.Harness.Git.HostPathNormalizer.HostPathNormalizer.normalize()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.normalize_host_path_str()`
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__decode_root()`
 	@staticmethod
 	def normalize_host_path(value: str | Path) -> Path:
 		raw = str(value).strip('\r\n')

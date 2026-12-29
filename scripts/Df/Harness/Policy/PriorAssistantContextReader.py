@@ -309,6 +309,7 @@ class PriorAssistantContextReader:
 		return r
 	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 	# @used-by :meth:`Df.Harness.Completion.CompletionRefusalClassifier.CompletionRefusalClassifier.collect_conversation_context()`
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__has_refresh_signal()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
 	# @used-by tests/101–120/106.py::T106::t3
 	# @used-by tests/41–60/42.py::T42::t1

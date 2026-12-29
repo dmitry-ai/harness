@@ -155,6 +155,7 @@ class PriorTurnContext:
 	# 2026-12-28
 	# "Implement Emergency Mode CLI commands and policy compiler integration":
 	# https://github.com/dmitry-ai/harness/issues/1146
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__merge_denial()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyPromptBuilder.PolicyPromptBuilder.__norm_denials()`
 	# @used-by :meth:`Df.Harness.Policy.PriorAssistantContextReader.PriorAssistantContextReader.__collect_recent_denials()`
 	# @used-by :meth:`PriorTurnContext.with_recent_gate_denials()`

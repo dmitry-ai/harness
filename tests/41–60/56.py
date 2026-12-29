@@ -2,10 +2,19 @@
 from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
+from Df.Apps.Magento.Aspect.ForeignVendorPatchCheck import ForeignVendorPatchCheck
+from Df.Harness.App.AppAspectPreToolGate import AppAspectPreToolGate
+from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+from Df.Harness.Aspect.GateEngine import GateEngine
 from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
 from Df.Harness.Aspect.StageAdapter import StageAdapter
+from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.NlParserBanSpecification import NlParserBanSpecification
+# 2026-12-29
+# "Add bounded PreToolUse denial policy refresh proxy via DenialPolicyRefresher":
+# https://github.com/dmitry-ai/harness/issues/1255
+from Df.Harness.Policy.DenialPolicyRefresher import DenialPolicyRefresher
 from Df.Harness.Policy.PolicyCircuitBreaker import PolicyCircuitBreaker
 from Df.Harness.Policy.PolicyCompilerService import PolicyCompilerService
 from Df.Harness.Policy.PolicyPromptBuilder import PolicyPromptBuilder
@@ -18,9 +27,9 @@ import unittest
 # 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
 class T56(unittest.TestCase):
 	_WT = Path(__file__).resolve().parents[2]
-	_POLICY_RELS = ('scripts/Df/Harness/Policy/PriorTurnContext.py', 'scripts/Df/Harness/Policy/PriorAssistantContextReader.py', 'scripts/Df/Harness/Policy/PolicyPromptBuilder.py', 'scripts/Df/Harness/Policy/PolicyCircuitBreaker.py', 'scripts/Df/Harness/Policy/PolicyCompilerService.py', 'scripts/Df/Harness/Aspect/HarnessGateSpecs.py')
+	_POLICY_RELS = ('scripts/Df/Harness/Policy/PriorTurnContext.py', 'scripts/Df/Harness/Policy/PriorAssistantContextReader.py', 'scripts/Df/Harness/Policy/PolicyPromptBuilder.py', 'scripts/Df/Harness/Policy/PolicyCircuitBreaker.py', 'scripts/Df/Harness/Policy/PolicyCompilerService.py', 'scripts/Df/Harness/Policy/DenialPolicyRefresher.py', 'scripts/Df/Harness/Aspect/HarnessGateSpecs.py')
 	_POLICY_SRCS = (lambda wt, rels: tuple(((rel, (wt / rel).read_text(encoding='utf-8')) for rel in rels)))(_WT, _POLICY_RELS)
-	_WARM = (AspectCatalog.build_registry(), NlParserBanSpecification.evaluate_source('x = 1\n', rel_path='scripts/x.py'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]))
+	_WARM = (AspectCatalog.build_registry(), AppRegistry.sub_registry_for_apps(('magento',)), ForeignVendorPatchCheck, GateEngine, NlParserBanSpecification.evaluate_source('x = 1\n', rel_path='scripts/x.py'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]))
 	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -118,7 +127,7 @@ class T56(unittest.TestCase):
 	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
-		for rel, src in self._POLICY_SRCS[:3]:
+		for rel, src in self._POLICY_SRCS[:4]:
 			self.assertEqual([], NlParserBanSpecification.evaluate_source(src, rel_path=rel), rel)
 	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
 	# @used-by :mod:`unittest`
@@ -141,7 +150,7 @@ class T56(unittest.TestCase):
 	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
 	# @used-by :mod:`unittest`
 	def t9(self) -> None:
-		for rel, src in self._POLICY_SRCS[3:]:
+		for rel, src in self._POLICY_SRCS[4:]:
 			self.assertEqual([], NlParserBanSpecification.evaluate_source(src, rel_path=rel), rel)
 		roots = hook_budget_ops.HOOK_TRANSITIVE_POLICIES['PreInvocationGate.py']['roots'] + hook_budget_ops.HOOK_TRANSITIVE_POLICIES['check_rules_and_server_gate.py']['roots']
 		self.assertEqual([], hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(self._WT, roots))
@@ -158,7 +167,111 @@ class T56(unittest.TestCase):
 			pctx = PriorAssistantContextReader.load_prior_context(base / '\ua616/data/turns', cid, 't6', 60)
 			by_txt = {r['text']: r['policy_compiled'] for r in pctx.prior_user_requests}
 			self.assertEqual({'after': True, 'c-new': False, 'c-old': True, 'failed-retry': False, 'needs-verify': False, 'one-turn-only': True, 'r-new': False, 'r-old': True}, by_txt)
+	# 2026-12-29
+	# "Add bounded PreToolUse denial policy refresh proxy via DenialPolicyRefresher":
+	# https://github.com/dmitry-ai/harness/issues/1255
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base, cid, tk = (Path(td).resolve(), '77777777-7777-4777-8777-777777777777', 'a' * 40)
+			tdir = base / 'ꘖ/data/turns'
+			jp = base / 'ꙮ/≺/1–20/20.md'
+			jp.parent.mkdir(parents=True, exist_ok=True)
+			jp.write_text('# 4\n## 4.1\nRestore :M return type.\n', encoding='utf-8')
+			self._write_turn(base, tk, {'conversation_id': cid, 'native_start_step': 10, 'platform': 'antigravity', 'requests': [{'native_step': 10, 'text': 'do ꙮ.20.4.1'}], 'status': 'open'})
+			ActiveTurnPointer.write(tdir, cid, {'canon_root': str(base), 'conversation_id': cid, 'role': 'primary', 'turn_key': tk, 'turns_dir': str(tdir)})
+			calls: list[dict] = []
+			ext = self._fake_extractor(lambda sha, raw: (calls.append(raw) or {'deltas': [{'action': 'GRANT', 'aspect_id': 'gate.tdd', 'lifetime': 'turn', 'native_step': 10, 'quote': 'do ꙮ.20.4.1', 'source_kind': 'user_input', 'surfaces': ['any']}], 'package_sha256': sha, 'presets': [], 'schema_version': 1}))
+			pol1 = DenialPolicyRefresher.maybe_recompile(tdir, tk, {'aspect_ids': ['gate.tdd'], 'gate_name': 'APP-ASPECTS-GATE', 'reason': 'blocked', 'target': 'a.php', 'tool_name': 'edit_file'}, {'conversation_id': cid, 'extractor': ext})
+			self.assertTrue(None is not pol1 and pol1.grants_aspect('gate.tdd', 'code_file') and 1 == len(calls))
+			self.assertTrue(any(('APP-ASPECTS-GATE' == d.get('gate_name') for d in calls[0].get('recent_gate_denials', ()))))
+			self.assertTrue(any(('a.php' == d.get('target_display') and 'gate.tdd' in str(d.get('reason') or '') for d in calls[0].get('recent_gate_denials', ()))))
+			pol2 = DenialPolicyRefresher.maybe_recompile(tdir, tk, {'aspect_ids': ['gate.tdd'], 'gate_name': 'APP-ASPECTS-GATE', 'reason': 'other file blocked', 'target': 'b.php', 'tool_name': 'edit_file'}, {'conversation_id': cid, 'extractor': ext})
+			self.assertTrue(None is pol2 and 1 == len(calls))
+	# 2026-12-29
+	# "Add bounded PreToolUse denial policy refresh proxy via DenialPolicyRefresher":
+	# https://github.com/dmitry-ai/harness/issues/1255
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base, cid, tk = (Path(td).resolve(), '88888888-8888-4888-8888-888888888888', 'b' * 40)
+			tdir = base / 'ꘖ/data/turns'
+			self._write_turn(base, 't-prev', {'aspect_policy': {'compiled_user_step': 5, 'pending_retry': False}, 'conversation_id': cid, 'native_start_step': 5, 'requests': [{'native_step': 5, 'text': 'prev compiled turn'}], 'status': 'delivered'}, 'Done previous turn.')
+			self._write_turn(base, tk, {'conversation_id': cid, 'native_start_step': 10, 'platform': 'antigravity', 'requests': [{'native_step': 10, 'text': 'edit foo.php'}], 'status': 'open'})
+			calls: list[dict] = []
+			ext = self._fake_extractor(lambda sha, raw: (calls.append(raw) or {'deltas': [], 'package_sha256': sha, 'presets': [], 'schema_version': 1}))
+			res = DenialPolicyRefresher.maybe_recompile(tdir, tk, {'aspect_ids': ['gate.tdd'], 'gate_name': 'APP-ASPECTS-GATE', 'reason': 'ordinary deny', 'target': 'foo.php', 'tool_name': 'edit_file'}, {'conversation_id': cid, 'extractor': ext})
+			self.assertTrue(None is res and 0 == len(calls))
+	# 2026-12-29
+	# "Add bounded PreToolUse denial policy refresh proxy via DenialPolicyRefresher":
+	# https://github.com/dmitry-ai/harness/issues/1255
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		from unittest.mock import patch
+		from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+		with tempfile.TemporaryDirectory() as td:
+			base, cid, tk = (Path(td).resolve(), '99999999-9999-4999-8999-999999999999', 'c' * 40)
+			for d in (base / 'ꘖ/apps/magento', base / 'vendor/acme/pkg'):
+				d.mkdir(parents=True, exist_ok=True)
+			(base / 'ꘖ/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+			(base / 'ꘖ/paths.json').write_text(json.dumps({'paths': {'client_code_dir': base.as_posix()}}), encoding='utf-8')
+			(base / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {}, 'schema_version': 1}), encoding='utf-8')
+			(base / 'vendor/acme/pkg/composer.json').write_text(json.dumps({'name': 'acme/pkg'}), encoding='utf-8')
+			f_php = base / 'vendor/acme/pkg/A.php'
+			f_php.write_text('<?php\n', encoding='utf-8')
+			self._write_turn(base, tk, {'conversation_id': cid, 'native_start_step': 10, 'requests': [{'native_step': 10, 'text': 'edit'}], 'status': 'open'})
+			ActiveTurnPointer.write(base / 'ꘖ/data/turns', cid, {'canon_root': str(base), 'conversation_id': cid, 'role': 'primary', 'turn_key': tk, 'turns_dir': str(base / 'ꘖ/data/turns')})
+			grant_pol = TurnAspectPolicy(grants={'magento.foreign_vendor_patch': frozenset({'any'})}, policy_sha256='sha-granted')
+			with patch.object(DenialPolicyRefresher, 'recompile_for_pre_tool', return_value=grant_pol) as m_ref:
+				err = AppAspectPreToolGate.check('write_file', {'Content': '<?php echo 1;\n', 'Path': str(f_php)}, {'conversationId': cid, 'cwd': str(base), 'toolCall': {'args': {'Content': '<?php echo 1;\n', 'Path': str(f_php)}, 'name': 'write_file'}})
+			self.assertTrue(None is err and 1 == m_ref.call_count)
+	# 2026-12-29
+	# "Add bounded PreToolUse denial policy refresh proxy via DenialPolicyRefresher":
+	# https://github.com/dmitry-ai/harness/issues/1255
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, cid, tk = (Path(td).resolve(), 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'd' * 40)
+			launcher, tgt = (root / 'launcher', root / 'target')
+			(tgt / 'ꙮ/≺/1–20').mkdir(parents=True)
+			(tgt / 'ꙮ/≺/1–20/20.md').write_text('# 1\nAllow.\n', encoding='utf-8')
+			init_ap = {'effective': {'grants': {'gate.worktree_isolation': ['any']}, 'restrictions': {}}, 'pending_retry': False, 'policy_sha256': 'keep-me', 'presets': []}
+			self._write_turn(tgt, tk, {'aspect_policy': init_ap, 'conversation_id': cid, 'native_start_step': 10, 'platform': 'antigravity', 'requests': [{'native_step': 10, 'text': 'do ꙮ.20.1'}], 'status': 'open'})
+			ActiveTurnPointer.write(launcher / 'ꘖ/data/turns', cid, {'canon_root': str(launcher), 'conversation_id': cid, 'handoff_target_root': str(tgt), 'role': 'primary', 'turn_key': 'old', 'turns_dir': str(launcher / 'ꘖ/data/turns')})
+			ActiveTurnPointer.write(tgt / 'ꘖ/data/turns', cid, {'canon_root': str(tgt), 'conversation_id': cid, 'role': 'primary', 'turn_key': tk, 'turns_dir': str(tgt / 'ꘖ/data/turns')})
+			fail_ext = SimpleNamespace(extract=lambda *_a, **_k: (_ for _ in ()).throw(TimeoutError('boom')))
+			res_fail = DenialPolicyRefresher.recompile_for_pre_tool({'conversationId': cid, 'cwd': str(launcher)}, {'aspect_ids': ['gate.tdd'], 'reason': 'x'}, opts={'extractor': fail_ext})
+			saved = json.loads((tgt / 'ꘖ/data/turns' / f'{tk}.json').read_text(encoding='utf-8'))
+			self.assertTrue(None is res_fail and 'keep-me' == saved['aspect_policy']['policy_sha256'] and (not saved['aspect_policy']['pending_retry']) and 1 == saved['denial_refresh_aspects']['gate.tdd'])
+			ActiveTurnPointer.write(tgt / 'ꘖ/data/turns', cid, {'canon_root': str(tgt), 'conversation_id': cid, 'role': 'child', 'turn_key': tk, 'turns_dir': str(tgt / 'ꘖ/data/turns')})
+			self.assertIsNone(DenialPolicyRefresher.recompile_for_pre_tool({'conversationId': cid, 'cwd': str(tgt)}, {'aspect_ids': ['gate.tdd'], 'reason': 'x'}, opts={'extractor': fail_ext}))
+	# 2026-12-29
+	# "Add bounded PreToolUse denial policy refresh proxy via DenialPolicyRefresher":
+	# https://github.com/dmitry-ai/harness/issues/1255
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		from unittest.mock import patch
+		from Df.Harness.App.AppRegistry import AppRegistry
+		with tempfile.TemporaryDirectory() as td:
+			root, cid, tk = (Path(td).resolve(), 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'e' * 40)
+			l_dir, t_dir, seen = (root / 'launcher', root / 'target', [])
+			(jp := t_dir / 'ꙮ/≺/1–20/20.md').parent.mkdir(parents=True)
+			jp.write_text('# 1\nAllow.\n', encoding='utf-8')
+			st_p = self._write_turn(t_dir, tk, {'conversation_id': cid, 'native_start_step': 10, 'platform': 'antigravity', 'requests': [{'native_step': 10, 'text': 'do ꙮ.20.1'}], 'status': 'open'})
+			for d, k in ((l_dir, 'old'), (t_dir, tk)):
+				ActiveTurnPointer.write(d / 'ꘖ/data/turns', cid, {'canon_root': str(d), 'conversation_id': cid, 'handoff_target_root': str(t_dir), 'role': 'primary', 'turn_key': k, 'turns_dir': str(d / 'ꘖ/data/turns')})
+			ext = self._fake_extractor(lambda sha, raw: (seen.append(raw) or {'deltas': [{'action': 'GRANT', 'aspect_id': 'magento.foreign_vendor_patch', 'lifetime': 'turn', 'native_step': 10, 'quote': 'do ꙮ.20.1', 'source_kind': 'user_input', 'surfaces': ['any']}], 'package_sha256': sha, 'presets': [], 'schema_version': 1}))
+			with patch('Df.Harness.Policy.DenialPolicyRefresher.dfh_replace_bytes', side_effect=OSError('disk')):
+				self.assertIsNone(DenialPolicyRefresher.recompile_for_pre_tool({'conversation_id': cid, 'workspacePaths': [l_dir.as_uri()]}, {'aspect_ids': ['magento.foreign_vendor_patch'], 'reason': 'x'}, opts={'extra_registry': AppRegistry.sub_registry_for_apps(('magento',)), 'extractor': ext}))
+			self.assertTrue(1 == len(seen) and any(('magento.foreign_vendor_patch' == it['id'] for it in seen[0]['waivable_aspects'])))
+			ActiveTurnPointer.write(t_dir / 'ꘖ/data/turns', cid, {'agent': 'arch-auditor', 'canon_root': str(t_dir), 'conversation_id': cid, 'role': 'primary', 'turn_key': tk, 'turns_dir': str(t_dir / 'ꘖ/data/turns')})
+			self.assertTrue(None is DenialPolicyRefresher.maybe_recompile(t_dir / 'ꘖ/data/turns', '../escape', {'aspect_ids': ['gate.tdd'], 'reason': 'x'}) and None is DenialPolicyRefresher.recompile_for_pre_tool({'conversation_id': cid, 'cwd': str(t_dir)}, {'aspect_ids': ['gate.tdd'], 'reason': 'x'}, opts={'extractor': ext}))
+			ext2 = self._fake_extractor(lambda sha, _raw: (st_p.write_text(json.dumps({'status': 'delivered'}), encoding='utf-8') and None) or {'deltas': [{'action': 'GRANT', 'aspect_id': 'gate.tdd', 'lifetime': 'turn', 'native_step': 10, 'quote': 'do ꙮ.20.1', 'source_kind': 'user_input', 'surfaces': ['any']}], 'package_sha256': sha, 'presets': [], 'schema_version': 1})
+			self.assertFalse(bool(DenialPolicyRefresher.maybe_recompile(t_dir / 'ꘖ/data/turns', tk, {'aspect_ids': ['gate.tdd'], 'reason': 'x'}, {'conversation_id': cid, 'extractor': ext2})))
 	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
+	# @used-by :meth:`T56.t11()`
+	# @used-by :meth:`T56.t12()`
+	# @used-by :meth:`T56.t15()`
 	# @used-by :meth:`T56.t5()`
 	# @used-by :meth:`T56.t6()`
 	# @used-by :meth:`T56.t8()`
@@ -168,6 +281,11 @@ class T56(unittest.TestCase):
 		return SimpleNamespace(extract=lambda prompt, timeout=12.0: (prompts.append(prompt) or {'latency_ms': 1, 'model': 'fake-policy', 'platform': 'antigravity', 'raw_text': json.dumps(payload_fn(next((ln.split(':', 1)[1].strip() for ln in prompt.splitlines() if ln.startswith('package_sha256:')), ''), json.loads(prompt.split('INPUT_JSON:\n', 1)[1])), ensure_ascii=False)}), prompts=prompts)
 	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
 	# @used-by :meth:`T56.t10()`
+	# @used-by :meth:`T56.t11()`
+	# @used-by :meth:`T56.t12()`
+	# @used-by :meth:`T56.t13()`
+	# @used-by :meth:`T56.t14()`
+	# @used-by :meth:`T56.t15()`
 	# @used-by :meth:`T56.t2()`
 	# @used-by :meth:`T56.t5()`
 	# @used-by :meth:`T56.t6()`

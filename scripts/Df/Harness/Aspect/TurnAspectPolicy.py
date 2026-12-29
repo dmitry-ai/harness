@@ -58,6 +58,7 @@ class TurnAspectPolicy:
 	# @used-by tests/21–40/36.py::T36::t4
 	# @used-by tests/41–60/42.py::T42::t4
 	# @used-by tests/41–60/42.py::T42::t6
+	# @used-by tests/41–60/56.py::T56::t11
 	# @used-by tests/41–60/56.py::T56::t5
 	def grants_aspect(self, aspect_id: str, surface: str='any') -> bool:
 		return self.is_unrestricted() or TurnAspectPolicy.__matches_surface(self.grants.get(aspect_id), surface)
@@ -237,6 +238,7 @@ class TurnAspectPolicy:
 		return cls()
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
 	# @used-by :meth:`Df.Harness.Grounding.DfAnalysisValidator.DfAnalysisValidator.__resolve_policy()`
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__run_locked()`
 	# @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.read_policy()`
 	# @used-by tests/101–120/116.py::T116::_answer_ctx
 	# @used-by tests/1–20/20.py::T20::t9

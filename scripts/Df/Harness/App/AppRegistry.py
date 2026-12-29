@@ -343,6 +343,7 @@ class AppRegistry:
 			raise KeyError(f'Missing entrypoint {entrypoint_key!r} in app {app_id!r}')
 		mod_name, attr_name = target.split(':', 1)
 		return getattr(importlib.import_module(mod_name.strip()), attr_name.strip())
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__merged_registry()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__default_registry_for_turn()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
 	# @used-by tests/21–40/36.py::T36::t6
@@ -407,6 +408,8 @@ class AppRegistry:
 	# @used-by tests/1–20/14.py::T14::t21
 	# @used-by tests/41–60/41.py
 	# @used-by tests/41–60/41.py::T41::t4
+	# @used-by tests/41–60/56.py
+	# @used-by tests/41–60/56.py::T56::t15
 	# @used-by tests/41–60/57.py::T57::t7
 	# @used-by tests/41–60/57.py::T57::t8
 	@classmethod
