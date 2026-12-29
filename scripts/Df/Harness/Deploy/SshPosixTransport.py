@@ -30,6 +30,7 @@ class SshPosixTransport:
 	# @used-by tests/101–120/118.py::T118::t7
 	# @used-by tests/101–120/118.py::T118::t8
 	# @used-by tests/101–120/118.py::T118::t9
+	# @used-by tests/121–140/129.py::T129::t3
 	# @used-by tests/1–20/15.py::T15::_fake_transport
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t16
@@ -87,23 +88,27 @@ class SshPosixTransport:
 			r = subprocess.run(argv, stdin=subprocess.DEVNULL, **kw)
 		return r
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# 2026-12-29
+	# "Enforce try..finally RAII cleanup in SshPosixTransport and atomic writes in PayloadWorkspace":
+	# https://github.com/dmitry-ai/harness/issues/1231
 	# @used-by :meth:`SshPosixTransport.__init__()`
 	# @used-by :meth:`SshPosixTransport.stream_script_to_file()`
+	# @used-by tests/121–140/129.py::T129::t3
 	# @used-by tests/21–40/32.py::T32::t10
 	@classmethod
 	def __default_stream_runner(cls, argv: list[str], *, input_bytes: bytes, on_chunk: Callable[[bytes], None], timeout: float=600.0, chunk_size: int=65536) -> tuple[int, str, bool]:
 		proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=_NO_WINDOW)
-		err_buf, state = ([], {'timed_out': False})
-		t_in, t_err, timer = cls.__start_stream_io(proc, input_bytes, err_buf, max(1.0, float(timeout)), state)
+		err_buf, state, io_res = ([], {'timed_out': False}, (None, None, None))
 		try:
+			io_res = cls.__start_stream_io(proc, input_bytes, err_buf, max(1.0, float(timeout)), state)
 			while None is not proc.stdout and (chunk := proc.stdout.read(max(4096, int(chunk_size)))):
 				on_chunk(chunk)
-		except Exception:
+		except BaseException:
 			with suppress(OSError):
 				proc.kill()
 			raise
 		finally:
-			rc = cls.__finish_stream_proc(proc, t_in, t_err, timer)
+			rc = cls.__finish_stream_proc(proc, io_res[0], io_res[1], io_res[2])
 		err_txt = b''.join(err_buf).decode('utf-8', errors='replace')
 		return (124 if state['timed_out'] else rc, err_txt, bool(state['timed_out']))
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
@@ -140,18 +145,23 @@ class SshPosixTransport:
 				swaps.append((staged, target))
 		return (lines, swaps)
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# 2026-12-29
+	# "Enforce try..finally RAII cleanup in SshPosixTransport and atomic writes in PayloadWorkspace":
+	# https://github.com/dmitry-ai/harness/issues/1231
 	# @used-by :meth:`SshPosixTransport.__default_stream_runner()`
 	@classmethod
-	def __finish_stream_proc(cls, proc: subprocess.Popen[bytes], t_in: threading.Thread, t_err: threading.Thread, timer: threading.Timer) -> int:
-		timer.cancel()
+	def __finish_stream_proc(cls, proc: subprocess.Popen[bytes], t_in: threading.Thread | None, t_err: threading.Thread | None, timer: threading.Timer | None) -> int:
+		if None is not timer:
+			timer.cancel()
 		try:
 			rc = int(proc.wait(timeout=5))
 		except subprocess.TimeoutExpired:
 			with suppress(OSError):
 				proc.kill()
 			rc = int(proc.wait(timeout=5) or 124)
-		t_in.join(timeout=2)
-		t_err.join(timeout=2)
+		for th in (t_in, t_err):
+			if None is not th:
+				th.join(timeout=2)
 		cls.__close_stream_pipes(proc)
 		return rc
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
@@ -364,6 +374,7 @@ class SshPosixTransport:
 		return {'argv': argv, 'duration_seconds': round(time.monotonic() - t0, 3), 'exit_code': rc, 'ok': 0 == rc and (not timed_out), 'stderr': err_t, 'stdout': out_t, 'timed_out': timed_out}
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__stream_and_finalize()`
+	# @used-by tests/121–140/129.py::T129::t3
 	# @used-by tests/21–40/32.py::T32::t2
 	def stream_script_to_file(self, ssh_target: str, script: str, output_path: Path | str, *, confinement_prefix: str='', deploy_key: str='', env_vars: Mapping[str, str] | None=None, unset_vars: Sequence[str]=(), ssh_options: Sequence[str]=(), timeout: float=600.0, max_bytes: int=536870912, chunk_size: int=65536) -> dict[str, Any]:
 		if confinement_prefix:
@@ -371,24 +382,29 @@ class SshPosixTransport:
 		argv, out, limit = (self.build_ssh_argv(ssh_target, extra_options=ssh_options), Path(output_path).resolve(), max(1, int(max_bytes)))
 		payload = self.__prepend_env_header(script, deploy_key=deploy_key, env_vars=env_vars, unset_vars=unset_vars).encode('utf-8')
 		out.parent.mkdir(parents=True, exist_ok=True)
-		t0, written, limit_hit, err_msg = (time.monotonic(), 0, False, '')
-		with out.open('wb') as fh:
-			# @used-by :meth:`SshPosixTransport.stream_script_to_file()`
-			def _write(chunk: bytes) -> None:
-				nonlocal written
-				written += len(chunk)
-				if limit < written:
-					raise OverflowError(f'STREAM_MAX_BYTES_EXCEEDED: {written} > {limit}')
-				fh.write(chunk)
-			try:
-				rc, err_t, timed_out = self.__stream_runner(argv, input_bytes=payload, on_chunk=_write, timeout=timeout, chunk_size=chunk_size) if self.__stream_runner == self.__default_stream_runner else self.__stream_runner(argv, input_bytes=payload, on_chunk=_write, timeout=timeout)
-			except OverflowError as exc:
-				rc, err_t, timed_out, limit_hit, err_msg = (122, '', False, True, str(exc))
-			except (subprocess.TimeoutExpired, TimeoutError) as exc:
-				rc, err_t, timed_out = (124, f'SSH stream timed out after {timeout}s ({exc})', True)
-		ok = 0 == rc and (not timed_out) and (not limit_hit)
-		if not ok:
-			out.unlink(missing_ok=True)
+		t0, written, limit_hit, err_msg, ok = (time.monotonic(), 0, False, '', False)
+		# 2026-12-29
+		# "Enforce try..finally RAII cleanup in SshPosixTransport and atomic writes in PayloadWorkspace":
+		# https://github.com/dmitry-ai/harness/issues/1231
+		try:
+			with out.open('wb') as fh:
+				# @used-by :meth:`SshPosixTransport.stream_script_to_file()`
+				def _write(chunk: bytes) -> None:
+					nonlocal written
+					written += len(chunk)
+					if limit < written:
+						raise OverflowError(f'STREAM_MAX_BYTES_EXCEEDED: {written} > {limit}')
+					fh.write(chunk)
+				try:
+					rc, err_t, timed_out = self.__stream_runner(argv, input_bytes=payload, on_chunk=_write, timeout=timeout, chunk_size=chunk_size) if self.__stream_runner == self.__default_stream_runner else self.__stream_runner(argv, input_bytes=payload, on_chunk=_write, timeout=timeout)
+				except OverflowError as exc:
+					rc, err_t, timed_out, limit_hit, err_msg = (122, '', False, True, str(exc))
+				except (subprocess.TimeoutExpired, TimeoutError) as exc:
+					rc, err_t, timed_out = (124, f'SSH stream timed out after {timeout}s ({exc})', True)
+			ok = 0 == rc and (not timed_out) and (not limit_hit)
+		finally:
+			if not ok:
+				out.unlink(missing_ok=True)
 		return {'argv': argv, 'bytes_written': written, 'duration_seconds': round(time.monotonic() - t0, 3), 'error': err_msg or (err_t if not ok else ''), 'exit_code': rc, 'limit_exceeded': limit_hit, 'ok': ok, 'output_path': out.as_posix(), 'stderr': err_t, 'timed_out': timed_out}
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`

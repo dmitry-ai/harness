@@ -65,6 +65,7 @@ class PayloadWorkspace:
 		return out
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
+	# @used-by tests/121–140/129.py::T129::t4
 	# @used-by tests/1–20/7.py::T7::t4
 	def build_rollback_payload(self, run_id: str, target_dir: Path | str) -> Path:
 		manifest = self.load_rollback_manifest(run_id)
@@ -78,7 +79,10 @@ class PayloadWorkspace:
 				blob = run_dir / 'blobs' / str(meta['blob_file'])
 				dest = files_dir / rel
 				dest.parent.mkdir(parents=True, exist_ok=True)
-				dest.write_bytes(blob.read_bytes())
+				# 2026-12-29
+				# "Enforce try..finally RAII cleanup in SshPosixTransport and atomic writes in PayloadWorkspace":
+				# https://github.com/dmitry-ai/harness/issues/1231
+				replace_bytes(dest, blob.read_bytes())
 			else:
 				deletes.append(rel)
 		replace_bytes(out_dir / 'delete.json', (json.dumps(sorted(deletes), ensure_ascii=False, indent='\t') + '\n').encode('utf-8'))
@@ -108,6 +112,7 @@ class PayloadWorkspace:
 	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/101–120/118.py::T118::t5
 	# @used-by tests/101–120/118.py::T118::t7
+	# @used-by tests/121–140/129.py::T129::t4
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t11
 	# @used-by tests/1–20/15.py::T15::t12
@@ -254,6 +259,7 @@ class PayloadWorkspace:
 		return raw if self.__is_binary_bytes(rel, raw) else raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n')
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight.MagentoDbPrivilegePreflight.save_preflight_rollback()`
+	# @used-by tests/121–140/129.py::T129::t4
 	# @used-by tests/1–20/7.py::T7::t4
 	def save_rollback_blob(self, run_id: str, rel_path: str, content_bytes: bytes, *, existed: bool=True) -> dict[str, Any]:
 		rel = self.normalize_rel_path(rel_path)
@@ -280,6 +286,7 @@ class PayloadWorkspace:
 	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/101–120/118.py::T118::t5
 	# @used-by tests/101–120/118.py::T118::t7
+	# @used-by tests/121–140/129.py::T129::t4
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t11
 	# @used-by tests/1–20/15.py::T15::t13
@@ -317,7 +324,10 @@ class PayloadWorkspace:
 			rel = PayloadWorkspace.normalize_rel_path(raw_rel)
 			dest = fdir / rel
 			dest.parent.mkdir(parents=True, exist_ok=True)
-			dest.write_bytes(data)
+			# 2026-12-29
+			# "Enforce try..finally RAII cleanup in SshPosixTransport and atomic writes in PayloadWorkspace":
+			# https://github.com/dmitry-ai/harness/issues/1231
+			replace_bytes(dest, data)
 		norm_del = sorted(dict.fromkeys((PayloadWorkspace.normalize_rel_path(d) for d in delete_paths if str(d or '').strip())))
 		replace_bytes(out / 'delete.json', (json.dumps(norm_del, ensure_ascii=False, indent='\t') + '\n').encode('utf-8'))
 		return out
