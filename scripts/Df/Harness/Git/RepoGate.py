@@ -64,6 +64,8 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__diff_commit_range()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__git_rev()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
+	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.__init__()`
+	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.__is_ancestor()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__are_unchecked_out_branches()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__matches_target_sha()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.merger_lease_scope()`
@@ -242,6 +244,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.is_inside_harness_code()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__inspect_worktree()`
 	# @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__init__()`
+	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.__init__()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.merger_lease_scope()`
 	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__init__()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__map_path_to_repo()`
@@ -300,6 +303,7 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__changed_paths()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__diff_commit_range()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__git_rev()`
+	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.__is_ancestor()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__are_unchecked_out_branches()`
 	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__dirty_files()`
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__plan()`

@@ -19,6 +19,7 @@ def _alive_nt(pid: int) -> bool:
 	return r
 # @used-by :func:`agent_tools.landing_lease._pid_is_alive()`
 # @used-by :meth:`Df.Harness.Git.LandingLease.LandingLease.__is_alive()`
+# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.reconcile_running()`
 # @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_live_auth()`
 def dfh_pid_is_alive(pid: int) -> bool:
 	target = int(pid)

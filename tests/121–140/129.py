@@ -14,13 +14,21 @@ from Df.Harness.Config.ProjectionPublisher import ProjectionPublisher
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.Git.LandingLease import LandingLease
+# 2026-12-29
+# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
+# https://github.com/dmitry-ai/harness/issues/1271
+from Df.Harness.Git.LandingQueue import LandingQueue
+from Df.Harness.Git.LandingTicket import LandingTicket
 from Df.Harness.Grounding.Tier0Index import Tier0Index
 from Df.Harness.Tdd.DiffExecutability import DiffExecutability
 from Df.Harness.Tdd.Exemption import Exemption
 from Df.Harness.Tdd.MagentoDiffClassifier import MagentoDiffClassifier
 from Df.Harness.Tdd.SubstantiveTestChecker import SubstantiveTestChecker
 from Df.Harness.Tdd.TestMeaningfulnessSpecification import TestMeaningfulnessSpecification
+from git_fixture_cache import FakeClock
+from types import SimpleNamespace
 import agent_tools.issue_lifecycle
+import os
 import tempfile
 import unittest
 # 2026-12-29
@@ -256,5 +264,72 @@ class T129(unittest.TestCase):
 				idx.load_index([])
 				idx.sync_ledger()
 				self.assertGreaterEqual(rep.call_count, 2)
+	# 2026-12-29
+	# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
+	# https://github.com/dmitry-ai/harness/issues/1271
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, clk = (Path(td).resolve(), FakeClock(1_700_000_000.0))
+			(root / 'ꘖ/data').mkdir(parents=True)
+			l1, h1 = (LandingLease(root, owner='w1', clock=clk), LandingLease(root, owner='h1', clock=clk))
+			with l1.hold(timeout=5.0, ttl=60.0, poll_interval=0.1) as outer:
+				self.assertTrue(outer['acquired'] and (not outer.get('reentrant')) and 0 == outer['queue_epoch'])
+				with l1.hold(timeout=0.1, ttl=60.0, poll_interval=0.1) as inner:
+					self.assertTrue(inner['acquired'] and inner['reentrant'])
+				clk.advance(50.0)
+				self.assertTrue(l1.renew(ttl=60.0))
+				clk.advance(50.0)
+				self.assertFalse(LandingLease(root, owner='w2', clock=clk).acquire(wait=False)['acquired'])
+				LandingLease(root, owner='w2', clock=clk).release()
+			self.assertTrue(l1.status()['free'] and 1 == l1.status()['queue_epoch'])
+			self.assertTrue(h1.acquire(wait=False, ttl=60.0)['acquired'])
+			w_clk = SimpleNamespace(monotonic=clk.monotonic, sleep=lambda s: (clk.sleep(s), h1.release() if 2 == len(clk.sleeps) else None), time=clk.time)
+			got = LandingLease(root, owner='w3', clock=w_clk).acquire(wait=True, timeout=0.5, ttl=60.0, poll_interval=0.2)
+			self.assertTrue(got['acquired'] and 2 == got['queue_epoch'])
+			LandingLease(root, owner='w3', clock=clk).release()
+	# 2026-12-29
+	# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
+	# https://github.com/dmitry-ai/harness/issues/1271
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, clk = (Path(td).resolve(), FakeClock(1_700_000_100.0))
+			(root / 'ꘖ/data').mkdir(parents=True)
+			q, opts = (LandingQueue(root, clock=clk), {'no_tests_reason': None, 'promote_snapshot': True, 'push': True, 'remove': True, 'run_tests': True, 'tag': True, 'target_branch': 'main'})
+			t1 = q.enqueue({'actor_conversation_id': 'a1', 'branch': 'task/b1', 'conversation_id': 'c1', 'head_sha': '1' * 40, 'options': opts, 'owner': 'o1', 'pid': os.getpid(), 'platform': 'antigravity', 'turn_key': 'tk1', 'worktree_path': str(root / 'wt1')})
+			t1_dup = q.enqueue({'branch': 'task/b1', 'head_sha': '1' * 40, 'options': opts, 'owner': 'o1', 'pid': os.getpid(), 'worktree_path': str(root / 'wt1')})
+			clk.advance(0.01)
+			t2 = q.enqueue({'branch': 'task/b2', 'head_sha': '2' * 40, 'options': {**opts, 'no_tests_reason': 'verified-out-of-band-for-compat-split'}, 'owner': 'o2', 'pid': os.getpid(), 'worktree_path': str(root / 'wt2')})
+			self.assertTrue(t1.ticket_id == t1_dup.ticket_id and t1.options_key() != t2.options_key() and [t1.ticket_id, t2.ticket_id] == [x.ticket_id for x in q.list_queued()])
+			self.assertEqual((1, 2), (q.position_of(t1.ticket_id), q.position_of(t2.ticket_id)))
+			waited, timed_out = q.wait_ticket(t2.ticket_id, timeout=0.3, poll_interval=0.1)
+			self.assertTrue(timed_out and None is not waited and 'queued' == waited.status and 2 == q.position_of(t2.ticket_id))
+			claimed = q.claim_batch([t1.ticket_id], leader_pid=os.getpid())
+			done = q.complete_ticket(t1.ticket_id, 'landed', result={'head': '1' * 40, 'landed': True, 'valid': True})
+			fin, to2 = q.wait_ticket(t1.ticket_id, timeout=0.1, poll_interval=0.05)
+			self.assertTrue(1 == len(claimed) and 'running' == claimed[0].status and None is not done and done.is_terminal() and (not to2) and None is not fin and ('c1', 'antigravity', 'tk1') == (fin.conversation_id, fin.platform, fin.turn_key))
+			self.assertEqual(t1.to_dict(), LandingTicket.from_dict(t1.to_dict()).to_dict())
+	# 2026-12-29
+	# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
+	# https://github.com/dmitry-ai/harness/issues/1271
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, clk = (Path(td).resolve(), FakeClock(1_700_000_200.0))
+			(root / 'ꘖ/data').mkdir(parents=True)
+			anc_shas = {'a' * 40}
+			q = LandingQueue(root, clock=clk, git_read_fn=lambda args: SimpleNamespace(returncode=0 if (3 <= len(args) and 'merge-base' == args[0] and args[2] in anc_shas) else 1, stdout=b''))
+			ta = q.enqueue({'branch': 'task/a', 'head_sha': 'a' * 40, 'options': {'target_branch': 'main'}, 'owner': 'oa', 'pid': os.getpid(), 'worktree_path': str(root / 'wta')})
+			clk.advance(0.01)
+			tb = q.enqueue({'branch': 'task/b', 'head_sha': 'b' * 40, 'options': {'target_branch': 'main'}, 'owner': 'ob', 'pid': os.getpid(), 'worktree_path': str(root / 'wtb')})
+			clk.advance(0.01)
+			tc = q.enqueue({'branch': 'task/c', 'head_sha': 'c' * 40, 'options': {'target_branch': 'main'}, 'owner': 'oc', 'pid': os.getpid(), 'worktree_path': str(root / 'wtc')})
+			q.claim_batch([ta.ticket_id, tb.ticket_id], leader_pid=999999)
+			with patch('Df.Harness.Git.LandingQueue.dfh_pid_is_alive', side_effect=lambda p: p == os.getpid()):
+				rec = q.reconcile_running()
+			ga, gb = (q.get_ticket(ta.ticket_id), q.get_ticket(tb.ticket_id))
+			self.assertTrue(2 == len(rec) and None is not ga and 'landed' == ga.status and None is not gb and 'queued' == gb.status and None is gb.leader_pid)
+			self.assertEqual([tb.ticket_id, tc.ticket_id], [x.ticket_id for x in q.list_queued()])
 if '__main__' == __name__:
 	unittest.main()
