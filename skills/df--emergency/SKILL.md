@@ -30,8 +30,12 @@ While `𝗘` is active for a primary conversation, Harness bypasses restrictions
 1. **Stop gate:** `StopGate` allows immediate exit without requiring `turn-begin` or `answer-prepare`, synchronously archiving the reply via `EmergencyCapturer` with `Provenance: "emergency_mode"`.  
 Child and reviewer subagents (`arch-auditor`, `arch-strategist`, `child`) never inherit `𝗘` (`EMERGENCY_IMMUNE_PRE_TOOL_MODULES` keeps `reviewer_isolation`, `review_prompt`, and `epistemic_convergence` enforced).  
 
-## 4. Mandatory Accountability Contract for Autonomous Activation
+<!-- 2026-12-29 "Clarify turn-scoped emergency-disable lifecycle in df--emergency skill": https://github.com/dmitry-ai/harness/issues/1242 -->  
+## 4. Turn-Scoped Deactivation and Accountability Contract
 
 User-triggered `𝗘` (`slash_command` or `user_nl_directive`) imposes zero formatting restrictions on the final reply.  
 Autonomous `agent_cli` activation requires disclosing `𝗘` and its non-empty explanation (the detected outage/deadlock, why immediate bypass was necessary, bypassed gates, and follow-up remediation) in the final response (`EmergencyReportSpecification`).  
-After the live storefront returns verified `HTTP 200`, run `harness.py emergency-disable "<project>" --reason "<summary>"` before resuming standard governed workflow.  
+After the live storefront returns verified `HTTP 200`, run `harness.py emergency-disable "<project>" --reason "<summary>"` before resuming standard governed workflow:  
+1. **`PreToolUse` and subsequent turns restore strict enforcement immediately:** once `emergency-disable` records `status: "revoked"` with `revoked_step`, `StageAdapter` and `lite_lease` immediately re-enforce all `PreToolUse`, Git, and deploy gates for any new mutation in the same turn and for every subsequent turn (`step > revoked_step`).  
+1. **Active turn completion remains waived:** `EmergencyOverrideStore.covers_turn_completion()` and `overlay_completion_policy()` preserve the completion waiver on `StopGate`, `StopChecksGate`, and `PlanDeliverableSpecification` (`answer-prepare`) through the end of the turn whose `turn_step == revoked_step` so finalizing the recovery reply does not deadlock on `EXEC-5` / `EXEC-2` gates for actions executed while `𝗘` was active (keeping `EmergencyReportSpecification` enforced for `agent_cli`).  
+1. **Same-turn forensic audit preservation:** if `𝗘` is re-activated within the same turn (`activated_step` matching prior `activated_step` or `revoked_step`), `EmergencyOverrideStore.enable()` preserves append-only `bypassed_gates` and records `initial_trigger_source` (projected as `Initial Trigger` in the Journal header whenever the trigger changed across epochs), resetting `bypassed_gates` cleanly on subsequent turns.  
