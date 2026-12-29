@@ -116,6 +116,7 @@ def dfh_local_uri_to_path(value, *, require_absolute: bool=False) -> Path:
 # @used-by :meth:`Df.Harness.Platform.OpenCode.SessionLivenessHelper.SessionLivenessHelper.idle_outcome_if_ready()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TitleSyncer.TitleSyncer.__read_db_title()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TokenSummarizer.TokenSummarizer.__scan_db()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnTelemetryReader.TurnTelemetryReader.load_rows()`
 @contextmanager
 def dfh_open_readonly_sqlite(db_path, *, guard=None, query_only: bool=False, row_factory=None, timeout=None):
 	path = Path(db_path)

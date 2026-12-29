@@ -5,6 +5,11 @@ from pathlib import Path
 from unittest.mock import patch
 from Df.Harness.Journal.OpenCodeLiveness import OpenCodeLiveness
 # 2026-12-29
+# "Add OpenCode TurnTelemetryReader for digest and backfill pipelines":
+# https://github.com/dmitry-ai/harness/issues/1222
+from Df.Harness.Perf.TelemetryBackfillCli import TelemetryBackfillCli
+from Df.Harness.Perf.TelemetryDigestWriter import TelemetryDigestWriter
+# 2026-12-29
 # "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
 # https://github.com/dmitry-ai/harness/issues/1221
 from Df.Harness.Platform.OpenCode.DaemonPolicyAdapter import DaemonPolicyAdapter
@@ -46,10 +51,12 @@ class T124(unittest.TestCase):
 	# 2026-12-29
 	# "Extract OpenCode SessionLivenessHelper for single-turn completion":
 	# https://github.com/dmitry-ai/harness/issues/1220
+	# @used-by :meth:`T124._seed_tel_db()`
 	# @used-by :meth:`T124.t1()`
 	# @used-by :meth:`T124.t2()`
 	# @used-by :meth:`T124.t3()`
 	# @used-by :meth:`T124.t4()`
+	# @used-by :meth:`T124.t9()`
 	@classmethod
 	def _seed_db(cls, name: str, spec: dict) -> tuple[Path, Path]:
 		ws = cls._TMP / name
@@ -67,6 +74,18 @@ class T124(unittest.TestCase):
 				conn.execute('INSERT INTO job VALUES (?, ?, ?)', row)
 			conn.commit()
 		return (ws, db_p)
+	# 2026-12-29
+	# "Add OpenCode TurnTelemetryReader for digest and backfill pipelines":
+	# https://github.com/dmitry-ai/harness/issues/1222
+	# @used-by :meth:`T124.t7()`
+	# @used-by :meth:`T124.t8()`
+	@classmethod
+	def _seed_tel_db(cls, name: str) -> tuple[Path, Path]:
+		m_n, m_f = ({'id': 'gemini-4-neon', 'providerID': 'google-ai-plan', 'variant': 'xhigh'}, {'id': 'gemini-4-flash', 'providerID': 'google-ai-plan'})
+		msgs = [('u1', 'ses_tel_p', 'user', 1, 1000, 1000, {'text': 't1'}), ('a1', 'ses_tel_p', 'assistant', 2, 1100, 1500, {'model': m_n, 'time': {'created': 1100}, 'tokens': {'cache': {'read': 4000, 'write': 0}, 'input': 1000, 'output': 200, 'reasoning': 50}}), ('a2', 'ses_tel_p', 'assistant', 3, 1600, 1900, {'finish': 'stop', 'model': m_n, 'time': {'created': 1600}, 'tokens': {'cache': {'read': 1000}, 'input': 500, 'output': 100, 'reasoning': 20}}), ('u2', 'ses_tel_p', 'user', 4, 2000, 2000, {'text': 't2'}), ('a3', 'ses_tel_p', 'assistant', 5, 2100, 2200, {'finish': 'stop', 'model': m_n, 'tokens': {'cache': {'read': 0}, 'input': 99999, 'output': 99999, 'reasoning': 0}}), ('c1', 'ses_tel_c1', 'assistant', 1, 1200, 1400, {'finish': 'stop', 'model': m_f, 'tokens': {'cache': {'read': 600}, 'input': 300, 'output': 40, 'reasoning': 10}}), ('c2', 'ses_tel_c2', 'assistant', 1, 2150, 2190, {'finish': 'stop', 'model': m_f, 'tokens': {'cache': {'read': 0}, 'input': 88888, 'output': 0, 'reasoning': 0}})]
+		parts = [('a1', 'ses_tel_p', 0, 'tool', 'r1', 1110, 1120, {'name': 'read', 'state': {'input': {'path': 'a.py'}, 'output': 'x' * 21000, 'status': 'completed'}}), ('a1', 'ses_tel_p', 1, 'tool', 's1', 1130, 1140, {'name': 'shell', 'state': {'input': {'command': 'bash << EOF\necho hi\nEOF'}, 'metadata': {'exit': 2}, 'output': 'fail', 'status': 'completed'}}), ('a1', 'ses_tel_p', 2, 'tool', 'sub1', 1150, 1450, {'name': 'subagent', 'state': {'input': {'agent': 'arch-auditor'}, 'metadata': {'sessionID': 'ses_tel_c1'}, 'output': 'ok', 'status': 'completed'}}), ('a3', 'ses_tel_p', 0, 'tool', 'sub2', 2110, 2180, {'name': 'subagent', 'state': {'input': {'agent': 'af-worker'}, 'metadata': {'sessionID': 'ses_tel_c2'}, 'output': 'ok', 'status': 'completed'}})]
+		sess = [('ses_tel_p', None, 'build', cls._MODEL, 1000, 1000, 2200, 'succeeded'), ('ses_tel_c1', 'ses_tel_p', 'arch-auditor', cls._MODEL, 1150, 1150, 1450, 'succeeded'), ('ses_tel_c2', 'ses_tel_p', 'af-worker', cls._MODEL, 2110, 2110, 2180, 'succeeded')]
+		return cls._seed_db(name, {'messages': msgs, 'parts': parts, 'sessions': sess})
 	# 2026-12-29
 	# "Extract OpenCode SessionLivenessHelper for single-turn completion":
 	# https://github.com/dmitry-ai/harness/issues/1220
@@ -188,5 +207,61 @@ class T124(unittest.TestCase):
 		with patch('urllib.request.build_opener', return_value=self._fake_opener([(500, 'err')], seen500)), self.assertRaises(RuntimeError):
 			DaemonPolicyAdapter(service=svc).extract('hi')
 		self.assertEqual(1, len(seen500))
+	# 2026-12-29
+	# "Add OpenCode TurnTelemetryReader for digest and backfill pipelines":
+	# https://github.com/dmitry-ai/harness/issues/1222
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		ws, db_p = self._seed_tel_db('t7_tel')
+		pricing = {'gemini-4-flash': {'cache_read': 0.025, 'input': 0.5, 'output': 3.0, 'thinking': 3.0}, 'gemini-4-neon': {'cache_read': 0.15, 'input': 3.0, 'output': 15.0, 'thinking': 15.0}}
+		nat = {'conversation_id': 'ses_tel_p', 'platform': 'opencode', 'source_file': str(db_p)}
+		turn = {'completion_step': 3, 'request_timestamp': '2026-12-29T00:00:01Z', 'response_timestamp': '2026-12-29T00:00:09Z', 'start_step': 1, 'turn_id': 'oc-1'}
+		val = {'conversation_id': 'ses_tel_p', 'key': 'tk-oc-1', 'platform': 'opencode'}
+		metric = TelemetryDigestWriter.record_delivered(ws, nat, turn, val, ops={'model_pricing': pricing})
+		self.assertIsNotNone(metric)
+		self.assertEqual({'gemini-4-flash': 1, 'gemini-4-neon': 2}, metric['models'])
+		self.assertEqual((1800, 5600, 340, 80), (metric['tokens']['fresh_input_tokens'], metric['tokens']['cache_read_tokens'], metric['tokens']['output_tokens'], metric['tokens']['thinking_tokens']))
+		self.assertEqual((1, 1), (metric['full_file_reads_over_20kb'], metric['bash_heredoc_calls']))
+		self.assertGreater(metric['api_usd_equivalent'], 0.0)
+		t_dir = TelemetryDigestWriter.telemetry_dir(ws)
+		self.assertGreater((t_dir / 'timelines/tk-oc-1.jsonl').stat().st_size, 0)
+		self.assertIn('"exit_code": 2', (t_dir / TelemetryDigestWriter.INCIDENTS_FILENAME).read_text(encoding='utf-8'))
+	# 2026-12-29
+	# "Add OpenCode TurnTelemetryReader for digest and backfill pipelines":
+	# https://github.com/dmitry-ai/harness/issues/1222
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		ws, db_p = self._seed_tel_db('t8_bf')
+		pricing = {'gemini-4-flash': {'cache_read': 0.025, 'input': 0.5, 'output': 3.0, 'thinking': 3.0}, 'gemini-4-neon': {'cache_read': 0.15, 'input': 3.0, 'output': 15.0, 'thinking': 15.0}}
+		tdir = ws / 'ꘖ/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		st = {'conversation_id': 'ses_tel_p', 'delivery': {'completion_step': 3, 'delivered_completed_at': '2026-12-29T00:00:09Z', 'source_file': str(db_p), 'verified': True}, 'key': 'tk-oc-bf', 'native_start_step': 1, 'platform': 'opencode', 'request_timestamp': '2026-12-29T00:00:01Z', 'status': 'delivered'}
+		(tdir / 'tk-oc-bf.json').write_text(json.dumps(st), encoding='utf-8')
+		res = TelemetryBackfillCli(ws, model_pricing=pricing, timing_store=ws / 'empty-hooks.jsonl').run()
+		self.assertEqual((True, 1, 1), (res['valid'], res['written_turns'], res['incidents_count']))
+		metrics = TelemetryDigestWriter.read_metrics(TelemetryDigestWriter.telemetry_dir(ws))
+		self.assertEqual(({'gemini-4-flash': 1, 'gemini-4-neon': 2}, 1800), (metrics[0]['models'], metrics[0]['tokens']['fresh_input_tokens']))
+		bad_db = ws / 'corrupt.db'
+		bad_db.write_bytes(b'not-sqlite')
+		m_bad = TelemetryDigestWriter.record_prepared(ws, {'conversation_id': 'ses_tel_p', 'platform': 'opencode', 'source_file': str(bad_db)}, {'start_step': 1}, {'key': 'tk-bad'}, ops={'model_pricing': pricing})
+		self.assertEqual(0, m_bad['step_count'])
+	# 2026-12-29
+	# "Add OpenCode TurnTelemetryReader for digest and backfill pipelines":
+	# https://github.com/dmitry-ai/harness/issues/1222
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		m_n, m_f = ({'id': 'gemini-4-neon', 'providerID': 'google-ai-plan'}, {'id': 'gemini-4-flash', 'providerID': 'google-ai-plan'})
+		msgs = [('u1', 'ses_p900', 'user', 1, 1000, 1000, {'text': 'go'}), ('a1', 'ses_p900', 'assistant', 2, 1100, 1500, {'model': m_n, 'time': {'created': 1100}, 'tokens': {'input': 100, 'output': 10}}), ('a2', 'ses_p900', 'assistant', 3, 2500, 2600, {'finish': 'stop', 'model': m_n, 'time': {'created': 2500}, 'tokens': {'input': 50, 'output': 5}}), ('c1', 'ses_c900', 'assistant', 1, 1300, 1400, {'model': m_f, 'time': {'created': 1300}, 'tokens': {'input': 20, 'output': 2}}), ('f1', 'ses_for9', 'assistant', 1, 1350, 1360, {'model': m_f, 'tokens': {'input': 77777, 'output': 0}})]
+		parts = [('a1', 'ses_p900', 0, 'tool', 's1', 1110, 1120, {'name': 'shell', 'state': {'input': {'command': 'x'}, 'metadata': {'exit': -1}, 'output': 'killed', 'status': 'error'}}), ('a1', 'ses_p900', 1, 'tool', 'sub1', 1150, 1450, {'name': 'subagent', 'state': {'input': {'agent': 'arch-auditor'}, 'metadata': {'sessionID': 'ses_c900'}, 'output': 'mentions ses_for9', 'status': 'completed'}}), ('a1', 'ses_p900', 2, 'tool', 'sub_err', 1460, 1470, {'name': 'subagent', 'state': {'input': {'sessionID': 'ses_for9'}, 'output': 'denied', 'status': 'error'}})]
+		sess = [('ses_p900', None, 'build', self._MODEL, 1000, 1000, 2600, 'succeeded'), ('ses_c900', 'ses_p900', 'arch-auditor', self._MODEL, 1150, 1150, 1450, 'succeeded'), ('ses_for9', None, 'build', self._MODEL, 900, 900, 1400, 'succeeded')]
+		ws, db_p = self._seed_db('t9_r2', {'messages': msgs, 'parts': parts, 'sessions': sess})
+		nat = {'conversation_id': 'ses_p900', 'platform': 'opencode', 'source_file': str(db_p)}
+		metric = TelemetryDigestWriter.record_prepared(ws, nat, {'start_step': 1, 'turn_id': 'oc-9'}, {'key': 'tk-oc-9'}, ops={'model_pricing': {}})
+		self.assertEqual((170, '1970-01-01T00:00:02.500Z'), (metric['tokens']['fresh_input_tokens'], metric['completed_at']))
+		incs = (TelemetryDigestWriter.telemetry_dir(ws) / TelemetryDigestWriter.INCIDENTS_FILENAME).read_text(encoding='utf-8')
+		self.assertIn('Encountered error in step execution', incs)
+		ag_tx = ws / 'ag.jsonl'
+		ag_tx.write_text(json.dumps({'input_tokens': 5, 'model': 'gemini-4-neon', 'step_index': 2, 'type': 'PLANNER_RESPONSE'}) + '\n', encoding='utf-8')
+		self.assertEqual(1, len(TelemetryBackfillCli._TelemetryBackfillCli__load_rows_for_state({'delivery': {'completion_step': 3, 'source_file': str(ag_tx)}, 'native_start_step': 1, 'platform': 'antigravity'})))
 if '__main__' == __name__:
 	unittest.main()

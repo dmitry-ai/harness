@@ -106,8 +106,14 @@ class TelemetryDigestWriter:
 	def __load_turn_rows(cls, native: Mapping[str, Any], turn: Mapping[str, Any]) -> list[dict[str, Any]]:
 		src, plat = (str(native.get('source_file') or '').strip(), str(native.get('platform') or '').strip().lower())
 		start, end_i = cls.__turn_step_bounds(turn)
-		if (not src) or 'opencode' == plat or Path(src).suffix.lower() in ('.db', '.sqlite', '.sqlite3'):
+		# 2026-12-29
+		# "Add OpenCode TurnTelemetryReader for digest and backfill pipelines":
+		# https://github.com/dmitry-ai/harness/issues/1222
+		if not src:
 			r: list[dict[str, Any]] = []
+		elif 'opencode' == plat or Path(src).suffix.lower() in ('.db', '.sqlite', '.sqlite3'):
+			from Df.Harness.Platform.OpenCode.TurnTelemetryReader import TurnTelemetryReader
+			r = TurnTelemetryReader.load_rows(Path(src), str(native.get('conversation_id') or '').strip(), start_step=start, end_step=end_i)
 		elif 'codex' == plat:
 			stop = None if None is end_i else end_i + 1
 			r = cls.__parse_lines(cls.__read_text_lines(Path(src))[max(0, start):stop])
@@ -323,19 +329,26 @@ class TelemetryDigestWriter:
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.run()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
 	# @used-by tests/101–120/102.py::T102::t6
+	# @used-by tests/121–140/124.py::T124::t8
 	@classmethod
 	def read_metrics(cls, t_dir: Path) -> list[dict[str, Any]]:
 		return cls.__read_jsonl_file(Path(t_dir) / cls.METRICS_FILENAME)
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__record_delivered_telemetry()`
+	# @used-by tests/121–140/124.py::T124::t7
 	@classmethod
 	def record_delivered(cls, root: Path, native: Mapping[str, Any], turn: Mapping[str, Any], value: Mapping[str, Any], *, ops: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		return cls.__record_phase(root, native, turn, value, phase='delivered', ops=ops)
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__record_prepared_telemetry()`
+	# @used-by tests/121–140/124.py::T124::t8
+	# @used-by tests/121–140/124.py::T124::t9
 	@classmethod
 	def record_prepared(cls, root: Path, native: Mapping[str, Any], turn: Mapping[str, Any], value: Mapping[str, Any], *, ops: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		return cls.__record_phase(root, native, turn, value, phase='prepared', ops=ops)
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.run()`
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
+	# @used-by tests/121–140/124.py::T124::t7
+	# @used-by tests/121–140/124.py::T124::t8
+	# @used-by tests/121–140/124.py::T124::t9
 	@classmethod
 	def telemetry_dir(cls, root: str | Path) -> Path:
 		return dfh_project_paths(root, exact_root=True).data_dir / cls.TELEMETRY_SUBDIR

@@ -18,6 +18,7 @@ import json
 import os
 class TelemetryBackfillCli:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_backfill_telemetry()`
+	# @used-by tests/121–140/124.py::T124::t8
 	def __init__(self, project: str | Path, *, dry_run: bool=False, limit: int=0, timing_store: str | Path | None=None, model_pricing: Mapping[str, Any] | None=None) -> None:
 		self.__pp = dfh_project_paths(project, exact_root=True)
 		self.__dry_run = bool(dry_run)
@@ -57,22 +58,37 @@ class TelemetryBackfillCli:
 			if cid and None is not ts:
 				out.setdefault(cid, []).append((ts, rec))
 		return out
+	# 2026-12-29
+	# "Add OpenCode TurnTelemetryReader for digest and backfill pipelines":
+	# https://github.com/dmitry-ai/harness/issues/1222
+	# @used-by :meth:`TelemetryBackfillCli.__load_rows_for_state()`
+	@classmethod
+	def __load_jsonl_rows(cls, src: str, plat: str, start: int, end_i: int | None) -> list[dict[str, Any]]:
+		lines = cls.__read_lines(Path(src))
+		if 'codex' == plat:
+			r = cls.__parse_jsonl_lines(lines[max(0, start):(None if None is end_i else end_i + 1)])
+		else:
+			r = [obj for obj in cls.__parse_jsonl_lines(lines) if isinstance(obj.get('step_index'), int) and obj['step_index'] >= start and (None is end_i or obj['step_index'] <= end_i)]
+		return r
 	# @used-by :meth:`TelemetryBackfillCli.__load_target_entries()`
+	# @used-by tests/121–140/124.py::T124::t9
 	@classmethod
 	def __load_rows_for_state(cls, st: Mapping[str, Any]) -> list[dict[str, Any]]:
 		deliv = st.get('delivery') if isinstance(st.get('delivery'), Mapping) else {}
-		src = str(deliv.get('source_file') or st.get('source_file') or '').strip()
 		plat = str(st.get('platform') or 'antigravity').strip().lower()
+		# 2026-12-29
+		# "Add OpenCode TurnTelemetryReader for digest and backfill pipelines":
+		# https://github.com/dmitry-ai/harness/issues/1222
+		src = str(deliv.get('source_file') or st.get('source_file') or (st.get('native_backend') if 'opencode' == plat else '') or '').strip()
 		start = st['native_start_step'] if isinstance(st.get('native_start_step'), int) else 0
 		end_i = next((deliv[k] for k in ('completion_step', 'final_step') if isinstance(deliv.get(k), int)), None)
-		if (not src) or 'opencode' == plat or Path(src).suffix.lower() in ('.db', '.sqlite', '.sqlite3'):
+		if not src:
 			r: list[dict[str, Any]] = []
+		elif 'opencode' == plat or Path(src).suffix.lower() in ('.db', '.sqlite', '.sqlite3'):
+			from Df.Harness.Platform.OpenCode.TurnTelemetryReader import TurnTelemetryReader
+			r = TurnTelemetryReader.load_rows(Path(src), str(st.get('conversation_id') or '').strip(), start_step=start, end_step=end_i)
 		else:
-			lines = cls.__read_lines(Path(src))
-			if 'codex' == plat:
-				r = cls.__parse_jsonl_lines(lines[max(0, start):(None if None is end_i else end_i + 1)])
-			else:
-				r = [obj for obj in cls.__parse_jsonl_lines(lines) if isinstance(obj.get('step_index'), int) and obj['step_index'] >= start and (None is end_i or obj['step_index'] <= end_i)]
+			r = cls.__load_jsonl_rows(src, plat, start, end_i)
 		return r
 	# @used-by :meth:`TelemetryBackfillCli.run()`
 	def __load_target_entries(self, target: list[dict[str, Any]], existing_map: Mapping[tuple[str, str], Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -133,7 +149,7 @@ class TelemetryBackfillCli:
 			r = None
 		return r
 	# @used-by :meth:`TelemetryBackfillCli.__existing_timeline()`
-	# @used-by :meth:`TelemetryBackfillCli.__load_rows_for_state()`
+	# @used-by :meth:`TelemetryBackfillCli.__load_jsonl_rows()`
 	@staticmethod
 	def __parse_jsonl_lines(lines: list[str]) -> list[dict[str, Any]]:
 		out: list[dict[str, Any]] = []
@@ -147,7 +163,7 @@ class TelemetryBackfillCli:
 					continue
 		return out
 	# @used-by :meth:`TelemetryBackfillCli.__existing_timeline()`
-	# @used-by :meth:`TelemetryBackfillCli.__load_rows_for_state()`
+	# @used-by :meth:`TelemetryBackfillCli.__load_jsonl_rows()`
 	# @used-by tests/101–120/102.py::T102::t6
 	@staticmethod
 	def __read_lines(path: Path) -> list[str]:
@@ -196,6 +212,7 @@ class TelemetryBackfillCli:
 		raw = row.get('created_at') or row.get('timestamp')
 		return raw.strip() if isinstance(raw, str) and raw.strip() else None
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_backfill_telemetry()`
+	# @used-by tests/121–140/124.py::T124::t8
 	def run(self) -> dict[str, Any]:
 		t_dir, all_metas, hook_idx, pricing = (TelemetryDigestWriter.telemetry_dir(self.__pp.root), self.__load_turn_metas(), self.__hook_index(), self.__resolve_pricing())
 		existing = TelemetryDigestWriter.read_metrics(t_dir)

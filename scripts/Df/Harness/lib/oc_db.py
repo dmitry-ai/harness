@@ -83,6 +83,8 @@ def _user_message_text(msg: dict[str, Any]) -> str:
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__build_event()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__scan_assistant_msg()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__scan_messages()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnTelemetryReader.TurnTelemetryReader.__build_generic_row()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnTelemetryReader.TurnTelemetryReader.__build_planner_row()`
 def dfh_ms_to_iso(value: Any) -> str | None:
 	r: str | None = None
 	if isinstance(value, (int, float)) and (not isinstance(value, bool)) and 0 < value:
@@ -118,6 +120,7 @@ def dfh_oc_child_sessions(db_path: Path, parent_id: str) -> list[dict[str, Any]]
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__match_spawn_prompt()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__extract_child_grand_ids()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__record_subagent_spawns()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnTelemetryReader.TurnTelemetryReader.__record_subagent_ids()`
 def dfh_oc_extract_subagent_session_ids(text: str, *, exclude: str | None=None) -> list[str]:
 	if not isinstance(text, str) or not text:
 		r: list[str] = []
@@ -154,6 +157,8 @@ def dfh_oc_native_requests(root, conversation_id: str, *, backend=None, instance
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__build_event()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__record_tool_part()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__visit_one_subagent_part()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnTelemetryReader.TurnTelemetryReader.__build_generic_row()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnTelemetryReader.TurnTelemetryReader.__record_subagent_ids()`
 def dfh_oc_part_output_text(part_data: dict[str, Any]) -> str:
 	state = part_data.get('state') if isinstance(part_data.get('state'), dict) else {}
 	chunks = _extract_content_chunks(state.get('content'))
