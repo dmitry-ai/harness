@@ -216,3 +216,47 @@ class T31(unittest.TestCase):
 				with patch.object(StageAdapter, 'resolve_live_policy', return_value=pol):
 					res = PrePrepareStaticGate.check('code_diff', repo=root, root=root, target_rels=[bag_rel, blob_rel])
 				self.assertTrue(any(('METHODLESS_CLASS_VIOLATION' in v for v in res['violations'])) and (not any(('InlinePythonBlobSpecification' in v for v in res['violations']))), aid)
+	# 2026-12-29
+	# "Guard r3_repeat_streak against strict blocker convergence in PivotDivergenceSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1214
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
+		from Df.Harness.Completion.BlockedReportScopeSpecification import BlockedReportScopeSpecification
+		ok = PivotDivergenceSpecification.evaluate(rounds_since_pivot=3, pivot_count=1, repeat_streak=2, active_sigs=['s1'], prev_sigs=['s1'], regression_set=[], thrash_reasons=[], blocking_counts=[8, 5, 3], total_sloc=850, metric_sloc=420, pivot_base_sloc=350, pivot_target_sloc_cap=860)
+		self.assertFalse(ok['diverged'])
+		self.assertIn('r3_repeat_streak', PivotDivergenceSpecification.evaluate(rounds_since_pivot=3, pivot_count=1, repeat_streak=2, active_sigs=['s1'], prev_sigs=['s1'], regression_set=[], thrash_reasons=[], blocking_counts=[5, 3, 3], total_sloc=850, metric_sloc=420, pivot_base_sloc=350, pivot_target_sloc_cap=860)['reasons'])
+		self.assertIn('r3_repeat_streak', PivotDivergenceSpecification.evaluate(rounds_since_pivot=3, pivot_count=1, repeat_streak=2, active_sigs=['s1'], prev_sigs=['s1'], regression_set=['F-1'], thrash_reasons=[], blocking_counts=[8, 5, 3], total_sloc=850, metric_sloc=420, pivot_base_sloc=350, pivot_target_sloc_cap=860)['reasons'])
+		base_e = {'active_pivot_id': 'p1', 'blocking_counts_history': [8, 5, 3], 'divergence': {'diverged': True, 'reasons': ['r3_repeat_streak']}, 'pivot_count': 1, 'remediation': {'anti_repeat_ledger': {'regression_signatures': []}}, 'rounds_since_pivot': 3, 'state': PivotDivergenceSpecification.PIVOT_ESCALATION_READY}
+		pivs = {'p1': {'pivot_kind': 'PARADIGM_SHIFT'}}
+		idx = {'convergence_ledgers': {'https://github.com/o/r/issues/1::code_diff': dict(base_e)}, 'pivots': pivs}
+		chk = ConvergenceLedger.check_prepare_allowed(idx, issue_url='https://github.com/o/r/issues/1', kind='code_diff')
+		self.assertEqual((True, 'CONVERGING', 'strict_conv_repeat_cleared'), (chk['allowed'], chk['state'], chk['unblock']))
+		self.assertIsNone(BlockedReportScopeSpecification._BlockedReportScopeSpecification__escalation_trigger(base_e, pivs))
+		ConvergenceLedger.consume_rotation_on_prepare(idx, issue_url='https://github.com/o/r/issues/1', kind='code_diff', parent_id='p', unblock=chk['unblock'])
+		self.assertEqual(('CONVERGING', None, None), (idx['convergence_ledgers']['https://github.com/o/r/issues/1::code_diff']['state'], idx['convergence_ledgers']['https://github.com/o/r/issues/1::code_diff']['divergence'], idx['convergence_ledgers']['https://github.com/o/r/issues/1::code_diff']['remediation']))
+		tnc_pivs = {'p1': {'pivot_kind': 'TRUE_NORM_CONFLICT'}}
+		self.assertEqual('TRUE_NORM_CONFLICT', BlockedReportScopeSpecification._BlockedReportScopeSpecification__escalation_trigger(base_e, tnc_pivs))
+		for e_mut, p_mut in ((base_e, tnc_pivs), ({**base_e, 'remediation': None, 'rounds_since_pivot': 0}, tnc_pivs), ({**base_e, 'remediation': None}, pivs), ({**base_e, 'rounds_since_pivot': 2}, pivs), ({**base_e, 'rounds_since_pivot': 4}, pivs), ({**base_e, 'blocking_counts_history': [5, 3, 3]}, pivs), (base_e, {})):
+			res = ConvergenceLedger.check_prepare_allowed({'convergence_ledgers': {'u::code_diff': e_mut}, 'pivots': p_mut}, issue_url='u', kind='code_diff')
+			self.assertFalse(res['allowed'], (e_mut, p_mut))
+	# 2026-12-29
+	# "Guard r3_repeat_streak against strict blocker convergence in PivotDivergenceSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1214
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
+		from Df.Harness.Completion.BlockedReportScopeSpecification import BlockedReportScopeSpecification
+		import json
+		e = {'blocking_counts_history': [8, 5, 3], 'divergence': {'diverged': True, 'reasons': ['r3_repeat_streak']}, 'issue_url': 'https://github.com/o/r/issues/1', 'last_parent_id': 'old-p', 'pivot_count': 0, 'remediation': {'anti_repeat_ledger': {'regression_signatures': []}}, 'rounds_since_pivot': 3, 'seen_artifact_hashes': ['h1'], 'state': PivotDivergenceSpecification.STRATEGIC_PIVOT_REQUIRED}
+		idx = {'convergence_ledgers': {'https://github.com/o/r/issues/1::code_diff': dict(e)}, 'pivots': {}}
+		self.assertFalse(ConvergenceLedger.check_prepare_allowed(idx, issue_url='https://github.com/o/r/issues/1', kind='code_diff', artifact_hash='h1')['allowed'])
+		chk = ConvergenceLedger.check_prepare_allowed(idx, issue_url='https://github.com/o/r/issues/1', kind='code_diff', artifact_hash='h2')
+		self.assertEqual((True, 'strict_conv_repeat_cleared'), (chk['allowed'], chk['unblock']))
+		ConvergenceLedger.consume_rotation_on_prepare(idx, issue_url='https://github.com/o/r/issues/1', kind='code_diff', parent_id='new-p', unblock=chk['unblock'])
+		rot = idx['convergence_ledgers']['https://github.com/o/r/issues/1::code_diff']
+		self.assertEqual(('CONVERGING', None, None, 1), (rot['state'], rot['divergence'], rot['remediation'], rot['rotation_epoch']))
+		with tempfile.TemporaryDirectory() as td:
+			idx_p = Path(td) / 'index.json'
+			idx_p.write_text(json.dumps({'convergence_ledgers': {'k': e}, 'pivots': {}}), encoding='utf-8')
+			self.assertEqual((None, False, set()), BlockedReportScopeSpecification._BlockedReportScopeSpecification__scan_pivot_index(Path(td), idx_p, {'https://github.com/o/r/issues/1'}))

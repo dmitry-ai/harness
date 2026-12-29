@@ -148,14 +148,18 @@ class BlockedReportScopeSpecification:
 	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
 	# https://github.com/dmitry-ai/harness/issues/1165
 	# @used-by :meth:`BlockedReportScopeSpecification.__scan_pivot_index()`
+	# @used-by tests/21–40/31.py::T31::t12
 	@staticmethod
 	def __escalation_trigger(entry: Any, pivs: Mapping[str, Any]) -> str | None:
 		if not isinstance(entry, Mapping) or 'PIVOT_ESCALATION_READY' != entry.get('state'):
 			r: str | None = None
 		else:
-			piv = pivs.get(str(entry.get('active_pivot_id') or ''))
-			pc = BlockedReportScopeSpecification.__int_or_none(entry.get('pivot_count')) or 0
-			r = 'TRUE_NORM_CONFLICT' if isinstance(piv, Mapping) and 'TRUE_NORM_CONFLICT' == piv.get('pivot_kind') else ('PIVOT_ESCALATION_READY' if 1 <= pc else None)
+			# 2026-12-29
+			# "Guard r3_repeat_streak against strict blocker convergence in PivotDivergenceSpecification":
+			# https://github.com/dmitry-ai/harness/issues/1214
+			from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecification
+			piv, pc = (pivs.get(str(entry.get('active_pivot_id') or '')), BlockedReportScopeSpecification.__int_or_none(entry.get('pivot_count')) or 0)
+			r = 'TRUE_NORM_CONFLICT' if isinstance(piv, Mapping) and 'TRUE_NORM_CONFLICT' == piv.get('pivot_kind') else ('PIVOT_ESCALATION_READY' if 1 <= pc and (not PivotDivergenceSpecification.is_strict_conv_repeat_only(entry, pivots=pivs)) else None)
 		return r
 	# @used-by :meth:`BlockedReportScopeSpecification.__documented_blocked_family()`
 	# @used-by :meth:`BlockedReportScopeSpecification.__entry_matches_doc_family()`
@@ -261,11 +265,16 @@ class BlockedReportScopeSpecification:
 		return (trig, premature, urls)
 	# 2026-12-22 "Implement controlled pivot escalation policy and CEGAR Replay verification": https://github.com/dmitry-ai/harness/issues/828
 	# @used-by :meth:`BlockedReportScopeSpecification.__scan_pivot_family()`
+	# @used-by tests/21–40/31.py::T31::t13
 	@staticmethod
 	def __scan_pivot_index(root: Path, idx_p: Path, doc_family: set[str]) -> tuple[str | None, bool, set[str]]:
 		# 2026-12-28
 		# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
 		# https://github.com/dmitry-ai/harness/issues/1165
+		# 2026-12-29
+		# "Guard r3_repeat_streak against strict blocker convergence in PivotDivergenceSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1214
+		from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecification
 		trig, premature, urls = (None, False, set())
 		idx = BlockedReportScopeSpecification.__read_json_map(idx_p)
 		ledgers = idx.get('convergence_ledgers')
@@ -276,7 +285,7 @@ class BlockedReportScopeSpecification:
 				trig = 'TRUE_NORM_CONFLICT' if 'TRUE_NORM_CONFLICT' in (trig, cand) else (trig or cand)
 				if None is not cand and (u := str(entry.get('issue_url') or '').strip()):
 					urls.add(u)
-				premature = premature or entry.get('state') in ('STRATEGIC_PIVOT_REQUIRED', 'PIVOT_BUILDER_REQUIRED')
+				premature = premature or (entry.get('state') in ('STRATEGIC_PIVOT_REQUIRED', 'PIVOT_BUILDER_REQUIRED') and (not PivotDivergenceSpecification.is_strict_conv_repeat_only(entry, pivots=pivs)))
 		return (trig, premature, urls)
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.forbidden_reason_issue()`
 	@staticmethod

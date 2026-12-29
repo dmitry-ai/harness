@@ -107,7 +107,10 @@ class ConvergenceLedger:
 		from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecification
 		if not isinstance(entry, Mapping):
 			r: dict[str, Any] = {'allowed': True, 'reason': None, 'state': ConvergenceLedger.OPEN, 'unblock': None}
-		elif None is not (piv := PivotDivergenceSpecification.evaluate_prepare_state(entry, store_root=store_root, sess_root=sess_root, pivot_builder_id=pivot_builder_id, parent_id=parent_id, native_ctx=native_ctx)):
+		# 2026-12-29
+		# "Guard r3_repeat_streak against strict blocker convergence in PivotDivergenceSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1214
+		elif None is not (piv := PivotDivergenceSpecification.evaluate_prepare_state(entry, store_root=store_root, sess_root=sess_root, pivot_builder_id=pivot_builder_id, parent_id=parent_id, native_ctx=native_ctx)) and (not ('strict_conv_repeat_cleared' == piv.get('unblock') and None is not artifact_hash and artifact_hash in (entry.get('seen_artifact_hashes') or ()))):
 			r = piv
 		elif None is not artifact_hash and artifact_hash in (entry.get('seen_artifact_hashes') or ()):
 			r = {'allowed': False, 'reason': 'Identical rejected artifact hash already failed arch-auditor (ping-pong resubmission blocked); modify code or spec, decompose into bounded child tasks, or delegate remediation to a self subagent before re-running arch-prepare (never exit via --blocked-report).', 'state': ConvergenceLedger.CONVERGING, 'unblock': None}
@@ -183,6 +186,8 @@ class ConvergenceLedger:
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__prepare_convergence_guard()`
 	# @used-by :meth:`Df.Harness.Gate.EpistemicConvergenceGate.EpistemicConvergenceGate.__check_ledger_prepare()`
+	# @used-by tests/21–40/31.py::T31::t12
+	# @used-by tests/21–40/31.py::T31::t13
 	@staticmethod
 	def check_prepare_allowed(index: Mapping[str, Any], *, issue_url: str | None, kind: str, parent_id: str | None=None, target_repo: str | None=None, repo: Path | None=None, participant_count: int=0, cached_approval: bool=False, compaction_count: int=0, artifact_hash: str | None=None, store_root: Path | None=None, sess_root: Path | None=None, pivot_builder_id: str | None=None, native_ctx: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		# 2026-12-08 "Remove TurnCompactionAdapter and CONTEXT_ROTATION_REQUIRED blocks from convergence gates": https://github.com/dmitry-ai/harness/issues/630
@@ -193,7 +198,11 @@ class ConvergenceLedger:
 			ledgers = index.get('convergence_ledgers') or {}
 			entry = ledgers.get(key) if isinstance(ledgers, Mapping) else None
 			# 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
-			r = ConvergenceLedger.__evaluate_entry_prepare(entry, artifact_hash=artifact_hash, store_root=store_root, sess_root=sess_root, pivot_builder_id=pivot_builder_id, parent_id=parent_id, native_ctx=native_ctx)
+			# 2026-12-29
+			# "Guard r3_repeat_streak against strict blocker convergence in PivotDivergenceSpecification":
+			# https://github.com/dmitry-ai/harness/issues/1214
+			eff_ctx = {**(native_ctx or {}), 'pivots': index.get('pivots')}
+			r = ConvergenceLedger.__evaluate_entry_prepare(entry, artifact_hash=artifact_hash, store_root=store_root, sess_root=sess_root, pivot_builder_id=pivot_builder_id, parent_id=parent_id, native_ctx=eff_ctx)
 		return r
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__commit_abort()`
@@ -205,6 +214,8 @@ class ConvergenceLedger:
 		# https://github.com/dmitry-ai/harness/issues/1173
 		return WarmContinuationEvaluator.clear_active_reviewer(index, reviewer_id=reviewer_id, artifact_key=artifact_key)
 	# @used-by :meth:`Df.Harness.Arch.ReviewLedgerWriter.ReviewLedgerWriter.register_package_index()`
+	# @used-by tests/21–40/31.py::T31::t12
+	# @used-by tests/21–40/31.py::T31::t13
 	@staticmethod
 	def consume_rotation_on_prepare(index: dict[str, Any], *, issue_url: str | None, kind: str, parent_id: str | None, target_repo: str | None=None, unblock: str | None=None) -> None:
 		from Df.Harness.Arch.PivotDivergenceSpecification import PivotDivergenceSpecification
@@ -212,9 +223,17 @@ class ConvergenceLedger:
 		PivotDivergenceSpecification.capture_prepare_base_sha(index, key=key, issue_url=issue_url, kind=kind, target_repo=target_repo)
 		entry = (index.get('convergence_ledgers') or {}).get(key) if isinstance(index.get('convergence_ledgers'), dict) else None
 		if isinstance(entry, dict) and ConvergenceLedger.__can_rotate(entry, parent_id, unblock):
-			entry.update({'rotation_epoch': int(entry.get('rotation_epoch') or 0) + 1, 'repeat_streak': 0, 'state': ConvergenceLedger.CONVERGING, 'remediation': None, 'rotation_pending': False})
+			# 2026-12-29
+			# "Guard r3_repeat_streak against strict blocker convergence in PivotDivergenceSpecification":
+			# https://github.com/dmitry-ai/harness/issues/1214
+			entry.update({'rotation_epoch': int(entry.get('rotation_epoch') or 0) + 1, 'repeat_streak': 0, 'state': ConvergenceLedger.CONVERGING, 'remediation': None, 'rotation_pending': False, **({'divergence': None} if 'strict_conv_repeat_cleared' == unblock else {})})
 		elif isinstance(entry, dict) and ConvergenceLedger.PIVOT_BUILDER_REQUIRED == entry.get('state') and 'pivot_builder_verified' == unblock:
 			entry.update({'state': ConvergenceLedger.CONVERGING, 'remediation': None})
+		# 2026-12-29
+		# "Guard r3_repeat_streak against strict blocker convergence in PivotDivergenceSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1214
+		elif isinstance(entry, dict) and 'strict_conv_repeat_cleared' == unblock and entry.get('state') in (ConvergenceLedger.STRATEGIC_PIVOT_REQUIRED, ConvergenceLedger.PIVOT_ESCALATION_READY):
+			entry.update({'divergence': None, 'remediation': None, 'state': ConvergenceLedger.CONVERGING})
 	# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 	# @used-by :meth:`ConvergenceLedger.delta_context_for_prepare()`
 	@staticmethod

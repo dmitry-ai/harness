@@ -56,12 +56,15 @@ class PivotDivergenceSpecification:
 	@staticmethod
 	def __check_r3(pivot_count: int, repeat_streak: int, regression_set: Collection[str], blocking_counts: Sequence[int], total_sloc: int, sloc_delta: int, sloc_ratio: float, pivot_target_sloc_cap: int | None) -> list[str]:
 		reasons: list[str] = []
-		if 2 <= repeat_streak:
+		# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+		# 2026-12-29
+		# "Guard r3_repeat_streak against strict blocker convergence in PivotDivergenceSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1214
+		strict_conv = (not regression_set) and 3 <= len(blocking_counts) and blocking_counts[-3] > blocking_counts[-2] > blocking_counts[-1]
+		if 2 <= repeat_streak and (not strict_conv):
 			reasons.append('r3_repeat_streak')
 		if bool(regression_set) and 2 <= len(blocking_counts) and blocking_counts[-1] >= blocking_counts[-2]:
 			reasons.append('r3_regression_non_decreasing')
-		# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
-		strict_conv = (not regression_set) and 3 <= len(blocking_counts) and blocking_counts[-3] > blocking_counts[-2] > blocking_counts[-1]
 		post_cap = 1 <= pivot_count and None is not pivot_target_sloc_cap and total_sloc > pivot_target_sloc_cap
 		pre_inf = 0 == pivot_count and (not strict_conv) and PivotDivergenceSpecification.R3_SLOC_DELTA_MIN <= sloc_delta and PivotDivergenceSpecification.R3_SLOC_RATIO_MIN <= sloc_ratio
 		if post_cap or pre_inf:
@@ -257,6 +260,7 @@ class PivotDivergenceSpecification:
 		return r
 	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 	# @used-by :meth:`PivotDivergenceSpecification.apply_needs_changes_divergence()`
+	# @used-by tests/21–40/31.py::T31::t12
 	# @used-by tests/21–40/31.py::T31::t4
 	# @used-by tests/21–40/31.py::T31::t5
 	@staticmethod
@@ -276,9 +280,14 @@ class PivotDivergenceSpecification:
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__evaluate_entry_prepare()`
 	@staticmethod
 	def evaluate_prepare_state(entry: Mapping[str, Any], *, store_root: Path | None, sess_root: Path | None, pivot_builder_id: str | None, parent_id: str | None, native_ctx: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
-		st = str(entry.get('state') or '')
-		if PivotDivergenceSpecification.STRATEGIC_PIVOT_REQUIRED == st:
-			r: dict[str, Any] | None = {'allowed': False, 'reason': 'STRATEGIC_PIVOT_REQUIRED: run harness.py arch-prepare-pivot, invoke sterile arch-strategist, and commit via harness.py arch-record-pivot before re-running arch-prepare.', 'state': st, 'unblock': None}
+		st, pivs = (str(entry.get('state') or ''), native_ctx.get('pivots') if isinstance(native_ctx, Mapping) else None)
+		# 2026-12-29
+		# "Guard r3_repeat_streak against strict blocker convergence in PivotDivergenceSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1214
+		if PivotDivergenceSpecification.is_strict_conv_repeat_only(entry, pivots=pivs):
+			r: dict[str, Any] | None = {'allowed': True, 'reason': None, 'state': 'CONVERGING', 'unblock': 'strict_conv_repeat_cleared'}
+		elif PivotDivergenceSpecification.STRATEGIC_PIVOT_REQUIRED == st:
+			r = {'allowed': False, 'reason': 'STRATEGIC_PIVOT_REQUIRED: run harness.py arch-prepare-pivot, invoke sterile arch-strategist, and commit via harness.py arch-record-pivot before re-running arch-prepare.', 'state': st, 'unblock': None}
 		elif PivotDivergenceSpecification.PIVOT_ESCALATION_READY == st:
 			r = {'allowed': False, 'reason': 'PIVOT_ESCALATION_READY: automatic pivot budget exhausted or TRUE_NORM_CONFLICT recorded; finish sibling tasks and escalate to the user.', 'state': st, 'unblock': None}
 		elif PivotDivergenceSpecification.PIVOT_BUILDER_REQUIRED == st:
@@ -287,6 +296,19 @@ class PivotDivergenceSpecification:
 		else:
 			r = None
 		return r
+	# 2026-12-29
+	# "Guard r3_repeat_streak against strict blocker convergence in PivotDivergenceSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1214
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__escalation_trigger()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__scan_pivot_index()`
+	# @used-by :meth:`PivotDivergenceSpecification.evaluate_prepare_state()`
+	@staticmethod
+	def is_strict_conv_repeat_only(entry: Mapping[str, Any], *, pivots: Mapping[str, Any] | None=None) -> bool:
+		st, rem, div, aid = (str(entry.get('state') or ''), entry.get('remediation'), entry.get('divergence'), str(entry.get('active_pivot_id') or '').strip())
+		led, piv = (rem.get('anti_repeat_ledger') if isinstance(rem, Mapping) else None, pivots.get(aid) if aid and isinstance(pivots, Mapping) else None)
+		piv_ok = (not aid) or (isinstance(piv, Mapping) and 'TRUE_NORM_CONFLICT' != piv.get('pivot_kind'))
+		hist, rsp, ceil = ([int(x) for x in (entry.get('blocking_counts_history') or ())], int(entry.get('rounds_since_pivot') or 0), PivotDivergenceSpecification.POST_PIVOT_DRIFT_CEILING if 1 <= int(entry.get('pivot_count') or 0) else PivotDivergenceSpecification.PRE_PIVOT_DRIFT_CEILING)
+		return st in (PivotDivergenceSpecification.STRATEGIC_PIVOT_REQUIRED, PivotDivergenceSpecification.PIVOT_ESCALATION_READY) and piv_ok and isinstance(div, Mapping) and ['r3_repeat_streak'] == list(div.get('reasons') or ()) and isinstance(led, Mapping) and (not led.get('regression_signatures')) and 3 <= len(hist) and hist[-3] > hist[-2] > hist[-1] and 3 <= rsp < ceil
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.record_verdict()`
 	# @used-by :meth:`PivotDivergenceSpecification.capture_prepare_base_sha()`
 	@staticmethod
