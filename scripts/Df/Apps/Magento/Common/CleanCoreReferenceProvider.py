@@ -17,9 +17,9 @@ class CleanCoreReferenceProvider:
 	__PRODUCT_PKGS = ('magento/product-community-edition', 'magento/product-enterprise-edition', 'magento/magento2-base')
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.for_project()`
-	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__get_ref_provider()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.audit_repository()`
+	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.for_store()`
 	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationCatalog.WinAdaptationCatalog.__fallback_reference_provider()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.local_core_version()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.__init__()`
@@ -331,6 +331,7 @@ class CleanCoreReferenceProvider:
 		return self.__version
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__get_ref_provider()`
+	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.for_store()`
 	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationCatalog.WinAdaptationCatalog.__build_reference_provider()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.for_project()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.for_project()`
@@ -381,6 +382,7 @@ class CleanCoreReferenceProvider:
 	# @used-by :meth:`CleanCoreReferenceProvider.has_reference_source()`
 	# @used-by :meth:`CleanCoreReferenceProvider.is_package_version_matched()`
 	# @used-by :meth:`CleanCoreReferenceProvider.prewarm()`
+	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.__resolve_clean_bytes()`
 	@property
 	def local_dist_dir(self) -> Path | None:
 		return self.resolve_dist_dir_for_version(self.__version)
@@ -404,7 +406,7 @@ class CleanCoreReferenceProvider:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`CleanCoreReferenceProvider.read_clean_text()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.__resolve_clean()`
-	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.__resolve_clean()`
+	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.__resolve_clean_bytes()`
 	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationCatalog.WinAdaptationCatalog.matches_store_adaptation()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreBaselineStager.CoreBaselineStager.__resolve_clean_blobs()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__audit_one()`

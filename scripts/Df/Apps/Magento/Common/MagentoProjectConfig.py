@@ -116,6 +116,7 @@ class MagentoProjectConfig:
 	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/101–120/118.py::T118::t5
 	# @used-by tests/101–120/118.py::T118::t7
+	# @used-by tests/121–140/125.py::T125::_mk_store
 	# @used-by tests/1–20/12.py::T12::t1
 	# @used-by tests/1–20/12.py::T12::t15
 	# @used-by tests/1–20/15.py::T15::_seed_project
@@ -144,6 +145,7 @@ class MagentoProjectConfig:
 		return cls(root, cfg_p, branch, owned, ref_pol)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.classify()`
+	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.classify_bytes()`
 	# @used-by :meth:`MagentoProjectConfig.is_owned_module()`
 	# @used-by tests/1–20/12.py::T12::t1
 	def module_scope(self, package_name: str) -> str | None:
@@ -171,6 +173,7 @@ class MagentoProjectConfig:
 	def shared_modules(self) -> tuple[str, ...]:
 		return tuple(sorted((k for k, v in self.__owned_modules.items() if 'shared' == v)))
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.for_store()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.__init__()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__hygiene_violations()`
 	# @used-by tests/1–20/12.py::T12::t1

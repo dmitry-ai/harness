@@ -7,8 +7,6 @@ from Df.Apps.Magento.Common.WinAdaptationCatalog import WinAdaptationCatalog
 import re
 # 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 class GitignoreHygieneSpecification:
-	EXTRA_CORE_FILES = frozenset({'app/autoload.php', 'app/bootstrap.php', 'app/etc/di.xml', 'app/functions.php'})
-	EXTRA_CORE_PREFIXES = ('pub/errors/',)
 	REMOVAL_VER_RE = re.compile(r'(?:>=|\u2265)\s*2\.\d+(?:\.\d+)?(?:-[A-Za-z0-9.]+)?')
 	SEC_TAG_RE = re.compile(r'(?i)\b(?:apsb\w*|vuln-\w*|cve-\d{4}-\d+|acsd-\w*|mdva-\w*|prodsecbug-\w*|hotfix|security[\s_-]+patch)\b')
 	URL_RE = re.compile(r'https://[^\s<>"\')`]+')
@@ -99,10 +97,13 @@ class GitignoreHygieneSpecification:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.audit_repository()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__validate_code_file()`
 	# @used-by :meth:`GitignoreHygieneSpecification.__validate_block()`
+	# @used-by tests/121–140/125.py::T125::t1
 	@classmethod
 	def is_governed_path(cls, rel_path: str, cls_name: str) -> bool:
-		low = rel_path.lower()
-		return cls_name in (VendorPathClassifier.CORE_OR_VENDOR_MODIFICATION, VendorPathClassifier.WIN_ADAPTATION) or low in cls.EXTRA_CORE_FILES or low.startswith(cls.EXTRA_CORE_PREFIXES)
+		# 2026-12-28
+		# "Permit verified Magento clean-core restoration across boundary guards":
+		# https://github.com/dmitry-ai/harness/issues/1147
+		return cls_name in (VendorPathClassifier.CORE_OR_VENDOR_MODIFICATION, VendorPathClassifier.WIN_ADAPTATION) or VendorPathClassifier.is_extra_core_path(rel_path)
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	# @used-by :meth:`GitignoreHygieneSpecification.sort_text()`
 	# @used-by :meth:`GitignoreHygieneSpecification.validate()`

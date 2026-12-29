@@ -264,6 +264,7 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__eval_text_file()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__verify_binary_app_files()`
 	# @used-by tests/101–120/102.py::T102::t11
+	# @used-by tests/121–140/125.py::T125::t5
 	# @used-by tests/1–20/2.py::T2::_ctx
 	# @used-by tests/1–20/2.py::T2::t4
 	# @used-by tests/1–20/20.py::T20::t7
@@ -300,6 +301,9 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.violations()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__policy_and_surfaces()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
+	# @used-by tests/121–140/125.py::T125::t13
+	# @used-by tests/121–140/125.py::T125::t3
+	# @used-by tests/121–140/125.py::T125::t4
 	# @used-by tests/41–60/55.py
 	# @used-by tests/81–100/83.py::T83::t8
 	@staticmethod

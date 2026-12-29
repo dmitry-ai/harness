@@ -12,6 +12,7 @@ class PayloadWorkspace:
 	__BINARY_SUFFIXES = frozenset({'.avif', '.bmp', '.eot', '.gif', '.gz', '.ico', '.jpeg', '.jpg', '.otf', '.pdf', '.png', '.tar', '.ttf', '.webp', '.woff', '.woff2', '.zip'})
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`PayloadWorkspace.load()`
+	# @used-by tests/121–140/125.py::T125::t6
 	def __init__(self, project_root: Path, payload_dir: Path, uploads: dict[str, Path], delete_paths: tuple[str, ...]) -> None:
 		self.__project_root = project_root
 		self.__payload_dir = payload_dir

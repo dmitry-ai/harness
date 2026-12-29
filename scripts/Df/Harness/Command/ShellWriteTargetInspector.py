@@ -399,7 +399,7 @@ class ShellWriteTargetInspector:
 		concrete, _ = cls.__scan_command_targets(cmd, cwd, include_pull=False)
 		return cls.__dedup_paths(concrete, classifications) if concrete else []
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_dynamic_targets()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__evaluate_shell()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__is_governed_dynamic_target()`
 	# @used-by tests/101–120/105.py::T105::t10
 	# @used-by tests/101–120/105.py::T105::t4

@@ -99,6 +99,7 @@ class CommentDiff:
 	# @used-by :func:`agent_tools.tdd.comment_diff.classify_comment_or_whitespace_diff()`
 	# @used-by :meth:`CommentDiff.is_comment_only()`
 	# @used-by :meth:`CommentDiff.is_whitespace_only()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCommentDiffSpecification.MagentoCommentDiffSpecification.is_comment_only()`
 	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.__active_prod_files()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_comment_only_staged()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__has_comment_only_xref_edit()`
@@ -114,6 +115,7 @@ class CommentDiff:
 	# @used-by :func:`agent_tools.tdd.comment_diff.classify_comment_or_whitespace_diff()`
 	# @used-by :meth:`CommentDiff.is_comment_only()`
 	# @used-by :meth:`CommentDiff.is_whitespace_only()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCommentDiffSpecification.MagentoCommentDiffSpecification.is_comment_only()`
 	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.__active_prod_files()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_comment_only_staged()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__has_comment_only_xref_edit()`
@@ -153,6 +155,7 @@ class CommentDiff:
 		return r
 	# @used-by :func:`agent_tools.tdd.comment_diff.detect_comment_language()`
 	# @used-by :meth:`CommentDiff.classify()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCommentDiffSpecification.MagentoCommentDiffSpecification.is_comment_only()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck.Code3XrefRemovalNoCommentCheck.is_target_rel()`
 	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.strip_code_comments()`
 	@staticmethod
