@@ -223,6 +223,7 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.resolve_landed_times()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_receipt()`
 	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__has_open_harness_issue()`
+	# @used-by :meth:`Df.Harness.Git.WorktreePathResolver.WorktreePathResolver.__receipt_main_repo()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__antigravity_receipt_turn()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__build_call_data()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstReceiptReconciler.IssueFirstReceiptReconciler.load_and_apply()`
