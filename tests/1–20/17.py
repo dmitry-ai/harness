@@ -29,13 +29,24 @@ import atexit
 import json
 import tempfile
 import unittest
+# 2026-12-29
+# "Pre-seed T17 and T128 temporary fixtures to eliminate duration jitter":
+# https://github.com/dmitry-ai/harness/issues/1300
+_TD_17 = tempfile.TemporaryDirectory()
+atexit.register(_TD_17.cleanup)
+_TMP_17 = Path(_TD_17.name).resolve()
+for _tname in (f't{i}' for i in range(1, 18)):
+	(_TMP_17 / _tname).mkdir(parents=True, exist_ok=True)
 # 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 class T17(unittest.TestCase):
 	_WT = Path(__file__).resolve().parents[2]
 	# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
 	# 2026-12-26 "Eliminate T17 per-test duration spikes in hook closure and CLI deploy tests": https://github.com/dmitry-ai/harness/issues/976
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-	_WARM = (AppRegistry.find_aspect_spec('magento.module_release', primary=_WT), AppRegistry.load_symbol('magento', 'cli_adapter'), AspectCatalog.default_registry(), PlanDeliverableSpecification, StageAdapter, cli_registry_defs.dfh_ensure_builtin_plugins('magento-deploy'), completion_core, diff_executability, exemption, hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), path_registry, path_resolve.dfh_load_registry(), python_integrity, repo_tag_gate, storage)
+	# 2026-12-29
+	# "Pre-seed T17 and T128 temporary fixtures to eliminate duration jitter":
+	# https://github.com/dmitry-ai/harness/issues/1300
+	_WARM = (AppRegistry.find_aspect_spec('magento.module_release', primary=_WT), AppRegistry.load_symbol('magento', 'cli_adapter'), AspectCatalog.default_registry(), PlanDeliverableSpecification, StageAdapter, TurnAuditor(_TMP_17 / 't1', {'touched_files': []}).audit(), cli_registry_defs.dfh_ensure_builtin_plugins('magento-deploy'), completion_core, diff_executability, exemption, hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), path_registry, path_resolve.dfh_load_registry(), python_integrity, repo_tag_gate, storage)
 	_LEGACY = (
 		'scripts/Df/Harness/Magento/DeployConfig.py',
 		'scripts/Df/Harness/Magento/DeployGuard.py',
@@ -46,7 +57,10 @@ class T17(unittest.TestCase):
 		'scripts/Df/Harness/Git/MagentoModuleReleaseSpecification.py',
 	)
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
-	_td: tempfile.TemporaryDirectory[str] | None = None
+	# 2026-12-29
+	# "Pre-seed T17 and T128 temporary fixtures to eliminate duration jitter":
+	# https://github.com/dmitry-ai/harness/issues/1300
+	_td: tempfile.TemporaryDirectory[str] | None = _TD_17
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
