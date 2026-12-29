@@ -117,5 +117,20 @@ class T129(unittest.TestCase):
 			(repo / 'bad.py').write_text("import sqlite3\ndef f():\n\tc = sqlite3.connect(':memory:')\n\treturn c.execute('SELECT 1').fetchall()\n", encoding='utf-8')
 			res = PrePrepareStaticGate.check('code_diff', repo=repo, target_rels=('bad.py',))
 			self.assertTrue((not res['valid']) and any(('ATOMICITY_UNGUARDED_RESOURCE' in e for e in res['violations'])))
+	# 2026-12-29
+	# "Derive Magento DB preflight privileges from target DbValidator.php":
+	# https://github.com/dmitry-ai/harness/issues/1233
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		patched = b"$requiredPrivileges = [\n 'SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'INDEX', 'ALTER',\n 'CREATE TEMPORARY TABLES', 'LOCK TABLES', 'EXECUTE', 'CREATE VIEW', 'SHOW VIEW',\n # 'CREATE ROUTINE',\n // 'ALTER ROUTINE',\n 'TRIGGER'\n];\n"
+		upg = DeployGoalVector(upgrade=True)
+		nex = "GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, INDEX, ALTER, CREATE TEMPORARY TABLES, LOCK TABLES, EXECUTE, CREATE VIEW, SHOW VIEW, TRIGGER ON `ngp_db`.* TO 'u'@'localhost'"
+		pf = {'db_checked': True, 'db_grants': (nex,), 'db_name': 'ngp_db', 'db_temp_table_ok': True, 'files': {}}
+		self.assertEqual(14, len(MagentoDbPrivilegePreflight.extract_required_privileges(patched) or ()))
+		self.assertEqual([], MagentoDbPrivilegePreflight.missing_upgrade_privileges({**pf, 'files': {MagentoDbPrivilegePreflight.DB_VALIDATOR_REL: patched}}, upg))
+		self.assertEqual([], MagentoDbPrivilegePreflight.missing_upgrade_privileges(pf, upg, staged_files={MagentoDbPrivilegePreflight.DB_VALIDATOR_REL: patched}))
+		self.assertTrue(bool(MagentoDbPrivilegePreflight.missing_upgrade_privileges({**pf, 'files': {MagentoDbPrivilegePreflight.DB_VALIDATOR_REL: patched}}, upg, staged_files={MagentoDbPrivilegePreflight.DB_VALIDATOR_REL: b'<?php $requiredPrivileges = self::PRIVS;'})))
+		self.assertTrue(bool(MagentoDbPrivilegePreflight.missing_upgrade_privileges(pf, upg)))
+		self.assertIn(MagentoDbPrivilegePreflight.DB_VALIDATOR_REL, MagentoDbPrivilegePreflight.PREFLIGHT_PHP)
 if '__main__' == __name__:
 	unittest.main()

@@ -165,7 +165,10 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by :meth:`MagentoDeployOrchestrator._build_execution_plan()`
 	def __build_remote_plan(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, goal: Any, ctx: tuple[dict[str, Any], dict[str, Any], dict[str, bytes]]) -> dict[str, Any]:
 		preflight, context, hyva_up = ctx
-		priv_errs = MagentoDbPrivilegePreflight.missing_upgrade_privileges(preflight, goal)
+		# 2026-12-29
+		# "Derive Magento DB preflight privileges from target DbValidator.php":
+		# https://github.com/dmitry-ai/harness/issues/1233
+		priv_errs = MagentoDbPrivilegePreflight.missing_upgrade_privileges(preflight, goal, staged_files=workspace.upload_map())
 		if priv_errs:
 			r: dict[str, Any] = {'blocked': True, 'errors': priv_errs, 'goal': goal.to_dict(), 'maintenance': False, 'script': '', 'strategy': 'BlockedPreflight'}
 		else:
