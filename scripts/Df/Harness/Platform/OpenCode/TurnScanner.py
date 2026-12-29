@@ -3,6 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from Df.Harness.Git.IssueActionExtractor import IssueActionExtractor
+# 2026-12-29
+# "Extract OpenCode SessionLivenessHelper for single-turn completion":
+# https://github.com/dmitry-ai/harness/issues/1220
+from Df.Harness.Platform.OpenCode.SessionLivenessHelper import SessionLivenessHelper
 from Df.Harness.Platform.OpenCode.TurnArtifactAdapter import TurnArtifactAdapter
 # 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
 from Df.Harness.Platform.SubagentAnchorResolver import SubagentAnchorResolver
@@ -18,6 +22,10 @@ _FINAL_FINISH_VALUES = frozenset({'end_turn', 'length', 'stop'})
 class TurnScanner:
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`agent_tools.platforms.opencode.native_answers()`
+	# @used-by tests/121–140/124.py::T124::t1
+	# @used-by tests/121–140/124.py::T124::t2
+	# @used-by tests/121–140/124.py::T124::t3
+	# @used-by tests/121–140/124.py::T124::t4
 	def __init__(self, root, conversation_id: str, *, backend=None, instance=None, _ops: dict[str, Any] | None=None) -> None:
 		self.__ops = _ops or {}
 		self.__root = root
@@ -121,18 +129,12 @@ class TurnScanner:
 			self.__handle_bg_shell_synthetic(seq, stxt, meta, cur, acc)
 	# @used-by :meth:`TurnScanner.__init__()`
 	def __init_scan_state(self) -> None:
-		self.__session: dict[str, Any] = {}
-		self.__messages: list[dict[str, Any]] = []
-		self.__parts_by_msg: dict[str, list[dict[str, Any]]] = {}
-		self.__db_children: list[dict[str, Any]] = []
-		self.__child = False
-		self.__requests: dict[int, dict[str, Any]] = {}
-		self.__turn_entries: list[tuple[dict[str, Any], dict[str, Any]]] = []
-		self.__current_turn: dict[str, Any] | None = None
-		self.__completed_turn_sub_ids: set[str] = set()
-		self.__scope_active = False
-		self.__scope_binding: Any = None
-		self.__expected_job_id: str | None = None
+		# 2026-12-29
+		# "Extract OpenCode SessionLivenessHelper for single-turn completion":
+		# https://github.com/dmitry-ai/harness/issues/1220
+		self.__session, self.__messages, self.__parts_by_msg, self.__db_children = ({}, [], {}, [])
+		self.__child, self.__scope_active, self.__scope_binding, self.__expected_job_id = (False, False, None, None)
+		self.__requests, self.__turn_entries, self.__current_turn, self.__completed_turn_sub_ids = ({}, [], None, set())
 	# @used-by :meth:`TurnScanner.scan()`
 	def __load_context(self) -> None:
 		self.__session, self.__messages, self.__parts_by_msg = dfh_oc_session_messages_and_parts(self.__db_path, self.__conversation_id)
@@ -226,13 +228,11 @@ class TurnScanner:
 	# @used-by :meth:`TurnScanner.__scan_active_msg()`
 	@staticmethod
 	def __reopen_if_resumed(cur: dict[str, Any]) -> None:
+		# 2026-12-29
+		# "Extract OpenCode SessionLivenessHelper for single-turn completion":
+		# https://github.com/dmitry-ai/harness/issues/1220
 		if None is not cur['completion_step']:
-			cur['completion_step'] = None
-			cur['completed'] = False
-			cur['aborted'] = False
-			cur['response'] = None
-			cur['final_step'] = None
-			cur['response_timestamp'] = None
+			cur.update({'aborted': False, 'completed': False, 'completion_step': None, 'final_step': None, 'response': None, 'response_timestamp': None})
 	# @used-by :meth:`TurnScanner.__collect_subagent_bfs()`
 	def __resolve_subagent_child(self, sub_id: str, expected_parent: str, anchors: dict[str, int | None], fallback: int, turn: dict[str, Any], acc: dict[str, Any]):
 		r = None
@@ -277,7 +277,10 @@ class TurnScanner:
 			acc['step_timestamps'][seq] = step_ts
 		joined, has_tool = self.__collect_assistant_parts(seq, str(msg['id']), cur, acc)
 		finish = str(data.get('finish') or '').strip().lower()
-		if joined.strip() and finish in _FINAL_FINISH_VALUES and (not has_tool or 'stop' == finish):
+		# 2026-12-29
+		# "Extract OpenCode SessionLivenessHelper for single-turn completion":
+		# https://github.com/dmitry-ai/harness/issues/1220
+		if joined.strip() and finish in _FINAL_FINISH_VALUES and (not data.get('error')) and (not has_tool or 'stop' == finish):
 			cur['response'], cur['final_step'] = (joined, seq)
 			cur['response_timestamp'] = ts or cur['response_timestamp']
 	# @used-by :meth:`TurnScanner.scan()`
@@ -296,6 +299,11 @@ class TurnScanner:
 					cur, acc = self.__start_turn(seq, ts)
 			elif None is not cur and None is not acc:
 				self.__scan_active_msg(mtype, seq, msg, ts, cur, acc)
+		# 2026-12-29
+		# "Extract OpenCode SessionLivenessHelper for single-turn completion":
+		# https://github.com/dmitry-ai/harness/issues/1220
+		if None is not (tail := SessionLivenessHelper.resolve_idle_tail(self.__db_path, self.__session, cur, acc)):
+			self.__complete_turn(tail[0], tail[1], tail[2], cur)
 		self.__current_turn = cur
 	# @used-by :meth:`TurnScanner.__scan_messages()`
 	def __start_turn(self, seq: int, ts: str | None) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -337,6 +345,10 @@ class TurnScanner:
 		return grand_ids
 	# @used-by :func:`Df.Harness.lib.completion_core._scan_native_for_platform()`
 	# @used-by :func:`agent_tools.platforms.opencode.native_answers()`
+	# @used-by tests/121–140/124.py::T124::t1
+	# @used-by tests/121–140/124.py::T124::t2
+	# @used-by tests/121–140/124.py::T124::t3
+	# @used-by tests/121–140/124.py::T124::t4
 	def scan(self) -> dict[str, Any]:
 		self.__load_context()
 		self.__scan_messages()

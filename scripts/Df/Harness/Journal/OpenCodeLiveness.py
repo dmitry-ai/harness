@@ -4,6 +4,10 @@ from collections.abc import Mapping
 from contextlib import closing
 from pathlib import Path
 from typing import Any
+# 2026-12-29
+# "Extract OpenCode SessionLivenessHelper for single-turn completion":
+# https://github.com/dmitry-ai/harness/issues/1220
+from Df.Harness.Platform.OpenCode.SessionLivenessHelper import SessionLivenessHelper
 from Df.Harness.lib.runtime_opencode import dfh_resolve_opencode_paths
 import json
 import sqlite3
@@ -42,28 +46,18 @@ class OpenCodeLiveness:
 	# @used-by :meth:`OpenCodeLiveness.classify()`
 	@classmethod
 	def __classify_on_conn(cls, conn: sqlite3.Connection, start_step: int, row: tuple[Any, ...], eff: dict[str, str]) -> str:
+		# 2026-12-29
+		# "Extract OpenCode SessionLivenessHelper for single-turn completion":
+		# https://github.com/dmitry-ai/harness/issues/1220
 		real_sid, t_busy, t_idle, outcome = (str(row[0]), row[1], row[2], row[3])
-		out_low = str(outcome or '').strip().lower()
-		if (None is not t_busy and (None is t_idle or t_idle < t_busy)) or cls.__has_active_child(conn, real_sid) or cls.__has_running_job(conn, real_sid):
+		is_idle = SessionLivenessHelper.is_session_idle_timestamps(t_busy, t_idle)
+		out_norm = SessionLivenessHelper.normalize_idle_outcome(outcome)
+		if SessionLivenessHelper.is_session_busy_on_conn(conn, real_sid, t_busy, t_idle) or SessionLivenessHelper.has_pending_bg_shell(conn, real_sid, start_step):
 			r = eff['running']
-		elif cls.__turn_has_final_completion(conn, real_sid, start_step):
+		elif cls.__turn_has_final_completion(conn, real_sid, start_step, session_idle_ok=is_idle and 'succeeded' == out_norm):
 			r = eff['done']
 		else:
-			r = eff['none'] if None is not t_idle and out_low in ('failed', 'interrupted', 'succeeded') else eff['not_idle']
-		return r
-	# @used-by :meth:`OpenCodeLiveness.__classify_on_conn()`
-	@staticmethod
-	def __has_active_child(conn: sqlite3.Connection, real_sid: str) -> bool:
-		row = conn.execute('WITH RECURSIVE tree(id) AS (SELECT id FROM session_v2 WHERE parent_id=? UNION SELECT s.id FROM session_v2 s JOIN tree t ON s.parent_id=t.id) SELECT 1 FROM session_v2 WHERE id IN (SELECT id FROM tree) AND time_busy IS NOT NULL AND (time_idle IS NULL OR time_idle < time_busy) LIMIT 1', (real_sid,)).fetchone()
-		return None is not row
-	# @used-by :meth:`OpenCodeLiveness.__classify_on_conn()`
-	@staticmethod
-	def __has_running_job(conn: sqlite3.Connection, real_sid: str) -> bool:
-		try:
-			row = conn.execute("WITH RECURSIVE tree(id) AS (SELECT id FROM session_v2 WHERE parent_id=? UNION SELECT s.id FROM session_v2 s JOIN tree t ON s.parent_id=t.id) SELECT 1 FROM job WHERE session_id IN (SELECT id FROM tree UNION SELECT ?) AND status='running' LIMIT 1", (real_sid, real_sid)).fetchone()
-			r = None is not row
-		except sqlite3.OperationalError:
-			r = False
+			r = eff['none'] if is_idle else eff['not_idle']
 		return r
 	# @used-by :meth:`OpenCodeLiveness.classify()`
 	@staticmethod
@@ -85,7 +79,7 @@ class OpenCodeLiveness:
 		return r
 	# @used-by :meth:`OpenCodeLiveness.__classify_on_conn()`
 	@classmethod
-	def __turn_has_final_completion(cls, conn: sqlite3.Connection, real_sid: str, start_step: int) -> bool:
+	def __turn_has_final_completion(cls, conn: sqlite3.Connection, real_sid: str, start_step: int, *, session_idle_ok: bool=False) -> bool:
 		rows = conn.execute("SELECT id, type, data FROM session_message WHERE session_id=? AND seq>? AND type!='system' ORDER BY seq ASC", (real_sid, start_step)).fetchall()
 		has_resp, idle_seen, completed = (False, False, False)
 		for mid, mtype, raw_data in rows:
@@ -95,8 +89,15 @@ class OpenCodeLiveness:
 					break
 			else:
 				has_resp, idle_seen, completed = cls.__apply_non_user_msg(conn, str(mid), str(mtype or ''), raw_data, (has_resp, idle_seen, completed))
-		return completed
+		# 2026-12-29
+		# "Extract OpenCode SessionLivenessHelper for single-turn completion":
+		# https://github.com/dmitry-ai/harness/issues/1220
+		return completed or (session_idle_ok and has_resp and (not idle_seen))
 	# @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_opencode_liveness()`
+	# @used-by tests/121–140/124.py::T124::t1
+	# @used-by tests/121–140/124.py::T124::t2
+	# @used-by tests/121–140/124.py::T124::t3
+	# @used-by tests/121–140/124.py::T124::t4
 	@classmethod
 	def classify(cls, st: Mapping[str, Any], cid: str, start_step: int, states: dict[str, str] | None=None) -> str:
 		eff = cls.__DEFAULT_STATES if None is states else states

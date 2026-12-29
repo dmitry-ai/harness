@@ -79,6 +79,7 @@ def _user_message_text(msg: dict[str, Any]) -> str:
 		raw = meta.get('displayText')
 	return raw if isinstance(raw, str) else ''
 # @used-by :meth:`Df.Harness.Meta.OpenCodeContextReader.OpenCodeContextReader.__apply_slice_msg()`
+# @used-by :meth:`Df.Harness.Platform.OpenCode.SessionLivenessHelper.SessionLivenessHelper.resolve_idle_tail()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__build_event()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__scan_assistant_msg()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__scan_messages()`
