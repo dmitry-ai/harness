@@ -292,7 +292,13 @@ class StopChecksGate:
 		# "Implement Emergency Mode accountability gate across completion and stop planes":
 		# https://github.com/dmitry-ai/harness/issues/1166
 		eff_dir = Path(turns_dir) if None is not turns_dir else (dfh_journal.dfh_turns_dir(Path(str(state['project_root']))) if state.get('project_root') else None)
-		return StageAdapter.resolve_policy(policy_doc=ap, turns_dir=eff_dir, conversation_id=str(state.get('conversation_id') or '').strip() or None, turn_key=str(state.get('key') or '').strip() or None)
+		# 2026-12-29
+		# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+		# https://github.com/dmitry-ai/harness/issues/1241
+		from Df.Harness.Gate.EmergencyCompletionSpecification import EmergencyCompletionSpecification
+		cid = str(state.get('conversation_id') or '').strip() or None
+		pol = StageAdapter.resolve_policy(policy_doc=ap, turns_dir=eff_dir, conversation_id=cid, turn_key=str(state.get('key') or '').strip() or None)
+		return EmergencyCompletionSpecification.overlay_policy(pol, eff_dir, cid, EmergencyCompletionSpecification.resolve_turn_step(None, state))
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# @used-by :meth:`StopChecksGate.__check_receipt()`
 	# @used-by :meth:`StopChecksGate.__is_uwb_fast_ok()`
@@ -330,6 +336,7 @@ class StopChecksGate:
 	)
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.stop_checks.run_stop_gates()`
+	# @used-by tests/101–120/103.py::T103::t15
 	# @used-by tests/101–120/116.py::T116::t5
 	# @used-by tests/101–120/116.py::T116::t9
 	# @used-by tests/21–40/37.py::T37::t4

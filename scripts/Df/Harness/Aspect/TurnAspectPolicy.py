@@ -73,6 +73,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__resolve_scope_policy()`
 	# @used-by :meth:`TurnAspectPolicy.from_dict()`
 	# @used-by :meth:`TurnAspectPolicy.from_digest()`
+	# @used-by tests/101–120/103.py::T103::t12
 	# @used-by tests/101–120/103.py::T103::t3
 	# @used-by tests/101–120/103.py::T103::t5
 	# @used-by tests/101–120/114.py
@@ -221,11 +222,15 @@ class TurnAspectPolicy:
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__is_emergency_active()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyCompletionSpecification.EmergencyCompletionSpecification.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__is_emergency()`
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
 	# @used-by :meth:`TurnAspectPolicy.is_active()`
 	# @used-by :meth:`TurnAspectPolicy.is_unrestricted()`
+	# @used-by tests/101–120/103.py::T103::t12
+	# @used-by tests/101–120/103.py::T103::t14
+	# @used-by tests/101–120/103.py::T103::t15
 	# @used-by tests/101–120/103.py::T103::t3
 	# @used-by tests/101–120/103.py::T103::t4
 	def is_emergency(self) -> bool:
@@ -254,6 +259,7 @@ class TurnAspectPolicy:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.EmergencyCompletionSpecification.EmergencyCompletionSpecification.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
 	# @used-by tests/101–120/103.py::T103::t3
 	# @used-by tests/101–120/103.py::T103::t5

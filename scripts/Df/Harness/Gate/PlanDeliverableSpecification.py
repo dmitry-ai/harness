@@ -206,6 +206,8 @@ class PlanDeliverableSpecification:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__resolve_policy()`
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
 	# @used-by :meth:`PlanDeliverableSpecification.__check_answer_doc4()`
+	# @used-by tests/101–120/103.py::T103::t14
+	# @used-by tests/101–120/103.py::T103::t15
 	# @used-by tests/21–40/26.py::T26::t10
 	# @used-by tests/21–40/26.py::T26::t11
 	# @used-by tests/21–40/26.py::T26::t9
@@ -221,7 +223,12 @@ class PlanDeliverableSpecification:
 		cid = conversation_id or nat.get('conversation_id') or trn.get('conversation_id') or val.get('conversation_id')
 		tk = turn_key or val.get('key') or trn.get('key')
 		pol_doc = val.get('aspect_policy') if isinstance(val.get('aspect_policy'), dict) else None
-		return StageAdapter.resolve_policy(turns_dir=tdir, conversation_id=cid, turn_key=tk, policy_doc=pol_doc)
+		# 2026-12-29
+		# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+		# https://github.com/dmitry-ai/harness/issues/1241
+		from Df.Harness.Gate.EmergencyCompletionSpecification import EmergencyCompletionSpecification
+		pol = StageAdapter.resolve_policy(turns_dir=tdir, conversation_id=cid, turn_key=tk, policy_doc=pol_doc)
+		return EmergencyCompletionSpecification.overlay_policy(pol, tdir, cid, EmergencyCompletionSpecification.resolve_turn_step(trn, val))
 	# 2026-12-23 "Unify composite answer envelopes and completion checks on GateEngine": https://github.com/dmitry-ai/harness/issues/860
 	# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
 	# @used-by :meth:`Df.Harness.Gate.EmergencyReportSpecification.EmergencyReportSpecification.__read_prepared_text()`

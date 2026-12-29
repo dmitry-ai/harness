@@ -1,6 +1,12 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
+from types import SimpleNamespace
+# 2026-12-29
+# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+# https://github.com/dmitry-ai/harness/issues/1241
+from unittest.mock import patch
+from Df.Harness.Aspect import AnswerPrepareReceipt as _warm_apr, AspectCatalog as _warm_ac, HarnessGateSpecs as _warm_hgs
 from Df.Harness.Aspect.AspectSpec import AspectSpec
 from Df.Harness.Aspect.Polarity import Polarity
 from Df.Harness.Aspect.Stage import Stage
@@ -8,9 +14,30 @@ from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+# 2026-12-29
+# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+# https://github.com/dmitry-ai/harness/issues/1241
+from Df.Harness.Gate.EmergencyCompletionSpecification import EmergencyCompletionSpecification
 from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+# 2026-12-29
+# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+# https://github.com/dmitry-ai/harness/issues/1241
+from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+# 2026-12-29
+# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+# https://github.com/dmitry-ai/harness/issues/1241
+from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
 from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
+# 2026-12-29
+# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+# https://github.com/dmitry-ai/harness/issues/1241
+from Df.Harness.Gate.StopChecksGate import StopChecksGate
+# 2026-12-29
+# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+# https://github.com/dmitry-ai/harness/issues/1241
+from Df.Harness.Hook.EmergencyCapturer import EmergencyCapturer
+from Df.Harness.Hook.StopGate import StopGate
 from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
 from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES, dfh_iter_turn_state_files
 from Df.Harness.lib.lite_lease import dfh_resolve_turn_lite_lease
@@ -26,41 +53,6 @@ import unittest
 # https://github.com/dmitry-ai/harness/issues/1134
 class T103(unittest.TestCase):
 	_td: tempfile.TemporaryDirectory[str] | None = None
-	# 2026-12-27
-	# "Implement core Emergency Mode store and PreToolUse filter bypass":
-	# https://github.com/dmitry-ai/harness/issues/1134
-	# @used-by :meth:`T103.t1()`
-	# @used-by :meth:`T103.t10()`
-	# @used-by :meth:`T103.t11()`
-	# @used-by :meth:`T103.t2()`
-	# @used-by :meth:`T103.t4()`
-	# @used-by :meth:`T103.t5()`
-	# @used-by :meth:`T103.t7()`
-	# @used-by :meth:`T103.t8()`
-	# @used-by :meth:`T103.t9()`
-	@classmethod
-	def _tmp_turns(cls, name: str) -> tuple[Path, Path]:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		tdir = root / '\ua616/data/turns'
-		tdir.mkdir(parents=True, exist_ok=True)
-		return (root, tdir)
-	# 2026-12-27
-	# "Implement core Emergency Mode store and PreToolUse filter bypass":
-	# https://github.com/dmitry-ai/harness/issues/1134
-	# @used-by :meth:`T103.t7()`
-	@staticmethod
-	def _write_gate(gdir: Path, name: str, prio: int, err: str) -> None:
-		gdir.mkdir(parents=True, exist_ok=True)
-		(gdir / '__init__.py').write_text('', encoding='utf-8')
-		code = f"NAME = '{name}'\nPRIORITY = {prio}\nTOOLS = frozenset({{'run_command', 'write_file'}})\ndef check(name, args, payload):\n\treturn {err!r}\n"
-		(gdir / f'{name}.py').write_text(code, encoding='utf-8')
-		parent = str(gdir.parent)
-		if parent not in sys.path:
-			sys.path.insert(0, parent)
-		importlib.invalidate_caches()
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
@@ -268,5 +260,159 @@ class T103(unittest.TestCase):
 		self.assertEqual({'doc4.tables': ['any']}, dig.get('active_grants'))
 		self.assertEqual(['lite'], dig.get('presets'))
 		self.assertEqual('abc123', dig.get('policy_sha256'))
+	# 2026-12-29
+	# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+	# https://github.com/dmitry-ai/harness/issues/1241
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		root, tdir = self._tmp_turns('same_turn_completion_spec')
+		cid, child_cid = ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'cccccccc-cccc-cccc-cccc-cccccccccccc')
+		EmergencyOverrideStore.enable(tdir, cid, reason='Outage', options={'activated_step': 10, 'trigger_source': 'slash_command'})
+		EmergencyOverrideStore.revoke(tdir, cid, reason='HTTP 200', revoked_step=10)
+		self.assertIsNotNone(EmergencyCompletionSpecification.matching_record(tdir, cid, 10))
+		self.assertIsNone(EmergencyCompletionSpecification.matching_record(tdir, cid, 11))
+		self.assertIsNone(EmergencyCompletionSpecification.matching_record(tdir, cid, None))
+		self.assertTrue(EmergencyCompletionSpecification.overlay_policy(TurnAspectPolicy.empty(), tdir, cid, 10).is_emergency())
+		self.assertFalse(EmergencyCompletionSpecification.overlay_policy(TurnAspectPolicy.empty(), tdir, cid, 11).is_emergency())
+		ActiveTurnPointer.write(tdir, child_cid, {'canon_root': str(root), 'conversation_id': child_cid, 'role': 'child', 'turn_key': 'tkc', 'turns_dir': str(tdir)})
+		EmergencyOverrideStore.enable(tdir, child_cid, reason='Outage', options={'activated_step': 10, 'trigger_source': 'slash_command'})
+		self.assertIsNone(EmergencyCompletionSpecification.matching_record(tdir, child_cid, 10))
+	# 2026-12-29
+	# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+	# https://github.com/dmitry-ai/harness/issues/1241
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		_, tdir = self._tmp_turns('mid_turn_step_parity')
+		cid = 'dddddddd-dddd-dddd-dddd-dddddddddddd'
+		EmergencyOverrideStore.enable(tdir, cid, reason='Mid-turn clarification', options={'activated_step': 720, 'trigger_source': 'user_nl_directive'})
+		rev = EmergencyOverrideStore.revoke(tdir, cid, reason='HTTP 200', revoked_step=711)
+		self.assertEqual((720, 711), (rev['revoked_step'], rev['revoked_turn_step']))
+		self.assertIsNotNone(EmergencyCompletionSpecification.matching_record(tdir, cid, 711))
+		self.assertIsNotNone(EmergencyCompletionSpecification.matching_record(tdir, cid, 720))
+		self.assertIsNone(EmergencyCompletionSpecification.matching_record(tdir, cid, 721))
+		self.assertEqual(711, EmergencyCompletionSpecification.resolve_turn_step({'start_step': None}, {'native_start_step': 711}))
+		self.assertEqual((720, 711), EmergencyCompletionSpecification.stop_candidate_steps(720, {'native_start_step': 711}))
+	# 2026-12-29
+	# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+	# https://github.com/dmitry-ai/harness/issues/1241
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		root, tdir = self._tmp_turns('multi_req_stop_capture')
+		cid, tk = ('ffffffff-ffff-ffff-ffff-ffffffffffff', 'tk_mr')
+		(root / '\ua616/project.json').write_text(json.dumps({'name': 'demo'}), encoding='utf-8')
+		EmergencyOverrideStore.enable(tdir, cid, reason='Prod 503', options={'activated_step': 720, 'trigger_source': 'agent_cli'})
+		EmergencyOverrideStore.revoke(tdir, cid, reason='HTTP 200', revoked_step=711)
+		self.assertTrue(bool(EmergencyReportSpecification.evaluate_text(tdir, cid, 'No marker.', turn_step=711)))
+		st = {'conversation_id': cid, 'key': tk, 'native_start_step': 711, 'prepared': None, 'project_root': str(root), 'status': 'open'}
+		(tdir / f'{tk}.json').write_text(json.dumps(st), encoding='utf-8')
+		self.assertTrue(PlanDeliverableSpecification.resolve_answer_policy(root=root, turns_dir=tdir, conversation_id=cid, turn={'start_step': None}, turn_state=st).is_emergency())
+		be = root / 'ag_be'
+		log_p = be / 'brain' / cid / '.system_generated/logs/transcript_full.jsonl'
+		log_p.parent.mkdir(parents=True, exist_ok=True)
+		rows = [{'content': 'start', 'step_index': 711, 'type': 'USER_INPUT'}, {'content': 'follow-up', 'step_index': 720, 'type': 'USER_INPUT'}, {'content': '\U0001d5d8 Activated Emergency Mode for production HTTP 503 outage.', 'step_index': 721, 'type': 'PLANNER_RESPONSE'}]
+		log_p.write_text('\n'.join((json.dumps(r) for r in rows)) + '\n', encoding='utf-8')
+		pay = {'conversationId': cid, 'cwd': str(root), 'fullyIdle': True, 'terminationReason': 'NO_TOOL_CALL', 'transcriptPath': str(log_p)}
+		captured: list[bool] = []
+		with patch.object(EmergencyCapturer, 'run', side_effect=lambda: captured.append(True)):
+			dec = StopGate(pay, backend_override=be, settings_fn=lambda: {'platforms': {}}).run()
+		self.assertEqual(('allow', [True]), (dec['decision'], captured))
+	# 2026-12-29
+	# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+	# https://github.com/dmitry-ai/harness/issues/1241
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		root, tdir = self._tmp_turns('same_turn_revoke_stop')
+		cid, tk = ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'tk_rev')
+		EmergencyOverrideStore.enable(tdir, cid, reason='User /df--emergency', options={'activated_step': 1, 'trigger_source': 'slash_command'})
+		rf = root / 'reply.md'
+		rf.write_text('Done.', encoding='utf-8')
+		st = {'aspect_policy': {'effective': {'grants': {}, 'restrictions': {}}, 'presets': ['emergency']}, 'conversation_id': cid, 'issue_first_check': {'verified': False, 'violations': ['missing issue']}, 'key': tk, 'native_start_step': 1, 'prepared': {'response_file': str(rf)}, 'project_root': str(root), 'readiness_check': {'verified': True}, 'status': 'prepared', 'tdd_check': {'verified': False, 'violations': ['missing red']}}
+		(tdir / f'{tk}.json').write_text(json.dumps(st), encoding='utf-8')
+		EmergencyOverrideStore.revoke(tdir, cid, reason='HTTP 200', revoked_step=1)
+		self.assertIsNone(StopChecksGate().run(st, turns_dir=tdir))
+		self.assertTrue(PlanDeliverableSpecification.resolve_answer_policy(root=root, turns_dir=tdir, conversation_id=cid, turn_state=st).is_emergency())
+		hit_next = StopChecksGate().run({**st, 'native_start_step': 2}, turns_dir=tdir)
+		self.assertIsNotNone(hit_next)
+		self.assertIn('ISSUE-FIRST', hit_next['reason'])
+	# 2026-12-29
+	# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+	# https://github.com/dmitry-ai/harness/issues/1241
+	# @used-by :mod:`unittest`
+	def t16(self) -> None:
+		root, tdir = self._tmp_turns('revoke_monotonic_and_report_fallback')
+		cid = '12121212-1212-1212-1212-121212121212'
+		EmergencyOverrideStore.enable(tdir, cid, reason='Mid-turn slash', options={'activated_step': 720, 'trigger_source': 'slash_command'})
+		EmergencyOverrideStore.revoke(tdir, cid, reason='Recovered', revoked_step=711)
+		EmergencyOverrideStore.enable(tdir, cid, reason='Agent re-enable', options={'activated_step': 711, 'trigger_source': 'agent_cli'})
+		rev4 = EmergencyOverrideStore.revoke(tdir, cid, reason='Recovered again', revoked_step=711)
+		self.assertEqual((720, 711), (rev4['revoked_step'], rev4['revoked_turn_step']))
+		base = {'circuit_key': 'ck', 'clar_count': 0, 'platform': 'antigravity', 'prior_deltas': [], 'prior_eff': {'grants': {}, 'restrictions': {}}, 'prior_presets': [], 'reg_ver': 'v1', 'user_step': 720}
+		self.assertIsNone(EmergencyOverrideStore.try_slash_emergency({'conversation_id': cid, 'turns_dir': tdir}, [{'native_step': 720, 'text': '/df--emergency save'}], base))
+		ctx = {'conversation_id': cid, 'native': {'conversation_id': cid}, 'response': 'Done without marker.', 'root': root, 'turn': {'start_step': None}, 'turns_dir': tdir, 'value': {'conversation_id': cid, 'native_start_step': 711}}
+		self.assertTrue(bool(EmergencyReportSpecification.check_context(ctx)))
+		fails: list[str] = []
+		runner = SimpleNamespace(_fail_gate=lambda g, _m: fails.append(g), native={'conversation_id': cid}, path=tdir / 'tk.json', raw_chat_response='No marker.', response='No marker.', root=root, turn={'start_step': None}, value={'conversation_id': cid, 'native_start_step': 711})
+		EmergencyReportSpecification.check_runner(runner)
+		self.assertEqual(['emergency_report'], fails)
+	# 2026-12-29
+	# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+	# https://github.com/dmitry-ai/harness/issues/1241
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		root, tdir = self._tmp_turns('handoff_multireq_and_revoke_none')
+		cid, tgt = ('34343434-3434-3434-3434-343434343434', root / 'tgt')
+		(root / '\ua616/project.json').write_text('{"name":"demo"}', encoding='utf-8')
+		(tgt / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+		(tdir / 'tk_l.json').write_text(json.dumps({'conversation_id': cid, 'handed_off_to': {'project_root': str(tgt)}, 'key': 'tk_l', 'native_start_step': 711, 'status': 'handed_off'}), encoding='utf-8')
+		EmergencyOverrideStore.enable(tdir, cid, reason='Outage', options={'activated_step': 711, 'trigger_source': 'slash_command'})
+		rev = EmergencyOverrideStore.revoke(tdir, cid, reason='HTTP 200')
+		self.assertEqual((711, 711), (rev['revoked_step'], rev['revoked_turn_step']))
+		log_p = root / 'ag_be/brain' / cid / '.system_generated/logs/transcript_full.jsonl'
+		log_p.parent.mkdir(parents=True, exist_ok=True)
+		log_p.write_text('\n'.join((json.dumps(r) for r in ({'content': 'start', 'step_index': 711, 'type': 'USER_INPUT'}, {'content': 'more', 'step_index': 720, 'type': 'USER_INPUT'}, {'content': 'Restored.', 'step_index': 721, 'type': 'PLANNER_RESPONSE'}))) + '\n', encoding='utf-8')
+		pay = {'conversationId': cid, 'cwd': str(root), 'fullyIdle': True, 'terminationReason': 'NO_TOOL_CALL', 'transcriptPath': str(log_p)}
+		with patch.object(EmergencyCapturer, 'run', return_value=None):
+			self.assertEqual('allow', StopGate(pay, backend_override=root / 'ag_be', settings_fn=lambda: {'platforms': {}}).run()['decision'])
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`T103.t1()`
+	# @used-by :meth:`T103.t10()`
+	# @used-by :meth:`T103.t11()`
+	# @used-by :meth:`T103.t12()`
+	# @used-by :meth:`T103.t13()`
+	# @used-by :meth:`T103.t14()`
+	# @used-by :meth:`T103.t15()`
+	# @used-by :meth:`T103.t16()`
+	# @used-by :meth:`T103.t17()`
+	# @used-by :meth:`T103.t2()`
+	# @used-by :meth:`T103.t4()`
+	# @used-by :meth:`T103.t5()`
+	# @used-by :meth:`T103.t7()`
+	# @used-by :meth:`T103.t8()`
+	# @used-by :meth:`T103.t9()`
+	@classmethod
+	def _tmp_turns(cls, name: str) -> tuple[Path, Path]:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		tdir = root / '\ua616/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		return (root, tdir)
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`T103.t7()`
+	@staticmethod
+	def _write_gate(gdir: Path, name: str, prio: int, err: str) -> None:
+		gdir.mkdir(parents=True, exist_ok=True)
+		(gdir / '__init__.py').write_text('', encoding='utf-8')
+		code = f"NAME = '{name}'\nPRIORITY = {prio}\nTOOLS = frozenset({{'run_command', 'write_file'}})\ndef check(name, args, payload):\n\treturn {err!r}\n"
+		(gdir / f'{name}.py').write_text(code, encoding='utf-8')
+		parent = str(gdir.parent)
+		if parent not in sys.path:
+			sys.path.insert(0, parent)
+		importlib.invalidate_caches()
 if '__main__' == __name__:
 	unittest.main()

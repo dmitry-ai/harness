@@ -61,14 +61,6 @@ class EmergencyOverrideStore:
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :meth:`EmergencyOverrideStore.is_child_or_reviewer_payload()`
-	# @used-by :meth:`EmergencyOverrideStore.overlay_policy()`
-	@classmethod
-	def __is_non_primary_ptr(cls, ptr: Mapping[str, Any] | None) -> bool:
-		return isinstance(ptr, Mapping) and (str(ptr.get('role') or '').strip().lower() in cls.__NON_PRIMARY_ROLES or str(ptr.get('agent') or '').strip().lower() in cls.__NON_PRIMARY_ROLES)
-	# 2026-12-27
-	# "Implement core Emergency Mode store and PreToolUse filter bypass":
-	# https://github.com/dmitry-ai/harness/issues/1134
-	# @used-by :meth:`EmergencyOverrideStore.is_child_or_reviewer_payload()`
 	@classmethod
 	def __is_opencode_child_or_reviewer(cls, norm: Mapping[str, Any], ptr: Mapping[str, Any] | None, cid: str) -> bool:
 		db_raw = str((ptr or {}).get('db_path') or norm.get('dbPath') or '').strip()
@@ -137,6 +129,16 @@ class EmergencyOverrideStore:
 	def __revoked_blocks_step(existing: Mapping[str, Any] | None, step: int | None) -> bool:
 		rstep = existing.get('revoked_step') if isinstance(existing, Mapping) and 'revoked' == existing.get('status') else None
 		return int is type(rstep) and (None is step or step <= rstep)
+	# 2026-12-29
+	# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+	# https://github.com/dmitry-ai/harness/issues/1241
+	# @used-by :meth:`EmergencyOverrideStore.revoke()`
+	@staticmethod
+	def __revoke_steps(rec: Mapping[str, Any], revoked_step: int | None) -> tuple[int | None, int | None]:
+		steps = [s for s in (revoked_step, rec.get('activated_step'), rec.get('revoked_step')) if int is type(s)]
+		eff = max(steps) if steps else None
+		turn_s = revoked_step if int is type(revoked_step) else (rec.get('activated_step') if int is type(rec.get('activated_step')) else None)
+		return (eff, turn_s)
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
@@ -181,6 +183,12 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/103.py::T103::t1
 	# @used-by tests/101–120/103.py::T103::t10
 	# @used-by tests/101–120/103.py::T103::t11
+	# @used-by tests/101–120/103.py::T103::t12
+	# @used-by tests/101–120/103.py::T103::t13
+	# @used-by tests/101–120/103.py::T103::t14
+	# @used-by tests/101–120/103.py::T103::t15
+	# @used-by tests/101–120/103.py::T103::t16
+	# @used-by tests/101–120/103.py::T103::t17
 	# @used-by tests/101–120/103.py::T103::t4
 	# @used-by tests/101–120/103.py::T103::t5
 	# @used-by tests/101–120/103.py::T103::t7
@@ -246,7 +254,10 @@ class EmergencyOverrideStore:
 			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 			ptr = ActiveTurnPointer.read(tdir, cid) if None is not tdir else None
-			non_prim = cls.__is_non_primary_ptr(ptr) or cls.__is_opencode_child_or_reviewer(norm, ptr, cid)
+			# 2026-12-29
+			# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+			# https://github.com/dmitry-ai/harness/issues/1241
+			non_prim = cls.is_non_primary_pointer(ptr) or cls.__is_opencode_child_or_reviewer(norm, ptr, cid)
 			be = None if non_prim else HookWorkspaceLocator.active_backend(t_path, None)
 			r = non_prim or (None is not be and bool(HookWorkspaceLocator.summary_parent_cid(be, cid)))
 		return r
@@ -271,6 +282,19 @@ class EmergencyOverrideStore:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# 2026-12-29
+	# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+	# https://github.com/dmitry-ai/harness/issues/1241
+	# @used-by :meth:`Df.Harness.Gate.EmergencyCompletionSpecification.EmergencyCompletionSpecification.matching_record()`
+	# @used-by :meth:`EmergencyOverrideStore.is_child_or_reviewer_payload()`
+	# @used-by :meth:`EmergencyOverrideStore.overlay_policy()`
+	@classmethod
+	def is_non_primary_pointer(cls, ptr: Mapping[str, Any] | None) -> bool:
+		return isinstance(ptr, Mapping) and (str(ptr.get('role') or '').strip().lower() in cls.__NON_PRIMARY_ROLES or str(ptr.get('agent') or '').strip().lower() in cls.__NON_PRIMARY_ROLES)
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.EmergencyCompletionSpecification.EmergencyCompletionSpecification.matching_record()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_disable()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_status()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyReportSpecification.EmergencyReportSpecification.__applicable_record()`
@@ -303,8 +327,6 @@ class EmergencyOverrideStore:
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_status()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyReportSpecification.EmergencyReportSpecification.resolve_capture_provenance()`
 	# @used-by :meth:`Df.Harness.Gate.GateEnforcementPolicy.GateEnforcementPolicy.__has_lite_candidate()`
-	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_emergency_mode()`
-	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_handoff_emergency_dir()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__reconcile_emergency_doc()`
 	# @used-by tests/101–120/103.py::T103::t1
 	# @used-by tests/101–120/103.py::T103::t10
@@ -334,7 +356,10 @@ class EmergencyOverrideStore:
 				has_file = False
 			if has_file or policy.is_emergency():
 				from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
-				is_non_prim = cls.__is_non_primary_ptr(ActiveTurnPointer.read(turns_dir, cid))
+				# 2026-12-29
+				# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+				# https://github.com/dmitry-ai/harness/issues/1241
+				is_non_prim = cls.is_non_primary_pointer(ActiveTurnPointer.read(turns_dir, cid))
 				rec = None if is_non_prim else cls.load(turns_dir, cid)
 				r = policy.with_emergency(False) if is_non_prim else (policy.with_emergency(True) if isinstance(rec, dict) and 'active' == rec.get('status') else (policy.with_emergency(False) if isinstance(rec, dict) or policy.is_emergency() else policy))
 		return r
@@ -380,6 +405,12 @@ class EmergencyOverrideStore:
 	# @used-by tests/101–120/103.py::T103::t1
 	# @used-by tests/101–120/103.py::T103::t10
 	# @used-by tests/101–120/103.py::T103::t11
+	# @used-by tests/101–120/103.py::T103::t12
+	# @used-by tests/101–120/103.py::T103::t13
+	# @used-by tests/101–120/103.py::T103::t14
+	# @used-by tests/101–120/103.py::T103::t15
+	# @used-by tests/101–120/103.py::T103::t16
+	# @used-by tests/101–120/103.py::T103::t17
 	# @used-by tests/101–120/103.py::T103::t4
 	# @used-by tests/101–120/103.py::T103::t8
 	# @used-by tests/101–120/106.py::T106::t4
@@ -400,8 +431,11 @@ class EmergencyOverrideStore:
 				rec = cls.load(tdir, cid)
 				if isinstance(rec, dict) and 'active' == rec.get('status'):
 					now = dfh_now()
-					eff_step = revoked_step if int is type(revoked_step) else (rec.get('activated_step') if int is type(rec.get('activated_step')) else rec.get('revoked_step'))
-					rec.update({'epoch': int(rec.get('epoch') or 0) + 1, 'revoked_at': now, 'revoked_reason': ' '.join(str(reason or '').strip().split()) or None, 'revoked_step': eff_step, 'status': 'revoked', 'updated_at': now})
+					# 2026-12-29
+					# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+					# https://github.com/dmitry-ai/harness/issues/1241
+					eff_step, turn_step = cls.__revoke_steps(rec, revoked_step)
+					rec.update({'epoch': int(rec.get('epoch') or 0) + 1, 'revoked_at': now, 'revoked_reason': ' '.join(str(reason or '').strip().split()) or None, 'revoked_step': eff_step, 'revoked_turn_step': turn_step, 'status': 'revoked', 'updated_at': now})
 					cls.__persist(tdir, cid, rec)
 					r = rec
 			if None is not r:
@@ -410,6 +444,7 @@ class EmergencyOverrideStore:
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.EmergencyCompletionSpecification.EmergencyCompletionSpecification.__has_store_file()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_enable()`
 	# @used-by :meth:`EmergencyOverrideStore.__persist()`
 	# @used-by :meth:`EmergencyOverrideStore.load()`
@@ -444,6 +479,7 @@ class EmergencyOverrideStore:
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__compile_unlocked()`
+	# @used-by tests/101–120/103.py::T103::t16
 	# @used-by tests/101–120/103.py::T103::t8
 	@classmethod
 	def try_slash_emergency(cls, ops: Mapping[str, Any] | None, requests: Sequence[Mapping[str, Any]], base_ctx: Mapping[str, Any]) -> dict[str, Any] | None:

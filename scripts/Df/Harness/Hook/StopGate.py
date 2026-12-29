@@ -16,6 +16,8 @@ from Df.Harness.lib.hook_subagent_ops import dfh_extract_segment_subagent_state
 class StopGate:
 	# @used-by :func:`check_stop_gate.evaluate_stop_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_stop_gate()`
+	# @used-by tests/101–120/103.py::T103::t14
+	# @used-by tests/101–120/103.py::T103::t17
 	# @used-by tests/101–120/116.py::T116::t6
 	# @used-by tests/101–120/116.py::T116::t7
 	# @used-by tests/101–120/116.py::T116::t8
@@ -78,12 +80,17 @@ class StopGate:
 	# https://github.com/dmitry-ai/harness/issues/1166
 	# @used-by :meth:`StopGate.__evaluate_matched_state()`
 	def __evaluate_emergency_mode(self, ctx: dict, state_ctx: dict, emergency_ctx: dict | None) -> dict | None:
-		from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+		# 2026-12-29
+		# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+		# https://github.com/dmitry-ai/harness/issues/1241
+		from Df.Harness.Gate.EmergencyCompletionSpecification import EmergencyCompletionSpecification
 		from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
 		em_tdir = state_ctx.get('emergency_turns_dir') or state_ctx['t_dir']
-		em_rec = EmergencyOverrideStore.load_active(em_tdir, ctx['session_id'])
+		steps = EmergencyCompletionSpecification.stop_candidate_steps(state_ctx['last_user_step'], state_ctx.get('matched_state'), state_ctx.get('handoff_launcher_state'))
+		em_rec, em_step = EmergencyCompletionSpecification.matching_record_for_steps(em_tdir, ctx['session_id'], steps)
 		eff_ectx = {**emergency_ctx, 'completion_provenance': 'emergency_mode', 'emergency_turns_dir': em_tdir} if None is not emergency_ctx and None is not em_rec else emergency_ctx
-		rep_hit = EmergencyReportSpecification.evaluate_stop_text(em_tdir, ctx['session_id'], state_ctx['last_planner_text'], turn_step=state_ctx['last_user_step'])
+		rep_steps = (em_step,) if None is not em_step else (steps or (state_ctx['last_user_step'],))
+		rep_hit = next((h for s in rep_steps if None is not (h := EmergencyReportSpecification.evaluate_stop_text(em_tdir, ctx['session_id'], state_ctx['last_planner_text'], turn_step=s))), None)
 		if None is not rep_hit:
 			r: dict | None = ContinuationGuard(state_ctx['t_dir'], ctx['session_id'], state_ctx['last_user_step'], state_ctx['matched_state'], rep_hit, self.__payload, segment=state_ctx['segment'], emergency_ctx=eff_ectx).run()
 		elif None is not em_rec:
@@ -107,13 +114,16 @@ class StopGate:
 				# 2026-12-28
 				# "Implement Emergency Mode accountability gate across completion and stop planes":
 				# https://github.com/dmitry-ai/harness/issues/1166
-				em_tdir, em_active = self.__resolve_handoff_emergency_dir(orig_t_dir, handoff_t_dir, ctx['session_id'], state_ctx['last_user_step'])
+				# 2026-12-29
+				# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+				# https://github.com/dmitry-ai/harness/issues/1241
+				em_tdir, em_active = self.__resolve_handoff_emergency_dir(orig_t_dir, handoff_t_dir, ctx['session_id'], (state_ctx['last_user_step'], target_state, matched_state))
 				if None is target_state and (not em_active):
 					reason = f'FILE-3 / SCOPE-3 Stop Gate: Launcher turn was handed off to {handoff_root}, which has no turn-begin / answer-prepare record for the active turn. Run turn-begin and answer-prepare (or answer-prepare --blocked-report after saving continuation.md if blocked) in {handoff_root} before finishing the response.'
 					r = ContinuationGuard(orig_t_dir, ctx['session_id'], state_ctx['last_user_step'], matched_state, {'decision': 'continue', 'reason': reason}, self.__payload, segment=state_ctx['segment']).run()
 				else:
 					# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-					ctx['canon_root'], state_ctx['t_dir'], state_ctx['matched_state'] = (handoff_root, handoff_t_dir, target_state)
+					ctx['canon_root'], state_ctx['t_dir'], state_ctx['matched_state'], state_ctx['handoff_launcher_state'] = (handoff_root, handoff_t_dir, target_state, matched_state)
 					state_ctx['emergency_turns_dir'] = em_tdir
 					# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
 					state_ctx['journal_opt_out'] = None is not target_state and dfh_is_journal_opt_out(self.__payload, state_ctx['rows'], state_ctx['last_user_step'], target_state)
@@ -195,16 +205,20 @@ class StopGate:
 	# https://github.com/dmitry-ai/harness/issues/1166
 	# @used-by :meth:`StopGate.__evaluate_handoff()`
 	@staticmethod
-	def __resolve_handoff_emergency_dir(orig_t_dir: Path, handoff_t_dir: Path, session_id: str, last_user_step: int) -> tuple[Path | None, bool]:
-		from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+	def __resolve_handoff_emergency_dir(orig_t_dir: Path, handoff_t_dir: Path, session_id: str, step_ctx: tuple[int | None, dict | None, dict | None]) -> tuple[Path | None, bool]:
+		# 2026-12-29
+		# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+		# https://github.com/dmitry-ai/harness/issues/1241
+		from Df.Harness.Gate.EmergencyCompletionSpecification import EmergencyCompletionSpecification
 		from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
-		if None is not EmergencyOverrideStore.load_active(handoff_t_dir, session_id):
+		steps = EmergencyCompletionSpecification.stop_candidate_steps(step_ctx[0], step_ctx[1], step_ctx[2])
+		if None is not EmergencyCompletionSpecification.matching_record_for_steps(handoff_t_dir, session_id, steps)[0]:
 			r: tuple[Path | None, bool] = (handoff_t_dir, True)
-		elif None is not EmergencyOverrideStore.load_active(orig_t_dir, session_id):
+		elif None is not EmergencyCompletionSpecification.matching_record_for_steps(orig_t_dir, session_id, steps)[0]:
 			r = (orig_t_dir, True)
-		elif EmergencyReportSpecification.has_applicable_record(handoff_t_dir, session_id, last_user_step):
+		elif any((EmergencyReportSpecification.has_applicable_record(handoff_t_dir, session_id, s) for s in steps)):
 			r = (handoff_t_dir, False)
-		elif EmergencyReportSpecification.has_applicable_record(orig_t_dir, session_id, last_user_step):
+		elif any((EmergencyReportSpecification.has_applicable_record(orig_t_dir, session_id, s) for s in steps)):
 			r = (orig_t_dir, False)
 		else:
 			r = (None, False)
@@ -238,6 +252,8 @@ class StopGate:
 		return r
 	# @used-by :func:`check_stop_gate.evaluate_stop_payload()`
 	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_stop_gate()`
+	# @used-by tests/101–120/103.py::T103::t14
+	# @used-by tests/101–120/103.py::T103::t17
 	# @used-by tests/101–120/116.py::T116::t6
 	# @used-by tests/101–120/116.py::T116::t7
 	# @used-by tests/101–120/116.py::T116::t8

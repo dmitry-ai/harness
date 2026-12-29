@@ -22,14 +22,12 @@ class EmergencyReportSpecification:
 	# @used-by :meth:`EmergencyReportSpecification.has_applicable_record()`
 	@staticmethod
 	def __applicable_record(turns_dir: Path | str | None, conversation_id: str | None, turn_step: int | None) -> dict[str, Any] | None:
+		# 2026-12-29
+		# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+		# https://github.com/dmitry-ai/harness/issues/1241
+		from Df.Harness.Gate.EmergencyCompletionSpecification import EmergencyCompletionSpecification
 		rec = EmergencyOverrideStore.load(turns_dir, conversation_id)
-		r: dict[str, Any] | None = None
-		if isinstance(rec, dict) and 'agent_cli' == rec.get('trigger_source'):
-			st = rec.get('status')
-			same_turn = 'revoked' == st and int is type(turn_step) and turn_step in (rec.get('activated_step'), rec.get('revoked_step'))
-			if 'active' == st or same_turn:
-				r = rec
-		return r
+		return rec if isinstance(rec, dict) and 'agent_cli' == rec.get('trigger_source') and EmergencyCompletionSpecification.is_satisfied_by(rec, turn_step) else None
 	# 2026-12-28
 	# "Implement Emergency Mode accountability gate across completion and stop planes":
 	# https://github.com/dmitry-ai/harness/issues/1166
@@ -43,8 +41,11 @@ class EmergencyReportSpecification:
 		val = ctx.get('value') if isinstance(ctx.get('value'), Mapping) else {}
 		trn = ctx.get('turn') if isinstance(ctx.get('turn'), Mapping) else {}
 		cid = str(nat.get('conversation_id') or trn.get('conversation_id') or val.get('conversation_id') or ctx.get('conversation_id') or '').strip()
-		raw_step = trn.get('start_step') if 'start_step' in trn else val.get('native_start_step')
-		return (tdir, cid, raw_step if int is type(raw_step) else None)
+		# 2026-12-29
+		# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+		# https://github.com/dmitry-ai/harness/issues/1241
+		from Df.Harness.Gate.EmergencyCompletionSpecification import EmergencyCompletionSpecification
+		return (tdir, cid, EmergencyCompletionSpecification.resolve_turn_step(trn, val))
 	# 2026-12-28
 	# "Implement Emergency Mode accountability gate across completion and stop planes":
 	# https://github.com/dmitry-ai/harness/issues/1166
@@ -140,6 +141,7 @@ class EmergencyReportSpecification:
 	# "Implement Emergency Mode accountability gate across completion and stop planes":
 	# https://github.com/dmitry-ai/harness/issues/1166
 	# @used-by :mod:`Df.Harness.Gate.AnswerChecksGate`
+	# @used-by tests/101–120/103.py::T103::t16
 	@classmethod
 	def check_context(cls, ctx: Mapping[str, Any]) -> list[str]:
 		chk = ctx.get('emergency_report_chk')
@@ -155,6 +157,7 @@ class EmergencyReportSpecification:
 	# "Implement Emergency Mode accountability gate across completion and stop planes":
 	# https://github.com/dmitry-ai/harness/issues/1166
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__check_turn_hygiene()`
+	# @used-by tests/101–120/103.py::T103::t16
 	# @used-by tests/101–120/116.py::T116::t4
 	@classmethod
 	def check_runner(cls, runner: Any) -> None:
@@ -165,8 +168,11 @@ class EmergencyReportSpecification:
 		val = getattr(runner, 'value', None) if isinstance(getattr(runner, 'value', None), Mapping) else {}
 		trn = getattr(runner, 'turn', None) if isinstance(getattr(runner, 'turn', None), Mapping) else {}
 		cid = str(nat.get('conversation_id') or trn.get('conversation_id') or val.get('conversation_id') or '').strip()
-		raw_step = trn.get('start_step') if 'start_step' in trn else val.get('native_start_step')
-		chk = cls.__evaluate_check(tdir, cid, cls.__raw_text(getattr(runner, 'raw_chat_response', None), getattr(runner, 'response', '')), raw_step if int is type(raw_step) else None)
+		# 2026-12-29
+		# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+		# https://github.com/dmitry-ai/harness/issues/1241
+		from Df.Harness.Gate.EmergencyCompletionSpecification import EmergencyCompletionSpecification
+		chk = cls.__evaluate_check(tdir, cid, cls.__raw_text(getattr(runner, 'raw_chat_response', None), getattr(runner, 'response', '')), EmergencyCompletionSpecification.resolve_turn_step(trn, val))
 		runner.value['emergency_report_check'] = chk
 		if chk['violations']:
 			runner._fail_gate('emergency_report', '; '.join(chk['violations']))
@@ -179,9 +185,11 @@ class EmergencyReportSpecification:
 		from Df.Harness.lib import journal as dfh_journal
 		eff_dir = Path(turns_dir) if None is not turns_dir else (dfh_journal.dfh_turns_dir(Path(str(state['project_root']))) if state.get('project_root') else None)
 		cid = str(state.get('conversation_id') or '').strip()
-		raw_step = state.get('native_start_step')
-		step = raw_step if int is type(raw_step) else None
-		rec = cls.__applicable_record(eff_dir, cid, step)
+		# 2026-12-29
+		# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+		# https://github.com/dmitry-ai/harness/issues/1241
+		from Df.Harness.Gate.EmergencyCompletionSpecification import EmergencyCompletionSpecification
+		rec = cls.__applicable_record(eff_dir, cid, EmergencyCompletionSpecification.resolve_turn_step(None, state))
 		viols = [] if None is rec else cls.__stop_violations(state, rec)
 		return None if not viols else {'decision': 'continue', 'reason': f"SCOPE-0 / EMERGENCY-REPORT Stop Gate: {'; '.join(viols)}."}
 	# 2026-12-28
@@ -196,6 +204,7 @@ class EmergencyReportSpecification:
 	# "Implement Emergency Mode accountability gate across completion and stop planes":
 	# https://github.com/dmitry-ai/harness/issues/1166
 	# @used-by :meth:`EmergencyReportSpecification.evaluate_stop_text()`
+	# @used-by tests/101–120/103.py::T103::t14
 	# @used-by tests/101–120/116.py::T116::t1
 	# @used-by tests/101–120/116.py::T116::t2
 	@classmethod
