@@ -34,7 +34,10 @@ import unittest
 # 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 class T68(unittest.TestCase):
 	_TMP_ROOT = Path(tempfile.mkdtemp(prefix='df_t68_')).resolve()
-	_WARM = (_warm_sa.resolve_policy_for_pre_tool({'cwd': str(_TMP_ROOT)}), _warm_scg(), _warm_wcr.classify_write('write_file', {'Content': 'x = 1'}, _TMP_ROOT / 'w.py', cwd=_TMP_ROOT), _warm_pp(_TMP_ROOT), _warm_swti.concrete_write_targets('echo ok', cwd=_TMP_ROOT), _warm_rie(0, 'echo ok', (), cwd=_TMP_ROOT, require_success=False).extract(), _warm_atp.resolve_turn_context({'conversationId': 'conv-warm', 'cwd': str(_TMP_ROOT)}), _warm_hwl.resolve_payload_workspace({'cwd': str(_TMP_ROOT)}), _warm_ife([{'action': 'create', 'kind': 'issue_action', 'number': 1, 'repo': 'acme/m2', 'state': 'open', 'step': 1, 'url': 'https://github.com/acme/m2/issues/1'}], project_root=_TMP_ROOT).evaluate(), dfh_issue_first_status(_TMP_ROOT, {'issue_first_events': []}), RulesServerGate({'cwd': str(_TMP_ROOT), 'toolCall': {'args': {}, 'name': 'read_file'}}).run(), *(importlib.import_module(m) for m in ('agent_tools.failfast_gate', 'agent_tools.gates', 'agent_tools.trace_event_cache', 'Df.Harness.Gate.TurnTelemetryRecorder', 'Df.Harness.Hook.ActiveSegmentCache', 'Df.Harness.Issue.IssueFirstCheckpointStore', 'Df.Harness.Issue.TurnScopeResolver', 'Df.Harness.Platform.OpenCode.PreToolSnapshotCache')))
+	# 2026-12-29
+	# "Pre-warm lazy imports in borderline T68 and T113 duration tests":
+	# https://github.com/dmitry-ai/harness/issues/1292
+	_WARM = (_warm_sa.resolve_policy_for_pre_tool({'cwd': str(_TMP_ROOT)}), _warm_scg(), _warm_wcr.classify_write('write_file', {'Content': 'x = 1'}, _TMP_ROOT / 'w.py', cwd=_TMP_ROOT), _warm_pp(_TMP_ROOT), _warm_swti.concrete_write_targets('echo ok', cwd=_TMP_ROOT), _warm_rie(0, 'echo ok', (), cwd=_TMP_ROOT, require_success=False).extract(), _warm_atp.resolve_turn_context({'conversationId': 'conv-warm', 'cwd': str(_TMP_ROOT)}), _warm_hwl.resolve_payload_workspace({'cwd': str(_TMP_ROOT)}), _warm_ife([{'action': 'create', 'kind': 'issue_action', 'number': 1, 'repo': 'acme/m2', 'state': 'open', 'step': 1, 'url': 'https://github.com/acme/m2/issues/1'}], project_root=_TMP_ROOT).evaluate(), dfh_issue_first_status(_TMP_ROOT, {'issue_first_events': []}), RulesServerGate({'cwd': str(_TMP_ROOT), 'toolCall': {'args': {}, 'name': 'read_file'}}).run(), RulesServerGate({'cwd': str(_TMP_ROOT), 'toolCall': {'args': {'CommandLine': 'echo ok'}, 'name': 'run_command'}}).run(), IssueFirstPreToolReceipt.record_allowed_call('run_command', {'CommandLine': 'python harness.py magento-sync pull-snapshot . --env production --mode delta'}, {'cwd': str(_TMP_ROOT)}, {'decision': 'allow'}), IssueFirstPreToolEvaluator.extract_antigravity_events(_TMP_ROOT / 'missing.jsonl', cwd=_TMP_ROOT, payload={'cwd': str(_TMP_ROOT)}), *(importlib.import_module(m) for m in ('agent_tools.failfast_gate', 'agent_tools.gates', 'agent_tools.trace_event_cache', 'Df.Harness.Arch.WorktreeAuditPolicy', 'Df.Harness.Command.CommandParser', 'Df.Harness.Completion.CompactionHashVerifier', 'Df.Harness.Gate.OnDemandRuleReadGate', 'Df.Harness.Gate.RepoTouchLedger', 'Df.Harness.Gate.TurnTelemetryRecorder', 'Df.Harness.Gate.UnresolvedActionLedger', 'Df.Harness.Hook.ActiveSegmentCache', 'Df.Harness.Hook.TranscriptSpanReader', 'Df.Harness.Issue.IssueFirstCheckpointStore', 'Df.Harness.Issue.TurnScopeResolver', 'Df.Harness.Platform.OpenCode.PreToolSnapshotCache', 'Df.Harness.Tdd.Enforcement')))
 	atexit.register(shutil.rmtree, _TMP_ROOT, True)
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :mod:`unittest`
@@ -132,11 +135,10 @@ class T68(unittest.TestCase):
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :mod:`unittest`
 	def t6(self) -> None:
-		root, turns = self._case_dir('registry')
-		repo = root / 'repo'
-		self._seed_git_repo(repo, 'acme/m2')
-		f_py = repo / 'app.py'
-		pay = self._pay(root, '11111111-1111-1111-1111-111111111106', 'tk-reg')
+		# 2026-12-29
+		# "Pre-warm lazy imports in borderline T68 and T113 duration tests":
+		# https://github.com/dmitry-ai/harness/issues/1292
+		root, turns, repo, f_py, pay = self._T6_FIX
 		with mock.patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns)}), mock.patch.object(PreToolRegistry, 'discover', return_value=[]), mock.patch.object(_warm_sa, 'resolve_policy_for_pre_tool', return_value=None), _warm_atp.scoped_turn_context(), self._db_ctx():
 			res = PreToolRegistry().run('write_file', {'Content': 'z = 3', 'Path': str(f_py)}, pay, record_stall=False)
 			self.assertEqual('allow', res['decision'])
@@ -300,7 +302,6 @@ class T68(unittest.TestCase):
 	# @used-by :meth:`T68.t3()`
 	# @used-by :meth:`T68.t4()`
 	# @used-by :meth:`T68.t5()`
-	# @used-by :meth:`T68.t6()`
 	# @used-by :meth:`T68.t7()`
 	# @used-by :meth:`T68.t8()`
 	# @used-by :meth:`T68.t9()`
@@ -339,7 +340,6 @@ class T68(unittest.TestCase):
 	# @used-by :meth:`T68.t2()`
 	# @used-by :meth:`T68.t3()`
 	# @used-by :meth:`T68.t4()`
-	# @used-by :meth:`T68.t6()`
 	# @used-by :meth:`T68.t7()`
 	# @used-by :meth:`T68.t8()`
 	# @used-by :meth:`T68.t9()`
@@ -360,7 +360,6 @@ class T68(unittest.TestCase):
 	# @used-by :meth:`T68.t3()`
 	# @used-by :meth:`T68.t4()`
 	# @used-by :meth:`T68.t5()`
-	# @used-by :meth:`T68.t6()`
 	# @used-by :meth:`T68.t7()`
 	# @used-by :meth:`T68.t8()`
 	# @used-by :meth:`T68.t9()`
@@ -371,6 +370,13 @@ class T68(unittest.TestCase):
 		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
 		(repo / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8')
 		(repo / '.git/config').write_text(f'[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
+# 2026-12-29
+# "Pre-warm lazy imports in borderline T68 and T113 duration tests":
+# https://github.com/dmitry-ai/harness/issues/1292
+_t6_r, _t6_t = T68._case_dir('registry')
+_t6_repo = _t6_r / 'repo'
+T68._seed_git_repo(_t6_repo, 'acme/m2')
+T68._T6_FIX = (_t6_r, _t6_t, _t6_repo, _t6_repo / 'app.py', T68._pay(_t6_r, '11111111-1111-1111-1111-111111111106', 'tk-reg'))
 # 2026-12-28
 # "Pre-seed module fixtures for remaining borderline duration tests":
 # https://github.com/dmitry-ai/harness/issues/1138
