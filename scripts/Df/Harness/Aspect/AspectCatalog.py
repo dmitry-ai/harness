@@ -243,7 +243,10 @@ class AspectCatalog:
 			AspectSpec(id='doc4.single_sentence', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file', 'plan_artifact', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=110, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4SingleSentenceCheck', class_name='Doc4SingleSentenceCheck'),
 			AspectSpec(id='doc4.hard_break', rule_ref='DOC-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file', 'plan_artifact', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=120, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Doc4HardBreakCheck', class_name='Doc4HardBreakCheck'),
 			AspectSpec(id='link6.repo_blob', rule_ref='LINK-6', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL, Stage.ANSWER_PREPARE}), allowed_surfaces=frozenset({'chat_reply', 'markdown_file', 'plan_artifact', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=130, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Link6RepoBlobCheck', class_name='Link6RepoBlobCheck'),
-			AspectSpec(id='verify1.local_numbers', rule_ref='VERIFY-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'markdown_file', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=140, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck', class_name='Verify1LocalNumbersCheck'),
+			# 2026-12-29
+			# "Align cross-platform plan_artifact surface classification on PRE_TOOL":
+			# https://github.com/dmitry-ai/harness/issues/1278
+			AspectSpec(id='verify1.local_numbers', rule_ref='VERIFY-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'markdown_file', 'plan_artifact', 'rule_file'}), default_lifetime='turn', ratchet_legacy=True, priority=140, tool_selector=md_tools, module_path='Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck', class_name='Verify1LocalNumbersCheck'),
 		)
 	# @used-by :meth:`AspectCatalog.default_registry()`
 	# @used-by tests/121–140/130.py
@@ -302,6 +305,7 @@ class AspectCatalog:
 	# @used-by tests/101–120/106.py::T106::t1
 	# @used-by tests/101–120/106.py::T106::t2
 	# @used-by tests/121–140/130.py
+	# @used-by tests/141–160/142.py::T142::t2
 	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/2.py::T2::t4
 	# @used-by tests/81–100/83.py
@@ -327,6 +331,8 @@ class AspectCatalog:
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.lint_issue_scope()`
 	# @used-by tests/121–140/130.py
+	# @used-by tests/141–160/142.py
+	# @used-by tests/141–160/142.py::T142::t2
 	# @used-by tests/1–20/2.py::T2::t4
 	# @used-by tests/1–20/20.py::T20::t8
 	# @used-by tests/1–20/3.py::T3::t5

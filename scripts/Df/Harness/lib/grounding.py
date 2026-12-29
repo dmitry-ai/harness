@@ -177,6 +177,7 @@ def dfh_load_fact_ledger(root: Path) -> list[dict]:
 # @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.run()`
 # @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__extract_body_prose()`
 # @used-by tests/141–160/141.py
+# @used-by tests/141–160/142.py
 def dfh_markdown_parser():
 	from Df.Harness.lib.markdown import dfh_markdown_it_parser
 	return dfh_markdown_it_parser(preserve_links=True)

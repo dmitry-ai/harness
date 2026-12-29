@@ -14,8 +14,6 @@ class StageAdapter:
 	POLICY_ROOT_ENV = 'DF_HARNESS_POLICY_ROOT'
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	__INACTIVE_TURN_STATUSES = frozenset({'abandoned', 'delivered', 'handed_off'})
-	# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
-	__RULE_FILE_MARKERS = ('/\ua616/kb/', '/rules/', '/skills/', '/references/', '/platforms/')
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	__SCRATCH_ANSWER_RE = re.compile(r'^answer-([A-Za-z0-9_-]+)\.md$', re.IGNORECASE)
 	# @used-by :meth:`StageAdapter.for_pre_tool()`
@@ -308,6 +306,7 @@ class StageAdapter:
 	# @used-by tests/121–140/125.py::T125::t13
 	# @used-by tests/121–140/125.py::T125::t3
 	# @used-by tests/121–140/125.py::T125::t4
+	# @used-by tests/141–160/142.py::T142::t2
 	# @used-by tests/41–60/55.py
 	# @used-by tests/81–100/83.py::T83::t8
 	@staticmethod
@@ -336,6 +335,7 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.hook_policy_allows()`
 	# @used-by :meth:`StageAdapter.for_git_staged()`
 	# @used-by :meth:`StageAdapter.for_pre_tool()`
+	# @used-by tests/141–160/142.py::T142::t1
 	@classmethod
 	def infer_surface(cls, path: str, explicit: str | None=None) -> str:
 		if explicit:
@@ -345,13 +345,12 @@ class StageAdapter:
 		else:
 			norm = '/' + path.replace('\\', '/').lower().lstrip('/')
 			ext = Path(norm).suffix
+			# 2026-12-29
+			# "Align cross-platform plan_artifact surface classification on PRE_TOOL":
+			# https://github.com/dmitry-ai/harness/issues/1278
 			if '.md' == ext:
-				if '/data/scratch/answer-' in norm:
-					r = 'chat_reply'
-				elif any((m in norm for m in cls.__RULE_FILE_MARKERS)):
-					r = 'rule_file'
-				else:
-					r = 'markdown_file'
+				from Df.Harness.Aspect.PlanArtifactSurfaceSpecification import PlanArtifactSurfaceSpecification
+				r = PlanArtifactSurfaceSpecification.infer_markdown_surface(norm)
 			else:
 				r = 'code_file' if ext else 'any'
 		return r
