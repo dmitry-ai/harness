@@ -16,7 +16,6 @@ class WorktreeMerger:
 	# @used-by :func:`agent_tools.worktree_flow._merge_and_finalize()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
 	# @used-by tests/1–20/5.py::T5::t5
 	# @used-by tests/1–20/6.py::T6::t4
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool=True, push: bool, remove: bool, test_runs: int, test_res: dict | None, post_merge_fn, promote_snapshot: bool | None=None, snapshot_store: Path | None=None, tag: bool=False, plan: dict | None=None, git_exec_fn=None, cleanup_fn=None, health_fn=None, extra_tag_commits: Sequence[str]=()) -> None:
@@ -133,7 +132,6 @@ class WorktreeMerger:
 	# @used-by :func:`agent_tools.worktree_flow._merge_and_finalize()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
 	def merge(self) -> dict:
 		from Df.Harness.Runtime.SnapshotPromoter import SnapshotPromoter
 		prev_head = RepoGate(self.__main_repo).git('rev-parse', 'HEAD').decode('utf-8', errors='replace').strip()

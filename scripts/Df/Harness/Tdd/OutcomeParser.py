@@ -272,8 +272,9 @@ class OutcomeParser:
 			r = False
 		return r
 	# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__record_batch_receipts()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.record_batch_receipts()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__record_land_receipt()`
+	# @used-by tests/121–140/139.py::T139::t2
 	# @used-by tests/1–20/5.py::T5::t3
 	@staticmethod
 	def is_verified_land_result(res: object) -> bool:

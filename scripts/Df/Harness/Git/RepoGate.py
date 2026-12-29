@@ -46,18 +46,20 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.is_inside_harness_code()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.__eval_resolved()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
+	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__cherry_pick_three_way()`
+	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__replay_single_commit()`
+	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__sync_combined_xref()`
+	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.diff_entries()`
+	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.resolve_tip_shas()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__branch_sha()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__cherry_pick_three_way()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__diff_entries()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__inspect_commits()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__inspect_worktree()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__replay_single_commit()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__resolve_tip_shas()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__sync_combined_xref()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.land()`
 	# @used-by :meth:`Df.Harness.Git.BlobUrlBuilder.BlobUrlBuilder.__validate_blob_fragment()`
 	# @used-by :meth:`Df.Harness.Git.BlobUrlBuilder.BlobUrlBuilder.__validate_tree_path()`
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.__commit_sha_and_day()`
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.__read_tag_refs()`
+	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.__default_semantic_files()`
 	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.__branch_touched()`
 	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.find_blocking()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__changed_paths()`
@@ -80,9 +82,9 @@ class RepoGate:
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__current_branch()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.begin()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeDiffBaseSpecification.WorktreeDiffBaseSpecification.__run_git()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__branch_sha()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__enqueue_ticket()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__preflight()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__merge_with_lease_token()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__push_and_finish()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.merge()`
@@ -171,19 +173,20 @@ class RepoGate:
 					head_urls.update(dfh_extract_comment_issue_urls(show_proc.stdout.decode('utf-8', errors='replace')))
 		return (added_urls, head_urls)
 	# @used-by :func:`agent_tools.git_gate.git()`
+	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__cherry_pick_three_way()`
+	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__replay_single_commit()`
+	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__sync_combined_xref()`
+	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.resolve_tip_shas()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__branch_sha()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__cherry_pick_three_way()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__inspect_commits()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__inspect_worktree()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__replay_single_commit()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__resolve_tip_shas()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__sync_combined_xref()`
+	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.__default_semantic_files()`
 	# @used-by :meth:`Df.Harness.Git.DirtyMainChecker.DirtyMainChecker.find_blocking()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__matches_target_sha()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.begin()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__branch_sha()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__enqueue_ticket()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__preflight()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__merge_with_lease_token()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__push_and_finish()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.merge()`
@@ -294,7 +297,8 @@ class RepoGate:
 		return HookRunner(self).run(hook_name, argv, stdin_text=stdin_text, agent_context=agent_context)
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_has_origin_remote()`
 	# @used-by :func:`agent_tools.worktree_flow._current_branch()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__diff_entries()`
+	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.diff_entries()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.land()`
 	# @used-by :meth:`Df.Harness.Git.BlobUrlBuilder.BlobUrlBuilder.__validate_blob_fragment()`
 	# @used-by :meth:`Df.Harness.Git.BlobUrlBuilder.BlobUrlBuilder.__validate_tree_path()`
 	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.__commit_sha_and_day()`

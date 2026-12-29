@@ -20,7 +20,7 @@ def dfh_extract_comment_issue_urls(text: str) -> set[str]:
 # @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__documented_blocked_family()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__has_uncovered_open_issue()`
 # @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.pivot_escalation_issue()`
-# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__replay_single_commit()`
+# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__replay_single_commit()`
 # @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__ensure_clean()`
 # @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.verify()`
 # @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__check_parent_requirement()`

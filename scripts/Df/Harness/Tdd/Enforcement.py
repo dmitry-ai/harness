@@ -392,7 +392,7 @@ class Enforcement:
 		return r
 	# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__inspect_commits()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__preflight()`
 	@staticmethod
 	def verify_worktree_land_parity(main_repo: Path, wt_path: Path, *, project_root: Path | None=None, target_branch: str='main', env: dict[str, str] | None=None) -> dict:
 		from Df.Harness.Tdd.WorktreeLandParityChecker import WorktreeLandParityChecker

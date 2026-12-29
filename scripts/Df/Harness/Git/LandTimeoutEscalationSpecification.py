@@ -18,8 +18,11 @@ class LandTimeoutEscalationSpecification:
 	ESCALATION_STAGE = 'exec1_harness_defect_escalation'
 	REPEAT_THRESHOLD = 2
 	__REPAIR_PREFIXES = ('scripts/Df/Harness/TestRunner/', 'scripts/Df/Harness/Text/Browser/')
-	__SKIP_RECORD_STAGES = frozenset({'dirty_worktree', 'exec1_harness_defect_escalation', 'lease_timeout', 'tdd_parity'})
-	__TRACKED_TEST_STAGES = frozenset({'', 'tests'})
+	# 2026-12-29
+	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
+	# https://github.com/dmitry-ai/harness/issues/1272
+	__SKIP_RECORD_STAGES = frozenset({'dirty_worktree', 'exec1_harness_defect_escalation', 'lease_timeout', 'queued_pending', 'tdd_parity', 'worker_slot_timeout'})
+	__TRACKED_TEST_STAGES = frozenset({'', 'duration_ratchet', 'tests'})
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 	# @used-by :meth:`LandTimeoutEscalationSpecification.check_preflight()`
 	@classmethod
@@ -105,7 +108,10 @@ class LandTimeoutEscalationSpecification:
 	@classmethod
 	def __is_trackable_test_failure(cls, row: dict[str, Any]) -> bool:
 		stage = str(row.get('stage') or '').strip()
-		return bool(row.get('timed_out')) or bool(row.get('timeout_signature')) or (stage in cls.__TRACKED_TEST_STAGES and bool(row.get('failed_module')))
+		# 2026-12-29
+		# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
+		# https://github.com/dmitry-ai/harness/issues/1272
+		return bool(row.get('timed_out')) or bool(row.get('timeout_signature')) or 'duration_ratchet' == stage or (stage in cls.__TRACKED_TEST_STAGES and bool(row.get('failed_module')))
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 	# @used-by :meth:`LandTimeoutEscalationSpecification.__is_repair_landing()`
 	@classmethod
@@ -142,6 +148,7 @@ class LandTimeoutEscalationSpecification:
 		return {Path(str(w)).resolve().as_posix() for w in raw if isinstance(w, (str, Path)) and str(w).strip()}
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__preflight()`
 	# @used-by :meth:`LandTimeoutEscalationSpecification.run_guarded()`
 	@classmethod
 	def check_preflight(cls, main_repo: Path, wt_path: Path, branch: str, *, target_branch: str, workers: int | None, ledger_path: Path | None=None, turn_key: str | None=None, extra_worktrees: Sequence[Path]=()) -> dict[str, Any] | None:
@@ -159,7 +166,8 @@ class LandTimeoutEscalationSpecification:
 		return r
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.land()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land_single_under_lease()`
+	# @used-by tests/121–140/139.py::T139::t6
 	@classmethod
 	def run_guarded(cls, main_repo: Path, wt_path: Path, branch: str, *, target_branch: str, workers: int | None, run_fn: Callable[[], dict[str, Any]], ledger_path: Path | None=None, turn_key: str | None=None, extra_fail_fields: dict[str, Any] | None=None, extra_worktrees: Sequence[Path]=()) -> dict[str, Any]:
 		pre_err = cls.check_preflight(main_repo, wt_path, branch, target_branch=target_branch, workers=workers, ledger_path=ledger_path, turn_key=turn_key, extra_worktrees=extra_worktrees)

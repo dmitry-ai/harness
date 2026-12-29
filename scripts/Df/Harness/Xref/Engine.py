@@ -50,7 +50,7 @@ class Engine:
 		lines.extend((f'  * {changed}' for changed in (res.get('changed_files') or ())[:50]))
 		return '\n'.join(lines) + '\n'
 	# @used-by :func:`agent_tools.xref.run_xref_sync()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__sync_combined_xref()`
+	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__sync_combined_xref()`
 	# @used-by tests/81–100/85.py::T85::t5
 	@staticmethod
 	def sync_repo(repo: Path, *, lang: str='all', apply: bool=True, files: list[str] | None=None) -> dict:

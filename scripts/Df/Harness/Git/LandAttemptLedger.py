@@ -23,7 +23,10 @@ import re
 class LandAttemptLedger:
 	MAX_ENTRIES = 128
 	TIMEOUT_SIGNATURE_RE = re.compile(r'\b(?:Timed\s+out|TimeoutExpired|TimeoutError)\b', re.IGNORECASE)
-	__TEST_STAGES = frozenset({'', 'diff_coverage', 'post_land_health', 'tests'})
+	# 2026-12-29
+	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
+	# https://github.com/dmitry-ai/harness/issues/1272
+	__TEST_STAGES = frozenset({'', 'diff_coverage', 'duration_ratchet', 'post_land_health', 'tests'})
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
 	# @used-by :meth:`LandAttemptLedger.record()`
 	@classmethod
@@ -151,12 +154,16 @@ class LandAttemptLedger:
 		return bool(LandAttemptLedger.TIMEOUT_SIGNATURE_RE.search(str(text or '')))
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.check_preflight()`
 	# @used-by :meth:`Df.Harness.Perf.LandTimeoutIncidentDetector.LandTimeoutIncidentDetector.detect()`
+	# @used-by tests/121–140/139.py::T139::t10
+	# @used-by tests/121–140/139.py::T139::t11
+	# @used-by tests/121–140/139.py::T139::t6
 	# @used-by tests/81–100/99.py::T99::t10
 	@classmethod
 	def read_recent(cls, main_repo: Path | str, *, ledger_path: Path | None=None, turn_key: str | None=None, start_ts: float | None=None, end_ts: float | None=None, limit: int=64) -> list[dict[str, Any]]:
 		path = Path(ledger_path) if None is not ledger_path else cls.default_path(main_repo)
 		rows = [row for row in cls.__load_lines(path) if cls.__matches_filter(row, turn_key, start_ts, end_ts)]
 		return rows[-max(1, int(limit)):]
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__record_success_ledger()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.run_guarded()`
 	@classmethod
 	def record(cls, main_repo: Path | str, *, worktree: Path | str, candidate_tree_sha: str, main_head_sha: str, workers: int | None, res: dict[str, Any], ledger_path: Path | None=None, turn_key: str | None=None, max_entries: int=MAX_ENTRIES, extra_worktrees: Sequence[Path | str]=()) -> dict[str, Any]:
@@ -174,6 +181,7 @@ class LandAttemptLedger:
 			replace_bytes(path, body.encode('utf-8'))
 		return entry
 	# 2026-12-24 "Harden LandTimeoutEscalationSpecification against cross-branch resets and blind retries": https://github.com/dmitry-ai/harness/issues/898
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__capture_identity()`
 	# @used-by :meth:`LandAttemptLedger.__build_entry()`
 	@classmethod
 	def resolve_turn_key(cls, main_repo: Path | str, turn_key: str | None) -> str:

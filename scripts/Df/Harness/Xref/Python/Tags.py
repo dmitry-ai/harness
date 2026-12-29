@@ -188,7 +188,7 @@ class Tags:
 			r = f':{role}:`{short}()`' if Tags.is_valid_sphinx_dotted(short) else Tags.__format_non_identifier_ref(target_key, target_kind, caller_rel, caller_qualname)
 		return r
 	# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__is_xref_comment_only()`
+	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.is_xref_comment_only()`
 	# @used-by tests/1–20/1.py::T1::t8
 	@staticmethod
 	def is_auto_used_by_line(line: str) -> bool:

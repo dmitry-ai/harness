@@ -234,6 +234,7 @@ class ExecutionReceiptRepository:
 	# @used-by tests/101–120/111.py::T111::t1
 	# @used-by tests/101–120/119.py::T119::t12
 	# @used-by tests/101–120/119.py::T119::t2
+	# @used-by tests/121–140/139.py::T139::t5
 	# @used-by tests/61–80/68.py::T68::t12
 	# @used-by tests/61–80/68.py::T68::t13
 	# @used-by tests/61–80/68.py::T68::t4
@@ -253,7 +254,7 @@ class ExecutionReceiptRepository:
 			r = CrossRepoReceiptLocator.query_aggregated(cls, tdirs, filters)
 		return r
 	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__record_batch_receipts()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__record_one_receipt()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.cleanup()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__record_land_receipt()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.record_post_tool_delta()`
@@ -304,7 +305,7 @@ class ExecutionReceiptRepository:
 				r = cls.record('issue_action', data, target_path=project_root, conversation_id=conversation_id)
 		return r
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__receipt_turns_dirs()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__record_batch_receipts()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__record_one_receipt()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.__resolve_turns_dir()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__record_land_receipt()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__resolve_identity()`

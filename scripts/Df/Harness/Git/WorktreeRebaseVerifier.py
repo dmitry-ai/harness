@@ -30,7 +30,6 @@ class WorktreeRebaseVerifier:
 	# @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__run_optimistic_loop()`
 	# @used-by tests/1–20/1.py::T1::t7
 	# @used-by tests/1–20/1.py::T1::t8
 	# @used-by tests/1–20/5.py::T5::t11
@@ -285,7 +284,6 @@ class WorktreeRebaseVerifier:
 	# @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__run_optimistic_loop()`
 	# @used-by tests/61–80/78.py::T78::t5
 	# @used-by tests/61–80/78.py::T78::t6
 	def verify(self) -> tuple[dict | None, int, dict | None, dict | None]:

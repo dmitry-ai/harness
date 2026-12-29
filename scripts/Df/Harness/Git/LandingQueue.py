@@ -21,8 +21,15 @@ class LandingQueue:
 	# 2026-12-29
 	# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
 	# https://github.com/dmitry-ai/harness/issues/1271
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.wait_for_ticket()`
 	# @used-by tests/121–140/129.py::T129::t15
 	# @used-by tests/121–140/129.py::T129::t16
+	# @used-by tests/121–140/139.py::T139::t2
+	# @used-by tests/121–140/139.py::T139::t3
+	# @used-by tests/121–140/139.py::T139::t4
+	# @used-by tests/121–140/139.py::T139::t7
+	# @used-by tests/121–140/139.py::T139::t8
 	def __init__(self, repo: Path | str, *, leases_dir: Path | None=None, clock: Any | None=None, git_read_fn: Callable[[list[str]], Any] | None=None) -> None:
 		resolved = Path(repo).resolve()
 		self.__main_repo = RepoGate(resolved).main_repo() if (resolved / '.git').exists() else resolved
@@ -98,6 +105,7 @@ class LandingQueue:
 	# 2026-12-29
 	# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
 	# https://github.com/dmitry-ai/harness/issues/1271
+	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.drain_for_ticket()`
 	# @used-by tests/121–140/129.py::T129::t15
 	# @used-by tests/121–140/129.py::T129::t16
 	def claim_batch(self, ticket_ids: Sequence[str], leader_pid: int | None=None) -> list[LandingTicket]:
@@ -114,7 +122,12 @@ class LandingQueue:
 	# 2026-12-29
 	# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
 	# https://github.com/dmitry-ai/harness/issues/1271
+	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.__requeue_uncompleted()`
+	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.__run_batch_or_bisect()`
+	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.__run_single()`
 	# @used-by tests/121–140/129.py::T129::t15
+	# @used-by tests/121–140/139.py::T139::t4
+	# @used-by tests/121–140/139.py::T139::t7
 	def complete_ticket(self, ticket_id: str, status: str, *, result: dict[str, Any] | None=None, error: str | None=None) -> LandingTicket | None:
 		r: LandingTicket | None = None
 		self.__dir.mkdir(parents=True, exist_ok=True)
@@ -128,8 +141,10 @@ class LandingQueue:
 	# 2026-12-29
 	# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
 	# https://github.com/dmitry-ai/harness/issues/1271
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__enqueue_ticket()`
 	# @used-by tests/121–140/129.py::T129::t15
 	# @used-by tests/121–140/129.py::T129::t16
+	# @used-by tests/121–140/139.py::T139::_enqueue
 	def enqueue(self, request: Mapping[str, Any]) -> LandingTicket:
 		wt_norm = Path(str(request['worktree_path'])).resolve().as_posix()
 		head_sha = str(request.get('head_sha') or '').strip()
@@ -147,27 +162,40 @@ class LandingQueue:
 	# 2026-12-29
 	# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
 	# https://github.com/dmitry-ai/harness/issues/1271
+	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.__requeue_uncompleted()`
+	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.drain_for_ticket()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__drive_ticket()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__try_lead_ticket()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.wait_for_ticket()`
 	# @used-by :meth:`LandingQueue.wait_ticket()`
 	# @used-by tests/121–140/129.py::T129::t16
+	# @used-by tests/121–140/139.py::T139::t2
+	# @used-by tests/121–140/139.py::T139::t3
+	# @used-by tests/121–140/139.py::T139::t7
 	def get_ticket(self, ticket_id: str) -> LandingTicket | None:
 		return LandingQueue.__read_ticket_file(self.__dir / f'{ticket_id}.json')
 	# 2026-12-29
 	# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
 	# https://github.com/dmitry-ai/harness/issues/1271
+	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.drain_for_ticket()`
 	# @used-by tests/121–140/129.py::T129::t15
 	# @used-by tests/121–140/129.py::T129::t16
+	# @used-by tests/121–140/139.py::T139::t2
 	def list_queued(self) -> list[LandingTicket]:
 		return [t for t in self.__load_all_unlocked() if 'queued' == t.status]
 	# 2026-12-29
 	# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
 	# https://github.com/dmitry-ai/harness/issues/1271
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__pending_or_timeout()`
 	# @used-by tests/121–140/129.py::T129::t15
+	# @used-by tests/121–140/139.py::T139::t4
 	def position_of(self, ticket_id: str) -> int:
 		active = [t for t in self.__load_all_unlocked() if not t.is_terminal()]
 		return next((i for i, t in enumerate(active, start=1) if ticket_id == t.ticket_id), 0)
 	# 2026-12-29
 	# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
 	# https://github.com/dmitry-ai/harness/issues/1271
+	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.drain_for_ticket()`
 	# @used-by tests/121–140/129.py::T129::t16
 	def reconcile_running(self) -> list[LandingTicket]:
 		updated: list[LandingTicket] = []

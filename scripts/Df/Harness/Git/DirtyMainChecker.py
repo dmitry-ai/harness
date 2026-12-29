@@ -12,7 +12,6 @@ class DirtyMainChecker:
 	# @used-by :func:`agent_tools.polyglot_land.dirty_blocking_main_files()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
 	# @used-by tests/41–60/53.py::T53::t4
 	# @used-by tests/41–60/53.py::T53::t5
 	# @used-by tests/41–60/53.py::T53::t8
@@ -62,7 +61,6 @@ class DirtyMainChecker:
 	# @used-by :func:`agent_tools.polyglot_land.dirty_blocking_main_files()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
 	# @used-by tests/41–60/53.py::T53::t4
 	# @used-by tests/41–60/53.py::T53::t5
 	# @used-by tests/41–60/53.py::T53::t8

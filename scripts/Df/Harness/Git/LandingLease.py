@@ -29,15 +29,16 @@ class LandingLease:
 	# @used-by :func:`agent_tools.landing_lease.lease_status()`
 	# @used-by :func:`agent_tools.landing_lease.release_lease()`
 	# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.__lease_for()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__fifo_fallback()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__run_leased()`
 	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__probe()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__has_active_lease()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__wait_active_leases()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__drive_ticket()`
 	# @used-by tests/121–140/129.py::T129::t13
 	# @used-by tests/121–140/129.py::T129::t14
+	# @used-by tests/121–140/139.py::T139::t10
+	# @used-by tests/121–140/139.py::T139::t4
+	# @used-by tests/121–140/139.py::T139::t7
 	def __init__(self, repo: Path | str, owner: str | None=None, *, leases_dir: Path | None=None, clock: Any | None=None) -> None:
 		resolved = Path(repo).resolve()
 		self.__main_repo = RepoGate(resolved).main_repo() if (resolved / '.git').exists() else resolved
@@ -188,13 +189,11 @@ class LandingLease:
 			pass
 	# @used-by :func:`agent_tools.landing_lease.acquire_lease()`
 	# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.__try_acquire_locked()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__fifo_fallback()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
 	# @used-by :meth:`LandingLease.hold()`
 	# @used-by tests/121–140/129.py::T129::t13
 	# @used-by tests/121–140/129.py::T129::t14
+	# @used-by tests/121–140/139.py::T139::t10
+	# @used-by tests/121–140/139.py::T139::t4
 	def acquire(self, *, wait: bool=False, timeout: float=600.0, ttl: float=DEFAULT_TTL_SECONDS, poll_interval: float=DEFAULT_POLL_SECONDS, pid: int | None=None) -> dict:
 		eff_pid, eff_ttl, wait_s, timed_out = (os.getpid() if None is pid else int(pid), float(ttl), max(0.0, float(timeout)), False)
 		deadline = self.__now_mono() + wait_s
@@ -224,6 +223,7 @@ class LandingLease:
 	# 2026-12-29
 	# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
 	# https://github.com/dmitry-ai/harness/issues/1271
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__run_leased()`
 	# @used-by tests/121–140/129.py::T129::t14
 	@contextmanager
 	def hold(self, *, timeout: float=600.0, ttl: float=DEFAULT_TTL_SECONDS, poll_interval: float=DEFAULT_POLL_SECONDS, pid: int | None=None) -> Iterator[dict]:
@@ -242,13 +242,11 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.acquire()`
 	# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.clear_quarantine()`
 	# @used-by :meth:`Df.Harness.Deploy.DualEnvironmentLease.DualEnvironmentLease.release()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__fifo_fallback()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__phase2_commit()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
 	# @used-by :meth:`LandingLease.__hold_acquired()`
 	# @used-by tests/121–140/129.py::T129::t13
 	# @used-by tests/121–140/129.py::T129::t14
+	# @used-by tests/121–140/139.py::T139::t10
+	# @used-by tests/121–140/139.py::T139::t4
 	def release(self, *, force: bool=False) -> dict:
 		with locked(self.__path.with_suffix('.lock')):
 			state = self.__load()
@@ -291,9 +289,13 @@ class LandingLease:
 	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__probe()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__has_active_lease()`
 	# @used-by :meth:`Df.Harness.Git.TransientWaitRunner.TransientWaitRunner.__wait_active_leases()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__drive_ticket()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__init_wait_state()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__wait_step()`
 	# @used-by :meth:`LandingLease.hold()`
 	# @used-by tests/121–140/129.py::T129::t13
 	# @used-by tests/121–140/129.py::T129::t14
+	# @used-by tests/121–140/139.py::T139::t7
 	def status(self) -> dict:
 		state = self.__load()
 		self.__prune(state, self.__now_wall())

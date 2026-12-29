@@ -8,7 +8,6 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-12-23 "Add observability for snapshot_promote failures and timeout_fallback/timeout_deny spikes (WT-6)": https://github.com/dmitry-ai/harness/issues/842
 # @used-by :func:`agent_tools.worktree_flow._attach_land_telemetry()`
 # @used-by :func:`dfh_fail_land()`
-# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 # @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__push_and_finish()`
 def dfh_attach_land_telemetry(result: dict, plan: dict | None) -> dict:
 	if None is not plan:
@@ -35,10 +34,11 @@ def dfh_collect_snapshot_warnings(snap: dict | None) -> list[str]:
 # @used-by :func:`agent_tools.worktree_flow._fail_land()`
 # @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__fail()`
 # @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__evaluate_unrelated()`
-# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__fifo_fallback()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
-# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__phase2_commit()`
-# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.land()`
+# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__pending_or_timeout()`
+# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__preflight()`
+# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__terminal_payload()`
+# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.wait_for_ticket()`
 # @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__merge_with_lease_token()`
 # @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__push_and_finish()`
 # @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.merge()`
@@ -59,6 +59,7 @@ def dfh_git_config_file(code_repo: Path) -> Path:
 	dot_git = resolved / '.git'
 	return (RepoGate(resolved).main_repo() / '.git/config') if dot_git.is_file() else (dot_git / 'config')
 # @used-by :func:`agent_tools.worktree_flow._git_exec()`
+# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__init__()`
 # @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__init__()`

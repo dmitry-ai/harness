@@ -32,15 +32,20 @@ class LandingTicket:
 	# 2026-12-29
 	# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
 	# https://github.com/dmitry-ai/harness/issues/1271
+	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.drain_for_ticket()`
 	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.enqueue()`
 	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.position_of()`
 	# @used-by :meth:`Df.Harness.Git.LandingQueue.LandingQueue.wait_ticket()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__drive_ticket()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__try_lead_ticket()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.wait_for_ticket()`
 	# @used-by tests/121–140/129.py::T129::t15
 	def is_terminal(self) -> bool:
 		return self.status in LandingTicket.TERMINAL_STATUSES
 	# 2026-12-29
 	# "Persist resumable FIFO landing tickets with LandingLease heartbeat":
 	# https://github.com/dmitry-ai/harness/issues/1271
+	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.__select_batch()`
 	# @used-by tests/121–140/129.py::T129::t15
 	def options_key(self) -> tuple[tuple[str, Any], ...]:
 		norm = LandingTicket.normalize_options(self.options)

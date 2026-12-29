@@ -340,7 +340,7 @@ class LandedRepoResolutionSpecification:
 	# 2026-12-29
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__record_batch_receipts()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__record_one_receipt()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__record_land_receipt()`
 	# @used-by tests/101–120/106.py::T106::t12
 	@classmethod
@@ -352,6 +352,7 @@ class LandedRepoResolutionSpecification:
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
 	# @used-by :meth:`LandedRepoResolutionSpecification.resolve_landed_times()`
+	# @used-by tests/121–140/139.py::T139::t5
 	@classmethod
 	def read_worktree_landings(cls, turns_dir: str | Path, *, conversation_id: str | None=None) -> list[dict[str, Any]]:
 		cid_low = str(conversation_id).strip().lower() if conversation_id else None
