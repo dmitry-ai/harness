@@ -124,11 +124,13 @@ class ProjectDetector:
 					r.append(vr)
 		return r
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoWorkspaceRouter.MagentoWorkspaceRouter.__find_enclosing_workspace()`
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoWorkspaceRouter.MagentoWorkspaceRouter.__map_to_m_latest()`
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoWorkspaceRouter.MagentoWorkspaceRouter.__resolve_explicit_project()`
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoWorkspaceRouter.MagentoWorkspaceRouter.__route_multi_mirrors()`
+	# @used-by :meth:`Df.Apps.Magento.Common.MagentoWorkspaceRouter.MagentoWorkspaceRouter.resolve_context()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.__idea_php_level()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.__resolve_store_dir()`
-	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.__find_enclosing_workspace()`
-	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.__map_to_m_latest()`
-	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.resolve_context()`
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.audit()`
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.apply()`
 	# @used-by :meth:`ProjectDetector.detect()`

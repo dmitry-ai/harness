@@ -3,10 +3,9 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
-from Df.Apps.Magento.Common.ComposerModuleLocator import ComposerModuleLocator
+from Df.Apps.Magento.Common.MagentoWorkspaceRouter import MagentoWorkspaceRouter
 from Df.Harness.Idea.IdeaModels import IdeaModels
 from Df.Harness.Idea.JvmMacroVerifier import JvmMacroVerifier
-from Df.Harness.Idea.ProjectDetector import ProjectDetector
 from Df.Harness.Idea.PropertiesResolver import PropertiesResolver
 from Df.Harness.lib.storage import dfh_locked
 import json
@@ -24,7 +23,10 @@ class IdeaPhpInspectionRunner:
 	# 2026-12-28
 	# "Update IdeaPhpInspectionRunner DEFAULT_M_LATEST to C:/work/m":
 	# https://github.com/dmitry-ai/harness/issues/1191
-	DEFAULT_M_LATEST = Path('C:/work/m')
+	# 2026-12-29
+	# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
+	# https://github.com/dmitry-ai/harness/issues/1256
+	DEFAULT_M_LATEST = MagentoWorkspaceRouter.DEFAULT_M_LATEST
 	DEFAULT_RUNNER = staticmethod(subprocess.run)
 	DEFAULT_TIMEOUT = 600.0
 	SEVERITY_RANK = {'ERROR': 5, 'INFO': 2, 'INFORMATION': 1, 'TYPO': 1, 'WARNING': 4, 'WEAK WARNING': 3}
@@ -113,21 +115,6 @@ class IdeaPhpInspectionRunner:
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__map_filters()`
-	# @used-by :meth:`IdeaPhpInspectionRunner.__map_to_m_latest()`
-	@classmethod
-	def __check_parity(cls, src: Path, dst: Path) -> str | None:
-		bad = False
-		if src.resolve() != dst.resolve():
-			if src.is_file():
-				bad = (not dst.is_file()) or src.read_bytes() != dst.read_bytes()
-			else:
-				sm, dm = (cls.__php_tree_map(src), cls.__php_tree_map(dst))
-				bad = set(sm) != set(dm) or any((sm[k].read_bytes() != dm[k].read_bytes() for k in sm))
-		return f'Target differs from m/latest mirror ({src.as_posix()} != {dst.as_posix()}); sync or pass --project-root' if bad else None
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.__merge_proc_result()`
 	@classmethod
 	def __collect_outputs(cls, out_dir: Path, ctx: dict[str, Any], min_rank: int) -> tuple[list[dict[str, Any]], list[str], bool]:
@@ -183,78 +170,12 @@ class IdeaPhpInspectionRunner:
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__route_workspace()`
-	@staticmethod
-	def __find_enclosing_workspace(tpath: Path) -> Any:
-		base = tpath if tpath.is_dir() else tpath.parent
-		return next((pctx for c in (base, *base.parents) if (c / '.idea').is_dir() and (pctx := ProjectDetector.detect_context(c)).existing_instances), None)
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__route_workspace()`
-	@staticmethod
-	def __find_mage2pro_pkg(tpath: Path) -> tuple[Path, str] | None:
-		base = tpath if tpath.is_dir() else tpath.parent
-		return next(((c, n.split('/', 1)[1]) for c in (base, *base.parents) if (n := str((ComposerModuleLocator.read_manifest(c) or {}).get('name') or '').strip()).lower().startswith('mage2pro/')), None)
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.__record_problem()`
 	@classmethod
 	def __is_in_scope(cls, fpath: Path, ctx: dict[str, Any]) -> bool:
 		is_php = fpath.suffix.lower() in cls.__PHP_EXTS
 		targets: tuple[Path, ...] = ctx['target_files']
 		return any((fpath.as_posix().lower() == t.as_posix().lower() or (t.is_dir() and is_php and fpath.is_relative_to(t)) for t in targets)) if targets else (is_php and fpath.is_relative_to(ctx['scope_dir']))
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__map_to_m_latest()`
-	# @used-by :meth:`IdeaPhpInspectionRunner.__route_workspace()`
-	# @used-by :meth:`IdeaPhpInspectionRunner.resolve_context()`
-	@staticmethod
-	def __make_ctx(pctx: Any, mapped: Path, file_filters: Sequence[Path]) -> dict[str, Any]:
-		if file_filters:
-			tfiles = tuple((p.resolve() for p in file_filters))
-			scope = Path(os.path.commonpath([str(p.parent if p.is_file() else p) for p in tfiles])).resolve()
-		else:
-			tfiles, scope = ((mapped.resolve(),), mapped.parent.resolve()) if mapped.is_file() else ((), mapped.resolve())
-		return {'idea_macros': dict(pctx.idea_macros), 'instance_dir': pctx.existing_instances[0].resolve(), 'scope_dir': scope, 'target_files': tfiles, 'workspace_root': pctx.root.resolve()}
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__map_to_m_latest()`
-	@classmethod
-	def __map_filters(cls, pkg_dir: Path, mirror_pkg: Path, filters: Sequence[Path]) -> tuple[list[Path], list[str]]:
-		mapped_f, errs = ([], [])
-		for sf in filters:
-			if not sf.is_relative_to(pkg_dir):
-				errs.append(f'Filter path escapes package {pkg_dir.as_posix()}: {sf.as_posix()}')
-			else:
-				df = (mirror_pkg / sf.relative_to(pkg_dir)).resolve()
-				if None is not (perr := cls.__check_parity(sf, df)):
-					errs.append(perr)
-				mapped_f.append(df)
-		return (mapped_f, errs)
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__route_workspace()`
-	@classmethod
-	def __map_to_m_latest(cls, found: tuple[Path, str], tpath: Path, m_latest_root: Path | str | None, filters: Sequence[Path]) -> tuple[dict[str, Any] | None, list[str], bool]:
-		pkg_dir, subpkg = found
-		pctx = ProjectDetector.detect_context(cls.DEFAULT_M_LATEST if None is m_latest_root else m_latest_root)
-		m_dir = cls.__resolve_magento_dir(pctx)
-		mirror_pkg = (m_dir / 'vendor/mage2pro' / subpkg).resolve() if None is not m_dir and pctx.existing_instances else None
-		mapped = (mirror_pkg / tpath.relative_to(pkg_dir)).resolve() if None is not mirror_pkg else None
-		if None is mirror_pkg or None is mapped or (not mapped.exists()):
-			r: tuple[dict[str, Any] | None, list[str], bool] = (None, [f'Mirror for mage2pro/{subpkg} not found under {(m_dir or pctx.root).as_posix()}'], False)
-		elif filters:
-			remapped, ferrs = cls.__map_filters(pkg_dir, mirror_pkg, filters)
-			r = (None, ferrs, True) if ferrs else (cls.__make_ctx(pctx, mapped, remapped), [], True)
-		else:
-			perr = cls.__check_parity(tpath, mapped)
-			r = (None, [perr], True) if None is not perr else (cls.__make_ctx(pctx, mapped, ()), [], True)
-		return r
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
@@ -302,13 +223,6 @@ class IdeaPhpInspectionRunner:
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__check_parity()`
-	@classmethod
-	def __php_tree_map(cls, root: Path) -> dict[str, Path]:
-		return {p.relative_to(root).as_posix().lower(): p for p in root.rglob('*') if p.is_file() and p.suffix.lower() in cls.__PHP_EXTS} if root.is_dir() else {}
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.__parse_json_report()`
 	# @used-by :meth:`IdeaPhpInspectionRunner.__parse_xml_report()`
 	@classmethod
@@ -321,37 +235,6 @@ class IdeaPhpInspectionRunner:
 				acc[1].append(f'Unresolvable inspection problem file URI: {raw_f!r}')
 			elif cls.__is_in_scope(fpath, ctx):
 				acc[0].append({'description': str(rec.get('description') or '').strip(), 'file': fpath.as_posix(), 'inspection': str(rec.get('inspection') or '').strip(), 'line': int(ln) if (ln := str(rec.get('line') or '0').strip()).isdigit() else 0, 'severity': sev})
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.resolve_context()`
-	@staticmethod
-	def __resolve_filters(tpath: Path, file_filters: Sequence[Path | str]) -> tuple[list[Path], list[str]]:
-		base = tpath if tpath.is_dir() else tpath.parent
-		paths = [Path(f).resolve() if Path(f).is_absolute() else (base / f).resolve() for f in file_filters]
-		return (paths, [f'Filter path not found: {p.as_posix()}' for p in paths if not p.exists()])
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__map_to_m_latest()`
-	@staticmethod
-	def __resolve_magento_dir(pctx: Any) -> Path | None:
-		inst = pctx.existing_instances[0] if pctx.existing_instances else None
-		return PropertiesResolver.expand_url('file://$df.m$', IdeaModels.MacroDirs(base_dir=pctx.root, project_dir=inst, props_dir=pctx.root / '.idea'), pctx.idea_macros) if None is not inst and 'df.m' in pctx.idea_macros else (pctx.website_roots[0] if pctx.website_roots else None)
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.resolve_context()`
-	@classmethod
-	def __route_workspace(cls, tpath: Path, m_latest_root: Path | str | None, filters: Sequence[Path]) -> tuple[dict[str, Any] | None, list[str]]:
-		found = cls.__find_mage2pro_pkg(tpath)
-		m_ctx, m_errs, has_mirror = cls.__map_to_m_latest(found, tpath, m_latest_root, filters) if None is not found else (None, [], False)
-		if has_mirror:
-			r: tuple[dict[str, Any] | None, list[str]] = (m_ctx, m_errs)
-		else:
-			enc = cls.__find_enclosing_workspace(tpath)
-			r = (cls.__make_ctx(enc, tpath, filters), []) if None is not enc else (None, m_errs or [f'No IntelliJ IDEA workspace found for {tpath.as_posix()}'])
-		return r
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
@@ -421,21 +304,17 @@ class IdeaPhpInspectionRunner:
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.run_target()`
+	# @used-by tests/121–140/133.py::T133::t4
 	# @used-by tests/81–100/94.py::T94::t10
 	# @used-by tests/81–100/94.py::T94::t4
 	# @used-by tests/81–100/94.py::T94::t8
 	@classmethod
 	def resolve_context(cls, target: Path | str, *, project_root: Path | str | None=None, m_latest_root: Path | str | None=None, file_filters: Sequence[Path | str]=()) -> tuple[dict[str, Any] | None, list[str]]:
-		tpath = Path(target).resolve()
-		filters, ferrs = cls.__resolve_filters(tpath, file_filters) if tpath.exists() else ([], [f'Inspection target not found: {tpath.as_posix()}'])
-		if ferrs:
-			r: tuple[dict[str, Any] | None, list[str]] = (None, ferrs)
-		elif None is project_root:
-			r = cls.__route_workspace(tpath, m_latest_root, filters)
-		else:
-			pctx = ProjectDetector.detect_context(project_root)
-			r = (cls.__make_ctx(pctx, tpath, filters), []) if pctx.existing_instances else (None, [f'No IntelliJ IDEA instance found under {pctx.root.as_posix()}'])
-		return r
+		# 2026-12-29
+		# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
+		# https://github.com/dmitry-ai/harness/issues/1256
+		eff_ml = cls.DEFAULT_M_LATEST if None is m_latest_root else m_latest_root
+		return MagentoWorkspaceRouter.resolve_context(target, project_root=project_root, m_latest_root=eff_ml, file_filters=file_filters)
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
