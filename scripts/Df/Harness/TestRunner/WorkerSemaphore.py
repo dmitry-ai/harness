@@ -5,6 +5,10 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
+# 2026-12-29
+# "Enforce fail-closed host worker admission and barriered duration confirmation":
+# https://github.com/dmitry-ai/harness/issues/1259
+from Df.Harness.TestRunner.WorkerSlotQueue import WorkerSlotQueue
 from agent_tools.landing_lease import _pid_is_alive
 from agent_tools.path_registry import project_paths
 from agent_tools.runtime import PRIMARY
@@ -19,7 +23,12 @@ class WorkerSemaphore:
 	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	__BROWSER_LEASE_NAME = '.browser-slot.lease'
 	__BROWSER_LOCK_NAME = '.browser-slot.lock'
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
+	_HELD_BARRIER_DIRS: ContextVar[tuple[str, ...]] = ContextVar('harness_barrier_slot_dirs', default=())
 	_HELD_BROWSER_DIRS: ContextVar[tuple[str, ...]] = ContextVar('harness_browser_slot_dirs', default=())
+	_HELD_FULL_SUITE_DIRS: ContextVar[tuple[str, ...]] = ContextVar('harness_full_suite_slot_dirs', default=())
 	# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
 	# @used-by :func:`agent_tools.worker_semaphore.acquire_worker_slots()`
 	# @used-by :meth:`WorkerSemaphore.slot_budget()`
@@ -37,13 +46,10 @@ class WorkerSemaphore:
 		cap = max(1, int(self.__max_slots)) if None is not self.__max_slots else WorkerSemaphore.default_max_slots()
 		sdir = WorkerSemaphore.__resolve_slots_dir(self.__slots_dir)
 		owner = f'w-{os.getpid()}-{uuid.uuid4().hex[:8]}'
-		eff_ttl = max(1.0, float(self.__ttl_s))
-		deadline = time.monotonic() + max(0.0, float(self.__wait_timeout))
-		lease = WorkerSemaphore.__try_reserve_once(sdir, owner, req, cap, eff_ttl)
-		while None is lease and time.monotonic() < deadline:
-			time.sleep(min(max(0.01, float(self.__poll_interval)), max(0.01, deadline - time.monotonic())))
-			lease = WorkerSemaphore.__try_reserve_once(sdir, owner, req, cap, eff_ttl)
-		return lease if None is not lease else {'granted': 1, 'max_slots': cap, 'owner': owner, 'requested': req, 'reserved': False, 'slot_file': None}
+		# 2026-12-29
+		# "Enforce fail-closed host worker admission and barriered duration confirmation":
+		# https://github.com/dmitry-ai/harness/issues/1259
+		return WorkerSlotQueue(sdir).acquire_slots(owner, req, cap, {'poll_interval': self.__poll_interval, 'ttl_s': self.__ttl_s, 'wait_timeout': self.__wait_timeout})
 	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# @used-by :meth:`WorkerSemaphore.browser_slot()`
 	@staticmethod
@@ -71,24 +77,54 @@ class WorkerSemaphore:
 		except (OSError, TypeError, ValueError):
 			r = False
 		return r
-	# @used-by :meth:`WorkerSemaphore.__try_reserve_once()`
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
+	# @used-by :meth:`WorkerSemaphore.exclusive_barrier()`
 	@staticmethod
-	def __read_live_slots(path: Path, now: float) -> int:
-		r = 0
-		try:
-			raw = json.loads(path.read_text(encoding='utf-8'))
-			if isinstance(raw, dict):
-				exp, slots, pid = (float(raw.get('expires_at') or 0.0), int(raw.get('slots') or 0), raw.get('pid'))
-				if now < exp and 0 < slots and (not isinstance(pid, int) or _pid_is_alive(pid)):
-					r = slots
-		except (OSError, TypeError, ValueError):
-			r = 0
-		if 0 == r:
+	@contextmanager
+	def __canary_mutex(timeout: float):
+		sdir = WorkerSemaphore.__resolve_slots_dir(None)
+		key, held = (sdir.as_posix().lower(), WorkerSemaphore._HELD_BARRIER_DIRS.get())
+		lock_path = sdir / '.canary-barrier.lock'
+		if key in held:
+			yield lock_path
+		else:
+			sdir.mkdir(parents=True, exist_ok=True)
+			tok = WorkerSemaphore._HELD_BARRIER_DIRS.set(held + (key,))
 			try:
-				path.unlink(missing_ok=True)
-			except OSError:
-				pass
-		return r
+				with locked(lock_path, timeout=timeout):
+					yield lock_path
+			finally:
+				WorkerSemaphore._HELD_BARRIER_DIRS.reset(tok)
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
+	# @used-by :meth:`WorkerSemaphore.exclusive_barrier()`
+	# @used-by :meth:`WorkerSemaphore.full_suite_slot()`
+	@staticmethod
+	@contextmanager
+	def __guarded_named_lease(q: WorkerSlotQueue, lease: dict[str, Any], ttl_s: float, state: tuple[ContextVar[tuple[str, ...]], tuple[str, ...], str]):
+		hb, tok = (None, None)
+		try:
+			hb = WorkerSemaphore.__start_named_heartbeat(q, lease, ttl_s)
+			tok = state[0].set(state[1] + (state[2],))
+			yield lease
+		finally:
+			if None is not tok:
+				state[0].reset(tok)
+			if None is not hb:
+				hb[0].set()
+				hb[1].join(timeout=2.0)
+			q.release_named(lease)
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
+	# @used-by :meth:`WorkerSemaphore.full_suite_slot()`
+	# @used-by :meth:`WorkerSemaphore.slot_budget()`
+	@staticmethod
+	def __is_nested_worker(slots_dir: Path | str | None) -> bool:
+		return None is slots_dir and ('1' == os.environ.get('HARNESS_TEST_IN_WORKER') or bool(os.environ.get('PYTEST_CURRENT_TEST')) or bool(os.environ.get('PYTEST_XDIST_WORKER')))
 	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# @used-by :meth:`WorkerSemaphore.browser_slot()`
 	@staticmethod
@@ -121,9 +157,11 @@ class WorkerSemaphore:
 		except (OSError, TypeError, ValueError):
 			r = False
 		return r
+	# @used-by :meth:`WorkerSemaphore.__canary_mutex()`
 	# @used-by :meth:`WorkerSemaphore.acquire()`
 	# @used-by :meth:`WorkerSemaphore.browser_slot()`
 	# @used-by :meth:`WorkerSemaphore.exclusive_barrier()`
+	# @used-by :meth:`WorkerSemaphore.full_suite_slot()`
 	@staticmethod
 	def __resolve_slots_dir(slots_dir: Path | str | None) -> Path:
 		return WorkerSemaphore.default_slots_dir() if None is slots_dir else Path(slots_dir).resolve()
@@ -159,6 +197,22 @@ class WorkerSemaphore:
 			th.start()
 			r = (stop_ev, th)
 		return r
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
+	# @used-by :meth:`WorkerSemaphore.__guarded_named_lease()`
+	@staticmethod
+	def __start_named_heartbeat(queue: WorkerSlotQueue, lease: dict[str, Any], ttl_s: float) -> tuple[threading.Event, threading.Thread]:
+		stop_ev, eff_ttl = (threading.Event(), max(1.0, float(ttl_s)))
+		iv = min(15.0, max(0.05, eff_ttl / 3.0))
+		# @used-by :meth:`WorkerSemaphore.__start_named_heartbeat()`
+		def _loop() -> None:
+			while not stop_ev.wait(iv):
+				if not queue.renew_named(lease, eff_ttl, stop_ev=stop_ev):
+					break
+		th = threading.Thread(target=_loop, daemon=True)
+		th.start()
+		return (stop_ev, th)
 	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# @used-by :meth:`WorkerSemaphore.__acquire_browser_lease()`
 	@staticmethod
@@ -170,23 +224,6 @@ class WorkerSemaphore:
 				payload = {'acquired_at': now, 'expires_at': now + ttl_s, 'owner': owner, 'pid': os.getpid()}
 				replace_bytes(sf, (json.dumps(payload, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 				r = {'owner': owner, 'reentrant': False, 'reserved': True, 'slot_file': sf.as_posix()}
-		return r
-	# @used-by :meth:`WorkerSemaphore.acquire()`
-	@staticmethod
-	def __try_reserve_once(sdir: Path, owner: str, req: int, cap: int, ttl_s: float) -> dict[str, Any] | None:
-		r: dict[str, Any] | None = None
-		with locked(sdir / '.slots.lock'):
-			now = time.time()
-			used = sum((WorkerSemaphore.__read_live_slots(p, now) for p in sorted(sdir.glob('*.json'))))
-			free = max(0, cap - used)
-			if 0 < free:
-				# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
-				fair = cap - max(2, cap // 3) if 6 <= cap and 0 == used else free
-				granted = min(req, free, fair)
-				slot_file = sdir / f'{owner}.json'
-				payload = {'acquired_at': now, 'expires_at': now + ttl_s, 'owner': owner, 'pid': os.getpid(), 'slots': granted}
-				replace_bytes(slot_file, (json.dumps(payload, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
-				r = {'granted': granted, 'max_slots': cap, 'owner': owner, 'requested': req, 'reserved': True, 'slot_file': slot_file.as_posix()}
 		return r
 	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromePipeRunner.ChromePipeRunner.run()`
@@ -231,20 +268,58 @@ class WorkerSemaphore:
 	def default_slots_dir() -> Path:
 		return project_paths(PRIMARY).data_dir / 'test-worker-slots'
 	# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
 	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_canary_barrier_ctx()`
+	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__barrier_ctx()`
+	# @used-by tests/121–140/135.py::T135::t4
+	# @used-by tests/121–140/135.py::T135::t7
 	@staticmethod
-	def exclusive_barrier(*, slots_dir: Path | str | None=None, timeout: float=60.0):
-		# @used-by :meth:`WorkerSemaphore.exclusive_barrier()`
-		@contextmanager
-		def _bar():
-			sdir = WorkerSemaphore.__resolve_slots_dir(slots_dir)
-			sdir.mkdir(parents=True, exist_ok=True)
-			lock_path = sdir / '.canary-barrier.lock'
-			with locked(lock_path, timeout=timeout):
+	@contextmanager
+	def exclusive_barrier(*, slots_dir: Path | str | None=None, timeout: float=60.0, ttl_s: float=60.0, queue: WorkerSlotQueue | None=None):
+		if None is slots_dir and '1' == os.environ.get('HARNESS_TEST_IN_WORKER'):
+			with WorkerSemaphore.__canary_mutex(timeout) as lock_path:
 				yield lock_path
-		return _bar()
+		elif None is slots_dir and bool(os.environ.get('PYTEST_CURRENT_TEST')):
+			yield Path(WorkerSlotQueue.BARRIER_LEASE)
+		else:
+			sdir = WorkerSemaphore.__resolve_slots_dir(slots_dir)
+			key, held = (sdir.as_posix().lower(), WorkerSemaphore._HELD_BARRIER_DIRS.get())
+			if key in held:
+				yield sdir / WorkerSlotQueue.BARRIER_LEASE
+			else:
+				q, owner = (queue if None is not queue else WorkerSlotQueue(sdir), f'bar-{os.getpid()}-{uuid.uuid4().hex[:8]}')
+				lease = q.acquire_barrier(owner, ttl_s=ttl_s, timeout=timeout)
+				with WorkerSemaphore.__guarded_named_lease(q, lease, ttl_s, (WorkerSemaphore._HELD_BARRIER_DIRS, held, key)):
+					yield Path(str(lease['slot_file']))
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
+	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.run_suite()`
+	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_suite_targets()`
+	# @used-by tests/121–140/135.py::T135::t4
+	@staticmethod
+	@contextmanager
+	def full_suite_slot(*, slots_dir: Path | str | None=None, timeout: float=180.0, ttl_s: float=120.0, queue: WorkerSlotQueue | None=None):
+		if WorkerSemaphore.__is_nested_worker(slots_dir):
+			yield {'owner': 'nested-worker', 'reentrant': True, 'reserved': False, 'slot_file': None}
+		else:
+			sdir = WorkerSemaphore.__resolve_slots_dir(slots_dir)
+			key, held = (sdir.as_posix().lower(), WorkerSemaphore._HELD_FULL_SUITE_DIRS.get())
+			if key in held:
+				yield {'owner': 'reentrant', 'reentrant': True, 'reserved': True, 'slot_file': (sdir / WorkerSlotQueue.FULL_SUITE_LEASE).as_posix()}
+			else:
+				q, owner = (queue if None is not queue else WorkerSlotQueue(sdir), f'fs-{os.getpid()}-{uuid.uuid4().hex[:8]}')
+				lease = q.acquire_full_suite(owner, ttl_s=ttl_s, timeout=timeout)
+				with WorkerSemaphore.__guarded_named_lease(q, lease, ttl_s, (WorkerSemaphore._HELD_FULL_SUITE_DIRS, held, key)):
+					yield lease
 	# @used-by :func:`agent_tools.worker_semaphore.release_worker_slots()`
 	# @used-by :meth:`WorkerSemaphore.slot_budget()`
+	# @used-by tests/121–140/135.py::T135::t1
+	# @used-by tests/121–140/135.py::T135::t2
+	# @used-by tests/121–140/135.py::T135::t3
+	# @used-by tests/121–140/135.py::T135::t7
 	@staticmethod
 	def release(lease: dict[str, Any] | None) -> bool:
 		r = False
@@ -291,7 +366,10 @@ class WorkerSemaphore:
 		@contextmanager
 		def _ctx():
 			req = max(1, int(requested))
-			nested = None is slots_dir and '1' == os.environ.get('HARNESS_TEST_IN_WORKER')
+			# 2026-12-29
+			# "Enforce fail-closed host worker admission and barriered duration confirmation":
+			# https://github.com/dmitry-ai/harness/issues/1259
+			nested = WorkerSemaphore.__is_nested_worker(slots_dir)
 			acq = acquire_fn if None is not acquire_fn else (lambda r_val, **kw: WorkerSemaphore(r_val, **kw).acquire())
 			lease = {'granted': req, 'max_slots': req, 'owner': 'nested-worker', 'requested': req, 'reserved': False, 'slot_file': None} if nested else acq(req, max_slots=max_slots, slots_dir=slots_dir, ttl_s=ttl_s, wait_timeout=wait_timeout, poll_interval=poll_interval)
 			# 2026-12-20 "Stabilize parallel test worker isolation across cleanup locks and canary probes": https://github.com/dmitry-ai/harness/issues/794

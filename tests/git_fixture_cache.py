@@ -28,6 +28,10 @@ _WARM_MODULES = (_WarmCliRunner, _warm_cli_common, _warm_cli_reg, _warm_comp_def
 _WORK_CONFIG = '[core]\n\trepositoryformatversion = 0\n\tfilemode = false\n\tbare = false\n\tlogallrefupdates = true\n\tsymlinks = false\n\tignorecase = true\n\tautocrlf = false\n\ttrustctime = false\n[user]\n\temail = test@example.com\n\tname = Test User\n'
 # 2026-12-25 "Replace subprocess Git templates with pure-Python Git fixtures and in-process runners": https://github.com/dmitry-ai/harness/issues/933
 class FakeClock:
+	# @used-by tests/121–140/135.py::T135::t1
+	# @used-by tests/121–140/135.py::T135::t2
+	# @used-by tests/121–140/135.py::T135::t3
+	# @used-by tests/121–140/135.py::T135::t7
 	# @used-by tests/1–20/1.py::T1::t1
 	# @used-by tests/21–40/27.py::T27::_poll_dom
 	# @used-by tests/21–40/27.py::T27::t5
@@ -38,14 +42,23 @@ class FakeClock:
 	def advance(self, seconds: float) -> float:
 		self.__now += float(seconds)
 		return self.__now
+	# @used-by tests/121–140/135.py::T135::t1
+	# @used-by tests/121–140/135.py::T135::t2
+	# @used-by tests/121–140/135.py::T135::t3
+	# @used-by tests/121–140/135.py::T135::t7
 	# @used-by tests/1–20/1.py::T1::t1
 	def monotonic(self) -> float:
 		return self.__now
+	# @used-by tests/121–140/135.py::T135::t1
+	# @used-by tests/121–140/135.py::T135::t2
+	# @used-by tests/121–140/135.py::T135::t3
+	# @used-by tests/121–140/135.py::T135::t7
 	# @used-by tests/1–20/1.py::T1::t1
 	def sleep(self, seconds: float) -> None:
 		val = max(0.0, float(seconds))
 		self.sleeps.append(val)
 		self.__now += val
+	# @used-by tests/121–140/135.py::T135::t2
 	# @used-by tests/1–20/1.py::T1::t1
 	# @used-by tests/21–40/27.py::T27::_poll_dom
 	# @used-by tests/21–40/27.py::T27::t5

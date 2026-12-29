@@ -17,6 +17,10 @@ from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 from Df.Harness.TestRunner.UnittestDurationRunner import UnittestDurationRunner
 from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
 from Df.Harness.lib.cli import dfh_default_workers
+# 2026-12-29
+# "Enforce fail-closed host worker admission and barriered duration confirmation":
+# https://github.com/dmitry-ai/harness/issues/1259
+import contextlib
 import os
 import re
 import subprocess
@@ -35,6 +39,7 @@ class SuiteRunner:
 	# "Run duration-gated PytestWorkstealRunner workers at normal priority":
 	# https://github.com/dmitry-ai/harness/issues/1127
 	# @used-by :func:`agent_tools.suite_runner.run_test_suite()`
+	# @used-by tests/121–140/135.py::T135::t5
 	# @used-by tests/1–20/5.py::T5::t12
 	# @used-by tests/1–20/5.py::T5::t5
 	# @used-by tests/1–20/5.py::T5::t8
@@ -50,7 +55,44 @@ class SuiteRunner:
 		self.__low_priority = bool(low_priority)
 		# 2026-12-24 "Forward --suite-timeout through run-tests CLI and SuiteRunner": https://github.com/dmitry-ai/harness/issues/907
 		self.__suite_timeout = suite_timeout
+	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
+	# @used-by :meth:`SuiteRunner.run()`
+	def __execute_suite_targets(self, base: Path, ordered: list[Path], started: float) -> dict:
+		req_w = min(max(1, int(self.__workers)) if None is not self.__workers else SuiteRunner.default_workers(), len(ordered))
+		budget_fn = self.__slot_budget_fn if None is not self.__slot_budget_fn else WorkerSemaphore.slot_budget
+		suite_ctx = WorkerSemaphore.full_suite_slot() if None is self.__slot_budget_fn and (not self.__modules) else contextlib.nullcontext()
+		with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dur_td:
+			dur_dir, dur_env = (Path(dur_td), {PerTestDurationPlugin.SHARDS_DIR_ENV: dur_td})
+			try:
+				with suite_ctx:
+					with budget_fn(req_w) as lease:
+						granted = int(lease.get('granted') or 0)
+						if 0 >= granted:
+							raise TimeoutError('Worker slot semaphore granted 0 slots')
+						r = self.__run_selected_suite(base, ordered, min(granted, len(ordered)), {'dur_env': dur_env, 'started': started})
+					if r['ok']:
+						r = SuiteRunner.__apply_duration_gate(base, dur_dir, r)
+			except TimeoutError as exc:
+				r = SuiteRunner.__slot_timeout_report(base, ordered, str(exc), {'elapsed': round(time.monotonic() - started, 3), 'failfast': self.__failfast, 'module_timeout': self.__module_timeout, 'runner': self.__runner})
+		r['total_modules'] = len(ordered)
+		return r
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
+	# @used-by :meth:`SuiteRunner.__execute_suite_targets()`
+	def __run_selected_suite(self, base: Path, ordered: list[Path], eff_w: int, ctx: dict) -> dict:
+		dur_env, started = (ctx['dur_env'], float(ctx['started']))
+		if 'pytest' == PytestWorkstealRunner.resolve_runner_mode(self.__runner):
+			r = PytestWorkstealRunner.run_for_suite(base, ordered, workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra=dur_env, low_priority=self.__low_priority, suite_timeout=self.__suite_timeout)
+		else:
+			results = SuiteRunner.__run_unittest_suite(base, ordered, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra=dur_env)
+			r = SuiteRunner.__summarize_suite(base, ordered, results, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, elapsed=round(time.monotonic() - started, 3))
+		return r
 	# @used-by :func:`agent_tools.suite_runner.run_test_suite()`
+	# @used-by tests/121–140/135.py::T135::t5
 	# @used-by tests/1–20/5.py::T5::t12
 	# @used-by tests/1–20/5.py::T5::t5
 	# @used-by tests/1–20/5.py::T5::t8
@@ -64,24 +106,6 @@ class SuiteRunner:
 		r = self.__execute_suite_targets(base, ordered, started)
 		# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 		SuiteRunner.__emit_receipt(base, r, modules=self.__modules, pattern=self.__pattern)
-		return r
-	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
-	# @used-by :meth:`SuiteRunner.run()`
-	def __execute_suite_targets(self, base: Path, ordered: list[Path], started: float) -> dict:
-		req_w = min(max(1, int(self.__workers)) if None is not self.__workers else SuiteRunner.default_workers(), len(ordered))
-		budget_fn = self.__slot_budget_fn if None is not self.__slot_budget_fn else WorkerSemaphore.slot_budget
-		# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
-		with budget_fn(req_w) as lease, tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dur_td:
-			eff_w, dur_dir = (min(max(1, int(lease['granted'])), len(ordered)), Path(dur_td))
-			dur_env = {PerTestDurationPlugin.SHARDS_DIR_ENV: str(dur_dir)}
-			if 'pytest' == PytestWorkstealRunner.resolve_runner_mode(self.__runner):
-				r = PytestWorkstealRunner.run_for_suite(base, ordered, workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra=dur_env, low_priority=self.__low_priority, suite_timeout=self.__suite_timeout)
-			else:
-				results = SuiteRunner.__run_unittest_suite(base, ordered, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra=dur_env)
-				r = SuiteRunner.__summarize_suite(base, ordered, results, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, elapsed=round(time.monotonic() - started, 3))
-			if r['ok']:
-				r = SuiteRunner.__apply_duration_gate(base, dur_dir, r)
-		r['total_modules'] = len(ordered)
 		return r
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`SuiteRunner.__execute_suite_targets()`
@@ -197,7 +221,7 @@ class SuiteRunner:
 			r = SuiteRunner.__execute_module_proc(mod_path, top_dir, rel, failfast=failfast, module_timeout=module_timeout, stop_event=stop_event, active_lock=active_lock, active_procs=active_procs, env_extra=env_extra)
 		return r
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
-	# @used-by :meth:`SuiteRunner.__execute_suite_targets()`
+	# @used-by :meth:`SuiteRunner.__run_selected_suite()`
 	@staticmethod
 	def __run_unittest_suite(base: Path, ordered: list[Path], *, eff_workers: int, failfast: bool, module_timeout: float, env_extra: dict[str, str] | None=None) -> list[dict]:
 		stop_event, active_lock, active_procs, results, aborted = (threading.Event(), threading.Lock(), set(), [], False)
@@ -218,7 +242,14 @@ class SuiteRunner:
 				SuiteRunner.__terminate_active(active_lock, active_procs)
 			executor.shutdown(wait=True, cancel_futures=aborted)
 		return results
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
 	# @used-by :meth:`SuiteRunner.__execute_suite_targets()`
+	@staticmethod
+	def __slot_timeout_report(base: Path, ordered: list[Path], err: str, cfg: dict) -> dict:
+		return {'cancelled_modules': len(ordered), 'elapsed': float(cfg['elapsed']), 'error': err, 'exit_code': 1, 'failed_modules': 0, 'failfast': bool(cfg['failfast']), 'failure_stage': 'worker_slot_timeout', 'module_durations': {}, 'module_timeout': float(cfg['module_timeout']), 'ok': False, 'passed_modules': 0, 'results': [], 'runner': PytestWorkstealRunner.resolve_runner_mode(str(cfg['runner'])), 'scheduled_order': [m.relative_to(base).as_posix() for m in ordered], 'skipped_tests': 0, 'tests_dir': base.as_posix(), 'timed_out': True, 'timed_out_modules': 1, 'total_modules': len(ordered), 'total_tests': 0, 'workers': 0}
+	# @used-by :meth:`SuiteRunner.__run_selected_suite()`
 	@staticmethod
 	def __summarize_suite(base: Path, ordered: list[Path], results: list[dict], *, eff_workers: int, failfast: bool, module_timeout: float, elapsed: float) -> dict:
 		passed = sum((1 for x in results if 'passed' == x['status']))

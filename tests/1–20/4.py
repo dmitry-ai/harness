@@ -117,7 +117,10 @@ class T4(unittest.TestCase):
 			called = []
 			ok, viol, _ = PerTestDurationGate.evaluate(root, root / 'tests', sdir, total_tests=26, diff_files=('scripts/Df/Core/x.py',), confirm_fn=lambda _t, nids: (called.append(nids) or {}))
 			self.assertFalse(ok)
-			self.assertEqual([], called)
+			# 2026-12-29
+			# "Enforce fail-closed host worker admission and barriered duration confirmation":
+			# https://github.com/dmitry-ai/harness/issues/1259
+			self.assertEqual([10], [len(b) for b in called])
 			self.assertEqual(26, len(viol))
 			self.assertTrue(all(('PROD_DURATION_REGRESSION' in m for m in viol)))
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946

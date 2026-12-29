@@ -107,6 +107,13 @@ class DiffCoverage:
 		# 2026-12-25 "Implement Journal-mirrored numbered test bucket layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/934
 		# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 		return [sys.executable, '-m', 'pytest', '-q', '--no-header', '-o', 'addopts=', '-o', f'python_classes={TestLayoutSpecification.PYTEST_CLASSES_GLOB}', '-o', f'python_files={TestLayoutSpecification.PYTEST_FILES_GLOB}', '-o', f'python_functions={TestLayoutSpecification.PYTEST_FUNCTIONS_GLOB}', '-p', 'no:cacheprovider', *extra, *(str(m) for m in test_modules)]
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
+	# @used-by :meth:`DiffCoverage.run_trace()`
+	@staticmethod
+	def __slot_timeout_result(added_funcs: dict[str, list[dict[str, Any]]], test_modules: list[Path], trace_backend: str, err: str) -> dict[str, Any]:
+		return {'backend': DiffCoverageHook.resolve_trace_backend(trace_backend), 'checked_functions': sum((len(v) for v in added_funcs.values())), 'error': err, 'exit_code': -1, 'failure_stage': 'worker_slot_timeout', 'ok': False, 'targeted_modules': [m.name for m in test_modules], 'timed_out': True, 'uncovered': [], 'valid': False}
 	# @used-by :meth:`DiffCoverage.enrich_tdd_check_report()`
 	@staticmethod
 	def __touched_git_repos(root_p: Path, turn_obj: dict[str, Any]) -> list[Path]:
@@ -190,6 +197,7 @@ class DiffCoverage:
 	# @used-by :func:`agent_tools.tdd.diff_coverage.run_trace_diff_coverage()`
 	# @used-by :meth:`DiffCoverage.verify_repo()`
 	# @used-by :meth:`DiffCoverage.verify_worktree()`
+	# @used-by tests/121–140/135.py::T135::t5
 	@staticmethod
 	def run_trace(repo_root: Path, added_funcs: dict[str, list[dict[str, Any]]], test_modules: list[Path], *, timeout: float=240.0, trace_backend: str='auto') -> dict[str, Any]:
 		timed_out = False
@@ -199,13 +207,21 @@ class DiffCoverage:
 			overlay, cov_dir = DiffCoverageHook(repo_root, added_funcs, Path(td), trace_backend=trace_backend).prepare_env_overlay(base_pythonpath=base_env.get('PYTHONPATH', ''))
 			env = {**base_env, **overlay}
 			req_w = max(1, min(len(test_modules), WorkerSemaphore.default_max_slots()))
-			with WorkerSemaphore.slot_budget(req_w) as lease:
-				try:
-					exit_code = subprocess.run(DiffCoverage.__pytest_argv(test_modules, workers=int(lease.get('granted') or 1)), cwd=str(repo_root), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, creationflags=_NO_WINDOW, check=False).returncode
-				except subprocess.TimeoutExpired:
-					timed_out = True
-					exit_code = -1
-			r = DiffCoverage.evaluate_collected(repo_root, added_funcs, cov_dir, exit_code=exit_code, timed_out=timed_out, trace_backend=trace_backend, targeted_modules=[m.name for m in test_modules])
+			# 2026-12-29
+			# "Enforce fail-closed host worker admission and barriered duration confirmation":
+			# https://github.com/dmitry-ai/harness/issues/1259
+			try:
+				with WorkerSemaphore.slot_budget(req_w) as lease:
+					granted = int(lease.get('granted') or 0)
+					if 0 >= granted:
+						raise TimeoutError('Worker slot semaphore granted 0 slots')
+					try:
+						exit_code = subprocess.run(DiffCoverage.__pytest_argv(test_modules, workers=granted), cwd=str(repo_root), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, creationflags=_NO_WINDOW, check=False).returncode
+					except subprocess.TimeoutExpired:
+						timed_out, exit_code = (True, -1)
+				r = DiffCoverage.evaluate_collected(repo_root, added_funcs, cov_dir, exit_code=exit_code, timed_out=timed_out, trace_backend=trace_backend, targeted_modules=[m.name for m in test_modules])
+			except TimeoutError as exc:
+				r = DiffCoverage.__slot_timeout_result(added_funcs, test_modules, trace_backend, str(exc))
 		return r
 	# 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
 	# @used-by :func:`agent_tools.tdd.diff_coverage.select_targeted_test_modules()`

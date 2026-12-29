@@ -5,7 +5,9 @@ from Df.Harness.Git.LandingLease import DEFAULT_POLL_SECONDS, DEFAULT_TTL_SECOND
 from Df.Harness.lib.process import dfh_pid_is_alive
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 # @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__browser_lease_alive()`
-# @used-by :meth:`Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.__read_live_slots()`
+# @used-by :meth:`Df.Harness.TestRunner.WorkerSlotQueue.WorkerSlotQueue.__named_lease_alive()`
+# @used-by :meth:`Df.Harness.TestRunner.WorkerSlotQueue.WorkerSlotQueue.__read_waiter()`
+# @used-by :meth:`Df.Harness.TestRunner.WorkerSlotQueue.WorkerSlotQueue.read_live_slots()`
 def _pid_is_alive(pid: int) -> bool:
 	return dfh_pid_is_alive(pid)
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_land_acquire()`

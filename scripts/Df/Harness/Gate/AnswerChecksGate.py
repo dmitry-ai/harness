@@ -11,6 +11,9 @@ class AnswerChecksGate:
 	__REVIEW_AUTH_PREFIXES = ('Align unanswered tracked requests', 'Complete current research questions/gaps', 'Tracked analysis requests already have different')
 	__REVIEW_AUTH_TOKENS = ('analysis.json', 'analysis schema 3', 'approval', 'authorize', 'before publication', 'package', 'prepare-review', 'quorum', 'review')
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# 2026-12-29
+	# "Reorder interleaved gate classes to place instance methods before static helpers":
+	# https://github.com/dmitry-ai/harness/issues/1261
 	# @used-by :func:`agent_tools.gates.answer_checks.run_answer_gates()`
 	# @used-by tests/101–120/116.py::T116::t3
 	# @used-by tests/101–120/116.py::T116::t9
@@ -45,9 +48,6 @@ class AnswerChecksGate:
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scatter_banner_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__scope_deferral_messages()`
 	# @uses :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__verification_obs_messages()`
-	# 2026-12-29
-	# "Reorder interleaved gate classes to place instance methods before static helpers":
-	# https://github.com/dmitry-ai/harness/issues/1261
 	def run(self, ctx: dict) -> tuple[list[dict], dict[str, bool]]:
 		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
 		issues, seen, lite_deferred = ([], set(), {})

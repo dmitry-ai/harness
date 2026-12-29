@@ -9,6 +9,11 @@ from Df.Harness.TestRunner.ProcessTree import ProcessTree
 from Df.Harness.TestRunner.PytestWorkstealRunner import PytestWorkstealRunner
 # 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 from Df.Harness.TestRunner.UnittestDurationRunner import UnittestDurationRunner
+# 2026-12-29
+# "Enforce fail-closed host worker admission and barriered duration confirmation":
+# https://github.com/dmitry-ai/harness/issues/1259
+from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
+import contextlib
 import importlib.util
 import json
 import os
@@ -17,8 +22,31 @@ import sys
 import tempfile
 # 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 class PerTestDurationGate:
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
+	BARRIER_FN: Callable | None = None
+	CANARY_PROBE_SIZE = 10
 	HARD_MAX_TEST_SECONDS = 0.100
 	MAX_CONFIRM_CANDIDATES = 25
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
+	# @used-by :meth:`PerTestDurationGate.__confirm_candidates()`
+	# @used-by :meth:`PerTestDurationGate.__confirm_overflow()`
+	@staticmethod
+	def __apply_batch(cands: Sequence[tuple[str, dict[str, float]]], confirmed: dict[str, dict[str, float]], records: dict[str, dict[str, float]], breaches: dict[str, dict[str, float]]) -> int:
+		added = 0
+		for nid, init_rec in cands:
+			c_rec = confirmed.get(nid)
+			if isinstance(c_rec, dict) and False is not c_rec.get('passed', True) and PerTestDurationGate.HARD_MAX_TEST_SECONDS >= float(c_rec.get('total') or 0.0):
+				records[nid] = c_rec
+			else:
+				eff_rec = c_rec if isinstance(c_rec, dict) else init_rec
+				records[nid] = eff_rec
+				breaches[nid] = eff_rec
+				added += 1
+		return added
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :meth:`PerTestDurationGate.evaluate()`
 	@staticmethod
@@ -31,12 +59,28 @@ class PerTestDurationGate:
 			if pol.is_unrestricted() or any((pol.grants_aspect(aid) for aid in HarnessGateSpecs.aspect_ids_for_duration())):
 				r = []
 		return r
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
+	# @used-by :meth:`PerTestDurationGate.__confirm_candidates()`
+	@staticmethod
+	def __barrier_ctx(confirm_fn: Callable | None):
+		if None is not PerTestDurationGate.BARRIER_FN:
+			r = PerTestDurationGate.BARRIER_FN()
+		elif None is confirm_fn and (not os.environ.get('PYTEST_CURRENT_TEST')) and '1' != os.environ.get('HARNESS_TEST_IN_WORKER'):
+			r = WorkerSemaphore.exclusive_barrier()
+		else:
+			r = contextlib.nullcontext()
+		return r
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationGate.evaluate()`
 	@staticmethod
-	def __build_telemetry(records: dict[str, dict[str, float]], breaches: dict[str, dict[str, float]]) -> dict:
+	def __build_telemetry(records: dict[str, dict[str, float]], breaches: dict[str, dict[str, float]], *, recovered: bool=False) -> dict:
 		slowest = [{'nodeid': k, 'total': v['total']} for k, v in sorted(records.items(), key=lambda kv: (-kv[1]['total'], kv[0]))[:10]]
-		return {'confirmed_breaches': breaches, 'hard_max_seconds': PerTestDurationGate.HARD_MAX_TEST_SECONDS, 'max_test_seconds': max((v['total'] for v in records.values()), default=0.0), 'observed_tests': len(records), 'slowest_tests': slowest}
+		# 2026-12-29
+		# "Enforce fail-closed host worker admission and barriered duration confirmation":
+		# https://github.com/dmitry-ai/harness/issues/1259
+		return {'confirmed_breaches': breaches, 'hard_max_seconds': PerTestDurationGate.HARD_MAX_TEST_SECONDS, 'host_contention_recovered': bool(recovered), 'max_test_seconds': max((v['total'] for v in records.values()), default=0.0), 'observed_tests': len(records), 'slowest_tests': slowest}
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationGate.evaluate()`
 	@staticmethod
@@ -72,8 +116,13 @@ class PerTestDurationGate:
 				rc = proc.wait(timeout=max(15.0, float(len(nodeids)) * 2.0))
 			except subprocess.TimeoutExpired:
 				ProcessTree(proc).kill()
-				proc.wait(timeout=5)
 				rc = -1
+			# 2026-12-29
+			# "Enforce fail-closed host worker admission and barriered duration confirmation":
+			# https://github.com/dmitry-ai/harness/issues/1259
+			finally:
+				if None is getattr(proc, 'poll', lambda: 0)():
+					ProcessTree(proc).kill()
 			r = PerTestDurationGate.load_shards(conf_dir) if 0 == rc else {}
 		return r
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
@@ -81,19 +130,33 @@ class PerTestDurationGate:
 	@staticmethod
 	def __confirm_candidates(tests_dir: Path, cands: list[tuple[str, dict[str, float]]], records: dict[str, dict[str, float]], confirm_fn: Callable | None) -> dict[str, dict[str, float]]:
 		breaches: dict[str, dict[str, float]] = {}
-		if PerTestDurationGate.MAX_CONFIRM_CANDIDATES < len(cands):
-			breaches = dict(cands)
+		# 2026-12-29
+		# "Enforce fail-closed host worker admission and barriered duration confirmation":
+		# https://github.com/dmitry-ai/harness/issues/1259
+		eff_fn = confirm_fn if None is not confirm_fn else PerTestDurationGate.__confirm_batch
+		with PerTestDurationGate.__barrier_ctx(confirm_fn):
+			if PerTestDurationGate.MAX_CONFIRM_CANDIDATES < len(cands):
+				breaches = PerTestDurationGate.__confirm_overflow(tests_dir, cands, records, eff_fn)
+			else:
+				confirmed = eff_fn(tests_dir, [nid for nid, _ in cands]) or {}
+				PerTestDurationGate.__apply_batch(cands, confirmed, records, breaches)
+		return breaches
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
+	# @used-by :meth:`PerTestDurationGate.__confirm_candidates()`
+	@staticmethod
+	def __confirm_overflow(tests_dir: Path, cands: list[tuple[str, dict[str, float]]], records: dict[str, dict[str, float]], eff_fn: Callable) -> dict[str, dict[str, float]]:
+		breaches: dict[str, dict[str, float]] = {}
+		canary, rest = (cands[:PerTestDurationGate.CANARY_PROBE_SIZE], cands[PerTestDurationGate.CANARY_PROBE_SIZE:])
+		if 0 < PerTestDurationGate.__apply_batch(canary, eff_fn(tests_dir, [nid for nid, _ in canary]) or {}, records, breaches):
+			for nid, init_rec in rest:
+				breaches[nid] = init_rec
 		else:
-			eff_fn = confirm_fn if None is not confirm_fn else PerTestDurationGate.__confirm_batch
-			confirmed = eff_fn(tests_dir, [nid for nid, _ in cands]) or {}
-			for nid, init_rec in cands:
-				c_rec = confirmed.get(nid)
-				if isinstance(c_rec, dict) and False is not c_rec.get('passed', True) and PerTestDurationGate.HARD_MAX_TEST_SECONDS >= float(c_rec.get('total') or 0.0):
-					records[nid] = c_rec
-				else:
-					eff_rec = c_rec if isinstance(c_rec, dict) else init_rec
-					records[nid] = eff_rec
-					breaches[nid] = eff_rec
+			step = PerTestDurationGate.MAX_CONFIRM_CANDIDATES
+			for idx in range(0, len(rest), step):
+				chunk = rest[idx:idx + step]
+				PerTestDurationGate.__apply_batch(chunk, eff_fn(tests_dir, [nid for nid, _ in chunk]) or {}, records, breaches)
 		return breaches
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationGate.evaluate()`
@@ -119,6 +182,7 @@ class PerTestDurationGate:
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`Df.Harness.Git.LandSuiteRunner.LandSuiteRunner.__apply_duration_gate()`
 	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__apply_duration_gate()`
+	# @used-by tests/121–140/135.py::T135::t6
 	# @used-by tests/1–20/4.py::T4::t3
 	# @used-by tests/1–20/4.py::T4::t4
 	# @used-by tests/1–20/4.py::T4::t5
@@ -129,6 +193,7 @@ class PerTestDurationGate:
 		records = PerTestDurationGate.load_shards(shards_dir)
 		breaches: dict[str, dict[str, float]] = {}
 		violations: list[str] = []
+		recovered = False
 		if 0 < int(total_tests) and 0 == len(records):
 			violations = [f'PER-TEST-DURATION-GATE (MISSING_DURATION_SHARDS): Suite reported {int(total_tests)} tests but 0 per-test duration shards were recorded']
 		elif 0 < int(total_tests) and len(records) < int(total_tests):
@@ -137,12 +202,16 @@ class PerTestDurationGate:
 			cands = sorted(((nid, rec) for nid, rec in records.items() if PerTestDurationGate.HARD_MAX_TEST_SECONDS < rec['total']), key=lambda kv: (-kv[1]['total'], kv[0]))
 			if cands:
 				breaches = PerTestDurationGate.__confirm_candidates(Path(tests_dir).resolve(), cands, records, confirm_fn)
+				# 2026-12-29
+				# "Enforce fail-closed host worker admission and barriered duration confirmation":
+				# https://github.com/dmitry-ai/harness/issues/1259
+				recovered = PerTestDurationGate.MAX_CONFIRM_CANDIDATES < len(cands) and (not breaches)
 				if breaches:
 					changed, has_ctx = PerTestDurationGate.__changed_files(Path(repo_root).resolve(), base_ref, diff_files)
 					violations = [PerTestDurationGate.__format_violation(nid, rec, changed, has_diff_context=has_ctx) for nid, rec in sorted(breaches.items(), key=lambda kv: (-kv[1]['total'], kv[0]))]
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 		violations = PerTestDurationGate.__apply_policy_override(Path(repo_root).resolve(), violations)
-		return (0 == len(violations), violations, PerTestDurationGate.__build_telemetry(records, breaches))
+		return (0 == len(violations), violations, PerTestDurationGate.__build_telemetry(records, breaches, recovered=recovered))
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationGate.__confirm_batch()`
 	# @used-by :meth:`PerTestDurationGate.evaluate()`

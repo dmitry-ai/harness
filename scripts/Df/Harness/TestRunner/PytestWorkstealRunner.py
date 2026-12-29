@@ -237,7 +237,9 @@ class PytestWorkstealRunner:
 		return r
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.resolve_runner_mode()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__execute_selected_runner()`
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_suite_targets()`
+	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.__slot_timeout_summary()`
+	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__run_selected_suite()`
+	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__slot_timeout_report()`
 	@staticmethod
 	def resolve_runner_mode(runner: str='auto') -> str:
 		req = str(runner or 'auto').strip().lower()
@@ -265,7 +267,7 @@ class PytestWorkstealRunner:
 	# "Run duration-gated PytestWorkstealRunner workers at normal priority":
 	# https://github.com/dmitry-ai/harness/issues/1127
 	# @used-by :func:`agent_tools.pytest_worksteal_runner.run_pytest_for_suite()`
-	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__execute_suite_targets()`
+	# @used-by :meth:`Df.Harness.TestRunner.SuiteRunner.SuiteRunner.__run_selected_suite()`
 	@staticmethod
 	def run_for_suite(base: Path, ordered: list[Path], *, workers: int, failfast: bool=True, module_timeout: float=300.0, env_extra: dict[str, str] | None=None, low_priority: bool=False, suite_timeout: float | None=None) -> dict:
 		# 2026-12-20 "Enable pytest-xdist worksteal runner by default with single-pass diff coverage": https://github.com/dmitry-ai/harness/issues/795

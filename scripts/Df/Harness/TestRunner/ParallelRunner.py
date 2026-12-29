@@ -27,6 +27,7 @@ class ParallelRunner:
 	# https://github.com/dmitry-ai/harness/issues/1127
 	# @used-by :func:`agent_tools.parallel_runner.run_parallel_tests()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
+	# @used-by tests/121–140/135.py::T135::t5
 	# @used-by tests/1–20/5.py::T5::t12
 	# @used-by tests/1–20/5.py::T5::t6
 	def __init__(self, tests_dir: Path | str, *, workers: int | None=None, pattern: str='test_*.py', modules: list[str] | tuple[str, ...] | None=None, failfast: bool=True, buffer_output: bool=True, module_timeout: float=300.0, timings_file: Path | None=None, runner: str='auto', env_extra: dict[str, str] | None=None, slot_budget_fn=None, emit_receipt: bool=True, low_priority: bool=False, suite_timeout: float | None=None) -> None:
@@ -48,6 +49,7 @@ class ParallelRunner:
 		self.__suite_timeout = suite_timeout
 	# @used-by :func:`agent_tools.parallel_runner.run_parallel_tests()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_preflight_cov()`
+	# @used-by tests/121–140/135.py::T135::t5
 	# @used-by tests/1–20/5.py::T5::t12
 	# @used-by tests/1–20/5.py::T5::t6
 	def run(self) -> dict:
@@ -59,9 +61,17 @@ class ParallelRunner:
 		req_workers = max(1, int(self.__workers)) if None is not self.__workers else ParallelRunner.default_worker_count(len(mod_list))
 		started = time.monotonic()
 		budget_fn = self.__slot_budget_fn if None is not self.__slot_budget_fn else WorkerSemaphore.slot_budget
-		with budget_fn(req_workers) as lease:
-			eff_workers = min(max(1, int(lease['granted'])), len(mod_list))
-			summary = self.__execute_selected_runner(root, mod_list, eff_workers, started)
+		# 2026-12-29
+		# "Enforce fail-closed host worker admission and barriered duration confirmation":
+		# https://github.com/dmitry-ai/harness/issues/1259
+		try:
+			with budget_fn(req_workers) as lease:
+				granted = int(lease.get('granted') or 0)
+				if 0 >= granted:
+					raise TimeoutError('Worker slot semaphore granted 0 slots')
+				summary = self.__execute_selected_runner(root, mod_list, min(granted, len(mod_list)), started)
+		except TimeoutError as exc:
+			summary = ParallelRunner.__slot_timeout_summary(self.__runner, len(mod_list), time.monotonic() - started, str(exc))
 		# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 		if self.__emit_receipt:
 			ParallelRunner.__emit_test_receipt(root, summary, modules=self.__modules, pattern=self.__pattern)
@@ -158,6 +168,13 @@ class ParallelRunner:
 		finally:
 			pool.shutdown(wait=True, cancel_futures=True)
 		return results
+	# 2026-12-29
+	# "Enforce fail-closed host worker admission and barriered duration confirmation":
+	# https://github.com/dmitry-ai/harness/issues/1259
+	# @used-by :meth:`ParallelRunner.run()`
+	@staticmethod
+	def __slot_timeout_summary(runner_opt: str, total_modules: int, elapsed: float, err: str) -> dict:
+		return {'duration_seconds': round(elapsed, 3), 'error': err, 'exit_code': 1, 'failed_module': None, 'failure_output': err, 'failure_stage': 'worker_slot_timeout', 'module_durations': {}, 'ok': False, 'passed_modules': 0, 'runner': PytestWorkstealRunner.resolve_runner_mode(runner_opt), 'slowest_modules': [], 'summary': f'FAILED (worker_slot_timeout): {err}', 'timed_out': True, 'total_modules': total_modules, 'total_tests': 0, 'valid': False, 'workers': 0}
 	# @used-by :meth:`ParallelRunner.__run_single_module()`
 	@staticmethod
 	def __spawn_and_wait_module(module: Path, tests_dir: Path, *, failfast: bool, buffer_output: bool, timeout: float, stop_event: threading.Event, active_procs: set, active_lock: threading.Lock, env_extra: dict[str, str] | None) -> dict:

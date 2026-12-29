@@ -7,11 +7,17 @@ from pathlib import Path
 # 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
 from Df.Harness.Tdd.PerTestDurationGate import PerTestDurationGate
+# 2026-12-29
+# "Enforce fail-closed host worker admission and barriered duration confirmation":
+# https://github.com/dmitry-ai/harness/issues/1259
+from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
 import os
 import tempfile
 class LandSuiteRunner:
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
+	# @used-by tests/121–140/135.py::T135::t6
+	# @used-by tests/121–140/135.py::T135::t7
 	# @used-by tests/1–20/5.py::T5::t4
 	# @used-by tests/1–20/5.py::T5::t7
 	def __init__(self, wt_path: Path, target_branch: str, *, workers: int | None, suite_timeout: float | None=None) -> None:
@@ -28,7 +34,12 @@ class LandSuiteRunner:
 			dur_ok, viol, tel = PerTestDurationGate.evaluate(self.__wt_path, tests_dir, dur_dir, total_tests=expected, base_ref=self.__target_branch)
 			out = {**res, **tel}
 			if not dur_ok:
-				out.update({'error': '; '.join(viol), 'exit_code': 1, 'failure_output': '\n'.join(viol), 'failure_stage': 'duration_ratchet', 'ok': False, 'ratchet_violations': viol, 'valid': False})
+				# 2026-12-29
+				# "Enforce fail-closed host worker admission and barriered duration confirmation":
+				# https://github.com/dmitry-ai/harness/issues/1259
+				first_nid = next(iter(tel.get('confirmed_breaches') or ()), '')
+				failed_mod = Path(first_nid.split('::', 1)[0]).stem if first_nid else out.get('failed_module')
+				out.update({'error': '; '.join(viol), 'exit_code': 1, 'failed_module': failed_mod, 'failure_output': '\n'.join(viol), 'failure_stage': 'duration_ratchet', 'ok': False, 'ratchet_violations': viol, 'valid': False})
 			r = (dur_ok, out)
 		return r
 	# @used-by :meth:`LandSuiteRunner.run_suite()`
@@ -38,6 +49,8 @@ class LandSuiteRunner:
 		res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, env_extra=dur_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
 		return (bool(res.get('ok')), 1, res, {'checked_functions': 0, 'uncovered': [], 'valid': True})
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+	# @used-by tests/121–140/135.py::T135::t6
+	# @used-by tests/121–140/135.py::T135::t7
 	# @used-by tests/1–20/5.py::T5::t4
 	# @used-by tests/1–20/5.py::T5::t7
 	def run_suite(self, tests_dir: Path, *, anchor_fn: Callable | None=None) -> tuple[bool, int, dict | None, dict]:
@@ -46,8 +59,15 @@ class LandSuiteRunner:
 			dur_dir = Path(dur_td)
 			dur_env = {PerTestDurationPlugin.SHARDS_DIR_ENV: str(dur_dir)}
 			exec_fn = anchor_fn if None is not anchor_fn else (lambda env: self.__default_anchor_run(tests_dir, env))
-			ok, runs, res, cov = exec_fn(dur_env)
-			ok, res = self.__apply_duration_gate(tests_dir, dur_dir, ok, res, cov_valid=bool((cov or {}).get('valid', True)))
+			# 2026-12-29
+			# "Enforce fail-closed host worker admission and barriered duration confirmation":
+			# https://github.com/dmitry-ai/harness/issues/1259
+			try:
+				with WorkerSemaphore.full_suite_slot():
+					ok, runs, res, cov = exec_fn(dur_env)
+					ok, res = self.__apply_duration_gate(tests_dir, dur_dir, ok, res, cov_valid=bool((cov or {}).get('valid', True)))
+			except TimeoutError as exc:
+				ok, runs, res, cov = (False, 0, {'error': str(exc), 'exit_code': 1, 'failed_module': None, 'failure_output': str(exc), 'failure_stage': 'worker_slot_timeout', 'ok': False, 'timed_out': True, 'valid': False}, {'checked_functions': 0, 'uncovered': [], 'valid': False})
 		return (ok, runs, LandSuiteRunner.__stamp(res), cov)
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`LandSuiteRunner.run_suite()`
