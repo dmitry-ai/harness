@@ -178,6 +178,7 @@ def dfh_load_fact_ledger(root: Path) -> list[dict]:
 # @used-by :meth:`Df.Harness.Grounding.LocaleVerifier.LocaleVerifier.__extract_body_prose()`
 # @used-by tests/141–160/141.py
 # @used-by tests/141–160/142.py
+# @used-by tests/141–160/143.py
 def dfh_markdown_parser():
 	from Df.Harness.lib.markdown import dfh_markdown_it_parser
 	return dfh_markdown_it_parser(preserve_links=True)
@@ -211,7 +212,7 @@ def dfh_quote_segments_present(q_raw: str, obs_norm: str, min_seg_len: int=12) -
 		r = 8 > len(whole) or whole in obs_norm
 	return r
 # @used-by :func:`agent_tools.source_grounding.read_only_grounding()`
-# @used-by :meth:`Df.Harness.Issue.CommentGrounder.CommentGrounder.check_grounding()`
+# @used-by :meth:`Df.Harness.Issue.IssueEvidenceGrounder.IssueEvidenceGrounder.ground_text()`
 @contextmanager
 def dfh_read_only_grounding():
 	tok = _READ_ONLY_GROUNDING.set(True)

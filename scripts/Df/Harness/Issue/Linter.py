@@ -48,8 +48,6 @@ class Linter:
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__mutation_readback_check()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__post_close_comment()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.run_verified_mutation()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
 	# @used-by tests/101–120/114.py
 	# @used-by tests/21–40/24.py::T24::t10
 	# @used-by tests/21–40/25.py::T25::t4
@@ -258,7 +256,6 @@ class Linter:
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__build_mutation_success_payload()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_create()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_edit()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__extract_saved_parent()`
 	@staticmethod
 	def extract_parent_number(body: str, repo: str | None=None) -> int | None:
 		clean = Linter.strip_fenced_blocks(body)

@@ -7,6 +7,10 @@ from Df.Harness.Grounding.LocalSourceAuditor import LocalSourceAuditor
 from Df.Harness.Grounding.ProblemIssueSpecification import ProblemIssueSpecification
 from Df.Harness.Issue.CompetingTurnChecker import CompetingTurnChecker
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
+# 2026-12-29
+# "Unify pre-flight and post-flight issue body grounding in IssueEvidenceGrounder":
+# https://github.com/dmitry-ai/harness/issues/1279
+from Df.Harness.Issue.IssueEvidenceGrounder import IssueEvidenceGrounder
 from Df.Harness.Issue.Linter import Linter
 # 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 from Df.Harness.Issue.OrphanTurnIssueSpecification import OrphanTurnIssueSpecification
@@ -29,6 +33,7 @@ class TurnAuditor:
 	__verify_fn = None
 	# @used-by :func:`agent_tools.issue_lifecycle._check_multi_subtask_decomposition()`
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
+	# @used-by tests/141–160/143.py::T143::t3
 	# @used-by tests/1–20/17.py::T17::t10
 	# @used-by tests/21–40/29.py::T29::t11
 	# @used-by tests/21–40/37.py
@@ -81,20 +86,6 @@ class TurnAuditor:
 						required_by_repo.setdefault(cand, set()).add(url)
 						self.repo_touched.setdefault(cand, set())
 		return (required_by_repo, repo_by_url)
-	# @used-by :meth:`TurnAuditor.__check_turn_issue_evidence()`
-	def __check_comments_evidence(self, issue_url: str, slug: str, cids: list, container_text: str | None) -> None:
-		for cid in cids:
-			for cp in self.workspace.evidence_issue_files(self.root, slug, f'comment-{cid}.json', self.candidate_repos)[:1]:
-				try:
-					c_body = str((json.loads(cp.read_text(encoding='utf-8')) or {}).get('body') or '')
-				except (OSError, ValueError):
-					continue
-				if c_body:
-					for err in self.linter.lint(c_body, is_title=False, container_text=container_text, check_structure_policy=False):
-						code, msg = (err.get('code'), err.get('message'))
-						self.violations.append(f'GitHub comment {issue_url}#issuecomment-{cid} lint error ({code}): {msg}')
-					for g_err in LocalSourceAuditor(self.root, c_body, doc_path=cp).run():
-						self.violations.append(f'GitHub comment {issue_url}#issuecomment-{cid} grounding error: {g_err}')
 	# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
@@ -107,22 +98,6 @@ class TurnAuditor:
 				ws_slug = ws_map[ws_repo]
 				if not self.__has_workspace_parent_issue(ws_slug, resp):
 					self.violations.append(f'EXEC-5 / SCOPE-2: Diagnostic audit of {ws_slug} identifies repository defects (C-/H-) and remediation methods (M-) without recording a corresponding parent problem GitHub Issue via df_github_issue.py')
-	# @used-by :meth:`TurnAuditor.__check_turn_issue_evidence()`
-	def __check_issue_file_evidence(self, issue_url: str, slug: str, num: int, info: dict, mutated: bool) -> str | None:
-		iss_files = self.workspace.evidence_issue_files(self.root, slug, f'issue-{num}.json', self.candidate_repos)
-		if not iss_files and mutated:
-			self.violations.append(f'GitHub issue {issue_url} is missing saved API read-back Evidence JSON (issue-{num}.json)')
-		container_text = None
-		for p in iss_files[:1]:
-			try:
-				data = json.loads(p.read_text(encoding='utf-8'))
-				iss_obj = data.get('issue') if isinstance(data.get('issue'), dict) else data
-				t_txt, b_txt = (str(iss_obj.get('title') or ''), str(iss_obj.get('body') or ''))
-				container_text = f'{t_txt}\n{b_txt}'.strip()
-				self.__lint_saved_issue_obj(issue_url, slug, num, info, iss_obj, t_txt, b_txt, p, mutated)
-			except (OSError, ValueError):
-				continue
-		return container_text
 	# @used-by :meth:`TurnAuditor.audit()`
 	def __check_repo_commits_and_files(self, code_repo: Path, rel_paths: list[str], required_issues: set[str]) -> set[str]:
 		from agent_tools.python_integrity import verify_touched_python_files
@@ -146,6 +121,10 @@ class TurnAuditor:
 		return committed_urls
 	# @used-by :meth:`TurnAuditor.audit()`
 	def __check_turn_issue_evidence(self, repo_by_issue_url: dict[str, Path]) -> None:
+		# 2026-12-29
+		# "Unify pre-flight and post-flight issue body grounding in IssueEvidenceGrounder":
+		# https://github.com/dmitry-ai/harness/issues/1279
+		self.ground_auditor_cls = LocalSourceAuditor
 		for issue_url, info in sorted(self.turn_issues.items()):
 			slug, num = (info['repo'], int(info['number']))
 			mutated = info.get('last_action') in ('create', 'edit') or bool(set(info.get('actions') or ()) & {'create', 'edit'})
@@ -154,8 +133,11 @@ class TurnAuditor:
 				mapped = repo_by_issue_url.get(issue_url)
 				self.checked_issues.append({'url': issue_url, 'repo': slug, 'number': num, 'state': eff_state, 'code_repo': str(mapped) if mapped else None, 'commit_and_push_verified': False})
 				self.checked_urls.add(issue_url)
-			container_text = self.__check_issue_file_evidence(issue_url, slug, num, info, mutated)
-			self.__check_comments_evidence(issue_url, slug, info.get('comment_ids') or [], container_text)
+			# 2026-12-29
+			# "Unify pre-flight and post-flight issue body grounding in IssueEvidenceGrounder":
+			# https://github.com/dmitry-ai/harness/issues/1279
+			container_text = IssueEvidenceGrounder.audit_saved_issue(self, issue_url, info, mutated)
+			IssueEvidenceGrounder.audit_saved_comments(self, issue_url, info, container_text)
 	# @used-by :meth:`TurnAuditor.audit()`
 	def __collect_repos_and_issues(self) -> tuple[dict[Path, set[str]], dict[str, Path]]:
 		from agent_tools.path_registry import project_paths
@@ -191,14 +173,6 @@ class TurnAuditor:
 				if None is not pnum:
 					parents.add(pnum)
 		return parents
-	# @used-by :meth:`TurnAuditor.__lint_saved_issue_obj()`
-	# @used-by :meth:`TurnAuditor.resolve_parent_number()`
-	def __extract_saved_parent(self, info: dict, iss_obj: dict, b_txt: str, slug: str) -> int | None:
-		pnum = info.get('parent_number')
-		if not isinstance(pnum, int) or isinstance(pnum, bool):
-			raw_p = iss_obj.get('parent_number')
-			pnum = raw_p if isinstance(raw_p, int) and (not isinstance(raw_p, bool)) else self.linter.extract_parent_number(b_txt, slug)
-		return pnum
 	# 2026-11-28 "Wire ProblemReportEvaluator into answer-check, answer-prepare, Stop Gate, TurnAuditor, and CrashAuditor": https://github.com/dmitry-ai/harness/issues/430
 	# @used-by :meth:`TurnAuditor.__check_diagnostic_audit_filing()`
 	def __has_workspace_parent_issue(self, ws_slug: str, resp: str) -> bool:
@@ -216,25 +190,6 @@ class TurnAuditor:
 		commit_urls = TurnProvenanceRepository(self.workspace, self.root, self.candidate_repos, self.git_cache).scope_turn_commit_urls(code_repo, existing_rels, raw_urls, self.turn_issues, active_cid=active_cid)
 		required_issues.update(commit_urls)
 		committed_urls.update(commit_urls)
-	# @used-by :meth:`TurnAuditor.__check_issue_file_evidence()`
-	def __lint_saved_issue_obj(self, issue_url: str, slug: str, num: int, info: dict, iss_obj: dict, t_txt: str, b_txt: str, p: Path, mutated: bool) -> None:
-		pnum = self.__extract_saved_parent(info, iss_obj, b_txt, slug)
-		if isinstance(pnum, int) and pnum != num and (not self.workspace.evidence_issue_files(self.root, slug, f'issue-{pnum}.json', self.candidate_repos)):
-			self.violations.append(f'GitHub child issue {issue_url} references parent #{pnum}, which is missing saved API read-back Evidence JSON (issue-{pnum}.json)')
-		if mutated and t_txt:
-			for err in self.linter.lint(t_txt, is_title=True):
-				code, msg = (err.get('code'), err.get('message'))
-				self.violations.append(f'GitHub issue {issue_url} title lint error ({code}): {msg}')
-		if mutated and b_txt:
-			from Df.Harness.Arch.ReadOnlyTurnSpecification import ReadOnlyTurnSpecification
-			eff_p = pnum if isinstance(pnum, int) and pnum != num else None
-			# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-			# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
-			policy = ReadOnlyTurnSpecification.turn_lint_kwargs(self.root, turn=self.turn, turn_state=self.turn_state) if None is eff_p else {}
-			for err in self.linter.lint(b_txt, is_title=False, parent_number=eff_p, repo=slug, self_number=num, workspace_root=self.root, **policy):
-				code, msg = (err.get('code'), err.get('message'))
-				self.violations.append(f'GitHub issue {issue_url} body lint error ({code}): {msg}')
-			self.violations.extend((f'GitHub issue {issue_url} body grounding error: {g_err}' for g_err in LocalSourceAuditor(self.root, b_txt, doc_path=p).run()))
 	# @used-by :meth:`TurnAuditor.check_multi_subtask_decomposition()`
 	def __parent_linked_committed_urls(self, slug: str, req_urls: list[str], committed_urls: set[str]) -> list[str]:
 		return [c_url for c_url in req_urls if c_url in committed_urls and (parsed := dfh_parse_issue_url(c_url)) and parsed[0].lower() == slug.lower() and (None is not self.resolve_parent_number(parsed[0], parsed[1]))]
@@ -286,6 +241,7 @@ class TurnAuditor:
 				if 'closed' != eff_state:
 					self.violations.append(f'GitHub issue {issue_url} remains {eff_state}; close it via df_github_issue.py close after git push before answer-prepare')
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
+	# @used-by tests/141–160/143.py::T143::t3
 	# @used-by tests/1–20/17.py::T17::t10
 	# @used-by tests/61–80/73.py::T73::t14
 	# @used-by tests/61–80/73.py::T73::t15
@@ -355,6 +311,7 @@ class TurnAuditor:
 	# @used-by :meth:`TurnAuditor.__getattr__()`
 	# @used-by :meth:`TurnAuditor.__parent_linked_committed_urls()`
 	# @used-by :meth:`TurnAuditor.check_multi_subtask_decomposition()`
+	# @used-by tests/141–160/143.py::T143::t3
 	def resolve_parent_number(self, slug: str, num: int, *, require_parent_evidence: bool=True) -> int | None:
 		pnum = self.turn_issues.get(f'https://github.com/{slug}/issues/{int(num)}', {}).get('parent_number')
 		if not isinstance(pnum, int) or isinstance(pnum, bool):
@@ -366,7 +323,10 @@ class TurnAuditor:
 					continue
 				iss_obj = data.get('issue') if isinstance(data, dict) and isinstance(data.get('issue'), dict) else data
 				if isinstance(iss_obj, dict):
-					pnum = self.__extract_saved_parent({}, iss_obj, str(iss_obj.get('body') or ''), slug)
+					# 2026-12-29
+					# "Unify pre-flight and post-flight issue body grounding in IssueEvidenceGrounder":
+					# https://github.com/dmitry-ai/harness/issues/1279
+					pnum = IssueEvidenceGrounder.extract_saved_parent(self.linter, {}, iss_obj, slug)
 					break
 		return pnum if isinstance(pnum, int) and pnum != int(num) and (not require_parent_evidence or self.workspace.evidence_issue_files(self.root, slug, f'issue-{pnum}.json', self.candidate_repos)) else None
 	# 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382

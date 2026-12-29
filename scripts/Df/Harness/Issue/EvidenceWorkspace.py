@@ -287,9 +287,6 @@ class EvidenceWorkspace:
 	# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.__resolve_parent_for_url()`
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.__evidence_files()`
 	# @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.__find_peer_issue()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_issue_file_evidence()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__requires_close_commit()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.resolve_parent_number()`
 	# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__load_issue_record()`

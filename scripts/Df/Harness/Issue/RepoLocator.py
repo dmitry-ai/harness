@@ -24,12 +24,14 @@ class RepoLocator:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.is_issue_tracked()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.find_local_code_repo()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.origin_repo_slug()`
+	# @used-by :meth:`Df.Harness.Issue.IssueEvidenceGrounder.IssueEvidenceGrounder.__resolve_repo_or_cwd()`
 	def __init__(self, *, search_fn=None, git_read_fn=None) -> None:
 		self.__search_fn = search_fn
 		self.__git_read_fn = git_read_fn
 	# @used-by :func:`agent_tools.issues.repo_locator.find_local_code_repo()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__resolve_repo_by_slug()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.find_local_code_repo()`
+	# @used-by :meth:`Df.Harness.Issue.IssueEvidenceGrounder.IssueEvidenceGrounder.__resolve_repo_or_cwd()`
 	def find_local_code_repo(self, repo: str, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, *, repo_root: str | Path | None=None) -> Path | None:
 		seen: set[Path] = set()
 		r = self.__first_matching(self.__collect_candidates(project_root, source_files, repo_root), repo, seen)
@@ -244,6 +246,7 @@ class RepoLocator:
 	# @used-by :meth:`Df.Harness.Arch.RegressionGenealogySpecification.RegressionGenealogySpecification.__check_sibling_code_modules()`
 	# @used-by :meth:`Df.Harness.Arch.RegressionGenealogySpecification.RegressionGenealogySpecification.__resolve_repo_file()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.repo_matches_slug()`
+	# @used-by :meth:`Df.Harness.Issue.IssueEvidenceGrounder.IssueEvidenceGrounder.__find_fast_repo()`
 	# @used-by :meth:`Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.__resolve_code_repo()`
 	# @used-by :meth:`RepoLocator.__first_matching()`
 	@classmethod

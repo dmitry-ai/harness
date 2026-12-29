@@ -17,9 +17,7 @@ class LocalSourceAuditor:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.__audit_touched_text()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Issue.CommentGrounder.CommentGrounder.check_grounding()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
+	# @used-by :meth:`Df.Harness.Issue.IssueEvidenceGrounder.IssueEvidenceGrounder.ground_text()`
 	# @used-by :meth:`LocalSourceAuditor.__audit_linked_analyses()`
 	# @used-by tests/141–160/141.py::T141::t1
 	# @used-by tests/141–160/141.py::T141::t2
@@ -164,9 +162,7 @@ class LocalSourceAuditor:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.__audit_touched_text()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LocalNumbersCheck.Verify1LocalNumbersCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Issue.CommentGrounder.CommentGrounder.check_grounding()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
+	# @used-by :meth:`Df.Harness.Issue.IssueEvidenceGrounder.IssueEvidenceGrounder.ground_text()`
 	# @used-by :meth:`LocalSourceAuditor.__audit_linked_analyses()`
 	# @used-by tests/141–160/141.py::T141::t1
 	# @used-by tests/141–160/141.py::T141::t2

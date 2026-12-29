@@ -13,6 +13,10 @@ from Df.Harness.Issue.ChildCreatePolicySpecification import ChildCreatePolicySpe
 from Df.Harness.Issue.CloseCommentValidator import CloseCommentValidator
 from Df.Harness.Issue.CommentGrounder import CommentGrounder
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
+# 2026-12-29
+# "Unify pre-flight and post-flight issue body grounding in IssueEvidenceGrounder":
+# https://github.com/dmitry-ai/harness/issues/1279
+from Df.Harness.Issue.IssueEvidenceGrounder import IssueEvidenceGrounder
 from Df.Harness.Issue.IssueFetcher import IssueFetcher
 from Df.Harness.Issue.IssueLintRunner import IssueLintRunner
 from Df.Harness.Issue.IssueMetadataPrepender import IssueMetadataPrepender
@@ -36,6 +40,8 @@ class Service:
 	# @used-by tests/101–120/114.py::T114::t3
 	# @used-by tests/101–120/114.py::T114::t4
 	# @used-by tests/101–120/114.py::T114::t6
+	# @used-by tests/141–160/143.py::T143::t1
+	# @used-by tests/141–160/143.py::T143::t2
 	# @used-by tests/61–80/80.py::T80::t3
 	# @used-by tests/81–100/82.py::T82::t1
 	# @used-by tests/81–100/82.py::T82::t2
@@ -89,6 +95,10 @@ class Service:
 		t_errs = self.linter.lint(remote_title, is_title=True, target_locale=target_locale)
 		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 		b_errs = self.linter.lint(remote_body, is_title=False, target_locale=target_locale, parent_number=parent_num, repo=repo, self_number=number, workspace_root=Path(project_root).resolve() if project_root else None)
+		# 2026-12-29
+		# "Unify pre-flight and post-flight issue body grounding in IssueEvidenceGrounder":
+		# https://github.com/dmitry-ai/harness/issues/1279
+		b_errs.extend(self.__preflight_issue_grounding('issue', remote_body, repo, {'consumable': consumable, 'project_root': project_root}))
 		if t_errs or b_errs:
 			self.__dump({'ok': False, 'action': 'edit', 'stage': 'pre_flight_lint', 'repo': repo, 'number': number, 'title_errors': t_errs, 'body_errors': b_errs})
 			r = 2
@@ -196,6 +206,13 @@ class Service:
 		else:
 			self.__dump({'ok': False, 'action': 'close', 'stage': 'post_flight_comment_readback', 'repo': repo, 'number': number, 'comment_id': comment_id})
 		return (ok, comment_id)
+	# 2026-12-29
+	# "Unify pre-flight and post-flight issue body grounding in IssueEvidenceGrounder":
+	# https://github.com/dmitry-ai/harness/issues/1279
+	# @used-by :meth:`Service.__edit_parent_only()`
+	# @used-by :meth:`Service.run_verified_mutation()`
+	def __preflight_issue_grounding(self, kind: str, body: str | None, repo: str, ctx: dict[str, Any]) -> list[dict[str, str]]:
+		return IssueEvidenceGrounder.lint_errors(body, repo, {'project_root': ctx.get('project_root'), 'repo_root': self.__repo_root, 'source_files': ctx.get('consumable'), 'workspace': self.workspace}) if 'issue' == kind and None is not body else []
 	# @used-by :meth:`Service.cmd_close()`
 	def __verify_close_prereqs(self, args: argparse.Namespace, repo: str, number: int, consumable: list[tuple[Path, bytes]], target_locale: str, container_text: str | None, project_root: str | Path | None) -> tuple[str | None, Path | None, int | None]:
 		comment_body, err_rc = CloseCommentValidator(self, args, repo, number, consumable, target_locale, container_text, project_root).validate()
@@ -330,6 +347,7 @@ class Service:
 		return r
 	# @used-by :func:`agent_tools.github_issue.cmd_edit()`
 	# @used-by tests/101–120/114.py::T114::t3
+	# @used-by tests/141–160/143.py::T143::t2
 	# @used-by tests/81–100/82.py::T82::t6
 	# @used-by tests/81–100/82.py::T82::t7
 	# @used-by tests/81–100/82.py::T82::t8
@@ -364,6 +382,7 @@ class Service:
 	# @used-by :meth:`Service.__execute_create()`
 	# @used-by :meth:`Service.__execute_edit()`
 	# @used-by :meth:`Service.cmd_comment()`
+	# @used-by tests/141–160/143.py::T143::t1
 	# @used-by tests/61–80/80.py::T80::t3
 	# @used-by tests/81–100/82.py::T82::t1
 	# @used-by tests/81–100/82.py::T82::t2
@@ -379,6 +398,10 @@ class Service:
 		# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
 		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
 		b_errs.extend(self.linter.lint_issue_scope(expected_title, expected_body, {'allow_disk_write': True, 'consumable': consumable, 'container_text': container_text, 'conversation_id': self.__conversation_id, 'enabled': eff_struct, 'is_parent': None is parent_number, 'project_root': project_root, 'repo_root': self.__repo_root, 'repo_slug': repo}))
+		# 2026-12-29
+		# "Unify pre-flight and post-flight issue body grounding in IssueEvidenceGrounder":
+		# https://github.com/dmitry-ai/harness/issues/1279
+		b_errs.extend(self.__preflight_issue_grounding(kind, expected_body, repo, {'consumable': consumable, 'project_root': project_root}))
 		if t_errs or b_errs:
 			self.__dump({'ok': False, 'action': action, 'stage': 'pre_flight_lint', 'repo': repo, 'body_errors': b_errs, **({'title_errors': t_errs} if 'comment' != kind else {})})
 			r = 2
@@ -406,6 +429,8 @@ class Service:
 		# https://github.com/dmitry-ai/harness/issues/1168
 		return self.__verify_parent({'parent_number': parent_number, 'project_root': project_root, 'repo': repo, 'require_design_ready': require_design_ready, 'require_open': require_open, 'self_number': self_number, 'source_files': source_files})
 	# @used-by :mod:`agent_tools.issues.service`
+	# @used-by tests/141–160/143.py::T143::t1
+	# @used-by tests/141–160/143.py::T143::t2
 	@classmethod
 	def bind_runtime_hooks(cls, *, verify_fn=None, dump_fn=None) -> None:
 		cls.__verify_fn = verify_fn

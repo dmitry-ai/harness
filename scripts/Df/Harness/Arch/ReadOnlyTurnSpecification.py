@@ -198,7 +198,7 @@ class ReadOnlyTurnSpecification:
 		else:
 			r = True
 		return r
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
+	# @used-by :meth:`Df.Harness.Issue.IssueEvidenceGrounder.IssueEvidenceGrounder.__lint_saved_issue_body()`
 	@classmethod
 	def turn_lint_kwargs(cls, root: Path | str | None, *, turn: Mapping[str, Any] | None=None, turn_state: Mapping[str, Any] | None=None, turn_key: str | None=None) -> dict[str, bool]:
 		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy

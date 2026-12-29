@@ -1,8 +1,10 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from pathlib import Path
-from Df.Harness.Grounding.LocalSourceAuditor import LocalSourceAuditor
-from Df.Harness.lib.grounding import dfh_read_only_grounding
+# 2026-12-29
+# "Unify pre-flight and post-flight issue body grounding in IssueEvidenceGrounder":
+# https://github.com/dmitry-ai/harness/issues/1279
+from Df.Harness.Issue.IssueEvidenceGrounder import IssueEvidenceGrounder
 from Df.Harness.lib.issue import dfh_emit_grounding_failure
 from agent_tools.cli_common import dump_json
 import argparse
@@ -12,42 +14,22 @@ class CommentGrounder:
 	# @used-by :func:`agent_tools.issues.comment_grounding.check_comment_preflight()`
 	# @used-by :meth:`Df.Harness.Issue.CloseCommentValidator.CloseCommentValidator.validate()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_comment()`
+	# @used-by tests/141–160/143.py::T143::t2
 	def __init__(self, workspace, repo: str, consumable: list[tuple[Path, bytes]], *, project_root: str | Path | None=None, repo_root: str | Path | None=None) -> None:
 		self.__workspace = workspace
 		self.__repo = repo
 		self.__consumable = consumable
 		self.__project_root = project_root
 		self.__repo_root = repo_root
-	# @used-by :meth:`CommentGrounder.check_grounding()`
-	def __resolve_root(self) -> Path | None:
-		if None is not self.__project_root and str(self.__project_root).strip():
-			r: Path | None = Path(self.__project_root).resolve()
-		else:
-			code_repo = self.__workspace.find_local_code_repo(self.__repo, project_root=self.__project_root, source_files=self.__consumable, repo_root=self.__repo_root)
-			if None is not code_repo:
-				try:
-					from agent_tools.path_registry import project_paths
-					r = project_paths(code_repo).root
-				except (OSError, ValueError):
-					r = code_repo
-			else:
-				try:
-					from agent_tools.path_registry import resolve_project_root
-					r = resolve_project_root(Path.cwd().resolve())
-				except (OSError, ValueError):
-					r = Path.cwd().resolve()
-		return r
 	# @used-by :func:`agent_tools.issues.comment_grounding.check_comment_grounding()`
 	# @used-by :meth:`CommentGrounder.check_preflight()`
 	# @used-by :meth:`Df.Harness.Issue.CloseCommentValidator.CloseCommentValidator.validate()`
+	# @used-by tests/141–160/143.py::T143::t2
 	def check_grounding(self, text: str | None) -> list[str]:
-		r: list[str] = []
-		if isinstance(text, str) and text.strip():
-			ground_root = self.__resolve_root()
-			if None is not ground_root:
-				with dfh_read_only_grounding():
-					r = LocalSourceAuditor(ground_root, text).run()
-		return r
+		# 2026-12-29
+		# "Unify pre-flight and post-flight issue body grounding in IssueEvidenceGrounder":
+		# https://github.com/dmitry-ai/harness/issues/1279
+		return IssueEvidenceGrounder.ground_text(text, self.__repo, {'fallback_cwd': True, 'project_root': self.__project_root, 'repo_root': self.__repo_root, 'source_files': self.__consumable, 'workspace': self.__workspace})
 	# @used-by :func:`agent_tools.issues.comment_grounding.check_comment_preflight()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_comment()`
 	def check_preflight(self, args: argparse.Namespace, body: str) -> int | None:

@@ -189,12 +189,12 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_verified_probe_errors()`
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__init__()`
 # @used-by :meth:`Df.Harness.Issue.AcceptanceGate.AcceptanceGate.__load_receipt()`
-# @used-by :meth:`Df.Harness.Issue.CommentGrounder.CommentGrounder.__resolve_root()`
 # @used-by :meth:`Df.Harness.Issue.CompetingTurnChecker.CompetingTurnChecker.__candidate_turns_dirs()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.__target_for_project_root()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.evidence_issue_files()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.issue_target_for_path()`
 # @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.meta_dir_for_project_root()`
+# @used-by :meth:`Df.Harness.Issue.IssueEvidenceGrounder.IssueEvidenceGrounder.__resolve_code_repo_root()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__candidate_project_roots()`
 # @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.resolve_project_root()`
 # @used-by :meth:`Df.Harness.Issue.ParityAuditor.ParityAuditor.__load_exemptions()`
@@ -306,6 +306,7 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by tests/101–120/111.py
 # @used-by tests/141–160/141.py
 # @used-by tests/141–160/142.py
+# @used-by tests/141–160/143.py
 # @used-by tests/1–20/14.py
 # @used-by tests/1–20/16.py::T16::_seed_t4_fix
 # @used-by tests/61–80/67.py
@@ -324,7 +325,7 @@ def relocated_harness_code_dirs(*, primary: str | Path | None=None, registry: Pa
 def relocated_roots(*, registry: PathRegistry | None=None) -> dict[str, str]:
 	return dfh_relocated_roots(registry=registry)
 # @used-by :meth:`Df.Harness.Analysis.Publisher.Publisher.__resolve_project_root()`
-# @used-by :meth:`Df.Harness.Issue.CommentGrounder.CommentGrounder.__resolve_root()`
+# @used-by :meth:`Df.Harness.Issue.IssueEvidenceGrounder.IssueEvidenceGrounder.__resolve_cwd_root()`
 # @used-by :meth:`Df.Harness.Issue.IssueMetadataPrepender.IssueMetadataPrepender.resolve_project_root()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_journal_upgrade()`
 def resolve_project_root(target: str | Path, *, registry: PathRegistry | None=None, env: dict[str, str] | None=None) -> Path:
