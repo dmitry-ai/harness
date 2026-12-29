@@ -24,104 +24,10 @@ class BlockedReportPolicySpecification:
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_blocked_report_issues()`
 	def __init__(self, pp: Any) -> None:
 		self.__pp = pp
-	# @used-by :meth:`BlockedReportPolicySpecification.__latest_adopt_epoch()`
-	@classmethod
-	def __event_epoch(cls, ev: Any) -> float | None:
-		r: float | None = None
-		if isinstance(ev, dict) and ev.get('action') in cls.__ACTIVITY_ACTIONS:
-			from Df.Harness.Meta.TimestampFormatter import TimestampFormatter
-			dt = TimestampFormatter.parse_timestamp(ev.get('time') or ev.get('at'))
-			r = None if None is dt else dt.timestamp()
-		return r
-	# 2026-12-28
-	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
-	# https://github.com/dmitry-ai/harness/issues/1165
-	# @used-by :meth:`BlockedReportPolicySpecification.code_workspace_blocked_issue()`
-	@classmethod
-	def __extract_doc5_issue_urls(cls, response: str) -> list[str] | None:
-		from Df.Harness.Grounding.CommandHygieneAuditSpecification import CommandHygieneAuditSpecification
-		from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
-		from Df.Harness.Grounding.ProblemTrackAuditor import ProblemTrackAuditor
-		from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
-		ext = StandaloneProblemSchema(HeadingTreeParser(response or '').parse()).extract()
-		blocks = ext['blocks']
-		full_blocks = [b for b in blocks if not CommandHygieneAuditSpecification.is_companion_shorthand(b)]
-		if ext['errors'] or 4 > len(blocks) or any(({0, 1, 2, 3, 4} - set(b['sections']) for b in full_blocks)) or ProblemTrackAuditor(blocks).audit():
-			r: list[str] | None = None
-		else:
-			r = [u for b in full_blocks for u in cls.__section_issue_urls(b['sections'][0][1])]
-		return r
-	# 2026-12-28
-	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
-	# https://github.com/dmitry-ai/harness/issues/1165
-	# @used-by :meth:`BlockedReportPolicySpecification.code_workspace_blocked_issue()`
-	@staticmethod
-	def __has_local_open_parent_issue(pp: Any, issue_urls: list[str]) -> bool:
-		from Df.Harness.Grounding.ProblemIssueSpecification import ProblemIssueSpecification
-		r = False
-		for raw_url in issue_urls:
-			parsed = ProblemIssueSpecification.parse_issue_url(raw_url)
-			if None is not parsed and ProblemIssueSpecification.is_valid_open_parent_issue(pp.root, parsed[0], int(parsed[1]), include_global=False):
-				r = True
-				break
-		return r
 	# @used-by :meth:`BlockedReportPolicySpecification.continuation_issue()`
 	def __latest_adopt_epoch(self) -> float | None:
 		epochs = [ts for ev in self.__workflow_events() if None is not (ts := self.__event_epoch(ev))]
 		return max(epochs) if epochs else None
-	# @used-by :meth:`BlockedReportPolicySpecification.review3_issues()`
-	@classmethod
-	def __non_problem_slice(cls, response: str) -> str:
-		from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
-		text = response or ''
-		roots = HeadingTreeParser(text).parse()
-		if not roots:
-			r = text
-		else:
-			prob_ids = cls.__problem_root_ids(roots)
-			lines = text.splitlines()
-			kept: list[str] = lines[:max(0, roots[0].line_no - 1)]
-			for idx, node in enumerate(roots):
-				end = roots[idx + 1].line_no - 1 if idx + 1 < len(roots) else len(lines)
-				if id(node) not in prob_ids:
-					kept.extend(lines[max(0, node.line_no - 1):end])
-			r = '\n'.join(kept)
-		return r
-	# @used-by :meth:`BlockedReportPolicySpecification.__non_problem_slice()`
-	@staticmethod
-	def __problem_root_ids(roots: list[Any]) -> set[int]:
-		from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
-		from Df.Harness.Grounding.MixedTurnProblemSchema import MixedTurnProblemSchema
-		from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
-		if MixedTurnProblemSchema.has_mixed_sections(roots):
-			r = {id(n) for n in roots if 1 == n.level and 2 == HeadingNumberingSpecification.classify_part_heading(n.title)}
-		else:
-			nmap = StandaloneProblemSchema(roots).extract_node_map()['block_by_node']
-			r = {id(n) for n in roots if id(n) in nmap and {0, 1, 2, 3, 4} <= set(nmap[id(n)]['sections'])}
-		return r
-	# 2026-12-28
-	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
-	# https://github.com/dmitry-ai/harness/issues/1165
-	# @used-by :meth:`BlockedReportPolicySpecification.__extract_doc5_issue_urls()`
-	@classmethod
-	def __section_issue_urls(cls, body: str) -> list[str]:
-		from Df.Harness.lib.problem_issue_urls import dfh_extract_metadata_issue_urls
-		m = cls.__JSON_FENCE_RE.search(body or '')
-		r: list[str] = []
-		if None is not m:
-			try:
-				obj = json.loads(m.group(1))
-			except ValueError:
-				obj = None
-			r = dfh_extract_metadata_issue_urls(obj if isinstance(obj, dict) else None)
-		return r
-	# @used-by :meth:`BlockedReportPolicySpecification.forbidden_reason_issue()`
-	# @used-by :meth:`BlockedReportPolicySpecification.local_defect_issue()`
-	# @used-by :meth:`BlockedReportPolicySpecification.review3_issues()`
-	@staticmethod
-	def __strip_fenced(text: str) -> str:
-		from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
-		return '\n'.join((line for _, line, fenced in dfh_mask_fenced_lines(text or '') if not fenced))
 	# @used-by :meth:`BlockedReportPolicySpecification.__latest_adopt_epoch()`
 	def __workflow_events(self) -> list[Any]:
 		r: list[Any] = []
@@ -196,6 +102,112 @@ class BlockedReportPolicySpecification:
 		from Df.Harness.Grounding.ContinuationBlockerSpecification import ContinuationBlockerSpecification
 		from Df.Harness.Grounding.LocalHarnessDefectBlockerSpecification import LocalHarnessDefectBlockerSpecification
 		return LocalHarnessDefectBlockerSpecification.issue(self.__strip_fenced(response) + '\n' + ContinuationBlockerSpecification(self.__pp.root).active_blocker_prose())
+	# 2026-12-28
+	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
+	# https://github.com/dmitry-ai/harness/issues/1165
+	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_blocked_report_issues()`
+	def scope_issue(self, response: str, *, workflow_exists: bool, is_finalized: bool, is_doc5: bool) -> str | None:
+		if is_finalized:
+			r: str | None = 'FILE-3 / REVIEW-3 blocked-report: --blocked-report applies only to pre-finalize tracked workflow projects'
+		elif workflow_exists:
+			r = self.workflow_scope_issue(is_doc5=is_doc5)
+		else:
+			r = self.code_workspace_blocked_issue(response)
+		return r
+	# @used-by :meth:`BlockedReportPolicySpecification.__latest_adopt_epoch()`
+	@classmethod
+	def __event_epoch(cls, ev: Any) -> float | None:
+		r: float | None = None
+		if isinstance(ev, dict) and ev.get('action') in cls.__ACTIVITY_ACTIONS:
+			from Df.Harness.Meta.TimestampFormatter import TimestampFormatter
+			dt = TimestampFormatter.parse_timestamp(ev.get('time') or ev.get('at'))
+			r = None if None is dt else dt.timestamp()
+		return r
+	# 2026-12-28
+	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
+	# https://github.com/dmitry-ai/harness/issues/1165
+	# @used-by :meth:`BlockedReportPolicySpecification.code_workspace_blocked_issue()`
+	@classmethod
+	def __extract_doc5_issue_urls(cls, response: str) -> list[str] | None:
+		from Df.Harness.Grounding.CommandHygieneAuditSpecification import CommandHygieneAuditSpecification
+		from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
+		from Df.Harness.Grounding.ProblemTrackAuditor import ProblemTrackAuditor
+		from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
+		ext = StandaloneProblemSchema(HeadingTreeParser(response or '').parse()).extract()
+		blocks = ext['blocks']
+		full_blocks = [b for b in blocks if not CommandHygieneAuditSpecification.is_companion_shorthand(b)]
+		if ext['errors'] or 4 > len(blocks) or any(({0, 1, 2, 3, 4} - set(b['sections']) for b in full_blocks)) or ProblemTrackAuditor(blocks).audit():
+			r: list[str] | None = None
+		else:
+			r = [u for b in full_blocks for u in cls.__section_issue_urls(b['sections'][0][1])]
+		return r
+	# 2026-12-28
+	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
+	# https://github.com/dmitry-ai/harness/issues/1165
+	# @used-by :meth:`BlockedReportPolicySpecification.code_workspace_blocked_issue()`
+	@staticmethod
+	def __has_local_open_parent_issue(pp: Any, issue_urls: list[str]) -> bool:
+		from Df.Harness.Grounding.ProblemIssueSpecification import ProblemIssueSpecification
+		r = False
+		for raw_url in issue_urls:
+			parsed = ProblemIssueSpecification.parse_issue_url(raw_url)
+			if None is not parsed and ProblemIssueSpecification.is_valid_open_parent_issue(pp.root, parsed[0], int(parsed[1]), include_global=False):
+				r = True
+				break
+		return r
+	# @used-by :meth:`BlockedReportPolicySpecification.review3_issues()`
+	@classmethod
+	def __non_problem_slice(cls, response: str) -> str:
+		from Df.Harness.Grounding.HeadingTreeParser import HeadingTreeParser
+		text = response or ''
+		roots = HeadingTreeParser(text).parse()
+		if not roots:
+			r = text
+		else:
+			prob_ids = cls.__problem_root_ids(roots)
+			lines = text.splitlines()
+			kept: list[str] = lines[:max(0, roots[0].line_no - 1)]
+			for idx, node in enumerate(roots):
+				end = roots[idx + 1].line_no - 1 if idx + 1 < len(roots) else len(lines)
+				if id(node) not in prob_ids:
+					kept.extend(lines[max(0, node.line_no - 1):end])
+			r = '\n'.join(kept)
+		return r
+	# @used-by :meth:`BlockedReportPolicySpecification.__non_problem_slice()`
+	@staticmethod
+	def __problem_root_ids(roots: list[Any]) -> set[int]:
+		from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
+		from Df.Harness.Grounding.MixedTurnProblemSchema import MixedTurnProblemSchema
+		from Df.Harness.Grounding.StandaloneProblemSchema import StandaloneProblemSchema
+		if MixedTurnProblemSchema.has_mixed_sections(roots):
+			r = {id(n) for n in roots if 1 == n.level and 2 == HeadingNumberingSpecification.classify_part_heading(n.title)}
+		else:
+			nmap = StandaloneProblemSchema(roots).extract_node_map()['block_by_node']
+			r = {id(n) for n in roots if id(n) in nmap and {0, 1, 2, 3, 4} <= set(nmap[id(n)]['sections'])}
+		return r
+	# 2026-12-28
+	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
+	# https://github.com/dmitry-ai/harness/issues/1165
+	# @used-by :meth:`BlockedReportPolicySpecification.__extract_doc5_issue_urls()`
+	@classmethod
+	def __section_issue_urls(cls, body: str) -> list[str]:
+		from Df.Harness.lib.problem_issue_urls import dfh_extract_metadata_issue_urls
+		m = cls.__JSON_FENCE_RE.search(body or '')
+		r: list[str] = []
+		if None is not m:
+			try:
+				obj = json.loads(m.group(1))
+			except ValueError:
+				obj = None
+			r = dfh_extract_metadata_issue_urls(obj if isinstance(obj, dict) else None)
+		return r
+	# @used-by :meth:`BlockedReportPolicySpecification.forbidden_reason_issue()`
+	# @used-by :meth:`BlockedReportPolicySpecification.local_defect_issue()`
+	# @used-by :meth:`BlockedReportPolicySpecification.review3_issues()`
+	@staticmethod
+	def __strip_fenced(text: str) -> str:
+		from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
+		return '\n'.join((line for _, line, fenced in dfh_mask_fenced_lines(text or '') if not fenced))
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_blocked_report_issues()`
 	@classmethod
 	def review3_issues(cls, response: str, *, is_doc5: bool, has_stage_heading: bool) -> list[str]:
@@ -213,18 +225,6 @@ class BlockedReportPolicySpecification:
 		if has_hyp_heading or has_arg_balance or cls.EXPERT_PROB_RE.search(non_prob_prose):
 			issues.append('REVIEW-3 blocked-report: unreviewed client hypothesis, argument-balance, or expert probability blocks are prohibited outside # II in --blocked-report; complete A.A review authorization instead')
 		return issues
-	# 2026-12-28
-	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
-	# https://github.com/dmitry-ai/harness/issues/1165
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_blocked_report_issues()`
-	def scope_issue(self, response: str, *, workflow_exists: bool, is_finalized: bool, is_doc5: bool) -> str | None:
-		if is_finalized:
-			r: str | None = 'FILE-3 / REVIEW-3 blocked-report: --blocked-report applies only to pre-finalize tracked workflow projects'
-		elif workflow_exists:
-			r = self.workflow_scope_issue(is_doc5=is_doc5)
-		else:
-			r = self.code_workspace_blocked_issue(response)
-		return r
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._attach_blocked_adoption_diag()`
 	@staticmethod
 	def workflow_adoption_diagnostics(wf_state: dict | None, current_request_ids: set[str]) -> dict[str, list[str]]:

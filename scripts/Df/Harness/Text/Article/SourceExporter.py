@@ -11,6 +11,32 @@ class SourceExporter:
 	def __init__(self, text: str) -> None:
 		self.__text = text
 	# @used-by :meth:`SourceExporter.export()`
+	def __export_line(self, line, lines: list, by_line: dict, aliases: dict, standalone: set) -> str:
+		if line.no in by_line:
+			section = by_line[line.no]
+			title = f' {section.title}' if section.title else ''
+			r = '#' * (len(section.number) + 1) + f' @{section.key}{title}'
+		elif line.kind not in ('prose', 'heading'):
+			r = line.raw
+		else:
+			current = dfh_part_at(lines, line.no)
+			r = dfh_transform_prose(line.raw, lambda v: ARTICLE_BARE_REF.sub(lambda m: self.__convert_bare(current, m), ANCHOR_LINK.sub(lambda m: self.__convert_link(current, aliases, standalone, m), v)))
+		return r
+	# @used-by :func:`agent_tools.article.to_source()`
+	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__transform_keyed()`
+	def export(self) -> str:
+		lines = dfh_scan(self.__text)
+		sections = NumberedParser(lines, []).parse()
+		by_line = {s.line: s for s in sections}
+		aliases = {s.anchor or s.key: s.key for s in sections}
+		standalone = {ANCHOR.match(line.raw).group(1) for line in lines if 'anchor' == line.kind} - set(aliases)
+		anchor_lines = {next((x.no for x in lines if x.no > s.line and 'blank' != x.kind), None) for s in sections if s.anchor}
+		out = [self.__build_header(sections)]
+		for line in lines:
+			if not (line.no in anchor_lines and 'anchor' == line.kind):
+				out.append(self.__export_line(line, lines, by_line, aliases, standalone))
+		return '\n'.join(out) + ('\n' if self.__text.endswith('\n') else '')
+	# @used-by :meth:`SourceExporter.export()`
 	@staticmethod
 	def __build_header(sections: list) -> str:
 		prefixes = {s.key: '§' if (s.anchor or '').startswith('§') else '' for s in sections}
@@ -51,29 +77,3 @@ class SourceExporter:
 				endpoint = f'{end_part}.{parsed.group(4)}' if end_part else parsed.group(4)
 				r = f'{marks}@{key}-@{endpoint}'
 		return r
-	# @used-by :meth:`SourceExporter.export()`
-	def __export_line(self, line, lines: list, by_line: dict, aliases: dict, standalone: set) -> str:
-		if line.no in by_line:
-			section = by_line[line.no]
-			title = f' {section.title}' if section.title else ''
-			r = '#' * (len(section.number) + 1) + f' @{section.key}{title}'
-		elif line.kind not in ('prose', 'heading'):
-			r = line.raw
-		else:
-			current = dfh_part_at(lines, line.no)
-			r = dfh_transform_prose(line.raw, lambda v: ARTICLE_BARE_REF.sub(lambda m: self.__convert_bare(current, m), ANCHOR_LINK.sub(lambda m: self.__convert_link(current, aliases, standalone, m), v)))
-		return r
-	# @used-by :func:`agent_tools.article.to_source()`
-	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__transform_keyed()`
-	def export(self) -> str:
-		lines = dfh_scan(self.__text)
-		sections = NumberedParser(lines, []).parse()
-		by_line = {s.line: s for s in sections}
-		aliases = {s.anchor or s.key: s.key for s in sections}
-		standalone = {ANCHOR.match(line.raw).group(1) for line in lines if 'anchor' == line.kind} - set(aliases)
-		anchor_lines = {next((x.no for x in lines if x.no > s.line and 'blank' != x.kind), None) for s in sections if s.anchor}
-		out = [self.__build_header(sections)]
-		for line in lines:
-			if not (line.no in anchor_lines and 'anchor' == line.kind):
-				out.append(self.__export_line(line, lines, by_line, aliases, standalone))
-		return '\n'.join(out) + ('\n' if self.__text.endswith('\n') else '')

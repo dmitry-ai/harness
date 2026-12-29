@@ -20,6 +20,88 @@ class EnvironmentRegistry:
 		self.__config_path = config_path
 		self.__envs = envs
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`EnvironmentRegistry.to_dict()`
+	# @used-by tests/1–20/7.py::T7::t14
+	def all_environments(self) -> dict[str, dict[str, Any]]:
+		return {k: dict(v) for k, v in self.__envs.items()}
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`EnvironmentRegistry.to_dict()`
+	# @used-by tests/1–20/7.py::T7::t14
+	@property
+	def config_path(self) -> Path:
+		return self.__config_path
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by tests/1–20/7.py::T7::t14
+	def direct_upstreams(self, name: str) -> tuple[str, ...]:
+		return tuple(self.get(name)['requires_receipt_from'])
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__resolve_store_root()`
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_deploy_lease()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__resolve_store_root()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__local_env_store()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__env_local_store()`
+	# @used-by :meth:`EnvironmentRegistry.get()`
+	# @used-by tests/1–20/7.py::T7::t1
+	def env_names(self) -> tuple[str, ...]:
+		return tuple(sorted(self.__envs))
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__resolve_store_root()`
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__attach_post_failure_probe()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__resolve_store_root()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer.MagentoEmergencyRecoverer.recover()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__local_env_store()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoLogPruner.MagentoLogPruner.prune_logs()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__env_local_store()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.audit_drift()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.inspect_remote()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.pull_snapshot()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
+	# @used-by :meth:`Df.Harness.Deploy.SucuriWafClient.SucuriWafClient.from_project()`
+	# @used-by :meth:`EnvironmentRegistry.direct_upstreams()`
+	# @used-by :meth:`EnvironmentRegistry.upstream_chain()`
+	# @used-by tests/101–120/118.py::T118::t5
+	# @used-by tests/1–20/7.py::T7::t9
+	# @used-by tests/21–40/30.py::T30::t14
+	# @used-by tests/21–40/30.py::T30::t7
+	# @used-by tests/21–40/32.py::T32::t11
+	# @used-by tests/21–40/39.py::T39::t11
+	# @used-by tests/21–40/39.py::T39::t3
+	# @used-by tests/21–40/40.py::T40::t1
+	# @used-by tests/21–40/40.py::T40::t11
+	# @used-by tests/21–40/40.py::T40::t2
+	# @used-by tests/21–40/40.py::T40::t7
+	# @used-by tests/21–40/40.py::T40::t8
+	# @used-by tests/81–100/95.py::T95::t5
+	def get(self, name: str) -> dict[str, Any]:
+		key = str(name or '').strip()
+		if key not in self.__envs:
+			known = ', '.join(self.env_names())
+			raise KeyError(f'Unknown environment {name!r}; known: {known}')
+		return dict(self.__envs[key])
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by tests/1–20/7.py::T7::t14
+	def to_dict(self) -> dict[str, Any]:
+		return {'config_path': self.config_path.as_posix(), 'environments': self.all_environments(), 'project_root': self.__project_root.as_posix()}
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__evaluate_standard_pre_checks()`
+	# @used-by tests/1–20/7.py::T7::t1
+	def upstream_chain(self, name: str) -> tuple[str, ...]:
+		self.get(name)
+		order: list[str] = []
+		seen: set[str] = set()
+		# @used-by :meth:`EnvironmentRegistry.upstream_chain()`
+		def _walk(cur: str) -> None:
+			for dep in self.__envs[cur]['requires_receipt_from']:
+				if dep not in seen:
+					seen.add(dep)
+					_walk(dep)
+					order.append(dep)
+		_walk(str(name).strip())
+		return tuple(order)
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`EnvironmentRegistry.__normalize_env()`
 	@staticmethod
 	def __check_confinement(name: str, root_dir: str, conf_prefix: str) -> None:
@@ -159,68 +241,6 @@ class EnvironmentRegistry:
 				cls.__visit_dag(dep, envs, state)
 			state[node] = 2
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`EnvironmentRegistry.to_dict()`
-	# @used-by tests/1–20/7.py::T7::t14
-	def all_environments(self) -> dict[str, dict[str, Any]]:
-		return {k: dict(v) for k, v in self.__envs.items()}
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`EnvironmentRegistry.to_dict()`
-	# @used-by tests/1–20/7.py::T7::t14
-	@property
-	def config_path(self) -> Path:
-		return self.__config_path
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by tests/1–20/7.py::T7::t14
-	def direct_upstreams(self, name: str) -> tuple[str, ...]:
-		return tuple(self.get(name)['requires_receipt_from'])
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__resolve_store_root()`
-	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_deploy_lease()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__resolve_store_root()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__local_env_store()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__env_local_store()`
-	# @used-by :meth:`EnvironmentRegistry.get()`
-	# @used-by tests/1–20/7.py::T7::t1
-	def env_names(self) -> tuple[str, ...]:
-		return tuple(sorted(self.__envs))
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__resolve_store_root()`
-	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_verify_local()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__attach_post_failure_probe()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__resolve_store_root()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer.MagentoEmergencyRecoverer.recover()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__local_env_store()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoLogPruner.MagentoLogPruner.prune_logs()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__env_local_store()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.audit_drift()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.inspect_remote()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.pull_snapshot()`
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
-	# @used-by :meth:`Df.Harness.Deploy.SucuriWafClient.SucuriWafClient.from_project()`
-	# @used-by :meth:`EnvironmentRegistry.direct_upstreams()`
-	# @used-by :meth:`EnvironmentRegistry.upstream_chain()`
-	# @used-by tests/101–120/118.py::T118::t5
-	# @used-by tests/1–20/7.py::T7::t9
-	# @used-by tests/21–40/30.py::T30::t14
-	# @used-by tests/21–40/30.py::T30::t7
-	# @used-by tests/21–40/32.py::T32::t11
-	# @used-by tests/21–40/39.py::T39::t11
-	# @used-by tests/21–40/39.py::T39::t3
-	# @used-by tests/21–40/40.py::T40::t1
-	# @used-by tests/21–40/40.py::T40::t11
-	# @used-by tests/21–40/40.py::T40::t2
-	# @used-by tests/21–40/40.py::T40::t7
-	# @used-by tests/21–40/40.py::T40::t8
-	# @used-by tests/81–100/95.py::T95::t5
-	def get(self, name: str) -> dict[str, Any]:
-		key = str(name or '').strip()
-		if key not in self.__envs:
-			known = ', '.join(self.env_names())
-			raise KeyError(f'Unknown environment {name!r}; known: {known}')
-		return dict(self.__envs[key])
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__resolve_store_root()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer.MagentoEmergencyRecoverer.__init__()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__local_env_store()`
@@ -252,23 +272,3 @@ class EnvironmentRegistry:
 			except (OSError, ValueError):
 				pp = None
 		return cls(root, cfg_p, cls.__parse_envs(raw, pp))
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by tests/1–20/7.py::T7::t14
-	def to_dict(self) -> dict[str, Any]:
-		return {'config_path': self.config_path.as_posix(), 'environments': self.all_environments(), 'project_root': self.__project_root.as_posix()}
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__evaluate_standard_pre_checks()`
-	# @used-by tests/1–20/7.py::T7::t1
-	def upstream_chain(self, name: str) -> tuple[str, ...]:
-		self.get(name)
-		order: list[str] = []
-		seen: set[str] = set()
-		# @used-by :meth:`EnvironmentRegistry.upstream_chain()`
-		def _walk(cur: str) -> None:
-			for dep in self.__envs[cur]['requires_receipt_from']:
-				if dep not in seen:
-					seen.add(dep)
-					_walk(dep)
-					order.append(dep)
-		_walk(str(name).strip())
-		return tuple(order)

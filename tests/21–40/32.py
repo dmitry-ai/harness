@@ -28,39 +28,6 @@ class T32(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1128
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
-	# @used-by tests/21–40/32.py
-	@staticmethod
-	def _seed_store(root: Path) -> tuple[Path, MagentoProjectConfig]:
-		store = root / 'store'
-		for d in (root / '\ua616/apps/magento', store / 'pub/media', store / 'vendor/ngp/core'):
-			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
-		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://localhost:2271/', 'verify_urls': ['https://localhost:2271/']}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod.example/']}}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
-		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
-		return (store, MagentoProjectConfig.load(root))
-	# 2026-12-27
-	# "Pre-seed module fixtures for slow unit test cases":
-	# https://github.com/dmitry-ai/harness/issues/1128
-	# @used-by :meth:`T32.t10()`
-	# @used-by :meth:`T32.t11()`
-	# @used-by :meth:`T32.t12()`
-	# @used-by :meth:`T32.t2()`
-	# @used-by :meth:`T32.t4()`
-	# @used-by :meth:`T32.t5()`
-	# @used-by :meth:`T32.t7()`
-	# @used-by :meth:`T32.t8()`
-	# @used-by :meth:`T32.t9()`
-	# @used-by tests/21–40/32.py
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		root.mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		uploads = {'app/code/A/B/Block.php': b'<?php\n', 'app/design/frontend/A/b/t.phtml': b'<div/>\n', 'app/code/A/B/etc/di.xml': b'<config/>\n', 'pub/media/x.txt': b'hi\n'}
@@ -276,6 +243,39 @@ class T32(unittest.TestCase):
 			orch.verify_local(repo_heads={})
 			MagentoCliAdapter.exec_verify_local(SimpleNamespace(asset_url=[], conversation='', env='local', http_timeout=15.0, owner='bot', payload_dir=None, project=root, store_root=store, url=['https://localhost:2271/']), orchestrator_factory=lambda _p: orch, verifier_factory=lambda: ver, head_reader=lambda _p: '')
 			self.assertEqual([{'X-Local': '1'}, {'X-Local': '1'}], seen_hdrs)
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by tests/21–40/32.py
+	@staticmethod
+	def _seed_store(root: Path) -> tuple[Path, MagentoProjectConfig]:
+		store = root / 'store'
+		for d in (root / '\ua616/apps/magento', store / 'pub/media', store / 'vendor/ngp/core'):
+			d.mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
+		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://localhost:2271/', 'verify_urls': ['https://localhost:2271/']}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod.example/']}}, 'schema_version': 1}
+		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
+		return (store, MagentoProjectConfig.load(root))
+	# 2026-12-27
+	# "Pre-seed module fixtures for slow unit test cases":
+	# https://github.com/dmitry-ai/harness/issues/1128
+	# @used-by :meth:`T32.t10()`
+	# @used-by :meth:`T32.t11()`
+	# @used-by :meth:`T32.t12()`
+	# @used-by :meth:`T32.t2()`
+	# @used-by :meth:`T32.t4()`
+	# @used-by :meth:`T32.t5()`
+	# @used-by :meth:`T32.t7()`
+	# @used-by :meth:`T32.t8()`
+	# @used-by :meth:`T32.t9()`
+	# @used-by tests/21–40/32.py
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
 # 2026-12-27
 # "Pre-seed module fixtures for slow unit test cases":
 # https://github.com/dmitry-ai/harness/issues/1128

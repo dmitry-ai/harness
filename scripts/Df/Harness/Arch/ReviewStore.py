@@ -55,6 +55,34 @@ class ReviewStore:
 	def __init__(self, root: Path, *, auth_fn: Callable[..., dict[str, Any]] | None=None) -> None:
 		self.__root = Path(root)
 		self.__auth_fn = ReviewStore.authenticate_report if None is auth_fn else auth_fn
+	# @used-by :func:`agent_tools.arch.review_store.record_arch_review()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
+	def record_review(self, report_bytes: bytes, *, parent_id: str, reviewer_id: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None, repo: Path | None=None, round_start_step: int | None=None) -> dict[str, Any]:
+		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
+		# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
+		verdict = VerdictDecoder.parse_verdict_bytes(report_bytes)
+		store_root, sess_root, pkg_rel, val_rel, pkg_sha, pkg = ReviewStore.__load_verified_package(self.__root, verdict, repo=repo, parent_id=parent_id)
+		issues = ReviewValidator().validate(verdict, pkg, package_rel=val_rel, package_sha256=pkg_sha)
+		if issues:
+			raise ValueError('Invalid arch-auditor verdict: ' + '; '.join(issues))
+		# 2026-12-22 "Implement round-sliced review proofs and expected_package_sha256 binding": https://github.com/dmitry-ai/harness/issues/817
+		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+		auth_kw = ReviewStore.__build_auth_kwargs(store_root, sess_root, pkg_sha, pkg, reviewer_id, round_start_step)
+		proof = self.__auth_fn(sess_root, parent_id, reviewer_id, report_bytes, Path(pkg_rel).name, native_evidence=native_evidence, wait_timeout=wait_timeout, platform=platform, instance=instance, **auth_kw)
+		v_sha = hashlib.sha256(report_bytes).hexdigest()
+		pp = project_paths(store_root, exact_root=True)
+		v_path = write_immutable_bytes(ReviewIndexRepository.arch_dir(store_root) / 'verdicts' / f'{reviewer_id}-{v_sha[:16]}.json', report_bytes, diff_error='Immutable arch-auditor verdict differs')
+		v_rel = v_path.relative_to(pp.root).as_posix() if v_path.is_relative_to(pp.root) else v_path.as_posix()
+		rev_id = f'{reviewer_id}:{v_sha[:12]}'
+		# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+		f_step = proof.get('final_step')
+		step_extra: dict[str, Any] = {'reviewer_final_step': f_step} if isinstance(f_step, int) and (not isinstance(f_step, bool)) else {}
+		if ConvergenceLedger.detect_proof_compaction(proof):
+			step_extra['reviewer_compacted'] = True
+		entry: dict[str, Any] = {'review_id': rev_id, 'parent_id': parent_id, 'reviewer_id': reviewer_id, 'package': pkg_rel, 'package_sha256': pkg_sha, 'verdict': v_rel, 'verdict_sha256': v_sha, 'result': verdict['result'], 'subject_kind': pkg['subject_kind'], 'subject_sha256': pkg['subject_sha256'], 'recorded_at': datetime.now(timezone.utc).isoformat(), **step_extra}
+		res = ReviewLedgerWriter.persist_review_index(store_root, pkg, verdict, entry)
+		return {'valid': True, 'session_root': sess_root.as_posix(), 'storage_root': store_root.as_posix(), 'review_id': rev_id, 'result': res['result'], 'raw_result': res['raw_result'], 'approval_provenance': res['approval_provenance'], 'advisory_backlog': res['advisory_backlog'], 'audit_duration_ms': res['audit_duration_ms'], 'verdict': v_rel, 'verdict_sha256': v_sha, 'package': pkg_rel, 'package_sha256': pkg_sha, 'cached_modules': res['cached_modules'], 'open_findings': res['open_findings'], 'convergence': res['convergence'], 'native_proof': proof.get('proof')}
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
 	# @used-by :meth:`ReviewStore.__build_package_payload()`
@@ -399,31 +427,3 @@ class ReviewStore:
 		# 2026-12-22 "Implement M-92 compact review input projection and ModuleBlobStore": https://github.com/dmitry-ai/harness/issues/815
 		contract = {'canonical_rule_ids': sorted(ReviewValidator.CANONICAL_RULE_IDS), 'round2_out_of_scope_severity': 'minor'}
 		return {'arch_review_input': 1, 'verified': True, 'project_root': store_pp.root.as_posix(), 'storage_root': store_pp.root.as_posix(), 'session_root': sess_root.as_posix(), 'package': canon_rel, 'package_abspath': pkg_path.as_posix(), 'package_sha256': pkg_sha, 'parent_id': parent_id or pkg.get('parent_id'), 'reviewer_id': reviewer_id, 'report_contract': contract, 'content': ReviewInputProjector.project(store_root, pkg, full=full)}
-	# @used-by :func:`agent_tools.arch.review_store.record_arch_review()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
-	def record_review(self, report_bytes: bytes, *, parent_id: str, reviewer_id: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None, repo: Path | None=None, round_start_step: int | None=None) -> dict[str, Any]:
-		# 2026-12-05 "Detect fenced JSON verdicts and unblock deadlocked dispatched packages": https://github.com/dmitry-ai/harness/issues/542
-		# 2026-12-14 "Implement ReviewStorageRouter and route ReviewStore to owning storage_root": https://github.com/dmitry-ai/harness/issues/722
-		verdict = VerdictDecoder.parse_verdict_bytes(report_bytes)
-		store_root, sess_root, pkg_rel, val_rel, pkg_sha, pkg = ReviewStore.__load_verified_package(self.__root, verdict, repo=repo, parent_id=parent_id)
-		issues = ReviewValidator().validate(verdict, pkg, package_rel=val_rel, package_sha256=pkg_sha)
-		if issues:
-			raise ValueError('Invalid arch-auditor verdict: ' + '; '.join(issues))
-		# 2026-12-22 "Implement round-sliced review proofs and expected_package_sha256 binding": https://github.com/dmitry-ai/harness/issues/817
-		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-		auth_kw = ReviewStore.__build_auth_kwargs(store_root, sess_root, pkg_sha, pkg, reviewer_id, round_start_step)
-		proof = self.__auth_fn(sess_root, parent_id, reviewer_id, report_bytes, Path(pkg_rel).name, native_evidence=native_evidence, wait_timeout=wait_timeout, platform=platform, instance=instance, **auth_kw)
-		v_sha = hashlib.sha256(report_bytes).hexdigest()
-		pp = project_paths(store_root, exact_root=True)
-		v_path = write_immutable_bytes(ReviewIndexRepository.arch_dir(store_root) / 'verdicts' / f'{reviewer_id}-{v_sha[:16]}.json', report_bytes, diff_error='Immutable arch-auditor verdict differs')
-		v_rel = v_path.relative_to(pp.root).as_posix() if v_path.is_relative_to(pp.root) else v_path.as_posix()
-		rev_id = f'{reviewer_id}:{v_sha[:12]}'
-		# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
-		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-		f_step = proof.get('final_step')
-		step_extra: dict[str, Any] = {'reviewer_final_step': f_step} if isinstance(f_step, int) and (not isinstance(f_step, bool)) else {}
-		if ConvergenceLedger.detect_proof_compaction(proof):
-			step_extra['reviewer_compacted'] = True
-		entry: dict[str, Any] = {'review_id': rev_id, 'parent_id': parent_id, 'reviewer_id': reviewer_id, 'package': pkg_rel, 'package_sha256': pkg_sha, 'verdict': v_rel, 'verdict_sha256': v_sha, 'result': verdict['result'], 'subject_kind': pkg['subject_kind'], 'subject_sha256': pkg['subject_sha256'], 'recorded_at': datetime.now(timezone.utc).isoformat(), **step_extra}
-		res = ReviewLedgerWriter.persist_review_index(store_root, pkg, verdict, entry)
-		return {'valid': True, 'session_root': sess_root.as_posix(), 'storage_root': store_root.as_posix(), 'review_id': rev_id, 'result': res['result'], 'raw_result': res['raw_result'], 'approval_provenance': res['approval_provenance'], 'advisory_backlog': res['advisory_backlog'], 'audit_duration_ms': res['audit_duration_ms'], 'verdict': v_rel, 'verdict_sha256': v_sha, 'package': pkg_rel, 'package_sha256': pkg_sha, 'cached_modules': res['cached_modules'], 'open_findings': res['open_findings'], 'convergence': res['convergence'], 'native_proof': proof.get('proof')}

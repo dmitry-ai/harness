@@ -17,6 +17,21 @@ class Code3XrefRemovalNoCommentCheck:
 	__XML_CMT_RE = re.compile(r'<!--.*?-->', re.S)
 	__XREF_BODY_RE = re.compile(r'^(?:-\s*)?@(?:used-by|uses|see)(?:\s+|$)', re.I)
 	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__issue_comment_style_specs()`
+	# @used-by tests/81–100/83.py::T83::t12
+	# @used-by tests/81–100/83.py::T83::t13
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		rel = IssueCommentScanner.rel_for_context(ctx)
+		base = ctx.baseline_text()
+		cur = ctx.raw_text()
+		r: tuple[Violation, ...] = ()
+		if None is not base and base != cur and self.is_target_rel(rel, content=cur) and self.__is_comment_only_diff(rel, base, cur):
+			hit = self.__first_forbidden_added(*self.__diff_lines(base, cur))
+			if None is not hit:
+				ln, raw = hit
+				r = (Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=f'CODE-3 ({rel}:{ln}): do not add an issue or explanatory comment when the only change is removing cross-reference annotations (@used-by/@uses/@see)', line=ln, fingerprint=f'xref_rm_cmt:{raw.strip()}'),)
+		return r
+	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
 	# @used-by :meth:`Code3XrefRemovalNoCommentCheck.evaluate()`
 	@staticmethod
 	def __diff_lines(base_text: str, cur_text: str) -> tuple[list[str], list[tuple[int, str]]]:
@@ -64,21 +79,6 @@ class Code3XrefRemovalNoCommentCheck:
 	def __strip_comment_body(cls, raw: str) -> str:
 		s = cls.__STRIP_TRAIL_RE.sub('', raw.lstrip('\ufeff').strip()).strip()
 		return cls.__STRIP_LEAD_RE.sub('', s).strip()
-	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
-	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__issue_comment_style_specs()`
-	# @used-by tests/81–100/83.py::T83::t12
-	# @used-by tests/81–100/83.py::T83::t13
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		rel = IssueCommentScanner.rel_for_context(ctx)
-		base = ctx.baseline_text()
-		cur = ctx.raw_text()
-		r: tuple[Violation, ...] = ()
-		if None is not base and base != cur and self.is_target_rel(rel, content=cur) and self.__is_comment_only_diff(rel, base, cur):
-			hit = self.__first_forbidden_added(*self.__diff_lines(base, cur))
-			if None is not hit:
-				ln, raw = hit
-				r = (Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=f'CODE-3 ({rel}:{ln}): do not add an issue or explanatory comment when the only change is removing cross-reference annotations (@used-by/@uses/@see)', line=ln, fingerprint=f'xref_rm_cmt:{raw.strip()}'),)
-		return r
 	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
 	# @used-by :meth:`Code3XrefRemovalNoCommentCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.__resolve_extra_target()`

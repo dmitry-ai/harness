@@ -25,18 +25,6 @@ class DomCapturer:
 		self.__guard = guard
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :meth:`DomCapturer.capture()`
-	@staticmethod
-	def __observed_target_profile(identity: dict) -> dict | None:
-		id_tp = identity.get('target_profile')
-		t_ctx = identity['target'].get('browser_context_id')
-		tp_ctx = id_tp.get('browser_context_id') if isinstance(id_tp, dict) else None
-		if isinstance(t_ctx, str) and t_ctx and t_ctx != tp_ctx:
-			r: dict | None = {'chrome_profile': None, 'browser_context_id': t_ctx, 'secondary_profile': identity['target'].get('secondary_profile'), 'selector_source': 'observed_target'}
-		else:
-			r = id_tp if isinstance(id_tp, dict) else None
-		return r
-	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
-	# @used-by :meth:`DomCapturer.capture()`
 	def __read_dom(self, guard, identity: dict, target: str) -> Response:
 		from Df.Harness.lib.browser import MINIMAL_DOM_CAPTURE_EXPR
 		native, actual = guard.call('Runtime.evaluate', {'expression': MINIMAL_DOM_CAPTURE_EXPR, 'throwOnSideEffect': True, 'returnByValue': True}, include_identity=True)
@@ -87,3 +75,15 @@ class DomCapturer:
 		obs = Collector(self.__root, self.__url, scope=f'CDP-session:{self.__session_id}:tab:{self.__tab_id}:identity:{id_ref}', max_age=0, refresh_reason=self.__refresh_reason, fetcher=lambda target, _h, _t: self.__read_dom(guard, identity, target), observation_kind='dom', context=obs_ctx, extra_meta={'cdp_identity': id_ref, 'cdp_identity_sha256': id_hash, **tp_extra}).collect()
 		extra = {} if obs['error'] else Extractor.extract_observation(self.__root, obs['observation'])
 		return {**obs, **extra, 'cdp_identity': id_ref, 'cdp_identity_sha256': id_hash, **tp_extra}
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :meth:`DomCapturer.capture()`
+	@staticmethod
+	def __observed_target_profile(identity: dict) -> dict | None:
+		id_tp = identity.get('target_profile')
+		t_ctx = identity['target'].get('browser_context_id')
+		tp_ctx = id_tp.get('browser_context_id') if isinstance(id_tp, dict) else None
+		if isinstance(t_ctx, str) and t_ctx and t_ctx != tp_ctx:
+			r: dict | None = {'chrome_profile': None, 'browser_context_id': t_ctx, 'secondary_profile': identity['target'].get('secondary_profile'), 'selector_source': 'observed_target'}
+		else:
+			r = id_tp if isinstance(id_tp, dict) else None
+		return r

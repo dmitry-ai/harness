@@ -25,6 +25,33 @@ class WorktreeIsolationGate:
 	__SERVER_OVERLAY_RELS = ('\ua616/paths.json', '.agents/paths.json', '_/\ua616/paths.json')
 	__SERVER_SITE_PREFIXES = ('apache/conf/sites/', 'nginx/conf/sites/')
 	__SERVER_SITE_VARS = ('${APACHE_SITES_DIR}', '${NGINX_SITES_DIR}')
+	# @used-by :func:`agent_tools.gates.worktree_isolation.check()`
+	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_protected_main_checkout()`
+	# @used-by tests/41–60/42.py::T42::t7
+	# @used-by tests/41–60/53.py::T53::t1
+	# @used-by tests/41–60/53.py::T53::t10
+	# @used-by tests/41–60/53.py::T53::t2
+	# @used-by tests/41–60/53.py::T53::t3
+	# @used-by tests/41–60/53.py::T53::t7
+	# @used-by tests/41–60/53.py::T53::t9
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		r = None
+		if 'run_command' == name:
+			from agent_tools.worktree_guard import prohibited_worktree_shell_deletions
+			viols = prohibited_worktree_shell_deletions(str(args.get('CommandLine') or ''))
+			r = '; '.join(viols) if viols else None
+		elif name in WorktreeIsolationGate.TOOLS:
+			raw = args.get('Path') or args.get('path') or args.get('TargetFile') or ''
+			if isinstance(raw, str) and raw.strip():
+				cwd_val = (payload or {}).get('cwd')
+				cwd = cwd_val if isinstance(cwd_val, str) else None
+				# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
+				hit = WorktreeIsolationGate.__governed_target(raw, cwd)
+				if None is not hit:
+					from agent_tools.worktree_flow import is_linked_worktree
+					if not is_linked_worktree(hit[0]):
+						r = WorktreeIsolationGate.__evaluate_main_checkout(name, hit[0], hit[1], payload)
+		return r
 	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
 	# @used-by :meth:`WorktreeIsolationGate.__collect_turns_in_dir()`
@@ -334,31 +361,4 @@ class WorktreeIsolationGate:
 				r = path.stat().st_mtime
 			except OSError:
 				r = 0.0
-		return r
-	# @used-by :func:`agent_tools.gates.worktree_isolation.check()`
-	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.__is_protected_main_checkout()`
-	# @used-by tests/41–60/42.py::T42::t7
-	# @used-by tests/41–60/53.py::T53::t1
-	# @used-by tests/41–60/53.py::T53::t10
-	# @used-by tests/41–60/53.py::T53::t2
-	# @used-by tests/41–60/53.py::T53::t3
-	# @used-by tests/41–60/53.py::T53::t7
-	# @used-by tests/41–60/53.py::T53::t9
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		r = None
-		if 'run_command' == name:
-			from agent_tools.worktree_guard import prohibited_worktree_shell_deletions
-			viols = prohibited_worktree_shell_deletions(str(args.get('CommandLine') or ''))
-			r = '; '.join(viols) if viols else None
-		elif name in WorktreeIsolationGate.TOOLS:
-			raw = args.get('Path') or args.get('path') or args.get('TargetFile') or ''
-			if isinstance(raw, str) and raw.strip():
-				cwd_val = (payload or {}).get('cwd')
-				cwd = cwd_val if isinstance(cwd_val, str) else None
-				# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
-				hit = WorktreeIsolationGate.__governed_target(raw, cwd)
-				if None is not hit:
-					from agent_tools.worktree_flow import is_linked_worktree
-					if not is_linked_worktree(hit[0]):
-						r = WorktreeIsolationGate.__evaluate_main_checkout(name, hit[0], hit[1], payload)
 		return r

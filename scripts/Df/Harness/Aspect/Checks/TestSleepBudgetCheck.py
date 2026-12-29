@@ -21,6 +21,21 @@ class TestSleepBudgetCheck:
 	__STUB_SLEEP_RE = re.compile(r'\bsleep\s*\(\s*([0-9]+(?:\.[0-9]+)?)\s*\)')
 	__SUBPROC_CALLS = frozenset({'Popen', 'check_call', 'check_output', 'run'})
 	__WATCHDOG_ENV_KEY = 'HARNESS_HOOK_WATCHDOG_SECONDS'
+	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__python_code_style_specs()`
+	# @used-by tests/1–20/2.py::T2::t1
+	# @used-by tests/1–20/2.py::T2::t12
+	# @used-by tests/1–20/2.py::T2::t6
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		out: list[Violation] = []
+		if self.__is_test_py(ctx.target.path, getattr(ctx.target, 'repo_root', None)):
+			tree = ctx.py_ast()
+			if None is not tree:
+				rel = Path(ctx.target.path).as_posix()
+				sleep_mods, direct_sleeps = self.__collect_sleep_aliases(tree)
+				out.extend(self.__check_watchdog_env_values(list(ast.walk(tree)), rel))
+				out.extend(self.__walk_scope(tree.body, rel, False, None, 1, sleep_mods=sleep_mods, direct_sleeps=direct_sleeps))
+		return tuple(out)
 	# @used-by :meth:`TestSleepBudgetCheck.__check_canary_call()`
 	# @used-by :meth:`TestSleepBudgetCheck.__uses_hook_runner_subprocess()`
 	@staticmethod
@@ -287,18 +302,3 @@ class TestSleepBudgetCheck:
 				if None is not num:
 					out.append((int(getattr(node, 'lineno', 1)), num))
 		return out
-	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
-	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__python_code_style_specs()`
-	# @used-by tests/1–20/2.py::T2::t1
-	# @used-by tests/1–20/2.py::T2::t12
-	# @used-by tests/1–20/2.py::T2::t6
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		out: list[Violation] = []
-		if self.__is_test_py(ctx.target.path, getattr(ctx.target, 'repo_root', None)):
-			tree = ctx.py_ast()
-			if None is not tree:
-				rel = Path(ctx.target.path).as_posix()
-				sleep_mods, direct_sleeps = self.__collect_sleep_aliases(tree)
-				out.extend(self.__check_watchdog_env_values(list(ast.walk(tree)), rel))
-				out.extend(self.__walk_scope(tree.body, rel, False, None, 1, sleep_mods=sleep_mods, direct_sleeps=direct_sleeps))
-		return tuple(out)

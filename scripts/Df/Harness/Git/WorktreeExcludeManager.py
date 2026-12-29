@@ -16,18 +16,6 @@ class WorktreeExcludeManager:
 	def __init__(self, base_dir: Path | str) -> None:
 		self.__target = HostPathNormalizer(str(base_dir)).normalize().resolve()
 	# @used-by :meth:`WorktreeExcludeManager.ensure()`
-	@staticmethod
-	def __append_pattern(exclude_file: Path, pattern: str) -> bool:
-		existing = exclude_file.read_text(encoding='utf-8') if exclude_file.is_file() else ''
-		if pattern in existing.splitlines():
-			r = False
-		else:
-			nl = '\r\n' if '\r\n' in existing else '\n'
-			sep = '' if (not existing) or existing.endswith(('\n', '\r')) else nl
-			replace_bytes(exclude_file, f'{existing}{sep}{pattern}{nl}'.encode('utf-8'))
-			r = True
-		return r
-	# @used-by :meth:`WorktreeExcludeManager.ensure()`
 	def __detect_enclosing(self) -> tuple[Path, Path, str] | None:
 		proc = self.__git_read(self.__target, 'rev-parse', '--show-toplevel', '--git-common-dir')
 		lines = [ln.strip() for ln in (proc.stdout or '').splitlines() if ln.strip()] if 0 == proc.returncode else []
@@ -43,18 +31,6 @@ class WorktreeExcludeManager:
 				rel = ''
 			r = (toplevel, common, rel) if rel and '.' != rel else None
 		return r
-	# @used-by :meth:`WorktreeExcludeManager.__detect_enclosing()`
-	# @used-by :meth:`WorktreeExcludeManager.__tracked_entries()`
-	# @used-by :meth:`WorktreeExcludeManager.ensure()`
-	@staticmethod
-	def __git_read(cwd: Path, *args: str) -> subprocess.CompletedProcess:
-		return subprocess.run(['git', '--no-optional-locks', '-C', str(cwd), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', env={**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}, check=False, creationflags=_NO_WINDOW)
-	# 2026-12-24 "Prevent LandAttemptLedger from writing /ꘖ/data/ into .git/info/exclude": https://github.com/dmitry-ai/harness/issues/896
-	# @used-by :meth:`WorktreeExcludeManager.ensure()`
-	@classmethod
-	def __is_protected_container(cls, rel: str) -> bool:
-		norm = rel.replace('\\', '/').strip('/').casefold()
-		return norm in cls.__PROTECTED_CONTAINER_RELS
 	# @used-by :meth:`WorktreeExcludeManager.ensure()`
 	def __tracked_entries(self, toplevel: Path, rel: str) -> tuple[list[dict], list[str], list[str]]:
 		proc = self.__git_read(toplevel, '-c', 'core.quotePath=false', 'ls-files', '--stage', '--', rel)
@@ -90,3 +66,27 @@ class WorktreeExcludeManager:
 			entries, gitlinks, warnings = self.__tracked_entries(toplevel, rel)
 			r = {'enclosing_repo': toplevel.as_posix(), 'already_ignored': already, 'excluded': excluded, 'exclude_file': exclude_file.as_posix(), 'pattern': pattern, 'tracked_entries': entries, 'tracked_gitlinks': gitlinks, 'warnings': warnings}
 		return r
+	# @used-by :meth:`WorktreeExcludeManager.ensure()`
+	@staticmethod
+	def __append_pattern(exclude_file: Path, pattern: str) -> bool:
+		existing = exclude_file.read_text(encoding='utf-8') if exclude_file.is_file() else ''
+		if pattern in existing.splitlines():
+			r = False
+		else:
+			nl = '\r\n' if '\r\n' in existing else '\n'
+			sep = '' if (not existing) or existing.endswith(('\n', '\r')) else nl
+			replace_bytes(exclude_file, f'{existing}{sep}{pattern}{nl}'.encode('utf-8'))
+			r = True
+		return r
+	# @used-by :meth:`WorktreeExcludeManager.__detect_enclosing()`
+	# @used-by :meth:`WorktreeExcludeManager.__tracked_entries()`
+	# @used-by :meth:`WorktreeExcludeManager.ensure()`
+	@staticmethod
+	def __git_read(cwd: Path, *args: str) -> subprocess.CompletedProcess:
+		return subprocess.run(['git', '--no-optional-locks', '-C', str(cwd), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', env={**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}, check=False, creationflags=_NO_WINDOW)
+	# 2026-12-24 "Prevent LandAttemptLedger from writing /ꘖ/data/ into .git/info/exclude": https://github.com/dmitry-ai/harness/issues/896
+	# @used-by :meth:`WorktreeExcludeManager.ensure()`
+	@classmethod
+	def __is_protected_container(cls, rel: str) -> bool:
+		norm = rel.replace('\\', '/').strip('/').casefold()
+		return norm in cls.__PROTECTED_CONTAINER_RELS

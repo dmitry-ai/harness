@@ -15,37 +15,6 @@ import unittest
 # 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
 class T90(unittest.TestCase):
 	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`T90.t1()`
-	# @used-by :meth:`T90.t2()`
-	# @used-by :meth:`T90.t3()`
-	# @used-by :meth:`T90.t4()`
-	# @used-by :meth:`T90.t5()`
-	# @used-by :meth:`T90.t6()`
-	# @used-by :meth:`T90.t7()`
-	# @used-by :meth:`T90.t8()`
-	# @used-by :meth:`T90.t9()`
-	@staticmethod
-	def _eval(pkg: Path, rel: str, php: str, *, base: str | None=None) -> tuple:
-		fp = pkg / rel
-		tgt = TargetDescriptor(surface='code_file', path=fp.as_posix(), tool_name='write_file', file_ext='.php', repo_root=pkg.as_posix())
-		return PhpTestHygieneCheck().evaluate(StageContext(stage=Stage.PRE_TOOL, target=tgt, raw_text=php, baseline_text=base))
-	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`T90.t1()`
-	# @used-by :meth:`T90.t2()`
-	# @used-by :meth:`T90.t3()`
-	# @used-by :meth:`T90.t4()`
-	# @used-by :meth:`T90.t5()`
-	# @used-by :meth:`T90.t6()`
-	# @used-by :meth:`T90.t7()`
-	# @used-by :meth:`T90.t8()`
-	# @used-by :meth:`T90.t9()`
-	@staticmethod
-	def _seed(root: Path, name: str='mage2pro/core') -> Path:
-		pkg = root / 'vendor' / name
-		pkg.mkdir(parents=True, exist_ok=True)
-		(pkg / 'composer.json').write_text(json.dumps({'name': name, 'require': {'php': '>=7.1.0'}, 'type': 'magento2-module'}), encoding='utf-8')
-		return pkg
-	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -163,3 +132,34 @@ class T90(unittest.TestCase):
 		stub = "<?php\nnamespace Df\\Framework\\Test;\nfinal class EmptyStub extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {$x = 1;}\n}"
 		ok_stub, _ = SubstantiveTestChecker('Framework/Test/EmptyStub.php', stub).check_content()
 		self.assertFalse(ok_stub)
+	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+	# @used-by :meth:`T90.t1()`
+	# @used-by :meth:`T90.t2()`
+	# @used-by :meth:`T90.t3()`
+	# @used-by :meth:`T90.t4()`
+	# @used-by :meth:`T90.t5()`
+	# @used-by :meth:`T90.t6()`
+	# @used-by :meth:`T90.t7()`
+	# @used-by :meth:`T90.t8()`
+	# @used-by :meth:`T90.t9()`
+	@staticmethod
+	def _eval(pkg: Path, rel: str, php: str, *, base: str | None=None) -> tuple:
+		fp = pkg / rel
+		tgt = TargetDescriptor(surface='code_file', path=fp.as_posix(), tool_name='write_file', file_ext='.php', repo_root=pkg.as_posix())
+		return PhpTestHygieneCheck().evaluate(StageContext(stage=Stage.PRE_TOOL, target=tgt, raw_text=php, baseline_text=base))
+	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+	# @used-by :meth:`T90.t1()`
+	# @used-by :meth:`T90.t2()`
+	# @used-by :meth:`T90.t3()`
+	# @used-by :meth:`T90.t4()`
+	# @used-by :meth:`T90.t5()`
+	# @used-by :meth:`T90.t6()`
+	# @used-by :meth:`T90.t7()`
+	# @used-by :meth:`T90.t8()`
+	# @used-by :meth:`T90.t9()`
+	@staticmethod
+	def _seed(root: Path, name: str='mage2pro/core') -> Path:
+		pkg = root / 'vendor' / name
+		pkg.mkdir(parents=True, exist_ok=True)
+		(pkg / 'composer.json').write_text(json.dumps({'name': name, 'require': {'php': '>=7.1.0'}, 'type': 'magento2-module'}), encoding='utf-8')
+		return pkg

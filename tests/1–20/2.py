@@ -15,25 +15,6 @@ import unittest
 # 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 class T2(unittest.TestCase):
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
-	# @used-by :meth:`T2.t1()`
-	# @used-by :meth:`T2.t10()`
-	# @used-by :meth:`T2.t11()`
-	# @used-by :meth:`T2.t12()`
-	# @used-by :meth:`T2.t13()`
-	# @used-by :meth:`T2.t14()`
-	# @used-by :meth:`T2.t15()`
-	# @used-by :meth:`T2.t16()`
-	# @used-by :meth:`T2.t17()`
-	# @used-by :meth:`T2.t2()`
-	# @used-by :meth:`T2.t3()`
-	# @used-by :meth:`T2.t6()`
-	# @used-by :meth:`T2.t7()`
-	# @used-by :meth:`T2.t8()`
-	# @used-by :meth:`T2.t9()`
-	@staticmethod
-	def _ctx(rel: str, src: str):
-		return StageAdapter.for_git_staged(rel, src, surface='code_file')[1]
-	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		chk = TestSleepBudgetCheck()
@@ -319,3 +300,22 @@ class T2(unittest.TestCase):
 		)
 		for src in ok_cases:
 			self.assertEqual((), chk.evaluate(T2._ctx('tests/1–20/9.py', src)), src)
+	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
+	# @used-by :meth:`T2.t1()`
+	# @used-by :meth:`T2.t10()`
+	# @used-by :meth:`T2.t11()`
+	# @used-by :meth:`T2.t12()`
+	# @used-by :meth:`T2.t13()`
+	# @used-by :meth:`T2.t14()`
+	# @used-by :meth:`T2.t15()`
+	# @used-by :meth:`T2.t16()`
+	# @used-by :meth:`T2.t17()`
+	# @used-by :meth:`T2.t2()`
+	# @used-by :meth:`T2.t3()`
+	# @used-by :meth:`T2.t6()`
+	# @used-by :meth:`T2.t7()`
+	# @used-by :meth:`T2.t8()`
+	# @used-by :meth:`T2.t9()`
+	@staticmethod
+	def _ctx(rel: str, src: str):
+		return StageAdapter.for_git_staged(rel, src, surface='code_file')[1]

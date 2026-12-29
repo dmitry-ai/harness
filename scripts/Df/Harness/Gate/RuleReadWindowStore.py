@@ -29,6 +29,60 @@ class RuleReadWindowStore:
 	# 2026-12-27
 	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
 	# https://github.com/dmitry-ai/harness/issues/1112
+	# @used-by :meth:`RuleReadWindowStore.record_read()`
+	def __merge_read_doc(self, doc: Mapping[str, Any], rid: str, watermark: int) -> dict[str, Any]:
+		now, wm = (datetime.now(timezone.utc).isoformat(), int(watermark))
+		if self.__is_child:
+			actors = {k: dict(v) for k, v in (doc.get('actor_reads') or {}).items() if isinstance(v, dict)}
+			bucket = actors.setdefault(self.__actor_id, {})
+			bucket[rid] = max(bucket[rid] if int is type(bucket.get(rid)) else 0, wm)
+			r = {**doc, 'actor_reads': actors, 'turn_key': self.__turn_key, 'updated_at': now}
+		else:
+			reads = dict(doc.get('rule_reads')) if isinstance(doc.get('rule_reads'), dict) else {}
+			reads[rid] = max(reads[rid] if int is type(reads.get(rid)) else 0, wm)
+			r = {**doc, 'checkpoint_watermark': max(int(doc.get('checkpoint_watermark') or 0), wm), 'rule_reads': reads, 'turn_key': self.__turn_key, 'updated_at': now}
+		return r
+	# 2026-12-27
+	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+	# https://github.com/dmitry-ai/harness/issues/1112
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__missing_required_rules()`
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.has_rule_read()`
+	def has_read(self, rule_id: str, *, watermark: int=0) -> bool:
+		data = RuleReadWindowStore.__read_store(RuleReadWindowStore.store_path(self.__turns_dir, self.__turn_key), self.__turn_key)
+		actors = data.get('actor_reads') if self.__is_child and isinstance(data.get('actor_reads'), dict) else {}
+		reads = (actors.get(self.__actor_id) if self.__actor_id and isinstance(actors.get(self.__actor_id), dict) else {}) if self.__is_child else (data.get('rule_reads') if isinstance(data.get('rule_reads'), dict) else {})
+		val = reads.get(str(rule_id or '').strip())
+		return int is type(val) and int(watermark) <= val
+	# 2026-12-27
+	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+	# https://github.com/dmitry-ai/harness/issues/1112
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_allowed_read()`
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_rule_read()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__precredit_code_rules()`
+	# @used-by tests/81–100/98.py::T98::t6
+	def record_read(self, rule_id: str, *, watermark: int=0) -> bool:
+		from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
+		rid, fp, r = (str(rule_id or '').strip(), RuleReadWindowStore.store_path(self.__turns_dir, self.__turn_key), False)
+		if self.__turn_key and rid and ((not self.__is_child) or bool(self.__actor_id)):
+			with suppress(OSError, TimeoutError, ValueError):
+				fp.parent.mkdir(parents=True, exist_ok=True)
+				with dfh_locked(fp.with_suffix('.lock'), timeout=2.0):
+					out = self.__merge_read_doc(RuleReadWindowStore.__read_store(fp, self.__turn_key), rid, watermark)
+					dfh_replace_bytes(fp, (json.dumps(out, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
+					r = True
+		return r
+	# 2026-12-27
+	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+	# https://github.com/dmitry-ai/harness/issues/1112
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__missing_required_rules()`
+	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_allowed_read()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__precredit_code_rules()`
+	# @used-by tests/81–100/98.py::T98::t6
+	def watermark(self, binding: Mapping[str, Any] | None=None) -> int:
+		return RuleReadWindowStore.current_watermark(self.__turns_dir, self.__turn_key, binding=binding)
+	# 2026-12-27
+	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+	# https://github.com/dmitry-ai/harness/issues/1112
 	# @used-by :meth:`RuleReadWindowStore.__scan_log_delta()`
 	@staticmethod
 	def __apply_log_line(lb: bytes, cur_step: int, *, is_child: bool=False) -> tuple[bool, int]:
@@ -149,22 +203,6 @@ class RuleReadWindowStore:
 			parent_pay = {**{k: v for k, v in norm.items() if k not in ('conversationId', 'conversation_id', 'sessionId', 'session_id', 'transcriptPath')}, 'sessionId' if is_oc else 'conversationId': prim}
 			pbind = ActiveTurnPointer.resolve_turn_context(parent_pay, backend_override=oc_db if is_oc else be)
 		return (pbind, is_oc, oc_db, None if is_oc else be)
-	# 2026-12-27
-	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
-	# https://github.com/dmitry-ai/harness/issues/1112
-	# @used-by :meth:`RuleReadWindowStore.record_read()`
-	def __merge_read_doc(self, doc: Mapping[str, Any], rid: str, watermark: int) -> dict[str, Any]:
-		now, wm = (datetime.now(timezone.utc).isoformat(), int(watermark))
-		if self.__is_child:
-			actors = {k: dict(v) for k, v in (doc.get('actor_reads') or {}).items() if isinstance(v, dict)}
-			bucket = actors.setdefault(self.__actor_id, {})
-			bucket[rid] = max(bucket[rid] if int is type(bucket.get(rid)) else 0, wm)
-			r = {**doc, 'actor_reads': actors, 'turn_key': self.__turn_key, 'updated_at': now}
-		else:
-			reads = dict(doc.get('rule_reads')) if isinstance(doc.get('rule_reads'), dict) else {}
-			reads[rid] = max(reads[rid] if int is type(reads.get(rid)) else 0, wm)
-			r = {**doc, 'checkpoint_watermark': max(int(doc.get('checkpoint_watermark') or 0), wm), 'rule_reads': reads, 'turn_key': self.__turn_key, 'updated_at': now}
-		return r
 	# 2026-12-27
 	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
 	# https://github.com/dmitry-ai/harness/issues/1112
@@ -406,35 +444,6 @@ class RuleReadWindowStore:
 	# 2026-12-27
 	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
 	# https://github.com/dmitry-ai/harness/issues/1112
-	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__missing_required_rules()`
-	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.has_rule_read()`
-	def has_read(self, rule_id: str, *, watermark: int=0) -> bool:
-		data = RuleReadWindowStore.__read_store(RuleReadWindowStore.store_path(self.__turns_dir, self.__turn_key), self.__turn_key)
-		actors = data.get('actor_reads') if self.__is_child and isinstance(data.get('actor_reads'), dict) else {}
-		reads = (actors.get(self.__actor_id) if self.__actor_id and isinstance(actors.get(self.__actor_id), dict) else {}) if self.__is_child else (data.get('rule_reads') if isinstance(data.get('rule_reads'), dict) else {})
-		val = reads.get(str(rule_id or '').strip())
-		return int is type(val) and int(watermark) <= val
-	# 2026-12-27
-	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
-	# https://github.com/dmitry-ai/harness/issues/1112
-	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_allowed_read()`
-	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_rule_read()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__precredit_code_rules()`
-	# @used-by tests/81–100/98.py::T98::t6
-	def record_read(self, rule_id: str, *, watermark: int=0) -> bool:
-		from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
-		rid, fp, r = (str(rule_id or '').strip(), RuleReadWindowStore.store_path(self.__turns_dir, self.__turn_key), False)
-		if self.__turn_key and rid and ((not self.__is_child) or bool(self.__actor_id)):
-			with suppress(OSError, TimeoutError, ValueError):
-				fp.parent.mkdir(parents=True, exist_ok=True)
-				with dfh_locked(fp.with_suffix('.lock'), timeout=2.0):
-					out = self.__merge_read_doc(RuleReadWindowStore.__read_store(fp, self.__turn_key), rid, watermark)
-					dfh_replace_bytes(fp, (json.dumps(out, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
-					r = True
-		return r
-	# 2026-12-27
-	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
-	# https://github.com/dmitry-ai/harness/issues/1112
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.check_pre_tool()`
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_allowed_read()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__child_actor_binding()`
@@ -458,12 +467,3 @@ class RuleReadWindowStore:
 	@classmethod
 	def store_path(cls, turns_dir: Path, turn_key: str) -> Path:
 		return Path(turns_dir) / 'read-digests' / f'{cls.__safe_key(turn_key)}-rules.json'
-	# 2026-12-27
-	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
-	# https://github.com/dmitry-ai/harness/issues/1112
-	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__missing_required_rules()`
-	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.record_allowed_read()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__precredit_code_rules()`
-	# @used-by tests/81–100/98.py::T98::t6
-	def watermark(self, binding: Mapping[str, Any] | None=None) -> int:
-		return RuleReadWindowStore.current_watermark(self.__turns_dir, self.__turn_key, binding=binding)

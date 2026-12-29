@@ -13,6 +13,14 @@ class CdpActivePortCheck:
 	__DENY_READ = 'EXEC-1 / EXEC-3 / M-4: Direct read_file of DevTools' + 'ActivePort is prohibited; use harness.py or df_text.py GuardedCDP.'
 	__PERIM_SUFFIXES = (__AP_SUFFIX, '/local state', '/cookies', '/login data', '/web data')
 	__TOOLS = frozenset({'edit_file', 'read_file', 'write_file'})
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__cdp_browser_specs()`
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		r: tuple[Violation, ...] = ()
+		if Stage.PRE_TOOL == ctx.stage and str(ctx.target.tool_name or '') in self.__TOOLS:
+			raw_p = str(ctx.target.path or ctx.tool_args.get('Path') or '').strip()
+			if CdpActivePortCheck.__is_active_port_path(raw_p):
+				r = (Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=self.__DENY_READ),)
+		return r
 	# @used-by :meth:`CdpActivePortCheck.__is_active_port_path()`
 	@staticmethod
 	def __in_perimeter_active_ports(norm_p: str) -> bool:
@@ -33,11 +41,3 @@ class CdpActivePortCheck:
 	@classmethod
 	def __is_candidate_path(cls, norm_p: str) -> bool:
 		return cls.__AP_NAME == norm_p or norm_p.endswith(cls.__PERIM_SUFFIXES)
-	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__cdp_browser_specs()`
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		r: tuple[Violation, ...] = ()
-		if Stage.PRE_TOOL == ctx.stage and str(ctx.target.tool_name or '') in self.__TOOLS:
-			raw_p = str(ctx.target.path or ctx.tool_args.get('Path') or '').strip()
-			if CdpActivePortCheck.__is_active_port_path(raw_p):
-				r = (Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=self.__DENY_READ),)
-		return r

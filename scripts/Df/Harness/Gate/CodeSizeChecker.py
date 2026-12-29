@@ -35,10 +35,6 @@ class CodeSizeChecker:
 		self.__path = path
 		self.__source = source
 		self.__baseline_source = baseline_source
-	# @used-by unused
-	@staticmethod
-	def is_legacy_oversized_baseline(path: str | Path, baseline_source: str | None) -> bool:
-		return dfh_is_legacy_oversized_baseline(baseline_source, is_test=CodeClassifier.is_test_file(path))
 	# 2026-12-27
 	# "Unify code4.func_params policy enforcement across Python gates and Tier-0 preflight":
 	# https://github.com/dmitry-ai/harness/issues/1074
@@ -69,3 +65,7 @@ class CodeSizeChecker:
 	# @used-by :meth:`CodeSizeChecker.check()`
 	def check_params(self) -> list[str]:
 		return dfh_check_python_params(self.__path, self.__source, baseline_source=self.__baseline_source, is_test=CodeClassifier.is_test_file(self.__path))
+	# @used-by unused
+	@staticmethod
+	def is_legacy_oversized_baseline(path: str | Path, baseline_source: str | None) -> bool:
+		return dfh_is_legacy_oversized_baseline(baseline_source, is_test=CodeClassifier.is_test_file(path))

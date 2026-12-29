@@ -24,6 +24,57 @@ class BatchCollector:
 		self.__cdp_fetcher = cdp_fetcher
 		self.__http_get = http_get
 		self.__cdp_call = cdp_call
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :meth:`BatchCollector.run()`
+	def __run_plan_entry(self, entry, idx: int, shared_shell: dict, use_lazy: bool) -> dict:
+		try:
+			if not isinstance(entry, dict):
+				raise ValueError('Each request must be an object')
+			profile = entry.get('profile', 'html')
+			if profile not in PROFILES and 'auto' != profile:
+				raise ValueError('Unknown extraction profile')
+			entry_sid = entry.get('session_id', self.__session_id)
+			eff_cp, eff_bctx = (entry.get('chrome_profile', self.__chrome_profile), entry.get('browser_context_id', self.__browser_context_id))
+			allow_lazy = use_lazy and (not (entry_sid or self.__session_id or eff_cp or eff_bctx))
+			eff_cdp = (lambda pr, t, **kw: self.__lazy_headless_fetch(shared_shell, pr, t, **kw)) if allow_lazy else self.__cdp_fetcher
+			r = HttpCollector(self.__root, entry['url'], profile=profile, scope=entry.get('scope', 'public'), session_id=entry_sid, chrome_profile=eff_cp, browser_context_id=eff_bctx, refresh_reason=entry.get('refresh_reason'), max_age=entry.get('max_age', 86400), headers=entry.get('headers'), context=entry.get('context'), fetcher=self.__fetcher, browser=entry.get('browser', self.__browser), cdp_port=self.__cdp_port, cdp_fetcher=eff_cdp, http_get=self.__http_get, cdp_call=self.__cdp_call).collect()
+		except PermissionError:
+			raise
+		except (OSError, ValueError, KeyError, TypeError) as exc:
+			r = {'error': type(exc).__name__, 'detail': 'Invalid or unavailable input; check this plan entry', 'request_index': idx}
+		return r
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :meth:`BatchCollector.run()`
+	def __validate_plan_selectors(self) -> None:
+		top_sel = dfh_validate_profile_selector_args(chrome_profile=self.__chrome_profile, browser_context_id=self.__browser_context_id)
+		if 'never' == self.__browser and (top_sel['chrome_profile'] or top_sel['browser_context_id']):
+			raise ValueError('browser="never" cannot be combined with explicit Chrome profile selectors')
+		for entry in self.__plan['requests']:
+			if isinstance(entry, dict):
+				eff_cp = entry.get('chrome_profile', top_sel['chrome_profile'])
+				eff_bctx = entry.get('browser_context_id', top_sel['browser_context_id'])
+				sel = dfh_validate_profile_selector_args(chrome_profile=eff_cp, browser_context_id=eff_bctx, context=entry.get('context'))
+				if 'never' == entry.get('browser', self.__browser) and (sel['chrome_profile'] or sel['browser_context_id']):
+					raise ValueError('browser="never" cannot be combined with explicit Chrome profile selectors')
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :func:`agent_tools.research.collect_plan()`
+	# @used-by :meth:`BatchCollector.collect_http_batch()`
+	def run(self) -> dict:
+		if self.__browser not in BROWSER_MODES:
+			raise ValueError(f'Unknown browser mode: {self.__browser}; choose {BROWSER_MODES}')
+		if not isinstance(self.__plan, dict) or not isinstance(self.__plan.get('requests'), list) or (not self.__plan['requests']):
+			raise ValueError('Plan needs a nonempty requests list')
+		self.__validate_plan_selectors()
+		shared_shell: dict = {'instance': None}
+		use_lazy = None is self.__cdp_fetcher and None is self.__http_get and None is self.__cdp_call and None is self.__cdp_port
+		results: list[dict] = []
+		try:
+			for idx, entry in enumerate(self.__plan['requests']):
+				results.append(self.__run_plan_entry(entry, idx, shared_shell, use_lazy))
+		finally:
+			if None is not shared_shell['instance']:
+				shared_shell['instance'].close()
+		return self.__build_batch_result(self.__root, results, include_detail=True)
 	# @used-by :meth:`BatchCollector.collect_browser_batch()`
 	# @used-by :meth:`BatchCollector.run()`
 	@staticmethod
@@ -84,38 +135,6 @@ class BatchCollector:
 			r = {'url': url, 'error': type(exc).__name__, 'detail': str(exc)}
 		return r
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
-	# @used-by :meth:`BatchCollector.run()`
-	def __run_plan_entry(self, entry, idx: int, shared_shell: dict, use_lazy: bool) -> dict:
-		try:
-			if not isinstance(entry, dict):
-				raise ValueError('Each request must be an object')
-			profile = entry.get('profile', 'html')
-			if profile not in PROFILES and 'auto' != profile:
-				raise ValueError('Unknown extraction profile')
-			entry_sid = entry.get('session_id', self.__session_id)
-			eff_cp, eff_bctx = (entry.get('chrome_profile', self.__chrome_profile), entry.get('browser_context_id', self.__browser_context_id))
-			allow_lazy = use_lazy and (not (entry_sid or self.__session_id or eff_cp or eff_bctx))
-			eff_cdp = (lambda pr, t, **kw: self.__lazy_headless_fetch(shared_shell, pr, t, **kw)) if allow_lazy else self.__cdp_fetcher
-			r = HttpCollector(self.__root, entry['url'], profile=profile, scope=entry.get('scope', 'public'), session_id=entry_sid, chrome_profile=eff_cp, browser_context_id=eff_bctx, refresh_reason=entry.get('refresh_reason'), max_age=entry.get('max_age', 86400), headers=entry.get('headers'), context=entry.get('context'), fetcher=self.__fetcher, browser=entry.get('browser', self.__browser), cdp_port=self.__cdp_port, cdp_fetcher=eff_cdp, http_get=self.__http_get, cdp_call=self.__cdp_call).collect()
-		except PermissionError:
-			raise
-		except (OSError, ValueError, KeyError, TypeError) as exc:
-			r = {'error': type(exc).__name__, 'detail': 'Invalid or unavailable input; check this plan entry', 'request_index': idx}
-		return r
-	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
-	# @used-by :meth:`BatchCollector.run()`
-	def __validate_plan_selectors(self) -> None:
-		top_sel = dfh_validate_profile_selector_args(chrome_profile=self.__chrome_profile, browser_context_id=self.__browser_context_id)
-		if 'never' == self.__browser and (top_sel['chrome_profile'] or top_sel['browser_context_id']):
-			raise ValueError('browser="never" cannot be combined with explicit Chrome profile selectors')
-		for entry in self.__plan['requests']:
-			if isinstance(entry, dict):
-				eff_cp = entry.get('chrome_profile', top_sel['chrome_profile'])
-				eff_bctx = entry.get('browser_context_id', top_sel['browser_context_id'])
-				sel = dfh_validate_profile_selector_args(chrome_profile=eff_cp, browser_context_id=eff_bctx, context=entry.get('context'))
-				if 'never' == entry.get('browser', self.__browser) and (sel['chrome_profile'] or sel['browser_context_id']):
-					raise ValueError('browser="never" cannot be combined with explicit Chrome profile selectors')
-	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :func:`agent_tools.research.collect_browser_batch()`
 	# @used-by :meth:`Df.Harness.Research.BrowserCollector.BrowserCollector.collect()`
 	@classmethod
@@ -147,22 +166,3 @@ class BatchCollector:
 			raise ValueError('Provide at least one HTTP(S) URL')
 		plan = {'requests': [{'url': u, 'profile': profile, 'scope': scope, 'session_id': session_id, 'chrome_profile': sel['chrome_profile'], 'browser_context_id': sel['browser_context_id'], 'refresh_reason': refresh_reason, 'max_age': max_age, 'headers': headers, 'context': context, 'browser': browser} for u in cleaned]}
 		return cls(root, plan, fetcher=fetcher, browser=browser, cdp_port=cdp_port, session_id=session_id, chrome_profile=sel['chrome_profile'], browser_context_id=sel['browser_context_id'], cdp_fetcher=cdp_fetcher, http_get=http_get, cdp_call=cdp_call).run()
-	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
-	# @used-by :func:`agent_tools.research.collect_plan()`
-	# @used-by :meth:`BatchCollector.collect_http_batch()`
-	def run(self) -> dict:
-		if self.__browser not in BROWSER_MODES:
-			raise ValueError(f'Unknown browser mode: {self.__browser}; choose {BROWSER_MODES}')
-		if not isinstance(self.__plan, dict) or not isinstance(self.__plan.get('requests'), list) or (not self.__plan['requests']):
-			raise ValueError('Plan needs a nonempty requests list')
-		self.__validate_plan_selectors()
-		shared_shell: dict = {'instance': None}
-		use_lazy = None is self.__cdp_fetcher and None is self.__http_get and None is self.__cdp_call and None is self.__cdp_port
-		results: list[dict] = []
-		try:
-			for idx, entry in enumerate(self.__plan['requests']):
-				results.append(self.__run_plan_entry(entry, idx, shared_shell, use_lazy))
-		finally:
-			if None is not shared_shell['instance']:
-				shared_shell['instance'].close()
-		return self.__build_batch_result(self.__root, results, include_detail=True)

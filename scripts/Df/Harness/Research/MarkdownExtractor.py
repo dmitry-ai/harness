@@ -14,6 +14,26 @@ class MarkdownExtractor:
 	# @used-by :meth:`Df.Harness.Research.ObservationBundleScanner.ObservationBundleScanner.__scan_raw_markdown()`
 	def __init__(self, text: str) -> None:
 		self.__text = text
+	# @used-by :func:`agent_tools.research.extract_markdown()`
+	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_document_text()`
+	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.extract()`
+	# @used-by :meth:`Df.Harness.Research.NetworkLinkChecker.NetworkLinkChecker.__check_anchor_status()`
+	# @used-by :meth:`Df.Harness.Research.ObservationBundleScanner.ObservationBundleScanner.__scan_raw_markdown()`
+	def extract(self) -> dict:
+		headings_meta, md_anchors, md_ambiguous, doc_title = MarkdownHeadingParser(self.__text).parse()
+		doc_links, html_anchors = LinkAuditor.references(self.__text)
+		raw_lines = self.__text.splitlines(keepends=True)
+		line_offsets = [0]
+		for ln in raw_lines:
+			line_offsets.append(line_offsets[-1] + len(ln))
+		masked_text = self.__build_masked_text(self.__text, raw_lines)
+		ambiguous_set = set(md_ambiguous) | {a for a, cnt in Counter(html_anchors).items() if 1 < cnt} | (set(html_anchors) & set(md_anchors))
+		clean_headings, sections, anchor_ranges, anchor_content = self.__build_sections(headings_meta, raw_lines, line_offsets, ambiguous_set)
+		self.__collect_html_anchors(self.__text, masked_text, html_anchors, md_anchors, sections, anchor_ranges, anchor_content, ambiguous_set)
+		unesc_full = html_lib.unescape(self.__text)
+		word_count = len(re.findall('\\w+', unesc_full))
+		h1_count = sum((1 for h in clean_headings if 1 == h.get('level')))
+		return {'title': doc_title, 'meta': {}, 'meta_all': {}, 'canonical': [], 'headings': clean_headings, 'anchors': sorted(set(md_anchors) | set(html_anchors)), 'links': [{'href': u, 'text': ''} for u in doc_links], 'scripts': [], 'images': [], 'image_alt_summary': {'total': 0, 'empty_alt': 0, 'filename_like_alt': 0, 'repeated_site_name_alt': 0, 'descriptive_alt': 0}, 'embeds': [], 'word_count': word_count, 'seo_diagnostics': {'h1_count': h1_count, 'missing_h1': 0 == h1_count, 'multiple_h1': 1 < h1_count, 'title_length': len(doc_title), 'overlong_title': 65 < len(doc_title), 'meta_description_length': 0, 'missing_meta_description': True, 'spaced_brand_name': False, 'json_ld_types': [], 'empty_json_ld_description': False, 'insecure_or_relative_json_ld_image': False}, 'json_ld': [], 'sections': sections, 'anchor_ranges': anchor_ranges, 'anchor_content': anchor_content, 'ambiguous_anchors': sorted(ambiguous_set), 'browser_check_required': 0 == word_count, 'text': unesc_full}
 	# @used-by :meth:`MarkdownExtractor.extract()`
 	@staticmethod
 	def __build_masked_text(text: str, raw_lines: list[str]) -> str:
@@ -59,23 +79,3 @@ class MarkdownExtractor:
 					anchor_content.setdefault(ha, []).append(seg if unesc == seg else seg + '\n' + unesc)
 				if 1 < len(anchor_ranges.get(ha, [])):
 					ambiguous_set.add(ha)
-	# @used-by :func:`agent_tools.research.extract_markdown()`
-	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_document_text()`
-	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.extract()`
-	# @used-by :meth:`Df.Harness.Research.NetworkLinkChecker.NetworkLinkChecker.__check_anchor_status()`
-	# @used-by :meth:`Df.Harness.Research.ObservationBundleScanner.ObservationBundleScanner.__scan_raw_markdown()`
-	def extract(self) -> dict:
-		headings_meta, md_anchors, md_ambiguous, doc_title = MarkdownHeadingParser(self.__text).parse()
-		doc_links, html_anchors = LinkAuditor.references(self.__text)
-		raw_lines = self.__text.splitlines(keepends=True)
-		line_offsets = [0]
-		for ln in raw_lines:
-			line_offsets.append(line_offsets[-1] + len(ln))
-		masked_text = self.__build_masked_text(self.__text, raw_lines)
-		ambiguous_set = set(md_ambiguous) | {a for a, cnt in Counter(html_anchors).items() if 1 < cnt} | (set(html_anchors) & set(md_anchors))
-		clean_headings, sections, anchor_ranges, anchor_content = self.__build_sections(headings_meta, raw_lines, line_offsets, ambiguous_set)
-		self.__collect_html_anchors(self.__text, masked_text, html_anchors, md_anchors, sections, anchor_ranges, anchor_content, ambiguous_set)
-		unesc_full = html_lib.unescape(self.__text)
-		word_count = len(re.findall('\\w+', unesc_full))
-		h1_count = sum((1 for h in clean_headings if 1 == h.get('level')))
-		return {'title': doc_title, 'meta': {}, 'meta_all': {}, 'canonical': [], 'headings': clean_headings, 'anchors': sorted(set(md_anchors) | set(html_anchors)), 'links': [{'href': u, 'text': ''} for u in doc_links], 'scripts': [], 'images': [], 'image_alt_summary': {'total': 0, 'empty_alt': 0, 'filename_like_alt': 0, 'repeated_site_name_alt': 0, 'descriptive_alt': 0}, 'embeds': [], 'word_count': word_count, 'seo_diagnostics': {'h1_count': h1_count, 'missing_h1': 0 == h1_count, 'multiple_h1': 1 < h1_count, 'title_length': len(doc_title), 'overlong_title': 65 < len(doc_title), 'meta_description_length': 0, 'missing_meta_description': True, 'spaced_brand_name': False, 'json_ld_types': [], 'empty_json_ld_description': False, 'insecure_or_relative_json_ld_image': False}, 'json_ld': [], 'sections': sections, 'anchor_ranges': anchor_ranges, 'anchor_content': anchor_content, 'ambiguous_anchors': sorted(ambiguous_set), 'browser_check_required': 0 == word_count, 'text': unesc_full}

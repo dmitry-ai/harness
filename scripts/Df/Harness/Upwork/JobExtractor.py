@@ -191,6 +191,25 @@ class JobExtractor:
 			target, details, related, failures, assets, asset_failures = self.__run_captured_session(guard, mux, raw_tabs, eff_ctx, in_default, anchor_tid, job_id, endpoint)
 		return self.__build_result(job_id, target, details, related, failures, assets, asset_failures, report['profile'], tp)
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :func:`agent_tools.upwork_extract.extract_upwork_job()`
+	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_inspect()`
+	def extract(self) -> dict:
+		from agent_tools.text_browser import GuardedCDP, preflight
+		job_id = JobUrlParser.normalize_job_id(self.__url_or_id)
+		cfg = settings() if None is self.__config else self.__config
+		sid = self.__session_id or cfg.get('text', {}).get('browser', {}).get('primary_session_id')
+		if not isinstance(sid, str) or sid not in cfg.get('text', {}).get('browser', {}).get('sessions', {}):
+			raise PermissionError('Configure text.browser.sessions primary session in runtime.json before Upwork CDP extraction')
+		spec = {'session_id': sid, **({'chrome_profile': self.__chrome_profile} if self.__chrome_profile else {}), **({'browser_context_id': self.__browser_context_id} if self.__browser_context_id else {})}
+		guard_root = HARNESS_META if HARNESS_META.is_dir() else Path.cwd()
+		guard = GuardedCDP(guard_root, spec, config=cfg, http_get=self.__http_get, cdp_call=self.__cdp_call)
+		with guard._lock():
+			report = preflight(spec, config=cfg, http_get=guard.get, cdp_call=self.__cdp_call, require_target=False)
+			if not report['valid']:
+				raise PermissionError('; '.join(report['issues']) or 'Target Chrome profile could not be verified')
+			r = self.__run_mux(guard, report, job_id, cfg)
+		return r
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :meth:`JobExtractor.__run_captured_session()`
 	@staticmethod
 	def __verify_created_temp_context(mux, target_id: str, effective_ctx: str) -> None:
@@ -214,22 +233,3 @@ class JobExtractor:
 		if not isinstance(result, dict) or result.get('exceptionDetails'):
 			raise RuntimeError(f"Browser evaluation failed: {(result or {}).get('exceptionDetails')}")
 		return result.get('result', {}).get('value')
-	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
-	# @used-by :func:`agent_tools.upwork_extract.extract_upwork_job()`
-	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_inspect()`
-	def extract(self) -> dict:
-		from agent_tools.text_browser import GuardedCDP, preflight
-		job_id = JobUrlParser.normalize_job_id(self.__url_or_id)
-		cfg = settings() if None is self.__config else self.__config
-		sid = self.__session_id or cfg.get('text', {}).get('browser', {}).get('primary_session_id')
-		if not isinstance(sid, str) or sid not in cfg.get('text', {}).get('browser', {}).get('sessions', {}):
-			raise PermissionError('Configure text.browser.sessions primary session in runtime.json before Upwork CDP extraction')
-		spec = {'session_id': sid, **({'chrome_profile': self.__chrome_profile} if self.__chrome_profile else {}), **({'browser_context_id': self.__browser_context_id} if self.__browser_context_id else {})}
-		guard_root = HARNESS_META if HARNESS_META.is_dir() else Path.cwd()
-		guard = GuardedCDP(guard_root, spec, config=cfg, http_get=self.__http_get, cdp_call=self.__cdp_call)
-		with guard._lock():
-			report = preflight(spec, config=cfg, http_get=guard.get, cdp_call=self.__cdp_call, require_target=False)
-			if not report['valid']:
-				raise PermissionError('; '.join(report['issues']) or 'Target Chrome profile could not be verified')
-			r = self.__run_mux(guard, report, job_id, cfg)
-		return r

@@ -192,40 +192,6 @@ class ShellLexer:
 		else:
 			r = (pos + 1, depth)
 		return r
-	# @used-by :meth:`ShellLexer.__read_double_quote()`
-	@staticmethod
-	def __step_double_quote(text: str, pos: int, length: int, buf: list[str]) -> tuple[bool, int]:
-		ch = text[pos]
-		done = False
-		if '"' == ch:
-			if pos + 1 < length and '"' == text[pos + 1]:
-				buf.append('"')
-				nxt = pos + 2
-			else:
-				done, nxt = (True, pos + 1)
-		elif '`' == ch and pos + 1 < length:
-			buf.append(ShellLexer.__BACKTICK_MAP.get(text[pos + 1], text[pos + 1]))
-			nxt = pos + 2
-		elif '\\' == ch and pos + 1 < length and text[pos + 1] in ('"', '\\'):
-			nxt = ShellLexer.__step_dq_backslash(text, pos, length, buf)
-		else:
-			buf.append(ch)
-			nxt = pos + 1
-		return (done, nxt)
-	# @used-by :meth:`ShellLexer.__step_double_quote()`
-	@staticmethod
-	def __step_dq_backslash(text: str, pos: int, length: int, buf: list[str]) -> int:
-		nxt = text[pos + 1]
-		if '"' == nxt:
-			buf.append('"')
-			r = pos + 2
-		elif '\\' == nxt and pos + 2 < length and '"' == text[pos + 2]:
-			buf.append('\\')
-			r = pos + 2
-		else:
-			buf.append('\\')
-			r = pos + 1
-		return r
 	# @used-by :meth:`ShellLexer.__step_token()`
 	def __step_op_or_word(self, pos: int, queue: list[tuple[str, bool]], out: list[ShellToken]) -> int:
 		op_hit = self.__read_op_or_redir(pos)
@@ -350,3 +316,37 @@ class ShellLexer:
 			else:
 				i = self.__step_token(i, heredocs, out)
 		return out
+	# @used-by :meth:`ShellLexer.__read_double_quote()`
+	@staticmethod
+	def __step_double_quote(text: str, pos: int, length: int, buf: list[str]) -> tuple[bool, int]:
+		ch = text[pos]
+		done = False
+		if '"' == ch:
+			if pos + 1 < length and '"' == text[pos + 1]:
+				buf.append('"')
+				nxt = pos + 2
+			else:
+				done, nxt = (True, pos + 1)
+		elif '`' == ch and pos + 1 < length:
+			buf.append(ShellLexer.__BACKTICK_MAP.get(text[pos + 1], text[pos + 1]))
+			nxt = pos + 2
+		elif '\\' == ch and pos + 1 < length and text[pos + 1] in ('"', '\\'):
+			nxt = ShellLexer.__step_dq_backslash(text, pos, length, buf)
+		else:
+			buf.append(ch)
+			nxt = pos + 1
+		return (done, nxt)
+	# @used-by :meth:`ShellLexer.__step_double_quote()`
+	@staticmethod
+	def __step_dq_backslash(text: str, pos: int, length: int, buf: list[str]) -> int:
+		nxt = text[pos + 1]
+		if '"' == nxt:
+			buf.append('"')
+			r = pos + 2
+		elif '\\' == nxt and pos + 2 < length and '"' == text[pos + 2]:
+			buf.append('\\')
+			r = pos + 2
+		else:
+			buf.append('\\')
+			r = pos + 1
+		return r

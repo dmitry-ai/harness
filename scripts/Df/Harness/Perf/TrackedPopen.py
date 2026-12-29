@@ -27,6 +27,24 @@ class TrackedPopen(subprocess.Popen):
 			stats['popen_s'] += dt
 			stats[f'{self.__perf_cat}_count'] += 1
 			stats[f'{self.__perf_cat}_s'] += dt
+	# @used-by :meth:`subprocess.Popen.communicate()`
+	# @see :meth:`subprocess.Popen.communicate()`
+	@override
+	def communicate(self, *a, **kw):
+		try:
+			r = super().communicate(*a, **kw)
+		finally:
+			self.__perf_finish()
+		return r
+	# @used-by :meth:`subprocess.Popen.wait()`
+	# @see :meth:`subprocess.Popen.wait()`
+	@override
+	def wait(self, *a, **kw):
+		try:
+			r = super().wait(*a, **kw)
+		finally:
+			self.__perf_finish()
+		return r
 	# @used-by :meth:`TrackedPopen.install()`
 	@staticmethod
 	def __tracked_sleep(secs: float) -> None:
@@ -64,21 +82,3 @@ class TrackedPopen(subprocess.Popen):
 	def restore(orig_popen: Any, orig_sleep: Any) -> None:
 		subprocess.Popen, time.sleep = (orig_popen, orig_sleep)
 		TrackedPopen.__ACTIVE_STATS = None
-	# @used-by :meth:`subprocess.Popen.communicate()`
-	# @see :meth:`subprocess.Popen.communicate()`
-	@override
-	def communicate(self, *a, **kw):
-		try:
-			r = super().communicate(*a, **kw)
-		finally:
-			self.__perf_finish()
-		return r
-	# @used-by :meth:`subprocess.Popen.wait()`
-	# @see :meth:`subprocess.Popen.wait()`
-	@override
-	def wait(self, *a, **kw):
-		try:
-			r = super().wait(*a, **kw)
-		finally:
-			self.__perf_finish()
-		return r

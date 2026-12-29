@@ -24,17 +24,6 @@ class PendingRepoResolver:
 					rt = self.__norm_path(raw_rt) if raw_rt else None
 					r.append((slug, slug.split('/', 1)[1].lower(), rt))
 		return r
-	# @used-by :meth:`PendingRepoResolver.resolve_slug_for_existing_repo()`
-	@staticmethod
-	def __has_configured_remote(repo_root: Path) -> bool:
-		cfg_file = dfh_git_config_file(repo_root)
-		r = False
-		if cfg_file.is_file():
-			try:
-				r = '[remote "' in cfg_file.read_text(encoding='utf-8', errors='replace').lower()
-			except OSError:
-				r = False
-		return r
 	# @used-by :meth:`PendingRepoResolver.__resolve_explicit_pending()`
 	# @used-by :meth:`PendingRepoResolver.resolve_slug_for_existing_repo()`
 	def __init_entries(self) -> list[tuple[Path, str, str]]:
@@ -44,25 +33,6 @@ class PendingRepoResolver:
 			if raw_rt:
 				r.append((self.__norm_path(raw_rt), str(ev.get('action') or ''), str(ev.get('repo_slug') or '').strip()))
 		return r
-	# @used-by :meth:`PendingRepoResolver.is_pending_tracked_root()`
-	@staticmethod
-	def __is_declared_code_repo(repo_root: Path) -> bool:
-		from agent_tools.path_registry import project_paths
-		r = False
-		try:
-			pp = project_paths(repo_root)
-			r = any((repo_root == cr for cr in pp.code_repos))
-		except (OSError, ValueError):
-			r = False
-		return r
-	# @used-by :meth:`PendingRepoResolver.__match_gh_create_for_dir()`
-	# @used-by :meth:`PendingRepoResolver.is_pending_tracked_root()`
-	# @used-by :meth:`PendingRepoResolver.resolve_pending_target()`
-	@classmethod
-	def __is_v2_code_dir(cls, path: Path) -> bool:
-		is_v2_tail = 4 <= len(path.parts) and path.parts[-4:] in cls.__V2_CODE_TAILS
-		is_legacy_code = 'code' == path.name and ((path.parent / '_').is_dir() or (path.parent / '.agents').is_dir())
-		return is_v2_tail or is_legacy_code
 	# @used-by :meth:`PendingRepoResolver.resolve_pending_target()`
 	# @used-by :meth:`PendingRepoResolver.resolve_slug_for_existing_repo()`
 	def __match_gh_create_for_dir(self, repo_dir: Path) -> str | None:
@@ -74,26 +44,6 @@ class PendingRepoResolver:
 			r = next((slug for slug, name_low in unscoped if name_low == dir_low), None)
 			if None is r and self.__is_v2_code_dir(repo_dir):
 				r = self.__match_unscoped_v2(unscoped, repo_dir)
-		return r
-	# @used-by :meth:`PendingRepoResolver.__match_gh_create_for_dir()`
-	@staticmethod
-	def __match_unscoped_v2(unscoped: list[tuple[str, str]], repo_dir: Path) -> str | None:
-		non_meta = [(slug, nl) for slug, nl in unscoped if not nl.endswith('--meta')]
-		pars = list(repo_dir.parents[:5])
-		tokens = {p.name.lower().replace('_', '-') for p in pars}
-		tokens.update((f'{pars[i + 1].name}-{pars[i].name}'.lower().replace('_', '-') for i in range(len(pars) - 1)))
-		return next((slug for slug, nl in non_meta if nl.replace('_', '-') in tokens), None)
-	# @used-by :meth:`PendingRepoResolver.__gh_creates()`
-	# @used-by :meth:`PendingRepoResolver.__init_entries()`
-	# @used-by :meth:`PendingRepoResolver.resolve_pending_target()`
-	# @used-by :meth:`PendingRepoResolver.resolve_slug_for_existing_repo()`
-	@staticmethod
-	def __norm_path(path: str | Path) -> Path:
-		cand = HostPathNormalizer(path).normalize()
-		try:
-			r = cand.resolve()
-		except OSError:
-			r = cand
 		return r
 	# @used-by :meth:`PendingRepoResolver.resolve_pending_target()`
 	def __resolve_explicit_pending(self, full: Path) -> tuple[Path, str] | None:
@@ -144,4 +94,54 @@ class PendingRepoResolver:
 			r = entries[-1][2]
 		if None is r and (not self.__has_configured_remote(norm)):
 			r = self.__match_gh_create_for_dir(norm)
+		return r
+	# @used-by :meth:`PendingRepoResolver.resolve_slug_for_existing_repo()`
+	@staticmethod
+	def __has_configured_remote(repo_root: Path) -> bool:
+		cfg_file = dfh_git_config_file(repo_root)
+		r = False
+		if cfg_file.is_file():
+			try:
+				r = '[remote "' in cfg_file.read_text(encoding='utf-8', errors='replace').lower()
+			except OSError:
+				r = False
+		return r
+	# @used-by :meth:`PendingRepoResolver.is_pending_tracked_root()`
+	@staticmethod
+	def __is_declared_code_repo(repo_root: Path) -> bool:
+		from agent_tools.path_registry import project_paths
+		r = False
+		try:
+			pp = project_paths(repo_root)
+			r = any((repo_root == cr for cr in pp.code_repos))
+		except (OSError, ValueError):
+			r = False
+		return r
+	# @used-by :meth:`PendingRepoResolver.__match_gh_create_for_dir()`
+	# @used-by :meth:`PendingRepoResolver.is_pending_tracked_root()`
+	# @used-by :meth:`PendingRepoResolver.resolve_pending_target()`
+	@classmethod
+	def __is_v2_code_dir(cls, path: Path) -> bool:
+		is_v2_tail = 4 <= len(path.parts) and path.parts[-4:] in cls.__V2_CODE_TAILS
+		is_legacy_code = 'code' == path.name and ((path.parent / '_').is_dir() or (path.parent / '.agents').is_dir())
+		return is_v2_tail or is_legacy_code
+	# @used-by :meth:`PendingRepoResolver.__match_gh_create_for_dir()`
+	@staticmethod
+	def __match_unscoped_v2(unscoped: list[tuple[str, str]], repo_dir: Path) -> str | None:
+		non_meta = [(slug, nl) for slug, nl in unscoped if not nl.endswith('--meta')]
+		pars = list(repo_dir.parents[:5])
+		tokens = {p.name.lower().replace('_', '-') for p in pars}
+		tokens.update((f'{pars[i + 1].name}-{pars[i].name}'.lower().replace('_', '-') for i in range(len(pars) - 1)))
+		return next((slug for slug, nl in non_meta if nl.replace('_', '-') in tokens), None)
+	# @used-by :meth:`PendingRepoResolver.__gh_creates()`
+	# @used-by :meth:`PendingRepoResolver.__init_entries()`
+	# @used-by :meth:`PendingRepoResolver.resolve_pending_target()`
+	# @used-by :meth:`PendingRepoResolver.resolve_slug_for_existing_repo()`
+	@staticmethod
+	def __norm_path(path: str | Path) -> Path:
+		cand = HostPathNormalizer(path).normalize()
+		try:
+			r = cand.resolve()
+		except OSError:
+			r = cand
 		return r

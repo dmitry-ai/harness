@@ -24,6 +24,26 @@ class RulesManifest:
 		self.__policy = RulesBudgetPolicy.from_overrides(max_file_bytes=max_file_bytes, max_always_on_bytes=max_always_on_bytes, max_always_on_tokens=max_always_on_tokens)
 		self.__check_always_on_bytes = None is not max_always_on_bytes
 		self.__check_always_on_tokens = None is not max_always_on_tokens
+	# @used-by :func:`agent_tools.rules_manifest.validate_shared_rules_for_doctor()`
+	# @used-by tests/41–60/47.py::T47::t4
+	def validate_for_doctor(self) -> tuple[list[Path], dict[str, int], dict]:
+		entries = RulesManifest.scan_rules(self.__primary)
+		if not entries:
+			raise ValueError('Rules are missing in shared rules directory')
+		for entry in entries:
+			# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+			RulesManifest.__validate_rule_entry(entry, self.__policy)
+		always = [e for e in entries if 'always_on' == e['trigger']]
+		on_demand = [e for e in entries if 'model_decision' == e['trigger']]
+		always_bytes = sum((e['bytes'] for e in always))
+		always_tokens = sum((e['estimated_tokens'] for e in always))
+		# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+		if self.__check_always_on_bytes and self.__policy.max_always_on_bytes < always_bytes:
+			raise ValueError(f'Aggregate always_on rules ({always_bytes} bytes) exceed the {self.__policy.max_always_on_bytes:,}-byte budget')
+		if self.__check_always_on_tokens and self.__policy.max_always_on_tokens < always_tokens:
+			raise ValueError(f'Aggregate always_on rules ({always_tokens} estimated tokens) exceed the {self.__policy.max_always_on_tokens:,}-token budget')
+		meta = RulesManifest.__build_doctor_rule_meta(self.__primary, always, on_demand, always_bytes, always_tokens)
+		return ([e['path'] for e in entries], {e['name']: e['bytes'] for e in entries}, meta)
 	# @used-by :meth:`RulesManifest.validate_for_doctor()`
 	@staticmethod
 	def __build_doctor_rule_meta(primary: Path, always: list[dict], on_demand: list[dict], always_bytes: int, always_tokens: int) -> dict:
@@ -240,23 +260,3 @@ class RulesManifest:
 	@staticmethod
 	def scan_rules(primary: Path) -> list[dict]:
 		return [RulesManifest.inspect_rule(p) for p in sorted((Path(primary) / 'rules').glob('*.md'))]
-	# @used-by :func:`agent_tools.rules_manifest.validate_shared_rules_for_doctor()`
-	# @used-by tests/41–60/47.py::T47::t4
-	def validate_for_doctor(self) -> tuple[list[Path], dict[str, int], dict]:
-		entries = RulesManifest.scan_rules(self.__primary)
-		if not entries:
-			raise ValueError('Rules are missing in shared rules directory')
-		for entry in entries:
-			# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
-			RulesManifest.__validate_rule_entry(entry, self.__policy)
-		always = [e for e in entries if 'always_on' == e['trigger']]
-		on_demand = [e for e in entries if 'model_decision' == e['trigger']]
-		always_bytes = sum((e['bytes'] for e in always))
-		always_tokens = sum((e['estimated_tokens'] for e in always))
-		# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
-		if self.__check_always_on_bytes and self.__policy.max_always_on_bytes < always_bytes:
-			raise ValueError(f'Aggregate always_on rules ({always_bytes} bytes) exceed the {self.__policy.max_always_on_bytes:,}-byte budget')
-		if self.__check_always_on_tokens and self.__policy.max_always_on_tokens < always_tokens:
-			raise ValueError(f'Aggregate always_on rules ({always_tokens} estimated tokens) exceed the {self.__policy.max_always_on_tokens:,}-token budget')
-		meta = RulesManifest.__build_doctor_rule_meta(self.__primary, always, on_demand, always_bytes, always_tokens)
-		return ([e['path'] for e in entries], {e['name']: e['bytes'] for e in entries}, meta)

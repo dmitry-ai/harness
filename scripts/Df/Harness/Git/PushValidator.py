@@ -11,25 +11,6 @@ class PushValidator:
 	# @used-by tests/101–120/117.py::T117::t2
 	def __init__(self, gate) -> None:
 		self.__gate = gate
-	# 2026-12-28
-	# "Bypass Git push and commit blob-size guards in PushValidator during active Emergency Mode":
-	# https://github.com/dmitry-ai/harness/issues/1178
-	# @used-by :meth:`PushValidator.__validate_write_subcommand()`
-	# @used-by :meth:`PushValidator.__verify_commit()`
-	@staticmethod
-	def __is_emergency(pol) -> bool:
-		return None is not pol and bool(pol.is_emergency())
-	# @used-by :meth:`PushValidator.__verify_commit_agent_args()`
-	@staticmethod
-	def __read_commit_msg(msg: str | None, msg_file: str | None, cwd: Path | None) -> str | None:
-		r = msg
-		if None is r and msg_file and '-' != msg_file:
-			mf = HostPathNormalizer(msg_file).normalize()
-			if not mf.is_absolute():
-				mf = (HostPathNormalizer(cwd or Path.cwd()).normalize() / mf).resolve()
-			if mf.is_file():
-				r = mf.read_text(encoding='utf-8', errors='replace')
-		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into Git hook drivers": https://github.com/dmitry-ai/harness/issues/985
 	# @used-by :meth:`PushValidator.validate()`
 	def __resolve_agent_policy(self, is_agent: bool, policy=None):
@@ -115,3 +96,22 @@ class PushValidator:
 				MainCheckoutMutationSpecification.verify_or_raise(norm, subcommand=cmd_name, cwd=cwd, is_agent=is_agent, fallback_repo_root=self.__gate.root, policy=pol)
 			if cmd_name in ('commit', 'push', 'filter-branch', 'merge', 'rebase', 'cherry-pick'):
 				self.__validate_write_subcommand(cmd_name, norm, cwd, is_agent, pol)
+	# 2026-12-28
+	# "Bypass Git push and commit blob-size guards in PushValidator during active Emergency Mode":
+	# https://github.com/dmitry-ai/harness/issues/1178
+	# @used-by :meth:`PushValidator.__validate_write_subcommand()`
+	# @used-by :meth:`PushValidator.__verify_commit()`
+	@staticmethod
+	def __is_emergency(pol) -> bool:
+		return None is not pol and bool(pol.is_emergency())
+	# @used-by :meth:`PushValidator.__verify_commit_agent_args()`
+	@staticmethod
+	def __read_commit_msg(msg: str | None, msg_file: str | None, cwd: Path | None) -> str | None:
+		r = msg
+		if None is r and msg_file and '-' != msg_file:
+			mf = HostPathNormalizer(msg_file).normalize()
+			if not mf.is_absolute():
+				mf = (HostPathNormalizer(cwd or Path.cwd()).normalize() / mf).resolve()
+			if mf.is_file():
+				r = mf.read_text(encoding='utf-8', errors='replace')
+		return r

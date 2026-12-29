@@ -28,6 +28,27 @@ class MagentoLogPruner:
 	# 2026-12-27
 	# "Add confined remote log pruning to magento-sync":
 	# https://github.com/dmitry-ai/harness/issues/1116
+	# @used-by tests/41–60/46.py::T46::t10
+	# @used-by tests/41–60/46.py::T46::t8
+	# @used-by tests/41–60/46.py::T46::t9
+	def prune_logs(self, env_name: str, paths: Sequence[str], *, dry_run: bool=False) -> dict[str, Any]:
+		env_cfg = self.__registry.get(env_name)
+		root_dir = SshPosixTransport.assert_confined(env_cfg['root_dir'], env_cfg['confinement_prefix'])
+		planned, errs = self.__validate_paths(root_dir, env_cfg['confinement_prefix'], paths)
+		if errs:
+			r: dict[str, Any] = {'deleted_files': [], 'dry_run': dry_run, 'env': env_name, 'errors': errs, 'missing_files': [], 'planned_files': [], 'rejected_files': list(paths), 'valid': False}
+		elif dry_run:
+			r = {'deleted_files': [], 'dry_run': True, 'env': env_name, 'errors': [], 'missing_files': [], 'planned_files': planned, 'rejected_files': [], 'valid': True}
+		else:
+			paths_b64 = base64.b64encode(json.dumps(planned).encode('utf-8')).decode('ascii')
+			conf_q = SshPosixTransport.posix_quote(env_cfg['confinement_prefix'])
+			script = f'cd {SshPosixTransport.posix_quote(root_dir)}\nphp -r {SshPosixTransport.posix_quote(self.__PRUNE_PHP)} -- {SshPosixTransport.posix_quote(paths_b64)} {conf_q}\n'
+			res = self.__transport.run_script(env_cfg['ssh_target'], script, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'])
+			r = self.__parse_remote_output(env_name, planned, res)
+		return r
+	# 2026-12-27
+	# "Add confined remote log pruning to magento-sync":
+	# https://github.com/dmitry-ai/harness/issues/1116
 	# @used-by :meth:`MagentoLogPruner.prune_logs()`
 	@classmethod
 	def __parse_remote_output(cls, env_name: str, planned: list[str], res: Mapping[str, Any]) -> dict[str, Any]:
@@ -102,24 +123,3 @@ class MagentoLogPruner:
 		combined = buckets[0] + buckets[1] + buckets[2]
 		if len(combined) != len(set(combined)) or set(combined) != set(planned):
 			raise ValueError('remote buckets do not partition planned paths')
-	# 2026-12-27
-	# "Add confined remote log pruning to magento-sync":
-	# https://github.com/dmitry-ai/harness/issues/1116
-	# @used-by tests/41–60/46.py::T46::t10
-	# @used-by tests/41–60/46.py::T46::t8
-	# @used-by tests/41–60/46.py::T46::t9
-	def prune_logs(self, env_name: str, paths: Sequence[str], *, dry_run: bool=False) -> dict[str, Any]:
-		env_cfg = self.__registry.get(env_name)
-		root_dir = SshPosixTransport.assert_confined(env_cfg['root_dir'], env_cfg['confinement_prefix'])
-		planned, errs = self.__validate_paths(root_dir, env_cfg['confinement_prefix'], paths)
-		if errs:
-			r: dict[str, Any] = {'deleted_files': [], 'dry_run': dry_run, 'env': env_name, 'errors': errs, 'missing_files': [], 'planned_files': [], 'rejected_files': list(paths), 'valid': False}
-		elif dry_run:
-			r = {'deleted_files': [], 'dry_run': True, 'env': env_name, 'errors': [], 'missing_files': [], 'planned_files': planned, 'rejected_files': [], 'valid': True}
-		else:
-			paths_b64 = base64.b64encode(json.dumps(planned).encode('utf-8')).decode('ascii')
-			conf_q = SshPosixTransport.posix_quote(env_cfg['confinement_prefix'])
-			script = f'cd {SshPosixTransport.posix_quote(root_dir)}\nphp -r {SshPosixTransport.posix_quote(self.__PRUNE_PHP)} -- {SshPosixTransport.posix_quote(paths_b64)} {conf_q}\n'
-			res = self.__transport.run_script(env_cfg['ssh_target'], script, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'])
-			r = self.__parse_remote_output(env_name, planned, res)
-		return r

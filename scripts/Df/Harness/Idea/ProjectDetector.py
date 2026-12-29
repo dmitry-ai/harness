@@ -18,6 +18,51 @@ class ProjectDetector:
 	def __init__(self, registry: ProfileRegistry | None=None) -> None:
 		self.registry = ProfileRegistry.default() if None is registry else registry
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.IdeaCli.IdeaCli.__exec_detect()`
+	# @used-by tests/41–60/49.py::T49::t7
+	# @uses :meth:`Df.Harness.Idea.ProfileRegistry.ProfileRegistry.describe()`
+	def detect(self, root: str | Path, *, requested: Sequence[str] | None=None) -> dict[str, Any]:
+		ctx = self.detect_context(root)
+		active = self.detect_profiles(ctx, requested=requested)
+		slot1 = self.resolve_slot1_suffix(active)
+		return {
+			'detected_title_prefix': self.detect_existing_title_prefix(ctx, slot1),
+			'existing_instances': [p.name for p in ctx.existing_instances],
+			'instance_names': dict(ctx.instance_names),
+			'macros': self.collect_macros(ctx, active),
+			'module_specs': self.collect_module_specs(ctx, active),
+			'profiles': [p.profile_id for p in active],
+			'project_name': ctx.project_name,
+			'project_root': ctx.root.as_posix(),
+			'registered_profiles': self.registry.describe(),
+			'root_excludes': self.collect_root_excludes(ctx, active),
+			'slot1_suffix': slot1,
+			'valid': True,
+			'vcs_roots': self.collect_vcs_roots(ctx, active),
+		}
+	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.audit()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.apply()`
+	# @used-by :meth:`ProjectDetector.detect()`
+	# @used-by tests/41–60/49.py::T49::t7
+	# @used-by tests/41–60/49.py::T49::t9
+	# @uses :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.detect()`
+	# @uses :meth:`Df.Harness.Idea.Profile.GenericProfile.GenericProfile.detect()`
+	# @uses :meth:`Df.Harness.Idea.Profile.MagentoProfile.MagentoProfile.detect()`
+	# @uses :meth:`Df.Harness.Idea.Profile.ServerProfile.ServerProfile.detect()`
+	# @uses :meth:`Df.Harness.Idea.ProfileRegistry.ProfileRegistry.get()`
+	def detect_profiles(self, ctx: ProjectContext, *, requested: Sequence[str] | None=None) -> list[BaseProfile]:
+		req = list(dict.fromkeys((str(pid).strip() for pid in requested if str(pid).strip()))) if requested else []
+		if req and ['auto'] != req:
+			r = [self.registry.get(pid) for pid in req]
+		else:
+			specialized = [p for p in self.registry.all_profiles() if 100 > p.priority and p.detect(ctx)]
+			if specialized:
+				r = specialized
+			else:
+				r = [p for p in self.registry.all_profiles() if 100 <= p.priority and p.detect(ctx)]
+		return r
+	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.__load_macros()`
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__collect_plan()`
 	# @used-by :meth:`ProjectDetector.detect()`
@@ -79,29 +124,6 @@ class ProjectDetector:
 					r.append(vr)
 		return r
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
-	# @used-by :meth:`Df.Harness.Idea.IdeaCli.IdeaCli.__exec_detect()`
-	# @used-by tests/41–60/49.py::T49::t7
-	# @uses :meth:`Df.Harness.Idea.ProfileRegistry.ProfileRegistry.describe()`
-	def detect(self, root: str | Path, *, requested: Sequence[str] | None=None) -> dict[str, Any]:
-		ctx = self.detect_context(root)
-		active = self.detect_profiles(ctx, requested=requested)
-		slot1 = self.resolve_slot1_suffix(active)
-		return {
-			'detected_title_prefix': self.detect_existing_title_prefix(ctx, slot1),
-			'existing_instances': [p.name for p in ctx.existing_instances],
-			'instance_names': dict(ctx.instance_names),
-			'macros': self.collect_macros(ctx, active),
-			'module_specs': self.collect_module_specs(ctx, active),
-			'profiles': [p.profile_id for p in active],
-			'project_name': ctx.project_name,
-			'project_root': ctx.root.as_posix(),
-			'registered_profiles': self.registry.describe(),
-			'root_excludes': self.collect_root_excludes(ctx, active),
-			'slot1_suffix': slot1,
-			'valid': True,
-			'vcs_roots': self.collect_vcs_roots(ctx, active),
-		}
-	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.__idea_php_level()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.__resolve_store_dir()`
 	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.__find_enclosing_workspace()`
@@ -126,28 +148,6 @@ class ProjectDetector:
 			if cand:
 				r = cand
 				break
-		return r
-	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
-	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.audit()`
-	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.apply()`
-	# @used-by :meth:`ProjectDetector.detect()`
-	# @used-by tests/41–60/49.py::T49::t7
-	# @used-by tests/41–60/49.py::T49::t9
-	# @uses :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.detect()`
-	# @uses :meth:`Df.Harness.Idea.Profile.GenericProfile.GenericProfile.detect()`
-	# @uses :meth:`Df.Harness.Idea.Profile.MagentoProfile.MagentoProfile.detect()`
-	# @uses :meth:`Df.Harness.Idea.Profile.ServerProfile.ServerProfile.detect()`
-	# @uses :meth:`Df.Harness.Idea.ProfileRegistry.ProfileRegistry.get()`
-	def detect_profiles(self, ctx: ProjectContext, *, requested: Sequence[str] | None=None) -> list[BaseProfile]:
-		req = list(dict.fromkeys((str(pid).strip() for pid in requested if str(pid).strip()))) if requested else []
-		if req and ['auto'] != req:
-			r = [self.registry.get(pid) for pid in req]
-		else:
-			specialized = [p for p in self.registry.all_profiles() if 100 > p.priority and p.detect(ctx)]
-			if specialized:
-				r = specialized
-			else:
-				r = [p for p in self.registry.all_profiles() if 100 <= p.priority and p.detect(ctx)]
 		return r
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.__audit_all_instances()`

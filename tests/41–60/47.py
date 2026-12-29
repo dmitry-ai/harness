@@ -29,47 +29,6 @@ class T47(unittest.TestCase):
 	_WARM_MODS = tuple((importlib.import_module(m) for m in ('Df.Core.lib.git', 'Df.Harness.App.AppRegistry', 'Df.Harness.Gate.LegacyPowerShellGate', 'Df.Harness.Gate.RuleSemanticRatchet', 'Df.Harness.Tdd.Enforcement', 'agent_tools.repo_link_gate', 'agent_tools.runtime')))
 	_WT = Path(__file__).resolve().parents[2]
 	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
-	# @used-by :meth:`T47._seed_primary()`
-	# @used-by :meth:`T47.t10()`
-	# @used-by :meth:`T47.t13()`
-	# @used-by :meth:`T47.t14()`
-	# @used-by :meth:`T47.t2()`
-	# @used-by :meth:`T47.t3()`
-	# @used-by :meth:`T47.t4()`
-	# @used-by :meth:`T47.t5()`
-	# @used-by :meth:`T47.t6()`
-	# @used-by :meth:`T47.t8()`
-	# @used-by :meth:`T47.t9()`
-	@staticmethod
-	def _rule_md(trigger: str, body_len: int) -> str:
-		hdr = f'---\ntrigger: {trigger}\ndescription: "Synthetic rule fixture"\n---\n# Rule\n'
-		pad = max(0, body_len - len(hdr.encode('utf-8')))
-		return hdr + ('a' * pad)
-	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
-	# @used-by :meth:`T47.t10()`
-	# @used-by :meth:`T47.t11()`
-	# @used-by :meth:`T47.t12()`
-	# @used-by :meth:`T47.t13()`
-	# @used-by :meth:`T47.t14()`
-	# @used-by :meth:`T47.t15()`
-	# @used-by :meth:`T47.t2()`
-	# @used-by :meth:`T47.t3()`
-	# @used-by :meth:`T47.t4()`
-	# @used-by :meth:`T47.t5()`
-	# @used-by :meth:`T47.t6()`
-	# @used-by :meth:`T47.t8()`
-	# @used-by :meth:`T47.t9()`
-	@staticmethod
-	def _seed_primary(base: Path) -> Path:
-		prim = base / 'prim'
-		for d in (prim / 'rules', prim / 'apps/magento/rules', prim / 'skills'):
-			d.mkdir(parents=True, exist_ok=True)
-		(prim / 'paths.json').write_text('{}\n', encoding='utf-8')
-		(prim / 'runtime.json').write_text('{}\n', encoding='utf-8')
-		(prim / 'apps/magento/app.json').write_text(json.dumps({'aspects': [], 'entrypoints': {}, 'id': 'magento', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
-		(prim / 'rules/00-scope.md').write_text(T47._rule_md('always_on', 200), encoding='utf-8', newline='\n')
-		return prim
-	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		pol = RulesBudgetPolicy()
@@ -340,3 +299,44 @@ class T47(unittest.TestCase):
 			self.assertTrue(AppWriteContentProjector.might_touch_shared_rule('write_file', {'DirectoryPath': '.agents/rules', 'Path': '../../rules/00-scope.md'}, {'cwd': str(prim)}))
 			self.assertTrue(AppWriteContentProjector.might_touch_shared_rule('apply_patch', {'input': '*** Begin Patch\n*** Update File: 00-scope.md\n*** End Patch', 'workdir': '../../rules'}, {'cwd': str(prim / '.agents/rules')}))
 			self.assertTrue(AppWriteContentProjector.might_touch_shared_rule('write_file', {'Path': 'file:///C:/proj/rules%2F00-scope.md'}, {}))
+	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+	# @used-by :meth:`T47._seed_primary()`
+	# @used-by :meth:`T47.t10()`
+	# @used-by :meth:`T47.t13()`
+	# @used-by :meth:`T47.t14()`
+	# @used-by :meth:`T47.t2()`
+	# @used-by :meth:`T47.t3()`
+	# @used-by :meth:`T47.t4()`
+	# @used-by :meth:`T47.t5()`
+	# @used-by :meth:`T47.t6()`
+	# @used-by :meth:`T47.t8()`
+	# @used-by :meth:`T47.t9()`
+	@staticmethod
+	def _rule_md(trigger: str, body_len: int) -> str:
+		hdr = f'---\ntrigger: {trigger}\ndescription: "Synthetic rule fixture"\n---\n# Rule\n'
+		pad = max(0, body_len - len(hdr.encode('utf-8')))
+		return hdr + ('a' * pad)
+	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+	# @used-by :meth:`T47.t10()`
+	# @used-by :meth:`T47.t11()`
+	# @used-by :meth:`T47.t12()`
+	# @used-by :meth:`T47.t13()`
+	# @used-by :meth:`T47.t14()`
+	# @used-by :meth:`T47.t15()`
+	# @used-by :meth:`T47.t2()`
+	# @used-by :meth:`T47.t3()`
+	# @used-by :meth:`T47.t4()`
+	# @used-by :meth:`T47.t5()`
+	# @used-by :meth:`T47.t6()`
+	# @used-by :meth:`T47.t8()`
+	# @used-by :meth:`T47.t9()`
+	@staticmethod
+	def _seed_primary(base: Path) -> Path:
+		prim = base / 'prim'
+		for d in (prim / 'rules', prim / 'apps/magento/rules', prim / 'skills'):
+			d.mkdir(parents=True, exist_ok=True)
+		(prim / 'paths.json').write_text('{}\n', encoding='utf-8')
+		(prim / 'runtime.json').write_text('{}\n', encoding='utf-8')
+		(prim / 'apps/magento/app.json').write_text(json.dumps({'aspects': [], 'entrypoints': {}, 'id': 'magento', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
+		(prim / 'rules/00-scope.md').write_text(T47._rule_md('always_on', 200), encoding='utf-8', newline='\n')
+		return prim

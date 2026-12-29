@@ -22,33 +22,6 @@ importlib.import_module('Df.Harness.lib.markdown').dfh_markdown_it_parser()
 # 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 class T8(unittest.TestCase):
 	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
-	# @used-by :meth:`T8.t10()`
-	# @used-by :meth:`T8.t11()`
-	# @used-by :meth:`T8.t2()`
-	# @used-by :meth:`T8.t3()`
-	# @used-by :meth:`T8.t4()`
-	# @used-by :meth:`T8.t5()`
-	# @used-by :meth:`T8.t6()`
-	# @used-by :meth:`T8.t7()`
-	# @used-by :meth:`T8.t8()`
-	# @used-by :meth:`T8.t9()`
-	@staticmethod
-	def _mk_git(path: Path) -> Path:
-		(path / '.git').mkdir(parents=True, exist_ok=True)
-		return path
-	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
-	# @used-by :meth:`T8.t10()`
-	# @used-by :meth:`T8.t11()`
-	# @used-by :meth:`T8.t4()`
-	# @used-by :meth:`T8.t5()`
-	@staticmethod
-	def _seed_primary(base: Path) -> Path:
-		prim = base / 'primary'
-		for sub in ('agents', 'rules', 'skills'):
-			(prim / sub).mkdir(parents=True, exist_ok=True)
-		(prim / 'runtime.json').write_text(json.dumps({'platforms': {'antigravity': {'enabled': False}}, 'version': 2, 'workspace_root': str(base)}), encoding='utf-8')
-		return prim
-	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertIn('\ua616/data/turns/subagent-concurrency/', HARNESS_GLOBAL_IGNORE_PATTERNS)
@@ -246,3 +219,30 @@ class T8(unittest.TestCase):
 			GlobalIgnoreSyncer.sync_project_gitignore(dual)
 			d_body = (dual / '.gitignore').read_text(encoding='utf-8')
 			self.assertTrue('\u2c0f/\u227b/\u2659/deploy/' in d_body and '_/\ua616/data/deploy/rollback-blobs/' in d_body)
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :meth:`T8.t10()`
+	# @used-by :meth:`T8.t11()`
+	# @used-by :meth:`T8.t2()`
+	# @used-by :meth:`T8.t3()`
+	# @used-by :meth:`T8.t4()`
+	# @used-by :meth:`T8.t5()`
+	# @used-by :meth:`T8.t6()`
+	# @used-by :meth:`T8.t7()`
+	# @used-by :meth:`T8.t8()`
+	# @used-by :meth:`T8.t9()`
+	@staticmethod
+	def _mk_git(path: Path) -> Path:
+		(path / '.git').mkdir(parents=True, exist_ok=True)
+		return path
+	# 2026-12-26 "Synchronize Harness ephemeral ignore patterns into meta-project .gitignore files": https://github.com/dmitry-ai/harness/issues/950
+	# @used-by :meth:`T8.t10()`
+	# @used-by :meth:`T8.t11()`
+	# @used-by :meth:`T8.t4()`
+	# @used-by :meth:`T8.t5()`
+	@staticmethod
+	def _seed_primary(base: Path) -> Path:
+		prim = base / 'primary'
+		for sub in ('agents', 'rules', 'skills'):
+			(prim / sub).mkdir(parents=True, exist_ok=True)
+		(prim / 'runtime.json').write_text(json.dumps({'platforms': {'antigravity': {'enabled': False}}, 'version': 2, 'workspace_root': str(base)}), encoding='utf-8')
+		return prim

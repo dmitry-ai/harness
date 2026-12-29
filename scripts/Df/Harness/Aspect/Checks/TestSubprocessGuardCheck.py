@@ -15,6 +15,27 @@ class TestSubprocessGuardCheck:
 	__BANNED_OS_PFX = ('exec', 'posix_spawn', 'spawn')
 	__BANNED_SUBMODS = ('asyncio.subprocess', 'concurrent.futures.process')
 	__FROM_EXACT_MAP = {'builtins': ('import_fns', frozenset({'__import__'})), 'concurrent': ('futures', frozenset({'futures'})), 'importlib': ('import_fns', frozenset({'import_module'}))}
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__python_code_style_specs()`
+	# @used-by tests/1–20/2.py::T2::t2
+	# @used-by tests/1–20/2.py::T2::t7
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		tail = TestLayoutSpecification.test_tail(ctx.target.path, repo_root=getattr(ctx.target, 'repo_root', None))
+		out: list[Violation] = []
+		if None is not tail and tail.endswith('.py') and (not TestLayoutSpecification.is_infra_test_tail(tail)):
+			tree = ctx.py_ast()
+			if None is not tree:
+				rel = Path(ctx.target.path).as_posix()
+				env = self.__collect_aliases(tree)
+				for node in ast.walk(tree):
+					if isinstance(node, ast.Import):
+						out.extend(self.__check_import(node, rel))
+					elif isinstance(node, ast.ImportFrom):
+						out.extend(self.__check_import_from(node, rel))
+					elif isinstance(node, ast.Call):
+						hit = self.__check_call(node, rel, env)
+						if None is not hit:
+							out.append(hit)
+		return tuple(out)
 	# @used-by :meth:`TestSubprocessGuardCheck.__check_call()`
 	# @used-by :meth:`TestSubprocessGuardCheck.__dynamic_import_target()`
 	@staticmethod
@@ -176,24 +197,3 @@ class TestSubprocessGuardCheck:
 					env['futures'].add(a.asname)
 			elif cls.__is_banned_mod(a.name):
 				env['banned_mods'].add(alias)
-	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__python_code_style_specs()`
-	# @used-by tests/1–20/2.py::T2::t2
-	# @used-by tests/1–20/2.py::T2::t7
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		tail = TestLayoutSpecification.test_tail(ctx.target.path, repo_root=getattr(ctx.target, 'repo_root', None))
-		out: list[Violation] = []
-		if None is not tail and tail.endswith('.py') and (not TestLayoutSpecification.is_infra_test_tail(tail)):
-			tree = ctx.py_ast()
-			if None is not tree:
-				rel = Path(ctx.target.path).as_posix()
-				env = self.__collect_aliases(tree)
-				for node in ast.walk(tree):
-					if isinstance(node, ast.Import):
-						out.extend(self.__check_import(node, rel))
-					elif isinstance(node, ast.ImportFrom):
-						out.extend(self.__check_import_from(node, rel))
-					elif isinstance(node, ast.Call):
-						hit = self.__check_call(node, rel, env)
-						if None is not hit:
-							out.append(hit)
-		return tuple(out)

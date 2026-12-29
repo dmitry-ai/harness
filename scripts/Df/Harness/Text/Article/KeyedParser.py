@@ -11,17 +11,6 @@ class KeyedParser:
 	def __init__(self, lines: list[Line], findings: list[Finding]) -> None:
 		self.__lines = lines
 		self.__findings = findings
-	# @used-by :meth:`KeyedParser.parse()`
-	@staticmethod
-	def __find_parent(sections: list[Section], part: str, level: int) -> Section | None:
-		r = None
-		for previous in reversed(sections):
-			if previous.part != part:
-				break
-			if previous.level < level:
-				r = previous
-				break
-		return r
 	# @used-by :func:`agent_tools.article.parse_keyed()`
 	# @used-by :meth:`Df.Harness.Text.Article.Renderer.Renderer.render()`
 	def parse(self) -> tuple[list[Section], dict]:
@@ -41,3 +30,14 @@ class KeyedParser:
 			sections.append(section)
 		dfh_close_spans(sections, self.__lines)
 		return (sections, roots)
+	# @used-by :meth:`KeyedParser.parse()`
+	@staticmethod
+	def __find_parent(sections: list[Section], part: str, level: int) -> Section | None:
+		r = None
+		for previous in reversed(sections):
+			if previous.part != part:
+				break
+			if previous.level < level:
+				r = previous
+				break
+		return r

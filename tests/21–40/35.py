@@ -27,66 +27,6 @@ class T35(unittest.TestCase):
 	_PARENT = '00000000-0000-4000-8000-000000000000'
 	_WARM = (CommandInspector, Exemption, OutcomeParser, issue_first_gate, tdd_gate)
 	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
-	# @used-by :meth:`T35._run_ag_scenario()`
-	@classmethod
-	def _ag_scanner(cls, root: Path, brain: Path, child_rows: dict[str, list[dict]]) -> AgTurnScanner:
-		sc = AgTurnScanner.__new__(AgTurnScanner)
-		sc._TurnScanner__ops = {'read_jsonl_objects': lambda p: child_rows[p.parents[2].name]}
-		sc._TurnScanner__root = str(root)
-		sc._TurnScanner__root_p = root
-		sc._TurnScanner__conversation_id = cls._PARENT
-		sc._TurnScanner__paths = {'backend_dir': str(brain.parent), 'brain_dir': str(brain), 'conversations_db': str(brain / 'missing.db')}
-		sc._TurnScanner__boundaries = [0]
-		sc._TurnScanner__completed_turn_cids = set()
-		return sc
-	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
-	# @used-by :meth:`T35._run_ag_scenario()`
-	# @used-by :meth:`T35.t1()`
-	# @used-by :meth:`T35.t7()`
-	@classmethod
-	def _ag_segment(cls, *, extra_rows: list[dict] | None=None) -> list[dict]:
-		rows = [{'step_index': 156, 'tool_calls': [{'args': {'TypeName': 'self'}, 'name': 'invoke_subagent'}], 'type': 'PLANNER_RESPONSE'}, {'content': f'{{"conversationId": "{cls._C1}"}}', 'step_index': 157, 'type': 'GENERIC'}, {'content': f'<SYSTEM_MESSAGE>\n[Message] timestamp=2026-12-26T08:00:00Z sender={cls._C1} content=done\n</SYSTEM_MESSAGE>', 'step_index': 159, 'type': 'SYSTEM_MESSAGE'}, {'step_index': 823, 'tool_calls': [{'args': {'TypeName': 'arch-auditor'}, 'name': 'invoke_subagent'}], 'type': 'PLANNER_RESPONSE'}, {'content': f'{{"conversationId": "{cls._C2}"}}', 'step_index': 824, 'type': 'GENERIC'}]
-		return rows + list(extra_rows or ())
-	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
-	# @used-by :meth:`T35._run_ag_scenario()`
-	@staticmethod
-	def _builder_rows(wt: Path) -> list[dict]:
-		t_file, p_file = (wt / 'tests/1–20/1.py', wt / 'scripts/mod.py')
-		return [{'step_index': 1, 'tool_calls': [{'args': {'Content': 'def t1(): pass\n', 'Path': str(t_file)}, 'name': 'write_file'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Created file.', 'step_index': 2, 'type': 'GENERIC'}, {'step_index': 3, 'tool_calls': [{'args': {'CommandLine': f'pytest "{t_file}" -x'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Command exited with code 1.\nFAILED tests/1–20/1.py::T1::t1\n1 failed in 0.01s', 'step_index': 4, 'type': 'GENERIC'}, {'step_index': 5, 'tool_calls': [{'args': {'Content': 'x = 1\n', 'Path': str(p_file)}, 'name': 'write_file'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Created file.', 'step_index': 6, 'type': 'GENERIC'}, {'step_index': 7, 'tool_calls': [{'args': {'CommandLine': f'pytest "{t_file}" -x'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Command exited with code 0.\n1 passed in 0.01s', 'step_index': 8, 'type': 'GENERIC'}]
-	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
-	# @used-by :meth:`T35._run_ag_scenario()`
-	@staticmethod
-	def _init_wt(root: Path) -> Path:
-		wt, git_meta = (root / '\ua616/data/worktrees/wt-981', root / '.git/worktrees/wt-981')
-		(wt / 'tests/1–20').mkdir(parents=True)
-		(wt / 'scripts').mkdir(parents=True)
-		git_meta.mkdir(parents=True)
-		(root / '.git/config').write_text('[remote "origin"]\n\turl = https://github.com/dmitry-ai/harness.git\n', encoding='utf-8')
-		(git_meta / 'commondir').write_text('../..\n', encoding='utf-8')
-		(wt / '.git').write_text(f'gitdir: {git_meta.as_posix()}\n', encoding='utf-8')
-		(wt / 'tests/1–20/1.py').write_text('x = 1\n', encoding='utf-8')
-		(wt / 'tests/1–20/2.py').write_text('x = 2\n', encoding='utf-8')
-		return wt
-	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
-	# @used-by :meth:`T35.t2()`
-	# @used-by :meth:`T35.t5()`
-	@classmethod
-	def _run_ag_scenario(cls, td: str, *, extra_rows: list[dict] | None=None) -> tuple[dict, dict]:
-		root = Path(td).resolve()
-		wt, brain = (cls._init_wt(root), root / 'brain')
-		for cid in (cls._C1, cls._C2):
-			log_p = brain / cid / '.system_generated/logs/transcript_full.jsonl'
-			log_p.parent.mkdir(parents=True)
-			log_p.write_text('{}\n', encoding='utf-8')
-		c2_rows = [{'step_index': 1, 'tool_calls': [{'args': {'CommandLine': f'git -C "{wt}" status --short'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Command exited with code 0.', 'step_index': 2, 'type': 'GENERIC'}]
-		sc = cls._ag_scanner(root, brain, {cls._C1: cls._builder_rows(wt), cls._C2: c2_rows})
-		seg = dfh_init_turn_accumulator(extra={'issue_actions': [], 'issue_first_events': [{'action': 'create', 'kind': 'issue_action', 'number': 1, 'repo': 'dmitry-ai/harness', 'state': 'open', 'step': 100}, {'action': 'close', 'kind': 'issue_action', 'number': 1, 'repo': 'dmitry-ai/harness', 'state': 'closed', 'step': 615}], 'subagent_steps': [156, 823]})
-		with patch.object(AgTurnScanner, '_TurnScanner__query_child_summary', return_value=(False, 'self', [])):
-			sc._TurnScanner__collect_subagent_bfs(0, cls._ag_segment(extra_rows=extra_rows), seg)
-		land_out = f'Command exited with code 0.\n{{"landed": true, "main_repo": "{root.as_posix()}", "test_result": {{"exit_code": 0, "ok": true, "selection_mode": "full_anchor", "summary": "Ran 2 tests in 0.01s\\nOK", "total_tests": 2}}, "test_runs": 1, "valid": true, "worktree": "{wt.as_posix()}"}}'
-		land_ev = EventsExtractor.build_command_event(612, f'python harness.py worktree-land "{wt}"', [land_out], cwd=root)
-		return (seg, Evaluator([*seg['tdd_events'], land_ev], require_final_full_green=True, project_root=root).evaluate())
-	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		seg = self._ag_segment(extra_rows=[{'step_index': 825, 'tool_calls': [{'args': {'Message': 'r2', 'Recipient': self._C2}, 'name': 'send_message'}], 'type': 'PLANNER_RESPONSE'}, {'content': f'<SYSTEM_MESSAGE>\n[Message] timestamp=t sender={self._C3} content=ok\n</SYSTEM_MESSAGE>', 'type': 'SYSTEM_MESSAGE'}])
@@ -209,3 +149,63 @@ class T35(unittest.TestCase):
 			AuxTddReceiptAdapter.merge_aux_receipts(merged, recs, ts_pairs=[(10, 1798272000.0), (20, 1798272020.0)], default_step=20, self_actor_id=self._PARENT)
 			cln = next((e for e in merged if 'worktree_cleanup' == e.get('kind')))
 			self.assertEqual((10, 0, True), (cln['step'], cln['sub_step'], cln['same_step_concurrent']))
+	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+	# @used-by :meth:`T35._run_ag_scenario()`
+	@classmethod
+	def _ag_scanner(cls, root: Path, brain: Path, child_rows: dict[str, list[dict]]) -> AgTurnScanner:
+		sc = AgTurnScanner.__new__(AgTurnScanner)
+		sc._TurnScanner__ops = {'read_jsonl_objects': lambda p: child_rows[p.parents[2].name]}
+		sc._TurnScanner__root = str(root)
+		sc._TurnScanner__root_p = root
+		sc._TurnScanner__conversation_id = cls._PARENT
+		sc._TurnScanner__paths = {'backend_dir': str(brain.parent), 'brain_dir': str(brain), 'conversations_db': str(brain / 'missing.db')}
+		sc._TurnScanner__boundaries = [0]
+		sc._TurnScanner__completed_turn_cids = set()
+		return sc
+	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+	# @used-by :meth:`T35._run_ag_scenario()`
+	# @used-by :meth:`T35.t1()`
+	# @used-by :meth:`T35.t7()`
+	@classmethod
+	def _ag_segment(cls, *, extra_rows: list[dict] | None=None) -> list[dict]:
+		rows = [{'step_index': 156, 'tool_calls': [{'args': {'TypeName': 'self'}, 'name': 'invoke_subagent'}], 'type': 'PLANNER_RESPONSE'}, {'content': f'{{"conversationId": "{cls._C1}"}}', 'step_index': 157, 'type': 'GENERIC'}, {'content': f'<SYSTEM_MESSAGE>\n[Message] timestamp=2026-12-26T08:00:00Z sender={cls._C1} content=done\n</SYSTEM_MESSAGE>', 'step_index': 159, 'type': 'SYSTEM_MESSAGE'}, {'step_index': 823, 'tool_calls': [{'args': {'TypeName': 'arch-auditor'}, 'name': 'invoke_subagent'}], 'type': 'PLANNER_RESPONSE'}, {'content': f'{{"conversationId": "{cls._C2}"}}', 'step_index': 824, 'type': 'GENERIC'}]
+		return rows + list(extra_rows or ())
+	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+	# @used-by :meth:`T35._run_ag_scenario()`
+	@staticmethod
+	def _builder_rows(wt: Path) -> list[dict]:
+		t_file, p_file = (wt / 'tests/1–20/1.py', wt / 'scripts/mod.py')
+		return [{'step_index': 1, 'tool_calls': [{'args': {'Content': 'def t1(): pass\n', 'Path': str(t_file)}, 'name': 'write_file'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Created file.', 'step_index': 2, 'type': 'GENERIC'}, {'step_index': 3, 'tool_calls': [{'args': {'CommandLine': f'pytest "{t_file}" -x'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Command exited with code 1.\nFAILED tests/1–20/1.py::T1::t1\n1 failed in 0.01s', 'step_index': 4, 'type': 'GENERIC'}, {'step_index': 5, 'tool_calls': [{'args': {'Content': 'x = 1\n', 'Path': str(p_file)}, 'name': 'write_file'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Created file.', 'step_index': 6, 'type': 'GENERIC'}, {'step_index': 7, 'tool_calls': [{'args': {'CommandLine': f'pytest "{t_file}" -x'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Command exited with code 0.\n1 passed in 0.01s', 'step_index': 8, 'type': 'GENERIC'}]
+	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+	# @used-by :meth:`T35._run_ag_scenario()`
+	@staticmethod
+	def _init_wt(root: Path) -> Path:
+		wt, git_meta = (root / '\ua616/data/worktrees/wt-981', root / '.git/worktrees/wt-981')
+		(wt / 'tests/1–20').mkdir(parents=True)
+		(wt / 'scripts').mkdir(parents=True)
+		git_meta.mkdir(parents=True)
+		(root / '.git/config').write_text('[remote "origin"]\n\turl = https://github.com/dmitry-ai/harness.git\n', encoding='utf-8')
+		(git_meta / 'commondir').write_text('../..\n', encoding='utf-8')
+		(wt / '.git').write_text(f'gitdir: {git_meta.as_posix()}\n', encoding='utf-8')
+		(wt / 'tests/1–20/1.py').write_text('x = 1\n', encoding='utf-8')
+		(wt / 'tests/1–20/2.py').write_text('x = 2\n', encoding='utf-8')
+		return wt
+	# 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
+	# @used-by :meth:`T35.t2()`
+	# @used-by :meth:`T35.t5()`
+	@classmethod
+	def _run_ag_scenario(cls, td: str, *, extra_rows: list[dict] | None=None) -> tuple[dict, dict]:
+		root = Path(td).resolve()
+		wt, brain = (cls._init_wt(root), root / 'brain')
+		for cid in (cls._C1, cls._C2):
+			log_p = brain / cid / '.system_generated/logs/transcript_full.jsonl'
+			log_p.parent.mkdir(parents=True)
+			log_p.write_text('{}\n', encoding='utf-8')
+		c2_rows = [{'step_index': 1, 'tool_calls': [{'args': {'CommandLine': f'git -C "{wt}" status --short'}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Command exited with code 0.', 'step_index': 2, 'type': 'GENERIC'}]
+		sc = cls._ag_scanner(root, brain, {cls._C1: cls._builder_rows(wt), cls._C2: c2_rows})
+		seg = dfh_init_turn_accumulator(extra={'issue_actions': [], 'issue_first_events': [{'action': 'create', 'kind': 'issue_action', 'number': 1, 'repo': 'dmitry-ai/harness', 'state': 'open', 'step': 100}, {'action': 'close', 'kind': 'issue_action', 'number': 1, 'repo': 'dmitry-ai/harness', 'state': 'closed', 'step': 615}], 'subagent_steps': [156, 823]})
+		with patch.object(AgTurnScanner, '_TurnScanner__query_child_summary', return_value=(False, 'self', [])):
+			sc._TurnScanner__collect_subagent_bfs(0, cls._ag_segment(extra_rows=extra_rows), seg)
+		land_out = f'Command exited with code 0.\n{{"landed": true, "main_repo": "{root.as_posix()}", "test_result": {{"exit_code": 0, "ok": true, "selection_mode": "full_anchor", "summary": "Ran 2 tests in 0.01s\\nOK", "total_tests": 2}}, "test_runs": 1, "valid": true, "worktree": "{wt.as_posix()}"}}'
+		land_ev = EventsExtractor.build_command_event(612, f'python harness.py worktree-land "{wt}"', [land_out], cwd=root)
+		return (seg, Evaluator([*seg['tdd_events'], land_ev], require_final_full_green=True, project_root=root).evaluate())

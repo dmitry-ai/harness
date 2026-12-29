@@ -11,14 +11,6 @@ import json
 _HTML_CTYPES = ('text/html', 'application/xhtml+xml')
 _MD_CTYPES = ('text/markdown', 'text/x-markdown')
 class ContentObservationStrategy(ObservationLoadStrategy):
-	# @used-by :meth:`ContentObservationStrategy.load()`
-	@staticmethod
-	def __load_html(obs_dir: Path, body: bytes, meta: dict, raw_str: str, frag: str, *, need_sections: bool, extract_fn, is_markdown: bool) -> dict:
-		data = ObservationHtmlResolver(obs_dir, body, meta, need_sections=bool(need_sections or frag), extract_fn=extract_fn).resolve()
-		r: dict = {'kind': 'html', 'data': data, 'raw': raw_str, 'fragment': frag, 'meta': meta, 'challenge_checked': True}
-		if is_markdown:
-			r['is_markdown'] = True
-		return r
 	# @used-by :meth:`Df.Harness.Analysis.ObservationContentLoader.ObservationContentLoader.load()`
 	# @see :meth:`Df.Harness.Analysis.ObservationLoadStrategy.ObservationLoadStrategy.load()`
 	@override
@@ -36,4 +28,12 @@ class ContentObservationStrategy(ObservationLoadStrategy):
 			raise ValueError('This source format does not support a verified fragment locator')
 		else:
 			r = {'kind': 'text', 'text': raw_str, 'fragment': frag, 'meta': meta}
+		return r
+	# @used-by :meth:`ContentObservationStrategy.load()`
+	@staticmethod
+	def __load_html(obs_dir: Path, body: bytes, meta: dict, raw_str: str, frag: str, *, need_sections: bool, extract_fn, is_markdown: bool) -> dict:
+		data = ObservationHtmlResolver(obs_dir, body, meta, need_sections=bool(need_sections or frag), extract_fn=extract_fn).resolve()
+		r: dict = {'kind': 'html', 'data': data, 'raw': raw_str, 'fragment': frag, 'meta': meta, 'challenge_checked': True}
+		if is_markdown:
+			r['is_markdown'] = True
 		return r

@@ -11,6 +11,19 @@ class TagSelector:
 	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__build_entry()`
 	def __init__(self, tags: Iterable[str]) -> None:
 		self.__tags = [t.strip() for t in tags if t and t.strip()]
+	# @used-by :meth:`TagSelector.pick()`
+	def __is_valid_repo(self, tag: str) -> bool:
+		return self.__is_valid_date(tag) or bool(SEMVER_TAG_RE.fullmatch(tag))
+	# @used-by :func:`agent_tools.repo_tags.pick_preferred_tag()`
+	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.ensure()`
+	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__build_entry()`
+	def pick(self) -> str | None:
+		date_tags = sorted((t for t in self.__tags if self.__is_valid_date(t)))
+		if date_tags:
+			r: str | None = date_tags[0]
+		else:
+			r = df_first(sorted((t for t in self.__tags if self.__is_valid_repo(t))))
+		return r
 	# @used-by :meth:`TagSelector.__is_valid_repo()`
 	# @used-by :meth:`TagSelector.pick()`
 	@staticmethod
@@ -24,17 +37,4 @@ class TagSelector:
 				r = True
 			except ValueError:
 				r = False
-		return r
-	# @used-by :meth:`TagSelector.pick()`
-	def __is_valid_repo(self, tag: str) -> bool:
-		return self.__is_valid_date(tag) or bool(SEMVER_TAG_RE.fullmatch(tag))
-	# @used-by :func:`agent_tools.repo_tags.pick_preferred_tag()`
-	# @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.ensure()`
-	# @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__build_entry()`
-	def pick(self) -> str | None:
-		date_tags = sorted((t for t in self.__tags if self.__is_valid_date(t)))
-		if date_tags:
-			r: str | None = date_tags[0]
-		else:
-			r = df_first(sorted((t for t in self.__tags if self.__is_valid_repo(t))))
 		return r

@@ -41,14 +41,6 @@ class LayeredCommentProjector:
 		return r
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	# @used-by :meth:`LayeredCommentProjector.build_line_maps()`
-	# @used-by :meth:`LayeredCommentProjector.supports_comments()`
-	@classmethod
-	def __detect_mode(cls, rel_path: str, src: str) -> str | None:
-		p = Path(str(rel_path or '').replace('\\', '/'))
-		ext, name = (p.suffix.lower(), p.name.lower())
-		return cls.__EXT_MODES[ext] if ext in cls.__EXT_MODES else ('hash' if name in cls.__HASH_NAMES else (('php' if cls.__PHP_OPEN_RE.search(src[:512]) else ('hash' if src.startswith('#!') else None)) if not ext else None))
-	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
-	# @used-by :meth:`LayeredCommentProjector.build_line_maps()`
 	def __emit_line_maps(self, spans: list[tuple[int, int, bool]]) -> tuple[list[str], list[str]]:
 		src, cp, mp, pos = (self.__src, [], [], 0)
 		for s, e, is_cmt in spans:
@@ -237,6 +229,14 @@ class LayeredCommentProjector:
 		else:
 			r = oe
 		return r
+	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+	# @used-by :meth:`LayeredCommentProjector.build_line_maps()`
+	# @used-by :meth:`LayeredCommentProjector.supports_comments()`
+	@classmethod
+	def __detect_mode(cls, rel_path: str, src: str) -> str | None:
+		p = Path(str(rel_path or '').replace('\\', '/'))
+		ext, name = (p.suffix.lower(), p.name.lower())
+		return cls.__EXT_MODES[ext] if ext in cls.__EXT_MODES else ('hash' if name in cls.__HASH_NAMES else (('php' if cls.__PHP_OPEN_RE.search(src[:512]) else ('hash' if src.startswith('#!') else None)) if not ext else None))
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.__audit_unmatched_or_added()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.__check_hunks()`

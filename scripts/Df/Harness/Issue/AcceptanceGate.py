@@ -22,36 +22,6 @@ class AcceptanceGate:
 		self.__number = number
 		self.__project_root = project_root
 	# @used-by :meth:`AcceptanceGate.check_receipt()`
-	@classmethod
-	def __commit_covered(cls, code_repo: Path, commit_sha: str, repo_head: str) -> bool:
-		if not commit_sha:
-			r = True
-		elif not repo_head:
-			r = False
-		elif commit_sha.lower() == repo_head.lower():
-			r = True
-		else:
-			r = 0 == cls.__git_read(code_repo, 'merge-base', '--is-ancestor', commit_sha, repo_head).returncode
-		return r
-	# @used-by :meth:`AcceptanceGate.check_receipt()`
-	@classmethod
-	def __commit_requires_acceptance(cls, code_repo: Path, commit_sha: str) -> tuple[bool, str]:
-		r = (False, '')
-		if commit_sha:
-			files = [ln.strip() for ln in cls.__git_read(code_repo, 'diff-tree', '--root', '--no-commit-id', '--name-only', '-r', commit_sha).stdout.splitlines() if ln.strip()]
-			if 'scripts/agent_tools/cli_registry.py' in files:
-				diff_txt = cls.__git_read(code_repo, 'show', '--format=', '--unified=0', commit_sha, '--', 'scripts/agent_tools/cli_registry.py').stdout
-				if _REG_CMD_ADD_RE.search(diff_txt):
-					r = (True, 'new CLI command in cli_registry.py')
-			if (not r[0]) and any((f.startswith(_UPWORK_INIT_PREFIXES) for f in files)):
-				r = (True, '/upwork-init runtime or rename/shadow-replay change')
-		return r
-	# @used-by :meth:`AcceptanceGate.__commit_covered()`
-	# @used-by :meth:`AcceptanceGate.__commit_requires_acceptance()`
-	@staticmethod
-	def __git_read(code_repo: Path, *args: str) -> subprocess.CompletedProcess:
-		return subprocess.run(['git', '--no-optional-locks', '-C', str(code_repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=15, creationflags=_NO_WINDOW, check=False)
-	# @used-by :meth:`AcceptanceGate.check_receipt()`
 	def __load_receipt(self, code_repo: Path) -> dict[str, Any] | None:
 		cands: list[Path] = []
 		if None is not self.__project_root:
@@ -118,3 +88,33 @@ class AcceptanceGate:
 		elif required:
 			r = f'EXEC-2 acceptance gate: missing passing shadow-replay receipt (\ua616/data/shadow-replay-receipt.json) for {reason} in {self.__repo}#{self.__number}; run passing shadow-replay before closing'
 		return r
+	# @used-by :meth:`AcceptanceGate.check_receipt()`
+	@classmethod
+	def __commit_covered(cls, code_repo: Path, commit_sha: str, repo_head: str) -> bool:
+		if not commit_sha:
+			r = True
+		elif not repo_head:
+			r = False
+		elif commit_sha.lower() == repo_head.lower():
+			r = True
+		else:
+			r = 0 == cls.__git_read(code_repo, 'merge-base', '--is-ancestor', commit_sha, repo_head).returncode
+		return r
+	# @used-by :meth:`AcceptanceGate.check_receipt()`
+	@classmethod
+	def __commit_requires_acceptance(cls, code_repo: Path, commit_sha: str) -> tuple[bool, str]:
+		r = (False, '')
+		if commit_sha:
+			files = [ln.strip() for ln in cls.__git_read(code_repo, 'diff-tree', '--root', '--no-commit-id', '--name-only', '-r', commit_sha).stdout.splitlines() if ln.strip()]
+			if 'scripts/agent_tools/cli_registry.py' in files:
+				diff_txt = cls.__git_read(code_repo, 'show', '--format=', '--unified=0', commit_sha, '--', 'scripts/agent_tools/cli_registry.py').stdout
+				if _REG_CMD_ADD_RE.search(diff_txt):
+					r = (True, 'new CLI command in cli_registry.py')
+			if (not r[0]) and any((f.startswith(_UPWORK_INIT_PREFIXES) for f in files)):
+				r = (True, '/upwork-init runtime or rename/shadow-replay change')
+		return r
+	# @used-by :meth:`AcceptanceGate.__commit_covered()`
+	# @used-by :meth:`AcceptanceGate.__commit_requires_acceptance()`
+	@staticmethod
+	def __git_read(code_repo: Path, *args: str) -> subprocess.CompletedProcess:
+		return subprocess.run(['git', '--no-optional-locks', '-C', str(code_repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=15, creationflags=_NO_WINDOW, check=False)

@@ -30,6 +30,29 @@ class ProjectContext:
 	__PATHS_CACHE: ClassVar[dict[tuple[int, str, str, int, int], ProjectPaths]] = {}
 	__SKIP_DIRS = frozenset({'.git', 'generated', 'node_modules', 'pub', 'snapshots', 'var', 'vendor'})
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.MagentoHelper.MagentoHelper.__json_schema_paths()`
+	# @used-by :meth:`Df.Harness.Idea.MagentoHelper.MagentoHelper.audit_v2_layout()`
+	# @used-by tests/41–60/48.py::T48::t3
+	def app_config(self, app_id: str) -> dict[str, Any]:
+		return self.app_configs.get(app_id, {})
+	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.Profile.GenericProfile.GenericProfile.module_specs()`
+	# @used-by :meth:`Df.Harness.Idea.Profile.ServerProfile.ServerProfile.module_specs()`
+	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__resolve_slug_prefix()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__resolve_title_prefix()`
+	@property
+	def project_name(self) -> str:
+		return self.root.name
+	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`Df.Harness.Idea.Profile.MagentoProfile.MagentoProfile.macros()`
+	# @used-by :meth:`Df.Harness.Idea.Profile.MagentoProfile.MagentoProfile.root_excludes()`
+	# @used-by :meth:`Df.Harness.Idea.Profile.ServerProfile.ServerProfile.macros()`
+	# @used-by tests/41–60/48.py::T48::t7
+	def rel_posix(self, path: Path) -> str:
+		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+		return Path(os.path.abspath(path)).relative_to(self.root).as_posix()
+	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`ProjectContext.__find_website_roots()`
 	@staticmethod
 	def __declared_website_roots(root: Path, ppaths: ProjectPaths | None, w_dir: Path) -> list[Path]:
@@ -181,29 +204,6 @@ class ProjectContext:
 			w_res = w_dir.resolve()
 			cands.extend((repo for repo in ppaths.code_repos if '\u26ef' == repo.name and repo.is_relative_to(w_res)))
 		return cands
-	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
-	# @used-by :meth:`Df.Harness.Idea.MagentoHelper.MagentoHelper.__json_schema_paths()`
-	# @used-by :meth:`Df.Harness.Idea.MagentoHelper.MagentoHelper.audit_v2_layout()`
-	# @used-by tests/41–60/48.py::T48::t3
-	def app_config(self, app_id: str) -> dict[str, Any]:
-		return self.app_configs.get(app_id, {})
-	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
-	# @used-by :meth:`Df.Harness.Idea.Profile.GenericProfile.GenericProfile.module_specs()`
-	# @used-by :meth:`Df.Harness.Idea.Profile.ServerProfile.ServerProfile.module_specs()`
-	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect()`
-	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__resolve_slug_prefix()`
-	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__resolve_title_prefix()`
-	@property
-	def project_name(self) -> str:
-		return self.root.name
-	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
-	# @used-by :meth:`Df.Harness.Idea.Profile.MagentoProfile.MagentoProfile.macros()`
-	# @used-by :meth:`Df.Harness.Idea.Profile.MagentoProfile.MagentoProfile.root_excludes()`
-	# @used-by :meth:`Df.Harness.Idea.Profile.ServerProfile.ServerProfile.macros()`
-	# @used-by tests/41–60/48.py::T48::t7
-	def rel_posix(self, path: Path) -> str:
-		# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-		return Path(os.path.abspath(path)).relative_to(self.root).as_posix()
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect_context()`
 	# @used-by tests/41–60/48.py::T48::t3

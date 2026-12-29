@@ -24,24 +24,6 @@ class T112(unittest.TestCase):
 	# 2026-12-28
 	# "Implement Emergency Mode CLI commands and lazy registry wiring":
 	# https://github.com/dmitry-ai/harness/issues/1154
-	# @used-by :meth:`T112.t2()`
-	# @used-by :meth:`T112.t3()`
-	# @used-by :meth:`T112.t4()`
-	# @used-by :meth:`T112.t5()`
-	# @used-by :meth:`T112.t6()`
-	# @used-by :meth:`T112.t7()`
-	@classmethod
-	def _tmp_project(cls, name: str) -> tuple[Path, Path]:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		tdir = root / '\ua616/data/turns'
-		tdir.mkdir(parents=True, exist_ok=True)
-		return (root, tdir)
-	# 2026-12-28
-	# "Implement Emergency Mode CLI commands and lazy registry wiring":
-	# https://github.com/dmitry-ai/harness/issues/1154
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertEqual(frozenset({'emergency-disable', 'emergency-enable', 'emergency-status'}), defs.EMERGENCY_COMMANDS)
@@ -165,3 +147,21 @@ class T112(unittest.TestCase):
 		with patch.dict(os.environ, {'CODEX_THREAD_ID': '', 'OPENCODE_SESSION_ID': ''}):
 			missing = EmergencyOverrideCli.exec_status(SimpleNamespace(backend=None, conversation=None, platform='antigravity', project=root))
 		self.assertFalse(missing['valid'] or missing['active'])
+	# 2026-12-28
+	# "Implement Emergency Mode CLI commands and lazy registry wiring":
+	# https://github.com/dmitry-ai/harness/issues/1154
+	# @used-by :meth:`T112.t2()`
+	# @used-by :meth:`T112.t3()`
+	# @used-by :meth:`T112.t4()`
+	# @used-by :meth:`T112.t5()`
+	# @used-by :meth:`T112.t6()`
+	# @used-by :meth:`T112.t7()`
+	@classmethod
+	def _tmp_project(cls, name: str) -> tuple[Path, Path]:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		tdir = root / '\ua616/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		return (root, tdir)

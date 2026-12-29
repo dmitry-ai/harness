@@ -38,48 +38,6 @@ class T104(unittest.TestCase):
 	# 2026-12-28
 	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
 	# https://github.com/dmitry-ai/harness/issues/1140
-	# @used-by :meth:`T104.t6()`
-	@staticmethod
-	def _make_tar_gz(files: dict[str, bytes]) -> bytes:
-		buf = io.BytesIO()
-		with tarfile.open(fileobj=buf, mode='w:gz') as tf:
-			for name, data in files.items():
-				info = tarfile.TarInfo(name=name)
-				info.size = len(data)
-				tf.addfile(info, io.BytesIO(data))
-		return buf.getvalue()
-	# 2026-12-28
-	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
-	# https://github.com/dmitry-ai/harness/issues/1140
-	# @used-by tests/101–120/104.py
-	@staticmethod
-	def _seed(root: Path, *, core_ver: str='2.4.7-p4') -> tuple[Path, Path, MagentoProjectConfig]:
-		store, ref_root = (root / 'store', root / 'm2v')
-		ref_v = ref_root / core_ver
-		for d in (root / '\ua616/apps/magento', store / 'lib/web', store / 'pub', store / 'vendor/magento/module-email', store / 'vendor/magento/module-catalog', ref_v / 'lib/web', ref_v / 'pub', ref_v / 'vendor/magento/module-email', ref_v / 'vendor/magento/module-catalog'):
-			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
-		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266'}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}), encoding='utf-8')
-		s_lock = {'packages': [{'name': 'magento/product-community-edition', 'version': core_ver}, {'name': 'magento/module-email', 'version': '101.0.0'}, {'name': 'magento/module-catalog', 'version': '104.0.9'}]}
-		r_lock = {'packages': [{'name': 'magento/product-community-edition', 'version': core_ver}, {'name': 'magento/module-email', 'version': '101.0.0'}, {'name': 'magento/module-catalog', 'version': '104.0.0'}]}
-		(store / 'composer.lock').write_text(json.dumps(s_lock), encoding='utf-8')
-		(ref_v / 'composer.lock').write_text(json.dumps(r_lock), encoding='utf-8')
-		return (store, ref_root, MagentoProjectConfig.load(root))
-	# 2026-12-28
-	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
-	# https://github.com/dmitry-ai/harness/issues/1140
-	# @used-by tests/101–120/104.py
-	@classmethod
-	def _tmp(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		p = Path(cls._td.name).resolve() / name
-		p.mkdir(parents=True, exist_ok=True)
-		return p
-	# 2026-12-28
-	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
-	# https://github.com/dmitry-ai/harness/issues/1140
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		store, ref_root, cfg = self._FX['t1']
@@ -334,4 +292,46 @@ class T104(unittest.TestCase):
 		with patch.object(prov, 'is_package_version_matched', wraps=prov.is_package_version_matched) as spy:
 			CoreModificationAuditor(store, cfg, reference_provider=prov).audit()
 			self.assertEqual(1, spy.call_count)
+	# 2026-12-28
+	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+	# https://github.com/dmitry-ai/harness/issues/1140
+	# @used-by :meth:`T104.t6()`
+	@staticmethod
+	def _make_tar_gz(files: dict[str, bytes]) -> bytes:
+		buf = io.BytesIO()
+		with tarfile.open(fileobj=buf, mode='w:gz') as tf:
+			for name, data in files.items():
+				info = tarfile.TarInfo(name=name)
+				info.size = len(data)
+				tf.addfile(info, io.BytesIO(data))
+		return buf.getvalue()
+	# 2026-12-28
+	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+	# https://github.com/dmitry-ai/harness/issues/1140
+	# @used-by tests/101–120/104.py
+	@staticmethod
+	def _seed(root: Path, *, core_ver: str='2.4.7-p4') -> tuple[Path, Path, MagentoProjectConfig]:
+		store, ref_root = (root / 'store', root / 'm2v')
+		ref_v = ref_root / core_ver
+		for d in (root / '\ua616/apps/magento', store / 'lib/web', store / 'pub', store / 'vendor/magento/module-email', store / 'vendor/magento/module-catalog', ref_v / 'lib/web', ref_v / 'pub', ref_v / 'vendor/magento/module-email', ref_v / 'vendor/magento/module-catalog'):
+			d.mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
+		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266'}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}), encoding='utf-8')
+		s_lock = {'packages': [{'name': 'magento/product-community-edition', 'version': core_ver}, {'name': 'magento/module-email', 'version': '101.0.0'}, {'name': 'magento/module-catalog', 'version': '104.0.9'}]}
+		r_lock = {'packages': [{'name': 'magento/product-community-edition', 'version': core_ver}, {'name': 'magento/module-email', 'version': '101.0.0'}, {'name': 'magento/module-catalog', 'version': '104.0.0'}]}
+		(store / 'composer.lock').write_text(json.dumps(s_lock), encoding='utf-8')
+		(ref_v / 'composer.lock').write_text(json.dumps(r_lock), encoding='utf-8')
+		return (store, ref_root, MagentoProjectConfig.load(root))
+	# 2026-12-28
+	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+	# https://github.com/dmitry-ai/harness/issues/1140
+	# @used-by tests/101–120/104.py
+	@classmethod
+	def _tmp(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		p = Path(cls._td.name).resolve() / name
+		p.mkdir(parents=True, exist_ok=True)
+		return p
 T104._FX = {n: T104._seed(T104._tmp(n), core_ver='2.4.8-p5' if 't6' == n else '2.4.7-p4') for n in ('t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 't10', 't11', 't12', 't13', 't14')}

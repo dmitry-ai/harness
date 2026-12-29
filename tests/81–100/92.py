@@ -16,23 +16,6 @@ class T92(unittest.TestCase):
 	# 2026-12-27
 	# "Implement PhpUnitDurationGate CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1090
-	# @used-by :meth:`T92.t4()`
-	# @used-by :meth:`T92.t5()`
-	# @used-by :meth:`T92.t6()`
-	# @used-by :meth:`T92.t7()`
-	# @used-by :meth:`T92.t9()`
-	@staticmethod
-	def _seed_store(root: Path) -> tuple[Path, Path]:
-		(root / 'vendor/bin').mkdir(parents=True, exist_ok=True)
-		(root / 'vendor/bin/phpunit').write_text('#!/usr/bin/env php\n', encoding='utf-8')
-		(root / 'vendor/autoload.php').write_text('<?php\n', encoding='utf-8')
-		tf = root / 'vendor/mage2pro/core/Payment/Test/Method.php'
-		tf.parent.mkdir(parents=True, exist_ok=True)
-		tf.write_text('<?php\n', encoding='utf-8')
-		return (root, tf)
-	# 2026-12-27
-	# "Implement PhpUnitDurationGate CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1090
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertIs(PhpUnitDurationGate, AppRegistry.load_symbol('magento', 'phpunit_duration_gate', primary=self._WT))
@@ -194,3 +177,20 @@ class T92(unittest.TestCase):
 			self.assertTrue('-c' in cmds[0] and '--bootstrap' in cmds[0] and '--no-configuration' not in cmds[0])
 			both = PhpUnitDurationGate.exec_cli(SimpleNamespace(target=tf, junit_xml=cfg, max_seconds=0.1))
 			self.assertTrue((not both['valid']) and any(('combine' in e.lower() for e in both['errors'])))
+	# 2026-12-27
+	# "Implement PhpUnitDurationGate CLI verifier":
+	# https://github.com/dmitry-ai/harness/issues/1090
+	# @used-by :meth:`T92.t4()`
+	# @used-by :meth:`T92.t5()`
+	# @used-by :meth:`T92.t6()`
+	# @used-by :meth:`T92.t7()`
+	# @used-by :meth:`T92.t9()`
+	@staticmethod
+	def _seed_store(root: Path) -> tuple[Path, Path]:
+		(root / 'vendor/bin').mkdir(parents=True, exist_ok=True)
+		(root / 'vendor/bin/phpunit').write_text('#!/usr/bin/env php\n', encoding='utf-8')
+		(root / 'vendor/autoload.php').write_text('<?php\n', encoding='utf-8')
+		tf = root / 'vendor/mage2pro/core/Payment/Test/Method.php'
+		tf.parent.mkdir(parents=True, exist_ok=True)
+		tf.write_text('<?php\n', encoding='utf-8')
+		return (root, tf)

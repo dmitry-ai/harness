@@ -25,6 +25,27 @@ class TurnArtifactDescriptor:
 		self.already_inline = already_inline
 		self.backfilled = backfilled
 		self.summary = summary
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__fallback_disk_artifacts()`
+	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
+	# @used-by :meth:`Df.Harness.Platform.Codex.TurnArtifactAdapter.TurnArtifactAdapter.extract_turn_artifacts()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
+	def to_dict(self) -> dict[str, Any]:
+		return {
+			'already_inline': self.already_inline,
+			'artifact_id': self.artifact_id,
+			'backfilled': self.backfilled,
+			'content': self.content,
+			'end_step': self.end_step,
+			'platform': self.platform,
+			'request_feedback': self.request_feedback,
+			'sha256': self.sha256,
+			'source_path': self.source_path,
+			'source_uri': self.source_uri,
+			'start_step': self.start_step,
+			'summary': self.summary,
+			'title': self.title,
+			'user_facing': self.user_facing,
+		}
 	# @used-by :meth:`TurnArtifactDescriptor.__init__()`
 	@staticmethod
 	def default_title_for_name(name: str) -> str:
@@ -55,24 +76,3 @@ class TurnArtifactDescriptor:
 			title=str(data.get('title') or '').strip(),
 			user_facing=bool(data.get('user_facing', True)),
 		)
-	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__fallback_disk_artifacts()`
-	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
-	# @used-by :meth:`Df.Harness.Platform.Codex.TurnArtifactAdapter.TurnArtifactAdapter.extract_turn_artifacts()`
-	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnArtifactAdapter.TurnArtifactAdapter.__build_descriptor()`
-	def to_dict(self) -> dict[str, Any]:
-		return {
-			'already_inline': self.already_inline,
-			'artifact_id': self.artifact_id,
-			'backfilled': self.backfilled,
-			'content': self.content,
-			'end_step': self.end_step,
-			'platform': self.platform,
-			'request_feedback': self.request_feedback,
-			'sha256': self.sha256,
-			'source_path': self.source_path,
-			'source_uri': self.source_uri,
-			'start_step': self.start_step,
-			'summary': self.summary,
-			'title': self.title,
-			'user_facing': self.user_facing,
-		}

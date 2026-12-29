@@ -19,6 +19,32 @@ class ExecutorMetadataReader:
 		self.__instance = instance
 		self.__ops = _ops or {}
 	# @used-by :meth:`ExecutorMetadataReader.run()`
+	def __resolve_child_requested(self, db_path: Path, session: dict[str, Any]) -> dict[str, Any]:
+		if not self.__parent_id or session.get('parent_id') != self.__parent_id or self.__parent_id == self.__conversation_id:
+			raise ValueError('Native OpenCode parent/child relationship required for AA/AF/ARCH metadata')
+		p_sess, p_msgs, p_parts = dfh_oc_session_messages_and_parts(db_path, self.__parent_id)
+		seq, call_id, inp = self.__find_parent_spawn(p_msgs, p_parts, self.__conversation_id)
+		exp_model, exp_effort = self.__parse_model_spec(inp.get('model'))
+		par_model, par_effort = self.__parent_model_before(p_sess, p_msgs, seq)
+		model = exp_model or par_model
+		effort = exp_effort if None is not exp_effort else (par_effort if model == par_model else None)
+		sel = 'explicit-parent-spawn' if exp_model or exp_effort else 'inherit'
+		return {'effort': effort, 'model': model, 'selection': sel, 'source': {'call_id': call_id, 'kind': 'subagent', 'native_file': str(db_path), 'step': seq}}
+	# @used-by :func:`agent_tools.platforms.opencode.native_executor_metadata()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.run()`
+	def run(self) -> dict[str, Any]:
+		# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
+		# 2026-12-23 "Remove POLICY subagent role from pre-tool gates and provenance provers": https://github.com/dmitry-ai/harness/issues/856
+		if self.__role not in ('primary', 'AA', 'AF', 'ARCH', 'STRATEGIST'):
+			raise ValueError('Unknown executor role')
+		paths = dfh_oc_paths(self.__backend, instance=self.__instance, conversation_id=self.__conversation_id, settings_fn=self.__ops.get('settings'))
+		db_path = Path(paths['db_path']).resolve()
+		session, messages, _ = dfh_oc_session_messages_and_parts(db_path, self.__conversation_id)
+		history, sources = self.__extract_history_and_sources(db_path, session, messages)
+		observed = {key: history[-1].get(key) if history else None for key in ('model', 'effort')}
+		requested = self.__resolve_primary_requested(db_path, session, messages) if 'primary' == self.__role else self.__resolve_child_requested(db_path, session)
+		return dfh_finalize_executor_checks('opencode-ui', self.__role, self.__conversation_id, self.__parent_id, requested, observed, history, sources, 'Native OpenCode session_message reports observed model/variant; server execution internals are not inferred')
+	# @used-by :meth:`ExecutorMetadataReader.run()`
 	@staticmethod
 	def __extract_history_and_sources(db_path: Path, session: dict[str, Any], messages: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 		history: list[dict[str, Any]] = []
@@ -82,18 +108,6 @@ class ExecutorMetadataReader:
 			r = (head.strip() or None, var.strip() or None)
 		return r
 	# @used-by :meth:`ExecutorMetadataReader.run()`
-	def __resolve_child_requested(self, db_path: Path, session: dict[str, Any]) -> dict[str, Any]:
-		if not self.__parent_id or session.get('parent_id') != self.__parent_id or self.__parent_id == self.__conversation_id:
-			raise ValueError('Native OpenCode parent/child relationship required for AA/AF/ARCH metadata')
-		p_sess, p_msgs, p_parts = dfh_oc_session_messages_and_parts(db_path, self.__parent_id)
-		seq, call_id, inp = self.__find_parent_spawn(p_msgs, p_parts, self.__conversation_id)
-		exp_model, exp_effort = self.__parse_model_spec(inp.get('model'))
-		par_model, par_effort = self.__parent_model_before(p_sess, p_msgs, seq)
-		model = exp_model or par_model
-		effort = exp_effort if None is not exp_effort else (par_effort if model == par_model else None)
-		sel = 'explicit-parent-spawn' if exp_model or exp_effort else 'inherit'
-		return {'effort': effort, 'model': model, 'selection': sel, 'source': {'call_id': call_id, 'kind': 'subagent', 'native_file': str(db_path), 'step': seq}}
-	# @used-by :meth:`ExecutorMetadataReader.run()`
 	@staticmethod
 	def __resolve_primary_requested(db_path: Path, session: dict[str, Any], messages: list[dict[str, Any]]) -> dict[str, Any]:
 		r: dict[str, Any] = {'effort': None, 'model': None, 'selection': 'unavailable', 'source': None}
@@ -110,17 +124,3 @@ class ExecutorMetadataReader:
 			if sm or se:
 				r = {'effort': se, 'model': sm, 'selection': 'native-session-selection', 'source': {'kind': 'session_v2', 'native_file': str(db_path), 'step': 0}}
 		return r
-	# @used-by :func:`agent_tools.platforms.opencode.native_executor_metadata()`
-	# @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.run()`
-	def run(self) -> dict[str, Any]:
-		# 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
-		# 2026-12-23 "Remove POLICY subagent role from pre-tool gates and provenance provers": https://github.com/dmitry-ai/harness/issues/856
-		if self.__role not in ('primary', 'AA', 'AF', 'ARCH', 'STRATEGIST'):
-			raise ValueError('Unknown executor role')
-		paths = dfh_oc_paths(self.__backend, instance=self.__instance, conversation_id=self.__conversation_id, settings_fn=self.__ops.get('settings'))
-		db_path = Path(paths['db_path']).resolve()
-		session, messages, _ = dfh_oc_session_messages_and_parts(db_path, self.__conversation_id)
-		history, sources = self.__extract_history_and_sources(db_path, session, messages)
-		observed = {key: history[-1].get(key) if history else None for key in ('model', 'effort')}
-		requested = self.__resolve_primary_requested(db_path, session, messages) if 'primary' == self.__role else self.__resolve_child_requested(db_path, session)
-		return dfh_finalize_executor_checks('opencode-ui', self.__role, self.__conversation_id, self.__parent_id, requested, observed, history, sources, 'Native OpenCode session_message reports observed model/variant; server execution internals are not inferred')

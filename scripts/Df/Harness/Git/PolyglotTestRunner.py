@@ -46,13 +46,6 @@ class PolyglotTestRunner:
 		finally:
 			shutil.rmtree(sandbox, ignore_errors=True)
 		return r
-	# @used-by :meth:`PolyglotTestRunner.__run_proc()`
-	@staticmethod
-	def __sandbox_env(sandbox_dir: Path) -> dict[str, str]:
-		appdata, localappdata, tools_state = (sandbox_dir / 'appdata', sandbox_dir / 'localappdata', sandbox_dir / 'tools-state')
-		for sub in (appdata, localappdata, tools_state):
-			sub.mkdir(parents=True, exist_ok=True)
-		return {**os.environ, 'APPDATA': str(appdata), 'LOCALAPPDATA': str(localappdata), 'ANTIGRAVITY_TOOLS_STATE_DIR': str(tools_state), 'GIT_OPTIONAL_LOCKS': '0'}
 	# @used-by :meth:`PolyglotTestRunner.__execute_spec()`
 	def __sandbox_root(self) -> Path:
 		r: Path | None = None
@@ -62,6 +55,24 @@ class PolyglotTestRunner:
 				r = cand
 				break
 		return r if None is not r else project_paths(self.__main_repo).data_dir
+	# @used-by :func:`agent_tools.polyglot_land.run_polyglot_land_tests()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_tests_suite()`
+	# @used-by tests/1–20/19.py::T19::t1
+	def run(self) -> tuple[bool, dict[str, Any] | None]:
+		from agent_tools.tdd.diff_executability import classify_git_range
+		if None is not self.__base_ref and (not classify_git_range(self.__wt_path, self.__base_ref, 'HEAD')['is_executable']):
+			r: tuple[bool, dict[str, Any] | None] = (True, None)
+		else:
+			eff = self.__spec if None is not self.__spec else VerificationSpecResolver(self.__main_repo, self.__wt_path).resolve()
+			r = (True, None) if None is eff or (not eff.get('test_command')) else self.__execute_spec(eff)
+		return r
+	# @used-by :meth:`PolyglotTestRunner.__run_proc()`
+	@staticmethod
+	def __sandbox_env(sandbox_dir: Path) -> dict[str, str]:
+		appdata, localappdata, tools_state = (sandbox_dir / 'appdata', sandbox_dir / 'localappdata', sandbox_dir / 'tools-state')
+		for sub in (appdata, localappdata, tools_state):
+			sub.mkdir(parents=True, exist_ok=True)
+		return {**os.environ, 'APPDATA': str(appdata), 'LOCALAPPDATA': str(localappdata), 'ANTIGRAVITY_TOOLS_STATE_DIR': str(tools_state), 'GIT_OPTIONAL_LOCKS': '0'}
 	# @used-by :meth:`PolyglotTestRunner.__execute_spec()`
 	@staticmethod
 	def __snapshot_one(path: Path) -> dict[str, Any] | None:
@@ -78,15 +89,4 @@ class PolyglotTestRunner:
 					r = {'kind': 'bytes', 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
 				except OSError:
 					r = {'kind': 'unreadable'}
-		return r
-	# @used-by :func:`agent_tools.polyglot_land.run_polyglot_land_tests()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_tests_suite()`
-	# @used-by tests/1–20/19.py::T19::t1
-	def run(self) -> tuple[bool, dict[str, Any] | None]:
-		from agent_tools.tdd.diff_executability import classify_git_range
-		if None is not self.__base_ref and (not classify_git_range(self.__wt_path, self.__base_ref, 'HEAD')['is_executable']):
-			r: tuple[bool, dict[str, Any] | None] = (True, None)
-		else:
-			eff = self.__spec if None is not self.__spec else VerificationSpecResolver(self.__main_repo, self.__wt_path).resolve()
-			r = (True, None) if None is eff or (not eff.get('test_command')) else self.__execute_spec(eff)
 		return r

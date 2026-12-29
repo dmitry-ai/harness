@@ -16,22 +16,6 @@ class AssertionEvaluator:
 		self.__contents = contents
 		self.__events = events
 		self.__artifacts = {item.get('id'): item for item in run.get('artifacts', []) if isinstance(item, dict)}
-	# @used-by :meth:`AssertionEvaluator.__evaluate_one()`
-	@staticmethod
-	def __compare(actual, operator: str, expected) -> bool:
-		if 'contains' == operator:
-			if not isinstance(actual, str) or not isinstance(expected, str):
-				raise ValueError('contains needs text')
-			r = expected in actual
-		elif operator in _NUMERIC_OPS:
-			if type(actual) not in (int, float) or type(expected) not in (int, float):
-				raise ValueError('Numeric comparison needs JSON numbers')
-			r = _NUMERIC_OPS[operator](actual, expected)
-		else:
-			both_num = type(actual) in (int, float) and type(expected) in (int, float)
-			equal = (actual == expected) if both_num else (type(actual) is type(expected) and actual == expected)
-			r = equal if 'equals' == operator else not equal
-		return r
 	# @used-by :meth:`AssertionEvaluator.evaluate()`
 	def __evaluate_one(self, assertion: dict) -> dict:
 		r = {'assertion_id': assertion['id'], 'status': 'unverified'}
@@ -45,10 +29,6 @@ class AssertionEvaluator:
 		except (ValueError, TypeError, KeyError, IndexError, UnicodeError) as exc:
 			r['reason'] = type(exc).__name__ + ': missing, ambiguous or unparsable primary measurement'
 		return r
-	# @used-by :meth:`AssertionEvaluator.__select_raw()`
-	@staticmethod
-	def __invalid_constant(_value) -> None:
-		raise ValueError('Non-finite JSON number')
 	# @used-by :meth:`AssertionEvaluator.__select_artifact()`
 	def __is_primary(self, artifact: dict) -> bool:
 		method = self.__run['requirement']['method']
@@ -68,6 +48,34 @@ class AssertionEvaluator:
 		if not self.__is_primary(artifact):
 			raise ValueError('Assertion does not select an authentic primary measurement of this method')
 		return artifact
+	# @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.load_run()`
+	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__audit_run()`
+	# @used-by :meth:`Df.Harness.Experiment.RunValidator.RunValidator.evaluate_assertions()`
+	def evaluate(self) -> dict:
+		results = [self.__evaluate_one(a) for a in self.__run['requirement'].get('assertions', [])]
+		statuses = {item['status'] for item in results}
+		status = 'refuted' if 'refuted' in statuses else 'unverified' if not results or 'unverified' in statuses else 'verified'
+		return {'status': status, 'assertions': results, 'interpretation': 'Restricted predicates establish only the preregistered raw property; A.A checks semantic entailment and alternative explanations'}
+	# @used-by :meth:`AssertionEvaluator.__evaluate_one()`
+	@staticmethod
+	def __compare(actual, operator: str, expected) -> bool:
+		if 'contains' == operator:
+			if not isinstance(actual, str) or not isinstance(expected, str):
+				raise ValueError('contains needs text')
+			r = expected in actual
+		elif operator in _NUMERIC_OPS:
+			if type(actual) not in (int, float) or type(expected) not in (int, float):
+				raise ValueError('Numeric comparison needs JSON numbers')
+			r = _NUMERIC_OPS[operator](actual, expected)
+		else:
+			both_num = type(actual) in (int, float) and type(expected) in (int, float)
+			equal = (actual == expected) if both_num else (type(actual) is type(expected) and actual == expected)
+			r = equal if 'equals' == operator else not equal
+		return r
+	# @used-by :meth:`AssertionEvaluator.__select_raw()`
+	@staticmethod
+	def __invalid_constant(_value) -> None:
+		raise ValueError('Non-finite JSON number')
 	# @used-by :meth:`AssertionEvaluator.__evaluate_one()`
 	@classmethod
 	def __select_raw(cls, raw: bytes, locator: dict):
@@ -89,11 +97,3 @@ class AssertionEvaluator:
 		else:
 			r = 'unverified'
 		return r
-	# @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.load_run()`
-	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__audit_run()`
-	# @used-by :meth:`Df.Harness.Experiment.RunValidator.RunValidator.evaluate_assertions()`
-	def evaluate(self) -> dict:
-		results = [self.__evaluate_one(a) for a in self.__run['requirement'].get('assertions', [])]
-		statuses = {item['status'] for item in results}
-		status = 'refuted' if 'refuted' in statuses else 'unverified' if not results or 'unverified' in statuses else 'verified'
-		return {'status': status, 'assertions': results, 'interpretation': 'Restricted predicates establish only the preregistered raw property; A.A checks semantic entailment and alternative explanations'}

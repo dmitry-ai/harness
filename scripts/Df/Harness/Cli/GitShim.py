@@ -102,21 +102,6 @@ class GitShim:
 				finally:
 					cleanup_stale_credential_locks()
 		return r
-	# 2026-12-08 "Replace git.cmd shim with native executable launcher and migrate WorktreeLockFinder to pwsh": https://github.com/dmitry-ai/harness/issues/620
-	# @used-by :meth:`GitShim.__run_main()`
-	@staticmethod
-	def __std_fd(stream: Any, fallback: Any) -> int | None:
-		r: int | None = None
-		for cand in (stream, fallback):
-			if None is not cand:
-				try:
-					fd = cand.fileno()
-				except (AttributeError, OSError, ValueError):
-					continue
-				if isinstance(fd, int) and 0 <= fd:
-					r = fd
-					break
-		return r
 	# 2026-12-23 "Enforce dual-layer main-checkout Git mutation guard with lease-bound WorktreeMerger token": https://github.com/dmitry-ai/harness/issues/840
 	# @used-by :meth:`GitShim.__prepare()`
 	def __verify_mutating(self, effective: list[str], subcommand: str) -> None:
@@ -141,4 +126,19 @@ class GitShim:
 			r = self.__resolve_system_git()
 		else:
 			r = self.__prepare()
+		return r
+	# 2026-12-08 "Replace git.cmd shim with native executable launcher and migrate WorktreeLockFinder to pwsh": https://github.com/dmitry-ai/harness/issues/620
+	# @used-by :meth:`GitShim.__run_main()`
+	@staticmethod
+	def __std_fd(stream: Any, fallback: Any) -> int | None:
+		r: int | None = None
+		for cand in (stream, fallback):
+			if None is not cand:
+				try:
+					fd = cand.fileno()
+				except (AttributeError, OSError, ValueError):
+					continue
+				if isinstance(fd, int) and 0 <= fd:
+					r = fd
+					break
 		return r

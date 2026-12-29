@@ -5,21 +5,6 @@ class IssueCommentPreToolGate:
 	NAME = 'ISSUE-COMMENT-GATE'
 	PRIORITY = 126
 	TOOLS = frozenset({'write_file', 'edit_file'})
-	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
-	# @used-by :meth:`IssueCommentPreToolGate.__eval_resolved()`
-	@staticmethod
-	def __check_style_aspects(rel: str, new_text: str, base: str | None, ctx_meta: dict) -> list[str]:
-		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
-		from Df.Harness.Aspect.GateEngine import GateEngine
-		from Df.Harness.Aspect.Stage import Stage
-		from Df.Harness.Aspect.StageAdapter import StageAdapter
-		pol = StageAdapter.resolve_policy_for_pre_tool(ctx_meta['payload'], target_path=str(ctx_meta['target']))
-		pre_pl = {'cwd': str(ctx_meta['repo_root'] or ''), 'toolCall': {'name': ctx_meta['tool'], 'args': {'Path': rel}}}
-		tgt, ctx = StageAdapter.for_pre_tool(pre_pl, raw_text=new_text, baseline_text=base, surface='code_file', allow_disk_baseline=False, policy=pol)
-		# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
-		aids = ctx_meta.get('aspect_ids') or AspectCatalog.ISSUE_COMMENT_STYLE_ASPECT_IDS
-		res = GateEngine(AspectCatalog.sub_registry(aids)).evaluate(Stage.PRE_TOOL, tgt, ctx)
-		return [v.message for v in res['violations']]
 	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
 	# @used-by :meth:`IssueCommentPreToolGate.check()`
 	def __eval_resolved(self, resolved: tuple, name: str, args: dict, meta: tuple[dict, bool]) -> str | None:
@@ -43,6 +28,40 @@ class IssueCommentPreToolGate:
 			errs.extend(self.__check_style_aspects(rel, new_text, base, {'aspect_ids': aids, 'payload': pl, 'repo_root': repo_root, 'target': target, 'tool': name}))
 			r = '; '.join(errs[:3]) if errs else None
 		return r
+	# @used-by :func:`agent_tools.gates.issue_comment.check()`
+	# @used-by :func:`agent_tools.issue_comment_gate.evaluate_pre_tool_use_issue_comment()`
+	# @used-by tests/121–140/126.py::T126::t5
+	# @used-by tests/1–20/3.py::T3::t6
+	# @used-by tests/81–100/83.py::T83::t14
+	# @used-by tests/81–100/83.py::T83::t15
+	# @used-by tests/81–100/83.py::T83::t6
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		r = None
+		if name in ('write_file', 'edit_file'):
+			from Df.Harness.Gate.IssueCommentScanner import IssueCommentScanner
+			pl = payload or {}
+			resolved = IssueCommentScanner.resolve_target(args, pl)
+			# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+			extra_only = None is resolved
+			resolved = self.__resolve_extra_target(args, pl) if extra_only else resolved
+			if None is not resolved:
+				r = self.__eval_resolved(resolved, name, args, (pl, extra_only))
+		return r
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :meth:`IssueCommentPreToolGate.__eval_resolved()`
+	@staticmethod
+	def __check_style_aspects(rel: str, new_text: str, base: str | None, ctx_meta: dict) -> list[str]:
+		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+		from Df.Harness.Aspect.GateEngine import GateEngine
+		from Df.Harness.Aspect.Stage import Stage
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		pol = StageAdapter.resolve_policy_for_pre_tool(ctx_meta['payload'], target_path=str(ctx_meta['target']))
+		pre_pl = {'cwd': str(ctx_meta['repo_root'] or ''), 'toolCall': {'name': ctx_meta['tool'], 'args': {'Path': rel}}}
+		tgt, ctx = StageAdapter.for_pre_tool(pre_pl, raw_text=new_text, baseline_text=base, surface='code_file', allow_disk_baseline=False, policy=pol)
+		# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+		aids = ctx_meta.get('aspect_ids') or AspectCatalog.ISSUE_COMMENT_STYLE_ASPECT_IDS
+		res = GateEngine(AspectCatalog.sub_registry(aids)).evaluate(Stage.PRE_TOOL, tgt, ctx)
+		return [v.message for v in res['violations']]
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# @used-by :meth:`IssueCommentPreToolGate.__eval_resolved()`
 	@staticmethod
@@ -71,23 +90,4 @@ class IssueCommentPreToolGate:
 			rel = target.relative_to(repo).as_posix() if None is not repo and target.is_relative_to(repo) else target.name
 			if Code3XrefRemovalNoCommentCheck.is_target_rel(rel):
 				r = (repo, target, rel)
-		return r
-	# @used-by :func:`agent_tools.gates.issue_comment.check()`
-	# @used-by :func:`agent_tools.issue_comment_gate.evaluate_pre_tool_use_issue_comment()`
-	# @used-by tests/121–140/126.py::T126::t5
-	# @used-by tests/1–20/3.py::T3::t6
-	# @used-by tests/81–100/83.py::T83::t14
-	# @used-by tests/81–100/83.py::T83::t15
-	# @used-by tests/81–100/83.py::T83::t6
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		r = None
-		if name in ('write_file', 'edit_file'):
-			from Df.Harness.Gate.IssueCommentScanner import IssueCommentScanner
-			pl = payload or {}
-			resolved = IssueCommentScanner.resolve_target(args, pl)
-			# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
-			extra_only = None is resolved
-			resolved = self.__resolve_extra_target(args, pl) if extra_only else resolved
-			if None is not resolved:
-				r = self.__eval_resolved(resolved, name, args, (pl, extra_only))
 		return r

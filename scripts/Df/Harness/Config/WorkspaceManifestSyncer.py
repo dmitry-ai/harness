@@ -42,27 +42,6 @@ class WorkspaceManifestSyncer:
 	# 2026-12-27
 	# "Extract WorkspaceManifestSyncer to unify workspace manifest sync across ProjectConfigurator and NativeBuilder":
 	# https://github.com/dmitry-ai/harness/issues/1152
-	# @used-by :meth:`WorkspaceManifestSyncer.__sync_existing_manifest()`
-	@staticmethod
-	def __is_stale_entry(entry: object, relocated_shared: set[str], apps_roots: tuple[Path, ...], expected_norm: set[str]) -> bool:
-		r = False
-		if isinstance(entry, dict) and {'path'} == set(entry) and isinstance(entry.get('path'), str):
-			p = Path(entry['path'])
-			if p.is_absolute():
-				pn = os.path.normcase(os.path.abspath(p))
-				r = pn in relocated_shared or (pn not in expected_norm and any((Path(pn).is_relative_to(ar) for ar in apps_roots)))
-		return r
-	# 2026-12-27
-	# "Extract WorkspaceManifestSyncer to unify workspace manifest sync across ProjectConfigurator and NativeBuilder":
-	# https://github.com/dmitry-ai/harness/issues/1152
-	# @used-by :meth:`WorkspaceManifestSyncer.__sync_existing_manifest()`
-	# @used-by :meth:`WorkspaceManifestSyncer.__sync_kind()`
-	@staticmethod
-	def __json_bytes(payload: dict[str, Any]) -> bytes:
-		return (json.dumps(payload, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
-	# 2026-12-27
-	# "Extract WorkspaceManifestSyncer to unify workspace manifest sync across ProjectConfigurator and NativeBuilder":
-	# https://github.com/dmitry-ai/harness/issues/1152
 	# @used-by :meth:`WorkspaceManifestSyncer.sync()`
 	def __resolve_agents_dir(self) -> Path:
 		if None is not self.__agents_dir:
@@ -136,3 +115,24 @@ class WorkspaceManifestSyncer:
 				written.extend(k_wr)
 			r = {'issues': issues, 'valid': not issues, 'written': written}
 		return r
+	# 2026-12-27
+	# "Extract WorkspaceManifestSyncer to unify workspace manifest sync across ProjectConfigurator and NativeBuilder":
+	# https://github.com/dmitry-ai/harness/issues/1152
+	# @used-by :meth:`WorkspaceManifestSyncer.__sync_existing_manifest()`
+	@staticmethod
+	def __is_stale_entry(entry: object, relocated_shared: set[str], apps_roots: tuple[Path, ...], expected_norm: set[str]) -> bool:
+		r = False
+		if isinstance(entry, dict) and {'path'} == set(entry) and isinstance(entry.get('path'), str):
+			p = Path(entry['path'])
+			if p.is_absolute():
+				pn = os.path.normcase(os.path.abspath(p))
+				r = pn in relocated_shared or (pn not in expected_norm and any((Path(pn).is_relative_to(ar) for ar in apps_roots)))
+		return r
+	# 2026-12-27
+	# "Extract WorkspaceManifestSyncer to unify workspace manifest sync across ProjectConfigurator and NativeBuilder":
+	# https://github.com/dmitry-ai/harness/issues/1152
+	# @used-by :meth:`WorkspaceManifestSyncer.__sync_existing_manifest()`
+	# @used-by :meth:`WorkspaceManifestSyncer.__sync_kind()`
+	@staticmethod
+	def __json_bytes(payload: dict[str, Any]) -> bytes:
+		return (json.dumps(payload, ensure_ascii=False, indent=2) + '\n').encode('utf-8')

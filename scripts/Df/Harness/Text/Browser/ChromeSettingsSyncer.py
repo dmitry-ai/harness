@@ -24,34 +24,6 @@ class ChromeSettingsSyncer:
 		self.__chrome_exe = Path(chrome_exe) if None is not chrome_exe else Path(reg.expand('${CHROME_EXE}'))
 		self.__runner = ChromeSettingsPipeRunner(self.__config) if None is runner else runner
 		self.__timeout = float(timeout)
-	# @used-by :meth:`ChromeSettingsSyncer.__compute_diff()`
-	@classmethod
-	def __is_transferable(cls, pref: dict, target_pref: dict | None, extra_excludes: tuple[str, ...]) -> bool:
-		key = str(pref.get('key') or '')
-		enforced = 'ENFORCED' == pref.get('enforcement') or bool(pref.get('userControlDisabled'))
-		tgt_enforced = None is not target_pref and ('ENFORCED' == target_pref.get('enforcement') or bool(target_pref.get('userControlDisabled')))
-		blocked_prefix = any((key.startswith(p) for p in (*cls.NON_TRANSFERABLE_PREFIXES, *extra_excludes)))
-		return bool(key) and (not enforced) and (not tgt_enforced) and (key not in cls.NON_TRANSFERABLE_KEYS) and (not blocked_prefix)
-	# @used-by :meth:`ChromeSettingsSyncer.__preflight_error()`
-	@staticmethod
-	def __is_valid_profile_name(name: str) -> bool:
-		clean = str(name or '')
-		p = Path(clean)
-		return bool(clean.strip()) and clean == clean.strip() and 1 == len(p.parts) and clean not in ('.', '..') and (not any((ch in clean for ch in ('/', '\\', ':'))))
-	# @used-by :meth:`ChromeSettingsSyncer.__apply_and_verify()`
-	@staticmethod
-	def __verify_applied_prefs(planned: dict, after_prefs: list[dict], initial_failed: dict) -> tuple[dict, dict]:
-		after_map = {str(p['key']): p.get('value') for p in after_prefs if isinstance(p, dict) and p.get('key')}
-		verified, failed = ({}, dict(initial_failed))
-		for k, expected in sorted(planned.items()):
-			if k in failed:
-				continue
-			actual = after_map.get(k)
-			if json.dumps(actual, sort_keys=True) == json.dumps(expected, sort_keys=True):
-				verified[k] = expected
-			else:
-				failed[k] = {'actual': actual, 'expected': expected, 'reason': 'persisted_readback_mismatch'}
-		return (verified, failed)
 	# @used-by :meth:`ChromeSettingsSyncer.__sync_in_slot()`
 	def __apply_and_verify(self, target: str, planned: dict, uninstall_exts: tuple[str, ...], include_extensions: bool, installer: ChromeExtensionInstaller) -> dict:
 		self.__assert_lock_clear(installer, f'before apply on {target}')
@@ -134,3 +106,31 @@ class ChromeSettingsSyncer:
 		with WorkerSemaphore.browser_slot():
 			r = self.__sync_in_slot(source, target, check, tuple(exclude_prefixes), tuple(uninstall_exts), include_extensions)
 		return r
+	# @used-by :meth:`ChromeSettingsSyncer.__compute_diff()`
+	@classmethod
+	def __is_transferable(cls, pref: dict, target_pref: dict | None, extra_excludes: tuple[str, ...]) -> bool:
+		key = str(pref.get('key') or '')
+		enforced = 'ENFORCED' == pref.get('enforcement') or bool(pref.get('userControlDisabled'))
+		tgt_enforced = None is not target_pref and ('ENFORCED' == target_pref.get('enforcement') or bool(target_pref.get('userControlDisabled')))
+		blocked_prefix = any((key.startswith(p) for p in (*cls.NON_TRANSFERABLE_PREFIXES, *extra_excludes)))
+		return bool(key) and (not enforced) and (not tgt_enforced) and (key not in cls.NON_TRANSFERABLE_KEYS) and (not blocked_prefix)
+	# @used-by :meth:`ChromeSettingsSyncer.__preflight_error()`
+	@staticmethod
+	def __is_valid_profile_name(name: str) -> bool:
+		clean = str(name or '')
+		p = Path(clean)
+		return bool(clean.strip()) and clean == clean.strip() and 1 == len(p.parts) and clean not in ('.', '..') and (not any((ch in clean for ch in ('/', '\\', ':'))))
+	# @used-by :meth:`ChromeSettingsSyncer.__apply_and_verify()`
+	@staticmethod
+	def __verify_applied_prefs(planned: dict, after_prefs: list[dict], initial_failed: dict) -> tuple[dict, dict]:
+		after_map = {str(p['key']): p.get('value') for p in after_prefs if isinstance(p, dict) and p.get('key')}
+		verified, failed = ({}, dict(initial_failed))
+		for k, expected in sorted(planned.items()):
+			if k in failed:
+				continue
+			actual = after_map.get(k)
+			if json.dumps(actual, sort_keys=True) == json.dumps(expected, sort_keys=True):
+				verified[k] = expected
+			else:
+				failed[k] = {'actual': actual, 'expected': expected, 'reason': 'persisted_readback_mismatch'}
+		return (verified, failed)

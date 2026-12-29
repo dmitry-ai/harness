@@ -29,154 +29,6 @@ class T54(unittest.TestCase):
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
-	# @used-by :meth:`T54._seed_delivered_suffix()`
-	# @used-by :meth:`T54.t10()`
-	# @used-by :meth:`T54.t4()`
-	# @used-by :meth:`T54.t5()`
-	# @used-by :meth:`T54.t6()`
-	# @used-by :meth:`T54.t7()`
-	# @used-by :meth:`T54.t9()`
-	@staticmethod
-	def _mk_native(cid: str, turns: list[dict], backend: str='C:/be') -> dict:
-		return {'active_turn_id': None, 'conversation_id': cid, 'native_backend': backend, 'platform': 'antigravity', 'primary': True, 'source_file': f'{backend}/t.jsonl', 'turns': turns}
-	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
-	# @used-by :meth:`T54.t10()`
-	# @used-by :meth:`T54.t4()`
-	# @used-by :meth:`T54.t5()`
-	# @used-by :meth:`T54.t6()`
-	# @used-by :meth:`T54.t7()`
-	# @used-by :meth:`T54.t9()`
-	@staticmethod
-	def _mk_ops(tdir: Path, jdir: Path, titles: list[str] | None=None) -> dict:
-		ts = (lambda cid, title, backend=None: (titles.append(title) or {'changed': True, 'conversation_id': cid, 'synced': True, 'title': title})) if None is not titles else (lambda cid, title, backend=None: {'synced': True})
-		return {'directory': lambda _r, _d=None: jdir, 'folder': lambda _r: tdir, 'locked': lambda _p: nullcontext(), 'model_pricing': {}, 'quota_query': lambda: None, 'title_sync_fn': ts}
-	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
-	# @used-by :meth:`T54._seed_delivered_suffix()`
-	# @used-by :meth:`T54.t10()`
-	# @used-by :meth:`T54.t4()`
-	# @used-by :meth:`T54.t5()`
-	# @used-by :meth:`T54.t6()`
-	# @used-by :meth:`T54.t7()`
-	# @used-by :meth:`T54.t9()`
-	@staticmethod
-	def _mk_turn(cid: str, start: int, reqs: list[dict], resp: str) -> dict:
-		return {'aborted': False, 'completed': True, 'completion_step': 900, 'final_step': 900, 'owned': True, 'requests': reqs, 'response': resp, 'start_step': start, 'turn_id': f'ag-{cid}-{start}'}
-	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
-	# @used-by :meth:`T54.t10()`
-	# @used-by :meth:`T54.t4()`
-	# @used-by :meth:`T54.t5()`
-	# @used-by :meth:`T54.t6()`
-	# @used-by :meth:`T54.t7()`
-	# @used-by :meth:`T54.t9()`
-	@classmethod
-	def _run_rec(cls, root: Path, native: dict, jdir: Path, ops: dict) -> dict:
-		with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_load_registry', return_value=_REG), patch('Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.record_delivered', return_value=None):
-			return JournalReconciler(root, cls._CID, journal_directory=jdir, preloaded_native=native, _ops=ops).run()
-	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
-	# @used-by :meth:`T54._seed_delivered_suffix()`
-	# @used-by :meth:`T54._seed_t2()`
-	# @used-by :meth:`T54.t1()`
-	# @used-by :meth:`T54.t11()`
-	# @used-by :meth:`T54.t12()`
-	# @used-by :meth:`T54.t3()`
-	# @used-by :meth:`T54.t8()`
-	@staticmethod
-	def _seed_dirs(root: Path) -> tuple[Path, Path]:
-		tdir, jdir = (root / '\ua616/data/turns', root / '\ua66e')
-		tdir.mkdir(parents=True, exist_ok=True)
-		(jdir / '\u227b/1\u201320').mkdir(parents=True, exist_ok=True)
-		(jdir / '\u227a/1\u201320').mkdir(parents=True, exist_ok=True)
-		return (tdir, jdir)
-	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
-	# @used-by tests/41–60/54.py
-	@classmethod
-	def _seed_delivered_suffix(cls, root: Path, disk_resp: str) -> tuple[Path, Path, dict, str, str]:
-		tdir, jdir = cls._seed_dirs(root)
-		reqs = [{'id': f'{cls._CID}-0', 'native_step': 0, 'text': 'Запрос 0'}, {'id': f'{cls._CID}-521', 'native_step': 521, 'text': 'Запрос 1'}, {'id': f'{cls._CID}-588', 'native_step': 588, 'text': 'Запрос 2'}]
-		suf_turn = cls._mk_turn(cls._CID, 521, reqs[1:], disk_resp)
-		base_nat = cls._mk_native(cls._CID, [suf_turn])
-		k0, ks = (dfh_turn_key(base_nat, cls._mk_turn(cls._CID, 0, reqs[:1], 'wait')), dfh_turn_key(base_nat, suf_turn))
-		cls._write_group(jdir, f'native-{ks}', [(560, reqs[1]['id'], reqs[1]['text']), (561, reqs[2]['id'], reqs[2]['text'])], disk_resp)
-		res_f = str(dfh_step_file(dfh_journal_pair_dirs(jdir)[1], 560, directory=jdir))
-		rec = {'body_sha256': dfh_hash(disk_resp.encode('utf-8')), 'group_file': str(dfh_state_dir(jdir) / 'answer-groups' / f'native-{ks}.json'), 'journal_steps': [560, 561], 'response_file': res_f, 'response_sha256': dfh_hash(disk_resp.encode('utf-8'))}
-		base_chk = {'applicable_rules': {}, 'budget_check': {'verified': True}, 'compaction_check': {'occurred': False, 'verified': True}, 'delegation_check': {'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'http_fetch_check': {'verified': True, 'violations': []}}
-		(tdir / f'{k0}.json').write_text(json.dumps({**base_chk, 'conversation_id': cls._CID, 'delivery': {'conflict_evidence': 'c.txt', 'retryable': False, 'verified': False}, 'journal': str(jdir), 'key': k0, 'native_backend': 'C:/be', 'native_start_step': 0, 'native_turn_id': f'ag-{cls._CID}-0', 'platform': 'antigravity', 'prepared': None, 'project_root': str(root), 'requests': reqs[:1], 'status': 'conflict'}), encoding='utf-8')
-		(tdir / f'{ks}.json').write_text(json.dumps({**base_chk, 'conversation_id': cls._CID, 'delivery': {**rec, 'completion_provenance': 'prepared', 'completion_step': 900, 'exec5_check': {'verified': True, 'violations': []}, 'final_step': 900, 'native_response_sha256': dfh_hash(disk_resp.encode('utf-8')), 'preparation_verified': True, 'source_file': 'C:/be/t.jsonl', 'verified': True}, 'journal': str(jdir), 'journal_record': rec, 'key': ks, 'native_backend': 'C:/be', 'native_start_step': 521, 'native_turn_id': f'ag-{cls._CID}-521', 'platform': 'antigravity', 'prepared': rec, 'project_root': str(root), 'recovered_after_delivery': False, 'requests': reqs[1:], 'status': 'delivered'}), encoding='utf-8')
-		cls._write_res(jdir, {k0: {'conversation_id': cls._CID, 'request_ids': [reqs[0]['id']], 'status': 'released_conflict', 'steps': [558]}})
-		return (tdir, jdir, {'reqs': reqs}, k0, ks)
-	# 2026-12-27
-	# "Pre-seed module fixtures for slow unit test cases":
-	# https://github.com/dmitry-ai/harness/issues/1128
-	# @used-by tests/41–60/54.py
-	@classmethod
-	def _seed_t2(cls) -> tuple[Path, Path]:
-		tdir, jdir = cls._seed_dirs(cls._tmp_root('t2'))
-		cls._write_group(jdir, 'native-other', [(551, f'{cls._OTHER}-0', 'Чужой')])
-		cls._write_group(jdir, 'native-comm', [(554, f'{cls._CID}-10', 'Свой')])
-		req_dir, res_dir = dfh_journal_pair_dirs(jdir)
-		for side in (req_dir, res_dir):
-			p = dfh_step_file(side, 553, directory=jdir)
-			p.parent.mkdir(parents=True, exist_ok=True)
-			p.write_text('x', encoding='utf-8')
-		(dfh_state_dir(jdir) / SEQUENCE_RECOVERY_FILE).write_text(json.dumps({'acknowledged_gaps': [550], 'reason': 'gap'}), encoding='utf-8')
-		for tk in ('k-ack', 'k-grp', 'k-act', 'k-disk', 'k-rid', 'k-ok'):
-			(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cls._CID, 'journal': str(jdir), 'key': tk, 'status': 'conflict'}), encoding='utf-8')
-		(tdir / 'k-ab.json').write_text(json.dumps({'conversation_id': cls._CID, 'journal': str(jdir), 'key': 'k-ab', 'status': 'abandoned'}), encoding='utf-8')
-		cls._write_res(jdir, {'k-ack': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-1'], 'status': 'released_conflict', 'steps': [550]}, 'k-grp': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-2'], 'status': 'released_conflict', 'steps': [551]}, 'k-act': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-3'], 'status': 'released_conflict', 'steps': [552]}, 'k-other-act': {'conversation_id': cls._OTHER, 'request_ids': [f'{cls._OTHER}-1'], 'steps': [552]}, 'k-disk': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-4'], 'status': 'released_conflict', 'steps': [553]}, 'k-rid': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-10'], 'status': 'released_conflict', 'steps': [555]}, 'k-ab': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-5'], 'status': 'released_conflict', 'steps': [556]}, 'k-ok': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-6'], 'status': 'released_conflict', 'steps': [557]}})
-		return (tdir, jdir)
-	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
-	# @used-by :meth:`T54._seed_t2()`
-	# @used-by :meth:`T54.t1()`
-	# @used-by :meth:`T54.t10()`
-	# @used-by :meth:`T54.t11()`
-	# @used-by :meth:`T54.t12()`
-	# @used-by :meth:`T54.t3()`
-	# @used-by :meth:`T54.t4()`
-	# @used-by :meth:`T54.t5()`
-	# @used-by :meth:`T54.t6()`
-	# @used-by :meth:`T54.t7()`
-	# @used-by :meth:`T54.t8()`
-	# @used-by :meth:`T54.t9()`
-	# @used-by tests/41–60/54.py
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		root.mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
-	# @used-by :meth:`T54._seed_delivered_suffix()`
-	# @used-by :meth:`T54._seed_t2()`
-	# @used-by :meth:`T54.t1()`
-	@staticmethod
-	def _write_group(jdir: Path, turn_name: str, entries: list[tuple[int, str, str]], resp: str='Ответ готов.') -> Path:
-		req_dir, res_dir = dfh_journal_pair_dirs(jdir)
-		for st, _, r_txt in entries:
-			p_req, p_res = (dfh_step_file(req_dir, st, directory=jdir), dfh_step_file(res_dir, st, directory=jdir))
-			p_req.parent.mkdir(parents=True, exist_ok=True)
-			p_res.parent.mkdir(parents=True, exist_ok=True)
-			p_req.write_bytes(r_txt.encode('utf-8'))
-			p_res.write_bytes(resp.encode('utf-8'))
-		gp = dfh_state_dir(jdir) / 'answer-groups' / f'{turn_name}.json'
-		gp.parent.mkdir(parents=True, exist_ok=True)
-		gp.write_text(json.dumps({'journal': str(jdir), 'request_ids': [e[1] for e in entries], 'requests': [e[2] for e in entries], 'response_sha256': dfh_hash(resp.encode('utf-8')), 'status': 'complete', 'steps': [e[0] for e in entries], 'tokens': [f't-{e[0]}' for e in entries], 'turn': turn_name}), encoding='utf-8')
-		return gp
-	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
-	# @used-by :meth:`T54._seed_delivered_suffix()`
-	# @used-by :meth:`T54._seed_t2()`
-	# @used-by :meth:`T54.t1()`
-	# @used-by :meth:`T54.t11()`
-	# @used-by :meth:`T54.t12()`
-	# @used-by :meth:`T54.t8()`
-	@staticmethod
-	def _write_res(jdir: Path, entries: dict) -> Path:
-		rp = dfh_state_dir(jdir) / TURN_RESERVATIONS_FILE
-		rp.parent.mkdir(parents=True, exist_ok=True)
-		rp.write_text(json.dumps({'journal': str(jdir), 'reservations': entries, 'version': 1}, indent=2), encoding='utf-8')
-		return rp
-	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
@@ -364,6 +216,154 @@ class T54(unittest.TestCase):
 			with patch('Df.Harness.Journal.LivenessProbe.LivenessProbe.classify_platform_liveness', side_effect=_commit_5):
 				probs_race = dfh_check_project_journal_problems(pp)
 		self.assertTrue(['journal.step_gap'] == [p['code'] for p in probs_u] and ': 2 (' in probs_u[0]['message'] and [] == probs_race)
+	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
+	# @used-by :meth:`T54._seed_delivered_suffix()`
+	# @used-by :meth:`T54.t10()`
+	# @used-by :meth:`T54.t4()`
+	# @used-by :meth:`T54.t5()`
+	# @used-by :meth:`T54.t6()`
+	# @used-by :meth:`T54.t7()`
+	# @used-by :meth:`T54.t9()`
+	@staticmethod
+	def _mk_native(cid: str, turns: list[dict], backend: str='C:/be') -> dict:
+		return {'active_turn_id': None, 'conversation_id': cid, 'native_backend': backend, 'platform': 'antigravity', 'primary': True, 'source_file': f'{backend}/t.jsonl', 'turns': turns}
+	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
+	# @used-by :meth:`T54.t10()`
+	# @used-by :meth:`T54.t4()`
+	# @used-by :meth:`T54.t5()`
+	# @used-by :meth:`T54.t6()`
+	# @used-by :meth:`T54.t7()`
+	# @used-by :meth:`T54.t9()`
+	@staticmethod
+	def _mk_ops(tdir: Path, jdir: Path, titles: list[str] | None=None) -> dict:
+		ts = (lambda cid, title, backend=None: (titles.append(title) or {'changed': True, 'conversation_id': cid, 'synced': True, 'title': title})) if None is not titles else (lambda cid, title, backend=None: {'synced': True})
+		return {'directory': lambda _r, _d=None: jdir, 'folder': lambda _r: tdir, 'locked': lambda _p: nullcontext(), 'model_pricing': {}, 'quota_query': lambda: None, 'title_sync_fn': ts}
+	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
+	# @used-by :meth:`T54._seed_delivered_suffix()`
+	# @used-by :meth:`T54.t10()`
+	# @used-by :meth:`T54.t4()`
+	# @used-by :meth:`T54.t5()`
+	# @used-by :meth:`T54.t6()`
+	# @used-by :meth:`T54.t7()`
+	# @used-by :meth:`T54.t9()`
+	@staticmethod
+	def _mk_turn(cid: str, start: int, reqs: list[dict], resp: str) -> dict:
+		return {'aborted': False, 'completed': True, 'completion_step': 900, 'final_step': 900, 'owned': True, 'requests': reqs, 'response': resp, 'start_step': start, 'turn_id': f'ag-{cid}-{start}'}
+	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
+	# @used-by :meth:`T54.t10()`
+	# @used-by :meth:`T54.t4()`
+	# @used-by :meth:`T54.t5()`
+	# @used-by :meth:`T54.t6()`
+	# @used-by :meth:`T54.t7()`
+	# @used-by :meth:`T54.t9()`
+	@classmethod
+	def _run_rec(cls, root: Path, native: dict, jdir: Path, ops: dict) -> dict:
+		with patch('Df.Harness.Completion.JournalReconciler.dfh_ensure_project_journal_upgraded'), patch('Df.Harness.Completion.JournalReconciler.dfh_load_registry', return_value=_REG), patch('Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.record_delivered', return_value=None):
+			return JournalReconciler(root, cls._CID, journal_directory=jdir, preloaded_native=native, _ops=ops).run()
+	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
+	# @used-by :meth:`T54._seed_delivered_suffix()`
+	# @used-by :meth:`T54._seed_t2()`
+	# @used-by :meth:`T54.t1()`
+	# @used-by :meth:`T54.t11()`
+	# @used-by :meth:`T54.t12()`
+	# @used-by :meth:`T54.t3()`
+	# @used-by :meth:`T54.t8()`
+	@staticmethod
+	def _seed_dirs(root: Path) -> tuple[Path, Path]:
+		tdir, jdir = (root / '\ua616/data/turns', root / '\ua66e')
+		tdir.mkdir(parents=True, exist_ok=True)
+		(jdir / '\u227b/1\u201320').mkdir(parents=True, exist_ok=True)
+		(jdir / '\u227a/1\u201320').mkdir(parents=True, exist_ok=True)
+		return (tdir, jdir)
+	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
+	# @used-by tests/41–60/54.py
+	@classmethod
+	def _seed_delivered_suffix(cls, root: Path, disk_resp: str) -> tuple[Path, Path, dict, str, str]:
+		tdir, jdir = cls._seed_dirs(root)
+		reqs = [{'id': f'{cls._CID}-0', 'native_step': 0, 'text': 'Запрос 0'}, {'id': f'{cls._CID}-521', 'native_step': 521, 'text': 'Запрос 1'}, {'id': f'{cls._CID}-588', 'native_step': 588, 'text': 'Запрос 2'}]
+		suf_turn = cls._mk_turn(cls._CID, 521, reqs[1:], disk_resp)
+		base_nat = cls._mk_native(cls._CID, [suf_turn])
+		k0, ks = (dfh_turn_key(base_nat, cls._mk_turn(cls._CID, 0, reqs[:1], 'wait')), dfh_turn_key(base_nat, suf_turn))
+		cls._write_group(jdir, f'native-{ks}', [(560, reqs[1]['id'], reqs[1]['text']), (561, reqs[2]['id'], reqs[2]['text'])], disk_resp)
+		res_f = str(dfh_step_file(dfh_journal_pair_dirs(jdir)[1], 560, directory=jdir))
+		rec = {'body_sha256': dfh_hash(disk_resp.encode('utf-8')), 'group_file': str(dfh_state_dir(jdir) / 'answer-groups' / f'native-{ks}.json'), 'journal_steps': [560, 561], 'response_file': res_f, 'response_sha256': dfh_hash(disk_resp.encode('utf-8'))}
+		base_chk = {'applicable_rules': {}, 'budget_check': {'verified': True}, 'compaction_check': {'occurred': False, 'verified': True}, 'delegation_check': {'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'http_fetch_check': {'verified': True, 'violations': []}}
+		(tdir / f'{k0}.json').write_text(json.dumps({**base_chk, 'conversation_id': cls._CID, 'delivery': {'conflict_evidence': 'c.txt', 'retryable': False, 'verified': False}, 'journal': str(jdir), 'key': k0, 'native_backend': 'C:/be', 'native_start_step': 0, 'native_turn_id': f'ag-{cls._CID}-0', 'platform': 'antigravity', 'prepared': None, 'project_root': str(root), 'requests': reqs[:1], 'status': 'conflict'}), encoding='utf-8')
+		(tdir / f'{ks}.json').write_text(json.dumps({**base_chk, 'conversation_id': cls._CID, 'delivery': {**rec, 'completion_provenance': 'prepared', 'completion_step': 900, 'exec5_check': {'verified': True, 'violations': []}, 'final_step': 900, 'native_response_sha256': dfh_hash(disk_resp.encode('utf-8')), 'preparation_verified': True, 'source_file': 'C:/be/t.jsonl', 'verified': True}, 'journal': str(jdir), 'journal_record': rec, 'key': ks, 'native_backend': 'C:/be', 'native_start_step': 521, 'native_turn_id': f'ag-{cls._CID}-521', 'platform': 'antigravity', 'prepared': rec, 'project_root': str(root), 'recovered_after_delivery': False, 'requests': reqs[1:], 'status': 'delivered'}), encoding='utf-8')
+		cls._write_res(jdir, {k0: {'conversation_id': cls._CID, 'request_ids': [reqs[0]['id']], 'status': 'released_conflict', 'steps': [558]}})
+		return (tdir, jdir, {'reqs': reqs}, k0, ks)
+	# 2026-12-27
+	# "Pre-seed module fixtures for slow unit test cases":
+	# https://github.com/dmitry-ai/harness/issues/1128
+	# @used-by tests/41–60/54.py
+	@classmethod
+	def _seed_t2(cls) -> tuple[Path, Path]:
+		tdir, jdir = cls._seed_dirs(cls._tmp_root('t2'))
+		cls._write_group(jdir, 'native-other', [(551, f'{cls._OTHER}-0', 'Чужой')])
+		cls._write_group(jdir, 'native-comm', [(554, f'{cls._CID}-10', 'Свой')])
+		req_dir, res_dir = dfh_journal_pair_dirs(jdir)
+		for side in (req_dir, res_dir):
+			p = dfh_step_file(side, 553, directory=jdir)
+			p.parent.mkdir(parents=True, exist_ok=True)
+			p.write_text('x', encoding='utf-8')
+		(dfh_state_dir(jdir) / SEQUENCE_RECOVERY_FILE).write_text(json.dumps({'acknowledged_gaps': [550], 'reason': 'gap'}), encoding='utf-8')
+		for tk in ('k-ack', 'k-grp', 'k-act', 'k-disk', 'k-rid', 'k-ok'):
+			(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cls._CID, 'journal': str(jdir), 'key': tk, 'status': 'conflict'}), encoding='utf-8')
+		(tdir / 'k-ab.json').write_text(json.dumps({'conversation_id': cls._CID, 'journal': str(jdir), 'key': 'k-ab', 'status': 'abandoned'}), encoding='utf-8')
+		cls._write_res(jdir, {'k-ack': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-1'], 'status': 'released_conflict', 'steps': [550]}, 'k-grp': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-2'], 'status': 'released_conflict', 'steps': [551]}, 'k-act': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-3'], 'status': 'released_conflict', 'steps': [552]}, 'k-other-act': {'conversation_id': cls._OTHER, 'request_ids': [f'{cls._OTHER}-1'], 'steps': [552]}, 'k-disk': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-4'], 'status': 'released_conflict', 'steps': [553]}, 'k-rid': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-10'], 'status': 'released_conflict', 'steps': [555]}, 'k-ab': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-5'], 'status': 'released_conflict', 'steps': [556]}, 'k-ok': {'conversation_id': cls._CID, 'request_ids': [f'{cls._CID}-6'], 'status': 'released_conflict', 'steps': [557]}})
+		return (tdir, jdir)
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+	# @used-by :meth:`T54._seed_t2()`
+	# @used-by :meth:`T54.t1()`
+	# @used-by :meth:`T54.t10()`
+	# @used-by :meth:`T54.t11()`
+	# @used-by :meth:`T54.t12()`
+	# @used-by :meth:`T54.t3()`
+	# @used-by :meth:`T54.t4()`
+	# @used-by :meth:`T54.t5()`
+	# @used-by :meth:`T54.t6()`
+	# @used-by :meth:`T54.t7()`
+	# @used-by :meth:`T54.t8()`
+	# @used-by :meth:`T54.t9()`
+	# @used-by tests/41–60/54.py
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
+	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
+	# @used-by :meth:`T54._seed_delivered_suffix()`
+	# @used-by :meth:`T54._seed_t2()`
+	# @used-by :meth:`T54.t1()`
+	@staticmethod
+	def _write_group(jdir: Path, turn_name: str, entries: list[tuple[int, str, str]], resp: str='Ответ готов.') -> Path:
+		req_dir, res_dir = dfh_journal_pair_dirs(jdir)
+		for st, _, r_txt in entries:
+			p_req, p_res = (dfh_step_file(req_dir, st, directory=jdir), dfh_step_file(res_dir, st, directory=jdir))
+			p_req.parent.mkdir(parents=True, exist_ok=True)
+			p_res.parent.mkdir(parents=True, exist_ok=True)
+			p_req.write_bytes(r_txt.encode('utf-8'))
+			p_res.write_bytes(resp.encode('utf-8'))
+		gp = dfh_state_dir(jdir) / 'answer-groups' / f'{turn_name}.json'
+		gp.parent.mkdir(parents=True, exist_ok=True)
+		gp.write_text(json.dumps({'journal': str(jdir), 'request_ids': [e[1] for e in entries], 'requests': [e[2] for e in entries], 'response_sha256': dfh_hash(resp.encode('utf-8')), 'status': 'complete', 'steps': [e[0] for e in entries], 'tokens': [f't-{e[0]}' for e in entries], 'turn': turn_name}), encoding='utf-8')
+		return gp
+	# 2026-12-27 "Preserve released conflict steps in titles and delivered partial groups in JournalReconciler": https://github.com/dmitry-ai/harness/issues/1014
+	# @used-by :meth:`T54._seed_delivered_suffix()`
+	# @used-by :meth:`T54._seed_t2()`
+	# @used-by :meth:`T54.t1()`
+	# @used-by :meth:`T54.t11()`
+	# @used-by :meth:`T54.t12()`
+	# @used-by :meth:`T54.t8()`
+	@staticmethod
+	def _write_res(jdir: Path, entries: dict) -> Path:
+		rp = dfh_state_dir(jdir) / TURN_RESERVATIONS_FILE
+		rp.parent.mkdir(parents=True, exist_ok=True)
+		rp.write_text(json.dumps({'journal': str(jdir), 'reservations': entries, 'version': 1}, indent=2), encoding='utf-8')
+		return rp
 # 2026-12-27
 # "Pre-seed module fixtures for slow unit test cases":
 # https://github.com/dmitry-ai/harness/issues/1128

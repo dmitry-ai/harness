@@ -29,28 +29,6 @@ class DualEnvironmentLease:
 		# https://github.com/dmitry-ai/harness/issues/1179
 		self.__allow_quarantined = bool(allow_quarantined)
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`DualEnvironmentLease.__lease_for()`
-	@classmethod
-	def __bucket_for(cls, key: str, env_kind: str | None) -> str:
-		if None is env_kind:
-			r = 'local' if 'local' == key else 'remote'
-		else:
-			norm = str(env_kind).strip().lower()
-			if norm not in cls.__ALLOWED_KINDS:
-				raise ValueError(f'Invalid env_kind {env_kind!r}; expected local or remote')
-			r = norm
-		return r
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`DualEnvironmentLease.__guard_lock_file()`
-	# @used-by :meth:`DualEnvironmentLease.__lease_for()`
-	# @used-by :meth:`DualEnvironmentLease.__quarantine_file()`
-	@classmethod
-	def __env_key(cls, env_name: str) -> str:
-		clean = str(env_name or '').strip().lower()
-		if not clean or '..' in clean or not all((ch in cls.__ALLOWED_ENV_CHARS for ch in clean)):
-			raise ValueError(f'Unsafe environment name for lease operations: {env_name!r}')
-		return clean
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`DualEnvironmentLease.__try_acquire_locked()`
 	# @used-by :meth:`DualEnvironmentLease.acquire()`
 	# @used-by :meth:`DualEnvironmentLease.clear_quarantine()`
@@ -209,3 +187,25 @@ class DualEnvironmentLease:
 		st = self.__lease_for(env_name, env_kind=env_kind).status()
 		q = self.__read_quarantine(env_name)
 		return {**st, 'env': env_name, 'free': bool(st.get('free')) and None is q, 'quarantine': q, 'quarantined': None is not q}
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`DualEnvironmentLease.__lease_for()`
+	@classmethod
+	def __bucket_for(cls, key: str, env_kind: str | None) -> str:
+		if None is env_kind:
+			r = 'local' if 'local' == key else 'remote'
+		else:
+			norm = str(env_kind).strip().lower()
+			if norm not in cls.__ALLOWED_KINDS:
+				raise ValueError(f'Invalid env_kind {env_kind!r}; expected local or remote')
+			r = norm
+		return r
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`DualEnvironmentLease.__guard_lock_file()`
+	# @used-by :meth:`DualEnvironmentLease.__lease_for()`
+	# @used-by :meth:`DualEnvironmentLease.__quarantine_file()`
+	@classmethod
+	def __env_key(cls, env_name: str) -> str:
+		clean = str(env_name or '').strip().lower()
+		if not clean or '..' in clean or not all((ch in cls.__ALLOWED_ENV_CHARS for ch in clean)):
+			raise ValueError(f'Unsafe environment name for lease operations: {env_name!r}')
+		return clean

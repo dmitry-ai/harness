@@ -23,6 +23,18 @@ class TurnStatePerimeterCheck:
 	__SAFE_READONLY_EXES = __READONLY_EXES | __CD_EXES
 	__SANCTIONED_NAMES = frozenset({'harness.py', 'upwork_project.py'})
 	__WRITE_TOOLS = frozenset({'edit', 'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		name = str(ctx.target.tool_name or '')
+		r: tuple[Violation, ...] = ()
+		if Stage.PRE_TOOL == ctx.stage:
+			if name in TurnStatePerimeterCheck.__WRITE_TOOLS and TurnStatePerimeterCheck.is_turns_path(ctx.target.path):
+				r = (Violation(aspect_id=TurnStatePerimeterCheck.ASPECT_ID, rule_ref='FILE-3', message=TurnStatePerimeterCheck.__DENY_FILE),)
+			elif 'run_command' == name:
+				cmd = str(ctx.tool_args.get('CommandLine') or ctx.tool_args.get('command') or '')
+				if TurnStatePerimeterCheck.__shell_violates(cmd, ctx.parsed_commands(), ctx.target.repo_root):
+					r = (Violation(aspect_id=TurnStatePerimeterCheck.ASPECT_ID, rule_ref='FILE-3', message=TurnStatePerimeterCheck.__DENY_SHELL),)
+		return r
 	# @used-by :meth:`TurnStatePerimeterCheck.__invs_violate()`
 	@staticmethod
 	def __advance_cwd(inv: Any, cur_cwd: str) -> str:
@@ -215,18 +227,6 @@ class TurnStatePerimeterCheck:
 	@staticmethod
 	def __tok_has_cmd_subst(tok: Any) -> bool:
 		return tok.kind in ('scriptblock', 'subshell') or ('single' != tok.quote and ('$(' in tok.raw or '`' in tok.raw))
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		name = str(ctx.target.tool_name or '')
-		r: tuple[Violation, ...] = ()
-		if Stage.PRE_TOOL == ctx.stage:
-			if name in TurnStatePerimeterCheck.__WRITE_TOOLS and TurnStatePerimeterCheck.is_turns_path(ctx.target.path):
-				r = (Violation(aspect_id=TurnStatePerimeterCheck.ASPECT_ID, rule_ref='FILE-3', message=TurnStatePerimeterCheck.__DENY_FILE),)
-			elif 'run_command' == name:
-				cmd = str(ctx.tool_args.get('CommandLine') or ctx.tool_args.get('command') or '')
-				if TurnStatePerimeterCheck.__shell_violates(cmd, ctx.parsed_commands(), ctx.target.repo_root):
-					r = (Violation(aspect_id=TurnStatePerimeterCheck.ASPECT_ID, rule_ref='FILE-3', message=TurnStatePerimeterCheck.__DENY_SHELL),)
-		return r
 	# @used-by :meth:`TurnStatePerimeterCheck.__mentions_turns()`
 	# @used-by :meth:`TurnStatePerimeterCheck.__path_targets_turns()`
 	# @used-by :meth:`TurnStatePerimeterCheck.evaluate()`

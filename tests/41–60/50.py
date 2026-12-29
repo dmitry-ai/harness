@@ -30,35 +30,6 @@ class T50(unittest.TestCase):
 	_ONLY_GATE = [g for g in PreToolRegistry.discover(tool_name='write_file') if 'agent_tools.gates.rules_semantic_ratchet' == g['module']]
 	_WARM = (AspectCatalog.build_registry(), (lambda reg: tuple((reg.load_check(s) for s in reg.all_specs())))(AspectCatalog.sub_registry(AspectCatalog.GIT_STAGED_ASPECT_IDS)), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), tuple((importlib.import_module(m) for m in ('Df.Core.lib.git', 'Df.Harness.App.AppRegistry', 'Df.Harness.App.AppWriteContentProjector', 'Df.Harness.Arch.WorktreeAuditPolicy', 'Df.Harness.Completion.CompactionHashVerifier', 'Df.Harness.Gate.ActiveTurnPointer', 'Df.Harness.Gate.GateEnforcementPolicy', 'Df.Harness.Gate.HookWorkspaceLocator', 'Df.Harness.Gate.OnDemandRuleReadGate', 'Df.Harness.Gate.RepoLinkGate', 'Df.Harness.Gate.RepoTouchLedger', 'Df.Harness.Gate.RuleRatchetAnchorExtractor', 'Df.Harness.Gate.RulesBudgetGate', 'Df.Harness.Gate.RulesBudgetPolicy', 'Df.Harness.Gate.RulesManifest', 'Df.Harness.Gate.UnresolvedActionLedger', 'Df.Harness.Gate.XrefStagedGate', 'Df.Harness.Hook.TranscriptSpanReader', 'Df.Harness.Hook.WorkspaceContextFacade', 'Df.Harness.Issue.IssueFirstPreToolReceipt', 'Df.Harness.Platform.OpenCode.PreToolSnapshotCache', 'Df.Harness.Receipt.ExecutionReceiptRepository', 'Df.Harness.Tdd.CodeClassifier', 'Df.Harness.Tdd.WriteClassificationReceipt', 'agent_tools.gates.rules_semantic_ratchet', 'agent_tools.links'))), importlib.import_module('agent_tools.links').validate_content('# Rule\n', local_anchors=True, readable_links=True), (lambda p: (p.start(), PreToolRegistry().run('write_file', {'Content': '', 'Path': '/nonexistent-warm-root/noop.txt'}, {'cwd': '/nonexistent-warm-root'}, record_stall=False), p.stop()))(patch.object(PreToolRegistry, 'discover', return_value=[])))
 	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
-	# @used-by :meth:`T50.t10()`
-	# @used-by :meth:`T50.t11()`
-	# @used-by :meth:`T50.t12()`
-	# @used-by :meth:`T50.t13()`
-	# @used-by :meth:`T50.t14()`
-	# @used-by :meth:`T50.t15()`
-	# @used-by :meth:`T50.t16()`
-	# @used-by :meth:`T50.t17()`
-	# @used-by :meth:`T50.t18()`
-	# @used-by :meth:`T50.t3()`
-	# @used-by :meth:`T50.t4()`
-	# @used-by :meth:`T50.t5()`
-	# @used-by :meth:`T50.t7()`
-	# @used-by :meth:`T50.t8()`
-	# @used-by :meth:`T50.t9()`
-	@classmethod
-	def _seed_repo(cls, base: Path) -> Path:
-		repo = base / 'repo'
-		for d in (repo / 'rules', repo / 'apps/magento/rules', repo / 'references/rules', repo / 'skills'):
-			d.mkdir(parents=True, exist_ok=True)
-		(repo / 'paths.json').write_text('{}\n', encoding='utf-8')
-		(repo / 'runtime.json').write_text('{}\n', encoding='utf-8')
-		(repo / 'apps/magento/app.json').write_text(json.dumps({'aspects': [], 'entrypoints': {}, 'id': 'magento', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
-		(repo / 'references/style.md').write_text('# Style\nBase style guide.\n', encoding='utf-8', newline='\n')
-		(repo / 'references/python.md').write_text('# Python\nBase python guide.\n', encoding='utf-8', newline='\n')
-		(repo / 'rules/11-code.md').write_text(cls._BASE_RULE, encoding='utf-8', newline='\n')
-		(repo / 'apps/magento/rules/20-magento.md').write_text('---\ntrigger: model_decision\ndescription: "Magento"\n---\n# Magento\n## MAGENTO-1\nKeep `magento-deploy` and `<= 6` core adaptations verified via `WinAdaptationCatalog` before mutating remote stores.  \n', encoding='utf-8', newline='\n')
-		return repo
-	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		anc = RuleSemanticRatchet.extract_anchors(self._BASE_RULE)
@@ -361,3 +332,32 @@ class T50(unittest.TestCase):
 			(repo / 'references/rules/f.md').write_text('# F\n## SEC-1\n```text\nBLK_ONE\n```\n```text\nBLK_TWO\n```\n```bash\n# limit <= 0.100s\n```\n', encoding='utf-8', newline='\n')
 			with patch.object(Enforcement, 'prewarm_staged'), patch.object(Enforcement, 'git_head_text', return_value=None):
 				self.assertEqual((True, 'RULE_EXTRACT'), (lambda x: (x['valid'], x['classification']))(RuleSemanticRatchet(repo / 'rules/03-f.md', adj, '---\ntrigger: always_on\n---\n# R\n## SEC-1\nFollow fenced blocks and limits per [f.md](../references/rules/f.md#sec-1) when running tests.\n', repo_root=repo).evaluate()))
+	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
+	# @used-by :meth:`T50.t10()`
+	# @used-by :meth:`T50.t11()`
+	# @used-by :meth:`T50.t12()`
+	# @used-by :meth:`T50.t13()`
+	# @used-by :meth:`T50.t14()`
+	# @used-by :meth:`T50.t15()`
+	# @used-by :meth:`T50.t16()`
+	# @used-by :meth:`T50.t17()`
+	# @used-by :meth:`T50.t18()`
+	# @used-by :meth:`T50.t3()`
+	# @used-by :meth:`T50.t4()`
+	# @used-by :meth:`T50.t5()`
+	# @used-by :meth:`T50.t7()`
+	# @used-by :meth:`T50.t8()`
+	# @used-by :meth:`T50.t9()`
+	@classmethod
+	def _seed_repo(cls, base: Path) -> Path:
+		repo = base / 'repo'
+		for d in (repo / 'rules', repo / 'apps/magento/rules', repo / 'references/rules', repo / 'skills'):
+			d.mkdir(parents=True, exist_ok=True)
+		(repo / 'paths.json').write_text('{}\n', encoding='utf-8')
+		(repo / 'runtime.json').write_text('{}\n', encoding='utf-8')
+		(repo / 'apps/magento/app.json').write_text(json.dumps({'aspects': [], 'entrypoints': {}, 'id': 'magento', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
+		(repo / 'references/style.md').write_text('# Style\nBase style guide.\n', encoding='utf-8', newline='\n')
+		(repo / 'references/python.md').write_text('# Python\nBase python guide.\n', encoding='utf-8', newline='\n')
+		(repo / 'rules/11-code.md').write_text(cls._BASE_RULE, encoding='utf-8', newline='\n')
+		(repo / 'apps/magento/rules/20-magento.md').write_text('---\ntrigger: model_decision\ndescription: "Magento"\n---\n# Magento\n## MAGENTO-1\nKeep `magento-deploy` and `<= 6` core adaptations verified via `WinAdaptationCatalog` before mutating remote stores.  \n', encoding='utf-8', newline='\n')
+		return repo

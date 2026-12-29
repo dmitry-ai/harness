@@ -16,18 +16,6 @@ class IntakeIndexer:
 	# @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__init__()`
 	def __init__(self, project: Path) -> None:
 		self.__project = project
-	# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
-	# @used-by :meth:`IntakeIndexer.rebuild()`
-	@classmethod
-	def __matches_legacy_intro(cls, previous: bytes, expected: str | None) -> bool:
-		r = False
-		if expected:
-			norm = previous.replace(b'\r\n', b'\n')
-			for variant in cls.__SPLIT_INTRO_VARIANTS:
-				if variant in norm and df_sha256(norm.replace(variant, cls.__LEGACY_INTRO, 1)) == expected:
-					r = True
-					break
-		return r
 	# @used-by :meth:`IntakeIndexer.rebuild()`
 	def __render_lines(self, kb_rel: str, ev_rel: str) -> list[str]:
 		ev_in_kb = Path(ev_rel).relative_to(kb_rel).as_posix() if Path(ev_rel).is_relative_to(kb_rel) else 'Evidence'
@@ -57,3 +45,15 @@ class IntakeIndexer:
 		nav = CardSyncer(self.__project, IntakePathGuard.within(self.__project, f'{kb_rel}/.md'), 'intake-navigation', '## Source Materials\n\n[Saved sources and import receipts](Intake.md).\n', position='append', source=target).sync()
 		if 'conflict' == nav['status']:
 			raise ValueError('Intake navigation was manually changed; staging is preserved for reconciliation')
+	# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
+	# @used-by :meth:`IntakeIndexer.rebuild()`
+	@classmethod
+	def __matches_legacy_intro(cls, previous: bytes, expected: str | None) -> bool:
+		r = False
+		if expected:
+			norm = previous.replace(b'\r\n', b'\n')
+			for variant in cls.__SPLIT_INTRO_VARIANTS:
+				if variant in norm and df_sha256(norm.replace(variant, cls.__LEGACY_INTRO, 1)) == expected:
+					r = True
+					break
+		return r

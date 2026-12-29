@@ -15,6 +15,43 @@ class ShellInspector:
 	__HTTP_CODE_HINTS = ('httpx.client', 'httpx.get', 'httpx.post', 'invoke-restmethod', 'invoke-webrequest', 'requests.get', 'requests.head', 'requests.post', 'requests.request', 'requests.session', 'urllib.request', 'urlopen(')
 	__HTTP_EXES = frozenset({'curl', 'invoke-restmethod', 'invoke-webrequest', 'irm', 'iwr', 'wget'})
 	__LOCAL_HOSTS = frozenset({'127.0.0.1', '[::1]', 'localhost'})
+	# @used-by :func:`agent_tools.shell_audit.classify_git_argv()`
+	def classify_git_argv(self, argv: list[str] | tuple[str, ...]) -> tuple[str | None, bool]:
+		tokens = list(argv)
+		sub_idx, has_flag, _ = self.scan_git_global_opts(tokens)
+		return (tokens[sub_idx] if None is not sub_idx else None, has_flag)
+	# @used-by :func:`agent_tools.shell_audit.extract_issue_actions_from_outputs()`
+	def extract_issue_actions(self, outputs: list[str] | tuple[str, ...]) -> list[dict]:
+		return IssueActionExtractor(outputs).extract()
+	# @used-by :func:`agent_tools.shell_audit._parse_commit_subcommand_args()`
+	def parse_commit_subcommand_args(self, argv: list[str] | tuple[str, ...]) -> tuple[list[str], str | None, str | None, bool, bool, list[str]]:
+		return CommitArgsParser(argv).parse()
+	# @used-by :func:`agent_tools.shell_audit.prohibited_cdp_bypass_commands()`
+	# @used-by :meth:`ShellInspector.unpersisted_http_fetch_commands()`
+	def prohibited_cdp_bypass_commands(self, text: str, *, config=None) -> list[str]:
+		return CdpBypassAudit(text, config=config).detect()
+	# @used-by :func:`agent_tools.shell_audit.prohibited_git_write_commands()`
+	def prohibited_git_write_commands(self, text: str) -> list[str]:
+		return GitWriteAudit(text).detect()
+	# 2026-12-14 "Add BrowserShortcutAudit Specification to CdpBypassGate to block unsafe Windows shortcut mutations": https://github.com/dmitry-ai/harness/issues/737
+	# @used-by :meth:`Df.Harness.Aspect.Checks.CdpWindowsLnkCheck.CdpWindowsLnkCheck.evaluate()`
+	def prohibited_shortcut_mutation_commands(self, text: str) -> list[str]:
+		return BrowserShortcutAudit(text).detect()
+	# @used-by :func:`agent_tools.shell_audit._scan_git_global_opts()`
+	# @used-by :meth:`ShellInspector.classify_git_argv()`
+	def scan_git_global_opts(self, argv: list[str] | tuple[str, ...], *, base_dir: Path | None=None) -> tuple[int | None, bool, Path | None]:
+		return GitGlobalOptsScanner(argv, base_dir=base_dir).scan()
+	# @used-by :func:`agent_tools.shell_audit.unflagged_git_read_commands()`
+	def unflagged_git_read_commands(self, text: str) -> list[str]:
+		return GitReadAudit(text).detect()
+	# @used-by :func:`agent_tools.shell_audit.unpersisted_http_fetch_commands()`
+	def unpersisted_http_fetch_commands(self, text: str) -> list[str]:
+		r = list(self.prohibited_cdp_bypass_commands(text))
+		if isinstance(text, str) and text.strip() and (not any((CommandParser.is_sanctioned_runner(c) for c in ShellInspector.__candidate_cmds(text)))) and ShellInspector.__has_external_url(text) and ShellInspector.__has_adhoc_http_client(text):
+			snippet = ' '.join(text.strip().split())[:240]
+			if snippet not in r:
+				r.append(snippet)
+		return r
 	# @used-by :meth:`ShellInspector.__has_adhoc_http_client()`
 	# @used-by :meth:`ShellInspector.unpersisted_http_fetch_commands()`
 	@staticmethod
@@ -66,41 +103,4 @@ class ShellInspector:
 			if host and host not in ShellInspector.__LOCAL_HOSTS:
 				r = True
 			pos = max(end, start + 1)
-		return r
-	# @used-by :func:`agent_tools.shell_audit.classify_git_argv()`
-	def classify_git_argv(self, argv: list[str] | tuple[str, ...]) -> tuple[str | None, bool]:
-		tokens = list(argv)
-		sub_idx, has_flag, _ = self.scan_git_global_opts(tokens)
-		return (tokens[sub_idx] if None is not sub_idx else None, has_flag)
-	# @used-by :func:`agent_tools.shell_audit.extract_issue_actions_from_outputs()`
-	def extract_issue_actions(self, outputs: list[str] | tuple[str, ...]) -> list[dict]:
-		return IssueActionExtractor(outputs).extract()
-	# @used-by :func:`agent_tools.shell_audit._parse_commit_subcommand_args()`
-	def parse_commit_subcommand_args(self, argv: list[str] | tuple[str, ...]) -> tuple[list[str], str | None, str | None, bool, bool, list[str]]:
-		return CommitArgsParser(argv).parse()
-	# @used-by :func:`agent_tools.shell_audit.prohibited_cdp_bypass_commands()`
-	# @used-by :meth:`ShellInspector.unpersisted_http_fetch_commands()`
-	def prohibited_cdp_bypass_commands(self, text: str, *, config=None) -> list[str]:
-		return CdpBypassAudit(text, config=config).detect()
-	# @used-by :func:`agent_tools.shell_audit.prohibited_git_write_commands()`
-	def prohibited_git_write_commands(self, text: str) -> list[str]:
-		return GitWriteAudit(text).detect()
-	# 2026-12-14 "Add BrowserShortcutAudit Specification to CdpBypassGate to block unsafe Windows shortcut mutations": https://github.com/dmitry-ai/harness/issues/737
-	# @used-by :meth:`Df.Harness.Aspect.Checks.CdpWindowsLnkCheck.CdpWindowsLnkCheck.evaluate()`
-	def prohibited_shortcut_mutation_commands(self, text: str) -> list[str]:
-		return BrowserShortcutAudit(text).detect()
-	# @used-by :func:`agent_tools.shell_audit._scan_git_global_opts()`
-	# @used-by :meth:`ShellInspector.classify_git_argv()`
-	def scan_git_global_opts(self, argv: list[str] | tuple[str, ...], *, base_dir: Path | None=None) -> tuple[int | None, bool, Path | None]:
-		return GitGlobalOptsScanner(argv, base_dir=base_dir).scan()
-	# @used-by :func:`agent_tools.shell_audit.unflagged_git_read_commands()`
-	def unflagged_git_read_commands(self, text: str) -> list[str]:
-		return GitReadAudit(text).detect()
-	# @used-by :func:`agent_tools.shell_audit.unpersisted_http_fetch_commands()`
-	def unpersisted_http_fetch_commands(self, text: str) -> list[str]:
-		r = list(self.prohibited_cdp_bypass_commands(text))
-		if isinstance(text, str) and text.strip() and (not any((CommandParser.is_sanctioned_runner(c) for c in ShellInspector.__candidate_cmds(text)))) and ShellInspector.__has_external_url(text) and ShellInspector.__has_adhoc_http_client(text):
-			snippet = ' '.join(text.strip().split())[:240]
-			if snippet not in r:
-				r.append(snippet)
 		return r

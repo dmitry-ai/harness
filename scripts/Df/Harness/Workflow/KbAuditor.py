@@ -10,14 +10,6 @@ class KbAuditor:
 	def __init__(self, root) -> None:
 		from agent_tools.path_registry import project_paths
 		self.__root = project_paths(root, exact_root=True).root
-	# @used-by :func:`agent_tools.workflow.doc4_sentence_issues()`
-	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__validate_response()`
-	# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__is_doc4_clean()`
-	# @used-by :meth:`KbAuditor.issues()`
-	@staticmethod
-	def doc4_sentence_issues(text: str) -> list[str]:
-		from agent_tools.hook_runtime import scan_doc4_sentence_issues
-		return scan_doc4_sentence_issues(text, mode='workflow')
 	# @used-by :meth:`Df.Harness.Workflow.HealthAuditor.HealthAuditor.kb_issues()`
 	def issues(self) -> list[dict]:
 		from agent_tools.links import validate_file
@@ -35,3 +27,11 @@ class KbAuditor:
 				for doc4_err in self.doc4_sentence_issues(text):
 					r.append(Diagnostics().problem('kb.doc4_sentence', relative, doc4_err, file=file))
 		return r
+	# @used-by :func:`agent_tools.workflow.doc4_sentence_issues()`
+	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__validate_response()`
+	# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__is_doc4_clean()`
+	# @used-by :meth:`KbAuditor.issues()`
+	@staticmethod
+	def doc4_sentence_issues(text: str) -> list[str]:
+		from agent_tools.hook_runtime import scan_doc4_sentence_issues
+		return scan_doc4_sentence_issues(text, mode='workflow')

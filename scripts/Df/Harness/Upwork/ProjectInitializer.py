@@ -53,24 +53,6 @@ class ProjectInitializer:
 		LabelStateUpdater(state, root, snapshot, day, label_kind).update()
 		replace_bytes(pp.project_json, OnceFileWriter.json_bytes(state))
 		return (state, snapshot)
-	# @used-by :meth:`ProjectInitializer.__init_locked_state()`
-	@staticmethod
-	def __load_and_prepare_fs(root: Path, job_id: str) -> dict:
-		state_file = root / '\ua616/project.json'
-		existing = json.loads(state_file.read_text(encoding='utf-8')) if state_file.exists() else None
-		state = existing if None is not existing else {'job_id': job_id, 'initialized': False, 'created_by': 'upwork-init', 'created_at': datetime.now(timezone.utc).isoformat()}
-		if state['job_id'] != job_id:
-			raise ValueError('Project identity mismatch')
-		is_v1 = (isinstance(existing, dict) and 1 == existing.get('fs_version')) or ((root / 'KB/Project.md').is_file() and not (root / '\U0001f56e').is_dir() and not (root / '\u2c0f').is_dir())
-		if not is_v1:
-			for v2_dir in (root / '\U0001f56e', root / '\u2c0f/\u227b', root / '\u2c0f/\u227a'):
-				v2_dir.mkdir(parents=True, exist_ok=True)
-			state['fs_version'] = 2
-			state.setdefault('journal_version', 3)
-		else:
-			state.setdefault('fs_version', 1)
-		replace_bytes(state_file, OnceFileWriter.json_bytes(state))
-		return state
 	# @used-by :meth:`ProjectInitializer.initialize()`
 	def __maybe_handoff(self, root: Path, job_id: str) -> list[dict]:
 		r: list[dict] = []
@@ -131,3 +113,21 @@ class ProjectInitializer:
 		if handoffs:
 			r['launcher_handoff'] = handoffs
 		return r
+	# @used-by :meth:`ProjectInitializer.__init_locked_state()`
+	@staticmethod
+	def __load_and_prepare_fs(root: Path, job_id: str) -> dict:
+		state_file = root / '\ua616/project.json'
+		existing = json.loads(state_file.read_text(encoding='utf-8')) if state_file.exists() else None
+		state = existing if None is not existing else {'job_id': job_id, 'initialized': False, 'created_by': 'upwork-init', 'created_at': datetime.now(timezone.utc).isoformat()}
+		if state['job_id'] != job_id:
+			raise ValueError('Project identity mismatch')
+		is_v1 = (isinstance(existing, dict) and 1 == existing.get('fs_version')) or ((root / 'KB/Project.md').is_file() and not (root / '\U0001f56e').is_dir() and not (root / '\u2c0f').is_dir())
+		if not is_v1:
+			for v2_dir in (root / '\U0001f56e', root / '\u2c0f/\u227b', root / '\u2c0f/\u227a'):
+				v2_dir.mkdir(parents=True, exist_ok=True)
+			state['fs_version'] = 2
+			state.setdefault('journal_version', 3)
+		else:
+			state.setdefault('fs_version', 1)
+		replace_bytes(state_file, OnceFileWriter.json_bytes(state))
+		return state

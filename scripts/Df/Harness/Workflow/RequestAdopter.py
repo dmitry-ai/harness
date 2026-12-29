@@ -14,6 +14,22 @@ class RequestAdopter:
 		self.__platform = platform
 		self.__engine = engine
 		self.__update_fn = update_fn
+	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.adopt_requests()`
+	def adopt(self) -> dict:
+		from agent_tools.journal import ensure_project_journal_upgraded
+		from agent_tools.metrics import native_requests
+		from agent_tools.path_registry import project_paths
+		state = StateLoader(self.__root).load() if None is self.__engine else self.__engine.load()
+		if 'complete' == state.get('stages', {}).get('finalize', {}).get('status') and (not self.__allow_finalized):
+			raise ValueError('Initial analysis finalize stage is already complete. Post-finalize questions do not require adopt-requests unless explicitly reopening analysis with --allow-finalized')
+		ensure_project_journal_upgraded(self.__root)
+		pp = project_paths(self.__root, exact_root=True)
+		if None is not self.__engine:
+			self.__engine.pp = pp
+		requests = native_requests(pp.root, self.__conversation_id, backend=self.__backend, platform=self.__platform)
+		saved = self.__saved_answers(pp.root, requests)
+		upd = (lambda ev, fn: StateUpdater(pp.root, ev, fn, engine=self.__engine).update()) if None is self.__update_fn else (lambda ev, fn: self.__update_fn(pp.root, ev, fn))
+		return upd({'action': 'adopt_requests', 'conversation_id': self.__conversation_id}, lambda current: self.__apply(current, requests, saved))
 	# @used-by :meth:`RequestAdopter.adopt()`
 	@staticmethod
 	def __apply(state: dict, requests: list, saved_answers: dict) -> None:
@@ -44,19 +60,3 @@ class RequestAdopter:
 			for ident in group.get('request_ids') or []:
 				saved[ident] = {'turn': group['turn'], 'steps': group['steps'], 'sha256': body_sha}
 		return saved
-	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.adopt_requests()`
-	def adopt(self) -> dict:
-		from agent_tools.journal import ensure_project_journal_upgraded
-		from agent_tools.metrics import native_requests
-		from agent_tools.path_registry import project_paths
-		state = StateLoader(self.__root).load() if None is self.__engine else self.__engine.load()
-		if 'complete' == state.get('stages', {}).get('finalize', {}).get('status') and (not self.__allow_finalized):
-			raise ValueError('Initial analysis finalize stage is already complete. Post-finalize questions do not require adopt-requests unless explicitly reopening analysis with --allow-finalized')
-		ensure_project_journal_upgraded(self.__root)
-		pp = project_paths(self.__root, exact_root=True)
-		if None is not self.__engine:
-			self.__engine.pp = pp
-		requests = native_requests(pp.root, self.__conversation_id, backend=self.__backend, platform=self.__platform)
-		saved = self.__saved_answers(pp.root, requests)
-		upd = (lambda ev, fn: StateUpdater(pp.root, ev, fn, engine=self.__engine).update()) if None is self.__update_fn else (lambda ev, fn: self.__update_fn(pp.root, ev, fn))
-		return upd({'action': 'adopt_requests', 'conversation_id': self.__conversation_id}, lambda current: self.__apply(current, requests, saved))

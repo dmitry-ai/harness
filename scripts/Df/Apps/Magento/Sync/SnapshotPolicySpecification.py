@@ -40,41 +40,11 @@ class SnapshotPolicySpecification:
 	def __is_extra_included(self, low: str) -> bool:
 		return any((low == ex or low.startswith(f'{ex}/') for ex in self.__extra_low))
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# @used-by :meth:`SnapshotPolicySpecification.is_path_allowed()`
-	@classmethod
-	def __is_secret_path(cls, low: str) -> bool:
-		base = low.rsplit('/', 1)[-1]
-		is_pem = low.endswith('.pem') and (not low.startswith('vendor/composer/ca-bundle/'))
-		return any((low in cls.DENIED_EXACT_SECRETS, base.startswith(('.env.', 'id_rsa', 'id_ed25519')), low.endswith(cls.DENIED_SECRET_SUFFIXES), is_pem))
-	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# @used-by :meth:`SnapshotPolicySpecification.is_path_allowed()`
-	@classmethod
-	def __matches_canonical(cls, low: str) -> bool:
-		top_pfxs = tuple((f'{d}/' for d in cls.ALLOWLIST_TOP_DIRS))
-		return any((low in cls.__ALLOWLIST_ROOT_LOW, low in cls.ALLOWLIST_PUB_FILES, 'pub/static/.htaccess' == low, low.startswith(('pub/errors/', *top_pfxs))))
-	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__build_stream_script()`
 	# @used-by tests/41–60/46.py::T46::t6
 	def allowlist_roots(self) -> tuple[str, ...]:
 		roots = (*self.ALLOWLIST_TOP_DIRS, *sorted(self.ALLOWLIST_ROOT_FILES), *sorted(self.ALLOWLIST_PUB_FILES), *self.ALLOWLIST_PUB_SUBPATHS, *self.__extra_includes)
 		return tuple(dict.fromkeys(roots))
-	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__build_stream_script()`
-	@classmethod
-	def build_find_exclusion_args(cls, quote_fn) -> str:
-		sufs = ' '.join((f"! -iname {quote_fn('*' + sf)}" for sf in (*cls.DENIED_JUNK_SUFFIXES, *cls.DENIED_SECRET_SUFFIXES)))
-		pem = "\\( ! -iname '*.pem' -o -path 'vendor/composer/ca-bundle/*' -o -path './vendor/composer/ca-bundle/*' \\)"
-		sec = "! -path 'app/etc/env.php' ! -path './app/etc/env.php' ! -path 'auth.json' ! -path './auth.json' ! -path '.env' ! -path './.env' ! -iname '.env.*' ! -iname 'id_rsa*' ! -iname 'id_ed25519*'"
-		return f'{sec} {pem} {sufs}'
-	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__build_stream_script()`
-	# @used-by tests/41–60/46.py::T46::t6
-	@classmethod
-	def build_find_prune_args(cls, quote_fn) -> str:
-		parts = [f'-name {quote_fn(seg)}' for seg in sorted(cls.DENIED_DIR_SEGMENTS)]
-		for d in (*sorted((p.rstrip('/') for p in cls.DENIED_PREFIXES)), 'pub/static'):
-			parts.extend((f'-path {quote_fn(d)}', f'-path {quote_fn('./' + d)}'))
-		return ' -o '.join(parts)
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__write_bounded_member()`
 	# @used-by :meth:`SnapshotPolicySpecification.validate_member()`
@@ -156,3 +126,33 @@ class SnapshotPolicySpecification:
 		else:
 			r = self.check_budget(member_size=size, total_files=total_files, total_bytes=total_bytes)
 		return r
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`SnapshotPolicySpecification.is_path_allowed()`
+	@classmethod
+	def __is_secret_path(cls, low: str) -> bool:
+		base = low.rsplit('/', 1)[-1]
+		is_pem = low.endswith('.pem') and (not low.startswith('vendor/composer/ca-bundle/'))
+		return any((low in cls.DENIED_EXACT_SECRETS, base.startswith(('.env.', 'id_rsa', 'id_ed25519')), low.endswith(cls.DENIED_SECRET_SUFFIXES), is_pem))
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`SnapshotPolicySpecification.is_path_allowed()`
+	@classmethod
+	def __matches_canonical(cls, low: str) -> bool:
+		top_pfxs = tuple((f'{d}/' for d in cls.ALLOWLIST_TOP_DIRS))
+		return any((low in cls.__ALLOWLIST_ROOT_LOW, low in cls.ALLOWLIST_PUB_FILES, 'pub/static/.htaccess' == low, low.startswith(('pub/errors/', *top_pfxs))))
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__build_stream_script()`
+	@classmethod
+	def build_find_exclusion_args(cls, quote_fn) -> str:
+		sufs = ' '.join((f"! -iname {quote_fn('*' + sf)}" for sf in (*cls.DENIED_JUNK_SUFFIXES, *cls.DENIED_SECRET_SUFFIXES)))
+		pem = "\\( ! -iname '*.pem' -o -path 'vendor/composer/ca-bundle/*' -o -path './vendor/composer/ca-bundle/*' \\)"
+		sec = "! -path 'app/etc/env.php' ! -path './app/etc/env.php' ! -path 'auth.json' ! -path './auth.json' ! -path '.env' ! -path './.env' ! -iname '.env.*' ! -iname 'id_rsa*' ! -iname 'id_ed25519*'"
+		return f'{sec} {pem} {sufs}'
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__build_stream_script()`
+	# @used-by tests/41–60/46.py::T46::t6
+	@classmethod
+	def build_find_prune_args(cls, quote_fn) -> str:
+		parts = [f'-name {quote_fn(seg)}' for seg in sorted(cls.DENIED_DIR_SEGMENTS)]
+		for d in (*sorted((p.rstrip('/') for p in cls.DENIED_PREFIXES)), 'pub/static'):
+			parts.extend((f'-path {quote_fn(d)}', f'-path {quote_fn('./' + d)}'))
+		return ' -o '.join(parts)

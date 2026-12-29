@@ -30,18 +30,6 @@ class CommitTagger:
 		sha, ci_iso = raw.split('\x1f', 1)
 		day = datetime.fromisoformat(ci_iso.strip().replace('Z', '+00:00')).astimezone(self.__configured_tz()).strftime('%Y-%m-%d')
 		return (sha.strip(), day)
-	# @used-by :meth:`CommitTagger.__commit_sha_and_day()`
-	@staticmethod
-	def __configured_tz() -> ZoneInfo:
-		tz_name = 'Europe/Istanbul'
-		try:
-			from agent_tools.runtime import settings
-			val = str((settings() or {}).get('timezone') or '').strip()
-			if val:
-				tz_name = val
-		except Exception:
-			pass
-		return ZoneInfo(tz_name)
 	# @used-by :meth:`CommitTagger.__push_tag()`
 	# @used-by :meth:`CommitTagger.ensure()`
 	def __git_write(self, args: list[str], *, timeout: int=60) -> subprocess.CompletedProcess:
@@ -83,3 +71,15 @@ class CommitTagger:
 			created = True
 		pushed = self.__push_tag(tag) if self.__push and dfh_has_origin_remote(self.__repo, remote=self.__remote) else False
 		return {'valid': True, 'repo': self.__repo.as_posix(), 'commit': sha, 'tag': tag, 'created': created, 'pushed': pushed}
+	# @used-by :meth:`CommitTagger.__commit_sha_and_day()`
+	@staticmethod
+	def __configured_tz() -> ZoneInfo:
+		tz_name = 'Europe/Istanbul'
+		try:
+			from agent_tools.runtime import settings
+			val = str((settings() or {}).get('timezone') or '').strip()
+			if val:
+				tz_name = val
+		except Exception:
+			pass
+		return ZoneInfo(tz_name)

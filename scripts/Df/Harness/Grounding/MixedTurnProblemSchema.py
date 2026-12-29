@@ -40,6 +40,110 @@ class MixedTurnProblemSchema:
 					blocks.append(comp)
 				else:
 					errs.append(f'DOC-5 / df-analysis: Companion section "# {node.title}" must use one-line verified_clean closure when clean or full problem subsections under "# \U0001d678\U0001d678. Новые проблемы"')
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
+	# @used-by :meth:`MixedTurnProblemSchema.__index_problem_node()`
+	# @used-by :meth:`MixedTurnProblemSchema.extract()`
+	def __extract_problem(self, idx: int, pnode: HeadingNode, errs: list[str], method_bodies: list[str], *, check_fatigue: bool=True) -> dict:
+		comp = CommandHygieneAuditSpecification.extract_companion_block(pnode, is_mixed=True, index=idx)
+		if None is not comp:
+			r = comp
+		else:
+			slots, desc_node = self.__collect_problem_slots(idx, pnode, errs)
+			req_slots, is_triage = self.__required_slots(idx, pnode, slots, errs, check_fatigue=check_fatigue)
+			for req in req_slots:
+				if req not in slots:
+					errs.append(f'[Problem #{idx}] DOC-5 / df-analysis: Mixed-turn problem "{pnode.title}" is missing required subsection ### {idx}.{req}. {_SLOT_LABELS[req]}')
+			self.__check_narrative_slots(idx, slots, errs)
+			if 5 in slots:
+				method_bodies.append(slots[5][1])
+			sections = {dst: slots[src] for src, dst in ((1, 0), (2, 1), (3, 2), (5, 4)) if src in slots}
+			r = {'index': idx, 'header': pnode.title, 'sections': sections, 'slots': slots, 'desc_node': desc_node, 'is_mixed': True, 'is_triage_only': is_triage}
+		return r
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	# @used-by :meth:`MixedTurnProblemSchema.extract_node_map()`
+	def __index_problem_node(self, idx: int, pnode: HeadingNode, errs: list[str], state: dict) -> None:
+		blk = self.__extract_problem(idx, pnode, errs, [], check_fatigue=False)
+		state['containers'].add(id(pnode))
+		if blk.get('is_triage_only'):
+			state['triage_nodes'].add(id(pnode))
+		state['block_by_node'][id(pnode)] = blk
+		for desc in pnode.iter_descendants():
+			state['block_by_node'][id(desc)] = blk
+		ptok = HeadingNumberingSpecification.parse_heading_token(pnode.title)
+		pnums = ptok['nums'] if None is not ptok and 'arabic' == ptok['family'] else None
+		for sub in pnode.children:
+			if 3 == sub.level and 5 == self.__classify_slot(sub.title, parent_nums=pnums):
+				state['containers'].add(id(sub))
+				state['sol_containers'].add(id(sub))
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+	# @used-by :meth:`MixedTurnProblemSchema.__extract_problem()`
+	def __required_slots(self, idx: int, pnode: HeadingNode, slots: dict[int, tuple[str, str]], errs: list[str], *, check_fatigue: bool=True) -> tuple[range, bool]:
+		if not self.__is_triage_declared(slots):
+			r = (range(1, 7), False)
+		elif check_fatigue and (not self.__allow_triage_only):
+			errs.append(f'[Problem #{idx}] DOC-5 / TRIAGE_ONLY_NOT_FATIGUED: Mixed-turn problem "{pnode.title}" declares "Mode": "triage_only", which is permitted only on fatigued or compacted turns (compaction occurred or tool_step_count >= 80)')
+			r = (range(1, 7), False)
+		elif 5 in slots or 6 in slots or self.__has_solution_descendant(pnode):
+			errs.append(f'[Problem #{idx}] DOC-5 / TRIAGE_ONLY_CONFLICT: Mixed-turn problem "{pnode.title}" declares "Mode": "triage_only" but also contains solution, architecture, or plan subsections; remove Mode or omit solution/plan content')
+			r = (range(1, 7), False)
+		else:
+			r = (range(1, 5), True)
+		return r
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	# @used-by :meth:`MixedTurnProblemSchema.extract()`
+	# @used-by :meth:`MixedTurnProblemSchema.extract_node_map()`
+	def __check_top_h1(self, errs: list[str]) -> list[HeadingNode]:
+		part2_nodes: list[HeadingNode] = []
+		for node in self.__roots:
+			if 1 != node.level:
+				continue
+			part = HeadingNumberingSpecification.classify_part_heading(node.title)
+			if 2 == part:
+				part2_nodes.append(node)
+			elif 1 != part and None is CommandHygieneAuditSpecification.classify_companion_track(node.title):
+				errs.append(f'DOC-5 / df-analysis: Extra top-level H1 heading "# {node.title}" is forbidden in mixed-turn reports; keep only "# \U0001d678. Что сделано" and "# \U0001d678\U0001d678. Новые проблемы" at level 1')
+		if 1 < len(part2_nodes):
+			errs.append('DOC-5 / df-analysis: Mixed-turn report must contain only one "# \U0001d678\U0001d678. Новые проблемы" top-level section')
+		return part2_nodes
+	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__build_doc5_context()`
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__extract_mixed_blocks()`
+	def extract_node_map(self) -> dict:
+		state = {'block_by_node': {}, 'containers': set(), 'sol_containers': set(), 'triage_nodes': set()}
+		errs: list[str] = []
+		p2_nodes = self.__check_top_h1(errs)
+		if p2_nodes:
+			state['containers'].add(id(p2_nodes[0]))
+			for idx, pnode in enumerate((ch for ch in p2_nodes[0].children if 2 == ch.level), 1):
+				self.__index_problem_node(idx, pnode, errs, state)
+		return state
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__doc5_solution_blocks()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.__extract_mode_blocks()`
+	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
+	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
+	def extract(self) -> dict:
+		errs: list[str] = []
+		blocks: list[dict] = []
+		method_bodies: list[str] = []
+		p2_nodes = self.__check_top_h1(errs)
+		if p2_nodes:
+			p_nodes = [ch for ch in p2_nodes[0].children if 2 == ch.level]
+			for bad in [ch for ch in p2_nodes[0].children if 2 != ch.level]:
+				errs.append(f'DOC-5 / df-analysis: Problem heading "{bad.title}" under "# \U0001d678\U0001d678. Новые проблемы" must be level-2 (## N.), found H{bad.level}')
+			if not p_nodes:
+				errs.append('DOC-5 / df-analysis: "# \U0001d678\U0001d678. Новые проблемы" must contain at least one level-2 problem block (## 1. ...)')
+			for idx, pnode in enumerate(p_nodes, 1):
+				blocks.append(self.__extract_problem(idx, pnode, errs, method_bodies))
+		# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
+		self.__append_top_companions(blocks, errs)
+		# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+		desc_nodes = [b['desc_node'] for b in blocks if None is not b.get('desc_node')]
+		return {'blocks': blocks, 'desc_nodes': desc_nodes, 'errors': errs, 'method_bodies': method_bodies}
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :meth:`MixedTurnProblemSchema.__collect_problem_slots()`
 	# @used-by :meth:`MixedTurnProblemSchema.__index_problem_node()`
@@ -72,49 +176,12 @@ class MixedTurnProblemSchema:
 				if 2 == slot:
 					desc_node = sub
 		return (slots, desc_node)
-	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
-	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
-	# @used-by :meth:`MixedTurnProblemSchema.__index_problem_node()`
-	# @used-by :meth:`MixedTurnProblemSchema.extract()`
-	def __extract_problem(self, idx: int, pnode: HeadingNode, errs: list[str], method_bodies: list[str], *, check_fatigue: bool=True) -> dict:
-		comp = CommandHygieneAuditSpecification.extract_companion_block(pnode, is_mixed=True, index=idx)
-		if None is not comp:
-			r = comp
-		else:
-			slots, desc_node = self.__collect_problem_slots(idx, pnode, errs)
-			req_slots, is_triage = self.__required_slots(idx, pnode, slots, errs, check_fatigue=check_fatigue)
-			for req in req_slots:
-				if req not in slots:
-					errs.append(f'[Problem #{idx}] DOC-5 / df-analysis: Mixed-turn problem "{pnode.title}" is missing required subsection ### {idx}.{req}. {_SLOT_LABELS[req]}')
-			self.__check_narrative_slots(idx, slots, errs)
-			if 5 in slots:
-				method_bodies.append(slots[5][1])
-			sections = {dst: slots[src] for src, dst in ((1, 0), (2, 1), (3, 2), (5, 4)) if src in slots}
-			r = {'index': idx, 'header': pnode.title, 'sections': sections, 'slots': slots, 'desc_node': desc_node, 'is_mixed': True, 'is_triage_only': is_triage}
-		return r
 	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
 	# @used-by :meth:`MixedTurnProblemSchema.__required_slots()`
 	@staticmethod
 	def __has_solution_descendant(pnode: HeadingNode) -> bool:
 		from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
 		return TriageIssuePolicy.has_solution_or_plan_body(pnode.full_body)
-	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
-	# @used-by :meth:`MixedTurnProblemSchema.extract_node_map()`
-	def __index_problem_node(self, idx: int, pnode: HeadingNode, errs: list[str], state: dict) -> None:
-		blk = self.__extract_problem(idx, pnode, errs, [], check_fatigue=False)
-		state['containers'].add(id(pnode))
-		if blk.get('is_triage_only'):
-			state['triage_nodes'].add(id(pnode))
-		state['block_by_node'][id(pnode)] = blk
-		for desc in pnode.iter_descendants():
-			state['block_by_node'][id(desc)] = blk
-		ptok = HeadingNumberingSpecification.parse_heading_token(pnode.title)
-		pnums = ptok['nums'] if None is not ptok and 'arabic' == ptok['family'] else None
-		for sub in pnode.children:
-			if 3 == sub.level and 5 == self.__classify_slot(sub.title, parent_nums=pnums):
-				state['containers'].add(id(sub))
-				state['sol_containers'].add(id(sub))
 	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
 	# @used-by :meth:`MixedTurnProblemSchema.__required_slots()`
 	@staticmethod
@@ -124,21 +191,6 @@ class MixedTurnProblemSchema:
 			from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
 			r = TriageIssuePolicy.is_triage_only_text(slots[1][1])
 		return r
-	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
-	# @used-by :meth:`MixedTurnProblemSchema.__extract_problem()`
-	def __required_slots(self, idx: int, pnode: HeadingNode, slots: dict[int, tuple[str, str]], errs: list[str], *, check_fatigue: bool=True) -> tuple[range, bool]:
-		if not self.__is_triage_declared(slots):
-			r = (range(1, 7), False)
-		elif check_fatigue and (not self.__allow_triage_only):
-			errs.append(f'[Problem #{idx}] DOC-5 / TRIAGE_ONLY_NOT_FATIGUED: Mixed-turn problem "{pnode.title}" declares "Mode": "triage_only", which is permitted only on fatigued or compacted turns (compaction occurred or tool_step_count >= 80)')
-			r = (range(1, 7), False)
-		elif 5 in slots or 6 in slots or self.__has_solution_descendant(pnode):
-			errs.append(f'[Problem #{idx}] DOC-5 / TRIAGE_ONLY_CONFLICT: Mixed-turn problem "{pnode.title}" declares "Mode": "triage_only" but also contains solution, architecture, or plan subsections; remove Mode or omit solution/plan content')
-			r = (range(1, 7), False)
-		else:
-			r = (range(1, 5), True)
-		return r
 	# @used-by :meth:`MixedTurnProblemSchema.__extract_problem()`
 	@staticmethod
 	def __check_narrative_slots(idx: int, slots: dict[int, tuple[str, str]], errs: list[str]) -> None:
@@ -146,36 +198,6 @@ class MixedTurnProblemSchema:
 			errs.append(f'[Problem #{idx}] DOC-5 / df-analysis: Subsection ### {idx}.4 (Culprit) must document culprit provenance, test escape, and Journal integrity')
 		if 6 in slots and 15 > len(slots[6][1].strip()):
 			errs.append(f'[Problem #{idx}] DOC-5 / df-analysis: Subsection ### {idx}.6 (Recommended Plan) must provide a concrete remediation plan')
-	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
-	# @used-by :meth:`MixedTurnProblemSchema.extract()`
-	# @used-by :meth:`MixedTurnProblemSchema.extract_node_map()`
-	def __check_top_h1(self, errs: list[str]) -> list[HeadingNode]:
-		part2_nodes: list[HeadingNode] = []
-		for node in self.__roots:
-			if 1 != node.level:
-				continue
-			part = HeadingNumberingSpecification.classify_part_heading(node.title)
-			if 2 == part:
-				part2_nodes.append(node)
-			elif 1 != part and None is CommandHygieneAuditSpecification.classify_companion_track(node.title):
-				errs.append(f'DOC-5 / df-analysis: Extra top-level H1 heading "# {node.title}" is forbidden in mixed-turn reports; keep only "# \U0001d678. Что сделано" and "# \U0001d678\U0001d678. Новые проблемы" at level 1')
-		if 1 < len(part2_nodes):
-			errs.append('DOC-5 / df-analysis: Mixed-turn report must contain only one "# \U0001d678\U0001d678. Новые проблемы" top-level section')
-		return part2_nodes
-	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
-	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
-	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__build_doc5_context()`
-	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__extract_mixed_blocks()`
-	def extract_node_map(self) -> dict:
-		state = {'block_by_node': {}, 'containers': set(), 'sol_containers': set(), 'triage_nodes': set()}
-		errs: list[str] = []
-		p2_nodes = self.__check_top_h1(errs)
-		if p2_nodes:
-			state['containers'].add(id(p2_nodes[0]))
-			for idx, pnode in enumerate((ch for ch in p2_nodes[0].children if 2 == ch.level), 1):
-				self.__index_problem_node(idx, pnode, errs, state)
-		return state
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._is_doc5_blocker_analysis()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__doc5_solution_blocks()`
@@ -189,25 +211,3 @@ class MixedTurnProblemSchema:
 	@staticmethod
 	def has_mixed_sections(roots: list[HeadingNode]) -> bool:
 		return any((1 == n.level and 2 == HeadingNumberingSpecification.classify_part_heading(n.title) for n in roots))
-	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__doc5_solution_blocks()`
-	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.__extract_mode_blocks()`
-	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
-	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
-	def extract(self) -> dict:
-		errs: list[str] = []
-		blocks: list[dict] = []
-		method_bodies: list[str] = []
-		p2_nodes = self.__check_top_h1(errs)
-		if p2_nodes:
-			p_nodes = [ch for ch in p2_nodes[0].children if 2 == ch.level]
-			for bad in [ch for ch in p2_nodes[0].children if 2 != ch.level]:
-				errs.append(f'DOC-5 / df-analysis: Problem heading "{bad.title}" under "# \U0001d678\U0001d678. Новые проблемы" must be level-2 (## N.), found H{bad.level}')
-			if not p_nodes:
-				errs.append('DOC-5 / df-analysis: "# \U0001d678\U0001d678. Новые проблемы" must contain at least one level-2 problem block (## 1. ...)')
-			for idx, pnode in enumerate(p_nodes, 1):
-				blocks.append(self.__extract_problem(idx, pnode, errs, method_bodies))
-		# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
-		self.__append_top_companions(blocks, errs)
-		# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
-		desc_nodes = [b['desc_node'] for b in blocks if None is not b.get('desc_node')]
-		return {'blocks': blocks, 'desc_nodes': desc_nodes, 'errors': errs, 'method_bodies': method_bodies}

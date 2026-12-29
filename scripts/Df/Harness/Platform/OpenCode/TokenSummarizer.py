@@ -14,19 +14,6 @@ class TokenSummarizer:
 		self.__paths = paths
 		self.__bindings = bindings
 		self.__session_ids = {str(s).strip() for s in session_ids if str(s).strip()} if session_ids else None
-	# @used-by :meth:`TokenSummarizer.__scan_db()`
-	@staticmethod
-	def __parse_usage(raw_data: Any) -> dict[str, Any]:
-		r: dict[str, Any] = {}
-		if isinstance(raw_data, str) and raw_data.strip():
-			try:
-				parsed = json.loads(raw_data)
-			except ValueError:
-				parsed = None
-			toks = parsed.get('tokens') if isinstance(parsed, dict) and isinstance(parsed.get('tokens'), dict) else {}
-			cache = toks.get('cache') if isinstance(toks.get('cache'), dict) else {}
-			r = {'cache_read_tokens': cache.get('read'), 'input_tokens': toks.get('input'), 'output_tokens': toks.get('output')}
-		return r
 	# @used-by :meth:`TokenSummarizer.run()`
 	def __scan_db(self, db_path: Path, tools: Counter, events: list, seen_msgs: set, seen_parts: set) -> None:
 		with dfh_open_readonly_sqlite(db_path, row_factory=sqlite3.Row) as conn:
@@ -61,3 +48,16 @@ class TokenSummarizer:
 		for path in self.__paths:
 			self.__scan_db(Path(path), tools, events, seen_msgs, seen_parts)
 		return dfh_summarize_token_records(events, self.__bindings, prefix={'surface': 'opencode-ui'}, tools=tools, extra={'interpretation': 'Observed native OpenCode session_message token counters; not quota percentage, currency or proof of quality'})
+	# @used-by :meth:`TokenSummarizer.__scan_db()`
+	@staticmethod
+	def __parse_usage(raw_data: Any) -> dict[str, Any]:
+		r: dict[str, Any] = {}
+		if isinstance(raw_data, str) and raw_data.strip():
+			try:
+				parsed = json.loads(raw_data)
+			except ValueError:
+				parsed = None
+			toks = parsed.get('tokens') if isinstance(parsed, dict) and isinstance(parsed.get('tokens'), dict) else {}
+			cache = toks.get('cache') if isinstance(toks.get('cache'), dict) else {}
+			r = {'cache_read_tokens': cache.get('read'), 'input_tokens': toks.get('input'), 'output_tokens': toks.get('output')}
+		return r

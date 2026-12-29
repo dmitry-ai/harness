@@ -16,18 +16,6 @@ class T122(unittest.TestCase):
 	# 2026-12-29
 	# "Resolve deleted worktree files via ExecutionReceiptRepository before code_repos fallback":
 	# https://github.com/dmitry-ai/harness/issues/1209
-	# @used-by :meth:`T122.t1()`
-	# @used-by :meth:`T122.t2()`
-	# @used-by :meth:`T122.t3()`
-	# @used-by :meth:`T122.t4()`
-	@staticmethod
-	def _write_receipts(turns_dir: Path, rows: list[dict]) -> None:
-		turns_dir.mkdir(parents=True, exist_ok=True)
-		text = '\n'.join((json.dumps(row, ensure_ascii=False) for row in rows)) + '\n'
-		(turns_dir / ExecutionReceiptRepository.RECEIPT_FILENAME).write_text(text, encoding='utf-8')
-	# 2026-12-29
-	# "Resolve deleted worktree files via ExecutionReceiptRepository before code_repos fallback":
-	# https://github.com/dmitry-ai/harness/issues/1209
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -101,5 +89,17 @@ class T122(unittest.TestCase):
 				self.assertIsNone(WorktreePathResolver(wt_ab / 'only_mod.php', trk).resolve())
 				self.assertEqual((mod, 'only_mod.php'), WorktreePathResolver(wt_mg / 'only_mod.php', trk).resolve())
 				self.assertEqual((mod, 'only_mod.php'), WorktreePathResolver(wt_rl / 'only_mod.php', trk).resolve())
+	# 2026-12-29
+	# "Resolve deleted worktree files via ExecutionReceiptRepository before code_repos fallback":
+	# https://github.com/dmitry-ai/harness/issues/1209
+	# @used-by :meth:`T122.t1()`
+	# @used-by :meth:`T122.t2()`
+	# @used-by :meth:`T122.t3()`
+	# @used-by :meth:`T122.t4()`
+	@staticmethod
+	def _write_receipts(turns_dir: Path, rows: list[dict]) -> None:
+		turns_dir.mkdir(parents=True, exist_ok=True)
+		text = '\n'.join((json.dumps(row, ensure_ascii=False) for row in rows)) + '\n'
+		(turns_dir / ExecutionReceiptRepository.RECEIPT_FILENAME).write_text(text, encoding='utf-8')
 if '__main__' == __name__:
 	unittest.main()

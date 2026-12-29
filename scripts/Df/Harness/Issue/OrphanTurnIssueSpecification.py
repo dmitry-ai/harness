@@ -41,57 +41,6 @@ class OrphanTurnIssueSpecification:
 				if None is not pnum:
 					parents.add(f'https://github.com/{parsed[0]}/issues/{pnum}'.lower())
 		return parents
-	# 2026-12-27
-	# "Close orphan open issue blind spot in touched repositories":
-	# https://github.com/dmitry-ai/harness/issues/1081
-	# @used-by :meth:`OrphanTurnIssueSpecification.build_exempt_urls()`
-	@staticmethod
-	def __deferred_exempt_urls(deferred: Sequence[Any], turn: Mapping[str, Any] | None, turn_state: Mapping[str, Any] | None) -> set[str]:
-		out: set[str] = set()
-		if deferred:
-			from Df.Harness.Grounding.ScopeDeferralEvaluator import ScopeDeferralEvaluator
-			has_consent = None is not ScopeDeferralEvaluator.find_explicit_stop_consent(turn, turn_state)
-			for item in (it for it in deferred if isinstance(it, Mapping)):
-				out.update((str(c).strip().rstrip('/').lower() for c in (item.get('children') or ()) if str(c or '').strip()))
-				if has_consent and str(item.get('parent_url') or '').strip():
-					out.add(str(item['parent_url']).strip().rstrip('/').lower())
-		return out
-	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-	# @used-by :meth:`OrphanTurnIssueSpecification.metadata_fence_issue_urls()`
-	@staticmethod
-	def __extract_json_fences(response: str) -> list[str]:
-		blocks, buf, marker, width, is_json = ([], [], '', 0, False)
-		for _, raw, fenced in dfh_mask_fenced_lines(response):
-			if not fenced:
-				continue
-			s = raw.strip()
-			if not marker:
-				if s.startswith(('```', '~~~')):
-					ch = s[0]
-					width = len(s) - len(s.lstrip(ch))
-					marker, is_json = (ch, 'json' == s[width:].strip().lower())
-			elif s.startswith(marker * width) and (not s.strip(marker)):
-				if is_json:
-					blocks.append('\n'.join(buf))
-				buf, marker, width, is_json = ([], '', 0, False)
-			elif is_json:
-				buf.append(raw)
-		return blocks
-	# 2026-12-27
-	# "Close orphan open issue blind spot in touched repositories":
-	# https://github.com/dmitry-ai/harness/issues/1081
-	# @used-by :meth:`OrphanTurnIssueSpecification.evaluate()`
-	@staticmethod
-	def __format_violation(url: str, slug: str, touched: set[str]) -> str:
-		scope = f'repository {slug} with zero committed files' if slug.lower() in touched else f'untouched repository {slug} with zero committed/touched files'
-		return f'EXEC-5 / ORPHAN_OPEN_TURN_ISSUE: Active turn created open GitHub issue {url} in {scope}; close it as completed/not_planned or document it in problem metadata before answer-prepare'
-	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-	# @used-by :meth:`OrphanTurnIssueSpecification.evaluate()`
-	@staticmethod
-	def __is_created_in_turn(info: Mapping[str, Any]) -> bool:
-		last = str(info.get('last_action') or '').strip().lower()
-		acts = {str(a).strip().lower() for a in (info.get('actions') or ()) if a}
-		return 'create' == last or 'create' in acts
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`OrphanTurnIssueSpecification.evaluate()`
 	def __is_deferred_design_parent(self, slug: str, num: int, info: Mapping[str, Any]) -> bool:
@@ -107,20 +56,6 @@ class OrphanTurnIssueSpecification:
 		else:
 			local = self.__workspace.find_local_code_repo(slug, project_root=self.__root)
 			r = None is not local and RepoGate(local.resolve()).is_issue_tracked()
-		return r
-	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-	# @used-by :meth:`OrphanTurnIssueSpecification.__is_deferred_design_parent()`
-	# @used-by :meth:`OrphanTurnIssueSpecification.__resolve_parent_for_url()`
-	@staticmethod
-	def __resolve_parent(slug: str, num: int, rec: Mapping[str, Any] | None, info: Mapping[str, Any]) -> int | None:
-		raw_p = (rec or {}).get('parent_number') if isinstance(rec, Mapping) else None
-		cand = raw_p if int is type(raw_p) else info.get('parent_number')
-		if int is type(cand) and cand != num:
-			r: int | None = cand
-		else:
-			body = str((rec or {}).get('body') or '') if isinstance(rec, Mapping) else ''
-			parsed = Linter.extract_parent_number(body, slug) if body else None
-			r = parsed if None is not parsed and parsed != num else None
 		return r
 	# 2026-12-27
 	# "Close orphan open issue blind spot in touched repositories":
@@ -199,6 +134,71 @@ class OrphanTurnIssueSpecification:
 	# @used-by :meth:`Df.Harness.Completion.PrimaryDeliverableCheckpoint.PrimaryDeliverableCheckpoint.__eval_spec_orphans()`
 	def find_orphan_open_urls(self, turn_issues: Mapping[str, Any], ctx: Mapping[str, Any] | None=None) -> list[str]:
 		return self.evaluate(turn_issues, ctx)[0]
+	# 2026-12-27
+	# "Close orphan open issue blind spot in touched repositories":
+	# https://github.com/dmitry-ai/harness/issues/1081
+	# @used-by :meth:`OrphanTurnIssueSpecification.build_exempt_urls()`
+	@staticmethod
+	def __deferred_exempt_urls(deferred: Sequence[Any], turn: Mapping[str, Any] | None, turn_state: Mapping[str, Any] | None) -> set[str]:
+		out: set[str] = set()
+		if deferred:
+			from Df.Harness.Grounding.ScopeDeferralEvaluator import ScopeDeferralEvaluator
+			has_consent = None is not ScopeDeferralEvaluator.find_explicit_stop_consent(turn, turn_state)
+			for item in (it for it in deferred if isinstance(it, Mapping)):
+				out.update((str(c).strip().rstrip('/').lower() for c in (item.get('children') or ()) if str(c or '').strip()))
+				if has_consent and str(item.get('parent_url') or '').strip():
+					out.add(str(item['parent_url']).strip().rstrip('/').lower())
+		return out
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`OrphanTurnIssueSpecification.metadata_fence_issue_urls()`
+	@staticmethod
+	def __extract_json_fences(response: str) -> list[str]:
+		blocks, buf, marker, width, is_json = ([], [], '', 0, False)
+		for _, raw, fenced in dfh_mask_fenced_lines(response):
+			if not fenced:
+				continue
+			s = raw.strip()
+			if not marker:
+				if s.startswith(('```', '~~~')):
+					ch = s[0]
+					width = len(s) - len(s.lstrip(ch))
+					marker, is_json = (ch, 'json' == s[width:].strip().lower())
+			elif s.startswith(marker * width) and (not s.strip(marker)):
+				if is_json:
+					blocks.append('\n'.join(buf))
+				buf, marker, width, is_json = ([], '', 0, False)
+			elif is_json:
+				buf.append(raw)
+		return blocks
+	# 2026-12-27
+	# "Close orphan open issue blind spot in touched repositories":
+	# https://github.com/dmitry-ai/harness/issues/1081
+	# @used-by :meth:`OrphanTurnIssueSpecification.evaluate()`
+	@staticmethod
+	def __format_violation(url: str, slug: str, touched: set[str]) -> str:
+		scope = f'repository {slug} with zero committed files' if slug.lower() in touched else f'untouched repository {slug} with zero committed/touched files'
+		return f'EXEC-5 / ORPHAN_OPEN_TURN_ISSUE: Active turn created open GitHub issue {url} in {scope}; close it as completed/not_planned or document it in problem metadata before answer-prepare'
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`OrphanTurnIssueSpecification.evaluate()`
+	@staticmethod
+	def __is_created_in_turn(info: Mapping[str, Any]) -> bool:
+		last = str(info.get('last_action') or '').strip().lower()
+		acts = {str(a).strip().lower() for a in (info.get('actions') or ()) if a}
+		return 'create' == last or 'create' in acts
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`OrphanTurnIssueSpecification.__is_deferred_design_parent()`
+	# @used-by :meth:`OrphanTurnIssueSpecification.__resolve_parent_for_url()`
+	@staticmethod
+	def __resolve_parent(slug: str, num: int, rec: Mapping[str, Any] | None, info: Mapping[str, Any]) -> int | None:
+		raw_p = (rec or {}).get('parent_number') if isinstance(rec, Mapping) else None
+		cand = raw_p if int is type(raw_p) else info.get('parent_number')
+		if int is type(cand) and cand != num:
+			r: int | None = cand
+		else:
+			body = str((rec or {}).get('body') or '') if isinstance(rec, Mapping) else ''
+			parsed = Linter.extract_parent_number(body, slug) if body else None
+			r = parsed if None is not parsed and parsed != num else None
+		return r
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# 2026-12-27
 	# "Close orphan open issue blind spot in touched repositories":

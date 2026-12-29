@@ -102,25 +102,6 @@ class PreToolRegistry:
 	def __init__(self, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> None:
 		self.__pkg_name = pkg_name
 		self.__pkg_dir = Path(pkg_dir) if None is not pkg_dir else Path(__file__).resolve().parents[3] / 'agent_tools/gates'
-	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
-	# @used-by :meth:`PreToolRegistry.__try_defer_gate()`
-	# @used-by tests/41–60/47.py::T47::t13
-	# @used-by tests/41–60/47.py::T47::t15
-	@staticmethod
-	def __allowed_by_policy(payload: dict, mod_key: str | None, policy_box: list, *, tool_name: str | None=None, tool_args: dict | None=None) -> bool:
-		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-		# 2026-12-27
-		# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
-		# https://github.com/dmitry-ai/harness/issues/1071
-		if not policy_box:
-			policy_box.append(PreToolRegistry.__policy_and_surfaces(payload, str(tool_name or ''), dict(tool_args) if isinstance(tool_args, dict) else {}))
-		pol, surfs = policy_box[0]
-		if None is mod_key:
-			r = bool(pol.is_unrestricted())
-		else:
-			req = (tuple((s for s in surfs if 'rule_file' == s)) or surfs) if mod_key in ('rules_budget', 'rules_semantic_ratchet') else surfs
-			r = all((GateEnforcementPolicy.allows_pre_tool_module(mod_key, pol, surface=s) for s in req))
-		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`PreToolRegistry.__try_defer_gate()`
 	def __builtin_mod_key(self, gate: dict) -> str | None:
@@ -131,47 +112,6 @@ class PreToolRegistry:
 			suffix = mod_name[len(prefix):]
 			if suffix and '.' not in suffix:
 				r = suffix
-		return r
-	# @used-by :meth:`PreToolRegistry.__load_builtin_entry()`
-	# @used-by :meth:`PreToolRegistry.__load_extra_dir()`
-	@staticmethod
-	def __extract_entry(mod) -> dict | None:
-		name = getattr(mod, 'NAME', None)
-		priority = getattr(mod, 'PRIORITY', None)
-		check = getattr(mod, 'check', None)
-		raw_tools = getattr(mod, 'TOOLS', None)
-		tools = frozenset((str(t) for t in raw_tools)) if isinstance(raw_tools, (set, frozenset, list, tuple)) else None
-		return {'name': str(name), 'priority': int(priority), 'check': check, 'module': getattr(mod, '__name__', ''), 'tools': tools} if isinstance(name, str) and isinstance(priority, int) and callable(check) else None
-	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-	# @used-by :meth:`PreToolRegistry.__run_chain()`
-	@staticmethod
-	def __finalize_deferrals(decision: dict, lease_box: list, deferred_mods: list[str], pending_deferrals: dict | None) -> None:
-		if 'allow' == decision.get('decision') and deferred_mods and lease_box and None is not lease_box[0]:
-			if None is pending_deferrals:
-				from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-				GateEnforcementPolicy.record_deferred_pre_tools(lease_box[0][0], lease_box[0][1], lease_box[0][2], deferred_mods)
-			else:
-				pending_deferrals['resolved'] = lease_box[0]
-				pending_deferrals.setdefault('gates', []).extend(deferred_mods)
-	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
-	# @used-by :meth:`PreToolRegistry.__record_issue_first_receipt()`
-	@staticmethod
-	def __is_issue_first_meta_path(raw_p: str) -> bool:
-		parts = Path(raw_p).parts if raw_p else ()
-		wt = next((i + 4 for i in range(len(parts) - 3) if ('\ua616', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower())), 0)
-		return any((p in ('\ua616', '\ua66e', '.git') for p in parts[wt:]))
-	# 2026-12-27
-	# "Implement core Emergency Mode store and PreToolUse filter bypass":
-	# https://github.com/dmitry-ai/harness/issues/1134
-	# @used-by :meth:`PreToolRegistry.run()`
-	@staticmethod
-	def __is_priority0_emergency_cli(name: str, args: dict, payload: dict) -> bool:
-		r = False
-		if name in PreToolRegistry.__SHELL_TOOLS:
-			cmd = str((args or {}).get('CommandLine') or (args or {}).get('command') or (args or {}).get('cmd') or '')
-			if cmd and 'emergency-' in cmd:
-				from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
-				r = (not EmergencyOverrideStore.is_child_or_reviewer_payload(payload)) and EmergencyOverrideStore.is_clean_emergency_cli(cmd)
 		return r
 	# @used-by :meth:`PreToolRegistry.__load_builtins()`
 	# @uses :func:`agent_tools.gates.app_aspects.check()`
@@ -227,44 +167,6 @@ class PreToolRegistry:
 				found.append(entry)
 		found.sort(key=lambda item: (item['priority'], item['name']))
 		return found
-	# @used-by :meth:`PreToolRegistry.discover()`
-	@staticmethod
-	def __load_extra_dir(directory: Path, *, tool_name: str | None=None) -> list[dict]:
-		out: list[dict] = []
-		for pyf in sorted(Path(directory).glob('*.py')):
-			if pyf.name.startswith('_'):
-				continue
-			spec = importlib.util.spec_from_file_location(f'_harness_gate_ext_{pyf.stem}', pyf)
-			if None is not spec and None is not spec.loader:
-				mod = importlib.util.module_from_spec(spec)
-				spec.loader.exec_module(mod)
-				entry = PreToolRegistry.__extract_entry(mod)
-				if None is not entry and PreToolRegistry.__tool_matches(tool_name, entry['tools']):
-					out.append(entry)
-		return out
-	# 2026-12-27
-	# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
-	# https://github.com/dmitry-ai/harness/issues/1071
-	# @used-by :meth:`PreToolRegistry.__allowed_by_policy()`
-	@staticmethod
-	def __policy_and_surfaces(payload: dict, tname: str, eff_args: dict) -> tuple[object, tuple[str, ...]]:
-		from Df.Harness.Aspect.StageAdapter import StageAdapter
-		eff = {**(payload if isinstance(payload, dict) else {}), 'toolCall': {'args': eff_args, 'name': tname}}
-		surf_hint = 'shell' if tname in ('bash', 'exec_command', 'run_command', 'shell') else None
-		tgt, _ = StageAdapter.for_pre_tool(eff, surface=surf_hint)
-		tpaths: tuple[str, ...] = ()
-		if tname in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['rules_budget']:
-			from Df.Harness.App.AppWriteContentProjector import AppWriteContentProjector
-			tpaths = AppWriteContentProjector.target_paths(tname, eff_args, payload)
-		surfs = tuple(dict.fromkeys((StageAdapter.infer_surface(p) for p in tpaths))) if tpaths else (tgt.surface,)
-		return (StageAdapter.resolve_policy_for_pre_tool(payload, target_path=(tpaths[0] if tpaths else (tgt.path or None))), surfs)
-	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
-	# @used-by :meth:`PreToolRegistry.__record_issue_first_receipt()`
-	# @used-by :meth:`PreToolRegistry.__record_write_classification()`
-	@staticmethod
-	def __receipts_suppressed() -> bool:
-		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
-		return ExecutionReceiptRepository.is_suppressed(from_runner=True)
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :meth:`PreToolRegistry.__record_post_allow()`
 	def __record_issue_first_receipt(self, call: tuple[str, dict], payload: dict, decision: dict, *, defer_shell: bool=False) -> None:
@@ -337,17 +239,6 @@ class PreToolRegistry:
 					from Df.Harness.Tdd.Enforcement import Enforcement as TddEnforcement
 					_, new_text, _, _ = TddEnforcement.compute_edited_content(name, args, target)
 					WorktreeAuditPolicy.record_allowed_worktree_edit(wt, target.relative_to(wt).as_posix(), new_text=new_text)
-	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
-	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
-	# @used-by :meth:`PreToolRegistry.__run_chain()`
-	@classmethod
-	def __record_gate_timings(cls, timings: dict[str, float]) -> None:
-		culprit, max_ms = max(timings.items(), key=lambda item: item[1], default=(None, 0.0))
-		over_sla = None is not culprit and cls.SLOW_GATE_SLA_MS < max_ms
-		cls.__LAST_METRICS = {'culprit_elapsed_ms': max_ms if over_sla else 0.0, 'culprit_gate': culprit if over_sla else None, 'gate_timings_ms': dict(timings)}
-		if over_sla:
-			import sys
-			sys.stderr.write(f'[PreToolRegistry] SLA warning: culprit_gate={culprit} elapsed_ms={max_ms:.1f} (> {cls.SLOW_GATE_SLA_MS:.0f}ms)\n')
 	# @used-by :meth:`PreToolRegistry.__record_post_allow()`
 	def __record_write_classification(self, name: str, args: dict, payload: dict, decision: dict) -> None:
 		if 'allow' == decision.get('decision') and 'agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.__WRITE_CLASS_TOOLS:
@@ -388,15 +279,6 @@ class PreToolRegistry:
 		if record_stall:
 			self.__record_stall_outcome(name, args, payload, r, denied_gate, denied_reason)
 		return r
-	# @used-by :meth:`PreToolRegistry.__load_builtins()`
-	# @used-by :meth:`PreToolRegistry.__load_extra_dir()`
-	@staticmethod
-	def __tool_matches(tool_name: str | None, tools: frozenset[str] | None) -> bool:
-		if None is tool_name or None is tools:
-			r = True
-		else:
-			r = any((tool_name.startswith(pat[:-1]) if pat.endswith('*') else tool_name == pat for pat in tools))
-		return r
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# 2026-12-05 "Scope design findings by worktree and add HALF_OPEN lite recovery": https://github.com/dmitry-ai/harness/issues/547
 	# @used-by :meth:`PreToolRegistry.__run_chain()`
@@ -423,31 +305,6 @@ class PreToolRegistry:
 						deferred_mods.append(mod_key)
 						r = True
 		return r
-	# @used-by :func:`agent_tools.gates.discover_pre_tool_gates()`
-	# @used-by :meth:`PreToolRegistry.__run_chain()`
-	# @used-by tests/21–40/23.py
-	# @used-by tests/21–40/23.py::T23::t4
-	# @used-by tests/21–40/36.py
-	# @used-by tests/41–60/41.py
-	# @used-by tests/41–60/41.py::T41::t1
-	# @used-by tests/41–60/42.py
-	# @used-by tests/41–60/42.py::T42::t5
-	# @used-by tests/41–60/50.py
-	# @used-by tests/41–60/55.py
-	@staticmethod
-	def discover(*, tool_name: str | None=None, extra_dirs: list[Path] | tuple[Path, ...] | None=None, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> list[dict]:
-		reg = PreToolRegistry(pkg_name=pkg_name, pkg_dir=pkg_dir)
-		gates = reg.__load_builtins(tool_name=tool_name)
-		if extra_dirs:
-			for d in extra_dirs:
-				gates.extend(PreToolRegistry.__load_extra_dir(Path(d), tool_name=tool_name))
-			gates.sort(key=lambda item: (item['priority'], item['name']))
-		return gates
-	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
-	# @used-by unused
-	@classmethod
-	def last_run_metrics(cls) -> dict:
-		return {**cls.__LAST_METRICS, 'gate_timings_ms': dict(cls.__LAST_METRICS['gate_timings_ms'])}
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
 	# @used-by tests/101–120/103.py::T103::t7
@@ -488,3 +345,146 @@ class PreToolRegistry:
 			with ActiveTurnPointer.scoped_turn_context(), ExecutionReceiptRepository.scoped_read_cache(), PreToolSnapshotCache.scoped_cache(), TranscriptSpanReader.session():
 				r = self.__run_chain(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)
 		return r
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :meth:`PreToolRegistry.__try_defer_gate()`
+	# @used-by tests/41–60/47.py::T47::t13
+	# @used-by tests/41–60/47.py::T47::t15
+	@staticmethod
+	def __allowed_by_policy(payload: dict, mod_key: str | None, policy_box: list, *, tool_name: str | None=None, tool_args: dict | None=None) -> bool:
+		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+		# 2026-12-27
+		# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
+		# https://github.com/dmitry-ai/harness/issues/1071
+		if not policy_box:
+			policy_box.append(PreToolRegistry.__policy_and_surfaces(payload, str(tool_name or ''), dict(tool_args) if isinstance(tool_args, dict) else {}))
+		pol, surfs = policy_box[0]
+		if None is mod_key:
+			r = bool(pol.is_unrestricted())
+		else:
+			req = (tuple((s for s in surfs if 'rule_file' == s)) or surfs) if mod_key in ('rules_budget', 'rules_semantic_ratchet') else surfs
+			r = all((GateEnforcementPolicy.allows_pre_tool_module(mod_key, pol, surface=s) for s in req))
+		return r
+	# @used-by :meth:`PreToolRegistry.__load_builtin_entry()`
+	# @used-by :meth:`PreToolRegistry.__load_extra_dir()`
+	@staticmethod
+	def __extract_entry(mod) -> dict | None:
+		name = getattr(mod, 'NAME', None)
+		priority = getattr(mod, 'PRIORITY', None)
+		check = getattr(mod, 'check', None)
+		raw_tools = getattr(mod, 'TOOLS', None)
+		tools = frozenset((str(t) for t in raw_tools)) if isinstance(raw_tools, (set, frozenset, list, tuple)) else None
+		return {'name': str(name), 'priority': int(priority), 'check': check, 'module': getattr(mod, '__name__', ''), 'tools': tools} if isinstance(name, str) and isinstance(priority, int) and callable(check) else None
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`PreToolRegistry.__run_chain()`
+	@staticmethod
+	def __finalize_deferrals(decision: dict, lease_box: list, deferred_mods: list[str], pending_deferrals: dict | None) -> None:
+		if 'allow' == decision.get('decision') and deferred_mods and lease_box and None is not lease_box[0]:
+			if None is pending_deferrals:
+				from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+				GateEnforcementPolicy.record_deferred_pre_tools(lease_box[0][0], lease_box[0][1], lease_box[0][2], deferred_mods)
+			else:
+				pending_deferrals['resolved'] = lease_box[0]
+				pending_deferrals.setdefault('gates', []).extend(deferred_mods)
+	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+	# @used-by :meth:`PreToolRegistry.__record_issue_first_receipt()`
+	@staticmethod
+	def __is_issue_first_meta_path(raw_p: str) -> bool:
+		parts = Path(raw_p).parts if raw_p else ()
+		wt = next((i + 4 for i in range(len(parts) - 3) if ('\ua616', 'data', 'worktrees') == (parts[i], parts[i + 1].lower(), parts[i + 2].lower())), 0)
+		return any((p in ('\ua616', '\ua66e', '.git') for p in parts[wt:]))
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`PreToolRegistry.run()`
+	@staticmethod
+	def __is_priority0_emergency_cli(name: str, args: dict, payload: dict) -> bool:
+		r = False
+		if name in PreToolRegistry.__SHELL_TOOLS:
+			cmd = str((args or {}).get('CommandLine') or (args or {}).get('command') or (args or {}).get('cmd') or '')
+			if cmd and 'emergency-' in cmd:
+				from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+				r = (not EmergencyOverrideStore.is_child_or_reviewer_payload(payload)) and EmergencyOverrideStore.is_clean_emergency_cli(cmd)
+		return r
+	# @used-by :meth:`PreToolRegistry.discover()`
+	@staticmethod
+	def __load_extra_dir(directory: Path, *, tool_name: str | None=None) -> list[dict]:
+		out: list[dict] = []
+		for pyf in sorted(Path(directory).glob('*.py')):
+			if pyf.name.startswith('_'):
+				continue
+			spec = importlib.util.spec_from_file_location(f'_harness_gate_ext_{pyf.stem}', pyf)
+			if None is not spec and None is not spec.loader:
+				mod = importlib.util.module_from_spec(spec)
+				spec.loader.exec_module(mod)
+				entry = PreToolRegistry.__extract_entry(mod)
+				if None is not entry and PreToolRegistry.__tool_matches(tool_name, entry['tools']):
+					out.append(entry)
+		return out
+	# 2026-12-27
+	# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
+	# https://github.com/dmitry-ai/harness/issues/1071
+	# @used-by :meth:`PreToolRegistry.__allowed_by_policy()`
+	@staticmethod
+	def __policy_and_surfaces(payload: dict, tname: str, eff_args: dict) -> tuple[object, tuple[str, ...]]:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		eff = {**(payload if isinstance(payload, dict) else {}), 'toolCall': {'args': eff_args, 'name': tname}}
+		surf_hint = 'shell' if tname in ('bash', 'exec_command', 'run_command', 'shell') else None
+		tgt, _ = StageAdapter.for_pre_tool(eff, surface=surf_hint)
+		tpaths: tuple[str, ...] = ()
+		if tname in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['rules_budget']:
+			from Df.Harness.App.AppWriteContentProjector import AppWriteContentProjector
+			tpaths = AppWriteContentProjector.target_paths(tname, eff_args, payload)
+		surfs = tuple(dict.fromkeys((StageAdapter.infer_surface(p) for p in tpaths))) if tpaths else (tgt.surface,)
+		return (StageAdapter.resolve_policy_for_pre_tool(payload, target_path=(tpaths[0] if tpaths else (tgt.path or None))), surfs)
+	# 2026-12-27 "Eliminate PreToolUse lazy-import and env-audit duration regressions": https://github.com/dmitry-ai/harness/issues/1042
+	# @used-by :meth:`PreToolRegistry.__record_issue_first_receipt()`
+	# @used-by :meth:`PreToolRegistry.__record_write_classification()`
+	@staticmethod
+	def __receipts_suppressed() -> bool:
+		from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
+		return ExecutionReceiptRepository.is_suppressed(from_runner=True)
+	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+	# @used-by :meth:`PreToolRegistry.__run_chain()`
+	@classmethod
+	def __record_gate_timings(cls, timings: dict[str, float]) -> None:
+		culprit, max_ms = max(timings.items(), key=lambda item: item[1], default=(None, 0.0))
+		over_sla = None is not culprit and cls.SLOW_GATE_SLA_MS < max_ms
+		cls.__LAST_METRICS = {'culprit_elapsed_ms': max_ms if over_sla else 0.0, 'culprit_gate': culprit if over_sla else None, 'gate_timings_ms': dict(timings)}
+		if over_sla:
+			import sys
+			sys.stderr.write(f'[PreToolRegistry] SLA warning: culprit_gate={culprit} elapsed_ms={max_ms:.1f} (> {cls.SLOW_GATE_SLA_MS:.0f}ms)\n')
+	# @used-by :meth:`PreToolRegistry.__load_builtins()`
+	# @used-by :meth:`PreToolRegistry.__load_extra_dir()`
+	@staticmethod
+	def __tool_matches(tool_name: str | None, tools: frozenset[str] | None) -> bool:
+		if None is tool_name or None is tools:
+			r = True
+		else:
+			r = any((tool_name.startswith(pat[:-1]) if pat.endswith('*') else tool_name == pat for pat in tools))
+		return r
+	# @used-by :func:`agent_tools.gates.discover_pre_tool_gates()`
+	# @used-by :meth:`PreToolRegistry.__run_chain()`
+	# @used-by tests/21–40/23.py
+	# @used-by tests/21–40/23.py::T23::t4
+	# @used-by tests/21–40/36.py
+	# @used-by tests/41–60/41.py
+	# @used-by tests/41–60/41.py::T41::t1
+	# @used-by tests/41–60/42.py
+	# @used-by tests/41–60/42.py::T42::t5
+	# @used-by tests/41–60/50.py
+	# @used-by tests/41–60/55.py
+	@staticmethod
+	def discover(*, tool_name: str | None=None, extra_dirs: list[Path] | tuple[Path, ...] | None=None, pkg_name: str='agent_tools.gates', pkg_dir: Path | None=None) -> list[dict]:
+		reg = PreToolRegistry(pkg_name=pkg_name, pkg_dir=pkg_dir)
+		gates = reg.__load_builtins(tool_name=tool_name)
+		if extra_dirs:
+			for d in extra_dirs:
+				gates.extend(PreToolRegistry.__load_extra_dir(Path(d), tool_name=tool_name))
+			gates.sort(key=lambda item: (item['priority'], item['name']))
+		return gates
+	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+	# @used-by unused
+	@classmethod
+	def last_run_metrics(cls) -> dict:
+		return {**cls.__LAST_METRICS, 'gate_timings_ms': dict(cls.__LAST_METRICS['gate_timings_ms'])}

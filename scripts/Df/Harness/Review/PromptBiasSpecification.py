@@ -35,12 +35,6 @@ class PromptBiasSpecification:
 			req_all = tuple((f for f in ('severity', 'description') if f in contract_fields))
 			req_any = tuple((f for f in ('claim_ids', 'status') if f in contract_fields))
 		return all((PromptBiasSpecification.__has_word(text, f) for f in req_all)) and any((PromptBiasSpecification.__has_word(text, f) for f in req_any))
-	# @used-by :meth:`PromptBiasSpecification.__findings_fields_described()`
-	# @used-by :meth:`PromptBiasSpecification.__result_issue()`
-	# @used-by :meth:`PromptBiasSpecification.__upwork_schema_issues()`
-	@staticmethod
-	def __has_word(text: str, word: str) -> bool:
-		return None is not re.search(rf'\b{re.escape(word)}\b', text, re.I)
 	# @used-by :meth:`PromptBiasSpecification.issues()`
 	def __result_issue(self, text: str) -> str | None:
 		opts = ArchReportContract.ARCH_RESULT_OPTIONS if 'arch' == self.__review_kind else ReportContract.REPORT_CONTRACT['result_options']
@@ -84,3 +78,9 @@ class PromptBiasSpecification:
 			if PromptBiasSpecification.__EMPTY_FINDINGS_RE.search(prompt_text) and (not self.__findings_fields_described(prompt_text)):
 				r.append('prompt hardcodes empty findings=[] without specifying finding object fields')
 		return r
+	# @used-by :meth:`PromptBiasSpecification.__findings_fields_described()`
+	# @used-by :meth:`PromptBiasSpecification.__result_issue()`
+	# @used-by :meth:`PromptBiasSpecification.__upwork_schema_issues()`
+	@staticmethod
+	def __has_word(text: str, word: str) -> bool:
+		return None is not re.search(rf'\b{re.escape(word)}\b', text, re.I)

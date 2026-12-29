@@ -111,13 +111,6 @@ class JournalReconciler:
 			from Df.Harness.Journal.LivenessProbe import LivenessProbe
 			r = LivenessProbe.classify_antigravity_liveness(value, str(self.native.get('conversation_id') or '')) not in (LivenessProbe.STATE_IDLE_HAS_COMPLETED, LivenessProbe.STATE_MISSING_OR_KILLED)
 		return r
-	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
-	# @used-by :meth:`JournalReconciler.__complete_turn_delivery()`
-	# @used-by :meth:`JournalReconciler.__try_record_turn()`
-	@staticmethod
-	def __delivery_timing_fields(delivery: dict | None) -> dict[str, Any]:
-		d = delivery if isinstance(delivery, dict) else {}
-		return {k: d[k] for k in ('delivered_completed_at', 'delivered_duration_s') if None is not d.get(k)}
 	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
 	# @used-by :meth:`JournalReconciler.__precheck_reconcile_state()`
 	def __existing_terminal_conflict(self, value: dict, turn: dict, sha: str) -> dict[str, Any] | None:
@@ -169,16 +162,6 @@ class JournalReconciler:
 			except OSError:
 				saw = False
 		return saw
-	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
-	# @used-by :meth:`JournalReconciler.__existing_terminal_conflict()`
-	@staticmethod
-	def __is_unrecorded_precheck_conflict(value: dict, deliv: dict | None, turn: dict, sha: str) -> bool:
-		rc = value.get('readiness_check') if isinstance(value.get('readiness_check'), dict) else {}
-		pre_fail = (not dfh_recorded(value)) and bool(value.get('admission_failure') or False is rc.get('verified'))
-		rec_sha = str(deliv.get('native_response_sha256') or '').strip() if None is not deliv else ''
-		expected = (bool, False, turn.get('final_step'), list, list(turn.get('requests') or ()), 64, sha)
-		actual = (type(deliv.get('retryable')), deliv.get('retryable'), deliv.get('final_step'), type(deliv.get('native_requests')), deliv.get('native_requests'), len(rec_sha), rec_sha) if None is not deliv else ()
-		return 'conflict' == value.get('status') and pre_fail and expected == actual
 	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
 	# @used-by :meth:`JournalReconciler.__reconcile_turn()`
 	def __precheck_reconcile_state(self, path: Path, value: dict, turn: dict, response: str, sha: str) -> dict[str, Any] | None:
@@ -296,24 +279,6 @@ class JournalReconciler:
 		else:
 			r = response
 		return r
-	# 2026-12-27
-	# "Guard unprepared intermediate segments from conflict release in JournalReconciler":
-	# https://github.com/dmitry-ai/harness/issues/1073
-	# @used-by :meth:`JournalReconciler.__has_intra_turn_steps_after()`
-	@staticmethod
-	def __scan_tail_chunk(chunk: list[bytes], bound: int, saw: bool) -> tuple[bool, bool]:
-		done = False
-		for raw in reversed(chunk):
-			try:
-				obj = json.loads(raw.decode('utf-8')) if raw.lstrip().startswith(b'{') else None
-			except (UnicodeDecodeError, ValueError):
-				continue
-			if isinstance(obj, dict) and int is type(obj.get('step_index')):
-				if obj['step_index'] <= bound or 'USER_INPUT' == obj.get('type'):
-					saw, done = (saw and 'USER_INPUT' != obj.get('type'), True)
-					break
-				saw = True
-		return (saw, done)
 	# @used-by :meth:`JournalReconciler.run()`
 	def __sync_delivered_title(self, results: list[dict]) -> None:
 		if any(('delivered' == item.get('status') for item in results)):
@@ -389,3 +354,38 @@ class JournalReconciler:
 			pending = self.native['active_turn_id'] or (deferred[-1] if deferred else None)
 			r = {'valid': not any(('conflict' == item['status'] for item in results)), 'conversation_id': self.native['conversation_id'], 'source_file': self.native['source_file'], 'turns': results, 'retryable': any((item.get('retryable') for item in results)), 'pending_native_turn': pending, 'private_reasoning_retained': False, **({'deferred_unprepared_turns': deferred} if deferred else {})}
 		return r
+	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+	# @used-by :meth:`JournalReconciler.__complete_turn_delivery()`
+	# @used-by :meth:`JournalReconciler.__try_record_turn()`
+	@staticmethod
+	def __delivery_timing_fields(delivery: dict | None) -> dict[str, Any]:
+		d = delivery if isinstance(delivery, dict) else {}
+		return {k: d[k] for k in ('delivered_completed_at', 'delivered_duration_s') if None is not d.get(k)}
+	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
+	# @used-by :meth:`JournalReconciler.__existing_terminal_conflict()`
+	@staticmethod
+	def __is_unrecorded_precheck_conflict(value: dict, deliv: dict | None, turn: dict, sha: str) -> bool:
+		rc = value.get('readiness_check') if isinstance(value.get('readiness_check'), dict) else {}
+		pre_fail = (not dfh_recorded(value)) and bool(value.get('admission_failure') or False is rc.get('verified'))
+		rec_sha = str(deliv.get('native_response_sha256') or '').strip() if None is not deliv else ''
+		expected = (bool, False, turn.get('final_step'), list, list(turn.get('requests') or ()), 64, sha)
+		actual = (type(deliv.get('retryable')), deliv.get('retryable'), deliv.get('final_step'), type(deliv.get('native_requests')), deliv.get('native_requests'), len(rec_sha), rec_sha) if None is not deliv else ()
+		return 'conflict' == value.get('status') and pre_fail and expected == actual
+	# 2026-12-27
+	# "Guard unprepared intermediate segments from conflict release in JournalReconciler":
+	# https://github.com/dmitry-ai/harness/issues/1073
+	# @used-by :meth:`JournalReconciler.__has_intra_turn_steps_after()`
+	@staticmethod
+	def __scan_tail_chunk(chunk: list[bytes], bound: int, saw: bool) -> tuple[bool, bool]:
+		done = False
+		for raw in reversed(chunk):
+			try:
+				obj = json.loads(raw.decode('utf-8')) if raw.lstrip().startswith(b'{') else None
+			except (UnicodeDecodeError, ValueError):
+				continue
+			if isinstance(obj, dict) and int is type(obj.get('step_index')):
+				if obj['step_index'] <= bound or 'USER_INPUT' == obj.get('type'):
+					saw, done = (saw and 'USER_INPUT' != obj.get('type'), True)
+					break
+				saw = True
+		return (saw, done)

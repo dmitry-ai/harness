@@ -56,87 +56,6 @@ class T73(unittest.TestCase):
 	_WARM = (CompetingTurnChecker, Linter, LocalSourceAuditor, LocalTagRefReader, ParityAuditor, ProblemBlockTargetResolver, ReadCache, ReadOnlyTurnSpecification, ScopeCompletenessChecker, ScopeDeferralEvaluator, SpecValidator, TurnIssueDisclosureSpecification, TurnProvenanceRepository, WorktreePathResolver, markdown_it, path_registry.project_paths(_TMP_ROOT), repo_tag_gate)
 	atexit.register(shutil.rmtree, _TMP_ROOT, True)
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-	# @used-by :meth:`T73._make_git_repo()`
-	# @used-by :meth:`T73.t1()`
-	# @used-by :meth:`T73.t10()`
-	# @used-by :meth:`T73.t12()`
-	# @used-by :meth:`T73.t13()`
-	# @used-by :meth:`T73.t14()`
-	# @used-by :meth:`T73.t15()`
-	# @used-by :meth:`T73.t16()`
-	# @used-by :meth:`T73.t2()`
-	# @used-by :meth:`T73.t3()`
-	# @used-by :meth:`T73.t6()`
-	# @used-by :meth:`T73.t7()`
-	# @used-by :meth:`T73.t9()`
-	@classmethod
-	def _case_dir(cls, name: str) -> Path:
-		d = cls._TMP_ROOT / name
-		d.mkdir(parents=True, exist_ok=True)
-		return d
-	# 2026-12-27
-	# "Close orphan open issue blind spot in touched repositories":
-	# https://github.com/dmitry-ai/harness/issues/1081
-	# @used-by :meth:`T73.t14()`
-	# @used-by :meth:`T73.t15()`
-	@staticmethod
-	def _ev_files(*args: object) -> list[Path]:
-		p = Path(str(args[1])) / '\ua616/KB/Evidence/GitHub' / str(args[2]).replace('/', '__') / str(args[3])
-		return [p] if p.is_file() else []
-	# 2026-12-27
-	# "Close orphan open issue blind spot in touched repositories":
-	# https://github.com/dmitry-ai/harness/issues/1081
-	# @used-by :meth:`T73.t14()`
-	# @used-by :meth:`T73.t15()`
-	# @used-by :meth:`T73.t16()`
-	# @used-by :meth:`T73.t9()`
-	@staticmethod
-	def _fast_pp(root: Path) -> SimpleNamespace:
-		return SimpleNamespace(agent_dir=root / '\ua616', code_repos=(), evidence_dir=root / '\ua616/KB/Evidence', fs_version=2, grounding_cache_json=root / '\ua616/data/grounding-cache.json', has_overlay=False, journal_dir=root / '\ua66e', kb_dir=root / '\ua616/KB', root=root, turns_dir=root / '\ua616/data/turns')
-	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-	# @used-by :meth:`T73.t11()`
-	# @used-by :meth:`T73.t13()`
-	# @used-by :meth:`T73.t16()`
-	# @used-by :meth:`T73.t2()`
-	# @used-by :meth:`T73.t4()`
-	# @used-by :meth:`T73.t5()`
-	# @used-by :meth:`T73.t9()`
-	@classmethod
-	def _make_git_repo(cls, name: str, slug: str, head_oid: str) -> Path:
-		repo = cls._case_dir(name)
-		gdir = repo / '.git'
-		(gdir / 'refs/heads').mkdir(parents=True, exist_ok=True)
-		(gdir / 'refs/tags').mkdir(parents=True, exist_ok=True)
-		(gdir / 'HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
-		(gdir / 'refs/heads/main').write_text(f'{head_oid}\n', encoding='utf-8')
-		(gdir / 'config').write_text(f'[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
-		return repo
-	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-	# @used-by :meth:`T73.t1()`
-	# @used-by :meth:`T73.t14()`
-	# @used-by :meth:`T73.t15()`
-	# @used-by :meth:`T73.t2()`
-	# @used-by :meth:`T73.t3()`
-	@staticmethod
-	def _write_issue_ev(root: Path, slug: str, num: int, extra: dict | None=None) -> Path:
-		ev_dir = root / '\ua616/KB/Evidence/GitHub' / slug.replace('/', '__')
-		ev_dir.mkdir(parents=True, exist_ok=True)
-		rec = {'body': '# Problem\n\nUntouched repo issue.\n', 'html_url': f'https://github.com/{slug}/issues/{num}', 'issue_number': num, 'number': num, 'repo': slug, 'state': 'open', 'title': f'Issue {num}', **(extra or {})}
-		p = ev_dir / f'issue-{num}.json'
-		p.write_text(json.dumps(rec), encoding='utf-8')
-		return p
-	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-	# @used-by :meth:`T73.t4()`
-	@staticmethod
-	def _write_loose_tag_obj(repo: Path, target_oid: str) -> str:
-		body = f'object {target_oid}\ntype commit\ntag 1.2.3\ntagger Dev <d@example.com> 1 +0000\n\nRelease\n'.encode('utf-8')
-		raw = f'tag {len(body)}\x00'.encode('ascii') + body
-		oid = hashlib.sha1(raw).hexdigest()
-		obj_p = repo / '.git/objects' / oid[:2] / oid[2:]
-		obj_p.parent.mkdir(parents=True, exist_ok=True)
-		obj_p.write_bytes(zlib.compress(raw))
-		return oid
-	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		root = self._case_dir('orphan_basic')
@@ -400,3 +319,84 @@ class T73(unittest.TestCase):
 		with mock.patch.object(EvidenceWorkspace, 'find_tracked_child_issues', return_value=[]), mock.patch.object(repo_tag_gate, 'finalize_commit_close_check', return_value={'commit_sha': sha, 'pushed': True, 'verified': True}):
 			p_res = ver._IssueCloseVerifier__verify_parent_children(('dmitry-ai/mod', url, None), ([{'number': 13, 'state': 'closed', 'state_reason': 'completed'}], root, {12}), c_cache)
 		self.assertEqual((True, [13], sha), (p_res['verified'], p_res['child_issues'], p_res['commit_sha']))
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`T73._make_git_repo()`
+	# @used-by :meth:`T73.t1()`
+	# @used-by :meth:`T73.t10()`
+	# @used-by :meth:`T73.t12()`
+	# @used-by :meth:`T73.t13()`
+	# @used-by :meth:`T73.t14()`
+	# @used-by :meth:`T73.t15()`
+	# @used-by :meth:`T73.t16()`
+	# @used-by :meth:`T73.t2()`
+	# @used-by :meth:`T73.t3()`
+	# @used-by :meth:`T73.t6()`
+	# @used-by :meth:`T73.t7()`
+	# @used-by :meth:`T73.t9()`
+	@classmethod
+	def _case_dir(cls, name: str) -> Path:
+		d = cls._TMP_ROOT / name
+		d.mkdir(parents=True, exist_ok=True)
+		return d
+	# 2026-12-27
+	# "Close orphan open issue blind spot in touched repositories":
+	# https://github.com/dmitry-ai/harness/issues/1081
+	# @used-by :meth:`T73.t14()`
+	# @used-by :meth:`T73.t15()`
+	@staticmethod
+	def _ev_files(*args: object) -> list[Path]:
+		p = Path(str(args[1])) / '\ua616/KB/Evidence/GitHub' / str(args[2]).replace('/', '__') / str(args[3])
+		return [p] if p.is_file() else []
+	# 2026-12-27
+	# "Close orphan open issue blind spot in touched repositories":
+	# https://github.com/dmitry-ai/harness/issues/1081
+	# @used-by :meth:`T73.t14()`
+	# @used-by :meth:`T73.t15()`
+	# @used-by :meth:`T73.t16()`
+	# @used-by :meth:`T73.t9()`
+	@staticmethod
+	def _fast_pp(root: Path) -> SimpleNamespace:
+		return SimpleNamespace(agent_dir=root / '\ua616', code_repos=(), evidence_dir=root / '\ua616/KB/Evidence', fs_version=2, grounding_cache_json=root / '\ua616/data/grounding-cache.json', has_overlay=False, journal_dir=root / '\ua66e', kb_dir=root / '\ua616/KB', root=root, turns_dir=root / '\ua616/data/turns')
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`T73.t11()`
+	# @used-by :meth:`T73.t13()`
+	# @used-by :meth:`T73.t16()`
+	# @used-by :meth:`T73.t2()`
+	# @used-by :meth:`T73.t4()`
+	# @used-by :meth:`T73.t5()`
+	# @used-by :meth:`T73.t9()`
+	@classmethod
+	def _make_git_repo(cls, name: str, slug: str, head_oid: str) -> Path:
+		repo = cls._case_dir(name)
+		gdir = repo / '.git'
+		(gdir / 'refs/heads').mkdir(parents=True, exist_ok=True)
+		(gdir / 'refs/tags').mkdir(parents=True, exist_ok=True)
+		(gdir / 'HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
+		(gdir / 'refs/heads/main').write_text(f'{head_oid}\n', encoding='utf-8')
+		(gdir / 'config').write_text(f'[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
+		return repo
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`T73.t1()`
+	# @used-by :meth:`T73.t14()`
+	# @used-by :meth:`T73.t15()`
+	# @used-by :meth:`T73.t2()`
+	# @used-by :meth:`T73.t3()`
+	@staticmethod
+	def _write_issue_ev(root: Path, slug: str, num: int, extra: dict | None=None) -> Path:
+		ev_dir = root / '\ua616/KB/Evidence/GitHub' / slug.replace('/', '__')
+		ev_dir.mkdir(parents=True, exist_ok=True)
+		rec = {'body': '# Problem\n\nUntouched repo issue.\n', 'html_url': f'https://github.com/{slug}/issues/{num}', 'issue_number': num, 'number': num, 'repo': slug, 'state': 'open', 'title': f'Issue {num}', **(extra or {})}
+		p = ev_dir / f'issue-{num}.json'
+		p.write_text(json.dumps(rec), encoding='utf-8')
+		return p
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`T73.t4()`
+	@staticmethod
+	def _write_loose_tag_obj(repo: Path, target_oid: str) -> str:
+		body = f'object {target_oid}\ntype commit\ntag 1.2.3\ntagger Dev <d@example.com> 1 +0000\n\nRelease\n'.encode('utf-8')
+		raw = f'tag {len(body)}\x00'.encode('ascii') + body
+		oid = hashlib.sha1(raw).hexdigest()
+		obj_p = repo / '.git/objects' / oid[:2] / oid[2:]
+		obj_p.parent.mkdir(parents=True, exist_ok=True)
+		obj_p.write_bytes(zlib.compress(raw))
+		return oid

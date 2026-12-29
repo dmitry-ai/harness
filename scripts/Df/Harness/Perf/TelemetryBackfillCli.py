@@ -41,11 +41,6 @@ class TelemetryBackfillCli:
 		if None is not eff_hooks:
 			metric['hooks'] = dict(eff_hooks)
 		return (metric, timeline, [*incs, *h_incs])
-	# @used-by :meth:`TelemetryBackfillCli.__build_turn_bundle()`
-	@staticmethod
-	def __existing_timeline(t_dir: Path, prev: Mapping[str, Any]) -> list[dict[str, Any]]:
-		rel = str(prev.get('timeline_file') or '').strip()
-		return TelemetryBackfillCli.__parse_jsonl_lines(TelemetryBackfillCli.__read_lines(t_dir / rel)) if rel else []
 	# @used-by :meth:`TelemetryBackfillCli.run()`
 	def __hook_index(self) -> dict[str, list[tuple[float, dict[str, Any]]]]:
 		out: dict[str, list[tuple[float, dict[str, Any]]]] = {}
@@ -58,38 +53,6 @@ class TelemetryBackfillCli:
 			if cid and None is not ts:
 				out.setdefault(cid, []).append((ts, rec))
 		return out
-	# 2026-12-29
-	# "Add OpenCode TurnTelemetryReader for digest and backfill pipelines":
-	# https://github.com/dmitry-ai/harness/issues/1222
-	# @used-by :meth:`TelemetryBackfillCli.__load_rows_for_state()`
-	@classmethod
-	def __load_jsonl_rows(cls, src: str, plat: str, start: int, end_i: int | None) -> list[dict[str, Any]]:
-		lines = cls.__read_lines(Path(src))
-		if 'codex' == plat:
-			r = cls.__parse_jsonl_lines(lines[max(0, start):(None if None is end_i else end_i + 1)])
-		else:
-			r = [obj for obj in cls.__parse_jsonl_lines(lines) if isinstance(obj.get('step_index'), int) and obj['step_index'] >= start and (None is end_i or obj['step_index'] <= end_i)]
-		return r
-	# @used-by :meth:`TelemetryBackfillCli.__load_target_entries()`
-	# @used-by tests/121–140/124.py::T124::t9
-	@classmethod
-	def __load_rows_for_state(cls, st: Mapping[str, Any]) -> list[dict[str, Any]]:
-		deliv = st.get('delivery') if isinstance(st.get('delivery'), Mapping) else {}
-		plat = str(st.get('platform') or 'antigravity').strip().lower()
-		# 2026-12-29
-		# "Add OpenCode TurnTelemetryReader for digest and backfill pipelines":
-		# https://github.com/dmitry-ai/harness/issues/1222
-		src = str(deliv.get('source_file') or st.get('source_file') or (st.get('native_backend') if 'opencode' == plat else '') or '').strip()
-		start = st['native_start_step'] if isinstance(st.get('native_start_step'), int) else 0
-		end_i = next((deliv[k] for k in ('completion_step', 'final_step') if isinstance(deliv.get(k), int)), None)
-		if not src:
-			r: list[dict[str, Any]] = []
-		elif 'opencode' == plat or Path(src).suffix.lower() in ('.db', '.sqlite', '.sqlite3'):
-			from Df.Harness.Platform.OpenCode.TurnTelemetryReader import TurnTelemetryReader
-			r = TurnTelemetryReader.load_rows(Path(src), str(st.get('conversation_id') or '').strip(), start_step=start, end_step=end_i)
-		else:
-			r = cls.__load_jsonl_rows(src, plat, start, end_i)
-		return r
 	# @used-by :meth:`TelemetryBackfillCli.run()`
 	def __load_target_entries(self, target: list[dict[str, Any]], existing_map: Mapping[tuple[str, str], Mapping[str, Any]]) -> list[dict[str, Any]]:
 		loaded: list[dict[str, Any]] = []
@@ -124,6 +87,71 @@ class TelemetryBackfillCli:
 			summary = {'count': sm['total_count'], 'total_ms': sm['total_ms'], 'total_s': sm['total_s']}
 			incs = [{'schema_version': TelemetryDigestWriter.SCHEMA_VERSION, 'turn_key': item['turn_key'], 'conversation_id': item['conversation_id'], 'phase': item['phase'], 'step_index': f'hook-{i}', 'timestamp': rec.get('ts'), 'exit_code': None, 'tail': f"{rec.get('script')}:{rec.get('decision')}: {rec.get('detail') or ''}"[:TelemetryDigestWriter.MAX_INCIDENT_BYTES]} for i, rec in enumerate(matched) if str(rec.get('decision') or '') in HookTimingLogRepository.DIAGNOSTIC_DECISIONS]
 			r = (summary, incs)
+		return r
+	# @used-by :meth:`TelemetryBackfillCli.run()`
+	def __resolve_pricing(self) -> Mapping[str, Any]:
+		if None is not self.__pricing:
+			r: Mapping[str, Any] = self.__pricing
+		else:
+			try:
+				cfg = SettingsLoader().run()
+				r = cfg.get('model_pricing') if isinstance(cfg, Mapping) and isinstance(cfg.get('model_pricing'), Mapping) else {}
+			except (OSError, ValueError):
+				r = {}
+		return r
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_backfill_telemetry()`
+	# @used-by tests/121–140/124.py::T124::t8
+	def run(self) -> dict[str, Any]:
+		t_dir, all_metas, hook_idx, pricing = (TelemetryDigestWriter.telemetry_dir(self.__pp.root), self.__load_turn_metas(), self.__hook_index(), self.__resolve_pricing())
+		existing = TelemetryDigestWriter.read_metrics(t_dir)
+		existing_map = {(str(m.get('turn_key') or ''), str(m.get('phase') or '')): m for m in existing}
+		target = all_metas[:self.__limit] if 0 < self.__limit else all_metas
+		loaded = self.__load_target_entries(target, existing_map)
+		intervals = [*({'turn_key': it['turn_key'], 'phase': it['phase'], 'started_at': it['started_at'], 'completed_at': it['completed_at']} for it in all_metas), *existing, *({'turn_key': ld['meta']['turn_key'], 'phase': ld['meta']['phase'], 'started_at': ld['started_at'], 'completed_at': ld['completed_at']} for ld in loaded)]
+		written, total_incs = (0, 0)
+		for ld in loaded:
+			metric, timeline, all_incs = self.__build_turn_bundle(ld, t_dir, ld['prev'], intervals, hook_idx, pricing)
+			total_incs += len(all_incs)
+			if not self.__dry_run:
+				TelemetryDigestWriter.write_bundle(t_dir, metric, timeline, all_incs)
+				written += 1
+		return {'valid': True, 'dry_run': self.__dry_run, 'processed_turns': len(loaded), 'written_turns': written, 'incidents_count': total_incs, 'telemetry_dir': str(t_dir)}
+	# @used-by :meth:`TelemetryBackfillCli.__build_turn_bundle()`
+	@staticmethod
+	def __existing_timeline(t_dir: Path, prev: Mapping[str, Any]) -> list[dict[str, Any]]:
+		rel = str(prev.get('timeline_file') or '').strip()
+		return TelemetryBackfillCli.__parse_jsonl_lines(TelemetryBackfillCli.__read_lines(t_dir / rel)) if rel else []
+	# 2026-12-29
+	# "Add OpenCode TurnTelemetryReader for digest and backfill pipelines":
+	# https://github.com/dmitry-ai/harness/issues/1222
+	# @used-by :meth:`TelemetryBackfillCli.__load_rows_for_state()`
+	@classmethod
+	def __load_jsonl_rows(cls, src: str, plat: str, start: int, end_i: int | None) -> list[dict[str, Any]]:
+		lines = cls.__read_lines(Path(src))
+		if 'codex' == plat:
+			r = cls.__parse_jsonl_lines(lines[max(0, start):(None if None is end_i else end_i + 1)])
+		else:
+			r = [obj for obj in cls.__parse_jsonl_lines(lines) if isinstance(obj.get('step_index'), int) and obj['step_index'] >= start and (None is end_i or obj['step_index'] <= end_i)]
+		return r
+	# @used-by :meth:`TelemetryBackfillCli.__load_target_entries()`
+	# @used-by tests/121–140/124.py::T124::t9
+	@classmethod
+	def __load_rows_for_state(cls, st: Mapping[str, Any]) -> list[dict[str, Any]]:
+		deliv = st.get('delivery') if isinstance(st.get('delivery'), Mapping) else {}
+		plat = str(st.get('platform') or 'antigravity').strip().lower()
+		# 2026-12-29
+		# "Add OpenCode TurnTelemetryReader for digest and backfill pipelines":
+		# https://github.com/dmitry-ai/harness/issues/1222
+		src = str(deliv.get('source_file') or st.get('source_file') or (st.get('native_backend') if 'opencode' == plat else '') or '').strip()
+		start = st['native_start_step'] if isinstance(st.get('native_start_step'), int) else 0
+		end_i = next((deliv[k] for k in ('completion_step', 'final_step') if isinstance(deliv.get(k), int)), None)
+		if not src:
+			r: list[dict[str, Any]] = []
+		elif 'opencode' == plat or Path(src).suffix.lower() in ('.db', '.sqlite', '.sqlite3'):
+			from Df.Harness.Platform.OpenCode.TurnTelemetryReader import TurnTelemetryReader
+			r = TurnTelemetryReader.load_rows(Path(src), str(st.get('conversation_id') or '').strip(), start_step=start, end_step=end_i)
+		else:
+			r = cls.__load_jsonl_rows(src, plat, start, end_i)
 		return r
 	# @used-by :meth:`TelemetryBackfillCli.__load_turn_metas()`
 	@classmethod
@@ -195,36 +223,8 @@ class TelemetryBackfillCli:
 		else:
 			r = None
 		return r
-	# @used-by :meth:`TelemetryBackfillCli.run()`
-	def __resolve_pricing(self) -> Mapping[str, Any]:
-		if None is not self.__pricing:
-			r: Mapping[str, Any] = self.__pricing
-		else:
-			try:
-				cfg = SettingsLoader().run()
-				r = cfg.get('model_pricing') if isinstance(cfg, Mapping) and isinstance(cfg.get('model_pricing'), Mapping) else {}
-			except (OSError, ValueError):
-				r = {}
-		return r
 	# @used-by :meth:`TelemetryBackfillCli.__load_target_entries()`
 	@staticmethod
 	def __row_ts(row: Mapping[str, Any]) -> str | None:
 		raw = row.get('created_at') or row.get('timestamp')
 		return raw.strip() if isinstance(raw, str) and raw.strip() else None
-	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_backfill_telemetry()`
-	# @used-by tests/121–140/124.py::T124::t8
-	def run(self) -> dict[str, Any]:
-		t_dir, all_metas, hook_idx, pricing = (TelemetryDigestWriter.telemetry_dir(self.__pp.root), self.__load_turn_metas(), self.__hook_index(), self.__resolve_pricing())
-		existing = TelemetryDigestWriter.read_metrics(t_dir)
-		existing_map = {(str(m.get('turn_key') or ''), str(m.get('phase') or '')): m for m in existing}
-		target = all_metas[:self.__limit] if 0 < self.__limit else all_metas
-		loaded = self.__load_target_entries(target, existing_map)
-		intervals = [*({'turn_key': it['turn_key'], 'phase': it['phase'], 'started_at': it['started_at'], 'completed_at': it['completed_at']} for it in all_metas), *existing, *({'turn_key': ld['meta']['turn_key'], 'phase': ld['meta']['phase'], 'started_at': ld['started_at'], 'completed_at': ld['completed_at']} for ld in loaded)]
-		written, total_incs = (0, 0)
-		for ld in loaded:
-			metric, timeline, all_incs = self.__build_turn_bundle(ld, t_dir, ld['prev'], intervals, hook_idx, pricing)
-			total_incs += len(all_incs)
-			if not self.__dry_run:
-				TelemetryDigestWriter.write_bundle(t_dir, metric, timeline, all_incs)
-				written += 1
-		return {'valid': True, 'dry_run': self.__dry_run, 'processed_turns': len(loaded), 'written_turns': written, 'incidents_count': total_incs, 'telemetry_dir': str(t_dir)}

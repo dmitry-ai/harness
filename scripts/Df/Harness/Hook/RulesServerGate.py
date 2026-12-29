@@ -11,21 +11,6 @@ class RulesServerGate:
 	# @used-by tests/61–80/68.py::T68::t8
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
-	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
-	# @used-by :meth:`RulesServerGate.__run_pipeline()`
-	@staticmethod
-	def __apply_failfast(name: str, args: dict, decision: dict, cwd: str | None=None, *, payload: dict | None=None) -> dict:
-		r = decision
-		if 'run_command' == name and 'allow' == decision.get('decision'):
-			from agent_tools.failfast_gate import evaluate_pre_tool_use_test_failfast
-			ff_err, ff_overwrite = evaluate_pre_tool_use_test_failfast(name, args, cwd=cwd)
-			# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
-			if ff_err or ff_overwrite:
-				from Df.Harness.Aspect.StageAdapter import StageAdapter
-				from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-				if not GateEnforcementPolicy.allows_hook_gate('test_failfast', StageAdapter.resolve_policy_for_pre_tool(payload), surface='shell'):
-					r = {'decision': 'deny', 'reason': f'REJECTED (EXEC-2-TEST-FAILFAST-GATE): {ff_err}'} if ff_err else {'decision': 'allow', 'overwrite': ff_overwrite, 'reason': 'EXEC-2-TEST-FAILFAST-GATE: Normalized test command fail-fast and WaitMsBeforeAsync.'}
-		return r
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :meth:`RulesServerGate.__flush_telemetry()`
 	def __flush_issue_first_receipt(self, name: str, args: dict, decision: dict) -> None:
@@ -33,13 +18,6 @@ class RulesServerGate:
 			from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
 			eff_args = {**args, **decision['overwrite']} if isinstance(decision.get('overwrite'), dict) else args
 			IssueFirstPreToolReceipt.record_allowed_call(name, eff_args, self.__payload, decision)
-	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-	# @used-by :meth:`RulesServerGate.__run_pipeline()`
-	@staticmethod
-	def __flush_pending_deferrals(decision: dict, pending_deferrals: dict) -> None:
-		if 'allow' == decision.get('decision') and pending_deferrals.get('gates'):
-			from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-			GateEnforcementPolicy.flush_deferred_pre_tools(pending_deferrals)
 	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
 	# 2026-12-09 "Retire turn_budget PreToolGate into post-allow TurnTelemetryRecorder facade": https://github.com/dmitry-ai/harness/issues/642
 	# @used-by :meth:`RulesServerGate.__run_pipeline()`
@@ -86,3 +64,25 @@ class RulesServerGate:
 				r = self.__run_pipeline(name, args, pending)
 				StallCircuitGate().record_outcome(name, args, self.__payload, r, denied_gate=StallCircuitGate.extract_denied_gate(r.get('reason')), denied_reason=r.get('reason'))
 		return r
+	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+	# @used-by :meth:`RulesServerGate.__run_pipeline()`
+	@staticmethod
+	def __apply_failfast(name: str, args: dict, decision: dict, cwd: str | None=None, *, payload: dict | None=None) -> dict:
+		r = decision
+		if 'run_command' == name and 'allow' == decision.get('decision'):
+			from agent_tools.failfast_gate import evaluate_pre_tool_use_test_failfast
+			ff_err, ff_overwrite = evaluate_pre_tool_use_test_failfast(name, args, cwd=cwd)
+			# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+			if ff_err or ff_overwrite:
+				from Df.Harness.Aspect.StageAdapter import StageAdapter
+				from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+				if not GateEnforcementPolicy.allows_hook_gate('test_failfast', StageAdapter.resolve_policy_for_pre_tool(payload), surface='shell'):
+					r = {'decision': 'deny', 'reason': f'REJECTED (EXEC-2-TEST-FAILFAST-GATE): {ff_err}'} if ff_err else {'decision': 'allow', 'overwrite': ff_overwrite, 'reason': 'EXEC-2-TEST-FAILFAST-GATE: Normalized test command fail-fast and WaitMsBeforeAsync.'}
+		return r
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`RulesServerGate.__run_pipeline()`
+	@staticmethod
+	def __flush_pending_deferrals(decision: dict, pending_deferrals: dict) -> None:
+		if 'allow' == decision.get('decision') and pending_deferrals.get('gates'):
+			from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+			GateEnforcementPolicy.flush_deferred_pre_tools(pending_deferrals)

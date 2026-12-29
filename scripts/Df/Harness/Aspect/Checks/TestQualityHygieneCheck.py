@@ -25,6 +25,21 @@ class TestQualityHygieneCheck:
 	__TRACKED = (*TestLivePathSpecification.TRACKED_KEYS, 'runners')
 	__TRIVIAL_FUNCS = frozenset({'callable', 'hasattr', 'isinstance'})
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__python_code_style_specs()`
+	# @used-by tests/1–20/2.py::T2::t10
+	# @used-by tests/1–20/2.py::T2::t11
+	# @used-by tests/1–20/2.py::T2::t12
+	# @used-by tests/1–20/2.py::T2::t13
+	# @used-by tests/1–20/2.py::T2::t14
+	# @used-by tests/1–20/2.py::T2::t15
+	# @used-by tests/1–20/2.py::T2::t16
+	# @used-by tests/1–20/2.py::T2::t17
+	# @used-by tests/1–20/2.py::T2::t8
+	# @used-by tests/1–20/2.py::T2::t9
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		tail = TestLayoutSpecification.test_tail(ctx.target.path, repo_root=getattr(ctx.target, 'repo_root', None))
+		return tuple(self.__check_tree(tree, Path(ctx.target.path).as_posix())) if None is not tail and tail.endswith('.py') and (not TestLayoutSpecification.is_infra_test_tail(tail)) and None is not (tree := ctx.py_ast()) else ()
+	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
 	# @used-by :meth:`TestQualityHygieneCheck.__scan_comp()`
 	# @used-by :meth:`TestQualityHygieneCheck.__scan_expr_calls()`
 	# @used-by :meth:`TestQualityHygieneCheck.__scan_stmt()`
@@ -314,18 +329,3 @@ class TestQualityHygieneCheck:
 			if None is not it.optional_vars:
 				cls.__apply_binding((it.optional_vars,), it.context_expr, st)
 		return out + cls.__scan_stmts(stmt.body, rel, st, w_p)
-	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
-	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__python_code_style_specs()`
-	# @used-by tests/1–20/2.py::T2::t10
-	# @used-by tests/1–20/2.py::T2::t11
-	# @used-by tests/1–20/2.py::T2::t12
-	# @used-by tests/1–20/2.py::T2::t13
-	# @used-by tests/1–20/2.py::T2::t14
-	# @used-by tests/1–20/2.py::T2::t15
-	# @used-by tests/1–20/2.py::T2::t16
-	# @used-by tests/1–20/2.py::T2::t17
-	# @used-by tests/1–20/2.py::T2::t8
-	# @used-by tests/1–20/2.py::T2::t9
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		tail = TestLayoutSpecification.test_tail(ctx.target.path, repo_root=getattr(ctx.target, 'repo_root', None))
-		return tuple(self.__check_tree(tree, Path(ctx.target.path).as_posix())) if None is not tail and tail.endswith('.py') and (not TestLayoutSpecification.is_infra_test_tail(tail)) and None is not (tree := ctx.py_ast()) else ()

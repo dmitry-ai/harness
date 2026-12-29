@@ -38,6 +38,18 @@ class LandSuiteRunner:
 		res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, env_extra=dur_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
 		return (bool(res.get('ok')), 1, res, {'checked_functions': 0, 'uncovered': [], 'valid': True})
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+	# @used-by tests/1–20/5.py::T5::t4
+	# @used-by tests/1–20/5.py::T5::t7
+	def run_suite(self, tests_dir: Path, *, anchor_fn: Callable | None=None) -> tuple[bool, int, dict | None, dict]:
+		# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
+		with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dur_td:
+			dur_dir = Path(dur_td)
+			dur_env = {PerTestDurationPlugin.SHARDS_DIR_ENV: str(dur_dir)}
+			exec_fn = anchor_fn if None is not anchor_fn else (lambda env: self.__default_anchor_run(tests_dir, env))
+			ok, runs, res, cov = exec_fn(dur_env)
+			ok, res = self.__apply_duration_gate(tests_dir, dur_dir, ok, res, cov_valid=bool((cov or {}).get('valid', True)))
+		return (ok, runs, LandSuiteRunner.__stamp(res), cov)
+	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`LandSuiteRunner.run_suite()`
 	@staticmethod
 	def __stamp(res: dict | None) -> dict | None:
@@ -63,15 +75,3 @@ class LandSuiteRunner:
 				merged.pop('PYTHONPATH', None)
 			r = merged
 		return r
-	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
-	# @used-by tests/1–20/5.py::T5::t4
-	# @used-by tests/1–20/5.py::T5::t7
-	def run_suite(self, tests_dir: Path, *, anchor_fn: Callable | None=None) -> tuple[bool, int, dict | None, dict]:
-		# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
-		with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dur_td:
-			dur_dir = Path(dur_td)
-			dur_env = {PerTestDurationPlugin.SHARDS_DIR_ENV: str(dur_dir)}
-			exec_fn = anchor_fn if None is not anchor_fn else (lambda env: self.__default_anchor_run(tests_dir, env))
-			ok, runs, res, cov = exec_fn(dur_env)
-			ok, res = self.__apply_duration_gate(tests_dir, dur_dir, ok, res, cov_valid=bool((cov or {}).get('valid', True)))
-		return (ok, runs, LandSuiteRunner.__stamp(res), cov)

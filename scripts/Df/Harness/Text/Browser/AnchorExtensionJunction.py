@@ -19,20 +19,6 @@ class AnchorExtensionJunction:
 			self.__link()
 			status = 'created' if 'missing' == state else 'repointed'
 		return {'status': status, 'path': str(self.__stable), 'target': str(self.__ext)}
-	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_install_global()`
-	@staticmethod
-	def from_config(config: dict) -> AnchorExtensionJunction | None:
-		browser = (config.get('text') or {}).get('browser') or {}
-		session = (browser.get('sessions') or {}).get(browser.get('primary_session_id')) or {}
-		return AnchorExtensionJunction.from_profile(session.get('profile'))
-	# 2026-12-14 "Relocate Chrome extensions to dmitrii-fediuk/Chrome and retire AI/harness/code junctions": https://github.com/dmitry-ai/harness/issues/739
-	# @used-by :meth:`AnchorExtensionJunction.from_config()`
-	# @used-by :meth:`AnchorExtensionJunction.restore()`
-	@staticmethod
-	def from_profile(profile) -> AnchorExtensionJunction | None:
-		p = profile if isinstance(profile, dict) else {}
-		ext, stable = (p.get('extension_path'), p.get('extension_stable_path'))
-		return AnchorExtensionJunction(stable, ext) if isinstance(ext, str) and ext and isinstance(stable, str) and stable else None
 	# @used-by :meth:`AnchorExtensionJunction.ensure()`
 	def __link(self) -> None:
 		self.__stable.parent.mkdir(parents=True, exist_ok=True)
@@ -41,19 +27,6 @@ class AnchorExtensionJunction:
 			_winapi.CreateJunction(str(self.__ext), str(self.__stable))
 		else:
 			os.symlink(self.__ext, self.__stable, target_is_directory=True)
-	# 2026-12-10 "Restore the stable M-2A extension path from the anchor diagnostics": https://github.com/dmitry-ai/harness/issues/671
-	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__restore_anchor_path()`
-	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__restore_anchor()`
-	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__create_temp_tab()`
-	@staticmethod
-	def restore(profile) -> dict | None:
-		junction, r = (AnchorExtensionJunction.from_profile(profile), None)
-		if None is not junction:
-			try:
-				r = junction.ensure()
-			except OSError as err:
-				r = {'status': 'error', 'detail': str(err)}
-		return r
 	# @used-by :meth:`AnchorExtensionJunction.ensure()`
 	def __state(self) -> str:
 		s = self.__stable
@@ -72,3 +45,30 @@ class AnchorExtensionJunction:
 			os.rmdir(self.__stable)
 		else:
 			self.__stable.unlink()
+	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_install_global()`
+	@staticmethod
+	def from_config(config: dict) -> AnchorExtensionJunction | None:
+		browser = (config.get('text') or {}).get('browser') or {}
+		session = (browser.get('sessions') or {}).get(browser.get('primary_session_id')) or {}
+		return AnchorExtensionJunction.from_profile(session.get('profile'))
+	# 2026-12-14 "Relocate Chrome extensions to dmitrii-fediuk/Chrome and retire AI/harness/code junctions": https://github.com/dmitry-ai/harness/issues/739
+	# @used-by :meth:`AnchorExtensionJunction.from_config()`
+	# @used-by :meth:`AnchorExtensionJunction.restore()`
+	@staticmethod
+	def from_profile(profile) -> AnchorExtensionJunction | None:
+		p = profile if isinstance(profile, dict) else {}
+		ext, stable = (p.get('extension_path'), p.get('extension_stable_path'))
+		return AnchorExtensionJunction(stable, ext) if isinstance(ext, str) and ext and isinstance(stable, str) and stable else None
+	# 2026-12-10 "Restore the stable M-2A extension path from the anchor diagnostics": https://github.com/dmitry-ai/harness/issues/671
+	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__restore_anchor_path()`
+	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__restore_anchor()`
+	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__create_temp_tab()`
+	@staticmethod
+	def restore(profile) -> dict | None:
+		junction, r = (AnchorExtensionJunction.from_profile(profile), None)
+		if None is not junction:
+			try:
+				r = junction.ensure()
+			except OSError as err:
+				r = {'status': 'error', 'detail': str(err)}
+		return r

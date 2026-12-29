@@ -31,19 +31,6 @@ class AttachmentDownloader:
 		if allowed:
 			r['Cookie'] = '; '.join(allowed)
 		return r
-	# @used-by :func:`agent_tools.upwork_extract.attachment_path()`
-	# @used-by :meth:`AttachmentDownloader.download()`
-	# @used-by :meth:`Df.Harness.Project.AttachmentInventory.AttachmentInventory.__register_bytes()`
-	# @used-by :meth:`Df.Harness.Project.AttachmentInventory.AttachmentInventory.__resolve_source_target()`
-	@staticmethod
-	def attachment_path(directory: Path, filename: str) -> Path:
-		bad = not filename or filename in ('.', '..') or re.search('[\\\\/:\\x00-\\x1f<>"|?*]', filename) or filename.endswith((' ', '.')) or re.match('(?i)^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\.|$)', filename)
-		if bad:
-			raise ValueError(f'Unsafe attachment filename: {filename!r}')
-		target = (directory / filename).resolve()
-		if target.parent != directory.resolve():
-			raise ValueError('Attachment path escapes its directory')
-		return target
 	# @used-by :func:`agent_tools.upwork_extract.download_attachment()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__download_assets()`
 	def download(self) -> dict:
@@ -62,6 +49,19 @@ class AttachmentDownloader:
 		elif target.read_bytes() != payload:
 			raise FileExistsError(f'Different attachment already exists: {target}')
 		return {'path': str(target), 'filename': target.name, 'sha256': hashlib.sha256(payload).hexdigest(), 'bytes': len(payload)}
+	# @used-by :func:`agent_tools.upwork_extract.attachment_path()`
+	# @used-by :meth:`AttachmentDownloader.download()`
+	# @used-by :meth:`Df.Harness.Project.AttachmentInventory.AttachmentInventory.__register_bytes()`
+	# @used-by :meth:`Df.Harness.Project.AttachmentInventory.AttachmentInventory.__resolve_source_target()`
+	@staticmethod
+	def attachment_path(directory: Path, filename: str) -> Path:
+		bad = not filename or filename in ('.', '..') or re.search('[\\\\/:\\x00-\\x1f<>"|?*]', filename) or filename.endswith((' ', '.')) or re.match('(?i)^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\.|$)', filename)
+		if bad:
+			raise ValueError(f'Unsafe attachment filename: {filename!r}')
+		target = (directory / filename).resolve()
+		if target.parent != directory.resolve():
+			raise ValueError('Attachment path escapes its directory')
+		return target
 	# @used-by :func:`agent_tools.upwork_extract.upwork_host()`
 	# @used-by :meth:`AttachmentDownloader.download()`
 	# @used-by :meth:`Df.Harness.Upwork.TabSelector.TabSelector.select()`

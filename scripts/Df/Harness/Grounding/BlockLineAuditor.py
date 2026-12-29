@@ -73,14 +73,6 @@ class BlockLineAuditor:
 	def __check_unlinked_deliverable_metrics(self, text: str) -> None:
 		if dfh_is_client_deliverable_doc(self.__auditor.doc_path) and 0 == self.__auditor.quote_depth and (not META_REFUTATION_RE.search(text)) and CLIENT_DELIVERABLE_METRIC_RE.search(text):
 			self.__auditor.errors.append('VERIFY-1 / LINK-1: Client deliverable block asserts quantitative metrics or transaction/order identifiers without linking to a Tier 0 primary source in \ua616/KB/Evidence/')
-	# @used-by :meth:`BlockLineAuditor.audit_lines()`
-	@staticmethod
-	def __tag_new_errors(errors: list[str], start_idx: int, line_no: int | None) -> None:
-		if None is not line_no:
-			suffix = f' (line {line_no})'
-			for idx in range(start_idx, len(errors)):
-				if '(line ' not in errors[idx]:
-					errors[idx] = errors[idx] + suffix
 	# @used-by :func:`agent_tools.grounding_helpers.audit_active_block()`
 	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__audit_inline_block()`
 	def audit(self) -> None:
@@ -97,6 +89,14 @@ class BlockLineAuditor:
 				self.audit_lines(self.__auditor, self.__block, infos, combined_raw, combined_norm, ev_nums, ', '.join(labels[:2]))
 			else:
 				self.__check_unlinked_deliverable_metrics(self.__block.content)
+	# @used-by :meth:`BlockLineAuditor.audit_lines()`
+	@staticmethod
+	def __tag_new_errors(errors: list[str], start_idx: int, line_no: int | None) -> None:
+		if None is not line_no:
+			suffix = f' (line {line_no})'
+			for idx in range(start_idx, len(errors)):
+				if '(line ' not in errors[idx]:
+					errors[idx] = errors[idx] + suffix
 	# @used-by :func:`agent_tools.grounding_helpers.audit_block_lines()`
 	# @used-by :meth:`BlockLineAuditor.audit()`
 	@classmethod

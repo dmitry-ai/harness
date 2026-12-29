@@ -22,16 +22,6 @@ class PytestReceiptPlugin:
 		self.__prev_suppress: str | None = None
 		self.__had_suppress = False
 		self.__started = time.monotonic()
-	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
-	# @used-by :meth:`PytestReceiptPlugin.pytest_sessionfinish()`
-	# @uses :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.has_narrowing_pytest_option()`
-	# @uses :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.is_full_suite_args()`
-	@staticmethod
-	def __is_full_suite_config(cfg: Any) -> bool:
-		inv_args = getattr(getattr(cfg, 'invocation_params', None), 'args', None)
-		raw_args = [str(a) for a in (inv_args if None is not inv_args else (getattr(cfg, 'args', None) or ()))]
-		opt = getattr(cfg, 'option', None)
-		return NarrowPytestFlagSpecification.is_full_suite_args(raw_args) and (not NarrowPytestFlagSpecification.has_narrowing_pytest_option(opt))
 	# @used-by :meth:`PytestReceiptPlugin.pytest_runtest_logreport()`
 	def __record_node_target(self, nodeid: str) -> None:
 		raw_file = str(nodeid or '').split('::', 1)[0].strip()
@@ -82,3 +72,13 @@ class PytestReceiptPlugin:
 		if run_id:
 			data['run_id'] = run_id
 		ExecutionReceiptRepository.record('test_run', data, target_path=self.__target_path, turns_dir=self.__turns_dir, conversation_id=self.__conversation_id, from_runner=True)
+	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
+	# @used-by :meth:`PytestReceiptPlugin.pytest_sessionfinish()`
+	# @uses :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.has_narrowing_pytest_option()`
+	# @uses :meth:`Df.Harness.Tdd.NarrowPytestFlagSpecification.NarrowPytestFlagSpecification.is_full_suite_args()`
+	@staticmethod
+	def __is_full_suite_config(cfg: Any) -> bool:
+		inv_args = getattr(getattr(cfg, 'invocation_params', None), 'args', None)
+		raw_args = [str(a) for a in (inv_args if None is not inv_args else (getattr(cfg, 'args', None) or ()))]
+		opt = getattr(cfg, 'option', None)
+		return NarrowPytestFlagSpecification.is_full_suite_args(raw_args) and (not NarrowPytestFlagSpecification.has_narrowing_pytest_option(opt))

@@ -30,22 +30,6 @@ class T118(unittest.TestCase):
 	# 2026-12-28
 	# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
 	# https://github.com/dmitry-ai/harness/issues/1182
-	# @used-by :meth:`T118.t3()`
-	# @used-by :meth:`T118.t5()`
-	# @used-by :meth:`T118.t7()`
-	# @used-by :meth:`T118.t8()`
-	# @used-by :meth:`T118.t9()`
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		root.mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-28
-	# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
-	# https://github.com/dmitry-ai/harness/issues/1182
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		for path in ('app/etc/config.php', 'composer.json', 'vendor/ngp/core/Model/A.php', 'app/code/A/B/etc/db_schema.xml', 'app/code/A/B/etc/module.xml', 'app/code/A/B/Setup/Patch/Data/Fix.php', 'app/code/A/B/Setup/UpgradeData.php'):
@@ -223,3 +207,19 @@ class T118(unittest.TestCase):
 		self.assertTrue((not r_miss['valid']) and any(('MISSING_ENV' in e for e in r_miss['errors'])))
 		r_ok = MagentoCliAdapter.exec_deploy(SimpleNamespace(action='recover', env='production', force=True, project=Path('.'), reason='worker dead'), recoverer_factory=lambda _p: SimpleNamespace(recover=lambda env, **kw: (seen.append((env, bool(kw.get('force')), str(kw.get('reason') or ''))) or {'env': env, 'exit_code': 0, 'valid': True})))
 		self.assertTrue(r_ok['valid'] and [('production', True, 'worker dead')] == seen)
+	# 2026-12-28
+	# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
+	# https://github.com/dmitry-ai/harness/issues/1182
+	# @used-by :meth:`T118.t3()`
+	# @used-by :meth:`T118.t5()`
+	# @used-by :meth:`T118.t7()`
+	# @used-by :meth:`T118.t8()`
+	# @used-by :meth:`T118.t9()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root

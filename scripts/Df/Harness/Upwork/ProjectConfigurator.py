@@ -17,15 +17,6 @@ class ProjectConfigurator:
 		self.__root, self.__primary = (Path(project_root).resolve(), Path(primary_agents_dir).resolve())
 		self.__job_url, self.__domain_or_topic, self.__platform = (job_url, domain_or_topic, platform)
 		self.__settings_fn = settings if None is settings_fn else settings_fn
-	# @used-by :meth:`ProjectConfigurator.__sync_context_config()`
-	@staticmethod
-	def __known_legacy_contexts(context_config: dict) -> tuple[dict, dict, dict]:
-		v_no_drafts, v_no_excl = (deepcopy(context_config), deepcopy(context_config))
-		next((s for s in v_no_drafts['sections'] if 'Proposals' == s['title'])).pop('drafts')
-		next((s for s in v_no_excl['sections'] if 'Agent KB' == s['title'])).pop('exclude')
-		v_neither = deepcopy(v_no_drafts)
-		next((s for s in v_neither['sections'] if 'Agent KB' == s['title'])).pop('exclude')
-		return (v_no_drafts, v_no_excl, v_neither)
 	# @used-by :meth:`ProjectConfigurator.configure()`
 	def __prepare_agents_dirs(self, pp) -> tuple[Path, Path]:
 		agents = pp.agents_config_dir if pp.agents_config_dir.resolve() != self.__primary else (self.__root / '.agents')
@@ -84,6 +75,15 @@ class ProjectConfigurator:
 		if not gi_res.get('valid'):
 			raise ValueError((gi_res.get('issues') or [{}])[0].get('message') or 'Failed to synchronize project .gitignore')
 		return agents
+	# @used-by :meth:`ProjectConfigurator.__sync_context_config()`
+	@staticmethod
+	def __known_legacy_contexts(context_config: dict) -> tuple[dict, dict, dict]:
+		v_no_drafts, v_no_excl = (deepcopy(context_config), deepcopy(context_config))
+		next((s for s in v_no_drafts['sections'] if 'Proposals' == s['title'])).pop('drafts')
+		next((s for s in v_no_excl['sections'] if 'Agent KB' == s['title'])).pop('exclude')
+		v_neither = deepcopy(v_no_drafts)
+		next((s for s in v_neither['sections'] if 'Agent KB' == s['title'])).pop('exclude')
+		return (v_no_drafts, v_no_excl, v_neither)
 	# 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
 	# @used-by :func:`agent_tools.upwork_project.default_context_config()`
 	# @used-by :meth:`ProjectConfigurator.__sync_context_config()`

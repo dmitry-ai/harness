@@ -26,6 +26,37 @@ class TurnScopeResolver:
 	def __match_open_by_cid(self, cid: str) -> list[Path]:
 		cid_low = cid.lower()
 		return [tfile for tfile, _, t_cid in self.__open_files if t_cid and cid_low == t_cid.lower()]
+	# @used-by :meth:`TurnScopeResolver.select()`
+	def __sole_untagged_open_turn(self) -> list[Path]:
+		r: list[Path] = []
+		if 1 == len(self.__open_files):
+			tfile, t_plat, t_cid = self.__open_files[0]
+			if (not t_cid) and ((not self.__active_plat) or (not t_plat) or self.__active_plat == t_plat):
+				r = [tfile]
+		return r
+	# @used-by :func:`agent_tools.issues.turn_scope.select_target_open_turns()`
+	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.is_zero_code_writes_for_workspace()`
+	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_fatigued_for_workspace()`
+	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.record_issue_in_open_turns()`
+	# @used-by :meth:`Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.__load_open_turn()`
+	def select(self) -> tuple[list[Path], str, str]:
+		from Df.Harness.lib.runtime_conversations import OPENCODE_SESSION_RE
+		if not self.__active_cid:
+			r = ([self.__open_files[0][0]], '', self.__active_plat or self.__open_files[0][1]) if 1 == len(self.__open_files) else ([], '', self.__active_plat)
+		else:
+			eff_plat = self.__active_plat or ('opencode' if OPENCODE_SESSION_RE.fullmatch(self.__active_cid) else '')
+			targets = self.__match_open_by_cid(self.__active_cid)
+			rec_cid = self.__active_cid
+			if (not targets) and eff_plat in ('antigravity', 'codex', 'opencode'):
+				parent_cid = TurnScopeResolver.resolve_primary_cid(eff_plat, self.__active_cid, env=self.__environ)
+				if parent_cid and parent_cid.lower() != self.__active_cid.lower():
+					targets = self.__match_open_by_cid(parent_cid)
+					if targets:
+						rec_cid = parent_cid
+			if not targets:
+				targets = self.__sole_untagged_open_turn()
+			r = (targets, rec_cid, eff_plat)
+		return r
 	# @used-by :meth:`TurnScopeResolver.__walk_codex_parent()`
 	# @used-by tests/81–100/99.py::T99::t13
 	@staticmethod
@@ -62,14 +93,6 @@ class TurnScopeResolver:
 				except (OSError, sqlite3.Error):
 					continue
 		return out
-	# @used-by :meth:`TurnScopeResolver.select()`
-	def __sole_untagged_open_turn(self) -> list[Path]:
-		r: list[Path] = []
-		if 1 == len(self.__open_files):
-			tfile, t_plat, t_cid = self.__open_files[0]
-			if (not t_cid) and ((not self.__active_plat) or (not t_plat) or self.__active_plat == t_plat):
-				r = [tfile]
-		return r
 	# @used-by :meth:`TurnScopeResolver.resolve_primary_cid()`
 	@staticmethod
 	def __walk_antigravity_parent(cid: str, env: Mapping[str, str]) -> str:
@@ -154,27 +177,4 @@ class TurnScopeResolver:
 			r = TurnScopeResolver.__walk_opencode_parent(raw_cid, eff_env)
 		else:
 			r = cid
-		return r
-	# @used-by :func:`agent_tools.issues.turn_scope.select_target_open_turns()`
-	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.is_zero_code_writes_for_workspace()`
-	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_fatigued_for_workspace()`
-	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.record_issue_in_open_turns()`
-	# @used-by :meth:`Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.__load_open_turn()`
-	def select(self) -> tuple[list[Path], str, str]:
-		from Df.Harness.lib.runtime_conversations import OPENCODE_SESSION_RE
-		if not self.__active_cid:
-			r = ([self.__open_files[0][0]], '', self.__active_plat or self.__open_files[0][1]) if 1 == len(self.__open_files) else ([], '', self.__active_plat)
-		else:
-			eff_plat = self.__active_plat or ('opencode' if OPENCODE_SESSION_RE.fullmatch(self.__active_cid) else '')
-			targets = self.__match_open_by_cid(self.__active_cid)
-			rec_cid = self.__active_cid
-			if (not targets) and eff_plat in ('antigravity', 'codex', 'opencode'):
-				parent_cid = TurnScopeResolver.resolve_primary_cid(eff_plat, self.__active_cid, env=self.__environ)
-				if parent_cid and parent_cid.lower() != self.__active_cid.lower():
-					targets = self.__match_open_by_cid(parent_cid)
-					if targets:
-						rec_cid = parent_cid
-			if not targets:
-				targets = self.__sole_untagged_open_turn()
-			r = (targets, rec_cid, eff_plat)
 		return r

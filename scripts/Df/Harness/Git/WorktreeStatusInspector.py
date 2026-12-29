@@ -8,22 +8,6 @@ class WorktreeStatusInspector:
 	# @used-by :func:`agent_tools.worktree_flow.worktree_status()`
 	def __init__(self, repo: Path | str) -> None:
 		self.__repo = Path(repo).resolve()
-	# @used-by :meth:`WorktreeStatusInspector.__parse_porcelain()`
-	@staticmethod
-	def __apply_line(cur: dict, line: str) -> None:
-		if line.startswith('worktree '):
-			cur['path'] = Path(line[9:].strip()).resolve().as_posix()
-		elif line.startswith('HEAD '):
-			cur['head'] = line[5:].strip()
-		elif line.startswith('branch '):
-			cur['branch'] = str(df_trim_text_left(line[7:].strip(), 'refs/heads/'))
-		elif 'detached' == line:
-			cur['detached'] = True
-	# @used-by :meth:`WorktreeStatusInspector.inspect()`
-	@staticmethod
-	def __current_branch(repo: Path) -> str:
-		proc = RepoGate(repo).run_read(['rev-parse', '--abbrev-ref', 'HEAD'], check=False)
-		return proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else ''
 	# @used-by :meth:`WorktreeStatusInspector.inspect()`
 	def __enrich_entry(self, main_repo: Path, main_posix: str, base_ref: str, entry: dict) -> None:
 		wp = Path(entry['path'])
@@ -52,16 +36,6 @@ class WorktreeStatusInspector:
 		if cur:
 			entries.append(cur)
 		return entries
-	# @used-by :meth:`WorktreeStatusInspector.__enrich_entry()`
-	@staticmethod
-	def __rev_distance(main_repo: Path, base_ref: str, head_sha: str) -> tuple[int, int]:
-		r = (0, 0)
-		if head_sha:
-			proc = RepoGate(main_repo).run_read(['rev-list', '--left-right', '--count', f'{base_ref}...{head_sha}'], check=False)
-			parts = proc.stdout.decode('utf-8', errors='replace').strip().split() if 0 == proc.returncode else []
-			if 2 == len(parts) and parts[0].isdigit() and parts[1].isdigit():
-				r = (int(parts[1]), int(parts[0]))
-		return r
 	# @used-by :func:`agent_tools.worktree_flow.worktree_status()`
 	def inspect(self) -> dict:
 		main_repo = RepoGate(self.__repo).main_repo()
@@ -74,3 +48,29 @@ class WorktreeStatusInspector:
 		stale = [e['path'] for e in entries if e.get('stale')]
 		behind = [e['path'] for e in entries if 0 < int(e.get('behind') or 0)]
 		return {'valid': True, 'main_repo': main_repo.as_posix(), 'base_ref': base_ref, 'worktrees': entries, 'stale_worktrees': stale, 'behind_worktrees': behind}
+	# @used-by :meth:`WorktreeStatusInspector.__parse_porcelain()`
+	@staticmethod
+	def __apply_line(cur: dict, line: str) -> None:
+		if line.startswith('worktree '):
+			cur['path'] = Path(line[9:].strip()).resolve().as_posix()
+		elif line.startswith('HEAD '):
+			cur['head'] = line[5:].strip()
+		elif line.startswith('branch '):
+			cur['branch'] = str(df_trim_text_left(line[7:].strip(), 'refs/heads/'))
+		elif 'detached' == line:
+			cur['detached'] = True
+	# @used-by :meth:`WorktreeStatusInspector.inspect()`
+	@staticmethod
+	def __current_branch(repo: Path) -> str:
+		proc = RepoGate(repo).run_read(['rev-parse', '--abbrev-ref', 'HEAD'], check=False)
+		return proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else ''
+	# @used-by :meth:`WorktreeStatusInspector.__enrich_entry()`
+	@staticmethod
+	def __rev_distance(main_repo: Path, base_ref: str, head_sha: str) -> tuple[int, int]:
+		r = (0, 0)
+		if head_sha:
+			proc = RepoGate(main_repo).run_read(['rev-list', '--left-right', '--count', f'{base_ref}...{head_sha}'], check=False)
+			parts = proc.stdout.decode('utf-8', errors='replace').strip().split() if 0 == proc.returncode else []
+			if 2 == len(parts) and parts[0].isdigit() and parts[1].isdigit():
+				r = (int(parts[1]), int(parts[0]))
+		return r

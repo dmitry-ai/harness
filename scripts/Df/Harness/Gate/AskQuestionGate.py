@@ -22,11 +22,6 @@ class AskQuestionGate:
 	def __init__(self, *, extractor: Any=None, timing_repo: Any=None) -> None:
 		self.__extractor = extractor
 		self.__timing_repo = timing_repo
-	# @used-by :meth:`AskQuestionGate.__extract_semantic_flags()`
-	@staticmethod
-	def __build_semantic_prompt(q_text: str, opts: list[str]) -> str:
-		payload = json.dumps({'options': opts, 'question': q_text}, ensure_ascii=False)
-		return f'Classify the agent ask_question prompt and return ONLY a JSON object with three boolean keys: "pads_with_prior_progress_before_blocker", "proposes_scope_deferral_or_turn_split", "requests_gate_waiver_or_lite". Input: {payload}'
 	# @used-by :meth:`AskQuestionGate.check()`
 	def __check_item(self, item: dict, *, refusal_ctx: bool, payload: Mapping[str, Any] | None, budget: dict[str, Any] | None=None) -> str | None:
 		q_text = str(item.get('question') or '')
@@ -68,6 +63,51 @@ class AskQuestionGate:
 			except (OSError, RuntimeError, ValueError):
 				r = None
 		return r
+	# @used-by :meth:`AskQuestionGate.__run_semantic_check()`
+	def __resolve_extractor(self, payload: Mapping[str, Any] | None) -> Any:
+		if None is not self.__extractor:
+			r: Any = self.__extractor
+		elif isinstance(payload, Mapping) and payload:
+			r = self.__resolve_oc_extractor(payload) if self.__is_opencode_payload(payload) else self.__resolve_ag_extractor(payload)
+		else:
+			r = None
+		return r
+	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
+	# @used-by :meth:`AskQuestionGate.__check_semantic_item()`
+	def __run_semantic_check(self, q_text: str, opts: list[str], payload: Mapping[str, Any] | None, *, budget: dict[str, Any] | None=None) -> dict[str, bool] | None:
+		ext = self.__resolve_extractor(payload)
+		r: dict[str, bool] | None = None
+		if None is not ext:
+			key = hashlib.sha256(json.dumps({'options': opts, 'question': q_text}, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()
+			if key in self._SEMANTIC_CACHE:
+				r = self._SEMANTIC_CACHE[key]
+			else:
+				parsed = self.__extract_semantic_flags(ext, q_text, opts, budget)
+				if None is not parsed:
+					self._SEMANTIC_CACHE[key] = parsed
+					r = parsed
+		return r
+	# @used-by :func:`agent_tools.gates.ask_question_gate.check()`
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		r: str | None = None
+		if 'ask_question' == name:
+			questions = (args or {}).get('questions')
+			if isinstance(questions, list):
+				refusal_ctx = RefusalBannerSpecification.is_payload_refusal_context(payload, timing_repo=self.__timing_repo)
+				# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
+				budget = {'deadline': time.monotonic() + self.SEMANTIC_TIMEOUT_S, 'timed_out': False}
+				for item in questions:
+					if isinstance(item, dict):
+						hit = self.__check_item(item, refusal_ctx=refusal_ctx, payload=payload, budget=budget)
+						if None is not hit:
+							r = hit
+							break
+		return r
+	# @used-by :meth:`AskQuestionGate.__extract_semantic_flags()`
+	@staticmethod
+	def __build_semantic_prompt(q_text: str, opts: list[str]) -> str:
+		payload = json.dumps({'options': opts, 'question': q_text}, ensure_ascii=False)
+		return f'Classify the agent ask_question prompt and return ONLY a JSON object with three boolean keys: "pads_with_prior_progress_before_blocker", "proposes_scope_deferral_or_turn_split", "requests_gate_waiver_or_lite". Input: {payload}'
 	# @used-by :meth:`AskQuestionGate.__resolve_extractor()`
 	@staticmethod
 	def __is_opencode_payload(payload: Mapping[str, Any]) -> bool:
@@ -99,15 +139,6 @@ class AskQuestionGate:
 		else:
 			r = None
 		return r
-	# @used-by :meth:`AskQuestionGate.__run_semantic_check()`
-	def __resolve_extractor(self, payload: Mapping[str, Any] | None) -> Any:
-		if None is not self.__extractor:
-			r: Any = self.__extractor
-		elif isinstance(payload, Mapping) and payload:
-			r = self.__resolve_oc_extractor(payload) if self.__is_opencode_payload(payload) else self.__resolve_ag_extractor(payload)
-		else:
-			r = None
-		return r
 	# @used-by :meth:`AskQuestionGate.__resolve_extractor()`
 	@staticmethod
 	def __resolve_oc_extractor(payload: Mapping[str, Any]) -> Any:
@@ -121,38 +152,7 @@ class AskQuestionGate:
 		else:
 			r = None
 		return r
-	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
-	# @used-by :meth:`AskQuestionGate.__check_semantic_item()`
-	def __run_semantic_check(self, q_text: str, opts: list[str], payload: Mapping[str, Any] | None, *, budget: dict[str, Any] | None=None) -> dict[str, bool] | None:
-		ext = self.__resolve_extractor(payload)
-		r: dict[str, bool] | None = None
-		if None is not ext:
-			key = hashlib.sha256(json.dumps({'options': opts, 'question': q_text}, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()
-			if key in self._SEMANTIC_CACHE:
-				r = self._SEMANTIC_CACHE[key]
-			else:
-				parsed = self.__extract_semantic_flags(ext, q_text, opts, budget)
-				if None is not parsed:
-					self._SEMANTIC_CACHE[key] = parsed
-					r = parsed
-		return r
 	# @used-by unused
 	@classmethod
 	def clear_semantic_cache(cls) -> None:
 		cls._SEMANTIC_CACHE.clear()
-	# @used-by :func:`agent_tools.gates.ask_question_gate.check()`
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		r: str | None = None
-		if 'ask_question' == name:
-			questions = (args or {}).get('questions')
-			if isinstance(questions, list):
-				refusal_ctx = RefusalBannerSpecification.is_payload_refusal_context(payload, timing_repo=self.__timing_repo)
-				# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
-				budget = {'deadline': time.monotonic() + self.SEMANTIC_TIMEOUT_S, 'timed_out': False}
-				for item in questions:
-					if isinstance(item, dict):
-						hit = self.__check_item(item, refusal_ctx=refusal_ctx, payload=payload, budget=budget)
-						if None is not hit:
-							r = hit
-							break
-		return r

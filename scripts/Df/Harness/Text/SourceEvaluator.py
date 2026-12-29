@@ -38,6 +38,60 @@ class SourceEvaluator:
 			raise ValueError('Source observation needs a nonfuture timezone-aware timestamp')
 		if 'current' == self.__spec['currency'] and SOURCE_MAX_AGE < (dt.now(timezone.utc) - observed).total_seconds():
 			raise ValueError('Current-source observation is older than 24 hours; collect a justified refresh')
+	# @used-by :meth:`SourceEvaluator.evaluate()`
+	def __validate_http_ref(self, ref) -> None:
+		loc = ref.get('locator') if isinstance(ref, dict) else None
+		valid = isinstance(ref, dict) and isinstance(ref.get('source'), str) and dfh_readable_reference(ref['source']) == dfh_readable_reference(self.__spec['url']) and isinstance(ref.get('quote'), str) and bool(ref['quote'].strip()) and isinstance(loc, dict) and loc.get('type') in ('text', 'anchor', 'lines', 'json_pointer') and isinstance(loc.get('value'), str) and bool(loc['value']) and type(ref.get('documentation')) is bool and bool(ref.get('observation'))
+		if not valid:
+			raise ValueError('Use exact URL, quote, locator, explicit documentation flag and saved HTTP/DOM observation')
+		if ref['documentation'] and (not urldefrag(self.__spec['url'])[1]) and ('anchor' == ref['locator']['type']):
+			raise ValueError('Put the verified documentation anchor in the cited URL itself')
+	# @used-by :meth:`SourceEvaluator.evaluate()`
+	def __validate_spec(self) -> None:
+		if not isinstance(self.__spec, dict) or not isinstance(self.__spec.get('url'), str) or dfh_readable_reference(self.__spec['url']) not in dfh_source_urls(self.__candidate):
+			raise ValueError('Source check must name an exact external URL in this candidate')
+		if self.__spec.get('currency') not in ('current', 'historical') or not isinstance(self.__spec.get('currency_basis'), str) or (not self.__spec['currency_basis'].strip()):
+			raise ValueError('Declare current/historical currency and its applicability basis')
+		if 'historical' == self.__spec['currency'] and (not isinstance(self.__spec.get('edition'), str) or not self.__spec['edition'].strip()):
+			raise ValueError('A historical source requires its explicit edition; it is not a current-source fallback')
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :meth:`SourceEvaluator.evaluate()`
+	def __verify_dom_identity(self, meta: dict, inputs: dict) -> None:
+		from agent_tools.path_registry import project_paths
+		identity = self.__spec.get('cdp_identity')
+		if not isinstance(identity, str) or not identity.strip():
+			raise ValueError('DOM fallback requires its captured CDP identity receipt')
+		path = dfh_inside(project_paths(self.__root, exact_root=True).kb_dir, identity)
+		raw, data = read_addressed_json(path, stem_match=True, error_msg='DOM identity does not bind this exact observation')
+		prof = data.get('profile')
+		if 1 != data.get('schema_version') or any((not isinstance(data.get(key), str) or not data[key] for key in ('target_id', 'browser_websocket', 'observed_at'))) or ('read-only-dom' != meta.get('collector')) or ('READ_DOM' != meta.get('method')) or (not isinstance(prof, dict)) or ('verified' != prof.get('status')):
+			raise ValueError('DOM identity does not bind this exact observation')
+		reported_ctx = meta.get('conditions', {}).get('reported_context') or {}
+		raw_sha = dfh_text_digest(raw)
+		if not (SourceEvaluator.__dom_mode_tab(data, meta, reported_ctx, identity, raw_sha) or SourceEvaluator.__dom_mode_auth(data, meta, reported_ctx, identity, raw_sha) or SourceEvaluator.__dom_mode_public(data, meta, reported_ctx, identity, raw_sha)):
+			raise ValueError('DOM identity does not bind this exact observation')
+		inputs[path.relative_to(Path(self.__root).resolve()).as_posix()] = raw_sha
+	# @used-by :func:`agent_tools.text_sources._evaluate()`
+	# @used-by :meth:`Df.Harness.Text.SourceReceiptReader.SourceReceiptReader.read()`
+	# @used-by :meth:`Df.Harness.Text.SourceReceiptStore.SourceReceiptStore.save()`
+	def evaluate(self) -> dict:
+		from agent_tools.claims import _verify_quote
+		self.__validate_spec()
+		ref = self.__spec.get('evidence')
+		if isinstance(ref, dict) and 'intake' == ref.get('kind'):
+			r = IntakeSourceEvaluator(self.__root, self.__spec).evaluate()
+		else:
+			self.__validate_http_ref(ref)
+			meta = Collector.load_observation(self.__root, ref['observation'])
+			if dfh_readable_reference(meta['url']) != dfh_readable_reference(urldefrag(self.__spec['url'])[0]):
+				raise ValueError('Requested URL differs from the exact cited resource')
+			self.__check_freshness(meta)
+			_verify_quote(self.__root, ref, observation=ref['observation'])
+			inputs = dfh_evidence_inputs(self.__root, {'facts': [{'evidence': [ref]}]})
+			if 'dom' == meta.get('kind'):
+				self.__verify_dom_identity(meta, inputs)
+			r = {'url': dfh_readable_reference(self.__spec['url']), 'requested_url': meta['url'], 'final_url': meta['final_url'], 'method': meta['method'], 'http_status': meta['status'], 'observed_at': meta['observed_at'], 'body_sha256': meta['body_sha256'], 'currency': self.__spec['currency'], 'edition': self.__spec.get('edition'), 'inputs': inputs}
+		return r
 	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
 	# @used-by :meth:`SourceEvaluator.__dom_mode_auth()`
 	# @used-by :meth:`SourceEvaluator.__dom_mode_tab()`
@@ -100,58 +154,4 @@ class SourceEvaluator:
 			ctx_bctx = reported_ctx.get('browser_context_id')
 			tgt_bctx_ok = None is ctx_bctx or (isinstance(tgt, dict) and tgt.get('browser_context_id') == ctx_bctx)
 			r = pair_ok and tgt_bctx_ok
-		return r
-	# @used-by :meth:`SourceEvaluator.evaluate()`
-	def __validate_http_ref(self, ref) -> None:
-		loc = ref.get('locator') if isinstance(ref, dict) else None
-		valid = isinstance(ref, dict) and isinstance(ref.get('source'), str) and dfh_readable_reference(ref['source']) == dfh_readable_reference(self.__spec['url']) and isinstance(ref.get('quote'), str) and bool(ref['quote'].strip()) and isinstance(loc, dict) and loc.get('type') in ('text', 'anchor', 'lines', 'json_pointer') and isinstance(loc.get('value'), str) and bool(loc['value']) and type(ref.get('documentation')) is bool and bool(ref.get('observation'))
-		if not valid:
-			raise ValueError('Use exact URL, quote, locator, explicit documentation flag and saved HTTP/DOM observation')
-		if ref['documentation'] and (not urldefrag(self.__spec['url'])[1]) and ('anchor' == ref['locator']['type']):
-			raise ValueError('Put the verified documentation anchor in the cited URL itself')
-	# @used-by :meth:`SourceEvaluator.evaluate()`
-	def __validate_spec(self) -> None:
-		if not isinstance(self.__spec, dict) or not isinstance(self.__spec.get('url'), str) or dfh_readable_reference(self.__spec['url']) not in dfh_source_urls(self.__candidate):
-			raise ValueError('Source check must name an exact external URL in this candidate')
-		if self.__spec.get('currency') not in ('current', 'historical') or not isinstance(self.__spec.get('currency_basis'), str) or (not self.__spec['currency_basis'].strip()):
-			raise ValueError('Declare current/historical currency and its applicability basis')
-		if 'historical' == self.__spec['currency'] and (not isinstance(self.__spec.get('edition'), str) or not self.__spec['edition'].strip()):
-			raise ValueError('A historical source requires its explicit edition; it is not a current-source fallback')
-	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
-	# @used-by :meth:`SourceEvaluator.evaluate()`
-	def __verify_dom_identity(self, meta: dict, inputs: dict) -> None:
-		from agent_tools.path_registry import project_paths
-		identity = self.__spec.get('cdp_identity')
-		if not isinstance(identity, str) or not identity.strip():
-			raise ValueError('DOM fallback requires its captured CDP identity receipt')
-		path = dfh_inside(project_paths(self.__root, exact_root=True).kb_dir, identity)
-		raw, data = read_addressed_json(path, stem_match=True, error_msg='DOM identity does not bind this exact observation')
-		prof = data.get('profile')
-		if 1 != data.get('schema_version') or any((not isinstance(data.get(key), str) or not data[key] for key in ('target_id', 'browser_websocket', 'observed_at'))) or ('read-only-dom' != meta.get('collector')) or ('READ_DOM' != meta.get('method')) or (not isinstance(prof, dict)) or ('verified' != prof.get('status')):
-			raise ValueError('DOM identity does not bind this exact observation')
-		reported_ctx = meta.get('conditions', {}).get('reported_context') or {}
-		raw_sha = dfh_text_digest(raw)
-		if not (SourceEvaluator.__dom_mode_tab(data, meta, reported_ctx, identity, raw_sha) or SourceEvaluator.__dom_mode_auth(data, meta, reported_ctx, identity, raw_sha) or SourceEvaluator.__dom_mode_public(data, meta, reported_ctx, identity, raw_sha)):
-			raise ValueError('DOM identity does not bind this exact observation')
-		inputs[path.relative_to(Path(self.__root).resolve()).as_posix()] = raw_sha
-	# @used-by :func:`agent_tools.text_sources._evaluate()`
-	# @used-by :meth:`Df.Harness.Text.SourceReceiptReader.SourceReceiptReader.read()`
-	# @used-by :meth:`Df.Harness.Text.SourceReceiptStore.SourceReceiptStore.save()`
-	def evaluate(self) -> dict:
-		from agent_tools.claims import _verify_quote
-		self.__validate_spec()
-		ref = self.__spec.get('evidence')
-		if isinstance(ref, dict) and 'intake' == ref.get('kind'):
-			r = IntakeSourceEvaluator(self.__root, self.__spec).evaluate()
-		else:
-			self.__validate_http_ref(ref)
-			meta = Collector.load_observation(self.__root, ref['observation'])
-			if dfh_readable_reference(meta['url']) != dfh_readable_reference(urldefrag(self.__spec['url'])[0]):
-				raise ValueError('Requested URL differs from the exact cited resource')
-			self.__check_freshness(meta)
-			_verify_quote(self.__root, ref, observation=ref['observation'])
-			inputs = dfh_evidence_inputs(self.__root, {'facts': [{'evidence': [ref]}]})
-			if 'dom' == meta.get('kind'):
-				self.__verify_dom_identity(meta, inputs)
-			r = {'url': dfh_readable_reference(self.__spec['url']), 'requested_url': meta['url'], 'final_url': meta['final_url'], 'method': meta['method'], 'http_status': meta['status'], 'observed_at': meta['observed_at'], 'body_sha256': meta['body_sha256'], 'currency': self.__spec['currency'], 'edition': self.__spec.get('edition'), 'inputs': inputs}
 		return r

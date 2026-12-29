@@ -33,6 +33,28 @@ class ClaimRegistryStore:
 					pending.add(ident)
 		self.__refresh_dep_digests(index, invalidated)
 		return invalidated
+	# @used-by :func:`agent_tools.text_claims.save_registry()`
+	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
+	def save(self) -> dict:
+		from agent_tools.path_registry import project_paths
+		pp = project_paths(self.__root, exact_root=True)
+		root, value = (pp.root, deepcopy(self.__candidate))
+		if not isinstance(value, dict) or 3 != value.get('schema_version'):
+			raise ValueError('Text claim registry requires schema_version 3')
+		path = dfh_registry_path(root, self.__reference)
+		with locked(pp.data_dir / 'text-claims.lock'):
+			previous = path.read_bytes() if path.exists() else None
+			if (dfh_text_digest(previous) if None is not previous else None) != self.__expected_sha256:
+				raise ValueError('Claim registry changed; read current bytes and reconcile')
+			old, index = (claim_index(json.loads(previous)) if previous else {}, claim_index(value))
+			changed = {i for i, c in index.items() if i not in old or claim_digest(c) != claim_digest(old[i])} | set(old) - set(index)
+			invalidated = self.__invalidate_dependents(old, index, changed)
+			issues = contract_issues(value) or evidence_contract_issues(root, value, skip_structural=True)
+			if issues:
+				raise ValueError(json.dumps(issues, ensure_ascii=False))
+			payload = dfh_json_data(value)
+			self.__persist(path, pp.data_dir, previous, payload)
+		return {'registry': path.relative_to(root).as_posix(), 'sha256': dfh_text_digest(payload), 'changed_claims': sorted(changed), 'invalidated_claims': sorted(invalidated), 'detail': 'Dependent text approvals are checked against exact claim revisions before use'}
 	# @used-by :meth:`ClaimRegistryStore.save()`
 	@staticmethod
 	def __persist(path: Path, data_dir: Path, previous: bytes | None, payload: bytes) -> None:
@@ -57,25 +79,3 @@ class ClaimRegistryStore:
 				for dep in index[ident].get('derived_from', []):
 					if dep.get('claim_id') in index:
 						dep['sha256'] = claim_digest(index[dep['claim_id']])
-	# @used-by :func:`agent_tools.text_claims.save_registry()`
-	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
-	def save(self) -> dict:
-		from agent_tools.path_registry import project_paths
-		pp = project_paths(self.__root, exact_root=True)
-		root, value = (pp.root, deepcopy(self.__candidate))
-		if not isinstance(value, dict) or 3 != value.get('schema_version'):
-			raise ValueError('Text claim registry requires schema_version 3')
-		path = dfh_registry_path(root, self.__reference)
-		with locked(pp.data_dir / 'text-claims.lock'):
-			previous = path.read_bytes() if path.exists() else None
-			if (dfh_text_digest(previous) if None is not previous else None) != self.__expected_sha256:
-				raise ValueError('Claim registry changed; read current bytes and reconcile')
-			old, index = (claim_index(json.loads(previous)) if previous else {}, claim_index(value))
-			changed = {i for i, c in index.items() if i not in old or claim_digest(c) != claim_digest(old[i])} | set(old) - set(index)
-			invalidated = self.__invalidate_dependents(old, index, changed)
-			issues = contract_issues(value) or evidence_contract_issues(root, value, skip_structural=True)
-			if issues:
-				raise ValueError(json.dumps(issues, ensure_ascii=False))
-			payload = dfh_json_data(value)
-			self.__persist(path, pp.data_dir, previous, payload)
-		return {'registry': path.relative_to(root).as_posix(), 'sha256': dfh_text_digest(payload), 'changed_claims': sorted(changed), 'invalidated_claims': sorted(invalidated), 'detail': 'Dependent text approvals are checked against exact claim revisions before use'}

@@ -29,31 +29,6 @@ class T63(unittest.TestCase):
 	_W3A_RELS = ('scripts/Df/Harness/Gate/UnresolvedActionLedger.py', 'scripts/Df/Harness/Gate/PreToolRegistry.py', 'scripts/Df/Harness/Completion/CompletionRefusalClassifier.py', 'scripts/Df/Harness/Gate/RefusalBannerSpecification.py', 'scripts/Df/Harness/Aspect/Checks/RefusalBannerCheck.py')
 	_WARM = (AspectCatalog.build_registry(), ExecutionReceiptRepository.resolve_turns_dir(_WT), NlParserBanSpecification.evaluate_source('x = 1\n', rel_path='scripts/x.py'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, hook_budget_ops.HOOK_TRANSITIVE_POLICIES['check_rules_and_server_gate.py']['roots'] + hook_budget_ops.HOOK_TRANSITIVE_POLICIES['check_stop_gate.py']['roots']))
 	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
-	# @used-by :meth:`T63.t4()`
-	@staticmethod
-	def _fake_extractor(items: list[str], calls: list[int]) -> SimpleNamespace:
-		return SimpleNamespace(extract=lambda prompt, timeout=12.0: (calls.__setitem__(0, calls[0] + 1) or {'latency_ms': 1, 'model': 'fake', 'platform': 'antigravity', 'raw_text': json.dumps({'has_unfulfilled_or_delegated_to_user_work': bool(items), 'package_sha256': next((ln.split(':', 1)[1].strip() for ln in prompt.splitlines() if ln.startswith('package_sha256:')), ''), 'schema_version': 1, 'unfinished_items': items}, ensure_ascii=False)}))
-	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
-	# @used-by :meth:`T63.t1()`
-	# @used-by :meth:`T63.t11()`
-	# @used-by :meth:`T63.t12()`
-	# @used-by :meth:`T63.t13()`
-	# @used-by :meth:`T63.t14()`
-	# @used-by :meth:`T63.t16()`
-	# @used-by :meth:`T63.t17()`
-	# @used-by :meth:`T63.t18()`
-	# @used-by :meth:`T63.t19()`
-	# @used-by :meth:`T63.t2()`
-	# @used-by :meth:`T63.t3()`
-	# @used-by :meth:`T63.t6()`
-	# @used-by :meth:`T63.t8()`
-	@staticmethod
-	def _seed_turn(base: Path, cid: str='11111111-1111-4111-8111-111111111111', tk: str='tk1') -> tuple[Path, dict, dict]:
-		tdir = base / '\ua616/data/turns'
-		tdir.mkdir(parents=True, exist_ok=True)
-		(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'key': tk, 'project_root': str(base), 'status': 'open'}), encoding='utf-8')
-		return (tdir, {'conversationId': cid, 'cwd': str(base)}, {'session_id': cid, 'turn_key': tk, 'turns_dir': tdir})
-	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -349,3 +324,28 @@ class T63(unittest.TestCase):
 			(gd2 / 'logs/HEAD').write_text(f'{s1} {s2} U <u@x> {now_i + 1} +0000\tmerge task/g2: Fast-forward\n', encoding='utf-8')
 			ExecutionReceiptRepository.record('worktree_cleanup', {'branch': 'task/g2', 'main_repo': str(r2), 'ok': True, 'worktree_path': str(base / 'wt2')}, turns_dir=tdir, conversation_id=cid, skip_session_lookup=True)
 			self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, 'tk19', conversation_id=cid))
+	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
+	# @used-by :meth:`T63.t4()`
+	@staticmethod
+	def _fake_extractor(items: list[str], calls: list[int]) -> SimpleNamespace:
+		return SimpleNamespace(extract=lambda prompt, timeout=12.0: (calls.__setitem__(0, calls[0] + 1) or {'latency_ms': 1, 'model': 'fake', 'platform': 'antigravity', 'raw_text': json.dumps({'has_unfulfilled_or_delegated_to_user_work': bool(items), 'package_sha256': next((ln.split(':', 1)[1].strip() for ln in prompt.splitlines() if ln.startswith('package_sha256:')), ''), 'schema_version': 1, 'unfinished_items': items}, ensure_ascii=False)}))
+	# 2026-12-27 "Implement unfinished-work refusal ledger and semantic completion classifier core": https://github.com/dmitry-ai/harness/issues/1024
+	# @used-by :meth:`T63.t1()`
+	# @used-by :meth:`T63.t11()`
+	# @used-by :meth:`T63.t12()`
+	# @used-by :meth:`T63.t13()`
+	# @used-by :meth:`T63.t14()`
+	# @used-by :meth:`T63.t16()`
+	# @used-by :meth:`T63.t17()`
+	# @used-by :meth:`T63.t18()`
+	# @used-by :meth:`T63.t19()`
+	# @used-by :meth:`T63.t2()`
+	# @used-by :meth:`T63.t3()`
+	# @used-by :meth:`T63.t6()`
+	# @used-by :meth:`T63.t8()`
+	@staticmethod
+	def _seed_turn(base: Path, cid: str='11111111-1111-4111-8111-111111111111', tk: str='tk1') -> tuple[Path, dict, dict]:
+		tdir = base / '\ua616/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'key': tk, 'project_root': str(base), 'status': 'open'}), encoding='utf-8')
+		return (tdir, {'conversationId': cid, 'cwd': str(base)}, {'session_id': cid, 'turn_key': tk, 'turns_dir': tdir})

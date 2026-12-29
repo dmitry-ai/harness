@@ -25,79 +25,6 @@ class T125(unittest.TestCase):
 	# 2026-12-28
 	# "Permit verified Magento clean-core restoration across boundary guards":
 	# https://github.com/dmitry-ai/harness/issues/1147
-	# @used-by :meth:`T125.t9()`
-	@staticmethod
-	def _fake_php(pair: tuple[str, str]) -> list[list[tuple[str, int, int]]]:
-		out: list[list[tuple[str, int, int]]] = []
-		for s in pair:
-			b = s.encode('utf-8')
-			if b'// note' in b:
-				i = b.index(b'// note')
-				out.append([('T_OPEN_TAG', 0, 6), ('T_COMMENT', i, 8), ('T_VARIABLE', i + 8, 2)])
-			else:
-				out.append([('T_OPEN_TAG', 0, 6), ('T_VARIABLE', 6, 2)])
-		return out
-	# 2026-12-28
-	# "Permit verified Magento clean-core restoration across boundary guards":
-	# https://github.com/dmitry-ai/harness/issues/1147
-	# @used-by :meth:`T125.t1()`
-	# @used-by :meth:`T125.t2()`
-	# @used-by :meth:`T125.t4()`
-	# @used-by :meth:`T125.t5()`
-	# @used-by :meth:`T125.t6()`
-	@classmethod
-	def _fixtures(cls) -> tuple[Path, Path, Path, MagentoProjectConfig]:
-		if None is cls._FX:
-			cls._FX = cls._mk_store('shared')
-		return cls._FX
-	# 2026-12-28
-	# "Permit verified Magento clean-core restoration across boundary guards":
-	# https://github.com/dmitry-ai/harness/issues/1147
-	# @used-by :meth:`T125._fixtures()`
-	# @used-by :meth:`T125.t13()`
-	# @used-by :meth:`T125.t3()`
-	@classmethod
-	def _mk_store(cls, name: str, ver: str='2.4.7-p4') -> tuple[Path, Path, Path, MagentoProjectConfig]:
-		root = cls._tmp(name)
-		proj, store, m2v = (root / 'proj', root / 'proj/store', root / 'm2v')
-		(proj / '\ua616/apps/magento').mkdir(parents=True, exist_ok=True)
-		(store / 'app/etc').mkdir(parents=True, exist_ok=True)
-		(m2v / ver / 'app/etc').mkdir(parents=True, exist_ok=True)
-		(proj / '\ua616/apps/magento/config.json').write_text(json.dumps({'owned_modules': {'mage2pro/core': {'scope': 'shared'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}}), encoding='utf-8')
-		(proj / '\ua616/paths.json').write_text(json.dumps({'paths': {'client_code_dir': store.as_posix()}, 'variables': {'M2_VERSIONS_ROOT': m2v.as_posix()}}), encoding='utf-8')
-		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': ver}]}), encoding='utf-8')
-		return (proj, store, m2v, MagentoProjectConfig.load(proj))
-	# 2026-12-28
-	# "Permit verified Magento clean-core restoration across boundary guards":
-	# https://github.com/dmitry-ai/harness/issues/1147
-	# @used-by :meth:`T125._mk_store()`
-	# @used-by :meth:`T125.t6()`
-	@classmethod
-	def _tmp(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		p = Path(cls._td.name).resolve() / name
-		p.mkdir(parents=True, exist_ok=True)
-		return p
-	# 2026-12-28
-	# "Permit verified Magento clean-core restoration across boundary guards":
-	# https://github.com/dmitry-ai/harness/issues/1147
-	# @used-by :meth:`T125.t1()`
-	# @used-by :meth:`T125.t13()`
-	# @used-by :meth:`T125.t2()`
-	# @used-by :meth:`T125.t4()`
-	# @used-by :meth:`T125.t5()`
-	# @used-by :meth:`T125.t6()`
-	@staticmethod
-	def _write_clean(store: Path, m2v: Path, rel: str, data: bytes) -> None:
-		for base in (store, m2v / '2.4.7-p4'):
-			p = base / rel
-			p.parent.mkdir(parents=True, exist_ok=True)
-			p.write_bytes(data)
-	# 2026-12-28
-	# "Permit verified Magento clean-core restoration across boundary guards":
-	# https://github.com/dmitry-ai/harness/issues/1147
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		proj, store, m2v, cfg = self._fixtures()
@@ -404,5 +331,78 @@ class T125(unittest.TestCase):
 			('pub/.user.ini', 'a = 1\n', '# EVIL\na = 1\n'),
 		):
 			self.assertFalse(MagentoCommentDiffSpecification.is_comment_only(rel, b, r), (rel, r))
+	# 2026-12-28
+	# "Permit verified Magento clean-core restoration across boundary guards":
+	# https://github.com/dmitry-ai/harness/issues/1147
+	# @used-by :meth:`T125.t9()`
+	@staticmethod
+	def _fake_php(pair: tuple[str, str]) -> list[list[tuple[str, int, int]]]:
+		out: list[list[tuple[str, int, int]]] = []
+		for s in pair:
+			b = s.encode('utf-8')
+			if b'// note' in b:
+				i = b.index(b'// note')
+				out.append([('T_OPEN_TAG', 0, 6), ('T_COMMENT', i, 8), ('T_VARIABLE', i + 8, 2)])
+			else:
+				out.append([('T_OPEN_TAG', 0, 6), ('T_VARIABLE', 6, 2)])
+		return out
+	# 2026-12-28
+	# "Permit verified Magento clean-core restoration across boundary guards":
+	# https://github.com/dmitry-ai/harness/issues/1147
+	# @used-by :meth:`T125.t1()`
+	# @used-by :meth:`T125.t2()`
+	# @used-by :meth:`T125.t4()`
+	# @used-by :meth:`T125.t5()`
+	# @used-by :meth:`T125.t6()`
+	@classmethod
+	def _fixtures(cls) -> tuple[Path, Path, Path, MagentoProjectConfig]:
+		if None is cls._FX:
+			cls._FX = cls._mk_store('shared')
+		return cls._FX
+	# 2026-12-28
+	# "Permit verified Magento clean-core restoration across boundary guards":
+	# https://github.com/dmitry-ai/harness/issues/1147
+	# @used-by :meth:`T125._fixtures()`
+	# @used-by :meth:`T125.t13()`
+	# @used-by :meth:`T125.t3()`
+	@classmethod
+	def _mk_store(cls, name: str, ver: str='2.4.7-p4') -> tuple[Path, Path, Path, MagentoProjectConfig]:
+		root = cls._tmp(name)
+		proj, store, m2v = (root / 'proj', root / 'proj/store', root / 'm2v')
+		(proj / '\ua616/apps/magento').mkdir(parents=True, exist_ok=True)
+		(store / 'app/etc').mkdir(parents=True, exist_ok=True)
+		(m2v / ver / 'app/etc').mkdir(parents=True, exist_ok=True)
+		(proj / '\ua616/apps/magento/config.json').write_text(json.dumps({'owned_modules': {'mage2pro/core': {'scope': 'shared'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}}), encoding='utf-8')
+		(proj / '\ua616/paths.json').write_text(json.dumps({'paths': {'client_code_dir': store.as_posix()}, 'variables': {'M2_VERSIONS_ROOT': m2v.as_posix()}}), encoding='utf-8')
+		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': ver}]}), encoding='utf-8')
+		return (proj, store, m2v, MagentoProjectConfig.load(proj))
+	# 2026-12-28
+	# "Permit verified Magento clean-core restoration across boundary guards":
+	# https://github.com/dmitry-ai/harness/issues/1147
+	# @used-by :meth:`T125._mk_store()`
+	# @used-by :meth:`T125.t6()`
+	@classmethod
+	def _tmp(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		p = Path(cls._td.name).resolve() / name
+		p.mkdir(parents=True, exist_ok=True)
+		return p
+	# 2026-12-28
+	# "Permit verified Magento clean-core restoration across boundary guards":
+	# https://github.com/dmitry-ai/harness/issues/1147
+	# @used-by :meth:`T125.t1()`
+	# @used-by :meth:`T125.t13()`
+	# @used-by :meth:`T125.t2()`
+	# @used-by :meth:`T125.t4()`
+	# @used-by :meth:`T125.t5()`
+	# @used-by :meth:`T125.t6()`
+	@staticmethod
+	def _write_clean(store: Path, m2v: Path, rel: str, data: bytes) -> None:
+		for base in (store, m2v / '2.4.7-p4'):
+			p = base / rel
+			p.parent.mkdir(parents=True, exist_ok=True)
+			p.write_bytes(data)
 if '__main__' == __name__:
 	unittest.main()

@@ -19,14 +19,6 @@ class KbPopulator:
 		self.__project_root = project_root
 		self.__data = data
 		self.__extra_sources_fn = extra_sources_fn
-	# @used-by :meth:`KbPopulator.render_evidence_md()`
-	@staticmethod
-	def __append_fenced_body(lines: list[str], body: str) -> None:
-		clean = body.strip()
-		if clean:
-			bfence = MarkdownTableSanitizer.markdown_fence(clean, '`')
-			lines.extend(['', bfence + 'markdown', clean, bfence])
-		lines.append('')
 	# @used-by :meth:`KbPopulator.populate()`
 	def __write_kb_pages(self, pp, source: dict, extra_sources: list[dict], source_link: str, url: str) -> None:
 		kb = pp.kb_dir
@@ -66,6 +58,14 @@ class KbPopulator:
 			extra_sources = ExtraSourceBuilder(pp.root, self.__data, self.__data.get('asset_evidence')).build() if None is self.__extra_sources_fn else self.__extra_sources_fn(pp.root, self.__data, self.__data.get('asset_evidence'))
 		self.__write_kb_pages(pp, source, extra_sources, source_link, JobUrlParser.canonical_job_url(self.__data['job_id']))
 		return snapshot
+	# @used-by :meth:`KbPopulator.render_evidence_md()`
+	@staticmethod
+	def __append_fenced_body(lines: list[str], body: str) -> None:
+		clean = body.strip()
+		if clean:
+			bfence = MarkdownTableSanitizer.markdown_fence(clean, '`')
+			lines.extend(['', bfence + 'markdown', clean, bfence])
+		lines.append('')
 	# @used-by :func:`agent_tools.knowledge._render_evidence_md()`
 	# @used-by :meth:`Df.Harness.Project.AttachmentKbSyncer.AttachmentKbSyncer.sync()`
 	# @used-by :meth:`KbPopulator.__write_kb_pages()`

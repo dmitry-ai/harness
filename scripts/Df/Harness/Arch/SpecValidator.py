@@ -65,6 +65,31 @@ class SpecValidator:
 	def __init__(self, *, catalog: dict | None=None) -> None:
 		self.__catalog = catalog
 	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
+	# @used-by :func:`agent_tools.arch.spec.validate_arch_spec_markdown()`
+	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.response_unit_satisfied_by_design()`
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__evaluate_tier0()`
+	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.__has_arch_spec()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_spec()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__build_package_payload()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotValidator.StrategicPivotValidator.__check_spec_and_caps()`
+	# @used-by :meth:`Df.Harness.Grounding.EpistemicRegimeSpecification.EpistemicRegimeSpecification.__validate_dominant_paradigm()`
+	# @used-by :meth:`Df.Harness.Grounding.EpistemicRegimeSpecification.EpistemicRegimeSpecification.__validate_single_canonical()`
+	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.check_arch_policy()`
+	def validate(self, text: str, *, require_full_fields: bool=True) -> dict:
+		cat = Catalog.load() if None is self.__catalog else self.__catalog
+		specs = SpecValidator.extract_specs(text)
+		active = [s for s in specs if False is not s.get('selected', True)]
+		issues: list[dict] = []
+		patterns, idioms = SpecValidator.__collect_active_validation(active, cat, require_full_fields=require_full_fields, issues=issues)
+		if not specs:
+			issues.append({'code': 'MISSING_ARCH_PATTERN_SPEC', 'message': 'Architectural proposal lacks Software design pattern specification (Pattern, Category, Intent, Participants, Collaboration, Consequences, or idiom_exception per ARCH-1)'})
+		elif not active:
+			issues.append({'code': 'MISSING_SELECTED_ARCH_SPEC', 'message': 'All extracted pattern specifications are marked rejected; select one winning architecture with full ARCH-1 fields'})
+		return {'valid': not issues and bool(patterns or idioms), 'specs': specs, 'patterns': patterns, 'participants': SpecValidator.extract_declared_participants(active), 'idiom_exceptions': idioms, 'issues': issues}
+	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 	# @used-by :meth:`SpecValidator.validate()`
 	@staticmethod
 	def __collect_active_validation(active: list[dict], cat: dict, *, require_full_fields: bool, issues: list[dict]) -> tuple[list[str], list[dict]]:
@@ -340,28 +365,3 @@ class SpecValidator:
 				continue
 			out.extend(u['lines'])
 		return '\n'.join(out)
-	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
-	# @used-by :func:`agent_tools.arch.spec.validate_arch_spec_markdown()`
-	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.response_unit_satisfied_by_design()`
-	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__evaluate_tier0()`
-	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.__has_arch_spec()`
-	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_spec()`
-	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.check()`
-	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.prepare_artifacts()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__build_package_payload()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.inspect_status()`
-	# @used-by :meth:`Df.Harness.Arch.StrategicPivotValidator.StrategicPivotValidator.__check_spec_and_caps()`
-	# @used-by :meth:`Df.Harness.Grounding.EpistemicRegimeSpecification.EpistemicRegimeSpecification.__validate_dominant_paradigm()`
-	# @used-by :meth:`Df.Harness.Grounding.EpistemicRegimeSpecification.EpistemicRegimeSpecification.__validate_single_canonical()`
-	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.check_arch_policy()`
-	def validate(self, text: str, *, require_full_fields: bool=True) -> dict:
-		cat = Catalog.load() if None is self.__catalog else self.__catalog
-		specs = SpecValidator.extract_specs(text)
-		active = [s for s in specs if False is not s.get('selected', True)]
-		issues: list[dict] = []
-		patterns, idioms = SpecValidator.__collect_active_validation(active, cat, require_full_fields=require_full_fields, issues=issues)
-		if not specs:
-			issues.append({'code': 'MISSING_ARCH_PATTERN_SPEC', 'message': 'Architectural proposal lacks Software design pattern specification (Pattern, Category, Intent, Participants, Collaboration, Consequences, or idiom_exception per ARCH-1)'})
-		elif not active:
-			issues.append({'code': 'MISSING_SELECTED_ARCH_SPEC', 'message': 'All extracted pattern specifications are marked rejected; select one winning architecture with full ARCH-1 fields'})
-		return {'valid': not issues and bool(patterns or idioms), 'specs': specs, 'patterns': patterns, 'participants': SpecValidator.extract_declared_participants(active), 'idiom_exceptions': idioms, 'issues': issues}

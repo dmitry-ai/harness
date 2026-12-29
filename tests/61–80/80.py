@@ -19,16 +19,6 @@ import unittest
 class T80(unittest.TestCase):
 	_GOOD_BODY = 'Scope Kind: `executable_code`\nTarget Slice: `scripts/a.py`\nAcceptance Invariant: Validates the single cohesive parser contract.\n'
 	# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
-	# @used-by :meth:`T80.t2()`
-	@staticmethod
-	def _fake_ext(atomic: bool, tasks: list[str] | None=None):
-		# @used-by :meth:`T80._fake_ext()`
-		def _extract(prompt: str, *, timeout: float=12.0) -> dict:
-			sha = next((ln.split(':', 1)[1].strip() for ln in prompt.splitlines() if ln.startswith('package_sha256:')), '')
-			pay = {'atomic': atomic, 'detected_tasks': list(tasks or ()), 'package_sha256': sha, 'rationale': 'checked', 'schema_version': 1}
-			return {'latency_ms': 1, 'model': 'test', 'platform': 'antigravity', 'raw_text': json.dumps(pay)}
-		return type('_Ext', (), {'extract': staticmethod(_extract)})()
-	# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertFalse(hasattr(Linter, 'has_enumerated_slop_title'))
@@ -87,5 +77,15 @@ class T80(unittest.TestCase):
 			with patch('Df.Harness.Issue.RepoAuditor.dump_json'):
 				rc_aud = RepoAuditor(lambda *_a, **_kw: [{'body': 'Historical issue without passport.', 'html_url': 'https://github.com/acme/demo/issues/1', 'number': 1, 'title': 'Fix old bug'}], Linter(), SimpleNamespace(include_comments=False, repo='acme/demo', state='all', strict_structure=True, target_locale='en-US')).audit()
 			self.assertEqual(0, rc_aud)
+	# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
+	# @used-by :meth:`T80.t2()`
+	@staticmethod
+	def _fake_ext(atomic: bool, tasks: list[str] | None=None):
+		# @used-by :meth:`T80._fake_ext()`
+		def _extract(prompt: str, *, timeout: float=12.0) -> dict:
+			sha = next((ln.split(':', 1)[1].strip() for ln in prompt.splitlines() if ln.startswith('package_sha256:')), '')
+			pay = {'atomic': atomic, 'detected_tasks': list(tasks or ()), 'package_sha256': sha, 'rationale': 'checked', 'schema_version': 1}
+			return {'latency_ms': 1, 'model': 'test', 'platform': 'antigravity', 'raw_text': json.dumps(pay)}
+		return type('_Ext', (), {'extract': staticmethod(_extract)})()
 if '__main__' == __name__:
 	unittest.main()

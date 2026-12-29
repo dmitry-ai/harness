@@ -8,6 +8,25 @@ class EvidenceGrepper:
 		self.__rx = rx
 		self.__context_lines = context_lines
 		self.__max_matches = max_matches
+	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__attach_grep()`
+	def grep_blob(self, blob_lines: list[str], *, has_lc_anchors: bool) -> list[dict]:
+		hit_indices = [idx for idx, ln in enumerate(blob_lines) if self.__rx.search(ln)]
+		windows: list[list[int]] = []
+		for idx in hit_indices:
+			s = max(0, idx - self.__context_lines)
+			e = min(len(blob_lines) - 1, idx + self.__context_lines)
+			if windows and s <= windows[-1][1] + 1:
+				windows[-1][1] = max(windows[-1][1], e)
+			else:
+				windows.append([s, e, idx])
+			if self.__max_matches <= len(windows):
+				break
+		out: list[dict] = []
+		for s, e, first_hit in windows[:self.__max_matches]:
+			s1, e1, hit1 = (s + 1, e + 1, first_hit + 1)
+			range_anchor = f'#L{s1}' if s1 == e1 else f'#L{s1}-L{e1}'
+			out.append({'line_start': s1, 'line_end': e1, 'hit_line': hit1, 'anchor': f'#LC{hit1}' if has_lc_anchors else range_anchor, 'line_anchor': f'#LC{hit1}', 'range_anchor': range_anchor, 'heading': None, 'verbatim_context': '\n'.join(blob_lines[s:e + 1])})
+		return out
 	# @used-by :meth:`EvidenceGrepper.__collect_window_matches()`
 	@staticmethod
 	def __build_line_windows(lines: list[str], hit_indices: list[int], context_lines: int) -> list[list[int]]:
@@ -63,25 +82,6 @@ class EvidenceGrepper:
 			if snippet and snippet not in seen:
 				seen.add(snippet)
 				out.append({'heading': heading, 'anchor': anchor_ref, 'line_start': 1, 'line_end': max(1, len(lines)), 'verbatim_context': snippet})
-	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__attach_grep()`
-	def grep_blob(self, blob_lines: list[str], *, has_lc_anchors: bool) -> list[dict]:
-		hit_indices = [idx for idx, ln in enumerate(blob_lines) if self.__rx.search(ln)]
-		windows: list[list[int]] = []
-		for idx in hit_indices:
-			s = max(0, idx - self.__context_lines)
-			e = min(len(blob_lines) - 1, idx + self.__context_lines)
-			if windows and s <= windows[-1][1] + 1:
-				windows[-1][1] = max(windows[-1][1], e)
-			else:
-				windows.append([s, e, idx])
-			if self.__max_matches <= len(windows):
-				break
-		out: list[dict] = []
-		for s, e, first_hit in windows[:self.__max_matches]:
-			s1, e1, hit1 = (s + 1, e + 1, first_hit + 1)
-			range_anchor = f'#L{s1}' if s1 == e1 else f'#L{s1}-L{e1}'
-			out.append({'line_start': s1, 'line_end': e1, 'hit_line': hit1, 'anchor': f'#LC{hit1}' if has_lc_anchors else range_anchor, 'line_anchor': f'#LC{hit1}', 'range_anchor': range_anchor, 'heading': None, 'verbatim_context': '\n'.join(blob_lines[s:e + 1])})
-		return out
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__attach_grep()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__match_quote_source()`
 	@classmethod

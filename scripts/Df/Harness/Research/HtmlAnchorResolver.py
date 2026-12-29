@@ -17,13 +17,6 @@ class HtmlAnchorResolver:
 		head_end = h['start'] if None is h.get('_head_end') else h['_head_end']
 		sec_end = self.__plain_len if None is h['end'] else h['end']
 		return head_end <= a_start < sec_end and '' == self.__plain[head_end:a_start].strip() and self.__same_parent(sp, h)
-	# @used-by :meth:`HtmlAnchorResolver.__attach_empty_anchor()`
-	# @used-by :meth:`HtmlAnchorResolver.__attach_glyph_anchor()`
-	# @used-by :meth:`HtmlAnchorResolver.__section_frame_candidates()`
-	@staticmethod
-	def __append_unique(items: list[str], value: str) -> None:
-		if value not in items:
-			items.append(value)
 	# @used-by :meth:`HtmlAnchorResolver.__attach_sibling_anchors()`
 	def __attach_empty_anchor(self, anchor: str, sp: dict, a_start: int, a_end: int, sec_lists: list[list[str]]) -> None:
 		next_idx = next((idx for idx, h in enumerate(self.__section_ranges) if a_end <= h['start'] and '' == self.__plain[a_end:h['start']].strip() and self.__same_parent(sp, h)), None)
@@ -86,24 +79,6 @@ class HtmlAnchorResolver:
 			sec_lists.append(cands)
 			cont_lists.append(cont_cands)
 		return (sec_lists, cont_lists, claimed)
-	# @used-by :meth:`HtmlAnchorResolver.__section_frame_candidates()`
-	@staticmethod
-	def __direct_anchors(h: dict) -> list[str]:
-		r = [h['anchor']] if h.get('anchor') else []
-		r.extend(h.get('_child_anchors') or [])
-		return r
-	# @used-by :meth:`HtmlAnchorResolver.__build_sections()`
-	@staticmethod
-	def __expand_section_anchors(anchors: list[str], raw_ranges: dict, ambiguous_set: set[str]) -> list[str]:
-		expanded: list[str] = []
-		for a in anchors:
-			if a not in ambiguous_set and a not in expanded:
-				expanded.append(a)
-			if a.startswith('user-content-') and 13 < len(a):
-				alias = a[13:]
-				if (alias not in raw_ranges or alias in anchors) and alias not in ambiguous_set and (alias not in expanded):
-					expanded.append(alias)
-		return expanded
 	# @used-by :meth:`HtmlAnchorResolver.__attach_glyph_anchor()`
 	def __follows_heading(self, h: dict, sp: dict, a_start: int) -> bool:
 		head_end = h['start'] if None is h.get('_head_end') else h['_head_end']
@@ -132,12 +107,6 @@ class HtmlAnchorResolver:
 				if 1 < len(merged) or any((src in ambiguous_set for src in sources)):
 					ambiguous_set.add(alias)
 		return (anchor_ranges, anchor_content, all_anchors)
-	# @used-by :meth:`HtmlAnchorResolver.__after_heading_blank()`
-	# @used-by :meth:`HtmlAnchorResolver.__attach_empty_anchor()`
-	# @used-by :meth:`HtmlAnchorResolver.__follows_heading()`
-	@staticmethod
-	def __same_parent(sp: dict, h: dict) -> bool:
-		return sp.get('parent') is (h['_frames'][-1] if h.get('_frames') else None)
 	# @used-by :meth:`HtmlAnchorResolver.__collect_section_lists()`
 	def __section_frame_candidates(self, h: dict, claimed: set[str]) -> tuple[list[str], list[str]]:
 		head_end = h['start'] if None is h.get('_head_end') else h['_head_end']
@@ -155,6 +124,46 @@ class HtmlAnchorResolver:
 			elif 'container' == kind:
 				self.__append_unique(cont_cands, frame['anchor'])
 		return (cands, cont_cands)
+	# @used-by :meth:`Df.Harness.Research.HtmlData.HtmlData.result()`
+	def resolve(self) -> tuple[list[dict], list[dict], dict, dict, set[str], set[str]]:
+		raw_ranges = {anchor: [[x['start'], self.__plain_len if None is x['end'] else x['end']] for x in ranges] for anchor, ranges in self.__anchor_ranges.items()}
+		ambiguous_set = {anchor for anchor, ranges in raw_ranges.items() if 1 < len(ranges)}
+		sec_lists, cont_lists, claimed = self.__collect_section_lists()
+		self.__attach_sibling_anchors(ambiguous_set, claimed, sec_lists)
+		anchor_ranges, anchor_content, all_anchors = self.__merge_github_aliases(raw_ranges, ambiguous_set)
+		clean_headings, sections = self.__build_sections(sec_lists, cont_lists, raw_ranges, ambiguous_set)
+		return (clean_headings, sections, anchor_ranges, anchor_content, all_anchors, ambiguous_set)
+	# @used-by :meth:`HtmlAnchorResolver.__attach_empty_anchor()`
+	# @used-by :meth:`HtmlAnchorResolver.__attach_glyph_anchor()`
+	# @used-by :meth:`HtmlAnchorResolver.__section_frame_candidates()`
+	@staticmethod
+	def __append_unique(items: list[str], value: str) -> None:
+		if value not in items:
+			items.append(value)
+	# @used-by :meth:`HtmlAnchorResolver.__section_frame_candidates()`
+	@staticmethod
+	def __direct_anchors(h: dict) -> list[str]:
+		r = [h['anchor']] if h.get('anchor') else []
+		r.extend(h.get('_child_anchors') or [])
+		return r
+	# @used-by :meth:`HtmlAnchorResolver.__build_sections()`
+	@staticmethod
+	def __expand_section_anchors(anchors: list[str], raw_ranges: dict, ambiguous_set: set[str]) -> list[str]:
+		expanded: list[str] = []
+		for a in anchors:
+			if a not in ambiguous_set and a not in expanded:
+				expanded.append(a)
+			if a.startswith('user-content-') and 13 < len(a):
+				alias = a[13:]
+				if (alias not in raw_ranges or alias in anchors) and alias not in ambiguous_set and (alias not in expanded):
+					expanded.append(alias)
+		return expanded
+	# @used-by :meth:`HtmlAnchorResolver.__after_heading_blank()`
+	# @used-by :meth:`HtmlAnchorResolver.__attach_empty_anchor()`
+	# @used-by :meth:`HtmlAnchorResolver.__follows_heading()`
+	@staticmethod
+	def __same_parent(sp: dict, h: dict) -> bool:
+		return sp.get('parent') is (h['_frames'][-1] if h.get('_frames') else None)
 	# @used-by :meth:`HtmlAnchorResolver.__attach_sibling_anchors()`
 	# @used-by :meth:`HtmlAnchorResolver.__classify_frame()`
 	# @used-by :meth:`HtmlAnchorResolver.__is_frame_eligible()`
@@ -165,12 +174,3 @@ class HtmlAnchorResolver:
 	@staticmethod
 	def __visible_anchor_frames(h: dict) -> list[dict]:
 		return [f for f in (h.get('_frames') or []) if (not f.get('hidden')) and f.get('anchor')]
-	# @used-by :meth:`Df.Harness.Research.HtmlData.HtmlData.result()`
-	def resolve(self) -> tuple[list[dict], list[dict], dict, dict, set[str], set[str]]:
-		raw_ranges = {anchor: [[x['start'], self.__plain_len if None is x['end'] else x['end']] for x in ranges] for anchor, ranges in self.__anchor_ranges.items()}
-		ambiguous_set = {anchor for anchor, ranges in raw_ranges.items() if 1 < len(ranges)}
-		sec_lists, cont_lists, claimed = self.__collect_section_lists()
-		self.__attach_sibling_anchors(ambiguous_set, claimed, sec_lists)
-		anchor_ranges, anchor_content, all_anchors = self.__merge_github_aliases(raw_ranges, ambiguous_set)
-		clean_headings, sections = self.__build_sections(sec_lists, cont_lists, raw_ranges, ambiguous_set)
-		return (clean_headings, sections, anchor_ranges, anchor_content, all_anchors, ambiguous_set)

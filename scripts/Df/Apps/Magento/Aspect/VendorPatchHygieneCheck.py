@@ -22,6 +22,28 @@ class VendorPatchHygieneCheck:
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	__MAX_CACHE = 32
 	__REF_CACHE: dict[tuple[str, str, tuple[int, int] | None], CleanCoreReferenceProvider] = {}
+	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
+	# @used-by tests/1–20/14.py::T14::t10
+	# @used-by tests/1–20/14.py::T14::t14
+	# @used-by tests/1–20/14.py::T14::t7
+	# @used-by tests/81–100/100.py::T100::t15
+	# @used-by tests/81–100/100.py::T100::t9
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		r: tuple[Violation, ...] = ()
+		if Stage.GIT_STAGED == ctx.stage and ctx.target.repo_root and ctx.target.path:
+			repo = Path(ctx.target.repo_root).resolve()
+			proj = self.__find_project_root(repo) if self.__is_store_repo(repo) else None
+			if None is not proj:
+				try:
+					rel = WinAdaptationCatalog.normalize_path(ctx.target.path)
+				except ValueError as exc:
+					r = (Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=f'MAGENTO-2: Unsafe staged path rejected ({exc})'),)
+				else:
+					# 2026-12-27
+					# "Enforce Magento core patch hygiene":
+					# https://github.com/dmitry-ai/harness/issues/1111
+					r = self.__validate_file(proj, repo, rel, ctx)
+		return r
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	# @used-by :meth:`VendorPatchHygieneCheck.__read_staged_blobs()`
 	@classmethod
@@ -141,25 +163,3 @@ class VendorPatchHygieneCheck:
 		cfg = config if None is not config else (MagentoProjectConfig.load(proj) if None is not proj else MagentoProjectConfig(repo, repo / '\ua616/apps/magento/config.json', 'main', {}, {}))
 		ref = reference_provider if None is not reference_provider else (cls.__get_ref_provider(proj, repo, cfg) if None is not proj else CleanCoreReferenceProvider(repo, config=cfg))
 		return CorePatchAnnotationSpecification(ref).audit_repository(repo, cfg)
-	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
-	# @used-by tests/1–20/14.py::T14::t10
-	# @used-by tests/1–20/14.py::T14::t14
-	# @used-by tests/1–20/14.py::T14::t7
-	# @used-by tests/81–100/100.py::T100::t15
-	# @used-by tests/81–100/100.py::T100::t9
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		r: tuple[Violation, ...] = ()
-		if Stage.GIT_STAGED == ctx.stage and ctx.target.repo_root and ctx.target.path:
-			repo = Path(ctx.target.repo_root).resolve()
-			proj = self.__find_project_root(repo) if self.__is_store_repo(repo) else None
-			if None is not proj:
-				try:
-					rel = WinAdaptationCatalog.normalize_path(ctx.target.path)
-				except ValueError as exc:
-					r = (Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=f'MAGENTO-2: Unsafe staged path rejected ({exc})'),)
-				else:
-					# 2026-12-27
-					# "Enforce Magento core patch hygiene":
-					# https://github.com/dmitry-ai/harness/issues/1111
-					r = self.__validate_file(proj, repo, rel, ctx)
-		return r

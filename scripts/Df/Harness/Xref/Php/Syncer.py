@@ -26,6 +26,20 @@ class Syncer:
 	def __init__(self, repo_root: Path) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+	# @used-by tests/81–100/85.py::T85::t3
+	def sync(self, *, apply: bool=True, files: list[str] | None=None) -> dict:
+		target_rels = self.__iter_repo_php_files(self.__repo_root, files, {})
+		changed: list[str] = []
+		for rel in target_rels:
+			fp = self.__repo_root / rel
+			src = fp.read_text(encoding='utf-8', errors='replace')
+			updated = self.sync_source(rel, src)
+			if updated != src:
+				changed.append(rel)
+				if apply:
+					fp.write_text(updated, encoding='utf-8', newline='\n')
+		return {'applied': apply, 'changed_count': len(changed), 'changed_files': changed, 'file_count': len(target_rels), 'lang': 'php', 'repo': self.__repo_root.as_posix(), 'valid': True}
+	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
 	# @used-by :meth:`Syncer.__iter_repo_php_files()`
 	@classmethod
 	def __apply_overrides(cls, found: set[str], ov: dict[str, str | None]) -> None:
@@ -308,20 +322,6 @@ class Syncer:
 			if None is not txt:
 				errs.extend(cls.check_file_local(rel, txt, strict_existing=True))
 		return {'file_count': len(target_rels), 'issue_count': len(errs), 'issues': errs, 'lang': 'php', 'repo': root.as_posix(), 'valid': not errs}
-	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
-	# @used-by tests/81–100/85.py::T85::t3
-	def sync(self, *, apply: bool=True, files: list[str] | None=None) -> dict:
-		target_rels = self.__iter_repo_php_files(self.__repo_root, files, {})
-		changed: list[str] = []
-		for rel in target_rels:
-			fp = self.__repo_root / rel
-			src = fp.read_text(encoding='utf-8', errors='replace')
-			updated = self.sync_source(rel, src)
-			if updated != src:
-				changed.append(rel)
-				if apply:
-					fp.write_text(updated, encoding='utf-8', newline='\n')
-		return {'applied': apply, 'changed_count': len(changed), 'changed_files': changed, 'file_count': len(target_rels), 'lang': 'php', 'repo': self.__repo_root.as_posix(), 'valid': True}
 	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
 	# @used-by :meth:`Syncer.sync()`
 	# @used-by tests/81–100/85.py::T85::t3

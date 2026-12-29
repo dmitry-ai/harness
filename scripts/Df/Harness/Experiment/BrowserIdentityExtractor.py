@@ -10,6 +10,23 @@ class BrowserIdentityExtractor:
 	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.event_browser_identity()`
 	def __init__(self, event: dict) -> None:
 		self.__event = event
+	# @used-by :meth:`Df.Harness.Experiment.AssertionEvaluator.AssertionEvaluator.__is_primary()`
+	# @used-by :meth:`Df.Harness.Experiment.TraceContextAuditor.TraceContextAuditor.issues()`
+	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.event_browser_identity()`
+	def extract_identity(self) -> dict | None:
+		if not CallChainParser.event_actions(self.__event):
+			r = None
+		else:
+			name = CallChainParser.native_tool_name(self.__event)
+			is_script = name.endswith(('cua_repl__js', 'browser__run'))
+			candidates = [] if is_script else [self.__extract_dict(self.__event.get('arguments', {}))]
+			candidates += [self.__extract_dict(value) for value in self.__iter_objects(self.__event.get('result'))]
+			if any((None is value for value in candidates)):
+				r = None
+			else:
+				present = [value for value in candidates if value]
+				r = self.__merge(present) if present else None
+		return r
 	# @used-by :meth:`BrowserIdentityExtractor.extract_identity()`
 	@staticmethod
 	def __extract_dict(value) -> dict | None:
@@ -63,20 +80,3 @@ class BrowserIdentityExtractor:
 			if conflict:
 				break
 		return merged if not conflict and all((key in merged for key in ('browser_id', 'tab_id'))) else None
-	# @used-by :meth:`Df.Harness.Experiment.AssertionEvaluator.AssertionEvaluator.__is_primary()`
-	# @used-by :meth:`Df.Harness.Experiment.TraceContextAuditor.TraceContextAuditor.issues()`
-	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.event_browser_identity()`
-	def extract_identity(self) -> dict | None:
-		if not CallChainParser.event_actions(self.__event):
-			r = None
-		else:
-			name = CallChainParser.native_tool_name(self.__event)
-			is_script = name.endswith(('cua_repl__js', 'browser__run'))
-			candidates = [] if is_script else [self.__extract_dict(self.__event.get('arguments', {}))]
-			candidates += [self.__extract_dict(value) for value in self.__iter_objects(self.__event.get('result'))]
-			if any((None is value for value in candidates)):
-				r = None
-			else:
-				present = [value for value in candidates if value]
-				r = self.__merge(present) if present else None
-		return r

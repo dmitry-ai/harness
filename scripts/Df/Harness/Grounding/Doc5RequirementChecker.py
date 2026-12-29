@@ -19,6 +19,24 @@ class Doc5RequirementChecker:
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__resolve_checker()`
 	def __init__(self, turn_context: dict | None) -> None:
 		self.__turn_context = turn_context
+	# @used-by :func:`agent_tools.doc5_context.turn_requires_doc5_problem_analysis()`
+	# @used-by :meth:`Df.Harness.Grounding.Doc5ContextDetector.Doc5ContextDetector.__requires_doc5()`
+	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__resolve_checker()`
+	def is_required(self) -> bool:
+		r = False
+		if isinstance(self.__turn_context, dict):
+			if self.__turn_context.get('bug_report_signal'):
+				r = True
+			else:
+				turn, native, tstate = (self.__turn_context.get('turn'), self.__turn_context.get('native'), self.__turn_context.get('turn_state'))
+				if isinstance(turn, dict) and 'standalone' != turn.get('turn_id'):
+					fail_step = self.__earliest_cli_failure_step(turn, native)
+					if None is not fail_step:
+						raw_rt = self.__turn_context.get('root')
+						rt_p = Path(raw_rt).resolve() if None is not raw_rt and str(raw_rt).strip() else None
+						active_cid = str((tstate.get('conversation_id') if isinstance(tstate, dict) else '') or (native.get('conversation_id') if isinstance(native, dict) else '') or '').strip()
+						r = self.__has_post_failure_parent_issue(turn, fail_step, dfh_workspace_repo_slugs(raw_rt), root=rt_p, turn_state=tstate, active_cid=active_cid)
+		return r
 	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 	# @used-by :meth:`Doc5RequirementChecker.__has_post_failure_parent_issue()`
 	@classmethod
@@ -177,24 +195,6 @@ class Doc5RequirementChecker:
 		else:
 			low = (text or '').lower()
 			r = ('fail' == out.get('status')) or top_level_json_has_failure(text) or ('valueerror:' in low) or ('traceback (most recent call last)' in low)
-		return r
-	# @used-by :func:`agent_tools.doc5_context.turn_requires_doc5_problem_analysis()`
-	# @used-by :meth:`Df.Harness.Grounding.Doc5ContextDetector.Doc5ContextDetector.__requires_doc5()`
-	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__resolve_checker()`
-	def is_required(self) -> bool:
-		r = False
-		if isinstance(self.__turn_context, dict):
-			if self.__turn_context.get('bug_report_signal'):
-				r = True
-			else:
-				turn, native, tstate = (self.__turn_context.get('turn'), self.__turn_context.get('native'), self.__turn_context.get('turn_state'))
-				if isinstance(turn, dict) and 'standalone' != turn.get('turn_id'):
-					fail_step = self.__earliest_cli_failure_step(turn, native)
-					if None is not fail_step:
-						raw_rt = self.__turn_context.get('root')
-						rt_p = Path(raw_rt).resolve() if None is not raw_rt and str(raw_rt).strip() else None
-						active_cid = str((tstate.get('conversation_id') if isinstance(tstate, dict) else '') or (native.get('conversation_id') if isinstance(native, dict) else '') or '').strip()
-						r = self.__has_post_failure_parent_issue(turn, fail_step, dfh_workspace_repo_slugs(raw_rt), root=rt_p, turn_state=tstate, active_cid=active_cid)
 		return r
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__is_real_cmd_failure()`
 	# @used-by :meth:`Doc5RequirementChecker.__inspect_call_failure()`

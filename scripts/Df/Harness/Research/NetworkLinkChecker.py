@@ -14,23 +14,6 @@ class NetworkLinkChecker:
 		self.__anchors = anchors
 		self.__timeout = timeout
 		self.__fetcher = fetcher or self.fetch_page
-	# @used-by :meth:`NetworkLinkChecker.__evaluate_page()`
-	@classmethod
-	def __check_anchor_status(cls, page: Page, fragment: str) -> tuple[str, dict]:
-		if page.content_type in ('text/markdown', 'text/x-markdown'):
-			from Df.Harness.Research.MarkdownExtractor import MarkdownExtractor
-			md_info = MarkdownExtractor(page.text).extract()
-			avail = sorted(set(md_info['anchors']) - set(md_info['ambiguous_anchors']))
-			r = cls.__match_anchor(fragment, avail, page.text)
-		elif page.content_type not in ('text/html', 'application/xhtml+xml'):
-			r = ('not-html', {})
-		elif ':~:text=' in fragment:
-			r = ('browser-check-required', {})
-		else:
-			html = HtmlReferences()
-			html.feed(page.text)
-			r = cls.__match_anchor(fragment, html.anchors, page.text)
-		return r
 	# @used-by :meth:`NetworkLinkChecker.check()`
 	def __evaluate_page(self, url: str, page: Page, fragment: str) -> dict:
 		details: dict = {}
@@ -49,14 +32,6 @@ class NetworkLinkChecker:
 			except Exception as exc:
 				cache[base] = exc
 		return cache[base]
-	# @used-by :meth:`NetworkLinkChecker.__check_anchor_status()`
-	@staticmethod
-	def __match_anchor(fragment: str, anchors: list[str], text: str) -> tuple[str, dict]:
-		if unquote(fragment) in anchors:
-			r: tuple[str, dict] = ('found-in-source', {})
-		else:
-			r = ('not-found-in-source', {'available_anchors': anchors[:100], 'anchor_count': len(anchors), 'source_bytes': len(text.encode('utf-8'))})
-		return r
 	# @used-by :func:`Df.Harness.lib.text_sources.dfh_check_source_links()`
 	# @used-by :func:`agent_tools.links.check_network()`
 	def check(self) -> list[dict]:
@@ -71,6 +46,31 @@ class NetworkLinkChecker:
 				else:
 					results.append(self.__evaluate_page(url, page, fragment))
 		return results
+	# @used-by :meth:`NetworkLinkChecker.__evaluate_page()`
+	@classmethod
+	def __check_anchor_status(cls, page: Page, fragment: str) -> tuple[str, dict]:
+		if page.content_type in ('text/markdown', 'text/x-markdown'):
+			from Df.Harness.Research.MarkdownExtractor import MarkdownExtractor
+			md_info = MarkdownExtractor(page.text).extract()
+			avail = sorted(set(md_info['anchors']) - set(md_info['ambiguous_anchors']))
+			r = cls.__match_anchor(fragment, avail, page.text)
+		elif page.content_type not in ('text/html', 'application/xhtml+xml'):
+			r = ('not-html', {})
+		elif ':~:text=' in fragment:
+			r = ('browser-check-required', {})
+		else:
+			html = HtmlReferences()
+			html.feed(page.text)
+			r = cls.__match_anchor(fragment, html.anchors, page.text)
+		return r
+	# @used-by :meth:`NetworkLinkChecker.__check_anchor_status()`
+	@staticmethod
+	def __match_anchor(fragment: str, anchors: list[str], text: str) -> tuple[str, dict]:
+		if unquote(fragment) in anchors:
+			r: tuple[str, dict] = ('found-in-source', {})
+		else:
+			r = ('not-found-in-source', {'available_anchors': anchors[:100], 'anchor_count': len(anchors), 'source_bytes': len(text.encode('utf-8'))})
+		return r
 	# @used-by :func:`agent_tools.links.fetch_page()`
 	# @used-by :meth:`NetworkLinkChecker.__init__()`
 	@staticmethod

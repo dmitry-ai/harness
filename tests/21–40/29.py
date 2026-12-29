@@ -37,110 +37,6 @@ class T29(unittest.TestCase):
 	_WARM = (ExecutionReceiptRepository, ScopeDeferralEvaluator, SingleChildSubIssueSpecification, TimestampFormatter, TriageIssuePolicy, path_registry)
 	atexit.register(shutil.rmtree, _TMP, True)
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`T29.t12()`
-	# @used-by :meth:`T29.t13()`
-	# @used-by :meth:`T29.t14()`
-	# @used-by :meth:`T29.t4()`
-	# @used-by :meth:`T29.t5()`
-	# @used-by :meth:`T29.t6()`
-	# @used-by :meth:`T29.t7()`
-	@staticmethod
-	def _fake_cache(files_by_url: dict[str, set[str]], *, staged: set[str] | None=None) -> SimpleNamespace:
-		return SimpleNamespace(files_for_issue=lambda _r, u, _fn: set(files_by_url.get(u, ())), staged_paths=lambda _r: set(staged or ()))
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`T29._temp_ws()`
-	@staticmethod
-	def _fast_pp(rt: Path, **_kw) -> SimpleNamespace:
-		p = Path(rt)
-		return SimpleNamespace(_direct_similar_projects=(), agent_dir=p / '\ua616', auxiliary_repos={}, code_repos=(), data_dir=p / '\ua616/data', evidence_dir=p / '\ua616/KB/Evidence', fs_version=2, has_overlay=False, root=p, turns_dir=p / '\ua616/data/turns')
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`T29.t1()`
-	# @used-by :meth:`T29.t12()`
-	# @used-by :meth:`T29.t5()`
-	@staticmethod
-	def _log_payload(records: list[tuple[str, str, list[str]]]) -> str:
-		return ''.join((f'\x1e{sha}\x1f{body}\x1f' + '\n'.join(files) + '\n' for sha, body, files in records))
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`T29.t6()`
-	# @used-by :meth:`T29.t9()`
-	@staticmethod
-	def _make_git_repo(repo: Path, slug: str, *, extra_remote: str='') -> None:
-		(repo / '.git').mkdir(parents=True, exist_ok=True)
-		(repo / '.git/HEAD').write_text('0' * 40 + '\n', encoding='utf-8')
-		cfg = f'[remote "origin"]\n\turl = https://github.com/{slug}.git\n'
-		if extra_remote:
-			cfg += f'[remote "upstream"]\n\turl = https://github.com/{extra_remote}.git\n'
-		(repo / '.git/config').write_text(cfg, encoding='utf-8')
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`T29.t9()`
-	@staticmethod
-	def _make_worktree(wt: Path, main_repo: Path) -> None:
-		wt.mkdir(parents=True, exist_ok=True)
-		wt_git = main_repo / '.git/worktrees/wt1'
-		wt_git.mkdir(parents=True, exist_ok=True)
-		(wt_git / 'commondir').write_text('../..\n', encoding='utf-8')
-		(wt_git / 'HEAD').write_text('0' * 40 + '\n', encoding='utf-8')
-		(wt / '.git').write_text(f'gitdir: {wt_git.as_posix()}\n', encoding='utf-8')
-	# 2026-12-28
-	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
-	# https://github.com/dmitry-ai/harness/issues/1184
-	# @used-by tests/21–40/29.py
-	@classmethod
-	def _seed_closed_epic_fixture(cls, root: Path) -> dict[int, str]:
-		specs = ((100, {'closed_at': '2026-12-28T01:20:00Z', 'created_at': '2026-12-28T01:00:00Z', 'labels': ['feature'], 'title': 'Add epic'}), (101, {'closed_at': '2026-12-28T01:15:00Z', 'created_at': '2026-12-28T01:05:00Z', 'parent_number': 100, 'title': 'Add slice'}), (105, {'closed_at': '2026-12-28T01:30:00Z', 'created_at': '2026-12-28T01:25:00Z', 'labels': ['bug'], 'title': 'Fix post-closure bug'}), (106, {'closed_at': '2026-12-28T01:30:00Z', 'created_at': '2026-12-28T01:25:00Z', 'labels': ['feature'], 'title': 'Add extra feature'}), (107, {'closed_at': '2026-12-28T01:25:00Z', 'created_at': '2026-12-28T01:15:00Z', 'labels': ['bug'], 'title': 'Fix overlap bug'}), (200, {'closed_at': '2026-12-28T01:40:00Z', 'created_at': '2026-12-28T01:25:00Z', 'labels': ['feature'], 'title': 'Add epic two'}), (201, {'closed_at': '2026-12-28T01:35:00Z', 'created_at': '2026-12-28T01:28:00Z', 'parent_number': 200, 'title': 'Add slice two'}), (301, {'closed_at': None, 'created_at': '2026-12-28T01:45:00Z', 'labels': ['bug'], 'state': 'open', 'title': 'Fix post-closure gate'}), (302, {'closed_at': None, 'created_at': '2026-12-28T01:45:00Z', 'labels': ['feature'], 'state': 'open', 'title': 'Add extra feature'}), (303, {'closed_at': None, 'created_at': '2026-12-28T01:38:00Z', 'labels': ['bug'], 'state': 'open', 'title': 'Fix overlap bug'}), (400, {'closed_at': None, 'created_at': '2026-12-28T01:00:00Z', 'labels': ['feature'], 'state': 'open', 'title': 'Open epic'}), (401, {'closed_at': '2026-12-28T01:10:00Z', 'created_at': '2026-12-28T01:05:00Z', 'parent_number': 400, 'title': 'Closed child'}))
-		urls = {num: cls._seed_issue(root, cls._SLUG, num, **kw) for num, kw in specs}
-		(root / '\ua616/KB/Evidence/GitHub' / cls._SLUG.replace('/', '__') / 'issue-102.json').write_text(json.dumps({'closed_at': '2026-12-28T01:08:00Z', 'created_at': '2026-12-28T01:06:00Z', 'number': 102, 'parent_number': 100, 'repo': cls._SLUG, 'state': 'closed', 'state_reason': 'not_planned', 'title': 'Dropped slice'}), encoding='utf-8')
-		return urls
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`T29._seed_closed_epic_fixture()`
-	# @used-by :meth:`T29.t10()`
-	# @used-by :meth:`T29.t11()`
-	# @used-by :meth:`T29.t12()`
-	# @used-by :meth:`T29.t13()`
-	# @used-by :meth:`T29.t3()`
-	# @used-by :meth:`T29.t4()`
-	# @used-by :meth:`T29.t5()`
-	# @used-by :meth:`T29.t6()`
-	# @used-by :meth:`T29.t7()`
-	# @used-by :meth:`T29.t8()`
-	@staticmethod
-	def _seed_issue(root: Path, slug: str, num: int, *, body: str='', closed_at: str | None='2026-12-26T01:10:00Z', created_at: str='2026-12-26T01:00:00Z', labels: list[str] | None=None, parent_number: int | None=None, state: str='closed', title: str='Fix defect', updated_at: str | None=None) -> str:
-		url = f'https://github.com/{slug}/issues/{num}'
-		rec: dict = {'body': body, 'created_at': created_at, 'html_url': url, 'issue_number': num, 'kind': 'issue', 'number': num, 'repo': slug, 'state': state, 'title': title, 'url': url}
-		for k, v in (('closed_at', closed_at), ('labels', labels), ('parent_number', parent_number), ('updated_at', updated_at)):
-			if None is not v:
-				rec[k] = v
-		dest = root / '\ua616/KB/Evidence/GitHub' / slug.replace('/', '__') / f'issue-{num}.json'
-		dest.parent.mkdir(parents=True, exist_ok=True)
-		dest.write_text(json.dumps(rec, indent=2), encoding='utf-8')
-		return url
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`T29.t11()`
-	# @used-by :meth:`T29.t12()`
-	# @used-by :meth:`T29.t13()`
-	# @used-by :meth:`T29.t14()`
-	# @used-by :meth:`T29.t2()`
-	# @used-by :meth:`T29.t3()`
-	# @used-by :meth:`T29.t4()`
-	# @used-by :meth:`T29.t5()`
-	# @used-by :meth:`T29.t6()`
-	# @used-by :meth:`T29.t7()`
-	@classmethod
-	@contextmanager
-	def _temp_ws(cls, shared: Path | None=None):
-		# 2026-12-28
-		# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
-		# https://github.com/dmitry-ai/harness/issues/1184
-		root = shared if None is not shared else Path(tempfile.mkdtemp(dir=cls._TMP)).resolve()
-		with patch('agent_tools.path_registry.project_paths', side_effect=cls._fast_pp), patch('agent_tools.path_registry.store_path', side_effect=lambda _k: root / '_store'), patch('agent_tools.path_registry.store_value', return_value=''), patch('agent_tools.path_registry.workspace_override', return_value=None), patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=root):
-			yield root
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`T29.t3()`
-	@staticmethod
-	def _trace_body(cid: str) -> str:
-		payload = json.dumps({'Trace': {'Conversation ID': cid, 'Turn': {'Tool Step': 1}}})
-		return f'```json\n{payload}\n```\n'
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -380,4 +276,108 @@ class T29(unittest.TestCase):
 			self.assertEqual([u105], prov.unparented_multi_commit_urls(root, self._SLUG, {u401, u105}, {u401: ti[u401], u105: ti[u105]}, {root}, p_fn))
 			prov_ov = TurnProvenanceRepository(ws, root, [root], self._fake_cache({u101: {'a.py'}, u105: {'a.py', 'b.py'}}))
 			self.assertEqual([u105], prov_ov.unparented_multi_commit_urls(root, self._SLUG, {u101, u105}, {u101: ti[u101], u105: ti[u105]}, {root}, p_fn))
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`T29.t12()`
+	# @used-by :meth:`T29.t13()`
+	# @used-by :meth:`T29.t14()`
+	# @used-by :meth:`T29.t4()`
+	# @used-by :meth:`T29.t5()`
+	# @used-by :meth:`T29.t6()`
+	# @used-by :meth:`T29.t7()`
+	@staticmethod
+	def _fake_cache(files_by_url: dict[str, set[str]], *, staged: set[str] | None=None) -> SimpleNamespace:
+		return SimpleNamespace(files_for_issue=lambda _r, u, _fn: set(files_by_url.get(u, ())), staged_paths=lambda _r: set(staged or ()))
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`T29._temp_ws()`
+	@staticmethod
+	def _fast_pp(rt: Path, **_kw) -> SimpleNamespace:
+		p = Path(rt)
+		return SimpleNamespace(_direct_similar_projects=(), agent_dir=p / '\ua616', auxiliary_repos={}, code_repos=(), data_dir=p / '\ua616/data', evidence_dir=p / '\ua616/KB/Evidence', fs_version=2, has_overlay=False, root=p, turns_dir=p / '\ua616/data/turns')
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`T29.t1()`
+	# @used-by :meth:`T29.t12()`
+	# @used-by :meth:`T29.t5()`
+	@staticmethod
+	def _log_payload(records: list[tuple[str, str, list[str]]]) -> str:
+		return ''.join((f'\x1e{sha}\x1f{body}\x1f' + '\n'.join(files) + '\n' for sha, body, files in records))
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`T29.t6()`
+	# @used-by :meth:`T29.t9()`
+	@staticmethod
+	def _make_git_repo(repo: Path, slug: str, *, extra_remote: str='') -> None:
+		(repo / '.git').mkdir(parents=True, exist_ok=True)
+		(repo / '.git/HEAD').write_text('0' * 40 + '\n', encoding='utf-8')
+		cfg = f'[remote "origin"]\n\turl = https://github.com/{slug}.git\n'
+		if extra_remote:
+			cfg += f'[remote "upstream"]\n\turl = https://github.com/{extra_remote}.git\n'
+		(repo / '.git/config').write_text(cfg, encoding='utf-8')
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`T29.t9()`
+	@staticmethod
+	def _make_worktree(wt: Path, main_repo: Path) -> None:
+		wt.mkdir(parents=True, exist_ok=True)
+		wt_git = main_repo / '.git/worktrees/wt1'
+		wt_git.mkdir(parents=True, exist_ok=True)
+		(wt_git / 'commondir').write_text('../..\n', encoding='utf-8')
+		(wt_git / 'HEAD').write_text('0' * 40 + '\n', encoding='utf-8')
+		(wt / '.git').write_text(f'gitdir: {wt_git.as_posix()}\n', encoding='utf-8')
+	# 2026-12-28
+	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1184
+	# @used-by tests/21–40/29.py
+	@classmethod
+	def _seed_closed_epic_fixture(cls, root: Path) -> dict[int, str]:
+		specs = ((100, {'closed_at': '2026-12-28T01:20:00Z', 'created_at': '2026-12-28T01:00:00Z', 'labels': ['feature'], 'title': 'Add epic'}), (101, {'closed_at': '2026-12-28T01:15:00Z', 'created_at': '2026-12-28T01:05:00Z', 'parent_number': 100, 'title': 'Add slice'}), (105, {'closed_at': '2026-12-28T01:30:00Z', 'created_at': '2026-12-28T01:25:00Z', 'labels': ['bug'], 'title': 'Fix post-closure bug'}), (106, {'closed_at': '2026-12-28T01:30:00Z', 'created_at': '2026-12-28T01:25:00Z', 'labels': ['feature'], 'title': 'Add extra feature'}), (107, {'closed_at': '2026-12-28T01:25:00Z', 'created_at': '2026-12-28T01:15:00Z', 'labels': ['bug'], 'title': 'Fix overlap bug'}), (200, {'closed_at': '2026-12-28T01:40:00Z', 'created_at': '2026-12-28T01:25:00Z', 'labels': ['feature'], 'title': 'Add epic two'}), (201, {'closed_at': '2026-12-28T01:35:00Z', 'created_at': '2026-12-28T01:28:00Z', 'parent_number': 200, 'title': 'Add slice two'}), (301, {'closed_at': None, 'created_at': '2026-12-28T01:45:00Z', 'labels': ['bug'], 'state': 'open', 'title': 'Fix post-closure gate'}), (302, {'closed_at': None, 'created_at': '2026-12-28T01:45:00Z', 'labels': ['feature'], 'state': 'open', 'title': 'Add extra feature'}), (303, {'closed_at': None, 'created_at': '2026-12-28T01:38:00Z', 'labels': ['bug'], 'state': 'open', 'title': 'Fix overlap bug'}), (400, {'closed_at': None, 'created_at': '2026-12-28T01:00:00Z', 'labels': ['feature'], 'state': 'open', 'title': 'Open epic'}), (401, {'closed_at': '2026-12-28T01:10:00Z', 'created_at': '2026-12-28T01:05:00Z', 'parent_number': 400, 'title': 'Closed child'}))
+		urls = {num: cls._seed_issue(root, cls._SLUG, num, **kw) for num, kw in specs}
+		(root / '\ua616/KB/Evidence/GitHub' / cls._SLUG.replace('/', '__') / 'issue-102.json').write_text(json.dumps({'closed_at': '2026-12-28T01:08:00Z', 'created_at': '2026-12-28T01:06:00Z', 'number': 102, 'parent_number': 100, 'repo': cls._SLUG, 'state': 'closed', 'state_reason': 'not_planned', 'title': 'Dropped slice'}), encoding='utf-8')
+		return urls
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`T29._seed_closed_epic_fixture()`
+	# @used-by :meth:`T29.t10()`
+	# @used-by :meth:`T29.t11()`
+	# @used-by :meth:`T29.t12()`
+	# @used-by :meth:`T29.t13()`
+	# @used-by :meth:`T29.t3()`
+	# @used-by :meth:`T29.t4()`
+	# @used-by :meth:`T29.t5()`
+	# @used-by :meth:`T29.t6()`
+	# @used-by :meth:`T29.t7()`
+	# @used-by :meth:`T29.t8()`
+	@staticmethod
+	def _seed_issue(root: Path, slug: str, num: int, *, body: str='', closed_at: str | None='2026-12-26T01:10:00Z', created_at: str='2026-12-26T01:00:00Z', labels: list[str] | None=None, parent_number: int | None=None, state: str='closed', title: str='Fix defect', updated_at: str | None=None) -> str:
+		url = f'https://github.com/{slug}/issues/{num}'
+		rec: dict = {'body': body, 'created_at': created_at, 'html_url': url, 'issue_number': num, 'kind': 'issue', 'number': num, 'repo': slug, 'state': state, 'title': title, 'url': url}
+		for k, v in (('closed_at', closed_at), ('labels', labels), ('parent_number', parent_number), ('updated_at', updated_at)):
+			if None is not v:
+				rec[k] = v
+		dest = root / '\ua616/KB/Evidence/GitHub' / slug.replace('/', '__') / f'issue-{num}.json'
+		dest.parent.mkdir(parents=True, exist_ok=True)
+		dest.write_text(json.dumps(rec, indent=2), encoding='utf-8')
+		return url
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`T29.t11()`
+	# @used-by :meth:`T29.t12()`
+	# @used-by :meth:`T29.t13()`
+	# @used-by :meth:`T29.t14()`
+	# @used-by :meth:`T29.t2()`
+	# @used-by :meth:`T29.t3()`
+	# @used-by :meth:`T29.t4()`
+	# @used-by :meth:`T29.t5()`
+	# @used-by :meth:`T29.t6()`
+	# @used-by :meth:`T29.t7()`
+	@classmethod
+	@contextmanager
+	def _temp_ws(cls, shared: Path | None=None):
+		# 2026-12-28
+		# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
+		# https://github.com/dmitry-ai/harness/issues/1184
+		root = shared if None is not shared else Path(tempfile.mkdtemp(dir=cls._TMP)).resolve()
+		with patch('agent_tools.path_registry.project_paths', side_effect=cls._fast_pp), patch('agent_tools.path_registry.store_path', side_effect=lambda _k: root / '_store'), patch('agent_tools.path_registry.store_value', return_value=''), patch('agent_tools.path_registry.workspace_override', return_value=None), patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=root):
+			yield root
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`T29.t3()`
+	@staticmethod
+	def _trace_body(cid: str) -> str:
+		payload = json.dumps({'Trace': {'Conversation ID': cid, 'Turn': {'Tool Step': 1}}})
+		return f'```json\n{payload}\n```\n'
 T29._EPIC_URLS.update(T29._seed_closed_epic_fixture(T29._TMP / 'epic'))

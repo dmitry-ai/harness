@@ -99,45 +99,6 @@ class Mage2ProWorkspaceSynchronizer:
 	# 2026-12-27
 	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
 	# https://github.com/dmitry-ai/harness/issues/1101
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__detect_store_php()`
-	@staticmethod
-	def __composer_php_parts(path: Path) -> tuple[str, str]:
-		man = ComposerModuleLocator.read_manifest(path) or {}
-		cfg = man.get('config') if isinstance(man.get('config'), dict) else {}
-		plat = cfg.get('platform') if isinstance(cfg.get('platform'), dict) else {}
-		req = man.get('require') if isinstance(man.get('require'), dict) else {}
-		return (str(plat.get('php') or '').strip(), str(req.get('php') or '').strip())
-	# 2026-12-27
-	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
-	# https://github.com/dmitry-ai/harness/issues/1101
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_client()`
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_ml_or_standalone()`
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_project()`
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_vendored_pkg()`
-	@classmethod
-	def __detect_store_php(cls, store_dir: Path, ws_root: Path, explicit: str | None) -> tuple[tuple[int, int] | None, str | None]:
-		if None is not explicit and '' != str(explicit).strip():
-			parsed = PhpTestAnalyzer.parse_min_php(str(explicit).strip(), '')
-			r: tuple[tuple[int, int] | None, str | None] = (parsed, None) if None is not parsed else (None, f'Invalid --store-php baseline: {explicit!r}')
-		else:
-			plat, req = cls.__composer_php_parts(store_dir)
-			idea = cls.__idea_php_level(store_dir if store_dir.is_relative_to(ws_root) else ws_root)
-			if plat or idea:
-				r = (PhpTestAnalyzer.parse_min_php(plat or idea, ''), None)
-			else:
-				raw_req = req or cls.__composer_php_parts(store_dir / 'vendor/magento/product-community-edition')[1]
-				r = (cls.__max_php_branch(raw_req), None)
-		return r
-	# 2026-12-27
-	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
-	# https://github.com/dmitry-ai/harness/issues/1101
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.sync()`
-	@staticmethod
-	def __empty_result(errors: list[str], *, exit_code: int=2, mode: str='', dry_run: bool=False) -> dict[str, Any]:
-		return {'dry_run': dry_run, 'errors': list(errors), 'exit_code': exit_code, 'mode': mode, 'packages': [], 'skipped': [], 'updated_count': 0, 'valid': False}
-	# 2026-12-27
-	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
-	# https://github.com/dmitry-ai/harness/issues/1101
 	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__sync_package()`
 	def __fetch_tags(self, repos: Sequence[tuple[Path, tuple[int, int] | None]], timeout: float) -> list[str]:
 		return [f'git fetch --tags failed in {rp.as_posix()}' for rp, _p in repos if 0 != self.__git(rp, ('fetch', '--tags', '--quiet'), timeout, ro=False).returncode]
@@ -152,13 +113,6 @@ class Mage2ProWorkspaceSynchronizer:
 					pl['action'] = 'aborted'
 		elif not dry_run:
 			errs.extend((e for pl in plans if None is not (e := self.__apply_repo(pl, timeout))))
-	# 2026-12-27
-	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
-	# https://github.com/dmitry-ai/harness/issues/1101
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_project()`
-	@staticmethod
-	def __find_enclosing_store(path: Path) -> Path | None:
-		return next((p.resolve() for p in path.parents if (p / 'vendor/mage2pro').is_dir() and path.is_relative_to(p / 'vendor/mage2pro')), None)
 	# 2026-12-27
 	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
 	# https://github.com/dmitry-ai/harness/issues/1101
@@ -190,27 +144,6 @@ class Mage2ProWorkspaceSynchronizer:
 				if None is not sv and 1 == sv[3] and (None is best or sv > best[0]):
 					best = (sv, tag)
 		return (best[1], None) if None is err and None is not best else (None, err or 'No verified stable semver release tags found')
-	# 2026-12-27
-	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
-	# https://github.com/dmitry-ai/harness/issues/1101
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__detect_store_php()`
-	@staticmethod
-	def __idea_php_level(start: Path) -> str:
-		pctx = next((c for d in (start, *start.parents) if (d / '.idea').is_dir() and any((d / '.idea').glob('*--*/.idea/php.xml')) and (c := ProjectDetector.detect_context(d)).existing_instances), None)
-		php_xml = (pctx.existing_instances[0] / '.idea/php.xml') if None is not pctx else None
-		try:
-			root = ET.parse(php_xml).getroot() if None is not php_xml and php_xml.is_file() else None
-		except (ET.ParseError, OSError):
-			root = None
-		return '' if None is root else next((str(el.attrib.get('php_language_level') or '').strip() for el in root.findall('.//component') if 'PhpProjectSharedConfiguration' == el.attrib.get('name') and el.attrib.get('php_language_level')), '')
-	# 2026-12-27
-	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
-	# https://github.com/dmitry-ai/harness/issues/1101
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__detect_store_php()`
-	@classmethod
-	def __max_php_branch(cls, raw_req: str) -> tuple[int, int] | None:
-		hits = [(int(m.group(1)), int(m.group(2))) for m in cls.__PHP_VER_RE.finditer(cls.__PHP_LT_RE.sub('', raw_req or ''))]
-		return max(hits) if hits else None
 	# 2026-12-27
 	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
 	# https://github.com/dmitry-ai/harness/issues/1101
@@ -264,23 +197,6 @@ class Mage2ProWorkspaceSynchronizer:
 			err = self.__verify_fast_forward(repo, pkg, tag, (head_sha, tag_sha, store_php, timeout))
 			act = 'planned_update' if None is err else 'error'
 		return ({'action': act, 'head_before': head_sha, 'repo': repo, 'store_php': store_php, 'tag': tag, 'tag_sha': tag_sha}, err)
-	# 2026-12-27
-	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
-	# https://github.com/dmitry-ai/harness/issues/1101
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__plan_targets()`
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_client()`
-	@staticmethod
-	def __resolve_store_dir(root: Path) -> Path | None:
-		r: Path | None = root if (root / 'vendor/mage2pro').is_dir() else None
-		if None is r:
-			pctx = ProjectDetector.detect_context(root)
-			inst = pctx.existing_instances[0] if pctx.existing_instances else None
-			try:
-				cand = PropertiesResolver.expand_url('file://$df.m$', IdeaModels.MacroDirs(base_dir=pctx.root, project_dir=inst, props_dir=pctx.root / '.idea'), pctx.idea_macros) if None is not inst and 'df.m' in pctx.idea_macros else (pctx.website_roots[0] if pctx.website_roots else None)
-			except (OSError, ValueError):
-				cand = None
-			r = cand.resolve() if None is not cand and (cand / 'vendor/mage2pro').is_dir() else None
-		return r
 	# 2026-12-27
 	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
 	# https://github.com/dmitry-ai/harness/issues/1101
@@ -366,30 +282,6 @@ class Mage2ProWorkspaceSynchronizer:
 	# 2026-12-27
 	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
 	# https://github.com/dmitry-ai/harness/issues/1101
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_client()`
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_project()`
-	@staticmethod
-	def __scan_mage2pro(store_dir: Path) -> dict[str, Path]:
-		base = store_dir / 'vendor/mage2pro'
-		out: dict[str, Path] = {}
-		for child in sorted(base.iterdir(), key=lambda p: p.name.lower()) if base.is_dir() else ():
-			if child.is_dir() and (child / '.git').exists():
-				pkg = str((ComposerModuleLocator.read_manifest(child) or {}).get('name') or f'mage2pro/{child.name}').strip().lower()
-				out[pkg] = child.resolve()
-		return out
-	# 2026-12-27
-	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
-	# https://github.com/dmitry-ai/harness/issues/1101
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_client()`
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_ml_or_standalone()`
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_vendored_pkg()`
-	@staticmethod
-	def __select_entries(mode: str, available: dict[str, tuple[tuple[Path, tuple[int, int] | None], ...]], skipped: Sequence[dict[str, str]], req_pkgs: list[str]) -> tuple[dict[str, Any] | None, list[str]]:
-		missing = [p for p in req_pkgs if p not in available]
-		return (None, [f"Requested package not in active intersection ({mode}): {', '.join(missing)}"]) if missing else ({'entries': [(k, available[k]) for k in (list(req_pkgs) if req_pkgs else sorted(available))], 'mode': mode, 'skipped': list(skipped)}, [])
-	# 2026-12-27
-	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
-	# https://github.com/dmitry-ai/harness/issues/1101
 	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__run_entries()`
 	def __sync_package(self, pkg: str, repos: Sequence[tuple[Path, tuple[int, int] | None]], cfg: tuple[bool, bool, float]) -> tuple[dict[str, Any], list[str]]:
 		dry_run, fetch, timeout = cfg
@@ -414,6 +306,131 @@ class Mage2ProWorkspaceSynchronizer:
 	# 2026-12-27
 	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
 	# https://github.com/dmitry-ai/harness/issues/1101
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.exec_cli()`
+	# @used-by tests/101–120/101.py::T101::t10
+	# @used-by tests/101–120/101.py::T101::t2
+	# @used-by tests/101–120/101.py::T101::t3
+	# @used-by tests/101–120/101.py::T101::t4
+	# @used-by tests/101–120/101.py::T101::t5
+	# @used-by tests/101–120/101.py::T101::t6
+	# @used-by tests/101–120/101.py::T101::t7
+	# @used-by tests/101–120/101.py::T101::t8
+	# @used-by tests/101–120/101.py::T101::t9
+	def sync(self, project: Path | str, *, dry_run: bool=False, packages: Sequence[str]=(), timeout: float=DEFAULT_TIMEOUT) -> dict[str, Any]:
+		proj = Path(project).resolve()
+		plan, errs = self.__plan_targets(proj, packages) if proj.exists() else (None, [f'Project path not found: {proj.as_posix()}'])
+		return self.__empty_result(errs, dry_run=dry_run) if errs or None is plan else self.__run_entries(plan, (dry_run, bool(self.__opts.get('fetch', True)), timeout))
+	# 2026-12-27
+	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+	# https://github.com/dmitry-ai/harness/issues/1101
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__detect_store_php()`
+	@staticmethod
+	def __composer_php_parts(path: Path) -> tuple[str, str]:
+		man = ComposerModuleLocator.read_manifest(path) or {}
+		cfg = man.get('config') if isinstance(man.get('config'), dict) else {}
+		plat = cfg.get('platform') if isinstance(cfg.get('platform'), dict) else {}
+		req = man.get('require') if isinstance(man.get('require'), dict) else {}
+		return (str(plat.get('php') or '').strip(), str(req.get('php') or '').strip())
+	# 2026-12-27
+	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+	# https://github.com/dmitry-ai/harness/issues/1101
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_client()`
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_ml_or_standalone()`
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_project()`
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_vendored_pkg()`
+	@classmethod
+	def __detect_store_php(cls, store_dir: Path, ws_root: Path, explicit: str | None) -> tuple[tuple[int, int] | None, str | None]:
+		if None is not explicit and '' != str(explicit).strip():
+			parsed = PhpTestAnalyzer.parse_min_php(str(explicit).strip(), '')
+			r: tuple[tuple[int, int] | None, str | None] = (parsed, None) if None is not parsed else (None, f'Invalid --store-php baseline: {explicit!r}')
+		else:
+			plat, req = cls.__composer_php_parts(store_dir)
+			idea = cls.__idea_php_level(store_dir if store_dir.is_relative_to(ws_root) else ws_root)
+			if plat or idea:
+				r = (PhpTestAnalyzer.parse_min_php(plat or idea, ''), None)
+			else:
+				raw_req = req or cls.__composer_php_parts(store_dir / 'vendor/magento/product-community-edition')[1]
+				r = (cls.__max_php_branch(raw_req), None)
+		return r
+	# 2026-12-27
+	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+	# https://github.com/dmitry-ai/harness/issues/1101
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.sync()`
+	@staticmethod
+	def __empty_result(errors: list[str], *, exit_code: int=2, mode: str='', dry_run: bool=False) -> dict[str, Any]:
+		return {'dry_run': dry_run, 'errors': list(errors), 'exit_code': exit_code, 'mode': mode, 'packages': [], 'skipped': [], 'updated_count': 0, 'valid': False}
+	# 2026-12-27
+	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+	# https://github.com/dmitry-ai/harness/issues/1101
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_project()`
+	@staticmethod
+	def __find_enclosing_store(path: Path) -> Path | None:
+		return next((p.resolve() for p in path.parents if (p / 'vendor/mage2pro').is_dir() and path.is_relative_to(p / 'vendor/mage2pro')), None)
+	# 2026-12-27
+	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+	# https://github.com/dmitry-ai/harness/issues/1101
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__detect_store_php()`
+	@staticmethod
+	def __idea_php_level(start: Path) -> str:
+		pctx = next((c for d in (start, *start.parents) if (d / '.idea').is_dir() and any((d / '.idea').glob('*--*/.idea/php.xml')) and (c := ProjectDetector.detect_context(d)).existing_instances), None)
+		php_xml = (pctx.existing_instances[0] / '.idea/php.xml') if None is not pctx else None
+		try:
+			root = ET.parse(php_xml).getroot() if None is not php_xml and php_xml.is_file() else None
+		except (ET.ParseError, OSError):
+			root = None
+		return '' if None is root else next((str(el.attrib.get('php_language_level') or '').strip() for el in root.findall('.//component') if 'PhpProjectSharedConfiguration' == el.attrib.get('name') and el.attrib.get('php_language_level')), '')
+	# 2026-12-27
+	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+	# https://github.com/dmitry-ai/harness/issues/1101
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__detect_store_php()`
+	@classmethod
+	def __max_php_branch(cls, raw_req: str) -> tuple[int, int] | None:
+		hits = [(int(m.group(1)), int(m.group(2))) for m in cls.__PHP_VER_RE.finditer(cls.__PHP_LT_RE.sub('', raw_req or ''))]
+		return max(hits) if hits else None
+	# 2026-12-27
+	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+	# https://github.com/dmitry-ai/harness/issues/1101
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__plan_targets()`
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_client()`
+	@staticmethod
+	def __resolve_store_dir(root: Path) -> Path | None:
+		r: Path | None = root if (root / 'vendor/mage2pro').is_dir() else None
+		if None is r:
+			pctx = ProjectDetector.detect_context(root)
+			inst = pctx.existing_instances[0] if pctx.existing_instances else None
+			try:
+				cand = PropertiesResolver.expand_url('file://$df.m$', IdeaModels.MacroDirs(base_dir=pctx.root, project_dir=inst, props_dir=pctx.root / '.idea'), pctx.idea_macros) if None is not inst and 'df.m' in pctx.idea_macros else (pctx.website_roots[0] if pctx.website_roots else None)
+			except (OSError, ValueError):
+				cand = None
+			r = cand.resolve() if None is not cand and (cand / 'vendor/mage2pro').is_dir() else None
+		return r
+	# 2026-12-27
+	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+	# https://github.com/dmitry-ai/harness/issues/1101
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_client()`
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_project()`
+	@staticmethod
+	def __scan_mage2pro(store_dir: Path) -> dict[str, Path]:
+		base = store_dir / 'vendor/mage2pro'
+		out: dict[str, Path] = {}
+		for child in sorted(base.iterdir(), key=lambda p: p.name.lower()) if base.is_dir() else ():
+			if child.is_dir() and (child / '.git').exists():
+				pkg = str((ComposerModuleLocator.read_manifest(child) or {}).get('name') or f'mage2pro/{child.name}').strip().lower()
+				out[pkg] = child.resolve()
+		return out
+	# 2026-12-27
+	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+	# https://github.com/dmitry-ai/harness/issues/1101
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_client()`
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_ml_or_standalone()`
+	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.__route_vendored_pkg()`
+	@staticmethod
+	def __select_entries(mode: str, available: dict[str, tuple[tuple[Path, tuple[int, int] | None], ...]], skipped: Sequence[dict[str, str]], req_pkgs: list[str]) -> tuple[dict[str, Any] | None, list[str]]:
+		missing = [p for p in req_pkgs if p not in available]
+		return (None, [f"Requested package not in active intersection ({mode}): {', '.join(missing)}"]) if missing else ({'entries': [(k, available[k]) for k in (list(req_pkgs) if req_pkgs else sorted(available))], 'mode': mode, 'skipped': list(skipped)}, [])
+	# 2026-12-27
+	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+	# https://github.com/dmitry-ai/harness/issues/1101
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_sync_mage2pro()`
 	@classmethod
 	def exec_cli(cls, args: Any) -> dict[str, Any]:
@@ -430,20 +447,3 @@ class Mage2ProWorkspaceSynchronizer:
 		lines.extend((f"  {p['package']} -> {p['target_tag']} ({'OK' if p['valid'] else 'ERR'})" for p in res.get('packages') or ()))
 		lines.extend((f'  ERROR: {e}' for e in res.get('errors') or ()))
 		return '\n'.join(lines) + '\n'
-	# 2026-12-27
-	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
-	# https://github.com/dmitry-ai/harness/issues/1101
-	# @used-by :meth:`Mage2ProWorkspaceSynchronizer.exec_cli()`
-	# @used-by tests/101–120/101.py::T101::t10
-	# @used-by tests/101–120/101.py::T101::t2
-	# @used-by tests/101–120/101.py::T101::t3
-	# @used-by tests/101–120/101.py::T101::t4
-	# @used-by tests/101–120/101.py::T101::t5
-	# @used-by tests/101–120/101.py::T101::t6
-	# @used-by tests/101–120/101.py::T101::t7
-	# @used-by tests/101–120/101.py::T101::t8
-	# @used-by tests/101–120/101.py::T101::t9
-	def sync(self, project: Path | str, *, dry_run: bool=False, packages: Sequence[str]=(), timeout: float=DEFAULT_TIMEOUT) -> dict[str, Any]:
-		proj = Path(project).resolve()
-		plan, errs = self.__plan_targets(proj, packages) if proj.exists() else (None, [f'Project path not found: {proj.as_posix()}'])
-		return self.__empty_result(errs, dry_run=dry_run) if errs or None is plan else self.__run_entries(plan, (dry_run, bool(self.__opts.get('fetch', True)), timeout))

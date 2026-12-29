@@ -16,18 +16,6 @@ class AddonsProfileAdapter:
 	# @used-by :func:`Df.Harness.lib.runtime_cache._load_uncached_settings()`
 	def __init__(self, registry: Any) -> None:
 		self.__registry = registry
-	# @used-by :meth:`AddonsProfileAdapter.__apply_platform()`
-	@staticmethod
-	def __apply_overrides(plat_id: str, instances: dict[str, dict[str, Any]], raw_overrides: Any) -> None:
-		if None is not raw_overrides:
-			if not isinstance(raw_overrides, dict):
-				raise ValueError(f'runtime.json platforms.{plat_id}.instance_overrides must be an object')
-			for inst_id, patch_cfg in raw_overrides.items():
-				if inst_id not in instances:
-					raise ValueError(f'runtime.json platforms.{plat_id}.instance_overrides references unknown profile {inst_id!r}')
-				if not isinstance(patch_cfg, dict):
-					raise ValueError(f'runtime.json platforms.{plat_id}.instance_overrides.{inst_id} must be an object')
-				AddonsProfileAdapter.__merge_instance_override(plat_id, inst_id, instances[inst_id], patch_cfg)
 	# @used-by :meth:`AddonsProfileAdapter.apply()`
 	def __apply_platform(self, plat_id: str, plat_cfg: dict[str, Any]) -> Path | None:
 		source_key = plat_cfg.get('instances_source')
@@ -44,6 +32,41 @@ class AddonsProfileAdapter:
 			plat_cfg.pop('instance_overrides', None)
 			r = src_path
 		return r
+	# @used-by :meth:`AddonsProfileAdapter.__apply_platform()`
+	def __resolve_source_path(self, plat_id: str, plat_cfg: dict[str, Any], source_key: Any) -> Path:
+		if 'instances' in plat_cfg or 'homes' in plat_cfg:
+			raise ValueError(f'runtime.json platforms.{plat_id} cannot define both instances_source and instances or homes')
+		if AddonsProfileAdapter.__SUPPORTED_SOURCE != source_key:
+			raise ValueError(f'Unsupported runtime.json platforms.{plat_id}.instances_source: {source_key!r}')
+		raw_ref = plat_cfg.get(source_key)
+		if not isinstance(raw_ref, str) or not raw_ref.strip():
+			raise ValueError(f'runtime.json platforms.{plat_id}.{source_key} must be a non-empty path')
+		return Path(self.__registry.expand(raw_ref))
+	# @used-by :func:`Df.Harness.lib.runtime_cache._load_uncached_settings()`
+	def apply(self, raw: dict[str, Any]) -> tuple[Path, ...]:
+		tracked: list[Path] = []
+		plats = raw.get('platforms') if isinstance(raw, dict) else None
+		if isinstance(plats, dict):
+			seen_global: dict[str, str] = {}
+			for plat_id, plat_cfg in plats.items():
+				if isinstance(plat_cfg, dict):
+					src = self.__apply_platform(str(plat_id), plat_cfg)
+					if None is not src:
+						tracked.append(src)
+					AddonsProfileAdapter.__record_global_instances(str(plat_id), plat_cfg, seen_global)
+		return tuple(tracked)
+	# @used-by :meth:`AddonsProfileAdapter.__apply_platform()`
+	@staticmethod
+	def __apply_overrides(plat_id: str, instances: dict[str, dict[str, Any]], raw_overrides: Any) -> None:
+		if None is not raw_overrides:
+			if not isinstance(raw_overrides, dict):
+				raise ValueError(f'runtime.json platforms.{plat_id}.instance_overrides must be an object')
+			for inst_id, patch_cfg in raw_overrides.items():
+				if inst_id not in instances:
+					raise ValueError(f'runtime.json platforms.{plat_id}.instance_overrides references unknown profile {inst_id!r}')
+				if not isinstance(patch_cfg, dict):
+					raise ValueError(f'runtime.json platforms.{plat_id}.instance_overrides.{inst_id} must be an object')
+				AddonsProfileAdapter.__merge_instance_override(plat_id, inst_id, instances[inst_id], patch_cfg)
 	# @used-by :meth:`AddonsProfileAdapter.__build_instance()`
 	@staticmethod
 	def __attach_optional_fields(plat_id: str, pid: str, entry: dict[str, Any], inst: dict[str, Any]) -> None:
@@ -172,16 +195,6 @@ class AddonsProfileAdapter:
 		esc_inst = dfh_escape_template_literal(inst_id)
 		prefix = AddonsProfileAdapter.__PLATFORM_LABELS.get(adapter_kind, plat_id.capitalize())
 		return dfh_escape_template_literal(raw_label.strip()) if None is not raw_label else (f'{prefix} {esc_inst} (Default)' if 'A0' == pid else f'{prefix} {esc_inst}')
-	# @used-by :meth:`AddonsProfileAdapter.__apply_platform()`
-	def __resolve_source_path(self, plat_id: str, plat_cfg: dict[str, Any], source_key: Any) -> Path:
-		if 'instances' in plat_cfg or 'homes' in plat_cfg:
-			raise ValueError(f'runtime.json platforms.{plat_id} cannot define both instances_source and instances or homes')
-		if AddonsProfileAdapter.__SUPPORTED_SOURCE != source_key:
-			raise ValueError(f'Unsupported runtime.json platforms.{plat_id}.instances_source: {source_key!r}')
-		raw_ref = plat_cfg.get(source_key)
-		if not isinstance(raw_ref, str) or not raw_ref.strip():
-			raise ValueError(f'runtime.json platforms.{plat_id}.{source_key} must be a non-empty path')
-		return Path(self.__registry.expand(raw_ref))
 	# @used-by :meth:`AddonsProfileAdapter.__build_instance()`
 	@staticmethod
 	def __validate_core_fields(plat_id: str, entry: dict[str, Any], adapter_kind: str) -> tuple[str, str | None]:
@@ -192,16 +205,3 @@ class AddonsProfileAdapter:
 		if (not null_ok) and ((not isinstance(ud, str)) or (not AddonsProfileAdapter.__USER_DATA_RE.match(ud))):
 			raise ValueError(f'Invalid userData segment in {plat_id} profile {pid!r}: {ud!r}')
 		return (pid, ud)
-	# @used-by :func:`Df.Harness.lib.runtime_cache._load_uncached_settings()`
-	def apply(self, raw: dict[str, Any]) -> tuple[Path, ...]:
-		tracked: list[Path] = []
-		plats = raw.get('platforms') if isinstance(raw, dict) else None
-		if isinstance(plats, dict):
-			seen_global: dict[str, str] = {}
-			for plat_id, plat_cfg in plats.items():
-				if isinstance(plat_cfg, dict):
-					src = self.__apply_platform(str(plat_id), plat_cfg)
-					if None is not src:
-						tracked.append(src)
-					AddonsProfileAdapter.__record_global_instances(str(plat_id), plat_cfg, seen_global)
-		return tuple(tracked)

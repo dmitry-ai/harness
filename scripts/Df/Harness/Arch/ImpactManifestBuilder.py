@@ -19,6 +19,26 @@ class ImpactManifestBuilder:
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_impact_consumers()`
 	def __init__(self, repo: Path) -> None:
 		self.__repo = Path(repo).resolve()
+	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
+	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_impact_consumers()`
+	def build(self, target_rels: Sequence[str], *, spec_text: str | None=None, declared_participants: Sequence[str]=()) -> dict[str, Any]:
+		targets = sorted({str(x).strip().replace('\\', '/').lstrip('./') for x in target_rels if str(x).strip()})
+		allowed = ImpactManifestBuilder.derive_allowed_cross_imports(self.__repo, targets, declared_participants, spec_text) if self.__repo.is_dir() else []
+		if (not targets) or (not self.__repo.is_dir()):
+			r: dict[str, Any] = {'targets': targets, 'direct_consumers': [], 'transitive_consumers': [], 'dependency_order': targets, 'cycle_nodes': [], 'unmentioned_direct_consumers': [], 'breaking_symbol_changes': [], 'omitted_breaking_consumers': [], 'allowed_cross_imports': allowed, 'target_neighbors': {t: [] for t in targets}}
+		else:
+			repo_files = ImpactManifestBuilder.__collect_repo_files(self.__repo)
+			alias_map = ImpactManifestBuilder.__build_alias_map(repo_files)
+			direct, transitive, dep_graph, parsed = ImpactManifestBuilder.__scan_consumers(repo_files, alias_map, targets)
+			order, cycles = ImpactManifestBuilder.__topo_order(set(targets) | transitive, dep_graph)
+			changes, changed_by_file = ImpactManifestBuilder.__breaking_changes(self.__repo, targets)
+			target_set = set(targets)
+			unmentioned = [c for c in sorted(direct) if not ImpactManifestBuilder.__is_mentioned(c, spec_text, target_set)]
+			omitted_breaking = ImpactManifestBuilder.__omitted_breaking(direct, dep_graph, changed_by_file, parsed, spec_text, target_set)
+			# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
+			neighbors = ImpactManifestBuilder.__build_target_neighbors(targets, dep_graph)
+			r = {'targets': targets, 'direct_consumers': sorted(direct), 'transitive_consumers': sorted(transitive), 'dependency_order': order, 'cycle_nodes': cycles, 'unmentioned_direct_consumers': unmentioned, 'breaking_symbol_changes': changes, 'omitted_breaking_consumers': omitted_breaking, 'allowed_cross_imports': allowed, 'target_neighbors': neighbors}
+		return r
 	# @used-by :meth:`ImpactManifestBuilder.__build_alias_map()`
 	# @used-by :meth:`ImpactManifestBuilder.__is_mentioned()`
 	# @used-by :meth:`ImpactManifestBuilder.derive_allowed_cross_imports()`
@@ -298,26 +318,6 @@ class ImpactManifestBuilder:
 			refs.add(node.attr)
 		elif isinstance(node, ast.Name):
 			refs.add(node.id)
-	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
-	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__filter_impact_consumers()`
-	def build(self, target_rels: Sequence[str], *, spec_text: str | None=None, declared_participants: Sequence[str]=()) -> dict[str, Any]:
-		targets = sorted({str(x).strip().replace('\\', '/').lstrip('./') for x in target_rels if str(x).strip()})
-		allowed = ImpactManifestBuilder.derive_allowed_cross_imports(self.__repo, targets, declared_participants, spec_text) if self.__repo.is_dir() else []
-		if (not targets) or (not self.__repo.is_dir()):
-			r: dict[str, Any] = {'targets': targets, 'direct_consumers': [], 'transitive_consumers': [], 'dependency_order': targets, 'cycle_nodes': [], 'unmentioned_direct_consumers': [], 'breaking_symbol_changes': [], 'omitted_breaking_consumers': [], 'allowed_cross_imports': allowed, 'target_neighbors': {t: [] for t in targets}}
-		else:
-			repo_files = ImpactManifestBuilder.__collect_repo_files(self.__repo)
-			alias_map = ImpactManifestBuilder.__build_alias_map(repo_files)
-			direct, transitive, dep_graph, parsed = ImpactManifestBuilder.__scan_consumers(repo_files, alias_map, targets)
-			order, cycles = ImpactManifestBuilder.__topo_order(set(targets) | transitive, dep_graph)
-			changes, changed_by_file = ImpactManifestBuilder.__breaking_changes(self.__repo, targets)
-			target_set = set(targets)
-			unmentioned = [c for c in sorted(direct) if not ImpactManifestBuilder.__is_mentioned(c, spec_text, target_set)]
-			omitted_breaking = ImpactManifestBuilder.__omitted_breaking(direct, dep_graph, changed_by_file, parsed, spec_text, target_set)
-			# 2026-12-08 "Implement ReviewLedgerWriter and bounded Round 2 delta convergence": https://github.com/dmitry-ai/harness/issues/611
-			neighbors = ImpactManifestBuilder.__build_target_neighbors(targets, dep_graph)
-			r = {'targets': targets, 'direct_consumers': sorted(direct), 'transitive_consumers': sorted(transitive), 'dependency_order': order, 'cycle_nodes': cycles, 'unmentioned_direct_consumers': unmentioned, 'breaking_symbol_changes': changes, 'omitted_breaking_consumers': omitted_breaking, 'allowed_cross_imports': allowed, 'target_neighbors': neighbors}
-		return r
 	# 2026-12-07 "Implement Tier-0 static symbol contract compiler for arch-prepare": https://github.com/dmitry-ai/harness/issues/575
 	# 2026-12-07 "Use lightweight derive_allowed_cross_imports in DesignProxyEvaluator fallback": https://github.com/dmitry-ai/harness/issues/580
 	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.__allowed_imports_for_pkg()`

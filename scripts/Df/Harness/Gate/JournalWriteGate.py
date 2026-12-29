@@ -19,6 +19,31 @@ class JournalWriteGate:
 	__READONLY_EXES = frozenset({'cat', 'dir', 'get-childitem', 'get-content', 'get-item', 'grep', 'head', 'ls', 'rg', 'select-string', 'stat', 'tail', 'test-path', 'type', 'wc'})
 	__SAFE_READONLY_EXES = __READONLY_EXES | __CD_EXES
 	__SANCTIONED_SCRIPTS = frozenset({'df_github_issue.py', 'harness.py', 'upwork_project.py', 'validate_links.py'})
+	# @used-by :func:`agent_tools.gates.journal_write.check()`
+	# @used-by tests/21–40/36.py::T36::t14
+	# @used-by tests/21–40/36.py::T36::t16
+	# @used-by tests/41–60/42.py::T42::t15
+	# @used-by tests/41–60/42.py::T42::t16
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		r = None
+		safe_args = args or {}
+		cwd_raw = str((payload or {}).get('cwd') or '')
+		if name in ('write_file', 'edit_file'):
+			if JournalWriteGate.__file_targets_journal(safe_args, cwd_raw):
+				r = 'FILE-3 / FILE-4: Direct write_file or edit_file to journal req/res (or \u227b/\u227a) files is prohibited; use harness.py answer-prepare to record primary responses with answer-groups receipts.'
+		elif 'run_command' == name:
+			cmd = str(safe_args.get('CommandLine') or safe_args.get('command', ''))
+			if JournalWriteGate.__runs_record_step(cmd):
+				r = 'FILE-3 / FILE-4: Executing record_step.py is prohibited; use harness.py answer-prepare to record primary responses with answer-groups receipts.'
+			# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
+			elif JournalWriteGate.__shell_mutates_journal(cmd, cwd_raw):
+				r = 'FILE-3 / FILE-4: Unsanctioned shell mutations targeting journal (\ua66e / \ua66eM) req/res (or \u227b/\u227a) files are prohibited; use harness.py answer-prepare.'
+		# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+		if None is not r and JournalWriteGate.__policy_allows_journal(name, safe_args, payload):
+			r = None
+		if None is r and JournalWriteGate.__may_touch_turns(name, safe_args, payload):
+			r = JournalWriteGate.__check_turn_perimeter(name, safe_args, payload)
+		return r
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__shell_mutates_journal()`
 	@staticmethod
@@ -270,28 +295,3 @@ class JournalWriteGate:
 	def __text_mentions_journal(raw: str) -> bool:
 		decoded = str(raw or '').replace('\\ua66e', '\ua66e').replace('\\uA66E', '\ua66e').replace('\\u227a', '\u227a').replace('\\u227A', '\u227a').replace('\\u227b', '\u227b').replace('\\u227B', '\u227b')
 		return '\ua66e' in decoded and any((JournalWriteGate.__is_journal_target(c) for c in JournalWriteGate.__split_candidates(decoded)))
-	# @used-by :func:`agent_tools.gates.journal_write.check()`
-	# @used-by tests/21–40/36.py::T36::t14
-	# @used-by tests/21–40/36.py::T36::t16
-	# @used-by tests/41–60/42.py::T42::t15
-	# @used-by tests/41–60/42.py::T42::t16
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		r = None
-		safe_args = args or {}
-		cwd_raw = str((payload or {}).get('cwd') or '')
-		if name in ('write_file', 'edit_file'):
-			if JournalWriteGate.__file_targets_journal(safe_args, cwd_raw):
-				r = 'FILE-3 / FILE-4: Direct write_file or edit_file to journal req/res (or \u227b/\u227a) files is prohibited; use harness.py answer-prepare to record primary responses with answer-groups receipts.'
-		elif 'run_command' == name:
-			cmd = str(safe_args.get('CommandLine') or safe_args.get('command', ''))
-			if JournalWriteGate.__runs_record_step(cmd):
-				r = 'FILE-3 / FILE-4: Executing record_step.py is prohibited; use harness.py answer-prepare to record primary responses with answer-groups receipts.'
-			# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
-			elif JournalWriteGate.__shell_mutates_journal(cmd, cwd_raw):
-				r = 'FILE-3 / FILE-4: Unsanctioned shell mutations targeting journal (\ua66e / \ua66eM) req/res (or \u227b/\u227a) files are prohibited; use harness.py answer-prepare.'
-		# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
-		if None is not r and JournalWriteGate.__policy_allows_journal(name, safe_args, payload):
-			r = None
-		if None is r and JournalWriteGate.__may_touch_turns(name, safe_args, payload):
-			r = JournalWriteGate.__check_turn_perimeter(name, safe_args, payload)
-		return r

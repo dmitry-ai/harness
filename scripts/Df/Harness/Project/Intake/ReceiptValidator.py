@@ -15,29 +15,6 @@ class ReceiptValidator:
 	# @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__unlink_and_mark_drained()`
 	def __init__(self, receipt: dict, capture: Path, project: Path, state: dict) -> None:
 		self.__receipt, self.__capture, self.__project, self.__state = (receipt, capture, project, state)
-	# @used-by :meth:`ReceiptValidator.validate_new_staging()`
-	@staticmethod
-	def __declared_attachments(capture: Path, source: dict, files: dict[str, bytes]) -> set[str]:
-		r: set[str] = set()
-		for asset in source.get('saved_attachments') or []:
-			path = IntakePathGuard.plain(asset['path'])
-			if not path.is_relative_to(capture):
-				raise ValueError('Source attachment belongs outside this staging capture')
-			relative = path.relative_to(capture).as_posix()
-			if not relative.startswith('attachments/') or df_sha256(files[relative]) != asset['sha256']:
-				raise ValueError('A captured attachment is missing or changed')
-			r.add(relative)
-		return r
-	# @used-by :meth:`ReceiptValidator.verify_snapshot()`
-	@staticmethod
-	def __verify_permanent_assets(kb_dir: Path, evidence: Path, source: dict, saved: dict) -> None:
-		assets, permanent = (source.get('saved_attachments') or [], saved.get('asset_evidence') or [])
-		if sorted((x['sha256'] for x in assets)) != sorted((x['sha256'] for x in permanent)):
-			raise ValueError('The permanent snapshot does not retain every attachment')
-		for asset in permanent:
-			target = IntakePathGuard.within(kb_dir, asset['file'])
-			if not target.is_relative_to(evidence) or df_sha256(IntakePathGuard.read_stable(target)) != asset['sha256']:
-				raise ValueError('A permanent attachment is missing or changed; staging is preserved')
 	# @used-by :func:`agent_tools.intake._validate_receipt()`
 	# @used-by :meth:`Df.Harness.Analysis.Claim.ManifestPrimaryVerifier.ManifestPrimaryVerifier.__check_intake()`
 	# @used-by :meth:`Df.Harness.Project.Intake.CaptureCommitter.CaptureCommitter.__apply_drain()`
@@ -63,6 +40,29 @@ class ReceiptValidator:
 		source = json.loads(IntakePathGuard.read_stable(IntakePathGuard.within(self.__project, original['durable_file'])).decode('utf-8-sig'))
 		if self.verify_snapshot(self.__project, self.__state, source) != rec['snapshot']:
 			raise ValueError('The permanent snapshot changed during intake; staging is preserved')
+	# @used-by :meth:`ReceiptValidator.validate_new_staging()`
+	@staticmethod
+	def __declared_attachments(capture: Path, source: dict, files: dict[str, bytes]) -> set[str]:
+		r: set[str] = set()
+		for asset in source.get('saved_attachments') or []:
+			path = IntakePathGuard.plain(asset['path'])
+			if not path.is_relative_to(capture):
+				raise ValueError('Source attachment belongs outside this staging capture')
+			relative = path.relative_to(capture).as_posix()
+			if not relative.startswith('attachments/') or df_sha256(files[relative]) != asset['sha256']:
+				raise ValueError('A captured attachment is missing or changed')
+			r.add(relative)
+		return r
+	# @used-by :meth:`ReceiptValidator.verify_snapshot()`
+	@staticmethod
+	def __verify_permanent_assets(kb_dir: Path, evidence: Path, source: dict, saved: dict) -> None:
+		assets, permanent = (source.get('saved_attachments') or [], saved.get('asset_evidence') or [])
+		if sorted((x['sha256'] for x in assets)) != sorted((x['sha256'] for x in permanent)):
+			raise ValueError('The permanent snapshot does not retain every attachment')
+		for asset in permanent:
+			target = IntakePathGuard.within(kb_dir, asset['file'])
+			if not target.is_relative_to(evidence) or df_sha256(IntakePathGuard.read_stable(target)) != asset['sha256']:
+				raise ValueError('A permanent attachment is missing or changed; staging is preserved')
 	# @used-by :func:`agent_tools.intake._validate_new()`
 	# @used-by :meth:`Df.Harness.Project.Intake.ReceiptBuilder.ReceiptBuilder.build()`
 	@classmethod

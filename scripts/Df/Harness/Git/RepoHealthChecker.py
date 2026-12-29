@@ -32,19 +32,6 @@ class RepoHealthChecker:
 			detail = (proc.stderr or proc.stdout or f'health command exited {proc.returncode}').strip()
 			r = {'ok': False, 'skipped': False, 'state': state or 'error', 'exit_code': proc.returncode, 'error': detail[:600]}
 		return r
-	# @used-by :meth:`RepoHealthChecker.__interpret_proc()`
-	@staticmethod
-	def __parse_state(stdout: str) -> str:
-		r = ''
-		text = (stdout or '').strip()
-		if text:
-			try:
-				parsed = json.loads(text)
-			except ValueError:
-				parsed = None
-			if isinstance(parsed, dict):
-				r = str(parsed.get('state') or '').strip().lower()
-		return r
 	# @used-by :func:`agent_tools.polyglot_land.run_repo_health_check()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.__post_merge_checks()`
 	# @used-by tests/1–20/19.py::T19::t2
@@ -61,4 +48,17 @@ class RepoHealthChecker:
 				r = {'ok': False, 'skipped': False, 'state': 'error', 'exit_code': -1, 'error': str(exc)}
 			else:
 				r = self.__interpret_proc(proc, eff)
+		return r
+	# @used-by :meth:`RepoHealthChecker.__interpret_proc()`
+	@staticmethod
+	def __parse_state(stdout: str) -> str:
+		r = ''
+		text = (stdout or '').strip()
+		if text:
+			try:
+				parsed = json.loads(text)
+			except ValueError:
+				parsed = None
+			if isinstance(parsed, dict):
+				r = str(parsed.get('state') or '').strip().lower()
 		return r

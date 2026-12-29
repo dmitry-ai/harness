@@ -13,6 +13,10 @@ class CliOutputJsonParser:
 	# @used-by :func:`agent_tools.cli_output_json.top_level_json_has_failure()`
 	def __init__(self, text: str) -> None:
 		self.__text = text
+	# @used-by :func:`agent_tools.cli_output_json.top_level_json_has_failure()`
+	def has_failure(self) -> bool:
+		objs, trunc_fail = CliOutputJsonParser.extract_objects(self.__text)
+		return trunc_fail or any((False is obj.get('valid') or False is obj.get('ok') for obj in objs))
 	# @used-by :meth:`CliOutputJsonParser.extract_objects()`
 	@staticmethod
 	def __body_without_header(text: str) -> str:
@@ -60,7 +64,3 @@ class CliOutputJsonParser:
 			elif failed:
 				trunc_fail = True
 		return (objs, trunc_fail)
-	# @used-by :func:`agent_tools.cli_output_json.top_level_json_has_failure()`
-	def has_failure(self) -> bool:
-		objs, trunc_fail = CliOutputJsonParser.extract_objects(self.__text)
-		return trunc_fail or any((False is obj.get('valid') or False is obj.get('ok') for obj in objs))

@@ -13,13 +13,6 @@ class HeadingNumberingEvaluator:
 	# @used-by :meth:`HeadingNumberingEvaluator.check_runner()`
 	def __init__(self, response: str | None) -> None:
 		self.__response = response or ''
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops._run_runner_audits()`
-	@staticmethod
-	def check_runner(runner: Any) -> None:
-		chk = HeadingNumberingEvaluator(getattr(runner, 'response', '')).evaluate()
-		runner.value['heading_numbering_check'] = chk
-		if not chk['verified']:
-			runner._fail_gate('heading_numbering', '; '.join(chk['violations']))
 	# @used-by :func:`Df.Harness.lib.completion_commands._eval_heading_numbering()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__heading_numbering_messages()`
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__audit_prepared_heading_numbering()`
@@ -29,3 +22,10 @@ class HeadingNumberingEvaluator:
 		body = HeaderRenderer.strip_leading(self.__response)
 		roots = HeadingTreeParser(body).parse()
 		return HeadingNumberingSpecification(roots).evaluate()
+	# @used-by :func:`Df.Harness.lib.blocked_report_ops._run_runner_audits()`
+	@staticmethod
+	def check_runner(runner: Any) -> None:
+		chk = HeadingNumberingEvaluator(getattr(runner, 'response', '')).evaluate()
+		runner.value['heading_numbering_check'] = chk
+		if not chk['verified']:
+			runner._fail_gate('heading_numbering', '; '.join(chk['violations']))

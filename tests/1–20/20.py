@@ -31,23 +31,6 @@ class T20(unittest.TestCase):
 	_WARM = (CodeStyleChecker('scripts/w.py', 'x = 1\n').check(), NonPyCodeStyleSpecification(None, 'w.js', 'const x = 1;').violations())
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
-	# @used-by tests/1–20/20.py
-	@staticmethod
-	def _make_magento_repo(repo: Path) -> Path:
-		clone_template_git_repo(repo)
-		(repo / 'composer.json').write_text(json.dumps({'type': 'magento2-module'}), encoding='utf-8')
-		return repo
-	# 2026-12-27
-	# "Pre-seed module fixtures for slow unit test cases":
-	# https://github.com/dmitry-ai/harness/issues/1128
-	# @used-by tests/1–20/20.py
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		return Path(cls._td.name).resolve() / name
-	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		clean = "def f(x):\n\t'''Docstring ok'''\n\tif None is x:\n\t\tr = \"don't\"\n\telse:\n\t\tr = 'ok' if 0 <= x <= 10 else 'bad\\nline'\n\treturn r\ndef gen(items):\n\tfor it in items:\n\t\tif 0 == it:\n\t\t\treturn\n\t\tyield it\n"
@@ -256,6 +239,23 @@ class T20(unittest.TestCase):
 			with patch.object(Enforcement, 'git_head_text', return_value=None):
 				self.assertEqual([], verify_staged_code_style_ratchet(repo, ['scripts/bad.py', 'scripts/p6.php'], use_index=False, policy=pol_agg))
 				self.assertEqual(2, len(verify_staged_code_style_ratchet(repo, ['scripts/bad.py', 'scripts/p6.php'], use_index=False, policy=pol_md)))
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by tests/1–20/20.py
+	@staticmethod
+	def _make_magento_repo(repo: Path) -> Path:
+		clone_template_git_repo(repo)
+		(repo / 'composer.json').write_text(json.dumps({'type': 'magento2-module'}), encoding='utf-8')
+		return repo
+	# 2026-12-27
+	# "Pre-seed module fixtures for slow unit test cases":
+	# https://github.com/dmitry-ai/harness/issues/1128
+	# @used-by tests/1–20/20.py
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		return Path(cls._td.name).resolve() / name
 # 2026-12-27
 # "Pre-seed module fixtures for slow unit test cases":
 # https://github.com/dmitry-ai/harness/issues/1128

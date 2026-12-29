@@ -51,23 +51,6 @@ class PackagePreparer:
 			raise ValueError('A significant/critical finding on this exact answer requires a significant package and two independent A.A')
 		return data
 	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
-	# @used-by :meth:`PackagePreparer.__hydrate_evidence_memento()`
-	@staticmethod
-	def __collect_analysis_evidence(value: dict) -> tuple[list[str], dict[str, list[str]]]:
-		urls: list[str] = []
-		quotes: dict[str, list[str]] = {}
-		for ref in PackagePreparer.__iter_evidence_refs(value):
-			src = str(ref.get('source') or '').strip()
-			if src.lower().startswith(('http://', 'https://')):
-				if src not in urls:
-					urls.append(src)
-				quote = ' '.join(str(ref.get('quote') or '').split())
-				if quote:
-					bucket = quotes.setdefault(urldefrag(src)[0], [])
-					if quote not in bucket:
-						bucket.append(quote)
-		return (urls, quotes)
-	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
 	# @used-by :meth:`PackagePreparer.__build_data()`
 	def __hydrate_evidence_memento(self, value: dict) -> list[dict]:
@@ -79,19 +62,6 @@ class PackagePreparer:
 				urls.append(resp_url)
 		_, excerpts = EvidenceExcerptHydrator.hydrate(self.__root, urls, per_url_quotes=per_url_quotes, max_urls=EvidenceExcerptHydrator.MAX_URLS, max_total_bytes=EvidenceExcerptHydrator.MAX_TOTAL_BYTES, strict=False, allowed_error_probe_urls=allowed_probes or None)
 		return excerpts
-	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
-	# @used-by :meth:`PackagePreparer.__collect_analysis_evidence()`
-	@staticmethod
-	def __iter_evidence_refs(value: dict) -> list[dict]:
-		out: list[dict] = []
-		if isinstance(value, dict):
-			for sec in PackagePreparer.__CLAIM_SECTIONS:
-				items = value.get(sec)
-				if isinstance(items, list):
-					for item in items:
-						if isinstance(item, dict):
-							out.extend((ref for ref in list(item.get('evidence') or ()) + list(item.get('primary_evidence') or ()) if isinstance(ref, dict)))
-		return out
 	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
 	# @used-by :meth:`PackagePreparer.prepare()`
 	def __persist_package(self, pp, data: dict) -> dict:
@@ -151,3 +121,33 @@ class PackagePreparer:
 		candidate, resp_sha, payload = self.__write_candidate(pp)
 		data = self.__build_data(state, requests, value, classified, candidate, resp_sha, payload)
 		return self.__persist_package(pp, data)
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`PackagePreparer.__hydrate_evidence_memento()`
+	@staticmethod
+	def __collect_analysis_evidence(value: dict) -> tuple[list[str], dict[str, list[str]]]:
+		urls: list[str] = []
+		quotes: dict[str, list[str]] = {}
+		for ref in PackagePreparer.__iter_evidence_refs(value):
+			src = str(ref.get('source') or '').strip()
+			if src.lower().startswith(('http://', 'https://')):
+				if src not in urls:
+					urls.append(src)
+				quote = ' '.join(str(ref.get('quote') or '').split())
+				if quote:
+					bucket = quotes.setdefault(urldefrag(src)[0], [])
+					if quote not in bucket:
+						bucket.append(quote)
+		return (urls, quotes)
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`PackagePreparer.__collect_analysis_evidence()`
+	@staticmethod
+	def __iter_evidence_refs(value: dict) -> list[dict]:
+		out: list[dict] = []
+		if isinstance(value, dict):
+			for sec in PackagePreparer.__CLAIM_SECTIONS:
+				items = value.get(sec)
+				if isinstance(items, list):
+					for item in items:
+						if isinstance(item, dict):
+							out.extend((ref for ref in list(item.get('evidence') or ()) + list(item.get('primary_evidence') or ()) if isinstance(ref, dict)))
+		return out

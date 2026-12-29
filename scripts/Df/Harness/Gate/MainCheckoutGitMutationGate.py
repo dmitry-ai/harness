@@ -6,6 +6,19 @@ class MainCheckoutGitMutationGate:
 	NAME = 'EXEC-5-MAIN-CHECKOUT-GIT-GATE'
 	PRIORITY = 31
 	TOOLS = frozenset({'run_command'})
+	# @used-by :func:`agent_tools.gates.main_checkout_git_mutation.check()`
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		r: str | None = None
+		if 'run_command' == name:
+			cmd = str((args or {}).get('CommandLine') or '')
+			low = cmd.lower()
+			if 'harness_merger_lease_token' in low or 'git' in low:
+				from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
+				if GitWriteCommandInspector.has_lease_token_injection(cmd):
+					r = f'EXEC-5: Injecting or spoofing {GitWriteCommandInspector.LEASE_TOKEN_ENV} in shell commands is prohibited; land worktrees via harness.py worktree-land.'
+				elif 'git' in low:
+					r = self.__check_mutating_git(cmd, payload)
+		return r
 	# @used-by :meth:`MainCheckoutGitMutationGate.check()`
 	@staticmethod
 	def __check_mutating_git(cmd: str, payload: dict | None) -> str | None:
@@ -31,17 +44,4 @@ class MainCheckoutGitMutationGate:
 			r = cwd_ov
 		else:
 			r = f"{base_cwd.rstrip('/\\')}/{cwd_ov}" if base_cwd else cwd_ov
-		return r
-	# @used-by :func:`agent_tools.gates.main_checkout_git_mutation.check()`
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		r: str | None = None
-		if 'run_command' == name:
-			cmd = str((args or {}).get('CommandLine') or '')
-			low = cmd.lower()
-			if 'harness_merger_lease_token' in low or 'git' in low:
-				from Df.Harness.Command.GitWriteCommandInspector import GitWriteCommandInspector
-				if GitWriteCommandInspector.has_lease_token_injection(cmd):
-					r = f'EXEC-5: Injecting or spoofing {GitWriteCommandInspector.LEASE_TOKEN_ENV} in shell commands is prohibited; land worktrees via harness.py worktree-land.'
-				elif 'git' in low:
-					r = self.__check_mutating_git(cmd, payload)
 		return r

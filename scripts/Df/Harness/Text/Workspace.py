@@ -128,12 +128,6 @@ class Workspace:
 			record['reconciliation'] = file.relative_to(self.root).as_posix()
 			state['targets'][record['target']] = {'sha256': record['base_sha256'], 'kind': spec['kind'], 'receipt': None, 'reconciliation': record['reconciliation']}
 	# @used-by :meth:`Workspace.begin()`
-	@staticmethod
-	def __snapshot_draft_if_needed(target: Path, current: bytes | None, mode: str, ident: str) -> None:
-		if None is not current and 'draft.md' == target.name and ('edit' == mode):
-			from agent_tools.snapshot import snapshot_draft
-			snapshot_draft(target, 'text-' + ident)
-	# @used-by :meth:`Workspace.begin()`
 	def __validate_begin_spec(self, spec: dict) -> tuple[Path, bytes | None, dict]:
 		if not isinstance(spec, dict) or spec.get('kind') not in TEXT_KINDS:
 			raise ValueError('Explicit text kind article/proposal/letter is required')
@@ -161,16 +155,6 @@ class Workspace:
 		if None is current and 'inspect' == spec['mode']:
 			raise ValueError('Inspect requires an existing document')
 		return (target, current, self.__collect_protected(spec, target, current))
-	# @used-by :meth:`Workspace.apply()`
-	@staticmethod
-	def __write_applied_target(target: Path, payload: bytes, base_exists: bool) -> None:
-		if base_exists:
-			replace_bytes(target, payload)
-		else:
-			target.parent.mkdir(parents=True, exist_ok=True)
-			create_bytes(target, payload)
-		if target.read_bytes() != payload:
-			raise OSError('Applied text read-back differs')
 	# @used-by :func:`agent_tools.text_workflow.apply()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__workspace_handlers()`
 	def apply(self, reference: str) -> dict:
@@ -324,6 +308,22 @@ class Workspace:
 	# @used-by :meth:`Workspace.begin()`
 	def save_index(self, value: dict) -> None:
 		replace_bytes(self.folder / 'index.json', dfh_json_data(value))
+	# @used-by :meth:`Workspace.begin()`
+	@staticmethod
+	def __snapshot_draft_if_needed(target: Path, current: bytes | None, mode: str, ident: str) -> None:
+		if None is not current and 'draft.md' == target.name and ('edit' == mode):
+			from agent_tools.snapshot import snapshot_draft
+			snapshot_draft(target, 'text-' + ident)
+	# @used-by :meth:`Workspace.apply()`
+	@staticmethod
+	def __write_applied_target(target: Path, payload: bytes, base_exists: bool) -> None:
+		if base_exists:
+			replace_bytes(target, payload)
+		else:
+			target.parent.mkdir(parents=True, exist_ok=True)
+			create_bytes(target, payload)
+		if target.read_bytes() != payload:
+			raise OSError('Applied text read-back differs')
 	# @used-by :func:`agent_tools.text_workflow.scope_issues()`
 	@staticmethod
 	def scope_issues(op: dict, base, candidate: str) -> list[dict]:

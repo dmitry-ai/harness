@@ -11,6 +11,30 @@ class SitemapExtractor:
 	def __init__(self, text: str) -> None:
 		self.__text = text
 	# @used-by :meth:`SitemapExtractor.extract()`
+	def __parse_root(self):
+		stripped = self.__text.lstrip()
+		r = None
+		if stripped.startswith('<?xml') or '<urlset' in stripped[:1500] or '<sitemapindex' in stripped[:1500]:
+			try:
+				root_el = ET.fromstring(self.__text.encode('utf-8'))
+				root_name = root_el.tag.rsplit('}', 1)[-1].lower()
+				r = (root_el, root_name) if root_name in ('urlset', 'sitemapindex') else None
+			except ET.ParseError:
+				r = None
+		return r
+	# @used-by :func:`agent_tools.research._extract_sitemap()`
+	# @used-by :meth:`Df.Harness.Research.ChallengeClassifier.ChallengeClassifier.__is_sitemap_input()`
+	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_html()`
+	def extract(self) -> dict | None:
+		parsed = self.__parse_root()
+		if None is parsed:
+			r: dict | None = None
+		else:
+			root_el, root_name = parsed
+			urls, img_to_pages, polluted_titles = self.__collect_urls(root_el)
+			r = {'type': root_name, 'url_count': len(urls), 'urls': urls, 'sitemap_issues': self.__build_issues(urls, img_to_pages, polluted_titles)}
+		return r
+	# @used-by :meth:`SitemapExtractor.extract()`
 	@staticmethod
 	def __build_issues(urls: list[dict], img_to_pages: dict[str, list[str]], polluted_titles: set[str]) -> dict:
 		unescaped = [u['loc'] for u in urls if ' ' in u['loc'] or '%20' in u['loc']]
@@ -57,27 +81,3 @@ class SitemapExtractor:
 		if img_item['loc'] and img_item['title'] and 'select to expand' in img_item['title'].lower():
 			polluted_titles.add(img_item['title'])
 		return img_item if img_item['loc'] else None
-	# @used-by :meth:`SitemapExtractor.extract()`
-	def __parse_root(self):
-		stripped = self.__text.lstrip()
-		r = None
-		if stripped.startswith('<?xml') or '<urlset' in stripped[:1500] or '<sitemapindex' in stripped[:1500]:
-			try:
-				root_el = ET.fromstring(self.__text.encode('utf-8'))
-				root_name = root_el.tag.rsplit('}', 1)[-1].lower()
-				r = (root_el, root_name) if root_name in ('urlset', 'sitemapindex') else None
-			except ET.ParseError:
-				r = None
-		return r
-	# @used-by :func:`agent_tools.research._extract_sitemap()`
-	# @used-by :meth:`Df.Harness.Research.ChallengeClassifier.ChallengeClassifier.__is_sitemap_input()`
-	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_html()`
-	def extract(self) -> dict | None:
-		parsed = self.__parse_root()
-		if None is parsed:
-			r: dict | None = None
-		else:
-			root_el, root_name = parsed
-			urls, img_to_pages, polluted_titles = self.__collect_urls(root_el)
-			r = {'type': root_name, 'url_count': len(urls), 'urls': urls, 'sitemap_issues': self.__build_issues(urls, img_to_pages, polluted_titles)}
-		return r

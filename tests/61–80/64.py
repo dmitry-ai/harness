@@ -46,57 +46,6 @@ class T64(unittest.TestCase):
 	_OTHER = '11111111-1111-1111-1111-111111111111'
 	_RESP_RU = '# 1. Восстановленный отчёт\n\nРаботы по задаче выполнены и проверены полностью.  \n'
 	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`T64._mk_root()`
-	@staticmethod
-	def _fast_aw(aw) -> None:
-		p, data, mode = (aw._AtomicWriter__path, aw._AtomicWriter__data, aw._AtomicWriter__mode)
-		p.parent.mkdir(parents=True, exist_ok=True)
-		if 'create' == mode:
-			with p.open('xb') as fh:
-				fh.write(data)
-		elif (not p.is_file()) or p.read_bytes() != data:
-			p.write_bytes(data)
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`T64._mk_root()`
-	@staticmethod
-	def _fast_cjdi(d) -> Path:
-		p = d if isinstance(d, Path) else Path(str(d))
-		return p if p in _PP_CACHE else _ORIG_CJDI(d)
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`T64._mk_root()`
-	@staticmethod
-	def _fast_pp(p, *a, **kw):
-		hit = _PP_CACHE.get(p if isinstance(p, Path) else Path(str(p)))
-		return hit if None is not hit else _ORIG_PP(p, *a, **kw)
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`T64._mk_root()`
-	@staticmethod
-	def _fast_resolve(p: Path, strict: bool=False) -> Path:
-		s = str(p)
-		return p if (not strict) and s.startswith(_TD_PREFIX) and '..' not in p.parts else _ORIG_RES(p, strict=strict)
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`T64._mk_root()`
-	@staticmethod
-	def _fast_rjdd(eff: Path) -> Path:
-		hit = _PP_CACHE.get(eff)
-		return hit.data_dir if None is not hit else _ORIG_RJDD(eff)
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`T64._seed_delivered_group()`
-	# @used-by :meth:`T64.t10()`
-	@staticmethod
-	def _hdr_text(root: Path, steps: list[int], conv: str, body: str) -> str:
-		hdr = {'Journal': {'Conversation': conv, 'Step': steps[0] if 1 == len(steps) else steps}, 'Project': {'Name': 'Demo', 'Path': root.as_posix()}, 'Time': {'Response': '2026-12-26 12:00:00 UTC+3'}}
-		return HeaderRenderer(hdr).render() + body
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`T64.t11()`
-	# @used-by :meth:`T64.t9()`
-	@classmethod
-	def _inject_res(cls, jdir: Path, tk: str, rid: str, steps: list[int]) -> None:
-		rf = dfh_state_dir(jdir) / TURN_RESERVATIONS_FILE
-		doc = json.loads(rf.read_text(encoding='utf-8')) if rf.is_file() else {'journal': str(jdir), 'reservations': {}, 'version': 1}
-		doc['reservations'][tk] = {'conversation_id': cls._OTHER, 'request_ids': [rid], 'steps': steps}
-		rf.write_bytes((json.dumps(doc, indent=2) + '\n').encode('utf-8'))
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
 	# @used-by :meth:`T64.t1()`
 	# @used-by :meth:`T64.t10()`
 	# @used-by :meth:`T64.t11()`
@@ -117,52 +66,6 @@ class T64(unittest.TestCase):
 			p.start()
 			self.addCleanup(p.stop)
 		return _TD_ROOT / name
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`T64.t8()`
-	@classmethod
-	def _run_jr(cls, root: Path, jdir: Path, turns: list[dict], *, adopt_conflict: bool=False) -> dict:
-		native = {'active_turn_id': None, 'conversation_id': cls._CID, 'native_backend': 'C:/be-a6', 'platform': 'antigravity', 'primary': True, 'source_file': 'C:/be-a6/t.jsonl', 'turns': turns}
-		ops = {'directory': lambda _r, _d=None: jdir, 'folder': lambda _r: root / '\ua616/data/turns', 'locked': lambda _p: nullcontext(), 'title_sync_fn': lambda cid, title, backend=None: {'changed': False, 'conversation_id': cid, 'synced': True, 'title': title}}
-		return JournalReconciler(root, cls._CID, journal_directory=jdir, adopt_conflict=adopt_conflict, preloaded_native=native, _ops=ops).run()
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`T64._seed_scenario()`
-	@classmethod
-	def _seed_conflict_turn(cls, root: Path, jdir: Path, tk: str, res_status: str=RELEASED_CONFLICT_STATUS) -> Path:
-		state_f = root / '\ua616/data/turns' / f'{tk}.json'
-		req = {'id': f'{cls._CID}-0', 'native_step': 0, 'text': 'Реализуй ꙮ.555'}
-		state = {'applicable_rules': {}, 'budget_check': {'verified': True}, 'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': cls._CID, 'created_at': '2026-12-26T08:07:18+00:00', 'delegation_check': {'verified': True}, 'delivery': {'conflict_evidence': 'c.txt', 'detail': 'TEXT-1 mismatch', 'final_step': 520, 'retryable': False, 'source_file': '', 'verified': False}, 'exec5_check': {'verified': True, 'violations': []}, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(jdir), 'key': tk, 'native_backend': 'C:/be-a6', 'native_start_step': 0, 'native_turn_id': f'ag-{cls._CID}-0', 'platform': 'antigravity', 'prepared': None, 'project_root': str(root), 'recovered_after_delivery': False, 'requests': [req], 'role': 'primary', 'status': 'conflict'}
-		state_f.write_bytes(json.dumps(state, ensure_ascii=False, indent=2).encode('utf-8'))
-		entry = {'conversation_id': cls._CID, 'request_ids': [req['id']], 'steps': [2], **({'status': res_status} if res_status else {})}
-		res_p = dfh_state_dir(jdir) / TURN_RESERVATIONS_FILE
-		res_p.write_bytes((json.dumps({'journal': str(jdir), 'reservations': {tk: entry}, 'version': 1}, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
-		return state_f
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`T64._seed_scenario()`
-	@classmethod
-	def _seed_delivered_group(cls, root: Path, jdir: Path, cid: str, cfg: dict) -> tuple[str, Path, Path, str]:
-		reqs, steps, start, j_state = (cfg['reqs'], cfg['steps'], cfg['start'], cfg['j_state'])
-		tk = dfh_turn_key({'conversation_id': cid, 'native_backend': 'C:/be-a6', 'platform': 'antigravity'}, {'turn_id': f'ag-{cid}-{start}'})
-		r_texts, r_ids, full = ([r['text'] for r in reqs], [r['id'] for r in reqs], cls._hdr_text(root, steps, cfg['conv'], cfg['body']))
-		req_b, res_b = (jdir / '\u227b/1\u201320', jdir / '\u227a/1\u201320')
-		for st, txt in zip(steps, r_texts):
-			(req_b / f'{st}.md').write_bytes(txt.encode('utf-8'))
-			(res_b / f'{st}.md').write_bytes(full.encode('utf-8'))
-		g_file = j_state / 'answer-groups' / f'native-{tk}.json'
-		g_file.write_bytes(json.dumps({'journal': str(jdir), 'request_ids': r_ids, 'requests': r_texts, 'response_sha256': dfh_hash(full.encode('utf-8')), 'status': 'complete', 'steps': list(steps), 'tokens': [f'tok-{st}' for st in steps], 'turn': f'native-{tk}', 'version': 1}, ensure_ascii=False, indent=2).encode('utf-8'))
-		rec = {'body_sha256': dfh_hash(cfg['body'].encode('utf-8')), 'group_file': str(g_file), 'group_sha256': dfh_hash(g_file.read_bytes()), 'journal_steps': list(steps), 'response_file': str(res_b / f'{steps[0]}.md'), 'response_sha256': dfh_hash(full.encode('utf-8'))}
-		st_f = root / '\ua616/data/turns' / f'{tk}.json'
-		st_f.write_bytes(json.dumps({'conversation_id': cid, 'delivery': dict(rec), 'journal': str(jdir), 'journal_record': dict(rec), 'key': tk, 'native_backend': 'C:/be-a6', 'native_start_step': start, 'native_turn_id': f'ag-{cid}-{start}', 'platform': 'antigravity', 'prepared': dict(rec), 'project_root': str(root), 'requests': reqs, 'status': 'delivered'}, ensure_ascii=False, indent=2).encode('utf-8'))
-		return (tk, st_f, g_file, rec['body_sha256'])
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`T64.t4()`
-	# @used-by tests/61–80/64.py
-	@classmethod
-	def _seed_scenario(cls, root: Path, res_status: str=RELEASED_CONFLICT_STATUS) -> dict:
-		jdir, j_state = (root / '\ua66e', dfh_state_dir(root / '\ua66e'))
-		cls._seed_delivered_group(root, jdir, cls._OTHER, {'body': '# 1. Другой диалог\n\nГотово.  \n', 'conv': '1', 'j_state': j_state, 'reqs': [{'id': f'{cls._OTHER}-0', 'native_step': 0, 'text': 'Привет'}], 'start': 0, 'steps': [1]})
-		sib_tk, sib_sf, sib_gf, sib_bsha = cls._seed_delivered_group(root, jdir, cls._CID, {'body': '# 1. Итог\n\nЗавершено полностью.  \n', 'conv': '3, 4', 'j_state': j_state, 'reqs': [{'id': f'{cls._CID}-521', 'native_step': 521, 'text': 'Пункт 1'}, {'id': f'{cls._CID}-588', 'native_step': 588, 'text': 'Пункт 2'}], 'start': 521, 'steps': [3, 4]})
-		tk = dfh_turn_key({'conversation_id': cls._CID, 'native_backend': 'C:/be-a6', 'platform': 'antigravity'}, {'turn_id': f'ag-{cls._CID}-0'})
-		return {'j_state': j_state, 'jdir': jdir, 'sib_bsha': sib_bsha, 'sib_gf': sib_gf, 'sib_sf': sib_sf, 'sib_tk': sib_tk, 'sf': cls._seed_conflict_turn(root, jdir, tk, res_status=res_status), 'tk': tk}
 	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -403,6 +306,103 @@ class T64(unittest.TestCase):
 		with patch.object(Publisher, 'run', _commit_other), self.assertRaises(ValueError):
 			ConflictStepRestorer(root, sc['tk'], self._RESP_RU, {'journal_directory': sc['jdir']}).run()
 		self.assertEqual((req2.read_bytes(), res2.read_bytes(), other_gf.is_file(), sc['tk'] in dfh_iter_turn_reservations(sc['jdir'], include_released=True)), (b'other-req', b'other-res', True, False))
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`T64._mk_root()`
+	@staticmethod
+	def _fast_aw(aw) -> None:
+		p, data, mode = (aw._AtomicWriter__path, aw._AtomicWriter__data, aw._AtomicWriter__mode)
+		p.parent.mkdir(parents=True, exist_ok=True)
+		if 'create' == mode:
+			with p.open('xb') as fh:
+				fh.write(data)
+		elif (not p.is_file()) or p.read_bytes() != data:
+			p.write_bytes(data)
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`T64._mk_root()`
+	@staticmethod
+	def _fast_cjdi(d) -> Path:
+		p = d if isinstance(d, Path) else Path(str(d))
+		return p if p in _PP_CACHE else _ORIG_CJDI(d)
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`T64._mk_root()`
+	@staticmethod
+	def _fast_pp(p, *a, **kw):
+		hit = _PP_CACHE.get(p if isinstance(p, Path) else Path(str(p)))
+		return hit if None is not hit else _ORIG_PP(p, *a, **kw)
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`T64._mk_root()`
+	@staticmethod
+	def _fast_resolve(p: Path, strict: bool=False) -> Path:
+		s = str(p)
+		return p if (not strict) and s.startswith(_TD_PREFIX) and '..' not in p.parts else _ORIG_RES(p, strict=strict)
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`T64._mk_root()`
+	@staticmethod
+	def _fast_rjdd(eff: Path) -> Path:
+		hit = _PP_CACHE.get(eff)
+		return hit.data_dir if None is not hit else _ORIG_RJDD(eff)
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`T64._seed_delivered_group()`
+	# @used-by :meth:`T64.t10()`
+	@staticmethod
+	def _hdr_text(root: Path, steps: list[int], conv: str, body: str) -> str:
+		hdr = {'Journal': {'Conversation': conv, 'Step': steps[0] if 1 == len(steps) else steps}, 'Project': {'Name': 'Demo', 'Path': root.as_posix()}, 'Time': {'Response': '2026-12-26 12:00:00 UTC+3'}}
+		return HeaderRenderer(hdr).render() + body
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`T64.t11()`
+	# @used-by :meth:`T64.t9()`
+	@classmethod
+	def _inject_res(cls, jdir: Path, tk: str, rid: str, steps: list[int]) -> None:
+		rf = dfh_state_dir(jdir) / TURN_RESERVATIONS_FILE
+		doc = json.loads(rf.read_text(encoding='utf-8')) if rf.is_file() else {'journal': str(jdir), 'reservations': {}, 'version': 1}
+		doc['reservations'][tk] = {'conversation_id': cls._OTHER, 'request_ids': [rid], 'steps': steps}
+		rf.write_bytes((json.dumps(doc, indent=2) + '\n').encode('utf-8'))
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`T64.t8()`
+	@classmethod
+	def _run_jr(cls, root: Path, jdir: Path, turns: list[dict], *, adopt_conflict: bool=False) -> dict:
+		native = {'active_turn_id': None, 'conversation_id': cls._CID, 'native_backend': 'C:/be-a6', 'platform': 'antigravity', 'primary': True, 'source_file': 'C:/be-a6/t.jsonl', 'turns': turns}
+		ops = {'directory': lambda _r, _d=None: jdir, 'folder': lambda _r: root / '\ua616/data/turns', 'locked': lambda _p: nullcontext(), 'title_sync_fn': lambda cid, title, backend=None: {'changed': False, 'conversation_id': cid, 'synced': True, 'title': title}}
+		return JournalReconciler(root, cls._CID, journal_directory=jdir, adopt_conflict=adopt_conflict, preloaded_native=native, _ops=ops).run()
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`T64._seed_scenario()`
+	@classmethod
+	def _seed_conflict_turn(cls, root: Path, jdir: Path, tk: str, res_status: str=RELEASED_CONFLICT_STATUS) -> Path:
+		state_f = root / '\ua616/data/turns' / f'{tk}.json'
+		req = {'id': f'{cls._CID}-0', 'native_step': 0, 'text': 'Реализуй ꙮ.555'}
+		state = {'applicable_rules': {}, 'budget_check': {'verified': True}, 'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': cls._CID, 'created_at': '2026-12-26T08:07:18+00:00', 'delegation_check': {'verified': True}, 'delivery': {'conflict_evidence': 'c.txt', 'detail': 'TEXT-1 mismatch', 'final_step': 520, 'retryable': False, 'source_file': '', 'verified': False}, 'exec5_check': {'verified': True, 'violations': []}, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(jdir), 'key': tk, 'native_backend': 'C:/be-a6', 'native_start_step': 0, 'native_turn_id': f'ag-{cls._CID}-0', 'platform': 'antigravity', 'prepared': None, 'project_root': str(root), 'recovered_after_delivery': False, 'requests': [req], 'role': 'primary', 'status': 'conflict'}
+		state_f.write_bytes(json.dumps(state, ensure_ascii=False, indent=2).encode('utf-8'))
+		entry = {'conversation_id': cls._CID, 'request_ids': [req['id']], 'steps': [2], **({'status': res_status} if res_status else {})}
+		res_p = dfh_state_dir(jdir) / TURN_RESERVATIONS_FILE
+		res_p.write_bytes((json.dumps({'journal': str(jdir), 'reservations': {tk: entry}, 'version': 1}, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
+		return state_f
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`T64._seed_scenario()`
+	@classmethod
+	def _seed_delivered_group(cls, root: Path, jdir: Path, cid: str, cfg: dict) -> tuple[str, Path, Path, str]:
+		reqs, steps, start, j_state = (cfg['reqs'], cfg['steps'], cfg['start'], cfg['j_state'])
+		tk = dfh_turn_key({'conversation_id': cid, 'native_backend': 'C:/be-a6', 'platform': 'antigravity'}, {'turn_id': f'ag-{cid}-{start}'})
+		r_texts, r_ids, full = ([r['text'] for r in reqs], [r['id'] for r in reqs], cls._hdr_text(root, steps, cfg['conv'], cfg['body']))
+		req_b, res_b = (jdir / '\u227b/1\u201320', jdir / '\u227a/1\u201320')
+		for st, txt in zip(steps, r_texts):
+			(req_b / f'{st}.md').write_bytes(txt.encode('utf-8'))
+			(res_b / f'{st}.md').write_bytes(full.encode('utf-8'))
+		g_file = j_state / 'answer-groups' / f'native-{tk}.json'
+		g_file.write_bytes(json.dumps({'journal': str(jdir), 'request_ids': r_ids, 'requests': r_texts, 'response_sha256': dfh_hash(full.encode('utf-8')), 'status': 'complete', 'steps': list(steps), 'tokens': [f'tok-{st}' for st in steps], 'turn': f'native-{tk}', 'version': 1}, ensure_ascii=False, indent=2).encode('utf-8'))
+		rec = {'body_sha256': dfh_hash(cfg['body'].encode('utf-8')), 'group_file': str(g_file), 'group_sha256': dfh_hash(g_file.read_bytes()), 'journal_steps': list(steps), 'response_file': str(res_b / f'{steps[0]}.md'), 'response_sha256': dfh_hash(full.encode('utf-8'))}
+		st_f = root / '\ua616/data/turns' / f'{tk}.json'
+		st_f.write_bytes(json.dumps({'conversation_id': cid, 'delivery': dict(rec), 'journal': str(jdir), 'journal_record': dict(rec), 'key': tk, 'native_backend': 'C:/be-a6', 'native_start_step': start, 'native_turn_id': f'ag-{cid}-{start}', 'platform': 'antigravity', 'prepared': dict(rec), 'project_root': str(root), 'requests': reqs, 'status': 'delivered'}, ensure_ascii=False, indent=2).encode('utf-8'))
+		return (tk, st_f, g_file, rec['body_sha256'])
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`T64.t4()`
+	# @used-by tests/61–80/64.py
+	@classmethod
+	def _seed_scenario(cls, root: Path, res_status: str=RELEASED_CONFLICT_STATUS) -> dict:
+		jdir, j_state = (root / '\ua66e', dfh_state_dir(root / '\ua66e'))
+		cls._seed_delivered_group(root, jdir, cls._OTHER, {'body': '# 1. Другой диалог\n\nГотово.  \n', 'conv': '1', 'j_state': j_state, 'reqs': [{'id': f'{cls._OTHER}-0', 'native_step': 0, 'text': 'Привет'}], 'start': 0, 'steps': [1]})
+		sib_tk, sib_sf, sib_gf, sib_bsha = cls._seed_delivered_group(root, jdir, cls._CID, {'body': '# 1. Итог\n\nЗавершено полностью.  \n', 'conv': '3, 4', 'j_state': j_state, 'reqs': [{'id': f'{cls._CID}-521', 'native_step': 521, 'text': 'Пункт 1'}, {'id': f'{cls._CID}-588', 'native_step': 588, 'text': 'Пункт 2'}], 'start': 521, 'steps': [3, 4]})
+		tk = dfh_turn_key({'conversation_id': cls._CID, 'native_backend': 'C:/be-a6', 'platform': 'antigravity'}, {'turn_id': f'ag-{cls._CID}-0'})
+		return {'j_state': j_state, 'jdir': jdir, 'sib_bsha': sib_bsha, 'sib_gf': sib_gf, 'sib_sf': sib_sf, 'sib_tk': sib_tk, 'sf': cls._seed_conflict_turn(root, jdir, tk, res_status=res_status), 'tk': tk}
 # 2026-12-27
 # "Pre-seed module fixtures for slow unit test cases":
 # https://github.com/dmitry-ai/harness/issues/1128

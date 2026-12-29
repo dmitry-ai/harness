@@ -30,17 +30,6 @@ class IssueCloseVerifier:
 			joined = ', '.join(dirty)
 			raise ValueError(f'EXEC-5 violation: uncommitted file(s) in {self.__gate.root} still reference {issue_url}: {joined}; commit and push before closing the issue')
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-	# @used-by :meth:`IssueCloseVerifier.__release_evidence_files()`
-	@staticmethod
-	def __evidence_dirs_for_root(rt: Path, safe: str) -> list[Path]:
-		from agent_tools.path_registry import project_paths
-		cands = [rt / '_/\ua616/KB/Evidence/GitHub' / safe, rt / '\ua616/KB/Evidence/GitHub' / safe]
-		try:
-			cands.insert(0, project_paths(rt).evidence_dir / 'GitHub' / safe)
-		except (OSError, ValueError):
-			pass
-		return [d.resolve() for d in cands if d.is_dir()]
-	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# 2026-12-29
 	# "Compact IssueCloseVerifier release verification signatures to four total parameters":
 	# https://github.com/dmitry-ai/harness/issues/1205
@@ -55,29 +44,6 @@ class IssueCloseVerifier:
 			if None is not data and self.__is_bound_release(data, repo, number, norm_url):
 				found.append(data)
 		return found
-	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-	# @used-by :meth:`IssueCloseVerifier.__find_bound_releases()`
-	@staticmethod
-	def __is_bound_release(data: dict[str, Any], repo: str, number: int, norm_url: str) -> bool:
-		ok_meta = 'release' == str(data.get('kind') or '').strip().lower() and str(data.get('repo') or '').strip().lower() == repo.lower() and False is data.get('draft') and True is data.get('verified')
-		ok_tag = bool(str(data.get('tag_name') or '').strip()) and bool(str(data.get('html_url') or data.get('url') or '').strip())
-		bound = (int is type(data.get('issue_number')) and data['issue_number'] == int(number)) or str(data.get('issue_url') or '').strip().rstrip('/').lower() == norm_url
-		return ok_meta and ok_tag and bound
-	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-	# @used-by :meth:`IssueCloseVerifier.__verify_release_or_raise()`
-	@staticmethod
-	def __is_hex40(val: str) -> bool:
-		return 40 == len(val) and all((ch in '0123456789abcdef' for ch in val))
-	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-	# @used-by :meth:`IssueCloseVerifier.__find_bound_releases()`
-	@staticmethod
-	def __read_release_json(fp: Path) -> dict[str, Any] | None:
-		try:
-			raw = json.loads(fp.read_text(encoding='utf-8')) if fp.is_file() else None
-			r: dict[str, Any] | None = raw if isinstance(raw, dict) else None
-		except (OSError, ValueError):
-			r = None
-		return r
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`IssueCloseVerifier.__find_bound_releases()`
 	def __release_evidence_files(self, repo: str, project_root: str | Path | None) -> list[Path]:
@@ -145,16 +111,6 @@ class IssueCloseVerifier:
 		if None is r:
 			raise ValueError(f'EXEC-5 violation: no commit in {self.__gate.root} references {issue_url}; commit and push changes before closing the issue as completed')
 		return r
-	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_close_ready()`
-	@staticmethod
-	@contextmanager
-	def scoped_policy(policy: Any) -> Iterator[None]:
-		tok = _ACTIVE_POLICY.set(policy)
-		try:
-			yield
-		finally:
-			_ACTIVE_POLICY.reset(tok)
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_issue_ready_for_close()`
 	# @used-by :meth:`IssueCloseVerifier.__verify_parent_children()`
 	# @used-by tests/1–20/17.py::T17::t7
@@ -187,3 +143,47 @@ class IssueCloseVerifier:
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 		self.__verify_magento_module_release(r.get('commit_sha') or commit_sha, project_root=project_root)
 		return r
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`IssueCloseVerifier.__release_evidence_files()`
+	@staticmethod
+	def __evidence_dirs_for_root(rt: Path, safe: str) -> list[Path]:
+		from agent_tools.path_registry import project_paths
+		cands = [rt / '_/\ua616/KB/Evidence/GitHub' / safe, rt / '\ua616/KB/Evidence/GitHub' / safe]
+		try:
+			cands.insert(0, project_paths(rt).evidence_dir / 'GitHub' / safe)
+		except (OSError, ValueError):
+			pass
+		return [d.resolve() for d in cands if d.is_dir()]
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`IssueCloseVerifier.__find_bound_releases()`
+	@staticmethod
+	def __is_bound_release(data: dict[str, Any], repo: str, number: int, norm_url: str) -> bool:
+		ok_meta = 'release' == str(data.get('kind') or '').strip().lower() and str(data.get('repo') or '').strip().lower() == repo.lower() and False is data.get('draft') and True is data.get('verified')
+		ok_tag = bool(str(data.get('tag_name') or '').strip()) and bool(str(data.get('html_url') or data.get('url') or '').strip())
+		bound = (int is type(data.get('issue_number')) and data['issue_number'] == int(number)) or str(data.get('issue_url') or '').strip().rstrip('/').lower() == norm_url
+		return ok_meta and ok_tag and bound
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`IssueCloseVerifier.__verify_release_or_raise()`
+	@staticmethod
+	def __is_hex40(val: str) -> bool:
+		return 40 == len(val) and all((ch in '0123456789abcdef' for ch in val))
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`IssueCloseVerifier.__find_bound_releases()`
+	@staticmethod
+	def __read_release_json(fp: Path) -> dict[str, Any] | None:
+		try:
+			raw = json.loads(fp.read_text(encoding='utf-8')) if fp.is_file() else None
+			r: dict[str, Any] | None = raw if isinstance(raw, dict) else None
+		except (OSError, ValueError):
+			r = None
+		return r
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_close_ready()`
+	@staticmethod
+	@contextmanager
+	def scoped_policy(policy: Any) -> Iterator[None]:
+		tok = _ACTIVE_POLICY.set(policy)
+		try:
+			yield
+		finally:
+			_ACTIVE_POLICY.reset(tok)

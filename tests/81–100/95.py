@@ -24,18 +24,6 @@ class T95(unittest.TestCase):
 	# 2026-12-27
 	# "Harden Magento remote Composer plan diffing and removal guard":
 	# https://github.com/dmitry-ai/harness/issues/1115
-	# @used-by :meth:`T95.t5()`
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		root.mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-27
-	# "Harden Magento remote Composer plan diffing and removal guard":
-	# https://github.com/dmitry-ai/harness/issues/1115
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		p = argparse.ArgumentParser(prog='harness')
@@ -115,3 +103,15 @@ class T95(unittest.TestCase):
 			pref = {'core_version': '2.4.7-p4', 'errors': [], 'files': {}, 'installed_packages': {}, 'topology': ThemeTopologyResolver.resolve()}
 			pl = orch._build_execution_plan(orch.registry.get('staging'), ws, pref, {'allow_package_removal': False, 'composer_packages': ('ngp/core',), 'dry_run': True, 'provenance': {}, 'run_id': 'e1'})
 			self.assertTrue(pl['goal']['composer'] and ('ngp/core',) == pl['goal']['composer_packages'] and '--dry-run' in pl['script'] and '--no-dev' not in pl['script'])
+	# 2026-12-27
+	# "Harden Magento remote Composer plan diffing and removal guard":
+	# https://github.com/dmitry-ai/harness/issues/1115
+	# @used-by :meth:`T95.t5()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root

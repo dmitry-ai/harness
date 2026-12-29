@@ -28,6 +28,22 @@ class ToolTraceReader:
 			if raw:
 				out.add(Path(raw).resolve())
 		return out
+	# @used-by :func:`agent_tools.platforms.opencode.native_tool_trace()`
+	def run(self) -> dict[str, Any]:
+		conversation_id = str(self.__request.get('conversation_id') or '')
+		raw_be = self.__request.get('native_db_path') or self.__request.get('native_profile_home')
+		paths = dfh_oc_paths(raw_be, instance=self.__request.get('instance'), conversation_id=conversation_id, settings_fn=self.__ops.get('settings'))
+		db_path = Path(paths['db_path']).resolve()
+		if raw_be and db_path not in self.__allowed_db_paths():
+			raise ValueError('Native tool trace names an unconfigured OpenCode profile')
+		ids = self.__request.get('call_ids')
+		if not isinstance(ids, list) or (not ids) or (not all((isinstance(x, str) and x.strip() for x in ids))) or len(set(ids)) != len(ids):
+			raise ValueError('Exact unique OpenCode native tool call IDs required')
+		session, messages, parts_by_msg = dfh_oc_session_messages_and_parts(db_path, conversation_id)
+		found = self.__index_tool_parts(messages, parts_by_msg, ids)
+		events = [self.__build_event(cid, found[cid][0], found[cid][1]) for cid in ids]
+		raw = ReviewProver.canonical_trace_bytes(session, messages, parts_by_msg)
+		return {'call_ids': ids, 'conversation_id': conversation_id, 'events': events, 'native_db_path': str(db_path), 'native_log': str(db_path), 'native_log_sha256': hashlib.sha256(raw).hexdigest(), 'native_profile_home': str(paths['home']), 'surface': 'opencode-ui'}
 	# @used-by :meth:`ToolTraceReader.run()`
 	@staticmethod
 	def __build_event(cid: str, seq: int, part: dict[str, Any]) -> dict[str, Any]:
@@ -60,19 +76,3 @@ class ToolTraceReader:
 		if any((cid not in found for cid in ids)):
 			raise ValueError('OpenCode native tool call has no matched completed part')
 		return found
-	# @used-by :func:`agent_tools.platforms.opencode.native_tool_trace()`
-	def run(self) -> dict[str, Any]:
-		conversation_id = str(self.__request.get('conversation_id') or '')
-		raw_be = self.__request.get('native_db_path') or self.__request.get('native_profile_home')
-		paths = dfh_oc_paths(raw_be, instance=self.__request.get('instance'), conversation_id=conversation_id, settings_fn=self.__ops.get('settings'))
-		db_path = Path(paths['db_path']).resolve()
-		if raw_be and db_path not in self.__allowed_db_paths():
-			raise ValueError('Native tool trace names an unconfigured OpenCode profile')
-		ids = self.__request.get('call_ids')
-		if not isinstance(ids, list) or (not ids) or (not all((isinstance(x, str) and x.strip() for x in ids))) or len(set(ids)) != len(ids):
-			raise ValueError('Exact unique OpenCode native tool call IDs required')
-		session, messages, parts_by_msg = dfh_oc_session_messages_and_parts(db_path, conversation_id)
-		found = self.__index_tool_parts(messages, parts_by_msg, ids)
-		events = [self.__build_event(cid, found[cid][0], found[cid][1]) for cid in ids]
-		raw = ReviewProver.canonical_trace_bytes(session, messages, parts_by_msg)
-		return {'call_ids': ids, 'conversation_id': conversation_id, 'events': events, 'native_db_path': str(db_path), 'native_log': str(db_path), 'native_log_sha256': hashlib.sha256(raw).hexdigest(), 'native_profile_home': str(paths['home']), 'surface': 'opencode-ui'}

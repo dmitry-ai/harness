@@ -9,6 +9,21 @@ class LetterDiscoverer:
 	def __init__(self, root: Path, languages=('EN', 'RU')) -> None:
 		self.__root = Path(root)
 		self.__languages = languages
+	# @used-by :func:`agent_tools.context.discover_letters()`
+	# @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.__collect_section_items()`
+	def discover(self) -> list[Path]:
+		if not self.__root.is_dir():
+			raise FileNotFoundError(self.__root)
+		groups: set[Path] = set()
+		for path in self.__root.rglob('*.md'):
+			if path.name not in ('final.md', 'draft.md', '.md'):
+				continue
+			parent = path.parent
+			if parent.name in self.__languages and 'result' == parent.parent.name:
+				groups.add(parent.parent.parent)
+			elif 'result' != parent.parent.name:
+				groups.add(parent)
+		return [chosen for group in sorted(groups) if None is not (chosen := self.resolve_letter_file(group, self.__languages))]
 	# @used-by :meth:`LetterDiscoverer.resolve_letter_file()`
 	@staticmethod
 	def __pick_in_dir(path: Path, languages) -> Path | None:
@@ -37,21 +52,6 @@ class LetterDiscoverer:
 			ev_rel = pp.evidence_dir.relative_to(pp.root).as_posix() if pp.evidence_dir.is_relative_to(pp.root) else pp.evidence_dir.as_posix()
 			kb_glob, ev_excl = (f'{kb_rel}/**/*.md', f'{ev_rel}/**')
 		return {'version': 1, 'output': out_rel, 'sections': [{'title': 'Agent KB', 'globs': [kb_glob], 'exclude': [ev_excl], 'optional': True}]}
-	# @used-by :func:`agent_tools.context.discover_letters()`
-	# @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.__collect_section_items()`
-	def discover(self) -> list[Path]:
-		if not self.__root.is_dir():
-			raise FileNotFoundError(self.__root)
-		groups: set[Path] = set()
-		for path in self.__root.rglob('*.md'):
-			if path.name not in ('final.md', 'draft.md', '.md'):
-				continue
-			parent = path.parent
-			if parent.name in self.__languages and 'result' == parent.parent.name:
-				groups.add(parent.parent.parent)
-			elif 'result' != parent.parent.name:
-				groups.add(parent)
-		return [chosen for group in sorted(groups) if None is not (chosen := self.resolve_letter_file(group, self.__languages))]
 	# @used-by :func:`agent_tools.context._expand_entry()`
 	# @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.__collect_drafts()`
 	# @used-by :meth:`Df.Harness.Project.Context.ContextAssembler.ContextAssembler.__collect_globs()`

@@ -31,51 +31,10 @@ class ParentBindingSpecification:
 		top_log = dfh_transcript_path(self.__paths['brain_dir'], top_id)
 		top_rows = dfh_read_jsonl_objects(top_log) if top_log.is_file() else []
 		return dfh_resolve_parent_binding_inputs(self.__backend, top_id, top_rows, paths=self.__paths, native_inputs_fn=native_inputs_fn, extract_transcript_fn=extract_transcript_fn)
-	# @used-by :meth:`ParentBindingSpecification.resolve_inputs()`
-	@staticmethod
-	def __first_assignment_input(parent_inputs: list, direct_parent_id: str) -> list:
-		r: list = []
-		for idx, item in enumerate(parent_inputs):
-			if isinstance(item, dict) and dfh_is_incoming_assignment_row(idx, item, direct_parent_id):
-				content = item.get('content')
-				if isinstance(content, str) and content.strip():
-					r = [(item.get('step_index', idx), content)]
-					break
-		return r
 	# @used-by :meth:`ParentBindingSpecification.__top_level_ancestor()`
 	def __hop_workspace_matches(self, cid: str) -> bool:
 		ctxs = dfh_workspace_context(self.__backend, cid, paths=self.__paths, settings_fn=self.__settings_fn)
 		return bool(ctxs) and all((dfh_same_root(path_val, self.__root) for _, path_val, _ in ctxs))
-	# @used-by :meth:`ParentBindingSpecification.validate_if_present()`
-	@staticmethod
-	def __is_antigravity_active(platform: str | None, instance: str | None, backend: Path | None, settings_fn) -> tuple[bool, str | None]:
-		eff_inst = instance or CONTEXT_INSTANCE.get() or os.environ.get('UPWORK_INSTANCE')
-		if None is not backend:
-			r: tuple[bool, str | None] = (True, eff_inst)
-		else:
-			raw_plat = platform or CONTEXT_PLATFORM.get() or os.environ.get('UPWORK_PLATFORM')
-			if (not raw_plat) and eff_inst:
-				try:
-					raw_plat = dfh_instance_entry(eff_inst, include_disabled=True, settings_fn=settings_fn)['platform']
-				except ValueError:
-					raw_plat = None
-			is_ag = bool(raw_plat) and 'antigravity' == dfh_platform_adapter_name(raw_plat, settings_fn=settings_fn)
-			r = (is_ag, eff_inst)
-		return r
-	# @used-by :meth:`ParentBindingSpecification.__top_level_ancestor()`
-	# @used-by :meth:`ParentBindingSpecification.validate_if_present()`
-	@staticmethod
-	def __parent_row(conv_db: Path, cid: str) -> tuple[bool, str]:
-		r: tuple[bool, str] = (False, '')
-		if conv_db.is_file():
-			try:
-				with dfh_open_readonly_sqlite(conv_db) as conn:
-					row = conn.execute('SELECT parent_conversation_id FROM conversation_summaries WHERE conversation_id=?', (cid,)).fetchone()
-				if None is not row:
-					r = (True, str(row[0] or '').strip())
-			except sqlite3.Error:
-				r = (False, '')
-		return r
 	# @used-by :meth:`ParentBindingSpecification.resolve_inputs()`
 	def __top_level_ancestor(self) -> tuple[str | None, str | None]:
 		conv_db = Path(self.__paths['conversations_db'])
@@ -111,6 +70,52 @@ class ParentBindingSpecification:
 			else:
 				r = []
 		return r
+	# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__build_extra_fields()`
+	# @used-by :meth:`ParentBindingSpecification.validate_if_present()`
+	def verify_parent_binding(self, parent_inputs: list, *, until: int | None=None) -> dict:
+		inputs = self.resolve_inputs(parent_inputs)
+		return dfh_require_current_binding(self.__root, self.__parent_id, backend=self.__backend, instance=self.__instance, inputs=inputs, until=until, role=self.__role, settings_fn=self.__settings_fn)
+	# @used-by :meth:`ParentBindingSpecification.resolve_inputs()`
+	@staticmethod
+	def __first_assignment_input(parent_inputs: list, direct_parent_id: str) -> list:
+		r: list = []
+		for idx, item in enumerate(parent_inputs):
+			if isinstance(item, dict) and dfh_is_incoming_assignment_row(idx, item, direct_parent_id):
+				content = item.get('content')
+				if isinstance(content, str) and content.strip():
+					r = [(item.get('step_index', idx), content)]
+					break
+		return r
+	# @used-by :meth:`ParentBindingSpecification.validate_if_present()`
+	@staticmethod
+	def __is_antigravity_active(platform: str | None, instance: str | None, backend: Path | None, settings_fn) -> tuple[bool, str | None]:
+		eff_inst = instance or CONTEXT_INSTANCE.get() or os.environ.get('UPWORK_INSTANCE')
+		if None is not backend:
+			r: tuple[bool, str | None] = (True, eff_inst)
+		else:
+			raw_plat = platform or CONTEXT_PLATFORM.get() or os.environ.get('UPWORK_PLATFORM')
+			if (not raw_plat) and eff_inst:
+				try:
+					raw_plat = dfh_instance_entry(eff_inst, include_disabled=True, settings_fn=settings_fn)['platform']
+				except ValueError:
+					raw_plat = None
+			is_ag = bool(raw_plat) and 'antigravity' == dfh_platform_adapter_name(raw_plat, settings_fn=settings_fn)
+			r = (is_ag, eff_inst)
+		return r
+	# @used-by :meth:`ParentBindingSpecification.__top_level_ancestor()`
+	# @used-by :meth:`ParentBindingSpecification.validate_if_present()`
+	@staticmethod
+	def __parent_row(conv_db: Path, cid: str) -> tuple[bool, str]:
+		r: tuple[bool, str] = (False, '')
+		if conv_db.is_file():
+			try:
+				with dfh_open_readonly_sqlite(conv_db) as conn:
+					row = conn.execute('SELECT parent_conversation_id FROM conversation_summaries WHERE conversation_id=?', (cid,)).fetchone()
+				if None is not row:
+					r = (True, str(row[0] or '').strip())
+			except sqlite3.Error:
+				r = (False, '')
+		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__discover_active_session_root()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.resolve_prepare_roots()`
 	@classmethod
@@ -123,8 +128,3 @@ class ParentBindingSpecification:
 				log_p = dfh_transcript_path(paths['brain_dir'], parent_id)
 				p_rows = dfh_read_jsonl_objects(log_p) if log_p.is_file() else []
 				cls(Path(root).resolve(), parent_id, backend=Path(paths['backend_dir']), paths=paths, instance=paths['instance'] or eff_inst, role=role, settings_fn=settings_fn).verify_parent_binding(p_rows)
-	# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__build_extra_fields()`
-	# @used-by :meth:`ParentBindingSpecification.validate_if_present()`
-	def verify_parent_binding(self, parent_inputs: list, *, until: int | None=None) -> dict:
-		inputs = self.resolve_inputs(parent_inputs)
-		return dfh_require_current_binding(self.__root, self.__parent_id, backend=self.__backend, instance=self.__instance, inputs=inputs, until=until, role=self.__role, settings_fn=self.__settings_fn)

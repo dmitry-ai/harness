@@ -22,38 +22,6 @@ class DfAnalysisValidator:
 		self.__requests = requests
 		self.__mode = mode
 		self.__turn_context = turn_context
-	# 2026-12-24 "Switch DfAnalysisValidator facade onto GateEngine with remaining analysis checks": https://github.com/dmitry-ai/harness/issues/885
-	# @used-by :meth:`DfAnalysisValidator.validate_with_telemetry()`
-	@staticmethod
-	def __resolve_policy(turn_context: dict | None) -> Any:
-		from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
-		tc = turn_context if isinstance(turn_context, dict) else {}
-		raw = tc.get('aspect_policy')
-		if isinstance(raw, TurnAspectPolicy):
-			r: Any = raw
-		elif isinstance(raw, Mapping):
-			r = TurnAspectPolicy.from_dict(raw)
-		elif any((None is not tc.get(k) for k in ('native', 'root', 'turn', 'turn_key', 'turn_state', 'turns_dir'))):
-			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
-			r = PlanDeliverableSpecification.resolve_answer_policy(root=tc.get('root'), turns_dir=tc.get('turns_dir'), conversation_id=tc.get('conversation_id'), turn_key=tc.get('turn_key'), turn=tc.get('turn'), native=tc.get('native'), turn_state=tc.get('turn_state'))
-		else:
-			r = TurnAspectPolicy.empty()
-		return r
-	# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
-	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
-	# @used-by :func:`agent_tools.statements.analysis_gate_issues()`
-	@classmethod
-	def analysis_gate_issues(cls, response: str, *, requests: list | tuple=(), turn_context: dict | None=None) -> list[str]:
-		tc = turn_context if isinstance(turn_context, dict) else {}
-		tbl_raw = dfh_markdown_table_issues(response)
-		if not tbl_raw:
-			tbl_errs: list[str] = []
-		else:
-			# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
-			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
-			pol = PlanDeliverableSpecification.resolve_answer_policy(root=tc.get('root'), turn=tc.get('turn'), native=tc.get('native'), turn_state=tc.get('turn_state'))
-			tbl_errs = PlanDeliverableSpecification.evaluate_answer_aspects(response, ('doc4.markdown_table',), policy=pol)
-		return [*tbl_errs, *cls(response, requests=requests, mode='auto', turn_context=turn_context).validate()]
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# 2026-12-07 "Wire heading_numbering gate across Harness completion pipelines with fixture migration": https://github.com/dmitry-ai/harness/issues/586
 	# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
@@ -86,3 +54,35 @@ class DfAnalysisValidator:
 		tgt, ctx = StageAdapter.for_answer_prepare(self.__response or '', extra={'mode': self.__mode, 'requests': self.__requests, 'turn_context': self.__turn_context}, policy=pol)
 		dec = GateEngine(AspectCatalog.sub_registry(active)).evaluate(Stage.ANSWER_PREPARE, tgt, ctx, policy=pol)
 		return ([v.message for v in dec['violations']], ctx.heading_tree().finalize_telemetry())
+	# 2026-12-24 "Switch DfAnalysisValidator facade onto GateEngine with remaining analysis checks": https://github.com/dmitry-ai/harness/issues/885
+	# @used-by :meth:`DfAnalysisValidator.validate_with_telemetry()`
+	@staticmethod
+	def __resolve_policy(turn_context: dict | None) -> Any:
+		from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+		tc = turn_context if isinstance(turn_context, dict) else {}
+		raw = tc.get('aspect_policy')
+		if isinstance(raw, TurnAspectPolicy):
+			r: Any = raw
+		elif isinstance(raw, Mapping):
+			r = TurnAspectPolicy.from_dict(raw)
+		elif any((None is not tc.get(k) for k in ('native', 'root', 'turn', 'turn_key', 'turn_state', 'turns_dir'))):
+			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+			r = PlanDeliverableSpecification.resolve_answer_policy(root=tc.get('root'), turns_dir=tc.get('turns_dir'), conversation_id=tc.get('conversation_id'), turn_key=tc.get('turn_key'), turn=tc.get('turn'), native=tc.get('native'), turn_state=tc.get('turn_state'))
+		else:
+			r = TurnAspectPolicy.empty()
+		return r
+	# 2026-12-22 "Honor explicit SCOPE-1 Markdown table permission across DOC-4 gates": https://github.com/dmitry-ai/harness/issues/831
+	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
+	# @used-by :func:`agent_tools.statements.analysis_gate_issues()`
+	@classmethod
+	def analysis_gate_issues(cls, response: str, *, requests: list | tuple=(), turn_context: dict | None=None) -> list[str]:
+		tc = turn_context if isinstance(turn_context, dict) else {}
+		tbl_raw = dfh_markdown_table_issues(response)
+		if not tbl_raw:
+			tbl_errs: list[str] = []
+		else:
+			# 2026-12-23 "Switch completion and grounding consumers atomically to composite GateEngine": https://github.com/dmitry-ai/harness/issues/869
+			from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
+			pol = PlanDeliverableSpecification.resolve_answer_policy(root=tc.get('root'), turn=tc.get('turn'), native=tc.get('native'), turn_state=tc.get('turn_state'))
+			tbl_errs = PlanDeliverableSpecification.evaluate_answer_aspects(response, ('doc4.markdown_table',), policy=pol)
+		return [*tbl_errs, *cls(response, requests=requests, mode='auto', turn_context=turn_context).validate()]

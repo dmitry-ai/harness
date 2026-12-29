@@ -28,29 +28,6 @@ class AttachmentAuditor:
 					out.append(Diagnostics().problem('attachment.kb_missing', label, f'Attached document {fname} is missing from {label} (§2.2); run sync-attachments', file=target_file))
 		elif 'image' == kind:
 			self.__check_image(fname, markers, targets, out)
-	# @used-by :meth:`AttachmentAuditor.__check_attachment()`
-	@staticmethod
-	def __check_image(fname: str, markers: tuple[str, str], targets: tuple, out: list[dict]) -> None:
-		for label, target_file, target_text in targets:
-			matched = next((hm for hm in markers if hm in target_text), None)
-			if not matched:
-				out.append(Diagnostics().problem('attachment.image_missing', label, f'Attached image {fname} must be transcribed and analyzed in {label} (§2.4)', file=target_file))
-			else:
-				sec_match = re.search(f'(?ms){re.escape(matched)}.*?(?:~~~+|```+)markdown\\n(.*?)\\n(?:~~~+|```+)', target_text)
-				sec_body = (sec_match.group(1) if sec_match else '').strip()
-				if not sec_body or '«' not in sec_body or (not re.search(_IMG_CONFIRM_RE, sec_body)) or (not re.search(_IMG_SCORE_RE, sec_body)):
-					out.append(Diagnostics().problem('attachment.image_incomplete', label, f'Attached image {fname} in {label} requires verbatim «...» text transcription, exhaustive UI description, and confirmation/contradiction analysis with % score (§2.4)', file=target_file))
-	# @used-by :meth:`AttachmentAuditor.issues()`
-	@staticmethod
-	def __check_videos(snap: dict, doc_markdowns: list, inv: dict, targets: tuple, out: list[dict]) -> None:
-		from Df.Harness.Upwork.VideoDetector import VideoDetector
-		for video in VideoDetector.detect(snap.get('description') or '', doc_markdowns, [{'filename': a['filename'], 'sha256': a['sha256']} for a in inv['attachments']]):
-			heading = video['heading']
-			for label, target_file, target_text in targets:
-				if heading not in target_text:
-					out.append(Diagnostics().problem('attachment.video_missing', label, f'Client video ({heading}) must be transcribed in {label} (§2.3)', file=target_file))
-				elif '# Full Audio Transcript:' not in target_text and '# \u041f\u043e\u043b\u043d\u0430\u044f \u0440\u0430\u0441\u0448\u0438\u0444\u0440\u043e\u0432\u043a\u0430 \u0430\u0443\u0434\u0438\u043e\u0437\u0430\u043f\u0438\u0441\u0438:' not in target_text or not re.search('\\[\\d{2}:\\d{2}\\]', target_text):
-					out.append(Diagnostics().problem('attachment.video_incomplete', label, f'Client video ({heading}) in {label} requires # Video:, # Key Spoken Commentary Points..., and # Full Audio Transcript: with [MM:SS] timestamps (§2.3)', file=target_file))
 	# @used-by :meth:`AttachmentAuditor.issues()`
 	def __kb_targets(self) -> tuple:
 		r = []
@@ -84,3 +61,26 @@ class AttachmentAuditor:
 				self.__check_attachment(att, inv, targets, doc_markdowns, r)
 			self.__check_videos(snap, doc_markdowns, inv, targets, r)
 		return r
+	# @used-by :meth:`AttachmentAuditor.__check_attachment()`
+	@staticmethod
+	def __check_image(fname: str, markers: tuple[str, str], targets: tuple, out: list[dict]) -> None:
+		for label, target_file, target_text in targets:
+			matched = next((hm for hm in markers if hm in target_text), None)
+			if not matched:
+				out.append(Diagnostics().problem('attachment.image_missing', label, f'Attached image {fname} must be transcribed and analyzed in {label} (§2.4)', file=target_file))
+			else:
+				sec_match = re.search(f'(?ms){re.escape(matched)}.*?(?:~~~+|```+)markdown\\n(.*?)\\n(?:~~~+|```+)', target_text)
+				sec_body = (sec_match.group(1) if sec_match else '').strip()
+				if not sec_body or '«' not in sec_body or (not re.search(_IMG_CONFIRM_RE, sec_body)) or (not re.search(_IMG_SCORE_RE, sec_body)):
+					out.append(Diagnostics().problem('attachment.image_incomplete', label, f'Attached image {fname} in {label} requires verbatim «...» text transcription, exhaustive UI description, and confirmation/contradiction analysis with % score (§2.4)', file=target_file))
+	# @used-by :meth:`AttachmentAuditor.issues()`
+	@staticmethod
+	def __check_videos(snap: dict, doc_markdowns: list, inv: dict, targets: tuple, out: list[dict]) -> None:
+		from Df.Harness.Upwork.VideoDetector import VideoDetector
+		for video in VideoDetector.detect(snap.get('description') or '', doc_markdowns, [{'filename': a['filename'], 'sha256': a['sha256']} for a in inv['attachments']]):
+			heading = video['heading']
+			for label, target_file, target_text in targets:
+				if heading not in target_text:
+					out.append(Diagnostics().problem('attachment.video_missing', label, f'Client video ({heading}) must be transcribed in {label} (§2.3)', file=target_file))
+				elif '# Full Audio Transcript:' not in target_text and '# \u041f\u043e\u043b\u043d\u0430\u044f \u0440\u0430\u0441\u0448\u0438\u0444\u0440\u043e\u0432\u043a\u0430 \u0430\u0443\u0434\u0438\u043e\u0437\u0430\u043f\u0438\u0441\u0438:' not in target_text or not re.search('\\[\\d{2}:\\d{2}\\]', target_text):
+					out.append(Diagnostics().problem('attachment.video_incomplete', label, f'Client video ({heading}) in {label} requires # Video:, # Key Spoken Commentary Points..., and # Full Audio Transcript: with [MM:SS] timestamps (§2.3)', file=target_file))

@@ -81,60 +81,6 @@ class ProblemBlockTargetResolver:
 					hit_n = self.__slug_to_repo.get(sp_name.lower())
 					r = (self.WORKSPACE_REPO, hit_n) if None is not hit_n else (self.EXTERNAL_OR_HOST, None)
 		return r
-	# @used-by :meth:`ProblemBlockTargetResolver.resolve()`
-	@classmethod
-	def __extract_blocks(cls, roots: list[HeadingNode]) -> list[tuple[dict[str, Any], tuple[HeadingNode, ...]]]:
-		return cls.__extract_mixed_blocks(roots) if MixedTurnProblemSchema.has_mixed_sections(roots) else cls.__extract_standalone_blocks(roots)
-	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
-	# @used-by :meth:`ProblemBlockTargetResolver.__first_meta_dict()`
-	@staticmethod
-	def __extract_json_fences(body: str) -> list[str]:
-		out: list[str] = []
-		ch, width, buf = ('', 0, [])
-		for line in (body or '').splitlines():
-			if not ch:
-				m = re.match(r'^ {0,3}(`{3,}|~{3,})[ \t]*json\b(.*)$', line, re.I)
-				if None is not m and ('~' == m.group(1)[0] or '`' not in m.group(2)):
-					ch, width, buf = (m.group(1)[0], len(m.group(1)), [])
-			elif re.match(rf'^ {{0,3}}{re.escape(ch)}{{{width},}}[ \t]*$', line):
-				out.append('\n'.join(buf))
-				ch, width, buf = ('', 0, [])
-			else:
-				buf.append(line)
-		return out
-	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
-	# @used-by :meth:`ProblemBlockTargetResolver.__extract_blocks()`
-	@staticmethod
-	def __extract_mixed_blocks(roots: list[HeadingNode]) -> list[tuple[dict[str, Any], tuple[HeadingNode, ...]]]:
-		nm = MixedTurnProblemSchema(roots).extract_node_map()
-		p2 = next((n for n in roots if 1 == n.level and 2 == HeadingNumberingSpecification.classify_part_heading(n.title)), None)
-		children = p2.children if None is not p2 else ()
-		return [(blk, (ch,)) for ch in children if 2 == ch.level and None is not (blk := nm['block_by_node'].get(id(ch))) and 0 in (blk.get('sections') or {})]
-	# @used-by :meth:`ProblemBlockTargetResolver.__extract_blocks()`
-	@staticmethod
-	def __extract_standalone_blocks(roots: list[HeadingNode]) -> list[tuple[dict[str, Any], tuple[HeadingNode, ...]]]:
-		nm = StandaloneProblemSchema(roots).extract_node_map()
-		grouped: dict[int, tuple[dict[str, Any], list[HeadingNode]]] = {}
-		for n in roots:
-			blk = nm['block_by_node'].get(id(n)) if 1 == n.level else None
-			if None is not blk and 0 in (blk.get('sections') or {}):
-				grouped.setdefault(id(blk), (blk, []))[1].append(n)
-		return [(blk, tuple(nodes)) for blk, nodes in grouped.values()]
-	# @used-by :meth:`ProblemBlockTargetResolver.__classify_block()`
-	@classmethod
-	def __first_meta_dict(cls, blk: Mapping[str, Any]) -> dict[str, Any] | None:
-		r: dict[str, Any] | None = None
-		sec0 = (blk.get('sections') or {}).get(0)
-		if None is not sec0:
-			for raw_json in cls.__extract_json_fences(sec0[1]):
-				try:
-					obj = json.loads(raw_json)
-				except ValueError:
-					continue
-				if isinstance(obj, dict) and ('Issue' in obj or 'Source Project' in obj):
-					r = obj
-					break
-		return r
 	# @used-by :meth:`ProblemBlockTargetResolver.__match_source_path()`
 	def __is_workspace_ancestor(self, cand: Path) -> bool:
 		try:
@@ -190,18 +136,6 @@ class ProblemBlockTargetResolver:
 				if r not in hits and DiagnosticRepoScopeSpecification(r, self.__ws_repos[r], ws_root=self.__ws_root).is_satisfied_by(txt, ambiguous_py_basenames=ambig, py_basenames=base_map.get(r), require_marker_sections=req_markers):
 					hits.add(r)
 		return hits
-	# @used-by :meth:`ProblemBlockTargetResolver.resolve()`
-	@staticmethod
-	def __node_line_span(node: HeadingNode, all_nodes: list[HeadingNode], idx_map: dict[int, int], total_lines: int) -> tuple[int, int]:
-		start = max(0, node.line_no - 1)
-		end = total_lines
-		pos = idx_map.get(id(node), -1)
-		if 0 <= pos:
-			for nxt in all_nodes[pos + 1:]:
-				if nxt.level <= node.level:
-					end = max(start, nxt.line_no - 1)
-					break
-		return (start, end)
 	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
 	# @used-by :meth:`ProblemBlockTargetResolver.audit_target_repos()`
 	def __normalize_touched_repos(self, touched_repos: Collection[Path]) -> set[Path]:
@@ -265,3 +199,69 @@ class ProblemBlockTargetResolver:
 		non_doc5 = '\n'.join((ln for i, ln in enumerate(lines) if i not in acc['all_lines']))
 		unstructured = '\n'.join((ln for i, ln in enumerate(lines) if i not in acc['resolved_lines']))
 		return {'blocks': acc['blocks'], 'explicit_workspace_repos': acc['explicit'], 'has_problem_blocks': bool(acc['blocks']), 'non_doc5_remainder': non_doc5, 'unresolved_legacy_blocks': acc['legacy'], 'unstructured_remainder': unstructured}
+	# @used-by :meth:`ProblemBlockTargetResolver.resolve()`
+	@classmethod
+	def __extract_blocks(cls, roots: list[HeadingNode]) -> list[tuple[dict[str, Any], tuple[HeadingNode, ...]]]:
+		return cls.__extract_mixed_blocks(roots) if MixedTurnProblemSchema.has_mixed_sections(roots) else cls.__extract_standalone_blocks(roots)
+	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
+	# @used-by :meth:`ProblemBlockTargetResolver.__first_meta_dict()`
+	@staticmethod
+	def __extract_json_fences(body: str) -> list[str]:
+		out: list[str] = []
+		ch, width, buf = ('', 0, [])
+		for line in (body or '').splitlines():
+			if not ch:
+				m = re.match(r'^ {0,3}(`{3,}|~{3,})[ \t]*json\b(.*)$', line, re.I)
+				if None is not m and ('~' == m.group(1)[0] or '`' not in m.group(2)):
+					ch, width, buf = (m.group(1)[0], len(m.group(1)), [])
+			elif re.match(rf'^ {{0,3}}{re.escape(ch)}{{{width},}}[ \t]*$', line):
+				out.append('\n'.join(buf))
+				ch, width, buf = ('', 0, [])
+			else:
+				buf.append(line)
+		return out
+	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
+	# @used-by :meth:`ProblemBlockTargetResolver.__extract_blocks()`
+	@staticmethod
+	def __extract_mixed_blocks(roots: list[HeadingNode]) -> list[tuple[dict[str, Any], tuple[HeadingNode, ...]]]:
+		nm = MixedTurnProblemSchema(roots).extract_node_map()
+		p2 = next((n for n in roots if 1 == n.level and 2 == HeadingNumberingSpecification.classify_part_heading(n.title)), None)
+		children = p2.children if None is not p2 else ()
+		return [(blk, (ch,)) for ch in children if 2 == ch.level and None is not (blk := nm['block_by_node'].get(id(ch))) and 0 in (blk.get('sections') or {})]
+	# @used-by :meth:`ProblemBlockTargetResolver.__extract_blocks()`
+	@staticmethod
+	def __extract_standalone_blocks(roots: list[HeadingNode]) -> list[tuple[dict[str, Any], tuple[HeadingNode, ...]]]:
+		nm = StandaloneProblemSchema(roots).extract_node_map()
+		grouped: dict[int, tuple[dict[str, Any], list[HeadingNode]]] = {}
+		for n in roots:
+			blk = nm['block_by_node'].get(id(n)) if 1 == n.level else None
+			if None is not blk and 0 in (blk.get('sections') or {}):
+				grouped.setdefault(id(blk), (blk, []))[1].append(n)
+		return [(blk, tuple(nodes)) for blk, nodes in grouped.values()]
+	# @used-by :meth:`ProblemBlockTargetResolver.__classify_block()`
+	@classmethod
+	def __first_meta_dict(cls, blk: Mapping[str, Any]) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		sec0 = (blk.get('sections') or {}).get(0)
+		if None is not sec0:
+			for raw_json in cls.__extract_json_fences(sec0[1]):
+				try:
+					obj = json.loads(raw_json)
+				except ValueError:
+					continue
+				if isinstance(obj, dict) and ('Issue' in obj or 'Source Project' in obj):
+					r = obj
+					break
+		return r
+	# @used-by :meth:`ProblemBlockTargetResolver.resolve()`
+	@staticmethod
+	def __node_line_span(node: HeadingNode, all_nodes: list[HeadingNode], idx_map: dict[int, int], total_lines: int) -> tuple[int, int]:
+		start = max(0, node.line_no - 1)
+		end = total_lines
+		pos = idx_map.get(id(node), -1)
+		if 0 <= pos:
+			for nxt in all_nodes[pos + 1:]:
+				if nxt.level <= node.level:
+					end = max(start, nxt.line_no - 1)
+					break
+		return (start, end)

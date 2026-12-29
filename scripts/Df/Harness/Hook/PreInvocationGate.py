@@ -16,39 +16,12 @@ class PreInvocationGate:
 		self.__backend_override = backend_override
 		self.__settings_fn = settings_fn
 		self.__begin_fn = begin_fn
-	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
-	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
-	# @used-by :meth:`PreInvocationGate.__sync_handed_off_pointer()`
-	# @used-by :meth:`PreInvocationGate.__write_active_pointer()`
-	# @used-by tests/81–100/81.py::T81::t1
-	@staticmethod
-	def __pointer_doc(ctx: dict, canon_root: Path, turns_dir: Path, turn_key: str, step: int | None, *, handoff_target: Path | None, launcher_turns: Path | None, turn_id: str | None, policy_digest: dict | None=None) -> dict:
-		cid, plat = (ctx['conversation_id'], str(ctx.get('platform') or 'antigravity'))
-		s_sig = PreInvocationGate.__state_sig(turns_dir / f'{turn_key}.json')
-		prefix = 'oc' if 'opencode' == plat else 'ag'
-		eff_tid = turn_id or (f'{prefix}-{cid}-{step}' if None is not step else None)
-		extra = {'db_path': str(ctx['db_path'].resolve()), 'platform': 'opencode', 'session_id': cid} if 'opencode' == plat and None is not ctx.get('db_path') else {}
-		if isinstance(policy_digest, dict):
-			extra['aspect_policy_digest'] = {'policy_state_sig': s_sig, **policy_digest}
-		# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
-		return {**extra, 'backend': str(ctx['backend'].resolve()), 'canon_root': str(canon_root.resolve()), 'conversation_id': cid, 'handoff_target_root': str(handoff_target.resolve()) if None is not handoff_target else None, 'launcher_turns_dir': str(launcher_turns.resolve()) if None is not launcher_turns else None, 'native_start_step': step, 'platform': plat, 'role': 'primary', 'schema_version': 1, 'state_sig': s_sig, 't_path': str(ctx['t_path'].resolve()) if None is not ctx.get('t_path') else None, 'turn_id': eff_tid, 'turn_key': turn_key, 'turns_dir': str(turns_dir.resolve())}
 	# 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
 	# @used-by :meth:`PreInvocationGate.run()`
 	def __resolve_invocation(self) -> tuple[dict | None, dict | None]:
 		err_out, ag_ctx = WorkspaceContextFacade.resolve_pre_invocation(self.__payload, backend_override=self.__backend_override, settings_fn=self.__settings_fn)
 		ctx = self.__resolve_target(ag_ctx) if None is err_out and None is not ag_ctx else None
 		return (err_out, ctx)
-	# @used-by :meth:`PreInvocationGate.__resolve_target()`
-	@staticmethod
-	def __resolve_step_and_target(ag_ctx: dict) -> tuple[int | None, Path | None]:
-		if 'opencode' == ag_ctx.get('platform'):
-			from Df.Harness.lib.hook_opencode_ops import dfh_oc_latest_user_turn
-			max_user_step, user_text = dfh_oc_latest_user_turn(ag_ctx.get('db_path'), ag_ctx['conversation_id'])
-			target_root = dfh_resolve_opencode_pre_invocation_target(ag_ctx['canon_root'], ag_ctx['backend'], ag_ctx['conversation_id'], max_user_step, user_text) if None is not max_user_step else None
-		else:
-			max_user_step = dfh_latest_completed_user_step(ag_ctx['conversations_dir'], ag_ctx['conversation_id'])
-			target_root = dfh_resolve_pre_invocation_target(ag_ctx['canon_root'], ag_ctx['backend'], ag_ctx['conversation_id'], max_user_step, ag_ctx['brain_dir'], ag_ctx['conversations_dir'], ag_ctx['t_path']) if None is not max_user_step else None
-		return (max_user_step, target_root)
 	# @used-by :meth:`PreInvocationGate.__resolve_invocation()`
 	def __resolve_target(self, ag_ctx: dict) -> dict | None:
 		r: dict | None = None
@@ -85,6 +58,45 @@ class PreInvocationGate:
 					# 2026-12-06 "Inject answer-prepare command in PreInvocation and resolve conversation via TurnReceiptRepository": https://github.com/dmitry-ai/harness/issues/555
 					r = dfh_format_turn_begin_message(canon_root, res, conversation_id=conversation_id, platform=plat)
 		return r
+	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
+	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
+	# @used-by tests/21–40/26.py::T26::t1
+	def run(self) -> dict:
+		err_out, ctx = self.__resolve_invocation()
+		if None is not err_out:
+			r = err_out
+		elif None is ctx:
+			r = {}
+		else:
+			r = self.__run_begin(ctx)
+		return r
+	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
+	# @used-by :meth:`PreInvocationGate.__sync_handed_off_pointer()`
+	# @used-by :meth:`PreInvocationGate.__write_active_pointer()`
+	# @used-by tests/81–100/81.py::T81::t1
+	@staticmethod
+	def __pointer_doc(ctx: dict, canon_root: Path, turns_dir: Path, turn_key: str, step: int | None, *, handoff_target: Path | None, launcher_turns: Path | None, turn_id: str | None, policy_digest: dict | None=None) -> dict:
+		cid, plat = (ctx['conversation_id'], str(ctx.get('platform') or 'antigravity'))
+		s_sig = PreInvocationGate.__state_sig(turns_dir / f'{turn_key}.json')
+		prefix = 'oc' if 'opencode' == plat else 'ag'
+		eff_tid = turn_id or (f'{prefix}-{cid}-{step}' if None is not step else None)
+		extra = {'db_path': str(ctx['db_path'].resolve()), 'platform': 'opencode', 'session_id': cid} if 'opencode' == plat and None is not ctx.get('db_path') else {}
+		if isinstance(policy_digest, dict):
+			extra['aspect_policy_digest'] = {'policy_state_sig': s_sig, **policy_digest}
+		# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+		return {**extra, 'backend': str(ctx['backend'].resolve()), 'canon_root': str(canon_root.resolve()), 'conversation_id': cid, 'handoff_target_root': str(handoff_target.resolve()) if None is not handoff_target else None, 'launcher_turns_dir': str(launcher_turns.resolve()) if None is not launcher_turns else None, 'native_start_step': step, 'platform': plat, 'role': 'primary', 'schema_version': 1, 'state_sig': s_sig, 't_path': str(ctx['t_path'].resolve()) if None is not ctx.get('t_path') else None, 'turn_id': eff_tid, 'turn_key': turn_key, 'turns_dir': str(turns_dir.resolve())}
+	# @used-by :meth:`PreInvocationGate.__resolve_target()`
+	@staticmethod
+	def __resolve_step_and_target(ag_ctx: dict) -> tuple[int | None, Path | None]:
+		if 'opencode' == ag_ctx.get('platform'):
+			from Df.Harness.lib.hook_opencode_ops import dfh_oc_latest_user_turn
+			max_user_step, user_text = dfh_oc_latest_user_turn(ag_ctx.get('db_path'), ag_ctx['conversation_id'])
+			target_root = dfh_resolve_opencode_pre_invocation_target(ag_ctx['canon_root'], ag_ctx['backend'], ag_ctx['conversation_id'], max_user_step, user_text) if None is not max_user_step else None
+		else:
+			max_user_step = dfh_latest_completed_user_step(ag_ctx['conversations_dir'], ag_ctx['conversation_id'])
+			target_root = dfh_resolve_pre_invocation_target(ag_ctx['canon_root'], ag_ctx['backend'], ag_ctx['conversation_id'], max_user_step, ag_ctx['brain_dir'], ag_ctx['conversations_dir'], ag_ctx['t_path']) if None is not max_user_step else None
+		return (max_user_step, target_root)
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`PreInvocationGate.__pointer_doc()`
 	@staticmethod
@@ -133,15 +145,3 @@ class PreInvocationGate:
 			ActiveTurnPointer.write(turns_dir, cid, doc)
 		if None is not l_turns and l_turns.is_dir() and l_turns.resolve() != turns_dir.resolve():
 			ActiveTurnPointer.write(l_turns, cid, doc)
-	# @used-by :func:`check_pre_invocation.evaluate_pre_invocation_payload()`
-	# @used-by :meth:`Df.Harness.Shadow.ReplayPipeline.ReplayPipeline.__run_pre_invocation()`
-	# @used-by tests/21–40/26.py::T26::t1
-	def run(self) -> dict:
-		err_out, ctx = self.__resolve_invocation()
-		if None is not err_out:
-			r = err_out
-		elif None is ctx:
-			r = {}
-		else:
-			r = self.__run_begin(ctx)
-		return r

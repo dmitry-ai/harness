@@ -31,17 +31,6 @@ class Renderer:
 			by_name[block.name] = by_line[block.line] = block
 			mapping[block.name] = block.key
 		return (by_line, mapping)
-	# @used-by :meth:`Renderer.__assign_numbers()`
-	@staticmethod
-	def __next_number(name: str, parts: list[str], by_name: dict, groups: dict) -> tuple[int, ...]:
-		parent_name = Parser.parent_name(name, by_name)
-		parent_num = by_name[parent_name].number if parent_name and parent_name in by_name else ()
-		if parent_name and parent_name in by_name and '0' == parts[-2] and parent_name != '.'.join(parts[:-1]):
-			parent_num = (*parent_num, 0)
-		ordinal = 0 if 1 < len(parts) and '0' == parts[-1] else groups.setdefault(parent_num, 0) + 1
-		if ordinal:
-			groups[parent_num] = ordinal
-		return (*parent_num, ordinal)
 	# @used-by :meth:`Renderer.render()`
 	def __render_lines(self, lines: list, by_line: dict, mapping: dict, findings: list[Finding], external_changes: list) -> str:
 		out: list[str] = []
@@ -71,3 +60,14 @@ class Renderer:
 		final_lines = dfh_scan(rendered)
 		Linter.check_references(final_lines, Parser(final_lines).parse(), findings, {})
 		return (rendered, report, findings)
+	# @used-by :meth:`Renderer.__assign_numbers()`
+	@staticmethod
+	def __next_number(name: str, parts: list[str], by_name: dict, groups: dict) -> tuple[int, ...]:
+		parent_name = Parser.parent_name(name, by_name)
+		parent_num = by_name[parent_name].number if parent_name and parent_name in by_name else ()
+		if parent_name and parent_name in by_name and '0' == parts[-2] and parent_name != '.'.join(parts[:-1]):
+			parent_num = (*parent_num, 0)
+		ordinal = 0 if 1 < len(parts) and '0' == parts[-1] else groups.setdefault(parent_num, 0) + 1
+		if ordinal:
+			groups[parent_num] = ordinal
+		return (*parent_num, ordinal)

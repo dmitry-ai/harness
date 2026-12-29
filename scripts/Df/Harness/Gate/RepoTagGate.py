@@ -16,6 +16,19 @@ class RepoTagGate:
 		self.__commit_sha = commit_sha
 		self.__issue_url = issue_url
 		self.__git_cache = git_cache
+	# @used-by :func:`agent_tools.repo_tag_gate.verify_closing_commit_tag()`
+	# @used-by :meth:`RepoTagGate.finalize_close_check()`
+	def verify(self) -> str:
+		tag_map = RepoTagGate.__cached_local_tag_map(self.__repo, self.__git_cache)
+		tag = pick_preferred_tag(tag_map.get(self.__commit_sha, ()))
+		if None is tag:
+			raise ValueError(f'EXEC-5 violation: closing commit {self.__commit_sha[:12]} referencing {self.__issue_url} in {self.__repo} has no valid Git tag (run harness.py repo-tag "{self.__repo.as_posix()}" --commit {self.__commit_sha[:12]} --push before df_github_issue.py close)')
+		remote_target = RepoTagGate.__resolve_origin_push_target(self.__repo)
+		if remote_target and RepoTagGate.__has_upstream(self.__repo, self.__git_cache):
+			remote_tags = RepoTagGate.__cached_remote_tags(self.__repo, remote_target, self.__git_cache)
+			if tag not in remote_tags:
+				raise ValueError(f'EXEC-5 violation: Git tag {tag} on closing commit {self.__commit_sha[:12]} referencing {self.__issue_url} in {self.__repo} is not pushed to origin (run harness.py repo-tag "{self.__repo.as_posix()}" --commit {self.__commit_sha[:12]} --push before df_github_issue.py close)')
+		return tag
 	# @used-by :meth:`RepoTagGate.verify()`
 	@staticmethod
 	def __cached_local_tag_map(repo: Path, git_cache) -> dict[str, list[str]]:
@@ -112,16 +125,3 @@ class RepoTagGate:
 		pushed = git_cache.verify_commit_pushed(repo, commit_sha, issue_url)
 		tag = RepoTagGate(repo, commit_sha, issue_url, git_cache=git_cache).verify()
 		return {'verified': True, 'repo': str(repo), 'issue_url': issue_url, 'commit_sha': commit_sha, 'pushed': pushed, 'tag': tag}
-	# @used-by :func:`agent_tools.repo_tag_gate.verify_closing_commit_tag()`
-	# @used-by :meth:`RepoTagGate.finalize_close_check()`
-	def verify(self) -> str:
-		tag_map = RepoTagGate.__cached_local_tag_map(self.__repo, self.__git_cache)
-		tag = pick_preferred_tag(tag_map.get(self.__commit_sha, ()))
-		if None is tag:
-			raise ValueError(f'EXEC-5 violation: closing commit {self.__commit_sha[:12]} referencing {self.__issue_url} in {self.__repo} has no valid Git tag (run harness.py repo-tag "{self.__repo.as_posix()}" --commit {self.__commit_sha[:12]} --push before df_github_issue.py close)')
-		remote_target = RepoTagGate.__resolve_origin_push_target(self.__repo)
-		if remote_target and RepoTagGate.__has_upstream(self.__repo, self.__git_cache):
-			remote_tags = RepoTagGate.__cached_remote_tags(self.__repo, remote_target, self.__git_cache)
-			if tag not in remote_tags:
-				raise ValueError(f'EXEC-5 violation: Git tag {tag} on closing commit {self.__commit_sha[:12]} referencing {self.__issue_url} in {self.__repo} is not pushed to origin (run harness.py repo-tag "{self.__repo.as_posix()}" --commit {self.__commit_sha[:12]} --push before df_github_issue.py close)')
-		return tag

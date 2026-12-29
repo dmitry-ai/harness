@@ -20,52 +20,6 @@ class CliRunner:
 		self.__init_fn, self.__extract_fn, self.__instances_fn, self.__register_fn = (init_fn, extract_fn, instances_fn, register_fn)
 		self.__platform_settings_fn = platform_settings if None is platform_settings_fn else platform_settings_fn
 		self.__incoming_fn, self.__commit_capture_fn, self.__drain_incoming_fn = (incoming_fn, commit_capture_fn, drain_incoming_fn)
-	# @used-by :meth:`CliRunner.__build_parser()`
-	@classmethod
-	def __add_all_subparsers(cls, sub, cfg: dict, d_root: Path, platforms_map: dict) -> None:
-		from agent_tools.cli_common import add_arg_specs
-		from agent_tools.cli_registry import add_registered_parsers
-		from agent_tools.operations import add_parsers
-		all_profiles = tuple(dict.fromkeys((h for p_name in platforms_map for h in platform_homes(p_name, config=cfg, include_disabled=True))))
-		for cmd_name, (help_text, specs) in cls.__subcommand_specs(d_root, all_profiles, platforms_map).items():
-			add_arg_specs(sub.add_parser(cmd_name, help=help_text), specs)
-		add_registered_parsers(sub)
-		add_parsers(sub)
-	# @used-by :meth:`CliRunner.__build_parser()`
-	@classmethod
-	def __add_targeted_subparser(cls, sub, target_cmd: str, cfg: dict, d_root: Path, platforms_map: dict) -> bool:
-		from Df.Harness.lib.cli_operation_defs import COMMANDS as OP_COMMANDS, dfh_add_operation_parsers
-		from Df.Harness.lib.completion_cli_defs import dfh_add_completion_parser_arguments
-		from agent_tools.cli_common import add_arg_specs
-		r = False
-		if target_cmd in OP_COMMANDS:
-			dfh_add_operation_parsers(sub, add_completion_fn=dfh_add_completion_parser_arguments, settings_fn=lambda: cfg, target_cmd=target_cmd)
-			r = True
-		else:
-			all_profiles = tuple(dict.fromkeys((h for p_name in platforms_map for h in platform_homes(p_name, config=cfg, include_disabled=True)))) if 'install-global' == target_cmd else ()
-			builtin = cls.__subcommand_specs(d_root, all_profiles, platforms_map)
-			if target_cmd in builtin:
-				help_text, specs = builtin[target_cmd]
-				add_arg_specs(sub.add_parser(target_cmd, help=help_text), specs)
-				r = True
-			else:
-				from agent_tools.cli_registry import add_registered_parsers
-				r = bool(add_registered_parsers(sub, target_cmd=target_cmd))
-		return r
-	# @used-by :meth:`CliRunner.main()`
-	@classmethod
-	def __build_parser(cls, cfg: dict, daily_root: Path | None, description, *, target_cmd: str | None=None) -> argparse.ArgumentParser:
-		from agent_tools.cli_common import add_arg_specs
-		platforms_map = cfg['platforms']
-		codex_profiles = tuple(platform_homes('codex', config=cfg, include_disabled=True)) if 'codex' in platforms_map else ()
-		d_root = Path(cfg['workspace_root']).resolve() / cfg['daily_root'] if None is daily_root else daily_root
-		parser = argparse.ArgumentParser(description=description)
-		sub = parser.add_subparsers(dest='command', required=True)
-		if None is target_cmd or (not cls.__add_targeted_subparser(sub, target_cmd, cfg, d_root, platforms_map)):
-			cls.__add_all_subparsers(sub, cfg, d_root, platforms_map)
-		for child in sub.choices.values():
-			add_arg_specs(child, (('--platform', {'choices': tuple(platforms_map)}), ('--codex-profile', {'choices': codex_profiles}), ('--instance', {'help': 'Optional target instance ID from runtime.json'})))
-		return parser
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __cmd_init(self) -> dict:
 		from Df.Harness.Project.Intake.CaptureCommitter import CaptureCommitter
@@ -146,27 +100,6 @@ class CliRunner:
 		if a.command not in handlers:
 			raise ValueError(f'Unknown command: {a.command}')
 		return handlers[a.command]()
-	# @used-by :meth:`CliRunner.__cmd_validate_analysis()`
-	@staticmethod
-	def __emit_validation_result(a, value, result: dict, dump_json) -> int:
-		if result['issues']:
-			if 'json' != a.format:
-				print('\n'.join((f"{x['code']} {x.get('claim_id', '')} {x['field']}: {x['message']}" for x in result['issues'])))
-			else:
-				dump_json(result)
-			r = 1
-		else:
-			if a.render:
-				from Df.Harness.Analysis.Publisher import Publisher
-				result['publication'] = Publisher(a.input, a.render).publish()
-			if a.render and 'conflict' == result['publication']['status']:
-				dump_json(result)
-				r = 2
-			else:
-				result['claims'] = sum((len(value[key]) for key in ('identity', 'concerns', 'misconceptions', 'causes', 'methods')))
-				dump_json(result)
-				r = 0
-		return r
 	# @used-by :meth:`CliRunner.run()`
 	def __execute(self, dump_json, result_exit_code, commands, execute_fn) -> int:
 		a = self.__args
@@ -187,16 +120,6 @@ class CliRunner:
 				raise ValueError(f'Unknown command: {a.command}')
 			r = reg_rc
 		return r
-	# @used-by :meth:`CliRunner.__cmd_init()`
-	@staticmethod
-	def __load_init_capture(read_input_json, from_json: Path) -> dict:
-		data = read_input_json(from_json)
-		if not isinstance(data, dict):
-			raise ValueError('Capture must be a JSON object')
-		for asset in data.get('saved_attachments') or []:
-			if not Path(asset['path']).resolve().is_relative_to(from_json.parent.resolve()):
-				raise ValueError('Attachment must belong to the capture directory')
-		return data
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# 2026-12-24 "Install Harness extension with persisted profileDirectory across all Chrome profiles": https://github.com/dmitry-ai/harness/issues/901
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
@@ -272,6 +195,98 @@ class CliRunner:
 	def __run_policy_instructions(self) -> dict:
 		from agent_tools.configuration import global_codex_instructions
 		return global_codex_instructions()
+	# @used-by :func:`agent_tools.upwork_project.run()`
+	# @used-by :meth:`CliRunner.main()`
+	def run(self) -> int:
+		from agent_tools.cli_common import dump_json, operation_error_payload, result_exit_code
+		from agent_tools.operations import COMMANDS, execute
+		a = self.__args
+		try:
+			r = self.__execute(dump_json, result_exit_code, COMMANDS, execute)
+		except (OSError, ValueError, KeyError, TypeError, RuntimeError, sqlite3.Error) as exc:
+			if a.command in COMMANDS or 'json' == getattr(a, 'format', None):
+				dump_json(operation_error_payload(exc))
+			else:
+				print(f'ERROR: {type(exc).__name__}: {exc}', file=sys.stderr)
+			r = 2 if 'LabelError' == type(exc).__name__ else 1
+		return r
+	# @used-by :meth:`CliRunner.__build_parser()`
+	@classmethod
+	def __add_all_subparsers(cls, sub, cfg: dict, d_root: Path, platforms_map: dict) -> None:
+		from agent_tools.cli_common import add_arg_specs
+		from agent_tools.cli_registry import add_registered_parsers
+		from agent_tools.operations import add_parsers
+		all_profiles = tuple(dict.fromkeys((h for p_name in platforms_map for h in platform_homes(p_name, config=cfg, include_disabled=True))))
+		for cmd_name, (help_text, specs) in cls.__subcommand_specs(d_root, all_profiles, platforms_map).items():
+			add_arg_specs(sub.add_parser(cmd_name, help=help_text), specs)
+		add_registered_parsers(sub)
+		add_parsers(sub)
+	# @used-by :meth:`CliRunner.__build_parser()`
+	@classmethod
+	def __add_targeted_subparser(cls, sub, target_cmd: str, cfg: dict, d_root: Path, platforms_map: dict) -> bool:
+		from Df.Harness.lib.cli_operation_defs import COMMANDS as OP_COMMANDS, dfh_add_operation_parsers
+		from Df.Harness.lib.completion_cli_defs import dfh_add_completion_parser_arguments
+		from agent_tools.cli_common import add_arg_specs
+		r = False
+		if target_cmd in OP_COMMANDS:
+			dfh_add_operation_parsers(sub, add_completion_fn=dfh_add_completion_parser_arguments, settings_fn=lambda: cfg, target_cmd=target_cmd)
+			r = True
+		else:
+			all_profiles = tuple(dict.fromkeys((h for p_name in platforms_map for h in platform_homes(p_name, config=cfg, include_disabled=True)))) if 'install-global' == target_cmd else ()
+			builtin = cls.__subcommand_specs(d_root, all_profiles, platforms_map)
+			if target_cmd in builtin:
+				help_text, specs = builtin[target_cmd]
+				add_arg_specs(sub.add_parser(target_cmd, help=help_text), specs)
+				r = True
+			else:
+				from agent_tools.cli_registry import add_registered_parsers
+				r = bool(add_registered_parsers(sub, target_cmd=target_cmd))
+		return r
+	# @used-by :meth:`CliRunner.main()`
+	@classmethod
+	def __build_parser(cls, cfg: dict, daily_root: Path | None, description, *, target_cmd: str | None=None) -> argparse.ArgumentParser:
+		from agent_tools.cli_common import add_arg_specs
+		platforms_map = cfg['platforms']
+		codex_profiles = tuple(platform_homes('codex', config=cfg, include_disabled=True)) if 'codex' in platforms_map else ()
+		d_root = Path(cfg['workspace_root']).resolve() / cfg['daily_root'] if None is daily_root else daily_root
+		parser = argparse.ArgumentParser(description=description)
+		sub = parser.add_subparsers(dest='command', required=True)
+		if None is target_cmd or (not cls.__add_targeted_subparser(sub, target_cmd, cfg, d_root, platforms_map)):
+			cls.__add_all_subparsers(sub, cfg, d_root, platforms_map)
+		for child in sub.choices.values():
+			add_arg_specs(child, (('--platform', {'choices': tuple(platforms_map)}), ('--codex-profile', {'choices': codex_profiles}), ('--instance', {'help': 'Optional target instance ID from runtime.json'})))
+		return parser
+	# @used-by :meth:`CliRunner.__cmd_validate_analysis()`
+	@staticmethod
+	def __emit_validation_result(a, value, result: dict, dump_json) -> int:
+		if result['issues']:
+			if 'json' != a.format:
+				print('\n'.join((f"{x['code']} {x.get('claim_id', '')} {x['field']}: {x['message']}" for x in result['issues'])))
+			else:
+				dump_json(result)
+			r = 1
+		else:
+			if a.render:
+				from Df.Harness.Analysis.Publisher import Publisher
+				result['publication'] = Publisher(a.input, a.render).publish()
+			if a.render and 'conflict' == result['publication']['status']:
+				dump_json(result)
+				r = 2
+			else:
+				result['claims'] = sum((len(value[key]) for key in ('identity', 'concerns', 'misconceptions', 'causes', 'methods')))
+				dump_json(result)
+				r = 0
+		return r
+	# @used-by :meth:`CliRunner.__cmd_init()`
+	@staticmethod
+	def __load_init_capture(read_input_json, from_json: Path) -> dict:
+		data = read_input_json(from_json)
+		if not isinstance(data, dict):
+			raise ValueError('Capture must be a JSON object')
+		for asset in data.get('saved_attachments') or []:
+			if not Path(asset['path']).resolve().is_relative_to(from_json.parent.resolve()):
+				raise ValueError('Attachment must belong to the capture directory')
+		return data
 	# @used-by :meth:`CliRunner.__add_all_subparsers()`
 	# @used-by :meth:`CliRunner.__add_targeted_subparser()`
 	@staticmethod
@@ -307,19 +322,4 @@ class CliRunner:
 		eff_platform = instance_entry(args.instance, include_disabled=True)['platform'] if None is args.platform and getattr(args, 'instance', None) and 'instances' != args.command else args.platform
 		with using(eff_platform, args.codex_profile, getattr(args, 'instance', None)):
 			r = cls(args).run() if None is run_fn else run_fn(args)
-		return r
-	# @used-by :func:`agent_tools.upwork_project.run()`
-	# @used-by :meth:`CliRunner.main()`
-	def run(self) -> int:
-		from agent_tools.cli_common import dump_json, operation_error_payload, result_exit_code
-		from agent_tools.operations import COMMANDS, execute
-		a = self.__args
-		try:
-			r = self.__execute(dump_json, result_exit_code, COMMANDS, execute)
-		except (OSError, ValueError, KeyError, TypeError, RuntimeError, sqlite3.Error) as exc:
-			if a.command in COMMANDS or 'json' == getattr(a, 'format', None):
-				dump_json(operation_error_payload(exc))
-			else:
-				print(f'ERROR: {type(exc).__name__}: {exc}', file=sys.stderr)
-			r = 2 if 'LabelError' == type(exc).__name__ else 1
 		return r

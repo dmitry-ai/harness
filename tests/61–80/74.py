@@ -6,21 +6,6 @@ import unittest
 # 2026-12-27 "Add bundled_concerns defect class to ArchReportContract and ReviewValidator": https://github.com/dmitry-ai/harness/issues/1048
 class T74(unittest.TestCase):
 	# 2026-12-27 "Add bundled_concerns defect class to ArchReportContract and ReviewValidator": https://github.com/dmitry-ai/harness/issues/1048
-	# @used-by :meth:`T74.t1()`
-	# @used-by :meth:`T74.t2()`
-	@staticmethod
-	def _verdict(result: str, findings: list[dict]) -> dict:
-		return {
-			'findings': findings,
-			'package': 'pkg.json',
-			'package_sha256': 'a' * 64,
-			'pattern_checks': [{'category': 'Behavioral', 'evidence': 'Verified.', 'outcome': 'grounded', 'overengineering_risk': 'low', 'participants_verified': True, 'pattern': 'Specification'}],
-			'result': result,
-			'review_mode': 'falsifier',
-			'schema_version': 1,
-			'summary': 'Checked.',
-		}
-	# 2026-12-27 "Add bundled_concerns defect class to ArchReportContract and ReviewValidator": https://github.com/dmitry-ai/harness/issues/1048
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertIn('bundled_concerns', ArchReportContract.ARCH_FINDING_CLASSES)
@@ -40,3 +25,18 @@ class T74(unittest.TestCase):
 		self.assertEqual([], ReviewValidator().validate(self._verdict('approved', [resolved])))
 		minor_open = {**open_sig, 'severity': 'minor'}
 		self.assertEqual([], ReviewValidator().validate(self._verdict('approved', [minor_open])))
+	# 2026-12-27 "Add bundled_concerns defect class to ArchReportContract and ReviewValidator": https://github.com/dmitry-ai/harness/issues/1048
+	# @used-by :meth:`T74.t1()`
+	# @used-by :meth:`T74.t2()`
+	@staticmethod
+	def _verdict(result: str, findings: list[dict]) -> dict:
+		return {
+			'findings': findings,
+			'package': 'pkg.json',
+			'package_sha256': 'a' * 64,
+			'pattern_checks': [{'category': 'Behavioral', 'evidence': 'Verified.', 'outcome': 'grounded', 'overengineering_risk': 'low', 'participants_verified': True, 'pattern': 'Specification'}],
+			'result': result,
+			'review_mode': 'falsifier',
+			'schema_version': 1,
+			'summary': 'Checked.',
+		}

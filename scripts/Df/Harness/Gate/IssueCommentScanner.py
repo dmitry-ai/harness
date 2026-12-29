@@ -34,6 +34,20 @@ class IssueCommentScanner:
 	def __init__(self, lines: list[str], suffix: str) -> None:
 		self.__lines = lines
 		self.__suffix = suffix
+	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.check()`
+	def scan(self) -> dict:
+		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+		st = {'author_lines': [], 'code_lines': set(), 'comment_lines': set(), 'date_lines': set(), 'header_end': 0, 'issue_lines': {}, 'seen_code': False}
+		in_block = False
+		for idx, raw in enumerate(self.__lines, 1):
+			s = raw.lstrip('\ufeff').strip()
+			# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+			is_cmt, in_block = IssueCommentScanner.classify_comment_line(raw, self.__suffix, in_block) if s else (False, in_block)
+			if is_cmt:
+				IssueCommentScanner.__scan_record_comment(st, idx, raw)
+			elif s:
+				IssueCommentScanner.__scan_record_code(st, idx, raw, s, self.__suffix)
+		return st
 	# @used-by :meth:`IssueCommentScanner.construct_span()`
 	@staticmethod
 	def __brace_span(lines: list[str], start_line: int) -> tuple[int, int, str]:
@@ -293,17 +307,3 @@ class IssueCommentScanner:
 				if not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/')):
 					r = (repo, target, rel)
 		return r
-	# @used-by :meth:`Df.Harness.Gate.IssueCommentChecker.IssueCommentChecker.check()`
-	def scan(self) -> dict:
-		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
-		st = {'author_lines': [], 'code_lines': set(), 'comment_lines': set(), 'date_lines': set(), 'header_end': 0, 'issue_lines': {}, 'seen_code': False}
-		in_block = False
-		for idx, raw in enumerate(self.__lines, 1):
-			s = raw.lstrip('\ufeff').strip()
-			# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
-			is_cmt, in_block = IssueCommentScanner.classify_comment_line(raw, self.__suffix, in_block) if s else (False, in_block)
-			if is_cmt:
-				IssueCommentScanner.__scan_record_comment(st, idx, raw)
-			elif s:
-				IssueCommentScanner.__scan_record_code(st, idx, raw, s, self.__suffix)
-		return st

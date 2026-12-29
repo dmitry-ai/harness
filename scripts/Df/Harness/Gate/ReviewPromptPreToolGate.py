@@ -17,6 +17,18 @@ class ReviewPromptPreToolGate:
 	__IGNORED_TYPES = frozenset({'af-worker', 'browser', 'research'})
 	__UPWORK_RE = re.compile(r'(?<![a-z0-9-])review-input\b|-inputs\.json', re.I)
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :func:`agent_tools.gates.review_prompt.check()`
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		r: str | None = None
+		if isinstance(args, dict):
+			if 'invoke_subagent' == name:
+				r = ReviewPromptPreToolGate.__check_invoke_subagent(args)
+			elif 'send_message' == name:
+				r = ReviewPromptPreToolGate.__check_send_message(args, payload)
+			elif 'subagent' == name:
+				r = ReviewPromptPreToolGate.__check_subagent(args)
+		return r
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`ReviewPromptPreToolGate.__check_send_message()`
 	# @used-by :meth:`ReviewPromptPreToolGate.__check_subagent()`
 	@staticmethod
@@ -142,18 +154,6 @@ class ReviewPromptPreToolGate:
 					r = str(row[0] or '').strip().lower() if None is not row and row[0] else ''
 			except (OSError, sqlite3.Error):
 				r = ''
-		return r
-	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-	# @used-by :func:`agent_tools.gates.review_prompt.check()`
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		r: str | None = None
-		if isinstance(args, dict):
-			if 'invoke_subagent' == name:
-				r = ReviewPromptPreToolGate.__check_invoke_subagent(args)
-			elif 'send_message' == name:
-				r = ReviewPromptPreToolGate.__check_send_message(args, payload)
-			elif 'subagent' == name:
-				r = ReviewPromptPreToolGate.__check_subagent(args)
 		return r
 	# 2026-12-23 "Register cross-platform POLICY role and PolicyPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/848
 	# 2026-12-23 "Retire policy-verifier role manifests and pre-tool filters": https://github.com/dmitry-ai/harness/issues/857

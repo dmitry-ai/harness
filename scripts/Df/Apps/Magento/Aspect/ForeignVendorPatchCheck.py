@@ -28,13 +28,6 @@ class ForeignVendorPatchCheck:
 	__GIT_VAL_FLAGS = frozenset({'-C', '-c', '--config-env', '--exec-path', '--git-dir', '--namespace', '--super-prefix', '--work-tree'})
 	__PATCH_VAL_FLAGS = frozenset({'-B', '-D', '-F', '-V', '-Y', '-d', '-g', '-i', '-o', '-p', '-r', '-z', '--directory', '--fuzz', '--input', '--output', '--prefix', '--reject-file', '--strip', '--suffix', '--version-control'})
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
-	# @used-by :meth:`ForeignVendorPatchCheck.__parse_git_rm()`
-	# @used-by :meth:`ForeignVendorPatchCheck.__step_patch_flag()`
-	@staticmethod
-	def __attached_val(tok: str, short_flag: str, long_prefix: str) -> str:
-		# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-		return tok[len(long_prefix):] if tok.startswith(long_prefix) else (tok[len(short_flag):] if tok.startswith(short_flag) and len(short_flag) < len(tok) else '')
-	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :meth:`ForeignVendorPatchCheck.__check_store_target()`
 	def __check_gitignore_additions(self, store: Path, cfg: MagentoProjectConfig, raw_text: str, baseline_text: str | None, *, git_head_fallback: bool=False) -> tuple[Violation, ...]:
 		base_map, clf, r = (self.__parse_gitignore_inversions(self.__read_gitignore_baseline(store, baseline_text, git_head_fallback)), VendorPathClassifier(cfg), ())
@@ -82,26 +75,6 @@ class ForeignVendorPatchCheck:
 					r = (Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=f'MAGENTO-1: Unsafe store path rejected ({exc})'),)
 		return r
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
-	# @used-by :meth:`ForeignVendorPatchCheck.__evaluate_shell()`
-	@classmethod
-	def __collect_shell_targets(cls, cmd: str, base_cwd: Path | None, depth: int=0) -> tuple[list[Path], list[str], list[tuple[str, Path | None]]]:
-		targets, gi_lits, dyn_pairs, cur_cwd = ([], [], [], base_cwd)
-		for inv in CommandParser.parse_all(cmd):
-			if None is not (next_cwd := cls.__resolve_cd_cwd(cur_cwd, inv)):
-				cur_cwd = next_cwd
-				continue
-			if (inline := cls.__inline_subcommand(inv) if 2 > depth else ''):
-				sub_t, sub_g, sub_d = cls.__collect_shell_targets(inline, cur_cwd, depth + 1)
-				targets.extend(sub_t)
-				gi_lits.extend(sub_g)
-				dyn_pairs.extend(sub_d)
-			# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-			targets.extend(ShellWriteTargetInspector.concrete_targets_for_invocation(inv, cwd=cur_cwd))
-			dyn_pairs.extend(((tok, cur_cwd) for tok in ShellWriteTargetInspector.unresolved_targets_for_invocation(inv)))
-			targets.extend(cls.__extra_inv_targets(inv, cur_cwd))
-		gi_lits.extend(cls.__GI_LITERAL_RE.findall(cmd) if any(('.gitignore' == p.name.lower() for p in targets)) else ())
-		return (targets, gi_lits, dyn_pairs)
-	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :meth:`ForeignVendorPatchCheck.evaluate()`
 	def __evaluate_shell(self, ctx: StageContext) -> tuple[Violation, ...]:
 		cmd = str(ctx.tool_args.get('CommandLine') or ctx.tool_args.get('command') or ctx.tool_args.get('cmd') or '').strip()
@@ -137,6 +110,74 @@ class ForeignVendorPatchCheck:
 						raw_b = GitBatchBlobReader.read_batch_bytes(repo, (f':{rel}',)).get(f':{rel}')
 					r = self.__check_store_target(proj, target, raw_b if isinstance(raw_b, bytes) else raw_t, opts={'baseline': ctx.baseline_text(), 'git_head': True, 'store': repo})
 		return r
+	# 2026-12-28
+	# "Permit verified Magento clean-core restoration across boundary guards":
+	# https://github.com/dmitry-ai/harness/issues/1147
+	# @used-by :meth:`ForeignVendorPatchCheck.__check_governed_target()`
+	def __is_comment_only_whitelisted(self, store: Path, rel: str, raw_text: str, ctx_info: dict) -> bool:
+		in_gi = rel.lower() in self.__parse_gitignore_inversions(self.__read_gitignore_baseline(store, None, ctx_info['git_head']))
+		base = ctx_info['baseline'] if None is not ctx_info['baseline'] else ((Enforcement.git_head_text(store, rel) if ctx_info['git_head'] and (store / '.git').exists() else ((store / rel).read_text(encoding='utf-8', errors='replace') if (store / rel).is_file() else None)) if in_gi else None)
+		return in_gi and None is not base and MagentoCommentDiffSpecification.is_comment_only(rel, base, raw_text)
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`ForeignVendorPatchCheck.__evaluate_shell()`
+	def __is_magento_dynamic_target(self, p: Path, rr: Path | None) -> bool:
+		proj = self.__walk_magento_project(p) or self.__resolve_owner_project(p) or (self.__find_project_root(p, rr) if None is not rr and p.is_relative_to(rr) else None)
+		base = max((b for b in (proj, rr) if None is not b and p.is_relative_to(b)), key=lambda b: len(b.parts), default=None)
+		rel = p.relative_to(base).parts if None is not base else ()
+		meta = rel[1:] if 1 < len(rel) and '_' == rel[0] and rel[1] in ('\ua616', '\ua66e') else rel
+		return None is not proj and (not (meta and meta[0] in ('\ua616', '\ua66e', '.git') and ('\ua616', 'data', 'worktrees') != meta[:3]))
+	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
+	# @used-by tests/121–140/125.py::T125::t13
+	# @used-by tests/121–140/125.py::T125::t3
+	# @used-by tests/121–140/125.py::T125::t4
+	# @used-by tests/121–140/125.py::T125::t5
+	# @used-by tests/1–20/14.py::T14::t14
+	# @used-by tests/1–20/14.py::T14::t6
+	# @used-by tests/41–60/41.py::T41::t10
+	# @used-by tests/41–60/41.py::T41::t3
+	# @used-by tests/41–60/41.py::T41::t9
+	# @used-by tests/61–80/62.py::T62::t10
+	# @used-by tests/61–80/62.py::T62::t19
+	# @used-by tests/61–80/62.py::T62::t5
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		tool, r = (str(ctx.target.tool_name or ''), ())
+		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+		if Stage.GIT_STAGED == ctx.stage:
+			r = self.__evaluate_staged(ctx)
+		elif Stage.PRE_TOOL == ctx.stage and tool in ('bash', 'exec_command', 'run_command', 'shell'):
+			r = self.__evaluate_shell(ctx)
+		elif Stage.PRE_TOOL == ctx.stage and tool in ('apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file') and ctx.target.path:
+			target, rr = (Path(ctx.target.path).resolve(), Path(ctx.target.repo_root).resolve() if ctx.target.repo_root else None)
+			if None is not (proj := self.__find_project_root(target, rr)):
+				r = self.__check_store_target(proj, target, ctx.raw_text(), opts={'baseline': ctx.baseline_text()})
+		return r
+	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+	# @used-by :meth:`ForeignVendorPatchCheck.__parse_git_rm()`
+	# @used-by :meth:`ForeignVendorPatchCheck.__step_patch_flag()`
+	@staticmethod
+	def __attached_val(tok: str, short_flag: str, long_prefix: str) -> str:
+		# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+		return tok[len(long_prefix):] if tok.startswith(long_prefix) else (tok[len(short_flag):] if tok.startswith(short_flag) and len(short_flag) < len(tok) else '')
+	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+	# @used-by :meth:`ForeignVendorPatchCheck.__evaluate_shell()`
+	@classmethod
+	def __collect_shell_targets(cls, cmd: str, base_cwd: Path | None, depth: int=0) -> tuple[list[Path], list[str], list[tuple[str, Path | None]]]:
+		targets, gi_lits, dyn_pairs, cur_cwd = ([], [], [], base_cwd)
+		for inv in CommandParser.parse_all(cmd):
+			if None is not (next_cwd := cls.__resolve_cd_cwd(cur_cwd, inv)):
+				cur_cwd = next_cwd
+				continue
+			if (inline := cls.__inline_subcommand(inv) if 2 > depth else ''):
+				sub_t, sub_g, sub_d = cls.__collect_shell_targets(inline, cur_cwd, depth + 1)
+				targets.extend(sub_t)
+				gi_lits.extend(sub_g)
+				dyn_pairs.extend(sub_d)
+			# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+			targets.extend(ShellWriteTargetInspector.concrete_targets_for_invocation(inv, cwd=cur_cwd))
+			dyn_pairs.extend(((tok, cur_cwd) for tok in ShellWriteTargetInspector.unresolved_targets_for_invocation(inv)))
+			targets.extend(cls.__extra_inv_targets(inv, cur_cwd))
+		gi_lits.extend(cls.__GI_LITERAL_RE.findall(cmd) if any(('.gitignore' == p.name.lower() for p in targets)) else ())
+		return (targets, gi_lits, dyn_pairs)
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :meth:`ForeignVendorPatchCheck.__collect_shell_targets()`
 	@classmethod
@@ -200,22 +241,6 @@ class ForeignVendorPatchCheck:
 	@staticmethod
 	def __inline_subcommand(inv) -> str:
 		return next((str(inv.args[i + 1] or '').strip() for i, a in enumerate(inv.args[:-1]) if a.lower() in ('-c', '-command', '-lc', '/c')), '') if str(inv.executable or '').lower() in ('bash', 'cmd', 'powershell', 'pwsh', 'sh') else ''
-	# 2026-12-28
-	# "Permit verified Magento clean-core restoration across boundary guards":
-	# https://github.com/dmitry-ai/harness/issues/1147
-	# @used-by :meth:`ForeignVendorPatchCheck.__check_governed_target()`
-	def __is_comment_only_whitelisted(self, store: Path, rel: str, raw_text: str, ctx_info: dict) -> bool:
-		in_gi = rel.lower() in self.__parse_gitignore_inversions(self.__read_gitignore_baseline(store, None, ctx_info['git_head']))
-		base = ctx_info['baseline'] if None is not ctx_info['baseline'] else ((Enforcement.git_head_text(store, rel) if ctx_info['git_head'] and (store / '.git').exists() else ((store / rel).read_text(encoding='utf-8', errors='replace') if (store / rel).is_file() else None)) if in_gi else None)
-		return in_gi and None is not base and MagentoCommentDiffSpecification.is_comment_only(rel, base, raw_text)
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`ForeignVendorPatchCheck.__evaluate_shell()`
-	def __is_magento_dynamic_target(self, p: Path, rr: Path | None) -> bool:
-		proj = self.__walk_magento_project(p) or self.__resolve_owner_project(p) or (self.__find_project_root(p, rr) if None is not rr and p.is_relative_to(rr) else None)
-		base = max((b for b in (proj, rr) if None is not b and p.is_relative_to(b)), key=lambda b: len(b.parts), default=None)
-		rel = p.relative_to(base).parts if None is not base else ()
-		meta = rel[1:] if 1 < len(rel) and '_' == rel[0] and rel[1] in ('\ua616', '\ua66e') else rel
-		return None is not proj and (not (meta and meta[0] in ('\ua616', '\ua66e', '.git') and ('\ua616', 'data', 'worktrees') != meta[:3]))
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :meth:`ForeignVendorPatchCheck.__extra_inv_targets()`
 	# @used-by :meth:`ForeignVendorPatchCheck.__parse_git_rm()`
@@ -330,28 +355,3 @@ class ForeignVendorPatchCheck:
 	@classmethod
 	def __walk_magento_project(cls, base: Path) -> Path | None:
 		return next((anc for anc in (base, *base.parents) if cls.__has_magento_config(anc)), None)
-	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
-	# @used-by tests/121–140/125.py::T125::t13
-	# @used-by tests/121–140/125.py::T125::t3
-	# @used-by tests/121–140/125.py::T125::t4
-	# @used-by tests/121–140/125.py::T125::t5
-	# @used-by tests/1–20/14.py::T14::t14
-	# @used-by tests/1–20/14.py::T14::t6
-	# @used-by tests/41–60/41.py::T41::t10
-	# @used-by tests/41–60/41.py::T41::t3
-	# @used-by tests/41–60/41.py::T41::t9
-	# @used-by tests/61–80/62.py::T62::t10
-	# @used-by tests/61–80/62.py::T62::t19
-	# @used-by tests/61–80/62.py::T62::t5
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		tool, r = (str(ctx.target.tool_name or ''), ())
-		# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
-		if Stage.GIT_STAGED == ctx.stage:
-			r = self.__evaluate_staged(ctx)
-		elif Stage.PRE_TOOL == ctx.stage and tool in ('bash', 'exec_command', 'run_command', 'shell'):
-			r = self.__evaluate_shell(ctx)
-		elif Stage.PRE_TOOL == ctx.stage and tool in ('apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file') and ctx.target.path:
-			target, rr = (Path(ctx.target.path).resolve(), Path(ctx.target.repo_root).resolve() if ctx.target.repo_root else None)
-			if None is not (proj := self.__find_project_root(target, rr)):
-				r = self.__check_store_target(proj, target, ctx.raw_text(), opts={'baseline': ctx.baseline_text()})
-		return r

@@ -20,19 +20,6 @@ import unittest
 # @used-by :mod:`unittest`
 class T77(unittest.TestCase):
 	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
-	# @used-by :meth:`T77.t2()`
-	# @used-by :meth:`T77.t3()`
-	# @used-by :meth:`T77.t5()`
-	@staticmethod
-	def _fake_extractor(atomic: bool, calls: list[str], tasks: list[str] | None=None):
-		# @used-by :meth:`T77._fake_extractor()`
-		def _extract(prompt: str, *, timeout: float=12.0) -> dict:
-			calls.append(prompt)
-			sha = next((ln.split(':', 1)[1].strip() for ln in prompt.splitlines() if ln.startswith('package_sha256:')), '')
-			pay = {'atomic': atomic, 'detected_tasks': list(tasks or ()), 'package_sha256': sha, 'rationale': 'checked', 'schema_version': 1}
-			return {'latency_ms': 1, 'model': 'test', 'platform': 'antigravity', 'raw_text': json.dumps(pay)}
-		return type('_Ext', (), {'extract': staticmethod(_extract)})()
-	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertEqual(frozenset({'exec5.issue_atomic_scope'}), AspectCatalog.ISSUE_SCOPE_ASPECT_IDS)
@@ -118,5 +105,18 @@ class T77(unittest.TestCase):
 		waived = TurnAspectPolicy(grants={'exec5.issue_atomic_scope': frozenset({'markdown_file'})})
 		self.assertEqual('allow', eng.evaluate(Stage.ANSWER_PREPARE, tgt_bad, ctx_bad, policy=waived)['decision'])
 		self.assertEqual('allow', eng.evaluate(Stage.ANSWER_PREPARE, tgt_bun, ctx_bun, policy=waived)['decision'])
+	# 2026-12-27 "Implement IssueAtomicityVerifier and register exec5.issue_atomic_scope in AspectCatalog": https://github.com/dmitry-ai/harness/issues/1051
+	# @used-by :meth:`T77.t2()`
+	# @used-by :meth:`T77.t3()`
+	# @used-by :meth:`T77.t5()`
+	@staticmethod
+	def _fake_extractor(atomic: bool, calls: list[str], tasks: list[str] | None=None):
+		# @used-by :meth:`T77._fake_extractor()`
+		def _extract(prompt: str, *, timeout: float=12.0) -> dict:
+			calls.append(prompt)
+			sha = next((ln.split(':', 1)[1].strip() for ln in prompt.splitlines() if ln.startswith('package_sha256:')), '')
+			pay = {'atomic': atomic, 'detected_tasks': list(tasks or ()), 'package_sha256': sha, 'rationale': 'checked', 'schema_version': 1}
+			return {'latency_ms': 1, 'model': 'test', 'platform': 'antigravity', 'raw_text': json.dumps(pay)}
+		return type('_Ext', (), {'extract': staticmethod(_extract)})()
 if '__main__' == __name__:
 	unittest.main()

@@ -22,23 +22,6 @@ class RunRecorder:
 		self.__spec = specification
 		self.__tool_trace = tool_trace
 	# @used-by :meth:`RunRecorder.record_run()`
-	@staticmethod
-	def __audit_run(pp, run: dict, contents: dict) -> list[str]:
-		artifacts = {item.get('id'): item for item in run.get('artifacts', []) if isinstance(item, dict)}
-		event_list = list(run.get('native_trace', {}).get('events', []))
-		events = {ev.get('id'): ev for ev in event_list if isinstance(ev, dict)}
-		run['evaluation'] = AssertionEvaluator(run, contents, events).evaluate()
-		native_fn = lambda ids: [events[nid] for ident in ids if isinstance(ident, str) and (nid := artifacts.get(ident, {}).get('native_event_id')) in events]
-		issues = RunAuditor(run, artifacts, events, native_fn).issues() + PreregistrationAuditor(pp.root, run, event_list).issues()
-		if run.get('status') in ('verified', 'refuted') and run['status'] != run['evaluation']['status']:
-			issues.append('Submitted verdict contradicts preregistered raw predicates or lacks a decisive deterministic measurement')
-		if issues:
-			raise ValueError('; '.join(issues))
-		capabilities = CapabilityResolver(run).capabilities()
-		if run.get('status') in ('verified', 'refuted') and run['requirement']['property'] not in capabilities:
-			raise ValueError('Recorded method/evidence does not establish the requested property')
-		return capabilities
-	# @used-by :meth:`RunRecorder.record_run()`
 	def __init_run(self, resolved) -> dict:
 		if not isinstance(self.__spec, dict):
 			raise ValueError('Experimental run object required')
@@ -56,6 +39,34 @@ class RunRecorder:
 			raise ValueError('; '.join(issues))
 		run['requirement_sha256'] = RequirementValidator.digest(run['requirement'])
 		return run
+	# @used-by :meth:`Df.Harness.Experiment.RunValidator.RunValidator.record()`
+	def record_run(self) -> dict:
+		from agent_tools.path_registry import project_paths
+		pp = project_paths(self.__root, exact_root=True)
+		run = self.__init_run(pp.root)
+		raw_artifacts = run.pop('artifacts', [])
+		trace_req = self.__tool_trace if None is not self.__tool_trace else run.pop('native_trace', None)
+		run.pop('native_trace', None)
+		saved, contents = ArtifactIngestor(pp.root, run, raw_artifacts, trace_req).ingest()
+		capabilities = self.__audit_run(pp, run, contents)
+		return self.__write_run(pp, run, saved, contents, capabilities)
+	# @used-by :meth:`RunRecorder.record_run()`
+	@staticmethod
+	def __audit_run(pp, run: dict, contents: dict) -> list[str]:
+		artifacts = {item.get('id'): item for item in run.get('artifacts', []) if isinstance(item, dict)}
+		event_list = list(run.get('native_trace', {}).get('events', []))
+		events = {ev.get('id'): ev for ev in event_list if isinstance(ev, dict)}
+		run['evaluation'] = AssertionEvaluator(run, contents, events).evaluate()
+		native_fn = lambda ids: [events[nid] for ident in ids if isinstance(ident, str) and (nid := artifacts.get(ident, {}).get('native_event_id')) in events]
+		issues = RunAuditor(run, artifacts, events, native_fn).issues() + PreregistrationAuditor(pp.root, run, event_list).issues()
+		if run.get('status') in ('verified', 'refuted') and run['status'] != run['evaluation']['status']:
+			issues.append('Submitted verdict contradicts preregistered raw predicates or lacks a decisive deterministic measurement')
+		if issues:
+			raise ValueError('; '.join(issues))
+		capabilities = CapabilityResolver(run).capabilities()
+		if run.get('status') in ('verified', 'refuted') and run['requirement']['property'] not in capabilities:
+			raise ValueError('Recorded method/evidence does not establish the requested property')
+		return capabilities
 	# @used-by :meth:`RunRecorder.record_run()`
 	@staticmethod
 	def __write_run(pp, run: dict, saved: list, contents: dict, capabilities: list[str]) -> dict:
@@ -69,14 +80,3 @@ class RunRecorder:
 		target = directory / 'experiment.json'
 		create_bytes(target, json_data(run))
 		return {'experiment': target.relative_to(pp.kb_dir).as_posix(), 'experiment_sha256': df_sha256(target.read_bytes()), 'requirement_id': run['requirement']['id'], 'status': run['status'], 'capabilities': capabilities, 'limitation': run.get('limitation')}
-	# @used-by :meth:`Df.Harness.Experiment.RunValidator.RunValidator.record()`
-	def record_run(self) -> dict:
-		from agent_tools.path_registry import project_paths
-		pp = project_paths(self.__root, exact_root=True)
-		run = self.__init_run(pp.root)
-		raw_artifacts = run.pop('artifacts', [])
-		trace_req = self.__tool_trace if None is not self.__tool_trace else run.pop('native_trace', None)
-		run.pop('native_trace', None)
-		saved, contents = ArtifactIngestor(pp.root, run, raw_artifacts, trace_req).ingest()
-		capabilities = self.__audit_run(pp, run, contents)
-		return self.__write_run(pp, run, saved, contents, capabilities)

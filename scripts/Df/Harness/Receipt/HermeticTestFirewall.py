@@ -99,6 +99,13 @@ class HermeticTestFirewall:
 				HermeticTestFirewall.__RP_CACHE.clear()
 			sys.dont_write_bytecode = self.__dwb_stack.pop()
 	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
+	# @used-by :meth:`HermeticTestFirewall.__assert_path_allowed()`
+	# @used-by :meth:`HermeticTestFirewall.__guard_sqlite_conn()`
+	# @used-by :meth:`HermeticTestFirewall.__sqlite_target_allowed()`
+	def allows_path(self, canon_path: str) -> bool:
+		plen = lambda r: len(r) if canon_path == r or canon_path.startswith(r if r.endswith(os.sep) else r + os.sep) else 0
+		return canon_path == self.__DEVNULL or max((plen(r) for r in self.__allowed), default=0) > max((plen(r) for r in self.__protected), default=0)
+	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
 	# @used-by :meth:`HermeticTestFirewall.__check_open()`
 	# @used-by :meth:`HermeticTestFirewall.__check_os_paths()`
 	@classmethod
@@ -358,13 +365,6 @@ class HermeticTestFirewall:
 				return orig(self_obj, *args, **kwargs)
 		_hermetic_run._df_hermetic_wrapped = True
 		return _hermetic_run
-	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
-	# @used-by :meth:`HermeticTestFirewall.__assert_path_allowed()`
-	# @used-by :meth:`HermeticTestFirewall.__guard_sqlite_conn()`
-	# @used-by :meth:`HermeticTestFirewall.__sqlite_target_allowed()`
-	def allows_path(self, canon_path: str) -> bool:
-		plen = lambda r: len(r) if canon_path == r or canon_path.startswith(r if r.endswith(os.sep) else r + os.sep) else 0
-		return canon_path == self.__DEVNULL or max((plen(r) for r in self.__allowed), default=0) > max((plen(r) for r in self.__protected), default=0)
 	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
 	# @used-by :func:`conftest.pytest_configure()`
 	# @used-by tests/1–20/18.py::T18::t10

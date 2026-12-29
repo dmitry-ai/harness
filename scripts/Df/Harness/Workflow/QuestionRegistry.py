@@ -28,24 +28,6 @@ class QuestionRegistry:
 		self.root = self.pp.root
 		self.__update_fn = update_fn
 	# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
-	# @used-by :meth:`QuestionRegistry.current()`
-	@staticmethod
-	def __is_valid_superseded(qid: str, qs: dict) -> bool:
-		cur_id, visited, r = (qid, {qid}, False)
-		while True:
-			nxt_id = qs[cur_id].get('superseded_by')
-			if not isinstance(nxt_id, str) or nxt_id not in qs or nxt_id in visited or qs[nxt_id].get('supersedes') != cur_id:
-				break
-			visited.add(nxt_id)
-			nxt_st = qs[nxt_id].get('status')
-			if nxt_st in ('complete', 'gap'):
-				r = True
-				break
-			if 'superseded' != nxt_st:
-				break
-			cur_id = nxt_id
-		return r
-	# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
 	# @used-by :func:`agent_tools.workflow.add_question()`
 	def add(self, ident: str, question: str, impact: str, done_when: str, inputs: list, outputs: list, *, requirements=None, supersedes: str | None=None) -> dict:
 		return QuestionAdder(self.root, ident, question, impact, done_when, inputs, outputs, requirements=requirements, supersedes=supersedes, update_fn=self.__update_fn).add()
@@ -77,3 +59,21 @@ class QuestionRegistry:
 	# @used-by :func:`agent_tools.workflow.refresh_question()`
 	def refresh(self, ident: str, reason: str) -> dict:
 		return QuestionRefresher(self.root, ident, reason, update_fn=self.__update_fn).refresh()
+	# 2026-12-10 "Fix IntakeIndexer DOC-4 formatting and add audited QuestionRefresher lifecycle recovery": https://github.com/dmitry-ai/harness/issues/654
+	# @used-by :meth:`QuestionRegistry.current()`
+	@staticmethod
+	def __is_valid_superseded(qid: str, qs: dict) -> bool:
+		cur_id, visited, r = (qid, {qid}, False)
+		while True:
+			nxt_id = qs[cur_id].get('superseded_by')
+			if not isinstance(nxt_id, str) or nxt_id not in qs or nxt_id in visited or qs[nxt_id].get('supersedes') != cur_id:
+				break
+			visited.add(nxt_id)
+			nxt_st = qs[nxt_id].get('status')
+			if nxt_st in ('complete', 'gap'):
+				r = True
+				break
+			if 'superseded' != nxt_st:
+				break
+			cur_id = nxt_id
+		return r

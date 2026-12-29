@@ -16,17 +16,6 @@ class GitReadAudit:
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.unflagged_git_read_commands()`
 	def __init__(self, text: str) -> None:
 		self.__text = text
-	# @used-by :meth:`GitReadAudit.__scan_shell_candidates()`
-	@staticmethod
-	def __has_opt_locks_env(candidate: str) -> bool:
-		return '0' == CommandParser.extract_local_bindings(candidate)['env'].get('GIT_OPTIONAL_LOCKS') or any((('GIT_OPTIONAL_LOCKS', '0') in inv.env_overrides for inv in CommandParser.parse_all(candidate)))
-	# @used-by :meth:`GitReadAudit.__scan_argv_lists()`
-	# @used-by :meth:`GitReadAudit.__scan_shell_candidates()`
-	@staticmethod
-	def __is_unflagged_read(tokens: list[str]) -> bool:
-		sub_idx, has_flag, _ = GitGlobalOptsScanner(tokens).scan()
-		subcommand = tokens[sub_idx] if None is not sub_idx else None
-		return subcommand in READ_SUBCOMMANDS and (not has_flag)
 	# @used-by :meth:`GitReadAudit.detect()`
 	def __scan_argv_lists(self, out: list[str]) -> None:
 		for match in _ARGV_LIST_RE.finditer(self.__text):
@@ -54,3 +43,14 @@ class GitReadAudit:
 			self.__scan_argv_lists(r)
 			self.__scan_shell_candidates(r)
 		return r
+	# @used-by :meth:`GitReadAudit.__scan_shell_candidates()`
+	@staticmethod
+	def __has_opt_locks_env(candidate: str) -> bool:
+		return '0' == CommandParser.extract_local_bindings(candidate)['env'].get('GIT_OPTIONAL_LOCKS') or any((('GIT_OPTIONAL_LOCKS', '0') in inv.env_overrides for inv in CommandParser.parse_all(candidate)))
+	# @used-by :meth:`GitReadAudit.__scan_argv_lists()`
+	# @used-by :meth:`GitReadAudit.__scan_shell_candidates()`
+	@staticmethod
+	def __is_unflagged_read(tokens: list[str]) -> bool:
+		sub_idx, has_flag, _ = GitGlobalOptsScanner(tokens).scan()
+		subcommand = tokens[sub_idx] if None is not sub_idx else None
+		return subcommand in READ_SUBCOMMANDS and (not has_flag)

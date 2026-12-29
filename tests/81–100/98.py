@@ -30,70 +30,6 @@ class T98(unittest.TestCase):
 	# 2026-12-27
 	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
 	# https://github.com/dmitry-ai/harness/issues/1112
-	# @used-by :meth:`T98.t1()`
-	# @used-by :meth:`T98.t6()`
-	@classmethod
-	def _seed_ag_children(cls, base: Path) -> tuple[Path, Path]:
-		be = base / 'ag_be'
-		be.mkdir(parents=True)
-		with closing(sqlite3.connect(be / 'conversation_summaries.db')) as conn:
-			conn.execute('PRAGMA synchronous = OFF')
-			conn.execute('PRAGMA journal_mode = MEMORY')
-			conn.execute('CREATE TABLE conversation_summaries (conversation_id TEXT, parent_conversation_id TEXT)')
-			conn.executemany('INSERT INTO conversation_summaries VALUES (?, ?)', [(cls._CHILD1, cls._CID), (cls._CHILD2, cls._CID)])
-			conn.commit()
-		logs = tuple((be / f'brain/{cid}/.system_generated/logs/transcript.jsonl' for cid in (cls._CHILD1, cls._CHILD2)))
-		for lf in logs:
-			lf.parent.mkdir(parents=True)
-			lf.write_text('{"step_index": 1, "type": "USER_INPUT"}\n', encoding='utf-8')
-		return logs
-	# 2026-12-27
-	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
-	# https://github.com/dmitry-ai/harness/issues/1112
-	# @used-by :meth:`T98.t1()`
-	# @used-by :meth:`T98.t10()`
-	# @used-by :meth:`T98.t2()`
-	# @used-by :meth:`T98.t3()`
-	# @used-by :meth:`T98.t4()`
-	# @used-by :meth:`T98.t6()`
-	# @used-by :meth:`T98.t7()`
-	# @used-by :meth:`T98.t9()`
-	@classmethod
-	def _seed_base(cls, base: Path, *, with_demo: bool=False) -> tuple[Path, Path, dict]:
-		proj, prim = (base / 'proj', base / 'prim')
-		tdir = proj / '\ua616/data/turns'
-		for d in (tdir, prim / 'rules', proj / 'scripts'):
-			d.mkdir(parents=True, exist_ok=True)
-		(prim / 'rules/11-code-formatting.md').write_text('---\ntrigger: model_decision\ndescription: "Code"\n---\n# Code\n## CODE-1\nTabs.\n', encoding='utf-8', newline='\n')
-		if with_demo:
-			(prim / 'apps/demo/rules').mkdir(parents=True, exist_ok=True)
-			(prim / 'apps/demo/rules/24-demo-code.md').write_text('---\ntrigger: model_decision\ndescription: "Demo code"\n---\n# Code\n', encoding='utf-8', newline='\n')
-			(prim / 'apps/demo/rules/25-demo-deploy.md').write_text('---\ntrigger: model_decision\ndescription: "Demo deploy"\n---\n# Deploy\n', encoding='utf-8', newline='\n')
-			(prim / 'apps/demo/app.json').write_text(json.dumps({'aspects': [], 'deploy_rules': ['rules/25-demo-deploy.md'], 'deploy_subcommands': ['demo-push'], 'entrypoints': {}, 'id': 'demo', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
-		tk = 'a' * 40
-		(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cls._CID, 'key': tk, 'status': 'open'}), encoding='utf-8')
-		(tdir / f'{cls._CID}-active-context.json').write_text(json.dumps({'canon_root': str(proj), 'conversation_id': cls._CID, 'role': 'primary', 'turn_key': tk, 'turns_dir': str(tdir)}), encoding='utf-8')
-		return (proj, prim, {'canon_root': proj, 'log_file': None, 'rows': [], 'session_id': cls._CID, 'turn_id': f'ag-{cls._CID}-1', 'turn_key': tk, 'turns_dir': tdir})
-	# 2026-12-27
-	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
-	# https://github.com/dmitry-ai/harness/issues/1112
-	# @used-by :meth:`T98.t10()`
-	# @used-by :meth:`T98.t2()`
-	# @used-by :meth:`T98.t7()`
-	@staticmethod
-	def _seed_oc_db(db_p: Path) -> Path:
-		with closing(sqlite3.connect(db_p)) as conn:
-			conn.execute('PRAGMA synchronous = OFF')
-			conn.execute('PRAGMA journal_mode = MEMORY')
-			conn.execute('CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT)')
-			conn.execute('CREATE TABLE session_message (session_id TEXT, type TEXT, seq INTEGER)')
-			conn.executemany('INSERT INTO session_v2 VALUES (?, ?)', [('ses_prim1', None), ('ses_child1', 'ses_prim1')])
-			conn.executemany('INSERT INTO session_message VALUES (?, ?, ?)', [('ses_prim1', 'user', 1), ('ses_child1', 'user', 1)])
-			conn.commit()
-		return db_p
-	# 2026-12-27
-	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
-	# https://github.com/dmitry-ai/harness/issues/1112
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -287,3 +223,67 @@ class T98(unittest.TestCase):
 				self.assertTrue(out_c['code_rules_precredited'])
 				self.assertIsNone(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/b.py')}, {'conversationId': self._CHILD1, 'cwd': str(proj), 'transcriptPath': str(c1_log)}, primary=prim))
 				self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('write_file', {'Path': str(proj / 'scripts/c.py')}, {'conversationId': self._CHILD2, 'cwd': str(proj), 'transcriptPath': str(c2_log)}, primary=prim) or ''))
+	# 2026-12-27
+	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+	# https://github.com/dmitry-ai/harness/issues/1112
+	# @used-by :meth:`T98.t1()`
+	# @used-by :meth:`T98.t6()`
+	@classmethod
+	def _seed_ag_children(cls, base: Path) -> tuple[Path, Path]:
+		be = base / 'ag_be'
+		be.mkdir(parents=True)
+		with closing(sqlite3.connect(be / 'conversation_summaries.db')) as conn:
+			conn.execute('PRAGMA synchronous = OFF')
+			conn.execute('PRAGMA journal_mode = MEMORY')
+			conn.execute('CREATE TABLE conversation_summaries (conversation_id TEXT, parent_conversation_id TEXT)')
+			conn.executemany('INSERT INTO conversation_summaries VALUES (?, ?)', [(cls._CHILD1, cls._CID), (cls._CHILD2, cls._CID)])
+			conn.commit()
+		logs = tuple((be / f'brain/{cid}/.system_generated/logs/transcript.jsonl' for cid in (cls._CHILD1, cls._CHILD2)))
+		for lf in logs:
+			lf.parent.mkdir(parents=True)
+			lf.write_text('{"step_index": 1, "type": "USER_INPUT"}\n', encoding='utf-8')
+		return logs
+	# 2026-12-27
+	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+	# https://github.com/dmitry-ai/harness/issues/1112
+	# @used-by :meth:`T98.t1()`
+	# @used-by :meth:`T98.t10()`
+	# @used-by :meth:`T98.t2()`
+	# @used-by :meth:`T98.t3()`
+	# @used-by :meth:`T98.t4()`
+	# @used-by :meth:`T98.t6()`
+	# @used-by :meth:`T98.t7()`
+	# @used-by :meth:`T98.t9()`
+	@classmethod
+	def _seed_base(cls, base: Path, *, with_demo: bool=False) -> tuple[Path, Path, dict]:
+		proj, prim = (base / 'proj', base / 'prim')
+		tdir = proj / '\ua616/data/turns'
+		for d in (tdir, prim / 'rules', proj / 'scripts'):
+			d.mkdir(parents=True, exist_ok=True)
+		(prim / 'rules/11-code-formatting.md').write_text('---\ntrigger: model_decision\ndescription: "Code"\n---\n# Code\n## CODE-1\nTabs.\n', encoding='utf-8', newline='\n')
+		if with_demo:
+			(prim / 'apps/demo/rules').mkdir(parents=True, exist_ok=True)
+			(prim / 'apps/demo/rules/24-demo-code.md').write_text('---\ntrigger: model_decision\ndescription: "Demo code"\n---\n# Code\n', encoding='utf-8', newline='\n')
+			(prim / 'apps/demo/rules/25-demo-deploy.md').write_text('---\ntrigger: model_decision\ndescription: "Demo deploy"\n---\n# Deploy\n', encoding='utf-8', newline='\n')
+			(prim / 'apps/demo/app.json').write_text(json.dumps({'aspects': [], 'deploy_rules': ['rules/25-demo-deploy.md'], 'deploy_subcommands': ['demo-push'], 'entrypoints': {}, 'id': 'demo', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
+		tk = 'a' * 40
+		(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cls._CID, 'key': tk, 'status': 'open'}), encoding='utf-8')
+		(tdir / f'{cls._CID}-active-context.json').write_text(json.dumps({'canon_root': str(proj), 'conversation_id': cls._CID, 'role': 'primary', 'turn_key': tk, 'turns_dir': str(tdir)}), encoding='utf-8')
+		return (proj, prim, {'canon_root': proj, 'log_file': None, 'rows': [], 'session_id': cls._CID, 'turn_id': f'ag-{cls._CID}-1', 'turn_key': tk, 'turns_dir': tdir})
+	# 2026-12-27
+	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
+	# https://github.com/dmitry-ai/harness/issues/1112
+	# @used-by :meth:`T98.t10()`
+	# @used-by :meth:`T98.t2()`
+	# @used-by :meth:`T98.t7()`
+	@staticmethod
+	def _seed_oc_db(db_p: Path) -> Path:
+		with closing(sqlite3.connect(db_p)) as conn:
+			conn.execute('PRAGMA synchronous = OFF')
+			conn.execute('PRAGMA journal_mode = MEMORY')
+			conn.execute('CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT)')
+			conn.execute('CREATE TABLE session_message (session_id TEXT, type TEXT, seq INTEGER)')
+			conn.executemany('INSERT INTO session_v2 VALUES (?, ?)', [('ses_prim1', None), ('ses_child1', 'ses_prim1')])
+			conn.executemany('INSERT INTO session_message VALUES (?, ?, ?)', [('ses_prim1', 'user', 1), ('ses_child1', 'user', 1)])
+			conn.commit()
+		return db_p

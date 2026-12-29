@@ -23,41 +23,6 @@ import unittest
 # 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 class T7(unittest.TestCase):
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`T7.t10()`
-	# @used-by :meth:`T7.t13()`
-	# @used-by :meth:`T7.t14()`
-	# @used-by :meth:`T7.t16()`
-	# @used-by :meth:`T7.t7()`
-	# @used-by :meth:`T7.t8()`
-	# @used-by :meth:`T7.t9()`
-	# @uses :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
-	@staticmethod
-	def _make_orchestrator(root: Path, *, exec_res: dict[str, Any], probe_ok: bool=True, rollbacks: list[str] | None=None, rb_res: dict[str, Any] | None=None, tr_runner: Any=None) -> AbstractDeployOrchestrator:
-		rb = rollbacks if None is not rollbacks else []
-		stub_cls = type('_StubOrch', (AbstractDeployOrchestrator,), {'_build_execution_plan': lambda _s, e, w, p, _c: {'env': e['name'], 'files': list(w.upload_paths), 'preflight': p}, '_capture_preflight': lambda _s, _e, w, c: (w.save_rollback_blob(c['run_id'], 'a.txt', b'old-a\n', existed=True) and {'snapshot': 'ok'}), '_execute_plan': lambda _s, _e, _w, _p, _c: dict(exec_res), '_rollback': lambda _s, _e, w, rid, _c: (rb.append(rid) or (dict(rb_res) if None is not rb_res else {'ok': True, 'restored': list(w.load_rollback_manifest(rid).get('blobs') or ())})), '_validate_payload': lambda _s, _e, _w, _c: []})
-		probe = lambda u, _t: {'bytes': 12, 'errors': [] if probe_ok else ['HTTP_STATUS: 500'], 'ok': probe_ok, 'status': 200 if probe_ok else 500, 'url': u}
-		return stub_cls(root, transport=SshPosixTransport(ssh_exe=Path('C:/tools/cygwin/bin/ssh.exe'), runner_fn=tr_runner), verifier=StorefrontVerifier(probe_fn=probe), purger=EdgeCachePurger(http_fn=lambda *_a, **_kw: (200, '{}')))
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`T7.t1()`
-	# @used-by :meth:`T7.t10()`
-	# @used-by :meth:`T7.t13()`
-	# @used-by :meth:`T7.t14()`
-	# @used-by :meth:`T7.t16()`
-	# @used-by :meth:`T7.t4()`
-	# @used-by :meth:`T7.t7()`
-	# @used-by :meth:`T7.t8()`
-	# @used-by :meth:`T7.t9()`
-	@staticmethod
-	def _seed_project(root: Path) -> tuple[Path, Path]:
-		(root / '\ua616').mkdir(parents=True, exist_ok=True)
-		envs = {'environments': {'local': {'kind': 'local', 'root_dir': (root / 'site').as_posix(), 'url': 'https://localhost:2269/'}, 'staging': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@stg', 'url': 'https://stg.example/'}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['staging'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'url': 'https://prod.example/'}}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs, indent='\t'), encoding='utf-8')
-		pdir = root / 'stage-run'
-		(pdir / 'files').mkdir(parents=True, exist_ok=True)
-		(pdir / 'files/a.txt').write_bytes(b'new-a\r\n')
-		(pdir / 'delete.json').write_text('["obsolete.txt"]', encoding='utf-8')
-		return (root, pdir)
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -341,3 +306,38 @@ class T7(unittest.TestCase):
 			orch.leases.clear_quarantine('staging', reason='verified', force=True, env_kind='remote')
 			self.assertTrue(orch.leases.acquire('staging', owner='other', env_kind='remote', wait=False)['acquired'])
 			self.assertNotEqual('other', orch.deploy('staging', payload_dir=pdir, repo_heads=heads)['lease']['owner'])
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`T7.t10()`
+	# @used-by :meth:`T7.t13()`
+	# @used-by :meth:`T7.t14()`
+	# @used-by :meth:`T7.t16()`
+	# @used-by :meth:`T7.t7()`
+	# @used-by :meth:`T7.t8()`
+	# @used-by :meth:`T7.t9()`
+	# @uses :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__init__()`
+	@staticmethod
+	def _make_orchestrator(root: Path, *, exec_res: dict[str, Any], probe_ok: bool=True, rollbacks: list[str] | None=None, rb_res: dict[str, Any] | None=None, tr_runner: Any=None) -> AbstractDeployOrchestrator:
+		rb = rollbacks if None is not rollbacks else []
+		stub_cls = type('_StubOrch', (AbstractDeployOrchestrator,), {'_build_execution_plan': lambda _s, e, w, p, _c: {'env': e['name'], 'files': list(w.upload_paths), 'preflight': p}, '_capture_preflight': lambda _s, _e, w, c: (w.save_rollback_blob(c['run_id'], 'a.txt', b'old-a\n', existed=True) and {'snapshot': 'ok'}), '_execute_plan': lambda _s, _e, _w, _p, _c: dict(exec_res), '_rollback': lambda _s, _e, w, rid, _c: (rb.append(rid) or (dict(rb_res) if None is not rb_res else {'ok': True, 'restored': list(w.load_rollback_manifest(rid).get('blobs') or ())})), '_validate_payload': lambda _s, _e, _w, _c: []})
+		probe = lambda u, _t: {'bytes': 12, 'errors': [] if probe_ok else ['HTTP_STATUS: 500'], 'ok': probe_ok, 'status': 200 if probe_ok else 500, 'url': u}
+		return stub_cls(root, transport=SshPosixTransport(ssh_exe=Path('C:/tools/cygwin/bin/ssh.exe'), runner_fn=tr_runner), verifier=StorefrontVerifier(probe_fn=probe), purger=EdgeCachePurger(http_fn=lambda *_a, **_kw: (200, '{}')))
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`T7.t1()`
+	# @used-by :meth:`T7.t10()`
+	# @used-by :meth:`T7.t13()`
+	# @used-by :meth:`T7.t14()`
+	# @used-by :meth:`T7.t16()`
+	# @used-by :meth:`T7.t4()`
+	# @used-by :meth:`T7.t7()`
+	# @used-by :meth:`T7.t8()`
+	# @used-by :meth:`T7.t9()`
+	@staticmethod
+	def _seed_project(root: Path) -> tuple[Path, Path]:
+		(root / '\ua616').mkdir(parents=True, exist_ok=True)
+		envs = {'environments': {'local': {'kind': 'local', 'root_dir': (root / 'site').as_posix(), 'url': 'https://localhost:2269/'}, 'staging': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@stg', 'url': 'https://stg.example/'}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['staging'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'url': 'https://prod.example/'}}, 'schema_version': 1}
+		(root / '\ua616/environments.json').write_text(json.dumps(envs, indent='\t'), encoding='utf-8')
+		pdir = root / 'stage-run'
+		(pdir / 'files').mkdir(parents=True, exist_ok=True)
+		(pdir / 'files/a.txt').write_bytes(b'new-a\r\n')
+		(pdir / 'delete.json').write_text('["obsolete.txt"]', encoding='utf-8')
+		return (root, pdir)

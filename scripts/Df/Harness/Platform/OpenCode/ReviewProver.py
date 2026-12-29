@@ -58,16 +58,6 @@ class ReviewProver:
 		if resolved_inst:
 			r['instance'] = resolved_inst
 		return r
-	# @used-by :meth:`ReviewProver.normalize_rows()`
-	# @used-by :meth:`ReviewProver.run()`
-	@classmethod
-	def __build_normalized_rows(cls, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
-		rows: list[dict[str, Any]] = []
-		for msg in c_msgs:
-			calls = [c for p in c_parts.get(str(msg['id']), ()) for c in (cls.__normalize_tool_part(p),) if None is not c]
-			if calls:
-				rows.append({'tool_calls': calls})
-		return rows
 	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 	# @used-by :meth:`ReviewProver.__collect_parent_spawns()`
 	def __filter_round_spawns(self, hits: list[tuple[int, int, str]], c_msgs: list[dict[str, Any]], final_seq: int | None) -> list[str]:
@@ -90,22 +80,6 @@ class ReviewProver:
 		root_p = dfh_canonicalize_root_dir(self.__storage_root or self.__root, dfh_load_registry())
 		found = [item for msg in c_msgs for part in c_parts.get(str(msg['id']), ()) for item in self.__extract_part_receipts(part, root_p, int(msg.get('seq') or 0), db_path)]
 		return RoundProofSliceSpecification.filter_expected_package(found, self.__expected_package_sha256, 'Native OpenCode reviewer has no successful review-input execution for this immutable package')
-	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
-	# @used-by :meth:`ReviewProver.__validate_child_completion()`
-	@staticmethod
-	def __extract_final_assistant(c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]], *, target_msg: dict[str, Any] | None=None) -> tuple[int | None, str]:
-		msg = target_msg if None is not target_msg else (c_msgs[-2] if 2 <= len(c_msgs) else None)
-		r: tuple[int | None, str] = (None, '')
-		if isinstance(msg, dict) and 'assistant' == msg.get('type'):
-			data = msg.get('data') if isinstance(msg.get('data'), dict) else {}
-			finish = str(data.get('finish') or '').strip().lower()
-			parts = c_parts.get(str(msg['id']), ())
-			has_tool = any(('tool' == p.get('type') for p in parts))
-			if finish in _FINAL_FINISH and (not data.get('error')) and (not has_tool or 'stop' == finish):
-				joined = ''.join((str((p.get('data') or {}).get('text') or '') for p in parts if 'text' == p.get('type') and isinstance(p.get('data'), dict)))
-				if joined.strip():
-					r = (int(msg.get('seq') or 0), joined)
-		return r
 	# @used-by :meth:`ReviewProver.__collect_review_inputs()`
 	# @used-by :meth:`ReviewProver.collect_verified_inputs()`
 	def __extract_part_receipts(self, part: dict[str, Any], root_p: Path, seq: int, db_path: Path) -> list[dict[str, Any]]:
@@ -121,15 +95,6 @@ class ReviewProver:
 				r = self.__match_part_receipts(out_text, cmd, root_p, cid, seq)
 				if (not r) and True is meta.get('truncated'):
 					r = self.__match_truncated_receipts(out_text, cmd, root_p, cid, seq, db_path)
-		return r
-	# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
-	# @used-by :meth:`ReviewProver.__read_saved_shell_out()`
-	@staticmethod
-	def __is_unlinked_within(cand: Path, shell_root: Path) -> bool:
-		try:
-			r = cand.is_absolute() and ('..' not in cand.parts) and shell_root.is_dir() and cand.is_file() and (not dfh_is_linked(shell_root)) and (not dfh_is_linked(cand)) and cand.resolve().is_relative_to(shell_root.resolve())
-		except OSError:
-			r = False
 		return r
 	# @used-by :meth:`ReviewProver.__extract_part_receipts()`
 	# @used-by :meth:`ReviewProver.__match_truncated_receipts()`
@@ -172,6 +137,89 @@ class ReviewProver:
 				if None is not saved:
 					r.extend(self.__match_part_receipts(saved, cmd, root_p, call_id, seq))
 		return r
+	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
+	# @used-by :meth:`ReviewProver.__validate_child_completion()`
+	def __resolve_completion_msg(self, c_sess: dict[str, Any], c_msgs: list[dict[str, Any]]) -> dict[str, Any] | None:
+		if None is not self.__expected_final_step:
+			pos = next((i for i, m in enumerate(c_msgs) if int(m.get('seq') or 0) == self.__expected_final_step), None)
+			idle_ok = None is not pos and pos + 1 < len(c_msgs) and 'idle' == c_msgs[pos + 1].get('type') and 'succeeded' == str((c_msgs[pos + 1].get('data') or {}).get('outcome') or '').strip().lower()
+			if not idle_ok:
+				raise ValueError('OpenCode reviewer has no succeeded idle completion after expected_final_step')
+			r: dict[str, Any] | None = c_msgs[pos]
+		else:
+			t_busy, t_idle = (c_sess.get('time_busy'), c_sess.get('time_idle'))
+			if c_sess.get('idle_outcome') not in (None, 'succeeded') or (None is not t_busy and (None is t_idle or t_idle < t_busy)):
+				raise ValueError('OpenCode reviewer session is still running or ended unsuccessfully')
+			if not c_msgs or 'idle' != c_msgs[-1].get('type') or 'succeeded' != str((c_msgs[-1].get('data') or {}).get('outcome') or '').strip().lower():
+				raise ValueError('OpenCode reviewer has no succeeded trailing idle completion record')
+			r = c_msgs[-2] if 2 <= len(c_msgs) else None
+		return r
+	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
+	# @used-by :meth:`ReviewProver.run()`
+	def __validate_child_completion(self, c_sess: dict[str, Any], c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> tuple[int, str]:
+		if self.__parent_id == self.__reviewer_id or c_sess.get('parent_id') != self.__parent_id:
+			raise ValueError('OpenCode session does not establish this parent/child relationship')
+		final_seq, final_text = self.__extract_final_assistant(c_msgs, c_parts, target_msg=self.__resolve_completion_msg(c_sess, c_msgs))
+		if None is final_seq or not final_text.strip() or (None is not self.__round_start_step and final_seq <= self.__round_start_step):
+			raise ValueError('OpenCode reviewer has no completed final native turn')
+		return (final_seq, final_text)
+	# @used-by :func:`agent_tools.platforms.opencode.native_review_proof()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
+	def run(self) -> dict[str, Any]:
+		paths = dfh_oc_paths(self.__backend, instance=self.__instance, conversation_id=self.__reviewer_id or self.__parent_id, settings_fn=self.__ops.get('settings'))
+		db_path = Path(paths['db_path']).resolve()
+		p_sess, p_msgs, p_parts = dfh_oc_session_messages_and_parts(db_path, self.__parent_id)
+		c_sess, c_msgs, c_parts = dfh_oc_session_messages_and_parts(db_path, self.__reviewer_id)
+		final_seq, final_text = self.__validate_child_completion(c_sess, c_msgs, c_parts)
+		spawn_seq, assignment, matched = self.__collect_parent_spawns(p_msgs, p_parts, c_msgs=c_msgs, final_seq=final_seq)
+		dfh_oc_require_current_binding(self.__root, self.__parent_id, backend=db_path, session=p_sess, messages=p_msgs, until=spawn_seq, role=self.__role, settings_fn=self.__ops.get('settings'))
+		resolved_inst = paths['instance'] or self.__instance
+		exec_meta = RoundProofSliceSpecification.slice_executor_metadata(ExecutorMetadataReader(self.__root, self.__reviewer_id, role=self.__role, parent_id=self.__parent_id, backend=db_path, instance=resolved_inst, _ops=self.__ops).run(), final_step=final_seq)
+		if 'mismatch' == exec_meta['verification']['status']:
+			raise ValueError('Observed OpenCode reviewer model/effort differs from the native parent spawn selection')
+		round_msgs, trace_msgs, trace_parts = RoundProofSliceSpecification.slice_opencode_trace(c_msgs, c_parts, round_start_step=self.__round_start_step, final_step=final_seq)
+		rev_inputs = self.__collect_review_inputs(round_msgs, c_parts, db_path)
+		# 2026-12-23 "Remove POLICY subagent role from pre-tool gates and provenance provers": https://github.com/dmitry-ai/harness/issues/856
+		if StrategistTracePolicy.allows_target_repo_roots(self.__role):
+			matched.extend((str(it['package']) for it in rev_inputs if it.get('package')))
+		rows = self.__build_normalized_rows(round_msgs, c_parts)
+		raw = self.canonical_trace_bytes(c_sess, trace_msgs, trace_parts)
+		return dfh_build_native_review_proof(self.__root, 'opencode-ui', self.__parent_id, self.__reviewer_id, str(c_sess.get('agent') or ''), db_path, db_path, raw, final_seq, final_text, matched, rows, diff_error='Existing OpenCode proof differs; preserve both versions', extra_fields_fn=lambda: self.__build_extra_fields(db_path, assignment, rev_inputs, exec_meta, resolved_inst), write=self.__write, role=self.__role, storage_root=self.__storage_root)
+	# @used-by :meth:`ReviewProver.normalize_rows()`
+	# @used-by :meth:`ReviewProver.run()`
+	@classmethod
+	def __build_normalized_rows(cls, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+		rows: list[dict[str, Any]] = []
+		for msg in c_msgs:
+			calls = [c for p in c_parts.get(str(msg['id']), ()) for c in (cls.__normalize_tool_part(p),) if None is not c]
+			if calls:
+				rows.append({'tool_calls': calls})
+		return rows
+	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
+	# @used-by :meth:`ReviewProver.__validate_child_completion()`
+	@staticmethod
+	def __extract_final_assistant(c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]], *, target_msg: dict[str, Any] | None=None) -> tuple[int | None, str]:
+		msg = target_msg if None is not target_msg else (c_msgs[-2] if 2 <= len(c_msgs) else None)
+		r: tuple[int | None, str] = (None, '')
+		if isinstance(msg, dict) and 'assistant' == msg.get('type'):
+			data = msg.get('data') if isinstance(msg.get('data'), dict) else {}
+			finish = str(data.get('finish') or '').strip().lower()
+			parts = c_parts.get(str(msg['id']), ())
+			has_tool = any(('tool' == p.get('type') for p in parts))
+			if finish in _FINAL_FINISH and (not data.get('error')) and (not has_tool or 'stop' == finish):
+				joined = ''.join((str((p.get('data') or {}).get('text') or '') for p in parts if 'text' == p.get('type') and isinstance(p.get('data'), dict)))
+				if joined.strip():
+					r = (int(msg.get('seq') or 0), joined)
+		return r
+	# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
+	# @used-by :meth:`ReviewProver.__read_saved_shell_out()`
+	@staticmethod
+	def __is_unlinked_within(cand: Path, shell_root: Path) -> bool:
+		try:
+			r = cand.is_absolute() and ('..' not in cand.parts) and shell_root.is_dir() and cand.is_file() and (not dfh_is_linked(shell_root)) and (not dfh_is_linked(cand)) and cand.resolve().is_relative_to(shell_root.resolve())
+		except OSError:
+			r = False
+		return r
 	# 2026-12-12 "Recover truncated OpenCode shell review-input receipts in ReviewProver": https://github.com/dmitry-ai/harness/issues/694
 	# @used-by :meth:`ReviewProver.__read_saved_shell_out()`
 	@staticmethod
@@ -208,32 +256,6 @@ class ReviewProver:
 			except OSError:
 				r = None
 		return r
-	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
-	# @used-by :meth:`ReviewProver.__validate_child_completion()`
-	def __resolve_completion_msg(self, c_sess: dict[str, Any], c_msgs: list[dict[str, Any]]) -> dict[str, Any] | None:
-		if None is not self.__expected_final_step:
-			pos = next((i for i, m in enumerate(c_msgs) if int(m.get('seq') or 0) == self.__expected_final_step), None)
-			idle_ok = None is not pos and pos + 1 < len(c_msgs) and 'idle' == c_msgs[pos + 1].get('type') and 'succeeded' == str((c_msgs[pos + 1].get('data') or {}).get('outcome') or '').strip().lower()
-			if not idle_ok:
-				raise ValueError('OpenCode reviewer has no succeeded idle completion after expected_final_step')
-			r: dict[str, Any] | None = c_msgs[pos]
-		else:
-			t_busy, t_idle = (c_sess.get('time_busy'), c_sess.get('time_idle'))
-			if c_sess.get('idle_outcome') not in (None, 'succeeded') or (None is not t_busy and (None is t_idle or t_idle < t_busy)):
-				raise ValueError('OpenCode reviewer session is still running or ended unsuccessfully')
-			if not c_msgs or 'idle' != c_msgs[-1].get('type') or 'succeeded' != str((c_msgs[-1].get('data') or {}).get('outcome') or '').strip().lower():
-				raise ValueError('OpenCode reviewer has no succeeded trailing idle completion record')
-			r = c_msgs[-2] if 2 <= len(c_msgs) else None
-		return r
-	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
-	# @used-by :meth:`ReviewProver.run()`
-	def __validate_child_completion(self, c_sess: dict[str, Any], c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> tuple[int, str]:
-		if self.__parent_id == self.__reviewer_id or c_sess.get('parent_id') != self.__parent_id:
-			raise ValueError('OpenCode session does not establish this parent/child relationship')
-		final_seq, final_text = self.__extract_final_assistant(c_msgs, c_parts, target_msg=self.__resolve_completion_msg(c_sess, c_msgs))
-		if None is final_seq or not final_text.strip() or (None is not self.__round_start_step and final_seq <= self.__round_start_step):
-			raise ValueError('OpenCode reviewer has no completed final native turn')
-		return (final_seq, final_text)
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.run()`
 	# @used-by :meth:`ReviewProver.run()`
 	@staticmethod
@@ -252,25 +274,3 @@ class ReviewProver:
 	@classmethod
 	def normalize_rows(cls, c_msgs: list[dict[str, Any]], c_parts: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
 		return cls.__build_normalized_rows(c_msgs, c_parts)
-	# @used-by :func:`agent_tools.platforms.opencode.native_review_proof()`
-	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.run()`
-	def run(self) -> dict[str, Any]:
-		paths = dfh_oc_paths(self.__backend, instance=self.__instance, conversation_id=self.__reviewer_id or self.__parent_id, settings_fn=self.__ops.get('settings'))
-		db_path = Path(paths['db_path']).resolve()
-		p_sess, p_msgs, p_parts = dfh_oc_session_messages_and_parts(db_path, self.__parent_id)
-		c_sess, c_msgs, c_parts = dfh_oc_session_messages_and_parts(db_path, self.__reviewer_id)
-		final_seq, final_text = self.__validate_child_completion(c_sess, c_msgs, c_parts)
-		spawn_seq, assignment, matched = self.__collect_parent_spawns(p_msgs, p_parts, c_msgs=c_msgs, final_seq=final_seq)
-		dfh_oc_require_current_binding(self.__root, self.__parent_id, backend=db_path, session=p_sess, messages=p_msgs, until=spawn_seq, role=self.__role, settings_fn=self.__ops.get('settings'))
-		resolved_inst = paths['instance'] or self.__instance
-		exec_meta = RoundProofSliceSpecification.slice_executor_metadata(ExecutorMetadataReader(self.__root, self.__reviewer_id, role=self.__role, parent_id=self.__parent_id, backend=db_path, instance=resolved_inst, _ops=self.__ops).run(), final_step=final_seq)
-		if 'mismatch' == exec_meta['verification']['status']:
-			raise ValueError('Observed OpenCode reviewer model/effort differs from the native parent spawn selection')
-		round_msgs, trace_msgs, trace_parts = RoundProofSliceSpecification.slice_opencode_trace(c_msgs, c_parts, round_start_step=self.__round_start_step, final_step=final_seq)
-		rev_inputs = self.__collect_review_inputs(round_msgs, c_parts, db_path)
-		# 2026-12-23 "Remove POLICY subagent role from pre-tool gates and provenance provers": https://github.com/dmitry-ai/harness/issues/856
-		if StrategistTracePolicy.allows_target_repo_roots(self.__role):
-			matched.extend((str(it['package']) for it in rev_inputs if it.get('package')))
-		rows = self.__build_normalized_rows(round_msgs, c_parts)
-		raw = self.canonical_trace_bytes(c_sess, trace_msgs, trace_parts)
-		return dfh_build_native_review_proof(self.__root, 'opencode-ui', self.__parent_id, self.__reviewer_id, str(c_sess.get('agent') or ''), db_path, db_path, raw, final_seq, final_text, matched, rows, diff_error='Existing OpenCode proof differs; preserve both versions', extra_fields_fn=lambda: self.__build_extra_fields(db_path, assignment, rev_inputs, exec_meta, resolved_inst), write=self.__write, role=self.__role, storage_root=self.__storage_root)

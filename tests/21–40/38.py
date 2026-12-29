@@ -22,34 +22,6 @@ import unittest
 # 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 class T38(unittest.TestCase):
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# @used-by :meth:`T38.t1()`
-	# @used-by :meth:`T38.t2()`
-	@staticmethod
-	def _tar_gz(files: dict[str, bytes]) -> bytes:
-		buf = io.BytesIO()
-		with tarfile.open(fileobj=buf, mode='w:gz') as tf:
-			for name, data in files.items():
-				info = tarfile.TarInfo(name=name)
-				info.size = len(data)
-				tf.addfile(info, io.BytesIO(data))
-		return buf.getvalue()
-	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# @used-by :meth:`T38.t1()`
-	# @used-by :meth:`T38.t2()`
-	# @used-by :meth:`T38.t3()`
-	# @used-by :meth:`T38.t4()`
-	@staticmethod
-	def _seed(root: Path, ver: str='2.4.8-p5') -> tuple[Path, Path, MagentoProjectConfig]:
-		store, ref_root = (root / 'store', root / 'm2v')
-		for d in (root / '\ua616/apps/magento', store / 'vendor/magento/module-email', store / 'vendor/amasty/x', ref_root / ver / 'vendor/magento/module-email'):
-			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
-		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266'}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}), encoding='utf-8')
-		lock = json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': ver}, {'name': 'amasty/x', 'version': '1.0.0'}]})
-		(store / 'composer.lock').write_text(lock, encoding='utf-8')
-		(ref_root / ver / 'composer.lock').write_text(lock, encoding='utf-8')
-		return (store, ref_root, MagentoProjectConfig.load(root))
-	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -137,3 +109,31 @@ class T38(unittest.TestCase):
 		pol = cli_req.to_policy()
 		self.assertEqual((1024, 4096, True), (pol.max_file_bytes, pol.max_total_bytes, pol.is_path_allowed('custom_a/x.php')[0]))
 		self.assertEqual(('only_one',), SnapshotPullRequest(include_paths='only_one').include_paths)
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`T38.t1()`
+	# @used-by :meth:`T38.t2()`
+	@staticmethod
+	def _tar_gz(files: dict[str, bytes]) -> bytes:
+		buf = io.BytesIO()
+		with tarfile.open(fileobj=buf, mode='w:gz') as tf:
+			for name, data in files.items():
+				info = tarfile.TarInfo(name=name)
+				info.size = len(data)
+				tf.addfile(info, io.BytesIO(data))
+		return buf.getvalue()
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`T38.t1()`
+	# @used-by :meth:`T38.t2()`
+	# @used-by :meth:`T38.t3()`
+	# @used-by :meth:`T38.t4()`
+	@staticmethod
+	def _seed(root: Path, ver: str='2.4.8-p5') -> tuple[Path, Path, MagentoProjectConfig]:
+		store, ref_root = (root / 'store', root / 'm2v')
+		for d in (root / '\ua616/apps/magento', store / 'vendor/magento/module-email', store / 'vendor/amasty/x', ref_root / ver / 'vendor/magento/module-email'):
+			d.mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
+		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266'}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}), encoding='utf-8')
+		lock = json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': ver}, {'name': 'amasty/x', 'version': '1.0.0'}]})
+		(store / 'composer.lock').write_text(lock, encoding='utf-8')
+		(ref_root / ver / 'composer.lock').write_text(lock, encoding='utf-8')
+		return (store, ref_root, MagentoProjectConfig.load(root))

@@ -37,6 +37,86 @@ class EdgeCachePurger:
 	def __init__(self, *, http_fn: Callable[..., tuple[int, str]] | None=None, command_fn: Callable[[str], dict[str, Any]] | None=None) -> None:
 		self.__http = http_fn if None is not http_fn else self.__default_http
 		self.__command = command_fn
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`EdgeCachePurger.purge()`
+	def __purge_cloudflare(self, cfg: Mapping[str, Any], timeout: float) -> dict[str, Any]:
+		zone = str(cfg.get('zone_id') or '').strip()
+		tok = os.environ.get(str(cfg.get('api_token_env') or '').strip(), '').strip()
+		if not zone or (not tok):
+			r: dict[str, Any] = {'error': 'CLOUDFLARE_CREDENTIALS_MISSING: configure zone_id and api_token_env', 'ok': False, 'provider': 'cloudflare'}
+		else:
+			url = f'https://api.cloudflare.com/client/v4/zones/{zone}/purge_cache'
+			status, body = self.__http(url, method='POST', headers={'Authorization': f'Bearer {tok}', 'Content-Type': 'application/json'}, body=json.dumps({'purge_everything': True}).encode('utf-8'), timeout=timeout)
+			# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+			ok, err = self.__parse_cloudflare_body(status, body)
+			r = {'body': body[:1000], 'error': err, 'ok': ok, 'provider': 'cloudflare', 'status': status}
+		return r
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`EdgeCachePurger.purge()`
+	def __purge_sucuri(self, cfg: Mapping[str, Any], timeout: float) -> dict[str, Any]:
+		api_k = os.environ.get(str(cfg.get('api_key_env') or '').strip(), '').strip()
+		api_s = os.environ.get(str(cfg.get('api_secret_env') or '').strip(), '').strip()
+		if not api_k or (not api_s):
+			r: dict[str, Any] = {'error': 'SUCURI_CREDENTIALS_MISSING: configure api_key_env and api_secret_env', 'ok': False, 'provider': 'sucuri_waf'}
+		else:
+			qs = urlencode({'a': 'clearcache', 'k': api_k, 's': api_s})
+			url = f'https://waf.sucuri.net/api?v2&{qs}'
+			status, body = self.__http(url, method='GET', headers={'User-Agent': 'Harness-EdgeCachePurger/1.0'}, body=None, timeout=timeout)
+			# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+			ok, err = self.__parse_sucuri_body(status, body)
+			r = {'body': body[:1000], 'error': err, 'ok': ok, 'provider': 'sucuri_waf', 'status': status}
+		return r
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__verify_and_finalize()`
+	@property
+	def has_command_runner(self) -> bool:
+		return None is not self.__command
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__verify_and_finalize()`
+	# @used-by tests/1–20/7.py::T7::t6
+	# @used-by tests/21–40/30.py::T30::t1
+	def purge(self, edge_cache_cfg: Mapping[str, Any] | None, *, post_deploy_commands: Sequence[str]=(), command_fn: Callable[[str], dict[str, Any]] | None=None, timeout: float=30.0) -> dict[str, Any]:
+		cfg = edge_cache_cfg if isinstance(edge_cache_cfg, Mapping) else {}
+		prov = str(cfg.get('provider') or 'none').strip().lower()
+		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+		required, warns = (False is not cfg.get('required', True), [])
+		if 'none' == prov:
+			p_res: dict[str, Any] = {'error': '', 'ok': True, 'provider': 'none', 'status': 0}
+		elif 'sucuri_waf' == prov:
+			p_res = self.__purge_sucuri(cfg, timeout)
+		elif 'cloudflare' == prov:
+			p_res = self.__purge_cloudflare(cfg, timeout)
+		else:
+			p_res = {'error': f'UNKNOWN_EDGE_CACHE_PROVIDER: {prov!r}', 'ok': False, 'provider': prov, 'status': 0}
+		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+		if (not p_res.get('ok')) and (not required) and ('UNKNOWN_EDGE_CACHE_PROVIDER' not in str(p_res.get('error') or '')):
+			warns.append(f"EDGE_CACHE_OPTIONAL_WARNING: {p_res['error']}")
+			p_res = {**p_res, 'degraded': True, 'error': '', 'ok': True}
+		eff_runner = command_fn if None is not command_fn else self.__command
+		cmd_res, cmd_errs, timed_out = self.__run_post_commands(post_deploy_commands, eff_runner)
+		errs = ([p_res['error']] if p_res.get('error') else []) + cmd_errs
+		return {'commands': cmd_res, 'errors': errs, 'ok': bool(p_res.get('ok')) and (not cmd_errs), 'purge': p_res, 'timed_out': timed_out, 'warnings': warns}
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_warm()`
+	def run_warm_commands(self, cmds: Sequence[str], *, command_fn: Callable[[str], dict[str, Any]] | None=None) -> dict[str, Any]:
+		eff_runner = command_fn if None is not command_fn else self.__command
+		results, warnings, timed_out = ([], [], False)
+		for raw in cmds:
+			cmd = str(raw or '').strip()
+			if not cmd:
+				continue
+			if None is eff_runner:
+				results.append({'command': cmd, 'ok': False, 'skipped': True})
+				warnings.append(f'WARM_COMMAND_NO_RUNNER: skipped {cmd!r}')
+			else:
+				res = eff_runner(cmd)
+				results.append({'command': cmd, **res})
+				if bool(res.get('timed_out')):
+					timed_out = True
+					warnings.append(f'WARM_COMMAND_TIMEOUT: {cmd!r}')
+				elif not res.get('ok'):
+					warnings.append(f"WARM_COMMAND_WARNING: {cmd!r} failed ({res.get('error') or res.get('stderr') or res.get('exit_code')})")
+		return {'commands': results, 'ok': not warnings, 'timed_out': timed_out, 'warnings': warnings}
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`EdgeCachePurger.validate_config()`
 	@staticmethod
@@ -103,35 +183,6 @@ class EdgeCachePurger:
 		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`EdgeCachePurger.purge()`
-	def __purge_cloudflare(self, cfg: Mapping[str, Any], timeout: float) -> dict[str, Any]:
-		zone = str(cfg.get('zone_id') or '').strip()
-		tok = os.environ.get(str(cfg.get('api_token_env') or '').strip(), '').strip()
-		if not zone or (not tok):
-			r: dict[str, Any] = {'error': 'CLOUDFLARE_CREDENTIALS_MISSING: configure zone_id and api_token_env', 'ok': False, 'provider': 'cloudflare'}
-		else:
-			url = f'https://api.cloudflare.com/client/v4/zones/{zone}/purge_cache'
-			status, body = self.__http(url, method='POST', headers={'Authorization': f'Bearer {tok}', 'Content-Type': 'application/json'}, body=json.dumps({'purge_everything': True}).encode('utf-8'), timeout=timeout)
-			# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-			ok, err = self.__parse_cloudflare_body(status, body)
-			r = {'body': body[:1000], 'error': err, 'ok': ok, 'provider': 'cloudflare', 'status': status}
-		return r
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`EdgeCachePurger.purge()`
-	def __purge_sucuri(self, cfg: Mapping[str, Any], timeout: float) -> dict[str, Any]:
-		api_k = os.environ.get(str(cfg.get('api_key_env') or '').strip(), '').strip()
-		api_s = os.environ.get(str(cfg.get('api_secret_env') or '').strip(), '').strip()
-		if not api_k or (not api_s):
-			r: dict[str, Any] = {'error': 'SUCURI_CREDENTIALS_MISSING: configure api_key_env and api_secret_env', 'ok': False, 'provider': 'sucuri_waf'}
-		else:
-			qs = urlencode({'a': 'clearcache', 'k': api_k, 's': api_s})
-			url = f'https://waf.sucuri.net/api?v2&{qs}'
-			status, body = self.__http(url, method='GET', headers={'User-Agent': 'Harness-EdgeCachePurger/1.0'}, body=None, timeout=timeout)
-			# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-			ok, err = self.__parse_sucuri_body(status, body)
-			r = {'body': body[:1000], 'error': err, 'ok': ok, 'provider': 'sucuri_waf', 'status': status}
-		return r
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`EdgeCachePurger.purge()`
 	@staticmethod
 	def __run_post_commands(cmds: Sequence[str], runner: Callable[[str], dict[str, Any]] | None) -> tuple[list[dict[str, Any]], list[str], bool]:
 		results, errors, timed_out = ([], [], False)
@@ -151,57 +202,6 @@ class EdgeCachePurger:
 					timed_out = True
 					break
 		return (results, errors, timed_out)
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__verify_and_finalize()`
-	@property
-	def has_command_runner(self) -> bool:
-		return None is not self.__command
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__verify_and_finalize()`
-	# @used-by tests/1–20/7.py::T7::t6
-	# @used-by tests/21–40/30.py::T30::t1
-	def purge(self, edge_cache_cfg: Mapping[str, Any] | None, *, post_deploy_commands: Sequence[str]=(), command_fn: Callable[[str], dict[str, Any]] | None=None, timeout: float=30.0) -> dict[str, Any]:
-		cfg = edge_cache_cfg if isinstance(edge_cache_cfg, Mapping) else {}
-		prov = str(cfg.get('provider') or 'none').strip().lower()
-		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-		required, warns = (False is not cfg.get('required', True), [])
-		if 'none' == prov:
-			p_res: dict[str, Any] = {'error': '', 'ok': True, 'provider': 'none', 'status': 0}
-		elif 'sucuri_waf' == prov:
-			p_res = self.__purge_sucuri(cfg, timeout)
-		elif 'cloudflare' == prov:
-			p_res = self.__purge_cloudflare(cfg, timeout)
-		else:
-			p_res = {'error': f'UNKNOWN_EDGE_CACHE_PROVIDER: {prov!r}', 'ok': False, 'provider': prov, 'status': 0}
-		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-		if (not p_res.get('ok')) and (not required) and ('UNKNOWN_EDGE_CACHE_PROVIDER' not in str(p_res.get('error') or '')):
-			warns.append(f"EDGE_CACHE_OPTIONAL_WARNING: {p_res['error']}")
-			p_res = {**p_res, 'degraded': True, 'error': '', 'ok': True}
-		eff_runner = command_fn if None is not command_fn else self.__command
-		cmd_res, cmd_errs, timed_out = self.__run_post_commands(post_deploy_commands, eff_runner)
-		errs = ([p_res['error']] if p_res.get('error') else []) + cmd_errs
-		return {'commands': cmd_res, 'errors': errs, 'ok': bool(p_res.get('ok')) and (not cmd_errs), 'purge': p_res, 'timed_out': timed_out, 'warnings': warns}
-	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_warm()`
-	def run_warm_commands(self, cmds: Sequence[str], *, command_fn: Callable[[str], dict[str, Any]] | None=None) -> dict[str, Any]:
-		eff_runner = command_fn if None is not command_fn else self.__command
-		results, warnings, timed_out = ([], [], False)
-		for raw in cmds:
-			cmd = str(raw or '').strip()
-			if not cmd:
-				continue
-			if None is eff_runner:
-				results.append({'command': cmd, 'ok': False, 'skipped': True})
-				warnings.append(f'WARM_COMMAND_NO_RUNNER: skipped {cmd!r}')
-			else:
-				res = eff_runner(cmd)
-				results.append({'command': cmd, **res})
-				if bool(res.get('timed_out')):
-					timed_out = True
-					warnings.append(f'WARM_COMMAND_TIMEOUT: {cmd!r}')
-				elif not res.get('ok'):
-					warnings.append(f"WARM_COMMAND_WARNING: {cmd!r} failed ({res.get('error') or res.get('stderr') or res.get('exit_code')})")
-		return {'commands': results, 'ok': not warnings, 'timed_out': timed_out, 'warnings': warnings}
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__evaluate_standard_pre_checks()`
 	# @used-by tests/21–40/30.py::T30::t1

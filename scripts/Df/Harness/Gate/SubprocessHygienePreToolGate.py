@@ -7,6 +7,20 @@ class SubprocessHygienePreToolGate:
 	PRIORITY = 125
 	TOOLS = frozenset({'write_file', 'edit_file', 'run_command'})
 	__RESERVED_DEVICES = frozenset({'aux', 'com1', 'com2', 'com3', 'com4', 'com5', 'com6', 'com7', 'com8', 'com9', 'con', 'lpt1', 'lpt2', 'lpt3', 'lpt4', 'lpt5', 'lpt6', 'lpt7', 'lpt8', 'lpt9', 'nul', 'prn'})
+	# @used-by :func:`agent_tools.gates.subprocess_hygiene.check()`
+	# @used-by :func:`agent_tools.subprocess_hygiene_gate.evaluate_pre_tool_use_subprocess_hygiene()`
+	# @used-by tests/21–40/23.py::T23::t2
+	# @used-by tests/21–40/23.py::T23::t3
+	# @used-by tests/21–40/23.py::T23::t4
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		if 'run_command' == name:
+			cmd = str((args or {}).get('CommandLine') or '')
+			r = self.__check_command(cmd) if '>' in cmd else None
+		elif name in ('write_file', 'edit_file'):
+			r = self.__check_write(name, args, payload)
+		else:
+			r = None
+		return r
 	# 2026-12-21 "Isolate live shell probe working directory from workspace root": https://github.com/dmitry-ai/harness/issues/782
 	# @used-by :meth:`SubprocessHygienePreToolGate.__redirect_target()`
 	@staticmethod
@@ -109,18 +123,4 @@ class SubprocessHygienePreToolGate:
 				r = (tok.value, str(nxt.value))
 			else:
 				r = cls.__bash_combined_target(tokens, idx)
-		return r
-	# @used-by :func:`agent_tools.gates.subprocess_hygiene.check()`
-	# @used-by :func:`agent_tools.subprocess_hygiene_gate.evaluate_pre_tool_use_subprocess_hygiene()`
-	# @used-by tests/21–40/23.py::T23::t2
-	# @used-by tests/21–40/23.py::T23::t3
-	# @used-by tests/21–40/23.py::T23::t4
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		if 'run_command' == name:
-			cmd = str((args or {}).get('CommandLine') or '')
-			r = self.__check_command(cmd) if '>' in cmd else None
-		elif name in ('write_file', 'edit_file'):
-			r = self.__check_write(name, args, payload)
-		else:
-			r = None
 		return r

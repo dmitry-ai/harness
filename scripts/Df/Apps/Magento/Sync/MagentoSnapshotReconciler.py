@@ -61,70 +61,6 @@ class MagentoSnapshotReconciler:
 		self.__registry = registry if None is not registry else EnvironmentRegistry.load(self.__project_root)
 		self.__transport = transport if None is not transport else SshPosixTransport(project_root=self.__project_root)
 		self.__store, self.__m2v = self.__resolve_roots(store_root, local_versions_root)
-	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
-	# @used-by :meth:`MagentoSnapshotReconciler.__finalize_pulled()`
-	@staticmethod
-	def __apply_adaptations(dest: Path, prov: CleanCoreReferenceProvider) -> dict[str, Any]:
-		res = WinAdaptationCatalog.apply_to_store(dest, prov)
-		applied, missing = (list(res['applied']), [])
-		for rel in res['missing']:
-			fpath = (dest / rel).resolve()
-			if fpath.is_file() and fpath.is_relative_to(dest):
-				fpath.write_text(WinAdaptationCatalog.apply_to_text(rel, fpath.read_text(encoding='utf-8', errors='replace')), encoding='utf-8', newline='\n')
-				applied.append(rel)
-			else:
-				missing.append(rel)
-		return {'applied': sorted(set(applied)), 'missing': sorted(set(missing)), 'store_root': dest.as_posix()}
-	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# @used-by :meth:`MagentoSnapshotReconciler.__stream_and_finalize()`
-	# @used-by :meth:`MagentoSnapshotReconciler.pull_snapshot()`
-	@classmethod
-	def __build_stream_script(cls, root_dir: str, policy: SnapshotPolicySpecification, *, baseline_b64: str='') -> str:
-		# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-		roots_q, prunes, excl = (' '.join((SshPosixTransport.posix_quote(p) for p in policy.allowlist_roots())), SnapshotPolicySpecification.build_find_prune_args(SshPosixTransport.posix_quote), SnapshotPolicySpecification.build_find_exclusion_args(SshPosixTransport.posix_quote))
-		find_cmd = f'find "${{_R[@]}}" -xdev \\( {prunes} \\) -prune -o -type f {excl} -print0'
-		delta_pre = cls.__delta_setup_lines(baseline_b64)
-		pipe_mid = f' | php -r {SshPosixTransport.posix_quote(cls.__DELTA_FILTER_PHP)} "$_DF_BASE"' if baseline_b64 else ''
-		tar_pre = '_TAR_PRE=(nice -n 19)\nif _io=$(command -v ionice 2>/dev/null) && "$_io" -c 3 true 2>/dev/null; then _TAR_PRE=(nice -n 19 "$_io" -c 3); fi'
-		return f'cd {SshPosixTransport.posix_quote(root_dir)}\n{delta_pre}_R=()\nfor _p in {roots_q}; do [ -e "$_p" ] && _R+=("$_p"); done\n[ "${{#_R[@]}}" -gt 0 ] || exit 0\n{tar_pre}\n{find_cmd}{pipe_mid} | "${{_TAR_PRE[@]}}" tar --null -T - -czf -\n'
-	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# @used-by :meth:`MagentoSnapshotReconciler.__prepare_delta()`
-	@staticmethod
-	def __collect_baseline_b64(local_dist: Path) -> str:
-		vm = local_dist / 'vendor/magento'
-		manifest: dict[str, list[Any]] = {}
-		if vm.is_dir():
-			for dp, dnames, fnames in os.walk(vm, followlinks=False):
-				dnames[:] = sorted((d for d in dnames if '.git' != d.lower() and (not (Path(dp) / d).is_symlink())))
-				for fn in sorted(fnames):
-					fp = Path(dp) / fn
-					if not fp.is_symlink():
-						rel = fp.relative_to(local_dist).as_posix()
-						raw = fp.read_bytes()
-						manifest[rel] = [len(raw), CoreModificationAuditor.sha256_lf(rel, raw)[:16]]
-		return base64.b64encode(gzip.compress(json.dumps(manifest, separators=(',', ':')).encode('utf-8'))).decode('ascii') if manifest else ''
-	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
-	# @used-by :meth:`MagentoSnapshotReconciler.audit_drift()`
-	@staticmethod
-	def __compare_drift(env_ctx: tuple[str, frozenset[str]], local_ver: str, local_hashes: Mapping[str, str], remote_doc: Mapping[str, Any]) -> dict[str, Any]:
-		# 2026-12-27
-		# "Separate expected environment config diffs in MagentoSnapshotReconciler.audit_drift":
-		# https://github.com/dmitry-ai/harness/issues/1130
-		(env_name, exp_env), rem_ver, rem_hashes, modified, missing, env_spec = (env_ctx, str(remote_doc.get('core_version') or '').strip(), remote_doc.get('hashes') if isinstance(remote_doc.get('hashes'), Mapping) else {}, [], [], [])
-		for rel, l_sha in sorted(local_hashes.items()):
-			if rel not in rem_hashes:
-				missing.append(rel)
-			elif str(rem_hashes[rel]) != l_sha:
-				(env_spec if rel.lower() in exp_env else modified).append(rel)
-		ver_ok = bool(local_ver and rem_ver and local_ver == rem_ver)
-		return {'core_version_match': ver_ok, 'env': env_name, 'env_specific_files': tuple(env_spec), 'errors': [], 'local_core_version': local_ver, 'missing_remote': tuple(missing), 'modified_files': tuple(modified), 'remote_core_version': rem_ver, 'valid': ver_ok and (not modified) and (not missing)}
-	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# @used-by :meth:`MagentoSnapshotReconciler.__build_stream_script()`
-	@staticmethod
-	def __delta_setup_lines(baseline_b64: str) -> str:
-		wrapped = '\n'.join((baseline_b64[i:i + 76] for i in range(0, len(baseline_b64), 76)))
-		# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-		return f"_DF_BASE=$(mktemp)\ntrap 'rm -f \"$_DF_BASE\"' EXIT\ncat <<'__DF_BASE_EOF__' > \"$_DF_BASE\"\n{wrapped}\n__DF_BASE_EOF__\n" if baseline_b64 else ''
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# 2026-12-29
 	# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
@@ -137,46 +73,6 @@ class MagentoSnapshotReconciler:
 	# @used-by :meth:`MagentoSnapshotReconciler.__resolve_roots()`
 	def __env_local_store(self) -> Path | None:
 		return Path(self.__registry.get('local')['root_dir']).resolve() if 'local' in self.__registry.env_names() and self.__registry.get('local').get('root_dir') else None
-	# 2026-12-27
-	# "Separate expected environment config diffs in MagentoSnapshotReconciler.audit_drift":
-	# https://github.com/dmitry-ai/harness/issues/1130
-	# @used-by :meth:`MagentoSnapshotReconciler.audit_drift()`
-	# @used-by tests/41–60/46.py::T46::t12
-	@staticmethod
-	def __expected_env_drift_set(env_cfg: Mapping[str, Any]) -> frozenset[str]:
-		raw = env_cfg.get('expected_env_drift', (env_cfg.get('extra') if isinstance(env_cfg.get('extra'), Mapping) else {}).get('expected_env_drift'))
-		items = () if None is raw else ((raw,) if isinstance(raw, str) else (tuple(raw) if isinstance(raw, (list, tuple, set, frozenset)) else None))
-		if None is items or any((not isinstance(p, str) for p in items)):
-			raise ValueError(f'Invalid expected_env_drift: {raw!r}')
-		return PayloadProvenanceValidator.ENV_SENSITIVE_EXACT | frozenset((n for p in items if (n := WinAdaptationCatalog.normalize_path(p).lower())))
-	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-	# 2026-12-29
-	# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
-	# https://github.com/dmitry-ai/harness/issues/1201
-	# @used-by :meth:`MagentoSnapshotReconciler.__finalize_pulled()`
-	@classmethod
-	def __extract_tar_archive(cls, paths: tuple[Path, Path, Path | None], policy: SnapshotPolicySpecification) -> tuple[int, int, set[str]]:
-		(archive_path, dest, seed_dist), dest_res = (paths, paths[1].resolve())
-		with tarfile.open(archive_path, mode='r:gz') as tf:
-			planned = cls.__validate_tar_members(tf.getmembers(), dest_res, policy)
-			dest_res.mkdir(parents=True, exist_ok=True)
-			seeded, kept = cls.__seed_delta_baseline(seed_dist, dest_res) if None is not seed_dist else (0, set())
-			written, total_b = (0, 0)
-			for m, target, clean in planned:
-				if m.isdir():
-					target.mkdir(parents=True, exist_ok=True)
-				elif m.isfile():
-					target.parent.mkdir(parents=True, exist_ok=True)
-					src = tf.extractfile(m)
-					if None is not src:
-						# 2026-12-29
-						# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
-						# https://github.com/dmitry-ai/harness/issues/1201
-						total_b = cls.__write_bounded_member(src, target, policy, (written + 1, total_b))
-						kept.add(clean.lower())
-						written += 1
-		return (written, seeded, kept)
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# 2026-12-29
@@ -220,24 +116,6 @@ class MagentoSnapshotReconciler:
 				out[rel] = CoreModificationAuditor.sha256_lf(rel, fp.read_bytes())
 		return out
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# @used-by :meth:`MagentoSnapshotReconciler.__validate_tar_members()`
-	@staticmethod
-	def __normalize_tar_member_name(raw_name: str) -> str:
-		raw = str(raw_name or '').replace('\\', '/')
-		if raw.startswith('/') or '\x00' in raw:
-			raise ValueError(f'Unsafe tar member path: {raw_name!r}')
-		clean = raw
-		while clean.startswith('./'):
-			clean = clean[2:]
-		if '..' in clean.split('/'):
-			raise ValueError(f'Tar member escapes target directory: {raw_name!r}')
-		return clean
-	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-	# @used-by :meth:`MagentoSnapshotReconciler.pull_snapshot()`
-	@staticmethod
-	def __preflight_errors(pre: Mapping[str, Any], allow_blk: bool) -> list[str]:
-		return list(pre['errors']) if pre['errors'] and (not pre['blocking_anomalies']) else ([f"PREFLIGHT_ANOMALIES_BLOCKED: {', '.join(pre['blocking_anomalies'])}"] if pre['blocking_anomalies'] and (not allow_blk) else [])
-	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`MagentoSnapshotReconciler.__stream_and_finalize()`
 	def __prepare_delta(self, mode: str, rem_ver: str) -> tuple[str, Path | None, str]:
 		eff_mode, seed_dist, b64 = (mode, None, '')
@@ -250,26 +128,6 @@ class MagentoSnapshotReconciler:
 			if None is seed_dist:
 				eff_mode = 'full'
 		return (eff_mode, seed_dist, b64)
-	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-	# @used-by :meth:`MagentoSnapshotReconciler.__finalize_pulled()`
-	@classmethod
-	def __prune_stale_in_place(cls, dest: Path, policy: SnapshotPolicySpecification, kept_low: set[str]) -> int:
-		dest_res = dest.resolve()
-		return sum((cls.__prune_subtree_dir(dest_res, sub_p, policy, kept_low) for sub in policy.prune_subtree_roots() if None is not (sub_p := cls.__safe_prune_root(dest_res, sub, policy))))
-	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-	# @used-by :meth:`MagentoSnapshotReconciler.__prune_stale_in_place()`
-	@staticmethod
-	def __prune_subtree_dir(dest_res: Path, sub_p: Path, policy: SnapshotPolicySpecification, kept_low: set[str]) -> int:
-		removed = 0
-		for dp, dnames, fnames in os.walk(sub_p, topdown=True, followlinks=False):
-			dp_p = Path(dp)
-			dnames[:] = sorted((d for d in dnames if d.lower() not in policy.DENIED_DIR_SEGMENTS and (not (dp_p / d).is_symlink()) and (not (dp_p / d / '.git').exists())))
-			for fn in sorted(fnames):
-				fp = dp_p / fn
-				if (not fp.is_symlink()) and (rel := fp.relative_to(dest_res).as_posix()).lower() not in kept_low and policy.is_path_allowed(rel)[0]:
-					fp.unlink()
-					removed += 1
-		return removed
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`MagentoSnapshotReconciler.__init__()`
 	def __resolve_roots(self, explicit_store: Path | str | None, explicit_m2v: Path | str | None) -> tuple[Path, Path | None]:
@@ -283,37 +141,6 @@ class MagentoSnapshotReconciler:
 			raw_v = str(pp.var(v_key) or os.environ.get(v_key) or '').strip()
 			m2v = m2v if None is not m2v else (Path(raw_v).resolve() if raw_v and '${' not in raw_v else None)
 		return (store, m2v)
-	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-	# @used-by :meth:`MagentoSnapshotReconciler.__prune_stale_in_place()`
-	@staticmethod
-	def __safe_prune_root(dest_res: Path, sub: str, policy: SnapshotPolicySpecification) -> Path | None:
-		cur, segs = (dest_res, [s for s in WinAdaptationCatalog.normalize_path(sub).split('/') if s])
-		for seg in segs:
-			cur = cur / seg
-			if any((seg in ('.', '..'), seg.lower() in policy.DENIED_DIR_SEGMENTS, cur.is_symlink(), not cur.is_dir(), (cur / '.git').exists())):
-				cur = dest_res
-				break
-		return cur if cur != dest_res and cur.resolve().is_relative_to(dest_res) else None
-	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-	# @used-by :meth:`MagentoSnapshotReconciler.__extract_tar_archive()`
-	@staticmethod
-	def __seed_delta_baseline(local_dist: Path, dest_res: Path) -> tuple[int, set[str]]:
-		vm, count, kept = (local_dist / 'vendor/magento', 0, set())
-		if vm.is_dir():
-			for dp, dnames, fnames in os.walk(vm, followlinks=False):
-				dnames[:] = sorted((d for d in dnames if '.git' != d.lower() and (not (Path(dp) / d).is_symlink())))
-				for fn in sorted(fnames):
-					src_p = Path(dp) / fn
-					if not src_p.is_symlink():
-						rel_p = src_p.relative_to(local_dist)
-						tgt = (dest_res / rel_p).resolve()
-						if tgt.is_relative_to(dest_res) and '.git' not in {p.lower() for p in tgt.relative_to(dest_res).parts}:
-							tgt.parent.mkdir(parents=True, exist_ok=True)
-							shutil.copy2(src_p, tgt)
-							kept.add(rel_p.as_posix().lower())
-							count += 1
-		return (count, kept)
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# 2026-12-29
 	# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
@@ -337,42 +164,6 @@ class MagentoSnapshotReconciler:
 		finally:
 			staging.unlink(missing_ok=True)
 		return r
-	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
-	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-	# @used-by :meth:`MagentoSnapshotReconciler.__extract_tar_archive()`
-	@classmethod
-	def __validate_tar_members(cls, members: Sequence[tarfile.TarInfo], dest_res: Path, policy: SnapshotPolicySpecification) -> list[tuple[tarfile.TarInfo, Path, str]]:
-		planned, total_f, total_b = ([], 0, 0)
-		for m in members:
-			if m.issym() or m.islnk():
-				raise ValueError(f'Unsafe link member in snapshot tar: {m.name!r}')
-			clean = cls.__normalize_tar_member_name(m.name)
-			if clean and '.' != clean:
-				target = (dest_res / clean).resolve()
-				if not target.is_relative_to(dest_res):
-					raise ValueError(f'Tar member escapes target directory: {m.name!r}')
-				if m.isfile():
-					total_f, total_b = (total_f + 1, total_b + max(0, int(m.size)))
-					if None is not (err := policy.validate_member(clean, max(0, int(m.size)), total_files=total_f, total_bytes=total_b)):
-						raise ValueError(err)
-				planned.append((m, target, clean))
-		return planned
-	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-	# 2026-12-29
-	# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
-	# https://github.com/dmitry-ai/harness/issues/1201
-	# @used-by :meth:`MagentoSnapshotReconciler.__extract_tar_archive()`
-	@staticmethod
-	def __write_bounded_member(src: Any, target: Path, policy: SnapshotPolicySpecification, totals: tuple[int, int]) -> int:
-		cur_file, (total_files, cur_total) = (0, totals)
-		with target.open('wb') as out:
-			while chunk := src.read(65536):
-				cur_file, cur_total = (cur_file + len(chunk), cur_total + len(chunk))
-				if None is not (err := policy.check_budget(member_size=cur_file, total_files=total_files, total_bytes=cur_total)):
-					raise ValueError(err)
-				out.write(chunk)
-		return cur_total
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by tests/1–20/16.py::T16::t3
 	# @used-by tests/1–20/16.py::T16::t7
@@ -451,3 +242,212 @@ class MagentoSnapshotReconciler:
 		else:
 			r = self.__stream_and_finalize((env_name, env_cfg), req, (pol, pre))
 		return r
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`MagentoSnapshotReconciler.__finalize_pulled()`
+	@staticmethod
+	def __apply_adaptations(dest: Path, prov: CleanCoreReferenceProvider) -> dict[str, Any]:
+		res = WinAdaptationCatalog.apply_to_store(dest, prov)
+		applied, missing = (list(res['applied']), [])
+		for rel in res['missing']:
+			fpath = (dest / rel).resolve()
+			if fpath.is_file() and fpath.is_relative_to(dest):
+				fpath.write_text(WinAdaptationCatalog.apply_to_text(rel, fpath.read_text(encoding='utf-8', errors='replace')), encoding='utf-8', newline='\n')
+				applied.append(rel)
+			else:
+				missing.append(rel)
+		return {'applied': sorted(set(applied)), 'missing': sorted(set(missing)), 'store_root': dest.as_posix()}
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`MagentoSnapshotReconciler.__stream_and_finalize()`
+	# @used-by :meth:`MagentoSnapshotReconciler.pull_snapshot()`
+	@classmethod
+	def __build_stream_script(cls, root_dir: str, policy: SnapshotPolicySpecification, *, baseline_b64: str='') -> str:
+		# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+		roots_q, prunes, excl = (' '.join((SshPosixTransport.posix_quote(p) for p in policy.allowlist_roots())), SnapshotPolicySpecification.build_find_prune_args(SshPosixTransport.posix_quote), SnapshotPolicySpecification.build_find_exclusion_args(SshPosixTransport.posix_quote))
+		find_cmd = f'find "${{_R[@]}}" -xdev \\( {prunes} \\) -prune -o -type f {excl} -print0'
+		delta_pre = cls.__delta_setup_lines(baseline_b64)
+		pipe_mid = f' | php -r {SshPosixTransport.posix_quote(cls.__DELTA_FILTER_PHP)} "$_DF_BASE"' if baseline_b64 else ''
+		tar_pre = '_TAR_PRE=(nice -n 19)\nif _io=$(command -v ionice 2>/dev/null) && "$_io" -c 3 true 2>/dev/null; then _TAR_PRE=(nice -n 19 "$_io" -c 3); fi'
+		return f'cd {SshPosixTransport.posix_quote(root_dir)}\n{delta_pre}_R=()\nfor _p in {roots_q}; do [ -e "$_p" ] && _R+=("$_p"); done\n[ "${{#_R[@]}}" -gt 0 ] || exit 0\n{tar_pre}\n{find_cmd}{pipe_mid} | "${{_TAR_PRE[@]}}" tar --null -T - -czf -\n'
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`MagentoSnapshotReconciler.__prepare_delta()`
+	@staticmethod
+	def __collect_baseline_b64(local_dist: Path) -> str:
+		vm = local_dist / 'vendor/magento'
+		manifest: dict[str, list[Any]] = {}
+		if vm.is_dir():
+			for dp, dnames, fnames in os.walk(vm, followlinks=False):
+				dnames[:] = sorted((d for d in dnames if '.git' != d.lower() and (not (Path(dp) / d).is_symlink())))
+				for fn in sorted(fnames):
+					fp = Path(dp) / fn
+					if not fp.is_symlink():
+						rel = fp.relative_to(local_dist).as_posix()
+						raw = fp.read_bytes()
+						manifest[rel] = [len(raw), CoreModificationAuditor.sha256_lf(rel, raw)[:16]]
+		return base64.b64encode(gzip.compress(json.dumps(manifest, separators=(',', ':')).encode('utf-8'))).decode('ascii') if manifest else ''
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`MagentoSnapshotReconciler.audit_drift()`
+	@staticmethod
+	def __compare_drift(env_ctx: tuple[str, frozenset[str]], local_ver: str, local_hashes: Mapping[str, str], remote_doc: Mapping[str, Any]) -> dict[str, Any]:
+		# 2026-12-27
+		# "Separate expected environment config diffs in MagentoSnapshotReconciler.audit_drift":
+		# https://github.com/dmitry-ai/harness/issues/1130
+		(env_name, exp_env), rem_ver, rem_hashes, modified, missing, env_spec = (env_ctx, str(remote_doc.get('core_version') or '').strip(), remote_doc.get('hashes') if isinstance(remote_doc.get('hashes'), Mapping) else {}, [], [], [])
+		for rel, l_sha in sorted(local_hashes.items()):
+			if rel not in rem_hashes:
+				missing.append(rel)
+			elif str(rem_hashes[rel]) != l_sha:
+				(env_spec if rel.lower() in exp_env else modified).append(rel)
+		ver_ok = bool(local_ver and rem_ver and local_ver == rem_ver)
+		return {'core_version_match': ver_ok, 'env': env_name, 'env_specific_files': tuple(env_spec), 'errors': [], 'local_core_version': local_ver, 'missing_remote': tuple(missing), 'modified_files': tuple(modified), 'remote_core_version': rem_ver, 'valid': ver_ok and (not modified) and (not missing)}
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`MagentoSnapshotReconciler.__build_stream_script()`
+	@staticmethod
+	def __delta_setup_lines(baseline_b64: str) -> str:
+		wrapped = '\n'.join((baseline_b64[i:i + 76] for i in range(0, len(baseline_b64), 76)))
+		# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+		return f"_DF_BASE=$(mktemp)\ntrap 'rm -f \"$_DF_BASE\"' EXIT\ncat <<'__DF_BASE_EOF__' > \"$_DF_BASE\"\n{wrapped}\n__DF_BASE_EOF__\n" if baseline_b64 else ''
+	# 2026-12-27
+	# "Separate expected environment config diffs in MagentoSnapshotReconciler.audit_drift":
+	# https://github.com/dmitry-ai/harness/issues/1130
+	# @used-by :meth:`MagentoSnapshotReconciler.audit_drift()`
+	# @used-by tests/41–60/46.py::T46::t12
+	@staticmethod
+	def __expected_env_drift_set(env_cfg: Mapping[str, Any]) -> frozenset[str]:
+		raw = env_cfg.get('expected_env_drift', (env_cfg.get('extra') if isinstance(env_cfg.get('extra'), Mapping) else {}).get('expected_env_drift'))
+		items = () if None is raw else ((raw,) if isinstance(raw, str) else (tuple(raw) if isinstance(raw, (list, tuple, set, frozenset)) else None))
+		if None is items or any((not isinstance(p, str) for p in items)):
+			raise ValueError(f'Invalid expected_env_drift: {raw!r}')
+		return PayloadProvenanceValidator.ENV_SENSITIVE_EXACT | frozenset((n for p in items if (n := WinAdaptationCatalog.normalize_path(p).lower())))
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# 2026-12-29
+	# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+	# https://github.com/dmitry-ai/harness/issues/1201
+	# @used-by :meth:`MagentoSnapshotReconciler.__finalize_pulled()`
+	@classmethod
+	def __extract_tar_archive(cls, paths: tuple[Path, Path, Path | None], policy: SnapshotPolicySpecification) -> tuple[int, int, set[str]]:
+		(archive_path, dest, seed_dist), dest_res = (paths, paths[1].resolve())
+		with tarfile.open(archive_path, mode='r:gz') as tf:
+			planned = cls.__validate_tar_members(tf.getmembers(), dest_res, policy)
+			dest_res.mkdir(parents=True, exist_ok=True)
+			seeded, kept = cls.__seed_delta_baseline(seed_dist, dest_res) if None is not seed_dist else (0, set())
+			written, total_b = (0, 0)
+			for m, target, clean in planned:
+				if m.isdir():
+					target.mkdir(parents=True, exist_ok=True)
+				elif m.isfile():
+					target.parent.mkdir(parents=True, exist_ok=True)
+					src = tf.extractfile(m)
+					if None is not src:
+						# 2026-12-29
+						# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+						# https://github.com/dmitry-ai/harness/issues/1201
+						total_b = cls.__write_bounded_member(src, target, policy, (written + 1, total_b))
+						kept.add(clean.lower())
+						written += 1
+		return (written, seeded, kept)
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# @used-by :meth:`MagentoSnapshotReconciler.__validate_tar_members()`
+	@staticmethod
+	def __normalize_tar_member_name(raw_name: str) -> str:
+		raw = str(raw_name or '').replace('\\', '/')
+		if raw.startswith('/') or '\x00' in raw:
+			raise ValueError(f'Unsafe tar member path: {raw_name!r}')
+		clean = raw
+		while clean.startswith('./'):
+			clean = clean[2:]
+		if '..' in clean.split('/'):
+			raise ValueError(f'Tar member escapes target directory: {raw_name!r}')
+		return clean
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# @used-by :meth:`MagentoSnapshotReconciler.pull_snapshot()`
+	@staticmethod
+	def __preflight_errors(pre: Mapping[str, Any], allow_blk: bool) -> list[str]:
+		return list(pre['errors']) if pre['errors'] and (not pre['blocking_anomalies']) else ([f"PREFLIGHT_ANOMALIES_BLOCKED: {', '.join(pre['blocking_anomalies'])}"] if pre['blocking_anomalies'] and (not allow_blk) else [])
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# @used-by :meth:`MagentoSnapshotReconciler.__finalize_pulled()`
+	@classmethod
+	def __prune_stale_in_place(cls, dest: Path, policy: SnapshotPolicySpecification, kept_low: set[str]) -> int:
+		dest_res = dest.resolve()
+		return sum((cls.__prune_subtree_dir(dest_res, sub_p, policy, kept_low) for sub in policy.prune_subtree_roots() if None is not (sub_p := cls.__safe_prune_root(dest_res, sub, policy))))
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# @used-by :meth:`MagentoSnapshotReconciler.__prune_stale_in_place()`
+	@staticmethod
+	def __prune_subtree_dir(dest_res: Path, sub_p: Path, policy: SnapshotPolicySpecification, kept_low: set[str]) -> int:
+		removed = 0
+		for dp, dnames, fnames in os.walk(sub_p, topdown=True, followlinks=False):
+			dp_p = Path(dp)
+			dnames[:] = sorted((d for d in dnames if d.lower() not in policy.DENIED_DIR_SEGMENTS and (not (dp_p / d).is_symlink()) and (not (dp_p / d / '.git').exists())))
+			for fn in sorted(fnames):
+				fp = dp_p / fn
+				if (not fp.is_symlink()) and (rel := fp.relative_to(dest_res).as_posix()).lower() not in kept_low and policy.is_path_allowed(rel)[0]:
+					fp.unlink()
+					removed += 1
+		return removed
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# @used-by :meth:`MagentoSnapshotReconciler.__prune_stale_in_place()`
+	@staticmethod
+	def __safe_prune_root(dest_res: Path, sub: str, policy: SnapshotPolicySpecification) -> Path | None:
+		cur, segs = (dest_res, [s for s in WinAdaptationCatalog.normalize_path(sub).split('/') if s])
+		for seg in segs:
+			cur = cur / seg
+			if any((seg in ('.', '..'), seg.lower() in policy.DENIED_DIR_SEGMENTS, cur.is_symlink(), not cur.is_dir(), (cur / '.git').exists())):
+				cur = dest_res
+				break
+		return cur if cur != dest_res and cur.resolve().is_relative_to(dest_res) else None
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# @used-by :meth:`MagentoSnapshotReconciler.__extract_tar_archive()`
+	@staticmethod
+	def __seed_delta_baseline(local_dist: Path, dest_res: Path) -> tuple[int, set[str]]:
+		vm, count, kept = (local_dist / 'vendor/magento', 0, set())
+		if vm.is_dir():
+			for dp, dnames, fnames in os.walk(vm, followlinks=False):
+				dnames[:] = sorted((d for d in dnames if '.git' != d.lower() and (not (Path(dp) / d).is_symlink())))
+				for fn in sorted(fnames):
+					src_p = Path(dp) / fn
+					if not src_p.is_symlink():
+						rel_p = src_p.relative_to(local_dist)
+						tgt = (dest_res / rel_p).resolve()
+						if tgt.is_relative_to(dest_res) and '.git' not in {p.lower() for p in tgt.relative_to(dest_res).parts}:
+							tgt.parent.mkdir(parents=True, exist_ok=True)
+							shutil.copy2(src_p, tgt)
+							kept.add(rel_p.as_posix().lower())
+							count += 1
+		return (count, kept)
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# @used-by :meth:`MagentoSnapshotReconciler.__extract_tar_archive()`
+	@classmethod
+	def __validate_tar_members(cls, members: Sequence[tarfile.TarInfo], dest_res: Path, policy: SnapshotPolicySpecification) -> list[tuple[tarfile.TarInfo, Path, str]]:
+		planned, total_f, total_b = ([], 0, 0)
+		for m in members:
+			if m.issym() or m.islnk():
+				raise ValueError(f'Unsafe link member in snapshot tar: {m.name!r}')
+			clean = cls.__normalize_tar_member_name(m.name)
+			if clean and '.' != clean:
+				target = (dest_res / clean).resolve()
+				if not target.is_relative_to(dest_res):
+					raise ValueError(f'Tar member escapes target directory: {m.name!r}')
+				if m.isfile():
+					total_f, total_b = (total_f + 1, total_b + max(0, int(m.size)))
+					if None is not (err := policy.validate_member(clean, max(0, int(m.size)), total_files=total_f, total_bytes=total_b)):
+						raise ValueError(err)
+				planned.append((m, target, clean))
+		return planned
+	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+	# 2026-12-29
+	# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+	# https://github.com/dmitry-ai/harness/issues/1201
+	# @used-by :meth:`MagentoSnapshotReconciler.__extract_tar_archive()`
+	@staticmethod
+	def __write_bounded_member(src: Any, target: Path, policy: SnapshotPolicySpecification, totals: tuple[int, int]) -> int:
+		cur_file, (total_files, cur_total) = (0, totals)
+		with target.open('wb') as out:
+			while chunk := src.read(65536):
+				cur_file, cur_total = (cur_file + len(chunk), cur_total + len(chunk))
+				if None is not (err := policy.check_budget(member_size=cur_file, total_files=total_files, total_bytes=cur_total)):
+					raise ValueError(err)
+				out.write(chunk)
+		return cur_total

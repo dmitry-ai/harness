@@ -34,21 +34,6 @@ class T117(unittest.TestCase):
 	# 2026-12-28
 	# "Bypass Git hook and push blob-size guards during active Emergency Mode":
 	# https://github.com/dmitry-ai/harness/issues/1177
-	# @used-by :meth:`T117.t1()`
-	# @used-by :meth:`T117.t2()`
-	# @used-by :meth:`T117.t3()`
-	# @used-by :meth:`T117.t4()`
-	@classmethod
-	def _tmp_repo(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		(root / '.git').mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-28
-	# "Bypass Git hook and push blob-size guards during active Emergency Mode":
-	# https://github.com/dmitry-ai/harness/issues/1177
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		root = self._tmp_repo('hook_runner_em')
@@ -117,3 +102,18 @@ class T117(unittest.TestCase):
 		res2 = orch.deploy('production', payload_dir=pdir, repo_heads={'s': '1' * 40}, options=opts)
 		self.assertTrue(res['valid'] and res2['valid'] and 'EMERGENCY_MODE_ACTIVE' in res['warnings'])
 		self.assertTrue(orch.leases.status('production', env_kind='remote')['quarantined'])
+	# 2026-12-28
+	# "Bypass Git hook and push blob-size guards during active Emergency Mode":
+	# https://github.com/dmitry-ai/harness/issues/1177
+	# @used-by :meth:`T117.t1()`
+	# @used-by :meth:`T117.t2()`
+	# @used-by :meth:`T117.t3()`
+	# @used-by :meth:`T117.t4()`
+	@classmethod
+	def _tmp_repo(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		(root / '.git').mkdir(parents=True, exist_ok=True)
+		return root

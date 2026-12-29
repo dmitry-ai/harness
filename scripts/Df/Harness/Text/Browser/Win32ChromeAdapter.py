@@ -69,6 +69,57 @@ class Win32ChromeAdapter:
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__init__()`
 	def __init__(self, *, pwsh_exe: Path | str | None=None) -> None:
 		self.__pwsh = str(pwsh_exe) if None is not pwsh_exe else self.__resolve_pwsh()
+	# @used-by :meth:`Win32ChromeAdapter.__run_pwsh_json()`
+	# @used-by :meth:`Win32ChromeAdapter.close_via_uia()`
+	def __run_pwsh(self, script: str, extra_env: dict[str, str], timeout: float) -> subprocess.CompletedProcess | None:
+		env = {**os.environ, **extra_env}
+		try:
+			r: subprocess.CompletedProcess | None = subprocess.run([str(self.__pwsh), '-NoProfile', '-NonInteractive', '-Command', script], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=timeout, env=env, **ProcessTree.normal_popen_kwargs())
+		except (OSError, subprocess.TimeoutExpired):
+			r = None
+		return r
+	# @used-by :meth:`Win32ChromeAdapter.launch_detached()`
+	# @used-by :meth:`Win32ChromeAdapter.list_chrome_processes()`
+	# @used-by :meth:`Win32ChromeAdapter.read_shortcut_rows()`
+	def __run_pwsh_json(self, script: str, extra_env: dict[str, str], timeout: float) -> Any:
+		proc = self.__run_pwsh(script, extra_env, timeout)
+		r: Any = None
+		if None is not proc and 0 == proc.returncode and proc.stdout.strip():
+			try:
+				r = json.loads(proc.stdout.strip())
+			except ValueError:
+				r = None
+		return r
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.graceful_exit()`
+	def close_via_uia(self, hwnd: int) -> bool:
+		r = False
+		if 'nt' == os.name and self.__pwsh and 0 < hwnd:
+			proc = self.__run_pwsh(self._UIA_EXIT_SCRIPT, {'HARNESS_CHROME_HWND': str(hwnd)}, 15.0)
+			r = None is not proc and 0 == proc.returncode
+		return r
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.launch_detached()`
+	def launch_detached(self, chrome_exe: Path, launch_args: list[str]) -> dict:
+		r: dict = {'launched': False, 'method': 'wmi_win32_process', 'pid': 0}
+		if 'nt' == os.name and self.__pwsh:
+			cmd = subprocess.list2cmdline([str(chrome_exe), *launch_args])
+			data = self.__run_pwsh_json(self._WMI_LAUNCH_SCRIPT, {'HARNESS_CHROME_CMD': cmd}, 15.0)
+			if isinstance(data, dict):
+				r = {'launched': bool(data.get('launched')), 'method': 'wmi_win32_process', 'pid': int(data.get('pid') or 0)}
+		return r
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__chrome_pids()`
+	def list_chrome_processes(self) -> list[dict]:
+		r: list[dict] = []
+		if 'nt' == os.name and self.__pwsh:
+			parsed = self.__run_pwsh_json(self._PIDS_SCRIPT, {}, 10.0)
+			r = [parsed] if isinstance(parsed, dict) else (list(parsed) if isinstance(parsed, list) else [])
+		return r
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__read_shortcut_args()`
+	def read_shortcut_rows(self, shortcut_dir: Path) -> list[dict]:
+		r: list[dict] = []
+		if 'nt' == os.name and self.__pwsh and shortcut_dir.is_dir():
+			parsed = self.__run_pwsh_json(self._SHORTCUT_READ_SCRIPT, {'HARNESS_SHORTCUT_DIR': str(shortcut_dir)}, 10.0)
+			r = [parsed] if isinstance(parsed, dict) else (list(parsed) if isinstance(parsed, list) else [])
+		return r
 	# @used-by :meth:`Win32ChromeAdapter.enum_windows()`
 	@staticmethod
 	def __is_chrome_widget(u32: Any, hwnd: int) -> bool:
@@ -96,27 +147,6 @@ class Win32ChromeAdapter:
 	def __resolve_pwsh() -> str | None:
 		cand = Path(load_registry().expand('${PWSH_EXE}'))
 		return str(cand) if cand.is_file() else shutil.which('pwsh')
-	# @used-by :meth:`Win32ChromeAdapter.__run_pwsh_json()`
-	# @used-by :meth:`Win32ChromeAdapter.close_via_uia()`
-	def __run_pwsh(self, script: str, extra_env: dict[str, str], timeout: float) -> subprocess.CompletedProcess | None:
-		env = {**os.environ, **extra_env}
-		try:
-			r: subprocess.CompletedProcess | None = subprocess.run([str(self.__pwsh), '-NoProfile', '-NonInteractive', '-Command', script], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=timeout, env=env, **ProcessTree.normal_popen_kwargs())
-		except (OSError, subprocess.TimeoutExpired):
-			r = None
-		return r
-	# @used-by :meth:`Win32ChromeAdapter.launch_detached()`
-	# @used-by :meth:`Win32ChromeAdapter.list_chrome_processes()`
-	# @used-by :meth:`Win32ChromeAdapter.read_shortcut_rows()`
-	def __run_pwsh_json(self, script: str, extra_env: dict[str, str], timeout: float) -> Any:
-		proc = self.__run_pwsh(script, extra_env, timeout)
-		r: Any = None
-		if None is not proc and 0 == proc.returncode and proc.stdout.strip():
-			try:
-				r = json.loads(proc.stdout.strip())
-			except ValueError:
-				r = None
-		return r
 	# @used-by :meth:`Win32ChromeAdapter.apply_repair()`
 	# @used-by :meth:`Win32ChromeAdapter.enum_windows()`
 	@classmethod
@@ -156,13 +186,6 @@ class Win32ChromeAdapter:
 				wp.showCmd = to_cmd
 				r = bool(u32.SetWindowPlacement(hwnd, ctypes.byref(wp)))
 		return r
-	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.graceful_exit()`
-	def close_via_uia(self, hwnd: int) -> bool:
-		r = False
-		if 'nt' == os.name and self.__pwsh and 0 < hwnd:
-			proc = self.__run_pwsh(self._UIA_EXIT_SCRIPT, {'HARNESS_CHROME_HWND': str(hwnd)}, 15.0)
-			r = None is not proc and 0 == proc.returncode
-		return r
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__wait_windows_stabilized()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.capture()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.restore_placement()`
@@ -184,26 +207,3 @@ class Win32ChromeAdapter:
 				return True
 			u32.EnumWindows(proc_t(_cb), 0)
 		return rows
-	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.launch_detached()`
-	def launch_detached(self, chrome_exe: Path, launch_args: list[str]) -> dict:
-		r: dict = {'launched': False, 'method': 'wmi_win32_process', 'pid': 0}
-		if 'nt' == os.name and self.__pwsh:
-			cmd = subprocess.list2cmdline([str(chrome_exe), *launch_args])
-			data = self.__run_pwsh_json(self._WMI_LAUNCH_SCRIPT, {'HARNESS_CHROME_CMD': cmd}, 15.0)
-			if isinstance(data, dict):
-				r = {'launched': bool(data.get('launched')), 'method': 'wmi_win32_process', 'pid': int(data.get('pid') or 0)}
-		return r
-	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__chrome_pids()`
-	def list_chrome_processes(self) -> list[dict]:
-		r: list[dict] = []
-		if 'nt' == os.name and self.__pwsh:
-			parsed = self.__run_pwsh_json(self._PIDS_SCRIPT, {}, 10.0)
-			r = [parsed] if isinstance(parsed, dict) else (list(parsed) if isinstance(parsed, list) else [])
-		return r
-	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__read_shortcut_args()`
-	def read_shortcut_rows(self, shortcut_dir: Path) -> list[dict]:
-		r: list[dict] = []
-		if 'nt' == os.name and self.__pwsh and shortcut_dir.is_dir():
-			parsed = self.__run_pwsh_json(self._SHORTCUT_READ_SCRIPT, {'HARNESS_SHORTCUT_DIR': str(shortcut_dir)}, 10.0)
-			r = [parsed] if isinstance(parsed, dict) else (list(parsed) if isinstance(parsed, list) else [])
-		return r

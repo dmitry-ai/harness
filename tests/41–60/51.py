@@ -35,57 +35,6 @@ class T51(unittest.TestCase):
 	_SUB_B = '24db7a1b-b1ce-4cb7-ac6c-27718b1081e3'
 	_WARM = (WorkspaceContextFacade, _warm_atp, _warm_cg, _warm_coj, _warm_cp, _warm_ec, _warm_gates, _warm_gep, _warm_hr, _warm_j, _warm_los, _warm_oc, _warm_op, _warm_pr, _warm_sc, _warm_sg, _warm_tr, path_resolve.dfh_load_registry())
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
-	# @used-by :meth:`T51.t15()`
-	# @used-by :meth:`T51.t2()`
-	# @used-by :meth:`T51.t7()`
-	@classmethod
-	def _seed_stop_fixture(cls, root: Path, rows: list[dict], *, sub_running: bool=True) -> tuple[Path, Path, dict]:
-		proj, backend = (root / 'proj', root / 'ag')
-		(proj / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
-		(proj / '\ua66e').mkdir(parents=True, exist_ok=True)
-		t_path = backend / 'brain' / cls._CID / '.system_generated/logs/transcript_full.jsonl'
-		t_path.parent.mkdir(parents=True, exist_ok=True)
-		t_path.write_text('\n'.join((json.dumps(r) for r in rows)) + '\n', encoding='utf-8')
-		db_path = backend / 'conversation_summaries.db'
-		if sub_running and (not db_path.is_file()):
-			conn = sqlite3.connect(db_path)
-			conn.execute('PRAGMA synchronous=OFF')
-			conn.execute('CREATE TABLE conversation_summaries (conversation_id TEXT, parent_conversation_id TEXT, status TEXT, not_fully_idle INTEGER, killed INTEGER, last_modified_time TEXT)')
-			conn.execute('INSERT INTO conversation_summaries VALUES (?,?,?,?,?,?)', (cls._SUB_A, cls._CID, 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '2026-12-27T09:00:00Z'))
-			conn.commit()
-			conn.close()
-		payload = {'continuationActive': False, 'conversationId': cls._CID, 'cwd': str(proj), 'error': False, 'fullyIdle': False, 'hookEventName': 'Stop', 'terminationReason': 'NO_TOOL_CALL', 'transcriptPath': str(t_path), 'workspacePaths': [str(proj)]}
-		return (proj, backend, payload)
-	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
-	# @used-by :meth:`T51.t14()`
-	# @used-by :meth:`T51.t4()`
-	# @used-by :meth:`T51.t8()`
-	@classmethod
-	def _make_scanner(cls, root: Path, db: Path, j_groups: dict) -> TurnScanner:
-		sc = TurnScanner.__new__(TurnScanner)
-		sc._TurnScanner__root_p = root
-		sc._TurnScanner__backend = root / 'ag'
-		sc._TurnScanner__conversation_id = cls._CID
-		sc._TurnScanner__paths = {'conversations_db': str(db)}
-		sc._TurnScanner__journal_groups = j_groups
-		sc._TurnScanner__summary = {'killed': 0, 'last_user_input_step_index': 521, 'not_fully_idle': 0, 'status': 'CASCADE_RUN_STATUS_IDLE'}
-		sc._TurnScanner__statuses = {0: (14, 3), 520: (15, 3), 521: (14, 3), 525: (15, 3)}
-		sc._TurnScanner__jdir = root / '\ua66e'
-		return sc
-	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
-	# @used-by :meth:`T51.t10()`
-	# @used-by :meth:`T51.t12()`
-	# @used-by :meth:`T51.t14()`
-	# @used-by :meth:`T51.t4()`
-	# @used-by :meth:`T51.t8()`
-	@classmethod
-	def _write_turn_state(cls, root: Path, start: int, state: dict) -> tuple[str, Path]:
-		tk = dfh_expected_turn_key(root / 'ag', cls._CID, start)
-		t_file = root / '\ua616/data/turns' / f'{tk}.json'
-		t_file.parent.mkdir(parents=True, exist_ok=True)
-		t_file.write_text(json.dumps({'key': tk, **state}), encoding='utf-8')
-		return (tk, t_file)
-	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertFalse(hasattr(trace_common, 'dfh_is_waiting_status_stub'))
@@ -340,3 +289,54 @@ class T51(unittest.TestCase):
 		self.assertEqual('emergency_mode', dfh_resolve_sync_provenance(em, adopt_conflict=False))
 		self.assertEqual('recovered_native', dfh_resolve_sync_provenance(em, adopt_conflict=True))
 		self.assertEqual('stop_gate_emergency_capture', dfh_resolve_sync_provenance(cap, adopt_conflict=False))
+	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+	# @used-by :meth:`T51.t15()`
+	# @used-by :meth:`T51.t2()`
+	# @used-by :meth:`T51.t7()`
+	@classmethod
+	def _seed_stop_fixture(cls, root: Path, rows: list[dict], *, sub_running: bool=True) -> tuple[Path, Path, dict]:
+		proj, backend = (root / 'proj', root / 'ag')
+		(proj / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+		(proj / '\ua66e').mkdir(parents=True, exist_ok=True)
+		t_path = backend / 'brain' / cls._CID / '.system_generated/logs/transcript_full.jsonl'
+		t_path.parent.mkdir(parents=True, exist_ok=True)
+		t_path.write_text('\n'.join((json.dumps(r) for r in rows)) + '\n', encoding='utf-8')
+		db_path = backend / 'conversation_summaries.db'
+		if sub_running and (not db_path.is_file()):
+			conn = sqlite3.connect(db_path)
+			conn.execute('PRAGMA synchronous=OFF')
+			conn.execute('CREATE TABLE conversation_summaries (conversation_id TEXT, parent_conversation_id TEXT, status TEXT, not_fully_idle INTEGER, killed INTEGER, last_modified_time TEXT)')
+			conn.execute('INSERT INTO conversation_summaries VALUES (?,?,?,?,?,?)', (cls._SUB_A, cls._CID, 'CASCADE_RUN_STATUS_RUNNING', 1, 0, '2026-12-27T09:00:00Z'))
+			conn.commit()
+			conn.close()
+		payload = {'continuationActive': False, 'conversationId': cls._CID, 'cwd': str(proj), 'error': False, 'fullyIdle': False, 'hookEventName': 'Stop', 'terminationReason': 'NO_TOOL_CALL', 'transcriptPath': str(t_path), 'workspacePaths': [str(proj)]}
+		return (proj, backend, payload)
+	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+	# @used-by :meth:`T51.t14()`
+	# @used-by :meth:`T51.t4()`
+	# @used-by :meth:`T51.t8()`
+	@classmethod
+	def _make_scanner(cls, root: Path, db: Path, j_groups: dict) -> TurnScanner:
+		sc = TurnScanner.__new__(TurnScanner)
+		sc._TurnScanner__root_p = root
+		sc._TurnScanner__backend = root / 'ag'
+		sc._TurnScanner__conversation_id = cls._CID
+		sc._TurnScanner__paths = {'conversations_db': str(db)}
+		sc._TurnScanner__journal_groups = j_groups
+		sc._TurnScanner__summary = {'killed': 0, 'last_user_input_step_index': 521, 'not_fully_idle': 0, 'status': 'CASCADE_RUN_STATUS_IDLE'}
+		sc._TurnScanner__statuses = {0: (14, 3), 520: (15, 3), 521: (14, 3), 525: (15, 3)}
+		sc._TurnScanner__jdir = root / '\ua66e'
+		return sc
+	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+	# @used-by :meth:`T51.t10()`
+	# @used-by :meth:`T51.t12()`
+	# @used-by :meth:`T51.t14()`
+	# @used-by :meth:`T51.t4()`
+	# @used-by :meth:`T51.t8()`
+	@classmethod
+	def _write_turn_state(cls, root: Path, start: int, state: dict) -> tuple[str, Path]:
+		tk = dfh_expected_turn_key(root / 'ag', cls._CID, start)
+		t_file = root / '\ua616/data/turns' / f'{tk}.json'
+		t_file.parent.mkdir(parents=True, exist_ok=True)
+		t_file.write_text(json.dumps({'key': tk, **state}), encoding='utf-8')
+		return (tk, t_file)

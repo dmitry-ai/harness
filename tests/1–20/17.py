@@ -48,72 +48,6 @@ class T17(unittest.TestCase):
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
-	# @used-by :meth:`T17.t2()`
-	@staticmethod
-	def _build_parser() -> argparse.ArgumentParser:
-		p = argparse.ArgumentParser(prog='harness')
-		sub = p.add_subparsers(dest='cmd')
-		for cmd in ('magento-deploy', 'magento-deploy-lease', 'magento-module-release-check', 'magento-sync', 'magento-verify-local'):
-			cli_registry_defs.dfh_add_registered_parsers(sub, target_cmd=cmd)
-		return p
-	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
-	# @used-by :meth:`T17.t11()`
-	# @used-by :meth:`T17.t14()`
-	# @used-by :meth:`T17.t17()`
-	@staticmethod
-	def _run_args(root: Path, **kw) -> SimpleNamespace:
-		base = {'action': 'run', 'conversation': '', 'delete': [], 'dry_run': True, 'env': 'local', 'file': [], 'owner': 'bot', 'payload_dir': None, 'project': root, 'run_id': None, 'store_root': None, 'timeout': 60.0, 'ttl': 60.0, 'wait': False}
-		base.update(kw)
-		return SimpleNamespace(**base)
-	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
-	# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
-	# @used-by :meth:`T17.t11()`
-	# @used-by :meth:`T17.t13()`
-	# @used-by :meth:`T17.t14()`
-	# @used-by :meth:`T17.t17()`
-	# @used-by :meth:`T17.t3()`
-	# @used-by :meth:`T17.t4()`
-	# @used-by :meth:`T17.t5()`
-	# @used-by :meth:`T17.t8()`
-	@staticmethod
-	def _seed_project(root: Path, *, with_ref: bool=False) -> tuple[Path, Path]:
-		store, ref_root = (root / 'store', root / 'm2v')
-		ref_v = ref_root / '2.4.7-p4'
-		dirs = (root / '\ua616/apps/magento', store / 'app/etc', store / 'lib/web', ref_v / 'lib/web') if with_ref else (root / '\ua616/apps/magento', store / 'app/etc')
-		for d in dirs:
-			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
-		cfg_doc = {'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps(cfg_doc), encoding='utf-8')
-		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266', 'verify_urls': ['http://localhost.com:2266/']}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
-		lock_doc = {'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}
-		for base in ((store, ref_v) if with_ref else (store,)):
-			(base / 'composer.lock').write_text(json.dumps(lock_doc), encoding='utf-8')
-		return (store, ref_root)
-	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
-	# @used-by :meth:`T17.t10()`
-	# @used-by :meth:`T17.t11()`
-	# @used-by :meth:`T17.t13()`
-	# @used-by :meth:`T17.t14()`
-	# @used-by :meth:`T17.t15()`
-	# @used-by :meth:`T17.t16()`
-	# @used-by :meth:`T17.t17()`
-	# @used-by :meth:`T17.t3()`
-	# @used-by :meth:`T17.t4()`
-	# @used-by :meth:`T17.t5()`
-	# @used-by :meth:`T17.t6()`
-	# @used-by :meth:`T17.t7()`
-	# @used-by :meth:`T17.t8()`
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		root.mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		cls_obj = AppRegistry.load_symbol('magento', 'cli_adapter', primary=self._WT)
@@ -371,3 +305,69 @@ class T17(unittest.TestCase):
 			orch.receipts.save('local', repo_heads={}, payload_sha256='1' * 64, valid=True)
 			ok_m, msg_m = orch.receipts.verify('local', repo_heads={}, payload_sha256='0' * 64)
 			self.assertTrue(run_f['valid'] and run_f['dry_run'] and (not ok_m) and 'payload_sha256 mismatch' in msg_m)
+	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+	# @used-by :meth:`T17.t2()`
+	@staticmethod
+	def _build_parser() -> argparse.ArgumentParser:
+		p = argparse.ArgumentParser(prog='harness')
+		sub = p.add_subparsers(dest='cmd')
+		for cmd in ('magento-deploy', 'magento-deploy-lease', 'magento-module-release-check', 'magento-sync', 'magento-verify-local'):
+			cli_registry_defs.dfh_add_registered_parsers(sub, target_cmd=cmd)
+		return p
+	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+	# @used-by :meth:`T17.t11()`
+	# @used-by :meth:`T17.t14()`
+	# @used-by :meth:`T17.t17()`
+	@staticmethod
+	def _run_args(root: Path, **kw) -> SimpleNamespace:
+		base = {'action': 'run', 'conversation': '', 'delete': [], 'dry_run': True, 'env': 'local', 'file': [], 'owner': 'bot', 'payload_dir': None, 'project': root, 'run_id': None, 'store_root': None, 'timeout': 60.0, 'ttl': 60.0, 'wait': False}
+		base.update(kw)
+		return SimpleNamespace(**base)
+	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+	# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
+	# @used-by :meth:`T17.t11()`
+	# @used-by :meth:`T17.t13()`
+	# @used-by :meth:`T17.t14()`
+	# @used-by :meth:`T17.t17()`
+	# @used-by :meth:`T17.t3()`
+	# @used-by :meth:`T17.t4()`
+	# @used-by :meth:`T17.t5()`
+	# @used-by :meth:`T17.t8()`
+	@staticmethod
+	def _seed_project(root: Path, *, with_ref: bool=False) -> tuple[Path, Path]:
+		store, ref_root = (root / 'store', root / 'm2v')
+		ref_v = ref_root / '2.4.7-p4'
+		dirs = (root / '\ua616/apps/magento', store / 'app/etc', store / 'lib/web', ref_v / 'lib/web') if with_ref else (root / '\ua616/apps/magento', store / 'app/etc')
+		for d in dirs:
+			d.mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		cfg_doc = {'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps(cfg_doc), encoding='utf-8')
+		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266', 'verify_urls': ['http://localhost.com:2266/']}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}
+		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		lock_doc = {'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}
+		for base in ((store, ref_v) if with_ref else (store,)):
+			(base / 'composer.lock').write_text(json.dumps(lock_doc), encoding='utf-8')
+		return (store, ref_root)
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+	# @used-by :meth:`T17.t10()`
+	# @used-by :meth:`T17.t11()`
+	# @used-by :meth:`T17.t13()`
+	# @used-by :meth:`T17.t14()`
+	# @used-by :meth:`T17.t15()`
+	# @used-by :meth:`T17.t16()`
+	# @used-by :meth:`T17.t17()`
+	# @used-by :meth:`T17.t3()`
+	# @used-by :meth:`T17.t4()`
+	# @used-by :meth:`T17.t5()`
+	# @used-by :meth:`T17.t6()`
+	# @used-by :meth:`T17.t7()`
+	# @used-by :meth:`T17.t8()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root

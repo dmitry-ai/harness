@@ -46,33 +46,6 @@ class HeadingTreeProvider:
 		else:
 			r = (st_res['blocks'], [], [])
 		return r
-	# @used-by :meth:`HeadingTreeProvider.block_entries()`
-	@classmethod
-	def __parse_problem_metadata(cls, body: str) -> tuple[list[str], dict[str, Any] | None]:
-		m = cls.__JSON_FENCE_RE.search(body or '')
-		if None is m:
-			r: tuple[list[str], dict[str, Any] | None] = (['DOC-5 / df-analysis: Metadata section must contain a fenced ```json metadata block'], None)
-		else:
-			try:
-				obj = json.loads(m.group(1))
-			except ValueError as exc:
-				r = ([f'DOC-5 / df-analysis: JSON metadata block is invalid: {exc}'], None)
-			else:
-				r = (cls.__validate_metadata_obj(obj), obj if isinstance(obj, dict) else None)
-		return r
-	# @used-by :meth:`HeadingTreeProvider.__parse_problem_metadata()`
-	@staticmethod
-	def __validate_metadata_obj(obj: object) -> list[str]:
-		errs: list[str] = []
-		if not isinstance(obj, dict):
-			errs.append('DOC-5 / df-analysis: JSON metadata must be a JSON object')
-		else:
-			if 'Issue' not in obj:
-				errs.append('DOC-5 / df-analysis: Metadata is missing mandatory "Issue" key')
-			for req_key in ('Time', 'Project'):
-				if req_key not in obj:
-					errs.append(f'DOC-5 / df-analysis: Metadata is missing required "{req_key}" key')
-		return errs
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Exec5ProblemIssueCheck.Exec5ProblemIssueCheck.evaluate()`
 	def allow_design_draft(self) -> bool:
 		if 'allow_design_draft' in self.turn_context:
@@ -122,24 +95,6 @@ class HeadingTreeProvider:
 			directives = CandidateItemParser.parse_section_directives(entry['sections'][2][1])
 			_, r = EpistemicRegimeSpecification.evaluate_hypotheses(entry['hyps'], directives=directives, issue=entry['issue_val'], allow_clean=True, turn=self.turn_context.get('turn'), context='Root Cause Analysis')
 		return r
-	# @used-by :meth:`HeadingTreeProvider.for_context()`
-	@classmethod
-	def build_from_context(cls, ctx: StageContext) -> HeadingTreeProvider:
-		ex = ctx.extra
-		tc: dict[str, Any] = {k: v for k, v in ex.items() if k not in cls.__META_KEYS}
-		if isinstance(ex.get('turn_context'), dict):
-			tc.update(ex['turn_context'])
-		raw_root = tc.get('root') or tc.get('project_root') or ex.get('project_root') or ctx.target.repo_root
-		if raw_root and (not tc.get('root')):
-			tc['root'] = raw_root
-		return cls(ctx.raw_text(), requests=ex.get('requests') or (), mode=str(ex.get('mode') or 'auto'), turn_context=tc)
-	# @used-by :meth:`HeadingTreeProvider.block_entries()`
-	@staticmethod
-	def effective_problem_issue_urls(meta_obj: dict | None) -> tuple[list[str], Any]:
-		from Df.Harness.lib.problem_issue_urls import dfh_extract_metadata_issue_urls
-		urls = dfh_extract_metadata_issue_urls(meta_obj)
-		raw_issue = meta_obj.get('Issue') if isinstance(meta_obj, dict) else None
-		return (urls, raw_issue if None is not raw_issue else (urls[0] if urls else None))
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc2HypothesesCheck.Doc2HypothesesCheck.__evaluate_general()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc2HypothesesCheck.Doc2HypothesesCheck.__evaluate_problem_blocks()`
 	def eval_causes(self, hyps: list[dict[str, Any]], sec_body: str, *, issue_val: Any, allow_clean: bool, context: str, cache_key: str, check_aux: bool=True) -> tuple[list[str], str]:
@@ -160,11 +115,6 @@ class HeadingTreeProvider:
 		deleg = turn.get('delegation') if isinstance(turn, dict) else None
 		insp = int(deleg['primary_inspection_step_count']) if isinstance(deleg, dict) and 'primary_inspection_step_count' in deleg else None
 		return {'admissibility_violation_count': self.__tel['adm_count'], 'hypothesis_count': self.__tel['h_count'], 'hypothesis_regimes': list(self.__tel['h_regimes']), 'method_count': self.__tel['m_count'], 'method_regimes': list(self.__tel['m_regimes']), 'min_hypothesis_score_pct': min(self.__tel['h_scores']) if self.__tel['h_scores'] else None, 'min_method_score_pct': min(self.__tel['m_scores']) if self.__tel['m_scores'] else None, 'mode': self.eff_mode, 'primary_inspection_step_count': insp}
-	# @used-by :meth:`Df.Harness.Aspect.StageContext.StageContext.heading_tree()`
-	@classmethod
-	def for_context(cls, ctx: StageContext) -> HeadingTreeProvider:
-		pre = ctx.extra.get('heading_tree')
-		return pre if isinstance(pre, cls) else ctx.get_or_compute('heading_tree', lambda: cls.build_from_context(ctx))
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc2HypothesesCheck.Doc2HypothesesCheck.__evaluate_general()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc3MethodsCheck.Doc3MethodsCheck.evaluate()`
 	def general_items(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -172,11 +122,6 @@ class HeadingTreeProvider:
 			raw_hyps, raw_mets = dfh_parse_explicit_items(self.body)
 			self.__general_cache = (CandidateItemParser.parse_items(raw_hyps, kind='hypothesis'), CandidateItemParser.parse_items(raw_mets, kind='method'))
 		return self.__general_cache
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc3MethodsCheck.Doc3MethodsCheck.__evaluate_problem_blocks()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc3MethodsCheck.Doc3MethodsCheck.evaluate()`
-	@classmethod
-	def is_code_context(cls, texts: tuple[str, ...]) -> bool:
-		return any((bool(cls.__CODE_CTX_RE.search(t or '')) for t in texts))
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc2HypothesesCheck.Doc2HypothesesCheck.__evaluate_general()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc2HypothesesCheck.Doc2HypothesesCheck.__evaluate_problem_blocks()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc3MethodsCheck.Doc3MethodsCheck.__eval_methods()`
@@ -192,6 +137,61 @@ class HeadingTreeProvider:
 			self.__tel['m_regimes'].extend(met_regimes)
 			self.__tel['h_scores'].extend((it['score_pct'] for it in hyps if None is not it['score_pct']))
 			self.__tel['m_scores'].extend((it['score_pct'] for it in mets if None is not it['score_pct']))
+	# @used-by :meth:`HeadingTreeProvider.block_entries()`
+	@classmethod
+	def __parse_problem_metadata(cls, body: str) -> tuple[list[str], dict[str, Any] | None]:
+		m = cls.__JSON_FENCE_RE.search(body or '')
+		if None is m:
+			r: tuple[list[str], dict[str, Any] | None] = (['DOC-5 / df-analysis: Metadata section must contain a fenced ```json metadata block'], None)
+		else:
+			try:
+				obj = json.loads(m.group(1))
+			except ValueError as exc:
+				r = ([f'DOC-5 / df-analysis: JSON metadata block is invalid: {exc}'], None)
+			else:
+				r = (cls.__validate_metadata_obj(obj), obj if isinstance(obj, dict) else None)
+		return r
+	# @used-by :meth:`HeadingTreeProvider.__parse_problem_metadata()`
+	@staticmethod
+	def __validate_metadata_obj(obj: object) -> list[str]:
+		errs: list[str] = []
+		if not isinstance(obj, dict):
+			errs.append('DOC-5 / df-analysis: JSON metadata must be a JSON object')
+		else:
+			if 'Issue' not in obj:
+				errs.append('DOC-5 / df-analysis: Metadata is missing mandatory "Issue" key')
+			for req_key in ('Time', 'Project'):
+				if req_key not in obj:
+					errs.append(f'DOC-5 / df-analysis: Metadata is missing required "{req_key}" key')
+		return errs
+	# @used-by :meth:`HeadingTreeProvider.for_context()`
+	@classmethod
+	def build_from_context(cls, ctx: StageContext) -> HeadingTreeProvider:
+		ex = ctx.extra
+		tc: dict[str, Any] = {k: v for k, v in ex.items() if k not in cls.__META_KEYS}
+		if isinstance(ex.get('turn_context'), dict):
+			tc.update(ex['turn_context'])
+		raw_root = tc.get('root') or tc.get('project_root') or ex.get('project_root') or ctx.target.repo_root
+		if raw_root and (not tc.get('root')):
+			tc['root'] = raw_root
+		return cls(ctx.raw_text(), requests=ex.get('requests') or (), mode=str(ex.get('mode') or 'auto'), turn_context=tc)
+	# @used-by :meth:`HeadingTreeProvider.block_entries()`
+	@staticmethod
+	def effective_problem_issue_urls(meta_obj: dict | None) -> tuple[list[str], Any]:
+		from Df.Harness.lib.problem_issue_urls import dfh_extract_metadata_issue_urls
+		urls = dfh_extract_metadata_issue_urls(meta_obj)
+		raw_issue = meta_obj.get('Issue') if isinstance(meta_obj, dict) else None
+		return (urls, raw_issue if None is not raw_issue else (urls[0] if urls else None))
+	# @used-by :meth:`Df.Harness.Aspect.StageContext.StageContext.heading_tree()`
+	@classmethod
+	def for_context(cls, ctx: StageContext) -> HeadingTreeProvider:
+		pre = ctx.extra.get('heading_tree')
+		return pre if isinstance(pre, cls) else ctx.get_or_compute('heading_tree', lambda: cls.build_from_context(ctx))
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc3MethodsCheck.Doc3MethodsCheck.__evaluate_problem_blocks()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc3MethodsCheck.Doc3MethodsCheck.evaluate()`
+	@classmethod
+	def is_code_context(cls, texts: tuple[str, ...]) -> bool:
+		return any((bool(cls.__CODE_CTX_RE.search(t or '')) for t in texts))
 	# @used-by :meth:`HeadingTreeProvider.__init__()`
 	# @used-by :meth:`HeadingTreeProvider.explicit_general_cmd()`
 	@classmethod

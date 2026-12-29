@@ -36,77 +36,6 @@ class T114(unittest.TestCase):
 	# 2026-12-28
 	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
 	# https://github.com/dmitry-ai/harness/issues/1168
-	# @used-by :meth:`T114.t1()`
-	# @used-by :meth:`T114.t2()`
-	# @used-by :meth:`T114.t3()`
-	# @used-by :meth:`T114.t4()`
-	@classmethod
-	def _fake_api(cls, store: dict[int, dict]) -> object:
-		# @used-by :meth:`T114._fake_api()`
-		def _call(endpoint: str, *, method: str='GET', payload: dict | None=None, paginate: bool=False):
-			if 'POST' == method and endpoint.endswith('/issues'):
-				num = max(store) + 1
-				store[num] = {'body': (payload or {}).get('body', ''), 'html_url': f'https://github.com/{cls._REPO}/issues/{num}', 'id': 9000 + num, 'number': num, 'state': 'open', 'title': (payload or {}).get('title', '')}
-				r = store[num]
-			elif 'PATCH' == method and '/issues/' in endpoint:
-				num = int(endpoint.rsplit('/', 1)[-1])
-				store[num].update(payload or {})
-				r = store[num]
-			elif 'GET' == method and '/issues/' in endpoint:
-				r = store[int(endpoint.rsplit('/', 1)[-1])]
-			else:
-				r = {'ok': True}
-			return r
-		return _call
-	# 2026-12-28
-	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
-	# https://github.com/dmitry-ai/harness/issues/1168
-	# @used-by :meth:`T114.t1()`
-	# @used-by :meth:`T114.t2()`
-	# @used-by :meth:`T114.t3()`
-	# @used-by :meth:`T114.t4()`
-	# @used-by :meth:`T114.t6()`
-	@staticmethod
-	def _iso(root: Path, *, policy: TurnAspectPolicy | None=None) -> ExitStack:
-		tgts = [(root / '\ua616/KB/Evidence/GitHub', root / '\ua616/data/turns')]
-		pol = TurnAspectPolicy.empty() if None is policy else policy
-		sc = {'allow_disk_write': False, 'backend': None, 'code_repo': None, 'conversation_id': None, 'instance': None, 'platform': None, 'policy': pol, 'project_root': root, 'repo_root': None, 'turn_key': None, 'turns_dir': root / '\ua616/data/turns'}
-		st = ExitStack()
-		st.enter_context(patch.dict(os.environ, {}, clear=True))
-		st.enter_context(patch.object(Service, '_Service__dump_fn', lambda _d: None))
-		st.enter_context(patch('Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.resolve', return_value=sc))
-		st.enter_context(patch.object(EvidenceWorkspace, 'resolve_issue_targets', return_value=tgts))
-		st.enter_context(patch('Df.Harness.Issue.Service.ExecutionReceiptRepository.record_issue_action'))
-		st.enter_context(patch('Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy', return_value=pol))
-		return st
-	# 2026-12-28
-	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
-	# https://github.com/dmitry-ai/harness/issues/1168
-	# @used-by :meth:`T114.t1()`
-	# @used-by :meth:`T114.t2()`
-	# @used-by :meth:`T114.t3()`
-	# @used-by :meth:`T114.t4()`
-	# @used-by :meth:`T114.t6()`
-	@classmethod
-	def _seed_parent(cls, root: Path, *, approved: bool=False, body: str | None=None, open_sibling: int | None=None) -> None:
-		ev = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__demo-repo'
-		ev.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
-		pbody = cls._EPIC_BODY if None is body else body
-		(ev / 'issue-100.json').write_text(json.dumps({'body': pbody, 'html_url': cls._PARENT_URL, 'number': 100, 'repo': cls._REPO, 'state': 'open'}), encoding='utf-8')
-		if None is not open_sibling:
-			(ev / f'issue-{open_sibling}.json').write_text(json.dumps({'body': cls._CHILD_S1, 'html_url': f'https://github.com/{cls._REPO}/issues/{open_sibling}', 'number': open_sibling, 'parent_number': 100, 'repo': cls._REPO, 'state': 'open'}), encoding='utf-8')
-		arch = root / '\ua616/data/arch-reviews'
-		arch.mkdir(parents=True, exist_ok=True)
-		subs = {'s1': {'issue_url': cls._PARENT_URL, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/p1.json'}} if approved else {}
-		if approved:
-			pkg = arch / 'packages/p1.json'
-			pkg.parent.mkdir(parents=True, exist_ok=True)
-			pkg.write_text(json.dumps({'spec_text': pbody}), encoding='utf-8')
-		(arch / 'index.json').write_text(json.dumps({'approved_subjects': subs}), encoding='utf-8')
-	# 2026-12-28
-	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
-	# https://github.com/dmitry-ai/harness/issues/1168
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -217,5 +146,76 @@ class T114(unittest.TestCase):
 				with self.assertRaises(ValueError) as ctx:
 					svc.verify_and_persist_parent_issue([], self._REPO, 100, project_root=root, require_design_ready=True)
 			self.assertIn('TRIAGE_ONLY_LOCK', str(ctx.exception))
+	# 2026-12-28
+	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1168
+	# @used-by :meth:`T114.t1()`
+	# @used-by :meth:`T114.t2()`
+	# @used-by :meth:`T114.t3()`
+	# @used-by :meth:`T114.t4()`
+	@classmethod
+	def _fake_api(cls, store: dict[int, dict]) -> object:
+		# @used-by :meth:`T114._fake_api()`
+		def _call(endpoint: str, *, method: str='GET', payload: dict | None=None, paginate: bool=False):
+			if 'POST' == method and endpoint.endswith('/issues'):
+				num = max(store) + 1
+				store[num] = {'body': (payload or {}).get('body', ''), 'html_url': f'https://github.com/{cls._REPO}/issues/{num}', 'id': 9000 + num, 'number': num, 'state': 'open', 'title': (payload or {}).get('title', '')}
+				r = store[num]
+			elif 'PATCH' == method and '/issues/' in endpoint:
+				num = int(endpoint.rsplit('/', 1)[-1])
+				store[num].update(payload or {})
+				r = store[num]
+			elif 'GET' == method and '/issues/' in endpoint:
+				r = store[int(endpoint.rsplit('/', 1)[-1])]
+			else:
+				r = {'ok': True}
+			return r
+		return _call
+	# 2026-12-28
+	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1168
+	# @used-by :meth:`T114.t1()`
+	# @used-by :meth:`T114.t2()`
+	# @used-by :meth:`T114.t3()`
+	# @used-by :meth:`T114.t4()`
+	# @used-by :meth:`T114.t6()`
+	@staticmethod
+	def _iso(root: Path, *, policy: TurnAspectPolicy | None=None) -> ExitStack:
+		tgts = [(root / '\ua616/KB/Evidence/GitHub', root / '\ua616/data/turns')]
+		pol = TurnAspectPolicy.empty() if None is policy else policy
+		sc = {'allow_disk_write': False, 'backend': None, 'code_repo': None, 'conversation_id': None, 'instance': None, 'platform': None, 'policy': pol, 'project_root': root, 'repo_root': None, 'turn_key': None, 'turns_dir': root / '\ua616/data/turns'}
+		st = ExitStack()
+		st.enter_context(patch.dict(os.environ, {}, clear=True))
+		st.enter_context(patch.object(Service, '_Service__dump_fn', lambda _d: None))
+		st.enter_context(patch('Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.resolve', return_value=sc))
+		st.enter_context(patch.object(EvidenceWorkspace, 'resolve_issue_targets', return_value=tgts))
+		st.enter_context(patch('Df.Harness.Issue.Service.ExecutionReceiptRepository.record_issue_action'))
+		st.enter_context(patch('Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy', return_value=pol))
+		return st
+	# 2026-12-28
+	# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
+	# https://github.com/dmitry-ai/harness/issues/1168
+	# @used-by :meth:`T114.t1()`
+	# @used-by :meth:`T114.t2()`
+	# @used-by :meth:`T114.t3()`
+	# @used-by :meth:`T114.t4()`
+	# @used-by :meth:`T114.t6()`
+	@classmethod
+	def _seed_parent(cls, root: Path, *, approved: bool=False, body: str | None=None, open_sibling: int | None=None) -> None:
+		ev = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__demo-repo'
+		ev.mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+		pbody = cls._EPIC_BODY if None is body else body
+		(ev / 'issue-100.json').write_text(json.dumps({'body': pbody, 'html_url': cls._PARENT_URL, 'number': 100, 'repo': cls._REPO, 'state': 'open'}), encoding='utf-8')
+		if None is not open_sibling:
+			(ev / f'issue-{open_sibling}.json').write_text(json.dumps({'body': cls._CHILD_S1, 'html_url': f'https://github.com/{cls._REPO}/issues/{open_sibling}', 'number': open_sibling, 'parent_number': 100, 'repo': cls._REPO, 'state': 'open'}), encoding='utf-8')
+		arch = root / '\ua616/data/arch-reviews'
+		arch.mkdir(parents=True, exist_ok=True)
+		subs = {'s1': {'issue_url': cls._PARENT_URL, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/p1.json'}} if approved else {}
+		if approved:
+			pkg = arch / 'packages/p1.json'
+			pkg.parent.mkdir(parents=True, exist_ok=True)
+			pkg.write_text(json.dumps({'spec_text': pbody}), encoding='utf-8')
+		(arch / 'index.json').write_text(json.dumps({'approved_subjects': subs}), encoding='utf-8')
 if '__main__' == __name__:
 	unittest.main()

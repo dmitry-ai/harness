@@ -10,6 +10,15 @@ from Df.Harness.lib.grounding_md import dfh_external_anchor_issues
 class Verify1EvidencePresenceCheck:
 	ASPECT_ID = 'verify1.evidence_presence'
 	RULE_REF = 'VERIFY-1'
+	# 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__response_auditor_specs()`
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		idx = ctx.evidence_index()
+		out: list[Violation] = []
+		if None is not idx.root:
+			for label, href in idx.authored_links:
+				self.__check_link(idx, label, href, out)
+		return tuple(out)
 	# @used-by :meth:`Verify1EvidencePresenceCheck.evaluate()`
 	@classmethod
 	def __check_link(cls, idx: Any, label: str, href: str, out: list[Violation]) -> None:
@@ -26,12 +35,3 @@ class Verify1EvidencePresenceCheck:
 			else:
 				for msg in dfh_external_anchor_issues(label, href, nu, idx.observed_anchors, idx.response):
 					out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=msg))
-	# 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
-	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__response_auditor_specs()`
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		idx = ctx.evidence_index()
-		out: list[Violation] = []
-		if None is not idx.root:
-			for label, href in idx.authored_links:
-				self.__check_link(idx, label, href, out)
-		return tuple(out)

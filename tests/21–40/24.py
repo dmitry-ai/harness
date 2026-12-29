@@ -29,52 +29,6 @@ class T24(unittest.TestCase):
 	_OTHER = 'https://github.com/dmitry-ai/harness/issues/807'
 	_PARENT = '37a8a8ab-d952-4980-a171-b9d6b9d4e483'
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
-	# @used-by :meth:`T24.t9()`
-	@staticmethod
-	def _base_answer_ctx() -> dict:
-		return {
-			'comp_chk': {'verified': True},
-			'del_chk': {'verified': True},
-			'doc4_errs': [],
-			'evicted_cited': [],
-			'exec5_chk': {'verified': True, 'violations': []},
-			'http_chk': {'verified': True, 'violations': []},
-			'issue_first_chk': {'verified': True, 'violations': []},
-			'lang_errs': [],
-			'lifecycle_chk': {'verified': True, 'violations': []},
-			'link_errs': [],
-			'prob_errs': [],
-			'problem_report_chk': {'verified': True, 'violations': []},
-			'role': 'primary',
-			'root': None,
-			'source_errs': [],
-			'tdd_chk': {'verified': True, 'violations': []},
-			'wf_errs': [],
-		}
-	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
-	# @used-by :meth:`T24.t4()`
-	# @used-by :meth:`T24.t5()`
-	# @used-by :meth:`T24.t6()`
-	@classmethod
-	def _finding(cls, wt_repo: str, target: str, *, recorded_at: str | None='2026-12-22T01:00:00+00:00', issue: str | None=None, parent_id: str | None=_PARENT) -> dict:
-		rec: dict = {'description': 'Old worktree finding.', 'id': 'F-6', 'issue_url': issue or cls._ISSUE_B, 'severity': 'significant', 'status': 'open', 'subject_kind': 'code_diff', 'target': target, 'target_repo': wt_repo}
-		if None is not parent_id:
-			rec['parent_id'] = parent_id
-		if None is not recorded_at:
-			rec['recorded_at'] = recorded_at
-		return rec
-	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
-	# @used-by :meth:`T24.t3()`
-	@staticmethod
-	def _seed_turn_and_lease(turns_dir: Path, cid: str, tk: str, *, status: str='open', start_step: int=0, updated_at: str='2026-12-05T01:00:00+00:00', enable_lite: bool=True, handoff: Path | None=None) -> None:
-		turns_dir.mkdir(parents=True, exist_ok=True)
-		st = {'conversation_id': cid, 'created_at': updated_at, 'key': tk, 'native_start_step': start_step, 'status': status, 'updated_at': updated_at}
-		if None is not handoff:
-			st['handed_off_to'] = {'project_root': str(handoff)}
-		(turns_dir / f'{tk}.json').write_text(json.dumps(st), encoding='utf-8')
-		if enable_lite:
-			LiteOverrideStore.enable(turns_dir, cid, tk, consent={'authorized': True, 'source': 'user_prompt', 'text': 'use lite mode'}, reason='Recovery')
-	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertTrue(FindingScopeSpecification.target_matches('\ua616/data/worktrees/wt-547/scripts/Df/Harness/Arch/ReviewStore.py', 'scripts/Df/Harness/Arch/ReviewStore.py'))
@@ -253,3 +207,49 @@ class T24(unittest.TestCase):
 		self.assertFalse({'INVALID_ARCH_PATTERN_SPEC', 'MISSING_ARCH_PATTERN_SPEC'} & {e['code'] for e in linter.lint(good_issue, is_title=False, check_structure_policy=True, parent_number=None)})
 		bug_issue = '## Problem\nCommand `harness.py status` exited with code 1 when `foo` is empty.\n'
 		self.assertEqual([], [e for e in linter.lint(bug_issue, is_title=False, check_structure_policy=True, parent_number=None) if 'ARCH' in e['code']])
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :meth:`T24.t9()`
+	@staticmethod
+	def _base_answer_ctx() -> dict:
+		return {
+			'comp_chk': {'verified': True},
+			'del_chk': {'verified': True},
+			'doc4_errs': [],
+			'evicted_cited': [],
+			'exec5_chk': {'verified': True, 'violations': []},
+			'http_chk': {'verified': True, 'violations': []},
+			'issue_first_chk': {'verified': True, 'violations': []},
+			'lang_errs': [],
+			'lifecycle_chk': {'verified': True, 'violations': []},
+			'link_errs': [],
+			'prob_errs': [],
+			'problem_report_chk': {'verified': True, 'violations': []},
+			'role': 'primary',
+			'root': None,
+			'source_errs': [],
+			'tdd_chk': {'verified': True, 'violations': []},
+			'wf_errs': [],
+		}
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :meth:`T24.t4()`
+	# @used-by :meth:`T24.t5()`
+	# @used-by :meth:`T24.t6()`
+	@classmethod
+	def _finding(cls, wt_repo: str, target: str, *, recorded_at: str | None='2026-12-22T01:00:00+00:00', issue: str | None=None, parent_id: str | None=_PARENT) -> dict:
+		rec: dict = {'description': 'Old worktree finding.', 'id': 'F-6', 'issue_url': issue or cls._ISSUE_B, 'severity': 'significant', 'status': 'open', 'subject_kind': 'code_diff', 'target': target, 'target_repo': wt_repo}
+		if None is not parent_id:
+			rec['parent_id'] = parent_id
+		if None is not recorded_at:
+			rec['recorded_at'] = recorded_at
+		return rec
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :meth:`T24.t3()`
+	@staticmethod
+	def _seed_turn_and_lease(turns_dir: Path, cid: str, tk: str, *, status: str='open', start_step: int=0, updated_at: str='2026-12-05T01:00:00+00:00', enable_lite: bool=True, handoff: Path | None=None) -> None:
+		turns_dir.mkdir(parents=True, exist_ok=True)
+		st = {'conversation_id': cid, 'created_at': updated_at, 'key': tk, 'native_start_step': start_step, 'status': status, 'updated_at': updated_at}
+		if None is not handoff:
+			st['handed_off_to'] = {'project_root': str(handoff)}
+		(turns_dir / f'{tk}.json').write_text(json.dumps(st), encoding='utf-8')
+		if enable_lite:
+			LiteOverrideStore.enable(turns_dir, cid, tk, consent={'authorized': True, 'source': 'user_prompt', 'text': 'use lite mode'}, reason='Recovery')

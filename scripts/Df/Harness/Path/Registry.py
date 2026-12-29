@@ -125,16 +125,6 @@ class Registry:
 		base = self.__profile_base(name, cfg, seen)
 		fs_ver, j_ver = self.__validate_profile_versions(name, cfg, base)
 		return self.__build_profile_spec(name, cfg, base, fs_ver, j_ver)
-	# @used-by :meth:`Registry.__resolve_profile_chain()`
-	@staticmethod
-	def __validate_profile_versions(name: str, cfg: dict[str, Any], base: dict[str, Any]) -> tuple[int, int]:
-		raw_fs_ver = cfg.get('fs_version', base['fs_version'])
-		if int is not type(raw_fs_ver) or raw_fs_ver not in (1, 2):
-			raise ValueError(f'project_profiles.{name}.fs_version must be 1 or 2')
-		raw_j_ver = cfg.get('journal_version', base['journal_version'])
-		if int is not type(raw_j_ver) or raw_j_ver not in (1, 2, 3):
-			raise ValueError(f'project_profiles.{name}.journal_version must be 1, 2, or 3')
-		return (raw_fs_ver, raw_j_ver)
 	# @used-by :func:`Df.Harness.lib.path_discovery.dfh_default_platform_paths()`
 	# @used-by :func:`Df.Harness.lib.runtime_validate.dfh_expand_path()`
 	# @used-by :meth:`Df.Harness.Gate.WorktreeIsolationGate.WorktreeIsolationGate.__is_configured_site_file()`
@@ -152,3 +142,13 @@ class Registry:
 	def expand_data(self, data: Any, extra_variables: dict[str, str] | None=None) -> Any:
 		merged = self.raw_variables if not extra_variables else {**self.raw_variables, **extra_variables}
 		return dfh_expand_structure(data, merged, env=self.env)
+	# @used-by :meth:`Registry.__resolve_profile_chain()`
+	@staticmethod
+	def __validate_profile_versions(name: str, cfg: dict[str, Any], base: dict[str, Any]) -> tuple[int, int]:
+		raw_fs_ver = cfg.get('fs_version', base['fs_version'])
+		if int is not type(raw_fs_ver) or raw_fs_ver not in (1, 2):
+			raise ValueError(f'project_profiles.{name}.fs_version must be 1 or 2')
+		raw_j_ver = cfg.get('journal_version', base['journal_version'])
+		if int is not type(raw_j_ver) or raw_j_ver not in (1, 2, 3):
+			raise ValueError(f'project_profiles.{name}.journal_version must be 1, 2, or 3')
+		return (raw_fs_ver, raw_j_ver)

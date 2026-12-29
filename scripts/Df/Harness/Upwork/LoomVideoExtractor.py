@@ -38,6 +38,26 @@ class LoomVideoExtractor:
 		if not state_m:
 			raise ValueError(f'Loom __APOLLO_STATE__ not found for {share_url}')
 		return json.loads(state_m.group(1))
+	# @used-by :func:`agent_tools.upwork_data.extract_loom_video()`
+	# @used-by :meth:`Df.Harness.Project.ExtraSourceBuilder.ExtraSourceBuilder.__init__()`
+	def extract(self) -> dict:
+		canon = VideoDetector.canonical_video_url(self.__url)
+		loom_m = re.search('loom\\.com/(?:share|embed)/([A-Za-z0-9]+)', canon, re.I)
+		if not loom_m:
+			raise ValueError(f'Not a Loom video URL: {self.__url}')
+		vid_id = loom_m.group(1)
+		state = self.__load_state(vid_id)
+		video_obj = state.get(f'RegularUserVideo:{vid_id}') or next((v for k, v in state.items() if k.startswith('RegularUserVideo:') and isinstance(v, dict)), {})
+		owner_ref = (video_obj.get('owner') or {}).get('__ref') if isinstance(video_obj.get('owner'), dict) else None
+		owner_obj = state.get(owner_ref, {}) if owner_ref else next((v for k, v in state.items() if k.startswith('RegularUser:') and isinstance(v, dict)), {})
+		title = (video_obj.get('name') or '').strip()
+		speaker = (owner_obj.get('display_name') or owner_obj.get('first_name') or '').strip()
+		vprops = video_obj.get('video_properties') or {}
+		duration_sec, screen_type = (vprops.get('duration'), vprops.get('screen_type') or vprops.get('recording_type') or '')
+		phrases = self.__fetch_phrases(state)
+		dur_str = self.format_duration_ru(duration_sec)
+		md = self.__render_markdown(speaker, dur_str, title, screen_type, phrases)
+		return {'kind': 'loom', 'video_id': vid_id, 'url': canon, 'title': title, 'speaker': speaker, 'duration_seconds': duration_sec, 'duration_human': dur_str, 'screen_type': screen_type, 'phrases': phrases, 'markdown': md}
 	# @used-by :meth:`LoomVideoExtractor.parse_webvtt_phrases()`
 	@staticmethod
 	def __parse_vtt_block(block: str) -> dict | None:
@@ -61,26 +81,6 @@ class LoomVideoExtractor:
 		key_points = [f"- ({p['ts'].strip('[]')}) {p['text']}" for p in phrases[:8]] or ['- Spoken commentary is recorded in the full transcript below.']
 		transcript = [f"{p['ts']} {p['text']}" for p in phrases] or ['[00:00] (audio track is absent or contains no speech)']
 		return '\n'.join(['# Video:', header, '', '# Key Spoken Commentary Points (Additions to Document Text):', *key_points, '', '# Full Audio Transcript:', *transcript])
-	# @used-by :func:`agent_tools.upwork_data.extract_loom_video()`
-	# @used-by :meth:`Df.Harness.Project.ExtraSourceBuilder.ExtraSourceBuilder.__init__()`
-	def extract(self) -> dict:
-		canon = VideoDetector.canonical_video_url(self.__url)
-		loom_m = re.search('loom\\.com/(?:share|embed)/([A-Za-z0-9]+)', canon, re.I)
-		if not loom_m:
-			raise ValueError(f'Not a Loom video URL: {self.__url}')
-		vid_id = loom_m.group(1)
-		state = self.__load_state(vid_id)
-		video_obj = state.get(f'RegularUserVideo:{vid_id}') or next((v for k, v in state.items() if k.startswith('RegularUserVideo:') and isinstance(v, dict)), {})
-		owner_ref = (video_obj.get('owner') or {}).get('__ref') if isinstance(video_obj.get('owner'), dict) else None
-		owner_obj = state.get(owner_ref, {}) if owner_ref else next((v for k, v in state.items() if k.startswith('RegularUser:') and isinstance(v, dict)), {})
-		title = (video_obj.get('name') or '').strip()
-		speaker = (owner_obj.get('display_name') or owner_obj.get('first_name') or '').strip()
-		vprops = video_obj.get('video_properties') or {}
-		duration_sec, screen_type = (vprops.get('duration'), vprops.get('screen_type') or vprops.get('recording_type') or '')
-		phrases = self.__fetch_phrases(state)
-		dur_str = self.format_duration_ru(duration_sec)
-		md = self.__render_markdown(speaker, dur_str, title, screen_type, phrases)
-		return {'kind': 'loom', 'video_id': vid_id, 'url': canon, 'title': title, 'speaker': speaker, 'duration_seconds': duration_sec, 'duration_human': dur_str, 'screen_type': screen_type, 'phrases': phrases, 'markdown': md}
 	# @used-by :func:`agent_tools.upwork_data.format_duration_ru()`
 	# @used-by :meth:`LoomVideoExtractor.extract()`
 	@staticmethod

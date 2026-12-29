@@ -71,12 +71,6 @@ class Frame(O):
 	# @used-by :meth:`Df.Qa.Trace.Formatter.Formatter.__format()`
 	def file(self) -> str:
 		return str(dfc(self, lambda: df_nts(self['file'])))
-	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Trace/Frame.php#L168
-	# @used-by :meth:`Df.Qa.Method.Method.__caller()`
-	# @used-by :meth:`Df.Qa.Trace.Trace.__init__()`
-	@staticmethod
-	def i(a: dict[str, Any]) -> Frame:
-		return Frame(a)
 	# 2015-04-03 The line number can be absent in synthetic or dynamic call frames.
 	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Trace/Frame.php#L46
 	# @used-by :meth:`Df.Qa.Trace.Formatter.Formatter.__format()`
@@ -102,3 +96,9 @@ class Frame(O):
 	# @used-by :meth:`Frame.__getParam()`
 	def methodR(self) -> inspect.Signature | None:
 		return dfc(self, self.__resolveMethodR)
+	# https://github.com/mage2pro/core/blob/11.6.1/Qa/Trace/Frame.php#L168
+	# @used-by :meth:`Df.Qa.Method.Method.__caller()`
+	# @used-by :meth:`Df.Qa.Trace.Trace.__init__()`
+	@staticmethod
+	def i(a: dict[str, Any]) -> Frame:
+		return Frame(a)

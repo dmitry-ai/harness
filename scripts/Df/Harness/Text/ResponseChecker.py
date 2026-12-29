@@ -48,6 +48,17 @@ class ResponseChecker:
 			kept = KEPT.search(sentence)
 			stop = min(stop, kept.start()) if kept else stop
 			self.__check_removal_tokens(no, sentence, sentence[:stop], target, target_lines, findings)
+	# @used-by :func:`agent_tools.text_core.check_response()`
+	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__dispatch()`
+	# @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__check_gate_response()`
+	def check(self) -> list[Finding]:
+		from agent_tools.metadata import strip_leading_metadata_header
+		text = strip_leading_metadata_header(self.__path.read_bytes().decode('utf-8') if None is self.__text else self.__text)
+		findings: list[Finding] = []
+		ProseLinter(dfh_scan(text), 'response', dfh_detect_language(text), findings, dfh_load_lexicon() if None is self.__lexicon else self.__lexicon, []).check()
+		self.__check_duplicates(text, findings)
+		self.__check_against(text, findings)
+		return sorted(findings, key=lambda f: (f.line, f.rule))
 	# @used-by :meth:`ResponseChecker.__check_removal_sentence()`
 	@staticmethod
 	def __check_removal_tokens(no: int, sentence: str, prefix: str, target: Path, target_lines: list[str], findings: list[Finding]) -> None:
@@ -71,14 +82,3 @@ class ResponseChecker:
 			matcher = difflib.SequenceMatcher(None, mine.split(' '), theirs.split(' '))
 			r = matcher.ratio() if 0.9 <= matcher.quick_ratio() else 0.0
 		return r
-	# @used-by :func:`agent_tools.text_core.check_response()`
-	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__dispatch()`
-	# @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__check_gate_response()`
-	def check(self) -> list[Finding]:
-		from agent_tools.metadata import strip_leading_metadata_header
-		text = strip_leading_metadata_header(self.__path.read_bytes().decode('utf-8') if None is self.__text else self.__text)
-		findings: list[Finding] = []
-		ProseLinter(dfh_scan(text), 'response', dfh_detect_language(text), findings, dfh_load_lexicon() if None is self.__lexicon else self.__lexicon, []).check()
-		self.__check_duplicates(text, findings)
-		self.__check_against(text, findings)
-		return sorted(findings, key=lambda f: (f.line, f.rule))

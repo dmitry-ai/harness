@@ -9,6 +9,17 @@ class JsonCollectionSummarizer:
 	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_shopify()`
 	def __init__(self, value) -> None:
 		self.__value = value
+	# @used-by :func:`agent_tools.research._summarize_json_collections()`
+	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_document_text()`
+	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_shopify()`
+	def summarize(self) -> dict:
+		arrays: dict[str, list[dict]] = {}
+		self.__walk(self.__value, arrays)
+		summary: dict = {}
+		for name, items in arrays.items():
+			ts_fields, cat_fields = self.__collect_item_fields(items)
+			summary[name] = {'record_count': len(items), 'timestamp_ranges': self.__summarize_timestamps(ts_fields), 'field_counts': self.__filter_categories(cat_fields, len(items))}
+		return summary
 	# @used-by :meth:`JsonCollectionSummarizer.summarize()`
 	@staticmethod
 	def __collect_item_fields(items: list[dict]) -> tuple[dict, dict]:
@@ -54,14 +65,3 @@ class JsonCollectionSummarizer:
 				for k, v in node.items():
 					escaped = str(k).replace('~', '~0').replace('/', '~1')
 					cls.__walk(v, arrays, f'{path}/{escaped}', depth + 1)
-	# @used-by :func:`agent_tools.research._summarize_json_collections()`
-	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_document_text()`
-	# @used-by :meth:`Df.Harness.Research.Extractor.Extractor.__extract_shopify()`
-	def summarize(self) -> dict:
-		arrays: dict[str, list[dict]] = {}
-		self.__walk(self.__value, arrays)
-		summary: dict = {}
-		for name, items in arrays.items():
-			ts_fields, cat_fields = self.__collect_item_fields(items)
-			summary[name] = {'record_count': len(items), 'timestamp_ranges': self.__summarize_timestamps(ts_fields), 'field_counts': self.__filter_categories(cat_fields, len(items))}
-		return summary

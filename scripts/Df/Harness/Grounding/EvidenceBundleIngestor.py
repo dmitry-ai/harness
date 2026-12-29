@@ -131,25 +131,6 @@ class EvidenceBundleIngestor:
 				alias = UserUrlPolicy.non_www_alias(nu)
 				if alias and UserUrlPolicy.apex_host(nu) not in failed:
 					target.add(alias)
-	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
-	# @used-by :meth:`EvidenceBundleIngestor.__ingest_observation_bundle()`
-	@staticmethod
-	def __is_http_evidence_path(jfile: Path) -> bool:
-		parts = [p.lower() for p in jfile.parts]
-		return any(('evidence' == parts[i] and 'http' == parts[i + 1] for i in range(len(parts) - 1)))
-	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
-	# @used-by :meth:`EvidenceBundleIngestor.__ingest_verified_probe_errors()`
-	@staticmethod
-	def __read_json_dict(path: Path) -> dict:
-		r: dict = {}
-		if path.is_file():
-			try:
-				parsed = json.loads(path.read_text(encoding='utf-8-sig'))
-				if isinstance(parsed, dict):
-					r = parsed
-			except (OSError, ValueError):
-				pass
-		return r
 	# @used-by :meth:`EvidenceBundleIngestor.__ingest_json_observations()`
 	def __record_direct_payload(self, parsed: dict, default_host: str) -> None:
 		u = parsed.get('url') or parsed.get('html_url')
@@ -229,16 +210,6 @@ class EvidenceBundleIngestor:
 			self.__auditor.observed_http_urls.add(nu)
 		if tk and hasattr(self.__auditor, 'observed_http_topics'):
 			self.__auditor.observed_http_topics.add(tk)
-	# @used-by :func:`agent_tools.response_grounding._discourse_topic_key()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Kb1UrlMembershipCheck.Kb1UrlMembershipCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1EvidencePresenceCheck.Verify1EvidencePresenceCheck.__check_link()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__record_kb_url()`
-	# @used-by :meth:`EvidenceBundleIngestor.__record_valid_bundle()`
-	@staticmethod
-	def discourse_topic_key(url: str) -> tuple[str, str] | None:
-		m = re.match('^https?://([^/:?#]+)/t/(?:[^/?#]+/)?(\\d+)(?:$|[/?#])', url.strip(), re.I)
-		return (m.group(1).lower(), m.group(2)) if m else None
 	# 2026-11-28 "Enforce non-www user URL policy with KB alias grounding": https://github.com/dmitry-ai/harness/issues/416
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.hydrate_external()`
 	def ingest(self) -> None:
@@ -249,6 +220,35 @@ class EvidenceBundleIngestor:
 		failed = self.__expand_non_www_aliases()
 		# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
 		self.__ingest_verified_probe_errors(failed)
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+	# @used-by :meth:`EvidenceBundleIngestor.__ingest_observation_bundle()`
+	@staticmethod
+	def __is_http_evidence_path(jfile: Path) -> bool:
+		parts = [p.lower() for p in jfile.parts]
+		return any(('evidence' == parts[i] and 'http' == parts[i + 1] for i in range(len(parts) - 1)))
+	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+	# @used-by :meth:`EvidenceBundleIngestor.__ingest_verified_probe_errors()`
+	@staticmethod
+	def __read_json_dict(path: Path) -> dict:
+		r: dict = {}
+		if path.is_file():
+			try:
+				parsed = json.loads(path.read_text(encoding='utf-8-sig'))
+				if isinstance(parsed, dict):
+					r = parsed
+			except (OSError, ValueError):
+				pass
+		return r
+	# @used-by :func:`agent_tools.response_grounding._discourse_topic_key()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Kb1UrlMembershipCheck.Kb1UrlMembershipCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1EvidencePresenceCheck.Verify1EvidencePresenceCheck.__check_link()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.__record_kb_url()`
+	# @used-by :meth:`EvidenceBundleIngestor.__record_valid_bundle()`
+	@staticmethod
+	def discourse_topic_key(url: str) -> tuple[str, str] | None:
+		m = re.match('^https?://([^/:?#]+)/t/(?:[^/?#]+/)?(\\d+)(?:$|[/?#])', url.strip(), re.I)
+		return (m.group(1).lower(), m.group(2)) if m else None
 	# @used-by :func:`agent_tools.response_grounding._norm_url()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Kb1UrlMembershipCheck.Kb1UrlMembershipCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1EvidencePresenceCheck.Verify1EvidencePresenceCheck.__check_link()`

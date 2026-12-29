@@ -42,21 +42,6 @@ class ResponseUnitDigestSpecification:
 		# https://github.com/dmitry-ai/harness/issues/1159
 		self.last_audit_only = False
 		self.last_has_proposal = False
-	# @used-by :meth:`ResponseUnitDigestSpecification.__record_ancestor_slice()`
-	@staticmethod
-	def __ancestor_slice_triggers(item: dict[str, Any], *, workspace_root: Path | None=None) -> bool:
-		text = str(item.get('text') or '')
-		if not text.strip():
-			r = False
-		else:
-			trig = TriggerClassifier.classify_markdown(text, workspace_root=workspace_root)
-			hits = len(trig['signals'])
-			min_hits = 1 if item.get('strict') else 2
-			# 2026-12-28
-			# "Implement AuditReportReceiptLedger proxy for informational audit reports":
-			# https://github.com/dmitry-ai/harness/issues/1159
-			r = bool(trig['triggered']) or bool(SpecValidator.extract_specs(text)) or min_hits <= hits or ResponseUnitDigestSpecification.__has_affirmative_m_line(text, workspace_root=workspace_root)
-		return r
 	# @used-by :meth:`ResponseUnitDigestSpecification.is_satisfied_by()`
 	def __approved_pairs(self, index: dict[str, Any], norm_pid: str, owners: dict[str, str]) -> set[tuple[str, str]]:
 		pairs: set[tuple[str, str]] = set()
@@ -73,6 +58,92 @@ class ResponseUnitDigestSpecification:
 				if None is not pkg_resp:
 					pairs.update(ResponseUnitDigestSpecification.__pairs_from_hashes(ResponseUnitDigestSpecification.extract_units(pkg_resp, workspace_root=self.__workspace_root)['unit_hashes']))
 		return pairs
+	# @used-by :meth:`ResponseUnitDigestSpecification.__approved_pairs()`
+	def __load_legacy_response(self, pkg_rel: Any, expected_sha: Any=None) -> str | None:
+		rel, exp = (str(pkg_rel or '').strip(), str(expected_sha or '').strip().lower())
+		r: str | None = None
+		for rt in self.__roots if rel else ():
+			cand = (rt / rel).resolve()
+			if cand.is_file() and cand.is_relative_to(rt):
+				try:
+					data = json.loads(cand.read_text(encoding='utf-8'))
+				except (OSError, ValueError):
+					data = None
+				resp = data.get('response_text') if isinstance(data, dict) and isinstance(data.get('response_text'), str) else None
+				if None is not resp and ((not exp) or hashlib.sha256(resp.encode('utf-8')).hexdigest() == exp):
+					r = resp
+					break
+		return r
+	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__check_response_proxy()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__is_cached()`
+	def is_satisfied_by(self, index: dict[str, Any], parent_id: str | None, *, allow_design_proxy: bool=False) -> bool:
+		# 2026-12-28
+		# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+		# https://github.com/dmitry-ai/harness/issues/1159
+		self.last_audit_only, self.last_has_proposal = (False, False)
+		norm_pid = str(parent_id or '').strip().lower()
+		owners = index.get('review_owners') or RepoReceiptSpecification.review_owners(index)
+		if ResponseUnitDigestSpecification.__exact_match(self.__response, index, norm_pid, owners):
+			self.last_has_proposal = True
+			r = True
+		elif not norm_pid:
+			r = False
+		else:
+			extracted = ResponseUnitDigestSpecification.extract_units(self.__response, workspace_root=self.__workspace_root)
+			details = extracted['unit_details']
+			if not details:
+				r = False
+			else:
+				approved = self.__approved_pairs(index, norm_pid, owners)
+				r = self.__all_units_satisfied(details, approved, index, parent_id, allow_design_proxy=allow_design_proxy)
+		return r
+	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
+	# @used-by :meth:`ResponseUnitDigestSpecification.is_satisfied_by()`
+	def __all_units_satisfied(self, details: list[dict[str, Any]], approved: set[tuple[str, str]], index: dict[str, Any], parent_id: str | None, *, allow_design_proxy: bool) -> bool:
+		# 2026-12-28
+		# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+		# https://github.com/dmitry-ai/harness/issues/1159
+		approved_d = [d for d in details if (d['problem_context_sha256'], d['arch_unit_sha256']) in approved]
+		unsat = [d for d in details if (d['problem_context_sha256'], d['arch_unit_sha256']) not in approved]
+		self.last_has_proposal = any((bool(d.get('has_proposal_markers')) for d in approved_d))
+		if not unsat:
+			r = True
+		else:
+			kinds = [self.__unit_covered(d, index, parent_id, allow_design_proxy=allow_design_proxy) for d in unsat]
+			r = all((None is not k for k in kinds))
+			self.last_audit_only = r and (not approved_d) and all(('audit' == k for k in kinds))
+		return r
+	# 2026-12-28
+	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+	# https://github.com/dmitry-ai/harness/issues/1159
+	# @used-by :meth:`ResponseUnitDigestSpecification.__all_units_satisfied()`
+	def __unit_covered(self, detail: dict[str, Any], index: dict[str, Any], parent_id: str | None, *, allow_design_proxy: bool) -> str | None:
+		from Df.Harness.Arch.AuditReportReceiptLedger import AuditReportReceiptLedger
+		is_aud = AuditReportReceiptLedger.is_audit_heading(str(detail.get('heading') or ''))
+		if is_aud and AuditReportReceiptLedger.covers_unit(detail, index, parent_id, self.__roots):
+			r: str | None = 'audit'
+		elif allow_design_proxy and ((not is_aud) or bool(SpecValidator.extract_specs(str(detail.get('text') or '')))):
+			from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
+			r = 'design' if DesignProxyEvaluator.response_unit_satisfied_by_design(detail, index, parent_id, self.__roots, workspace_root=self.__workspace_root) else None
+		else:
+			r = None
+		return r
+	# @used-by :meth:`ResponseUnitDigestSpecification.__record_ancestor_slice()`
+	@staticmethod
+	def __ancestor_slice_triggers(item: dict[str, Any], *, workspace_root: Path | None=None) -> bool:
+		text = str(item.get('text') or '')
+		if not text.strip():
+			r = False
+		else:
+			trig = TriggerClassifier.classify_markdown(text, workspace_root=workspace_root)
+			hits = len(trig['signals'])
+			min_hits = 1 if item.get('strict') else 2
+			# 2026-12-28
+			# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+			# https://github.com/dmitry-ai/harness/issues/1159
+			r = bool(trig['triggered']) or bool(SpecValidator.extract_specs(text)) or min_hits <= hits or ResponseUnitDigestSpecification.__has_affirmative_m_line(text, workspace_root=workspace_root)
+		return r
 	# @used-by :meth:`ResponseUnitDigestSpecification.extract_units()`
 	@staticmethod
 	def __build_doc5_context(roots: list[HeadingNode]) -> dict[str, Any]:
@@ -193,22 +264,6 @@ class ResponseUnitDigestSpecification:
 	@staticmethod
 	def __is_candidate(text: str, *, workspace_root: Path | None=None) -> bool:
 		return bool(text.strip()) and (bool(TriggerClassifier.classify_markdown(text, workspace_root=workspace_root)['triggered']) or bool(SpecValidator.extract_specs(text)))
-	# @used-by :meth:`ResponseUnitDigestSpecification.__approved_pairs()`
-	def __load_legacy_response(self, pkg_rel: Any, expected_sha: Any=None) -> str | None:
-		rel, exp = (str(pkg_rel or '').strip(), str(expected_sha or '').strip().lower())
-		r: str | None = None
-		for rt in self.__roots if rel else ():
-			cand = (rt / rel).resolve()
-			if cand.is_file() and cand.is_relative_to(rt):
-				try:
-					data = json.loads(cand.read_text(encoding='utf-8'))
-				except (OSError, ValueError):
-					data = None
-				resp = data.get('response_text') if isinstance(data, dict) and isinstance(data.get('response_text'), str) else None
-				if None is not resp and ((not exp) or hashlib.sha256(resp.encode('utf-8')).hexdigest() == exp):
-					r = resp
-					break
-		return r
 	# @used-by :meth:`ResponseUnitDigestSpecification.__append_unit()`
 	@staticmethod
 	def __make_unit(ctx_sha: str, u_text: str) -> dict[str, str]:
@@ -288,58 +343,3 @@ class ResponseUnitDigestSpecification:
 		for root_node in roots:
 			ResponseUnitDigestSpecification.__collect_tree(root_node, tree_ctx, leaf_units, ancestor_slices, unit_details=unit_details)
 		return {'ancestor_slices': ancestor_slices, 'leaf_units': leaf_units, 'unit_details': unit_details, 'unit_hashes': list(leaf_units)}
-	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
-	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__check_response_proxy()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__is_cached()`
-	def is_satisfied_by(self, index: dict[str, Any], parent_id: str | None, *, allow_design_proxy: bool=False) -> bool:
-		# 2026-12-28
-		# "Implement AuditReportReceiptLedger proxy for informational audit reports":
-		# https://github.com/dmitry-ai/harness/issues/1159
-		self.last_audit_only, self.last_has_proposal = (False, False)
-		norm_pid = str(parent_id or '').strip().lower()
-		owners = index.get('review_owners') or RepoReceiptSpecification.review_owners(index)
-		if ResponseUnitDigestSpecification.__exact_match(self.__response, index, norm_pid, owners):
-			self.last_has_proposal = True
-			r = True
-		elif not norm_pid:
-			r = False
-		else:
-			extracted = ResponseUnitDigestSpecification.extract_units(self.__response, workspace_root=self.__workspace_root)
-			details = extracted['unit_details']
-			if not details:
-				r = False
-			else:
-				approved = self.__approved_pairs(index, norm_pid, owners)
-				r = self.__all_units_satisfied(details, approved, index, parent_id, allow_design_proxy=allow_design_proxy)
-		return r
-	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
-	# @used-by :meth:`ResponseUnitDigestSpecification.is_satisfied_by()`
-	def __all_units_satisfied(self, details: list[dict[str, Any]], approved: set[tuple[str, str]], index: dict[str, Any], parent_id: str | None, *, allow_design_proxy: bool) -> bool:
-		# 2026-12-28
-		# "Implement AuditReportReceiptLedger proxy for informational audit reports":
-		# https://github.com/dmitry-ai/harness/issues/1159
-		approved_d = [d for d in details if (d['problem_context_sha256'], d['arch_unit_sha256']) in approved]
-		unsat = [d for d in details if (d['problem_context_sha256'], d['arch_unit_sha256']) not in approved]
-		self.last_has_proposal = any((bool(d.get('has_proposal_markers')) for d in approved_d))
-		if not unsat:
-			r = True
-		else:
-			kinds = [self.__unit_covered(d, index, parent_id, allow_design_proxy=allow_design_proxy) for d in unsat]
-			r = all((None is not k for k in kinds))
-			self.last_audit_only = r and (not approved_d) and all(('audit' == k for k in kinds))
-		return r
-	# 2026-12-28
-	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
-	# https://github.com/dmitry-ai/harness/issues/1159
-	# @used-by :meth:`ResponseUnitDigestSpecification.__all_units_satisfied()`
-	def __unit_covered(self, detail: dict[str, Any], index: dict[str, Any], parent_id: str | None, *, allow_design_proxy: bool) -> str | None:
-		from Df.Harness.Arch.AuditReportReceiptLedger import AuditReportReceiptLedger
-		is_aud = AuditReportReceiptLedger.is_audit_heading(str(detail.get('heading') or ''))
-		if is_aud and AuditReportReceiptLedger.covers_unit(detail, index, parent_id, self.__roots):
-			r: str | None = 'audit'
-		elif allow_design_proxy and ((not is_aud) or bool(SpecValidator.extract_specs(str(detail.get('text') or '')))):
-			from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
-			r = 'design' if DesignProxyEvaluator.response_unit_satisfied_by_design(detail, index, parent_id, self.__roots, workspace_root=self.__workspace_root) else None
-		else:
-			r = None
-		return r

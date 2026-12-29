@@ -52,17 +52,6 @@ class AbstractDeployOrchestrator(ABC):
 			context['preflight_warnings'] = ['EMERGENCY_MODE_ACTIVE']
 			r = ([], {'checked': {}, 'errors': [], 'skipped': True, 'valid': True})
 		return r
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`AbstractDeployOrchestrator.deploy()`
-	@staticmethod
-	def __default_owner(owner: str | None, conversation_id: str, run_id: str) -> str:
-		clean = str(owner or '').strip()
-		if clean:
-			r = clean
-		else:
-			cid = str(conversation_id or '').strip()
-			r = f'{cid[:12]}-{os.getpid()}-{run_id}' if cid else f'pid-{os.getpid()}-{run_id}'
-		return r
 	# 2026-12-28
 	# "Add Emergency Mode quarantine and pre-check bypasses to Deploy orchestrator and lease":
 	# https://github.com/dmitry-ai/harness/issues/1179
@@ -193,21 +182,6 @@ class AbstractDeployOrchestrator(ABC):
 	def __run_warm(self, env_cfg: dict[str, Any], cmd_runner: Any, ok: bool) -> dict[str, Any]:
 		cmds = env_cfg.get('post_deploy_warm_commands') or ()
 		return self.__purger.run_warm_commands(cmds, command_fn=cmd_runner) if ok and cmds else {'commands': [], 'ok': True, 'timed_out': False, 'warnings': []}
-	# 2026-12-26 "Sanitize MagentoDeployOrchestrator dry-run preflight sets and bytes for JSON output": https://github.com/dmitry-ai/harness/issues/990
-	# @used-by :meth:`AbstractDeployOrchestrator.__run_locked()`
-	@classmethod
-	def __sanitize_json(cls, val: Any) -> Any:
-		if isinstance(val, Mapping):
-			r: Any = {k: cls.__sanitize_json(v) for k, v in val.items()}
-		elif isinstance(val, (bytes, bytearray)):
-			r = len(val)
-		elif isinstance(val, (set, frozenset)):
-			r = sorted((cls.__sanitize_json(v) for v in val), key=str)
-		elif isinstance(val, (list, tuple)):
-			r = [cls.__sanitize_json(v) for v in val]
-		else:
-			r = val
-		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`AbstractDeployOrchestrator.__execute_and_finalize()`
 	def __verify_and_finalize(self, env_cfg: dict[str, Any], workspace: PayloadWorkspace, plan: dict[str, Any], exec_res: dict[str, Any], context: dict[str, Any], lease: dict[str, Any]) -> tuple[dict[str, Any], bool]:
@@ -387,3 +361,29 @@ class AbstractDeployOrchestrator(ABC):
 	@property
 	def transport(self) -> SshPosixTransport:
 		return self.__transport
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`AbstractDeployOrchestrator.deploy()`
+	@staticmethod
+	def __default_owner(owner: str | None, conversation_id: str, run_id: str) -> str:
+		clean = str(owner or '').strip()
+		if clean:
+			r = clean
+		else:
+			cid = str(conversation_id or '').strip()
+			r = f'{cid[:12]}-{os.getpid()}-{run_id}' if cid else f'pid-{os.getpid()}-{run_id}'
+		return r
+	# 2026-12-26 "Sanitize MagentoDeployOrchestrator dry-run preflight sets and bytes for JSON output": https://github.com/dmitry-ai/harness/issues/990
+	# @used-by :meth:`AbstractDeployOrchestrator.__run_locked()`
+	@classmethod
+	def __sanitize_json(cls, val: Any) -> Any:
+		if isinstance(val, Mapping):
+			r: Any = {k: cls.__sanitize_json(v) for k, v in val.items()}
+		elif isinstance(val, (bytes, bytearray)):
+			r = len(val)
+		elif isinstance(val, (set, frozenset)):
+			r = sorted((cls.__sanitize_json(v) for v in val), key=str)
+		elif isinstance(val, (list, tuple)):
+			r = [cls.__sanitize_json(v) for v in val]
+		else:
+			r = val
+		return r

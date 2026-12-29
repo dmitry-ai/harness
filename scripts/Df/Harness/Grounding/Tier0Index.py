@@ -35,39 +35,12 @@ class Tier0Index:
 		self.root, self.root_key, self.cache_file = (self.pp.root, str(self.pp.root), self.pp.grounding_cache_json)
 		self.entries: dict[str, dict] = {}
 		self._disk_loaded = False
-	# @used-by :meth:`Tier0Index.__add_ticket_candidates()`
-	# @used-by :meth:`Tier0Index.__scan_base_dir()`
-	# @used-by :meth:`Tier0Index.candidate_files()`
-	@staticmethod
-	def __add_if_new(p: Path, seen: set[Path], out: list[Path]) -> None:
-		rp = p.resolve()
-		if rp not in seen:
-			seen.add(rp)
-			out.append(rp)
 	# @used-by :meth:`Tier0Index.candidate_files()`
 	def __add_ticket_candidates(self, tickets: list[str] | tuple[str, ...], seen: set[Path], out: list[Path]) -> None:
 		for tid in tickets:
 			for t_cand in (self.root / tid / 'KB' / 'source.md', self.root / tid / 'source.md', self.root / 'tickets' / tid / 'KB' / 'source.md', self.root / 'tickets' / tid / 'source.md'):
 				if t_cand.is_file():
 					self.__add_if_new(t_cand, seen, out)
-	# @used-by :meth:`Tier0Index.__read_and_index_entry()`
-	# @used-by :meth:`Tier0Index.__resolve_source_info()`
-	# @used-by :meth:`Tier0Index.hydrate_standalone()`
-	@classmethod
-	def __build_hydrated_info(cls, path: Path, rp: Path, stat_key: tuple[str, int, int] | None, raw: str, sha256: str, tuples: list[dict], root: Path | None=None) -> dict:
-		_ = rp
-		extra = [raw]
-		if '.json' == path.suffix.lower() and raw.strip():
-			try:
-				cls.__json_scalar_strings(json.loads(raw), extra)
-			except ValueError:
-				pass
-		combined_raw = '\n'.join(extra)
-		is_ticket_source, msg_nums, ticket_id = DomainFactExtractor.extract_ticket_metadata(path, raw)
-		r = {'path': path, 'sha256': sha256, 'raw': combined_raw, 'norm': dfh_norm_quote_text(combined_raw), 'nums': source_numeric_tokens(combined_raw), 'is_ticket_source': is_ticket_source, 'msg_nums': msg_nums, 'has_cyrillic': bool(re.search('[\\u0400-\\u04ff]{3,}', raw)), 'ticket_id': ticket_id, 'tier': dfh_classify_provenance_tier(path, root), 'fact_tuples': tuples, '_raw_source': raw}
-		if None is not stat_key:
-			_SOURCE_INFO_CACHE[stat_key] = r
-		return r
 	# @used-by :meth:`Tier0Index.ensure_entry()`
 	# @used-by :meth:`Tier0Index.load_index()`
 	# @used-by :meth:`Tier0Index.load_source_info()`
@@ -98,25 +71,6 @@ class Tier0Index:
 		else:
 			r = self.__read_and_index_entry(rp, rel, stat_key, mtime_ns, size)
 		return r
-	# @used-by :meth:`Tier0Index.__build_hydrated_info()`
-	@classmethod
-	def __json_scalar_strings(cls, obj, out: list[str]) -> None:
-		if None is not obj and (not isinstance(obj, (dict, list, float))):
-			out.append(str(obj))
-		elif isinstance(obj, float):
-			out.extend((f'{obj:.2f}', str(obj)))
-		elif isinstance(obj, list):
-			for item in obj:
-				cls.__json_scalar_strings(item, out)
-		elif isinstance(obj, dict):
-			for k, v in obj.items():
-				out.append(str(k))
-				cls.__json_scalar_strings(v, out)
-	# @used-by :meth:`Tier0Index.discover_entities()`
-	@staticmethod
-	def __match_entry_entities(rp: Path, entry: dict, tickets: list[str], plans: list[str], metrics: list[str]) -> list[str]:
-		ft, fp, fm, rp_posix = (set(entry.get('tickets') or ()), set(entry.get('plans_norm') or ()), set(entry.get('metrics') or ()), rp.as_posix())
-		return [*(f'ticket:{tid}' for tid in tickets if tid in rp_posix or tid in ft), *(f'plan:{pl}' for pl in plans if ' '.join(pl.split()).upper() in fp), *(f'metric:{mt}' for mt in metrics if mt in fm)]
 	# @used-by :meth:`Tier0Index.load_index()`
 	def __persist_if_dirty(self, dirty: bool) -> None:
 		if (not dfh_is_read_only_grounding()) and (dirty or (self.entries and (not self.cache_file.is_file()))) and (self.cache_file.parent.is_dir() or self.pp.agent_dir.is_dir()):
@@ -155,16 +109,6 @@ class Tier0Index:
 			self.__build_hydrated_info(rp, rp, stat_key, raw, sha256, tuples, root=self.root)
 			r = (rel, entry, True)
 		return r
-	# @used-by :meth:`Tier0Index.__resolve_source_info()`
-	# @used-by :meth:`Tier0Index.__stat_and_read()`
-	@staticmethod
-	def __read_raw_for_stat(rp: Path, stat_key: tuple[str, int, int] | None) -> tuple[bytes, str]:
-		try:
-			raw_bytes = rp.read_bytes() if None is not stat_key else b''
-			raw = raw_bytes.decode('utf-8', errors='replace') if None is not stat_key else ''
-		except OSError:
-			raw_bytes, raw = (b'', '')
-		return (raw_bytes, raw)
 	# @used-by :meth:`Tier0Index.load_source_info()`
 	def __resolve_source_info(self, path: Path, rp: Path, stat_key: tuple[str, int, int] | None) -> dict:
 		rel = self.locator_for(rp) if None is not stat_key else ''
@@ -197,17 +141,6 @@ class Tier0Index:
 						ok_size = False
 					if ok_size and 'tier_0' == dfh_classify_provenance_tier(p, self.root):
 						self.__add_if_new(p, seen, out)
-	# @used-by :meth:`Tier0Index.hydrate_standalone()`
-	@classmethod
-	def __stat_and_read(cls, path: Path) -> tuple[Path, tuple[str, int, int] | None, bytes, str]:
-		stat_key = None
-		try:
-			rp = path.resolve()
-			st = rp.stat()
-			stat_key = (str(rp), st.st_mtime_ns, st.st_size)
-		except OSError:
-			rp = path
-		return (rp, stat_key, *cls.__read_raw_for_stat(rp, stat_key))
 	# @used-by :func:`agent_tools.source_grounding._tier0_candidate_files()`
 	# @used-by :meth:`Tier0Index.load_index()`
 	# @used-by tests/1–20/19.py::T19::t12
@@ -256,53 +189,6 @@ class Tier0Index:
 			rel = self.locator_for(rp)
 			cached = self.entries.get(rel)
 			r = (rel, cached, False) if isinstance(cached, dict) and cached.get('mtime_ns') == mtime_ns and (cached.get('size') == size) and isinstance(cached.get('sha256'), str) else self.__entry_from_disk(rp, rel, mtime_ns, size)
-		return r
-	# @used-by :func:`agent_tools.source_grounding._get_tier0_file_entry()`
-	# @used-by :func:`agent_tools.source_grounding._load_local_source_info()`
-	# @used-by :func:`agent_tools.source_grounding._load_tier0_index()`
-	# @used-by :func:`agent_tools.source_grounding._tier0_candidate_files()`
-	# @used-by :func:`agent_tools.source_grounding.discover_entity_tier0_sources()`
-	# @used-by :func:`agent_tools.source_grounding.sync_fact_ledger()`
-	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__init__()`
-	# @used-by tests/1–20/19.py::T19::t12
-	# @used-by tests/1–20/19.py::T19::t8
-	@classmethod
-	def for_root(cls, root: Path) -> Tier0Index:
-		resolved = Path(root).resolve()
-		rkey = str(resolved)
-		r = cls._INDICES.get(rkey)
-		if None is r:
-			r = cls(resolved)
-			cls._INDICES[rkey] = r
-		return r
-	# @used-by :func:`agent_tools.source_grounding._load_local_source_info()`
-	@classmethod
-	def hydrate_standalone(cls, path: Path, cache: dict | None=None) -> dict:
-		key = str(path)
-		if None is not cache and key in cache:
-			r = cache[key]
-		else:
-			rp, stat_key, raw_bytes, raw = cls.__stat_and_read(path)
-			r = _SOURCE_INFO_CACHE[stat_key] if None is not stat_key and stat_key in _SOURCE_INFO_CACHE else cls.__build_hydrated_info(path, rp, stat_key, raw, hashlib.sha256(raw_bytes).hexdigest() if None is not stat_key else '', DomainFactExtractor(path, raw).extract())
-			if None is not cache:
-				cache[key] = r
-		return r
-	# @used-by :func:`agent_tools.source_grounding._infer_source_root()`
-	@classmethod
-	def infer_source_root(cls, path: Path) -> Path | None:
-		r: Path | None = None
-		try:
-			rp = path.resolve()
-		except OSError:
-			rp = None
-		if None is not rp:
-			for inst in cls._INDICES.values():
-				try:
-					rp.relative_to(inst.root)
-					if None is r or len(str(inst.root)) > len(str(r)):
-						r = inst.root
-				except ValueError:
-					pass
 		return r
 	# @used-by :func:`agent_tools.source_grounding._load_tier0_index()`
 	# @used-by :meth:`Tier0Index.discover_entities()`
@@ -362,4 +248,118 @@ class Tier0Index:
 		if tuples or facts_file.parent.is_dir() or self.pp.agent_dir.is_dir():
 			facts_file.parent.mkdir(parents=True, exist_ok=True)
 			dfh_replace_bytes(facts_file, (json.dumps(r, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
+		return r
+	# @used-by :meth:`Tier0Index.__add_ticket_candidates()`
+	# @used-by :meth:`Tier0Index.__scan_base_dir()`
+	# @used-by :meth:`Tier0Index.candidate_files()`
+	@staticmethod
+	def __add_if_new(p: Path, seen: set[Path], out: list[Path]) -> None:
+		rp = p.resolve()
+		if rp not in seen:
+			seen.add(rp)
+			out.append(rp)
+	# @used-by :meth:`Tier0Index.__read_and_index_entry()`
+	# @used-by :meth:`Tier0Index.__resolve_source_info()`
+	# @used-by :meth:`Tier0Index.hydrate_standalone()`
+	@classmethod
+	def __build_hydrated_info(cls, path: Path, rp: Path, stat_key: tuple[str, int, int] | None, raw: str, sha256: str, tuples: list[dict], root: Path | None=None) -> dict:
+		_ = rp
+		extra = [raw]
+		if '.json' == path.suffix.lower() and raw.strip():
+			try:
+				cls.__json_scalar_strings(json.loads(raw), extra)
+			except ValueError:
+				pass
+		combined_raw = '\n'.join(extra)
+		is_ticket_source, msg_nums, ticket_id = DomainFactExtractor.extract_ticket_metadata(path, raw)
+		r = {'path': path, 'sha256': sha256, 'raw': combined_raw, 'norm': dfh_norm_quote_text(combined_raw), 'nums': source_numeric_tokens(combined_raw), 'is_ticket_source': is_ticket_source, 'msg_nums': msg_nums, 'has_cyrillic': bool(re.search('[\\u0400-\\u04ff]{3,}', raw)), 'ticket_id': ticket_id, 'tier': dfh_classify_provenance_tier(path, root), 'fact_tuples': tuples, '_raw_source': raw}
+		if None is not stat_key:
+			_SOURCE_INFO_CACHE[stat_key] = r
+		return r
+	# @used-by :meth:`Tier0Index.__build_hydrated_info()`
+	@classmethod
+	def __json_scalar_strings(cls, obj, out: list[str]) -> None:
+		if None is not obj and (not isinstance(obj, (dict, list, float))):
+			out.append(str(obj))
+		elif isinstance(obj, float):
+			out.extend((f'{obj:.2f}', str(obj)))
+		elif isinstance(obj, list):
+			for item in obj:
+				cls.__json_scalar_strings(item, out)
+		elif isinstance(obj, dict):
+			for k, v in obj.items():
+				out.append(str(k))
+				cls.__json_scalar_strings(v, out)
+	# @used-by :meth:`Tier0Index.discover_entities()`
+	@staticmethod
+	def __match_entry_entities(rp: Path, entry: dict, tickets: list[str], plans: list[str], metrics: list[str]) -> list[str]:
+		ft, fp, fm, rp_posix = (set(entry.get('tickets') or ()), set(entry.get('plans_norm') or ()), set(entry.get('metrics') or ()), rp.as_posix())
+		return [*(f'ticket:{tid}' for tid in tickets if tid in rp_posix or tid in ft), *(f'plan:{pl}' for pl in plans if ' '.join(pl.split()).upper() in fp), *(f'metric:{mt}' for mt in metrics if mt in fm)]
+	# @used-by :meth:`Tier0Index.__resolve_source_info()`
+	# @used-by :meth:`Tier0Index.__stat_and_read()`
+	@staticmethod
+	def __read_raw_for_stat(rp: Path, stat_key: tuple[str, int, int] | None) -> tuple[bytes, str]:
+		try:
+			raw_bytes = rp.read_bytes() if None is not stat_key else b''
+			raw = raw_bytes.decode('utf-8', errors='replace') if None is not stat_key else ''
+		except OSError:
+			raw_bytes, raw = (b'', '')
+		return (raw_bytes, raw)
+	# @used-by :meth:`Tier0Index.hydrate_standalone()`
+	@classmethod
+	def __stat_and_read(cls, path: Path) -> tuple[Path, tuple[str, int, int] | None, bytes, str]:
+		stat_key = None
+		try:
+			rp = path.resolve()
+			st = rp.stat()
+			stat_key = (str(rp), st.st_mtime_ns, st.st_size)
+		except OSError:
+			rp = path
+		return (rp, stat_key, *cls.__read_raw_for_stat(rp, stat_key))
+	# @used-by :func:`agent_tools.source_grounding._get_tier0_file_entry()`
+	# @used-by :func:`agent_tools.source_grounding._load_local_source_info()`
+	# @used-by :func:`agent_tools.source_grounding._load_tier0_index()`
+	# @used-by :func:`agent_tools.source_grounding._tier0_candidate_files()`
+	# @used-by :func:`agent_tools.source_grounding.discover_entity_tier0_sources()`
+	# @used-by :func:`agent_tools.source_grounding.sync_fact_ledger()`
+	# @used-by :meth:`Df.Harness.Grounding.LocalSourceAuditor.LocalSourceAuditor.__init__()`
+	# @used-by tests/1–20/19.py::T19::t12
+	# @used-by tests/1–20/19.py::T19::t8
+	@classmethod
+	def for_root(cls, root: Path) -> Tier0Index:
+		resolved = Path(root).resolve()
+		rkey = str(resolved)
+		r = cls._INDICES.get(rkey)
+		if None is r:
+			r = cls(resolved)
+			cls._INDICES[rkey] = r
+		return r
+	# @used-by :func:`agent_tools.source_grounding._load_local_source_info()`
+	@classmethod
+	def hydrate_standalone(cls, path: Path, cache: dict | None=None) -> dict:
+		key = str(path)
+		if None is not cache and key in cache:
+			r = cache[key]
+		else:
+			rp, stat_key, raw_bytes, raw = cls.__stat_and_read(path)
+			r = _SOURCE_INFO_CACHE[stat_key] if None is not stat_key and stat_key in _SOURCE_INFO_CACHE else cls.__build_hydrated_info(path, rp, stat_key, raw, hashlib.sha256(raw_bytes).hexdigest() if None is not stat_key else '', DomainFactExtractor(path, raw).extract())
+			if None is not cache:
+				cache[key] = r
+		return r
+	# @used-by :func:`agent_tools.source_grounding._infer_source_root()`
+	@classmethod
+	def infer_source_root(cls, path: Path) -> Path | None:
+		r: Path | None = None
+		try:
+			rp = path.resolve()
+		except OSError:
+			rp = None
+		if None is not rp:
+			for inst in cls._INDICES.values():
+				try:
+					rp.relative_to(inst.root)
+					if None is r or len(str(inst.root)) > len(str(r)):
+						r = inst.root
+				except ValueError:
+					pass
 		return r

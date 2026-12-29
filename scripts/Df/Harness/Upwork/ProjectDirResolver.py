@@ -14,6 +14,31 @@ class ProjectDirResolver:
 	def __init__(self, job_id: str, domain_or_topic: str, date_str=None, daily_root=None, *, default_daily_root=None) -> None:
 		self.__job_id, self.__domain_or_topic, self.__date_str = (job_id, domain_or_topic, date_str)
 		self.__daily_root, self.__default_daily_root = (daily_root, default_daily_root)
+	# @used-by :meth:`ProjectDirResolver.resolve_or_create()`
+	def __resolve_or_make_new(self, daily: Path, day, job_id: str, label: str, index: dict, index_file: Path) -> Path:
+		from Df.Harness.Project.OnceFileWriter import OnceFileWriter
+		parent = daily / f'{day.year:04d}' / f'{day.month:02d}' / f'{day.day:02d}'
+		parent.mkdir(parents=True, exist_ok=True)
+		found, numbers = self.__find_existing(parent, job_id)
+		target = found if None is not found else (parent / f'{max(numbers, default=0) + 1} - {label}')
+		if None is found:
+			target.mkdir(exist_ok=False)
+		index[job_id] = target.relative_to(daily).as_posix()
+		replace_bytes(index_file, OnceFileWriter.json_bytes(index))
+		return target
+	# @used-by :func:`agent_tools.upwork_project.resolve_or_create_project_dir()`
+	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.initialize()`
+	def resolve_or_create(self) -> Path:
+		from agent_tools.path_registry import store_path
+		job_id, label, day = (JobUrlParser.normalize_job_id(self.__job_id), LabelValidator(self.__domain_or_topic).validate(kind='safe'), request_day(self.__date_str))
+		default_daily = Path(self.__default_daily_root).resolve() if None is not self.__default_daily_root else (Path(settings()['workspace_root']).resolve() / settings()['daily_root'])
+		daily = Path(self.__daily_root).resolve() if None is not self.__daily_root else default_daily
+		state = store_path('upwork_projects_dir') if daily == default_daily and (not (daily / '\ua616/data/projects.json').exists()) else daily / '\ua616/data'
+		with locked(state / 'projects.lock'):
+			index_file = state / 'projects.json'
+			index = json.loads(index_file.read_text(encoding='utf-8')) if index_file.exists() else {}
+			r = self.__resolve_indexed(daily, index[job_id]) if job_id in index else self.__resolve_or_make_new(daily, day, job_id, label, index, index_file)
+		return r
 	# @used-by :meth:`ProjectDirResolver.__resolve_or_make_new()`
 	@staticmethod
 	def __find_existing(parent: Path, job_id: str) -> tuple[Path | None, list[int]]:
@@ -58,29 +83,4 @@ class ProjectDirResolver:
 				r = cand
 		if None is r:
 			raise ValueError('Project registry points to a missing or external directory')
-		return r
-	# @used-by :meth:`ProjectDirResolver.resolve_or_create()`
-	def __resolve_or_make_new(self, daily: Path, day, job_id: str, label: str, index: dict, index_file: Path) -> Path:
-		from Df.Harness.Project.OnceFileWriter import OnceFileWriter
-		parent = daily / f'{day.year:04d}' / f'{day.month:02d}' / f'{day.day:02d}'
-		parent.mkdir(parents=True, exist_ok=True)
-		found, numbers = self.__find_existing(parent, job_id)
-		target = found if None is not found else (parent / f'{max(numbers, default=0) + 1} - {label}')
-		if None is found:
-			target.mkdir(exist_ok=False)
-		index[job_id] = target.relative_to(daily).as_posix()
-		replace_bytes(index_file, OnceFileWriter.json_bytes(index))
-		return target
-	# @used-by :func:`agent_tools.upwork_project.resolve_or_create_project_dir()`
-	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.initialize()`
-	def resolve_or_create(self) -> Path:
-		from agent_tools.path_registry import store_path
-		job_id, label, day = (JobUrlParser.normalize_job_id(self.__job_id), LabelValidator(self.__domain_or_topic).validate(kind='safe'), request_day(self.__date_str))
-		default_daily = Path(self.__default_daily_root).resolve() if None is not self.__default_daily_root else (Path(settings()['workspace_root']).resolve() / settings()['daily_root'])
-		daily = Path(self.__daily_root).resolve() if None is not self.__daily_root else default_daily
-		state = store_path('upwork_projects_dir') if daily == default_daily and (not (daily / '\ua616/data/projects.json').exists()) else daily / '\ua616/data'
-		with locked(state / 'projects.lock'):
-			index_file = state / 'projects.json'
-			index = json.loads(index_file.read_text(encoding='utf-8')) if index_file.exists() else {}
-			r = self.__resolve_indexed(daily, index[job_id]) if job_id in index else self.__resolve_or_make_new(daily, day, job_id, label, index, index_file)
 		return r

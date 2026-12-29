@@ -37,6 +37,22 @@ class MarkdownBaselineResolver:
 		turn_ok = None is self.__turn or 'standalone' == self.__turn.get('turn_id')
 		state_ok = None is self.__turn_state or not self.__turn_state.get('turn_id')
 		return turn_ok and state_ok
+	# @used-by :meth:`MarkdownBaselineResolver.resolve()`
+	def __snapshot_baseline(self, cutoff: float | None) -> str | None:
+		snaps = dfh_data_dir_for(self.__target) / '.draft-snapshots'
+		r: str | None = None
+		if 'draft.md' == self.__target.name.lower() and snaps.is_dir():
+			src_id = df_sha256_text(str(self.__target).casefold())[:24]
+			target_key = self.__target.as_posix().casefold()
+			tkey = str((self.__turn_state or {}).get('key') or (self.__turn_state or {}).get('turn_key') or '')
+			cands = [item for arch in snaps.glob(f'*/{src_id}') if None is not (item := self.__read_snapshot(target_key, arch))]
+			r = self.__pick_snapshot(cands, tkey, cutoff)
+		return r
+	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.__audit_touched_text()`
+	def resolve(self) -> str | None:
+		cutoff = self.__cutoff_ts()
+		snap = self.__snapshot_baseline(cutoff)
+		return snap if None is not snap else self.__git_baseline(cutoff)
 	# @used-by :meth:`MarkdownBaselineResolver.__cutoff_ts()`
 	@staticmethod
 	def __parse_ts(raw: Any) -> float | None:
@@ -75,19 +91,3 @@ class MarkdownBaselineResolver:
 			except (OSError, ValueError):
 				r = None
 		return r
-	# @used-by :meth:`MarkdownBaselineResolver.resolve()`
-	def __snapshot_baseline(self, cutoff: float | None) -> str | None:
-		snaps = dfh_data_dir_for(self.__target) / '.draft-snapshots'
-		r: str | None = None
-		if 'draft.md' == self.__target.name.lower() and snaps.is_dir():
-			src_id = df_sha256_text(str(self.__target).casefold())[:24]
-			target_key = self.__target.as_posix().casefold()
-			tkey = str((self.__turn_state or {}).get('key') or (self.__turn_state or {}).get('turn_key') or '')
-			cands = [item for arch in snaps.glob(f'*/{src_id}') if None is not (item := self.__read_snapshot(target_key, arch))]
-			r = self.__pick_snapshot(cands, tkey, cutoff)
-		return r
-	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.__audit_touched_text()`
-	def resolve(self) -> str | None:
-		cutoff = self.__cutoff_ts()
-		snap = self.__snapshot_baseline(cutoff)
-		return snap if None is not snap else self.__git_baseline(cutoff)

@@ -45,6 +45,40 @@ class WorkspaceAuditor:
 			collector.warnings.extend(p_warns)
 		return title_prefix
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+	# @used-by :meth:`WorkspaceAuditor.audit()`
+	def __load_macros(self, ctx: ProjectContext, active: list[BaseProfile], errors: list[str]) -> dict[str, str]:
+		props_p = ctx.root / '.idea/.properties'
+		r: dict[str, str] = {}
+		if props_p.is_file():
+			try:
+				r = PropertiesResolver.parse_file(props_p)
+			except ValueError as exc:
+				errors.append(str(exc))
+		elif self.__detector.collect_macros(ctx, active):
+			errors.append('Missing .idea/.properties')
+		return r
+	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+	# @used-by :meth:`Df.Harness.Idea.IdeaCli.IdeaCli.__exec_audit()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__apply_rename_only()`
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__finish_apply()`
+	# @used-by tests/41–60/59.py::T59::t4
+	# @used-by tests/41–60/59.py::T59::t9
+	def audit(self, root: str | Path, *, requested: Sequence[str] | None=None, jvm_check: bool=False, strict_names: bool=False) -> dict[str, Any]:
+		ctx = self.__detector.detect_context(root)
+		active = self.__detector.detect_profiles(ctx, requested=requested)
+		collector = IdeaModels.AuditCollector()
+		v2_errs, v2_warns = V2LayoutAuditor.audit(ctx, active)
+		collector.errors.extend(v2_errs)
+		collector.warnings.extend(v2_warns)
+		macros = self.__load_macros(ctx, active, collector.errors)
+		WorkspaceAuditor.__audit_root_iml(ctx, self.__detector.collect_root_excludes(ctx, active), collector.errors)
+		title_prefix = self.__audit_all_instances(ctx, active, strict_names, collector)
+		jvm_rep = self.__jvm.verify(ctx, macros) if jvm_check else None
+		if None is not jvm_rep:
+			collector.errors.extend(jvm_rep['errors'])
+			collector.warnings.extend(jvm_rep['warnings'])
+		return {'errors': collector.errors, 'instance_count': len(ctx.existing_instances), 'jvm': jvm_rep, 'macros': macros, 'profiles': [p.profile_id for p in active], 'project_root': ctx.root.as_posix(), 'title_prefix': title_prefix, 'valid': not collector.errors, 'warnings': collector.warnings}
+	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`WorkspaceAuditor.__audit_iml_file()`
 	# @used-by :meth:`WorkspaceAuditor.__audit_root_content()`
 	@staticmethod
@@ -270,40 +304,6 @@ class WorkspaceAuditor:
 		req_p = Path(os.path.abspath(ctx.root / req))
 		targets = [t for t in ctx.website_roots if t.is_relative_to(req_p)]
 		return bool(targets) and all((WorkspaceAuditor.__has_strict_ancestor(t, req_p, ex_paths) for t in targets))
-	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-	# @used-by :meth:`WorkspaceAuditor.audit()`
-	def __load_macros(self, ctx: ProjectContext, active: list[BaseProfile], errors: list[str]) -> dict[str, str]:
-		props_p = ctx.root / '.idea/.properties'
-		r: dict[str, str] = {}
-		if props_p.is_file():
-			try:
-				r = PropertiesResolver.parse_file(props_p)
-			except ValueError as exc:
-				errors.append(str(exc))
-		elif self.__detector.collect_macros(ctx, active):
-			errors.append('Missing .idea/.properties')
-		return r
-	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-	# @used-by :meth:`Df.Harness.Idea.IdeaCli.IdeaCli.__exec_audit()`
-	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__apply_rename_only()`
-	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__finish_apply()`
-	# @used-by tests/41–60/59.py::T59::t4
-	# @used-by tests/41–60/59.py::T59::t9
-	def audit(self, root: str | Path, *, requested: Sequence[str] | None=None, jvm_check: bool=False, strict_names: bool=False) -> dict[str, Any]:
-		ctx = self.__detector.detect_context(root)
-		active = self.__detector.detect_profiles(ctx, requested=requested)
-		collector = IdeaModels.AuditCollector()
-		v2_errs, v2_warns = V2LayoutAuditor.audit(ctx, active)
-		collector.errors.extend(v2_errs)
-		collector.warnings.extend(v2_warns)
-		macros = self.__load_macros(ctx, active, collector.errors)
-		WorkspaceAuditor.__audit_root_iml(ctx, self.__detector.collect_root_excludes(ctx, active), collector.errors)
-		title_prefix = self.__audit_all_instances(ctx, active, strict_names, collector)
-		jvm_rep = self.__jvm.verify(ctx, macros) if jvm_check else None
-		if None is not jvm_rep:
-			collector.errors.extend(jvm_rep['errors'])
-			collector.warnings.extend(jvm_rep['warnings'])
-		return {'errors': collector.errors, 'instance_count': len(ctx.existing_instances), 'jvm': jvm_rep, 'macros': macros, 'profiles': [p.profile_id for p in active], 'project_root': ctx.root.as_posix(), 'title_prefix': title_prefix, 'valid': not collector.errors, 'warnings': collector.warnings}
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`Df.Harness.Idea.IdeaCli.IdeaCli.__exec_detect()`
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__init__()`

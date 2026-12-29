@@ -25,35 +25,6 @@ class T53(unittest.TestCase):
 	_EMPTY_REG = SimpleNamespace(expand=lambda _v: '')
 	_WARM = (RepoOwnerResolver.resolve_repo_owner(_WT, allow_registry_scan=False), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), path_resolve.dfh_load_registry(), runtime_snapshot.is_harness_code_repo, worktree_flow.is_linked_worktree, tuple((__import__(m, fromlist=['*']) for m in ('Df.Harness.Config.AtomicWriter', 'Df.Harness.Gate.HookWorkspaceLocator', 'Df.Harness.Issue.TurnScopeResolver', 'Df.Harness.lib.storage'))))
 	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
-	# @used-by :meth:`T53.t3()`
-	# @used-by :meth:`T53.t9()`
-	@classmethod
-	def _seed_server(cls, base: Path) -> tuple[Path, Path]:
-		srv, tdir = (base / 'srv', base / 'srv/\ua616/data/turns')
-		(srv / '.git').mkdir(parents=True)
-		(srv / '\ua616').mkdir(parents=True)
-		(srv / '\ua616/paths.json').write_text(json.dumps({'profile': 'server', 'version': 1}), encoding='utf-8')
-		cls._write_turn(tdir, 't1', {'conversation_id': 'c1', 'project_root': str(srv)})
-		cls._write_turn(tdir, 't2', {'conversation_id': 'c2', 'project_root': str(srv)})
-		for rel in ('apache/conf/sites/12190-m-latest.conf', 'apache/conf/sites/other.conf', 'nginx/conf/sites/2190-m-latest.conf', 'cfg/httpd.conf'):
-			p = srv / rel
-			p.parent.mkdir(parents=True, exist_ok=True)
-			p.write_text('# conf\n', encoding='utf-8')
-		return (srv, tdir)
-	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
-	# @used-by :meth:`T53._seed_server()`
-	# @used-by :meth:`T53.t1()`
-	# @used-by :meth:`T53.t10()`
-	# @used-by :meth:`T53.t2()`
-	# @used-by :meth:`T53.t7()`
-	# @used-by :meth:`T53.t9()`
-	@staticmethod
-	def _write_turn(tdir: Path, name: str, payload: dict) -> None:
-		tdir.mkdir(parents=True, exist_ok=True)
-		now = (datetime.now(timezone.utc) - timedelta(seconds=30)).isoformat()
-		doc = {'key': name, 'status': 'open', 'updated_at': now, **payload}
-		(tdir / f'{name}.json').write_text(json.dumps(doc), encoding='utf-8')
-	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -211,3 +182,32 @@ class T53(unittest.TestCase):
 			with patch.object(ActiveTurnPointer, 'resolve_turn_context', side_effect=[None, bind]), patch.object(HookWorkspaceLocator, 'resolve_payload_workspace', return_value=('child-1', srv, None, (srv, tdir))), patch.object(HookWorkspaceLocator, 'active_backend', return_value=None), patch.object(TurnScopeResolver, 'resolve_primary_cid', return_value='p1'):
 				RepoTouchLedger.record_allowed_write('edit_file', {'Path': str(site)}, {'conversationId': 'child-1', 'cwd': str(srv)}, {'decision': 'allow'})
 			self.assertIn('apache/conf/sites/12190.conf', RepoTouchLedger.read_turn_repos(tdir, 't1').get(srv.as_posix().casefold(), ()))
+	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
+	# @used-by :meth:`T53.t3()`
+	# @used-by :meth:`T53.t9()`
+	@classmethod
+	def _seed_server(cls, base: Path) -> tuple[Path, Path]:
+		srv, tdir = (base / 'srv', base / 'srv/\ua616/data/turns')
+		(srv / '.git').mkdir(parents=True)
+		(srv / '\ua616').mkdir(parents=True)
+		(srv / '\ua616/paths.json').write_text(json.dumps({'profile': 'server', 'version': 1}), encoding='utf-8')
+		cls._write_turn(tdir, 't1', {'conversation_id': 'c1', 'project_root': str(srv)})
+		cls._write_turn(tdir, 't2', {'conversation_id': 'c2', 'project_root': str(srv)})
+		for rel in ('apache/conf/sites/12190-m-latest.conf', 'apache/conf/sites/other.conf', 'nginx/conf/sites/2190-m-latest.conf', 'cfg/httpd.conf'):
+			p = srv / rel
+			p.parent.mkdir(parents=True, exist_ok=True)
+			p.write_text('# conf\n', encoding='utf-8')
+		return (srv, tdir)
+	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
+	# @used-by :meth:`T53._seed_server()`
+	# @used-by :meth:`T53.t1()`
+	# @used-by :meth:`T53.t10()`
+	# @used-by :meth:`T53.t2()`
+	# @used-by :meth:`T53.t7()`
+	# @used-by :meth:`T53.t9()`
+	@staticmethod
+	def _write_turn(tdir: Path, name: str, payload: dict) -> None:
+		tdir.mkdir(parents=True, exist_ok=True)
+		now = (datetime.now(timezone.utc) - timedelta(seconds=30)).isoformat()
+		doc = {'key': name, 'status': 'open', 'updated_at': now, **payload}
+		(tdir / f'{name}.json').write_text(json.dumps(doc), encoding='utf-8')

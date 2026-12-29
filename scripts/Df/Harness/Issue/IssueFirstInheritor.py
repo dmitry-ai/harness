@@ -22,6 +22,40 @@ class IssueFirstInheritor:
 		self.__info = info
 		self.__cwd = cwd
 		self.__t_path = t_path
+	# @used-by :meth:`IssueFirstInheritor.__resolve_parent_context()`
+	def __resolve_from_db_or_tx(self, child_cid: str) -> tuple[bool, str | None, str]:
+		db_parent = self.__find_parent_from_db(self.__t_path, child_cid) if child_cid else None
+		if None is not db_parent:
+			r: tuple[bool, str | None, str] = (True, db_parent, child_cid)
+		else:
+			tx_sub, tx_parent = self.__find_parent_from_tx(self.__t_path)
+			if tx_sub:
+				r = (True, tx_parent, child_cid)
+			elif bool(self.__payload.get('isSubagent')) or 'subagent' == str(self.__payload.get('role') or '').strip().lower():
+				r = (True, None, child_cid)
+			else:
+				r = (False, None, child_cid)
+		return r
+	# @used-by :meth:`IssueFirstInheritor.has_inherited_open_parent()`
+	def __resolve_parent_context(self) -> tuple[bool, str | None, str]:
+		_, path_cid = self.__brain_dir_and_cid(self.__t_path)
+		child_cid = str(self.__payload.get('conversationId') or self.__payload.get('conversation_id') or path_cid or '').strip()
+		explicit_p = str(self.__payload.get('parentConversationId') or self.__payload.get('parent_conversation_id') or '').strip()
+		return (True, explicit_p, child_cid) if explicit_p else self.__resolve_from_db_or_tx(child_cid)
+	# @used-by :func:`agent_tools.issue_first_inherit.has_inherited_open_parent_issue()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__check_pending_target()`
+	# @used-by :meth:`IssueFirstInheritor.missing_transcript_error()`
+	def has_inherited_open_parent(self) -> bool:
+		is_sub, parent_cid, child_cid = self.__resolve_parent_context()
+		if not is_sub:
+			r = False
+		else:
+			slug = str(self.__info.get('repo_slug') or '').strip()
+			roots = self.__candidate_project_roots(Path(self.__info['repo_root']), self.__cwd)
+			ev_dirs, turn_dirs = self.__turns_and_evidence_dirs(roots)
+			cands = self.__iter_candidate_issue_nums(turn_dirs, slug.lower(), parent_cid, child_cid)
+			r = any((self.__is_verified_open_parent(ev_dirs, slug, num) for num in cands))
+		return r
 	# @used-by :meth:`IssueFirstInheritor.__find_parent_from_db()`
 	# @used-by :meth:`IssueFirstInheritor.__resolve_parent_context()`
 	@staticmethod
@@ -182,26 +216,6 @@ class IssueFirstInheritor:
 			# https://github.com/dmitry-ai/harness/issues/1139
 			r = JsonlLineCodec.read_file_dicts(eff, skip_invalid=False)
 		return r
-	# @used-by :meth:`IssueFirstInheritor.__resolve_parent_context()`
-	def __resolve_from_db_or_tx(self, child_cid: str) -> tuple[bool, str | None, str]:
-		db_parent = self.__find_parent_from_db(self.__t_path, child_cid) if child_cid else None
-		if None is not db_parent:
-			r: tuple[bool, str | None, str] = (True, db_parent, child_cid)
-		else:
-			tx_sub, tx_parent = self.__find_parent_from_tx(self.__t_path)
-			if tx_sub:
-				r = (True, tx_parent, child_cid)
-			elif bool(self.__payload.get('isSubagent')) or 'subagent' == str(self.__payload.get('role') or '').strip().lower():
-				r = (True, None, child_cid)
-			else:
-				r = (False, None, child_cid)
-		return r
-	# @used-by :meth:`IssueFirstInheritor.has_inherited_open_parent()`
-	def __resolve_parent_context(self) -> tuple[bool, str | None, str]:
-		_, path_cid = self.__brain_dir_and_cid(self.__t_path)
-		child_cid = str(self.__payload.get('conversationId') or self.__payload.get('conversation_id') or path_cid or '').strip()
-		explicit_p = str(self.__payload.get('parentConversationId') or self.__payload.get('parent_conversation_id') or '').strip()
-		return (True, explicit_p, child_cid) if explicit_p else self.__resolve_from_db_or_tx(child_cid)
 	# @used-by :meth:`IssueFirstInheritor.has_inherited_open_parent()`
 	@staticmethod
 	def __turns_and_evidence_dirs(roots: list[Path]) -> tuple[list[Path], list[Path]]:
@@ -225,20 +239,6 @@ class IssueFirstInheritor:
 				base_idx = idx - 1 if 0 < idx and '_' == parts[idx - 1] else idx
 				r = Path(*parts[:base_idx]).resolve() if 0 < base_idx else None
 				break
-		return r
-	# @used-by :func:`agent_tools.issue_first_inherit.has_inherited_open_parent_issue()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__check_pending_target()`
-	# @used-by :meth:`IssueFirstInheritor.missing_transcript_error()`
-	def has_inherited_open_parent(self) -> bool:
-		is_sub, parent_cid, child_cid = self.__resolve_parent_context()
-		if not is_sub:
-			r = False
-		else:
-			slug = str(self.__info.get('repo_slug') or '').strip()
-			roots = self.__candidate_project_roots(Path(self.__info['repo_root']), self.__cwd)
-			ev_dirs, turn_dirs = self.__turns_and_evidence_dirs(roots)
-			cands = self.__iter_candidate_issue_nums(turn_dirs, slug.lower(), parent_cid, child_cid)
-			r = any((self.__is_verified_open_parent(ev_dirs, slug, num) for num in cands))
 		return r
 	# @used-by :func:`agent_tools.issue_first_inherit.missing_transcript_issue_first_error()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.__evaluate_with_payload()`

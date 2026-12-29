@@ -10,6 +10,17 @@ class SiteSummarizer:
 	def __init__(self, root, results) -> None:
 		self.__root = root
 		self.__results = results
+	# @used-by :func:`agent_tools.research.compute_site_summary()`
+	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__build_batch_result()`
+	def summarize(self) -> dict:
+		from agent_tools.path_registry import project_paths
+		kb_dir = project_paths(self.__root, exact_root=True).kb_dir
+		state: dict = {'titles': {}, 'descriptions': {}, 'missing_h1': [], 'multiple_h1': [], 'overlong_titles': [], 'thin_urls': [], 'all_identifiers': set(), 'cms_domains': set(), 'html_pages': 0}
+		for item in self.__results or []:
+			loaded = self.__load_html_ext(kb_dir, item)
+			if None is not loaded:
+				self.__record_page(loaded[0], loaded[1], state)
+		return {'inspected_html_pages': state['html_pages'], 'missing_h1_urls': state['missing_h1'], 'multiple_h1_urls': state['multiple_h1'], 'overlong_title_urls': state['overlong_titles'], 'duplicate_titles': {k: v for k, v in state['titles'].items() if 1 < len(v)}, 'duplicate_meta_descriptions': {k: v for k, v in state['descriptions'].items() if 1 < len(v)}, 'thin_content_urls': state['thin_urls'], 'all_tracking_identifiers': sorted(state['all_identifiers']), 'cms_technical_domains': sorted(state['cms_domains'])}
 	# @used-by :meth:`SiteSummarizer.summarize()`
 	@staticmethod
 	def __load_html_ext(kb_dir: Path, item) -> tuple[str, dict] | None:
@@ -54,14 +65,3 @@ class SiteSummarizer:
 		desc = ((ext.get('meta') or {}).get('description') or '').strip()
 		if desc:
 			state['descriptions'].setdefault(desc, []).append(url)
-	# @used-by :func:`agent_tools.research.compute_site_summary()`
-	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__build_batch_result()`
-	def summarize(self) -> dict:
-		from agent_tools.path_registry import project_paths
-		kb_dir = project_paths(self.__root, exact_root=True).kb_dir
-		state: dict = {'titles': {}, 'descriptions': {}, 'missing_h1': [], 'multiple_h1': [], 'overlong_titles': [], 'thin_urls': [], 'all_identifiers': set(), 'cms_domains': set(), 'html_pages': 0}
-		for item in self.__results or []:
-			loaded = self.__load_html_ext(kb_dir, item)
-			if None is not loaded:
-				self.__record_page(loaded[0], loaded[1], state)
-		return {'inspected_html_pages': state['html_pages'], 'missing_h1_urls': state['missing_h1'], 'multiple_h1_urls': state['multiple_h1'], 'overlong_title_urls': state['overlong_titles'], 'duplicate_titles': {k: v for k, v in state['titles'].items() if 1 < len(v)}, 'duplicate_meta_descriptions': {k: v for k, v in state['descriptions'].items() if 1 < len(v)}, 'thin_content_urls': state['thin_urls'], 'all_tracking_identifiers': sorted(state['all_identifiers']), 'cms_technical_domains': sorted(state['cms_domains'])}

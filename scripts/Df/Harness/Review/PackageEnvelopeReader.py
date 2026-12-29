@@ -17,6 +17,21 @@ class PackageEnvelopeReader:
 		self.__expected_kind = expected_kind
 		self.__error_msg = error_msg
 		self.__inside = inside if None is inside_fn else inside_fn
+	# @used-by :func:`agent_tools.review.read_package_envelope()`
+	# @used-by :meth:`Df.Harness.Review.PackageReader.PackageReader.read_package()`
+	def read_envelope(self) -> tuple:
+		from agent_tools.path_registry import canonicalize_root_dir, same_project_root
+		root_p = canonicalize_root_dir(self.__root)
+		path = self.__inside(root_p, self.__reference)
+		raw, data = read_addressed_json(path, suffix='-inputs.json', error_msg=self.__error_msg)
+		if _REVIEW_SCHEMA != data.get('schema_version') or (None is not self.__expected_kind and data.get('kind') != self.__expected_kind) or (not same_project_root(data.get('project_root'), root_p)) or (data.get('subject_sha256') != self.subject_digest(data)):
+			raise ValueError(self.__error_msg)
+		resp = data.get('response') if isinstance(data.get('response'), dict) else {}
+		candidate = self.__inside(root_p, resp.get('file', ''))
+		cand_bytes = candidate.read_bytes() if candidate.is_file() else None
+		if None is cand_bytes or df_sha256(cand_bytes) != resp.get('sha256') or (None is not resp.get('bytes') and len(cand_bytes) != resp.get('bytes')):
+			raise ValueError('Reviewed candidate response bytes differ or are missing')
+		return (root_p, raw, data, cand_bytes)
 	# @used-by :func:`agent_tools.review._analysis()`
 	# @used-by :meth:`Df.Harness.Review.ApprovedDigestCollector.ApprovedDigestCollector.__load_index()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__init__()`
@@ -41,18 +56,3 @@ class PackageEnvelopeReader:
 		fields = ('project_root', 'job_id', 'requests', 'response', 'kb_inputs', 'evidence_inputs') if 'client_text' != package.get('kind') else ('project_root', 'job_id', 'requests', 'target', 'kb_inputs', 'evidence_inputs')
 		extra = {} if 'client_text' != package.get('kind') else {'response_sha256': package['response']['sha256'], 'baseline_sha256': package['baseline']['sha256']}
 		return df_sha256(json_data({k: package[k] for k in fields} | extra))
-	# @used-by :func:`agent_tools.review.read_package_envelope()`
-	# @used-by :meth:`Df.Harness.Review.PackageReader.PackageReader.read_package()`
-	def read_envelope(self) -> tuple:
-		from agent_tools.path_registry import canonicalize_root_dir, same_project_root
-		root_p = canonicalize_root_dir(self.__root)
-		path = self.__inside(root_p, self.__reference)
-		raw, data = read_addressed_json(path, suffix='-inputs.json', error_msg=self.__error_msg)
-		if _REVIEW_SCHEMA != data.get('schema_version') or (None is not self.__expected_kind and data.get('kind') != self.__expected_kind) or (not same_project_root(data.get('project_root'), root_p)) or (data.get('subject_sha256') != self.subject_digest(data)):
-			raise ValueError(self.__error_msg)
-		resp = data.get('response') if isinstance(data.get('response'), dict) else {}
-		candidate = self.__inside(root_p, resp.get('file', ''))
-		cand_bytes = candidate.read_bytes() if candidate.is_file() else None
-		if None is cand_bytes or df_sha256(cand_bytes) != resp.get('sha256') or (None is not resp.get('bytes') and len(cand_bytes) != resp.get('bytes')):
-			raise ValueError('Reviewed candidate response bytes differ or are missing')
-		return (root_p, raw, data, cand_bytes)

@@ -24,20 +24,6 @@ class T115(unittest.TestCase):
 	# 2026-12-28
 	# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
 	# https://github.com/dmitry-ai/harness/issues/1171
-	# @used-by :meth:`T115.t3()`
-	# @used-by :meth:`T115.t4()`
-	@classmethod
-	def _seed_design_approval(cls, root: Path, issue_url: str, *, child_num: int | None=None) -> None:
-		arch = root / '\ua616/data/arch-reviews'
-		arch.mkdir(parents=True, exist_ok=True)
-		(arch / 'index.json').write_text(json.dumps({'approved_subjects': {'s1': {'issue_url': issue_url, 'kind': 'design'}}}), encoding='utf-8')
-		if None is not child_num:
-			ev = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__demo-repo'
-			ev.mkdir(parents=True, exist_ok=True)
-			(ev / f'issue-{child_num}.json').write_text(json.dumps({'body': 'Parent: #200\n', 'html_url': cls._CHILD_URL, 'number': child_num, 'parent_number': 200, 'repo': 'dmitry-ai/demo-repo', 'state': 'open'}), encoding='utf-8')
-	# 2026-12-28
-	# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
-	# https://github.com/dmitry-ai/harness/issues/1171
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -98,5 +84,19 @@ class T115(unittest.TestCase):
 				self._seed_design_approval(root, self._CHILD_URL)
 				art = PrePrepareStaticGate.prepare_artifacts('code_diff', spec_text=None, response_text=None, repo=root, modules=mods, root=root, ledger_entry={'issue_url': self._CHILD_URL})
 				self.assertEqual(sorted(mods), sorted(art['ast_manifest']))
+	# 2026-12-28
+	# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
+	# https://github.com/dmitry-ai/harness/issues/1171
+	# @used-by :meth:`T115.t3()`
+	# @used-by :meth:`T115.t4()`
+	@classmethod
+	def _seed_design_approval(cls, root: Path, issue_url: str, *, child_num: int | None=None) -> None:
+		arch = root / '\ua616/data/arch-reviews'
+		arch.mkdir(parents=True, exist_ok=True)
+		(arch / 'index.json').write_text(json.dumps({'approved_subjects': {'s1': {'issue_url': issue_url, 'kind': 'design'}}}), encoding='utf-8')
+		if None is not child_num:
+			ev = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__demo-repo'
+			ev.mkdir(parents=True, exist_ok=True)
+			(ev / f'issue-{child_num}.json').write_text(json.dumps({'body': 'Parent: #200\n', 'html_url': cls._CHILD_URL, 'number': child_num, 'parent_number': 200, 'repo': 'dmitry-ai/demo-repo', 'state': 'open'}), encoding='utf-8')
 if '__main__' == __name__:
 	unittest.main()

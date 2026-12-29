@@ -8,11 +8,6 @@ class SafeRedirects(HTTPRedirectHandler):
 	# @used-by :meth:`Df.Harness.Research.Collector.Collector.fetch()`
 	def __init__(self) -> None:
 		self.chain: list[dict] = []
-	# @used-by :meth:`SafeRedirects.redirect_request()`
-	@staticmethod
-	def __origin(url: str) -> tuple[str, str | None, int]:
-		value = urlsplit(url)
-		return (value.scheme, value.hostname, value.port or (443 if 'https' == value.scheme else 80))
 	# @used-by :meth:`urllib.request.HTTPRedirectHandler.redirect_request()`
 	# @see :meth:`urllib.request.HTTPRedirectHandler.redirect_request()`
 	@override
@@ -25,3 +20,8 @@ class SafeRedirects(HTTPRedirectHandler):
 					if key.lower() in ('authorization', 'cookie', 'proxy-authorization'):
 						redirected.remove_header(key)
 		return redirected
+	# @used-by :meth:`SafeRedirects.redirect_request()`
+	@staticmethod
+	def __origin(url: str) -> tuple[str, str | None, int]:
+		value = urlsplit(url)
+		return (value.scheme, value.hostname, value.port or (443 if 'https' == value.scheme else 80))

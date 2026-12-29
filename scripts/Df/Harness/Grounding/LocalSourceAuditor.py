@@ -38,13 +38,6 @@ class LocalSourceAuditor:
 		self.linked_analyses: list[Path] = []
 		# 2026-11-29 "Lazy-load LocalSourceAuditor.ledger_tuples to prevent PreToolUse hook timeouts": https://github.com/dmitry-ai/harness/issues/471
 		self.__ledger_tuples: list[dict] | None = None
-	# @used-by :meth:`LocalSourceAuditor.__load_ledger_tuples()`
-	@staticmethod
-	def __append_unique_tuple(tup: dict, seen_keys: set[tuple], out: list[dict]) -> None:
-		tkey = (tup.get('entity'), tup.get('attribute'), tup.get('value'), tup.get('source_locator'))
-		if tkey not in seen_keys:
-			seen_keys.add(tkey)
-			out.append(tup)
 	# @used-by :meth:`LocalSourceAuditor.run()`
 	def __audit_block(self, block) -> None:
 		if 'heading_open' == block.type or ('list_item_open' == block.type and 1 == self.list_depth):
@@ -180,3 +173,10 @@ class LocalSourceAuditor:
 				# 2026-11-29 "Enforce one-way legacy ratchet on edits to existing Markdown files in MarkdownSlopGate and ResponseAuditor": https://github.com/dmitry-ai/harness/issues/470
 				r = list(dict.fromkeys(self.errors)) if self.__dedupe else list(self.errors)
 		return r
+	# @used-by :meth:`LocalSourceAuditor.__load_ledger_tuples()`
+	@staticmethod
+	def __append_unique_tuple(tup: dict, seen_keys: set[tuple], out: list[dict]) -> None:
+		tkey = (tup.get('entity'), tup.get('attribute'), tup.get('value'), tup.get('source_locator'))
+		if tkey not in seen_keys:
+			seen_keys.add(tkey)
+			out.append(tup)

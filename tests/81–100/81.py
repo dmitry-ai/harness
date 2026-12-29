@@ -24,20 +24,6 @@ class T81(unittest.TestCase):
 	_WARM = (_warm_pr.load_registry(), _warm_sd(env={'ANTIGRAVITY_CONVERSATION_ID': 'warm'}).detect(), dfh_evaluate_hot_hook_transitive_budgets(_WT, ['scripts/check_pre_invocation.py', 'scripts/Df/Harness/Hook/PreInvocationGate.py', 'scripts/Df/Harness/Gate/ActiveTurnPointer.py']), IssueScopeContextResolver.resolve({'env': {}}), ActiveTurnPointer.read(_TMP_ROOT, 'warm'))
 	atexit.register(shutil.rmtree, _TMP_ROOT, True)
 	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
-	# @used-by :meth:`T81.t2()`
-	# @used-by :meth:`T81.t3()`
-	@classmethod
-	def _seed_ws(cls, name: str, slug: str='acme/demo') -> tuple[Path, Path, Path]:
-		root = cls._TMP_ROOT / name
-		tdir, sc = (root / '\ua616/data/turns', root / '\ua616/data/scratch')
-		tdir.mkdir(parents=True, exist_ok=True)
-		sc.mkdir(parents=True, exist_ok=True)
-		(root / '.git').mkdir(exist_ok=True)
-		(root / '.git/config').write_text(f'[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
-		bf = sc / 'body.md'
-		bf.write_text('body\n', encoding='utf-8')
-		return (root, tdir, bf)
-	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		root = self._TMP_ROOT / 'c1'
@@ -103,5 +89,19 @@ class T81(unittest.TestCase):
 		self.assertEqual('codex', ActiveTurnPointer.read(tdir, '44444444-4444-4444-8444-444444444444')['platform'])
 		repo_root = Path(__file__).resolve().parents[2]
 		self.assertEqual([], dfh_evaluate_hot_hook_transitive_budgets(repo_root, ['scripts/check_pre_invocation.py', 'scripts/Df/Harness/Hook/PreInvocationGate.py', 'scripts/Df/Harness/Gate/ActiveTurnPointer.py']))
+	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
+	# @used-by :meth:`T81.t2()`
+	# @used-by :meth:`T81.t3()`
+	@classmethod
+	def _seed_ws(cls, name: str, slug: str='acme/demo') -> tuple[Path, Path, Path]:
+		root = cls._TMP_ROOT / name
+		tdir, sc = (root / '\ua616/data/turns', root / '\ua616/data/scratch')
+		tdir.mkdir(parents=True, exist_ok=True)
+		sc.mkdir(parents=True, exist_ok=True)
+		(root / '.git').mkdir(exist_ok=True)
+		(root / '.git/config').write_text(f'[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
+		bf = sc / 'body.md'
+		bf.write_text('body\n', encoding='utf-8')
+		return (root, tdir, bf)
 if '__main__' == __name__:
 	unittest.main()

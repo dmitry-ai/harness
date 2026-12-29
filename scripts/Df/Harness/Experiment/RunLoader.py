@@ -18,14 +18,6 @@ class RunLoader:
 		self.__root = root
 		self.__reference = reference
 	# @used-by :meth:`RunLoader.load_run()`
-	@staticmethod
-	def __check_unsigned_digest(path: Path, run: dict) -> None:
-		unsigned = json.loads(json.dumps(run))
-		for artifact in unsigned.get('artifacts', []):
-			artifact.pop('path', None)
-		if path.parent.name != RequirementValidator.digest(unsigned):
-			raise ValueError('Immutable experimental run metadata changed')
-	# @used-by :meth:`RunLoader.load_run()`
 	def __load_raw(self, pp) -> tuple[Path, dict]:
 		path = inside(pp.kb_dir, self.__reference)
 		run = json.loads(path.read_text(encoding='utf-8'))
@@ -56,3 +48,11 @@ class RunLoader:
 		if issues or run.get('capabilities') != CapabilityResolver(run).capabilities():
 			raise ValueError('; '.join(issues or ['Experimental capabilities differ from recorded measurements']))
 		return run
+	# @used-by :meth:`RunLoader.load_run()`
+	@staticmethod
+	def __check_unsigned_digest(path: Path, run: dict) -> None:
+		unsigned = json.loads(json.dumps(run))
+		for artifact in unsigned.get('artifacts', []):
+			artifact.pop('path', None)
+		if path.parent.name != RequirementValidator.digest(unsigned):
+			raise ValueError('Immutable experimental run metadata changed')

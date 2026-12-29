@@ -31,17 +31,6 @@ class OpenerTabCreator:
 					TabRemover(self.__sess, None, None, ti.get('targetId') or ti.get('id')).remove()
 		except Exception:
 			pass
-	# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
-	# @used-by :meth:`OpenerTabCreator.__open()`
-	@staticmethod
-	def __field(value, *path):
-		r = value
-		try:
-			for key in path:
-				r = r[key]
-		except (KeyError, TypeError) as err:
-			raise RuntimeError('Opener tab protocol response lacks ' + '.'.join(path)) from err
-		return r
 	# @used-by :meth:`OpenerTabCreator.create()`
 	# @used-by tests/81–100/88.py::T88::t6
 	def __open(self, opener_id: str, placeholder: str) -> None:
@@ -76,3 +65,14 @@ class OpenerTabCreator:
 			self.__discard(placeholder)
 			raise
 		return (target_id, None)
+	# 2026-12-10 "Open authenticated tabs from a verified Default tab without M-2A": https://github.com/dmitry-ai/harness/issues/669
+	# @used-by :meth:`OpenerTabCreator.__open()`
+	@staticmethod
+	def __field(value, *path):
+		r = value
+		try:
+			for key in path:
+				r = r[key]
+		except (KeyError, TypeError) as err:
+			raise RuntimeError('Opener tab protocol response lacks ' + '.'.join(path)) from err
+		return r

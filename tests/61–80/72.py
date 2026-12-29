@@ -29,40 +29,6 @@ class T72(unittest.TestCase):
 	_WARM = (ActivePolicyProjection, ActiveTurnPointer, GateEnforcementPolicy, StageAdapter, MarkdownSlopGate({'conversationId': '00000000-0000-4000-8000-000000000000', 'cwd': str(Path('.')), 'toolCall': {'args': {'Content': '# H\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n', 'Path': 'a.md'}, 'name': 'write_file'}}).run())
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
-	# @used-by :meth:`T72.t1()`
-	# @used-by :meth:`T72.t10()`
-	# @used-by :meth:`T72.t5()`
-	# @used-by :meth:`T72.t8()`
-	@staticmethod
-	def _fake_git(calls: list[tuple[str, ...]]):
-		# @used-by :meth:`T72._fake_git()`
-		def _run(repo: Path, *args: str) -> None:
-			calls.append(tuple(args))
-			if args and 'init' == args[0]:
-				(repo / '.git').mkdir(parents=True, exist_ok=True)
-				(repo / '.git/config').write_text('[core]\n\trepositoryformatversion = 0\n', encoding='utf-8')
-		return _run
-	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
-	# @used-by :meth:`T72.t1()`
-	# @used-by :meth:`T72.t10()`
-	# @used-by :meth:`T72.t11()`
-	# @used-by :meth:`T72.t2()`
-	# @used-by :meth:`T72.t3()`
-	# @used-by :meth:`T72.t4()`
-	# @used-by :meth:`T72.t5()`
-	# @used-by :meth:`T72.t6()`
-	# @used-by :meth:`T72.t7()`
-	# @used-by :meth:`T72.t8()`
-	# @used-by :meth:`T72.t9()`
-	@classmethod
-	def _tmp_dir(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		out = Path(cls._td.name).resolve() / name
-		out.mkdir(parents=True, exist_ok=True)
-		return out
-	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		base = self._tmp_dir('t1')
@@ -234,3 +200,37 @@ class T72(unittest.TestCase):
 			rc_v = canary_release_runner.main([str(spec_v)])
 		rep = json.loads(buf.getvalue())
 		self.assertEqual((0, 0, ['json'], 'ok'), (rc_h, rc_v, rep['hook_modules']['check_stop_gate.py'], rep['turn_begin_message']))
+	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+	# @used-by :meth:`T72.t1()`
+	# @used-by :meth:`T72.t10()`
+	# @used-by :meth:`T72.t5()`
+	# @used-by :meth:`T72.t8()`
+	@staticmethod
+	def _fake_git(calls: list[tuple[str, ...]]):
+		# @used-by :meth:`T72._fake_git()`
+		def _run(repo: Path, *args: str) -> None:
+			calls.append(tuple(args))
+			if args and 'init' == args[0]:
+				(repo / '.git').mkdir(parents=True, exist_ok=True)
+				(repo / '.git/config').write_text('[core]\n\trepositoryformatversion = 0\n', encoding='utf-8')
+		return _run
+	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+	# @used-by :meth:`T72.t1()`
+	# @used-by :meth:`T72.t10()`
+	# @used-by :meth:`T72.t11()`
+	# @used-by :meth:`T72.t2()`
+	# @used-by :meth:`T72.t3()`
+	# @used-by :meth:`T72.t4()`
+	# @used-by :meth:`T72.t5()`
+	# @used-by :meth:`T72.t6()`
+	# @used-by :meth:`T72.t7()`
+	# @used-by :meth:`T72.t8()`
+	# @used-by :meth:`T72.t9()`
+	@classmethod
+	def _tmp_dir(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		out = Path(cls._td.name).resolve() / name
+		out.mkdir(parents=True, exist_ok=True)
+		return out

@@ -28,58 +28,6 @@ class T71(unittest.TestCase):
 	_GET_ADAPT = "<?php\n$fileAbsolutePath = str_replace('\\\\', '/', __DIR__) . '/' . $relativePath;\n"
 	_GET_TAMPER = "<?php\n$fileAbsolutePath = str_replace('\\\\', '/', __DIR__) . '/' . $relativePath;\n$x = 1;\n"
 	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
-	# @used-by :meth:`T71.t10()`
-	# @used-by :meth:`T71.t11()`
-	# @used-by :meth:`T71.t12()`
-	# @used-by :meth:`T71.t13()`
-	# @used-by :meth:`T71.t6()`
-	# @used-by :meth:`T71.t7()`
-	# @used-by :meth:`T71.t8()`
-	# @used-by :meth:`T71.t9()`
-	@classmethod
-	def _fixtures(cls) -> tuple[Path, Path, Path, Path, Path]:
-		if None is cls._FX:
-			tmp = tempfile.TemporaryDirectory()
-			atexit.register(tmp.cleanup)
-			root = Path(tmp.name).resolve()
-			store, m2v = cls._seed_composer_store(root)
-			(store / 'bin').mkdir(parents=True, exist_ok=True)
-			(store / 'bin/magento').write_text('#!/usr/bin/env php\n', encoding='utf-8')
-			up = cls._seed_v2_repo(root / 'up', 'https://github.com/magento/magento2.git')
-			cli = cls._seed_v2_repo(root / 'cli', 'https://github.com/keyclampstore-com/m.git')
-			cls._FX = (root, store, m2v, up, cli)
-		return cls._FX
-	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
-	# @used-by :meth:`T71._fixtures()`
-	# @used-by :meth:`T71.t2()`
-	# @used-by :meth:`T71.t3()`
-	@staticmethod
-	def _seed_v2_repo(root: Path, origin_url: str) -> Path:
-		code = root / '\u2c0f/\u227b/\u2655/\u26ef'
-		(root / '\ua616').mkdir(parents=True, exist_ok=True)
-		(code / '.git').mkdir(parents=True, exist_ok=True)
-		(code / '.git/config').write_text(f'[remote "origin"]\n\turl = {origin_url}\n', encoding='utf-8')
-		(code / 'pub').mkdir(parents=True, exist_ok=True)
-		(code / 'pub/get.php').write_text(T71._GET_CLEAN, encoding='utf-8', newline='\n')
-		return code
-	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
-	# @used-by :meth:`T71._fixtures()`
-	# @used-by :meth:`T71.t12()`
-	# @used-by :meth:`T71.t4()`
-	# @used-by :meth:`T71.t5()`
-	@staticmethod
-	def _seed_composer_store(root: Path) -> tuple[Path, Path]:
-		store, m2v = (root / 'store', root / 'm2v')
-		(store / '.git').mkdir(parents=True, exist_ok=True)
-		(store / '.git/config').write_text('[core]\n', encoding='utf-8')
-		(store / 'pub').mkdir(parents=True, exist_ok=True)
-		(store / 'composer.json').write_text(json.dumps({'require': {'magento/product-community-edition': '2.4.8-p3'}}), encoding='utf-8')
-		(store / 'pub/get.php').write_text(T71._GET_CLEAN, encoding='utf-8', newline='\n')
-		dist = m2v / '2.4.8-p3'
-		(dist / 'pub').mkdir(parents=True, exist_ok=True)
-		(dist / 'pub/get.php').write_text(T71._GET_CLEAN, encoding='utf-8', newline='\n')
-		return (store, m2v)
-	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		reg = load_registry()
@@ -239,3 +187,55 @@ class T71(unittest.TestCase):
 					self.assertFalse(DiffExecutability.classify_git_range(mono, 'BASE', 'HEAD', project_root=mono)['is_executable'])
 			with patch.object(DiffExecutability, '_DiffExecutability__git_diff_entries', return_value=[('A', 'pub/get.php', None)]), patch.object(GitBatchBlobReader, 'read_batch_bytes', return_value={'HEAD:pub/get.php': self._GET_ADAPT.encode('utf-8')}):
 				self.assertTrue(DiffExecutability.classify_git_range(mono, 'BASE', 'HEAD', project_root=mono)['is_executable'])
+	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+	# @used-by :meth:`T71.t10()`
+	# @used-by :meth:`T71.t11()`
+	# @used-by :meth:`T71.t12()`
+	# @used-by :meth:`T71.t13()`
+	# @used-by :meth:`T71.t6()`
+	# @used-by :meth:`T71.t7()`
+	# @used-by :meth:`T71.t8()`
+	# @used-by :meth:`T71.t9()`
+	@classmethod
+	def _fixtures(cls) -> tuple[Path, Path, Path, Path, Path]:
+		if None is cls._FX:
+			tmp = tempfile.TemporaryDirectory()
+			atexit.register(tmp.cleanup)
+			root = Path(tmp.name).resolve()
+			store, m2v = cls._seed_composer_store(root)
+			(store / 'bin').mkdir(parents=True, exist_ok=True)
+			(store / 'bin/magento').write_text('#!/usr/bin/env php\n', encoding='utf-8')
+			up = cls._seed_v2_repo(root / 'up', 'https://github.com/magento/magento2.git')
+			cli = cls._seed_v2_repo(root / 'cli', 'https://github.com/keyclampstore-com/m.git')
+			cls._FX = (root, store, m2v, up, cli)
+		return cls._FX
+	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+	# @used-by :meth:`T71._fixtures()`
+	# @used-by :meth:`T71.t2()`
+	# @used-by :meth:`T71.t3()`
+	@staticmethod
+	def _seed_v2_repo(root: Path, origin_url: str) -> Path:
+		code = root / '\u2c0f/\u227b/\u2655/\u26ef'
+		(root / '\ua616').mkdir(parents=True, exist_ok=True)
+		(code / '.git').mkdir(parents=True, exist_ok=True)
+		(code / '.git/config').write_text(f'[remote "origin"]\n\turl = {origin_url}\n', encoding='utf-8')
+		(code / 'pub').mkdir(parents=True, exist_ok=True)
+		(code / 'pub/get.php').write_text(T71._GET_CLEAN, encoding='utf-8', newline='\n')
+		return code
+	# 2026-12-27 "Unblock canonical Magento Windows adaptations in upstream read-only repositories and client stores": https://github.com/dmitry-ai/harness/issues/1039
+	# @used-by :meth:`T71._fixtures()`
+	# @used-by :meth:`T71.t12()`
+	# @used-by :meth:`T71.t4()`
+	# @used-by :meth:`T71.t5()`
+	@staticmethod
+	def _seed_composer_store(root: Path) -> tuple[Path, Path]:
+		store, m2v = (root / 'store', root / 'm2v')
+		(store / '.git').mkdir(parents=True, exist_ok=True)
+		(store / '.git/config').write_text('[core]\n', encoding='utf-8')
+		(store / 'pub').mkdir(parents=True, exist_ok=True)
+		(store / 'composer.json').write_text(json.dumps({'require': {'magento/product-community-edition': '2.4.8-p3'}}), encoding='utf-8')
+		(store / 'pub/get.php').write_text(T71._GET_CLEAN, encoding='utf-8', newline='\n')
+		dist = m2v / '2.4.8-p3'
+		(dist / 'pub').mkdir(parents=True, exist_ok=True)
+		(dist / 'pub/get.php').write_text(T71._GET_CLEAN, encoding='utf-8', newline='\n')
+		return (store, m2v)

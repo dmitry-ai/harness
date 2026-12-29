@@ -61,6 +61,39 @@ class StorefrontVerifier:
 		self.__headers = {str(k): str(v) for k, v in (headers or {}).items() if str(k).strip()}
 		self.__max_bytes = max(1024, int(max_bytes))
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :meth:`StorefrontVerifier.verify()`
+	def __probe_target(self, url: str, timeout: float, *, is_asset: bool, headers: Mapping[str, str]) -> dict[str, Any]:
+		if None is not self.__custom_probe:
+			chk = dict(self.__custom_probe(url, timeout))
+			ct_err = self.__check_asset_content_type(url, str(chk.get('content_type') or '')) if is_asset else None
+			if None is not ct_err:
+				chk['errors'] = [*list(chk.get('errors') or ()), ct_err]
+				chk['ok'] = False
+			r = chk
+		else:
+			r = self.__default_probe(url, timeout, headers=headers, is_asset=is_asset, max_bytes=self.__max_bytes)
+		return r
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__probe_post_failure()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer.MagentoEmergencyRecoverer.__verify_storefront()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_verify()`
+	# @used-by tests/1–20/7.py::T7::t15
+	# @used-by tests/1–20/7.py::T7::t6
+	# @used-by tests/21–40/32.py::T32::t3
+	def verify(self, urls: Sequence[str], *, asset_urls: Sequence[str]=(), timeout: float=30.0, headers: Mapping[str, str] | None=None) -> dict[str, Any]:
+		targets = list(dict.fromkeys([str(u).strip() for u in (*urls, *asset_urls) if str(u or '').strip()]))
+		if not targets:
+			r: dict[str, Any] = {'checks': [], 'errors': ['MISSING_VERIFY_URLS: no storefront or asset URLs configured'], 'valid': False}
+		else:
+			# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+			assets = {str(u).strip() for u in asset_urls if str(u or '').strip()}
+			merged_hdrs = {**self.__headers, **{str(k): str(v) for k, v in (headers or {}).items() if str(k).strip()}}
+			checks = [self.__probe_target(u, timeout, is_asset=u in assets, headers=merged_hdrs) for u in targets]
+			errors = [e for chk in checks for e in (chk.get('errors') or ())]
+			r = {'checks': checks, 'errors': errors, 'valid': not errors and all((bool(c.get('ok')) for c in checks))}
+		return r
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by :meth:`StorefrontVerifier.__probe_target()`
 	# @used-by :meth:`StorefrontVerifier.evaluate_response()`
 	@classmethod
@@ -96,19 +129,6 @@ class StorefrontVerifier:
 		except (OSError, URLError) as exc:
 			errors = [f'HTTP_CONNECT_ERROR: {url} failed ({exc})']
 		return {'bytes': len(raw), 'content_type': ct, 'errors': errors, 'ok': False, 'status': status, 'url': url} if errors else cls.evaluate_response(url, status, raw, content_type=ct, is_asset=is_asset)
-	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
-	# @used-by :meth:`StorefrontVerifier.verify()`
-	def __probe_target(self, url: str, timeout: float, *, is_asset: bool, headers: Mapping[str, str]) -> dict[str, Any]:
-		if None is not self.__custom_probe:
-			chk = dict(self.__custom_probe(url, timeout))
-			ct_err = self.__check_asset_content_type(url, str(chk.get('content_type') or '')) if is_asset else None
-			if None is not ct_err:
-				chk['errors'] = [*list(chk.get('errors') or ()), ct_err]
-				chk['ok'] = False
-			r = chk
-		else:
-			r = self.__default_probe(url, timeout, headers=headers, is_asset=is_asset, max_bytes=self.__max_bytes)
-		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`StorefrontVerifier.__default_probe()`
 	# @used-by tests/1–20/7.py::T7::t6
@@ -129,23 +149,3 @@ class StorefrontVerifier:
 			if None is not hit:
 				errors.append(f'SERVER_ERROR_MARKER: {url} returned HTTP 200 containing {hit!r}')
 		return {'bytes': len(body_bytes), 'content_type': str(content_type or ''), 'errors': errors, 'ok': 200 == int(status) and (not errors), 'status': int(status), 'url': url}
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__probe_post_failure()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer.MagentoEmergencyRecoverer.__verify_storefront()`
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__run_verify()`
-	# @used-by tests/1–20/7.py::T7::t15
-	# @used-by tests/1–20/7.py::T7::t6
-	# @used-by tests/21–40/32.py::T32::t3
-	def verify(self, urls: Sequence[str], *, asset_urls: Sequence[str]=(), timeout: float=30.0, headers: Mapping[str, str] | None=None) -> dict[str, Any]:
-		targets = list(dict.fromkeys([str(u).strip() for u in (*urls, *asset_urls) if str(u or '').strip()]))
-		if not targets:
-			r: dict[str, Any] = {'checks': [], 'errors': ['MISSING_VERIFY_URLS: no storefront or asset URLs configured'], 'valid': False}
-		else:
-			# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
-			assets = {str(u).strip() for u in asset_urls if str(u or '').strip()}
-			merged_hdrs = {**self.__headers, **{str(k): str(v) for k, v in (headers or {}).items() if str(k).strip()}}
-			checks = [self.__probe_target(u, timeout, is_asset=u in assets, headers=merged_hdrs) for u in targets]
-			errors = [e for chk in checks for e in (chk.get('errors') or ())]
-			r = {'checks': checks, 'errors': errors, 'valid': not errors and all((bool(c.get('ok')) for c in checks))}
-		return r

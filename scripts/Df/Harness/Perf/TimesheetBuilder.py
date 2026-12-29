@@ -41,6 +41,15 @@ class TimesheetBuilder:
 			hook_timings = self.__load_hook_timings(cid, all_rows, rows, sqlite_steps)
 			body = AntigravityTimesheetAnalyzer(rows, last_user_ts=u_ts, last_mod_ts=m_ts, top_gaps_limit=self.__top_gaps_limit, sqlite_steps=sqlite_steps, hook_timings=hook_timings).analyze()
 		return {'schema_version': 1, 'valid': True, 'surface': surface, 'conversation_id': cid, 'trace_file': self.__trace_path.as_posix(), 'trace_sha256': digest, 'step_count': len(rows), 'slice': {'start_step': self.__turn_start_step, 'end_step': self.__turn_end_step}, **body}
+	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
+	# @used-by :meth:`TimesheetBuilder.build()`
+	def __load_hook_timings(self, cid: str | None, all_rows: list[dict[str, Any]], rows: list[dict[str, Any]], sqlite_steps: dict[int, dict[str, Any]]) -> dict[str, Any]:
+		if not cid:
+			recs: list[dict[str, Any]] = []
+		else:
+			win_start, win_end = TimesheetBuilder.__hook_time_window(all_rows, rows, sqlite_steps, self.__turn_end_step)
+			recs = HookTimingLogRepository(self.__timing_store_dir).query(conversation_id=cid, start_ts=win_start, end_ts=win_end)
+		return HookTimingLogRepository.summarize(recs)
 	# @used-by :meth:`TimesheetBuilder.build()`
 	@staticmethod
 	def __detect_surface(rows: list[dict[str, Any]]) -> str:
@@ -72,15 +81,6 @@ class TimesheetBuilder:
 		else:
 			r = None
 		return r
-	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
-	# @used-by :meth:`TimesheetBuilder.build()`
-	def __load_hook_timings(self, cid: str | None, all_rows: list[dict[str, Any]], rows: list[dict[str, Any]], sqlite_steps: dict[int, dict[str, Any]]) -> dict[str, Any]:
-		if not cid:
-			recs: list[dict[str, Any]] = []
-		else:
-			win_start, win_end = TimesheetBuilder.__hook_time_window(all_rows, rows, sqlite_steps, self.__turn_end_step)
-			recs = HookTimingLogRepository(self.__timing_store_dir).query(conversation_id=cid, start_ts=win_start, end_ts=win_end)
-		return HookTimingLogRepository.summarize(recs)
 	# 2026-12-07 "Implement hook timing log repository and SQLite millisecond timeline adapter": https://github.com/dmitry-ai/harness/issues/562
 	# @used-by :meth:`TimesheetBuilder.__hook_time_window()`
 	@staticmethod

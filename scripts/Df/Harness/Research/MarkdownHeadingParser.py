@@ -19,6 +19,37 @@ class MarkdownHeadingParser:
 	def __init__(self, content: str) -> None:
 		self.__content = content
 	# @used-by :meth:`MarkdownHeadingParser.parse()`
+	def __extract_frontmatter(self) -> tuple[str, str, int]:
+		raw_lines = self.__content.splitlines(keepends=True)
+		fm_title, body_text, line_offset = ('', self.__content, 0)
+		fm_m = re.match('\\A---[ \\t]*\\r?\\n([^\\r\\n]+(?:\\r?\\n.*?)?)\\r?\\n(?:---|\\.\\.\\.)[ \\t]*(?:\\r?\\n|$)', self.__content)
+		if fm_m:
+			fm_lines = fm_m.group(1).splitlines()
+			valid_yaml = bool(fm_lines) and (not fm_lines[0].lstrip().startswith('#')) and all((re.match('^(?:[A-Za-z0-9_.-]+\\s*:.*|[ \\t]+(?:-|\\S).*|-\\s+.*|[ \\t]*#.*|[ \\t]*)$', ln) for ln in fm_lines)) and any((re.match('^[A-Za-z0-9_.-]+\\s*:', ln) for ln in fm_lines))
+			if valid_yaml:
+				tm_hit = next((re.match('^title:\\s*(.+?)\\s*$', ln) for ln in fm_lines if re.match('^title:\\s*(.+?)\\s*$', ln)), None)
+				fm_title = tm_hit.group(1).strip().strip('"\'') if tm_hit else ''
+				line_offset = self.__content[:fm_m.end()].count('\n')
+				body_text = ''.join(raw_lines[line_offset:])
+		return (fm_title, body_text, line_offset)
+	# @used-by :func:`agent_tools.links.heading_anchors()`
+	# @used-by :func:`agent_tools.links.parse_markdown_headings()`
+	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__compute_slug()`
+	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__shift_artifact_body()`
+	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.build()`
+	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.__validate_target_fragment()`
+	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.validate_content()`
+	# @used-by :meth:`Df.Harness.Research.MarkdownExtractor.MarkdownExtractor.extract()`
+	# @used-by tests/101–120/108.py
+	# @used-by tests/101–120/108.py::T108::t3
+	def parse(self) -> tuple[list[dict], set[str], set[str], str]:
+		fm_title, body_text, line_offset = self.__extract_frontmatter()
+		rows, explicit_counts = self.__collect_rows(body_text, line_offset)
+		headings, all_anchors = self.__resolve_anchors(rows, explicit_counts)
+		ambiguous = {aid for aid, cnt in explicit_counts.items() if 1 < cnt}
+		doc_title = fm_title or next((h['text'] for h in headings if 1 == h['level'] and h['text']), '') or next((h['text'] for h in headings if h['text']), '')
+		return (headings, all_anchors, ambiguous, doc_title)
+	# @used-by :meth:`MarkdownHeadingParser.parse()`
 	@staticmethod
 	def __collect_rows(body_text: str, line_offset: int) -> tuple[list[tuple[int, str, str | None, str, int]], Counter]:
 		# 2026-12-27
@@ -50,20 +81,6 @@ class MarkdownHeadingParser:
 		used_slugs.add(anchor)
 		return anchor
 	# @used-by :meth:`MarkdownHeadingParser.parse()`
-	def __extract_frontmatter(self) -> tuple[str, str, int]:
-		raw_lines = self.__content.splitlines(keepends=True)
-		fm_title, body_text, line_offset = ('', self.__content, 0)
-		fm_m = re.match('\\A---[ \\t]*\\r?\\n([^\\r\\n]+(?:\\r?\\n.*?)?)\\r?\\n(?:---|\\.\\.\\.)[ \\t]*(?:\\r?\\n|$)', self.__content)
-		if fm_m:
-			fm_lines = fm_m.group(1).splitlines()
-			valid_yaml = bool(fm_lines) and (not fm_lines[0].lstrip().startswith('#')) and all((re.match('^(?:[A-Za-z0-9_.-]+\\s*:.*|[ \\t]+(?:-|\\S).*|-\\s+.*|[ \\t]*#.*|[ \\t]*)$', ln) for ln in fm_lines)) and any((re.match('^[A-Za-z0-9_.-]+\\s*:', ln) for ln in fm_lines))
-			if valid_yaml:
-				tm_hit = next((re.match('^title:\\s*(.+?)\\s*$', ln) for ln in fm_lines if re.match('^title:\\s*(.+?)\\s*$', ln)), None)
-				fm_title = tm_hit.group(1).strip().strip('"\'') if tm_hit else ''
-				line_offset = self.__content[:fm_m.end()].count('\n')
-				body_text = ''.join(raw_lines[line_offset:])
-		return (fm_title, body_text, line_offset)
-	# @used-by :meth:`MarkdownHeadingParser.parse()`
 	@classmethod
 	def __resolve_anchors(cls, rows: list[tuple[int, str, str | None, str, int]], explicit_counts: Counter) -> tuple[list[dict], set[str]]:
 		used_slugs: set[str] = set(explicit_counts.keys())
@@ -78,20 +95,3 @@ class MarkdownHeadingParser:
 					sec_anchors.append(anchor)
 			headings.append({'level': level, 'text': clean_title, 'anchor': explicit_id or (sec_anchors[0] if sec_anchors else None), 'section_anchors': sec_anchors, 'start_line': start_line})
 		return (headings, all_anchors)
-	# @used-by :func:`agent_tools.links.heading_anchors()`
-	# @used-by :func:`agent_tools.links.parse_markdown_headings()`
-	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__compute_slug()`
-	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.__shift_artifact_body()`
-	# @used-by :meth:`Df.Harness.Artifact.CompositeDeliverableBuilder.CompositeDeliverableBuilder.build()`
-	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.__validate_target_fragment()`
-	# @used-by :meth:`Df.Harness.Research.LinkAuditor.LinkAuditor.validate_content()`
-	# @used-by :meth:`Df.Harness.Research.MarkdownExtractor.MarkdownExtractor.extract()`
-	# @used-by tests/101–120/108.py
-	# @used-by tests/101–120/108.py::T108::t3
-	def parse(self) -> tuple[list[dict], set[str], set[str], str]:
-		fm_title, body_text, line_offset = self.__extract_frontmatter()
-		rows, explicit_counts = self.__collect_rows(body_text, line_offset)
-		headings, all_anchors = self.__resolve_anchors(rows, explicit_counts)
-		ambiguous = {aid for aid, cnt in explicit_counts.items() if 1 < cnt}
-		doc_title = fm_title or next((h['text'] for h in headings if 1 == h['level'] and h['text']), '') or next((h['text'] for h in headings if h['text']), '')
-		return (headings, all_anchors, ambiguous, doc_title)

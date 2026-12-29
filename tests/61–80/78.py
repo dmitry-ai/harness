@@ -28,18 +28,6 @@ import unittest
 # @used-by :mod:`unittest`
 class T78(unittest.TestCase):
 	# 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
-	# @used-by :meth:`T78.t1()`
-	# @used-by :meth:`T78.t2()`
-	# @used-by :meth:`T78.t3()`
-	# @used-by :meth:`T78.t4()`
-	@staticmethod
-	def _write_mods(root: Path, files: dict[str, str]) -> list[str]:
-		for rel, txt in files.items():
-			fp = root / rel
-			fp.parent.mkdir(parents=True, exist_ok=True)
-			fp.write_text(txt, encoding='utf-8')
-		return sorted(files)
-	# 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -191,5 +179,17 @@ class T78(unittest.TestCase):
 				self.assertFalse(WorktreeDiffBaseSpecification(non_git, 'master', git_exec_fn=dfh_git_exec).is_satisfied_by())
 				self.assertFalse(WorktreeDiffBaseSpecification(non_git, 'master', git_exec_fn=worktree_flow._git_exec).is_satisfied_by())
 			self.assertEqual(0, m_read.call_count)
+	# 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
+	# @used-by :meth:`T78.t1()`
+	# @used-by :meth:`T78.t2()`
+	# @used-by :meth:`T78.t3()`
+	# @used-by :meth:`T78.t4()`
+	@staticmethod
+	def _write_mods(root: Path, files: dict[str, str]) -> list[str]:
+		for rel, txt in files.items():
+			fp = root / rel
+			fp.parent.mkdir(parents=True, exist_ok=True)
+			fp.write_text(txt, encoding='utf-8')
+		return sorted(files)
 if '__main__' == __name__:
 	unittest.main()

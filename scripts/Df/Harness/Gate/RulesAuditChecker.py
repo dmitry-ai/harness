@@ -40,6 +40,17 @@ class RulesAuditChecker:
 		self.__workspace_files = workspace_files
 		self.__primary = primary
 		self.__policy = RulesBudgetPolicy.from_overrides(max_file_bytes=max_file_bytes, max_always_on_bytes=max_always_on_bytes, max_always_on_tokens=max_always_on_tokens)
+	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.audit()`
+	def check(self) -> list[dict]:
+		return [
+			# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+			*RulesAuditChecker.check_budget_smells(self.__entries, self.__workspace_files, max_file_bytes=self.__policy.file_bytes_override, max_always_on_bytes=self.__policy.max_always_on_bytes, max_always_on_tokens=self.__policy.max_always_on_tokens),
+			*RulesAuditChecker.check_html_comments(self.__entries),
+			*RulesAuditChecker.check_cross_platform_leaks(self.__entries, self.__workspace_files),
+			*RulesAuditChecker.check_links_and_blind_references(self.__entries),
+			*RulesAuditChecker.check_instruction_drift(self.__entries, self.__primary),
+			*RulesAuditChecker.check_skill_leakage_duplicates(self.__entries, self.__primary),
+		]
 	# @used-by :meth:`RulesAuditChecker.check_skill_leakage_duplicates()`
 	@staticmethod
 	def __collect_skill_fingerprints(primary: Path) -> tuple[dict[str, str], dict[str, str]]:
@@ -289,14 +300,3 @@ class RulesAuditChecker:
 		# "Project Codex-free OpenCode workspace AGENTS.md adapter in NativeBuilder":
 		# https://github.com/dmitry-ai/harness/issues/1157
 		return RulesManifest.is_generated_workspace_adapter(filename, text)
-	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.audit()`
-	def check(self) -> list[dict]:
-		return [
-			# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
-			*RulesAuditChecker.check_budget_smells(self.__entries, self.__workspace_files, max_file_bytes=self.__policy.file_bytes_override, max_always_on_bytes=self.__policy.max_always_on_bytes, max_always_on_tokens=self.__policy.max_always_on_tokens),
-			*RulesAuditChecker.check_html_comments(self.__entries),
-			*RulesAuditChecker.check_cross_platform_leaks(self.__entries, self.__workspace_files),
-			*RulesAuditChecker.check_links_and_blind_references(self.__entries),
-			*RulesAuditChecker.check_instruction_drift(self.__entries, self.__primary),
-			*RulesAuditChecker.check_skill_leakage_duplicates(self.__entries, self.__primary),
-		]

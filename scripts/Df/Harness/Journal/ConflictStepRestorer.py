@@ -49,11 +49,6 @@ class ConflictStepRestorer:
 		self.__dry_run = bool(opts.get('dry_run', False))
 		self.__sync_title = bool(opts.get('sync_title', False))
 	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`ConflictStepRestorer.__apply_writes()`
-	@staticmethod
-	def __admission_path(adm: Any) -> Path | None:
-		return Path(adm['file']) if isinstance(adm, dict) and isinstance(adm.get('file'), str) and adm['file'].strip() else None
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
 	# @used-by :meth:`ConflictStepRestorer.__execute_locked_plan()`
 	def __apply_writes(self, plan: dict[str, Any], created: list[Path]) -> tuple[dict[str, Any], list[Path]]:
 		jdir = plan['jdir']
@@ -96,24 +91,6 @@ class ConflictStepRestorer:
 		hdr, conv_label = self.__build_header(jdir, state_f, {'conv_steps': conv_steps, 'group_file': group_f, 'has_src': has_src, 'native': native, 'state': state, 'steps': steps, 'turn': turn})
 		siblings = self.__collect_siblings(turns_dir, jdir, {'cid_low': cid.lower(), 'conv_label': conv_label, 'j_state': j_state, 'res_dir': res_dir})
 		return {'body': body, 'body_sha256': dfh_hash(body.encode('utf-8')), 'conversation': conv_label, 'conversation_id': cid, 'full_text': HeaderRenderer(hdr).render() + body, 'group_file': group_f, 'header': hdr, 'j_state': j_state, 'jdir': jdir, 'native': native, 'req_dir': req_dir, 'req_ids': req_ids, 'req_texts': [str(r['text']) for r in reqs], 'res_dir': res_dir, 'reservation_entry': res_ctx['reservation_entry'], 'siblings': siblings, 'state': state, 'state_file': state_f, 'steps': steps, 'turns_dir': turns_dir}
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`ConflictStepRestorer.__load_sibling_plan()`
-	@classmethod
-	def __build_sibling_entry(cls, sf: Path, sib_st: dict[str, Any], jdir: Path, target: Mapping[str, Any]) -> dict[str, Any] | None:
-		rec = dfh_recorded(sib_st) or {}
-		gf_raw = rec.get('group_file')
-		src_gf = Path(gf_raw) if isinstance(gf_raw, str) and Path(gf_raw).is_file() else (target['j_state'] / 'answer-groups' / f'native-{sf.stem}.json')
-		group = cls.__read_json_safe(src_gf) if src_gf.is_file() else None
-		steps = [s for s in ((group or {}).get('steps') or ()) if int is type(s) and 1 <= s]
-		r: dict[str, Any] | None = None
-		if isinstance(group, dict) and 'complete' == group.get('status') and steps and isinstance(group.get('turn'), str) and group['turn'].strip():
-			res_p = dfh_step_file(target['res_dir'], steps[0], directory=jdir)
-			sib_hdr, sib_body = HeaderRenderer.extract_leading(res_p.read_bytes().decode('utf-8')) if res_p.is_file() else (None, '')
-			if isinstance(sib_hdr, dict) and isinstance(sib_hdr.get('Journal'), dict) and sib_hdr['Journal'].get('Conversation') != target['conv_label']:
-				new_hdr = {**sib_hdr, 'Journal': {**sib_hdr['Journal'], 'Conversation': target['conv_label']}}
-				canon_gf = target['j_state'] / 'answer-groups' / f"{group['turn']}.json"
-				r = {'group': group, 'group_file': canon_gf, 'new_full': HeaderRenderer(new_hdr).render() + sib_body, 'state': sib_st, 'state_file': sf, 'steps': steps, 'turn_key': sf.stem}
-		return r
 	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
 	# @used-by :meth:`ConflictStepRestorer.__build_plan()`
 	def __collect_siblings(self, turns_dir: Path, jdir: Path, target: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -211,18 +188,6 @@ class ConflictStepRestorer:
 			r = {k: merged[k] for k in (*self._HEADER_ORDER, *merged) if k in merged}
 		return r
 	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`ConflictStepRestorer.__init__()`
-	@classmethod
-	def __normalize_issue_urls(cls, raw: Any) -> tuple[str, ...]:
-		out: list[str] = []
-		for item in (raw or ()):
-			url = str(item or '').strip()
-			if url:
-				if not cls._ISSUE_URL_RE.fullmatch(url):
-					raise ValueError(f'Invalid GitHub issue URL: {url}')
-				out.append(url)
-		return tuple(sorted(set(out)))
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
 	# @used-by :meth:`ConflictStepRestorer.__apply_writes()`
 	def __publish_group(self, jdir: Path, spec: Mapping[str, Any], created: list[Path], *, is_sibling: bool) -> dict[str, Any]:
 		reqs, req_ids, full_text, token = (list(spec['req_texts']), spec['req_ids'], str(spec['full_text']), str(spec['token']))
@@ -238,23 +203,6 @@ class ConflictStepRestorer:
 		else:
 			Publisher(jdir, reqs, full_text, token, req_ids, admission=cap, reserved_turn_key=spec['turn_key'], adopt_conflict=True).require_steps(list(spec['steps'])).run()
 		return dict(cap.reference)
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`ConflictStepRestorer.__build_sibling_entry()`
-	# @used-by :meth:`ConflictStepRestorer.__discover_lock_keys()`
-	# @used-by :meth:`ConflictStepRestorer.__load_sibling_plan()`
-	@staticmethod
-	def __read_json_safe(path: Path) -> dict[str, Any] | None:
-		try:
-			r: dict[str, Any] | None = dfh_read_meta(path)
-		except (OSError, ValueError):
-			r = None
-		return r
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :meth:`ConflictStepRestorer.__rollback_locked()`
-	@staticmethod
-	def __restore_file_map(items: Mapping[Path, bytes | None]) -> None:
-		for path, raw in items.items():
-			path.unlink(missing_ok=True) if None is raw else dfh_replace_bytes(path, raw)
 	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
 	# @used-by :meth:`ConflictStepRestorer.__execute_locked_plan()`
 	def __rollback_locked(self, plan: Mapping[str, Any], snaps: Mapping[str, Any], created: list[Path]) -> None:
@@ -323,6 +271,79 @@ class ConflictStepRestorer:
 			raise ValueError('Conflict turn state is missing conversation_id or exact requests')
 		return (state_f, state, reqs, cid)
 	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_journal_restore_conflict()`
+	# @used-by tests/61–80/64.py::T64::t1
+	# @used-by tests/61–80/64.py::T64::t10
+	# @used-by tests/61–80/64.py::T64::t11
+	# @used-by tests/61–80/64.py::T64::t12
+	# @used-by tests/61–80/64.py::T64::t2
+	# @used-by tests/61–80/64.py::T64::t3
+	# @used-by tests/61–80/64.py::T64::t4
+	# @used-by tests/61–80/64.py::T64::t5
+	# @used-by tests/61–80/64.py::T64::t7
+	# @used-by tests/61–80/64.py::T64::t8
+	# @used-by tests/61–80/64.py::T64::t9
+	def run(self) -> dict[str, Any]:
+		if self.__dry_run:
+			plan, adm, title_res = (self.__build_plan(), None, None)
+		else:
+			plan, adm = self.__commit_locked()
+			title_res = dfh_sync_antigravity_conversation_title(self.__root, plan['native'], plan['jdir']) if self.__sync_title else None
+		sib_steps = sorted({st for sib in plan['siblings'] for st in sib['steps']})
+		return {'admission': adm, 'conversation': plan['conversation'], 'conversation_id': plan['conversation_id'], 'dry_run': self.__dry_run, 'journal': str(plan['jdir']), 'project_root': str(self.__root), 'sibling_steps': sib_steps, 'sibling_turn_keys': [sib['turn_key'] for sib in plan['siblings']], 'steps': list(plan['steps']), 'title_sync': title_res, 'turn_key': self.__turn_key, 'valid': True}
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`ConflictStepRestorer.__apply_writes()`
+	@staticmethod
+	def __admission_path(adm: Any) -> Path | None:
+		return Path(adm['file']) if isinstance(adm, dict) and isinstance(adm.get('file'), str) and adm['file'].strip() else None
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`ConflictStepRestorer.__load_sibling_plan()`
+	@classmethod
+	def __build_sibling_entry(cls, sf: Path, sib_st: dict[str, Any], jdir: Path, target: Mapping[str, Any]) -> dict[str, Any] | None:
+		rec = dfh_recorded(sib_st) or {}
+		gf_raw = rec.get('group_file')
+		src_gf = Path(gf_raw) if isinstance(gf_raw, str) and Path(gf_raw).is_file() else (target['j_state'] / 'answer-groups' / f'native-{sf.stem}.json')
+		group = cls.__read_json_safe(src_gf) if src_gf.is_file() else None
+		steps = [s for s in ((group or {}).get('steps') or ()) if int is type(s) and 1 <= s]
+		r: dict[str, Any] | None = None
+		if isinstance(group, dict) and 'complete' == group.get('status') and steps and isinstance(group.get('turn'), str) and group['turn'].strip():
+			res_p = dfh_step_file(target['res_dir'], steps[0], directory=jdir)
+			sib_hdr, sib_body = HeaderRenderer.extract_leading(res_p.read_bytes().decode('utf-8')) if res_p.is_file() else (None, '')
+			if isinstance(sib_hdr, dict) and isinstance(sib_hdr.get('Journal'), dict) and sib_hdr['Journal'].get('Conversation') != target['conv_label']:
+				new_hdr = {**sib_hdr, 'Journal': {**sib_hdr['Journal'], 'Conversation': target['conv_label']}}
+				canon_gf = target['j_state'] / 'answer-groups' / f"{group['turn']}.json"
+				r = {'group': group, 'group_file': canon_gf, 'new_full': HeaderRenderer(new_hdr).render() + sib_body, 'state': sib_st, 'state_file': sf, 'steps': steps, 'turn_key': sf.stem}
+		return r
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`ConflictStepRestorer.__init__()`
+	@classmethod
+	def __normalize_issue_urls(cls, raw: Any) -> tuple[str, ...]:
+		out: list[str] = []
+		for item in (raw or ()):
+			url = str(item or '').strip()
+			if url:
+				if not cls._ISSUE_URL_RE.fullmatch(url):
+					raise ValueError(f'Invalid GitHub issue URL: {url}')
+				out.append(url)
+		return tuple(sorted(set(out)))
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`ConflictStepRestorer.__build_sibling_entry()`
+	# @used-by :meth:`ConflictStepRestorer.__discover_lock_keys()`
+	# @used-by :meth:`ConflictStepRestorer.__load_sibling_plan()`
+	@staticmethod
+	def __read_json_safe(path: Path) -> dict[str, Any] | None:
+		try:
+			r: dict[str, Any] | None = dfh_read_meta(path)
+		except (OSError, ValueError):
+			r = None
+		return r
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
+	# @used-by :meth:`ConflictStepRestorer.__rollback_locked()`
+	@staticmethod
+	def __restore_file_map(items: Mapping[Path, bytes | None]) -> None:
+		for path, raw in items.items():
+			path.unlink(missing_ok=True) if None is raw else dfh_replace_bytes(path, raw)
+	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
 	# @used-by :meth:`ConflictStepRestorer.__apply_writes()`
 	@staticmethod
 	def __write_sibling_state(plan: Mapping[str, Any], sib: Mapping[str, Any], new_adm: dict[str, Any]) -> None:
@@ -352,24 +373,3 @@ class ConflictStepRestorer:
 		rc = {'checked_at': now_iso, 'detail': 'Restored from released_conflict via journal-restore-conflict', 'restored_from_conflict': True, 'verified': True}
 		state.update({'delivery': deliv, 'journal_record': dict(rec), 'prepared': dict(rec), 'readiness_check': rc, 'recovered_after_delivery': True, 'status': 'delivered', 'updated_at': now_iso})
 		dfh_replace_bytes(plan['state_file'], dfh_json(state))
-	# 2026-12-27 "Implement transactional ConflictStepRestorer and journal-restore-conflict CLI": https://github.com/dmitry-ai/harness/issues/1026
-	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_journal_restore_conflict()`
-	# @used-by tests/61–80/64.py::T64::t1
-	# @used-by tests/61–80/64.py::T64::t10
-	# @used-by tests/61–80/64.py::T64::t11
-	# @used-by tests/61–80/64.py::T64::t12
-	# @used-by tests/61–80/64.py::T64::t2
-	# @used-by tests/61–80/64.py::T64::t3
-	# @used-by tests/61–80/64.py::T64::t4
-	# @used-by tests/61–80/64.py::T64::t5
-	# @used-by tests/61–80/64.py::T64::t7
-	# @used-by tests/61–80/64.py::T64::t8
-	# @used-by tests/61–80/64.py::T64::t9
-	def run(self) -> dict[str, Any]:
-		if self.__dry_run:
-			plan, adm, title_res = (self.__build_plan(), None, None)
-		else:
-			plan, adm = self.__commit_locked()
-			title_res = dfh_sync_antigravity_conversation_title(self.__root, plan['native'], plan['jdir']) if self.__sync_title else None
-		sib_steps = sorted({st for sib in plan['siblings'] for st in sib['steps']})
-		return {'admission': adm, 'conversation': plan['conversation'], 'conversation_id': plan['conversation_id'], 'dry_run': self.__dry_run, 'journal': str(plan['jdir']), 'project_root': str(self.__root), 'sibling_steps': sib_steps, 'sibling_turn_keys': [sib['turn_key'] for sib in plan['siblings']], 'steps': list(plan['steps']), 'title_sync': title_res, 'turn_key': self.__turn_key, 'valid': True}

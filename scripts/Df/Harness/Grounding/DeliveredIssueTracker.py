@@ -51,24 +51,6 @@ class DeliveredIssueTracker:
 					if not sf.name.endswith(self.__SKIP_TURN_SUFFIXES):
 						self.__scan_turn_file(sf, urls)
 		return urls
-	# @used-by :meth:`DeliveredIssueTracker.__scan_turn_slot()`
-	@classmethod
-	def __extract_response_body_urls(cls, path: Path, urls: set[str]) -> None:
-		try:
-			raw = path.read_text(encoding='utf-8', errors='replace')
-		except OSError:
-			raw = ''
-		if raw:
-			hdr, body = HeaderRenderer.extract_leading(raw)
-			is_jhdr = isinstance(hdr, dict) and ('Journal' in hdr) and ('Issue' not in hdr)
-			for found in cls.__ISSUE_URL_RE.findall(body if is_jhdr else raw):
-				urls.add(found.strip().rstrip('/').lower())
-	# @used-by :meth:`DeliveredIssueTracker.__scan_turn_slot()`
-	@classmethod
-	def __extract_slot_meta_urls(cls, slot_obj: dict[str, Any], urls: set[str]) -> None:
-		meta = {k: v for k, v in slot_obj.items() if 'exec5_check' != k}
-		for found in cls.__ISSUE_URL_RE.findall(json.dumps(meta, ensure_ascii=False)):
-			urls.add(found.strip().rstrip('/').lower())
 	# @used-by :meth:`DeliveredIssueTracker.__scan_turn_file()`
 	def __is_prior_delivered_turn(self, data: Any, file_stem: str) -> bool:
 		r = False
@@ -78,16 +60,6 @@ class DeliveredIssueTracker:
 			t_id = str(data.get('native_turn_id') or '').strip().lower()
 			same_cur = (t_key == self.__cur_key_low) if self.__cur_key_low else bool(self.__cur_tid_low and t_id == self.__cur_tid_low)
 			r = cid == self.__cid_low and (not same_cur)
-		return r
-	# @used-by :meth:`DeliveredIssueTracker.__append_registry_turns_dir()`
-	@staticmethod
-	def __is_temp_path(path: Path | None) -> bool:
-		r = False
-		if None is not path:
-			try:
-				r = path.resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())
-			except (OSError, ValueError):
-				r = False
 		return r
 	# @used-by :meth:`DeliveredIssueTracker.__scan_turn_slot()`
 	def __resolve_response_file(self, raw_rf: Any) -> Path | None:
@@ -130,6 +102,39 @@ class DeliveredIssueTracker:
 		same_key = bool(t_key and self.__cur_key_low and t_key.lower() == self.__cur_key_low)
 		same_tid = bool(t_id and self.__cur_tid_low and t_id.lower() == self.__cur_tid_low)
 		return same_key or same_tid
+	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_cross_turn_provenance()`
+	def was_reported(self, norm_url: str) -> bool:
+		if None is self.__reported_urls:
+			self.__reported_urls = self.__collect_reported_urls()
+		return str(norm_url or '').strip().rstrip('/').lower() in self.__reported_urls
+	# @used-by :meth:`DeliveredIssueTracker.__scan_turn_slot()`
+	@classmethod
+	def __extract_response_body_urls(cls, path: Path, urls: set[str]) -> None:
+		try:
+			raw = path.read_text(encoding='utf-8', errors='replace')
+		except OSError:
+			raw = ''
+		if raw:
+			hdr, body = HeaderRenderer.extract_leading(raw)
+			is_jhdr = isinstance(hdr, dict) and ('Journal' in hdr) and ('Issue' not in hdr)
+			for found in cls.__ISSUE_URL_RE.findall(body if is_jhdr else raw):
+				urls.add(found.strip().rstrip('/').lower())
+	# @used-by :meth:`DeliveredIssueTracker.__scan_turn_slot()`
+	@classmethod
+	def __extract_slot_meta_urls(cls, slot_obj: dict[str, Any], urls: set[str]) -> None:
+		meta = {k: v for k, v in slot_obj.items() if 'exec5_check' != k}
+		for found in cls.__ISSUE_URL_RE.findall(json.dumps(meta, ensure_ascii=False)):
+			urls.add(found.strip().rstrip('/').lower())
+	# @used-by :meth:`DeliveredIssueTracker.__append_registry_turns_dir()`
+	@staticmethod
+	def __is_temp_path(path: Path | None) -> bool:
+		r = False
+		if None is not path:
+			try:
+				r = path.resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())
+			except (OSError, ValueError):
+				r = False
+		return r
 	# @used-by :meth:`DeliveredIssueTracker.is_same_turn()`
 	@classmethod
 	def issue_turn_identity(cls, iss_obj: dict[str, Any] | None) -> tuple[str, str]:
@@ -147,8 +152,3 @@ class DeliveredIssueTracker:
 					t_key = str(turn_m.get('Key') or '').strip()
 					t_id = str(turn_m.get('ID') or '').strip()
 		return (t_key, t_id)
-	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__check_cross_turn_provenance()`
-	def was_reported(self, norm_url: str) -> bool:
-		if None is self.__reported_urls:
-			self.__reported_urls = self.__collect_reported_urls()
-		return str(norm_url or '').strip().rstrip('/').lower() in self.__reported_urls

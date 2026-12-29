@@ -22,14 +22,6 @@ class TurnBudgetCounter:
 		safe = _SAFE_KEY_RE.sub('_', self.__turn_key).strip('_') or 'turn'
 		self.__budget_path = self.__turns_dir / f'{safe}-budget.json'
 		self.__lock_path = self.__turns_dir / f'{safe}-budget.lock'
-	# @used-by :meth:`TurnBudgetCounter.__checkpoint_steps()`
-	@staticmethod
-	def __active_slice(rows: Sequence[Mapping[str, Any]]) -> Sequence[Mapping[str, Any]]:
-		last_idx = -1
-		for idx, row in enumerate(rows):
-			if isinstance(row, Mapping) and 'USER_INPUT' == row.get('type'):
-				last_idx = idx
-		return rows[last_idx + 1:] if 0 <= last_idx else rows
 	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 	# @used-by :meth:`TurnBudgetCounter.build_turn_dict()`
 	def __checkpoint_steps(self, rows: Sequence[Mapping[str, Any]] | None) -> list[int]:
@@ -114,3 +106,11 @@ class TurnBudgetCounter:
 				cur_t = data.get('tracked_code_write_count')
 				data['tracked_code_write_count'] = (cur_t if isinstance(cur_t, int) and (not isinstance(cur_t, bool)) else 0) + 1
 		return self.__update_sidecar(_record) if is_production or is_tracked else self.__read_sidecar()
+	# @used-by :meth:`TurnBudgetCounter.__checkpoint_steps()`
+	@staticmethod
+	def __active_slice(rows: Sequence[Mapping[str, Any]]) -> Sequence[Mapping[str, Any]]:
+		last_idx = -1
+		for idx, row in enumerate(rows):
+			if isinstance(row, Mapping) and 'USER_INPUT' == row.get('type'):
+				last_idx = idx
+		return rows[last_idx + 1:] if 0 <= last_idx else rows

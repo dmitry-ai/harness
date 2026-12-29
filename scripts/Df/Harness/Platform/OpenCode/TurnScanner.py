@@ -84,15 +84,6 @@ class TurnScanner:
 			cur['completed'] = bool(cur['response'] and None is not cur['final_step'])
 			if cur['completed'] and None is cur['response_timestamp'] and ts:
 				cur['response_timestamp'] = ts
-	# @used-by :meth:`TurnScanner.__visit_one_subagent_part()`
-	@staticmethod
-	def __extract_child_grand_ids(s_name: str, s_args: dict[str, Any], state: dict[str, Any], out_full: str, sub_id: str) -> list[str]:
-		if 'subagent' != s_name:
-			r: list[str] = []
-		else:
-			meta = state.get('metadata') if isinstance(state.get('metadata'), dict) else {}
-			r = dfh_oc_extract_subagent_session_ids('\n'.join((str(meta.get('sessionID') or ''), str(s_args.get('sessionID') or ''), out_full)), exclude=sub_id)
-		return r
 	# @used-by :meth:`TurnScanner.scan()`
 	def __finalize_turn(self, t_idx: int, turn: dict[str, Any], acc: dict[str, Any]) -> None:
 		turn['owned'] = bool(turn['requests']) and len(turn['requests']) == len(acc['all_request_steps'])
@@ -145,39 +136,6 @@ class TurnScanner:
 		self.__expected_job_id = dfh_completion_project_id(self.__root)
 		selected, self.__scope_active, self.__scope_binding = dfh_oc_request_scope(self.__root, self.__session, self.__messages, identifier=self.__expected_job_id)
 		self.__requests = {seq: {'id': f'opencode:{self.__conversation_id}:{seq}', 'native_step': seq, 'project_binding': binding, 'text': text} for seq, text, binding in selected}
-	# @used-by :meth:`TurnScanner.__normalized_child_read_rows()`
-	@staticmethod
-	def __normalize_read_part(part: dict[str, Any]) -> dict[str, Any] | None:
-		pdata = part.get('data') if 'tool' == part.get('type') else None
-		state = pdata.get('state') if isinstance(pdata, dict) and 'read' == pdata.get('name') else None
-		r: dict[str, Any] | None = None
-		if isinstance(state, dict) and 'error' != state.get('status'):
-			inp = state.get('input') or {}
-			pos_int = lambda k: inp[k] if int is type(inp.get(k)) and 0 < inp[k] else None
-			start, lim = (pos_int('offset'), pos_int('limit'))
-			args: dict[str, Any] = {'Path': str(inp.get('path') or '')}
-			if None is not lim:
-				base = 1 if None is start else start
-				args['StartLine'], args['EndLine'] = (base, base + lim - 1)
-			elif None is not start:
-				args['StartLine'] = start
-			r = {'args': args, 'name': 'read_file'}
-		return r
-	# @used-by :meth:`TurnScanner.__resolve_subagent_child()`
-	@classmethod
-	def __normalized_child_read_rows(cls, child_msgs: list[dict[str, Any]], child_parts: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
-		rows: list[dict[str, Any]] = []
-		for msg in child_msgs:
-			calls = [c for p in child_parts.get(str(msg['id']), ()) for c in (cls.__normalize_read_part(p),) if None is not c]
-			if calls:
-				rows.append({'tool_calls': calls})
-		return rows
-	# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
-	# @used-by :meth:`TurnScanner.__record_tool_part()`
-	@staticmethod
-	def __part_ordinal(part: dict[str, Any]) -> int | None:
-		raw = part.get('ordinal')
-		return raw if isinstance(raw, int) and (not isinstance(raw, bool)) else None
 	# @used-by :meth:`TurnScanner.__record_tool_part()`
 	def __record_bg_shell_if_pending(self, seq: int, name: str, raw_args: dict[str, Any], state: dict[str, Any], tdd_ev: dict[str, Any] | None, acc: dict[str, Any]) -> None:
 		if 'shell' == name:
@@ -227,14 +185,6 @@ class TurnScanner:
 			# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
 			tdd_ev = dfh_record_normalized_tool_effects(self.__root_p, seq, name, raw_args, json.dumps(raw_args, ensure_ascii=False), acc, extra_violation={'call_id': part.get('call_id')}, track_turn_steps=True, cmd_outputs=outs, sub_step=self.__part_ordinal(part), shell_violations_fn=self.__ops.get('shell_violations_fn'))
 			self.__record_bg_shell_if_pending(seq, name, raw_args, state, tdd_ev, acc)
-	# @used-by :meth:`TurnScanner.__scan_active_msg()`
-	@staticmethod
-	def __reopen_if_resumed(cur: dict[str, Any]) -> None:
-		# 2026-12-29
-		# "Extract OpenCode SessionLivenessHelper for single-turn completion":
-		# https://github.com/dmitry-ai/harness/issues/1220
-		if None is not cur['completion_step']:
-			cur.update({'aborted': False, 'completed': False, 'completion_step': None, 'final_step': None, 'response': None, 'response_timestamp': None})
 	# @used-by :meth:`TurnScanner.__collect_subagent_bfs()`
 	def __resolve_subagent_child(self, sub_id: str, expected_parent: str, anchors: dict[str, int | None], fallback: int, turn: dict[str, Any], acc: dict[str, Any]):
 		r = None
@@ -364,3 +314,53 @@ class TurnScanner:
 		if self.__paths.get('instance'):
 			out['instance'] = self.__paths['instance']
 		return out
+	# @used-by :meth:`TurnScanner.__visit_one_subagent_part()`
+	@staticmethod
+	def __extract_child_grand_ids(s_name: str, s_args: dict[str, Any], state: dict[str, Any], out_full: str, sub_id: str) -> list[str]:
+		if 'subagent' != s_name:
+			r: list[str] = []
+		else:
+			meta = state.get('metadata') if isinstance(state.get('metadata'), dict) else {}
+			r = dfh_oc_extract_subagent_session_ids('\n'.join((str(meta.get('sessionID') or ''), str(s_args.get('sessionID') or ''), out_full)), exclude=sub_id)
+		return r
+	# @used-by :meth:`TurnScanner.__normalized_child_read_rows()`
+	@staticmethod
+	def __normalize_read_part(part: dict[str, Any]) -> dict[str, Any] | None:
+		pdata = part.get('data') if 'tool' == part.get('type') else None
+		state = pdata.get('state') if isinstance(pdata, dict) and 'read' == pdata.get('name') else None
+		r: dict[str, Any] | None = None
+		if isinstance(state, dict) and 'error' != state.get('status'):
+			inp = state.get('input') or {}
+			pos_int = lambda k: inp[k] if int is type(inp.get(k)) and 0 < inp[k] else None
+			start, lim = (pos_int('offset'), pos_int('limit'))
+			args: dict[str, Any] = {'Path': str(inp.get('path') or '')}
+			if None is not lim:
+				base = 1 if None is start else start
+				args['StartLine'], args['EndLine'] = (base, base + lim - 1)
+			elif None is not start:
+				args['StartLine'] = start
+			r = {'args': args, 'name': 'read_file'}
+		return r
+	# @used-by :meth:`TurnScanner.__resolve_subagent_child()`
+	@classmethod
+	def __normalized_child_read_rows(cls, child_msgs: list[dict[str, Any]], child_parts: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+		rows: list[dict[str, Any]] = []
+		for msg in child_msgs:
+			calls = [c for p in child_parts.get(str(msg['id']), ()) for c in (cls.__normalize_read_part(p),) if None is not c]
+			if calls:
+				rows.append({'tool_calls': calls})
+		return rows
+	# 2026-12-12 "Harden live OpenCode self-hosting latency and worker isolation": https://github.com/dmitry-ai/harness/issues/695
+	# @used-by :meth:`TurnScanner.__record_tool_part()`
+	@staticmethod
+	def __part_ordinal(part: dict[str, Any]) -> int | None:
+		raw = part.get('ordinal')
+		return raw if isinstance(raw, int) and (not isinstance(raw, bool)) else None
+	# @used-by :meth:`TurnScanner.__scan_active_msg()`
+	@staticmethod
+	def __reopen_if_resumed(cur: dict[str, Any]) -> None:
+		# 2026-12-29
+		# "Extract OpenCode SessionLivenessHelper for single-turn completion":
+		# https://github.com/dmitry-ai/harness/issues/1220
+		if None is not cur['completion_step']:
+			cur.update({'aborted': False, 'completed': False, 'completion_step': None, 'final_step': None, 'response': None, 'response_timestamp': None})

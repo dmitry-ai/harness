@@ -38,30 +38,6 @@ class TitleSyncer:
 			else:
 				r = {'changed': False, 'conversation_id': cid, 'error': err, 'reason': 'http_error', 'synced': False, 'title': clean_title}
 		return r
-	# @used-by :meth:`TitleSyncer.__sync_live()`
-	@staticmethod
-	def __read_db_title(db_path: Path | None, cid: str) -> str | None:
-		r: str | None = None
-		if None is not db_path and db_path.is_file():
-			try:
-				with dfh_open_readonly_sqlite(db_path) as conn:
-					row = conn.execute('SELECT title FROM session_v2 WHERE id=?', (cid,)).fetchone()
-					r = str(row[0]) if row and None is not row[0] else None
-			except sqlite3.Error:
-				r = None
-		return r
-	# @used-by :meth:`TitleSyncer.__sync_live()`
-	@staticmethod
-	def __read_service_json(service_path: Path | None) -> dict[str, Any] | None:
-		r: dict[str, Any] | None = None
-		if None is not service_path and service_path.is_file():
-			try:
-				parsed = json.loads(service_path.read_text(encoding='utf-8-sig'))
-				if isinstance(parsed, dict) and parsed.get('url'):
-					r = parsed
-			except (OSError, ValueError):
-				r = None
-		return r
 	# @used-by :meth:`TitleSyncer.__patch_service()`
 	def __send_patch(self, url: str, clean_title: str, password: str) -> tuple[bool, str]:
 		payload = json.dumps({'title': clean_title}, ensure_ascii=False).encode('utf-8')
@@ -104,4 +80,28 @@ class TitleSyncer:
 			if not clean_title:
 				raise ValueError('Nonempty conversation title required')
 			r = self.__sync_live(cid, clean_title)
+		return r
+	# @used-by :meth:`TitleSyncer.__sync_live()`
+	@staticmethod
+	def __read_db_title(db_path: Path | None, cid: str) -> str | None:
+		r: str | None = None
+		if None is not db_path and db_path.is_file():
+			try:
+				with dfh_open_readonly_sqlite(db_path) as conn:
+					row = conn.execute('SELECT title FROM session_v2 WHERE id=?', (cid,)).fetchone()
+					r = str(row[0]) if row and None is not row[0] else None
+			except sqlite3.Error:
+				r = None
+		return r
+	# @used-by :meth:`TitleSyncer.__sync_live()`
+	@staticmethod
+	def __read_service_json(service_path: Path | None) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		if None is not service_path and service_path.is_file():
+			try:
+				parsed = json.loads(service_path.read_text(encoding='utf-8-sig'))
+				if isinstance(parsed, dict) and parsed.get('url'):
+					r = parsed
+			except (OSError, ValueError):
+				r = None
 		return r

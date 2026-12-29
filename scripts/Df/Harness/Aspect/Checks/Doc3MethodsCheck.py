@@ -11,6 +11,17 @@ from Df.Harness.lib.grounding_md import dfh_parse_section_items
 class Doc3MethodsCheck:
 	ASPECT_ID = 'doc3.methods'
 	RULE_REF = 'DOC-3'
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__df_analysis_specs()`
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		ht = ctx.heading_tree()
+		if ht.eff_mode in ('mixed_problem', 'problem'):
+			msgs = self.__evaluate_problem_blocks(ht)
+		elif 'general' == ht.eff_mode:
+			hyps, mets = ht.general_items()
+			msgs = self.__eval_methods(ht, mets, ht.body, active_hyp_ids=tuple((h['id'] for h in hyps if h['id'])), hyp_clean=False, has_active_hyps=bool(hyps), issue_val=None, allow_clean=False, is_code_context=ht.is_code_context((ht.body,)), context='Solution method analysis', tel_key='methods:general', check_aux=False) if mets else []
+		else:
+			msgs = []
+		return tuple((Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=m) for m in msgs))
 	# @used-by :meth:`Doc3MethodsCheck.__evaluate_problem_blocks()`
 	# @used-by :meth:`Doc3MethodsCheck.evaluate()`
 	@staticmethod
@@ -35,14 +46,3 @@ class Doc3MethodsCheck:
 				m_errs = cls.__eval_methods(ht, mets, secs[4][1], active_hyp_ids=tuple((h['id'] for h in hyps if h['id'])), hyp_clean='verified_clean' == hyp_reg and (not hyps), has_active_hyps=bool(hyps), issue_val=entry['issue_val'], allow_clean=True, is_code_context=is_code, context='Systemic Solutions', tel_key=f"methods:block:{entry['idx']}")
 				msgs.extend((f'{prefix}{err}' for err in m_errs))
 		return msgs
-	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__df_analysis_specs()`
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		ht = ctx.heading_tree()
-		if ht.eff_mode in ('mixed_problem', 'problem'):
-			msgs = self.__evaluate_problem_blocks(ht)
-		elif 'general' == ht.eff_mode:
-			hyps, mets = ht.general_items()
-			msgs = self.__eval_methods(ht, mets, ht.body, active_hyp_ids=tuple((h['id'] for h in hyps if h['id'])), hyp_clean=False, has_active_hyps=bool(hyps), issue_val=None, allow_clean=False, is_code_context=ht.is_code_context((ht.body,)), context='Solution method analysis', tel_key='methods:general', check_aux=False) if mets else []
-		else:
-			msgs = []
-		return tuple((Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=m) for m in msgs))

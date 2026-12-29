@@ -13,6 +13,27 @@ class ContextAssembler:
 		self.__root = root
 		self.__manifest = manifest
 		self.__now = now
+	# @used-by :func:`agent_tools.context.assemble()`
+	# @used-by :meth:`Df.Harness.Project.Context.ContextGenerator.ContextGenerator.__build()`
+	def assemble(self) -> tuple[str, list[Path]]:
+		from agent_tools.path_registry import canonicalize_root_dir, project_paths
+		root = canonicalize_root_dir(self.__root)
+		pp = project_paths(root, exact_root=True)
+		allowed = (*pp.linked_roots, *([pp.kb_dir] if not pp.kb_dir.resolve().is_relative_to(root) else ()))
+		manifest = LetterDiscoverer.default_config(root) if None is self.__manifest else self.__manifest
+		if 1 != manifest.get('version') or not manifest.get('sections'):
+			raise ValueError('Context manifest requires version=1 and nonempty sections')
+		blocks = [f"# Context\n\nGenerated: {(self.__now or datetime.now(timezone.utc)).isoformat(timespec='seconds')}\n"]
+		selected, seen = ([], set())
+		for section in manifest['sections']:
+			items = self.__collect_section_items(root, pp, allowed, section)
+			if items:
+				self.__render_section(root, section['title'], items, seen, selected, blocks)
+			elif not section.get('optional', False):
+				raise ValueError(f"Empty source section: {section['title']}")
+		if not selected:
+			raise ValueError('No sources selected')
+		return (''.join(blocks), selected)
 	# @used-by :meth:`ContextAssembler.__collect_section_items()`
 	@staticmethod
 	def __collect_drafts(root: Path, pp, allowed: tuple[Path, ...], section: dict, items: list) -> None:
@@ -120,24 +141,3 @@ class ContextAssembler:
 				if alt.is_dir():
 					jdir = alt
 		return jdir
-	# @used-by :func:`agent_tools.context.assemble()`
-	# @used-by :meth:`Df.Harness.Project.Context.ContextGenerator.ContextGenerator.__build()`
-	def assemble(self) -> tuple[str, list[Path]]:
-		from agent_tools.path_registry import canonicalize_root_dir, project_paths
-		root = canonicalize_root_dir(self.__root)
-		pp = project_paths(root, exact_root=True)
-		allowed = (*pp.linked_roots, *([pp.kb_dir] if not pp.kb_dir.resolve().is_relative_to(root) else ()))
-		manifest = LetterDiscoverer.default_config(root) if None is self.__manifest else self.__manifest
-		if 1 != manifest.get('version') or not manifest.get('sections'):
-			raise ValueError('Context manifest requires version=1 and nonempty sections')
-		blocks = [f"# Context\n\nGenerated: {(self.__now or datetime.now(timezone.utc)).isoformat(timespec='seconds')}\n"]
-		selected, seen = ([], set())
-		for section in manifest['sections']:
-			items = self.__collect_section_items(root, pp, allowed, section)
-			if items:
-				self.__render_section(root, section['title'], items, seen, selected, blocks)
-			elif not section.get('optional', False):
-				raise ValueError(f"Empty source section: {section['title']}")
-		if not selected:
-			raise ValueError('No sources selected')
-		return (''.join(blocks), selected)

@@ -50,37 +50,6 @@ class SucuriWafClient:
 			r = self.__parse_response(action, int(status), str(body or ''))
 		return r
 	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
-	# @used-by :meth:`SucuriWafClient.__init__()`
-	@staticmethod
-	def __default_http(url: str, *, body_bytes: bytes | None=None, headers: Mapping[str, str] | None=None, timeout: float=30.0) -> tuple[int, str]:
-		req = Request(url, data=body_bytes, headers=dict(headers or {}), method='POST')
-		try:
-			with urlopen(req, timeout=timeout) as resp:
-				r = (int(getattr(resp, 'status', 200)), resp.read(262144).decode('utf-8', errors='replace'))
-		except HTTPError as exc:
-			r = (int(exc.code), exc.read(262144).decode('utf-8', errors='replace'))
-		except (OSError, URLError) as exc:
-			r = (0, str(exc))
-		return r
-	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
-	# @used-by :meth:`SucuriWafClient.execute_cli()`
-	@staticmethod
-	def __dispatch_cli_action(cli: SucuriWafClient, args: Any) -> dict[str, Any]:
-		act = str(getattr(args, 'action', '') or '').strip()
-		if 'show-settings' == act:
-			r = cli.show_settings()
-		elif 'allowlist-ip' == act:
-			r = cli.allowlist_ip(str(getattr(args, 'ip', '') or ''), duration=int(getattr(args, 'duration', 0) or 0))
-		elif 'delete-allowlist-ip' == act:
-			r = cli.delete_allowlist_ip(str(getattr(args, 'ip', '') or ''))
-		elif 'audit-trails' == act:
-			r = cli.audit_trails(date=str(getattr(args, 'date', '') or ''), query=str(getattr(args, 'query', '') or ''), limit=int(getattr(args, 'limit', 20) or 20))
-		elif 'clear-cache' == act:
-			r = cli.clear_cache(path=str(getattr(args, 'path', '') or ''))
-		else:
-			r = {'action': act, 'error': f'UNSUPPORTED_SUCURI_ACTION: {act!r}', 'valid': False}
-		return r
-	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
 	# @used-by :meth:`SucuriWafClient.__call_api()`
 	def __parse_response(self, action: str, status: int, body: str) -> dict[str, Any]:
 		clean_body = self.__redact(body)
@@ -120,34 +89,6 @@ class SucuriWafClient:
 			r = {self.__redact(str(k)): self.__redact_obj(v) for k, v in val.items()}
 		else:
 			r = val
-		return r
-	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
-	# @used-by :meth:`SucuriWafClient.__validate_ip()`
-	@classmethod
-	def __validate_cidr(cls, text: str) -> tuple[str, str]:
-		try:
-			net = ipaddress.ip_network(text, strict=False)
-		except ValueError as exc:
-			r = ('', f'INVALID_CIDR: {exc}')
-		else:
-			min_pref = cls.MIN_IPV4_PREFIX if 4 == net.version else cls.MIN_IPV6_PREFIX
-			r = ('', f'CIDR_TOO_BROAD: IPv{net.version} prefix /{net.prefixlen} is broader than /{min_pref} limit') if min_pref > net.prefixlen else (str(net), '')
-		return r
-	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
-	# @used-by :meth:`SucuriWafClient.allowlist_ip()`
-	# @used-by :meth:`SucuriWafClient.delete_allowlist_ip()`
-	@classmethod
-	def __validate_ip(cls, raw_ip: str) -> tuple[str, str]:
-		text = str(raw_ip or '').strip()
-		if not text:
-			r = ('', 'INVALID_IP: --ip is required')
-		elif '/' in text:
-			r = cls.__validate_cidr(text)
-		else:
-			try:
-				r = (str(ipaddress.ip_address(text)), '')
-			except ValueError as exc:
-				r = ('', f'INVALID_IP: {exc}')
 		return r
 	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
 	# @used-by :meth:`SucuriWafClient.__dispatch_cli_action()`
@@ -195,6 +136,72 @@ class SucuriWafClient:
 			r = self.__call_api('delete_whitelist_ip', {'ip': norm})
 		return r
 	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
+	# @used-by :meth:`SucuriWafClient.__dispatch_cli_action()`
+	# @used-by tests/61–80/65.py::T65::t1
+	# @used-by tests/61–80/65.py::T65::t7
+	# @used-by tests/61–80/65.py::T65::t9
+	def show_settings(self) -> dict[str, Any]:
+		return self.__call_api('show_settings')
+	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
+	# @used-by :meth:`SucuriWafClient.__init__()`
+	@staticmethod
+	def __default_http(url: str, *, body_bytes: bytes | None=None, headers: Mapping[str, str] | None=None, timeout: float=30.0) -> tuple[int, str]:
+		req = Request(url, data=body_bytes, headers=dict(headers or {}), method='POST')
+		try:
+			with urlopen(req, timeout=timeout) as resp:
+				r = (int(getattr(resp, 'status', 200)), resp.read(262144).decode('utf-8', errors='replace'))
+		except HTTPError as exc:
+			r = (int(exc.code), exc.read(262144).decode('utf-8', errors='replace'))
+		except (OSError, URLError) as exc:
+			r = (0, str(exc))
+		return r
+	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
+	# @used-by :meth:`SucuriWafClient.execute_cli()`
+	@staticmethod
+	def __dispatch_cli_action(cli: SucuriWafClient, args: Any) -> dict[str, Any]:
+		act = str(getattr(args, 'action', '') or '').strip()
+		if 'show-settings' == act:
+			r = cli.show_settings()
+		elif 'allowlist-ip' == act:
+			r = cli.allowlist_ip(str(getattr(args, 'ip', '') or ''), duration=int(getattr(args, 'duration', 0) or 0))
+		elif 'delete-allowlist-ip' == act:
+			r = cli.delete_allowlist_ip(str(getattr(args, 'ip', '') or ''))
+		elif 'audit-trails' == act:
+			r = cli.audit_trails(date=str(getattr(args, 'date', '') or ''), query=str(getattr(args, 'query', '') or ''), limit=int(getattr(args, 'limit', 20) or 20))
+		elif 'clear-cache' == act:
+			r = cli.clear_cache(path=str(getattr(args, 'path', '') or ''))
+		else:
+			r = {'action': act, 'error': f'UNSUPPORTED_SUCURI_ACTION: {act!r}', 'valid': False}
+		return r
+	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
+	# @used-by :meth:`SucuriWafClient.__validate_ip()`
+	@classmethod
+	def __validate_cidr(cls, text: str) -> tuple[str, str]:
+		try:
+			net = ipaddress.ip_network(text, strict=False)
+		except ValueError as exc:
+			r = ('', f'INVALID_CIDR: {exc}')
+		else:
+			min_pref = cls.MIN_IPV4_PREFIX if 4 == net.version else cls.MIN_IPV6_PREFIX
+			r = ('', f'CIDR_TOO_BROAD: IPv{net.version} prefix /{net.prefixlen} is broader than /{min_pref} limit') if min_pref > net.prefixlen else (str(net), '')
+		return r
+	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
+	# @used-by :meth:`SucuriWafClient.allowlist_ip()`
+	# @used-by :meth:`SucuriWafClient.delete_allowlist_ip()`
+	@classmethod
+	def __validate_ip(cls, raw_ip: str) -> tuple[str, str]:
+		text = str(raw_ip or '').strip()
+		if not text:
+			r = ('', 'INVALID_IP: --ip is required')
+		elif '/' in text:
+			r = cls.__validate_cidr(text)
+		else:
+			try:
+				r = (str(ipaddress.ip_address(text)), '')
+			except ValueError as exc:
+				r = ('', f'INVALID_IP: {exc}')
+		return r
+	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
 	# @used-by :meth:`SucuriWafClient.register_commands()`
 	# @used-by tests/61–80/65.py::T65::t8
 	@classmethod
@@ -228,10 +235,3 @@ class SucuriWafClient:
 	def register_commands(cls, register_fn: Callable[..., None]) -> None:
 		specs = (('action', {'choices': cls.CLI_ACTIONS, 'help': 'Sucuri WAF API v2 operation'}), ('project', {'type': Path, 'help': 'Project root containing environments.json'}), ('--env', {'default': 'production', 'help': 'Environment key in environments.json (default: production)'}), ('--ip', {'default': '', 'help': 'IP address or CIDR (IPv4 /16-/32, IPv6 /64-/128) for allowlist-ip / delete-allowlist-ip'}), ('--duration', {'type': int, 'default': 0, 'help': 'Optional non-negative temporary allowlist duration in seconds'}), ('--path', {'default': '', 'help': 'Optional relative path for clear-cache'}), ('--date', {'default': '', 'help': 'Audit date YYYY-MM-DD for audit-trails'}), ('--query', {'default': '', 'help': 'Audit filter substring for audit-trails'}), ('--limit', {'type': int, 'default': 20, 'help': 'Max audit rows (default: 20)'}), ('--timeout', {'type': float, 'default': 30.0, 'help': 'HTTP timeout in seconds (default: 30)'}))
 		register_fn('sucuri-waf', 'Inspect and manage Sucuri Website Firewall settings, IP allowlists, cache, and audit trails via API v2', specs, cls.execute_cli, exit_code_fn=lambda res: 0 if res.get('valid') else 2)
-	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
-	# @used-by :meth:`SucuriWafClient.__dispatch_cli_action()`
-	# @used-by tests/61–80/65.py::T65::t1
-	# @used-by tests/61–80/65.py::T65::t7
-	# @used-by tests/61–80/65.py::T65::t9
-	def show_settings(self) -> dict[str, Any]:
-		return self.__call_api('show_settings')

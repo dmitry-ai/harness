@@ -22,6 +22,18 @@ class IssueActionExtractor:
 	# @used-by :meth:`IssueActionExtractor.extract_for_calls()`
 	def __init__(self, outputs: list[str] | tuple[str, ...]) -> None:
 		self.__outputs = outputs or ()
+	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.extract_issue_actions()`
+	# @used-by :meth:`Df.Harness.Issue.BgTaskRecorder.BgTaskRecorder.__record_seg_issues()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_issue_action_events()`
+	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__handle_bg_shell_synthetic()`
+	# @used-by :meth:`IssueActionExtractor.extract_for_calls()`
+	def extract(self) -> list[dict]:
+		decoder = json.JSONDecoder()
+		r: list[dict] = []
+		for text in self.__outputs:
+			if self.__is_eligible_text(text):
+				r.extend(self.__decode_text(text, decoder))
+		return r
 	# @used-by :meth:`IssueActionExtractor.extract()`
 	@staticmethod
 	def __decode_text(text: str, decoder: json.JSONDecoder) -> list[dict]:
@@ -69,18 +81,6 @@ class IssueActionExtractor:
 	@staticmethod
 	def __is_eligible_text(text: object) -> bool:
 		return isinstance(text, str) and '"action"' in text and '"repo"' in text and (not _RAN_TESTS_RE.search(text)) and (not _SHOWING_RE.search(text)) and (not _TEMP_CONSUMED_RE.search(text)) and (not _TEMP_EVIDENCE_RE.search(text)) and (not _TRUNC_TASK_LOG_RE.search(text))
-	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.extract_issue_actions()`
-	# @used-by :meth:`Df.Harness.Issue.BgTaskRecorder.BgTaskRecorder.__record_seg_issues()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.build_issue_action_events()`
-	# @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__handle_bg_shell_synthetic()`
-	# @used-by :meth:`IssueActionExtractor.extract_for_calls()`
-	def extract(self) -> list[dict]:
-		decoder = json.JSONDecoder()
-		r: list[dict] = []
-		for text in self.__outputs:
-			if self.__is_eligible_text(text):
-				r.extend(self.__decode_text(text, decoder))
-		return r
 	# 2026-12-16 "Filter non-shell tool outputs from TurnScanner issue action extraction": https://github.com/dmitry-ai/harness/issues/769
 	# @used-by :func:`Df.Harness.lib.completion_child_trace._process_tool_calls_row()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__record_subagent_tool_calls()`

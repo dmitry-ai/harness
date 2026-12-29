@@ -10,16 +10,6 @@ class BatchSynthesisGate:
 	PRIORITY = 60
 	TOOLS = frozenset({'run_command', 'write_file', 'edit_file'})
 	__WRITE_CALL_RE = re.compile('\\b(?:write_' + 'text|write_' + 'bytes|open\\s*\\()\\b')
-	# @used-by :meth:`BatchSynthesisGate.check()`
-	@staticmethod
-	def __runs_build_analyses(cmd: str) -> bool:
-		r = False
-		for inv in CommandParser.parse_all(cmd):
-			tgt = inv.python_target if inv.is_python and 'script' == inv.python_target_kind else inv.raw_executable
-			if 'build_analyses.py' == Path(str(tgt or '').replace('\\', '/')).name.lower():
-				r = True
-				break
-		return r
 	# @used-by :func:`agent_tools.gates.batch_synthesis.check()`
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r = None
@@ -31,4 +21,14 @@ class BatchSynthesisGate:
 				r = 'FILE-5 / EXEC-1 / VERIFY-1: Writing batch Python generator scripts in scratch/ to synthesize analysis.md files from memory is prohibited. Write each analysis.md directly from its primary source.md or delegate via invoke_subagent.'
 		elif 'run_command' == name and BatchSynthesisGate.__runs_build_analyses(args.get('CommandLine') or ''):
 			r = 'FILE-5 / EXEC-1 / VERIFY-1: Executing batch analysis.md synthesis scripts is prohibited.'
+		return r
+	# @used-by :meth:`BatchSynthesisGate.check()`
+	@staticmethod
+	def __runs_build_analyses(cmd: str) -> bool:
+		r = False
+		for inv in CommandParser.parse_all(cmd):
+			tgt = inv.python_target if inv.is_python and 'script' == inv.python_target_kind else inv.raw_executable
+			if 'build_analyses.py' == Path(str(tgt or '').replace('\\', '/')).name.lower():
+				r = True
+				break
 		return r

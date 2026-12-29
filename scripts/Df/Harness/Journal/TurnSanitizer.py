@@ -100,35 +100,6 @@ class TurnSanitizer:
 			else:
 				r = True
 		return r
-	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
-	# @used-by :meth:`TurnSanitizer.__process_expired_sidecars()`
-	@classmethod
-	def __expired_entry_spec(cls, entry: Path, prot_keys: set[str], prot_cids: set[str], cutoff: float, tmp_cutoff: float) -> tuple[bool, float] | None:
-		name = entry.name
-		r: tuple[bool, float] | None = None
-		if not os.path.islink(entry):
-			if name.endswith('-recovery') and entry.is_dir():
-				r = (True, cutoff) if name[:-len('-recovery')] not in prot_keys else None
-			elif name.endswith('-checkpoint-recovery.json') and entry.is_file():
-				r = (False, cutoff) if name[:-len('-checkpoint-recovery.json')] not in prot_keys else None
-			elif name.endswith('.tmp') and entry.is_file() and (not cls.__matches_protected_tmp(name, prot_keys | prot_cids)):
-				r = (False, tmp_cutoff)
-		return r
-	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
-	# @used-by :meth:`TurnSanitizer.__sidecar_is_stale()`
-	@staticmethod
-	def __handoff_target_live(obj: dict[str, Any]) -> bool:
-		h_raw, tk = (str(obj.get('handoff_target_root') or '').strip(), str(obj.get('turn_key') or '').strip())
-		r = False
-		if h_raw and tk:
-			try:
-				t_fp = dfh_project_paths(Path(h_raw), exact_root=True).turns_dir / f'{tk}.json'
-				if t_fp.is_file() and (not os.path.islink(t_fp)):
-					t_st = df_json_dict_load(t_fp)
-					r = (not isinstance(t_st, dict)) or t_st.get('status') not in ('abandoned', 'delivered', 'handed_off')
-			except (OSError, ValueError):
-				r = True
-		return r
 	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
 	# @used-by :meth:`TurnSanitizer.__stale_turn_reason()`
 	def __liveness_stale_reason(self, status: str, st: dict[str, Any], cid: str) -> str | None:
@@ -142,11 +113,6 @@ class TurnSanitizer:
 		else:
 			r = None
 		return r
-	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
-	# @used-by :meth:`TurnSanitizer.__expired_entry_spec()`
-	@staticmethod
-	def __matches_protected_tmp(name: str, tokens: set[str]) -> bool:
-		return any((name.startswith((f'{tok}-', f'{tok}.', f'.{tok}-', f'.{tok}.')) for tok in tokens if tok))
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`TurnSanitizer.run()`
 	def __process_active_contexts(self, turns_dir: Path, live_keys: set[str], live_cids: set[str]) -> list[str]:
@@ -233,40 +199,6 @@ class TurnSanitizer:
 			self.__step_one_turn(turns_dir, fp, st, abandoned, live_keys, live_cids, extra_jdirs)
 		return (abandoned, live_keys, live_cids, extra_jdirs)
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
-	# @used-by :meth:`TurnSanitizer.__step_one_turn()`
-	@staticmethod
-	def __record_live(tk: str, cid: str, live_keys: set[str], live_cids: set[str]) -> None:
-		live_keys.add(tk)
-		if cid:
-			live_cids.add(cid)
-	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
-	# @used-by :meth:`TurnSanitizer.__process_expired_sidecars()`
-	@staticmethod
-	def __remove_sidecar_entry(entry: Path, *, expect_dir: bool) -> None:
-		if not os.path.islink(entry):
-			if expect_dir and entry.is_dir():
-				shutil.rmtree(entry, ignore_errors=True)
-			elif (not expect_dir) and entry.is_file():
-				try:
-					entry.unlink(missing_ok=True)
-				except OSError:
-					pass
-	# 2026-12-26 "Batch reservation pruning in TurnSanitizer and warm up T10.t2 imports": https://github.com/dmitry-ai/harness/issues/959
-	# @used-by :meth:`TurnSanitizer.__process_journal_reservations()`
-	@staticmethod
-	def __should_prune_reservation(jdir: Path, turns_dir: Path, tk: str, entry: dict[str, Any], abandoned: set[str], ctx: list[tuple[set[int], set[str], set[int]]]) -> bool:
-		st_p = turns_dir / f'{tk}.json'
-		st = df_json_dict_load(st_p) if st_p.is_file() else None
-		if tk in abandoned or (not isinstance(st, dict)) or st.get('status') in ('abandoned', 'delivered', 'handed_off'):
-			r = True
-		elif not dfh_is_released_conflict(entry):
-			r = False
-		else:
-			if not ctx:
-				ctx.append((dfh_get_existing_step_ids(jdir), set(dfh_completed_request_group_index(jdir)), dfh_acknowledged_sequence_gaps(jdir)))
-			r = _is_stale_released_conflict(st, entry, ctx[0][0], ctx[0][1], ctx[0][2])
-		return r
-	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :meth:`TurnSanitizer.__process_active_contexts()`
 	def __sidecar_is_stale(self, fp: Path, live_keys: set[str], live_cids: set[str], child_cutoff: float) -> bool:
 		obj = df_json_dict_load(fp)
@@ -310,20 +242,6 @@ class TurnSanitizer:
 		elif st.get('status') in ('conflict', 'open', 'prepared') or cid in self.__excl:
 			self.__record_live(tk, cid, live_keys, live_cids)
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
-	# @used-by :meth:`TurnSanitizer.__stale_turn_reason()`
-	@staticmethod
-	def __turn_timestamp(fp: Path, st: dict[str, Any]) -> float:
-		r: float | None = None
-		for key in ('updated_at', 'started_at', 'created_at'):
-			raw = str(st.get(key) or '').strip()
-			if raw:
-				try:
-					r = datetime.fromisoformat(raw.replace('Z', '+00:00')).timestamp()
-					break
-				except ValueError:
-					continue
-		return fp.stat().st_mtime if None is r else r
-	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_turn_sanitize()`
 	# @used-by tests/1–20/10.py::T10::t1
 	# @used-by tests/1–20/10.py::T10::t2
@@ -346,3 +264,85 @@ class TurnSanitizer:
 		if self.__apply and turns_dir.is_dir():
 			dfh_rebuild_pending_index(self.__root, folder_fn=turns_fn, read_fn=df_json_dict_load)
 		return {'abandoned_turns': abandoned, 'applied': self.__apply, 'expired_sidecars': expired_sc, 'journal': str(jdir), 'legacy_quota_cache_removed': legacy_q, 'project': str(self.__root), 'pruned_reservations': pruned_res, 'removed_active_contexts': removed_ctx, 'untracked_ignored_files': untracked, 'valid': True}
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`TurnSanitizer.__process_expired_sidecars()`
+	@classmethod
+	def __expired_entry_spec(cls, entry: Path, prot_keys: set[str], prot_cids: set[str], cutoff: float, tmp_cutoff: float) -> tuple[bool, float] | None:
+		name = entry.name
+		r: tuple[bool, float] | None = None
+		if not os.path.islink(entry):
+			if name.endswith('-recovery') and entry.is_dir():
+				r = (True, cutoff) if name[:-len('-recovery')] not in prot_keys else None
+			elif name.endswith('-checkpoint-recovery.json') and entry.is_file():
+				r = (False, cutoff) if name[:-len('-checkpoint-recovery.json')] not in prot_keys else None
+			elif name.endswith('.tmp') and entry.is_file() and (not cls.__matches_protected_tmp(name, prot_keys | prot_cids)):
+				r = (False, tmp_cutoff)
+		return r
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`TurnSanitizer.__sidecar_is_stale()`
+	@staticmethod
+	def __handoff_target_live(obj: dict[str, Any]) -> bool:
+		h_raw, tk = (str(obj.get('handoff_target_root') or '').strip(), str(obj.get('turn_key') or '').strip())
+		r = False
+		if h_raw and tk:
+			try:
+				t_fp = dfh_project_paths(Path(h_raw), exact_root=True).turns_dir / f'{tk}.json'
+				if t_fp.is_file() and (not os.path.islink(t_fp)):
+					t_st = df_json_dict_load(t_fp)
+					r = (not isinstance(t_st, dict)) or t_st.get('status') not in ('abandoned', 'delivered', 'handed_off')
+			except (OSError, ValueError):
+				r = True
+		return r
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`TurnSanitizer.__expired_entry_spec()`
+	@staticmethod
+	def __matches_protected_tmp(name: str, tokens: set[str]) -> bool:
+		return any((name.startswith((f'{tok}-', f'{tok}.', f'.{tok}-', f'.{tok}.')) for tok in tokens if tok))
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`TurnSanitizer.__step_one_turn()`
+	@staticmethod
+	def __record_live(tk: str, cid: str, live_keys: set[str], live_cids: set[str]) -> None:
+		live_keys.add(tk)
+		if cid:
+			live_cids.add(cid)
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`TurnSanitizer.__process_expired_sidecars()`
+	@staticmethod
+	def __remove_sidecar_entry(entry: Path, *, expect_dir: bool) -> None:
+		if not os.path.islink(entry):
+			if expect_dir and entry.is_dir():
+				shutil.rmtree(entry, ignore_errors=True)
+			elif (not expect_dir) and entry.is_file():
+				try:
+					entry.unlink(missing_ok=True)
+				except OSError:
+					pass
+	# 2026-12-26 "Batch reservation pruning in TurnSanitizer and warm up T10.t2 imports": https://github.com/dmitry-ai/harness/issues/959
+	# @used-by :meth:`TurnSanitizer.__process_journal_reservations()`
+	@staticmethod
+	def __should_prune_reservation(jdir: Path, turns_dir: Path, tk: str, entry: dict[str, Any], abandoned: set[str], ctx: list[tuple[set[int], set[str], set[int]]]) -> bool:
+		st_p = turns_dir / f'{tk}.json'
+		st = df_json_dict_load(st_p) if st_p.is_file() else None
+		if tk in abandoned or (not isinstance(st, dict)) or st.get('status') in ('abandoned', 'delivered', 'handed_off'):
+			r = True
+		elif not dfh_is_released_conflict(entry):
+			r = False
+		else:
+			if not ctx:
+				ctx.append((dfh_get_existing_step_ids(jdir), set(dfh_completed_request_group_index(jdir)), dfh_acknowledged_sequence_gaps(jdir)))
+			r = _is_stale_released_conflict(st, entry, ctx[0][0], ctx[0][1], ctx[0][2])
+		return r
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`TurnSanitizer.__stale_turn_reason()`
+	@staticmethod
+	def __turn_timestamp(fp: Path, st: dict[str, Any]) -> float:
+		r: float | None = None
+		for key in ('updated_at', 'started_at', 'created_at'):
+			raw = str(st.get(key) or '').strip()
+			if raw:
+				try:
+					r = datetime.fromisoformat(raw.replace('Z', '+00:00')).timestamp()
+					break
+				except ValueError:
+					continue
+		return fp.stat().st_mtime if None is r else r

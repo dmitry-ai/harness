@@ -28,13 +28,6 @@ class DaemonPolicyAdapter:
 		self.__paths = paths
 		self.__model = str(model or '').strip() or None
 		self.__ops = _ops or {}
-	# @used-by :meth:`DaemonPolicyAdapter.__post_json()`
-	@staticmethod
-	def __build_opener(scheme: str) -> urllib.request.OpenerDirector:
-		handlers: list[Any] = [urllib.request.ProxyHandler({})]
-		if 'https' == scheme:
-			handlers.append(urllib.request.HTTPSHandler(context=ssl._create_unverified_context()))
-		return urllib.request.build_opener(*handlers)
 	# @used-by :meth:`DaemonPolicyAdapter.extract()`
 	def __discover_daemon(self) -> Mapping[str, Any]:
 		if None is not self.__daemon:
@@ -48,46 +41,6 @@ class DaemonPolicyAdapter:
 		if not isinstance(found, Mapping):
 			raise RuntimeError('Antigravity live daemon unavailable for policy extraction')
 		return found
-	# @used-by :meth:`DaemonPolicyAdapter.extract()`
-	@staticmethod
-	def __endpoints(daemon: Mapping[str, Any]) -> list[tuple[str, int]]:
-		eps = [(s, int(daemon[k])) for s, k in (('http', 'http_port'), ('https', 'https_port')) if int is type(daemon.get(k)) and 0 < int(daemon[k]) < 65536]
-		if not eps:
-			raise RuntimeError('Antigravity daemon missing valid loopback port')
-		return eps
-	# @used-by :meth:`DaemonPolicyAdapter.__query_models()`
-	@staticmethod
-	def __extract_model_configs(data: Mapping[str, Any] | None) -> list[Mapping[str, Any]]:
-		if not isinstance(data, Mapping):
-			r: list[Mapping[str, Any]] = []
-		else:
-			us = data.get('userStatus') if isinstance(data.get('userStatus'), Mapping) else {}
-			cmd = us.get('cascadeModelConfigData') if isinstance(us.get('cascadeModelConfigData'), Mapping) else {}
-			raw = cmd.get('clientModelConfigs') or data.get('clientModelConfigs') or data.get('configs') or ()
-			r = [c for c in raw if isinstance(c, Mapping)] if isinstance(raw, Sequence) else []
-		return r
-	# @used-by :meth:`DaemonPolicyAdapter.__post_json()`
-	@staticmethod
-	def __is_timeout_exc(exc: BaseException) -> bool:
-		reason = getattr(exc, 'reason', None)
-		return isinstance(exc, TimeoutError) or isinstance(reason, TimeoutError) or 'timed out' in str(exc).lower()
-	# @used-by :meth:`DaemonPolicyAdapter.__pick_light_model()`
-	@staticmethod
-	def __model_rank(label: str, enum_id: str) -> int:
-		low = f'{label} {enum_id}'.lower()
-		tiers = (('flash-lite', 'flash_lite', 'flash lite'), ('helium (low)', 'helium-low', 'helium_low'), ('hydrogen (low)', 'hydrogen-low', 'hydrogen_low'), ('carbon (low)', 'carbon-low', 'carbon_low'), ('neon (low)', 'neon-low', 'neon_low'), ('(low)', '-low', '_low'))
-		return next((idx for idx, keys in enumerate(tiers) if any((k in low for k in keys))), len(tiers))
-	# @used-by :meth:`DaemonPolicyAdapter.__resolve_model()`
-	@classmethod
-	def __pick_light_model(cls, configs: Sequence[Mapping[str, Any]]) -> str | None:
-		cands: list[tuple[int, int, str]] = []
-		for idx, cfg in enumerate(configs):
-			moa = cfg.get('modelOrAlias') if isinstance(cfg.get('modelOrAlias'), Mapping) else {}
-			enum_id = str(moa.get('model') or moa.get('alias') or '').strip()
-			if enum_id:
-				cands.append((cls.__model_rank(str(cfg.get('label') or ''), enum_id), idx, enum_id))
-		cands.sort()
-		return cands[0][2] if cands else None
 	# @used-by :meth:`DaemonPolicyAdapter.__query_models()`
 	# @used-by :meth:`DaemonPolicyAdapter.extract()`
 	def __post_json(self, scheme: str, port: int, method: str, body: Mapping[str, Any], csrf: str, deadline: float) -> tuple[int, dict[str, Any] | None]:
@@ -132,10 +85,6 @@ class DaemonPolicyAdapter:
 			if None is not r and 0 < key[0]:
 				self._MODEL_CACHE[key] = r
 		return r
-	# @used-by unused
-	@classmethod
-	def clear_model_cache(cls) -> None:
-		cls._MODEL_CACHE.clear()
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__invoke_extractor()`
 	def extract(self, prompt: str, *, timeout: float=12.0) -> dict[str, Any]:
@@ -157,3 +106,54 @@ class DaemonPolicyAdapter:
 		if None is res:
 			raise RuntimeError('Antigravity daemon GetModelResponse failed across loopback endpoints')
 		return res
+	# @used-by :meth:`DaemonPolicyAdapter.__post_json()`
+	@staticmethod
+	def __build_opener(scheme: str) -> urllib.request.OpenerDirector:
+		handlers: list[Any] = [urllib.request.ProxyHandler({})]
+		if 'https' == scheme:
+			handlers.append(urllib.request.HTTPSHandler(context=ssl._create_unverified_context()))
+		return urllib.request.build_opener(*handlers)
+	# @used-by :meth:`DaemonPolicyAdapter.extract()`
+	@staticmethod
+	def __endpoints(daemon: Mapping[str, Any]) -> list[tuple[str, int]]:
+		eps = [(s, int(daemon[k])) for s, k in (('http', 'http_port'), ('https', 'https_port')) if int is type(daemon.get(k)) and 0 < int(daemon[k]) < 65536]
+		if not eps:
+			raise RuntimeError('Antigravity daemon missing valid loopback port')
+		return eps
+	# @used-by :meth:`DaemonPolicyAdapter.__query_models()`
+	@staticmethod
+	def __extract_model_configs(data: Mapping[str, Any] | None) -> list[Mapping[str, Any]]:
+		if not isinstance(data, Mapping):
+			r: list[Mapping[str, Any]] = []
+		else:
+			us = data.get('userStatus') if isinstance(data.get('userStatus'), Mapping) else {}
+			cmd = us.get('cascadeModelConfigData') if isinstance(us.get('cascadeModelConfigData'), Mapping) else {}
+			raw = cmd.get('clientModelConfigs') or data.get('clientModelConfigs') or data.get('configs') or ()
+			r = [c for c in raw if isinstance(c, Mapping)] if isinstance(raw, Sequence) else []
+		return r
+	# @used-by :meth:`DaemonPolicyAdapter.__post_json()`
+	@staticmethod
+	def __is_timeout_exc(exc: BaseException) -> bool:
+		reason = getattr(exc, 'reason', None)
+		return isinstance(exc, TimeoutError) or isinstance(reason, TimeoutError) or 'timed out' in str(exc).lower()
+	# @used-by :meth:`DaemonPolicyAdapter.__pick_light_model()`
+	@staticmethod
+	def __model_rank(label: str, enum_id: str) -> int:
+		low = f'{label} {enum_id}'.lower()
+		tiers = (('flash-lite', 'flash_lite', 'flash lite'), ('helium (low)', 'helium-low', 'helium_low'), ('hydrogen (low)', 'hydrogen-low', 'hydrogen_low'), ('carbon (low)', 'carbon-low', 'carbon_low'), ('neon (low)', 'neon-low', 'neon_low'), ('(low)', '-low', '_low'))
+		return next((idx for idx, keys in enumerate(tiers) if any((k in low for k in keys))), len(tiers))
+	# @used-by :meth:`DaemonPolicyAdapter.__resolve_model()`
+	@classmethod
+	def __pick_light_model(cls, configs: Sequence[Mapping[str, Any]]) -> str | None:
+		cands: list[tuple[int, int, str]] = []
+		for idx, cfg in enumerate(configs):
+			moa = cfg.get('modelOrAlias') if isinstance(cfg.get('modelOrAlias'), Mapping) else {}
+			enum_id = str(moa.get('model') or moa.get('alias') or '').strip()
+			if enum_id:
+				cands.append((cls.__model_rank(str(cfg.get('label') or ''), enum_id), idx, enum_id))
+		cands.sort()
+		return cands[0][2] if cands else None
+	# @used-by unused
+	@classmethod
+	def clear_model_cache(cls) -> None:
+		cls._MODEL_CACHE.clear()

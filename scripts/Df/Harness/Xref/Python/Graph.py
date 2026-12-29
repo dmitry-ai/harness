@@ -67,19 +67,6 @@ class Graph:
 			Graph.__add_edge(used_by, skey, 'pytest', 'external')
 		elif '__getattr__' == dinfo['name']:
 			Graph.__add_edge(used_by, skey, mod, 'mod')
-	# @used-by :meth:`Graph.__add_datamodel_edges()`
-	# @used-by :meth:`Graph.__add_def_framework_edge()`
-	# @used-by :meth:`Graph.__add_method_framework_edges()`
-	# @used-by :meth:`Graph.__add_uses_edges()`
-	# @used-by :meth:`Graph.__emit_attr()`
-	# @used-by :meth:`Graph.__emit_name()`
-	# @used-by :meth:`Graph.__link_descriptor_owners()`
-	# @used-by :meth:`Graph.__link_many()`
-	# @used-by :meth:`Graph.__record_all_exports()`
-	@staticmethod
-	def __add_edge(used_by: dict[str, set[tuple[str, str]]], target_key: str, caller_key: str, caller_kind: str) -> None:
-		if target_key != caller_key:
-			used_by.setdefault(target_key, set()).add((caller_key, caller_kind))
 	# @used-by :meth:`Graph.__add_def_framework_edge()`
 	def __add_method_framework_edges(self, finfo: dict, dinfo: dict, skey: str, used_by: dict[str, set[tuple[str, str]]]) -> None:
 		if None is not (cinfo := finfo['classes'].get(dinfo['class_qualname'])):
@@ -98,15 +85,6 @@ class Graph:
 		for base_key, acc_keys in (self.__repo_index.get('property_accessors') or {}).items():
 			for acc_key in acc_keys:
 				used_by.setdefault(acc_key, set()).update({c for c in used_by.get(base_key, ()) if c[0] != acc_key})
-	# @used-by :meth:`Graph.build()`
-	@staticmethod
-	def __add_uses_edges(repo_index: dict, used_by: dict[str, set[tuple[str, str]]]) -> None:
-		for finfo in repo_index['files'].values():
-			for item in Tags.collect_file_uses(finfo):
-				# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
-				res = Tags.resolve_sphinx_target(item['sphinx_target'], finfo['module'], repo_index) if item['sphinx_target'] else Tags.resolve_py_nodeid(item['raw_value'], repo_index)
-				if res[0] and res[1] in repo_index['symbols']:
-					Graph.__add_edge(used_by, res[1], item['caller_key'], item['caller_kind'])
 	# @used-by :meth:`Graph.__emit_node()`
 	def __emit_attr(self, node: ast.Attribute, base_lat: TypeLattice, env: dict[str, TypeLattice], imp: dict[str, str], ctx: dict) -> None:
 		if base_lat.instances or base_lat.classes:
@@ -186,11 +164,6 @@ class Graph:
 			r = [sk for ck in recv_lat.instances | recv_lat.classes if (sk := self.__res.find_method(ck, node.func.attr)) and sk in local_syms]
 		return r
 	# @used-by :meth:`Graph.__add_datamodel_edges()`
-	@staticmethod
-	def __inherits_meta_path_finder(finfo: dict, cinfo: dict) -> bool:
-		imp = finfo['imports']
-		return any((('importlib.abc.MetaPathFinder' == (imp[b.split('.')[0]] + b[len(b.split('.')[0]):] if b.split('.')[0] in imp else b)) for b in cinfo.get('bases') or ()))
-	# @used-by :meth:`Graph.__add_datamodel_edges()`
 	def __link_descriptor_owners(self, desc_ckey: str, skey: str, used_by: dict[str, set[tuple[str, str]]]) -> None:
 		for oc in self.__repo_index['classes'].values():
 			of = self.__repo_index['by_module'][oc['module']]
@@ -260,3 +233,30 @@ class Graph:
 	def __walk_def(self, dinfo: dict, finfo: dict, local_syms: dict, hints: dict | None, used_by: dict[str, set[tuple[str, str]]], *, param_hints: dict[str, TypeLattice] | None=None) -> None:
 		ctx = {'caller': (f"{finfo['module']}.{dinfo['qualname']}", dinfo['kind']), 'cls_qn': dinfo['class_qualname'], 'finfo': finfo, 'hints': hints, 'in_cls_body': False, 'local_syms': local_syms, 'used_by': used_by}
 		ScopeEnv(self.__res, finfo, cls_qn=dinfo['class_qualname'], emit=lambda n, p, e, i: self.__emit_node(n, p, e, i, ctx)).walk_function(dinfo['node'], dinfo, param_hints=param_hints)
+	# @used-by :meth:`Graph.__add_datamodel_edges()`
+	# @used-by :meth:`Graph.__add_def_framework_edge()`
+	# @used-by :meth:`Graph.__add_method_framework_edges()`
+	# @used-by :meth:`Graph.__add_uses_edges()`
+	# @used-by :meth:`Graph.__emit_attr()`
+	# @used-by :meth:`Graph.__emit_name()`
+	# @used-by :meth:`Graph.__link_descriptor_owners()`
+	# @used-by :meth:`Graph.__link_many()`
+	# @used-by :meth:`Graph.__record_all_exports()`
+	@staticmethod
+	def __add_edge(used_by: dict[str, set[tuple[str, str]]], target_key: str, caller_key: str, caller_kind: str) -> None:
+		if target_key != caller_key:
+			used_by.setdefault(target_key, set()).add((caller_key, caller_kind))
+	# @used-by :meth:`Graph.build()`
+	@staticmethod
+	def __add_uses_edges(repo_index: dict, used_by: dict[str, set[tuple[str, str]]]) -> None:
+		for finfo in repo_index['files'].values():
+			for item in Tags.collect_file_uses(finfo):
+				# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+				res = Tags.resolve_sphinx_target(item['sphinx_target'], finfo['module'], repo_index) if item['sphinx_target'] else Tags.resolve_py_nodeid(item['raw_value'], repo_index)
+				if res[0] and res[1] in repo_index['symbols']:
+					Graph.__add_edge(used_by, res[1], item['caller_key'], item['caller_kind'])
+	# @used-by :meth:`Graph.__add_datamodel_edges()`
+	@staticmethod
+	def __inherits_meta_path_finder(finfo: dict, cinfo: dict) -> bool:
+		imp = finfo['imports']
+		return any((('importlib.abc.MetaPathFinder' == (imp[b.split('.')[0]] + b[len(b.split('.')[0]):] if b.split('.')[0] in imp else b)) for b in cinfo.get('bases') or ()))

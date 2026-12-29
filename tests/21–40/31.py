@@ -19,27 +19,6 @@ import unittest
 # 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 class T31(unittest.TestCase):
 	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
-	# @used-by :meth:`T31.t6()`
-	@staticmethod
-	def _fake_reset_git(order: list[str], _p: Path, *args: str, **_kw) -> str:
-		order.append(args[0])
-		out = {'diff': 'diff --git a/a.py b/a.py\n+z = 2\n' if 2 == len(args) else 'a.py\n', 'ls-files': 'scripts/new_mod.py\n', 'reset': '', 'rev-parse': 'a' * 40}
-		return out[args[0]]
-	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
-	# @used-by :meth:`T31.t4()`
-	# @used-by :meth:`T31.t8()`
-	@staticmethod
-	def _findings(count: int) -> list[dict[str, str]]:
-		return [{'id': f'F-{i}', 'severity': 'significant', 'status': 'open'} for i in range(1, count + 1)]
-	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
-	# @used-by :meth:`T31.t1()`
-	@staticmethod
-	def _large_py(n_funcs: int) -> str:
-		lines = ['# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk']
-		for i in range(n_funcs):
-			lines.extend((f'def fn_{i}(x: int) -> int:', f'\tr = x + {i}', '\treturn r'))
-		return '\n'.join(lines) + '\n'
-	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		base_big = self._large_py(90)
@@ -260,3 +239,24 @@ class T31(unittest.TestCase):
 			idx_p = Path(td) / 'index.json'
 			idx_p.write_text(json.dumps({'convergence_ledgers': {'k': e}, 'pivots': {}}), encoding='utf-8')
 			self.assertEqual((None, False, set()), BlockedReportScopeSpecification._BlockedReportScopeSpecification__scan_pivot_index(Path(td), idx_p, {'https://github.com/o/r/issues/1'}))
+	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+	# @used-by :meth:`T31.t6()`
+	@staticmethod
+	def _fake_reset_git(order: list[str], _p: Path, *args: str, **_kw) -> str:
+		order.append(args[0])
+		out = {'diff': 'diff --git a/a.py b/a.py\n+z = 2\n' if 2 == len(args) else 'a.py\n', 'ls-files': 'scripts/new_mod.py\n', 'reset': '', 'rev-parse': 'a' * 40}
+		return out[args[0]]
+	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+	# @used-by :meth:`T31.t4()`
+	# @used-by :meth:`T31.t8()`
+	@staticmethod
+	def _findings(count: int) -> list[dict[str, str]]:
+		return [{'id': f'F-{i}', 'severity': 'significant', 'status': 'open'} for i in range(1, count + 1)]
+	# 2026-12-26 "Normalize Lyapunov SLOC divergence metric by diff and guard strict convergence": https://github.com/dmitry-ai/harness/issues/975
+	# @used-by :meth:`T31.t1()`
+	@staticmethod
+	def _large_py(n_funcs: int) -> str:
+		lines = ['# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk']
+		for i in range(n_funcs):
+			lines.extend((f'def fn_{i}(x: int) -> int:', f'\tr = x + {i}', '\treturn r'))
+		return '\n'.join(lines) + '\n'

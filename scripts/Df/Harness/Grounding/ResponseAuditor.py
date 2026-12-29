@@ -75,22 +75,6 @@ class ResponseAuditor:
 	# @used-by :meth:`ResponseAuditor.__getattr__()`
 	def extract_markdown_refs(self) -> None:
 		self.__index.extract_markdown_refs()
-	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
-	# @used-by :func:`agent_tools.response_grounding.response_source_and_kb_issues()`
-	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
-	@classmethod
-	def from_context(cls, response: str, ctx: AnswerAuditContext) -> ResponseAuditor:
-		obj = cls.__new__(cls)
-		obj.__setup(response, ctx)
-		return obj
-	# @used-by :func:`agent_tools.response_grounding._is_descriptive_title_label()`
-	@staticmethod
-	def is_descriptive_title_label(label: str, href: str) -> bool:
-		return EvidenceIndexProvider.is_descriptive_title_label(label, href)
-	# @used-by :func:`agent_tools.response_grounding._titles_compatible()`
-	@staticmethod
-	def titles_compatible(claimed: str, observed: str) -> bool:
-		return EvidenceIndexProvider.titles_compatible(claimed, observed)
 	# 2026-11-28 "Enforce non-www user URL policy with KB alias grounding": https://github.com/dmitry-ai/harness/issues/416
 	# 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
 	# @used-by :func:`agent_tools.response_grounding.response_source_and_kb_issues()`
@@ -112,3 +96,19 @@ class ResponseAuditor:
 		# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
 		self.errors.extend(CliCommandAuditor.audit_turn_gates(self.response, self.__ctx))
 		return self.errors
+	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+	# @used-by :func:`agent_tools.response_grounding.response_source_and_kb_issues()`
+	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__audit_composite()`
+	@classmethod
+	def from_context(cls, response: str, ctx: AnswerAuditContext) -> ResponseAuditor:
+		obj = cls.__new__(cls)
+		obj.__setup(response, ctx)
+		return obj
+	# @used-by :func:`agent_tools.response_grounding._is_descriptive_title_label()`
+	@staticmethod
+	def is_descriptive_title_label(label: str, href: str) -> bool:
+		return EvidenceIndexProvider.is_descriptive_title_label(label, href)
+	# @used-by :func:`agent_tools.response_grounding._titles_compatible()`
+	@staticmethod
+	def titles_compatible(claimed: str, observed: str) -> bool:
+		return EvidenceIndexProvider.titles_compatible(claimed, observed)

@@ -102,13 +102,6 @@ class SnapshotPromoter:
 		finally:
 			shutil.rmtree(staging, ignore_errors=True)
 		return r
-	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
-	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.merge()`
-	@staticmethod
-	def cleanup_staged(staged: dict | None) -> None:
-		raw_dir = str((staged or {}).get('staging_dir') or '').strip()
-		if raw_dir:
-			shutil.rmtree(Path(raw_dir), ignore_errors=True)
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_finalize_native_install()`
 	# @used-by :func:`agent_tools.runtime_snapshot.promote_runtime_snapshot()`
 	def run(self) -> dict:
@@ -131,3 +124,10 @@ class SnapshotPromoter:
 			store.mkdir(parents=True, exist_ok=True)
 			r = self.__stage_in_store(store, commit_ref)
 		return r
+	# 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
+	# @used-by :meth:`Df.Harness.Git.WorktreeMerger.WorktreeMerger.merge()`
+	@staticmethod
+	def cleanup_staged(staged: dict | None) -> None:
+		raw_dir = str((staged or {}).get('staging_dir') or '').strip()
+		if raw_dir:
+			shutil.rmtree(Path(raw_dir), ignore_errors=True)

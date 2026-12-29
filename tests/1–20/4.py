@@ -21,17 +21,6 @@ import unittest
 # 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 class T4(unittest.TestCase):
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
-	# @used-by :meth:`T4.t1()`
-	# @used-by :meth:`T4.t3()`
-	# @used-by :meth:`T4.t4()`
-	# @used-by :meth:`T4.t5()`
-	# @used-by :meth:`T4.t6()`
-	@staticmethod
-	def _write_shard(shards_dir: Path, name: str, payload: dict) -> Path:
-		fp = shards_dir / name
-		fp.write_text(json.dumps(payload), encoding='utf-8')
-		return fp
-	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertEqual(0.100, PerTestDurationPlugin.HARD_MAX_TEST_SECONDS)
@@ -250,3 +239,14 @@ class T4(unittest.TestCase):
 			loaded = PerTestDurationGate.load_shards(sdir)
 			self.assertFalse(loaded['tests/1\u201320/6.py::T6::t1']['passed'])
 			self.assertFalse(loaded['tests/1\u201320/6.py::T6::t2']['passed'])
+	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
+	# @used-by :meth:`T4.t1()`
+	# @used-by :meth:`T4.t3()`
+	# @used-by :meth:`T4.t4()`
+	# @used-by :meth:`T4.t5()`
+	# @used-by :meth:`T4.t6()`
+	@staticmethod
+	def _write_shard(shards_dir: Path, name: str, payload: dict) -> Path:
+		fp = shards_dir / name
+		fp.write_text(json.dumps(payload), encoding='utf-8')
+		return fp

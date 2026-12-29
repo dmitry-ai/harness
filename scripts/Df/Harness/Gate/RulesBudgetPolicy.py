@@ -12,24 +12,6 @@ class RulesBudgetPolicy:
 	max_local_module_bytes: int = 16000
 	file_bytes_override: int | None = None
 	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
-	# @used-by :meth:`Df.Harness.Gate.RulesAuditChecker.RulesAuditChecker.__init__()`
-	# @used-by :meth:`Df.Harness.Gate.RulesAuditChecker.RulesAuditChecker.check_budget_smells()`
-	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__init__()`
-	# @used-by :meth:`Df.Harness.Gate.RulesManifest.RulesManifest.__init__()`
-	# @used-by tests/41–60/47.py::T47::t1
-	@classmethod
-	def from_overrides(cls, *, max_file_bytes: int | None=None, max_always_on_bytes: int | None=None, max_always_on_tokens: int | None=None) -> RulesBudgetPolicy:
-		base = cls()
-		return cls(
-			max_always_on_file_bytes=base.max_always_on_file_bytes,
-			max_model_decision_file_bytes=base.max_model_decision_file_bytes,
-			max_always_on_bytes=base.max_always_on_bytes if None is max_always_on_bytes else max_always_on_bytes,
-			max_always_on_tokens=base.max_always_on_tokens if None is max_always_on_tokens else max_always_on_tokens,
-			max_local_map_bytes=base.max_local_map_bytes,
-			max_local_module_bytes=base.max_local_module_bytes,
-			file_bytes_override=max_file_bytes,
-		)
-	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditChecker.RulesAuditChecker.check_budget_smells()`
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__check_shared_rule_content()`
 	# @used-by :meth:`Df.Harness.Gate.RulesManifest.RulesManifest.__validate_rule_entry()`
@@ -56,3 +38,21 @@ class RulesBudgetPolicy:
 			'max_local_module_bytes': self.max_local_module_bytes,
 			'max_model_decision_file_bytes': model_lim,
 		}
+	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
+	# @used-by :meth:`Df.Harness.Gate.RulesAuditChecker.RulesAuditChecker.__init__()`
+	# @used-by :meth:`Df.Harness.Gate.RulesAuditChecker.RulesAuditChecker.check_budget_smells()`
+	# @used-by :meth:`Df.Harness.Gate.RulesAuditor.RulesAuditor.__init__()`
+	# @used-by :meth:`Df.Harness.Gate.RulesManifest.RulesManifest.__init__()`
+	# @used-by tests/41–60/47.py::T47::t1
+	@classmethod
+	def from_overrides(cls, *, max_file_bytes: int | None=None, max_always_on_bytes: int | None=None, max_always_on_tokens: int | None=None) -> RulesBudgetPolicy:
+		base = cls()
+		return cls(
+			max_always_on_file_bytes=base.max_always_on_file_bytes,
+			max_model_decision_file_bytes=base.max_model_decision_file_bytes,
+			max_always_on_bytes=base.max_always_on_bytes if None is max_always_on_bytes else max_always_on_bytes,
+			max_always_on_tokens=base.max_always_on_tokens if None is max_always_on_tokens else max_always_on_tokens,
+			max_local_map_bytes=base.max_local_map_bytes,
+			max_local_module_bytes=base.max_local_module_bytes,
+			file_bytes_override=max_file_bytes,
+		)

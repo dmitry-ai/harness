@@ -69,19 +69,6 @@ class ProseLinter:
 			parens = sentence.count('(')
 			if parens > THRESHOLDS['parentheses']:
 				self.__findings.append(Finding('warning', 'SENT-PARENS', line.no, f'{parens} parenthetical groups: move details into their own paragraphs or drop them', sentence[:60] + '…'))
-	# @used-by :meth:`ProseLinter.__check_lexicon()`
-	@staticmethod
-	def __match_entry(where: str, targets: list[str], patterns: list):
-		r = None
-		for target in targets:
-			for pattern in patterns:
-				match = pattern.match(target) if 'start' == where else pattern.search(target)
-				if match:
-					r = (target, match)
-					break
-			if None is not r:
-				break
-		return r
 	# @used-by :func:`agent_tools.text_core.check_prose()`
 	# @used-by :meth:`Df.Harness.Text.Article.Linter.Linter.lint()`
 	# @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.lint()`
@@ -100,3 +87,16 @@ class ProseLinter:
 			self.__check_bans(line)
 			if 'prose' == line.kind:
 				self.__check_prose_details(line, text)
+	# @used-by :meth:`ProseLinter.__check_lexicon()`
+	@staticmethod
+	def __match_entry(where: str, targets: list[str], patterns: list):
+		r = None
+		for target in targets:
+			for pattern in patterns:
+				match = pattern.match(target) if 'start' == where else pattern.search(target)
+				if match:
+					r = (target, match)
+					break
+			if None is not r:
+				break
+		return r

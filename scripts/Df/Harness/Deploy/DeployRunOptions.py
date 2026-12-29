@@ -51,6 +51,17 @@ class DeployRunOptions:
 	# 2026-12-27
 	# "Encapsulate deploy options in Value Objects with per-path env config gating":
 	# https://github.com/dmitry-ai/harness/issues/1092
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
+	# @used-by tests/21–40/40.py::T40::t16
+	# @used-by tests/81–100/95.py::T95::t1
+	def to_context(self, eff_owner: str, eff_run: str, payload_sha256: str, repo_heads: Mapping[str, str]) -> dict[str, Any]:
+		# 2026-12-27
+		# "Harden Magento remote Composer plan diffing and removal guard":
+		# https://github.com/dmitry-ai/harness/issues/1115
+		return {**dict(self.extra_context), 'allow_core_mismatch': self.allow_core_mismatch, 'allow_env_paths': self.allow_env_paths, 'allow_package_removal': self.allow_package_removal, 'composer_packages': self.composer_packages, 'conversation_id': self.conversation_id, 'dry_run': self.dry_run, 'non_git_digests': dict(self.non_git_digests), 'owner': eff_owner, 'payload_sha256': payload_sha256, 'repo_heads': dict(repo_heads), 'run_id': eff_run, 'skip_edge_cache': self.skip_edge_cache, 'skip_provenance': self.skip_provenance, 'skip_upstream_receipts': self.skip_upstream_receipts, 'skip_verify': self.skip_verify}
+	# 2026-12-27
+	# "Encapsulate deploy options in Value Objects with per-path env config gating":
+	# https://github.com/dmitry-ai/harness/issues/1092
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_run()`
 	# @used-by tests/81–100/95.py::T95::t1
 	@classmethod
@@ -76,14 +87,3 @@ class DeployRunOptions:
 				raise ValueError(f'INVALID_COMPOSER_PACKAGE: {item!r}')
 			out.append(spec)
 		return tuple(sorted(set(out)))
-	# 2026-12-27
-	# "Encapsulate deploy options in Value Objects with per-path env config gating":
-	# https://github.com/dmitry-ai/harness/issues/1092
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
-	# @used-by tests/21–40/40.py::T40::t16
-	# @used-by tests/81–100/95.py::T95::t1
-	def to_context(self, eff_owner: str, eff_run: str, payload_sha256: str, repo_heads: Mapping[str, str]) -> dict[str, Any]:
-		# 2026-12-27
-		# "Harden Magento remote Composer plan diffing and removal guard":
-		# https://github.com/dmitry-ai/harness/issues/1115
-		return {**dict(self.extra_context), 'allow_core_mismatch': self.allow_core_mismatch, 'allow_env_paths': self.allow_env_paths, 'allow_package_removal': self.allow_package_removal, 'composer_packages': self.composer_packages, 'conversation_id': self.conversation_id, 'dry_run': self.dry_run, 'non_git_digests': dict(self.non_git_digests), 'owner': eff_owner, 'payload_sha256': payload_sha256, 'repo_heads': dict(repo_heads), 'run_id': eff_run, 'skip_edge_cache': self.skip_edge_cache, 'skip_provenance': self.skip_provenance, 'skip_upstream_receipts': self.skip_upstream_receipts, 'skip_verify': self.skip_verify}

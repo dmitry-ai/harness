@@ -27,6 +27,34 @@ class CompositeDeliverableBuilder:
 		self.__chat_body = chat_body or ''
 		self.__artifacts = [a for a in artifacts if not a.already_inline and (a.content or '').strip()]
 		self.__backfilled = backfilled
+	# @used-by :meth:`CompositeDeliverableBuilder.build()`
+	def __build_one(self, art: TurnArtifactDescriptor, fam: str, script: str | None, slot_num: int, chat_tail: str, chat_out: str, used_slugs: set[str]) -> tuple[str, str, dict[str, Any]]:
+		root_title, parent_nums = self.__allocate_root_title(fam, script, slot_num, art.title)
+		root_slug = self.__compute_slug(root_title, used_slugs)
+		shifted_body, slug_map = self.__shift_artifact_body(art.content, parent_nums, used_slugs)
+		target_norm = self.__norm_match_path(art.source_path or art.source_uri)[0]
+		next_chat, rewrites = self.__rewrite_chat_links(chat_out, target_norm, art.artifact_id, root_slug, slug_map)
+		meta = {'anchor': f'#{root_slug}', 'artifact_id': art.artifact_id, 'backfilled': bool(self.__backfilled or art.backfilled), 'chat_tail': chat_tail, 'rewritten_uris': rewrites, 'sha256': art.sha256, 'source_uri': art.source_uri, 'title': art.title}
+		return (next_chat, self.__render_block(meta, root_title, shifted_body), meta)
+	# @used-by :meth:`Df.Harness.Artifact.DeliverableEnvelopeCodec.DeliverableEnvelopeCodec.build()`
+	def build(self) -> dict[str, Any]:
+		body_sha = hashlib.sha256(self.__chat_body.encode('utf-8')).hexdigest()
+		if not self.__artifacts:
+			r: dict[str, Any] = {'artifacts_meta': [], 'body_sha256': body_sha, 'composite_text': self.__chat_body, 'embedded_count': 0, 'raw_chat_body': self.__chat_body}
+		else:
+			fam, script, next_num = self.__detect_topology(self.__chat_body)
+			used_slugs = set(MarkdownHeadingParser(self.__chat_body).parse()[1])
+			stripped_chat = self.__chat_body.rstrip('\r\n')
+			chat_tail = self.__chat_body[len(stripped_chat):]
+			chat_out, blocks, metas = (self.__chat_body, [], [])
+			for idx, art in enumerate(self.__artifacts):
+				chat_out, blk, meta = self.__build_one(art, fam, script, next_num + idx, chat_tail, chat_out, used_slugs)
+				blocks.append(blk)
+				metas.append(meta)
+			nl = '\r\n' if '\r\n' in self.__chat_body else '\n'
+			comp = f'{chat_out.rstrip(chr(13) + chr(10))}{nl}{nl}' + f'{nl}{nl}'.join(blocks) + chat_tail
+			r = {'artifacts_meta': metas, 'body_sha256': body_sha, 'composite_text': comp, 'embedded_count': len(metas), 'raw_chat_body': self.__chat_body}
+		return r
 	# @used-by :meth:`CompositeDeliverableBuilder.__build_one()`
 	@classmethod
 	def __allocate_root_title(cls, family: str, script: str | None, next_num: int, title: str) -> tuple[str, tuple[int, ...]]:
@@ -40,15 +68,6 @@ class CompositeDeliverableBuilder:
 	def __base_heading_level(masked: list[tuple[int, str, bool]]) -> int:
 		lvls = [len(m.group(1)) for _, raw, fenced in masked if (not fenced) and (None is not (m := _ATX_RE.match(raw)))]
 		return min(lvls) if lvls else 1
-	# @used-by :meth:`CompositeDeliverableBuilder.build()`
-	def __build_one(self, art: TurnArtifactDescriptor, fam: str, script: str | None, slot_num: int, chat_tail: str, chat_out: str, used_slugs: set[str]) -> tuple[str, str, dict[str, Any]]:
-		root_title, parent_nums = self.__allocate_root_title(fam, script, slot_num, art.title)
-		root_slug = self.__compute_slug(root_title, used_slugs)
-		shifted_body, slug_map = self.__shift_artifact_body(art.content, parent_nums, used_slugs)
-		target_norm = self.__norm_match_path(art.source_path or art.source_uri)[0]
-		next_chat, rewrites = self.__rewrite_chat_links(chat_out, target_norm, art.artifact_id, root_slug, slug_map)
-		meta = {'anchor': f'#{root_slug}', 'artifact_id': art.artifact_id, 'backfilled': bool(self.__backfilled or art.backfilled), 'chat_tail': chat_tail, 'rewritten_uris': rewrites, 'sha256': art.sha256, 'source_uri': art.source_uri, 'title': art.title}
-		return (next_chat, self.__render_block(meta, root_title, shifted_body), meta)
 	# @used-by :meth:`CompositeDeliverableBuilder.__build_one()`
 	# @used-by :meth:`CompositeDeliverableBuilder.__shift_heading_line()`
 	@staticmethod
@@ -235,22 +254,3 @@ class CompositeDeliverableBuilder:
 			if old_anc and old_anc not in slug_map:
 				slug_map[old_anc] = exp_id if old_anc == exp_id else new_slug
 		return (f"{'#' * target_lvl} {new_title}", next_counters, target_lvl)
-	# @used-by :meth:`Df.Harness.Artifact.DeliverableEnvelopeCodec.DeliverableEnvelopeCodec.build()`
-	def build(self) -> dict[str, Any]:
-		body_sha = hashlib.sha256(self.__chat_body.encode('utf-8')).hexdigest()
-		if not self.__artifacts:
-			r: dict[str, Any] = {'artifacts_meta': [], 'body_sha256': body_sha, 'composite_text': self.__chat_body, 'embedded_count': 0, 'raw_chat_body': self.__chat_body}
-		else:
-			fam, script, next_num = self.__detect_topology(self.__chat_body)
-			used_slugs = set(MarkdownHeadingParser(self.__chat_body).parse()[1])
-			stripped_chat = self.__chat_body.rstrip('\r\n')
-			chat_tail = self.__chat_body[len(stripped_chat):]
-			chat_out, blocks, metas = (self.__chat_body, [], [])
-			for idx, art in enumerate(self.__artifacts):
-				chat_out, blk, meta = self.__build_one(art, fam, script, next_num + idx, chat_tail, chat_out, used_slugs)
-				blocks.append(blk)
-				metas.append(meta)
-			nl = '\r\n' if '\r\n' in self.__chat_body else '\n'
-			comp = f'{chat_out.rstrip(chr(13) + chr(10))}{nl}{nl}' + f'{nl}{nl}'.join(blocks) + chat_tail
-			r = {'artifacts_meta': metas, 'body_sha256': body_sha, 'composite_text': comp, 'embedded_count': len(metas), 'raw_chat_body': self.__chat_body}
-		return r

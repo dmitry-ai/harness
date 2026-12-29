@@ -15,48 +15,6 @@ class T60(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1203
 	_WARM = (tuple((importlib.import_module(m) for m in ('Df.Harness.App.AppRegistry', 'Df.Harness.Gate.LegacyPowerShellGate', 'Df.Harness.Gate.RepoLinkGate', 'Df.Harness.Gate.RuleRatchetAnchorExtractor', 'Df.Harness.Gate.RulesAuditChecker', 'Df.Harness.Gate.RulesBudgetPolicy', 'Df.Harness.Gate.RulesManifest', 'Df.Harness.Research.LinkAuditor', 'Df.Harness.Research.MarkdownHeadingParser', 'Df.Harness.Tdd.Enforcement', 'markdown_it'))), links.validate_content('# Warm\n## W1\nOk.  \n', local_anchors=True, readable_links=True))
 	# 2026-12-27 "Add canonical references/rules specifications and restore December rule clauses": https://github.com/dmitry-ai/harness/issues/1028
-	# 2026-12-29 "Hermetize tests/41–60/60.py with 4500-byte RULE_EXTRACT verification":
-	# https://github.com/dmitry-ai/harness/issues/1203
-	# @used-by :meth:`T60._seed_t2()`
-	# @used-by :meth:`T60._seed_t4()`
-	# @used-by :meth:`T60.t1()`
-	# @used-by :meth:`T60.t3()`
-	@staticmethod
-	def _seed_repo(root: Path, name: str) -> Path:
-		repo = root / name
-		for sub in ('rules', 'references/rules', 'skills/demo'):
-			(repo / sub).mkdir(parents=True, exist_ok=True)
-		(repo / 'skills/demo/SKILL.md').write_text('---\nname: demo\ndescription: "Demo"\n---\n# Demo\n', encoding='utf-8', newline='\n')
-		return repo
-	# 2026-12-27 "Add canonical references/rules specifications and restore December rule clauses": https://github.com/dmitry-ai/harness/issues/1028
-	# 2026-12-29 "Hermetize tests/41–60/60.py with 4500-byte RULE_EXTRACT verification":
-	# https://github.com/dmitry-ai/harness/issues/1203
-	# @used-by :meth:`T60.t2()`
-	@classmethod
-	def _seed_t2(cls, root: Path) -> tuple[Path, Path, Path, str]:
-		repo = cls._seed_repo(root, 't2')
-		head = '---\ntrigger: model_decision\ndescription: "Code"\n---\n# Code\n## CODE-4\nApply parameter limits defined in [code-decomp.md](../references/rules/code-decomp.md#parameter-limits) before editing source files.  \n'
-		(repo / 'references/rules/code-decomp.md').write_text('# Code Decomposition\n## Parameter Limits\nKeep functions `<= 4` parameters.  \n', encoding='utf-8', newline='\n')
-		md_rule = repo / 'rules/11-code.md'
-		md_rule.write_text(f"{head}```text\n{'a' * 5850}\n```\n", encoding='utf-8', newline='\n')
-		enc_fp = repo / 'references/rules/encoded-check.md'
-		enc_fp.write_text('See [space](../rules/my%20rule.md).  \n', encoding='utf-8', newline='\n')
-		return (repo, md_rule, enc_fp, head.replace('#parameter-limits', '#missing-anchor'))
-	# 2026-12-29 "Hermetize tests/41–60/60.py with 4500-byte RULE_EXTRACT verification":
-	# https://github.com/dmitry-ai/harness/issues/1203
-	# @used-by :meth:`T60.t4()`
-	@classmethod
-	def _seed_t4(cls, root: Path) -> tuple[Path, Path, str, str]:
-		repo = cls._seed_repo(root, 't4')
-		pad = 'Use deterministic Harness verification gates across worktrees. ' * 64
-		spec = f'# Execution and TDD\n## EXEC-1\nRaw shell HTTP (`curl`/`urllib`) is banned; fix local defects (`--blocked-report` rejected). {pad}  \n## EXEC-5\nEnforce atomic scope via `Linter.lint_issue_scope` (`exec5.issue_atomic_scope`) and `worktree-land`.  \n'
-		(repo / 'references/rules/execution-and-tdd.md').write_text(spec, encoding='utf-8', newline='\n')
-		orig = f'---\ntrigger: always_on\ndescription: "Execution"\n---\n# Execution\n## EXEC-1\nRaw shell HTTP (`curl`/`urllib`) is banned; fix local defects (`--blocked-report` rejected). {pad}  \n## EXEC-3\nNever touch user browser tabs; open agent tabs in a dedicated window.  \n## EXEC-5\nEnforce atomic scope via `Linter.lint_issue_scope` (`exec5.issue_atomic_scope`) and `worktree-land`.  \n## EXEC-6\nRestrict authenticated external actions to explicit instructions.  \n'
-		trimmed = '---\ntrigger: always_on\ndescription: "Execution"\n---\n# Execution\n## EXEC-1\nFollow deterministic tool rules per [execution-and-tdd.md](../references/rules/execution-and-tdd.md#exec-1) when running tools.  \n## EXEC-3\nNever touch user browser tabs; open agent tabs in a dedicated window.  \n## EXEC-5\nEnforce atomic scope per [execution-and-tdd.md](../references/rules/execution-and-tdd.md#exec-5) when filing issues.  \n## EXEC-6\nRestrict authenticated external actions to explicit instructions.  \n'
-		rule_fp = repo / 'rules/08-execution-and-tools.md'
-		rule_fp.write_text(trimmed, encoding='utf-8', newline='\n')
-		return (repo, rule_fp, orig, trimmed)
-	# 2026-12-27 "Add canonical references/rules specifications and restore December rule clauses": https://github.com/dmitry-ai/harness/issues/1028
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		# 2026-12-29 "Hermetize tests/41–60/60.py with 4500-byte RULE_EXTRACT verification":
@@ -129,3 +87,45 @@ class T60(unittest.TestCase):
 			audit = RulesAuditor(repo).audit()
 			self.assertTrue(audit['valid'], audit['issues'])
 			self.assertEqual([], audit['issues'])
+	# 2026-12-27 "Add canonical references/rules specifications and restore December rule clauses": https://github.com/dmitry-ai/harness/issues/1028
+	# 2026-12-29 "Hermetize tests/41–60/60.py with 4500-byte RULE_EXTRACT verification":
+	# https://github.com/dmitry-ai/harness/issues/1203
+	# @used-by :meth:`T60._seed_t2()`
+	# @used-by :meth:`T60._seed_t4()`
+	# @used-by :meth:`T60.t1()`
+	# @used-by :meth:`T60.t3()`
+	@staticmethod
+	def _seed_repo(root: Path, name: str) -> Path:
+		repo = root / name
+		for sub in ('rules', 'references/rules', 'skills/demo'):
+			(repo / sub).mkdir(parents=True, exist_ok=True)
+		(repo / 'skills/demo/SKILL.md').write_text('---\nname: demo\ndescription: "Demo"\n---\n# Demo\n', encoding='utf-8', newline='\n')
+		return repo
+	# 2026-12-27 "Add canonical references/rules specifications and restore December rule clauses": https://github.com/dmitry-ai/harness/issues/1028
+	# 2026-12-29 "Hermetize tests/41–60/60.py with 4500-byte RULE_EXTRACT verification":
+	# https://github.com/dmitry-ai/harness/issues/1203
+	# @used-by :meth:`T60.t2()`
+	@classmethod
+	def _seed_t2(cls, root: Path) -> tuple[Path, Path, Path, str]:
+		repo = cls._seed_repo(root, 't2')
+		head = '---\ntrigger: model_decision\ndescription: "Code"\n---\n# Code\n## CODE-4\nApply parameter limits defined in [code-decomp.md](../references/rules/code-decomp.md#parameter-limits) before editing source files.  \n'
+		(repo / 'references/rules/code-decomp.md').write_text('# Code Decomposition\n## Parameter Limits\nKeep functions `<= 4` parameters.  \n', encoding='utf-8', newline='\n')
+		md_rule = repo / 'rules/11-code.md'
+		md_rule.write_text(f"{head}```text\n{'a' * 5850}\n```\n", encoding='utf-8', newline='\n')
+		enc_fp = repo / 'references/rules/encoded-check.md'
+		enc_fp.write_text('See [space](../rules/my%20rule.md).  \n', encoding='utf-8', newline='\n')
+		return (repo, md_rule, enc_fp, head.replace('#parameter-limits', '#missing-anchor'))
+	# 2026-12-29 "Hermetize tests/41–60/60.py with 4500-byte RULE_EXTRACT verification":
+	# https://github.com/dmitry-ai/harness/issues/1203
+	# @used-by :meth:`T60.t4()`
+	@classmethod
+	def _seed_t4(cls, root: Path) -> tuple[Path, Path, str, str]:
+		repo = cls._seed_repo(root, 't4')
+		pad = 'Use deterministic Harness verification gates across worktrees. ' * 64
+		spec = f'# Execution and TDD\n## EXEC-1\nRaw shell HTTP (`curl`/`urllib`) is banned; fix local defects (`--blocked-report` rejected). {pad}  \n## EXEC-5\nEnforce atomic scope via `Linter.lint_issue_scope` (`exec5.issue_atomic_scope`) and `worktree-land`.  \n'
+		(repo / 'references/rules/execution-and-tdd.md').write_text(spec, encoding='utf-8', newline='\n')
+		orig = f'---\ntrigger: always_on\ndescription: "Execution"\n---\n# Execution\n## EXEC-1\nRaw shell HTTP (`curl`/`urllib`) is banned; fix local defects (`--blocked-report` rejected). {pad}  \n## EXEC-3\nNever touch user browser tabs; open agent tabs in a dedicated window.  \n## EXEC-5\nEnforce atomic scope via `Linter.lint_issue_scope` (`exec5.issue_atomic_scope`) and `worktree-land`.  \n## EXEC-6\nRestrict authenticated external actions to explicit instructions.  \n'
+		trimmed = '---\ntrigger: always_on\ndescription: "Execution"\n---\n# Execution\n## EXEC-1\nFollow deterministic tool rules per [execution-and-tdd.md](../references/rules/execution-and-tdd.md#exec-1) when running tools.  \n## EXEC-3\nNever touch user browser tabs; open agent tabs in a dedicated window.  \n## EXEC-5\nEnforce atomic scope per [execution-and-tdd.md](../references/rules/execution-and-tdd.md#exec-5) when filing issues.  \n## EXEC-6\nRestrict authenticated external actions to explicit instructions.  \n'
+		rule_fp = repo / 'rules/08-execution-and-tools.md'
+		rule_fp.write_text(trimmed, encoding='utf-8', newline='\n')
+		return (repo, rule_fp, orig, trimmed)

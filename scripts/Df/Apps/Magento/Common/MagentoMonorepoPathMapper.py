@@ -38,6 +38,66 @@ class MagentoMonorepoPathMapper:
 		self.__inst_to_mono = tuple(sorted(dict.fromkeys(((i, m) for m, i in norm_pairs)), key=lambda pair: (-len(pair[0]), pair[0])))
 		self.__root_prefixes = tuple(sorted(self.__BASE_ROOT_PREFIXES, key=lambda s: (-len(s), s)))
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`MagentoMonorepoPathMapper.to_installed_path()`
+	# @used-by :meth:`MagentoMonorepoPathMapper.to_monorepo_path()`
+	def __is_root_path(self, rel: str) -> bool:
+		return any((rel == pref or rel.startswith(pref + '/') for pref in self.__root_prefixes))
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`MagentoMonorepoPathMapper.to_installed_path()`
+	def __match_dir_prefix(self, rel: str) -> tuple[str, str] | None:
+		r: tuple[str, str] | None = None
+		for d_rel, pkg in self.__dir_to_pkg:
+			if rel == d_rel or rel.startswith(d_rel + '/'):
+				r = (d_rel, pkg)
+				break
+		return r
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__try_monorepo_git()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.is_package_version_matched()`
+	# @used-by tests/1–20/12.py::T12::t13
+	def package_version(self, package_name: str) -> str:
+		return self.__pkg_versions.get(str(package_name or '').strip().lower(), '')
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by tests/1–20/12.py::T12::t13
+	# @used-by tests/1–20/12.py::T12::t4
+	# @used-by tests/1–20/12.py::T12::t9
+	def to_installed_path(self, monorepo_rel: str) -> str | None:
+		rel = self.__normalize_rel(monorepo_rel)
+		if not rel:
+			r: str | None = None
+		else:
+			hit = self.__match_dir_prefix(rel)
+			if None is not hit:
+				d_rel, pkg = hit
+				sub = rel[len(d_rel) + 1:] if len(rel) > len(d_rel) else ''
+				r = f'vendor/{pkg}/{sub}' if sub else f'vendor/{pkg}'
+			else:
+				mapped = self.__map_prefix_pair(rel, self.__mono_to_inst)
+				r = mapped if None is not mapped else (rel if self.__is_root_path(rel) else None)
+		return r
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__prewarm_mono_git()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__try_monorepo_git()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.is_package_version_matched()`
+	# @used-by tests/1–20/12.py::T12::t13
+	# @used-by tests/1–20/12.py::T12::t16
+	# @used-by tests/1–20/12.py::T12::t4
+	# @used-by tests/1–20/12.py::T12::t9
+	def to_monorepo_path(self, installed_rel: str) -> str | None:
+		rel = self.__normalize_rel(installed_rel)
+		if not rel:
+			r: str | None = None
+		elif rel.lower().startswith('vendor/'):
+			parts = rel.split('/')
+			pkg = f'{parts[1]}/{parts[2]}'.lower() if 3 <= len(parts) else ''
+			base = self.__pkg_to_dir.get(pkg)
+			tail = '/'.join(parts[3:])
+			r = (f'{base}/{tail}' if tail else base) if None is not base else None
+		else:
+			mapped = self.__map_prefix_pair(rel, self.__inst_to_mono)
+			r = mapped if None is not mapped else (rel if self.__is_root_path(rel) else None)
+		return r
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`MagentoMonorepoPathMapper.from_git_tag()`
 	@classmethod
 	def __default_list_manifests(cls, git_dir: Path, tag: str) -> dict[str, dict[str, Any]]:
@@ -83,11 +143,6 @@ class MagentoMonorepoPathMapper:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`MagentoMonorepoPathMapper.to_installed_path()`
 	# @used-by :meth:`MagentoMonorepoPathMapper.to_monorepo_path()`
-	def __is_root_path(self, rel: str) -> bool:
-		return any((rel == pref or rel.startswith(pref + '/') for pref in self.__root_prefixes))
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`MagentoMonorepoPathMapper.to_installed_path()`
-	# @used-by :meth:`MagentoMonorepoPathMapper.to_monorepo_path()`
 	@staticmethod
 	def __map_prefix_pair(rel: str, pairs: Sequence[tuple[str, str]]) -> str | None:
 		r: str | None = None
@@ -95,15 +150,6 @@ class MagentoMonorepoPathMapper:
 			if rel == src or rel.startswith(src + '/'):
 				tail = rel[len(src) + 1:] if len(rel) > len(src) else ''
 				r = f'{dst}/{tail}' if tail else dst
-				break
-		return r
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`MagentoMonorepoPathMapper.to_installed_path()`
-	def __match_dir_prefix(self, rel: str) -> tuple[str, str] | None:
-		r: tuple[str, str] | None = None
-		for d_rel, pkg in self.__dir_to_pkg:
-			if rel == d_rel or rel.startswith(d_rel + '/'):
-				r = (d_rel, pkg)
 				break
 		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
@@ -250,12 +296,6 @@ class MagentoMonorepoPathMapper:
 		is_pub_php = all((low.startswith('pub/'), low.endswith('.php'), 1 == low.count('/'), 8 < len(low)))
 		return bool(low) and (low in cls.__MONOREPO_CORE_EXACT or is_pub_php or low.startswith(cls.__MONOREPO_CORE_PREFIXES))
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__try_monorepo_git()`
-	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.is_package_version_matched()`
-	# @used-by tests/1–20/12.py::T12::t13
-	def package_version(self, package_name: str) -> str:
-		return self.__pkg_versions.get(str(package_name or '').strip().lower(), '')
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__prewarm_mono_git()`
 	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__try_monorepo_git()`
 	# @used-by :meth:`MagentoMonorepoPathMapper.__default_list_manifests()`
@@ -292,44 +332,4 @@ class MagentoMonorepoPathMapper:
 		else:
 			raw = cls.read_git_blobs(store_root, tuple((f'HEAD:{n}' for n in rels)))
 			r = {n: val for n in rels if None is not (val := raw.get(f'HEAD:{n}'))}
-		return r
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by tests/1–20/12.py::T12::t13
-	# @used-by tests/1–20/12.py::T12::t4
-	# @used-by tests/1–20/12.py::T12::t9
-	def to_installed_path(self, monorepo_rel: str) -> str | None:
-		rel = self.__normalize_rel(monorepo_rel)
-		if not rel:
-			r: str | None = None
-		else:
-			hit = self.__match_dir_prefix(rel)
-			if None is not hit:
-				d_rel, pkg = hit
-				sub = rel[len(d_rel) + 1:] if len(rel) > len(d_rel) else ''
-				r = f'vendor/{pkg}/{sub}' if sub else f'vendor/{pkg}'
-			else:
-				mapped = self.__map_prefix_pair(rel, self.__mono_to_inst)
-				r = mapped if None is not mapped else (rel if self.__is_root_path(rel) else None)
-		return r
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__prewarm_mono_git()`
-	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__try_monorepo_git()`
-	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.is_package_version_matched()`
-	# @used-by tests/1–20/12.py::T12::t13
-	# @used-by tests/1–20/12.py::T12::t16
-	# @used-by tests/1–20/12.py::T12::t4
-	# @used-by tests/1–20/12.py::T12::t9
-	def to_monorepo_path(self, installed_rel: str) -> str | None:
-		rel = self.__normalize_rel(installed_rel)
-		if not rel:
-			r: str | None = None
-		elif rel.lower().startswith('vendor/'):
-			parts = rel.split('/')
-			pkg = f'{parts[1]}/{parts[2]}'.lower() if 3 <= len(parts) else ''
-			base = self.__pkg_to_dir.get(pkg)
-			tail = '/'.join(parts[3:])
-			r = (f'{base}/{tail}' if tail else base) if None is not base else None
-		else:
-			mapped = self.__map_prefix_pair(rel, self.__inst_to_mono)
-			r = mapped if None is not mapped else (rel if self.__is_root_path(rel) else None)
 		return r

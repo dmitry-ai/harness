@@ -50,6 +50,32 @@ class TriggerClassifier:
 		('subsystem_noun', re.compile(r'\b(?:subsystem|plugin\s+registry|pipeline|middleware|dispatcher|router|layer(?:ed)?|\u043f\u043e\u0434\u0441\u0438\u0441\u0442\u0435\u043c|\u0440\u0435\u0435\u0441\u0442\u0440|\u043c\u043e\u0434\u0443\u043b|\u0433\u0435\u0439\u0442|\u0445\u0443\u043a)\b', re.I)),
 	)
 	__WORKTREE_PFX_RE = re.compile(r'^\ua616/data/worktrees/[^/]+/')
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# @used-by :func:`agent_tools.arch.triggers.classify_code_change_trigger()`
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.evaluate_pre_tool_use()`
+	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.__module_trigger()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
+	# @used-by tests/121–140/131.py::T131::t7
+	def classify_code_change(self, rel_path: str, old_text: str | None, new_text: str | None, *, changed_prod_files: list[str] | tuple[str, ...]=(), repo_root: Path | None=None, workspace_root: Path | None=None) -> dict:
+		norm = Path(rel_path).as_posix()
+		is_reg = TriggerClassifier.__is_registry_path(norm, old_text, new_text)
+		cls = classify_code_path(Path(norm), content=new_text)
+		# 2026-12-29
+		# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
+		# https://github.com/dmitry-ai/harness/issues/1247
+		from Df.Harness.Tdd.MemberOrderRefactorSpecification import MemberOrderRefactorSpecification
+		if ('production' != cls and (not is_reg)) or MemberOrderRefactorSpecification.is_member_order_only(norm, old_text, new_text):
+			r = {'triggered': False, 'reasons': [], 'added_classes': [], 'added_cross_imports': [], 'added_sloc': 0, 'symbols': [], 'regression_escalated': False}
+		else:
+			old_sym = TriggerClassifier.extract_symbols(old_text or '', rel_path=norm)
+			new_sym = TriggerClassifier.extract_symbols(new_text or '', rel_path=norm)
+			reasons, added_classes, added_cross, added_sloc = TriggerClassifier.__collect_code_trigger_reasons(norm, old_text, new_text, old_sym, new_sym, changed_prod_files)
+			from Df.Harness.Arch.RegressionGenealogySpecification import RegressionGenealogySpecification
+			gen = RegressionGenealogySpecification.evaluate_code_change(norm, old_text, new_text, repo_root=repo_root, workspace_root=workspace_root)
+			reasons.extend(gen['reasons'])
+			r = {'triggered': bool(reasons), 'reasons': reasons, 'added_classes': added_classes, 'added_cross_imports': added_cross, 'added_sloc': added_sloc, 'symbols': sorted(new_sym['classes'] | new_sym['functions']), 'regression_escalated': bool(gen['escalated'])}
+		return r
 	# @used-by :meth:`TriggerClassifier.__collect_code_trigger_reasons()`
 	@staticmethod
 	def __append_scale_reasons(reasons: list[str], added_sloc: int, changed_prod_files: list[str] | tuple[str, ...]) -> None:
@@ -275,32 +301,6 @@ class TriggerClassifier:
 			ws = Path(workspace_root).resolve()
 			base = ws.parent if '_' == ws.name else ws
 			r = FILE_URI_RE.sub(lambda m: TriggerClassifier.__resolve_workspace_uri(m.group(0), base), prose)
-		return r
-	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-	# @used-by :func:`agent_tools.arch.triggers.classify_code_change_trigger()`
-	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`
-	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.evaluate_pre_tool_use()`
-	# @used-by :meth:`Df.Harness.Arch.IssueSpecHydrator.IssueSpecHydrator.__module_trigger()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
-	# @used-by tests/121–140/131.py::T131::t7
-	def classify_code_change(self, rel_path: str, old_text: str | None, new_text: str | None, *, changed_prod_files: list[str] | tuple[str, ...]=(), repo_root: Path | None=None, workspace_root: Path | None=None) -> dict:
-		norm = Path(rel_path).as_posix()
-		is_reg = TriggerClassifier.__is_registry_path(norm, old_text, new_text)
-		cls = classify_code_path(Path(norm), content=new_text)
-		# 2026-12-29
-		# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
-		# https://github.com/dmitry-ai/harness/issues/1247
-		from Df.Harness.Tdd.MemberOrderRefactorSpecification import MemberOrderRefactorSpecification
-		if ('production' != cls and (not is_reg)) or MemberOrderRefactorSpecification.is_member_order_only(norm, old_text, new_text):
-			r = {'triggered': False, 'reasons': [], 'added_classes': [], 'added_cross_imports': [], 'added_sloc': 0, 'symbols': [], 'regression_escalated': False}
-		else:
-			old_sym = TriggerClassifier.extract_symbols(old_text or '', rel_path=norm)
-			new_sym = TriggerClassifier.extract_symbols(new_text or '', rel_path=norm)
-			reasons, added_classes, added_cross, added_sloc = TriggerClassifier.__collect_code_trigger_reasons(norm, old_text, new_text, old_sym, new_sym, changed_prod_files)
-			from Df.Harness.Arch.RegressionGenealogySpecification import RegressionGenealogySpecification
-			gen = RegressionGenealogySpecification.evaluate_code_change(norm, old_text, new_text, repo_root=repo_root, workspace_root=workspace_root)
-			reasons.extend(gen['reasons'])
-			r = {'triggered': bool(reasons), 'reasons': reasons, 'added_classes': added_classes, 'added_cross_imports': added_cross, 'added_sloc': added_sloc, 'symbols': sorted(new_sym['classes'] | new_sym['functions']), 'regression_escalated': bool(gen['escalated'])}
 		return r
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522

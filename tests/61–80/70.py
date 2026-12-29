@@ -35,63 +35,6 @@ class T70(unittest.TestCase):
 	_WARM = (AdrPrecedentStore, DeltaPinnedAudit, EvidenceMementoHydrator, EvidenceWorkspace, ImpactManifestBuilder, LandSuiteRunner, ModuleBlobStore, ParadigmInvariantSpecification.evaluate('design', '# Problem\n1. a\n', workspace_root=_TMP_ROOT), PrePrepareStaticGate.check('design', spec_text='# Problem\n1. a\n', root=_TMP_ROOT), PreflightSourceGuards.resolve_policy(_TMP_ROOT, _TMP_ROOT), ReviewLedgerWriter, SpecScopeAnchorChecker, diff_executability)
 	atexit.register(shutil.rmtree, _TMP_ROOT, True)
 	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
-	# @used-by :meth:`T70._seed_store_round1()`
-	# @used-by :meth:`T70.t11()`
-	# @used-by :meth:`T70.t12()`
-	# @used-by :meth:`T70.t15()`
-	# @used-by :meth:`T70.t16()`
-	# @used-by :meth:`T70.t3()`
-	# @used-by :meth:`T70.t5()`
-	# @used-by :meth:`T70.t6()`
-	# @used-by :meth:`T70.t8()`
-	# @used-by tests/61–80/70.py
-	@classmethod
-	def _case_dir(cls, name: str) -> Path:
-		d = cls._TMP_ROOT / name
-		d.mkdir(parents=True, exist_ok=True)
-		return d
-	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
-	# @used-by tests/61–80/70.py
-	@classmethod
-	def _seed_store_round1(cls, name: str) -> tuple[Path, Path, str, str]:
-		root = cls._case_dir(name)
-		repo = root / 'repo'
-		f_rel = 'scripts/Df/Harness/Arch/Foo.py'
-		(repo / f_rel).parent.mkdir(parents=True, exist_ok=True)
-		(repo / f_rel).write_text('class Foo:\n\tdef run(self) -> int:\n\t\treturn 1\n', encoding='utf-8')
-		r1_spec = cls._spec(('Keep first requirement intact', 'Keep second requirement intact'), ('Enforce criterion one', 'Enforce criterion two'), f_rel)
-		iss_url = 'https://github.com/dmitry-ai/harness/issues/1037'
-		key = ConvergenceLedger.artifact_key(iss_url, 'design', target_repo=repo.as_posix())
-		probs, acs = SpecScopeShrinkageSpecification.extract_section_items(r1_spec)
-		ReviewIndexRepository.locked_update(root, lambda idx: (idx.setdefault('convergence_ledgers', {}).update({key: {'artifact_key': key, 'issue_url': iss_url, 'round1_acceptance_items': acs, 'round1_problem_items': probs, 'state': 'CONVERGING', 'subject_kind': 'design', 'target_repo': repo.as_posix(), 'total_rounds': 1}}), True))
-		return (root, repo, iss_url, cls._spec(('Keep first requirement intact',), ('Enforce criterion one',), f_rel))
-	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
-	# @used-by :meth:`T70._seed_store_round1()`
-	# @used-by :meth:`T70.t11()`
-	# @used-by :meth:`T70.t13()`
-	# @used-by :meth:`T70.t4()`
-	# @used-by :meth:`T70.t5()`
-	# @used-by :meth:`T70.t9()`
-	@staticmethod
-	def _spec(problems: tuple[str, ...], acs: tuple[str, ...], mod_rel: str='scripts/Df/Harness/Arch/Foo.py') -> str:
-		p_lines = '\n'.join((f'{i}. {t}' for i, t in enumerate(problems, 1)))
-		a_lines = '\n'.join((f'{i}. {t}' for i, t in enumerate(acs, 1)))
-		return f'Parent: [Issue #999](https://github.com/dmitry-ai/harness/issues/999)\n\n# Problem\n\n{p_lines}\n\n# Acceptance Criteria\n\n{a_lines}\n\n## Architecture (Software Design Patterns)\n\n### Pattern 1: Specification\n- **Pattern:** Specification\n- **Category:** Behavioral\n- **Intent:** Validate Round 2 scope retention.\n- **Participants:** `{mod_rel}`\n- **Collaboration:** `{mod_rel}` validates Round 2 inputs.\n- **Consequences:** Deterministic Tier-0 rejection.\n'
-	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
-	# @used-by :meth:`T70.t11()`
-	# @used-by :meth:`T70.t5()`
-	# @used-by :meth:`T70.t6()`
-	# @used-by tests/61–80/70.py
-	@staticmethod
-	def _write_issue_ev(root: Path, num: int, *, state: str='open', parent_number: int | None=999) -> Path:
-		slug = 'dmitry-ai/harness'
-		ev_dir = root / '\ua616/KB/Evidence/GitHub' / slug.replace('/', '__')
-		ev_dir.mkdir(parents=True, exist_ok=True)
-		body = f'Parent: [Issue #{parent_number}](https://github.com/{slug}/issues/{parent_number})\n\n# Problem\n\nSplit item.\n' if None is not parent_number else '# Problem\n\nRoot item.\n'
-		p = ev_dir / f'issue-{num}.json'
-		p.write_text(json.dumps({'body': body, 'html_url': f'https://github.com/{slug}/issues/{num}', 'issue_number': num, 'number': num, 'parent_number': parent_number, 'repo': slug, 'state': state, 'title': f'Issue {num}'}), encoding='utf-8')
-		return p
-	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		md = '```markdown\n# Problem\n1. Ignored fenced problem\n```\n# Problem\n1. First real problem item\n   continued on next line\n2. Second real problem item\n\n# Acceptance Criteria\n- Alpha criterion\n- Beta criterion\n\n## Notes\nIgnored note\n'
@@ -348,6 +291,63 @@ class T70(unittest.TestCase):
 		self.assertEqual([], SpecScopeShrinkageSpecification.evaluate_round2('code_diff', None, {**e_unc, 'remediation_log': ['F3=Moved M1 logic into M2.py', 'F2=Updated M2']}, ctx))
 		self.assertEqual([], SpecScopeAnchorChecker.unretained_items(['keep `foo.a`', 'keep `foo.a` and `foo.b`'], ['keep `foo.a` and `foo.b` using `excluded_vector_tags`', 'keep `foo.a` with `out_of_scope_paths`']))
 		self.assertTrue(bool(SpecScopeAnchorChecker.unretained_items(['keep `foo.a`'], ['keep `foo.a` in follow-up'])) and ['keep `foo.a` and `foo.b`'] == SpecScopeAnchorChecker.unretained_items(['keep `foo.a`', 'keep `foo.a` and `foo.b`'], ['keep `foo.a` cleanly', 'keep `foo.a` also']))
+	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
+	# @used-by :meth:`T70._seed_store_round1()`
+	# @used-by :meth:`T70.t11()`
+	# @used-by :meth:`T70.t12()`
+	# @used-by :meth:`T70.t15()`
+	# @used-by :meth:`T70.t16()`
+	# @used-by :meth:`T70.t3()`
+	# @used-by :meth:`T70.t5()`
+	# @used-by :meth:`T70.t6()`
+	# @used-by :meth:`T70.t8()`
+	# @used-by tests/61–80/70.py
+	@classmethod
+	def _case_dir(cls, name: str) -> Path:
+		d = cls._TMP_ROOT / name
+		d.mkdir(parents=True, exist_ok=True)
+		return d
+	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
+	# @used-by tests/61–80/70.py
+	@classmethod
+	def _seed_store_round1(cls, name: str) -> tuple[Path, Path, str, str]:
+		root = cls._case_dir(name)
+		repo = root / 'repo'
+		f_rel = 'scripts/Df/Harness/Arch/Foo.py'
+		(repo / f_rel).parent.mkdir(parents=True, exist_ok=True)
+		(repo / f_rel).write_text('class Foo:\n\tdef run(self) -> int:\n\t\treturn 1\n', encoding='utf-8')
+		r1_spec = cls._spec(('Keep first requirement intact', 'Keep second requirement intact'), ('Enforce criterion one', 'Enforce criterion two'), f_rel)
+		iss_url = 'https://github.com/dmitry-ai/harness/issues/1037'
+		key = ConvergenceLedger.artifact_key(iss_url, 'design', target_repo=repo.as_posix())
+		probs, acs = SpecScopeShrinkageSpecification.extract_section_items(r1_spec)
+		ReviewIndexRepository.locked_update(root, lambda idx: (idx.setdefault('convergence_ledgers', {}).update({key: {'artifact_key': key, 'issue_url': iss_url, 'round1_acceptance_items': acs, 'round1_problem_items': probs, 'state': 'CONVERGING', 'subject_kind': 'design', 'target_repo': repo.as_posix(), 'total_rounds': 1}}), True))
+		return (root, repo, iss_url, cls._spec(('Keep first requirement intact',), ('Enforce criterion one',), f_rel))
+	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
+	# @used-by :meth:`T70._seed_store_round1()`
+	# @used-by :meth:`T70.t11()`
+	# @used-by :meth:`T70.t13()`
+	# @used-by :meth:`T70.t4()`
+	# @used-by :meth:`T70.t5()`
+	# @used-by :meth:`T70.t9()`
+	@staticmethod
+	def _spec(problems: tuple[str, ...], acs: tuple[str, ...], mod_rel: str='scripts/Df/Harness/Arch/Foo.py') -> str:
+		p_lines = '\n'.join((f'{i}. {t}' for i, t in enumerate(problems, 1)))
+		a_lines = '\n'.join((f'{i}. {t}' for i, t in enumerate(acs, 1)))
+		return f'Parent: [Issue #999](https://github.com/dmitry-ai/harness/issues/999)\n\n# Problem\n\n{p_lines}\n\n# Acceptance Criteria\n\n{a_lines}\n\n## Architecture (Software Design Patterns)\n\n### Pattern 1: Specification\n- **Pattern:** Specification\n- **Category:** Behavioral\n- **Intent:** Validate Round 2 scope retention.\n- **Participants:** `{mod_rel}`\n- **Collaboration:** `{mod_rel}` validates Round 2 inputs.\n- **Consequences:** Deterministic Tier-0 rejection.\n'
+	# 2026-12-27 "Enforce Round 2 spec-scope retention and Harness regression test guards": https://github.com/dmitry-ai/harness/issues/1037
+	# @used-by :meth:`T70.t11()`
+	# @used-by :meth:`T70.t5()`
+	# @used-by :meth:`T70.t6()`
+	# @used-by tests/61–80/70.py
+	@staticmethod
+	def _write_issue_ev(root: Path, num: int, *, state: str='open', parent_number: int | None=999) -> Path:
+		slug = 'dmitry-ai/harness'
+		ev_dir = root / '\ua616/KB/Evidence/GitHub' / slug.replace('/', '__')
+		ev_dir.mkdir(parents=True, exist_ok=True)
+		body = f'Parent: [Issue #{parent_number}](https://github.com/{slug}/issues/{parent_number})\n\n# Problem\n\nSplit item.\n' if None is not parent_number else '# Problem\n\nRoot item.\n'
+		p = ev_dir / f'issue-{num}.json'
+		p.write_text(json.dumps({'body': body, 'html_url': f'https://github.com/{slug}/issues/{num}', 'issue_number': num, 'number': num, 'parent_number': parent_number, 'repo': slug, 'state': state, 'title': f'Issue {num}'}), encoding='utf-8')
+		return p
 # 2026-12-28
 # "Pre-seed module fixtures for remaining borderline duration tests":
 # https://github.com/dmitry-ai/harness/issues/1138

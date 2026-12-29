@@ -33,17 +33,6 @@ class DraftSnapshotter:
 		if not DraftSnapshotter.__TURN_ID_RE.fullmatch(self.__turn):
 			raise ValueError('Turn ID must contain 1..80 ASCII letters, digits, _ or -')
 		return source
-	# @used-by :meth:`DraftSnapshotter.snapshot()`
-	@staticmethod
-	def __verify_existing(source: Path, archive: Path, saved: Path, previous: Path) -> Path:
-		receipt = json.loads((archive / 'snapshot.json').read_text(encoding='utf-8'))
-		if receipt['source'] != str(source):
-			raise ValueError('Snapshot belongs to a different source')
-		if df_sha256_file(saved) != receipt['sha256']:
-			raise ValueError('Snapshot changed after capture')
-		if previous.read_bytes() != saved.read_bytes():
-			raise ValueError('draft.prev.md changed; preserve both versions before continuing')
-		return saved
 	# @used-by :func:`agent_tools.snapshot.snapshot_draft()`
 	def snapshot(self) -> Path:
 		source = self.__validate_inputs()
@@ -56,3 +45,14 @@ class DraftSnapshotter:
 		with dfh_locked(snapshots / 'writer.lock'):
 			r = DraftSnapshotter.__verify_existing(source, archive, saved, previous) if saved.exists() else self.__capture_new(source, archive, saved, previous)
 		return r
+	# @used-by :meth:`DraftSnapshotter.snapshot()`
+	@staticmethod
+	def __verify_existing(source: Path, archive: Path, saved: Path, previous: Path) -> Path:
+		receipt = json.loads((archive / 'snapshot.json').read_text(encoding='utf-8'))
+		if receipt['source'] != str(source):
+			raise ValueError('Snapshot belongs to a different source')
+		if df_sha256_file(saved) != receipt['sha256']:
+			raise ValueError('Snapshot changed after capture')
+		if previous.read_bytes() != saved.read_bytes():
+			raise ValueError('draft.prev.md changed; preserve both versions before continuing')
+		return saved

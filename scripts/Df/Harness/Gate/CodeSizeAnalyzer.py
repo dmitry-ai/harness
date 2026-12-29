@@ -11,6 +11,9 @@ class CodeSizeAnalyzer:
 	# @used-by :func:`agent_tools.code_size_gate.analyze_python_source()`
 	def __init__(self, source: str) -> None:
 		self.__source = source or ''
+	# @used-by :func:`agent_tools.code_size_gate.analyze_python_source()`
+	def analyze(self) -> dict:
+		return dfh_analyze_python_source(self.__source)
 	# @used-by :func:`agent_tools.code_size_gate._iter_functions()`
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleAnalyzer.CodeStyleAnalyzer.__unique_return_map()`
 	@staticmethod
@@ -35,6 +38,3 @@ class CodeSizeAnalyzer:
 				if not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/')):
 					r = (repo_root, target, rel)
 		return r
-	# @used-by :func:`agent_tools.code_size_gate.analyze_python_source()`
-	def analyze(self) -> dict:
-		return dfh_analyze_python_source(self.__source)

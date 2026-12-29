@@ -80,6 +80,19 @@ class Doc5ReplayAuditor:
 		self.__wt_path = Path(wt_path)
 		self.__target_branch = target_branch
 		self.__subprocess_runner = subprocess_runner
+	# @used-by :func:`agent_tools.doc5_replay_audit.verify_worktree_answer_gate_corpus()`
+	# @used-by tests/1–20/19.py::T19::t3
+	def verify_worktree(self) -> dict[str, Any]:
+		changed = set(Doc5ReplayAuditor.__changed_files_in_worktree(self.__wt_path, self.__target_branch))
+		touched_gates = sorted(changed & Doc5ReplayAuditor.ANSWER_GATE_PATHS)
+		fixtures_dir = self.__wt_path.resolve() / 'tests/fixtures/feature_turns'
+		if (not touched_gates) or (not fixtures_dir.is_dir()):
+			r: dict[str, Any] = {'valid': True, 'skipped': True, 'checked': 0, 'false_positives': [], 'false_negatives': [], 'touched_gates': touched_gates}
+		else:
+			runner = self.__subprocess_runner if None is not self.__subprocess_runner else Doc5ReplayAuditor.run_worktree_corpus_subprocess
+			r = runner(self.__wt_path.resolve(), fixtures_dir)
+			r['touched_gates'] = touched_gates
+		return r
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	# @used-by :meth:`Doc5ReplayAuditor.audit_contrast_corpus()`
 	@staticmethod
@@ -258,17 +271,4 @@ class Doc5ReplayAuditor:
 					r = parsed
 			except ValueError:
 				pass
-		return r
-	# @used-by :func:`agent_tools.doc5_replay_audit.verify_worktree_answer_gate_corpus()`
-	# @used-by tests/1–20/19.py::T19::t3
-	def verify_worktree(self) -> dict[str, Any]:
-		changed = set(Doc5ReplayAuditor.__changed_files_in_worktree(self.__wt_path, self.__target_branch))
-		touched_gates = sorted(changed & Doc5ReplayAuditor.ANSWER_GATE_PATHS)
-		fixtures_dir = self.__wt_path.resolve() / 'tests/fixtures/feature_turns'
-		if (not touched_gates) or (not fixtures_dir.is_dir()):
-			r: dict[str, Any] = {'valid': True, 'skipped': True, 'checked': 0, 'false_positives': [], 'false_negatives': [], 'touched_gates': touched_gates}
-		else:
-			runner = self.__subprocess_runner if None is not self.__subprocess_runner else Doc5ReplayAuditor.run_worktree_corpus_subprocess
-			r = runner(self.__wt_path.resolve(), fixtures_dir)
-			r['touched_gates'] = touched_gates
 		return r

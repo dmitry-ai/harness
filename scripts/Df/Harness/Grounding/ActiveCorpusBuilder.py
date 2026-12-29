@@ -15,6 +15,21 @@ class ActiveCorpusBuilder:
 		self.__active_exts = active_exts
 		self.__active_primary = active_primary
 		self.__norm_fn, self.__num_fn = self.resolve_text_helpers(norm_fn, num_fn)
+	# @used-by :func:`agent_tools.grounding_helpers.build_active_corpus_cached()`
+	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.audit()`
+	def build(self) -> tuple[list[dict], str, str, set[str], str]:
+		norm_exts = self.__norm_ext_urls(self.__active_exts)
+		bucket = self.__obs_bucket(self.__auditor.cache, self.__auditor.observed_texts)
+		ckey = (tuple(self.__active_locals), norm_exts)
+		cached = bucket['corpora'].get(ckey)
+		if None is cached:
+			infos = [self.__auditor.index.load_source_info(p, self.__auditor.cache) for p in self.__active_locals]
+			ext_entries = [self.__load_ext_url_entry(bucket, nu, self.__norm_fn, self.__num_fn) for nu in norm_exts] if self.__auditor.observed_texts else []
+			cached = self.assemble(infos, ext_entries)
+			bucket['corpora'][ckey] = cached
+		infos, combined_raw, combined_norm, ev_nums = cached
+		label = ', '.join((self.__auditor.index.locator_for(p) for p in self.__active_primary[:2]))
+		return (infos, combined_raw, combined_norm, ev_nums, label)
 	# @used-by :meth:`ActiveCorpusBuilder.build()`
 	@staticmethod
 	def __load_ext_url_entry(bucket: dict, nu: str, norm_fn, num_fn) -> tuple[str, str, set[str]]:
@@ -66,21 +81,6 @@ class ActiveCorpusBuilder:
 				norm_parts.append(norm)
 			ev_nums.update(nums)
 		return (infos, '\n'.join(raw_parts), ' '.join(norm_parts), ev_nums)
-	# @used-by :func:`agent_tools.grounding_helpers.build_active_corpus_cached()`
-	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.audit()`
-	def build(self) -> tuple[list[dict], str, str, set[str], str]:
-		norm_exts = self.__norm_ext_urls(self.__active_exts)
-		bucket = self.__obs_bucket(self.__auditor.cache, self.__auditor.observed_texts)
-		ckey = (tuple(self.__active_locals), norm_exts)
-		cached = bucket['corpora'].get(ckey)
-		if None is cached:
-			infos = [self.__auditor.index.load_source_info(p, self.__auditor.cache) for p in self.__active_locals]
-			ext_entries = [self.__load_ext_url_entry(bucket, nu, self.__norm_fn, self.__num_fn) for nu in norm_exts] if self.__auditor.observed_texts else []
-			cached = self.assemble(infos, ext_entries)
-			bucket['corpora'][ckey] = cached
-		infos, combined_raw, combined_norm, ev_nums = cached
-		label = ', '.join((self.__auditor.index.locator_for(p) for p in self.__active_primary[:2]))
-		return (infos, combined_raw, combined_norm, ev_nums, label)
 	# @used-by :meth:`Df.Harness.Grounding.BlockLineAuditor.BlockLineAuditor.audit()`
 	@classmethod
 	def collect_local_repo_entries(cls, root: Path, active_exts: list[str], norm_fn=None, num_fn=None) -> tuple[list[tuple[str, str, set[str]]], list[str]]:

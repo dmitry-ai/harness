@@ -18,62 +18,6 @@ import unittest
 # 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 class T11(unittest.TestCase):
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
-	# @used-by :meth:`T11.t1()`
-	# @used-by :meth:`T11.t11()`
-	# @used-by :meth:`T11.t13()`
-	# @used-by :meth:`T11.t14()`
-	# @used-by :meth:`T11.t2()`
-	# @used-by :meth:`T11.t3()`
-	# @used-by :meth:`T11.t6()`
-	# @used-by :meth:`T11.t8()`
-	# @used-by :meth:`T11.t9()`
-	@staticmethod
-	def _ag_payload(root: Path, instance: str, cid: str, *, model: str | None=None) -> dict:
-		tx = root / f'profiles/Antigravity-{instance}/home/.gemini/antigravity/brain/{cid}/.system_generated/logs/transcript_full.jsonl'
-		r = {'conversationId': cid, 'cwd': str(root), 'transcriptPath': str(tx)}
-		if None is not model:
-			r['model'] = model
-		return r
-	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
-	# @used-by :meth:`T11.t1()`
-	# @used-by :meth:`T11.t10()`
-	# @used-by :meth:`T11.t11()`
-	# @used-by :meth:`T11.t13()`
-	# @used-by :meth:`T11.t14()`
-	# @used-by :meth:`T11.t2()`
-	# @used-by :meth:`T11.t3()`
-	# @used-by :meth:`T11.t4()`
-	# @used-by :meth:`T11.t5()`
-	# @used-by :meth:`T11.t6()`
-	# @used-by :meth:`T11.t8()`
-	# @used-by :meth:`T11.t9()`
-	@staticmethod
-	def _groups_quota(g5: float, gwk: float, p5: float=0.9, pwk: float=0.9, *, reset_iso: str='2026-12-31T00:00:00Z') -> dict:
-		return {'quota_summary': {'response': {'groups': [{'buckets': [{'bucketId': 'gemini-5h', 'remainingFraction': g5, 'resetTime': reset_iso, 'window': '5h'}, {'bucketId': 'gemini-weekly', 'remainingFraction': gwk, 'resetTime': reset_iso, 'window': 'weekly'}], 'label': 'Gemini Models'}, {'buckets': [{'bucketId': '3p-5h', 'remainingFraction': p5, 'resetTime': reset_iso, 'window': '5h'}, {'bucketId': '3p-weekly', 'remainingFraction': pwk, 'resetTime': reset_iso, 'window': 'weekly'}], 'label': 'Claude and GPT models'}]}}}
-	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
-	# @used-by :meth:`T11.t11()`
-	# @used-by :meth:`T11.t3()`
-	# @used-by :meth:`T11.t8()`
-	# @used-by :meth:`T11.t9()`
-	@staticmethod
-	def _seed_pivot_index(root: Path, parent_cid: str) -> None:
-		idx_p = root / '\ua616/data/arch-reviews/index.json'
-		idx_p.parent.mkdir(parents=True, exist_ok=True)
-		doc = {'convergence_ledgers': {'code_diff:https://github.com/dmitry-ai/harness/issues/938': {'active_pivot_id': 'strat:1', 'pivot_recorded_at': '2026-12-26T00:00:00+00:00', 'state': 'PIVOT_BUILDER_REQUIRED'}}, 'packages': {'sha1': {'parent_id': parent_cid, 'subject_kind': 'pivot'}}, 'pivots': {'strat:1': {'package_sha256': 'sha1'}}}
-		idx_p.write_text(json.dumps(doc), encoding='utf-8')
-	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
-	# @used-by :meth:`T11.t10()`
-	# @used-by :meth:`T11.t4()`
-	# @used-by :meth:`T11.t5()`
-	# @used-by :meth:`T11.t8()`
-	# @used-by :meth:`T11.t9()`
-	@staticmethod
-	def _write_cache(root: Path, instance: str, fetched_at: float, data: dict) -> Path:
-		fp = root / f'\ua616/data/turns/subagent-concurrency/quota-cache-{instance}.json'
-		fp.parent.mkdir(parents=True, exist_ok=True)
-		fp.write_text(json.dumps({'data': data, 'fetched_at': fetched_at}), encoding='utf-8')
-		return fp
-	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -346,3 +290,59 @@ class T11(unittest.TestCase):
 			with patch('Df.Harness.Gate.SelfRepairContextSpecification.__file__', str(base / 'relocated/spec.py')), patch('Df.Harness.lib.path_resolve.dfh_var_value', return_value=str(h_meta)):
 				self.assertEqual(h_t.resolve(), SelfRepairContextSpecification.harness_turns_dir())
 				self.assertTrue(SelfRepairContextSpecification.has_self_repair_context(cid, l_t, {'self_repair_repo': 'dmitry-ai/harness'}))
+	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
+	# @used-by :meth:`T11.t1()`
+	# @used-by :meth:`T11.t11()`
+	# @used-by :meth:`T11.t13()`
+	# @used-by :meth:`T11.t14()`
+	# @used-by :meth:`T11.t2()`
+	# @used-by :meth:`T11.t3()`
+	# @used-by :meth:`T11.t6()`
+	# @used-by :meth:`T11.t8()`
+	# @used-by :meth:`T11.t9()`
+	@staticmethod
+	def _ag_payload(root: Path, instance: str, cid: str, *, model: str | None=None) -> dict:
+		tx = root / f'profiles/Antigravity-{instance}/home/.gemini/antigravity/brain/{cid}/.system_generated/logs/transcript_full.jsonl'
+		r = {'conversationId': cid, 'cwd': str(root), 'transcriptPath': str(tx)}
+		if None is not model:
+			r['model'] = model
+		return r
+	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
+	# @used-by :meth:`T11.t1()`
+	# @used-by :meth:`T11.t10()`
+	# @used-by :meth:`T11.t11()`
+	# @used-by :meth:`T11.t13()`
+	# @used-by :meth:`T11.t14()`
+	# @used-by :meth:`T11.t2()`
+	# @used-by :meth:`T11.t3()`
+	# @used-by :meth:`T11.t4()`
+	# @used-by :meth:`T11.t5()`
+	# @used-by :meth:`T11.t6()`
+	# @used-by :meth:`T11.t8()`
+	# @used-by :meth:`T11.t9()`
+	@staticmethod
+	def _groups_quota(g5: float, gwk: float, p5: float=0.9, pwk: float=0.9, *, reset_iso: str='2026-12-31T00:00:00Z') -> dict:
+		return {'quota_summary': {'response': {'groups': [{'buckets': [{'bucketId': 'gemini-5h', 'remainingFraction': g5, 'resetTime': reset_iso, 'window': '5h'}, {'bucketId': 'gemini-weekly', 'remainingFraction': gwk, 'resetTime': reset_iso, 'window': 'weekly'}], 'label': 'Gemini Models'}, {'buckets': [{'bucketId': '3p-5h', 'remainingFraction': p5, 'resetTime': reset_iso, 'window': '5h'}, {'bucketId': '3p-weekly', 'remainingFraction': pwk, 'resetTime': reset_iso, 'window': 'weekly'}], 'label': 'Claude and GPT models'}]}}}
+	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
+	# @used-by :meth:`T11.t11()`
+	# @used-by :meth:`T11.t3()`
+	# @used-by :meth:`T11.t8()`
+	# @used-by :meth:`T11.t9()`
+	@staticmethod
+	def _seed_pivot_index(root: Path, parent_cid: str) -> None:
+		idx_p = root / '\ua616/data/arch-reviews/index.json'
+		idx_p.parent.mkdir(parents=True, exist_ok=True)
+		doc = {'convergence_ledgers': {'code_diff:https://github.com/dmitry-ai/harness/issues/938': {'active_pivot_id': 'strat:1', 'pivot_recorded_at': '2026-12-26T00:00:00+00:00', 'state': 'PIVOT_BUILDER_REQUIRED'}}, 'packages': {'sha1': {'parent_id': parent_cid, 'subject_kind': 'pivot'}}, 'pivots': {'strat:1': {'package_sha256': 'sha1'}}}
+		idx_p.write_text(json.dumps(doc), encoding='utf-8')
+	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
+	# @used-by :meth:`T11.t10()`
+	# @used-by :meth:`T11.t4()`
+	# @used-by :meth:`T11.t5()`
+	# @used-by :meth:`T11.t8()`
+	# @used-by :meth:`T11.t9()`
+	@staticmethod
+	def _write_cache(root: Path, instance: str, fetched_at: float, data: dict) -> Path:
+		fp = root / f'\ua616/data/turns/subagent-concurrency/quota-cache-{instance}.json'
+		fp.parent.mkdir(parents=True, exist_ok=True)
+		fp.write_text(json.dumps({'data': data, 'fetched_at': fetched_at}), encoding='utf-8')
+		return fp

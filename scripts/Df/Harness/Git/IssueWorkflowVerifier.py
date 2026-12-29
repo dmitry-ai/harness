@@ -14,29 +14,6 @@ class IssueWorkflowVerifier:
 	# @used-by tests/61–80/76.py::T76::t6
 	def __init__(self, gate) -> None:
 		self.__gate = gate
-	# @used-by :meth:`IssueWorkflowVerifier.__verify_parent_and_children()`
-	@staticmethod
-	def __extract_parent(ev_data: dict, u_slug: str) -> int | None:
-		from Df.Harness.Issue.Linter import Linter
-		iss_obj = ev_data.get('issue') if isinstance(ev_data.get('issue'), dict) else ev_data
-		raw_p = ev_data.get('parent_number')
-		if not isinstance(raw_p, int) or isinstance(raw_p, bool):
-			raw_p = iss_obj.get('parent_number') if isinstance(iss_obj, dict) else None
-		if not isinstance(raw_p, int) or isinstance(raw_p, bool):
-			raw_p = Linter.extract_parent_number(str((iss_obj or {}).get('body') or ''), u_slug)
-		return raw_p if isinstance(raw_p, int) and (not isinstance(raw_p, bool)) else None
-	# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
-	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-	# @used-by :meth:`IssueWorkflowVerifier.__verify_parent_and_children()`
-	# @used-by :meth:`IssueWorkflowVerifier.__verify_parent_evidence()`
-	@staticmethod
-	def __load_json_dict(ev_file: Path) -> dict | None:
-		try:
-			loaded = json.loads(ev_file.read_text(encoding='utf-8'))
-			r = loaded if isinstance(loaded, dict) else None
-		except (OSError, ValueError):
-			r = None
-		return r
 	# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
 	# @used-by :meth:`IssueWorkflowVerifier.__verify_parent_and_children()`
 	def __verify_direct_parent_commit(self, proj_root: Path, url: str, ev_data: dict) -> None:
@@ -115,3 +92,26 @@ class IssueWorkflowVerifier:
 				from agent_tools.tdd.exemption import verify_staged_issue_urls
 				all_new = verify_staged_issue_urls(self.__gate, relative, stripped_msg, project_root=self.__gate.tdd_project_root())
 				self.__verify_tracked_evidence(stripped_msg, all_new)
+	# @used-by :meth:`IssueWorkflowVerifier.__verify_parent_and_children()`
+	@staticmethod
+	def __extract_parent(ev_data: dict, u_slug: str) -> int | None:
+		from Df.Harness.Issue.Linter import Linter
+		iss_obj = ev_data.get('issue') if isinstance(ev_data.get('issue'), dict) else ev_data
+		raw_p = ev_data.get('parent_number')
+		if not isinstance(raw_p, int) or isinstance(raw_p, bool):
+			raw_p = iss_obj.get('parent_number') if isinstance(iss_obj, dict) else None
+		if not isinstance(raw_p, int) or isinstance(raw_p, bool):
+			raw_p = Linter.extract_parent_number(str((iss_obj or {}).get('body') or ''), u_slug)
+		return raw_p if isinstance(raw_p, int) and (not isinstance(raw_p, bool)) else None
+	# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
+	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+	# @used-by :meth:`IssueWorkflowVerifier.__verify_parent_and_children()`
+	# @used-by :meth:`IssueWorkflowVerifier.__verify_parent_evidence()`
+	@staticmethod
+	def __load_json_dict(ev_file: Path) -> dict | None:
+		try:
+			loaded = json.loads(ev_file.read_text(encoding='utf-8'))
+			r = loaded if isinstance(loaded, dict) else None
+		except (OSError, ValueError):
+			r = None
+		return r

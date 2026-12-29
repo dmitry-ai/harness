@@ -69,6 +69,36 @@ class MagentoEmergencyRecoverer:
 	# 2026-12-28
 	# "Add bounded-flock idempotent magento-deploy recover command":
 	# https://github.com/dmitry-ai/harness/issues/1186
+	# @used-by :meth:`MagentoEmergencyRecoverer.__execute_and_verify()`
+	def __verify_storefront(self, env_cfg: Mapping[str, Any]) -> dict[str, Any]:
+		v_hdrs = env_cfg.get('verify_headers') or (env_cfg.get('extra') or {}).get('verify_headers')
+		v_kw: dict[str, Any] = {'headers': v_hdrs} if isinstance(v_hdrs, Mapping) and v_hdrs else {}
+		try:
+			r = self.__verifier.verify(env_cfg.get('verify_urls') or (), timeout=15.0, **v_kw)
+		except Exception as exc:
+			r = {'checks': [], 'errors': [f'RECOVER_VERIFY_ERROR: {exc}'], 'valid': False}
+		return r
+	# 2026-12-28
+	# "Add bounded-flock idempotent magento-deploy recover command":
+	# https://github.com/dmitry-ai/harness/issues/1186
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_recover()`
+	# @used-by tests/101–120/118.py::T118::t8
+	# @used-by tests/101–120/118.py::T118::t9
+	def recover(self, env_name: str, *, force: bool=False, reason: str='', timeout: float=120.0) -> dict[str, Any]:
+		env_cfg = self.__registry.get(env_name)
+		clean_reason = str(reason or '').strip()
+		if 'remote' != env_cfg['kind']:
+			r: dict[str, Any] = {'env': env_cfg['name'], 'errors': ['RECOVER_REMOTE_ONLY: magento-deploy recover targets remote environments only'], 'exit_code': 2, 'quarantine_cleared': False, 'valid': False}
+		else:
+			st, err = self.__check_lease_preconditions(env_cfg, force, clean_reason)
+			if None is not err:
+				r = err
+			else:
+				r = self.__execute_and_verify(env_cfg, st, (force, clean_reason, timeout))
+		return r
+	# 2026-12-28
+	# "Add bounded-flock idempotent magento-deploy recover command":
+	# https://github.com/dmitry-ai/harness/issues/1186
 	# @used-by :meth:`MagentoEmergencyRecoverer.build_recovery_script()`
 	@staticmethod
 	def __flock_busy_lines(q_log: str) -> list[str]:
@@ -99,18 +129,6 @@ class MagentoEmergencyRecoverer:
 	# "Add bounded-flock idempotent magento-deploy recover command":
 	# https://github.com/dmitry-ai/harness/issues/1186
 	# @used-by :meth:`MagentoEmergencyRecoverer.__execute_and_verify()`
-	def __verify_storefront(self, env_cfg: Mapping[str, Any]) -> dict[str, Any]:
-		v_hdrs = env_cfg.get('verify_headers') or (env_cfg.get('extra') or {}).get('verify_headers')
-		v_kw: dict[str, Any] = {'headers': v_hdrs} if isinstance(v_hdrs, Mapping) and v_hdrs else {}
-		try:
-			r = self.__verifier.verify(env_cfg.get('verify_urls') or (), timeout=15.0, **v_kw)
-		except Exception as exc:
-			r = {'checks': [], 'errors': [f'RECOVER_VERIFY_ERROR: {exc}'], 'valid': False}
-		return r
-	# 2026-12-28
-	# "Add bounded-flock idempotent magento-deploy recover command":
-	# https://github.com/dmitry-ai/harness/issues/1186
-	# @used-by :meth:`MagentoEmergencyRecoverer.__execute_and_verify()`
 	# @used-by tests/101–120/118.py::T118::t9
 	@classmethod
 	def build_recovery_script(cls, env_cfg: Mapping[str, Any], *, force: bool=False) -> str:
@@ -133,21 +151,3 @@ class MagentoEmergencyRecoverer:
 			"printf 'RECOVER_OK\\n'",
 		]
 		return '\n'.join(lines) + '\n'
-	# 2026-12-28
-	# "Add bounded-flock idempotent magento-deploy recover command":
-	# https://github.com/dmitry-ai/harness/issues/1186
-	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_recover()`
-	# @used-by tests/101–120/118.py::T118::t8
-	# @used-by tests/101–120/118.py::T118::t9
-	def recover(self, env_name: str, *, force: bool=False, reason: str='', timeout: float=120.0) -> dict[str, Any]:
-		env_cfg = self.__registry.get(env_name)
-		clean_reason = str(reason or '').strip()
-		if 'remote' != env_cfg['kind']:
-			r: dict[str, Any] = {'env': env_cfg['name'], 'errors': ['RECOVER_REMOTE_ONLY: magento-deploy recover targets remote environments only'], 'exit_code': 2, 'quarantine_cleared': False, 'valid': False}
-		else:
-			st, err = self.__check_lease_preconditions(env_cfg, force, clean_reason)
-			if None is not err:
-				r = err
-			else:
-				r = self.__execute_and_verify(env_cfg, st, (force, clean_reason, timeout))
-		return r

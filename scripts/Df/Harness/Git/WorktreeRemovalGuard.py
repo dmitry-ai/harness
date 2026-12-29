@@ -19,18 +19,6 @@ class WorktreeRemovalGuard:
 	def __find_holders(self) -> list[dict[str, Any]]:
 		return self.__lock_finder(self.__wt_path) if None is not self.__lock_finder else WorktreeLockFinder(self.__wt_path).find()
 	# @used-by :meth:`WorktreeRemovalGuard.remove()`
-	@staticmethod
-	def __format_error(git_err: str, holders: list[dict[str, Any]], rem_errors: list[str]) -> str:
-		parts: list[str] = []
-		if git_err:
-			parts.append(git_err)
-		if holders:
-			desc = ', '.join((f"{h['name']}(PID {h['pid']})" for h in holders[:4]))
-			parts.append(f'locking processes: {desc}')
-		if rem_errors:
-			parts.append('; '.join(rem_errors[:3]))
-		return ' | '.join(parts) if parts else 'Worktree directory remained present after cleanup'
-	# @used-by :meth:`WorktreeRemovalGuard.remove()`
 	def __remove_tree_strict(self) -> list[str]:
 		errors: list[str] = []
 		for dirpath, dirnames, filenames in os.walk(self.__wt_path, topdown=False):
@@ -42,19 +30,6 @@ class WorktreeRemovalGuard:
 		if self.__wt_path.exists():
 			self.__unlink_strict(self.__wt_path, True, errors)
 		return errors
-	# @used-by :meth:`WorktreeRemovalGuard.__remove_tree_strict()`
-	@staticmethod
-	def __unlink_strict(target: Path, is_dir: bool, errors: list[str]) -> None:
-		try:
-			target.rmdir() if is_dir else target.unlink()
-		except PermissionError:
-			try:
-				os.chmod(target, stat.S_IWRITE)
-				target.rmdir() if is_dir else target.unlink()
-			except OSError as exc:
-				errors.append(f'{target.as_posix()}: {exc}')
-		except OSError as exc:
-			errors.append(f'{target.as_posix()}: {exc}')
 	# @used-by :func:`agent_tools.worktree_guard.remove_worktree_fail_closed()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.cleanup()`
 	def remove(self) -> dict[str, Any]:
@@ -71,3 +46,28 @@ class WorktreeRemovalGuard:
 		holders = [] if ok else self.__find_holders()
 		err = '' if ok else self.__format_error(git_err, holders, rem_errors)
 		return {'ok': ok, 'error': err, 'removal_errors': rem_errors, 'locking_processes': holders}
+	# @used-by :meth:`WorktreeRemovalGuard.remove()`
+	@staticmethod
+	def __format_error(git_err: str, holders: list[dict[str, Any]], rem_errors: list[str]) -> str:
+		parts: list[str] = []
+		if git_err:
+			parts.append(git_err)
+		if holders:
+			desc = ', '.join((f"{h['name']}(PID {h['pid']})" for h in holders[:4]))
+			parts.append(f'locking processes: {desc}')
+		if rem_errors:
+			parts.append('; '.join(rem_errors[:3]))
+		return ' | '.join(parts) if parts else 'Worktree directory remained present after cleanup'
+	# @used-by :meth:`WorktreeRemovalGuard.__remove_tree_strict()`
+	@staticmethod
+	def __unlink_strict(target: Path, is_dir: bool, errors: list[str]) -> None:
+		try:
+			target.rmdir() if is_dir else target.unlink()
+		except PermissionError:
+			try:
+				os.chmod(target, stat.S_IWRITE)
+				target.rmdir() if is_dir else target.unlink()
+			except OSError as exc:
+				errors.append(f'{target.as_posix()}: {exc}')
+		except OSError as exc:
+			errors.append(f'{target.as_posix()}: {exc}')

@@ -25,6 +25,16 @@ class EmergencyOverrideCli:
 	# 2026-12-28
 	# "Implement Emergency Mode CLI commands and lazy registry wiring":
 	# https://github.com/dmitry-ai/harness/issues/1154
+	# @used-by :meth:`EmergencyOverrideCli.register_commands()`
+	def register(self, register_fn: Callable) -> None:
+		common = (('project', {'type': Path}), ('--conversation', {'help': 'Actual current native conversation UUID; Codex can use CODEX_THREAD_ID'}), ('--backend', {'type': Path, 'help': 'Optional explicit native backend directory override'}))
+		exit_fn = lambda res: 0 if res.get('valid') else 2
+		register_fn('emergency-disable', 'Revoke active Emergency Mode for the current primary conversation', (*common, ('--reason', {'default': '', 'help': 'Optional audit reason for revoking Emergency Mode'})), EmergencyOverrideCli.exec_disable, exit_code_fn=exit_fn)
+		register_fn('emergency-enable', 'Activate Emergency Mode for the current primary conversation', (*common, ('--reason', {'required': True, 'help': 'Explicit explanation (>= 10 chars) of the production emergency or incident'})), EmergencyOverrideCli.exec_enable, exit_code_fn=exit_fn)
+		register_fn('emergency-status', 'Inspect Emergency Mode status for the current primary conversation', common, EmergencyOverrideCli.exec_status, exit_code_fn=exit_fn)
+	# 2026-12-28
+	# "Implement Emergency Mode CLI commands and lazy registry wiring":
+	# https://github.com/dmitry-ai/harness/issues/1154
 	# @used-by :meth:`EmergencyOverrideCli.__is_non_primary()`
 	@staticmethod
 	def __has_configured_parent(cid: str, adapter: str, be_raw: str) -> bool:
@@ -178,16 +188,6 @@ class EmergencyOverrideCli:
 		except EmergencyOverrideCli.__RESOLVE_ERRORS as exc:
 			r = {'active': False, 'error': str(exc), 'mode': 'strict', 'valid': False}
 		return r
-	# 2026-12-28
-	# "Implement Emergency Mode CLI commands and lazy registry wiring":
-	# https://github.com/dmitry-ai/harness/issues/1154
-	# @used-by :meth:`EmergencyOverrideCli.register_commands()`
-	def register(self, register_fn: Callable) -> None:
-		common = (('project', {'type': Path}), ('--conversation', {'help': 'Actual current native conversation UUID; Codex can use CODEX_THREAD_ID'}), ('--backend', {'type': Path, 'help': 'Optional explicit native backend directory override'}))
-		exit_fn = lambda res: 0 if res.get('valid') else 2
-		register_fn('emergency-disable', 'Revoke active Emergency Mode for the current primary conversation', (*common, ('--reason', {'default': '', 'help': 'Optional audit reason for revoking Emergency Mode'})), EmergencyOverrideCli.exec_disable, exit_code_fn=exit_fn)
-		register_fn('emergency-enable', 'Activate Emergency Mode for the current primary conversation', (*common, ('--reason', {'required': True, 'help': 'Explicit explanation (>= 10 chars) of the production emergency or incident'})), EmergencyOverrideCli.exec_enable, exit_code_fn=exit_fn)
-		register_fn('emergency-status', 'Inspect Emergency Mode status for the current primary conversation', common, EmergencyOverrideCli.exec_status, exit_code_fn=exit_fn)
 	# 2026-12-28
 	# "Implement Emergency Mode CLI commands and lazy registry wiring":
 	# https://github.com/dmitry-ai/harness/issues/1154

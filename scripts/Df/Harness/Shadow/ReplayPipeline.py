@@ -168,11 +168,6 @@ class ReplayPipeline:
 		except (OSError, ValueError) as exc:
 			self.__checks['turn_begin'] = {'error': str(exc)}
 			self.__errors.append(f'turn_begin: {exc}')
-	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
-	# @used-by :meth:`ReplayPipeline.__run_pre_invocation()`
-	@staticmethod
-	def __turn_state_names(l_turns: Path | None) -> set[str]:
-		return {p.name for p in l_turns.glob('*.json') if not p.name.endswith(AUX_TURN_SUFFIXES)} if None is not l_turns and l_turns.is_dir() else set()
 	# @used-by :meth:`Df.Harness.Shadow.ReplayRunner.ReplayRunner.__run_shadow_mode()`
 	def run(self) -> None:
 		self.__run_pre_invocation()
@@ -186,3 +181,8 @@ class ReplayPipeline:
 		self.__run_stop_gate(self.__shadow_project, 'stop_gate_project', stop_tx)
 		if None is not self.__shadow_launcher:
 			self.__run_stop_gate(self.__shadow_launcher, 'stop_gate_launcher', stop_tx)
+	# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
+	# @used-by :meth:`ReplayPipeline.__run_pre_invocation()`
+	@staticmethod
+	def __turn_state_names(l_turns: Path | None) -> set[str]:
+		return {p.name for p in l_turns.glob('*.json') if not p.name.endswith(AUX_TURN_SUFFIXES)} if None is not l_turns and l_turns.is_dir() else set()

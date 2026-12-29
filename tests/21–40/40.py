@@ -37,71 +37,6 @@ class T40(unittest.TestCase):
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-	# @used-by :meth:`T40.t1()`
-	# @used-by :meth:`T40.t10()`
-	# @used-by :meth:`T40.t11()`
-	# @used-by :meth:`T40.t12()`
-	# @used-by :meth:`T40.t13()`
-	# @used-by :meth:`T40.t14()`
-	# @used-by :meth:`T40.t15()`
-	# @used-by :meth:`T40.t2()`
-	# @used-by :meth:`T40.t3()`
-	# @used-by :meth:`T40.t4()`
-	# @used-by :meth:`T40.t6()`
-	# @used-by :meth:`T40.t7()`
-	# @used-by :meth:`T40.t8()`
-	# @used-by :meth:`T40.t9()`
-	@staticmethod
-	def _seed(root: Path, *, hyva: bool=False, prod_extra: dict[str, Any] | None=None) -> tuple[Path, MagentoProjectConfig]:
-		store = root / 'store'
-		dirs = (root / '\ua616/apps/magento', store / 'app/design/frontend/Client/hyva/web/css', store / 'app/design/frontend/Client/hyva/web/tailwind', store / 'vendor/ngp/core/etc') if hyva else (root / '\ua616/apps/magento', store / 'vendor/ngp/core/etc')
-		for d in dirs:
-			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
-		prod: dict[str, Any] = {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod.example/']}
-		prod.update(prod_extra or {})
-		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://localhost:2266/'}, 'production': prod}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
-		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
-		(store / 'vendor/ngp/core/composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.1'}), encoding='utf-8')
-		(store / 'vendor/ngp/core/etc/module.xml').write_text('<config><module name="Ngp_Core"/></config>', encoding='utf-8')
-		return (store, MagentoProjectConfig.load(root))
-	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
-	# @used-by :meth:`T40.t3()`
-	# @used-by :meth:`T40.t6()`
-	@staticmethod
-	def _sync_orch(root: Path, store: Path, cfg: MagentoProjectConfig) -> MagentoDeployOrchestrator:
-		mod = store / 'vendor/ngp/core'
-		tr = SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda _a, **kw: SimpleNamespace(returncode=0, stdout='DF_WORKER_PID=9\n' if 'nohup' in str(kw.get('input_text') or '') else '{"alive":false,"status":{"done":true,"exit_code":0,"irreversible":true,"mutated":true,"ok":true,"phase":"done","pid":9}}\n', stderr=''))
-		ver = StorefrontVerifier(probe_fn=lambda u, _t: {'bytes': 16, 'errors': [], 'ok': True, 'status': 200, 'url': u})
-		rem_pkg = {'ngp/core': {'composer_json': {'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.0'}, 'modules': ['Ngp_Core'], 'version': '1.0.0'}}
-		rel_ok = SimpleNamespace(evaluate_repo=lambda _r, offline=False: {'errors': [], 'name': 'ngp/core', 'released': True, 'version': '1.0.1'})
-		return MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: b'<?php\n' if (mod, 'A.php') == (r, p) else (b'{}' if (store, 'composer.json') == (r, p) else None), release_spec=rel_ok, preflight_fn=lambda _e, _w, _c: {'core_version': '2.4.7-p4', 'files': {}, 'installed_packages': rem_pkg, 'topology': ThemeTopologyResolver.resolve()}, poll_sleep_fn=lambda _s: None)
-	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
-	# @used-by :meth:`T40.t1()`
-	# @used-by :meth:`T40.t10()`
-	# @used-by :meth:`T40.t11()`
-	# @used-by :meth:`T40.t12()`
-	# @used-by :meth:`T40.t13()`
-	# @used-by :meth:`T40.t14()`
-	# @used-by :meth:`T40.t15()`
-	# @used-by :meth:`T40.t2()`
-	# @used-by :meth:`T40.t3()`
-	# @used-by :meth:`T40.t4()`
-	# @used-by :meth:`T40.t5()`
-	# @used-by :meth:`T40.t6()`
-	# @used-by :meth:`T40.t7()`
-	# @used-by :meth:`T40.t8()`
-	# @used-by :meth:`T40.t9()`
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		root.mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
@@ -419,3 +354,68 @@ class T40(unittest.TestCase):
 		p = argparse.ArgumentParser(prog='harness')
 		cli_registry_defs.dfh_add_registered_parsers(p.add_subparsers(dest='cmd'), target_cmd='magento-deploy')
 		self.assertEqual(['pub/.htaccess', 'pub/robots.txt'], p.parse_args(['magento-deploy', 'run', 'proj', '--env', 'production', '--dry-run', '--allow-env-path', 'pub/.htaccess', '--allow-env-path', 'pub/robots.txt']).allow_env_path)
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :meth:`T40.t1()`
+	# @used-by :meth:`T40.t10()`
+	# @used-by :meth:`T40.t11()`
+	# @used-by :meth:`T40.t12()`
+	# @used-by :meth:`T40.t13()`
+	# @used-by :meth:`T40.t14()`
+	# @used-by :meth:`T40.t15()`
+	# @used-by :meth:`T40.t2()`
+	# @used-by :meth:`T40.t3()`
+	# @used-by :meth:`T40.t4()`
+	# @used-by :meth:`T40.t6()`
+	# @used-by :meth:`T40.t7()`
+	# @used-by :meth:`T40.t8()`
+	# @used-by :meth:`T40.t9()`
+	@staticmethod
+	def _seed(root: Path, *, hyva: bool=False, prod_extra: dict[str, Any] | None=None) -> tuple[Path, MagentoProjectConfig]:
+		store = root / 'store'
+		dirs = (root / '\ua616/apps/magento', store / 'app/design/frontend/Client/hyva/web/css', store / 'app/design/frontend/Client/hyva/web/tailwind', store / 'vendor/ngp/core/etc') if hyva else (root / '\ua616/apps/magento', store / 'vendor/ngp/core/etc')
+		for d in dirs:
+			d.mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
+		prod: dict[str, Any] = {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod.example/']}
+		prod.update(prod_extra or {})
+		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://localhost:2266/'}, 'production': prod}, 'schema_version': 1}
+		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
+		(store / 'vendor/ngp/core/composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.1'}), encoding='utf-8')
+		(store / 'vendor/ngp/core/etc/module.xml').write_text('<config><module name="Ngp_Core"/></config>', encoding='utf-8')
+		return (store, MagentoProjectConfig.load(root))
+	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
+	# @used-by :meth:`T40.t3()`
+	# @used-by :meth:`T40.t6()`
+	@staticmethod
+	def _sync_orch(root: Path, store: Path, cfg: MagentoProjectConfig) -> MagentoDeployOrchestrator:
+		mod = store / 'vendor/ngp/core'
+		tr = SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda _a, **kw: SimpleNamespace(returncode=0, stdout='DF_WORKER_PID=9\n' if 'nohup' in str(kw.get('input_text') or '') else '{"alive":false,"status":{"done":true,"exit_code":0,"irreversible":true,"mutated":true,"ok":true,"phase":"done","pid":9}}\n', stderr=''))
+		ver = StorefrontVerifier(probe_fn=lambda u, _t: {'bytes': 16, 'errors': [], 'ok': True, 'status': 200, 'url': u})
+		rem_pkg = {'ngp/core': {'composer_json': {'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.0'}, 'modules': ['Ngp_Core'], 'version': '1.0.0'}}
+		rel_ok = SimpleNamespace(evaluate_repo=lambda _r, offline=False: {'errors': [], 'name': 'ngp/core', 'released': True, 'version': '1.0.1'})
+		return MagentoDeployOrchestrator(root, store_root=store, config=cfg, transport=tr, verifier=ver, purger=EdgeCachePurger(), git_blob_fn=lambda r, p: b'<?php\n' if (mod, 'A.php') == (r, p) else (b'{}' if (store, 'composer.json') == (r, p) else None), release_spec=rel_ok, preflight_fn=lambda _e, _w, _c: {'core_version': '2.4.7-p4', 'files': {}, 'installed_packages': rem_pkg, 'topology': ThemeTopologyResolver.resolve()}, poll_sleep_fn=lambda _s: None)
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
+	# @used-by :meth:`T40.t1()`
+	# @used-by :meth:`T40.t10()`
+	# @used-by :meth:`T40.t11()`
+	# @used-by :meth:`T40.t12()`
+	# @used-by :meth:`T40.t13()`
+	# @used-by :meth:`T40.t14()`
+	# @used-by :meth:`T40.t15()`
+	# @used-by :meth:`T40.t2()`
+	# @used-by :meth:`T40.t3()`
+	# @used-by :meth:`T40.t4()`
+	# @used-by :meth:`T40.t5()`
+	# @used-by :meth:`T40.t6()`
+	# @used-by :meth:`T40.t7()`
+	# @used-by :meth:`T40.t8()`
+	# @used-by :meth:`T40.t9()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root

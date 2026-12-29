@@ -38,6 +38,77 @@ class ProblemIssueSpecification:
 		# 2026-12-02 "Admit unreported same-conversation issues in ProblemIssueSpecification": https://github.com/dmitry-ai/harness/issues/523
 		raw_cid = conversation_id or (self.__turn_state.get('conversation_id') if None is not self.__turn_state else '') or (self.__native.get('conversation_id') if None is not self.__native else '')
 		self.__cid = str(raw_cid or '').strip()
+	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+	# @used-by :meth:`ProblemIssueSpecification.validate()`
+	def __check_omitted_created_issues(self, seen: set[str], ctx: dict[str, Any], errs: list[str]) -> None:
+		ws_slugs = self.workspace_repo_slugs(self.__root)
+		is_ro = self.__is_readonly_turn()
+		fail_step, fail_ts = Doc5RequirementChecker.failure_anchor(self.__turn, self.__native, turn_state=self.__turn_state)
+		if ws_slugs and (is_ro or None is not fail_step or None is not fail_ts):
+			step_map = self.__action_step_map(self.__turn)
+			state_items = ctx['state_created']
+			for norm_url in sorted(ctx['created_urls'] - seen):
+				if norm_url not in ctx['requested_urls']:
+					clean = self.__omitted_defect_url(norm_url, ws_slugs, is_ro, fail_step, fail_ts, step_map, state_items.get(norm_url))
+					if None is not clean:
+						errs.append(f'DOC-5 / OMITTED_CREATED_PROBLEM_ISSUE: Open parent GitHub issue {clean} created in the active turn is omitted from problem report metadata')
+	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+	# @used-by :meth:`ProblemIssueSpecification.validate()`
+	def __continuation_blocker_urls(self) -> set[str]:
+		return ContinuationBlockerSpecification(self.__root).active_blocker_urls() if self.__blocked_report and 'problem' == self.__schema_mode else set()
+	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+	# @used-by :meth:`ProblemIssueSpecification.__omitted_defect_url()`
+	def __is_open_own_defect_parent(self, repo_slug: str, num: int, iss_obj: dict[str, Any] | None, issue_cid: str) -> bool:
+		own = (not self.__cid) or (not issue_cid) or issue_cid.lower() == self.__cid.lower()
+		is_open = isinstance(iss_obj, dict) and 'open' == str(iss_obj.get('state') or '').strip().lower()
+		return own and is_open and None is dfh_issue_parent_num(iss_obj, repo_slug, num) and (not dfh_has_tracked_children(self.__root, repo_slug, num, self.__turn, self.__turn_state, active_cid=self.__cid))
+	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+	# @used-by :meth:`ProblemIssueSpecification.__check_omitted_created_issues()`
+	def __is_readonly_turn(self) -> bool:
+		has_non_meta = any((self.__is_non_meta_touched_path(self.__root, t) for t in ((self.__turn or {}).get('touched_files') or ()) if isinstance(t, str) and t.strip()))
+		turn_w = sum((1 for e in ((self.__turn or {}).get('issue_first_events') or ()) if isinstance(e, dict) and 'code_write' == e.get('kind')))
+		repos = ((self.__turn_state or {}).get('issue_first_check') or {}).get('repos') if isinstance(self.__turn_state, dict) else None
+		state_w = sum((int(v.get('code_write_count') or 0) for v in repos.values() if isinstance(v, dict))) if isinstance(repos, dict) else 0
+		return (not has_non_meta) and 0 == max(turn_w, state_w)
+	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+	# @used-by :meth:`ProblemIssueSpecification.__check_omitted_created_issues()`
+	def __omitted_defect_url(self, norm_url: str, ws_slugs: set[str], is_ro: bool, fail_step: int | None, fail_ts: Any, step_map: dict[str, int], state_item: dict[str, Any] | None) -> str | None:
+		r: str | None = None
+		parsed = self.parse_issue_url(norm_url)
+		if None is not parsed and parsed[0].lower() in ws_slugs:
+			repo_slug, num, clean_url = parsed
+			iss_obj = dfh_load_issue_record(self.find_evidence_files(self.__root, repo_slug, num))
+			issue_cid, trace_step = dfh_issue_trace_meta(iss_obj)
+			if self.__is_open_own_defect_parent(repo_slug, num, iss_obj, issue_cid):
+				act_step = step_map.get(norm_url) if norm_url in step_map else trace_step
+				if is_ro or self.__matches_failure_anchor(act_step, iss_obj, state_item, fail_step, fail_ts):
+					r = clean_url
+		return r
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Exec5ProblemIssueCheck.Exec5ProblemIssueCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_default_problem_issues()`
+	def validate(self) -> list[str]:
+		errs: list[str] = []
+		self.__check_null_policy(self.__entries, self.__root, self.__schema_mode, errs)
+		enforce_ev = False
+		if None is not self.__root:
+			enforce_ev = self.__strict_evidence or (not self.is_temp_path(self.__root)) or self.has_github_repo(self.__root) or self.__has_local_evidence_dir(self.__root)
+		state_created = self.__state_created_items(self.__turn, self.__turn_state, self.__root, self.__cid)
+		created_urls = self.__turn_action_created_urls(self.__turn) | set(state_created)
+		# 2026-12-02 "Admit unreported same-conversation issues in ProblemIssueSpecification": https://github.com/dmitry-ai/harness/issues/523
+		cur_key = str((self.__turn_state or {}).get('key') or '').strip()
+		cur_tid = str((self.__turn or {}).get('turn_id') or (self.__turn_state or {}).get('native_turn_id') or '').strip()
+		tracker = DeliveredIssueTracker(self.__root, self.__cid, current_turn_key=cur_key, current_turn_id=cur_tid)
+		# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+		# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+		# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+		ctx = {'root': self.__root, 'active_cid': self.__cid, 'schema_mode': self.__schema_mode, 'has_turn': None is not self.__turn or None is not self.__turn_state, 'enforce_evidence': enforce_ev, 'created_urls': created_urls, 'state_created': state_created, 'requested_urls': self.__requested_urls(self.__requests), 'continuation_blocker_urls': self.__continuation_blocker_urls(), 'delivered_tracker': tracker, 'allow_triage_only': self.__allow_triage_only, 'allow_design_draft': self.__allow_design_draft}
+		seen: set[str] = set()
+		for entry in self.__entries:
+			self.__check_one_issue(entry, seen, ctx, errs)
+		# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
+		if self.__check_completeness and ctx['has_turn'] and ctx['enforce_evidence']:
+			self.__check_omitted_created_issues(seen, ctx, errs)
+		return errs
 	# @used-by :meth:`ProblemIssueSpecification.__state_created_items()`
 	@staticmethod
 	def __action_is_create(entry: dict[str, Any]) -> bool:
@@ -109,20 +180,6 @@ class ProblemIssueSpecification:
 					errs.append(f"{entry.get('prefix') or ''}DOC-5 / NULL_PROBLEM_ISSUE: Problem metadata \"Issue\" cannot be null in a GitHub-tracked workspace or Source Project; open a dedicated open parent GitHub issue first")
 		elif cls.__has_all_null_github_tracks(entries, ws_gh):
 			errs.append('DOC-5 / NULL_PROBLEM_ISSUE: Problem analysis in a GitHub-tracked workspace or Source Project cannot set "Issue": null on every track; cite an open parent GitHub issue for the primary defect')
-	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
-	# @used-by :meth:`ProblemIssueSpecification.validate()`
-	def __check_omitted_created_issues(self, seen: set[str], ctx: dict[str, Any], errs: list[str]) -> None:
-		ws_slugs = self.workspace_repo_slugs(self.__root)
-		is_ro = self.__is_readonly_turn()
-		fail_step, fail_ts = Doc5RequirementChecker.failure_anchor(self.__turn, self.__native, turn_state=self.__turn_state)
-		if ws_slugs and (is_ro or None is not fail_step or None is not fail_ts):
-			step_map = self.__action_step_map(self.__turn)
-			state_items = ctx['state_created']
-			for norm_url in sorted(ctx['created_urls'] - seen):
-				if norm_url not in ctx['requested_urls']:
-					clean = self.__omitted_defect_url(norm_url, ws_slugs, is_ro, fail_step, fail_ts, step_map, state_items.get(norm_url))
-					if None is not clean:
-						errs.append(f'DOC-5 / OMITTED_CREATED_PROBLEM_ISSUE: Open parent GitHub issue {clean} created in the active turn is omitted from problem report metadata')
 	# 2026-12-14 "Enforce HypothesisCoverageSpec traceability and multi-issue problem metadata": https://github.com/dmitry-ai/harness/issues/455
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	@classmethod
@@ -173,10 +230,6 @@ class ProblemIssueSpecification:
 				if ctx['enforce_evidence']:
 					r = cls.__check_evidence(prefix, clean_url, norm_url, repo_slug, num, ctx, errs, entry_mode=entry_mode)
 		return r
-	# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
-	# @used-by :meth:`ProblemIssueSpecification.validate()`
-	def __continuation_blocker_urls(self) -> set[str]:
-		return ContinuationBlockerSpecification(self.__root).active_blocker_urls() if self.__blocked_report and 'problem' == self.__schema_mode else set()
 	# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
 	# @used-by :meth:`ProblemIssueSpecification.__check_null_policy()`
 	# @used-by :meth:`ProblemIssueSpecification.__has_all_null_github_tracks()`
@@ -216,20 +269,6 @@ class ProblemIssueSpecification:
 		return r
 	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
 	# @used-by :meth:`ProblemIssueSpecification.__omitted_defect_url()`
-	def __is_open_own_defect_parent(self, repo_slug: str, num: int, iss_obj: dict[str, Any] | None, issue_cid: str) -> bool:
-		own = (not self.__cid) or (not issue_cid) or issue_cid.lower() == self.__cid.lower()
-		is_open = isinstance(iss_obj, dict) and 'open' == str(iss_obj.get('state') or '').strip().lower()
-		return own and is_open and None is dfh_issue_parent_num(iss_obj, repo_slug, num) and (not dfh_has_tracked_children(self.__root, repo_slug, num, self.__turn, self.__turn_state, active_cid=self.__cid))
-	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
-	# @used-by :meth:`ProblemIssueSpecification.__check_omitted_created_issues()`
-	def __is_readonly_turn(self) -> bool:
-		has_non_meta = any((self.__is_non_meta_touched_path(self.__root, t) for t in ((self.__turn or {}).get('touched_files') or ()) if isinstance(t, str) and t.strip()))
-		turn_w = sum((1 for e in ((self.__turn or {}).get('issue_first_events') or ()) if isinstance(e, dict) and 'code_write' == e.get('kind')))
-		repos = ((self.__turn_state or {}).get('issue_first_check') or {}).get('repos') if isinstance(self.__turn_state, dict) else None
-		state_w = sum((int(v.get('code_write_count') or 0) for v in repos.values() if isinstance(v, dict))) if isinstance(repos, dict) else 0
-		return (not has_non_meta) and 0 == max(turn_w, state_w)
-	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
-	# @used-by :meth:`ProblemIssueSpecification.__omitted_defect_url()`
 	@staticmethod
 	def __matches_failure_anchor(act_step: int | None, iss_obj: dict[str, Any] | None, state_item: dict[str, Any] | None, fail_step: int | None, fail_ts: Any) -> bool:
 		if None is not fail_step:
@@ -239,20 +278,6 @@ class ProblemIssueSpecification:
 			r = None is not iss_ts and iss_ts >= fail_ts
 		else:
 			r = False
-		return r
-	# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
-	# @used-by :meth:`ProblemIssueSpecification.__check_omitted_created_issues()`
-	def __omitted_defect_url(self, norm_url: str, ws_slugs: set[str], is_ro: bool, fail_step: int | None, fail_ts: Any, step_map: dict[str, int], state_item: dict[str, Any] | None) -> str | None:
-		r: str | None = None
-		parsed = self.parse_issue_url(norm_url)
-		if None is not parsed and parsed[0].lower() in ws_slugs:
-			repo_slug, num, clean_url = parsed
-			iss_obj = dfh_load_issue_record(self.find_evidence_files(self.__root, repo_slug, num))
-			issue_cid, trace_step = dfh_issue_trace_meta(iss_obj)
-			if self.__is_open_own_defect_parent(repo_slug, num, iss_obj, issue_cid):
-				act_step = step_map.get(norm_url) if norm_url in step_map else trace_step
-				if is_ro or self.__matches_failure_anchor(act_step, iss_obj, state_item, fail_step, fail_ts):
-					r = clean_url
 		return r
 	# @used-by :meth:`ProblemIssueSpecification.validate()`
 	@staticmethod
@@ -333,31 +358,6 @@ class ProblemIssueSpecification:
 	@staticmethod
 	def parse_issue_url(url: object) -> tuple[str, int, str] | None:
 		return dfh_parse_github_issue_url(url)
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Exec5ProblemIssueCheck.Exec5ProblemIssueCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.__validate_default_problem_issues()`
-	def validate(self) -> list[str]:
-		errs: list[str] = []
-		self.__check_null_policy(self.__entries, self.__root, self.__schema_mode, errs)
-		enforce_ev = False
-		if None is not self.__root:
-			enforce_ev = self.__strict_evidence or (not self.is_temp_path(self.__root)) or self.has_github_repo(self.__root) or self.__has_local_evidence_dir(self.__root)
-		state_created = self.__state_created_items(self.__turn, self.__turn_state, self.__root, self.__cid)
-		created_urls = self.__turn_action_created_urls(self.__turn) | set(state_created)
-		# 2026-12-02 "Admit unreported same-conversation issues in ProblemIssueSpecification": https://github.com/dmitry-ai/harness/issues/523
-		cur_key = str((self.__turn_state or {}).get('key') or '').strip()
-		cur_tid = str((self.__turn or {}).get('turn_id') or (self.__turn_state or {}).get('native_turn_id') or '').strip()
-		tracker = DeliveredIssueTracker(self.__root, self.__cid, current_turn_key=cur_key, current_turn_id=cur_tid)
-		# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
-		# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-		# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
-		ctx = {'root': self.__root, 'active_cid': self.__cid, 'schema_mode': self.__schema_mode, 'has_turn': None is not self.__turn or None is not self.__turn_state, 'enforce_evidence': enforce_ev, 'created_urls': created_urls, 'state_created': state_created, 'requested_urls': self.__requested_urls(self.__requests), 'continuation_blocker_urls': self.__continuation_blocker_urls(), 'delivered_tracker': tracker, 'allow_triage_only': self.__allow_triage_only, 'allow_design_draft': self.__allow_design_draft}
-		seen: set[str] = set()
-		for entry in self.__entries:
-			self.__check_one_issue(entry, seen, ctx, errs)
-		# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
-		if self.__check_completeness and ctx['has_turn'] and ctx['enforce_evidence']:
-			self.__check_omitted_created_issues(seen, ctx, errs)
-		return errs
 	# @used-by :meth:`ProblemIssueSpecification.__check_omitted_created_issues()`
 	# @used-by :meth:`ProblemIssueSpecification.has_github_repo()`
 	@staticmethod

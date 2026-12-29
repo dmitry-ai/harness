@@ -31,46 +31,6 @@ import unittest
 class T62(unittest.TestCase):
 	_WARM = (_warm_bg, _warm_cs, _warm_ew, _warm_iae, _warm_ife, _warm_ifg, _warm_inh, _warm_oc, _warm_path, _warm_pr, _warm_rg, _warm_tg)
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`T62.t13()`
-	# @used-by :meth:`T62.t14()`
-	# @used-by :meth:`T62.t15()`
-	# @used-by :meth:`T62.t17()`
-	# @used-by :meth:`T62.t18()`
-	# @used-by :meth:`T62.t6()`
-	# @used-by :meth:`T62.t7()`
-	# @used-by :meth:`T62.t8()`
-	# @used-by :meth:`T62.t9()`
-	@staticmethod
-	def _seed_git_repo(repo: Path, slug: str) -> None:
-		(repo / '.git').mkdir(parents=True, exist_ok=True)
-		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
-		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
-		(repo / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8')
-		(repo / '.git/config').write_text(f'[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`T62.t10()`
-	# @used-by :meth:`T62.t19()`
-	# @used-by :meth:`T62.t5()`
-	@staticmethod
-	def _seed_magento_proj(root: Path) -> Path:
-		store = root / 'store'
-		(root / '\ua616/apps/magento').mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'owned_modules': {'acme/core': 'dedicated'}}), encoding='utf-8')
-		(store / 'app/etc').mkdir(parents=True, exist_ok=True)
-		return store
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`T62.t13()`
-	# @used-by :meth:`T62.t18()`
-	# @used-by :meth:`T62.t7()`
-	# @used-by :meth:`T62.t8()`
-	# @used-by :meth:`T62.t9()`
-	@staticmethod
-	def _seed_transcript(root: Path, rows: list[dict]) -> Path:
-		t_path = root / 'ag/brain/11111111-1111-1111-1111-111111111111/.system_generated/logs/transcript_full.jsonl'
-		t_path.parent.mkdir(parents=True, exist_ok=True)
-		t_path.write_text('\n'.join((json.dumps(r) for r in rows)) + '\n', encoding='utf-8')
-		return t_path
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -362,3 +322,43 @@ class T62(unittest.TestCase):
 				self.assertTrue(ShellWriteTargetInspector.has_unresolved_dynamic_write(cmd, cwd=root), cmd)
 			loop_mut = f"$p = '{scr}'; foreach ($f in @('1', '2')) {{ Set-Content -Path \"$p\" -Value 'x'; $p = 'vendor/a.php' }}"
 			self.assertIn(root / 'vendor/a.php', ShellWriteTargetInspector.concrete_write_targets(loop_mut, cwd=root))
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`T62.t13()`
+	# @used-by :meth:`T62.t14()`
+	# @used-by :meth:`T62.t15()`
+	# @used-by :meth:`T62.t17()`
+	# @used-by :meth:`T62.t18()`
+	# @used-by :meth:`T62.t6()`
+	# @used-by :meth:`T62.t7()`
+	# @used-by :meth:`T62.t8()`
+	# @used-by :meth:`T62.t9()`
+	@staticmethod
+	def _seed_git_repo(repo: Path, slug: str) -> None:
+		(repo / '.git').mkdir(parents=True, exist_ok=True)
+		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
+		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
+		(repo / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8')
+		(repo / '.git/config').write_text(f'[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`T62.t10()`
+	# @used-by :meth:`T62.t19()`
+	# @used-by :meth:`T62.t5()`
+	@staticmethod
+	def _seed_magento_proj(root: Path) -> Path:
+		store = root / 'store'
+		(root / '\ua616/apps/magento').mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'owned_modules': {'acme/core': 'dedicated'}}), encoding='utf-8')
+		(store / 'app/etc').mkdir(parents=True, exist_ok=True)
+		return store
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`T62.t13()`
+	# @used-by :meth:`T62.t18()`
+	# @used-by :meth:`T62.t7()`
+	# @used-by :meth:`T62.t8()`
+	# @used-by :meth:`T62.t9()`
+	@staticmethod
+	def _seed_transcript(root: Path, rows: list[dict]) -> Path:
+		t_path = root / 'ag/brain/11111111-1111-1111-1111-111111111111/.system_generated/logs/transcript_full.jsonl'
+		t_path.parent.mkdir(parents=True, exist_ok=True)
+		t_path.write_text('\n'.join((json.dumps(r) for r in rows)) + '\n', encoding='utf-8')
+		return t_path

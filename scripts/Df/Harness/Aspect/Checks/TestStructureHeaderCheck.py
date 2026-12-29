@@ -15,6 +15,23 @@ class TestStructureHeaderCheck:
 	RULE_REF = 'CODE-3'
 	__DATE_RE = re.compile(r'\b\d{4}-\d{2}-\d{2}\b')
 	__INFRA_IMPORTS = frozenset({'conftest', 'git_fixture_cache'})
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__python_code_style_specs()`
+	# @used-by tests/1–20/2.py::T2::t12
+	# @used-by tests/1–20/2.py::T2::t3
+	# @used-by tests/1–20/2.py::T2::t7
+	# @used-by tests/81–100/83.py::T83::t2
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		tail = TestLayoutSpecification.test_tail(ctx.target.path, repo_root=getattr(ctx.target, 'repo_root', None))
+		out: list[Violation] = []
+		if None is not tail and tail.endswith('.py') and (not TestLayoutSpecification.is_infra_test_tail(tail)):
+			rel = Path(ctx.target.path).as_posix()
+			canon_rel = f'tests/{tail}'
+			parsed = TestLayoutSpecification.parse_numbered_rel(canon_rel) if None is not TestLayoutSpecification.classify_land_test_rel(canon_rel) else None
+			if None is parsed:
+				out.append(Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=f'CODE-3 ({rel}:1): invalid test path; expected Journal-mirrored tests/<A>\u2013<B>/<N>.py', line=1, fingerprint='bad_path'))
+			elif None is not (tree := ctx.py_ast()):
+				out.extend(self.__check_tree(tree, TestLayoutSpecification.expected_class_name(parsed[1]), ctx.raw_text().splitlines(), rel))
+		return tuple(out)
 	# @used-by :meth:`TestStructureHeaderCheck.__check_tree()`
 	@classmethod
 	def __check_class(cls, cls_node: ast.ClassDef, expected_cls: str, lines: list[str], rel: str, u_aliases: set[str], tc_aliases: set[str]) -> list[Violation]:
@@ -144,20 +161,3 @@ class TestStructureHeaderCheck:
 	@staticmethod
 	def __is_testcase_base(base: ast.expr, u_aliases: set[str], tc_aliases: set[str]) -> bool:
 		return (isinstance(base, ast.Name) and base.id in tc_aliases) or (isinstance(base, ast.Attribute) and isinstance(base.value, ast.Name) and base.value.id in u_aliases and 'TestCase' == base.attr)
-	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__python_code_style_specs()`
-	# @used-by tests/1–20/2.py::T2::t12
-	# @used-by tests/1–20/2.py::T2::t3
-	# @used-by tests/1–20/2.py::T2::t7
-	# @used-by tests/81–100/83.py::T83::t2
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		tail = TestLayoutSpecification.test_tail(ctx.target.path, repo_root=getattr(ctx.target, 'repo_root', None))
-		out: list[Violation] = []
-		if None is not tail and tail.endswith('.py') and (not TestLayoutSpecification.is_infra_test_tail(tail)):
-			rel = Path(ctx.target.path).as_posix()
-			canon_rel = f'tests/{tail}'
-			parsed = TestLayoutSpecification.parse_numbered_rel(canon_rel) if None is not TestLayoutSpecification.classify_land_test_rel(canon_rel) else None
-			if None is parsed:
-				out.append(Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=f'CODE-3 ({rel}:1): invalid test path; expected Journal-mirrored tests/<A>\u2013<B>/<N>.py', line=1, fingerprint='bad_path'))
-			elif None is not (tree := ctx.py_ast()):
-				out.extend(self.__check_tree(tree, TestLayoutSpecification.expected_class_name(parsed[1]), ctx.raw_text().splitlines(), rel))
-		return tuple(out)

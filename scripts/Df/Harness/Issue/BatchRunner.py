@@ -19,6 +19,36 @@ class BatchRunner:
 		self.__args = args
 		self.__mode = mode
 	# @used-by :meth:`BatchRunner.run()`
+	def __load_spec(self) -> tuple[Path, bytes, list[dict[str, Any]], dict[str, Any]]:
+		spec_path, spec_raw, spec_text = self.__service.linter.read_utf8_no_bom_file(self.__args.spec_file)
+		parsed = json.loads(spec_text)
+		top = parsed if isinstance(parsed, dict) else {}
+		items = parsed.get('items') if isinstance(parsed, dict) else parsed
+		if not isinstance(items, list) or not items or any((not isinstance(it, dict) for it in items)):
+			raise ValueError('Batch spec file must contain a non-empty JSON list of item objects')
+		defaults = {'consume_input': bool(getattr(self.__args, 'consume_input', False)), 'conversation': getattr(self.__args, 'conversation', None) or top.get('conversation'), 'no_metadata': bool(getattr(self.__args, 'no_metadata', False) or top.get('no_metadata', False)), 'parent': getattr(self.__args, 'parent', None) or top.get('parent'), 'project_root': getattr(self.__args, 'project_root', None) or top.get('project_root'), 'reason': getattr(self.__args, 'reason', 'completed') or top.get('reason') or 'completed', 'repo': getattr(self.__args, 'repo', None) or top.get('repo'), 'repo_root': getattr(self.__args, 'repo_root', None) or top.get('repo_root'), 'target_locale': getattr(self.__args, 'target_locale', 'en-US') or top.get('target_locale') or 'en-US'}
+		return (spec_path, spec_raw, items, defaults)
+	# @used-by :func:`agent_tools.issues.batch_commands.run_batch_close()`
+	# @used-by :func:`agent_tools.issues.batch_commands.run_batch_create()`
+	# @used-by :meth:`BatchRunner.register_subparsers()`
+	def run(self) -> int:
+		spec_path, spec_raw, items, defaults = self.__load_spec()
+		is_close = 'close' == self.__mode
+		batch_action, item_action = (('batch-close', 'close') if is_close else ('batch-create', 'create'))
+		build_fn = self.__build_close_args if is_close else self.__build_create_args
+		exec_fn = self.__service.cmd_close if is_close else self.__service.cmd_create
+		results, tmp_files = ([], [])
+		try:
+			for idx, item in enumerate(items):
+				results.append(self.__run_single(item, defaults, spec_path.parent, tmp_files, idx, item_action, build_fn, exec_fn))
+		finally:
+			self.__cleanup_tmp(tmp_files)
+		succeeded = sum((1 for it in results if it.get('ok')))
+		all_ok = len(results) == succeeded
+		removed = consume_unchanged_files([(spec_path, spec_raw)]) if all_ok and defaults['consume_input'] else []
+		dump_json({'action': batch_action, 'consumed_files': removed, 'failed': len(results) - succeeded, 'ok': all_ok, 'repo': defaults['repo'], 'results': results, 'succeeded': succeeded, 'total': len(results)})
+		return 0 if all_ok else 2
+	# @used-by :meth:`BatchRunner.run()`
 	@classmethod
 	def __build_close_args(cls, item: dict[str, Any], defaults: dict[str, Any], spec_dir: Path, tmp_files: list[Path], idx: int) -> argparse.Namespace:
 		raw_num = item.get('issue') if None is not item.get('issue') else item.get('number')
@@ -41,16 +71,6 @@ class BatchRunner:
 				fp.unlink(missing_ok=True)
 			except OSError:
 				pass
-	# @used-by :meth:`BatchRunner.run()`
-	def __load_spec(self) -> tuple[Path, bytes, list[dict[str, Any]], dict[str, Any]]:
-		spec_path, spec_raw, spec_text = self.__service.linter.read_utf8_no_bom_file(self.__args.spec_file)
-		parsed = json.loads(spec_text)
-		top = parsed if isinstance(parsed, dict) else {}
-		items = parsed.get('items') if isinstance(parsed, dict) else parsed
-		if not isinstance(items, list) or not items or any((not isinstance(it, dict) for it in items)):
-			raise ValueError('Batch spec file must contain a non-empty JSON list of item objects')
-		defaults = {'consume_input': bool(getattr(self.__args, 'consume_input', False)), 'conversation': getattr(self.__args, 'conversation', None) or top.get('conversation'), 'no_metadata': bool(getattr(self.__args, 'no_metadata', False) or top.get('no_metadata', False)), 'parent': getattr(self.__args, 'parent', None) or top.get('parent'), 'project_root': getattr(self.__args, 'project_root', None) or top.get('project_root'), 'reason': getattr(self.__args, 'reason', 'completed') or top.get('reason') or 'completed', 'repo': getattr(self.__args, 'repo', None) or top.get('repo'), 'repo_root': getattr(self.__args, 'repo_root', None) or top.get('repo_root'), 'target_locale': getattr(self.__args, 'target_locale', 'en-US') or top.get('target_locale') or 'en-US'}
-		return (spec_path, spec_raw, items, defaults)
 	# @used-by :meth:`BatchRunner.__build_close_args()`
 	# @used-by :meth:`BatchRunner.__build_create_args()`
 	@classmethod
@@ -110,23 +130,3 @@ class BatchRunner:
 			p = sub.add_parser(name, help=help_text)
 			add_arg_specs(p, specs)
 			p.set_defaults(func=fn)
-	# @used-by :func:`agent_tools.issues.batch_commands.run_batch_close()`
-	# @used-by :func:`agent_tools.issues.batch_commands.run_batch_create()`
-	# @used-by :meth:`BatchRunner.register_subparsers()`
-	def run(self) -> int:
-		spec_path, spec_raw, items, defaults = self.__load_spec()
-		is_close = 'close' == self.__mode
-		batch_action, item_action = (('batch-close', 'close') if is_close else ('batch-create', 'create'))
-		build_fn = self.__build_close_args if is_close else self.__build_create_args
-		exec_fn = self.__service.cmd_close if is_close else self.__service.cmd_create
-		results, tmp_files = ([], [])
-		try:
-			for idx, item in enumerate(items):
-				results.append(self.__run_single(item, defaults, spec_path.parent, tmp_files, idx, item_action, build_fn, exec_fn))
-		finally:
-			self.__cleanup_tmp(tmp_files)
-		succeeded = sum((1 for it in results if it.get('ok')))
-		all_ok = len(results) == succeeded
-		removed = consume_unchanged_files([(spec_path, spec_raw)]) if all_ok and defaults['consume_input'] else []
-		dump_json({'action': batch_action, 'consumed_files': removed, 'failed': len(results) - succeeded, 'ok': all_ok, 'repo': defaults['repo'], 'results': results, 'succeeded': succeeded, 'total': len(results)})
-		return 0 if all_ok else 2

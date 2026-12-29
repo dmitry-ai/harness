@@ -35,17 +35,6 @@ class HeadingTreeParser:
 	# @used-by :meth:`Df.Harness.Policy.JournalReferenceAttachmentReader.JournalReferenceAttachmentReader.__extract_section()`
 	def __init__(self, text: str) -> None:
 		self.__text = text or ''
-	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingSpecification.HeadingNumberingSpecification.has_heading_title()`
-	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__parse_standalone()`
-	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.resolve()`
-	# @used-by :meth:`Df.Harness.Policy.JournalReferenceAttachmentReader.JournalReferenceAttachmentReader.__extract_section()`
-	@staticmethod
-	def iter_all(roots: list[HeadingNode]) -> list[HeadingNode]:
-		out: list[HeadingNode] = []
-		for node in roots:
-			out.append(node)
-			out.extend(node.iter_descendants())
-		return out
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops._is_doc5_blocker_analysis()`
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__active_proposal_text()`
 	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.extract_units()`
@@ -83,3 +72,14 @@ class HeadingTreeParser:
 			elif stack:
 				stack[-1].body_lines.append(raw)
 		return roots
+	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingSpecification.HeadingNumberingSpecification.has_heading_title()`
+	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__parse_standalone()`
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.resolve()`
+	# @used-by :meth:`Df.Harness.Policy.JournalReferenceAttachmentReader.JournalReferenceAttachmentReader.__extract_section()`
+	@staticmethod
+	def iter_all(roots: list[HeadingNode]) -> list[HeadingNode]:
+		out: list[HeadingNode] = []
+		for node in roots:
+			out.append(node)
+			out.extend(node.iter_descendants())
+		return out

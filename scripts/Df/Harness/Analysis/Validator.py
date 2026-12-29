@@ -146,15 +146,6 @@ class Validator:
 	# @used-by :meth:`Validator.__check_claim_arguments()`
 	def __valid_gap(self, gap) -> bool:
 		return isinstance(gap, dict) and gap.get('status') in ('not_found', 'unavailable') and isinstance(gap.get('reviewed_sources'), list) and bool(gap['reviewed_sources']) and all((isinstance(x, str) and x.strip() for x in gap['reviewed_sources'])) and isinstance(gap.get('limitations'), str) and bool(gap['limitations'].strip())
-	# @used-by :meth:`Validator.iter_arguments()`
-	@staticmethod
-	def __iter_item_args(section: str, index: int, item: dict, registry: dict):
-		for side in ('for', 'against'):
-			args = item.get(side)
-			if isinstance(args, list):
-				for number, arg in enumerate(args):
-					if isinstance(arg, dict):
-						yield (item.get('id'), f'/{section}/{index}/{side}/{number}', arg, Validator.source_uri(arg, registry))
 	# @used-by :func:`agent_tools.analysis.analysis_issues()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__validate_partial()`
 	# @used-by :meth:`Df.Harness.Analysis.Publisher.Publisher.publish()`
@@ -180,6 +171,15 @@ class Validator:
 			self.__issues.extend(ClaimGraph(self.__value).structural_issues())
 			r = self.__issues
 		return r
+	# @used-by :meth:`Validator.iter_arguments()`
+	@staticmethod
+	def __iter_item_args(section: str, index: int, item: dict, registry: dict):
+		for side in ('for', 'against'):
+			args = item.get(side)
+			if isinstance(args, list):
+				for number, arg in enumerate(args):
+					if isinstance(arg, dict):
+						yield (item.get('id'), f'/{section}/{index}/{side}/{number}', arg, Validator.source_uri(arg, registry))
 	# @used-by :func:`agent_tools.analysis.iter_arguments()`
 	# @used-by :meth:`Df.Harness.Analysis.EvidenceAuditor.EvidenceAuditor.__check_arguments()`
 	@staticmethod

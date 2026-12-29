@@ -45,36 +45,6 @@ class DispatchAborter:
 		except ValueError:
 			r = False
 		return r
-	# @used-by :meth:`DispatchAborter.__verify_crashed_codex()`
-	@staticmethod
-	def __codex_plaintext_prompts(parent_rows: list, reviewer_id: str, assignment: Any) -> list[str]:
-		r = [assignment] if isinstance(assignment, str) and assignment.strip() and (not assignment.startswith('gAAAAA')) else []
-		rev_low = reviewer_id.lower()
-		for _, p_item in parent_rows:
-			p_pay = p_item.get('payload', {}) if isinstance(p_item, dict) else {}
-			if 'response_item' == p_item.get('type') and p_pay.get('type') in ('function_call', 'custom_tool_call') and str(p_pay.get('name') or '').endswith(('send_input', 'send_message')):
-				p_args = p_pay.get('arguments', p_pay.get('input', {}))
-				if rev_low in dfh_extract_codex_target_subagents(p_args):
-					parsed = dfh_parse_tool_args(p_args)
-					msg = parsed.get('message') or parsed.get('Message') or parsed.get('input')
-					if isinstance(msg, str) and msg.strip() and (not msg.startswith('gAAAAA')):
-						r.append(msg)
-		return r
-	# @used-by :meth:`DispatchAborter.__verify_codex_proof_agent_type()`
-	@staticmethod
-	def __codex_proof_spawn_args(p_log: Path, c_log: Path | None, call_id: Any) -> dict[str, Any]:
-		p_rows = [(idx, row) for idx, row in enumerate(dfh_read_jsonl_objects(p_log)) if isinstance(row, dict)]
-		r = DispatchAborter.__codex_spawn_by_call_id(p_rows, call_id)
-		if not r and None is not c_log and c_log.is_file():
-			c_rows = [row for row in dfh_read_jsonl_objects(c_log) if isinstance(row, dict)]
-			meta = next((row.get('payload') for row in c_rows if 'session_meta' == row.get('type')), None)
-			if isinstance(meta, dict) and isinstance((meta.get('source') or {}).get('subagent', {}).get('thread_spawn'), dict):
-				r = dfh_codex_spawn(p_rows, meta)[2] or {}
-		return r
-	# @used-by :meth:`DispatchAborter.__codex_proof_spawn_args()`
-	@staticmethod
-	def __codex_spawn_by_call_id(p_rows: list[tuple[int, dict[str, Any]]], call_id: Any) -> dict[str, Any]:
-		return next((dfh_parse_tool_args(pay.get('arguments', pay.get('input', '{}'))) for _, item in p_rows if isinstance((pay := item.get('payload')), dict) and pay.get('call_id') == call_id and str(pay.get('name') or '').endswith('spawn_agent')), {}) if call_id else {}
 	# @used-by :meth:`DispatchAborter.abort()`
 	def __commit_abort(self, pkg_rel: str, pkg_sha: str, parent_id: str, reviewer_id: str, reason: str, evidence_mode: str) -> dict[str, Any]:
 		# @used-by :meth:`DispatchAborter.__commit_abort()`
@@ -109,6 +79,158 @@ class DispatchAborter:
 			from agent_tools import metrics
 			fn = metrics.native_review_proof
 		return fn(self.__session_root, parent_id, reviewer_id, write=False, platform=platform, instance=instance, wait_timeout=wait_timeout, role='ARCH', **s_kw)
+	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
+	# @used-by :meth:`DispatchAborter.abort()`
+	def __load_dispatched_target(self, package_ref: str, parent_id: str) -> tuple[str, str, dict[str, Any]]:
+		self.__storage_root, self.__session_root, pkg_rel, pkg_sha, pkg = ReviewStorageRouter.locate_dispatched_target(self.__root, package_ref, parent_id, repo=self.__repo)
+		return (pkg_rel, pkg_sha, pkg)
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`DispatchAborter.abort()`
+	def __verify_abort_eligibility(self, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, *, native_evidence: Path | None, wait_timeout: float, platform: str | None, instance: str | None) -> str:
+		start_step = ConvergenceLedger.round_start_step_for_reviewer(ReviewIndexRepository.load(self.__storage_root), issue_url=pkg.get('issue_url'), kind=str(pkg.get('subject_kind') or 'design'), target_repo=pkg.get('target_repo'), reviewer_id=reviewer_id)
+		if None is not native_evidence:
+			self.__verify_saved_evidence(native_evidence, parent_id, reviewer_id, pkg, pkg_rel, pkg_sha)
+			r = 'native_evidence'
+		else:
+			try:
+				proof = self.__fetch_proof(parent_id, reviewer_id, wait_timeout=wait_timeout, platform=platform, instance=instance, expected_package_sha256=pkg_sha, round_start_step=start_step)
+			except RetryableProofError:
+				raise
+			except ValueError:
+				self.__verify_crashed_fallback(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, platform=platform, instance=instance, round_start_step=start_step)
+				r = 'crashed_trace'
+			else:
+				self.__verify_proof_assignment(proof, pkg_rel, pkg_sha, parent_id, round_start_step=start_step)
+				DispatchAborter.__verify_evidence_arch_role(proof)
+				DispatchAborter.__reject_any_valid_verdict([proof.get('final_response'), *DispatchAborter.__trace_response_texts(proof.get('surface'), proof.get('native_log'), reviewer_id=reviewer_id, round_start_step=start_step)], pkg, pkg_rel, pkg_sha)
+				r = 'native_proof'
+		return r
+	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`DispatchAborter.__verify_crashed_fallback()`
+	def __verify_crashed_antigravity(self, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, backend: Any, instance: str | None, *, round_start_step: int | None=None) -> None:
+		from Df.Harness.lib.ag_inputs import dfh_antigravity_paths, dfh_transcript_path
+		exp_agent = str(dfh_platform_settings('antigravity').get('roles', {}).get('ARCH', {}).get('agent') or 'arch-auditor')
+		paths = dfh_antigravity_paths(backend=backend, instance=instance, conversation_id=reviewer_id)
+		conv_db = Path(paths['conversations_db'])
+		with dfh_open_readonly_sqlite(conv_db, row_factory=sqlite3.Row) as conn:
+			child = conn.execute('SELECT parent_conversation_id,agent_name FROM conversation_summaries WHERE conversation_id=?', (reviewer_id,)).fetchone()
+		if None is child or str(child['parent_conversation_id'] or '').lower() != parent_id.lower() or exp_agent != child['agent_name']:
+			raise ValueError('Antigravity trace does not establish an independent ARCH child of this parent')
+		if _is_reviewer_in_flight(conv_db, reviewer_id):
+			raise RetryableProofError('Antigravity arch-auditor is still running; wait before aborting')
+		log = dfh_transcript_path(paths['brain_dir'], reviewer_id)
+		rows = RoundProofSliceSpecification.slice_ag_rows(dfh_read_jsonl_objects(log) if log.is_file() else [], round_start_step=round_start_step)
+		prompts = dfh_reviewer_incoming_prompts(rows, parent_id=parent_id, parent_log=dfh_transcript_path(paths['brain_dir'], parent_id), reviewer_id=reviewer_id, agent_name=exp_agent)
+		if not rows or (not any((Path(pkg_rel).name in txt or pkg_sha in txt for txt in prompts))):
+			raise ValueError('Crashed Antigravity reviewer was not assigned this frozen package')
+		# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
+		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+		has_in = self.__ag_has_review_input(rows, parent_id, reviewer_id, pkg_sha)
+		if has_in and (not any(dfh_review_trace_defects(self.__session_root, prompts, rows, role='ARCH', storage_root=self.__storage_root))):
+			resps = [row.get('content') for row in rows if isinstance(row, dict) and 'PLANNER_RESPONSE' == row.get('type') and str(row.get('content') or '').strip()]
+			DispatchAborter.__reject_any_valid_verdict(resps, pkg, pkg_rel, pkg_sha)
+	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`DispatchAborter.__verify_crashed_fallback()`
+	def __verify_crashed_codex(self, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, backend: Any, instance: str | None, *, round_start_step: int | None=None) -> None:
+		from Df.Harness.lib.codex_trace import dfh_codex_paths, dfh_codex_trace
+		paths = dfh_codex_paths(backend, profile=instance, conversation_id=reviewer_id)
+		_, _, _, p_rows = dfh_codex_trace(paths['home'], parent_id, paths=paths)
+		c_row, _, _, c_rows = dfh_codex_trace(paths['home'], reviewer_id, paths=paths)
+		inv = DispatchAborter.__validate_codex_child_arch(parent_id, c_row, p_rows, c_rows)
+		sl_rows = RoundProofSliceSpecification.slice_codex_rows(c_rows, round_start_step=round_start_step)
+		events = [item['payload'] for _, item in sl_rows if 'event_msg' == item.get('type') and isinstance(item.get('payload'), dict)]
+		lifecycle = [ev for ev in events if ev.get('type') in DispatchAborter.__LIFECYCLE_EVENTS]
+		if lifecycle and 'task_started' == lifecycle[-1].get('type'):
+			raise RetryableProofError('Codex arch-auditor is still running; wait before aborting')
+		prompts = DispatchAborter.__codex_plaintext_prompts(p_rows, reviewer_id, inv[2].get('message'))
+		assigned, eff_prompts, has_in = dfh_codex_assigned_package(self.__storage_root, sl_rows, prompts, parent_id, reviewer_id, pkg_rel, pkg_sha, role='ARCH')
+		if not assigned:
+			raise ValueError('Crashed Codex reviewer was not assigned this frozen package')
+		if has_in and (not any(dfh_review_trace_defects(self.__session_root, eff_prompts, sl_rows, role='ARCH', storage_root=self.__storage_root))):
+			done = [ev.get('last_agent_message') for ev in events if 'task_complete' == ev.get('type') and str(ev.get('last_agent_message') or '').strip()]
+			DispatchAborter.__reject_any_valid_verdict(done, pkg, pkg_rel, pkg_sha)
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
+	def __verify_crashed_fallback(self, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, *, platform: str | None, instance: str | None, round_start_step: int | None=None) -> None:
+		if not all((DispatchAborter.__UUID_RE.fullmatch(x.lower()) for x in (parent_id, reviewer_id))):
+			raise ValueError('Native parent/reviewer UUIDs required for crashed-reviewer abort')
+		from Df.Harness.Meta.MetricsSummarizer import MetricsSummarizer
+		res_plat, res_backend, res_inst = MetricsSummarizer.resolve_target(platform, None, instance, conversation_id=reviewer_id)
+		plat_adapter = DispatchAborter.__resolve_fallback_adapter('opencode' if None is res_plat and reviewer_id.lower().startswith('ses_') else res_plat)
+		if 'antigravity' == plat_adapter:
+			self.__verify_crashed_antigravity(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst, round_start_step=round_start_step)
+		elif 'codex' == plat_adapter:
+			self.__verify_crashed_codex(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst, round_start_step=round_start_step)
+		elif 'opencode' == plat_adapter:
+			from Df.Harness.Arch.OpenCodeCrashVerifier import OpenCodeCrashVerifier
+			OpenCodeCrashVerifier.verify_crashed(self.__session_root, parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst, reject_verdict_fn=DispatchAborter.__reject_any_valid_verdict, storage_root=self.__storage_root)
+		else:
+			raise ValueError(f'Unsupported platform for crashed-reviewer abort fallback: {plat_adapter!r}')
+	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
+	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
+	def __verify_proof_assignment(self, proof: dict[str, Any], pkg_rel: str, pkg_sha: str, parent_id: str, *, round_start_step: int | None=None) -> None:
+		pkg_name = Path(pkg_rel).name
+		if None is not self.__assign_fn:
+			ok = bool(self.__assign_fn(proof, pkg_rel, pkg_sha, parent_id))
+		elif 'antigravity-ui' == proof.get('surface'):
+			log = proof.get('native_log')
+			step = proof.get('final_step')
+			ok = bool(log) and (dfh_reviewer_assigned_package(log, pkg_name, parent_id=parent_id, final_step=step, round_start_step=round_start_step) or dfh_reviewer_assigned_package(log, pkg_sha, parent_id=parent_id, final_step=step, round_start_step=round_start_step))
+		elif proof.get('surface') in ('codex-ui', 'opencode-ui'):
+			inputs = proof.get('review_inputs') if isinstance(proof.get('review_inputs'), list) else []
+			ok = any((isinstance(it, dict) and (Path(str(it.get('package') or '')).name == pkg_name or it.get('package_sha256') == pkg_sha) for it in inputs))
+		else:
+			raise ValueError(f"Unsupported or missing native review proof surface: {proof.get('surface')!r}")
+		if not ok:
+			raise ValueError('Dispatched arch-auditor was not assigned this frozen package')
+	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
+	def __verify_saved_evidence(self, native_evidence: Path, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str) -> None:
+		from agent_tools import metrics
+		raw_ev = json.loads(Path(native_evidence).read_text(encoding='utf-8'))
+		s_kw = {'storage_root': self.__storage_root} if self.__storage_root != self.__session_root else {}
+		proof = metrics.verify_native_proof(self.__session_root, raw_ev, package=Path(pkg_rel).name, **s_kw)
+		if str(proof.get('parent_id') or '').strip().lower() != parent_id.lower() or str(proof.get('reviewer_id') or '').strip().lower() != reviewer_id.lower():
+			raise ValueError('Native evidence parent_id/reviewer_id does not match abort request')
+		DispatchAborter.__verify_evidence_arch_role(proof)
+		DispatchAborter.__reject_any_valid_verdict([proof.get('final_response'), *DispatchAborter.__trace_response_texts(proof.get('surface'), proof.get('native_log'), reviewer_id=reviewer_id)], pkg, pkg_rel, pkg_sha)
+	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
+	def abort(self, package_ref: str, *, parent_id: str, reviewer_id: str, reason: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None) -> dict[str, Any]:
+		n_ref, n_par, n_rev, n_rsn = DispatchAborter.__validate_inputs(package_ref, parent_id, reviewer_id, reason)
+		pkg_rel, pkg_sha, pkg = self.__load_dispatched_target(n_ref, n_par)
+		ev_mode = self.__verify_abort_eligibility(n_par, n_rev, pkg, pkg_rel, pkg_sha, native_evidence=native_evidence, wait_timeout=wait_timeout, platform=platform, instance=instance)
+		return self.__commit_abort(pkg_rel, pkg_sha, n_par, n_rev, n_rsn, ev_mode)
+	# @used-by :meth:`DispatchAborter.__verify_crashed_codex()`
+	@staticmethod
+	def __codex_plaintext_prompts(parent_rows: list, reviewer_id: str, assignment: Any) -> list[str]:
+		r = [assignment] if isinstance(assignment, str) and assignment.strip() and (not assignment.startswith('gAAAAA')) else []
+		rev_low = reviewer_id.lower()
+		for _, p_item in parent_rows:
+			p_pay = p_item.get('payload', {}) if isinstance(p_item, dict) else {}
+			if 'response_item' == p_item.get('type') and p_pay.get('type') in ('function_call', 'custom_tool_call') and str(p_pay.get('name') or '').endswith(('send_input', 'send_message')):
+				p_args = p_pay.get('arguments', p_pay.get('input', {}))
+				if rev_low in dfh_extract_codex_target_subagents(p_args):
+					parsed = dfh_parse_tool_args(p_args)
+					msg = parsed.get('message') or parsed.get('Message') or parsed.get('input')
+					if isinstance(msg, str) and msg.strip() and (not msg.startswith('gAAAAA')):
+						r.append(msg)
+		return r
+	# @used-by :meth:`DispatchAborter.__verify_codex_proof_agent_type()`
+	@staticmethod
+	def __codex_proof_spawn_args(p_log: Path, c_log: Path | None, call_id: Any) -> dict[str, Any]:
+		p_rows = [(idx, row) for idx, row in enumerate(dfh_read_jsonl_objects(p_log)) if isinstance(row, dict)]
+		r = DispatchAborter.__codex_spawn_by_call_id(p_rows, call_id)
+		if not r and None is not c_log and c_log.is_file():
+			c_rows = [row for row in dfh_read_jsonl_objects(c_log) if isinstance(row, dict)]
+			meta = next((row.get('payload') for row in c_rows if 'session_meta' == row.get('type')), None)
+			if isinstance(meta, dict) and isinstance((meta.get('source') or {}).get('subagent', {}).get('thread_spawn'), dict):
+				r = dfh_codex_spawn(p_rows, meta)[2] or {}
+		return r
+	# @used-by :meth:`DispatchAborter.__codex_proof_spawn_args()`
+	@staticmethod
+	def __codex_spawn_by_call_id(p_rows: list[tuple[int, dict[str, Any]]], call_id: Any) -> dict[str, Any]:
+		return next((dfh_parse_tool_args(pay.get('arguments', pay.get('input', '{}'))) for _, item in p_rows if isinstance((pay := item.get('payload')), dict) and pay.get('call_id') == call_id and str(pay.get('name') or '').endswith('spawn_agent')), {}) if call_id else {}
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :meth:`DispatchAborter.__commit_abort()`
 	@staticmethod
@@ -117,11 +239,6 @@ class DispatchAborter:
 		pkg_low = str(package_sha256 or '').strip().lower()
 		is_warm = bool(pkg_low) and bool(warm_reviewer_id) and str(warm_reviewer_id).strip().lower() == rev_low
 		return any((isinstance(it, dict) and str(it.get('reviewer_id') or '').strip().lower() == rev_low and ((not is_warm) or str(it.get('package_sha256') or '').strip().lower() == pkg_low) for slot in ('aborted_dispatches', 'reviews') for it in (index.get(slot) or ())))
-	# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
-	# @used-by :meth:`DispatchAborter.abort()`
-	def __load_dispatched_target(self, package_ref: str, parent_id: str) -> tuple[str, str, dict[str, Any]]:
-		self.__storage_root, self.__session_root, pkg_rel, pkg_sha, pkg = ReviewStorageRouter.locate_dispatched_target(self.__root, package_ref, parent_id, repo=self.__repo)
-		return (pkg_rel, pkg_sha, pkg)
 	# @used-by :meth:`DispatchAborter.__verify_evidence_arch_role()`
 	@staticmethod
 	def __matches_arch_agent(surface: Any, agent_name: str) -> bool:
@@ -213,27 +330,6 @@ class DispatchAborter:
 		if n_par.lower() == n_rev.lower():
 			raise ValueError('Reviewer conversation UUID must differ from parent conversation UUID')
 		return (n_ref, n_par, n_rev, n_rsn)
-	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-	# @used-by :meth:`DispatchAborter.abort()`
-	def __verify_abort_eligibility(self, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, *, native_evidence: Path | None, wait_timeout: float, platform: str | None, instance: str | None) -> str:
-		start_step = ConvergenceLedger.round_start_step_for_reviewer(ReviewIndexRepository.load(self.__storage_root), issue_url=pkg.get('issue_url'), kind=str(pkg.get('subject_kind') or 'design'), target_repo=pkg.get('target_repo'), reviewer_id=reviewer_id)
-		if None is not native_evidence:
-			self.__verify_saved_evidence(native_evidence, parent_id, reviewer_id, pkg, pkg_rel, pkg_sha)
-			r = 'native_evidence'
-		else:
-			try:
-				proof = self.__fetch_proof(parent_id, reviewer_id, wait_timeout=wait_timeout, platform=platform, instance=instance, expected_package_sha256=pkg_sha, round_start_step=start_step)
-			except RetryableProofError:
-				raise
-			except ValueError:
-				self.__verify_crashed_fallback(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, platform=platform, instance=instance, round_start_step=start_step)
-				r = 'crashed_trace'
-			else:
-				self.__verify_proof_assignment(proof, pkg_rel, pkg_sha, parent_id, round_start_step=start_step)
-				DispatchAborter.__verify_evidence_arch_role(proof)
-				DispatchAborter.__reject_any_valid_verdict([proof.get('final_response'), *DispatchAborter.__trace_response_texts(proof.get('surface'), proof.get('native_log'), reviewer_id=reviewer_id, round_start_step=start_step)], pkg, pkg_rel, pkg_sha)
-				r = 'native_proof'
-		return r
 	# @used-by :meth:`DispatchAborter.__verify_evidence_arch_role()`
 	@staticmethod
 	def __verify_codex_proof_agent_type(proof: dict[str, Any]) -> None:
@@ -248,69 +344,6 @@ class DispatchAborter:
 			spawn_type = str(DispatchAborter.__codex_proof_spawn_args(p_log, c_log, call_id).get('agent_type') or '').strip()
 			if spawn_type and exp_agent != spawn_type:
 				raise ValueError('Native Codex spawn_agent does not establish an ARCH role reviewer')
-	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
-	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-	# @used-by :meth:`DispatchAborter.__verify_crashed_fallback()`
-	def __verify_crashed_antigravity(self, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, backend: Any, instance: str | None, *, round_start_step: int | None=None) -> None:
-		from Df.Harness.lib.ag_inputs import dfh_antigravity_paths, dfh_transcript_path
-		exp_agent = str(dfh_platform_settings('antigravity').get('roles', {}).get('ARCH', {}).get('agent') or 'arch-auditor')
-		paths = dfh_antigravity_paths(backend=backend, instance=instance, conversation_id=reviewer_id)
-		conv_db = Path(paths['conversations_db'])
-		with dfh_open_readonly_sqlite(conv_db, row_factory=sqlite3.Row) as conn:
-			child = conn.execute('SELECT parent_conversation_id,agent_name FROM conversation_summaries WHERE conversation_id=?', (reviewer_id,)).fetchone()
-		if None is child or str(child['parent_conversation_id'] or '').lower() != parent_id.lower() or exp_agent != child['agent_name']:
-			raise ValueError('Antigravity trace does not establish an independent ARCH child of this parent')
-		if _is_reviewer_in_flight(conv_db, reviewer_id):
-			raise RetryableProofError('Antigravity arch-auditor is still running; wait before aborting')
-		log = dfh_transcript_path(paths['brain_dir'], reviewer_id)
-		rows = RoundProofSliceSpecification.slice_ag_rows(dfh_read_jsonl_objects(log) if log.is_file() else [], round_start_step=round_start_step)
-		prompts = dfh_reviewer_incoming_prompts(rows, parent_id=parent_id, parent_log=dfh_transcript_path(paths['brain_dir'], parent_id), reviewer_id=reviewer_id, agent_name=exp_agent)
-		if not rows or (not any((Path(pkg_rel).name in txt or pkg_sha in txt for txt in prompts))):
-			raise ValueError('Crashed Antigravity reviewer was not assigned this frozen package')
-		# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
-		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-		has_in = self.__ag_has_review_input(rows, parent_id, reviewer_id, pkg_sha)
-		if has_in and (not any(dfh_review_trace_defects(self.__session_root, prompts, rows, role='ARCH', storage_root=self.__storage_root))):
-			resps = [row.get('content') for row in rows if isinstance(row, dict) and 'PLANNER_RESPONSE' == row.get('type') and str(row.get('content') or '').strip()]
-			DispatchAborter.__reject_any_valid_verdict(resps, pkg, pkg_rel, pkg_sha)
-	# 2026-12-08 "Implement TurnCompactionAdapter and DispatchAborter trace-defect duality": https://github.com/dmitry-ai/harness/issues/609
-	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-	# @used-by :meth:`DispatchAborter.__verify_crashed_fallback()`
-	def __verify_crashed_codex(self, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, backend: Any, instance: str | None, *, round_start_step: int | None=None) -> None:
-		from Df.Harness.lib.codex_trace import dfh_codex_paths, dfh_codex_trace
-		paths = dfh_codex_paths(backend, profile=instance, conversation_id=reviewer_id)
-		_, _, _, p_rows = dfh_codex_trace(paths['home'], parent_id, paths=paths)
-		c_row, _, _, c_rows = dfh_codex_trace(paths['home'], reviewer_id, paths=paths)
-		inv = DispatchAborter.__validate_codex_child_arch(parent_id, c_row, p_rows, c_rows)
-		sl_rows = RoundProofSliceSpecification.slice_codex_rows(c_rows, round_start_step=round_start_step)
-		events = [item['payload'] for _, item in sl_rows if 'event_msg' == item.get('type') and isinstance(item.get('payload'), dict)]
-		lifecycle = [ev for ev in events if ev.get('type') in DispatchAborter.__LIFECYCLE_EVENTS]
-		if lifecycle and 'task_started' == lifecycle[-1].get('type'):
-			raise RetryableProofError('Codex arch-auditor is still running; wait before aborting')
-		prompts = DispatchAborter.__codex_plaintext_prompts(p_rows, reviewer_id, inv[2].get('message'))
-		assigned, eff_prompts, has_in = dfh_codex_assigned_package(self.__storage_root, sl_rows, prompts, parent_id, reviewer_id, pkg_rel, pkg_sha, role='ARCH')
-		if not assigned:
-			raise ValueError('Crashed Codex reviewer was not assigned this frozen package')
-		if has_in and (not any(dfh_review_trace_defects(self.__session_root, eff_prompts, sl_rows, role='ARCH', storage_root=self.__storage_root))):
-			done = [ev.get('last_agent_message') for ev in events if 'task_complete' == ev.get('type') and str(ev.get('last_agent_message') or '').strip()]
-			DispatchAborter.__reject_any_valid_verdict(done, pkg, pkg_rel, pkg_sha)
-	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
-	def __verify_crashed_fallback(self, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str, *, platform: str | None, instance: str | None, round_start_step: int | None=None) -> None:
-		if not all((DispatchAborter.__UUID_RE.fullmatch(x.lower()) for x in (parent_id, reviewer_id))):
-			raise ValueError('Native parent/reviewer UUIDs required for crashed-reviewer abort')
-		from Df.Harness.Meta.MetricsSummarizer import MetricsSummarizer
-		res_plat, res_backend, res_inst = MetricsSummarizer.resolve_target(platform, None, instance, conversation_id=reviewer_id)
-		plat_adapter = DispatchAborter.__resolve_fallback_adapter('opencode' if None is res_plat and reviewer_id.lower().startswith('ses_') else res_plat)
-		if 'antigravity' == plat_adapter:
-			self.__verify_crashed_antigravity(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst, round_start_step=round_start_step)
-		elif 'codex' == plat_adapter:
-			self.__verify_crashed_codex(parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst, round_start_step=round_start_step)
-		elif 'opencode' == plat_adapter:
-			from Df.Harness.Arch.OpenCodeCrashVerifier import OpenCodeCrashVerifier
-			OpenCodeCrashVerifier.verify_crashed(self.__session_root, parent_id, reviewer_id, pkg, pkg_rel, pkg_sha, res_backend, res_inst, reject_verdict_fn=DispatchAborter.__reject_any_valid_verdict, storage_root=self.__storage_root)
-		else:
-			raise ValueError(f'Unsupported platform for crashed-reviewer abort fallback: {plat_adapter!r}')
 	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
 	# @used-by :meth:`DispatchAborter.__verify_saved_evidence()`
 	@staticmethod
@@ -323,36 +356,3 @@ class DispatchAborter:
 			raise ValueError('Native evidence does not establish an ARCH role reviewer')
 		if 'codex-ui' == proof.get('surface'):
 			DispatchAborter.__verify_codex_proof_agent_type(proof)
-	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
-	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
-	def __verify_proof_assignment(self, proof: dict[str, Any], pkg_rel: str, pkg_sha: str, parent_id: str, *, round_start_step: int | None=None) -> None:
-		pkg_name = Path(pkg_rel).name
-		if None is not self.__assign_fn:
-			ok = bool(self.__assign_fn(proof, pkg_rel, pkg_sha, parent_id))
-		elif 'antigravity-ui' == proof.get('surface'):
-			log = proof.get('native_log')
-			step = proof.get('final_step')
-			ok = bool(log) and (dfh_reviewer_assigned_package(log, pkg_name, parent_id=parent_id, final_step=step, round_start_step=round_start_step) or dfh_reviewer_assigned_package(log, pkg_sha, parent_id=parent_id, final_step=step, round_start_step=round_start_step))
-		elif proof.get('surface') in ('codex-ui', 'opencode-ui'):
-			inputs = proof.get('review_inputs') if isinstance(proof.get('review_inputs'), list) else []
-			ok = any((isinstance(it, dict) and (Path(str(it.get('package') or '')).name == pkg_name or it.get('package_sha256') == pkg_sha) for it in inputs))
-		else:
-			raise ValueError(f"Unsupported or missing native review proof surface: {proof.get('surface')!r}")
-		if not ok:
-			raise ValueError('Dispatched arch-auditor was not assigned this frozen package')
-	# @used-by :meth:`DispatchAborter.__verify_abort_eligibility()`
-	def __verify_saved_evidence(self, native_evidence: Path, parent_id: str, reviewer_id: str, pkg: dict[str, Any], pkg_rel: str, pkg_sha: str) -> None:
-		from agent_tools import metrics
-		raw_ev = json.loads(Path(native_evidence).read_text(encoding='utf-8'))
-		s_kw = {'storage_root': self.__storage_root} if self.__storage_root != self.__session_root else {}
-		proof = metrics.verify_native_proof(self.__session_root, raw_ev, package=Path(pkg_rel).name, **s_kw)
-		if str(proof.get('parent_id') or '').strip().lower() != parent_id.lower() or str(proof.get('reviewer_id') or '').strip().lower() != reviewer_id.lower():
-			raise ValueError('Native evidence parent_id/reviewer_id does not match abort request')
-		DispatchAborter.__verify_evidence_arch_role(proof)
-		DispatchAborter.__reject_any_valid_verdict([proof.get('final_response'), *DispatchAborter.__trace_response_texts(proof.get('surface'), proof.get('native_log'), reviewer_id=reviewer_id)], pkg, pkg_rel, pkg_sha)
-	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
-	def abort(self, package_ref: str, *, parent_id: str, reviewer_id: str, reason: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None) -> dict[str, Any]:
-		n_ref, n_par, n_rev, n_rsn = DispatchAborter.__validate_inputs(package_ref, parent_id, reviewer_id, reason)
-		pkg_rel, pkg_sha, pkg = self.__load_dispatched_target(n_ref, n_par)
-		ev_mode = self.__verify_abort_eligibility(n_par, n_rev, pkg, pkg_rel, pkg_sha, native_evidence=native_evidence, wait_timeout=wait_timeout, platform=platform, instance=instance)
-		return self.__commit_abort(pkg_rel, pkg_sha, n_par, n_rev, n_rsn, ev_mode)

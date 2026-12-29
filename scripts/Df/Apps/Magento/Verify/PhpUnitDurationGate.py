@@ -32,6 +32,40 @@ class PhpUnitDurationGate:
 	# "Implement PhpUnitDurationGate CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1090
 	# @used-by :meth:`PhpUnitDurationGate.run_target()`
+	def __exec_runner(self, cmd: list[str], junit_p: Path, limit: float, timeout: float) -> dict[str, Any]:
+		try:
+			proc = self.__runner(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, check=False)
+			r = self.__merge_proc_result(proc, junit_p, cmd, limit)
+		except (subprocess.TimeoutExpired, TimeoutError) as exc:
+			r = self.__empty_result(limit, [f'PHPUnit timed out after {timeout:.1f}s: {exc}'], exit_code=124, cmd=cmd)
+		except OSError as exc:
+			r = self.__empty_result(limit, [f'Failed to launch PHPUnit: {exc}'], cmd=cmd)
+		return r
+	# 2026-12-27
+	# "Implement PhpUnitDurationGate CLI verifier":
+	# https://github.com/dmitry-ai/harness/issues/1090
+	# @used-by :meth:`PhpUnitDurationGate.exec_cli()`
+	# @used-by tests/81–100/92.py::T92::t4
+	# @used-by tests/81–100/92.py::T92::t5
+	# @used-by tests/81–100/92.py::T92::t6
+	# @used-by tests/81–100/92.py::T92::t7
+	# @used-by tests/81–100/92.py::T92::t8
+	# @used-by tests/81–100/92.py::T92::t9
+	def run_target(self, target: Path | str, *, config_xml: Path | str | None=None, php_exe: str | None=None, timeout: float=DEFAULT_TIMEOUT) -> dict[str, Any]:
+		lim = self.__validate_limit(self.__opts.get('max_seconds'))
+		tpath = Path(target).resolve()
+		if not tpath.exists():
+			r = self.__empty_result(lim, [f'PHPUnit target not found: {tpath.as_posix()}'])
+		else:
+			with tempfile.TemporaryDirectory() as td:
+				junit_p = Path(td) / 'phpunit-junit.xml'
+				cmd, errs = self.__build_command(tpath, junit_p, {**self.__opts, 'config_xml': config_xml, 'php_exe': php_exe})
+				r = self.__empty_result(lim, errs) if errs else self.__exec_runner(cmd, junit_p, lim, timeout)
+		return r
+	# 2026-12-27
+	# "Implement PhpUnitDurationGate CLI verifier":
+	# https://github.com/dmitry-ai/harness/issues/1090
+	# @used-by :meth:`PhpUnitDurationGate.run_target()`
 	@classmethod
 	def __build_command(cls, target: Path, junit_out: Path, opts: dict[str, Any]) -> tuple[list[str], list[str]]:
 		root = cls.__resolve_magento_root(target, opts.get('magento_root'))
@@ -72,19 +106,6 @@ class PhpUnitDurationGate:
 	@staticmethod
 	def __empty_result(limit: float, errors: list[str], *, exit_code: int=2, cmd: list[str] | None=None) -> dict[str, Any]:
 		return {'command': list(cmd or ()), 'error_tests': [], 'errors': list(errors), 'exit_code': exit_code, 'failed_tests': [], 'hard_max_seconds': limit, 'max_duration_seconds': 0.0, 'phpunit_exit_code': None, 'skipped_tests': [], 'slow_tests': [], 'test_count': 0, 'tests': [], 'valid': False, 'warning_tests': []}
-	# 2026-12-27
-	# "Implement PhpUnitDurationGate CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1090
-	# @used-by :meth:`PhpUnitDurationGate.run_target()`
-	def __exec_runner(self, cmd: list[str], junit_p: Path, limit: float, timeout: float) -> dict[str, Any]:
-		try:
-			proc = self.__runner(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, check=False)
-			r = self.__merge_proc_result(proc, junit_p, cmd, limit)
-		except (subprocess.TimeoutExpired, TimeoutError) as exc:
-			r = self.__empty_result(limit, [f'PHPUnit timed out after {timeout:.1f}s: {exc}'], exit_code=124, cmd=cmd)
-		except OSError as exc:
-			r = self.__empty_result(limit, [f'Failed to launch PHPUnit: {exc}'], cmd=cmd)
-		return r
 	# 2026-12-27
 	# "Implement PhpUnitDurationGate CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1090
@@ -291,24 +312,3 @@ class PhpUnitDurationGate:
 		for err in res.get('errors') or ():
 			lines.append(f'  ERROR: {err}')
 		return '\n'.join(lines) + '\n'
-	# 2026-12-27
-	# "Implement PhpUnitDurationGate CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1090
-	# @used-by :meth:`PhpUnitDurationGate.exec_cli()`
-	# @used-by tests/81–100/92.py::T92::t4
-	# @used-by tests/81–100/92.py::T92::t5
-	# @used-by tests/81–100/92.py::T92::t6
-	# @used-by tests/81–100/92.py::T92::t7
-	# @used-by tests/81–100/92.py::T92::t8
-	# @used-by tests/81–100/92.py::T92::t9
-	def run_target(self, target: Path | str, *, config_xml: Path | str | None=None, php_exe: str | None=None, timeout: float=DEFAULT_TIMEOUT) -> dict[str, Any]:
-		lim = self.__validate_limit(self.__opts.get('max_seconds'))
-		tpath = Path(target).resolve()
-		if not tpath.exists():
-			r = self.__empty_result(lim, [f'PHPUnit target not found: {tpath.as_posix()}'])
-		else:
-			with tempfile.TemporaryDirectory() as td:
-				junit_p = Path(td) / 'phpunit-junit.xml'
-				cmd, errs = self.__build_command(tpath, junit_p, {**self.__opts, 'config_xml': config_xml, 'php_exe': php_exe})
-				r = self.__empty_result(lim, errs) if errs else self.__exec_runner(cmd, junit_p, lim, timeout)
-		return r

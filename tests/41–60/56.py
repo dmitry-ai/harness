@@ -22,33 +22,6 @@ class T56(unittest.TestCase):
 	_POLICY_SRCS = (lambda wt, rels: tuple(((rel, (wt / rel).read_text(encoding='utf-8')) for rel in rels)))(_WT, _POLICY_RELS)
 	_WARM = (AspectCatalog.build_registry(), NlParserBanSpecification.evaluate_source('x = 1\n', rel_path='scripts/x.py'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]))
 	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
-	# @used-by :meth:`T56.t5()`
-	# @used-by :meth:`T56.t6()`
-	# @used-by :meth:`T56.t8()`
-	@staticmethod
-	def _fake_extractor(payload_fn):
-		prompts: list[str] = []
-		return SimpleNamespace(extract=lambda prompt, timeout=12.0: (prompts.append(prompt) or {'latency_ms': 1, 'model': 'fake-policy', 'platform': 'antigravity', 'raw_text': json.dumps(payload_fn(next((ln.split(':', 1)[1].strip() for ln in prompt.splitlines() if ln.startswith('package_sha256:')), ''), json.loads(prompt.split('INPUT_JSON:\n', 1)[1])), ensure_ascii=False)}), prompts=prompts)
-	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
-	# @used-by :meth:`T56.t10()`
-	# @used-by :meth:`T56.t2()`
-	# @used-by :meth:`T56.t5()`
-	# @used-by :meth:`T56.t6()`
-	# @used-by :meth:`T56.t8()`
-	@staticmethod
-	def _write_turn(base: Path, name: str, data: dict, resp_text: str | None=None) -> Path:
-		tdir = base / '\ua616/data/turns'
-		tdir.mkdir(parents=True, exist_ok=True)
-		doc = {'key': name, 'project_root': str(base), **data}
-		if None is not resp_text:
-			rp = base / f'\ua66e/\u227a/1\u201320/{name}.md'
-			rp.parent.mkdir(parents=True, exist_ok=True)
-			rp.write_text(resp_text, encoding='utf-8', newline='\n')
-			doc['prepared'] = {'response_file': str(rp)}
-		p = tdir / f'{name}.json'
-		p.write_text(json.dumps(doc, ensure_ascii=False), encoding='utf-8')
-		return p
-	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertEqual((8, 4800, 3200), (PriorTurnContext.MAX_WINDOW_TURNS, PriorTurnContext.MAX_EXCERPTS_TOTAL_CHARS, PriorTurnContext.MAX_REQUESTS_TOTAL_CHARS))
@@ -185,3 +158,30 @@ class T56(unittest.TestCase):
 			pctx = PriorAssistantContextReader.load_prior_context(base / '\ua616/data/turns', cid, 't6', 60)
 			by_txt = {r['text']: r['policy_compiled'] for r in pctx.prior_user_requests}
 			self.assertEqual({'after': True, 'c-new': False, 'c-old': True, 'failed-retry': False, 'needs-verify': False, 'one-turn-only': True, 'r-new': False, 'r-old': True}, by_txt)
+	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
+	# @used-by :meth:`T56.t5()`
+	# @used-by :meth:`T56.t6()`
+	# @used-by :meth:`T56.t8()`
+	@staticmethod
+	def _fake_extractor(payload_fn):
+		prompts: list[str] = []
+		return SimpleNamespace(extract=lambda prompt, timeout=12.0: (prompts.append(prompt) or {'latency_ms': 1, 'model': 'fake-policy', 'platform': 'antigravity', 'raw_text': json.dumps(payload_fn(next((ln.split(':', 1)[1].strip() for ln in prompt.splitlines() if ln.startswith('package_sha256:')), ''), json.loads(prompt.split('INPUT_JSON:\n', 1)[1])), ensure_ascii=False)}), prompts=prompts)
+	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
+	# @used-by :meth:`T56.t10()`
+	# @used-by :meth:`T56.t2()`
+	# @used-by :meth:`T56.t5()`
+	# @used-by :meth:`T56.t6()`
+	# @used-by :meth:`T56.t8()`
+	@staticmethod
+	def _write_turn(base: Path, name: str, data: dict, resp_text: str | None=None) -> Path:
+		tdir = base / '\ua616/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		doc = {'key': name, 'project_root': str(base), **data}
+		if None is not resp_text:
+			rp = base / f'\ua66e/\u227a/1\u201320/{name}.md'
+			rp.parent.mkdir(parents=True, exist_ok=True)
+			rp.write_text(resp_text, encoding='utf-8', newline='\n')
+			doc['prepared'] = {'response_file': str(rp)}
+		p = tdir / f'{name}.json'
+		p.write_text(json.dumps(doc, ensure_ascii=False), encoding='utf-8')
+		return p

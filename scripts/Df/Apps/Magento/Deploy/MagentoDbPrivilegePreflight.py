@@ -39,6 +39,20 @@ class MagentoDbPrivilegePreflight:
 	def __init__(self, transport: SshPosixTransport, store_root: Path) -> None:
 		self.__transport = transport
 		self.__store = store_root
+	# 2026-12-28
+	# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
+	# https://github.com/dmitry-ai/harness/issues/1182
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._capture_preflight()`
+	def capture(self, env_cfg: Mapping[str, Any], workspace: PayloadWorkspace, *, skip_db: bool=False) -> dict[str, Any]:
+		root_dir = SshPosixTransport.assert_confined(env_cfg['root_dir'], env_cfg['confinement_prefix'])
+		paths_b64 = base64.b64encode(json.dumps(sorted(set(workspace.upload_paths).union(workspace.delete_paths))).encode('utf-8')).decode('ascii')
+		script = f"cd {SshPosixTransport.posix_quote(root_dir)}\nphp -r {SshPosixTransport.posix_quote(self.PREFLIGHT_PHP)} {SshPosixTransport.posix_quote(paths_b64)} {SshPosixTransport.posix_quote('1' if skip_db else '0')}\n"
+		res = self.__transport.run_script(env_cfg['ssh_target'], script, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'])
+		if not res.get('ok'):
+			r: dict[str, Any] = {'core_version': '', 'errors': [f"PREFLIGHT_SSH_FAILED: {res.get('stderr') or res.get('exit_code')}"], 'files': {}, 'installed_packages': {}, 'topology': {}}
+		else:
+			r = self.parse_preflight_json(str(res.get('stdout') or ''), store_root=self.__store)
+		return r
 	# 2026-12-29
 	# "Derive Magento DB preflight privileges from target DbValidator.php":
 	# https://github.com/dmitry-ai/harness/issues/1233
@@ -142,20 +156,6 @@ class MagentoDbPrivilegePreflight:
 					parts.append('.*' if '%' == ch else ('.' if '_' == ch else re.escape(ch)))
 					idx += 1
 			r = None is not re.fullmatch(''.join(parts), target, re.IGNORECASE)
-		return r
-	# 2026-12-28
-	# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
-	# https://github.com/dmitry-ai/harness/issues/1182
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._capture_preflight()`
-	def capture(self, env_cfg: Mapping[str, Any], workspace: PayloadWorkspace, *, skip_db: bool=False) -> dict[str, Any]:
-		root_dir = SshPosixTransport.assert_confined(env_cfg['root_dir'], env_cfg['confinement_prefix'])
-		paths_b64 = base64.b64encode(json.dumps(sorted(set(workspace.upload_paths).union(workspace.delete_paths))).encode('utf-8')).decode('ascii')
-		script = f"cd {SshPosixTransport.posix_quote(root_dir)}\nphp -r {SshPosixTransport.posix_quote(self.PREFLIGHT_PHP)} {SshPosixTransport.posix_quote(paths_b64)} {SshPosixTransport.posix_quote('1' if skip_db else '0')}\n"
-		res = self.__transport.run_script(env_cfg['ssh_target'], script, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'])
-		if not res.get('ok'):
-			r: dict[str, Any] = {'core_version': '', 'errors': [f"PREFLIGHT_SSH_FAILED: {res.get('stderr') or res.get('exit_code')}"], 'files': {}, 'installed_packages': {}, 'topology': {}}
-		else:
-			r = self.parse_preflight_json(str(res.get('stdout') or ''), store_root=self.__store)
 		return r
 	# 2026-12-29
 	# "Derive Magento DB preflight privileges from target DbValidator.php":

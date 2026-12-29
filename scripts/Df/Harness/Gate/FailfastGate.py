@@ -20,6 +20,18 @@ class FailfastGate:
 	__STRIP_SUFFIXES = ('.bat', '.cmd', '.exe', '.phar')
 	__TARGET_SYNC_WAIT_MS = 10000
 	__UNSAFE_CHARS = frozenset({'$', '&', '(', ';', '<', '>', '`', '|'})
+	# @used-by :func:`agent_tools.failfast_gate.evaluate_pre_tool_use_test_failfast()`
+	# @used-by tests/21–40/28.py::T28::t2
+	def evaluate(self, name: str, args: dict, *, cwd: str | Path | None=None) -> tuple[str | None, dict | None]:
+		r: tuple[str | None, dict | None] = (None, None)
+		if 'run_command' == name:
+			cmd = str(args.get('CommandLine') or '')
+			# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
+			info = CommandInspector(cmd).classify_test_command()
+			if info.get('is_test_cmd'):
+				wt_deny = FailfastGate.__worktree_full_suite_deny(cmd, info, cwd)
+				r = (wt_deny, None) if None is not wt_deny else FailfastGate.__normalize_test_cmd(cmd, args)
+		return r
 	# @used-by :meth:`FailfastGate.__match_other_runner()`
 	# @used-by :meth:`FailfastGate.__match_py_or_js_runner()`
 	@staticmethod
@@ -208,18 +220,6 @@ class FailfastGate:
 	@staticmethod
 	def __wrap_watchdog_cmd(cmd: str) -> str:
 		return f'python "{FailfastGate.__HARNESS_SCRIPT}" test-watchdog --timeout {FailfastGate.__DEFAULT_WATCHDOG_TIMEOUT} {cmd.strip()}'
-	# @used-by :func:`agent_tools.failfast_gate.evaluate_pre_tool_use_test_failfast()`
-	# @used-by tests/21–40/28.py::T28::t2
-	def evaluate(self, name: str, args: dict, *, cwd: str | Path | None=None) -> tuple[str | None, dict | None]:
-		r: tuple[str | None, dict | None] = (None, None)
-		if 'run_command' == name:
-			cmd = str(args.get('CommandLine') or '')
-			# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
-			info = CommandInspector(cmd).classify_test_command()
-			if info.get('is_test_cmd'):
-				wt_deny = FailfastGate.__worktree_full_suite_deny(cmd, info, cwd)
-				r = (wt_deny, None) if None is not wt_deny else FailfastGate.__normalize_test_cmd(cmd, args)
-		return r
 	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_run_tests()`
 	# @used-by :meth:`FailfastGate.__worktree_full_suite_deny()`

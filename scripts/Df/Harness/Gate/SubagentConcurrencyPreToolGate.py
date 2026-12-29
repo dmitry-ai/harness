@@ -115,21 +115,6 @@ class SubagentConcurrencyPreToolGate:
 			pace = (1.0 - worst[1]) / max(0.001, 1.0 - worst[2])
 			r = f'Subagent worker spawn blocked: weekly quota burn exceeds uniform pace ({worst[1] * 100:.1f}% remaining vs {worst[2] * 100:.1f}% of week remaining; {pace:.2f}x uniform pace); execute sequentially in parent warm cache.'
 		return r
-	# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
-	# @used-by :meth:`SubagentConcurrencyPreToolGate.__count_running()`
-	@staticmethod
-	def __count_opencode_running(db_raw: Any, cid: str) -> int:
-		r = 0
-		if isinstance(db_raw, (str, Path)) and str(db_raw).strip() and (db_p := Path(db_raw)).is_file():
-			import sqlite3
-			from contextlib import closing
-			try:
-				with closing(sqlite3.connect(f'file:{db_p.as_posix()}?mode=ro', uri=True, timeout=0.5)) as conn:
-					row = conn.execute("SELECT COUNT(*) FROM session_v2 s WHERE s.parent_id=? AND NOT EXISTS (SELECT 1 FROM session_message m WHERE m.session_id=s.id AND m.type='idle' AND m.seq=(SELECT MAX(m2.seq) FROM session_message m2 WHERE m2.session_id=s.id))", (cid,)).fetchone()
-					r = int(row[0]) if None is not row and row[0] else 0
-			except (OSError, sqlite3.Error, ValueError):
-				r = 0
-		return r
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.check()`
 	def __count_running(self, payload: dict, cid: str, t_path: Path | None) -> int:
 		if None is not self.__running_fn:
@@ -147,6 +132,100 @@ class SubagentConcurrencyPreToolGate:
 			db_p = (be / 'conversation_summaries.db') if None is not be else None
 			rows = dfh_query_summary_children(db_p, cid) if None is not db_p else None
 			r = sum((1 for row in (rows or ()) if dfh_is_row_running(row)))
+		return r
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.check()`
+	def __load_policy(self) -> dict[str, Any]:
+		pol = dict(self.__DEFAULTS)
+		rt_path = Path(__file__).resolve().parents[4] / 'runtime.json'
+		rt_data = QuotaCachePolicy.read_json_dict(rt_path)
+		if isinstance(rt_data.get('delegation_policy'), Mapping):
+			pol.update(rt_data['delegation_policy'])
+		if isinstance(self.__policy_override, Mapping):
+			pol.update(self.__policy_override)
+		return pol
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_quota()`
+	def __load_quota(self, turns_dir: Path | None, ttl_s: float, instance_key: str, backend: Path | None) -> Mapping[str, Any] | None:
+		now = float(self.__now_fn())
+		# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
+		cache_p = QuotaCachePolicy.cache_path(turns_dir, instance_key) if None is not turns_dir else None
+		cached = QuotaCachePolicy.read_json_dict(cache_p) if None is not cache_p else {}
+		ts = cached.get('fetched_at')
+		if isinstance(ts, (int, float)) and ttl_s >= now - float(ts) >= 0.0 and isinstance(cached.get('data'), Mapping):
+			r: Mapping[str, Any] | None = cached['data']
+		else:
+			r = self.__query_and_cache_quota(cache_p, instance_key, backend, now)
+		return r
+	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__load_quota()`
+	def __query_and_cache_quota(self, cache_p: Path | None, instance_key: str, backend: Path | None, now: float) -> Mapping[str, Any] | None:
+		inst_arg = None if 'default' == instance_key or instance_key.startswith('be-') else instance_key
+		r = self.__quota_fn() if None is not self.__quota_fn else (self.__default_quota_query(backend=backend, instance=inst_arg) if None is not backend or None is not inst_arg else None)
+		if None is not cache_p and isinstance(r, Mapping):
+			try:
+				from Df.Harness.lib.storage import dfh_replace_bytes
+				cache_p.parent.mkdir(parents=True, exist_ok=True)
+				dfh_replace_bytes(cache_p, (json.dumps({'data': dict(r), 'fetched_at': now}, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
+			except OSError:
+				pass
+		return r
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_and_record_ramp()`
+	def __update_ramp_file(self, fp: Path, cid: str, requested: int, running: int, cap: int, win: float, now: float) -> str | None:
+		from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
+		fp.parent.mkdir(parents=True, exist_ok=True)
+		r: str | None = None
+		with dfh_locked(fp.with_suffix('.lock'), timeout=1.0):
+			cur = QuotaCachePolicy.read_json_dict(fp)
+			recent = [float(t) for t in (cur.get('timestamps') or ()) if isinstance(t, (int, float)) and win >= now - float(t) >= 0.0]
+			active = max(running, len(recent))
+			if cap < active + requested:
+				r = self.__format_cap_err(active, requested, cap)
+			else:
+				recent.extend((now for _ in range(requested)))
+				dfh_replace_bytes(fp, (json.dumps({'conversation_id': cid, 'timestamps': recent}, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
+		return r
+	# @used-by :func:`agent_tools.gates.subagent_concurrency.check()`
+	# @used-by tests/1–20/11.py::T11::t1
+	# @used-by tests/1–20/11.py::T11::t11
+	# @used-by tests/1–20/11.py::T11::t13
+	# @used-by tests/1–20/11.py::T11::t14
+	# @used-by tests/1–20/11.py::T11::t2
+	# @used-by tests/1–20/11.py::T11::t3
+	# @used-by tests/1–20/11.py::T11::t6
+	# @used-by tests/1–20/11.py::T11::t7
+	# @used-by tests/1–20/11.py::T11::t8
+	# @used-by tests/1–20/11.py::T11::t9
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		r: str | None = None
+		# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+		if name in self.TOOLS and isinstance(args, Mapping):
+			pol = self.__load_policy()
+			exempt = frozenset((str(x) for x in (pol.get('exempt_agent_types') or ())))
+			workers = self.__iter_non_exempt_workers(args, exempt, tool_name=name)
+			if workers:
+				p_map = payload if isinstance(payload, dict) else {}
+				cid, t_path, tdir = self.__resolve_session_context(p_map)
+				used_sr = False
+				if None is not self.__quota_fn or cid or None is not tdir:
+					# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
+					r, used_sr = self.__check_quota(tdir, cid, pol, workers=workers, p_map=p_map, t_path=t_path, tool_name=name)
+				if None is r:
+					eff_pol = {**pol, 'max_concurrent_workers': int(pol['self_repair_max_concurrent_workers'])} if used_sr else pol
+					r = self.__check_and_record_ramp(tdir, cid, len(workers), self.__count_running(p_map, cid, t_path), eff_pol)
+		return r
+	# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__count_running()`
+	@staticmethod
+	def __count_opencode_running(db_raw: Any, cid: str) -> int:
+		r = 0
+		if isinstance(db_raw, (str, Path)) and str(db_raw).strip() and (db_p := Path(db_raw)).is_file():
+			import sqlite3
+			from contextlib import closing
+			try:
+				with closing(sqlite3.connect(f'file:{db_p.as_posix()}?mode=ro', uri=True, timeout=0.5)) as conn:
+					row = conn.execute("SELECT COUNT(*) FROM session_v2 s WHERE s.parent_id=? AND NOT EXISTS (SELECT 1 FROM session_message m WHERE m.session_id=s.id AND m.type='idle' AND m.seq=(SELECT MAX(m2.seq) FROM session_message m2 WHERE m2.session_id=s.id))", (cid,)).fetchone()
+					r = int(row[0]) if None is not row and row[0] else 0
+			except (OSError, sqlite3.Error, ValueError):
+				r = 0
 		return r
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__query_and_cache_quota()`
 	@staticmethod
@@ -193,41 +272,6 @@ class SubagentConcurrencyPreToolGate:
 			subs = raw_subs if isinstance(raw_subs, list) and raw_subs else [args]
 		plat = 'opencode' if 'subagent' == tool_name else 'antigravity'
 		return [it for it in subs if isinstance(it, dict) and ((tname := cls.__item_agent_type(it)) not in exempt or WorkerRoleClassifier.is_builder_agent(tname, platform=plat)) and (not cls.__is_exempt_reviewer(it))]
-	# @used-by :meth:`SubagentConcurrencyPreToolGate.check()`
-	def __load_policy(self) -> dict[str, Any]:
-		pol = dict(self.__DEFAULTS)
-		rt_path = Path(__file__).resolve().parents[4] / 'runtime.json'
-		rt_data = QuotaCachePolicy.read_json_dict(rt_path)
-		if isinstance(rt_data.get('delegation_policy'), Mapping):
-			pol.update(rt_data['delegation_policy'])
-		if isinstance(self.__policy_override, Mapping):
-			pol.update(self.__policy_override)
-		return pol
-	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_quota()`
-	def __load_quota(self, turns_dir: Path | None, ttl_s: float, instance_key: str, backend: Path | None) -> Mapping[str, Any] | None:
-		now = float(self.__now_fn())
-		# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
-		cache_p = QuotaCachePolicy.cache_path(turns_dir, instance_key) if None is not turns_dir else None
-		cached = QuotaCachePolicy.read_json_dict(cache_p) if None is not cache_p else {}
-		ts = cached.get('fetched_at')
-		if isinstance(ts, (int, float)) and ttl_s >= now - float(ts) >= 0.0 and isinstance(cached.get('data'), Mapping):
-			r: Mapping[str, Any] | None = cached['data']
-		else:
-			r = self.__query_and_cache_quota(cache_p, instance_key, backend, now)
-		return r
-	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
-	# @used-by :meth:`SubagentConcurrencyPreToolGate.__load_quota()`
-	def __query_and_cache_quota(self, cache_p: Path | None, instance_key: str, backend: Path | None, now: float) -> Mapping[str, Any] | None:
-		inst_arg = None if 'default' == instance_key or instance_key.startswith('be-') else instance_key
-		r = self.__quota_fn() if None is not self.__quota_fn else (self.__default_quota_query(backend=backend, instance=inst_arg) if None is not backend or None is not inst_arg else None)
-		if None is not cache_p and isinstance(r, Mapping):
-			try:
-				from Df.Harness.lib.storage import dfh_replace_bytes
-				cache_p.parent.mkdir(parents=True, exist_ok=True)
-				dfh_replace_bytes(cache_p, (json.dumps({'data': dict(r), 'fetched_at': now}, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
-			except OSError:
-				pass
-		return r
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_quota()`
 	@staticmethod
@@ -257,47 +301,3 @@ class SubagentConcurrencyPreToolGate:
 	def __safe_cid(cls, cid: str) -> str:
 		raw = str(cid or '').strip()
 		return cls.__SAFE_ID_RE.sub('-', raw).strip('-.')[:64] if raw else ''
-	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_and_record_ramp()`
-	def __update_ramp_file(self, fp: Path, cid: str, requested: int, running: int, cap: int, win: float, now: float) -> str | None:
-		from Df.Harness.lib.storage import dfh_locked, dfh_replace_bytes
-		fp.parent.mkdir(parents=True, exist_ok=True)
-		r: str | None = None
-		with dfh_locked(fp.with_suffix('.lock'), timeout=1.0):
-			cur = QuotaCachePolicy.read_json_dict(fp)
-			recent = [float(t) for t in (cur.get('timestamps') or ()) if isinstance(t, (int, float)) and win >= now - float(t) >= 0.0]
-			active = max(running, len(recent))
-			if cap < active + requested:
-				r = self.__format_cap_err(active, requested, cap)
-			else:
-				recent.extend((now for _ in range(requested)))
-				dfh_replace_bytes(fp, (json.dumps({'conversation_id': cid, 'timestamps': recent}, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
-		return r
-	# @used-by :func:`agent_tools.gates.subagent_concurrency.check()`
-	# @used-by tests/1–20/11.py::T11::t1
-	# @used-by tests/1–20/11.py::T11::t11
-	# @used-by tests/1–20/11.py::T11::t13
-	# @used-by tests/1–20/11.py::T11::t14
-	# @used-by tests/1–20/11.py::T11::t2
-	# @used-by tests/1–20/11.py::T11::t3
-	# @used-by tests/1–20/11.py::T11::t6
-	# @used-by tests/1–20/11.py::T11::t7
-	# @used-by tests/1–20/11.py::T11::t8
-	# @used-by tests/1–20/11.py::T11::t9
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		r: str | None = None
-		# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
-		if name in self.TOOLS and isinstance(args, Mapping):
-			pol = self.__load_policy()
-			exempt = frozenset((str(x) for x in (pol.get('exempt_agent_types') or ())))
-			workers = self.__iter_non_exempt_workers(args, exempt, tool_name=name)
-			if workers:
-				p_map = payload if isinstance(payload, dict) else {}
-				cid, t_path, tdir = self.__resolve_session_context(p_map)
-				used_sr = False
-				if None is not self.__quota_fn or cid or None is not tdir:
-					# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
-					r, used_sr = self.__check_quota(tdir, cid, pol, workers=workers, p_map=p_map, t_path=t_path, tool_name=name)
-				if None is r:
-					eff_pol = {**pol, 'max_concurrent_workers': int(pol['self_repair_max_concurrent_workers'])} if used_sr else pol
-					r = self.__check_and_record_ramp(tdir, cid, len(workers), self.__count_running(p_map, cid, t_path), eff_pol)
-		return r

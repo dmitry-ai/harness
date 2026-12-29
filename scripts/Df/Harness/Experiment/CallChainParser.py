@@ -90,6 +90,38 @@ class CallChainParser:
 		r = self.__tokens[self.__index]
 		self.__index += 1
 		return r
+	# @used-by :meth:`CallChainParser.__parse_call_chain()`
+	def __walk_chain(self, method: str) -> str:
+		action = ''
+		while True:
+			self.__parse_args()
+			if method in TERMINALS:
+				action = TERMINALS[method]
+				break
+			if method not in LOCATORS:
+				raise ValueError('Unsupported browser method')
+			self.__take('.')
+			method = self.__take()
+		return action
+	# @used-by :meth:`CallChainParser.event_actions()`
+	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.unconditional_calls()`
+	def parse_calls(self) -> list[tuple[str, str]]:
+		tokens = self.__tokenize(self.__code)
+		if not tokens:
+			r: list[tuple[str, str]] = []
+		else:
+			self.__tokens, self.__index = (tokens, 0)
+			calls, ok = ([], True)
+			try:
+				while self.__index < len(self.__tokens):
+					calls.append(self.__parse_call_chain())
+			except (ValueError, IndexError):
+				ok = False
+			if not ok or 1 != len({receiver for receiver, _ in calls}) or 1 < sum((action not in ('read', 'inspect') for _, action in calls)):
+				r = []
+			else:
+				r = calls
+		return r
 	# @used-by :meth:`CallChainParser.parse_calls()`
 	@staticmethod
 	def __tokenize(code: str) -> list[str] | None:
@@ -104,19 +136,6 @@ class CallChainParser:
 			if not value.isspace() and (not value.startswith(('//', '/*'))):
 				tokens.append(value)
 		return tokens if ok else None
-	# @used-by :meth:`CallChainParser.__parse_call_chain()`
-	def __walk_chain(self, method: str) -> str:
-		action = ''
-		while True:
-			self.__parse_args()
-			if method in TERMINALS:
-				action = TERMINALS[method]
-				break
-			if method not in LOCATORS:
-				raise ValueError('Unsupported browser method')
-			self.__take('.')
-			method = self.__take()
-		return action
 	# @used-by :meth:`Df.Harness.Experiment.AssertionEvaluator.AssertionEvaluator.__is_primary()`
 	# @used-by :meth:`Df.Harness.Experiment.BrowserIdentityExtractor.BrowserIdentityExtractor.extract_identity()`
 	# @used-by :meth:`Df.Harness.Experiment.BrowserStepAuditor.BrowserStepAuditor.__check_phase()`
@@ -152,22 +171,3 @@ class CallChainParser:
 		name = str(event.get('name', '')).casefold().replace('.', '__')
 		namespace = str(event.get('namespace') or '').casefold().replace('.', '__')
 		return namespace + '__' + name if namespace and (not name.startswith(namespace + '__')) else name
-	# @used-by :meth:`CallChainParser.event_actions()`
-	# @used-by :meth:`Df.Harness.Experiment.TraceInspector.TraceInspector.unconditional_calls()`
-	def parse_calls(self) -> list[tuple[str, str]]:
-		tokens = self.__tokenize(self.__code)
-		if not tokens:
-			r: list[tuple[str, str]] = []
-		else:
-			self.__tokens, self.__index = (tokens, 0)
-			calls, ok = ([], True)
-			try:
-				while self.__index < len(self.__tokens):
-					calls.append(self.__parse_call_chain())
-			except (ValueError, IndexError):
-				ok = False
-			if not ok or 1 != len({receiver for receiver, _ in calls}) or 1 < sum((action not in ('read', 'inspect') for _, action in calls)):
-				r = []
-			else:
-				r = calls
-		return r

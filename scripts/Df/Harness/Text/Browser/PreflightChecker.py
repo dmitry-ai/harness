@@ -128,22 +128,6 @@ class PreflightChecker:
 			report['target'] = {key: target.get(key) for key in ('id', 'type', 'url', 'title')}
 			report['target']['status'] = 'mismatch'
 			self.__validate_target_fields(target, patterns, identifier, target_infos, endpoint, selectors, report)
-	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
-	# @used-by :meth:`PreflightChecker.__validate_target_fields()`
-	@staticmethod
-	def __check_target_profile_match(actual_ctx: str | None, selectors: dict, report: dict) -> None:
-		tp = report.get('target_profile') or {}
-		tp_ctx = tp.get('browser_context_id')
-		explicit = bool(selectors['chrome_profile'] or selectors['browser_context_id'])
-		if explicit and (None is tp_ctx or actual_ctx != tp_ctx):
-			report['target']['status'] = 'mismatch'
-			report['issues'].append('Selected target browserContextId does not match resolved target_profile')
-		elif True is selectors['allow_target_mutation']:
-			ctx_bad = None is not tp_ctx and actual_ctx != tp_ctx
-			sec_bad = True is report['target'].get('secondary_profile') and True is not tp.get('secondary_profile')
-			if ctx_bad or sec_bad:
-				report['target']['status'] = 'mismatch'
-				report['issues'].append('Target mutation requires matching explicit profile selection')
 	# @used-by :meth:`PreflightChecker.__run_checks()`
 	def __discover(self, session: dict, get):
 		endpoint, active_ws_path, used_active_port = dfh_endpoint_with_meta(session)
@@ -234,13 +218,6 @@ class PreflightChecker:
 			report['target_profile'] = {'chrome_profile': 'Default', 'browser_context_id': None, 'secondary_profile': None, 'selector_source': 'default'}
 			r = []
 		return r
-	# 2026-12-10 "Restore the stable M-2A extension path from the anchor diagnostics": https://github.com/dmitry-ai/harness/issues/671
-	# @used-by :meth:`PreflightChecker.__run_checks()`
-	@staticmethod
-	def __restore_anchor(session: dict, report: dict) -> None:
-		junction = AnchorExtensionJunction.restore(session.get('profile'))
-		if None is not junction:
-			report['anchor_junction'] = junction
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`PreflightChecker.check()`
 	def __run_checks(self, report: dict) -> None:
@@ -321,3 +298,26 @@ class PreflightChecker:
 		except (ValueError, OSError, RuntimeError, TypeError, KeyError, IndexError) as exc:
 			report['issues'].append(str(exc))
 		return report
+	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
+	# @used-by :meth:`PreflightChecker.__validate_target_fields()`
+	@staticmethod
+	def __check_target_profile_match(actual_ctx: str | None, selectors: dict, report: dict) -> None:
+		tp = report.get('target_profile') or {}
+		tp_ctx = tp.get('browser_context_id')
+		explicit = bool(selectors['chrome_profile'] or selectors['browser_context_id'])
+		if explicit and (None is tp_ctx or actual_ctx != tp_ctx):
+			report['target']['status'] = 'mismatch'
+			report['issues'].append('Selected target browserContextId does not match resolved target_profile')
+		elif True is selectors['allow_target_mutation']:
+			ctx_bad = None is not tp_ctx and actual_ctx != tp_ctx
+			sec_bad = True is report['target'].get('secondary_profile') and True is not tp.get('secondary_profile')
+			if ctx_bad or sec_bad:
+				report['target']['status'] = 'mismatch'
+				report['issues'].append('Target mutation requires matching explicit profile selection')
+	# 2026-12-10 "Restore the stable M-2A extension path from the anchor diagnostics": https://github.com/dmitry-ai/harness/issues/671
+	# @used-by :meth:`PreflightChecker.__run_checks()`
+	@staticmethod
+	def __restore_anchor(session: dict, report: dict) -> None:
+		junction = AnchorExtensionJunction.restore(session.get('profile'))
+		if None is not junction:
+			report['anchor_junction'] = junction

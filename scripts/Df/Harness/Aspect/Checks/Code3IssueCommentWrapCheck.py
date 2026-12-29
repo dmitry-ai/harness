@@ -23,6 +23,26 @@ class Code3IssueCommentWrapCheck:
 	__DATE_ONLY_RE = re.compile(r'^20\d{2}-\d{2}-\d{2}$')
 	__DIRECTIVE_RE = re.compile(r'^(?:RATCHET-OK\b|@(?:link|param|return|see|used-by|uses|var)\b|noqa\b|phpcs:|phpstan-|psalm-|pylint:|type:)', re.I)
 	__PARTS_RE = re.compile(r'^(\s*(?:/\*\*|/\*|\*|<!--|#|//|--|rem\b|::|\')[ \t]*)(.*?)([ \t]*(?:\*/|-->))?$', re.I)
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__issue_comment_style_specs()`
+	# @used-by tests/121–140/126.py::T126::t4
+	# @used-by tests/81–100/83.py::T83::t11
+	# @used-by tests/81–100/83.py::T83::t15
+	# @used-by tests/81–100/83.py::T83::t3
+	# @used-by tests/81–100/83.py::T83::t8
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		rel = IssueCommentScanner.rel_for_context(ctx)
+		out: list[Violation] = []
+		if IssueCommentScanner.is_governed_rel(rel) and (not NonPyCodeStyleSpecification.is_upstream_magento_core_file(ctx)):
+			text = ctx.raw_text()
+			lines, suf = (text.splitlines(), df_path_suffix(rel))
+			cmts = [(ln, raw, self.__split_prefix(raw)) for ln, raw in self.__iter_comment_lines(text, lines, suf) if not IssueCommentScanner.is_author_line(raw)]
+			idx = 0
+			while idx < len(cmts):
+				viol, idx = self.__eval_group(rel, cmts, idx)
+				if None is not viol:
+					out.append(viol)
+		return tuple(out)
 	# 2026-12-28 "Check 2-line issue comment": https://github.com/dmitry-ai/harness/issues/1197
 	# @used-by :meth:`Code3IssueCommentWrapCheck.__eval_group()`
 	@classmethod
@@ -165,23 +185,3 @@ class Code3IssueCommentWrapCheck:
 	@classmethod
 	def __vis_len(cls, text: str) -> int:
 		return len(text.expandtabs(cls.TAB_WIDTH))
-	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
-	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__issue_comment_style_specs()`
-	# @used-by tests/121–140/126.py::T126::t4
-	# @used-by tests/81–100/83.py::T83::t11
-	# @used-by tests/81–100/83.py::T83::t15
-	# @used-by tests/81–100/83.py::T83::t3
-	# @used-by tests/81–100/83.py::T83::t8
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		rel = IssueCommentScanner.rel_for_context(ctx)
-		out: list[Violation] = []
-		if IssueCommentScanner.is_governed_rel(rel) and (not NonPyCodeStyleSpecification.is_upstream_magento_core_file(ctx)):
-			text = ctx.raw_text()
-			lines, suf = (text.splitlines(), df_path_suffix(rel))
-			cmts = [(ln, raw, self.__split_prefix(raw)) for ln, raw in self.__iter_comment_lines(text, lines, suf) if not IssueCommentScanner.is_author_line(raw)]
-			idx = 0
-			while idx < len(cmts):
-				viol, idx = self.__eval_group(rel, cmts, idx)
-				if None is not viol:
-					out.append(viol)
-		return tuple(out)

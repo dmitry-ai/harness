@@ -80,15 +80,6 @@ class IssueFirstEvaluator:
 		elif repo_root and (not st['repo_root']):
 			st['repo_root'] = repo_root
 		return st
-	# @used-by :meth:`IssueFirstEvaluator.__parse_evidence_file()`
-	@staticmethod
-	def __extract_evidence_parent(data: dict, iss_obj: dict, slug: str, number: int) -> int | None:
-		raw_p = data.get('parent_number')
-		if not isinstance(raw_p, int) or isinstance(raw_p, bool):
-			raw_p = iss_obj.get('parent_number')
-		if not isinstance(raw_p, int) or isinstance(raw_p, bool):
-			raw_p = Linter.extract_parent_number(str(iss_obj.get('body') or ''), slug)
-		return int(raw_p) if isinstance(raw_p, int) and (not isinstance(raw_p, bool)) and int(raw_p) != int(number) else None
 	# @used-by :meth:`IssueFirstEvaluator.__seed_from_requests()`
 	def __extract_request_refs(self, combined: str) -> dict[str, set[int]]:
 		refs: dict[str, set[int]] = {}
@@ -103,30 +94,6 @@ class IssueFirstEvaluator:
 			for slug_key in self.__known_repos:
 				refs.setdefault(slug_key, set()).update(hash_nums)
 		return refs
-	# @used-by :meth:`IssueFirstEvaluator.__seed_from_requests()`
-	@staticmethod
-	def __extract_request_text(req) -> str:
-		raw = req if isinstance(req, str) else str(req.get('text') or req.get('content') or '') if isinstance(req, dict) else ''
-		m = _USER_REQUEST_BLOCK_RE.search(raw)
-		return m.group(1) if m else raw
-	# @used-by :meth:`IssueFirstEvaluator.__handle_code_write()`
-	@staticmethod
-	def __format_write_violation(cls_name: str, rel_path: str, slug: str, step: int) -> str:
-		if 'test' == cls_name:
-			r = f'EXEC-5 ISSUE-FIRST-GATE: Test file "{rel_path}" in {slug} edited at step {step} before establishing an open parent GitHub issue. State the problem as a parent GitHub issue via df_github_issue.py create --repo {slug} (or fetch an existing open issue via df_github_issue.py fetch --repo {slug} --issue <N>) BEFORE developing tests or code.'
-		elif 'production' == cls_name:
-			r = f'EXEC-5 ISSUE-FIRST-GATE: Production code "{rel_path}" in {slug} edited at step {step} before establishing an open parent GitHub issue. State the problem as a parent GitHub issue via df_github_issue.py create --repo {slug} BEFORE writing tests or production code.'
-		else:
-			r = f'EXEC-5 ISSUE-FIRST-GATE: Repository file "{rel_path}" in {slug} edited at step {step} before establishing an open parent GitHub issue. State the problem as a parent GitHub issue via df_github_issue.py create --repo {slug} BEFORE editing repository files.'
-		return r
-	# @used-by :meth:`IssueFirstEvaluator.__handle_issue_action()`
-	@staticmethod
-	def __handle_close_action(st: dict, num: int, parent_num: int | None) -> None:
-		if num in st['active_parents']:
-			st['active_parents'].pop(num, None)
-			st['closed_parents'].add(num)
-		elif None is parent_num:
-			st['closed_parents'].add(num)
 	# @used-by :meth:`IssueFirstEvaluator.evaluate()`
 	def __handle_code_write(self, ev: dict, step: int, sub_step: int | None) -> None:
 		slug = str(ev.get('repo_slug') or '').strip()
@@ -197,11 +164,6 @@ class IssueFirstEvaluator:
 				self.__last_close_idx[(slug_key, int(num))] = idx
 			elif 'edit' == action and isinstance(ev.get('parent_number'), int) and (not isinstance(ev.get('parent_number'), bool)):
 				self.__last_parent_edit_idx[(slug_key, int(num))] = idx
-	# @used-by :meth:`IssueFirstEvaluator.__handle_code_write()`
-	@staticmethod
-	def __is_established_before(est: tuple[int, int | None], step: int, sub_step: int | None) -> bool:
-		est_step, est_sub = est
-		return est_step < step or (est_step == step and None is not est_sub and None is not sub_step and est_sub < sub_step)
 	# @used-by :meth:`IssueFirstEvaluator.__activate_child_parent()`
 	# @used-by :meth:`IssueFirstEvaluator.__handle_issue_action()`
 	# @used-by :meth:`IssueFirstEvaluator.__seed_single_ref()`
@@ -213,25 +175,6 @@ class IssueFirstEvaluator:
 			if None is not info:
 				r = info
 				break
-		return r
-	# @used-by :meth:`IssueFirstEvaluator.__load_evidence_info()`
-	@classmethod
-	def __parse_evidence_file(cls, ev_path: Path, slug: str, number: int) -> dict | None:
-		r: dict | None = None
-		try:
-			data = json.loads(ev_path.read_text(encoding='utf-8'))
-		except (OSError, ValueError):
-			data = None
-		if isinstance(data, dict):
-			iss_obj = data.get('issue') if isinstance(data.get('issue'), dict) else data
-			if isinstance(iss_obj, dict):
-				from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
-				state = str(iss_obj.get('state') or data.get('state') or '').strip().lower()
-				pnum = cls.__extract_evidence_parent(data, iss_obj, slug, number)
-				# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-				# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
-				def_mode = TriageIssuePolicy.deferred_design_mode(iss_obj)
-				r = {'number': int(number), 'state': state or None, 'parent_number': pnum, 'is_triage_only': None is not def_mode, 'deferred_mode': def_mode, 'path': str(ev_path)}
 		return r
 	# 2026-12-12 "Exempt initial empty-repository scaffold writes in IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/681
 	# @used-by :meth:`IssueFirstEvaluator.__register_known_repo()`
@@ -335,3 +278,60 @@ class IssueFirstEvaluator:
 			elif 'repo_init' == kind and 'gh_repo_create' == ev.get('action'):
 				self.__repo_inits.append(ev)
 		return {'verified': not self.__violations, 'repos': self.__serialize_repos(), 'violations': self.__violations}
+	# @used-by :meth:`IssueFirstEvaluator.__parse_evidence_file()`
+	@staticmethod
+	def __extract_evidence_parent(data: dict, iss_obj: dict, slug: str, number: int) -> int | None:
+		raw_p = data.get('parent_number')
+		if not isinstance(raw_p, int) or isinstance(raw_p, bool):
+			raw_p = iss_obj.get('parent_number')
+		if not isinstance(raw_p, int) or isinstance(raw_p, bool):
+			raw_p = Linter.extract_parent_number(str(iss_obj.get('body') or ''), slug)
+		return int(raw_p) if isinstance(raw_p, int) and (not isinstance(raw_p, bool)) and int(raw_p) != int(number) else None
+	# @used-by :meth:`IssueFirstEvaluator.__seed_from_requests()`
+	@staticmethod
+	def __extract_request_text(req) -> str:
+		raw = req if isinstance(req, str) else str(req.get('text') or req.get('content') or '') if isinstance(req, dict) else ''
+		m = _USER_REQUEST_BLOCK_RE.search(raw)
+		return m.group(1) if m else raw
+	# @used-by :meth:`IssueFirstEvaluator.__handle_code_write()`
+	@staticmethod
+	def __format_write_violation(cls_name: str, rel_path: str, slug: str, step: int) -> str:
+		if 'test' == cls_name:
+			r = f'EXEC-5 ISSUE-FIRST-GATE: Test file "{rel_path}" in {slug} edited at step {step} before establishing an open parent GitHub issue. State the problem as a parent GitHub issue via df_github_issue.py create --repo {slug} (or fetch an existing open issue via df_github_issue.py fetch --repo {slug} --issue <N>) BEFORE developing tests or code.'
+		elif 'production' == cls_name:
+			r = f'EXEC-5 ISSUE-FIRST-GATE: Production code "{rel_path}" in {slug} edited at step {step} before establishing an open parent GitHub issue. State the problem as a parent GitHub issue via df_github_issue.py create --repo {slug} BEFORE writing tests or production code.'
+		else:
+			r = f'EXEC-5 ISSUE-FIRST-GATE: Repository file "{rel_path}" in {slug} edited at step {step} before establishing an open parent GitHub issue. State the problem as a parent GitHub issue via df_github_issue.py create --repo {slug} BEFORE editing repository files.'
+		return r
+	# @used-by :meth:`IssueFirstEvaluator.__handle_issue_action()`
+	@staticmethod
+	def __handle_close_action(st: dict, num: int, parent_num: int | None) -> None:
+		if num in st['active_parents']:
+			st['active_parents'].pop(num, None)
+			st['closed_parents'].add(num)
+		elif None is parent_num:
+			st['closed_parents'].add(num)
+	# @used-by :meth:`IssueFirstEvaluator.__handle_code_write()`
+	@staticmethod
+	def __is_established_before(est: tuple[int, int | None], step: int, sub_step: int | None) -> bool:
+		est_step, est_sub = est
+		return est_step < step or (est_step == step and None is not est_sub and None is not sub_step and est_sub < sub_step)
+	# @used-by :meth:`IssueFirstEvaluator.__load_evidence_info()`
+	@classmethod
+	def __parse_evidence_file(cls, ev_path: Path, slug: str, number: int) -> dict | None:
+		r: dict | None = None
+		try:
+			data = json.loads(ev_path.read_text(encoding='utf-8'))
+		except (OSError, ValueError):
+			data = None
+		if isinstance(data, dict):
+			iss_obj = data.get('issue') if isinstance(data.get('issue'), dict) else data
+			if isinstance(iss_obj, dict):
+				from Df.Harness.Arch.TriageIssuePolicy import TriageIssuePolicy
+				state = str(iss_obj.get('state') or data.get('state') or '').strip().lower()
+				pnum = cls.__extract_evidence_parent(data, iss_obj, slug, number)
+				# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
+				# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+				def_mode = TriageIssuePolicy.deferred_design_mode(iss_obj)
+				r = {'number': int(number), 'state': state or None, 'parent_number': pnum, 'is_triage_only': None is not def_mode, 'deferred_mode': def_mode, 'path': str(ev_path)}
+		return r

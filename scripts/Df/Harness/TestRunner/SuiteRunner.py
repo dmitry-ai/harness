@@ -66,6 +66,24 @@ class SuiteRunner:
 		SuiteRunner.__emit_receipt(base, r, modules=self.__modules, pattern=self.__pattern)
 		return r
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
+	# @used-by :meth:`SuiteRunner.run()`
+	def __execute_suite_targets(self, base: Path, ordered: list[Path], started: float) -> dict:
+		req_w = min(max(1, int(self.__workers)) if None is not self.__workers else SuiteRunner.default_workers(), len(ordered))
+		budget_fn = self.__slot_budget_fn if None is not self.__slot_budget_fn else WorkerSemaphore.slot_budget
+		# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
+		with budget_fn(req_w) as lease, tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dur_td:
+			eff_w, dur_dir = (min(max(1, int(lease['granted'])), len(ordered)), Path(dur_td))
+			dur_env = {PerTestDurationPlugin.SHARDS_DIR_ENV: str(dur_dir)}
+			if 'pytest' == PytestWorkstealRunner.resolve_runner_mode(self.__runner):
+				r = PytestWorkstealRunner.run_for_suite(base, ordered, workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra=dur_env, low_priority=self.__low_priority, suite_timeout=self.__suite_timeout)
+			else:
+				results = SuiteRunner.__run_unittest_suite(base, ordered, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra=dur_env)
+				r = SuiteRunner.__summarize_suite(base, ordered, results, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, elapsed=round(time.monotonic() - started, 3))
+			if r['ok']:
+				r = SuiteRunner.__apply_duration_gate(base, dur_dir, r)
+		r['total_modules'] = len(ordered)
+		return r
+	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`SuiteRunner.__execute_suite_targets()`
 	@staticmethod
 	def __apply_duration_gate(base: Path, dur_dir: Path, report: dict) -> dict:
@@ -111,24 +129,6 @@ class SuiteRunner:
 		tests, skipped = SuiteRunner.__parse_unittest_counts(output)
 		status = 'timeout' if timed_out else 'cancelled' if cancelled else 'passed' if 0 == rc else 'failed'
 		return {'module': rel, 'status': status, 'returncode': rc, 'elapsed': round(time.monotonic() - started, 3), 'tests': tests, 'skipped': skipped, 'output': output}
-	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
-	# @used-by :meth:`SuiteRunner.run()`
-	def __execute_suite_targets(self, base: Path, ordered: list[Path], started: float) -> dict:
-		req_w = min(max(1, int(self.__workers)) if None is not self.__workers else SuiteRunner.default_workers(), len(ordered))
-		budget_fn = self.__slot_budget_fn if None is not self.__slot_budget_fn else WorkerSemaphore.slot_budget
-		# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
-		with budget_fn(req_w) as lease, tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dur_td:
-			eff_w, dur_dir = (min(max(1, int(lease['granted'])), len(ordered)), Path(dur_td))
-			dur_env = {PerTestDurationPlugin.SHARDS_DIR_ENV: str(dur_dir)}
-			if 'pytest' == PytestWorkstealRunner.resolve_runner_mode(self.__runner):
-				r = PytestWorkstealRunner.run_for_suite(base, ordered, workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra=dur_env, low_priority=self.__low_priority, suite_timeout=self.__suite_timeout)
-			else:
-				results = SuiteRunner.__run_unittest_suite(base, ordered, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, env_extra=dur_env)
-				r = SuiteRunner.__summarize_suite(base, ordered, results, eff_workers=eff_w, failfast=self.__failfast, module_timeout=self.__module_timeout, elapsed=round(time.monotonic() - started, 3))
-			if r['ok']:
-				r = SuiteRunner.__apply_duration_gate(base, dur_dir, r)
-		r['total_modules'] = len(ordered)
-		return r
 	# @used-by :meth:`SuiteRunner.format_text()`
 	@staticmethod
 	def __format_item_lines(item: dict, module_timeout: float) -> list[str]:

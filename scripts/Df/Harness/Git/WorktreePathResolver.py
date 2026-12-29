@@ -36,38 +36,6 @@ class WorktreePathResolver:
 	# "Resolve deleted worktree files via ExecutionReceiptRepository before code_repos fallback":
 	# https://github.com/dmitry-ai/harness/issues/1209
 	# @used-by :meth:`WorktreePathResolver.__resolve_deleted()`
-	# @used-by :meth:`WorktreePathResolver.resolve()`
-	@staticmethod
-	def __is_resolvable_rel(rel: str) -> bool:
-		return bool(rel and '.' != rel and (not rel.startswith(_SKIP_PREFIXES)))
-	# 2026-12-29
-	# "Skip unmerged worktree_cleanup receipts in WorktreePathResolver":
-	# https://github.com/dmitry-ai/harness/issues/1213
-	# @used-by :meth:`WorktreePathResolver.__receipt_main_repo()`
-	@staticmethod
-	def __is_unmerged_cleanup(rec: dict) -> bool:
-		return 'worktree_cleanup' == rec.get('kind') and False is rec.get('merged') and True is rec.get('ok')
-	# 2026-12-29
-	# "Resolve deleted worktree files via ExecutionReceiptRepository before code_repos fallback":
-	# https://github.com/dmitry-ai/harness/issues/1209
-	# @used-by :meth:`WorktreePathResolver.__receipt_main_repo()`
-	@staticmethod
-	def __match_receipt_repo(rec: dict, wt_key: str) -> Path | None:
-		raw_wt = str(rec.get('worktree_path') or rec.get('worktree') or '').strip()
-		raw_main = str(rec.get('main_repo') or '').strip()
-		return Path(raw_main).resolve() if raw_wt and raw_main and wt_key == WorktreePathResolver.__norm_key(raw_wt) else None
-	# 2026-12-29
-	# "Resolve deleted worktree files via ExecutionReceiptRepository before code_repos fallback":
-	# https://github.com/dmitry-ai/harness/issues/1209
-	# @used-by :meth:`WorktreePathResolver.__match_receipt_repo()`
-	# @used-by :meth:`WorktreePathResolver.__receipt_main_repo()`
-	@staticmethod
-	def __norm_key(path: str | Path) -> str:
-		return os.path.normcase(os.path.normpath(os.path.abspath(str(path))))
-	# 2026-12-29
-	# "Resolve deleted worktree files via ExecutionReceiptRepository before code_repos fallback":
-	# https://github.com/dmitry-ai/harness/issues/1209
-	# @used-by :meth:`WorktreePathResolver.__resolve_deleted()`
 	def __receipt_main_repo(self, turns_dir: Path | None, wt_dir: Path) -> tuple[Path | None, bool]:
 		r: tuple[Path | None, bool] = (None, False)
 		if None is not turns_dir and turns_dir.is_dir():
@@ -126,3 +94,35 @@ class WorktreePathResolver:
 					r = (anc, rel)
 				break
 		return r if None is not r else self.__resolve_deleted()
+	# 2026-12-29
+	# "Resolve deleted worktree files via ExecutionReceiptRepository before code_repos fallback":
+	# https://github.com/dmitry-ai/harness/issues/1209
+	# @used-by :meth:`WorktreePathResolver.__resolve_deleted()`
+	# @used-by :meth:`WorktreePathResolver.resolve()`
+	@staticmethod
+	def __is_resolvable_rel(rel: str) -> bool:
+		return bool(rel and '.' != rel and (not rel.startswith(_SKIP_PREFIXES)))
+	# 2026-12-29
+	# "Skip unmerged worktree_cleanup receipts in WorktreePathResolver":
+	# https://github.com/dmitry-ai/harness/issues/1213
+	# @used-by :meth:`WorktreePathResolver.__receipt_main_repo()`
+	@staticmethod
+	def __is_unmerged_cleanup(rec: dict) -> bool:
+		return 'worktree_cleanup' == rec.get('kind') and False is rec.get('merged') and True is rec.get('ok')
+	# 2026-12-29
+	# "Resolve deleted worktree files via ExecutionReceiptRepository before code_repos fallback":
+	# https://github.com/dmitry-ai/harness/issues/1209
+	# @used-by :meth:`WorktreePathResolver.__receipt_main_repo()`
+	@staticmethod
+	def __match_receipt_repo(rec: dict, wt_key: str) -> Path | None:
+		raw_wt = str(rec.get('worktree_path') or rec.get('worktree') or '').strip()
+		raw_main = str(rec.get('main_repo') or '').strip()
+		return Path(raw_main).resolve() if raw_wt and raw_main and wt_key == WorktreePathResolver.__norm_key(raw_wt) else None
+	# 2026-12-29
+	# "Resolve deleted worktree files via ExecutionReceiptRepository before code_repos fallback":
+	# https://github.com/dmitry-ai/harness/issues/1209
+	# @used-by :meth:`WorktreePathResolver.__match_receipt_repo()`
+	# @used-by :meth:`WorktreePathResolver.__receipt_main_repo()`
+	@staticmethod
+	def __norm_key(path: str | Path) -> str:
+		return os.path.normcase(os.path.normpath(os.path.abspath(str(path))))

@@ -62,15 +62,6 @@ class GitHubReleaseService:
 		if self.__close_issue:
 			extra.update(self.__close_bound_issue(slug, project_root, resolved))
 		return {'action': action, 'body': fetched.get('body'), 'draft': fetched.get('draft'), 'evidence': ev_path, 'html_url': fetched.get('html_url'), 'id': fetched.get('id'), 'name': fetched.get('name'), 'ok': True, 'prerelease': fetched.get('prerelease'), 'repo': slug, 'tag_name': fetched.get('tag_name'), 'verified': True, **extra}
-	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-	# @used-by :meth:`GitHubReleaseService.execute_cli()`
-	@staticmethod
-	def __cwd_matching_repo_root(req_repo: str | None) -> Path | None:
-		cwd = Path.cwd().resolve()
-		git_root = next((anc for anc in (cwd, *cwd.parents) if (anc / '.git').exists()), None)
-		slug = str(EvidenceWorkspace.origin_repo_slug(git_root) or '').strip() if None is not git_root else ''
-		want = str(req_repo or '').strip()
-		return git_root if slug and ((not want) or slug.lower() == want.lower()) else None
 	# @used-by :meth:`GitHubReleaseService.__fetch_release_by_id()`
 	# @used-by :meth:`GitHubReleaseService.__find_release_for_edit()`
 	# @used-by :meth:`GitHubReleaseService.__find_release_paginated()`
@@ -117,6 +108,88 @@ class GitHubReleaseService:
 		if None is found:
 			raise RuntimeError(f'GitHub release {slug} tag {tag} not found ({last_err})')
 		return found
+	# @used-by :meth:`GitHubReleaseService.__finalize_result()`
+	def __persist_evidence(self, slug: str, tag: str, action: str, fetched: dict[str, Any], *, project_root: Path | None, repo_root: Path | None) -> str | None:
+		_, cid = SessionDetector().detect()
+		safe_repo = slug.replace('/', '__')
+		safe_tag = _SAFE_TAG_RE.sub('_', tag).strip('_') or 'unknown'
+		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+		iss_extra = {'issue_number': self.__issue_number, 'issue_url': f'https://github.com/{slug}/issues/{self.__issue_number}'} if None is not self.__issue_number else {}
+		record = {'action': action, 'api_url': fetched.get('url'), 'body': fetched.get('body'), 'conversation_id': cid or None, 'draft': fetched.get('draft'), 'html_url': fetched.get('html_url'), 'id': fetched.get('id'), 'kind': 'release', 'name': fetched.get('name'), 'prerelease': fetched.get('prerelease'), 'published_at': fetched.get('published_at'), 'raw': fetched, 'repo': slug, 'tag_name': fetched.get('tag_name'), 'target_commitish': fetched.get('target_commitish'), 'turn_key': os.environ.get('HARNESS_TURN_KEY') or None, 'url': fetched.get('html_url'), 'verified': True, **iss_extra}
+		payload_bytes = (json.dumps(record, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
+		primary: str | None = None
+		for gh_root, _ in EvidenceWorkspace().resolve_issue_targets([], slug, project_root=project_root, code_repo=repo_root):
+			target = gh_root / safe_repo / f'release-{safe_tag}.json'
+			replace_bytes(target, payload_bytes)
+			if None is primary:
+				primary = str(target)
+		return primary
+	# @used-by :meth:`GitHubReleaseService.__fetch_json()`
+	# @used-by :meth:`GitHubReleaseService.__send_mutation()`
+	def __run_gh(self, argv: list[str], *, input_text: str | None=None) -> Any:
+		if None is not self.__gh_runner:
+			r: Any = self.__gh_runner(argv, input_text=input_text)
+		else:
+			io_kw: dict[str, Any] = {'input': input_text} if None is not input_text else {'stdin': subprocess.DEVNULL}
+			r = subprocess.run([shutil.which('gh') or 'gh', *argv], capture_output=True, check=False, creationflags=_NO_WINDOW, encoding='utf-8', env={**os.environ, 'GIT_TERMINAL_PROMPT': '0'}, errors='replace', text=True, timeout=30, **io_kw)
+		return r
+	# @used-by :meth:`GitHubReleaseService.create()`
+	# @used-by :meth:`GitHubReleaseService.edit()`
+	def __send_mutation(self, method: str, endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
+		proc = self.__run_gh(['api', '--method', method, endpoint, '--input', '-'], input_text=json.dumps(payload, ensure_ascii=False))
+		if 0 != proc.returncode:
+			raise RuntimeError(f"GitHub release {method} {endpoint} failed: {(proc.stderr or proc.stdout or '').strip()}")
+		try:
+			data = json.loads(proc.stdout)
+		except ValueError as exc:
+			raise RuntimeError(f'GitHub release {method} {endpoint} returned invalid JSON') from exc
+		if not isinstance(data, dict):
+			raise RuntimeError(f'GitHub release {method} {endpoint} returned non-object payload')
+		return data
+	# @used-by :meth:`GitHubReleaseService.execute_cli()`
+	# @used-by tests/61–80/73.py::T73::t6
+	# @used-by tests/61–80/73.py::T73::t7
+	def create(self, *, repo_root: Path | None=None, repo: str | None=None, tag: str | None=None, title: str='', body: str='', draft: bool=False, prerelease: bool=False, project_root: Path | None=None) -> dict[str, Any]:
+		slug, eff_tag, head_sha, resolved, is_magento = self.__resolve_target(repo_root, repo, tag, verify_git=None is not repo_root)
+		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
+		raw_tag = str(tag or '').strip()
+		# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+		default_ver = str((self.__magento_spec().read_composer_manifest(resolved) or {}).get('version') or '').strip() if is_magento and None is not resolved else ''
+		self.__validate_magento_policy(is_magento, resolved, eff_tag, payload, require_bump=(not raw_tag) or raw_tag == default_ver)
+		if head_sha:
+			payload['target_commitish'] = head_sha
+		created = self.__send_mutation('POST', f'repos/{slug}/releases', payload)
+		rid = created.get('id')
+		if not isinstance(rid, int) or isinstance(rid, bool):
+			raise RuntimeError(f'GitHub release POST {slug} response lacks numeric id')
+		fetched = self.__fetch_release_by_id(slug, rid)
+		self.__verify_readback(fetched, payload)
+		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+		return self.__finalize_result('create', slug, fetched, (eff_tag, project_root, resolved))
+	# @used-by :meth:`GitHubReleaseService.execute_cli()`
+	# @used-by tests/1–20/17.py::T17::t7
+	def edit(self, *, repo: str | None=None, repo_root: Path | None=None, tag: str | None=None, title: str='', body: str='', draft: bool=False, prerelease: bool=False, project_root: Path | None=None) -> dict[str, Any]:
+		slug, eff_tag, _, resolved, is_magento = self.__resolve_target(repo_root, repo, tag, verify_git=False)
+		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
+		self.__validate_magento_policy(is_magento, resolved, eff_tag, payload, require_bump=False)
+		existing = self.__find_release_for_edit(slug, eff_tag)
+		rid = existing.get('id')
+		if not isinstance(rid, int) or isinstance(rid, bool):
+			raise RuntimeError(f'GitHub release {slug} tag {eff_tag} lacks numeric id')
+		self.__send_mutation('PATCH', f'repos/{slug}/releases/{rid}', payload)
+		fetched = self.__fetch_release_by_id(slug, rid)
+		self.__verify_readback(fetched, payload)
+		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+		return self.__finalize_result('edit', slug, fetched, (eff_tag, project_root, resolved))
+	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
+	# @used-by :meth:`GitHubReleaseService.execute_cli()`
+	@staticmethod
+	def __cwd_matching_repo_root(req_repo: str | None) -> Path | None:
+		cwd = Path.cwd().resolve()
+		git_root = next((anc for anc in (cwd, *cwd.parents) if (anc / '.git').exists()), None)
+		slug = str(EvidenceWorkspace.origin_repo_slug(git_root) or '').strip() if None is not git_root else ''
+		want = str(req_repo or '').strip()
+		return git_root if slug and ((not want) or slug.lower() == want.lower()) else None
 	# @used-by :meth:`GitHubReleaseService.__verify_repo_tag()`
 	# @used-by :meth:`GitHubReleaseService.resolve_pushed_tag_sha()`
 	@staticmethod
@@ -161,22 +234,6 @@ class GitHubReleaseService:
 				else:
 					direct[ref] = parts[0].strip()
 		return {name: peeled.get(name, sha) for name, sha in direct.items() if peeled.get(name, sha)}
-	# @used-by :meth:`GitHubReleaseService.__finalize_result()`
-	def __persist_evidence(self, slug: str, tag: str, action: str, fetched: dict[str, Any], *, project_root: Path | None, repo_root: Path | None) -> str | None:
-		_, cid = SessionDetector().detect()
-		safe_repo = slug.replace('/', '__')
-		safe_tag = _SAFE_TAG_RE.sub('_', tag).strip('_') or 'unknown'
-		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-		iss_extra = {'issue_number': self.__issue_number, 'issue_url': f'https://github.com/{slug}/issues/{self.__issue_number}'} if None is not self.__issue_number else {}
-		record = {'action': action, 'api_url': fetched.get('url'), 'body': fetched.get('body'), 'conversation_id': cid or None, 'draft': fetched.get('draft'), 'html_url': fetched.get('html_url'), 'id': fetched.get('id'), 'kind': 'release', 'name': fetched.get('name'), 'prerelease': fetched.get('prerelease'), 'published_at': fetched.get('published_at'), 'raw': fetched, 'repo': slug, 'tag_name': fetched.get('tag_name'), 'target_commitish': fetched.get('target_commitish'), 'turn_key': os.environ.get('HARNESS_TURN_KEY') or None, 'url': fetched.get('html_url'), 'verified': True, **iss_extra}
-		payload_bytes = (json.dumps(record, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
-		primary: str | None = None
-		for gh_root, _ in EvidenceWorkspace().resolve_issue_targets([], slug, project_root=project_root, code_repo=repo_root):
-			target = gh_root / safe_repo / f'release-{safe_tag}.json'
-			replace_bytes(target, payload_bytes)
-			if None is primary:
-				primary = str(target)
-		return primary
 	# @used-by :meth:`GitHubReleaseService.__verify_repo_tag()`
 	# @used-by :meth:`GitHubReleaseService.resolve_pushed_tag_sha()`
 	@staticmethod
@@ -221,28 +278,6 @@ class GitHubReleaseService:
 			raise ValueError(f'Invalid GitHub repository slug {slug!r}; expected owner/repo')
 		head_sha = GitHubReleaseService.__verify_repo_tag(resolved, eff_tag) if None is not resolved and verify_git else None
 		return (slug, eff_tag, head_sha, resolved, is_magento)
-	# @used-by :meth:`GitHubReleaseService.__fetch_json()`
-	# @used-by :meth:`GitHubReleaseService.__send_mutation()`
-	def __run_gh(self, argv: list[str], *, input_text: str | None=None) -> Any:
-		if None is not self.__gh_runner:
-			r: Any = self.__gh_runner(argv, input_text=input_text)
-		else:
-			io_kw: dict[str, Any] = {'input': input_text} if None is not input_text else {'stdin': subprocess.DEVNULL}
-			r = subprocess.run([shutil.which('gh') or 'gh', *argv], capture_output=True, check=False, creationflags=_NO_WINDOW, encoding='utf-8', env={**os.environ, 'GIT_TERMINAL_PROMPT': '0'}, errors='replace', text=True, timeout=30, **io_kw)
-		return r
-	# @used-by :meth:`GitHubReleaseService.create()`
-	# @used-by :meth:`GitHubReleaseService.edit()`
-	def __send_mutation(self, method: str, endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
-		proc = self.__run_gh(['api', '--method', method, endpoint, '--input', '-'], input_text=json.dumps(payload, ensure_ascii=False))
-		if 0 != proc.returncode:
-			raise RuntimeError(f"GitHub release {method} {endpoint} failed: {(proc.stderr or proc.stdout or '').strip()}")
-		try:
-			data = json.loads(proc.stdout)
-		except ValueError as exc:
-			raise RuntimeError(f'GitHub release {method} {endpoint} returned invalid JSON') from exc
-		if not isinstance(data, dict):
-			raise RuntimeError(f'GitHub release {method} {endpoint} returned non-object payload')
-		return data
 	# @used-by :meth:`GitHubReleaseService.create()`
 	# @used-by :meth:`GitHubReleaseService.edit()`
 	@classmethod
@@ -282,41 +317,6 @@ class GitHubReleaseService:
 		if head_sha.lower() != str(cls.resolve_pushed_tag_sha(resolved, eff_tag) or '').lower():
 			raise RuntimeError(f'Release tag {eff_tag!r} in {resolved} is not pushed to origin matching HEAD')
 		return head_sha
-	# @used-by :meth:`GitHubReleaseService.execute_cli()`
-	# @used-by tests/61–80/73.py::T73::t6
-	# @used-by tests/61–80/73.py::T73::t7
-	def create(self, *, repo_root: Path | None=None, repo: str | None=None, tag: str | None=None, title: str='', body: str='', draft: bool=False, prerelease: bool=False, project_root: Path | None=None) -> dict[str, Any]:
-		slug, eff_tag, head_sha, resolved, is_magento = self.__resolve_target(repo_root, repo, tag, verify_git=None is not repo_root)
-		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
-		raw_tag = str(tag or '').strip()
-		# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
-		default_ver = str((self.__magento_spec().read_composer_manifest(resolved) or {}).get('version') or '').strip() if is_magento and None is not resolved else ''
-		self.__validate_magento_policy(is_magento, resolved, eff_tag, payload, require_bump=(not raw_tag) or raw_tag == default_ver)
-		if head_sha:
-			payload['target_commitish'] = head_sha
-		created = self.__send_mutation('POST', f'repos/{slug}/releases', payload)
-		rid = created.get('id')
-		if not isinstance(rid, int) or isinstance(rid, bool):
-			raise RuntimeError(f'GitHub release POST {slug} response lacks numeric id')
-		fetched = self.__fetch_release_by_id(slug, rid)
-		self.__verify_readback(fetched, payload)
-		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-		return self.__finalize_result('create', slug, fetched, (eff_tag, project_root, resolved))
-	# @used-by :meth:`GitHubReleaseService.execute_cli()`
-	# @used-by tests/1–20/17.py::T17::t7
-	def edit(self, *, repo: str | None=None, repo_root: Path | None=None, tag: str | None=None, title: str='', body: str='', draft: bool=False, prerelease: bool=False, project_root: Path | None=None) -> dict[str, Any]:
-		slug, eff_tag, _, resolved, is_magento = self.__resolve_target(repo_root, repo, tag, verify_git=False)
-		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
-		self.__validate_magento_policy(is_magento, resolved, eff_tag, payload, require_bump=False)
-		existing = self.__find_release_for_edit(slug, eff_tag)
-		rid = existing.get('id')
-		if not isinstance(rid, int) or isinstance(rid, bool):
-			raise RuntimeError(f'GitHub release {slug} tag {eff_tag} lacks numeric id')
-		self.__send_mutation('PATCH', f'repos/{slug}/releases/{rid}', payload)
-		fetched = self.__fetch_release_by_id(slug, rid)
-		self.__verify_readback(fetched, payload)
-		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
-		return self.__finalize_result('edit', slug, fetched, (eff_tag, project_root, resolved))
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_github_release()`
 	# @used-by tests/61–80/73.py::T73::t11
 	# @used-by tests/61–80/73.py::T73::t8

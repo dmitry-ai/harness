@@ -180,10 +180,6 @@ class ProjectPaths:
 		self.linked_roots = tuple((Path(self.__resolve_rel_to_root(item)).resolve() for item in raw_links))
 		self.__init_similar_projects(prof_spec, register_links)
 		self.journal_legacy_fallbacks = tuple((Path(self.__resolve_rel_to_root(item)) for item in prof_spec['journal_legacy_fallbacks']))
-	# @used-by :meth:`ProjectPaths.to_dict()`
-	@staticmethod
-	def __path_exists(p_str: str) -> bool:
-		return any((Path(m).exists() for m in glob.glob(p_str, recursive=True))) if '*' in p_str or '?' in p_str else Path(p_str).exists()
 	# 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 	# @used-by :meth:`ProjectPaths.__resolve_effective_journal_dir()`
 	# @used-by :meth:`ProjectPaths.journal_dir()`
@@ -728,3 +724,7 @@ class ProjectPaths:
 	@property
 	def worktrees_dir(self) -> Path:
 		return Path(self.paths_str['worktrees_dir'])
+	# @used-by :meth:`ProjectPaths.to_dict()`
+	@staticmethod
+	def __path_exists(p_str: str) -> bool:
+		return any((Path(m).exists() for m in glob.glob(p_str, recursive=True))) if '*' in p_str or '?' in p_str else Path(p_str).exists()

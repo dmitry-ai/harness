@@ -32,11 +32,6 @@ class ReportValidator:
 					checks = item.get('text_checks')
 					if not isinstance(checks, dict) or any((not df_is_sne(checks.get(key)) for key in self.text_checks)):
 						issues.append(str(item.get('claim_id')) + ': assess source applicability, scope, role, relevance, deduplication and numerical provenance')
-	# @used-by :meth:`Df.Harness.Review.VerdictRecorder.VerdictRecorder.record()`
-	# @used-by :meth:`ReportValidator.validate()`
-	@staticmethod
-	def is_falsifier_report(data: dict) -> bool:
-		return 'falsifier' == data.get('review_mode') or ('disproved_claims' in data and 'claim_reviews' not in data)
 	# @used-by :func:`Df.Harness.lib.text_review.dfh_text_review_issues()`
 	# @used-by :func:`agent_tools.review.report_issues()`
 	# @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__load_and_check()`
@@ -54,3 +49,8 @@ class ReportValidator:
 			except (OSError, ValueError, KeyError, TypeError) as exc:
 				r.append(str(exc))
 		return IssueHintAnnotator('review', r).annotate()
+	# @used-by :meth:`Df.Harness.Review.VerdictRecorder.VerdictRecorder.record()`
+	# @used-by :meth:`ReportValidator.validate()`
+	@staticmethod
+	def is_falsifier_report(data: dict) -> bool:
+		return 'falsifier' == data.get('review_mode') or ('disproved_claims' in data and 'claim_reviews' not in data)

@@ -46,6 +46,73 @@ class IdeaPhpInspectionRunner:
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
+	# @used-by :meth:`IdeaPhpInspectionRunner.__run_locked()`
+	def __exec_runner(self, plan: dict[str, Any], ctx: dict[str, Any], min_severity: str, timeout: float) -> dict[str, Any]:
+		# 2026-12-27
+		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+		# https://github.com/dmitry-ai/harness/issues/1124
+		exe = plan['inspect_bat']
+		cmd = [*([str(exe), 'inspect'] if 'idea.exe' == exe.name.lower() else [str(exe)]), str(ctx['instance_dir']), str(plan['php_profile']), str(plan['out_dir']), '-d', str(ctx['scope_dir']), '-v2']
+		env = {**os.environ, 'IDEA_PROPERTIES': plan['properties_file'].as_posix(), 'IDEA_VM_OPTIONS': (plan['properties_file'].parent / 'idea64.exe.vmoptions').as_posix()}
+		try:
+			proc = self.__runner(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=timeout, check=False)
+		except (subprocess.TimeoutExpired, TimeoutError) as exc:
+			r = self.__empty_result([f'IntelliJ inspect.bat timed out after {timeout:.1f}s: {exc}'], cmd=cmd, exit_code=124, min_severity=min_severity)
+		except OSError as exc:
+			r = self.__empty_result([f'Failed to launch inspect.bat: {exc}'], cmd=cmd, min_severity=min_severity)
+		else:
+			r = self.__merge_proc_result(proc, cmd, (plan, ctx), min_severity)
+		return r
+	# 2026-12-27
+	# "Implement IdeaPhpInspectionRunner CLI verifier":
+	# https://github.com/dmitry-ai/harness/issues/1094
+	# @used-by :meth:`IdeaPhpInspectionRunner.run_target()`
+	def __resolve_tool_paths(self, has_macros: bool) -> tuple[dict[str, Path | None], list[str]]:
+		o, appd = (self.__opts, self.find_appdata_idea_dir(self.__opts.get('appdata')))
+		def_prof, def_plug = (None, None) if None is appd else (appd / 'inspection/dfediuk.xml', appd / 'plugins')
+		getp = lambda k, fb: Path(o[k]).resolve() if None is not o.get(k) else fb
+		ibat, prof, plug = (getp('inspect_bat', self.find_inspect_bat(o.get('jb_base'))), getp('profile_xml', def_prof), getp('plugins_dir', def_plug))
+		jar = getp('df_idea_jar', self.DEFAULT_DF_IDEA_JAR if self.DEFAULT_DF_IDEA_JAR.is_file() else None)
+		checks = [('inspect.bat', ibat, Path.is_file), ('dfediuk.xml profile', prof, Path.is_file), ('IDEA plugins dir', plug, Path.is_dir)]
+		if has_macros or None is not o.get('df_idea_jar'):
+			checks.append(('df-idea.jar', jar, Path.is_file))
+		return ({'df_idea_jar': jar, 'inspect_bat': ibat, 'plugins_dir': plug, 'profile_xml': prof}, [f'Required {lbl} not found: {p}' for lbl, p, chk in checks if None is p or (not chk(p))])
+	# 2026-12-27
+	# "Implement IdeaPhpInspectionRunner CLI verifier":
+	# https://github.com/dmitry-ai/harness/issues/1094
+	# @used-by :meth:`IdeaPhpInspectionRunner.run_target()`
+	def __run_locked(self, iso_dir: Path, paths: dict[str, Path | None], ctx: dict[str, Any], cfg: tuple[str, float]) -> dict[str, Any]:
+		sev, timeout = cfg
+		try:
+			with dfh_locked(iso_dir / '.inspect.lock', timeout=timeout):
+				prop_p, php_prof = (self.write_isolated_properties(iso_dir, paths['plugins_dir'], paths['df_idea_jar']), iso_dir / 'dfediuk-php-only.xml')
+				cnt, perrs = self.build_php_only_profile(paths['profile_xml'], php_prof)
+				with tempfile.TemporaryDirectory(dir=iso_dir / 'output') as out_td:
+					r = self.__empty_result(perrs, min_severity=sev) if perrs else self.__exec_runner({'inspect_bat': paths['inspect_bat'], 'out_dir': Path(out_td), 'php_profile': php_prof, 'php_tool_count': cnt, 'properties_file': prop_p}, ctx, sev, timeout)
+		except TimeoutError as exc:
+			r = self.__empty_result([f'Timed out waiting for IDEA inspection lock: {exc}'], exit_code=124, min_severity=sev)
+		return r
+	# 2026-12-27
+	# "Implement IdeaPhpInspectionRunner CLI verifier":
+	# https://github.com/dmitry-ai/harness/issues/1094
+	# @used-by :meth:`IdeaPhpInspectionRunner.exec_cli()`
+	# @used-by tests/81–100/94.py::T94::t11
+	# @used-by tests/81–100/94.py::T94::t5
+	# @used-by tests/81–100/94.py::T94::t6
+	# @used-by tests/81–100/94.py::T94::t7
+	# @used-by tests/81–100/94.py::T94::t9
+	def run_target(self, target: Path | str, *, file_filters: Sequence[Path | str]=(), min_severity: str='WARNING', timeout: float=DEFAULT_TIMEOUT) -> dict[str, Any]:
+		sev = str(min_severity or 'WARNING').strip().upper().replace('_', ' ')
+		ctx, errs = self.resolve_context(target, project_root=self.__opts.get('project_root'), m_latest_root=self.__opts.get('m_latest_root'), file_filters=file_filters) if sev in self.SEVERITY_RANK else (None, [f'Unsupported min_severity: {min_severity}'])
+		if errs or None is ctx:
+			r = self.__empty_result(errs, min_severity=sev)
+		else:
+			paths, perrs = self.__resolve_tool_paths(bool(ctx['idea_macros']))
+			r = self.__empty_result(perrs, min_severity=sev) if perrs else self.__run_locked(ctx['workspace_root'] / '\ua616/data/idea-inspect' / ctx['workspace_root'].name, paths, ctx, (sev, timeout))
+		return r
+	# 2026-12-27
+	# "Implement IdeaPhpInspectionRunner CLI verifier":
+	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.__map_filters()`
 	# @used-by :meth:`IdeaPhpInspectionRunner.__map_to_m_latest()`
 	@classmethod
@@ -84,26 +151,6 @@ class IdeaPhpInspectionRunner:
 	@staticmethod
 	def __empty_result(errors: list[str], *, cmd: list[str] | None=None, exit_code: int=2, min_severity: str='WARNING') -> dict[str, Any]:
 		return {'command': list(cmd or ()), 'errors': list(errors), 'exit_code': exit_code, 'idea_exit_code': None, 'instance_dir': '', 'min_severity': min_severity, 'php_tool_count': 0, 'problem_count': 0, 'problems': [], 'profile_xml': '', 'valid': False, 'workspace_root': ''}
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.__run_locked()`
-	def __exec_runner(self, plan: dict[str, Any], ctx: dict[str, Any], min_severity: str, timeout: float) -> dict[str, Any]:
-		# 2026-12-27
-		# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
-		# https://github.com/dmitry-ai/harness/issues/1124
-		exe = plan['inspect_bat']
-		cmd = [*([str(exe), 'inspect'] if 'idea.exe' == exe.name.lower() else [str(exe)]), str(ctx['instance_dir']), str(plan['php_profile']), str(plan['out_dir']), '-d', str(ctx['scope_dir']), '-v2']
-		env = {**os.environ, 'IDEA_PROPERTIES': plan['properties_file'].as_posix(), 'IDEA_VM_OPTIONS': (plan['properties_file'].parent / 'idea64.exe.vmoptions').as_posix()}
-		try:
-			proc = self.__runner(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=timeout, check=False)
-		except (subprocess.TimeoutExpired, TimeoutError) as exc:
-			r = self.__empty_result([f'IntelliJ inspect.bat timed out after {timeout:.1f}s: {exc}'], cmd=cmd, exit_code=124, min_severity=min_severity)
-		except OSError as exc:
-			r = self.__empty_result([f'Failed to launch inspect.bat: {exc}'], cmd=cmd, min_severity=min_severity)
-		else:
-			r = self.__merge_proc_result(proc, cmd, (plan, ctx), min_severity)
-		return r
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
@@ -294,20 +341,6 @@ class IdeaPhpInspectionRunner:
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.run_target()`
-	def __resolve_tool_paths(self, has_macros: bool) -> tuple[dict[str, Path | None], list[str]]:
-		o, appd = (self.__opts, self.find_appdata_idea_dir(self.__opts.get('appdata')))
-		def_prof, def_plug = (None, None) if None is appd else (appd / 'inspection/dfediuk.xml', appd / 'plugins')
-		getp = lambda k, fb: Path(o[k]).resolve() if None is not o.get(k) else fb
-		ibat, prof, plug = (getp('inspect_bat', self.find_inspect_bat(o.get('jb_base'))), getp('profile_xml', def_prof), getp('plugins_dir', def_plug))
-		jar = getp('df_idea_jar', self.DEFAULT_DF_IDEA_JAR if self.DEFAULT_DF_IDEA_JAR.is_file() else None)
-		checks = [('inspect.bat', ibat, Path.is_file), ('dfediuk.xml profile', prof, Path.is_file), ('IDEA plugins dir', plug, Path.is_dir)]
-		if has_macros or None is not o.get('df_idea_jar'):
-			checks.append(('df-idea.jar', jar, Path.is_file))
-		return ({'df_idea_jar': jar, 'inspect_bat': ibat, 'plugins_dir': plug, 'profile_xml': prof}, [f'Required {lbl} not found: {p}' for lbl, p, chk in checks if None is p or (not chk(p))])
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.resolve_context()`
 	@classmethod
 	def __route_workspace(cls, tpath: Path, m_latest_root: Path | str | None, filters: Sequence[Path]) -> tuple[dict[str, Any] | None, list[str]]:
@@ -318,21 +351,6 @@ class IdeaPhpInspectionRunner:
 		else:
 			enc = cls.__find_enclosing_workspace(tpath)
 			r = (cls.__make_ctx(enc, tpath, filters), []) if None is not enc else (None, m_errs or [f'No IntelliJ IDEA workspace found for {tpath.as_posix()}'])
-		return r
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.run_target()`
-	def __run_locked(self, iso_dir: Path, paths: dict[str, Path | None], ctx: dict[str, Any], cfg: tuple[str, float]) -> dict[str, Any]:
-		sev, timeout = cfg
-		try:
-			with dfh_locked(iso_dir / '.inspect.lock', timeout=timeout):
-				prop_p, php_prof = (self.write_isolated_properties(iso_dir, paths['plugins_dir'], paths['df_idea_jar']), iso_dir / 'dfediuk-php-only.xml')
-				cnt, perrs = self.build_php_only_profile(paths['profile_xml'], php_prof)
-				with tempfile.TemporaryDirectory(dir=iso_dir / 'output') as out_td:
-					r = self.__empty_result(perrs, min_severity=sev) if perrs else self.__exec_runner({'inspect_bat': paths['inspect_bat'], 'out_dir': Path(out_td), 'php_profile': php_prof, 'php_tool_count': cnt, 'properties_file': prop_p}, ctx, sev, timeout)
-		except TimeoutError as exc:
-			r = self.__empty_result([f'Timed out waiting for IDEA inspection lock: {exc}'], exit_code=124, min_severity=sev)
 		return r
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
@@ -417,24 +435,6 @@ class IdeaPhpInspectionRunner:
 		else:
 			pctx = ProjectDetector.detect_context(project_root)
 			r = (cls.__make_ctx(pctx, tpath, filters), []) if pctx.existing_instances else (None, [f'No IntelliJ IDEA instance found under {pctx.root.as_posix()}'])
-		return r
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`IdeaPhpInspectionRunner.exec_cli()`
-	# @used-by tests/81–100/94.py::T94::t11
-	# @used-by tests/81–100/94.py::T94::t5
-	# @used-by tests/81–100/94.py::T94::t6
-	# @used-by tests/81–100/94.py::T94::t7
-	# @used-by tests/81–100/94.py::T94::t9
-	def run_target(self, target: Path | str, *, file_filters: Sequence[Path | str]=(), min_severity: str='WARNING', timeout: float=DEFAULT_TIMEOUT) -> dict[str, Any]:
-		sev = str(min_severity or 'WARNING').strip().upper().replace('_', ' ')
-		ctx, errs = self.resolve_context(target, project_root=self.__opts.get('project_root'), m_latest_root=self.__opts.get('m_latest_root'), file_filters=file_filters) if sev in self.SEVERITY_RANK else (None, [f'Unsupported min_severity: {min_severity}'])
-		if errs or None is ctx:
-			r = self.__empty_result(errs, min_severity=sev)
-		else:
-			paths, perrs = self.__resolve_tool_paths(bool(ctx['idea_macros']))
-			r = self.__empty_result(perrs, min_severity=sev) if perrs else self.__run_locked(ctx['workspace_root'] / '\ua616/data/idea-inspect' / ctx['workspace_root'].name, paths, ctx, (sev, timeout))
 		return r
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":

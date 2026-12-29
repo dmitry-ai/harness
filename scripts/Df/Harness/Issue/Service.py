@@ -272,11 +272,6 @@ class Service:
 		payload, state['body'] = IssueMetadataPrepender(self.workspace, self.__api).prepare_edit_payload(IssueMetadataPrepender.EditMetadataRequest(body=ctx['body'], consumable=tuple(ctx['consumable']), no_metadata=bool(getattr(ctx['args'], 'no_metadata', False)), number=ctx['number'], project_root=ctx['project_root'], repo=ctx['repo']), ctx['payload']) if None is not ctx['body'] else (ctx['payload'], None)
 		self.__api(f"repos/{ctx['repo']}/issues/{ctx['number']}", method='PATCH', payload=payload)
 		return ctx['number']
-	# @used-by :mod:`agent_tools.issues.service`
-	@classmethod
-	def bind_runtime_hooks(cls, *, verify_fn=None, dump_fn=None) -> None:
-		cls.__verify_fn = verify_fn
-		cls.__dump_fn = dump_fn
 	# @used-by :meth:`Df.Harness.Issue.IssueFetcher.IssueFetcher.fetch()`
 	def call_api(self, endpoint: str, *, method: str='GET', payload: dict[str, Any] | None=None, paginate: bool=False) -> Any:
 		return self.__api(endpoint, method=method, payload=payload, paginate=paginate)
@@ -410,3 +405,8 @@ class Service:
 		# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
 		# https://github.com/dmitry-ai/harness/issues/1168
 		return self.__verify_parent({'parent_number': parent_number, 'project_root': project_root, 'repo': repo, 'require_design_ready': require_design_ready, 'require_open': require_open, 'self_number': self_number, 'source_files': source_files})
+	# @used-by :mod:`agent_tools.issues.service`
+	@classmethod
+	def bind_runtime_hooks(cls, *, verify_fn=None, dump_fn=None) -> None:
+		cls.__verify_fn = verify_fn
+		cls.__dump_fn = dump_fn

@@ -6,6 +6,37 @@ import re
 # 2026-11-27 "Reorganize Harness scripts into single-class Mage2Pro modules": https://github.com/dmitry-ai/harness/issues/338
 class NativeRole:
 	__SAFE_NAME_RE = re.compile(r'^[A-Za-z0-9_-]+$')
+	# @used-by :func:`agent_tools.arch.native_role.populate_antigravity_roles()`
+	# @used-by tests/41–60/58.py::T58::t6
+	# @used-by tests/41–60/58.py::T58::t9
+	def populate_antigravity(self, outputs: dict, primary: Path, canon: Path, ag_cfg: dict) -> None:
+		ag_roles = ag_cfg.get('roles') or {}
+		if 'AF' in ag_roles:
+			# 2026-12-28
+			# "Inject on-demand rule catalog into Antigravity af-worker manifest in NativeRole":
+			# https://github.com/dmitry-ai/harness/issues/1160
+			from Df.Harness.Gate.RulesManifest import RulesManifest
+			model_line = NativeRole.__antigravity_model_line(ag_cfg, ag_roles['AF'])
+			worker_p = (canon / 'agents/worker.md').as_posix()
+			af_body = f'---\nname: af-worker\ndescription: "Extracts and verifies Upwork evidence for an assigned question."\n{model_line}subagent: true\nmainAgent: false\n---\nRead the shared worker protocol: {worker_p}  \nEnvironment: Antigravity.  \nFollow the platform protocol and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nUse `harness.py extract` and `harness.py evidence-query` on saved captures instead of reading raw HTML/JSON bodies into context, write structured findings to the assigned output path (default `\ua616/KB/Evidence/<question>-extract.json`), and return only that file path plus a compact summary of verified facts, quotes, and gaps.  \n<!-- https://github.com/dmitry-ai/harness/issues/217 -->  \n'
+			outputs[primary / 'agents/af-worker.md'] = NativeRole.__inject_role_catalog('AF', af_body, RulesManifest.render_on_demand_catalog(primary, canon), canon)
+		if 'ARCH' in ag_roles:
+			model_line = NativeRole.__antigravity_model_line(ag_cfg, ag_roles['ARCH'])
+			proto_p = (canon / 'agents/arch-protocol.md').as_posix()
+			# 2026-12-05 "Declare Antigravity arch-auditor tools frontmatter and validate in DoctorAuditor": https://github.com/dmitry-ai/harness/issues/541
+			# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+			# 2026-12-27
+			# "Mandate git --no-optional-locks in read-only architecture subagent protocols and manifests":
+			# https://github.com/dmitry-ai/harness/issues/1072
+			outputs[primary / 'agents/arch-auditor.md'] = f'---\nname: arch-auditor\ndescription: "Audits software design patterns and architecture specifications as an independent read-only falsifier."\n{model_line}tools: [read_file, run_command, manage_task]\nexcludeDefaultComponents: true\nsubagent: true\nmainAgent: false\n---\nRead the shared architecture auditor protocol: {proto_p}  \nEnvironment: Antigravity.  \nFollow the platform protocol and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nLoad the frozen package exclusively via `harness.py arch-review-input`, check for missing patterns, pattern-washing, and overengineering without modifying files (passing `--no-optional-locks` to every `git` command per `EXEC-5`), and return one compact bare JSON verdict directly in your final response (no Markdown code fence, no surrounding prose) without calling `send_message`.  \n<!-- https://github.com/dmitry-ai/harness/issues/361 -->  \n'
+		# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
+		if 'STRATEGIST' in ag_roles:
+			model_line = NativeRole.__antigravity_model_line(ag_cfg, ag_roles['STRATEGIST'])
+			proto_p = (canon / 'agents/arch-strategist-protocol.md').as_posix()
+			# 2026-12-27
+			# "Mandate git --no-optional-locks in read-only architecture subagent protocols and manifests":
+			# https://github.com/dmitry-ai/harness/issues/1072
+			outputs[primary / 'agents/arch-strategist.md'] = f'---\nname: arch-strategist\ndescription: "Performs sterile read-only strategic architectural pivot arbitration and produces a bare JSON StrategicPivotReport."\n{model_line}tools: [read_file, run_command, manage_task]\nexcludeDefaultComponents: true\nsubagent: true\nmainAgent: false\n---\nRead the shared architecture strategist protocol: {proto_p}  \nEnvironment: Antigravity.  \nFollow the platform protocol and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nLoad the sterile pivot package exclusively via `harness.py arch-pivot-input`, synthesize orthogonal strategies without modifying files (passing `--no-optional-locks` to every `git` command per `EXEC-5`), and return one compact bare JSON StrategicPivotReport directly in your final response (no Markdown code fence, no surrounding prose) without calling `send_message`.  \n<!-- https://github.com/dmitry-ai/harness/issues/823 -->  \n'
 	# @used-by :meth:`NativeRole.populate_antigravity()`
 	@staticmethod
 	def __antigravity_model_line(ag_cfg: dict, role_cfg: dict) -> str:
@@ -77,37 +108,6 @@ class NativeRole:
 	def codex_protocol_path(canon: Path, role: str) -> str:
 		rel = {'ARCH': 'agents/arch-protocol.md', 'STRATEGIST': 'agents/arch-strategist-protocol.md'}.get(role, 'agents/worker.md')
 		return (canon / rel).as_posix()
-	# @used-by :func:`agent_tools.arch.native_role.populate_antigravity_roles()`
-	# @used-by tests/41–60/58.py::T58::t6
-	# @used-by tests/41–60/58.py::T58::t9
-	def populate_antigravity(self, outputs: dict, primary: Path, canon: Path, ag_cfg: dict) -> None:
-		ag_roles = ag_cfg.get('roles') or {}
-		if 'AF' in ag_roles:
-			# 2026-12-28
-			# "Inject on-demand rule catalog into Antigravity af-worker manifest in NativeRole":
-			# https://github.com/dmitry-ai/harness/issues/1160
-			from Df.Harness.Gate.RulesManifest import RulesManifest
-			model_line = NativeRole.__antigravity_model_line(ag_cfg, ag_roles['AF'])
-			worker_p = (canon / 'agents/worker.md').as_posix()
-			af_body = f'---\nname: af-worker\ndescription: "Extracts and verifies Upwork evidence for an assigned question."\n{model_line}subagent: true\nmainAgent: false\n---\nRead the shared worker protocol: {worker_p}  \nEnvironment: Antigravity.  \nFollow the platform protocol and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nUse `harness.py extract` and `harness.py evidence-query` on saved captures instead of reading raw HTML/JSON bodies into context, write structured findings to the assigned output path (default `\ua616/KB/Evidence/<question>-extract.json`), and return only that file path plus a compact summary of verified facts, quotes, and gaps.  \n<!-- https://github.com/dmitry-ai/harness/issues/217 -->  \n'
-			outputs[primary / 'agents/af-worker.md'] = NativeRole.__inject_role_catalog('AF', af_body, RulesManifest.render_on_demand_catalog(primary, canon), canon)
-		if 'ARCH' in ag_roles:
-			model_line = NativeRole.__antigravity_model_line(ag_cfg, ag_roles['ARCH'])
-			proto_p = (canon / 'agents/arch-protocol.md').as_posix()
-			# 2026-12-05 "Declare Antigravity arch-auditor tools frontmatter and validate in DoctorAuditor": https://github.com/dmitry-ai/harness/issues/541
-			# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
-			# 2026-12-27
-			# "Mandate git --no-optional-locks in read-only architecture subagent protocols and manifests":
-			# https://github.com/dmitry-ai/harness/issues/1072
-			outputs[primary / 'agents/arch-auditor.md'] = f'---\nname: arch-auditor\ndescription: "Audits software design patterns and architecture specifications as an independent read-only falsifier."\n{model_line}tools: [read_file, run_command, manage_task]\nexcludeDefaultComponents: true\nsubagent: true\nmainAgent: false\n---\nRead the shared architecture auditor protocol: {proto_p}  \nEnvironment: Antigravity.  \nFollow the platform protocol and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nLoad the frozen package exclusively via `harness.py arch-review-input`, check for missing patterns, pattern-washing, and overengineering without modifying files (passing `--no-optional-locks` to every `git` command per `EXEC-5`), and return one compact bare JSON verdict directly in your final response (no Markdown code fence, no surrounding prose) without calling `send_message`.  \n<!-- https://github.com/dmitry-ai/harness/issues/361 -->  \n'
-		# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
-		if 'STRATEGIST' in ag_roles:
-			model_line = NativeRole.__antigravity_model_line(ag_cfg, ag_roles['STRATEGIST'])
-			proto_p = (canon / 'agents/arch-strategist-protocol.md').as_posix()
-			# 2026-12-27
-			# "Mandate git --no-optional-locks in read-only architecture subagent protocols and manifests":
-			# https://github.com/dmitry-ai/harness/issues/1072
-			outputs[primary / 'agents/arch-strategist.md'] = f'---\nname: arch-strategist\ndescription: "Performs sterile read-only strategic architectural pivot arbitration and produces a bare JSON StrategicPivotReport."\n{model_line}tools: [read_file, run_command, manage_task]\nexcludeDefaultComponents: true\nsubagent: true\nmainAgent: false\n---\nRead the shared architecture strategist protocol: {proto_p}  \nEnvironment: Antigravity.  \nFollow the platform protocol and runtime.json; the parent agent selects the model per task complexity, and the requested selection does not prove the actual runtime model.  \nLoad the sterile pivot package exclusively via `harness.py arch-pivot-input`, synthesize orthogonal strategies without modifying files (passing `--no-optional-locks` to every `git` command per `EXEC-5`), and return one compact bare JSON StrategicPivotReport directly in your final response (no Markdown code fence, no surrounding prose) without calling `send_message`.  \n<!-- https://github.com/dmitry-ai/harness/issues/823 -->  \n'
 	# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
 	# @used-by :func:`Df.Harness.lib.native_opencode_plan.dfh_populate_opencode_shared_outputs()`
 	# @used-by tests/41–60/58.py::T58::t3

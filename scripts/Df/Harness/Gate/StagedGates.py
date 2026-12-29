@@ -61,20 +61,6 @@ class StagedGates:
 		self.__staged_paths = list(staged_paths or ())
 		self.__use_index = use_index
 		self.__policy = policy
-	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
-	# @used-by :meth:`StagedGates.__expand_aggregate_policy()`
-	@classmethod
-	def __aggregate_gate_for(cls, aspect_id: str, app_ids: frozenset[str]) -> str:
-		# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
-		if aspect_id in app_ids:
-			r = 'gate.app_aspects'
-		elif aspect_id in cls.__STAGED_AGGREGATE_MAP:
-			r = cls.__STAGED_AGGREGATE_MAP[aspect_id]
-		elif aspect_id.startswith(('code1.', 'code2.', 'code3.', 'code4.')):
-			r = 'gate.code_style'
-		else:
-			r = ''
-		return r
 	# 2026-12-27
 	# "Dispatch staged binary blobs to app GIT_STAGED aspects in StagedGates":
 	# https://github.com/dmitry-ai/harness/issues/1131
@@ -85,44 +71,6 @@ class StagedGates:
 		surf = 'code_file' if self.__is_code_style_target(rel) else None
 		tgt, ctx = StageAdapter.for_git_staged(rel, text, baseline_text=base, repo_root=str(self.__repo_root), surface=surf, policy=eff_pol)
 		return [v.message for v in eng.evaluate(Stage.GIT_STAGED, tgt, ctx)['violations']]
-	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
-	# @used-by :meth:`StagedGates.verify_per_file()`
-	@classmethod
-	def __expand_aggregate_policy(cls, policy: TurnAspectPolicy, reg: AspectRegistry, app_specs: tuple) -> TurnAspectPolicy:
-		if policy.is_unrestricted() or (not policy.grants):
-			r = policy
-		else:
-			app_ids = frozenset((s.id for s in app_specs))
-			eff_grants = dict(policy.grants)
-			changed = False
-			for spec in reg.all_specs():
-				agg = cls.__aggregate_gate_for(spec.id, app_ids)
-				if agg and agg in policy.grants:
-					eff_grants[spec.id] = eff_grants.get(spec.id, frozenset()) | policy.grants[agg]
-					changed = True
-			r = TurnAspectPolicy(grants=eff_grants, restrictions=policy.restrictions, presets=policy.presets, policy_sha256=policy.policy_sha256, policy_verification_required=policy.policy_verification_required, pending_retry=policy.pending_retry) if changed else policy
-		return r
-	# @used-by :meth:`StagedGates.__eval_text_file()`
-	# @used-by :meth:`StagedGates.__is_per_file_target()`
-	# @used-by :meth:`StagedGates.__verify_binary_app_files()`
-	@staticmethod
-	def __is_code_style_target(rel: str) -> bool:
-		return rel.lower().endswith('.py') or NonPyCodeStyleSpecification.is_supported_rel(rel)
-	# @used-by :meth:`StagedGates.verify_per_file()`
-	@classmethod
-	def __is_per_file_target(cls, rel: str) -> bool:
-		return cls.__is_code_style_target(rel) or cls.__needs_head_baseline(rel) or cls.__is_spec_target(rel)
-	# @used-by :meth:`StagedGates.__is_per_file_target()`
-	@staticmethod
-	def __is_spec_target(rel: str) -> bool:
-		return HookStartupBudgetSpecification.is_target(rel) or HookManifestOverlapSpecification.is_target(rel) or TurnBeginCommandSpecification.is_target(rel) or CommandRegexBanSpecification.is_target(rel) or SingleCodecAstVisitor.is_target(rel) or GatePolicyInvariantSpecification.is_target(rel)
-	# @used-by :meth:`StagedGates.__eval_text_file()`
-	# @used-by :meth:`StagedGates.__is_per_file_target()`
-	@staticmethod
-	def __needs_head_baseline(rel: str) -> bool:
-		# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
-		from Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck import Code3XrefRemovalNoCommentCheck
-		return rel.lower().endswith('.py') or SubprocessHygieneChecker.is_target(rel) or df_path_suffix(rel) in IssueCommentScanner.SUPPORTED_SUFFIXES or Code3XrefRemovalNoCommentCheck.is_target_rel(rel)
 	# @used-by :meth:`StagedGates.verify_per_file()`
 	def __normalized_paths(self) -> list[str]:
 		out: list[str] = []
@@ -180,18 +128,6 @@ class StagedGates:
 					tgt, ctx = StageAdapter.for_git_staged(rel, '', baseline_text=None, repo_root=repo_str, surface=surf, extra={'baseline_bytes': blobs.get(f'HEAD:{rel}'), 'raw_bytes': raw_b}, policy=eff_pol)
 					out.extend((v.message for v in app_eng.evaluate(Stage.GIT_STAGED, tgt, ctx)['violations']))
 		return out
-	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedGatePolicyCheck.StagedGatePolicyCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck.StagedSubprocessHygieneCheck.evaluate()`
-	# @used-by :meth:`StagedGates.__normalized_paths()`
-	@staticmethod
-	def norm_rel(raw: str | None) -> str:
-		rel = str(raw or '').strip().replace('\\', '/')
-		while rel.startswith('./') or rel.startswith('/'):
-			rel = rel[2:] if rel.startswith('./') else rel[1:]
-		return rel
 	# @used-by :func:`agent_tools.staged_gates.verify_staged_extra_gates()`
 	# @used-by tests/21–40/22.py::T22::t3
 	# @used-by tests/21–40/22.py::T22::t6
@@ -253,3 +189,67 @@ class StagedGates:
 				bin_rels.append(rel)
 		violations.extend(self.__verify_binary_app_files(bin_rels, app_specs, eff_pol))
 		return violations
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`StagedGates.__expand_aggregate_policy()`
+	@classmethod
+	def __aggregate_gate_for(cls, aspect_id: str, app_ids: frozenset[str]) -> str:
+		# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+		if aspect_id in app_ids:
+			r = 'gate.app_aspects'
+		elif aspect_id in cls.__STAGED_AGGREGATE_MAP:
+			r = cls.__STAGED_AGGREGATE_MAP[aspect_id]
+		elif aspect_id.startswith(('code1.', 'code2.', 'code3.', 'code4.')):
+			r = 'gate.code_style'
+		else:
+			r = ''
+		return r
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`StagedGates.verify_per_file()`
+	@classmethod
+	def __expand_aggregate_policy(cls, policy: TurnAspectPolicy, reg: AspectRegistry, app_specs: tuple) -> TurnAspectPolicy:
+		if policy.is_unrestricted() or (not policy.grants):
+			r = policy
+		else:
+			app_ids = frozenset((s.id for s in app_specs))
+			eff_grants = dict(policy.grants)
+			changed = False
+			for spec in reg.all_specs():
+				agg = cls.__aggregate_gate_for(spec.id, app_ids)
+				if agg and agg in policy.grants:
+					eff_grants[spec.id] = eff_grants.get(spec.id, frozenset()) | policy.grants[agg]
+					changed = True
+			r = TurnAspectPolicy(grants=eff_grants, restrictions=policy.restrictions, presets=policy.presets, policy_sha256=policy.policy_sha256, policy_verification_required=policy.policy_verification_required, pending_retry=policy.pending_retry) if changed else policy
+		return r
+	# @used-by :meth:`StagedGates.__eval_text_file()`
+	# @used-by :meth:`StagedGates.__is_per_file_target()`
+	# @used-by :meth:`StagedGates.__verify_binary_app_files()`
+	@staticmethod
+	def __is_code_style_target(rel: str) -> bool:
+		return rel.lower().endswith('.py') or NonPyCodeStyleSpecification.is_supported_rel(rel)
+	# @used-by :meth:`StagedGates.verify_per_file()`
+	@classmethod
+	def __is_per_file_target(cls, rel: str) -> bool:
+		return cls.__is_code_style_target(rel) or cls.__needs_head_baseline(rel) or cls.__is_spec_target(rel)
+	# @used-by :meth:`StagedGates.__is_per_file_target()`
+	@staticmethod
+	def __is_spec_target(rel: str) -> bool:
+		return HookStartupBudgetSpecification.is_target(rel) or HookManifestOverlapSpecification.is_target(rel) or TurnBeginCommandSpecification.is_target(rel) or CommandRegexBanSpecification.is_target(rel) or SingleCodecAstVisitor.is_target(rel) or GatePolicyInvariantSpecification.is_target(rel)
+	# @used-by :meth:`StagedGates.__eval_text_file()`
+	# @used-by :meth:`StagedGates.__is_per_file_target()`
+	@staticmethod
+	def __needs_head_baseline(rel: str) -> bool:
+		# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
+		from Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck import Code3XrefRemovalNoCommentCheck
+		return rel.lower().endswith('.py') or SubprocessHygieneChecker.is_target(rel) or df_path_suffix(rel) in IssueCommentScanner.SUPPORTED_SUFFIXES or Code3XrefRemovalNoCommentCheck.is_target_rel(rel)
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedGatePolicyCheck.StagedGatePolicyCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedHookSpecsCheck.StagedHookSpecsCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck.StagedSubprocessHygieneCheck.evaluate()`
+	# @used-by :meth:`StagedGates.__normalized_paths()`
+	@staticmethod
+	def norm_rel(raw: str | None) -> str:
+		rel = str(raw or '').strip().replace('\\', '/')
+		while rel.startswith('./') or rel.startswith('/'):
+			rel = rel[2:] if rel.startswith('./') else rel[1:]
+		return rel

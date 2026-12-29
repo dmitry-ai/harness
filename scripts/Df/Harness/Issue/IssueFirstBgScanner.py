@@ -23,18 +23,6 @@ class IssueFirstBgScanner:
 		self.__build_write = build_write_fn
 		self.__build_action = build_action_fn
 		self.__repo_inits: list[dict[str, Any]] = [dict(ev) for ev in (pending_repo_inits or ()) if isinstance(ev, Mapping)]
-	# @used-by :meth:`IssueFirstBgScanner.__record_bg_completion()`
-	@staticmethod
-	def __bg_fin_outputs(fin_body: str, log_path: str | None) -> list[str]:
-		r = [fin_body]
-		m_log = _BG_TASK_LOG_RE.search(fin_body)
-		cand = _uri_to_local_path(m_log.group(1)) if m_log else (Path(log_path) if log_path else None)
-		if None is not cand and cand.is_file():
-			try:
-				r.append(cand.read_text(encoding='utf-8', errors='replace'))
-			except OSError:
-				pass
-		return r
 	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
 	# @used-by :meth:`IssueFirstBgScanner.__handle_run_command()`
 	# @used-by :meth:`IssueFirstBgScanner.__handle_write()`
@@ -100,11 +88,6 @@ class IssueFirstBgScanner:
 				ev['tool'] = cname
 				events.append(ev)
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
-	# @used-by :meth:`IssueFirstBgScanner.__dispatch_row_calls()`
-	@staticmethod
-	def __has_relevant_calls(calls: list[dict]) -> bool:
-		return any((c.get('name') in _WRITE_TOOLS or 'run_command' == c.get('name') for c in calls))
-	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :meth:`IssueFirstBgScanner.extract()`
 	def __process_row(self, pos: int, row: Mapping[str, Any], events: list[dict], bg_cmds: dict[str, tuple[str, str | None]]) -> None:
 		step_idx = row.get('step_index') if isinstance(row.get('step_index'), int) else pos
@@ -125,15 +108,6 @@ class IssueFirstBgScanner:
 				inits = RepoInitExtractor(step_idx, cmd, outs, cwd=self.__cwd).extract()
 				self.__repo_inits.extend(inits)
 				events.extend(inits)
-	# @used-by :meth:`IssueFirstBgScanner.__handle_run_command()`
-	@staticmethod
-	def __register_bg_tasks(cmd: str, matched: list[str], bg_cmds: dict[str, tuple[str, str | None]]) -> None:
-		joined = '\n'.join(matched)
-		m_log = _BG_TASK_LOG_RE.search(joined)
-		lp = _uri_to_local_path(m_log.group(1)) if m_log else None
-		lp_str = str(lp) if None is not lp else None
-		for tid in extract_bg_task_ids(joined):
-			bg_cmds[tid] = (cmd, lp_str)
 	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
 	# @used-by :func:`agent_tools.issue_first_bg.extract_segment_issue_first_events()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__run_fast_tail()`
@@ -147,3 +121,29 @@ class IssueFirstBgScanner:
 			if isinstance(row, Mapping):
 				self.__process_row(pos, row, events, bg_cmds)
 		return events
+	# @used-by :meth:`IssueFirstBgScanner.__record_bg_completion()`
+	@staticmethod
+	def __bg_fin_outputs(fin_body: str, log_path: str | None) -> list[str]:
+		r = [fin_body]
+		m_log = _BG_TASK_LOG_RE.search(fin_body)
+		cand = _uri_to_local_path(m_log.group(1)) if m_log else (Path(log_path) if log_path else None)
+		if None is not cand and cand.is_file():
+			try:
+				r.append(cand.read_text(encoding='utf-8', errors='replace'))
+			except OSError:
+				pass
+		return r
+	# 2026-12-01 "Use LazyTranscriptRowProxy with byte-range content loading for trace-index": https://github.com/dmitry-ai/harness/issues/490
+	# @used-by :meth:`IssueFirstBgScanner.__dispatch_row_calls()`
+	@staticmethod
+	def __has_relevant_calls(calls: list[dict]) -> bool:
+		return any((c.get('name') in _WRITE_TOOLS or 'run_command' == c.get('name') for c in calls))
+	# @used-by :meth:`IssueFirstBgScanner.__handle_run_command()`
+	@staticmethod
+	def __register_bg_tasks(cmd: str, matched: list[str], bg_cmds: dict[str, tuple[str, str | None]]) -> None:
+		joined = '\n'.join(matched)
+		m_log = _BG_TASK_LOG_RE.search(joined)
+		lp = _uri_to_local_path(m_log.group(1)) if m_log else None
+		lp_str = str(lp) if None is not lp else None
+		for tid in extract_bg_task_ids(joined):
+			bg_cmds[tid] = (cmd, lp_str)

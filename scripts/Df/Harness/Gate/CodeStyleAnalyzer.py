@@ -14,6 +14,23 @@ class CodeStyleAnalyzer:
 	def __init__(self, source: str, *, tree: ast.Module | None=None) -> None:
 		self.__source = source or ''
 		self.__tree = tree
+	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
+	# @used-by :func:`agent_tools.code_style_gate.analyze_python_style()`
+	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.__analyze_ctx_cached()`
+	def analyze(self) -> dict:
+		if None is not self.__tree:
+			tree: ast.AST | None = self.__tree
+		else:
+			try:
+				tree = ast.parse(self.__source)
+			except SyntaxError:
+				tree = None
+		if None is tree:
+			r = {'syntax_error': True, 'blanks': [], 'space_indents': [], 'double_quotes': [], 'yoda': [], 'returns': {}}
+		else:
+			blanks, space_indents, dbl_quotes = CodeStyleAnalyzer.__scan_tokens(self.__source)
+			r = {'syntax_error': False, 'blanks': blanks, 'space_indents': space_indents, 'double_quotes': dbl_quotes, 'yoda': CodeStyleAnalyzer.__collect_yoda_lines(tree), 'returns': CodeStyleAnalyzer.__unique_return_map(tree)}
+		return r
 	# @used-by :meth:`CodeStyleAnalyzer.__unique_return_map()`
 	@staticmethod
 	def __collect_fn_returns(fn_node: ast.AST) -> int:
@@ -74,20 +91,3 @@ class CodeStyleAnalyzer:
 			key = qname if 1 == idx else f'{qname}#{idx}'
 			out[key] = CodeStyleAnalyzer.__collect_fn_returns(node)
 		return out
-	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
-	# @used-by :func:`agent_tools.code_style_gate.analyze_python_style()`
-	# @used-by :meth:`Df.Harness.Gate.CodeStyleChecker.CodeStyleChecker.__analyze_ctx_cached()`
-	def analyze(self) -> dict:
-		if None is not self.__tree:
-			tree: ast.AST | None = self.__tree
-		else:
-			try:
-				tree = ast.parse(self.__source)
-			except SyntaxError:
-				tree = None
-		if None is tree:
-			r = {'syntax_error': True, 'blanks': [], 'space_indents': [], 'double_quotes': [], 'yoda': [], 'returns': {}}
-		else:
-			blanks, space_indents, dbl_quotes = CodeStyleAnalyzer.__scan_tokens(self.__source)
-			r = {'syntax_error': False, 'blanks': blanks, 'space_indents': space_indents, 'double_quotes': dbl_quotes, 'yoda': CodeStyleAnalyzer.__collect_yoda_lines(tree), 'returns': CodeStyleAnalyzer.__unique_return_map(tree)}
-		return r

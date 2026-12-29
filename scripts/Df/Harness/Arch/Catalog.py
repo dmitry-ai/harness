@@ -13,6 +13,18 @@ class Catalog:
 	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__validate_pattern_spec()`
 	def __init__(self, primary: str | Path | None=None, *, catalog: dict | None=None) -> None:
 		self.__data = Catalog.load(primary) if None is catalog else catalog
+	# @used-by :func:`agent_tools.arch.catalog.lookup_pattern()`
+	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__validate_idiom_spec()`
+	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__validate_pattern_spec()`
+	def lookup(self, name: str) -> dict | None:
+		index = self.__data.get('_lookup') or Catalog.__build_lookup_index(list(self.__data.get('patterns') or ()))
+		r: dict | None = None
+		for key in Catalog.__candidate_pattern_keys(name):
+			hit = index.get(key)
+			if None is not hit:
+				r = hit
+				break
+		return r
 	# @used-by :meth:`Catalog.load()`
 	# @used-by :meth:`Catalog.lookup()`
 	@staticmethod
@@ -80,18 +92,6 @@ class Catalog:
 			data['_lookup'] = cls.__build_lookup_index(list(data.get('patterns') or ()))
 			cls.__CACHE[key] = data
 			r = data
-		return r
-	# @used-by :func:`agent_tools.arch.catalog.lookup_pattern()`
-	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__validate_idiom_spec()`
-	# @used-by :meth:`Df.Harness.Arch.SpecValidator.SpecValidator.__validate_pattern_spec()`
-	def lookup(self, name: str) -> dict | None:
-		index = self.__data.get('_lookup') or Catalog.__build_lookup_index(list(self.__data.get('patterns') or ()))
-		r: dict | None = None
-		for key in Catalog.__candidate_pattern_keys(name):
-			hit = index.get(key)
-			if None is not hit:
-				r = hit
-				break
 		return r
 	# @used-by :func:`agent_tools.arch.catalog.catalog_pattern_names()`
 	@classmethod

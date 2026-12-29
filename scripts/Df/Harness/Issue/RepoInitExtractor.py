@@ -59,41 +59,6 @@ class RepoInitExtractor:
 		if self.__subagent_id:
 			ev['subagent_id'] = str(self.__subagent_id)
 		return ev
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`RepoInitExtractor.__step_copy_arg()`
-	@staticmethod
-	def __attached_copy_flag(tok: str, low: str, flags: tuple[str, ...]) -> str:
-		return next((tok[len(fl) + 1:] for fl in flags if low.startswith(fl + ':') or low.startswith(fl + '=')), '')
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`RepoInitExtractor.__extract_git_dir_copy()`
-	@classmethod
-	def __copy_src_dst(cls, args: tuple[str, ...]) -> tuple[str, str]:
-		state: dict[str, Any] = {'dst': '', 'pos': [], 'src': ''}
-		i = 0
-		while i < len(args):
-			i = cls.__step_copy_arg(args, i, state)
-		src, dst, pos = (state['src'], state['dst'], state['pos'])
-		eff_src = src or (pos[0] if pos else '')
-		eff_dst = dst or (pos[0] if src and pos else (pos[-1] if 2 <= len(pos) else ''))
-		return (eff_src, eff_dst)
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`RepoInitExtractor.__copy_src_dst()`
-	@classmethod
-	def __step_copy_arg(cls, args: tuple[str, ...], i: int, state: dict[str, Any]) -> int:
-		tok, low, nxt = (args[i], args[i].lower(), i + 1)
-		if low in ('-path', '-literalpath') and nxt < len(args):
-			state['src'], nxt = (args[nxt], i + 2)
-		elif low in ('-destination', '-t', '--target-directory') and nxt < len(args):
-			state['dst'], nxt = (args[nxt], i + 2)
-		elif low in cls.__COPY_SKIP_FLAGS and nxt < len(args):
-			nxt = i + 2
-		elif (val := cls.__attached_copy_flag(tok, low, ('-path', '-literalpath'))):
-			state['src'] = val
-		elif (val := cls.__attached_copy_flag(tok, low, ('-destination', '-t', '--target-directory'))):
-			state['dst'] = val
-		elif tok and (not tok.startswith('-')):
-			state['pos'].append(tok)
-		return nxt
 	# @used-by :meth:`RepoInitExtractor.__extract_gh_create()`
 	# @used-by :meth:`RepoInitExtractor.__extract_git_dir_copy()`
 	# @used-by :meth:`RepoInitExtractor.__extract_git_init()`
@@ -171,6 +136,83 @@ class RepoInitExtractor:
 			elif inv.executable in self.__COPY_EXES:
 				r = self.__extract_git_dir_copy(inv.args)
 		return r
+	# @used-by :meth:`RepoInitExtractor.extract()`
+	def __output_failed(self, joined_out: str) -> bool:
+		r = self.__require_success and (not self.__outputs)
+		if (not r) and self.__require_success and self.__outputs:
+			r = bool(parse_command_outcome(self.__outputs).get('is_failure'))
+		return r
+	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
+	# @used-by :meth:`RepoInitExtractor.__extract_gh_create()`
+	def __resolve_gh_slug(self, slug: str | None, joined_out: str, eff_root: Path | None, pos_name: str | None) -> str | None:
+		r = slug
+		if None is r and joined_out:
+			m = _GH_CREATE_URL_RE.search(joined_out)
+			r = m.group(1) if None is not m else None
+		if None is r and (not self.__require_success):
+			p_name = eff_root.name if None is not eff_root else pos_name
+			r = f'_pending/{p_name}' if p_name else None
+		return r
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_issue_first_shell()`
+	# @used-by :func:`agent_tools.issue_first_gate.build_repo_init_events()`
+	# @used-by :func:`agent_tools.issue_first_gate.is_turn_issue_shell_command()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__handle_run_command()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__record_bg_completion()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.evaluate()`
+	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__extract_shell_parts()`
+	# @used-by tests/101–120/109.py
+	# @used-by tests/101–120/111.py
+	# @used-by tests/101–120/111.py::T111::t8
+	# @used-by tests/101–120/111.py::T111::t9
+	# @used-by tests/61–80/62.py::T62::t15
+	# @used-by tests/61–80/62.py::T62::t17
+	# @used-by tests/61–80/62.py::T62::t20
+	# @used-by tests/61–80/62.py::T62::t6
+	# @used-by tests/61–80/68.py
+	def extract(self) -> list[dict[str, Any]]:
+		# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
+		r: list[dict[str, Any]] = []
+		if self.__cmd:
+			joined = '\n'.join(self.__outputs)
+			cands = [ev for inv in CommandParser.parse_all(self.__cmd) if None is not (ev := self.__extract_invocation(inv, joined))]
+			if cands and (not self.__output_failed(joined)):
+				r = cands
+		return r
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`RepoInitExtractor.__step_copy_arg()`
+	@staticmethod
+	def __attached_copy_flag(tok: str, low: str, flags: tuple[str, ...]) -> str:
+		return next((tok[len(fl) + 1:] for fl in flags if low.startswith(fl + ':') or low.startswith(fl + '=')), '')
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`RepoInitExtractor.__extract_git_dir_copy()`
+	@classmethod
+	def __copy_src_dst(cls, args: tuple[str, ...]) -> tuple[str, str]:
+		state: dict[str, Any] = {'dst': '', 'pos': [], 'src': ''}
+		i = 0
+		while i < len(args):
+			i = cls.__step_copy_arg(args, i, state)
+		src, dst, pos = (state['src'], state['dst'], state['pos'])
+		eff_src = src or (pos[0] if pos else '')
+		eff_dst = dst or (pos[0] if src and pos else (pos[-1] if 2 <= len(pos) else ''))
+		return (eff_src, eff_dst)
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`RepoInitExtractor.__copy_src_dst()`
+	@classmethod
+	def __step_copy_arg(cls, args: tuple[str, ...], i: int, state: dict[str, Any]) -> int:
+		tok, low, nxt = (args[i], args[i].lower(), i + 1)
+		if low in ('-path', '-literalpath') and nxt < len(args):
+			state['src'], nxt = (args[nxt], i + 2)
+		elif low in ('-destination', '-t', '--target-directory') and nxt < len(args):
+			state['dst'], nxt = (args[nxt], i + 2)
+		elif low in cls.__COPY_SKIP_FLAGS and nxt < len(args):
+			nxt = i + 2
+		elif (val := cls.__attached_copy_flag(tok, low, ('-path', '-literalpath'))):
+			state['src'] = val
+		elif (val := cls.__attached_copy_flag(tok, low, ('-destination', '-t', '--target-directory'))):
+			state['dst'] = val
+		elif tok and (not tok.startswith('-')):
+			state['pos'].append(tok)
+		return nxt
 	# @used-by :meth:`RepoInitExtractor.__extract_git_init()`
 	@staticmethod
 	def __first_git_init_dir(tail: tuple[str, ...]) -> str | None:
@@ -213,12 +255,6 @@ class RepoInitExtractor:
 			except (configparser.Error, OSError):
 				r = None
 		return r
-	# @used-by :meth:`RepoInitExtractor.extract()`
-	def __output_failed(self, joined_out: str) -> bool:
-		r = self.__require_success and (not self.__outputs)
-		if (not r) and self.__require_success and self.__outputs:
-			r = bool(parse_command_outcome(self.__outputs).get('is_failure'))
-		return r
 	# @used-by :meth:`RepoInitExtractor.__extract_gh_create()`
 	@classmethod
 	def __parse_gh_create_args(cls, tail: tuple[str, ...]) -> tuple[str | None, str | None, str | None]:
@@ -241,17 +277,6 @@ class RepoInitExtractor:
 					pos_name = tok
 			idx += 1
 		return (slug, src_dir, pos_name)
-	# 2026-12-12 "Unify pre-git-init target resolution across PreToolUse and IssueFirstEvaluator": https://github.com/dmitry-ai/harness/issues/682
-	# @used-by :meth:`RepoInitExtractor.__extract_gh_create()`
-	def __resolve_gh_slug(self, slug: str | None, joined_out: str, eff_root: Path | None, pos_name: str | None) -> str | None:
-		r = slug
-		if None is r and joined_out:
-			m = _GH_CREATE_URL_RE.search(joined_out)
-			r = m.group(1) if None is not m else None
-		if None is r and (not self.__require_success):
-			p_name = eff_root.name if None is not eff_root else pos_name
-			r = f'_pending/{p_name}' if p_name else None
-		return r
 	# @used-by :meth:`RepoInitExtractor.__extract_git_init()`
 	# @used-by :meth:`RepoInitExtractor.__extract_git_remote()`
 	@staticmethod
@@ -272,28 +297,3 @@ class RepoInitExtractor:
 				sub_idx = idx
 				break
 		return (git_dir, sub_idx)
-	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._append_oc_issue_first_shell()`
-	# @used-by :func:`agent_tools.issue_first_gate.build_repo_init_events()`
-	# @used-by :func:`agent_tools.issue_first_gate.is_turn_issue_shell_command()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__handle_run_command()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstBgScanner.IssueFirstBgScanner.__record_bg_completion()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.evaluate()`
-	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolReceipt.IssueFirstPreToolReceipt.__extract_shell_parts()`
-	# @used-by tests/101–120/109.py
-	# @used-by tests/101–120/111.py
-	# @used-by tests/101–120/111.py::T111::t8
-	# @used-by tests/101–120/111.py::T111::t9
-	# @used-by tests/61–80/62.py::T62::t15
-	# @used-by tests/61–80/62.py::T62::t17
-	# @used-by tests/61–80/62.py::T62::t20
-	# @used-by tests/61–80/62.py::T62::t6
-	# @used-by tests/61–80/68.py
-	def extract(self) -> list[dict[str, Any]]:
-		# 2026-12-13 "Eliminate redundant OpenCode PreToolUse scanning and outcome regex overhead": https://github.com/dmitry-ai/harness/issues/698
-		r: list[dict[str, Any]] = []
-		if self.__cmd:
-			joined = '\n'.join(self.__outputs)
-			cands = [ev for inv in CommandParser.parse_all(self.__cmd) if None is not (ev := self.__extract_invocation(inv, joined))]
-			if cands and (not self.__output_failed(joined)):
-				r = cands
-		return r

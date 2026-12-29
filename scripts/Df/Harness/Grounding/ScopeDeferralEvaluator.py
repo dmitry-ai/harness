@@ -33,6 +33,40 @@ class ScopeDeferralEvaluator:
 			if cand.exists():
 				out.append(cand.resolve())
 		return out
+	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
+	# @used-by :meth:`ScopeDeferralEvaluator.evaluate()`
+	def __filter_open_deferred(self, raw_deferred: list[dict[str, Any]]) -> list[dict[str, Any]]:
+		root, cands = (self.__resolve_project_root(), self.__candidate_repos())
+		by_key: dict[tuple[str, Any], dict[str, Any]] = {}
+		for idx, entry in enumerate(raw_deferred):
+			open_urls = [str(u) for u in dict.fromkeys((entry.get('children') or ())) if u and (not self.__is_closed_in_evidence(root, str(u), cands))]
+			if open_urls:
+				key = (str(entry.get('repo') or '').lower(), entry.get('parent_number') if None is not entry.get('parent_number') else f'idx-{idx}')
+				if key not in by_key:
+					by_key[key] = {**entry, 'children': open_urls}
+				else:
+					by_key[key]['children'] = list(dict.fromkeys([*by_key[key]['children'], *open_urls]))
+		return list(by_key.values())
+	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
+	# @used-by :meth:`ScopeDeferralEvaluator.__filter_open_deferred()`
+	def __resolve_project_root(self) -> Path | None:
+		raw = str(self.__project_root or (self.__turn_state or {}).get('project_root') or '').strip()
+		return Path(raw).resolve() if raw and Path(raw).exists() else None
+	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
+	# @used-by :func:`agent_tools.scope_deferral.evaluate_scope_deferral()`
+	# @used-by :meth:`ScopeDeferralEvaluator.check_runner()`
+	def evaluate(self) -> dict[str, Any]:
+		raw_deferred = [d for d in ((self.__lifecycle_chk or {}).get('deferred_children') or ()) if isinstance(d, dict)]
+		deferred = self.__filter_open_deferred(raw_deferred)
+		violations: list[str] = []
+		consent = self.find_explicit_stop_consent(self.__turn, self.__turn_state) if deferred else None
+		if deferred:
+			urls_str = ', '.join(self.__deferred_child_urls(deferred))
+			if (not self.__blocked_report) and None is consent:
+				violations.append(self.__consent_violation_message(urls_str, self.__collect_clarifications(self.__turn, self.__turn_state)))
+			if None is not self.__response and (not self.__has_disclosure(self.__response)):
+				violations.append(f'SCOPE-2 deferral disclosure violation: response leaves open deferred child issue(s) ({urls_str}) without explicitly stating the deferral rationale and citing user confirmation or blocker')
+		return {'verified': not violations, 'deferred_children': deferred, 'stop_consent': consent, 'violations': violations}
 	# @used-by :meth:`ScopeDeferralEvaluator.evaluate()`
 	# @used-by :meth:`ScopeDeferralEvaluator.find_explicit_stop_consent()`
 	@staticmethod
@@ -53,20 +87,6 @@ class ScopeDeferralEvaluator:
 	@staticmethod
 	def __deferred_child_urls(deferred_children: list[dict[str, Any]]) -> list[str]:
 		return list(dict.fromkeys((str(url) for entry in deferred_children for url in (entry.get('children') or ()) if url)))
-	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
-	# @used-by :meth:`ScopeDeferralEvaluator.evaluate()`
-	def __filter_open_deferred(self, raw_deferred: list[dict[str, Any]]) -> list[dict[str, Any]]:
-		root, cands = (self.__resolve_project_root(), self.__candidate_repos())
-		by_key: dict[tuple[str, Any], dict[str, Any]] = {}
-		for idx, entry in enumerate(raw_deferred):
-			open_urls = [str(u) for u in dict.fromkeys((entry.get('children') or ())) if u and (not self.__is_closed_in_evidence(root, str(u), cands))]
-			if open_urls:
-				key = (str(entry.get('repo') or '').lower(), entry.get('parent_number') if None is not entry.get('parent_number') else f'idx-{idx}')
-				if key not in by_key:
-					by_key[key] = {**entry, 'children': open_urls}
-				else:
-					by_key[key]['children'] = list(dict.fromkeys([*by_key[key]['children'], *open_urls]))
-		return list(by_key.values())
 	# @used-by :meth:`ScopeDeferralEvaluator.__consent_violation_message()`
 	@staticmethod
 	def __format_summary(clars: list[dict[str, Any]]) -> str:
@@ -100,11 +120,6 @@ class ScopeDeferralEvaluator:
 			elif str(item.get('raw_output') or '').strip():
 				rows.append((item, 'A1', str(item.get('raw_output') or '')))
 		return rows
-	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
-	# @used-by :meth:`ScopeDeferralEvaluator.__filter_open_deferred()`
-	def __resolve_project_root(self) -> Path | None:
-		raw = str(self.__project_root or (self.__turn_state or {}).get('project_root') or '').strip()
-		return Path(raw).resolve() if raw and Path(raw).exists() else None
 	# @used-by :func:`agent_tools.scope_deferral.check_runner_scope_deferral()`
 	@classmethod
 	def check_runner(cls, runner, lifecycle_chk: dict[str, Any]) -> None:
@@ -113,21 +128,6 @@ class ScopeDeferralEvaluator:
 		runner.value['scope_deferral_check'] = chk
 		if not chk['verified']:
 			runner._fail_gate('scope_deferral', '; '.join(chk['violations']))
-	# 2026-12-24 "Resolve interim-wait FILE-3 conflict and stale scope_deferral_check entries on interrupted turns": https://github.com/dmitry-ai/harness/issues/900
-	# @used-by :func:`agent_tools.scope_deferral.evaluate_scope_deferral()`
-	# @used-by :meth:`ScopeDeferralEvaluator.check_runner()`
-	def evaluate(self) -> dict[str, Any]:
-		raw_deferred = [d for d in ((self.__lifecycle_chk or {}).get('deferred_children') or ()) if isinstance(d, dict)]
-		deferred = self.__filter_open_deferred(raw_deferred)
-		violations: list[str] = []
-		consent = self.find_explicit_stop_consent(self.__turn, self.__turn_state) if deferred else None
-		if deferred:
-			urls_str = ', '.join(self.__deferred_child_urls(deferred))
-			if (not self.__blocked_report) and None is consent:
-				violations.append(self.__consent_violation_message(urls_str, self.__collect_clarifications(self.__turn, self.__turn_state)))
-			if None is not self.__response and (not self.__has_disclosure(self.__response)):
-				violations.append(f'SCOPE-2 deferral disclosure violation: response leaves open deferred child issue(s) ({urls_str}) without explicitly stating the deferral rationale and citing user confirmation or blocker')
-		return {'verified': not violations, 'deferred_children': deferred, 'stop_consent': consent, 'violations': violations}
 	# @used-by :func:`agent_tools.scope_deferral.find_explicit_stop_consent()`
 	# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.__deferred_exempt_urls()`
 	# @used-by :meth:`Df.Harness.Issue.ScopeCompletenessChecker.ScopeCompletenessChecker.check()`

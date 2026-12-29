@@ -31,47 +31,6 @@ class T100(unittest.TestCase):
 	_WT = Path(__file__).resolve().parents[2]
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
-	# @used-by :meth:`T100._seed_store()`
-	@classmethod
-	def _build_store(cls, with_ref: bool) -> tuple[Path, Path, MagentoProjectConfig, CleanCoreReferenceProvider]:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / f'ref_{int(with_ref)}'
-		store, m2v = (root / 'store', root / 'm2v')
-		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'pub', store / 'vendor/ngp/core', store / 'vendor/magento/module-email/Model'):
-			d.mkdir(parents=True, exist_ok=True)
-		for fn, doc in (('\ua616/project.json', {'apps': ['magento']}), ('\ua616/apps/magento/config.json', {'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), ('\ua616/paths.json', {'paths': {'client_code_dir': store.as_posix()}, 'variables': {'M2_VERSIONS_ROOT': m2v.as_posix()} if with_ref else {}, 'version': 1}), ('store/composer.lock', {'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]})):
-			(root / fn).write_text(json.dumps(doc), encoding='utf-8')
-		if with_ref:
-			(store / '.gitignore').write_text('*\n!*/\n# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# https://x.test/1\n!/vendor/magento/module-email/Model/A.php\n', encoding='utf-8', newline='\n')
-			for rel, body in (('pub/get.php', b"<?php\n$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n"), ('vendor/magento/module-email/Model/A.php', b'<?php\n$a = 1;\n'), ('vendor/magento/module-email/Model/font.woff2', b'\x00\x01WOF2\r\n'), ('vendor/magento/module-email/Model/latin.txt', b'caf\xe9\n')):
-				fp = m2v / '2.4.7-p4' / rel
-				fp.parent.mkdir(parents=True, exist_ok=True)
-				fp.write_bytes(body)
-		cfg = MagentoProjectConfig.load(root)
-		project_paths(root)
-		return (root, store, cfg, CleanCoreReferenceProvider(store, config=cfg, local_versions_root=m2v if with_ref else None))
-	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
-	# @used-by :meth:`T100.t1()`
-	# @used-by :meth:`T100.t10()`
-	# @used-by :meth:`T100.t15()`
-	# @used-by :meth:`T100.t16()`
-	# @used-by :meth:`T100.t17()`
-	# @used-by :meth:`T100.t19()`
-	# @used-by :meth:`T100.t2()`
-	# @used-by :meth:`T100.t20()`
-	# @used-by :meth:`T100.t3()`
-	# @used-by :meth:`T100.t4()`
-	# @used-by :meth:`T100.t6()`
-	# @used-by :meth:`T100.t9()`
-	# @used-by tests/81–100/100.py
-	@classmethod
-	def _seed_store(cls, name: str, *, with_ref: bool=True) -> tuple[Path, Path, MagentoProjectConfig, CleanCoreReferenceProvider]:
-		if with_ref not in cls._CACHE:
-			cls._CACHE[with_ref] = cls._build_store(with_ref)
-		return cls._CACHE[with_ref]
-	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		_, _, cfg, _ = self._seed_store('t1')
@@ -321,5 +280,46 @@ class T100(unittest.TestCase):
 		self.assertEqual((), hyg.evaluate(mk('vendor/magento/module-email/Model/A.php', '<?php\n$a = 1;\n')))
 		self.assertTrue(hyg.evaluate(mk('vendor/magento/module-email/Model/A.php', '<?php\n$a = 2;\n')))
 		self.assertEqual((), hyg.evaluate(mk('vendor/magento/module-email/Model/A.php', '<?php\n// 2026-12-27 A https://x.test/1\n$a = 2;\n', '<?php\n$a = 1;\n')))
+	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+	# @used-by :meth:`T100._seed_store()`
+	@classmethod
+	def _build_store(cls, with_ref: bool) -> tuple[Path, Path, MagentoProjectConfig, CleanCoreReferenceProvider]:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / f'ref_{int(with_ref)}'
+		store, m2v = (root / 'store', root / 'm2v')
+		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'pub', store / 'vendor/ngp/core', store / 'vendor/magento/module-email/Model'):
+			d.mkdir(parents=True, exist_ok=True)
+		for fn, doc in (('\ua616/project.json', {'apps': ['magento']}), ('\ua616/apps/magento/config.json', {'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), ('\ua616/paths.json', {'paths': {'client_code_dir': store.as_posix()}, 'variables': {'M2_VERSIONS_ROOT': m2v.as_posix()} if with_ref else {}, 'version': 1}), ('store/composer.lock', {'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]})):
+			(root / fn).write_text(json.dumps(doc), encoding='utf-8')
+		if with_ref:
+			(store / '.gitignore').write_text('*\n!*/\n# 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# https://x.test/1\n!/vendor/magento/module-email/Model/A.php\n', encoding='utf-8', newline='\n')
+			for rel, body in (('pub/get.php', b"<?php\n$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n"), ('vendor/magento/module-email/Model/A.php', b'<?php\n$a = 1;\n'), ('vendor/magento/module-email/Model/font.woff2', b'\x00\x01WOF2\r\n'), ('vendor/magento/module-email/Model/latin.txt', b'caf\xe9\n')):
+				fp = m2v / '2.4.7-p4' / rel
+				fp.parent.mkdir(parents=True, exist_ok=True)
+				fp.write_bytes(body)
+		cfg = MagentoProjectConfig.load(root)
+		project_paths(root)
+		return (root, store, cfg, CleanCoreReferenceProvider(store, config=cfg, local_versions_root=m2v if with_ref else None))
+	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+	# @used-by :meth:`T100.t1()`
+	# @used-by :meth:`T100.t10()`
+	# @used-by :meth:`T100.t15()`
+	# @used-by :meth:`T100.t16()`
+	# @used-by :meth:`T100.t17()`
+	# @used-by :meth:`T100.t19()`
+	# @used-by :meth:`T100.t2()`
+	# @used-by :meth:`T100.t20()`
+	# @used-by :meth:`T100.t3()`
+	# @used-by :meth:`T100.t4()`
+	# @used-by :meth:`T100.t6()`
+	# @used-by :meth:`T100.t9()`
+	# @used-by tests/81–100/100.py
+	@classmethod
+	def _seed_store(cls, name: str, *, with_ref: bool=True) -> tuple[Path, Path, MagentoProjectConfig, CleanCoreReferenceProvider]:
+		if with_ref not in cls._CACHE:
+			cls._CACHE[with_ref] = cls._build_store(with_ref)
+		return cls._CACHE[with_ref]
 T100._seed_store('w1', with_ref=True)
 T100._seed_store('w0', with_ref=False)

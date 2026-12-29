@@ -42,6 +42,38 @@ class AtomicJsonlAppender:
 			os.close(fd)
 		return r
 	# @used-by :meth:`AtomicJsonlAppender.__append_locked()`
+	def __rotate_if_needed(self) -> None:
+		try:
+			if self.__path.is_file() and self.__max_bytes <= self.__path.stat().st_size:
+				os.replace(self.__path, self.backup_path())
+		except OSError:
+			pass
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.mirror_landing()`
+	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.record()`
+	# @used-by tests/81–100/99.py::T99::t6
+	def append_line(self, record: dict[str, Any]) -> bool:
+		r = False
+		if self.__path.parent.is_dir():
+			try:
+				line = (json.dumps(record, ensure_ascii=False, separators=(',', ':')) + '\n').encode('utf-8')
+				with AtomicJsonlAppender.__THREAD_LOCK:
+					r = self.__append_locked(line)
+			except OSError:
+				r = False
+		return r
+	# @used-by :meth:`AtomicJsonlAppender.__rotate_if_needed()`
+	# @used-by :meth:`AtomicJsonlAppender.read_records()`
+	# @used-by :meth:`Df.Harness.Receipt.CrossRepoReceiptLocator.CrossRepoReceiptLocator.__dir_sig()`
+	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__read_records_cached()`
+	def backup_path(self) -> Path:
+		return self.__path.with_name(self.__path.name + '.1')
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.read_worktree_landings()`
+	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__read_records_cached()`
+	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.has_run_id()`
+	# @used-by tests/81–100/99.py::T99::t6
+	def read_records(self) -> list[dict[str, Any]]:
+		return AtomicJsonlAppender.__read_single(self.backup_path()) + AtomicJsonlAppender.__read_single(self.__path)
+	# @used-by :meth:`AtomicJsonlAppender.__append_locked()`
 	@staticmethod
 	def __lock_fd(fd: int) -> bool:
 		locked = False
@@ -81,13 +113,6 @@ class AtomicJsonlAppender:
 						r.append(obj)
 		return r
 	# @used-by :meth:`AtomicJsonlAppender.__append_locked()`
-	def __rotate_if_needed(self) -> None:
-		try:
-			if self.__path.is_file() and self.__max_bytes <= self.__path.stat().st_size:
-				os.replace(self.__path, self.backup_path())
-		except OSError:
-			pass
-	# @used-by :meth:`AtomicJsonlAppender.__append_locked()`
 	@staticmethod
 	def __unlock_fd(fd: int) -> None:
 		try:
@@ -100,28 +125,3 @@ class AtomicJsonlAppender:
 				fcntl.flock(fd, fcntl.LOCK_UN)
 		except OSError:
 			pass
-	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.mirror_landing()`
-	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.record()`
-	# @used-by tests/81–100/99.py::T99::t6
-	def append_line(self, record: dict[str, Any]) -> bool:
-		r = False
-		if self.__path.parent.is_dir():
-			try:
-				line = (json.dumps(record, ensure_ascii=False, separators=(',', ':')) + '\n').encode('utf-8')
-				with AtomicJsonlAppender.__THREAD_LOCK:
-					r = self.__append_locked(line)
-			except OSError:
-				r = False
-		return r
-	# @used-by :meth:`AtomicJsonlAppender.__rotate_if_needed()`
-	# @used-by :meth:`AtomicJsonlAppender.read_records()`
-	# @used-by :meth:`Df.Harness.Receipt.CrossRepoReceiptLocator.CrossRepoReceiptLocator.__dir_sig()`
-	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__read_records_cached()`
-	def backup_path(self) -> Path:
-		return self.__path.with_name(self.__path.name + '.1')
-	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.read_worktree_landings()`
-	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.__read_records_cached()`
-	# @used-by :meth:`Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.has_run_id()`
-	# @used-by tests/81–100/99.py::T99::t6
-	def read_records(self) -> list[dict[str, Any]]:
-		return AtomicJsonlAppender.__read_single(self.backup_path()) + AtomicJsonlAppender.__read_single(self.__path)

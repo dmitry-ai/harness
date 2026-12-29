@@ -46,6 +46,37 @@ class LivenessProbe:
 		self.__max_start_by_cid = max_start_by_cid
 		self.__require_empty = require_empty
 		self.__turn_reason_fn = turn_reason_fn
+	# @used-by :meth:`LivenessProbe.run()`
+	def __classify_le_step_entry(self, cid: str, e_steps: list[int], st: dict[str, Any] | None) -> tuple[str | None, dict[str, Any] | None]:
+		err, live = (f'orphaned reservation {self.__r_key} holds steps {e_steps} <= committed max step {self.__max_existing}', None)
+		# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+		if isinstance(st, dict) and cid and 'open' == st.get('status') and dfh_platform_adapter_name(st.get('platform')) in self.__LIVENESS_PLATFORMS:
+			rec = st.get('native_reconciliation')
+			state = self.classify_platform_liveness(st, cid) if not (isinstance(rec, dict) and False is rec.get('valid')) else self.STATE_NOT_IDLE
+			if state in (self.STATE_RUNNING_LIVE, self.STATE_SUMMARY_DB_UNAVAILABLE):
+				cls_name = 'active_parallel_reservation' if self.STATE_RUNNING_LIVE == state else self.STATE_SUMMARY_DB_UNAVAILABLE
+				err, live = (None, {'classification': cls_name, 'conversation_id': cid, 'steps': e_steps, 'turn_key': self.__r_key})
+		return (err, live)
+	# @used-by :func:`agent_tools.journal_integrity._reservation_orphan_reason()`
+	# @used-by :func:`agent_tools.journal_liveness.classify_reservation_entry()`
+	# @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
+	def run(self) -> tuple[str | None, dict[str, Any] | None]:
+		# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
+		cid_raw = str(self.__entry.get('conversation_id') or '').strip()
+		cid = cid_raw.lower()
+		e_steps = [s for s in (self.__entry.get('steps') or ()) if int is type(s) and 1 <= s]
+		e_reqs = [rid for rid in (self.__entry.get('request_ids') or ()) if isinstance(rid, str) and rid]
+		st = self.__by_key.get(self.__r_key)
+		err, live = (None, None)
+		if self.__require_empty:
+			err = f'dangling reservation {self.__r_key} (steps={e_steps}) remains for finalized conversation'
+		elif any((rid in self.__committed_rids for rid in e_reqs)):
+			err = f'orphaned reservation {self.__r_key} references already-committed request_ids'
+		elif isinstance(st, dict) and None is not self.__turn_reason_fn(self.__r_key, st, cid, self.__max_start_by_cid):
+			err = self.__turn_reason_fn(self.__r_key, st, cid, self.__max_start_by_cid)
+		elif any((s <= self.__max_existing for s in e_steps)):
+			err, live = self.__classify_le_step_entry(cid_raw, e_steps, st)
+		return (err, live)
 	# @used-by :meth:`LivenessProbe.__stale_open_kind()`
 	@classmethod
 	def __abandoned_open_reason(cls, st: dict[str, Any] | None, cid: str, skip_reason: str | None) -> str | None:
@@ -83,17 +114,6 @@ class LivenessProbe:
 			else:
 				r = cls.__verify_tail_transcript(db_path.parent, cid, int(row[0]))
 		return r
-	# @used-by :meth:`LivenessProbe.run()`
-	def __classify_le_step_entry(self, cid: str, e_steps: list[int], st: dict[str, Any] | None) -> tuple[str | None, dict[str, Any] | None]:
-		err, live = (f'orphaned reservation {self.__r_key} holds steps {e_steps} <= committed max step {self.__max_existing}', None)
-		# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
-		if isinstance(st, dict) and cid and 'open' == st.get('status') and dfh_platform_adapter_name(st.get('platform')) in self.__LIVENESS_PLATFORMS:
-			rec = st.get('native_reconciliation')
-			state = self.classify_platform_liveness(st, cid) if not (isinstance(rec, dict) and False is rec.get('valid')) else self.STATE_NOT_IDLE
-			if state in (self.STATE_RUNNING_LIVE, self.STATE_SUMMARY_DB_UNAVAILABLE):
-				cls_name = 'active_parallel_reservation' if self.STATE_RUNNING_LIVE == state else self.STATE_SUMMARY_DB_UNAVAILABLE
-				err, live = (None, {'classification': cls_name, 'conversation_id': cid, 'steps': e_steps, 'turn_key': self.__r_key})
-		return (err, live)
 	# @used-by :meth:`LivenessProbe.prune_stale_open_reservations()`
 	@classmethod
 	def __collect_stale_open_candidates(cls, active: Mapping[str, dict[str, Any]], turns_dir: Path, committed_rids: set[str], skip_map: dict[str, str] | None, excl: set[str], read_fn: Any) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
@@ -340,23 +360,3 @@ class LivenessProbe:
 				why = 'idle_pending_uncompleted' if same_turn else 'idle_superseded_uncompleted'
 				r = (None, {'conversation_id': cid, 'pending_native_turn': res.get('pending_native_turn'), 'reason': why, 'turn_key': turn_key})
 		return r
-	# @used-by :func:`agent_tools.journal_integrity._reservation_orphan_reason()`
-	# @used-by :func:`agent_tools.journal_liveness.classify_reservation_entry()`
-	# @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
-	def run(self) -> tuple[str | None, dict[str, Any] | None]:
-		# 2026-12-12 "Wire OpenCode into Harness turn completion lifecycle and liveness probing": https://github.com/dmitry-ai/harness/issues/690
-		cid_raw = str(self.__entry.get('conversation_id') or '').strip()
-		cid = cid_raw.lower()
-		e_steps = [s for s in (self.__entry.get('steps') or ()) if int is type(s) and 1 <= s]
-		e_reqs = [rid for rid in (self.__entry.get('request_ids') or ()) if isinstance(rid, str) and rid]
-		st = self.__by_key.get(self.__r_key)
-		err, live = (None, None)
-		if self.__require_empty:
-			err = f'dangling reservation {self.__r_key} (steps={e_steps}) remains for finalized conversation'
-		elif any((rid in self.__committed_rids for rid in e_reqs)):
-			err = f'orphaned reservation {self.__r_key} references already-committed request_ids'
-		elif isinstance(st, dict) and None is not self.__turn_reason_fn(self.__r_key, st, cid, self.__max_start_by_cid):
-			err = self.__turn_reason_fn(self.__r_key, st, cid, self.__max_start_by_cid)
-		elif any((s <= self.__max_existing for s in e_steps)):
-			err, live = self.__classify_le_step_entry(cid_raw, e_steps, st)
-		return (err, live)

@@ -9,18 +9,6 @@ class SourceExporter:
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__transform_keyed()`
 	def __init__(self, text: str) -> None:
 		self.__text = text
-	# @used-by :meth:`SourceExporter.export()`
-	@staticmethod
-	def __replace_refs(segment: str) -> str:
-		# @used-by :meth:`SourceExporter.__replace_refs()`
-		def ref(match) -> str:
-			if dfh_external_section_ref(segment, match):
-				r = match.group()
-			else:
-				start, end = match.group('start', 'end')
-				r = f'§§@{start}-@{end}' if end else f'§@{start}'
-			return r
-		return PROPOSAL_REF.sub(ref, segment)
 	# @used-by :func:`agent_tools.proposal.to_source()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__transform_keyed()`
 	def export(self) -> str:
@@ -33,3 +21,15 @@ class SourceExporter:
 				raw = dfh_transform_prose(raw, self.__replace_refs)
 			out.append(raw)
 		return dfh_reassemble_lines(self.__text, lines, out)
+	# @used-by :meth:`SourceExporter.export()`
+	@staticmethod
+	def __replace_refs(segment: str) -> str:
+		# @used-by :meth:`SourceExporter.__replace_refs()`
+		def ref(match) -> str:
+			if dfh_external_section_ref(segment, match):
+				r = match.group()
+			else:
+				start, end = match.group('start', 'end')
+				r = f'§§@{start}-@{end}' if end else f'§@{start}'
+			return r
+		return PROPOSAL_REF.sub(ref, segment)

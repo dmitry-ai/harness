@@ -24,6 +24,22 @@ class DomainFactExtractor:
 		self.__path = path
 		self.__raw_text = raw_text
 		self.__root = root
+	# @used-by :func:`agent_tools.grounding_domains.extract_fact_tuples()`
+	# @used-by :func:`agent_tools.source_grounding.extract_fact_tuples()`
+	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__read_and_index_entry()`
+	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__resolve_source_info()`
+	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.hydrate_standalone()`
+	def extract(self) -> list[dict]:
+		r: list[dict] = []
+		loaded_text = self.__load_text(self.__path, self.__raw_text)
+		if None is not loaded_text:
+			loc = self.__resolve_locator(self.__path, self.__root)
+			default_entity = self.__path.parent.parent.name if 'kb' == self.__path.parent.name.lower() else (self.__path.parent.name if 'source.md' == self.__path.name.lower() else self.__path.stem)
+			doc_plans = self.extract_domain_entities(loaded_text)['plans']
+			self.__extract_json_blocks(loaded_text, self.__path, default_entity, loc, r)
+			self.__extract_kv_matches(loaded_text, default_entity, doc_plans, loc, r)
+			self.__extract_load_matches(loaded_text, default_entity, loc, r)
+		return r
 	# @used-by :meth:`DomainFactExtractor.collect_json_fact_tuples()`
 	@classmethod
 	def __collect_dict_fact_tuples(cls, obj: dict, default_entity: str, source_loc: str, out: list[dict]) -> None:
@@ -117,22 +133,6 @@ class DomainFactExtractor:
 				cls.collect_json_fact_tuples(item, default_entity, f'{source_loc}[{idx}]', out)
 		elif isinstance(obj, dict):
 			cls.__collect_dict_fact_tuples(obj, default_entity, source_loc, out)
-	# @used-by :func:`agent_tools.grounding_domains.extract_fact_tuples()`
-	# @used-by :func:`agent_tools.source_grounding.extract_fact_tuples()`
-	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__read_and_index_entry()`
-	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__resolve_source_info()`
-	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.hydrate_standalone()`
-	def extract(self) -> list[dict]:
-		r: list[dict] = []
-		loaded_text = self.__load_text(self.__path, self.__raw_text)
-		if None is not loaded_text:
-			loc = self.__resolve_locator(self.__path, self.__root)
-			default_entity = self.__path.parent.parent.name if 'kb' == self.__path.parent.name.lower() else (self.__path.parent.name if 'source.md' == self.__path.name.lower() else self.__path.stem)
-			doc_plans = self.extract_domain_entities(loaded_text)['plans']
-			self.__extract_json_blocks(loaded_text, self.__path, default_entity, loc, r)
-			self.__extract_kv_matches(loaded_text, default_entity, doc_plans, loc, r)
-			self.__extract_load_matches(loaded_text, default_entity, loc, r)
-		return r
 	# @used-by :func:`agent_tools.grounding_domains.extract_domain_entities()`
 	# @used-by :func:`agent_tools.source_grounding.extract_domain_entities()`
 	# @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__entry_from_disk()`

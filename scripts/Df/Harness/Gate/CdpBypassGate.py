@@ -12,6 +12,22 @@ class CdpBypassGate:
 	__PATH_KEYS = ('AbsolutePath', 'Path', 'TargetFile', 'path')
 	__WRITE_HINTS = ('127.0.0.1', 'localhost', '[::1]', '/json/', '/devtools/', 'devtools' + 'activeport', 'chrome-remote-interface', 'chrome-devtools-mcp')
 	# 2026-12-23 "Route CdpBypassGate and BrowserMcpGate through AspectCatalog GateEngine": https://github.com/dmitry-ai/harness/issues/871
+	# @used-by :func:`agent_tools.gates.cdp_bypass.check()`
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		r: str | None = None
+		safe_args = args if isinstance(args, dict) else {}
+		if name in CdpBypassGate.TOOLS and CdpBypassGate.__may_trigger(name, safe_args, payload):
+			from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+			from Df.Harness.Aspect.GateEngine import GateEngine
+			from Df.Harness.Aspect.Stage import Stage
+			from Df.Harness.Aspect.StageAdapter import StageAdapter
+			eff_payload = {**(payload if isinstance(payload, dict) else {}), 'toolCall': {'args': safe_args, 'name': name}}
+			tgt, ctx = StageAdapter.for_pre_tool(eff_payload)
+			pol = StageAdapter.resolve_policy_for_pre_tool(payload, target_path=tgt.path)
+			viols = GateEngine(AspectCatalog.sub_registry(AspectCatalog.CDP_ASPECT_IDS)).evaluate(Stage.PRE_TOOL, tgt, ctx, pol)['violations']
+			r = viols[0].message if viols else None
+		return r
+	# 2026-12-23 "Route CdpBypassGate and BrowserMcpGate through AspectCatalog GateEngine": https://github.com/dmitry-ai/harness/issues/871
 	# @used-by :meth:`CdpBypassGate.__may_trigger()`
 	@classmethod
 	def __extract_path_blob(cls, args: dict, payload: dict | None) -> str:
@@ -35,22 +51,6 @@ class CdpBypassGate:
 			if (not r) and name in ('edit_file', 'write_file'):
 				raw_c = args.get('Content') if 'write_file' == name else args.get('Replacement')
 				r = cls.__has_hint(str(raw_c or '').lower(), cls.__WRITE_HINTS)
-		return r
-	# 2026-12-23 "Route CdpBypassGate and BrowserMcpGate through AspectCatalog GateEngine": https://github.com/dmitry-ai/harness/issues/871
-	# @used-by :func:`agent_tools.gates.cdp_bypass.check()`
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		r: str | None = None
-		safe_args = args if isinstance(args, dict) else {}
-		if name in CdpBypassGate.TOOLS and CdpBypassGate.__may_trigger(name, safe_args, payload):
-			from Df.Harness.Aspect.AspectCatalog import AspectCatalog
-			from Df.Harness.Aspect.GateEngine import GateEngine
-			from Df.Harness.Aspect.Stage import Stage
-			from Df.Harness.Aspect.StageAdapter import StageAdapter
-			eff_payload = {**(payload if isinstance(payload, dict) else {}), 'toolCall': {'args': safe_args, 'name': name}}
-			tgt, ctx = StageAdapter.for_pre_tool(eff_payload)
-			pol = StageAdapter.resolve_policy_for_pre_tool(payload, target_path=tgt.path)
-			viols = GateEngine(AspectCatalog.sub_registry(AspectCatalog.CDP_ASPECT_IDS)).evaluate(Stage.PRE_TOOL, tgt, ctx, pol)['violations']
-			r = viols[0].message if viols else None
 		return r
 	# @used-by :func:`agent_tools.gates.cdp_bypass._is_inside_harness_code()`
 	# @used-by :meth:`CdpBypassGate.is_inside_sanctioned_code()`

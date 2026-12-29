@@ -171,12 +171,6 @@ class DiagnosticsScanner:
 	# @used-by :meth:`DiagnosticsScanner.__verify_projection_receipt()`
 	def __record_issue(self, code: str, path, message: str, severity: str='error') -> None:
 		self.conflicts.append({'code': code, 'path': str(path), 'message': message, 'severity': severity})
-	# @used-by :meth:`DiagnosticsScanner.__apply_native_toml_data()`
-	# @used-by :meth:`DiagnosticsScanner.__discover_references()`
-	@staticmethod
-	def __referenced_paths(text: str) -> list[str]:
-		values = re.findall('\\]\\(<([^>]+)>\\)', text) + re.findall('^\\s*-\\s+((?:[A-Za-z]:[/\\\\]|/)[^\\r\\n]+)', text, re.M)
-		return dfa_unique_fast(values)
 	# @used-by :meth:`DiagnosticsScanner.run()`
 	def __scan_ancestry_scope(self, scope: Path) -> None:
 		scope_pp = project_paths(scope, exact_root=True)
@@ -270,3 +264,9 @@ class DiagnosticsScanner:
 		self.__check_native_overrides()
 		fingerprint = hashlib.sha256(json.dumps(sorted(((item['path'], item.get('sha256')) for item in self.sources)), ensure_ascii=False).encode()).hexdigest()
 		return {'schema_version': 1, 'root': str(self.root), 'workspace_root': str(self.workspace), 'canonical': str(self.primary), 'platform': self.platform, 'selected_profile': self.profile, 'sources': self.sources, 'configuration_sha256': fingerprint, 'conflicts': self.conflicts, 'valid': not any(('error' == item['severity'] for item in self.conflicts)), 'platform_injection': {'status': 'unknown', 'detail': 'Configured paths and disk versions are observable; actual platform injection and model reading are not proven by this diagnostic'}}
+	# @used-by :meth:`DiagnosticsScanner.__apply_native_toml_data()`
+	# @used-by :meth:`DiagnosticsScanner.__discover_references()`
+	@staticmethod
+	def __referenced_paths(text: str) -> list[str]:
+		values = re.findall('\\]\\(<([^>]+)>\\)', text) + re.findall('^\\s*-\\s+((?:[A-Za-z]:[/\\\\]|/)[^\\r\\n]+)', text, re.M)
+		return dfa_unique_fast(values)

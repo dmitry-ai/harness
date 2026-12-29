@@ -36,78 +36,6 @@ class T109(unittest.TestCase):
 	# 2026-12-28
 	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1156
-	# @used-by :meth:`T109.t1()`
-	# @used-by :meth:`T109.t10()`
-	# @used-by :meth:`T109.t11()`
-	# @used-by :meth:`T109.t12()`
-	# @used-by :meth:`T109.t13()`
-	# @used-by :meth:`T109.t14()`
-	# @used-by :meth:`T109.t15()`
-	# @used-by :meth:`T109.t16()`
-	# @used-by :meth:`T109.t2()`
-	# @used-by :meth:`T109.t3()`
-	# @used-by :meth:`T109.t4()`
-	# @used-by :meth:`T109.t5()`
-	# @used-by :meth:`T109.t6()`
-	# @used-by :meth:`T109.t7()`
-	# @used-by :meth:`T109.t8()`
-	# @used-by :meth:`T109.t9()`
-	@classmethod
-	def _case(cls, name: str) -> tuple[Path, Path, Path]:
-		root = cls._TMP_ROOT / name
-		turns, repo = (root / '\ua616/data/turns', root / 'repo')
-		turns.mkdir(parents=True, exist_ok=True)
-		cls._seed_git(repo, 'acme/m2')
-		return (root, turns, repo)
-	# 2026-12-28
-	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
-	# https://github.com/dmitry-ai/harness/issues/1156
-	# @used-by :meth:`T109.t10()`
-	# @used-by :meth:`T109.t5()`
-	# @used-by :meth:`T109.t6()`
-	@staticmethod
-	def _db_ctx():
-		return mock.patch.object(_warm_atp, '_ActiveTurnPointer__latest_user_step', staticmethod(lambda p: 1 if Path(p).is_file() else None))
-	# 2026-12-28
-	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
-	# https://github.com/dmitry-ai/harness/issues/1156
-	# @used-by :meth:`T109.t1()`
-	# @used-by :meth:`T109.t10()`
-	# @used-by :meth:`T109.t11()`
-	# @used-by :meth:`T109.t12()`
-	# @used-by :meth:`T109.t15()`
-	# @used-by :meth:`T109.t2()`
-	# @used-by :meth:`T109.t3()`
-	# @used-by :meth:`T109.t4()`
-	# @used-by :meth:`T109.t5()`
-	# @used-by :meth:`T109.t6()`
-	# @used-by :meth:`T109.t9()`
-	@staticmethod
-	def _pay(root: Path, cid: str, tk: str, call: tuple[str, int] | None=None) -> dict:
-		turns, be = (root / '\ua616/data/turns', root / 'ag')
-		tp, db = (be / f'brain/{cid}/.system_generated/logs/transcript_full.jsonl', be / f'conversations/{cid}.db')
-		db.parent.mkdir(parents=True, exist_ok=True)
-		db.write_bytes(b'')
-		(turns / f'{cid}-active-context.json').write_text(json.dumps({'backend': str(be), 'canon_root': str(root), 'conversation_id': cid, 'native_start_step': 1, 'role': 'primary', 'schema_version': 1, 'state_sig': None, 't_path': str(tp), 'turn_key': tk, 'turns_dir': str(turns)}), encoding='utf-8')
-		extra = {'stepIdx': call[1], 'toolCall': {'id': call[0], 'name': 'run_command'}} if None is not call else {}
-		return {'conversationId': cid, 'cwd': str(root), 'transcriptPath': str(tp), 'turn_key': tk, 'workspacePaths': [str(root)], **extra}
-	# 2026-12-28
-	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
-	# https://github.com/dmitry-ai/harness/issues/1156
-	# @used-by :meth:`T109._case()`
-	# @used-by :meth:`T109.t11()`
-	# @used-by :meth:`T109.t12()`
-	# @used-by :meth:`T109.t15()`
-	# @used-by :meth:`T109.t3()`
-	@staticmethod
-	def _seed_git(repo: Path, slug: str) -> None:
-		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
-		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
-		(repo / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8')
-		(repo / '.git/config').write_text(f'[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
-	# 2026-12-28
-	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
-	# https://github.com/dmitry-ai/harness/issues/1156
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		root, turns, repo = self._case('delta_kinds')
@@ -413,3 +341,75 @@ class T109(unittest.TestCase):
 		(turns / 'execution-receipts.jsonl').write_text('\n'.join((json.dumps(r) for r in [{'actor_conversation_id': cid, 'command_sha256': s1, 'conversation_id': cid, 'kind': 'issue_first_pretool', 'resolved_targets': [{'classification': 'production', 'path': str(root / 'repo2/ext.py'), 'rel_path': 'ext.py', 'repo_root': str(root / 'repo2'), 'repo_slug': 'acme/r2'}, {'classification': 'production', 'path': str(repo / 'post.py'), 'rel_path': 'post.py', 'repo_root': str(repo), 'repo_slug': 'acme/m2'}], 'step_idx': 4, 'tool': 'run_command', 'tool_call_id': 'tc-e1', 'ts': '2026-12-28T01:00:00+00:00', 'turn_key': 'tk-16'}, {'actor_conversation_id': cid, 'captured_repos': [repo.as_posix().lower()], 'command_sha256': s1, 'conversation_id': cid, 'delta_captured': True, 'kind': 'issue_first_posttool', 'resolved_targets': [{'classification': 'production', 'path': str(repo / 'post.py'), 'rel_path': 'post.py', 'repo_root': str(repo), 'repo_slug': 'acme/m2'}], 'step_idx': 4, 'tool': 'run_command', 'tool_call_id': 'tc-e1', 'ts': '2026-12-28T01:00:01+00:00', 'turn_key': 'tk-16'}, {'actor_conversation_id': cid, 'command_sha256': s1, 'conversation_id': cid, 'kind': 'issue_first_pretool', 'resolved_targets': [{'classification': 'production', 'path': str(repo / 'ghost4.py'), 'rel_path': 'ghost4.py', 'repo_root': str(repo), 'repo_slug': 'acme/m2'}], 'step_idx': 4, 'tool': 'run_command', 'tool_call_id': 'tc-e2', 'ts': '2026-12-28T01:00:02+00:00', 'turn_key': 'tk-16'}, {'actor_conversation_id': cid, 'command_sha256': s1, 'conversation_id': cid, 'delta_captured': False, 'kind': 'issue_first_posttool', 'resolved_targets': [], 'step_idx': 4, 'tool': 'run_command', 'tool_call_id': 'tc-e2', 'ts': '2026-12-28T01:00:03+00:00', 'turn_key': 'tk-16'}, {'actor_conversation_id': cid, 'command_sha256': s2, 'conversation_id': cid, 'delta_captured': True, 'kind': 'issue_first_posttool', 'resolved_targets': [], 'step_idx': 3, 'tool': 'run_command', 'tool_call_id': 'tc-r3', 'ts': '2026-12-28T01:00:04+00:00', 'turn_key': 'tk-16'}, {'actor_conversation_id': cid, 'command_sha256': s2, 'conversation_id': cid, 'kind': 'issue_first_pretool', 'resolved_targets': [{'classification': 'production', 'path': str(repo / 'ghost7.py'), 'rel_path': 'ghost7.py', 'repo_root': str(repo), 'repo_slug': 'acme/m2'}], 'step_idx': 7, 'tool': 'run_command', 'tool_call_id': 'tc-r7', 'ts': '2026-12-28T01:00:05+00:00', 'turn_key': 'tk-16'}, {'actor_conversation_id': cid, 'command_sha256': s2, 'conversation_id': cid, 'delta_captured': False, 'kind': 'issue_first_posttool', 'resolved_targets': [], 'step_idx': 7, 'tool': 'run_command', 'tool_call_id': 'tc-r7', 'ts': '2026-12-28T01:00:06+00:00', 'turn_key': 'tk-16'}, {'actor_conversation_id': cid, 'command_sha256': s3, 'conversation_id': cid, 'kind': 'issue_first_pretool', 'resolved_targets': [{'classification': 'production', 'path': str(root / 'repo2/fail_ext.py'), 'rel_path': 'fail_ext.py', 'repo_root': str(root / 'repo2'), 'repo_slug': 'acme/r2'}], 'step_idx': 8, 'tool': 'run_command', 'tool_call_id': 'tc-f8', 'ts': '2026-12-28T01:00:07+00:00', 'turn_key': 'tk-16'}, {'actor_conversation_id': cid, 'captured_repos': [repo.as_posix().lower()], 'command_sha256': s3, 'conversation_id': cid, 'delta_captured': True, 'kind': 'issue_first_posttool', 'resolved_targets': [{'classification': 'production', 'path': str(repo / 'fail_disk.py'), 'rel_path': 'fail_disk.py', 'repo_root': str(repo), 'repo_slug': 'acme/m2'}], 'step_idx': 8, 'tool': 'run_command', 'tool_call_id': 'tc-f8', 'ts': '2026-12-28T01:00:08+00:00', 'turn_key': 'tk-16'}])) + '\n', encoding='utf-8')
 		with mock.patch.dict(os.environ, {'HARNESS_EXECUTION_RECEIPTS_DIR': str(turns)}):
 			self.assertEqual([(4, 'ext.py'), (4, 'post.py'), (8, 'fail_disk.py')], [(e['step'], e['rel_path']) for e in IssueFirstPreToolReceipt.load_and_apply([], root, {'conversation_id': cid, 'tdd_events': [{'cmd': 'pair_ext', 'kind': 'command', 'outcome': {'exit_code': 0, 'is_failure': False}, 'step': 4}, {'cmd': 'pair_ext', 'kind': 'command', 'outcome': {'exit_code': 1, 'is_failure': True}, 'step': 4}, {'cmd': 'retry_cmd', 'kind': 'command', 'outcome': {'exit_code': 0, 'is_failure': False}, 'step': 3}, {'cmd': 'retry_cmd', 'kind': 'command', 'outcome': {'exit_code': 1, 'is_failure': True}, 'step': 7}, {'cmd': 'fail_part', 'kind': 'command', 'outcome': {'exit_code': 1, 'is_failure': True}, 'step': 8}], 'turn_key': 'tk-16'})])
+	# 2026-12-28
+	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1156
+	# @used-by :meth:`T109.t1()`
+	# @used-by :meth:`T109.t10()`
+	# @used-by :meth:`T109.t11()`
+	# @used-by :meth:`T109.t12()`
+	# @used-by :meth:`T109.t13()`
+	# @used-by :meth:`T109.t14()`
+	# @used-by :meth:`T109.t15()`
+	# @used-by :meth:`T109.t16()`
+	# @used-by :meth:`T109.t2()`
+	# @used-by :meth:`T109.t3()`
+	# @used-by :meth:`T109.t4()`
+	# @used-by :meth:`T109.t5()`
+	# @used-by :meth:`T109.t6()`
+	# @used-by :meth:`T109.t7()`
+	# @used-by :meth:`T109.t8()`
+	# @used-by :meth:`T109.t9()`
+	@classmethod
+	def _case(cls, name: str) -> tuple[Path, Path, Path]:
+		root = cls._TMP_ROOT / name
+		turns, repo = (root / '\ua616/data/turns', root / 'repo')
+		turns.mkdir(parents=True, exist_ok=True)
+		cls._seed_git(repo, 'acme/m2')
+		return (root, turns, repo)
+	# 2026-12-28
+	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1156
+	# @used-by :meth:`T109.t10()`
+	# @used-by :meth:`T109.t5()`
+	# @used-by :meth:`T109.t6()`
+	@staticmethod
+	def _db_ctx():
+		return mock.patch.object(_warm_atp, '_ActiveTurnPointer__latest_user_step', staticmethod(lambda p: 1 if Path(p).is_file() else None))
+	# 2026-12-28
+	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1156
+	# @used-by :meth:`T109.t1()`
+	# @used-by :meth:`T109.t10()`
+	# @used-by :meth:`T109.t11()`
+	# @used-by :meth:`T109.t12()`
+	# @used-by :meth:`T109.t15()`
+	# @used-by :meth:`T109.t2()`
+	# @used-by :meth:`T109.t3()`
+	# @used-by :meth:`T109.t4()`
+	# @used-by :meth:`T109.t5()`
+	# @used-by :meth:`T109.t6()`
+	# @used-by :meth:`T109.t9()`
+	@staticmethod
+	def _pay(root: Path, cid: str, tk: str, call: tuple[str, int] | None=None) -> dict:
+		turns, be = (root / '\ua616/data/turns', root / 'ag')
+		tp, db = (be / f'brain/{cid}/.system_generated/logs/transcript_full.jsonl', be / f'conversations/{cid}.db')
+		db.parent.mkdir(parents=True, exist_ok=True)
+		db.write_bytes(b'')
+		(turns / f'{cid}-active-context.json').write_text(json.dumps({'backend': str(be), 'canon_root': str(root), 'conversation_id': cid, 'native_start_step': 1, 'role': 'primary', 'schema_version': 1, 'state_sig': None, 't_path': str(tp), 'turn_key': tk, 'turns_dir': str(turns)}), encoding='utf-8')
+		extra = {'stepIdx': call[1], 'toolCall': {'id': call[0], 'name': 'run_command'}} if None is not call else {}
+		return {'conversationId': cid, 'cwd': str(root), 'transcriptPath': str(tp), 'turn_key': tk, 'workspacePaths': [str(root)], **extra}
+	# 2026-12-28
+	# "Implement PostToolUse Git-delta Issue-First receipt reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1156
+	# @used-by :meth:`T109._case()`
+	# @used-by :meth:`T109.t11()`
+	# @used-by :meth:`T109.t12()`
+	# @used-by :meth:`T109.t15()`
+	# @used-by :meth:`T109.t3()`
+	@staticmethod
+	def _seed_git(repo: Path, slug: str) -> None:
+		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
+		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
+		(repo / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8')
+		(repo / '.git/config').write_text(f'[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')

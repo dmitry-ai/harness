@@ -33,45 +33,6 @@ class T55(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1112
 	_WARM = (AspectCatalog.build_registry(), StageAdapter.for_pre_tool({'toolCall': {'args': {'Path': 'a.py'}, 'name': 'write_file'}}), tuple((importlib.import_module(m) for m in ('Df.Core.Codec.FileUriCodec', 'Df.Harness.App.AppManifestCatalog', 'Df.Harness.App.AppRegistry', 'Df.Harness.Arch.WorktreeAuditPolicy', 'Df.Harness.Command.CommandParser', 'Df.Harness.Command.ShellWriteTargetInspector', 'Df.Harness.Completion.CompactionHashVerifier', 'Df.Harness.Gate.HookWorkspaceLocator', 'Df.Harness.Gate.RepoTouchLedger', 'Df.Harness.Gate.RuleReadWindowStore', 'Df.Harness.Hook.TraceEventCache', 'Df.Harness.Hook.TranscriptSpanReader', 'Df.Harness.Platform.OpenCode.PreToolSnapshotCache', 'Df.Harness.Receipt.ExecutionReceiptRepository', 'Df.Harness.Tdd.CodeClassifier', 'Df.Harness.Tdd.CommandInspector', 'Df.Harness.Tdd.Enforcement', 'Df.Harness.Tdd.WriteClassificationReceipt', 'Df.Harness.lib.storage', 'agent_tools.gates.on_demand_rule_read'))), importlib.import_module('Df.Core.Codec.FileUriCodec').FileUriCodec.decode_file_uri('file:///C:/a'), importlib.import_module('Df.Harness.Command.CommandParser').CommandParser.parse_all('python harness.py magento-deploy'), importlib.import_module('Df.Harness.Tdd.CommandInspector').CommandInspector.shell_write_targets('echo a'), importlib.import_module('Df.Harness.Tdd.CodeClassifier').CodeClassifier.is_software_code_file(Path('a.py')), AppBoundarySpecification.evaluate_source('x = 1\n', rel_path='scripts/a.py'), CommandRegexBanSpecification.evaluate_source('x = 1\n', rel_path='scripts/a.py'), NlParserBanSpecification.evaluate_source('x = 1\n', rel_path='scripts/a.py'))
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`T55.t8()`
-	@classmethod
-	def _seed_handoff(cls, base: Path) -> tuple[Path, Path, Path, Path, str]:
-		proj, prim, _ = cls._seed_workspace(base)
-		tgt = base / 'handoff_proj'
-		t_turns = tgt / '\ua616/data/turns'
-		t_turns.mkdir(parents=True)
-		t_tk, t_log = ('c' * 40, base / 'transcript.jsonl')
-		t_log.write_text('{"step_index": 1, "type": "USER_INPUT"}\n{"step_index": 77, "type": "CHECKPOINT"}\n', encoding='utf-8')
-		ActiveTurnPointer.write(proj / '\ua616/data/turns', cls._CID, {'canon_root': str(proj), 'conversation_id': cls._CID, 'handoff_target_root': str(tgt), 'role': 'primary', 't_path': str(t_log), 'turn_key': 'a' * 40, 'turns_dir': str(t_turns)})
-		ActiveTurnPointer.write(t_turns, cls._CID, {'canon_root': str(tgt), 'conversation_id': cls._CID, 'role': 'primary', 't_path': str(t_log), 'turn_key': t_tk, 'turns_dir': str(t_turns)})
-		return (proj, prim, tgt, t_turns, t_tk)
-	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
-	# @used-by :meth:`T55._seed_handoff()`
-	# @used-by :meth:`T55.t10()`
-	# @used-by :meth:`T55.t2()`
-	# @used-by :meth:`T55.t3()`
-	# @used-by :meth:`T55.t4()`
-	# @used-by :meth:`T55.t5()`
-	# @used-by :meth:`T55.t6()`
-	# @used-by :meth:`T55.t9()`
-	@classmethod
-	def _seed_workspace(cls, base: Path, *, with_magento: bool=False) -> tuple[Path, Path, dict]:
-		proj, prim = (base / 'proj', base / 'prim')
-		tdir = proj / '\ua616/data/turns'
-		for d in (tdir, prim / 'rules', prim / 'apps/magento/rules', proj / 'scripts'):
-			d.mkdir(parents=True, exist_ok=True)
-		(prim / 'rules/11-code-formatting.md').write_text('---\ntrigger: model_decision\ndescription: "Code"\n---\n# Code\n## CODE-1\nTabs.\n', encoding='utf-8', newline='\n')
-		(prim / 'apps/magento/app.json').write_text(json.dumps({'aspects': [], 'deploy_rules': ['rules/21-magento-deploy-lockdown.md'], 'deploy_subcommands': ['magento-deploy', 'magento-sync'], 'entrypoints': {}, 'id': 'magento', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
-		(prim / 'apps/magento/rules/20-magento-boundaries.md').write_text('---\ntrigger: model_decision\ndescription: "Magento"\n---\n# Magento\n', encoding='utf-8', newline='\n')
-		(prim / 'apps/magento/rules/21-magento-deploy-lockdown.md').write_text('---\ntrigger: model_decision\ndescription: "Deploy"\n---\n# Deploy\n', encoding='utf-8', newline='\n')
-		if with_magento:
-			(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
-		tk = 'a' * 40
-		(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cls._CID, 'key': tk, 'status': 'open'}), encoding='utf-8')
-		ActiveTurnPointer.write(tdir, cls._CID, {'canon_root': str(proj), 'conversation_id': cls._CID, 'role': 'primary', 'turn_key': tk, 'turns_dir': str(tdir)})
-		binding = {'canon_root': proj, 'log_file': None, 'rows': [], 'session_id': cls._CID, 'turn_id': f'ag-{cls._CID}-1', 'turn_key': tk, 'turns_dir': tdir}
-		return (proj, prim, binding)
-	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertEqual('rules/11-code-formatting.md', OnDemandRuleReadGate.canonical_rule_id('C:/repo/rules/11-code-formatting.md'))
@@ -254,3 +215,42 @@ class T55(unittest.TestCase):
 			self.assertEqual(19, OnDemandRuleReadGate.current_watermark(binding['turns_dir'], binding['turn_key'], binding=oc_bind))
 			with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=oc_bind):
 				self.assertIn('11-code-formatting.md', str(OnDemandRuleReadGate.check_pre_tool('write', {'file_path': str(proj / 'scripts/x.py')}, {'sessionId': 'ses_demo1', 'cwd': str(proj)}, primary=prim) or ''))
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :meth:`T55.t8()`
+	@classmethod
+	def _seed_handoff(cls, base: Path) -> tuple[Path, Path, Path, Path, str]:
+		proj, prim, _ = cls._seed_workspace(base)
+		tgt = base / 'handoff_proj'
+		t_turns = tgt / '\ua616/data/turns'
+		t_turns.mkdir(parents=True)
+		t_tk, t_log = ('c' * 40, base / 'transcript.jsonl')
+		t_log.write_text('{"step_index": 1, "type": "USER_INPUT"}\n{"step_index": 77, "type": "CHECKPOINT"}\n', encoding='utf-8')
+		ActiveTurnPointer.write(proj / '\ua616/data/turns', cls._CID, {'canon_root': str(proj), 'conversation_id': cls._CID, 'handoff_target_root': str(tgt), 'role': 'primary', 't_path': str(t_log), 'turn_key': 'a' * 40, 'turns_dir': str(t_turns)})
+		ActiveTurnPointer.write(t_turns, cls._CID, {'canon_root': str(tgt), 'conversation_id': cls._CID, 'role': 'primary', 't_path': str(t_log), 'turn_key': t_tk, 'turns_dir': str(t_turns)})
+		return (proj, prim, tgt, t_turns, t_tk)
+	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
+	# @used-by :meth:`T55._seed_handoff()`
+	# @used-by :meth:`T55.t10()`
+	# @used-by :meth:`T55.t2()`
+	# @used-by :meth:`T55.t3()`
+	# @used-by :meth:`T55.t4()`
+	# @used-by :meth:`T55.t5()`
+	# @used-by :meth:`T55.t6()`
+	# @used-by :meth:`T55.t9()`
+	@classmethod
+	def _seed_workspace(cls, base: Path, *, with_magento: bool=False) -> tuple[Path, Path, dict]:
+		proj, prim = (base / 'proj', base / 'prim')
+		tdir = proj / '\ua616/data/turns'
+		for d in (tdir, prim / 'rules', prim / 'apps/magento/rules', proj / 'scripts'):
+			d.mkdir(parents=True, exist_ok=True)
+		(prim / 'rules/11-code-formatting.md').write_text('---\ntrigger: model_decision\ndescription: "Code"\n---\n# Code\n## CODE-1\nTabs.\n', encoding='utf-8', newline='\n')
+		(prim / 'apps/magento/app.json').write_text(json.dumps({'aspects': [], 'deploy_rules': ['rules/21-magento-deploy-lockdown.md'], 'deploy_subcommands': ['magento-deploy', 'magento-sync'], 'entrypoints': {}, 'id': 'magento', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
+		(prim / 'apps/magento/rules/20-magento-boundaries.md').write_text('---\ntrigger: model_decision\ndescription: "Magento"\n---\n# Magento\n', encoding='utf-8', newline='\n')
+		(prim / 'apps/magento/rules/21-magento-deploy-lockdown.md').write_text('---\ntrigger: model_decision\ndescription: "Deploy"\n---\n# Deploy\n', encoding='utf-8', newline='\n')
+		if with_magento:
+			(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		tk = 'a' * 40
+		(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cls._CID, 'key': tk, 'status': 'open'}), encoding='utf-8')
+		ActiveTurnPointer.write(tdir, cls._CID, {'canon_root': str(proj), 'conversation_id': cls._CID, 'role': 'primary', 'turn_key': tk, 'turns_dir': str(tdir)})
+		binding = {'canon_root': proj, 'log_file': None, 'rows': [], 'session_id': cls._CID, 'turn_id': f'ag-{cls._CID}-1', 'turn_key': tk, 'turns_dir': tdir}
+		return (proj, prim, binding)

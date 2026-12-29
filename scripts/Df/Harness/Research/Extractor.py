@@ -82,6 +82,30 @@ class Extractor:
 		md = extract_pdf_markdown(self.__body)
 		paragraphs = [line for line in md.splitlines() if line.strip()]
 		return {'paragraphs': paragraphs, 'text': md, 'markdown': md, 'layout_checked': True}
+	# @used-by :func:`agent_tools.research.extract_bytes()`
+	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__hydrated_sections()`
+	# @used-by :meth:`Extractor.extract_file()`
+	# @used-by :meth:`Extractor.extract_observation()`
+	def extract(self) -> dict:
+		if self.__profile not in PROFILES:
+			raise ValueError(f'Unknown profile: {self.__profile}; choose {PROFILES}')
+		ct_low = (self.__content_type or '').split(';', 1)[0].strip().lower()
+		is_md = ct_low in ('text/markdown', 'text/x-markdown')
+		if 'document' == self.__profile and self.__body.startswith(b'%PDF-'):
+			r = self.__extract_pdf()
+		elif 'document' == self.__profile and self.__body.startswith(b'PK'):
+			r = self.__extract_docx()
+		else:
+			text = self.__body.decode(self.__charset, errors='replace')
+			if 'shopify' == self.__profile:
+				r = self.__extract_shopify(text)
+			elif is_md and 'html' == self.__profile:
+				r = MarkdownExtractor(text).extract()
+			elif 'document' == self.__profile and ct_low not in ('text/html', 'application/xhtml+xml'):
+				r = self.__extract_document_text(text, ct_low, is_md)
+			else:
+				r = self.__extract_html(text)
+		return r
 	# @used-by :meth:`Extractor.extract()`
 	@staticmethod
 	def __extract_shopify(text: str) -> dict:
@@ -138,30 +162,6 @@ class Extractor:
 					legacy.unlink()
 				except OSError:
 					pass
-		return r
-	# @used-by :func:`agent_tools.research.extract_bytes()`
-	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__hydrated_sections()`
-	# @used-by :meth:`Extractor.extract_file()`
-	# @used-by :meth:`Extractor.extract_observation()`
-	def extract(self) -> dict:
-		if self.__profile not in PROFILES:
-			raise ValueError(f'Unknown profile: {self.__profile}; choose {PROFILES}')
-		ct_low = (self.__content_type or '').split(';', 1)[0].strip().lower()
-		is_md = ct_low in ('text/markdown', 'text/x-markdown')
-		if 'document' == self.__profile and self.__body.startswith(b'%PDF-'):
-			r = self.__extract_pdf()
-		elif 'document' == self.__profile and self.__body.startswith(b'PK'):
-			r = self.__extract_docx()
-		else:
-			text = self.__body.decode(self.__charset, errors='replace')
-			if 'shopify' == self.__profile:
-				r = self.__extract_shopify(text)
-			elif is_md and 'html' == self.__profile:
-				r = MarkdownExtractor(text).extract()
-			elif 'document' == self.__profile and ct_low not in ('text/html', 'application/xhtml+xml'):
-				r = self.__extract_document_text(text, ct_low, is_md)
-			else:
-				r = self.__extract_html(text)
 		return r
 	# @used-by :func:`agent_tools.research.extract_file()`
 	@classmethod

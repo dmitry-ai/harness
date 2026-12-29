@@ -41,99 +41,6 @@ class T66(unittest.TestCase):
 	_WARM = (completion_commands.dfh_check_answer(Path('.'), '# 1. W\nOk.  \n'), AspectCatalog.sub_registry(AspectCatalog.REFUSAL_BANNER_ASPECT_IDS), ExecutionReceiptRepository, GateEngine, HeaderRenderer, HeadingTreeParser, PlanDeliverableSpecification, PriorAssistantContextReader, ProblemReportEvaluator, StageAdapter, causal_checks, completion_links, hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), path_resolve.dfh_load_registry(), response_grounding, scope_deferral, source_grounding)
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
-	# @used-by :meth:`T66.t1()`
-	# @used-by :meth:`T66.t10()`
-	# @used-by :meth:`T66.t2()`
-	# @used-by :meth:`T66.t3()`
-	# @used-by :meth:`T66.t4()`
-	# @used-by :meth:`T66.t7()`
-	# @used-by :meth:`T66.t8()`
-	@classmethod
-	def _ctx(cls, root: Path, resp: str, pol: TurnAspectPolicy, extra: dict | None=None) -> dict:
-		ok = {'verified': True}
-		base = {'addon_obs_chk': ok, 'arch_chk': ok, 'aspect_policy': pol, 'comp_chk': ok, 'del_chk': ok, 'doc4_errs': [], 'ephemeral_artifact_link_chk': ok, 'evicted_cited': [], 'exec5_chk': ok, 'heading_numbering_chk': ok, 'hook_crash_chk': ok, 'http_chk': ok, 'issue_first_chk': ok, 'lang_errs': [], 'lifecycle_chk': ok, 'link_errs': [], 'native': {'conversation_id': cls._CID, 'platform': 'antigravity'}, 'plan_deliverable_chk': ok, 'prob_errs': [], 'problem_report_chk': ok, 'response': resp, 'role': 'primary', 'root': root, 'scatter_banner_chk': {'issues': [], 'valid': True}, 'scope_deferral_chk': ok, 'source_errs': [], 'tdd_chk': ok, 'turn': {'requests': [{'id': 'r1', 'native_step': 1, 'text': 'Update C:/server configs'}]}, 'turn_key': 'tk66', 'turns_dir': root / '\ua616/data/turns', 'value': {'conversation_id': cls._CID, 'key': 'tk66'}, 'verification_observability_chk': ok, 'wf_errs': []}
-		if extra:
-			base.update(extra)
-		return base
-	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
-	# @used-by :meth:`T66.t4()`
-	# @used-by :meth:`T66.t8()`
-	@classmethod
-	def _fake_extractor(cls, flag: bool, items: list[str]):
-		# @used-by :meth:`T66._fake_extractor()`
-		def _extract(prompt: str, timeout: float=10.0) -> dict:
-			m = cls._PK_RE.search(prompt)
-			sha = m.group(1) if None is not m else ''
-			return {'model': 'stub', 'platform': 'antigravity', 'raw_text': json.dumps({'has_unfulfilled_or_delegated_to_user_work': flag, 'package_sha256': sha, 'schema_version': 1, 'unfinished_items': items})}
-		return type('_Ext', (), {'extract': staticmethod(_extract)})()
-	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
-	# @used-by :meth:`T66.t5()`
-	@classmethod
-	def _mk_preparer(cls, root: Path, resp: str, val: dict, extra_ops: dict | None=None) -> AnswerPreparer:
-		tdir = root / '\ua616/data/turns'
-		tdir.mkdir(parents=True, exist_ok=True)
-		rf = root / 'prepared.md'
-		rf.write_text(resp, encoding='utf-8')
-		# @used-by :meth:`T66._mk_preparer()`
-		def _rec(*_a, **_k):
-			sha = hashlib.sha256(rf.read_bytes()).hexdigest()
-			return ({'body_sha256': sha, 'group_file': str(root / 'g.json'), 'journal_steps': [1], 'response_file': str(rf), 'response_sha256': sha}, {'verified': True})
-		ops = {'code_lifecycle_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'folder': lambda _r: tdir, 'issue_first_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'lang_issues': lambda *_a, **_k: [], 'now': lambda: '2026-12-27T00:00:00Z', 'persist': lambda _p, _v: None, 'record': _rec, 'state': lambda _r, _n, _t: (tdir / 'tk66.json', val), 'tdd_status': lambda *_a, **_k: {'verified': True, 'violations': []}}
-		if extra_ops:
-			ops.update(extra_ops)
-		return AnswerPreparer(root, resp, {'turn_key': 'tk66'}, {'conversation_id': cls._CID, 'platform': 'antigravity'}, {'requests': [{'id': 'r1', 'native_step': 1, 'text': 'Update C:/server configs'}]}, _ops=ops)
-	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
-	# @used-by :meth:`T66.t1()`
-	# @used-by :meth:`T66.t11()`
-	# @used-by :meth:`T66.t12()`
-	# @used-by :meth:`T66.t13()`
-	# @used-by :meth:`T66.t2()`
-	# @used-by :meth:`T66.t3()`
-	# @used-by :meth:`T66.t5()`
-	# @used-by :meth:`T66.t6()`
-	# @used-by :meth:`T66.t7()`
-	# @used-by :meth:`T66.t8()`
-	@classmethod
-	def _seed_denial(cls, root: Path, rel: str='server/apache/conf/sites/12190-m-latest.conf', decision: str='deny', gate: str='EXEC-5-WORKTREE-GATE') -> str:
-		tdir = root / '\ua616/data/turns'
-		tdir.mkdir(parents=True, exist_ok=True)
-		path = (root / rel).as_posix()
-		dec = {'decision': decision, 'gate': gate, 'reason': f'REJECTED ({gate}): blocked server edit'} if 'deny' == decision else {'decision': 'allow'}
-		with patch.object(UnresolvedActionLedger, '_UnresolvedActionLedger__resolve_binding', return_value={'session_id': cls._CID, 'turn_key': 'tk66', 'turns_dir': tdir}):
-			UnresolvedActionLedger.record_outcome('edit_file', {'Path': path}, {'cwd': str(root)}, dec)
-		return path
-	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
-	# @used-by :meth:`T66.t1()`
-	# @used-by :meth:`T66.t10()`
-	# @used-by :meth:`T66.t11()`
-	# @used-by :meth:`T66.t12()`
-	# @used-by :meth:`T66.t13()`
-	# @used-by :meth:`T66.t14()`
-	# @used-by :meth:`T66.t2()`
-	# @used-by :meth:`T66.t3()`
-	# @used-by :meth:`T66.t4()`
-	# @used-by :meth:`T66.t5()`
-	# @used-by :meth:`T66.t6()`
-	# @used-by :meth:`T66.t7()`
-	# @used-by :meth:`T66.t8()`
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		root.mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
-	# @used-by :meth:`T66.t5()`
-	# @used-by :meth:`T66.t8()`
-	@classmethod
-	def _turn_state(cls, root: Path, ap: dict | None=None) -> dict:
-		base = {'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': cls._CID, 'delegation_check': {'aa_partial_read_violations': [], 'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(root / '\ua66e'), 'key': 'tk66', 'prepared': None, 'readiness_check': {'verified': True}, 'status': 'open'}
-		if None is not ap:
-			base['aspect_policy'] = ap
-		return base
-	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		root = self._tmp_root('t1')
@@ -336,3 +243,96 @@ class T66(unittest.TestCase):
 		lp = UnresolvedActionLedger.ledger_path(tdir, 'tk66')
 		lp.write_text(json.dumps({'conversation_id': self._CID, 'entries': {'cmd:exe:cmd:x': {'denied_at': '2026-12-28T01:00:00+00:00', 'gate_name': 'REVIEWER-ISOLATION-GATE', 'repo_root': '', 'resolved': False, 'target_display': 'python -c "x"', 'target_key': 'cmd:exe:cmd:x'}}, 'turn_key': 'tk66'}), encoding='utf-8')
 		self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, 'tk66'))
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	# @used-by :meth:`T66.t1()`
+	# @used-by :meth:`T66.t10()`
+	# @used-by :meth:`T66.t2()`
+	# @used-by :meth:`T66.t3()`
+	# @used-by :meth:`T66.t4()`
+	# @used-by :meth:`T66.t7()`
+	# @used-by :meth:`T66.t8()`
+	@classmethod
+	def _ctx(cls, root: Path, resp: str, pol: TurnAspectPolicy, extra: dict | None=None) -> dict:
+		ok = {'verified': True}
+		base = {'addon_obs_chk': ok, 'arch_chk': ok, 'aspect_policy': pol, 'comp_chk': ok, 'del_chk': ok, 'doc4_errs': [], 'ephemeral_artifact_link_chk': ok, 'evicted_cited': [], 'exec5_chk': ok, 'heading_numbering_chk': ok, 'hook_crash_chk': ok, 'http_chk': ok, 'issue_first_chk': ok, 'lang_errs': [], 'lifecycle_chk': ok, 'link_errs': [], 'native': {'conversation_id': cls._CID, 'platform': 'antigravity'}, 'plan_deliverable_chk': ok, 'prob_errs': [], 'problem_report_chk': ok, 'response': resp, 'role': 'primary', 'root': root, 'scatter_banner_chk': {'issues': [], 'valid': True}, 'scope_deferral_chk': ok, 'source_errs': [], 'tdd_chk': ok, 'turn': {'requests': [{'id': 'r1', 'native_step': 1, 'text': 'Update C:/server configs'}]}, 'turn_key': 'tk66', 'turns_dir': root / '\ua616/data/turns', 'value': {'conversation_id': cls._CID, 'key': 'tk66'}, 'verification_observability_chk': ok, 'wf_errs': []}
+		if extra:
+			base.update(extra)
+		return base
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	# @used-by :meth:`T66.t4()`
+	# @used-by :meth:`T66.t8()`
+	@classmethod
+	def _fake_extractor(cls, flag: bool, items: list[str]):
+		# @used-by :meth:`T66._fake_extractor()`
+		def _extract(prompt: str, timeout: float=10.0) -> dict:
+			m = cls._PK_RE.search(prompt)
+			sha = m.group(1) if None is not m else ''
+			return {'model': 'stub', 'platform': 'antigravity', 'raw_text': json.dumps({'has_unfulfilled_or_delegated_to_user_work': flag, 'package_sha256': sha, 'schema_version': 1, 'unfinished_items': items})}
+		return type('_Ext', (), {'extract': staticmethod(_extract)})()
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	# @used-by :meth:`T66.t5()`
+	@classmethod
+	def _mk_preparer(cls, root: Path, resp: str, val: dict, extra_ops: dict | None=None) -> AnswerPreparer:
+		tdir = root / '\ua616/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		rf = root / 'prepared.md'
+		rf.write_text(resp, encoding='utf-8')
+		# @used-by :meth:`T66._mk_preparer()`
+		def _rec(*_a, **_k):
+			sha = hashlib.sha256(rf.read_bytes()).hexdigest()
+			return ({'body_sha256': sha, 'group_file': str(root / 'g.json'), 'journal_steps': [1], 'response_file': str(rf), 'response_sha256': sha}, {'verified': True})
+		ops = {'code_lifecycle_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'folder': lambda _r: tdir, 'issue_first_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'lang_issues': lambda *_a, **_k: [], 'now': lambda: '2026-12-27T00:00:00Z', 'persist': lambda _p, _v: None, 'record': _rec, 'state': lambda _r, _n, _t: (tdir / 'tk66.json', val), 'tdd_status': lambda *_a, **_k: {'verified': True, 'violations': []}}
+		if extra_ops:
+			ops.update(extra_ops)
+		return AnswerPreparer(root, resp, {'turn_key': 'tk66'}, {'conversation_id': cls._CID, 'platform': 'antigravity'}, {'requests': [{'id': 'r1', 'native_step': 1, 'text': 'Update C:/server configs'}]}, _ops=ops)
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	# @used-by :meth:`T66.t1()`
+	# @used-by :meth:`T66.t11()`
+	# @used-by :meth:`T66.t12()`
+	# @used-by :meth:`T66.t13()`
+	# @used-by :meth:`T66.t2()`
+	# @used-by :meth:`T66.t3()`
+	# @used-by :meth:`T66.t5()`
+	# @used-by :meth:`T66.t6()`
+	# @used-by :meth:`T66.t7()`
+	# @used-by :meth:`T66.t8()`
+	@classmethod
+	def _seed_denial(cls, root: Path, rel: str='server/apache/conf/sites/12190-m-latest.conf', decision: str='deny', gate: str='EXEC-5-WORKTREE-GATE') -> str:
+		tdir = root / '\ua616/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		path = (root / rel).as_posix()
+		dec = {'decision': decision, 'gate': gate, 'reason': f'REJECTED ({gate}): blocked server edit'} if 'deny' == decision else {'decision': 'allow'}
+		with patch.object(UnresolvedActionLedger, '_UnresolvedActionLedger__resolve_binding', return_value={'session_id': cls._CID, 'turn_key': 'tk66', 'turns_dir': tdir}):
+			UnresolvedActionLedger.record_outcome('edit_file', {'Path': path}, {'cwd': str(root)}, dec)
+		return path
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	# @used-by :meth:`T66.t1()`
+	# @used-by :meth:`T66.t10()`
+	# @used-by :meth:`T66.t11()`
+	# @used-by :meth:`T66.t12()`
+	# @used-by :meth:`T66.t13()`
+	# @used-by :meth:`T66.t14()`
+	# @used-by :meth:`T66.t2()`
+	# @used-by :meth:`T66.t3()`
+	# @used-by :meth:`T66.t4()`
+	# @used-by :meth:`T66.t5()`
+	# @used-by :meth:`T66.t6()`
+	# @used-by :meth:`T66.t7()`
+	# @used-by :meth:`T66.t8()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	# @used-by :meth:`T66.t5()`
+	# @used-by :meth:`T66.t8()`
+	@classmethod
+	def _turn_state(cls, root: Path, ap: dict | None=None) -> dict:
+		base = {'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': cls._CID, 'delegation_check': {'aa_partial_read_violations': [], 'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(root / '\ua66e'), 'key': 'tk66', 'prepared': None, 'readiness_check': {'verified': True}, 'status': 'open'}
+		if None is not ap:
+			base['aspect_policy'] = ap
+		return base

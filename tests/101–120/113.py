@@ -32,50 +32,6 @@ class T113(unittest.TestCase):
 	# 2026-12-28
 	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
 	# https://github.com/dmitry-ai/harness/issues/1165
-	# @used-by :meth:`T113._terminal_response()`
-	# @used-by :meth:`T113.t3()`
-	@classmethod
-	def _doc5_body(cls, url: str) -> str:
-		meta = f'```json\n{{\n\t"Issue": "{url}"\n}}\n```\n'
-		mk = lambda n: f'## {n}.0 Metadata\n{meta}## {n}.1 Description\nBlocked at pivot escalation.  \n## {n}.2 Causes\nVerified conflict.  \n## {n}.3 Evidence\nLedger receipt.  \n## {n}.4 Solutions\nEscalate.  \n'
-		return '# 1. Primary Problem\n' + mk(1) + '# 2. Culprit Analysis\n' + mk(2) + '# 3. Test Escape\n' + mk(3) + '# 4. Journal Integrity\n`verified_clean`: Journal consistent.  \n'
-	# 2026-12-28
-	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
-	# https://github.com/dmitry-ai/harness/issues/1165
-	# @used-by :meth:`T113.t1()`
-	# @used-by :meth:`T113.t3()`
-	# @used-by :meth:`T113.t4()`
-	# @used-by :meth:`T113.t5()`
-	@classmethod
-	def _seed_workspace(cls, root: Path, *, state: str='PIVOT_ESCALATION_READY', pivot_count: int=1, pivot_kind: str='STANDARD_PIVOT') -> None:
-		arch = root / '\ua616/data/arch-reviews'
-		arch.mkdir(parents=True, exist_ok=True)
-		pivs = {'p1': {'pivot_kind': pivot_kind}} if 'TRUE_NORM_CONFLICT' == pivot_kind else {}
-		entry = {'active_pivot_id': 'p1' if pivs else '', 'issue_url': cls._ISSUE_URL, 'pivot_count': pivot_count, 'state': state}
-		(arch / 'index.json').write_text(json.dumps({'convergence_ledgers': {'k1': entry}, 'pivots': pivs}), encoding='utf-8')
-		ev_dir = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__demo-repo'
-		ev_dir.mkdir(parents=True, exist_ok=True)
-		(ev_dir / 'issue-1165.json').write_text(json.dumps({'html_url': cls._ISSUE_URL, 'number': 1165, 'repo': cls._REPO_SLUG, 'state': 'open', 'body': '## Problem\nParent issue.\n'}), encoding='utf-8')
-		cont = root / '\ua616/data/continuation.md'
-		cont.parent.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
-		cont.write_text(f'# Active Blocker\nBlocked on {cls._ISSUE_URL} after pivot escalation.\n', encoding='utf-8')
-	# 2026-12-28
-	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
-	# https://github.com/dmitry-ai/harness/issues/1165
-	# @used-by :meth:`T113.t1()`
-	# @used-by :meth:`T113.t2()`
-	# @used-by :meth:`T113.t3()`
-	# @used-by :meth:`T113.t4()`
-	# @used-by :meth:`T113.t5()`
-	@classmethod
-	def _terminal_response(cls, trigger: str='PIVOT_ESCALATION_READY', body: str | None=None) -> str:
-		banner = f'{BlockedEscalationBannerSpecification.UNFINISHED_BORDER}\n{BlockedEscalationBannerSpecification.UNFINISHED_LINE_2}\n{BlockedEscalationBannerSpecification.UNFINISHED_BORDER}\n'
-		passport = f'Scope: {cls._REPO_SLUG}#1165\nTrigger: {trigger}\nState: pivot_count=1; independent siblings closed\n\n'
-		return banner + passport + (cls._doc5_body(cls._ISSUE_URL) if None is body else body)
-	# 2026-12-28
-	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
-	# https://github.com/dmitry-ai/harness/issues/1165
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -178,5 +134,49 @@ class T113(unittest.TestCase):
 			self.assertEqual(body, HeaderRenderer.strip_leading(rendered))
 			rf.write_text(rendered, encoding='utf-8', newline='\n')
 			self.assertEqual({'decision': 'allow'}, dfh_evaluate_prepared_match({'prepared': {'response_file': str(rf)}}, body.rstrip('\n')))
+	# 2026-12-28
+	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
+	# https://github.com/dmitry-ai/harness/issues/1165
+	# @used-by :meth:`T113._terminal_response()`
+	# @used-by :meth:`T113.t3()`
+	@classmethod
+	def _doc5_body(cls, url: str) -> str:
+		meta = f'```json\n{{\n\t"Issue": "{url}"\n}}\n```\n'
+		mk = lambda n: f'## {n}.0 Metadata\n{meta}## {n}.1 Description\nBlocked at pivot escalation.  \n## {n}.2 Causes\nVerified conflict.  \n## {n}.3 Evidence\nLedger receipt.  \n## {n}.4 Solutions\nEscalate.  \n'
+		return '# 1. Primary Problem\n' + mk(1) + '# 2. Culprit Analysis\n' + mk(2) + '# 3. Test Escape\n' + mk(3) + '# 4. Journal Integrity\n`verified_clean`: Journal consistent.  \n'
+	# 2026-12-28
+	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
+	# https://github.com/dmitry-ai/harness/issues/1165
+	# @used-by :meth:`T113.t1()`
+	# @used-by :meth:`T113.t3()`
+	# @used-by :meth:`T113.t4()`
+	# @used-by :meth:`T113.t5()`
+	@classmethod
+	def _seed_workspace(cls, root: Path, *, state: str='PIVOT_ESCALATION_READY', pivot_count: int=1, pivot_kind: str='STANDARD_PIVOT') -> None:
+		arch = root / '\ua616/data/arch-reviews'
+		arch.mkdir(parents=True, exist_ok=True)
+		pivs = {'p1': {'pivot_kind': pivot_kind}} if 'TRUE_NORM_CONFLICT' == pivot_kind else {}
+		entry = {'active_pivot_id': 'p1' if pivs else '', 'issue_url': cls._ISSUE_URL, 'pivot_count': pivot_count, 'state': state}
+		(arch / 'index.json').write_text(json.dumps({'convergence_ledgers': {'k1': entry}, 'pivots': pivs}), encoding='utf-8')
+		ev_dir = root / '\ua616/KB/Evidence/GitHub/dmitry-ai__demo-repo'
+		ev_dir.mkdir(parents=True, exist_ok=True)
+		(ev_dir / 'issue-1165.json').write_text(json.dumps({'html_url': cls._ISSUE_URL, 'number': 1165, 'repo': cls._REPO_SLUG, 'state': 'open', 'body': '## Problem\nParent issue.\n'}), encoding='utf-8')
+		cont = root / '\ua616/data/continuation.md'
+		cont.parent.mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+		cont.write_text(f'# Active Blocker\nBlocked on {cls._ISSUE_URL} after pivot escalation.\n', encoding='utf-8')
+	# 2026-12-28
+	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
+	# https://github.com/dmitry-ai/harness/issues/1165
+	# @used-by :meth:`T113.t1()`
+	# @used-by :meth:`T113.t2()`
+	# @used-by :meth:`T113.t3()`
+	# @used-by :meth:`T113.t4()`
+	# @used-by :meth:`T113.t5()`
+	@classmethod
+	def _terminal_response(cls, trigger: str='PIVOT_ESCALATION_READY', body: str | None=None) -> str:
+		banner = f'{BlockedEscalationBannerSpecification.UNFINISHED_BORDER}\n{BlockedEscalationBannerSpecification.UNFINISHED_LINE_2}\n{BlockedEscalationBannerSpecification.UNFINISHED_BORDER}\n'
+		passport = f'Scope: {cls._REPO_SLUG}#1165\nTrigger: {trigger}\nState: pivot_count=1; independent siblings closed\n\n'
+		return banner + passport + (cls._doc5_body(cls._ISSUE_URL) if None is body else body)
 if '__main__' == __name__:
 	unittest.main()

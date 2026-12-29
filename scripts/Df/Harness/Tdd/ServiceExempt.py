@@ -10,6 +10,19 @@ from Df.Harness.Tdd.CommandInspector import CommandInspector
 class ServiceExempt:
 	__HARNESS_SUBS = frozenset({'answer-check', 'answer-prepare', 'issue-first-check', 'journal-sync', 'reconcile-unprepared-delivery', 'recover-checkpoint', 'recover-turn-violation', 'similar-project-exempt', 'sync-conversation-title', 'tdd-check', 'turn-begin'})
 	__ISSUE_SUBS = frozenset({'audit', 'close', 'comment', 'create', 'edit', 'fetch', 'list'})
+	# @used-by :func:`agent_tools.tdd.service_exempt.is_service_finalization_call()`
+	# @used-by :meth:`Df.Harness.Gate.TddPreToolGate.TddPreToolGate.check()`
+	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.evaluate_pre_tool_use()`
+	def is_exempt(self, name: str, args: dict[str, Any], payload: dict[str, Any] | None=None) -> bool:
+		if name in ('write_file', 'edit_file'):
+			r = ServiceExempt.__is_service_write_path(str(args.get('Path') or ''))
+		elif 'run_command' == name:
+			cwd_raw = str((payload or {}).get('cwd') or '').strip()
+			cwd = Path(cwd_raw).resolve() if cwd_raw else None
+			r = ServiceExempt.__is_service_command(str(args.get('CommandLine') or ''), cwd)
+		else:
+			r = False
+		return r
 	# @used-by :meth:`ServiceExempt.is_exempt()`
 	@staticmethod
 	def __is_service_command(cmd: str, cwd: Path | None) -> bool:
@@ -38,16 +51,3 @@ class ServiceExempt:
 		is_cont = '\ua616/data/continuation.md' == low or low.endswith('/\ua616/data/continuation.md')
 		is_scratch = low.endswith('.md') and 4 <= len(parts) and ('\ua616', 'data', 'scratch') == tuple(parts[-4:-1])
 		return bool(norm) and ('..' not in Path(norm).parts) and (is_cont or is_scratch)
-	# @used-by :func:`agent_tools.tdd.service_exempt.is_service_finalization_call()`
-	# @used-by :meth:`Df.Harness.Gate.TddPreToolGate.TddPreToolGate.check()`
-	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.evaluate_pre_tool_use()`
-	def is_exempt(self, name: str, args: dict[str, Any], payload: dict[str, Any] | None=None) -> bool:
-		if name in ('write_file', 'edit_file'):
-			r = ServiceExempt.__is_service_write_path(str(args.get('Path') or ''))
-		elif 'run_command' == name:
-			cwd_raw = str((payload or {}).get('cwd') or '').strip()
-			cwd = Path(cwd_raw).resolve() if cwd_raw else None
-			r = ServiceExempt.__is_service_command(str(args.get('CommandLine') or ''), cwd)
-		else:
-			r = False
-		return r

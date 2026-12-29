@@ -15,31 +15,6 @@ import unittest
 # 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
 class T65(unittest.TestCase):
 	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
-	# @used-by :meth:`T65.t1()`
-	# @used-by :meth:`T65.t2()`
-	# @used-by :meth:`T65.t3()`
-	# @used-by :meth:`T65.t4()`
-	# @used-by :meth:`T65.t5()`
-	# @used-by :meth:`T65.t7()`
-	# @used-by :meth:`T65.t8()`
-	@staticmethod
-	def _capture_http(status: int, body: str) -> tuple[list[dict], object]:
-		calls: list[dict] = []
-		# @used-by :meth:`T65._capture_http()`
-		def _http(url: str, *, body_bytes: bytes | None=None, headers: dict | None=None, timeout: float=30.0) -> tuple[int, str]:
-			calls.append({'body': body_bytes.decode('utf-8') if body_bytes else '', 'headers': dict(headers or {}), 'timeout': timeout, 'url': url})
-			return (status, body)
-		return (calls, _http)
-	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
-	# @used-by :meth:`T65.t6()`
-	# @used-by :meth:`T65.t8()`
-	@staticmethod
-	def _write_env(root: Path, provider: str='sucuri_waf') -> None:
-		cfg_dir = root / '\ua616'
-		cfg_dir.mkdir(parents=True, exist_ok=True)
-		doc = {'environments': {'production': {'confinement_prefix': '/var/www', 'edge_cache': {'api_key_env': 'TEST_SUCURI_K', 'api_secret_env': 'TEST_SUCURI_S', 'provider': provider}, 'kind': 'remote', 'root_dir': '/var/www'}}, 'schema_version': 1}
-		(cfg_dir / 'environments.json').write_text(json.dumps(doc), encoding='utf-8')
-	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		payload = json.dumps({'messages': ['ok'], 'output': {'whitelist_list': ['1.2.3.4']}, 'status': 1})
@@ -170,3 +145,28 @@ class T65(unittest.TestCase):
 		self.assertTrue(r_ok['valid'])
 		self.assertEqual(403, r_err['status'])
 		self.assertEqual(0, r_net['status'])
+	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
+	# @used-by :meth:`T65.t1()`
+	# @used-by :meth:`T65.t2()`
+	# @used-by :meth:`T65.t3()`
+	# @used-by :meth:`T65.t4()`
+	# @used-by :meth:`T65.t5()`
+	# @used-by :meth:`T65.t7()`
+	# @used-by :meth:`T65.t8()`
+	@staticmethod
+	def _capture_http(status: int, body: str) -> tuple[list[dict], object]:
+		calls: list[dict] = []
+		# @used-by :meth:`T65._capture_http()`
+		def _http(url: str, *, body_bytes: bytes | None=None, headers: dict | None=None, timeout: float=30.0) -> tuple[int, str]:
+			calls.append({'body': body_bytes.decode('utf-8') if body_bytes else '', 'headers': dict(headers or {}), 'timeout': timeout, 'url': url})
+			return (status, body)
+		return (calls, _http)
+	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
+	# @used-by :meth:`T65.t6()`
+	# @used-by :meth:`T65.t8()`
+	@staticmethod
+	def _write_env(root: Path, provider: str='sucuri_waf') -> None:
+		cfg_dir = root / '\ua616'
+		cfg_dir.mkdir(parents=True, exist_ok=True)
+		doc = {'environments': {'production': {'confinement_prefix': '/var/www', 'edge_cache': {'api_key_env': 'TEST_SUCURI_K', 'api_secret_env': 'TEST_SUCURI_S', 'provider': provider}, 'kind': 'remote', 'root_dir': '/var/www'}}, 'schema_version': 1}
+		(cfg_dir / 'environments.json').write_text(json.dumps(doc), encoding='utf-8')

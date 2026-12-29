@@ -25,44 +25,6 @@ class T67(unittest.TestCase):
 	_WARM = (dfh_load_registry(), project_paths, hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]))
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
-	# @used-by :meth:`T67.t2()`
-	# @used-by :meth:`T67.t5()`
-	# @used-by tests/61–80/67.py
-	@staticmethod
-	def _seed_vhost_env(root: Path, *, apache_doc_root: str | None=None, nginx_root: str | None=None) -> dict[str, Path]:
-		clients = root / 'clients'
-		store = clients / 'm/latest/\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef'
-		proj = clients / 'm/latest'
-		srv = root / 'server'
-		ap_sites, ng_sites = (srv / 'apache/conf/sites', srv / 'nginx/conf/sites')
-		for d in (store / 'app/etc', proj / '\ua616/apps/magento', ap_sites, ng_sites):
-			d.mkdir(parents=True, exist_ok=True)
-		(srv / 'apache/conf/httpd.conf').write_text(f'Define DF_CLIENTS "{clients.as_posix()}/"\nInclude conf/sites/*.conf\n', encoding='utf-8')
-		ap_conf, ng_conf = (ap_sites / '12190-m-latest.conf', ng_sites / '2190-m-latest.conf')
-		ap_val = apache_doc_root if None is not apache_doc_root else '${DF_CLIENTS}m/latest/\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef'
-		ng_val = nginx_root if None is not nginx_root else store.as_posix()
-		ap_conf.write_text(f'Listen 12190\n<VirtualHost 127.0.0.1:12190>\n\tDocumentRoot "{ap_val}"\n</VirtualHost>\n', encoding='utf-8')
-		ng_conf.write_text(f'server {{\n\tlisten 2190 ssl;\n\tlocation @static {{\n\t\troot "{ng_val}";\n\t}}\n\tlocation @magento {{\n\t\tproxy_pass https://localhost.com:12190;\n\t}}\n}}\n', encoding='utf-8')
-		(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
-		(proj / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {}, 'schema_version': 1}), encoding='utf-8')
-		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://localhost.com:2190/', 'verify_urls': ['https://localhost.com:2190/']}, 'production': {'confinement_prefix': '/srv/s', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/s/html', 'ssh_target': 'u@h', 'verify_urls': ['https://example.test/']}}, 'schema_version': 1}
-		(proj / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
-		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
-		return {'apache_conf': ap_conf, 'apache_sites_dir': ap_sites, 'nginx_conf': ng_conf, 'nginx_sites_dir': ng_sites, 'project': proj, 'store': store}
-	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
-	# @used-by :meth:`T67.t2()`
-	# @used-by :meth:`T67.t5()`
-	# @used-by :meth:`T67.t7()`
-	# @used-by tests/61–80/67.py
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		root.mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		# 2026-12-27
@@ -262,6 +224,44 @@ class T67(unittest.TestCase):
 		self.assertTrue(res_port['valid'] and 2 == len(res_port['checks']))
 		self.assertTrue(res_m1['valid'] and 1 == len(res_m1['checks']))
 		self.assertTrue(res_m2['valid'] and 1 == len(res_m2['checks']))
+	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
+	# @used-by :meth:`T67.t2()`
+	# @used-by :meth:`T67.t5()`
+	# @used-by tests/61–80/67.py
+	@staticmethod
+	def _seed_vhost_env(root: Path, *, apache_doc_root: str | None=None, nginx_root: str | None=None) -> dict[str, Path]:
+		clients = root / 'clients'
+		store = clients / 'm/latest/\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef'
+		proj = clients / 'm/latest'
+		srv = root / 'server'
+		ap_sites, ng_sites = (srv / 'apache/conf/sites', srv / 'nginx/conf/sites')
+		for d in (store / 'app/etc', proj / '\ua616/apps/magento', ap_sites, ng_sites):
+			d.mkdir(parents=True, exist_ok=True)
+		(srv / 'apache/conf/httpd.conf').write_text(f'Define DF_CLIENTS "{clients.as_posix()}/"\nInclude conf/sites/*.conf\n', encoding='utf-8')
+		ap_conf, ng_conf = (ap_sites / '12190-m-latest.conf', ng_sites / '2190-m-latest.conf')
+		ap_val = apache_doc_root if None is not apache_doc_root else '${DF_CLIENTS}m/latest/\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef'
+		ng_val = nginx_root if None is not nginx_root else store.as_posix()
+		ap_conf.write_text(f'Listen 12190\n<VirtualHost 127.0.0.1:12190>\n\tDocumentRoot "{ap_val}"\n</VirtualHost>\n', encoding='utf-8')
+		ng_conf.write_text(f'server {{\n\tlisten 2190 ssl;\n\tlocation @static {{\n\t\troot "{ng_val}";\n\t}}\n\tlocation @magento {{\n\t\tproxy_pass https://localhost.com:12190;\n\t}}\n}}\n', encoding='utf-8')
+		(proj / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		(proj / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {}, 'schema_version': 1}), encoding='utf-8')
+		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://localhost.com:2190/', 'verify_urls': ['https://localhost.com:2190/']}, 'production': {'confinement_prefix': '/srv/s', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/s/html', 'ssh_target': 'u@h', 'verify_urls': ['https://example.test/']}}, 'schema_version': 1}
+		(proj / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
+		return {'apache_conf': ap_conf, 'apache_sites_dir': ap_sites, 'nginx_conf': ng_conf, 'nginx_sites_dir': ng_sites, 'project': proj, 'store': store}
+	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
+	# @used-by :meth:`T67.t2()`
+	# @used-by :meth:`T67.t5()`
+	# @used-by :meth:`T67.t7()`
+	# @used-by tests/61–80/67.py
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
 # 2026-12-27
 # "Pre-seed module fixtures for slow unit test cases":
 # https://github.com/dmitry-ai/harness/issues/1128

@@ -28,6 +28,21 @@ class ClaimEvidenceCollector:
 						sha = self.__ev_map.get(src) or (str(ref.get('source_sha256') or '') if 'source' == key else '')
 						if src not in out or (not out[src] and sha):
 							out[src] = sha
+	# @used-by :func:`agent_tools.review._claim_evidence_pairs()`
+	# @used-by :meth:`Df.Harness.Review.ApprovedDigestCollector.ApprovedDigestCollector.__add_claims()`
+	# @used-by :meth:`Df.Harness.Review.BlindPredicateBuilder.BlindPredicateBuilder.build()`
+	# @used-by :meth:`Df.Harness.Review.ClaimMerkleHasher.ClaimMerkleHasher.compute_hash()`
+	# @used-by :meth:`Df.Harness.Review.MerkleCacheUpdater.MerkleCacheUpdater.update()`
+	def pairs(self) -> list[tuple[str, str]]:
+		if not df_is_sne(self.__claim_id) or self.__claim_id in self.__visited:
+			r: list[tuple[str, str]] = []
+		else:
+			out: dict[str, str] = {}
+			for cid in ClosureCollector([self.__claim_id], self.__index).collect():
+				if cid not in self.__visited:
+					self.__collect_claim(self.__index.get(cid) or {}, out)
+			r = sorted(out.items())
+		return r
 	# @used-by :meth:`Df.Harness.Review.Classifier.Classifier.__check_omitted()`
 	# @used-by :meth:`Df.Harness.Review.Classifier.Classifier.__resolve_claim()`
 	# @used-by :meth:`Df.Harness.Review.PackageReader.PackageReader.__check_claims()`
@@ -62,19 +77,4 @@ class ClaimEvidenceCollector:
 					for item in items:
 						if isinstance(item, dict) and df_is_sne(item.get('id')):
 							r[item['id']] = sec
-		return r
-	# @used-by :func:`agent_tools.review._claim_evidence_pairs()`
-	# @used-by :meth:`Df.Harness.Review.ApprovedDigestCollector.ApprovedDigestCollector.__add_claims()`
-	# @used-by :meth:`Df.Harness.Review.BlindPredicateBuilder.BlindPredicateBuilder.build()`
-	# @used-by :meth:`Df.Harness.Review.ClaimMerkleHasher.ClaimMerkleHasher.compute_hash()`
-	# @used-by :meth:`Df.Harness.Review.MerkleCacheUpdater.MerkleCacheUpdater.update()`
-	def pairs(self) -> list[tuple[str, str]]:
-		if not df_is_sne(self.__claim_id) or self.__claim_id in self.__visited:
-			r: list[tuple[str, str]] = []
-		else:
-			out: dict[str, str] = {}
-			for cid in ClosureCollector([self.__claim_id], self.__index).collect():
-				if cid not in self.__visited:
-					self.__collect_claim(self.__index.get(cid) or {}, out)
-			r = sorted(out.items())
 		return r

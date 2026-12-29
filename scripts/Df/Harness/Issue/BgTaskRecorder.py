@@ -12,18 +12,6 @@ class BgTaskRecorder:
 		self.__step_idx = step_idx
 		self.__seg = seg
 		self.__parse_outcome = parse_command_outcome
-	# @used-by :meth:`BgTaskRecorder.__record_seg_issues()`
-	@staticmethod
-	def __bg_fin_outputs(fin_body: str, log_path: str | None) -> list[str]:
-		r = [fin_body]
-		m_log = _BG_TASK_LOG_RE.search(fin_body)
-		cand = _uri_to_local_path(m_log.group(1)) if m_log else (Path(log_path) if log_path else None)
-		if None is not cand and cand.is_file():
-			try:
-				r.append(cand.read_text(encoding='utf-8', errors='replace'))
-			except OSError:
-				pass
-		return r
 	# @used-by :meth:`BgTaskRecorder.record()`
 	def __record_seg_issues(self, cev: dict, fin_body: str, prev_log: str | None) -> None:
 		from Df.Harness.Issue.IssueFirstPreToolEvaluator import IssueFirstPreToolEvaluator
@@ -50,3 +38,15 @@ class BgTaskRecorder:
 				prev_log = (cev.get('outcome') or {}).get('background_log_path')
 				cev['outcome'] = self.__parse_outcome(fin_body)
 				self.__record_seg_issues(cev, fin_body, prev_log)
+	# @used-by :meth:`BgTaskRecorder.__record_seg_issues()`
+	@staticmethod
+	def __bg_fin_outputs(fin_body: str, log_path: str | None) -> list[str]:
+		r = [fin_body]
+		m_log = _BG_TASK_LOG_RE.search(fin_body)
+		cand = _uri_to_local_path(m_log.group(1)) if m_log else (Path(log_path) if log_path else None)
+		if None is not cand and cand.is_file():
+			try:
+				r.append(cand.read_text(encoding='utf-8', errors='replace'))
+			except OSError:
+				pass
+		return r

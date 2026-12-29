@@ -39,6 +39,24 @@ class EventsExtractor:
 					has_cmd = EventsExtractor.extract_row_into(segment, pos, row, self.__cwd, events, bg_task_index, step_ts, sub_steps, denied_writes) or has_cmd
 			r = self.__merge_receipts(events, step_ts, has_cmd, start_ts, sub_steps, denied_writes)
 		return r
+	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+	# @used-by :meth:`EventsExtractor.extract()`
+	def __merge_receipts(self, events: list[dict], step_ts: dict[int, str], has_cmd: bool, start_ts: str | None, sub_steps: set[int] | None=None, denied_writes: Sequence[tuple[int, str, str]] | None=None) -> list[dict]:
+		r = events
+		cid = str((self.__payload or {}).get('conversationId') or (self.__payload or {}).get('conversation_id') or '').strip() or next((p for p in reversed(self.__transcript_path.parts[:-1]) if 36 == len(p) and 4 == p.count('-')), '')
+		eff_tk = self.__turn_key or (str((self.__payload or {}).get('turn_key') or (self.__payload or {}).get('turnKey') or '').strip() or None)
+		# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
+		if (has_cmd or any(('file_write' == e.get('kind') for e in events))) and (cid or eff_tk):
+			# 2026-12-28
+			# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+			# https://github.com/dmitry-ai/harness/issues/1107
+			from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
+			from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
+			recs = ReceiptEventAdapter.load_tdd_receipts(target_path=CrossRepoReceiptLocator.collect_target_paths(self.__cwd, events, payload=self.__payload), turns_dir=self.__turns_dir, conversation_id=cid or None, turn_key=eff_tk, start_ts=start_ts)
+			if recs:
+				# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
+				r = ReceiptEventAdapter.merge_tdd_events(events, recs, step_timestamps=step_ts, has_run_command=has_cmd, self_actor_id=cid or None, subagent_steps=sub_steps, denied_writes=denied_writes)
+		return r
 	# 2026-12-13 "Set sub_step call ordinal on Antigravity TDD events in EventsExtractor": https://github.com/dmitry-ai/harness/issues/708
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`EventsExtractor.__extract_row_call_events()`
@@ -96,24 +114,6 @@ class EventsExtractor:
 	def __load_transcript_rows(transcript_path: Path, *, cwd: Path | None=None) -> list[Mapping[str, Any]]:
 		from agent_tools.trace_event_cache import load_transcript_rows_cached
 		return load_transcript_rows_cached(transcript_path, cwd=cwd)
-	# 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
-	# @used-by :meth:`EventsExtractor.extract()`
-	def __merge_receipts(self, events: list[dict], step_ts: dict[int, str], has_cmd: bool, start_ts: str | None, sub_steps: set[int] | None=None, denied_writes: Sequence[tuple[int, str, str]] | None=None) -> list[dict]:
-		r = events
-		cid = str((self.__payload or {}).get('conversationId') or (self.__payload or {}).get('conversation_id') or '').strip() or next((p for p in reversed(self.__transcript_path.parts[:-1]) if 36 == len(p) and 4 == p.count('-')), '')
-		eff_tk = self.__turn_key or (str((self.__payload or {}).get('turn_key') or (self.__payload or {}).get('turnKey') or '').strip() or None)
-		# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
-		if (has_cmd or any(('file_write' == e.get('kind') for e in events))) and (cid or eff_tk):
-			# 2026-12-28
-			# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
-			# https://github.com/dmitry-ai/harness/issues/1107
-			from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
-			from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
-			recs = ReceiptEventAdapter.load_tdd_receipts(target_path=CrossRepoReceiptLocator.collect_target_paths(self.__cwd, events, payload=self.__payload), turns_dir=self.__turns_dir, conversation_id=cid or None, turn_key=eff_tk, start_ts=start_ts)
-			if recs:
-				# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
-				r = ReceiptEventAdapter.merge_tdd_events(events, recs, step_timestamps=step_ts, has_run_command=has_cmd, self_actor_id=cid or None, subagent_steps=sub_steps, denied_writes=denied_writes)
-		return r
 	# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
 	# @used-by :meth:`EventsExtractor.build_file_write_event()`
 	@staticmethod

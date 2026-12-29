@@ -53,40 +53,6 @@ class ReviewProver:
 				r = None
 		return r
 	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
-	# @used-by :meth:`ReviewProver.__round_text_blob()`
-	@staticmethod
-	def __extract_content_text(content: Any) -> str:
-		if isinstance(content, str):
-			r = content
-		elif isinstance(content, list):
-			r = '\n'.join((part['text'] for part in content if isinstance(part, dict) and isinstance(part.get('text'), str)))
-		else:
-			r = ''
-		return r
-	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
-	# @used-by :meth:`ReviewProver.__collect_matched_prompts()`
-	@classmethod
-	def __round_text_blob(cls, round_rows: list) -> tuple[str, str]:
-		final_ts = ''
-		parts: list[str] = []
-		for _, item in round_rows:
-			if isinstance(item, dict):
-				ts = str(item.get('timestamp') or '').strip()
-				if ts:
-					final_ts = ts
-				pay = item.get('payload')
-				if 'response_item' == item.get('type') and isinstance(pay, dict) and pay.get('type') in ('agent_message', 'message'):
-					txt = cls.__extract_content_text(pay.get('content'))
-					if txt:
-						parts.append(txt)
-		return ('\n'.join(parts), final_ts)
-	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
-	# @used-by :meth:`ReviewProver.__collect_matched_prompts()`
-	@staticmethod
-	def __prompt_in_round(msg_txt: str, p_ts: str, blob: str, start_ts: str, final_ts: str) -> bool:
-		in_ts = bool(final_ts) and bool(p_ts) and p_ts <= final_ts and ((not start_ts) or p_ts > start_ts)
-		return msg_txt.strip() in blob or in_ts
-	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
 	# @used-by :meth:`ReviewProver.run()`
 	def __collect_matched_prompts(self, parent_rows: list, assignment: str, round_rows: list | None=None, *, start_ts: str='') -> list[str]:
 		sliced = None is not self.__round_start_step or None is not self.__expected_final_step
@@ -147,3 +113,37 @@ class ReviewProver:
 		sliced_raw = RoundProofSliceSpecification.slice_codex_raw_bytes(raw, round_start_step=self.__round_start_step, final_step=final_index, last_parsed_step=rows[-1][0], legacy_full_raw=None is self.__round_start_step and (not self.__expected_package_sha256))
 		resolved_inst = paths['instance'] or self.__instance
 		return dfh_build_native_review_proof(self.__root, 'codex-ui', self.__parent_id, self.__reviewer_id, spawn.get('agent_path'), path, parent_path, sliced_raw, final_index, final['last_agent_message'], matched, round_rows, diff_error='Existing Codex proof differs; preserve both versions', extra_fields_fn=lambda: self.__build_extra_fields(home, rows, meta, assignment, child_model, selection, resolved_inst, final_index=final_index, rev_inputs=rev_inputs), write=self.__write, role=self.__role, storage_root=self.__storage_root)
+	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
+	# @used-by :meth:`ReviewProver.__round_text_blob()`
+	@staticmethod
+	def __extract_content_text(content: Any) -> str:
+		if isinstance(content, str):
+			r = content
+		elif isinstance(content, list):
+			r = '\n'.join((part['text'] for part in content if isinstance(part, dict) and isinstance(part.get('text'), str)))
+		else:
+			r = ''
+		return r
+	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
+	# @used-by :meth:`ReviewProver.__collect_matched_prompts()`
+	@classmethod
+	def __round_text_blob(cls, round_rows: list) -> tuple[str, str]:
+		final_ts = ''
+		parts: list[str] = []
+		for _, item in round_rows:
+			if isinstance(item, dict):
+				ts = str(item.get('timestamp') or '').strip()
+				if ts:
+					final_ts = ts
+				pay = item.get('payload')
+				if 'response_item' == item.get('type') and isinstance(pay, dict) and pay.get('type') in ('agent_message', 'message'):
+					txt = cls.__extract_content_text(pay.get('content'))
+					if txt:
+						parts.append(txt)
+		return ('\n'.join(parts), final_ts)
+	# 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818
+	# @used-by :meth:`ReviewProver.__collect_matched_prompts()`
+	@staticmethod
+	def __prompt_in_round(msg_txt: str, p_ts: str, blob: str, start_ts: str, final_ts: str) -> bool:
+		in_ts = bool(final_ts) and bool(p_ts) and p_ts <= final_ts and ((not start_ts) or p_ts > start_ts)
+		return msg_txt.strip() in blob or in_ts

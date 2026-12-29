@@ -27,6 +27,29 @@ class RepoLocator:
 	def __init__(self, *, search_fn=None, git_read_fn=None) -> None:
 		self.__search_fn = search_fn
 		self.__git_read_fn = git_read_fn
+	# @used-by :func:`agent_tools.issues.repo_locator.find_local_code_repo()`
+	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__resolve_repo_by_slug()`
+	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.find_local_code_repo()`
+	def find_local_code_repo(self, repo: str, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, *, repo_root: str | Path | None=None) -> Path | None:
+		seen: set[Path] = set()
+		r = self.__first_matching(self.__collect_candidates(project_root, source_files, repo_root), repo, seen)
+		if None is r and (not self.__is_isolated_temp(project_root, source_files, repo_root)):
+			r = self.__search_fn(repo, seen) if None is not self.__search_fn else self.search_registry_and_roots(repo, seen)
+		return r
+	# @used-by :func:`agent_tools.issues.repo_locator.origin_repo_slug()`
+	# @used-by :meth:`Df.Harness.Gate.RepoOwnershipSpecification.RepoOwnershipSpecification.__origin_slug_from_dir()`
+	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.is_issue_tracked()`
+	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.origin_repo_slug()`
+	def origin_repo_slug(self, code_repo: Path) -> str | None:
+		slugs = self.extract_config_slugs(Path(code_repo))
+		r = df_first(slugs)
+		if None is r and self.__config_may_have_origin(Path(code_repo)):
+			from Df.Harness.Git.RepoGate import RepoGate
+			proc = self.__git_read_fn(code_repo, ['remote', 'get-url', 'origin'], check=False) if None is not self.__git_read_fn else RepoGate(Path(code_repo)).run_read(['remote', 'get-url', 'origin'], check=False)
+			if 0 == proc.returncode:
+				m = _GITHUB_SLUG_RE.search(proc.stdout.decode('utf-8', errors='replace').strip())
+				r = m.group(1) if m else None
+		return r
 	# @used-by :meth:`RepoLocator.__append_project_paths()`
 	@classmethod
 	def __append_peer_repos(cls, target: list[Path], peer: Path) -> None:
@@ -216,29 +239,6 @@ class RepoLocator:
 				r = [m.group(1) for m in _GITHUB_SLUG_RE.finditer(cfg_file.read_text(encoding='utf-8', errors='replace'))]
 			except OSError:
 				r = []
-		return r
-	# @used-by :func:`agent_tools.issues.repo_locator.find_local_code_repo()`
-	# @used-by :meth:`Df.Harness.Arch.ReviewStorageRouter.ReviewStorageRouter.__resolve_repo_by_slug()`
-	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.find_local_code_repo()`
-	def find_local_code_repo(self, repo: str, project_root: str | Path | None=None, source_files: list[tuple[Path, bytes]] | None=None, *, repo_root: str | Path | None=None) -> Path | None:
-		seen: set[Path] = set()
-		r = self.__first_matching(self.__collect_candidates(project_root, source_files, repo_root), repo, seen)
-		if None is r and (not self.__is_isolated_temp(project_root, source_files, repo_root)):
-			r = self.__search_fn(repo, seen) if None is not self.__search_fn else self.search_registry_and_roots(repo, seen)
-		return r
-	# @used-by :func:`agent_tools.issues.repo_locator.origin_repo_slug()`
-	# @used-by :meth:`Df.Harness.Gate.RepoOwnershipSpecification.RepoOwnershipSpecification.__origin_slug_from_dir()`
-	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.is_issue_tracked()`
-	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.origin_repo_slug()`
-	def origin_repo_slug(self, code_repo: Path) -> str | None:
-		slugs = self.extract_config_slugs(Path(code_repo))
-		r = df_first(slugs)
-		if None is r and self.__config_may_have_origin(Path(code_repo)):
-			from Df.Harness.Git.RepoGate import RepoGate
-			proc = self.__git_read_fn(code_repo, ['remote', 'get-url', 'origin'], check=False) if None is not self.__git_read_fn else RepoGate(Path(code_repo)).run_read(['remote', 'get-url', 'origin'], check=False)
-			if 0 == proc.returncode:
-				m = _GITHUB_SLUG_RE.search(proc.stdout.decode('utf-8', errors='replace').strip())
-				r = m.group(1) if m else None
 		return r
 	# @used-by :func:`agent_tools.issues.repo_locator.repo_matches_slug()`
 	# @used-by :meth:`Df.Harness.Arch.RegressionGenealogySpecification.RegressionGenealogySpecification.__check_sibling_code_modules()`

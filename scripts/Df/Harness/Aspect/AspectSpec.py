@@ -30,14 +30,6 @@ class AspectSpec:
 			raise ValueError(f'HARD_INVARIANT aspect {self.id!r} cannot be waivable')
 		if self.default_lifetime not in ('turn', 'conversation'):
 			raise ValueError(f'Invalid default_lifetime {self.default_lifetime!r} for aspect {self.id!r}')
-	# @used-by :meth:`AspectSpec.matches()`
-	@staticmethod
-	def __matches_tool(tool_name: str | None, selector: frozenset[str] | None) -> bool:
-		if None is selector or None is tool_name:
-			r = True
-		else:
-			r = any((tool_name.startswith(pat[:-1]) if pat.endswith('*') else tool_name == pat for pat in selector))
-		return r
 	# @used-by :meth:`Df.Harness.Aspect.AspectRegistry.AspectRegistry.select()`
 	def matches(self, stage: Stage, target: TargetDescriptor) -> bool:
 		in_stage = stage in self.stages
@@ -63,4 +55,12 @@ class AspectSpec:
 		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 		if self.description:
 			r['description'] = self.description
+		return r
+	# @used-by :meth:`AspectSpec.matches()`
+	@staticmethod
+	def __matches_tool(tool_name: str | None, selector: frozenset[str] | None) -> bool:
+		if None is selector or None is tool_name:
+			r = True
+		else:
+			r = any((tool_name.startswith(pat[:-1]) if pat.endswith('*') else tool_name == pat for pat in selector))
 		return r

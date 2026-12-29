@@ -37,6 +37,27 @@ class CommandInspector:
 	# @used-by tests/21–40/28.py::T28::t2
 	def __init__(self, cmd: str, *, scope_root: Path | None=None, unique_fn=None) -> None:
 		self.__cmd, self.__scope_root, self.__unique_fn = (cmd, scope_root, unique_fn)
+	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
+	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
+	# @used-by :func:`agent_tools.tdd.commands.classify_test_command()`
+	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.evaluate()`
+	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__is_real_cmd_failure()`
+	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__is_std_runner()`
+	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__scope_is_ordinary_full()`
+	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
+	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
+	# @used-by tests/21–40/28.py::T28::t1
+	# @used-by tests/21–40/28.py::T28::t2
+	def classify_test_command(self) -> dict:
+		if not isinstance(self.__cmd, str) or not self.__cmd.strip():
+			r = {'has_ordinary_test': False, 'has_worktree_land': False, 'is_full_suite': False, 'is_test_cmd': False, 'ordinary_full_suite': False, 'rigged_failure': False, 'target_paths': [], 'worktree_land_only': False}
+		else:
+			has_ord, ord_full, has_land, rigged, targets = CommandInspector.__scan_invocations(self.__cmd)
+			if has_ord and (not ord_full) and None is not self.__scope_root and 1 >= CodeClassifier.count_repo_test_files(self.__scope_root):
+				ord_full = True
+			uniq = self.__unique_fn if None is not self.__unique_fn else dfa_unique_fast
+			r = {'has_ordinary_test': has_ord, 'has_worktree_land': has_land, 'is_full_suite': ord_full or has_land, 'is_test_cmd': has_ord or has_land, 'ordinary_full_suite': ord_full, 'rigged_failure': rigged, 'target_paths': uniq(targets), 'worktree_land_only': has_land and (not has_ord)}
+		return r
 	# @used-by :meth:`CommandInspector.__scan_invocations()`
 	@staticmethod
 	def __classify_inv(inv: ParsedInvocation) -> tuple[bool, bool, bool]:
@@ -210,27 +231,6 @@ class CommandInspector:
 				raw = (inv.raw_executable, *((inv.python_target,) if inv.is_python and 'script' == inv.python_target_kind and inv.python_target else ()), *inv.args)
 				targets.extend((t for t in raw if CommandInspector.__is_cmd_path(t)))
 		return (has_ord, ord_full, has_land, rigged, targets)
-	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
-	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
-	# @used-by :func:`agent_tools.tdd.commands.classify_test_command()`
-	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.evaluate()`
-	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__is_real_cmd_failure()`
-	# @used-by :meth:`Df.Harness.Receipt.ReceiptEventAdapter.ReceiptEventAdapter.__is_std_runner()`
-	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__scope_is_ordinary_full()`
-	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
-	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
-	# @used-by tests/21–40/28.py::T28::t1
-	# @used-by tests/21–40/28.py::T28::t2
-	def classify_test_command(self) -> dict:
-		if not isinstance(self.__cmd, str) or not self.__cmd.strip():
-			r = {'has_ordinary_test': False, 'has_worktree_land': False, 'is_full_suite': False, 'is_test_cmd': False, 'ordinary_full_suite': False, 'rigged_failure': False, 'target_paths': [], 'worktree_land_only': False}
-		else:
-			has_ord, ord_full, has_land, rigged, targets = CommandInspector.__scan_invocations(self.__cmd)
-			if has_ord and (not ord_full) and None is not self.__scope_root and 1 >= CodeClassifier.count_repo_test_files(self.__scope_root):
-				ord_full = True
-			uniq = self.__unique_fn if None is not self.__unique_fn else dfa_unique_fast
-			r = {'has_ordinary_test': has_ord, 'has_worktree_land': has_land, 'is_full_suite': ord_full or has_land, 'is_test_cmd': has_ord or has_land, 'ordinary_full_suite': ord_full, 'rigged_failure': rigged, 'target_paths': uniq(targets), 'worktree_land_only': has_land and (not has_ord)}
-		return r
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by tests/61–80/62.py::T62::t2
 	# @used-by tests/61–80/62.py::T62::t3

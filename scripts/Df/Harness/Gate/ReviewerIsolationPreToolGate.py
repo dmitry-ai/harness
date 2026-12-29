@@ -14,6 +14,22 @@ class ReviewerIsolationPreToolGate:
 	# 2026-12-23 "Retire policy-verifier role manifests and pre-tool filters": https://github.com/dmitry-ai/harness/issues/857
 	REVIEWER_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'strategist'})
 	SHELL_TOOLS = frozenset({'run_command'})
+	# @used-by :func:`agent_tools.gates.reviewer_isolation.check()`
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		r: str | None = None
+		if isinstance(payload, Mapping):
+			is_rev, ctx = self.__resolve_reviewer_session(payload)
+			if is_rev:
+				if name in self.MUTATING_TOOLS:
+					r = 'REVIEWER-ISOLATION-GATE: arch-auditor is strictly read-only; perform verification purely in memory without modifying files'
+				elif name in self.SHELL_TOOLS:
+					cmd = str((args or {}).get('CommandLine') or (args or {}).get('cmd') or (args or {}).get('command') or '')
+					from Df.Harness.Arch.ReviewerCallFilter import ReviewerCallFilter
+					if cmd and ReviewerCallFilter.is_unsafe_reviewer_command(cmd):
+						r = 'REVIEWER-ISOLATION-GATE: Disk-writing or tempfile command blocked inside read-only arch-auditor; run read-only inspection purely in memory (e.g. ast.parse / io.StringIO)'
+				elif name in self.READ_TOOLS:
+					r = self.__check_sibling_reads(args or {}, payload, ctx)
+		return r
 	# @used-by :meth:`ReviewerIsolationPreToolGate.__resolve_allowed_roots()`
 	@staticmethod
 	def __active_package_target_roots(project_root: Path, daily_root: Path) -> list[Path]:
@@ -131,19 +147,3 @@ class ReviewerIsolationPreToolGate:
 	@staticmethod
 	def __unwrap_project_root(project_root: Path) -> Path:
 		return project_root.parent if 'code' == project_root.name and (project_root.parent / '_').is_dir() else project_root
-	# @used-by :func:`agent_tools.gates.reviewer_isolation.check()`
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		r: str | None = None
-		if isinstance(payload, Mapping):
-			is_rev, ctx = self.__resolve_reviewer_session(payload)
-			if is_rev:
-				if name in self.MUTATING_TOOLS:
-					r = 'REVIEWER-ISOLATION-GATE: arch-auditor is strictly read-only; perform verification purely in memory without modifying files'
-				elif name in self.SHELL_TOOLS:
-					cmd = str((args or {}).get('CommandLine') or (args or {}).get('cmd') or (args or {}).get('command') or '')
-					from Df.Harness.Arch.ReviewerCallFilter import ReviewerCallFilter
-					if cmd and ReviewerCallFilter.is_unsafe_reviewer_command(cmd):
-						r = 'REVIEWER-ISOLATION-GATE: Disk-writing or tempfile command blocked inside read-only arch-auditor; run read-only inspection purely in memory (e.g. ast.parse / io.StringIO)'
-				elif name in self.READ_TOOLS:
-					r = self.__check_sibling_reads(args or {}, payload, ctx)
-		return r

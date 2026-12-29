@@ -42,16 +42,6 @@ class AnchorStatusChecker:
 			anchor_tid = self.__find_context_anchor(ext_id, infos, ctx)
 			ExtensionAnchorResolver.bind_profile(mux, anchor_tid, self.__chrome_profile or 'Default')
 		return True
-	# 2026-12-24 "Install Harness extension with persisted profileDirectory across all Chrome profiles": https://github.com/dmitry-ai/harness/issues/901
-	# @used-by :meth:`AnchorStatusChecker.__bind_anchor()`
-	@staticmethod
-	def __find_context_anchor(ext_id: str, infos: list, ctx: str) -> str:
-		pfx = f'chrome-extension://{ext_id.strip()}/'
-		matches = [ti for ti in infos if ti.get('browserContextId') == ctx and str(ti.get('url') or '').startswith(pfx)]
-		if not matches:
-			raise PermissionError(f'Harness extension {ext_id} is not loaded in target browserContextId {ctx}')
-		chosen = next((ti for ti in matches if ti.get('url') == pfx + 'offscreen.html'), matches[0])
-		return str(chosen.get('targetId') or chosen.get('id'))
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`AnchorStatusChecker.check()`
 	def __init_sentinel(self, session: dict, sentinel_origin: str, sentinel_cookie: str) -> bool:
@@ -110,3 +100,13 @@ class AnchorStatusChecker:
 		report = PreflightChecker(spec, config=self.__cfg, http_get=self.__http_get, cdp_call=self.__cdp_call, require_target=False).check()
 		# 2026-12-10 "Restore the stable M-2A extension path from the anchor diagnostics": https://github.com/dmitry-ai/harness/issues/671
 		return {'valid': report['valid'], 'session_id': self.__sid, 'extension_id': prof_cfg.get('extension_id'), 'extension_path': prof_cfg.get('extension_path'), 'sentinel_origin': sentinel_origin, 'sentinel_cookie': sentinel_cookie, 'sentinel_initialized': sentinel_initialized, 'anchor_bound': anchor_bound, 'profile': report['profile'], 'profile_anchors': report['profile'].get('profile_anchors'), 'target_profile': report.get('target_profile'), 'endpoint': report.get('endpoint'), 'issues': report['issues'], 'anchor_junction': report.get('anchor_junction')}
+	# 2026-12-24 "Install Harness extension with persisted profileDirectory across all Chrome profiles": https://github.com/dmitry-ai/harness/issues/901
+	# @used-by :meth:`AnchorStatusChecker.__bind_anchor()`
+	@staticmethod
+	def __find_context_anchor(ext_id: str, infos: list, ctx: str) -> str:
+		pfx = f'chrome-extension://{ext_id.strip()}/'
+		matches = [ti for ti in infos if ti.get('browserContextId') == ctx and str(ti.get('url') or '').startswith(pfx)]
+		if not matches:
+			raise PermissionError(f'Harness extension {ext_id} is not loaded in target browserContextId {ctx}')
+		chosen = next((ti for ti in matches if ti.get('url') == pfx + 'offscreen.html'), matches[0])
+		return str(chosen.get('targetId') or chosen.get('id'))

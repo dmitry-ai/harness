@@ -52,13 +52,6 @@ class HealthAuditor:
 				for script in sorted(folder.rglob('*')):
 					if self.__is_one_off_script(script, wt_dir):
 						issues.append(Diagnostics().problem('project.one_off_script', self.pp.rel_to_root(script), 'Executable one-off scripts are prohibited in project directories (FILE-5/EXEC-1); use shared upwork_project.py commands', file=script))
-	# 2026-12-27
-	# "Exclude linked worktrees from HealthAuditor one-off script scan":
-	# https://github.com/dmitry-ai/harness/issues/1125
-	# @used-by :meth:`HealthAuditor.__check_one_off_scripts()`
-	@staticmethod
-	def __is_one_off_script(script: Path, wt_dir: Path) -> bool:
-		return script.is_file() and script.suffix.lower() in _SCRIPT_EXTS and (not script.resolve().is_relative_to(wt_dir))
 	# @used-by :func:`agent_tools.workflow.attachment_issues()`
 	# @used-by :meth:`HealthAuditor.check_project()`
 	def attachment_issues(self) -> list[dict]:
@@ -78,3 +71,10 @@ class HealthAuditor:
 	# @used-by :meth:`HealthAuditor.check_project()`
 	def kb_issues(self) -> list[dict]:
 		return KbAuditor(self.root).issues()
+	# 2026-12-27
+	# "Exclude linked worktrees from HealthAuditor one-off script scan":
+	# https://github.com/dmitry-ai/harness/issues/1125
+	# @used-by :meth:`HealthAuditor.__check_one_off_scripts()`
+	@staticmethod
+	def __is_one_off_script(script: Path, wt_dir: Path) -> bool:
+		return script.is_file() and script.suffix.lower() in _SCRIPT_EXTS and (not script.resolve().is_relative_to(wt_dir))

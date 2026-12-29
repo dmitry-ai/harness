@@ -25,50 +25,6 @@ class T12(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1128
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`T12._seed_t8_fixture()`
-	# @used-by :meth:`T12.t3()`
-	# @used-by :meth:`T12.t6()`
-	@staticmethod
-	def _sample_clean_win_files() -> dict[str, str]:
-		return {'pub/get.php': "if ($mediaDirectory) {\n    $fileAbsolutePath = __DIR__ . '/' . $relativePath;\n}\n", 'setup/src/Magento/Setup/Module/Di/Code/Reader/ClassesScanner.php': "$realPath = realpath($path);\n", 'vendor/magento/framework/Image/Adapter/Gd2.php': "if ($url && isset($url['scheme']) && !in_array($url['scheme'], $allowed_schemes)) {\n    return false;\n}\n", 'vendor/magento/framework/Interception/PluginListGenerator.php': '$cacheId = implode(\'|\', $this->scopePriorityScheme) . "|" . $this->cacheId;\n', 'vendor/magento/framework/View/Element/Template/File/Validator.php': "foreach ($directories as $directory) {\n    if ($directory !== null && 0 === strpos($realPath, $directory)) {\n        return true;\n    }\n}\n", 'vendor/magento/module-catalog/Model/View/Asset/Image.php': "return $this->context->getBaseUrl() . DIRECTORY_SEPARATOR . $this->getImageInfo();\n$path = $this->getModule()\n    . DIRECTORY_SEPARATOR . $this->getMiscPath()\n    . DIRECTORY_SEPARATOR . $this->getFilePath();\nreturn preg_replace('|\\Q'. DIRECTORY_SEPARATOR . '\\E+|', DIRECTORY_SEPARATOR, $path);\n"}
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`T12._seed_t8_fixture()`
-	# @used-by :meth:`T12.t5()`
-	@staticmethod
-	def _seed_ref_fixtures(root: Path) -> tuple[Path, Path, Path]:
-		store, m2v, ccache = (root / 'store', root / 'm2v', root / 'ccache')
-		store.mkdir()
-		lock = {'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}, {'name': 'magento/framework', 'version': '103.0.7-p4'}, {'name': 'vendorx/saas', 'version': '2.17.0'}]}
-		(store / 'composer.lock').write_text(json.dumps(lock), encoding='utf-8')
-		for rel, ver, data in (('vendor/magento/framework/A.php', '103.0.7-p4', b'<?php\r\necho 1;\r\n'), ('vendor/vendorx/saas/S.php', '2.16.1', b'old-2.16')):
-			fp = m2v / '2.4.7-p4' / rel
-			fp.parent.mkdir(parents=True, exist_ok=True)
-			fp.write_bytes(data)
-			pkg = '/'.join(rel.split('/')[1:3])
-			(m2v / '2.4.7-p4/vendor' / pkg / 'composer.json').write_text(json.dumps({'name': pkg, 'version': ver}), encoding='utf-8')
-		zpath = ccache / 'vendorx/saas/2.17.0.zip'
-		zpath.parent.mkdir(parents=True)
-		with zipfile.ZipFile(zpath, 'w') as zf:
-			zf.writestr('vendorx-saas-2.17.0/S.php', b'new-2.17\r\n')
-		return (store, m2v, ccache)
-	# 2026-12-27
-	# "Pre-seed module fixtures for slow unit test cases":
-	# https://github.com/dmitry-ai/harness/issues/1128
-	# @used-by tests/1–20/12.py
-	@classmethod
-	def _seed_t8_fixture(cls) -> tuple[Path, Path, Path, Path]:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / 't8'
-		root.mkdir(parents=True, exist_ok=True)
-		store, m2v, ccache = cls._seed_ref_fixtures(root)
-		for rel, txt in cls._sample_clean_win_files().items():
-			p = m2v / '2.4.7-p4' / rel
-			p.parent.mkdir(parents=True, exist_ok=True)
-			p.write_text(txt, encoding='utf-8', newline='\n')
-		return (root, store, m2v, ccache)
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -325,6 +281,50 @@ class T12(unittest.TestCase):
 					zf.writestr(nm, data)
 			prov = CleanCoreReferenceProvider(store, composer_cache_dir=ccache)
 			self.assertEqual((b'root-di', b'deny', False), (prov.resolve('vendor/vendorx/flat/etc/di.xml')['bytes'], prov.resolve('vendor/vendorx/flat/.htaccess')['bytes'], prov.resolve('vendor/vendorx/flat/Data.php')['found']))
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`T12._seed_t8_fixture()`
+	# @used-by :meth:`T12.t3()`
+	# @used-by :meth:`T12.t6()`
+	@staticmethod
+	def _sample_clean_win_files() -> dict[str, str]:
+		return {'pub/get.php': "if ($mediaDirectory) {\n    $fileAbsolutePath = __DIR__ . '/' . $relativePath;\n}\n", 'setup/src/Magento/Setup/Module/Di/Code/Reader/ClassesScanner.php': "$realPath = realpath($path);\n", 'vendor/magento/framework/Image/Adapter/Gd2.php': "if ($url && isset($url['scheme']) && !in_array($url['scheme'], $allowed_schemes)) {\n    return false;\n}\n", 'vendor/magento/framework/Interception/PluginListGenerator.php': '$cacheId = implode(\'|\', $this->scopePriorityScheme) . "|" . $this->cacheId;\n', 'vendor/magento/framework/View/Element/Template/File/Validator.php': "foreach ($directories as $directory) {\n    if ($directory !== null && 0 === strpos($realPath, $directory)) {\n        return true;\n    }\n}\n", 'vendor/magento/module-catalog/Model/View/Asset/Image.php': "return $this->context->getBaseUrl() . DIRECTORY_SEPARATOR . $this->getImageInfo();\n$path = $this->getModule()\n    . DIRECTORY_SEPARATOR . $this->getMiscPath()\n    . DIRECTORY_SEPARATOR . $this->getFilePath();\nreturn preg_replace('|\\Q'. DIRECTORY_SEPARATOR . '\\E+|', DIRECTORY_SEPARATOR, $path);\n"}
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`T12._seed_t8_fixture()`
+	# @used-by :meth:`T12.t5()`
+	@staticmethod
+	def _seed_ref_fixtures(root: Path) -> tuple[Path, Path, Path]:
+		store, m2v, ccache = (root / 'store', root / 'm2v', root / 'ccache')
+		store.mkdir()
+		lock = {'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}, {'name': 'magento/framework', 'version': '103.0.7-p4'}, {'name': 'vendorx/saas', 'version': '2.17.0'}]}
+		(store / 'composer.lock').write_text(json.dumps(lock), encoding='utf-8')
+		for rel, ver, data in (('vendor/magento/framework/A.php', '103.0.7-p4', b'<?php\r\necho 1;\r\n'), ('vendor/vendorx/saas/S.php', '2.16.1', b'old-2.16')):
+			fp = m2v / '2.4.7-p4' / rel
+			fp.parent.mkdir(parents=True, exist_ok=True)
+			fp.write_bytes(data)
+			pkg = '/'.join(rel.split('/')[1:3])
+			(m2v / '2.4.7-p4/vendor' / pkg / 'composer.json').write_text(json.dumps({'name': pkg, 'version': ver}), encoding='utf-8')
+		zpath = ccache / 'vendorx/saas/2.17.0.zip'
+		zpath.parent.mkdir(parents=True)
+		with zipfile.ZipFile(zpath, 'w') as zf:
+			zf.writestr('vendorx-saas-2.17.0/S.php', b'new-2.17\r\n')
+		return (store, m2v, ccache)
+	# 2026-12-27
+	# "Pre-seed module fixtures for slow unit test cases":
+	# https://github.com/dmitry-ai/harness/issues/1128
+	# @used-by tests/1–20/12.py
+	@classmethod
+	def _seed_t8_fixture(cls) -> tuple[Path, Path, Path, Path]:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / 't8'
+		root.mkdir(parents=True, exist_ok=True)
+		store, m2v, ccache = cls._seed_ref_fixtures(root)
+		for rel, txt in cls._sample_clean_win_files().items():
+			p = m2v / '2.4.7-p4' / rel
+			p.parent.mkdir(parents=True, exist_ok=True)
+			p.write_text(txt, encoding='utf-8', newline='\n')
+		return (root, store, m2v, ccache)
 # 2026-12-27
 # "Pre-seed module fixtures for slow unit test cases":
 # https://github.com/dmitry-ai/harness/issues/1128

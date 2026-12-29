@@ -22,6 +22,13 @@ class ProvenanceValidationOptions:
 	# 2026-12-27
 	# "Encapsulate deploy options in Value Objects with per-path env config gating":
 	# https://github.com/dmitry-ai/harness/issues/1092
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.__check_env_sensitive()`
+	def is_env_path_allowed(self, rel: str) -> bool:
+		norm = self.normalize_env_path(rel)
+		return bool(norm) and norm in self.allow_env_paths
+	# 2026-12-27
+	# "Encapsulate deploy options in Value Objects with per-path env config gating":
+	# https://github.com/dmitry-ai/harness/issues/1092
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._validate_payload()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._validate_payload_safety()`
 	# @used-by tests/21–40/40.py::T40::t16
@@ -29,13 +36,6 @@ class ProvenanceValidationOptions:
 	def from_context(cls, context: Mapping[str, Any], env_cfg: Mapping[str, Any]) -> ProvenanceValidationOptions:
 		kind = str(env_cfg.get('kind') or 'remote').strip().lower() or 'remote'
 		return cls(allow_env_paths=context.get('allow_env_paths') or (), offline='local' == kind, target_kind=kind)
-	# 2026-12-27
-	# "Encapsulate deploy options in Value Objects with per-path env config gating":
-	# https://github.com/dmitry-ai/harness/issues/1092
-	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.__check_env_sensitive()`
-	def is_env_path_allowed(self, rel: str) -> bool:
-		norm = self.normalize_env_path(rel)
-		return bool(norm) and norm in self.allow_env_paths
 	# 2026-12-27
 	# "Encapsulate deploy options in Value Objects with per-path env config gating":
 	# https://github.com/dmitry-ai/harness/issues/1092

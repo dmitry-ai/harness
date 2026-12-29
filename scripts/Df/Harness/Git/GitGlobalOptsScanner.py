@@ -15,14 +15,6 @@ class GitGlobalOptsScanner:
 	def __init__(self, argv: list[str] | tuple[str, ...], *, base_dir: Path | None=None) -> None:
 		self.__tokens = list(argv)
 		self.__base_dir = base_dir
-	# @used-by :meth:`GitGlobalOptsScanner.__step()`
-	@staticmethod
-	def __advance_dir(target_dir: Path | None, raw_val: str) -> Path | None:
-		r = target_dir
-		if None is not target_dir:
-			cand = HostPathNormalizer(raw_val).normalize()
-			r = cand.resolve() if cand.is_absolute() else (target_dir / cand).resolve()
-		return r
 	# @used-by :meth:`GitGlobalOptsScanner.scan()`
 	def __step(self, idx: int, has_flag: bool, target_dir: Path | None) -> tuple[int, bool, Path | None, int | None, bool]:
 		tok = self.__tokens[idx]
@@ -53,3 +45,11 @@ class GitGlobalOptsScanner:
 			if stop:
 				break
 		return (sub_idx, has_flag, target_dir)
+	# @used-by :meth:`GitGlobalOptsScanner.__step()`
+	@staticmethod
+	def __advance_dir(target_dir: Path | None, raw_val: str) -> Path | None:
+		r = target_dir
+		if None is not target_dir:
+			cand = HostPathNormalizer(raw_val).normalize()
+			r = cand.resolve() if cand.is_absolute() else (target_dir / cand).resolve()
+		return r

@@ -13,6 +13,27 @@ class PostRenameVerifier:
 	def __init__(self, old_root: Path, new_root: Path, pre: dict, *, launcher_root: Path | None=None, review_auth_fn=None, stage_statuses_fn=None) -> None:
 		self.__old_root, self.__new_root, self.__pre = (old_root, new_root, pre)
 		self.__launcher_root, self.__review_auth_fn, self.__stage_statuses_fn = (launcher_root, review_auth_fn, stage_statuses_fn)
+	# @used-by :func:`agent_tools.project_rename_verify.verify_post_rename()`
+	# @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__apply_mutations()`
+	def verify(self) -> dict:
+		errors: list[str] = []
+		post_wf, post_stages = self.__probe_workflow(self.__new_root, self.__stage_statuses_fn)
+		for stage, prev in (self.__pre.get('workflow_stages') or {}).items():
+			if 'complete' == prev and 'complete' != post_stages.get(stage):
+				errors.append(f'workflow stage regression: {stage} degraded from complete to {post_stages.get(stage)}')
+		rev_ok = True
+		if self.__pre.get('has_reviews') and self.__pre.get('review_auth_ok') and None is not post_wf:
+			rev_ok, rev_err = self.__probe_review_auth(self.__new_root, post_wf, self.__review_auth_fn)
+			if not rev_ok:
+				errors.append(f'review.authorize failed after rename: {rev_err}')
+		cfg_ok, cfg_issues = self.__check_config_status(self.__new_root)
+		if self.__pre.get('configure_valid') and (not cfg_ok):
+			errors.append(f'configure --check regressed after rename: {cfg_issues[:3]}')
+		post_j = self.__verify_journal_regression(self.__old_root, self.__new_root, list(self.__pre.get('journal_errors') or ()), errors)
+		stale_l = self.__launcher_stale_files(self.__launcher_root, self.__old_root, self.__new_root)
+		if stale_l:
+			errors.append(f"launcher handoffs retain stale project path: {', '.join(stale_l[:5])}")
+		return {'valid': not errors, 'errors': errors, 'workflow_stages': post_stages, 'review_authorized': rev_ok, 'configure_valid': cfg_ok, 'journal_errors': post_j, 'stale_launcher_files': stale_l}
 	# @used-by :meth:`PostRenameVerifier.capture_pre_snapshot()`
 	# @used-by :meth:`PostRenameVerifier.verify()`
 	@staticmethod
@@ -120,24 +141,3 @@ class PostRenameVerifier:
 		else:
 			r = None
 		return r
-	# @used-by :func:`agent_tools.project_rename_verify.verify_post_rename()`
-	# @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__apply_mutations()`
-	def verify(self) -> dict:
-		errors: list[str] = []
-		post_wf, post_stages = self.__probe_workflow(self.__new_root, self.__stage_statuses_fn)
-		for stage, prev in (self.__pre.get('workflow_stages') or {}).items():
-			if 'complete' == prev and 'complete' != post_stages.get(stage):
-				errors.append(f'workflow stage regression: {stage} degraded from complete to {post_stages.get(stage)}')
-		rev_ok = True
-		if self.__pre.get('has_reviews') and self.__pre.get('review_auth_ok') and None is not post_wf:
-			rev_ok, rev_err = self.__probe_review_auth(self.__new_root, post_wf, self.__review_auth_fn)
-			if not rev_ok:
-				errors.append(f'review.authorize failed after rename: {rev_err}')
-		cfg_ok, cfg_issues = self.__check_config_status(self.__new_root)
-		if self.__pre.get('configure_valid') and (not cfg_ok):
-			errors.append(f'configure --check regressed after rename: {cfg_issues[:3]}')
-		post_j = self.__verify_journal_regression(self.__old_root, self.__new_root, list(self.__pre.get('journal_errors') or ()), errors)
-		stale_l = self.__launcher_stale_files(self.__launcher_root, self.__old_root, self.__new_root)
-		if stale_l:
-			errors.append(f"launcher handoffs retain stale project path: {', '.join(stale_l[:5])}")
-		return {'valid': not errors, 'errors': errors, 'workflow_stages': post_stages, 'review_authorized': rev_ok, 'configure_valid': cfg_ok, 'journal_errors': post_j, 'stale_launcher_files': stale_l}

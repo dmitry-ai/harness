@@ -42,83 +42,6 @@ class T26(unittest.TestCase):
 	_TEST_KEYS = frozenset({'enforce_arch_audit'})
 	_WARM = (ActiveTurnPointer, AspectCatalog.sub_registry(AspectCatalog.MARKDOWN_ASPECT_IDS), AspectCatalog.sub_registry(AspectCatalog.ANSWER_DOC4_ASPECT_IDS), AspectCatalog.sub_registry(AspectCatalog.RESPONSE_AUDITOR_ASPECT_IDS), AspectCatalog.sub_registry(AspectCatalog.DF_ANALYSIS_ASPECT_IDS), AspectCatalog.sub_registry(AspectCatalog.REFUSAL_BANNER_ASPECT_IDS), GateEnforcementPolicy, HookWorkspaceLocator, LiteOverrideStore, completion_commands.dfh_check_answer(Path('.'), '# 1. W\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n'), MarkdownSlopGate({'conversationId': '00000000-0000-4000-8000-000000000000', 'cwd': str(Path('.')), 'toolCall': {'args': {'Content': '# H\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n', 'Path': 'a.md'}, 'name': 'write_file'}}).run())
 	_td: tempfile.TemporaryDirectory[str] | None = None
-	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
-	# @used-by :meth:`T26.t11()`
-	# @used-by :meth:`T26.t9()`
-	@staticmethod
-	def _answer_ops(root: Path, cid: str, resp: str) -> tuple[dict, dict]:
-		tdir = root / '\ua616/data/turns'
-		tdir.mkdir(parents=True, exist_ok=True)
-		rf = root / 'prepared.md'
-		rf.write_text(resp, encoding='utf-8')
-		val = {'aspect_policy': {'effective': {'grants': {'doc4.markdown_table': ['chat_reply']}, 'restrictions': {}}, 'policy_sha256': 'wt1'}, 'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': cid, 'delegation_check': {'aa_partial_read_violations': [], 'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(root / '\ua66e'), 'key': 'tk26', 'prepared': None, 'readiness_check': {'verified': True}, 'status': 'open'}
-		turn = {'aborted': False, 'completed': False, 'owned': True, 'requests': [{'id': 'r1', 'native_step': 1, 'text': 'Show summary table'}], 'start_step': 1, 'turn_id': 't1'}
-		ops = {'code_lifecycle_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'folder': lambda _r: tdir, 'issue_first_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'lang_issues': lambda *_a, **_k: [], 'native': lambda *_a, **_k: {'active_turn_id': 't1', 'conversation_id': cid, 'platform': 'antigravity', 'primary': True, 'turns': [turn]}, 'now': lambda: '2026-12-27T00:00:00Z', 'persist': lambda _p, _v: None, 'record': lambda *_a, **_k: ({'body_sha256': 'a' * 64, 'group_file': str(root / 'g.json'), 'journal_steps': [1], 'response_file': str(rf), 'response_sha256': 'a' * 64}, {'verified': True}), 'state': lambda *_a, **_k: (tdir / 'tk26.json', val), 'tdd_status': lambda *_a, **_k: {'verified': True, 'violations': []}}
-		return (ops, {'turn': turn, 'val': val})
-	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
-	# @used-by :meth:`T26.t10()`
-	# @used-by :meth:`T26.t11()`
-	# @used-by :meth:`T26.t12()`
-	# @used-by :meth:`T26.t8()`
-	# @used-by :meth:`T26.t9()`
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
-	# @used-by :meth:`T26._planner_payload()`
-	@staticmethod
-	def _pb_field(number: int, wire_type: int, raw: bytes) -> bytes:
-		return T26._varint_bytes((number << 3) | wire_type) + raw
-	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
-	# @used-by :meth:`T26.t5()`
-	# @used-by :meth:`T26.t6()`
-	@staticmethod
-	def _planner_payload(text: str, *, with_tool_call: bool=False) -> bytes:
-		inner = bytearray()
-		if with_tool_call:
-			inner.extend(T26._pb_field(7, 2, T26._varint_bytes(4) + b'call'))
-		if text:
-			enc = text.encode('utf-8')
-			inner.extend(T26._pb_field(1, 2, T26._varint_bytes(len(enc)) + enc))
-			inner.extend(T26._pb_field(8, 2, T26._varint_bytes(len(enc)) + enc))
-		body = bytes(inner)
-		return T26._pb_field(1, 0, T26._varint_bytes(15)) + T26._pb_field(4, 0, T26._varint_bytes(3)) + T26._pb_field(20, 2, T26._varint_bytes(len(body)) + body)
-	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
-	# @used-by :meth:`T26.t5()`
-	# @used-by :meth:`T26.t6()`
-	@staticmethod
-	def _setup_trace(tmp: Path, rows_db: list[tuple[int, int, int, int, bytes | None]]) -> tuple[dict, Path, str]:
-		tmp.mkdir(parents=True, exist_ok=True)
-		cid, brain, conv_db = ('11111111-1111-1111-1111-111111111111', tmp / 'brain', tmp / 'conversations.db')
-		sqlite3.connect(conv_db).close()
-		t_path = brain / cid / '.system_generated' / 'logs' / 'transcript.jsonl'
-		t_path.parent.mkdir(parents=True, exist_ok=True)
-		t_path.write_text('{"step_index":0,"type":"USER_INPUT","content":"audit"}\n{"step_index":1,"type":"GENERIC","status":"DONE","content":"ok"}\n', encoding='utf-8')
-		conn = sqlite3.connect(tmp / f'{cid}.db')
-		conn.execute('CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, step_format INTEGER, step_payload BLOB)')
-		conn.executemany('INSERT INTO steps VALUES (?,?,?,?,?)', rows_db)
-		conn.commit()
-		conn.close()
-		return ({'brain_dir': brain, 'conversations_db': conv_db}, tmp, cid)
-	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
-	# @used-by :meth:`T26._pb_field()`
-	# @used-by :meth:`T26._planner_payload()`
-	@staticmethod
-	def _varint_bytes(value: int) -> bytes:
-		out, cur = (bytearray(), value)
-		while True:
-			part, cur = (cur & 127, cur >> 7)
-			if cur:
-				out.append(part | 128)
-			else:
-				out.append(part)
-				break
-		return bytes(out)
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -299,3 +222,80 @@ class T26(unittest.TestCase):
 		HealthAuditor(root)._HealthAuditor__check_one_off_scripts(issues)
 		self.assertEqual(['project.one_off_script', 'project.one_off_script'], [i['code'] for i in issues])
 		self.assertEqual(['bad.sh', 'oneoff.py'], sorted((Path(i['file']).name for i in issues)))
+	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+	# @used-by :meth:`T26.t11()`
+	# @used-by :meth:`T26.t9()`
+	@staticmethod
+	def _answer_ops(root: Path, cid: str, resp: str) -> tuple[dict, dict]:
+		tdir = root / '\ua616/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		rf = root / 'prepared.md'
+		rf.write_text(resp, encoding='utf-8')
+		val = {'aspect_policy': {'effective': {'grants': {'doc4.markdown_table': ['chat_reply']}, 'restrictions': {}}, 'policy_sha256': 'wt1'}, 'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': cid, 'delegation_check': {'aa_partial_read_violations': [], 'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(root / '\ua66e'), 'key': 'tk26', 'prepared': None, 'readiness_check': {'verified': True}, 'status': 'open'}
+		turn = {'aborted': False, 'completed': False, 'owned': True, 'requests': [{'id': 'r1', 'native_step': 1, 'text': 'Show summary table'}], 'start_step': 1, 'turn_id': 't1'}
+		ops = {'code_lifecycle_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'folder': lambda _r: tdir, 'issue_first_status': lambda *_a, **_k: {'verified': True, 'violations': []}, 'lang_issues': lambda *_a, **_k: [], 'native': lambda *_a, **_k: {'active_turn_id': 't1', 'conversation_id': cid, 'platform': 'antigravity', 'primary': True, 'turns': [turn]}, 'now': lambda: '2026-12-27T00:00:00Z', 'persist': lambda _p, _v: None, 'record': lambda *_a, **_k: ({'body_sha256': 'a' * 64, 'group_file': str(root / 'g.json'), 'journal_steps': [1], 'response_file': str(rf), 'response_sha256': 'a' * 64}, {'verified': True}), 'state': lambda *_a, **_k: (tdir / 'tk26.json', val), 'tdd_status': lambda *_a, **_k: {'verified': True, 'violations': []}}
+		return (ops, {'turn': turn, 'val': val})
+	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+	# @used-by :meth:`T26.t10()`
+	# @used-by :meth:`T26.t11()`
+	# @used-by :meth:`T26.t12()`
+	# @used-by :meth:`T26.t8()`
+	# @used-by :meth:`T26.t9()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		(root / '\ua616/data/turns').mkdir(parents=True, exist_ok=True)
+		return root
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :meth:`T26._planner_payload()`
+	@staticmethod
+	def _pb_field(number: int, wire_type: int, raw: bytes) -> bytes:
+		return T26._varint_bytes((number << 3) | wire_type) + raw
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :meth:`T26.t5()`
+	# @used-by :meth:`T26.t6()`
+	@staticmethod
+	def _planner_payload(text: str, *, with_tool_call: bool=False) -> bytes:
+		inner = bytearray()
+		if with_tool_call:
+			inner.extend(T26._pb_field(7, 2, T26._varint_bytes(4) + b'call'))
+		if text:
+			enc = text.encode('utf-8')
+			inner.extend(T26._pb_field(1, 2, T26._varint_bytes(len(enc)) + enc))
+			inner.extend(T26._pb_field(8, 2, T26._varint_bytes(len(enc)) + enc))
+		body = bytes(inner)
+		return T26._pb_field(1, 0, T26._varint_bytes(15)) + T26._pb_field(4, 0, T26._varint_bytes(3)) + T26._pb_field(20, 2, T26._varint_bytes(len(body)) + body)
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :meth:`T26.t5()`
+	# @used-by :meth:`T26.t6()`
+	@staticmethod
+	def _setup_trace(tmp: Path, rows_db: list[tuple[int, int, int, int, bytes | None]]) -> tuple[dict, Path, str]:
+		tmp.mkdir(parents=True, exist_ok=True)
+		cid, brain, conv_db = ('11111111-1111-1111-1111-111111111111', tmp / 'brain', tmp / 'conversations.db')
+		sqlite3.connect(conv_db).close()
+		t_path = brain / cid / '.system_generated' / 'logs' / 'transcript.jsonl'
+		t_path.parent.mkdir(parents=True, exist_ok=True)
+		t_path.write_text('{"step_index":0,"type":"USER_INPUT","content":"audit"}\n{"step_index":1,"type":"GENERIC","status":"DONE","content":"ok"}\n', encoding='utf-8')
+		conn = sqlite3.connect(tmp / f'{cid}.db')
+		conn.execute('CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER, step_format INTEGER, step_payload BLOB)')
+		conn.executemany('INSERT INTO steps VALUES (?,?,?,?,?)', rows_db)
+		conn.commit()
+		conn.close()
+		return ({'brain_dir': brain, 'conversations_db': conv_db}, tmp, cid)
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :meth:`T26._pb_field()`
+	# @used-by :meth:`T26._planner_payload()`
+	@staticmethod
+	def _varint_bytes(value: int) -> bytes:
+		out, cur = (bytearray(), value)
+		while True:
+			part, cur = (cur & 127, cur >> 7)
+			if cur:
+				out.append(part | 128)
+			else:
+				out.append(part)
+				break
+		return bytes(out)

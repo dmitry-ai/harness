@@ -119,23 +119,6 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 				probe = self.__probe_post_failure(env_cfg)
 				r = {**res, 'post_failure_probe': probe, **({'emergency_recovery_required': True} if not probe.get('valid') else {})}
 		return r
-	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-	# @used-by :meth:`MagentoDeployOrchestrator.__interpret_probe_payload()`
-	# @used-by :meth:`MagentoDeployOrchestrator.__recover_failed_launch()`
-	@staticmethod
-	def __build_done_result(st: Mapping[str, Any], pid: str, status_file: str) -> dict[str, Any]:
-		ok, ph = (bool(st.get('ok')), str(st.get('phase') or ''))
-		rc = int(st.get('exit_code') or (0 if ok else 1))
-		# 2026-12-28
-		# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
-		# https://github.com/dmitry-ai/harness/issues/1185
-		return {'detached': True, 'error': '' if ok else f'DETACHED_DEPLOY_FAILED: phase={ph} exit_code={rc}', 'exit_code': rc, 'irreversible': bool(st.get('irreversible')), 'mutated': bool(st.get('mutated', True)), 'ok': ok, 'phase': ph, 'pid': pid, 'rolled_back': bool(st.get('rolled_back')), 'status_file': status_file, 'timed_out': False}
-	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-	# @used-by :meth:`MagentoDeployOrchestrator.__interpret_probe_payload()`
-	@staticmethod
-	def __build_killed_result(st: Mapping[str, Any] | None, pid: str, status_file: str) -> dict[str, Any]:
-		ph = str(st.get('phase') or 'killed') if None is not st else 'lost'
-		return {'detached': True, 'error': f'DETACHED_WORKER_KILLED: phase={ph}', 'exit_code': 137, 'irreversible': True, 'mutated': True, 'ok': False, 'phase': ph, 'pid': pid, 'status_file': status_file, 'timed_out': False}
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployOrchestrator._build_execution_plan()`
 	def __build_owned_touches(self, workspace: PayloadWorkspace, prov: Mapping[str, Any], installed_pkgs: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
@@ -153,12 +136,6 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			rem_ver = str(inst.get('version') or '').strip() if isinstance(inst, Mapping) else ''
 			out[pkg] = {'deletes': tuple((d for d in deletes if d.lower().startswith(pref))), 'local_composer_json': cj, 'local_modules': self.__read_module_names(mrepo), 'release_changed_files': ComposerBypassEvaluator.resolve_release_changed_files(mrepo, rem_ver, rel_ver), 'released_version': rel_ver, 'uploads': {k: v for k, v in uploads.items() if k.lower().startswith(pref)}}
 		return out
-	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-	# @used-by :meth:`MagentoDeployOrchestrator.__poll_detached_worker()`
-	# @used-by :meth:`MagentoDeployOrchestrator.__recover_failed_launch()`
-	@staticmethod
-	def __build_probe_script(q_st: str, pid: str) -> str:
-		return f"_st=''; if [ -f {q_st} ]; then _st=$(cat {q_st}); fi\n_p='{pid}'\nif [ -z \"$_p\" ] && [ -n \"$_st\" ]; then _p=$(printf '%s' \"$_st\" | sed -n 's/.*\"pid\":\\([0-9][0-9]*\\).*/\\1/p'); fi\nif [ -z \"$_p\" ]; then _alive=null; elif kill -0 \"$_p\" 2>/dev/null; then _alive=true; else _alive=false; if [ -f {q_st} ]; then _st=$(cat {q_st}); fi; fi\nprintf '{{\"alive\":%s,\"status\":%s}}\\n' \"$_alive\" \"${{_st:-null}}\"\n"
 	# 2026-12-28
 	# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
 	# https://github.com/dmitry-ai/harness/issues/1182
@@ -193,39 +170,6 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		else:
 			m = re.search(r'DF_WORKER_PID=(\d+)', str(launch.get('stdout') or ''))
 			r = self.__poll_detached_worker(env_cfg, st_file, m.group(1) if None is not m else '')
-		return r
-	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-	# @used-by :meth:`MagentoDeployOrchestrator.__poll_detached_worker()`
-	@classmethod
-	def __interpret_probe_payload(cls, doc: Mapping[str, Any], pid: str, status_file: str) -> tuple[dict[str, Any] | None, Mapping[str, Any] | None]:
-		if 'alive' in doc and 'status' in doc:
-			raw_st = doc['status']
-			alive_val, st = (doc['alive'], raw_st if isinstance(raw_st, Mapping) else None)
-		else:
-			st, alive_val = (doc, not bool(doc.get('done')))
-		if None is not st and bool(st.get('done')):
-			r: tuple[dict[str, Any] | None, Mapping[str, Any] | None] = (cls.__build_done_result(st, pid, status_file), st)
-		elif False is alive_val:
-			r = (cls.__build_killed_result(st, pid, status_file), st)
-		else:
-			r = (None, st)
-		return r
-	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-	# @used-by :meth:`MagentoDeployOrchestrator.__poll_detached_worker()`
-	# @used-by :meth:`MagentoDeployOrchestrator.__recover_failed_launch()`
-	@staticmethod
-	def __parse_worker_status(raw_stdout: str) -> dict[str, Any] | None:
-		r: dict[str, Any] | None = None
-		for line in reversed(str(raw_stdout or '').splitlines()):
-			clean = line.strip()
-			if clean.startswith('{') and clean.endswith('}'):
-				try:
-					doc = json.loads(clean)
-				except ValueError:
-					continue
-				if isinstance(doc, Mapping):
-					r = dict(doc)
-					break
 		return r
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`MagentoDeployOrchestrator.__execute_detached_plan()`
@@ -278,20 +222,6 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		else:
 			r = {**launch, 'detached': True, 'mutated': False}
 		return r
-	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`MagentoDeployOrchestrator.__build_owned_touches()`
-	@staticmethod
-	def __read_module_names(mod_repo: Path) -> tuple[str, ...]:
-		names: list[str] = []
-		if mod_repo.is_dir():
-			for mxml in sorted(mod_repo.rglob('etc/module.xml')):
-				try:
-					el = ET.fromstring(mxml.read_text(encoding='utf-8', errors='replace')).find('module')
-					if None is not el and el.attrib.get('name'):
-						names.append(str(el.attrib['name']).strip())
-				except (ET.ParseError, OSError):
-					continue
-		return tuple(sorted(set(names)))
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployOrchestrator.__init__()`
 	def __resolve_store_root(self, explicit: Path | str | None) -> Path:
@@ -520,3 +450,73 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		ver = self.__verifier.verify(env_cfg.get('verify_urls') or (), asset_urls=env_cfg.get('critical_assets') or (), headers=hdrs)
 		receipt = self.receipts.save(env_cfg['name'], repo_heads=repo_heads, non_git_digests=non_git_digests or {}, payload_sha256=payload_sha256, valid=bool(ver['valid']), checks=ver['checks'], conversation_id=conversation_id, owner=owner or '')
 		return {'receipt': receipt, 'valid': bool(ver['valid']), 'verification': ver}
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`MagentoDeployOrchestrator.__interpret_probe_payload()`
+	# @used-by :meth:`MagentoDeployOrchestrator.__recover_failed_launch()`
+	@staticmethod
+	def __build_done_result(st: Mapping[str, Any], pid: str, status_file: str) -> dict[str, Any]:
+		ok, ph = (bool(st.get('ok')), str(st.get('phase') or ''))
+		rc = int(st.get('exit_code') or (0 if ok else 1))
+		# 2026-12-28
+		# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
+		# https://github.com/dmitry-ai/harness/issues/1185
+		return {'detached': True, 'error': '' if ok else f'DETACHED_DEPLOY_FAILED: phase={ph} exit_code={rc}', 'exit_code': rc, 'irreversible': bool(st.get('irreversible')), 'mutated': bool(st.get('mutated', True)), 'ok': ok, 'phase': ph, 'pid': pid, 'rolled_back': bool(st.get('rolled_back')), 'status_file': status_file, 'timed_out': False}
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`MagentoDeployOrchestrator.__interpret_probe_payload()`
+	@staticmethod
+	def __build_killed_result(st: Mapping[str, Any] | None, pid: str, status_file: str) -> dict[str, Any]:
+		ph = str(st.get('phase') or 'killed') if None is not st else 'lost'
+		return {'detached': True, 'error': f'DETACHED_WORKER_KILLED: phase={ph}', 'exit_code': 137, 'irreversible': True, 'mutated': True, 'ok': False, 'phase': ph, 'pid': pid, 'status_file': status_file, 'timed_out': False}
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`MagentoDeployOrchestrator.__poll_detached_worker()`
+	# @used-by :meth:`MagentoDeployOrchestrator.__recover_failed_launch()`
+	@staticmethod
+	def __build_probe_script(q_st: str, pid: str) -> str:
+		return f"_st=''; if [ -f {q_st} ]; then _st=$(cat {q_st}); fi\n_p='{pid}'\nif [ -z \"$_p\" ] && [ -n \"$_st\" ]; then _p=$(printf '%s' \"$_st\" | sed -n 's/.*\"pid\":\\([0-9][0-9]*\\).*/\\1/p'); fi\nif [ -z \"$_p\" ]; then _alive=null; elif kill -0 \"$_p\" 2>/dev/null; then _alive=true; else _alive=false; if [ -f {q_st} ]; then _st=$(cat {q_st}); fi; fi\nprintf '{{\"alive\":%s,\"status\":%s}}\\n' \"$_alive\" \"${{_st:-null}}\"\n"
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`MagentoDeployOrchestrator.__poll_detached_worker()`
+	@classmethod
+	def __interpret_probe_payload(cls, doc: Mapping[str, Any], pid: str, status_file: str) -> tuple[dict[str, Any] | None, Mapping[str, Any] | None]:
+		if 'alive' in doc and 'status' in doc:
+			raw_st = doc['status']
+			alive_val, st = (doc['alive'], raw_st if isinstance(raw_st, Mapping) else None)
+		else:
+			st, alive_val = (doc, not bool(doc.get('done')))
+		if None is not st and bool(st.get('done')):
+			r: tuple[dict[str, Any] | None, Mapping[str, Any] | None] = (cls.__build_done_result(st, pid, status_file), st)
+		elif False is alive_val:
+			r = (cls.__build_killed_result(st, pid, status_file), st)
+		else:
+			r = (None, st)
+		return r
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`MagentoDeployOrchestrator.__poll_detached_worker()`
+	# @used-by :meth:`MagentoDeployOrchestrator.__recover_failed_launch()`
+	@staticmethod
+	def __parse_worker_status(raw_stdout: str) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		for line in reversed(str(raw_stdout or '').splitlines()):
+			clean = line.strip()
+			if clean.startswith('{') and clean.endswith('}'):
+				try:
+					doc = json.loads(clean)
+				except ValueError:
+					continue
+				if isinstance(doc, Mapping):
+					r = dict(doc)
+					break
+		return r
+	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
+	# @used-by :meth:`MagentoDeployOrchestrator.__build_owned_touches()`
+	@staticmethod
+	def __read_module_names(mod_repo: Path) -> tuple[str, ...]:
+		names: list[str] = []
+		if mod_repo.is_dir():
+			for mxml in sorted(mod_repo.rglob('etc/module.xml')):
+				try:
+					el = ET.fromstring(mxml.read_text(encoding='utf-8', errors='replace')).find('module')
+					if None is not el and el.attrib.get('name'):
+						names.append(str(el.attrib['name']).strip())
+				except (ET.ParseError, OSError):
+					continue
+		return tuple(sorted(set(names)))

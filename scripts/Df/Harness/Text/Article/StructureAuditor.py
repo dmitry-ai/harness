@@ -99,15 +99,6 @@ class StructureAuditor:
 		long_words = [w for w in words[1:] if 3 < len(w)]
 		if 2 <= len(capital) and len(capital) * 2 > len(long_words):
 			self.__findings.append(Finding('warning', 'HEADING-TITLECASE', section.line, 'Title Case heading (WP:AITITLECASE)', title))
-	# @used-by :meth:`StructureAuditor.__check_group_counts()`
-	@staticmethod
-	def __child_group_count(section: Section) -> int | None:
-		r = None
-		if section.children:
-			child_counts = [re.search('\\((\\d+)(?:\\s+[^()]*)?\\)\\s*$', child.title or '') for child in section.children]
-			if all(child_counts):
-				r = sum((int(child.group(1)) for child in child_counts))
-		return r
 	# @used-by :meth:`StructureAuditor.audit()`
 	def __collect_anchors(self) -> dict[str, int]:
 		anchors: dict[str, int] = {}
@@ -127,3 +118,12 @@ class StructureAuditor:
 		self.__check_sections()
 		self.__check_line_references(anchors, {section.key: section for section in self.__sections})
 		self.__check_group_counts()
+	# @used-by :meth:`StructureAuditor.__check_group_counts()`
+	@staticmethod
+	def __child_group_count(section: Section) -> int | None:
+		r = None
+		if section.children:
+			child_counts = [re.search('\\((\\d+)(?:\\s+[^()]*)?\\)\\s*$', child.title or '') for child in section.children]
+			if all(child_counts):
+				r = sum((int(child.group(1)) for child in child_counts))
+		return r

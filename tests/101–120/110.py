@@ -35,78 +35,6 @@ class T110(unittest.TestCase):
 	# 2026-12-28
 	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
 	# https://github.com/dmitry-ai/harness/issues/1159
-	# @used-by :meth:`T110._write_index()`
-	@staticmethod
-	def _design_spec(mods: list[str]) -> str:
-		parts = ', '.join((f'`{m}`' for m in mods))
-		return f'## Architecture\n- **Pattern:** Proxy\n- **Category:** Structural\n- **Intent:** Guard audit disclosures.\n- **Participants:** {parts}, `AuditReportReceiptLedger`\n- **Collaboration:** Proxy checks receipts.\n- **Consequences:** Fail-closed.\n'
-	# 2026-12-28
-	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
-	# https://github.com/dmitry-ai/harness/issues/1159
-	# @used-by :meth:`T110.t1()`
-	# @used-by :meth:`T110.t2()`
-	# @used-by :meth:`T110.t3()`
-	# @used-by :meth:`T110.t4()`
-	# @used-by :meth:`T110.t5()`
-	# @used-by :meth:`T110.t7()`
-	@staticmethod
-	def _fast_ctx(root: Path | None=None) -> ExitStack:
-		stack = ExitStack()
-		stack.enter_context(patch.object(_warm_rg, 'evaluate_markdown', return_value={'escalated': False, 'reasons': [], 'repeat_defect_modules': [], 'sibling_clusters': []}))
-		stack.enter_context(patch('Df.Harness.Arch.ReadOnlyTurnSpecification.dfh_project_paths', side_effect=ValueError))
-		stack.enter_context(patch('Df.Harness.lib.path_template.dfh_is_linked', return_value=False))
-		stack.enter_context(patch('Df.Harness.Arch.AuditReportReceiptLedger.dfh_is_linked', return_value=False))
-		stack.enter_context(patch.object(_warm_ror, 'resolve_repo_owner', side_effect=lambda p, **_k: root or Path(p)))
-		stack.enter_context(patch.object(Enforcement, 'arch_index_paths', side_effect=lambda r, _c=None: [Path(r) / '\ua616/data/arch-reviews/index.json'] if None is not r else []))
-		return stack
-	# 2026-12-28
-	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
-	# https://github.com/dmitry-ai/harness/issues/1159
-	# @used-by :meth:`T110.t1()`
-	# @used-by :meth:`T110.t2()`
-	# @used-by :meth:`T110.t3()`
-	# @used-by :meth:`T110.t4()`
-	# @used-by :meth:`T110.t5()`
-	# @used-by :meth:`T110.t7()`
-	# @used-by tests/101–120/110.py
-	@classmethod
-	def _seed_case(cls, name: str, opts: dict | None=None) -> tuple[Path, dict]:
-		if name in cls._SEED_CACHE:
-			r = cls._SEED_CACHE[name]
-		else:
-			cfg = opts or {}
-			root = cls._TMP / name
-			ar = root / '\ua616/data/arch-reviews'
-			(ar / 'packages').mkdir(parents=True, exist_ok=True)
-			(root / 'rules').mkdir(parents=True, exist_ok=True)
-			(root / 'rules/12-architecture.md').write_text('# Arch\n', encoding='utf-8')
-			mods = cfg.get('mods') or ['scripts/Df/Harness/Arch/Evaluator.py', 'scripts/Df/Harness/gates/__init__.py']
-			hashes = {m: hashlib.sha256(m.encode('utf-8')).hexdigest() for m in mods}
-			cls._write_index(root, ar, cfg, hashes)
-			turn = {'conversation_id': cls._CID, 'touched_files': [] if cfg.get('readonly') else [str(root / mods[0])], 'turn_id': f't-{name}'}
-			r = (root, turn)
-			cls._SEED_CACHE[name] = r
-		return r
-	# 2026-12-28
-	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
-	# https://github.com/dmitry-ai/harness/issues/1159
-	# @used-by :meth:`T110._seed_case()`
-	@classmethod
-	def _write_index(cls, root: Path, ar: Path, cfg: dict, hashes: dict[str, str]) -> None:
-		owner, iss = (cfg.get('owner', cls._CID), cfg.get('issue_url', cls._ISSUE))
-		repo = str(cfg.get('repo', root))
-		pkg_rel, d_rel = ('\ua616/data/arch-reviews/packages/cd-1.json', '\ua616/data/arch-reviews/packages/des-1.json')
-		(root / pkg_rel).write_text(json.dumps({'issue_url': iss, 'module_hashes': hashes, 'subject_kind': 'code_diff', 'target_repo': repo}), encoding='utf-8')
-		(root / d_rel).write_text(json.dumps({'declared_participants': [*hashes, 'AuditReportReceiptLedger'], 'issue_url': cls._PARENT, 'spec_text': cls._design_spec(list(hashes)), 'subject_kind': 'design'}), encoding='utf-8')
-		app_mods = {f"{cfg.get('slug', 'dmitry-ai/harness')}::{m}": {'issue_url': iss, 'recorded_at': '2026-12-28T01:00:00+00:00', 'sha256': cfg.get('override_sha', h)} for m, h in hashes.items()}
-		subjs = {'cd1': {'issue_url': iss, 'kind': 'code_diff', 'package': pkg_rel, 'parent_id': owner, 'recorded_at': '2026-12-28T01:00:00+00:00', 'review_id': 'r1', 'target_repo': repo}}
-		if cfg.get('with_design'):
-			subjs['d1'] = {'issue_url': cls._PARENT, 'kind': 'design', 'package': d_rel, 'parent_id': owner, 'recorded_at': '2026-12-28T00:50:00+00:00', 'review_id': 'r0'}
-		idx = {'approved_modules': app_mods, 'approved_subjects': subjs, 'open_findings': list(cfg.get('open_findings') or ()), 'packages': dict(cfg.get('packages') or {}), 'reviews': [{'parent_id': owner, 'review_id': 'r1'}]}
-		(ar / 'index.json').write_text(json.dumps(idx), encoding='utf-8')
-	# 2026-12-28
-	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
-	# https://github.com/dmitry-ai/harness/issues/1159
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		root, turn = self._seed_case('happy')
@@ -219,6 +147,78 @@ class T110(unittest.TestCase):
 			spec_cw = f'# 1. Completed Work\n## 1.1. Architecture Review\nImplemented [Issue #1064]({self._PARENT}) in `scripts/Df/Harness/Arch/Evaluator.py`.\n- **Pattern:** Proxy\n- **Category:** Structural\n- **Intent:** Guard disclosures.\n- **Participants:** `scripts/Df/Harness/Arch/Evaluator.py`, `AuditReportReceiptLedger`\n- **Collaboration:** Proxy checks receipts.\n- **Consequences:** Fail-closed.\n'
 			res_spec = ev.evaluate_response(root, turn, spec_cw, conversation_id=self._CID)
 			self.assertTrue(res_spec['verified'], res_spec)
+	# 2026-12-28
+	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+	# https://github.com/dmitry-ai/harness/issues/1159
+	# @used-by :meth:`T110._write_index()`
+	@staticmethod
+	def _design_spec(mods: list[str]) -> str:
+		parts = ', '.join((f'`{m}`' for m in mods))
+		return f'## Architecture\n- **Pattern:** Proxy\n- **Category:** Structural\n- **Intent:** Guard audit disclosures.\n- **Participants:** {parts}, `AuditReportReceiptLedger`\n- **Collaboration:** Proxy checks receipts.\n- **Consequences:** Fail-closed.\n'
+	# 2026-12-28
+	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+	# https://github.com/dmitry-ai/harness/issues/1159
+	# @used-by :meth:`T110.t1()`
+	# @used-by :meth:`T110.t2()`
+	# @used-by :meth:`T110.t3()`
+	# @used-by :meth:`T110.t4()`
+	# @used-by :meth:`T110.t5()`
+	# @used-by :meth:`T110.t7()`
+	@staticmethod
+	def _fast_ctx(root: Path | None=None) -> ExitStack:
+		stack = ExitStack()
+		stack.enter_context(patch.object(_warm_rg, 'evaluate_markdown', return_value={'escalated': False, 'reasons': [], 'repeat_defect_modules': [], 'sibling_clusters': []}))
+		stack.enter_context(patch('Df.Harness.Arch.ReadOnlyTurnSpecification.dfh_project_paths', side_effect=ValueError))
+		stack.enter_context(patch('Df.Harness.lib.path_template.dfh_is_linked', return_value=False))
+		stack.enter_context(patch('Df.Harness.Arch.AuditReportReceiptLedger.dfh_is_linked', return_value=False))
+		stack.enter_context(patch.object(_warm_ror, 'resolve_repo_owner', side_effect=lambda p, **_k: root or Path(p)))
+		stack.enter_context(patch.object(Enforcement, 'arch_index_paths', side_effect=lambda r, _c=None: [Path(r) / '\ua616/data/arch-reviews/index.json'] if None is not r else []))
+		return stack
+	# 2026-12-28
+	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+	# https://github.com/dmitry-ai/harness/issues/1159
+	# @used-by :meth:`T110.t1()`
+	# @used-by :meth:`T110.t2()`
+	# @used-by :meth:`T110.t3()`
+	# @used-by :meth:`T110.t4()`
+	# @used-by :meth:`T110.t5()`
+	# @used-by :meth:`T110.t7()`
+	# @used-by tests/101–120/110.py
+	@classmethod
+	def _seed_case(cls, name: str, opts: dict | None=None) -> tuple[Path, dict]:
+		if name in cls._SEED_CACHE:
+			r = cls._SEED_CACHE[name]
+		else:
+			cfg = opts or {}
+			root = cls._TMP / name
+			ar = root / '\ua616/data/arch-reviews'
+			(ar / 'packages').mkdir(parents=True, exist_ok=True)
+			(root / 'rules').mkdir(parents=True, exist_ok=True)
+			(root / 'rules/12-architecture.md').write_text('# Arch\n', encoding='utf-8')
+			mods = cfg.get('mods') or ['scripts/Df/Harness/Arch/Evaluator.py', 'scripts/Df/Harness/gates/__init__.py']
+			hashes = {m: hashlib.sha256(m.encode('utf-8')).hexdigest() for m in mods}
+			cls._write_index(root, ar, cfg, hashes)
+			turn = {'conversation_id': cls._CID, 'touched_files': [] if cfg.get('readonly') else [str(root / mods[0])], 'turn_id': f't-{name}'}
+			r = (root, turn)
+			cls._SEED_CACHE[name] = r
+		return r
+	# 2026-12-28
+	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
+	# https://github.com/dmitry-ai/harness/issues/1159
+	# @used-by :meth:`T110._seed_case()`
+	@classmethod
+	def _write_index(cls, root: Path, ar: Path, cfg: dict, hashes: dict[str, str]) -> None:
+		owner, iss = (cfg.get('owner', cls._CID), cfg.get('issue_url', cls._ISSUE))
+		repo = str(cfg.get('repo', root))
+		pkg_rel, d_rel = ('\ua616/data/arch-reviews/packages/cd-1.json', '\ua616/data/arch-reviews/packages/des-1.json')
+		(root / pkg_rel).write_text(json.dumps({'issue_url': iss, 'module_hashes': hashes, 'subject_kind': 'code_diff', 'target_repo': repo}), encoding='utf-8')
+		(root / d_rel).write_text(json.dumps({'declared_participants': [*hashes, 'AuditReportReceiptLedger'], 'issue_url': cls._PARENT, 'spec_text': cls._design_spec(list(hashes)), 'subject_kind': 'design'}), encoding='utf-8')
+		app_mods = {f"{cfg.get('slug', 'dmitry-ai/harness')}::{m}": {'issue_url': iss, 'recorded_at': '2026-12-28T01:00:00+00:00', 'sha256': cfg.get('override_sha', h)} for m, h in hashes.items()}
+		subjs = {'cd1': {'issue_url': iss, 'kind': 'code_diff', 'package': pkg_rel, 'parent_id': owner, 'recorded_at': '2026-12-28T01:00:00+00:00', 'review_id': 'r1', 'target_repo': repo}}
+		if cfg.get('with_design'):
+			subjs['d1'] = {'issue_url': cls._PARENT, 'kind': 'design', 'package': d_rel, 'parent_id': owner, 'recorded_at': '2026-12-28T00:50:00+00:00', 'review_id': 'r0'}
+		idx = {'approved_modules': app_mods, 'approved_subjects': subjs, 'open_findings': list(cfg.get('open_findings') or ()), 'packages': dict(cfg.get('packages') or {}), 'reviews': [{'parent_id': owner, 'review_id': 'r1'}]}
+		(ar / 'index.json').write_text(json.dumps(idx), encoding='utf-8')
 for _n, _o in (('happy', None), ('f1_bypass', {'with_design': True}), ('f3_smuggle', None), ('f10_html', None), ('ro_block', {'readonly': True}), ('foreign_block', {'owner': '22222222-2222-4222-8222-222222222222'}), ('pending_cd', {'packages': {'p1': {'issue_url': T110._ISSUE, 'parent_id': T110._CID, 'recorded_at': '2026-12-28T02:00:00+00:00', 'state': 'dispatched', 'subject_kind': 'code_diff'}}, 'with_design': True}), ('digest_mismatch', {'override_sha': '0' * 64}), ('superseded_wt', {'packages': {'p0': {'issue_url': T110._ISSUE, 'parent_id': T110._CID, 'recorded_at': '2026-12-28T00:10:00+00:00', 'state': 'dispatched', 'subject_kind': 'code_diff', 'target_repo': str(T110._TMP / '\ua616/data/worktrees/gone-wt')}}}), ('reg_and_spec', {'with_design': True})):
 	T110._seed_case(_n, _o)
 if '__main__' == __name__:

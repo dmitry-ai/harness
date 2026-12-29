@@ -16,24 +16,6 @@ class WorkspaceCloner:
 		self.__src = Path(src_root).resolve()
 		self.__dst = Path(dst_root).resolve()
 		self.__hardlink_evidence = hardlink_evidence
-	# @used-by :meth:`WorkspaceCloner.__maybe_copy()`
-	@staticmethod
-	def __copy_file(src: Path, dst: Path, *, hardlink: bool) -> None:
-		dst.parent.mkdir(parents=True, exist_ok=True)
-		linked = False
-		if hardlink:
-			try:
-				os.link(src, dst)
-				linked = True
-			except OSError:
-				linked = False
-		if not linked:
-			shutil.copy2(src, dst)
-	# @used-by :meth:`WorkspaceCloner.__maybe_copy()`
-	@staticmethod
-	def __is_evidence(rel: Path) -> bool:
-		parts = rel.parts
-		return 3 <= len(parts) and '\ua616' == parts[0] and 'KB' == parts[1] and 'Evidence' == parts[2]
 	# 2026-12-26 "Fix Windows read-only shadow-replay cleanup and self-workspace receipt persistence": https://github.com/dmitry-ai/harness/issues/951
 	# @used-by :meth:`WorkspaceCloner.run()`
 	def __keep_dir(self, rel_dir: Path, name: str, is_skipped: Any) -> bool:
@@ -70,3 +52,21 @@ class WorkspaceCloner:
 			for fn in sorted(filenames):
 				self.__maybe_copy(rel_dir / fn, dfh_is_skipped_rel)
 		(self.__dst / '\ua616/data/scratch').mkdir(parents=True, exist_ok=True)
+	# @used-by :meth:`WorkspaceCloner.__maybe_copy()`
+	@staticmethod
+	def __copy_file(src: Path, dst: Path, *, hardlink: bool) -> None:
+		dst.parent.mkdir(parents=True, exist_ok=True)
+		linked = False
+		if hardlink:
+			try:
+				os.link(src, dst)
+				linked = True
+			except OSError:
+				linked = False
+		if not linked:
+			shutil.copy2(src, dst)
+	# @used-by :meth:`WorkspaceCloner.__maybe_copy()`
+	@staticmethod
+	def __is_evidence(rel: Path) -> bool:
+		parts = rel.parts
+		return 3 <= len(parts) and '\ua616' == parts[0] and 'KB' == parts[1] and 'Evidence' == parts[2]

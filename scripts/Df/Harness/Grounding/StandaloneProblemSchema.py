@@ -27,6 +27,37 @@ class StandaloneProblemSchema:
 	# @used-by :meth:`StandaloneProblemSchema.has_any_problem_block()`
 	def __init__(self, roots: list[HeadingNode]) -> None:
 		self.__roots = roots
+	# @used-by :func:`Df.Harness.lib.blocked_report_ops._is_doc5_blocker_analysis()`
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__doc5_solution_blocks()`
+	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.__init__()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__extract_doc5_issue_urls()`
+	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
+	# @used-by :meth:`Df.Harness.Grounding.ProblemTrackAuditor.ProblemTrackAuditor.extract_blocks()`
+	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
+	# @used-by :meth:`StandaloneProblemSchema.has_any_problem_block()`
+	def extract(self) -> dict:
+		blocks: list[dict] = []
+		errs: list[str] = []
+		method_bodies: list[str] = []
+		state = {'pending': '', 'flat_reported': False}
+		for node in self.__roots:
+			if 1 == node.level:
+				self.__process_h1(node, blocks, errs, method_bodies, state)
+		# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
+		desc_nodes = [b['sec1_node'] for b in blocks if None is not b.get('sec1_node') and (0 in b['sections'] or 3 <= len({1, 2, 3, 4} & set(b['sections'])))]
+		return {'blocks': blocks, 'desc_nodes': desc_nodes, 'errors': errs, 'method_bodies': method_bodies}
+	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__build_doc5_context()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__problem_root_ids()`
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__extract_standalone_blocks()`
+	def extract_node_map(self) -> dict:
+		node_map = {'block_by_node': {}, 'containers': set(), 'sol_containers': set()}
+		blocks: list[dict] = []
+		state = {'pending': '', 'flat_reported': False}
+		for node in self.__roots:
+			if 1 == node.level:
+				self.__process_h1(node, blocks, [], [], state, node_map=node_map)
+		return node_map
 	# @used-by :meth:`StandaloneProblemSchema.__process_h1()`
 	@staticmethod
 	def __add_flat_section(blocks: list[dict], errs: list[str], method_bodies: list[str], match: re.Match[str], node: HeadingNode, state: dict, node_map: dict | None=None) -> None:
@@ -121,37 +152,6 @@ class StandaloneProblemSchema:
 		for snode in sol_nodes:
 			node_map['containers'].add(id(snode))
 			node_map['sol_containers'].add(id(snode))
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops._is_doc5_blocker_analysis()`
-	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__doc5_solution_blocks()`
-	# @used-by :meth:`Df.Harness.Aspect.Providers.HeadingTreeProvider.HeadingTreeProvider.__init__()`
-	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__extract_doc5_issue_urls()`
-	# @used-by :meth:`Df.Harness.Grounding.CliCommandAuditor.CliCommandAuditor.__desc_line_set()`
-	# @used-by :meth:`Df.Harness.Grounding.ProblemTrackAuditor.ProblemTrackAuditor.extract_blocks()`
-	# @used-by :meth:`Df.Harness.Grounding.ScatterBannerAuditor.ScatterBannerAuditor.__resolve_method_bodies()`
-	# @used-by :meth:`StandaloneProblemSchema.has_any_problem_block()`
-	def extract(self) -> dict:
-		blocks: list[dict] = []
-		errs: list[str] = []
-		method_bodies: list[str] = []
-		state = {'pending': '', 'flat_reported': False}
-		for node in self.__roots:
-			if 1 == node.level:
-				self.__process_h1(node, blocks, errs, method_bodies, state)
-		# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
-		desc_nodes = [b['sec1_node'] for b in blocks if None is not b.get('sec1_node') and (0 in b['sections'] or 3 <= len({1, 2, 3, 4} & set(b['sections'])))]
-		return {'blocks': blocks, 'desc_nodes': desc_nodes, 'errors': errs, 'method_bodies': method_bodies}
-	# 2026-12-02 "Implement ResponseUnitDigestSpecification for granular response receipt caching": https://github.com/dmitry-ai/harness/issues/514
-	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__build_doc5_context()`
-	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__problem_root_ids()`
-	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__extract_standalone_blocks()`
-	def extract_node_map(self) -> dict:
-		node_map = {'block_by_node': {}, 'containers': set(), 'sol_containers': set()}
-		blocks: list[dict] = []
-		state = {'pending': '', 'flat_reported': False}
-		for node in self.__roots:
-			if 1 == node.level:
-				self.__process_h1(node, blocks, [], [], state, node_map=node_map)
-		return node_map
 	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__doc5_solution_blocks()`
 	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__is_problem_response()`
 	# @used-by :meth:`Df.Harness.Grounding.ProblemReportEvaluator.ProblemReportEvaluator.has_problem_sections()`

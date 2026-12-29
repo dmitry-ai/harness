@@ -31,15 +31,6 @@ class T33(unittest.TestCase):
 	_UNP = 'https://github.com/dmitry-ai/harness/issues/950'
 	_WARM = (BlockedReportInputSpecification, _warm_ew, _warm_otis, _warm_tip, dfh_extract_metadata_issue_urls, scope_deferral)
 	# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
-	# @used-by :meth:`T33.t11()`
-	# @used-by :meth:`T33.t3()`
-	# @used-by :meth:`T33.t4()`
-	# @used-by :meth:`T33.t6()`
-	# @used-by :meth:`T33.t8()`
-	@staticmethod
-	def _turn_state(root: Path, issues: dict) -> dict:
-		return {'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': '11111111-1111-4111-8111-111111111111', 'delegation_check': {'aa_partial_read_violations': [], 'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'github_issues': issues, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(root / '\ua66e'), 'key': 'tk978', 'prepared': {'body_sha256': 'b', 'journal_steps': [1], 'response_file': 'r.md', 'response_sha256': 's'}, 'readiness_check': {'verified': True}, 'status': 'open'}
-	# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		ts = {'conversation_id': 'cid1', 'github_issues': {self._U949: {'actions': ['create', 'close'], 'number': 949, 'recorded_conversation_id': 'cid1', 'repo': 'dmitry-ai/harness', 'state': 'closed', 'state_reason': 'completed', 'url': self._U949}, self._UNP: {'actions': ['create', 'close'], 'number': 950, 'recorded_conversation_id': 'cid1', 'repo': 'dmitry-ai/harness', 'state': 'closed', 'state_reason': 'not_planned', 'url': self._UNP}, self._U960: {'actions': ['create'], 'number': 960, 'recorded_conversation_id': 'cid1', 'repo': 'dmitry-ai/harness', 'state': 'open', 'state_reason': None, 'url': self._U960}}}
@@ -217,3 +208,12 @@ class T33(unittest.TestCase):
 			self.assertEqual(([], [self._U960]), (s1['blocking_open_urls'], s1['documented_open_auxiliary_urls']))
 			self.assertEqual(([], [self._U960]), (chk['sealed_primary_summary']['blocking_open_urls'], chk['sealed_primary_summary']['open_auxiliary_urls']))
 			self.assertEqual(([], [self._U960]), (state['primary_deliverables_sealed']['blocking_open_urls'], state['primary_deliverables_sealed']['open_auxiliary_urls']))
+	# 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
+	# @used-by :meth:`T33.t11()`
+	# @used-by :meth:`T33.t3()`
+	# @used-by :meth:`T33.t4()`
+	# @used-by :meth:`T33.t6()`
+	# @used-by :meth:`T33.t8()`
+	@staticmethod
+	def _turn_state(root: Path, issues: dict) -> dict:
+		return {'compaction_check': {'occurred': False, 'verified': True}, 'conversation_id': '11111111-1111-4111-8111-111111111111', 'delegation_check': {'aa_partial_read_violations': [], 'verified': True}, 'exec5_check': {'verified': True, 'violations': []}, 'github_issues': issues, 'http_fetch_check': {'verified': True, 'violations': []}, 'journal': str(root / '\ua66e'), 'key': 'tk978', 'prepared': {'body_sha256': 'b', 'journal_steps': [1], 'response_file': 'r.md', 'response_sha256': 's'}, 'readiness_check': {'verified': True}, 'status': 'open'}

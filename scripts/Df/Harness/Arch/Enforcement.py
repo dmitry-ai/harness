@@ -22,6 +22,31 @@ class Enforcement:
 	__AGG_PROD_FILES = 2
 	__AGG_SLOC_DELTA = 30
 	__SKIP_PARTS = frozenset({'.agents', '.git', '.venv', '__pycache__', 'build', 'dist', 'node_modules', 'out', 'target', 'venv', '\ua616', '\ua66e'})
+	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
+	# @used-by tests/121–140/131.py::T131::t7
+	# @used-by tests/61–80/75.py::T75::t5
+	def verify_staged(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, strict: bool=False, conversation_id: str | None=None) -> list[str]:
+		repo = Path(repo_root).resolve()
+		# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+		idx_paths = Enforcement.__with_overlay_owner_paths(repo, Enforcement.arch_index_paths(repo, None))
+		r: list[str] = []
+		if Enforcement.is_arch_governed(repo, None, {}, idx_paths, strict=strict):
+			# 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
+			# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
+			# 2026-12-13 "Resolve bound workspace arch-reviews index for cross-project commits": https://github.com/dmitry-ai/harness/issues/706
+			# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+			index, roots = RepoReceiptSpecification().load_scoped_index(repo, idx_paths)
+			# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
+			# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
+			r.extend(Enforcement.__commit_finding_messages(index, staged_paths, conversation_id, repo_root=repo, use_index=use_index))
+			entries, total_sloc, diff_urls = Enforcement.__staged_code_entries(repo, staged_paths, use_index)
+			agg_triggered = Enforcement.__AGG_PROD_FILES <= len(entries) or Enforcement.__AGG_SLOC_DELTA <= total_sloc
+			triggered = [e for e in entries if e['trig']['triggered'] or agg_triggered]
+			if triggered and (not r):
+				# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+				r.extend(Enforcement.__verify_staged_design(entries, triggered, index, {'conversation_id': conversation_id, 'diff_urls': diff_urls, 'repo': repo, 'roots': roots}))
+		return r
 	# 2026-11-28 "Match any approved design in Enforcement.__check_uncached_staged": https://github.com/dmitry-ai/harness/issues/449
 	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 	# @used-by :meth:`Enforcement.__verify_staged_design()`
@@ -371,28 +396,3 @@ class Enforcement:
 				merged['open_findings'].extend(data.get('open_findings') or ())
 				merged['review_owners'].update(RepoReceiptSpecification.review_owners(data))
 		return (merged, roots)
-	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
-	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
-	# @used-by tests/121–140/131.py::T131::t7
-	# @used-by tests/61–80/75.py::T75::t5
-	def verify_staged(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, strict: bool=False, conversation_id: str | None=None) -> list[str]:
-		repo = Path(repo_root).resolve()
-		# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
-		idx_paths = Enforcement.__with_overlay_owner_paths(repo, Enforcement.arch_index_paths(repo, None))
-		r: list[str] = []
-		if Enforcement.is_arch_governed(repo, None, {}, idx_paths, strict=strict):
-			# 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
-			# 2026-12-02 "Fix FindingScopeSpecification code_diff scoping and supersession": https://github.com/dmitry-ai/harness/issues/529
-			# 2026-12-13 "Resolve bound workspace arch-reviews index for cross-project commits": https://github.com/dmitry-ai/harness/issues/706
-			# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
-			index, roots = RepoReceiptSpecification().load_scoped_index(repo, idx_paths)
-			# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
-			# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
-			r.extend(Enforcement.__commit_finding_messages(index, staged_paths, conversation_id, repo_root=repo, use_index=use_index))
-			entries, total_sloc, diff_urls = Enforcement.__staged_code_entries(repo, staged_paths, use_index)
-			agg_triggered = Enforcement.__AGG_PROD_FILES <= len(entries) or Enforcement.__AGG_SLOC_DELTA <= total_sloc
-			triggered = [e for e in entries if e['trig']['triggered'] or agg_triggered]
-			if triggered and (not r):
-				# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
-				r.extend(Enforcement.__verify_staged_design(entries, triggered, index, {'conversation_id': conversation_id, 'diff_urls': diff_urls, 'repo': repo, 'roots': roots}))
-		return r

@@ -10,6 +10,28 @@ class CommandRegexBanPreToolGate:
 	NAME = 'COMMAND-REGEX-BAN-GATE'
 	PRIORITY = 72
 	TOOLS = frozenset({'edit_file', 'write_file'})
+	# @used-by :func:`agent_tools.gates.command_regex_ban.check()`
+	# @used-by tests/101–120/102.py::T102::t11
+	# @used-by tests/21–40/21.py::T21::t15
+	# @used-by tests/21–40/22.py::T22::t6
+	# @used-by tests/41–60/43.py::T43::t10
+	# @used-by tests/41–60/43.py::T43::t6
+	# @used-by tests/61–80/67.py::T67::t7
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		r: str | None = None
+		raw_p = str((args or {}).get('Path') or '').strip()
+		if name in CommandRegexBanPreToolGate.TOOLS and raw_p:
+			cwd_raw = str((payload or {}).get('cwd') or '').strip()
+			cand = normalize_host_path(raw_p)
+			target = cand.resolve() if cand.is_absolute() else ((Path(cwd_raw).resolve() / cand).resolve() if cwd_raw else cand.resolve())
+			repo_root, rel = CommandRegexBanPreToolGate.__resolve_target(target)
+			# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
+			# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
+			if CommandRegexBanPreToolGate.__is_any_target(rel):
+				_, new_text, _, _ = _compute_edited_content(name, args or {}, target)
+				if None is not new_text and (errs := CommandRegexBanPreToolGate.__evaluate_all(repo_root, rel, new_text)):
+					r = '; '.join(errs[:3])
+		return r
 	# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
 	# @used-by :meth:`CommandRegexBanPreToolGate.check()`
 	@staticmethod
@@ -94,26 +116,4 @@ class CommandRegexBanPreToolGate:
 				best = max(((low.rfind(f'/{pfx}/'), pfx) for pfx in ('apps', 'platforms')), key=lambda x: x[0])
 				rel = f'{best[1]}/{norm[best[0] + len(best[1]) + 2:]}' if -1 != best[0] else target.name
 			r = (None, rel)
-		return r
-	# @used-by :func:`agent_tools.gates.command_regex_ban.check()`
-	# @used-by tests/101–120/102.py::T102::t11
-	# @used-by tests/21–40/21.py::T21::t15
-	# @used-by tests/21–40/22.py::T22::t6
-	# @used-by tests/41–60/43.py::T43::t10
-	# @used-by tests/41–60/43.py::T43::t6
-	# @used-by tests/61–80/67.py::T67::t7
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		r: str | None = None
-		raw_p = str((args or {}).get('Path') or '').strip()
-		if name in CommandRegexBanPreToolGate.TOOLS and raw_p:
-			cwd_raw = str((payload or {}).get('cwd') or '').strip()
-			cand = normalize_host_path(raw_p)
-			target = cand.resolve() if cand.is_absolute() else ((Path(cwd_raw).resolve() / cand).resolve() if cwd_raw else cand.resolve())
-			repo_root, rel = CommandRegexBanPreToolGate.__resolve_target(target)
-			# 2026-12-26 "Enforce static AST ban on natural-language parsers in Harness": https://github.com/dmitry-ai/harness/issues/994
-			# 2026-12-27 "Harden PreTool edit_file size checks and static AST meta-gates": https://github.com/dmitry-ai/harness/issues/1043
-			if CommandRegexBanPreToolGate.__is_any_target(rel):
-				_, new_text, _, _ = _compute_edited_content(name, args or {}, target)
-				if None is not new_text and (errs := CommandRegexBanPreToolGate.__evaluate_all(repo_root, rel, new_text)):
-					r = '; '.join(errs[:3])
 		return r

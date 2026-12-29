@@ -13,6 +13,17 @@ class Code2JsPrivateJsdocCheck:
 	ASPECT_ID = 'code2.js_private_jsdoc'
 	RULE_REF = 'CODE-2'
 	__JS_SKIP_NAMES = frozenset({'catch', 'constructor', 'define', 'else', 'for', 'function', 'if', 'require', 'return', 'switch', 'while', 'with'})
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__non_py_code_style_specs()`
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		rel = NonPyCodeStyleSpecification.rel_for_context(ctx)
+		out: list[Violation] = []
+		if df_path_suffix(rel) in ('.js', '.mjs') and NonPyCodeStyleSpecification.is_supported_rel(rel) and NonPyCodeStyleSpecification.is_magento_context(ctx):
+			lines, seen_priv_by_scope = (ctx.raw_text().splitlines(), {})
+			for ln, scope, name in self.__collect_js_decls(ctx.js_tokens()):
+				item_errs, seen_next = self.__check_js_entry(lines, rel, ln, name, seen_priv_by_scope.get(scope, False))
+				seen_priv_by_scope[scope] = seen_next
+				out.extend(item_errs)
+		return tuple(out)
 	# @used-by :meth:`Code2JsPrivateJsdocCheck.evaluate()`
 	@classmethod
 	def __check_js_entry(cls, lines: list[str], rel: str, ln: int, name: str, seen_priv: bool) -> tuple[list[Violation], bool]:
@@ -100,14 +111,3 @@ class Code2JsPrivateJsdocCheck:
 			if -1 != JsLexer.find_arrow_after_eq(toks, i + 2) or cls.__is_fn_after(toks, i + 3):
 				r = (toks[i + 1][2], f's:{scope_id}', toks[i + 1][1])
 		return r
-	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__non_py_code_style_specs()`
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		rel = NonPyCodeStyleSpecification.rel_for_context(ctx)
-		out: list[Violation] = []
-		if df_path_suffix(rel) in ('.js', '.mjs') and NonPyCodeStyleSpecification.is_supported_rel(rel) and NonPyCodeStyleSpecification.is_magento_context(ctx):
-			lines, seen_priv_by_scope = (ctx.raw_text().splitlines(), {})
-			for ln, scope, name in self.__collect_js_decls(ctx.js_tokens()):
-				item_errs, seen_next = self.__check_js_entry(lines, rel, ln, name, seen_priv_by_scope.get(scope, False))
-				seen_priv_by_scope[scope] = seen_next
-				out.extend(item_errs)
-		return tuple(out)

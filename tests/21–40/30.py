@@ -25,51 +25,6 @@ import unittest
 # 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 class T30(unittest.TestCase):
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-	# @used-by :meth:`T30.t14()`
-	# @used-by :meth:`T30.t15()`
-	# @used-by :meth:`T30.t2()`
-	# @used-by :meth:`T30.t3()`
-	@staticmethod
-	def _make_stub_orch(root: Path, *, exec_res: dict[str, Any], events: list[str], rollbacks: list[str], tr_fn: Any=None) -> AbstractDeployOrchestrator:
-		stub_cls = type('_W1StubOrch', (AbstractDeployOrchestrator,), {'_build_execution_plan': lambda _s, e, w, p, _c: {'env': e['name'], 'files': list(w.upload_paths)}, '_capture_preflight': lambda _s, _e, _w, _c: {'ok': True}, '_execute_plan': lambda _s, _e, _w, _p, _c: (events.append('exec') or dict(exec_res)), '_rollback': lambda _s, _e, _w, rid, _c: (rollbacks.append(rid) or {'ok': True, 'timed_out': False}), '_validate_payload': lambda _s, _e, _w, _c: []})
-		probe = lambda u, _t: (events.append(f'verify:{u}') or {'bytes': 16, 'errors': [], 'ok': True, 'status': 200, 'url': u})
-		return stub_cls(root, transport=SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=tr_fn), verifier=StorefrontVerifier(probe_fn=probe), purger=EdgeCachePurger(http_fn=lambda *_a, **_kw: (200, '{"success":true}')))
-	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-	# @used-by :meth:`T30.t10()`
-	# @used-by :meth:`T30.t12()`
-	# @used-by :meth:`T30.t13()`
-	# @used-by :meth:`T30.t5()`
-	# @used-by :meth:`T30.t6()`
-	# @used-by :meth:`T30.t8()`
-	# @used-by :meth:`T30.t9()`
-	@staticmethod
-	def _seed_magento(root: Path) -> tuple[Path, MagentoProjectConfig, Path, dict[tuple[Path, str], bytes]]:
-		store = root / 'store'
-		for d in (root / '\ua616/apps/magento', store / 'pub'):
-			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
-		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://localhost:2266/'}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'opcache_reset_cmd': 'cachetool opcache:reset', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod.example/']}}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
-		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
-		(store / '.gitignore').write_text('*\n!*/\n!/pub/get.php\n', encoding='utf-8')
-		pdir = PayloadWorkspace.stage_files(root / 'stage-di', {'app/code/A/B/etc/db_schema.xml': b'<schema/>'})
-		return (store, MagentoProjectConfig.load(root), pdir, {(store, 'app/code/A/B/etc/db_schema.xml'): b'<schema/>'})
-	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
-	# @used-by :meth:`T30.t11()`
-	# @used-by :meth:`T30.t14()`
-	# @used-by :meth:`T30.t15()`
-	# @used-by :meth:`T30.t2()`
-	# @used-by :meth:`T30.t3()`
-	# @used-by :meth:`T30.t7()`
-	@staticmethod
-	def _seed_simple(root: Path, *, prod_extra: dict[str, Any] | None=None) -> Path:
-		(root / '\ua616').mkdir(parents=True, exist_ok=True)
-		prod: dict[str, Any] = {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'url': 'https://prod.example/'}
-		prod.update(prod_extra or {})
-		envs = {'environments': {'local': {'kind': 'local', 'root_dir': (root / 'site').as_posix(), 'url': 'https://localhost:2269/'}, 'production': prod}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
-		return PayloadWorkspace.stage_files(root / 'stage', {'a.txt': b'hello\n'})
-	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertFalse(EdgeCachePurger.validate_config({'api_key_env': 'DF_MISS_K', 'api_secret_env': 'DF_MISS_S', 'provider': 'sucuri_waf'})['ok'])
@@ -327,3 +282,48 @@ class T30(unittest.TestCase):
 			res2 = orch2.deploy('production', payload_dir=pdir, repo_heads=heads)
 			self.assertTrue((not res2['valid']) and res2['quarantined'] and 0 == len(rbs2) and 2 == res2['exit_code'])
 			self.assertTrue(orch2.leases.status('production')['quarantined'])
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`T30.t14()`
+	# @used-by :meth:`T30.t15()`
+	# @used-by :meth:`T30.t2()`
+	# @used-by :meth:`T30.t3()`
+	@staticmethod
+	def _make_stub_orch(root: Path, *, exec_res: dict[str, Any], events: list[str], rollbacks: list[str], tr_fn: Any=None) -> AbstractDeployOrchestrator:
+		stub_cls = type('_W1StubOrch', (AbstractDeployOrchestrator,), {'_build_execution_plan': lambda _s, e, w, p, _c: {'env': e['name'], 'files': list(w.upload_paths)}, '_capture_preflight': lambda _s, _e, _w, _c: {'ok': True}, '_execute_plan': lambda _s, _e, _w, _p, _c: (events.append('exec') or dict(exec_res)), '_rollback': lambda _s, _e, _w, rid, _c: (rollbacks.append(rid) or {'ok': True, 'timed_out': False}), '_validate_payload': lambda _s, _e, _w, _c: []})
+		probe = lambda u, _t: (events.append(f'verify:{u}') or {'bytes': 16, 'errors': [], 'ok': True, 'status': 200, 'url': u})
+		return stub_cls(root, transport=SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=tr_fn), verifier=StorefrontVerifier(probe_fn=probe), purger=EdgeCachePurger(http_fn=lambda *_a, **_kw: (200, '{"success":true}')))
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`T30.t10()`
+	# @used-by :meth:`T30.t12()`
+	# @used-by :meth:`T30.t13()`
+	# @used-by :meth:`T30.t5()`
+	# @used-by :meth:`T30.t6()`
+	# @used-by :meth:`T30.t8()`
+	# @used-by :meth:`T30.t9()`
+	@staticmethod
+	def _seed_magento(root: Path) -> tuple[Path, MagentoProjectConfig, Path, dict[tuple[Path, str], bytes]]:
+		store = root / 'store'
+		for d in (root / '\ua616/apps/magento', store / 'pub'):
+			d.mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
+		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'https://localhost:2266/'}, 'production': {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'opcache_reset_cmd': 'cachetool opcache:reset', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'verify_urls': ['https://prod.example/']}}, 'schema_version': 1}
+		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
+		(store / '.gitignore').write_text('*\n!*/\n!/pub/get.php\n', encoding='utf-8')
+		pdir = PayloadWorkspace.stage_files(root / 'stage-di', {'app/code/A/B/etc/db_schema.xml': b'<schema/>'})
+		return (store, MagentoProjectConfig.load(root), pdir, {(store, 'app/code/A/B/etc/db_schema.xml'): b'<schema/>'})
+	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+	# @used-by :meth:`T30.t11()`
+	# @used-by :meth:`T30.t14()`
+	# @used-by :meth:`T30.t15()`
+	# @used-by :meth:`T30.t2()`
+	# @used-by :meth:`T30.t3()`
+	# @used-by :meth:`T30.t7()`
+	@staticmethod
+	def _seed_simple(root: Path, *, prod_extra: dict[str, Any] | None=None) -> Path:
+		(root / '\ua616').mkdir(parents=True, exist_ok=True)
+		prod: dict[str, Any] = {'confinement_prefix': '/srv/app', 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/srv/app/html', 'ssh_target': 'u@prod', 'url': 'https://prod.example/'}
+		prod.update(prod_extra or {})
+		envs = {'environments': {'local': {'kind': 'local', 'root_dir': (root / 'site').as_posix(), 'url': 'https://localhost:2269/'}, 'production': prod}, 'schema_version': 1}
+		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		return PayloadWorkspace.stage_files(root / 'stage', {'a.txt': b'hello\n'})

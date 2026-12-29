@@ -56,30 +56,6 @@ class StopGate:
 	# 2026-12-28
 	# "Implement Emergency Mode accountability gate across completion and stop planes":
 	# https://github.com/dmitry-ai/harness/issues/1166
-	# @used-by :meth:`StopGate.__evaluate_emergency_mode()`
-	@staticmethod
-	def __capture_unprepared_emergency(ctx: dict, state_ctx: dict, em_rec: dict, eff_ectx: dict | None) -> None:
-		st = state_ctx['matched_state']
-		is_prep = isinstance(st, dict) and st.get('status') in ('prepared', 'delivered') and isinstance(st.get('prepared'), dict) and bool((st.get('readiness_check') or {}).get('verified'))
-		if (not is_prep) and (not state_ctx.get('journal_opt_out')) and None is not eff_ectx:
-			from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
-			from Df.Harness.Hook.EmergencyCapturer import EmergencyCapturer
-			cap_dec = {'decision': 'allow', 'reason': f"Emergency Mode ({em_rec.get('trigger_source') or 'active'}): {em_rec.get('reason') or ''}"}
-			with EmergencyReportSpecification.capture_scope(eff_ectx):
-				EmergencyCapturer(state_ctx['t_dir'], ctx['session_id'], state_ctx['last_user_step'], st, cap_dec, eff_ectx).run()
-	# 2026-12-27
-	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
-	# https://github.com/dmitry-ai/harness/issues/1109
-	# @used-by :meth:`StopGate.__select_matched_decision()`
-	@staticmethod
-	def __corrupt_transcript_decision(state_ctx: dict) -> dict:
-		log_file = state_ctx.get('log_file')
-		name = log_file.name if isinstance(log_file, Path) else 'transcript_full.jsonl'
-		detail = str(state_ctx.get('corrupt_transcript_error') or 'invalid JSONL')
-		return {'decision': 'continue', 'reason': f'FILE-3 / SCOPE-3 Stop Gate: Native transcript {name} is corrupted ({detail}) and cannot be parsed. Save continuation.md and run harness.py answer-prepare --blocked-report before finishing the response.'}
-	# 2026-12-28
-	# "Implement Emergency Mode accountability gate across completion and stop planes":
-	# https://github.com/dmitry-ai/harness/issues/1166
 	# @used-by :meth:`StopGate.__evaluate_matched_state()`
 	def __evaluate_emergency_mode(self, ctx: dict, state_ctx: dict, emergency_ctx: dict | None) -> dict | None:
 		# 2026-12-29
@@ -202,29 +178,6 @@ class StopGate:
 	# @used-by :meth:`StopGate.run()`
 	def __load_state_context(self, ctx: dict) -> dict | None:
 		return self.__load_opencode_state_context(ctx) if 'opencode' == ctx.get('platform') else self.__load_ag_state_context(ctx)
-	# 2026-12-28
-	# "Implement Emergency Mode accountability gate across completion and stop planes":
-	# https://github.com/dmitry-ai/harness/issues/1166
-	# @used-by :meth:`StopGate.__evaluate_handoff()`
-	@staticmethod
-	def __resolve_handoff_emergency_dir(orig_t_dir: Path, handoff_t_dir: Path, session_id: str, step_ctx: tuple[int | None, dict | None, dict | None]) -> tuple[Path | None, bool]:
-		# 2026-12-29
-		# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
-		# https://github.com/dmitry-ai/harness/issues/1241
-		from Df.Harness.Gate.EmergencyCompletionSpecification import EmergencyCompletionSpecification
-		from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
-		steps = EmergencyCompletionSpecification.stop_candidate_steps(step_ctx[0], step_ctx[1], step_ctx[2])
-		if None is not EmergencyCompletionSpecification.matching_record_for_steps(handoff_t_dir, session_id, steps)[0]:
-			r: tuple[Path | None, bool] = (handoff_t_dir, True)
-		elif None is not EmergencyCompletionSpecification.matching_record_for_steps(orig_t_dir, session_id, steps)[0]:
-			r = (orig_t_dir, True)
-		elif any((EmergencyReportSpecification.has_applicable_record(handoff_t_dir, session_id, s) for s in steps)):
-			r = (handoff_t_dir, False)
-		elif any((EmergencyReportSpecification.has_applicable_record(orig_t_dir, session_id, s) for s in steps)):
-			r = (orig_t_dir, False)
-		else:
-			r = (None, False)
-		return r
 	# 2026-12-08 "Consolidate hook workspace context resolution behind WorkspaceContextFacade": https://github.com/dmitry-ai/harness/issues/598
 	# @used-by :meth:`StopGate.run()`
 	def __resolve_tracked_context(self) -> dict | None:
@@ -274,4 +227,51 @@ class StopGate:
 			if None is not state_ctx:
 				handoff_decision = self.__evaluate_handoff(ctx, state_ctx)
 				r = handoff_decision if None is not handoff_decision else self.__evaluate_matched_state(ctx, state_ctx)
+		return r
+	# 2026-12-28
+	# "Implement Emergency Mode accountability gate across completion and stop planes":
+	# https://github.com/dmitry-ai/harness/issues/1166
+	# @used-by :meth:`StopGate.__evaluate_emergency_mode()`
+	@staticmethod
+	def __capture_unprepared_emergency(ctx: dict, state_ctx: dict, em_rec: dict, eff_ectx: dict | None) -> None:
+		st = state_ctx['matched_state']
+		is_prep = isinstance(st, dict) and st.get('status') in ('prepared', 'delivered') and isinstance(st.get('prepared'), dict) and bool((st.get('readiness_check') or {}).get('verified'))
+		if (not is_prep) and (not state_ctx.get('journal_opt_out')) and None is not eff_ectx:
+			from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
+			from Df.Harness.Hook.EmergencyCapturer import EmergencyCapturer
+			cap_dec = {'decision': 'allow', 'reason': f"Emergency Mode ({em_rec.get('trigger_source') or 'active'}): {em_rec.get('reason') or ''}"}
+			with EmergencyReportSpecification.capture_scope(eff_ectx):
+				EmergencyCapturer(state_ctx['t_dir'], ctx['session_id'], state_ctx['last_user_step'], st, cap_dec, eff_ectx).run()
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	# @used-by :meth:`StopGate.__select_matched_decision()`
+	@staticmethod
+	def __corrupt_transcript_decision(state_ctx: dict) -> dict:
+		log_file = state_ctx.get('log_file')
+		name = log_file.name if isinstance(log_file, Path) else 'transcript_full.jsonl'
+		detail = str(state_ctx.get('corrupt_transcript_error') or 'invalid JSONL')
+		return {'decision': 'continue', 'reason': f'FILE-3 / SCOPE-3 Stop Gate: Native transcript {name} is corrupted ({detail}) and cannot be parsed. Save continuation.md and run harness.py answer-prepare --blocked-report before finishing the response.'}
+	# 2026-12-28
+	# "Implement Emergency Mode accountability gate across completion and stop planes":
+	# https://github.com/dmitry-ai/harness/issues/1166
+	# @used-by :meth:`StopGate.__evaluate_handoff()`
+	@staticmethod
+	def __resolve_handoff_emergency_dir(orig_t_dir: Path, handoff_t_dir: Path, session_id: str, step_ctx: tuple[int | None, dict | None, dict | None]) -> tuple[Path | None, bool]:
+		# 2026-12-29
+		# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
+		# https://github.com/dmitry-ai/harness/issues/1241
+		from Df.Harness.Gate.EmergencyCompletionSpecification import EmergencyCompletionSpecification
+		from Df.Harness.Gate.EmergencyReportSpecification import EmergencyReportSpecification
+		steps = EmergencyCompletionSpecification.stop_candidate_steps(step_ctx[0], step_ctx[1], step_ctx[2])
+		if None is not EmergencyCompletionSpecification.matching_record_for_steps(handoff_t_dir, session_id, steps)[0]:
+			r: tuple[Path | None, bool] = (handoff_t_dir, True)
+		elif None is not EmergencyCompletionSpecification.matching_record_for_steps(orig_t_dir, session_id, steps)[0]:
+			r = (orig_t_dir, True)
+		elif any((EmergencyReportSpecification.has_applicable_record(handoff_t_dir, session_id, s) for s in steps)):
+			r = (handoff_t_dir, False)
+		elif any((EmergencyReportSpecification.has_applicable_record(orig_t_dir, session_id, s) for s in steps)):
+			r = (orig_t_dir, False)
+		else:
+			r = (None, False)
 		return r

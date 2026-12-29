@@ -10,10 +10,6 @@ import re
 class Verify1LocalNumbersCheck:
 	ASPECT_ID = 'verify1.local_numbers'
 	RULE_REF = 'VERIFY-1'
-	# @used-by :meth:`Verify1LocalNumbersCheck.evaluate()`
-	@staticmethod
-	def __should_skip(p_obj: Path, norm_p: str) -> bool:
-		return dfh_is_request_journal_file(norm_p) or dfh_is_scratch_draft_file(norm_p) or '/source/' in norm_p or 'source.md' == p_obj.name.lower()
 	# @used-by unused
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		text, raw_path = (ctx.raw_text(), ctx.target.path)
@@ -28,3 +24,7 @@ class Verify1LocalNumbersCheck:
 					fp = re.sub(r'\bline\s+\d+\b', 'line', msg, flags=re.I)
 					out.append(Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=msg, fingerprint=f'{self.ASPECT_ID}:{fp}'))
 		return tuple(out)
+	# @used-by :meth:`Verify1LocalNumbersCheck.evaluate()`
+	@staticmethod
+	def __should_skip(p_obj: Path, norm_p: str) -> bool:
+		return dfh_is_request_journal_file(norm_p) or dfh_is_scratch_draft_file(norm_p) or '/source/' in norm_p or 'source.md' == p_obj.name.lower()

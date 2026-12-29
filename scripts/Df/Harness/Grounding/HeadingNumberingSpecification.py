@@ -18,6 +18,17 @@ class HeadingNumberingSpecification:
 	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.evaluate()`
 	def __init__(self, roots: list[HeadingNode]) -> None:
 		self.__roots = list(roots or ())
+	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.evaluate()`
+	def evaluate(self) -> dict[str, Any]:
+		errs = self.validate()
+		return {'verified': not errs, 'violations': errs}
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4HeadingNumberingCheck.Doc4HeadingNumberingCheck.evaluate()`
+	# @used-by :meth:`HeadingNumberingSpecification.evaluate()`
+	def validate(self) -> list[str]:
+		errs: list[str] = []
+		if self.__roots:
+			self.__validate_h1_roots(self.__roots, errs)
+		return errs
 	# @used-by :meth:`HeadingNumberingSpecification.__check_h1_step()`
 	@staticmethod
 	def __check_arabic_h1_step(node: HeadingNode, tok: dict[str, Any], state: dict[str, Any], errs: list[str]) -> bool:
@@ -217,10 +228,6 @@ class HeadingNumberingSpecification:
 			elif is_p2 and _PART2_BODY_RE.match(tok['rest']):
 				r = 2
 		return r
-	# @used-by :meth:`Df.Harness.Grounding.HeadingNumberingEvaluator.HeadingNumberingEvaluator.evaluate()`
-	def evaluate(self) -> dict[str, Any]:
-		errs = self.validate()
-		return {'verified': not errs, 'violations': errs}
 	# @used-by :func:`Df.Harness.lib.blocked_report_ops.dfh_has_forbidden_stage_heading()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.review3_issues()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__validate_response()`
@@ -263,10 +270,3 @@ class HeadingNumberingSpecification:
 		cleaned = (title or '').strip()
 		tok = cls.parse_heading_token(cleaned)
 		return (tok['canonical_id'], tok['rest']) if None is not tok else (None, cleaned)
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc4HeadingNumberingCheck.Doc4HeadingNumberingCheck.evaluate()`
-	# @used-by :meth:`HeadingNumberingSpecification.evaluate()`
-	def validate(self) -> list[str]:
-		errs: list[str] = []
-		if self.__roots:
-			self.__validate_h1_roots(self.__roots, errs)
-		return errs

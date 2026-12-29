@@ -18,18 +18,6 @@ class AttachmentKbSyncer:
 		self.__media_descriptions = media_descriptions
 		self.__fetch_videos = fetch_videos
 		self.__extra_sources_fn = extra_sources_fn
-	# @used-by :func:`agent_tools.knowledge._replace_section2_in_project_md()`
-	# @used-by :meth:`AttachmentKbSyncer.sync()`
-	@staticmethod
-	def replace_section2(existing_md: str, data: dict, extra_sources: list[dict]) -> str:
-		fresh_md = KbProjectMdFormatter({**data, 'extra_sources': extra_sources}).render()
-		m_fresh = re.search(_SEC2_RE, fresh_md, re.S)
-		if not m_fresh:
-			r = fresh_md
-		else:
-			m_exist = re.search(_SEC2_RE, existing_md, re.S)
-			r = existing_md[:m_exist.start()] + '# 2. Current Client Project\n' + m_fresh.group(1) + existing_md[m_exist.end():] if m_exist else fresh_md
-		return r
 	# @used-by :func:`agent_tools.knowledge.sync_project_attachments_and_kb()`
 	def sync(self) -> dict:
 		from agent_tools.path_registry import project_paths
@@ -51,3 +39,15 @@ class AttachmentKbSyncer:
 		if None is not ev_md:
 			replace_bytes(pp.kb_dir / 'Evidence.md', ev_md.encode('utf-8'))
 		return {'project_root': str(pp.root), 'source_files': [a['source_file'] for a in assets], 'extra_sources': [{'kind': e['kind'], 'name': e['name'], 'heading': e['heading'], 'has_body': bool((e.get('body') or '').strip())} for e in extra_sources]}
+	# @used-by :func:`agent_tools.knowledge._replace_section2_in_project_md()`
+	# @used-by :meth:`AttachmentKbSyncer.sync()`
+	@staticmethod
+	def replace_section2(existing_md: str, data: dict, extra_sources: list[dict]) -> str:
+		fresh_md = KbProjectMdFormatter({**data, 'extra_sources': extra_sources}).render()
+		m_fresh = re.search(_SEC2_RE, fresh_md, re.S)
+		if not m_fresh:
+			r = fresh_md
+		else:
+			m_exist = re.search(_SEC2_RE, existing_md, re.S)
+			r = existing_md[:m_exist.start()] + '# 2. Current Client Project\n' + m_fresh.group(1) + existing_md[m_exist.end():] if m_exist else fresh_md
+		return r

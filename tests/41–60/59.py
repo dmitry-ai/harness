@@ -21,42 +21,6 @@ WorkspaceAuditor.default_registry()
 class T59(unittest.TestCase):
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-	# @used-by :meth:`T59.t5()`
-	# @used-by :meth:`T59.t6()`
-	# @used-by :meth:`T59.t9()`
-	# @used-by tests/41–60/59.py
-	@staticmethod
-	def _seed_v2_magento(root: Path, *, dated: bool=False) -> Path:
-		for rel in ('\ua616/data', '\ua616/apps/magento', '\ua66e/\u227b', '\ua66e/\u227a', '\U0001f56e', '.agents/rules'):
-			(root / rel).mkdir(parents=True, exist_ok=True)
-		m_root = root / ('\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/shop.test/2026-05-01/\u26ef' if dated else '\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef')
-		for rel in ('app/etc', 'vendor/mage2pro/core', 'dev/tests/unit'):
-			(m_root / rel).mkdir(parents=True, exist_ok=True)
-		(m_root / 'app/etc/di.xml').write_text('<config/>', encoding='utf-8')
-		(m_root / 'composer.json').write_text('{"require":{"php":"~8.3.0"}}', encoding='utf-8')
-		(m_root / 'vendor/mage2pro/core/composer.json').write_text('{}', encoding='utf-8')
-		(m_root / 'dev/tests/unit/phpunit.xml.dist').write_text('<phpunit/>', encoding='utf-8')
-		(root / '\ua616/paths.json').write_text(json.dumps({'fs_version': 2, 'journal_version': 3, 'profile': 'v2'}), encoding='utf-8')
-		(root / '\ua616/project.json').write_text('{"apps":["magento"]}', encoding='utf-8')
-		(root / '\ua616/apps/magento/config.json').write_text('{"owned_modules":{"mage2pro/core":{"scope":"shared"}}}', encoding='utf-8')
-		(root / '\ua616/environments.json').write_text('{"environments":{"local":{"url":"https://localhost.com:2190/"}}}', encoding='utf-8')
-		(root / '.agents/context.json').write_text('{}', encoding='utf-8')
-		(root / '.agents/rules/90-project.md').write_text('# P\n', encoding='utf-8')
-		return m_root
-	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-	# @used-by :meth:`T59.t5()`
-	# @used-by :meth:`T59.t6()`
-	# @used-by :meth:`T59.t7()`
-	# @used-by :meth:`T59.t8()`
-	# @used-by :meth:`T59.t9()`
-	# @used-by tests/41–60/59.py
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		return Path(cls._td.name).resolve() / name
-	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		for bad_key in ('df.c\n', 'MODULE_DIR\n', 'df.c\r'):
@@ -225,6 +189,42 @@ class T59(unittest.TestCase):
 		joined = '\n'.join(bad['errors'])
 		self.assertIn('<content url="file://$MODULE_DIR$">', joined)
 		self.assertIn('missing or empty <content url>', joined)
+	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+	# @used-by :meth:`T59.t5()`
+	# @used-by :meth:`T59.t6()`
+	# @used-by :meth:`T59.t9()`
+	# @used-by tests/41–60/59.py
+	@staticmethod
+	def _seed_v2_magento(root: Path, *, dated: bool=False) -> Path:
+		for rel in ('\ua616/data', '\ua616/apps/magento', '\ua66e/\u227b', '\ua66e/\u227a', '\U0001f56e', '.agents/rules'):
+			(root / rel).mkdir(parents=True, exist_ok=True)
+		m_root = root / ('\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/shop.test/2026-05-01/\u26ef' if dated else '\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef')
+		for rel in ('app/etc', 'vendor/mage2pro/core', 'dev/tests/unit'):
+			(m_root / rel).mkdir(parents=True, exist_ok=True)
+		(m_root / 'app/etc/di.xml').write_text('<config/>', encoding='utf-8')
+		(m_root / 'composer.json').write_text('{"require":{"php":"~8.3.0"}}', encoding='utf-8')
+		(m_root / 'vendor/mage2pro/core/composer.json').write_text('{}', encoding='utf-8')
+		(m_root / 'dev/tests/unit/phpunit.xml.dist').write_text('<phpunit/>', encoding='utf-8')
+		(root / '\ua616/paths.json').write_text(json.dumps({'fs_version': 2, 'journal_version': 3, 'profile': 'v2'}), encoding='utf-8')
+		(root / '\ua616/project.json').write_text('{"apps":["magento"]}', encoding='utf-8')
+		(root / '\ua616/apps/magento/config.json').write_text('{"owned_modules":{"mage2pro/core":{"scope":"shared"}}}', encoding='utf-8')
+		(root / '\ua616/environments.json').write_text('{"environments":{"local":{"url":"https://localhost.com:2190/"}}}', encoding='utf-8')
+		(root / '.agents/context.json').write_text('{}', encoding='utf-8')
+		(root / '.agents/rules/90-project.md').write_text('# P\n', encoding='utf-8')
+		return m_root
+	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+	# @used-by :meth:`T59.t5()`
+	# @used-by :meth:`T59.t6()`
+	# @used-by :meth:`T59.t7()`
+	# @used-by :meth:`T59.t8()`
+	# @used-by :meth:`T59.t9()`
+	# @used-by tests/41–60/59.py
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		return Path(cls._td.name).resolve() / name
 # 2026-12-27
 # "Pre-seed module fixtures for slow unit test cases":
 # https://github.com/dmitry-ai/harness/issues/1128

@@ -29,19 +29,6 @@ class CredentialLockCleaner:
 				roots.append(HostPathNormalizer(os.environ['HOME']).normalize())
 			r = self.__expand_lock_paths(roots, tuple(tool_list('git_credential_lock_relpaths')))
 		return r
-	# @used-by :meth:`CredentialLockCleaner.__collect_candidates()`
-	@staticmethod
-	def __expand_lock_paths(roots: list[Path], lock_rels: tuple[str, ...]) -> list[Path]:
-		seen: set[str] = set()
-		out: list[Path] = []
-		for base in roots:
-			for rel in lock_rels:
-				cand = base / rel
-				key = str(cand).replace('\\', '/').lower()
-				if key not in seen:
-					seen.add(key)
-					out.append(cand)
-		return out
 	# @used-by :meth:`CredentialLockCleaner.clean()`
 	def __expired_locks(self, existing: list[Path]) -> list[Path]:
 		now = time.time()
@@ -74,3 +61,16 @@ class CredentialLockCleaner:
 					except OSError:
 						continue
 		return r
+	# @used-by :meth:`CredentialLockCleaner.__collect_candidates()`
+	@staticmethod
+	def __expand_lock_paths(roots: list[Path], lock_rels: tuple[str, ...]) -> list[Path]:
+		seen: set[str] = set()
+		out: list[Path] = []
+		for base in roots:
+			for rel in lock_rels:
+				cand = base / rel
+				key = str(cand).replace('\\', '/').lower()
+				if key not in seen:
+					seen.add(key)
+					out.append(cand)
+		return out

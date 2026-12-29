@@ -32,68 +32,6 @@ class T123(unittest.TestCase):
 	# 2026-12-29
 	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
 	# https://github.com/dmitry-ai/harness/issues/1208
-	# @used-by :meth:`T123.t1()`
-	# @used-by :meth:`T123.t2()`
-	# @used-by :meth:`T123.t3()`
-	# @used-by :meth:`T123.t4()`
-	@staticmethod
-	def _fake_cache(files_map: dict[str, set[str]]) -> SimpleNamespace:
-		return SimpleNamespace(files_for_issue=lambda _r, u, _fn: set(files_map.get(u, ())), staged_paths=lambda _r: set())
-	# 2026-12-29
-	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
-	# https://github.com/dmitry-ai/harness/issues/1208
-	# @used-by :meth:`T123._temp_ws()`
-	@staticmethod
-	def _fast_pp(rt: Path, **_kw) -> SimpleNamespace:
-		p = Path(rt)
-		return SimpleNamespace(_direct_similar_projects=(), agent_dir=p / 'ꘖ', auxiliary_repos={}, code_repos=(), data_dir=p / 'ꘖ/data', evidence_dir=p / 'ꘖ/KB/Evidence', fs_version=2, has_overlay=False, root=p, turns_dir=p / 'ꘖ/data/turns')
-	# 2026-12-29
-	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
-	# https://github.com/dmitry-ai/harness/issues/1208
-	# @used-by tests/121–140/123.py
-	@classmethod
-	def _seed_fixture(cls) -> dict[int, str]:
-		cls._WS_ROOT.mkdir(parents=True, exist_ok=True)
-		cls._EXT_REPO.mkdir(parents=True, exist_ok=True)
-		return {
-			100: cls._seed_issue(100, {'closed_at': '2026-12-28T03:00:00Z', 'created_at': '2026-12-28T01:00:00Z', 'state': 'closed', 'title': 'Epic parent'}),
-			101: cls._seed_issue(101, {'closed_at': '2026-12-28T02:50:00Z', 'created_at': '2026-12-28T01:05:00Z', 'parent_number': 100, 'state': 'closed', 'title': 'Epic child'}),
-			102: cls._seed_issue(102, {'closed_at': '2026-12-28T02:00:00Z', 'created_at': '2026-12-28T01:10:00Z', 'state': 'closed', 'title': 'Document concurrent external rule'}),
-			103: cls._seed_issue(103, {'closed_at': '2026-12-28T02:10:00Z', 'created_at': '2026-12-28T01:15:00Z', 'state': 'closed', 'title': 'Fix concurrent external bug'}),
-			104: cls._seed_issue(104, {'closed_at': None, 'created_at': '2026-12-28T01:20:00Z', 'parent_number': 100, 'state': 'open', 'title': 'Open epic child'}),
-			105: cls._seed_issue(105, {'closed_at': None, 'created_at': '2026-12-28T01:25:00Z', 'state': 'open', 'title': 'Open standalone bug'}),
-			200: cls._seed_issue(200, {'closed_at': None, 'created_at': '2026-12-28T01:00:00Z', 'state': 'open', 'title': 'Open epic parent'}),
-			201: cls._seed_issue(201, {'closed_at': '2026-12-28T02:00:00Z', 'created_at': '2026-12-28T01:05:00Z', 'parent_number': 200, 'state': 'closed', 'title': 'Closed child of open epic'}),
-		}
-	# 2026-12-29
-	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
-	# https://github.com/dmitry-ai/harness/issues/1208
-	# @used-by :meth:`T123._seed_fixture()`
-	@classmethod
-	def _seed_issue(cls, num: int, spec: dict) -> str:
-		url = f'https://github.com/{cls._SLUG}/issues/{num}'
-		ev_dir = cls._WS_ROOT / 'ꘖ/KB/Evidence/GitHub' / cls._SLUG.replace('/', '__')
-		ev_dir.mkdir(parents=True, exist_ok=True)
-		pnum = spec.get('parent_number')
-		body = f'Parent: [Issue #{pnum}](https://github.com/{cls._SLUG}/issues/{pnum})\n' if None is not pnum else 'Standalone external issue\n'
-		rec = {'body': body, 'closed_at': spec.get('closed_at'), 'created_at': spec['created_at'], 'number': num, 'parent_number': pnum, 'repo': cls._SLUG, 'state': spec['state'], 'title': spec['title'], 'url': url}
-		(ev_dir / f'issue-{num}.json').write_text(json.dumps(rec), encoding='utf-8')
-		return url
-	# 2026-12-29
-	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
-	# https://github.com/dmitry-ai/harness/issues/1208
-	# @used-by :meth:`T123.t1()`
-	# @used-by :meth:`T123.t2()`
-	# @used-by :meth:`T123.t3()`
-	# @used-by :meth:`T123.t4()`
-	@classmethod
-	@contextmanager
-	def _temp_ws(cls):
-		with patch('agent_tools.path_registry.project_paths', side_effect=cls._fast_pp), patch('agent_tools.path_registry.store_path', side_effect=lambda _k: cls._WS_ROOT / '_store'), patch('agent_tools.path_registry.store_value', return_value=''), patch('agent_tools.path_registry.workspace_override', return_value=None), patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=cls._EXT_REPO):
-			yield cls._WS_ROOT
-	# 2026-12-29
-	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
-	# https://github.com/dmitry-ai/harness/issues/1208
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		u101, u102, u103 = (self._URLS[n] for n in (101, 102, 103))
@@ -158,4 +96,66 @@ class T123(unittest.TestCase):
 		with patch.object(ImmutableGitReadCache, 'read_head_oid', return_value='2' * 40), patch.object(ImmutableGitReadCache, 'read_text', return_value=short_log), patch.object(ReadCache, '_ReadCache__git_read') as mock_git2:
 			self.assertEqual(set(), rc2.files_for_issue(self._EXT_REPO, u_old, dfh_extract_issue_urls))
 			self.assertEqual(0, mock_git2.call_count)
+	# 2026-12-29
+	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1208
+	# @used-by :meth:`T123.t1()`
+	# @used-by :meth:`T123.t2()`
+	# @used-by :meth:`T123.t3()`
+	# @used-by :meth:`T123.t4()`
+	@staticmethod
+	def _fake_cache(files_map: dict[str, set[str]]) -> SimpleNamespace:
+		return SimpleNamespace(files_for_issue=lambda _r, u, _fn: set(files_map.get(u, ())), staged_paths=lambda _r: set())
+	# 2026-12-29
+	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1208
+	# @used-by :meth:`T123._temp_ws()`
+	@staticmethod
+	def _fast_pp(rt: Path, **_kw) -> SimpleNamespace:
+		p = Path(rt)
+		return SimpleNamespace(_direct_similar_projects=(), agent_dir=p / 'ꘖ', auxiliary_repos={}, code_repos=(), data_dir=p / 'ꘖ/data', evidence_dir=p / 'ꘖ/KB/Evidence', fs_version=2, has_overlay=False, root=p, turns_dir=p / 'ꘖ/data/turns')
+	# 2026-12-29
+	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1208
+	# @used-by tests/121–140/123.py
+	@classmethod
+	def _seed_fixture(cls) -> dict[int, str]:
+		cls._WS_ROOT.mkdir(parents=True, exist_ok=True)
+		cls._EXT_REPO.mkdir(parents=True, exist_ok=True)
+		return {
+			100: cls._seed_issue(100, {'closed_at': '2026-12-28T03:00:00Z', 'created_at': '2026-12-28T01:00:00Z', 'state': 'closed', 'title': 'Epic parent'}),
+			101: cls._seed_issue(101, {'closed_at': '2026-12-28T02:50:00Z', 'created_at': '2026-12-28T01:05:00Z', 'parent_number': 100, 'state': 'closed', 'title': 'Epic child'}),
+			102: cls._seed_issue(102, {'closed_at': '2026-12-28T02:00:00Z', 'created_at': '2026-12-28T01:10:00Z', 'state': 'closed', 'title': 'Document concurrent external rule'}),
+			103: cls._seed_issue(103, {'closed_at': '2026-12-28T02:10:00Z', 'created_at': '2026-12-28T01:15:00Z', 'state': 'closed', 'title': 'Fix concurrent external bug'}),
+			104: cls._seed_issue(104, {'closed_at': None, 'created_at': '2026-12-28T01:20:00Z', 'parent_number': 100, 'state': 'open', 'title': 'Open epic child'}),
+			105: cls._seed_issue(105, {'closed_at': None, 'created_at': '2026-12-28T01:25:00Z', 'state': 'open', 'title': 'Open standalone bug'}),
+			200: cls._seed_issue(200, {'closed_at': None, 'created_at': '2026-12-28T01:00:00Z', 'state': 'open', 'title': 'Open epic parent'}),
+			201: cls._seed_issue(201, {'closed_at': '2026-12-28T02:00:00Z', 'created_at': '2026-12-28T01:05:00Z', 'parent_number': 200, 'state': 'closed', 'title': 'Closed child of open epic'}),
+		}
+	# 2026-12-29
+	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1208
+	# @used-by :meth:`T123._seed_fixture()`
+	@classmethod
+	def _seed_issue(cls, num: int, spec: dict) -> str:
+		url = f'https://github.com/{cls._SLUG}/issues/{num}'
+		ev_dir = cls._WS_ROOT / 'ꘖ/KB/Evidence/GitHub' / cls._SLUG.replace('/', '__')
+		ev_dir.mkdir(parents=True, exist_ok=True)
+		pnum = spec.get('parent_number')
+		body = f'Parent: [Issue #{pnum}](https://github.com/{cls._SLUG}/issues/{pnum})\n' if None is not pnum else 'Standalone external issue\n'
+		rec = {'body': body, 'closed_at': spec.get('closed_at'), 'created_at': spec['created_at'], 'number': num, 'parent_number': pnum, 'repo': cls._SLUG, 'state': spec['state'], 'title': spec['title'], 'url': url}
+		(ev_dir / f'issue-{num}.json').write_text(json.dumps(rec), encoding='utf-8')
+		return url
+	# 2026-12-29
+	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1208
+	# @used-by :meth:`T123.t1()`
+	# @used-by :meth:`T123.t2()`
+	# @used-by :meth:`T123.t3()`
+	# @used-by :meth:`T123.t4()`
+	@classmethod
+	@contextmanager
+	def _temp_ws(cls):
+		with patch('agent_tools.path_registry.project_paths', side_effect=cls._fast_pp), patch('agent_tools.path_registry.store_path', side_effect=lambda _k: cls._WS_ROOT / '_store'), patch('agent_tools.path_registry.store_value', return_value=''), patch('agent_tools.path_registry.workspace_override', return_value=None), patch.object(EvidenceWorkspace, 'find_local_code_repo', return_value=cls._EXT_REPO):
+			yield cls._WS_ROOT
 T123._URLS = T123._seed_fixture()

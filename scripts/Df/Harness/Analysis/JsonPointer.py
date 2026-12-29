@@ -26,10 +26,6 @@ class JsonPointer:
 				raise ValueError('Array pointer must be a nonnegative canonical index')
 			r = current[int(key)]
 		return r
-	# @used-by :func:`agent_tools.evidence.pointer()`
-	@staticmethod
-	def render_pointer(*parts) -> str:
-		return '/' + '/'.join((str(x).replace('~', '~0').replace('/', '~1') for x in parts)) if parts else ''
 	# @used-by :func:`agent_tools.evidence.resolve_pointer()`
 	# @used-by :meth:`Df.Harness.Analysis.ContentObservationStrategy.ContentObservationStrategy.load()`
 	# @used-by :meth:`Df.Harness.Analysis.ProbeMetadataObservationStrategy.ProbeMetadataObservationStrategy.load()`
@@ -46,3 +42,7 @@ class JsonPointer:
 				cur = self.__step(cur, raw)
 			r = cur
 		return r
+	# @used-by :func:`agent_tools.evidence.pointer()`
+	@staticmethod
+	def render_pointer(*parts) -> str:
+		return '/' + '/'.join((str(x).replace('~', '~0').replace('/', '~1') for x in parts)) if parts else ''

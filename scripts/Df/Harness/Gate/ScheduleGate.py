@@ -12,6 +12,12 @@ class ScheduleGate:
 	PRIORITY = 95
 	TOOLS = frozenset({'schedule'})
 	__BG_TASK_ENDED_RE = re.compile(r'Task\s+id\s+"([^"]+)"\s+(?:finished|canceled|cancelled|terminated|killed)\b', re.IGNORECASE)
+	# @used-by :func:`agent_tools.failfast_gate.evaluate_pre_tool_use_schedule()`
+	# @used-by :func:`agent_tools.gates.schedule_gate.check()`
+	# @used-by tests/81–100/99.py::T99::t8
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		is_one_shot = 'schedule' == name and (not args.get('CronExpression')) and (True is not args.get('IsDaemon')) and (None is not args.get('DurationSeconds'))
+		return ScheduleGate.__schedule_block_reason(str((payload or {}).get('transcriptPath') or '').strip(), args, payload or {}) if is_one_shot else None
 	# @used-by :meth:`ScheduleGate.__schedule_block_reason()`
 	@staticmethod
 	def __active_turn_run_command_tasks(transcript_path: str) -> tuple[bool, set[str], set[str]]:
@@ -102,9 +108,3 @@ class ScheduleGate:
 				last_user = idx
 		explicit = bool(re.search(r'(?i)(?:^|\s)/schedule(?:\s|$)', str(rows[last_user].get('content') or ''))) if 0 <= last_user else False
 		return (explicit, rows[last_user + 1:] if 0 <= last_user else rows)
-	# @used-by :func:`agent_tools.failfast_gate.evaluate_pre_tool_use_schedule()`
-	# @used-by :func:`agent_tools.gates.schedule_gate.check()`
-	# @used-by tests/81–100/99.py::T99::t8
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		is_one_shot = 'schedule' == name and (not args.get('CronExpression')) and (True is not args.get('IsDaemon')) and (None is not args.get('DurationSeconds'))
-		return ScheduleGate.__schedule_block_reason(str((payload or {}).get('transcriptPath') or '').strip(), args, payload or {}) if is_one_shot else None

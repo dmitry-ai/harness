@@ -33,6 +33,33 @@ class PriorTurnContext:
 	# "Implement Emergency Mode CLI commands and policy compiler integration":
 	# https://github.com/dmitry-ai/harness/issues/1146
 	recent_gate_denials: tuple[Mapping[str, Any], ...] = ()
+	# 2026-12-28
+	# "Implement Emergency Mode CLI commands and policy compiler integration":
+	# https://github.com/dmitry-ai/harness/issues/1146
+	# @used-by :meth:`Df.Harness.Policy.PolicyCircuitBreaker.PolicyCircuitBreaker.compute_key()`
+	# @used-by tests/101–120/106.py::T106::t3
+	@property
+	def denials_sha256(self) -> str:
+		return self.compute_denials_sha(self.recent_gate_denials)
+	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__compile_unlocked()`
+	# @used-by tests/41–60/56.py::T56::t1
+	def with_policy(self, policy: Mapping[str, Any] | None) -> PriorTurnContext:
+		return dataclasses.replace(self, policy=policy)
+	# 2026-12-28
+	# "Implement Emergency Mode CLI commands and policy compiler integration":
+	# https://github.com/dmitry-ai/harness/issues/1146
+	# @used-by tests/101–120/106.py::T106::t2
+	def with_recent_gate_denials(self, denials: Sequence[Mapping[str, Any]]) -> PriorTurnContext:
+		norm, _ = self.normalize_denials(denials)
+		return dataclasses.replace(self, recent_gate_denials=norm)
+	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
+	# @used-by tests/41–60/42.py::T42::t12
+	# @used-by tests/41–60/56.py::T56::t1
+	def with_referenced_specs(self, specs: Sequence[Mapping[str, str]], specs_sha256: str='') -> PriorTurnContext:
+		# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
+		return dataclasses.replace(self, referenced_journal_specs=tuple(specs or ()), referenced_specs_sha256=str(specs_sha256 or ''))
 	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
 	# @used-by :meth:`PriorTurnContext.normalize_window()`
 	@staticmethod
@@ -104,14 +131,6 @@ class PriorTurnContext:
 			enc = json.dumps({'prior_assistant_excerpts': [dict(e) for e in excerpts], 'prior_user_requests': [dict(q) for q in requests]}, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
 			r = hashlib.sha256(enc.encode('utf-8')).hexdigest()
 		return r
-	# 2026-12-28
-	# "Implement Emergency Mode CLI commands and policy compiler integration":
-	# https://github.com/dmitry-ai/harness/issues/1146
-	# @used-by :meth:`Df.Harness.Policy.PolicyCircuitBreaker.PolicyCircuitBreaker.compute_key()`
-	# @used-by tests/101–120/106.py::T106::t3
-	@property
-	def denials_sha256(self) -> str:
-		return self.compute_denials_sha(self.recent_gate_denials)
 	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 	# @used-by :meth:`Df.Harness.Policy.PriorAssistantContextReader.PriorAssistantContextReader.load_prior_context()`
 	# @used-by :meth:`PriorTurnContext.from_value()`
@@ -178,22 +197,3 @@ class PriorTurnContext:
 	def with_excerpt(cls, excerpt: str | None, policy: Mapping[str, Any] | None=None) -> PriorTurnContext:
 		clean, sha = cls.normalize_excerpt(excerpt)
 		return cls(policy=policy, assistant_excerpt=clean, excerpt_sha256=sha)
-	# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
-	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__compile_unlocked()`
-	# @used-by tests/41–60/56.py::T56::t1
-	def with_policy(self, policy: Mapping[str, Any] | None) -> PriorTurnContext:
-		return dataclasses.replace(self, policy=policy)
-	# 2026-12-28
-	# "Implement Emergency Mode CLI commands and policy compiler integration":
-	# https://github.com/dmitry-ai/harness/issues/1146
-	# @used-by tests/101–120/106.py::T106::t2
-	def with_recent_gate_denials(self, denials: Sequence[Mapping[str, Any]]) -> PriorTurnContext:
-		norm, _ = self.normalize_denials(denials)
-		return dataclasses.replace(self, recent_gate_denials=norm)
-	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
-	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
-	# @used-by tests/41–60/42.py::T42::t12
-	# @used-by tests/41–60/56.py::T56::t1
-	def with_referenced_specs(self, specs: Sequence[Mapping[str, str]], specs_sha256: str='') -> PriorTurnContext:
-		# 2026-12-27 "Add multi-turn conversation obligation memory and conversation default lifetime to PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/1019
-		return dataclasses.replace(self, referenced_journal_specs=tuple(specs or ()), referenced_specs_sha256=str(specs_sha256 or ''))

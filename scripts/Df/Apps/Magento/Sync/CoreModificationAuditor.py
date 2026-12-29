@@ -123,33 +123,6 @@ class CoreModificationAuditor:
 						self.__push_candidate(f'{base_rel}/{entry.name}', seen, out)
 		if (self.__store / 'pub/static/.htaccess').is_file() and (not (self.__store / 'pub/static/.htaccess').is_symlink()):
 			self.__push_candidate('pub/static/.htaccess', seen, out)
-	# 2026-12-28
-	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
-	# https://github.com/dmitry-ai/harness/issues/1140
-	# @used-by :meth:`CoreModificationAuditor.__summarize_diff()`
-	# @used-by :meth:`CoreModificationAuditor.__summarize_patch_added()`
-	# @used-by :meth:`CoreModificationAuditor.sha256_lf()`
-	@classmethod
-	def __is_binary(cls, rel_path: str, raw: bytes) -> bool:
-		return Path(rel_path).suffix.lower() in cls.__BINARY_SUFFIXES or b'\x00' in raw[:8192]
-	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
-	# @used-by :meth:`CoreModificationAuditor.__audit_one()`
-	@staticmethod
-	def __is_committed_monorepo_win(rel: str, raw: bytes, ref: dict[str, Any]) -> bool:
-		if 'monorepo_head' != ref.get('source') or (not WinAdaptationCatalog.is_canonical_path(rel)):
-			r = False
-		else:
-			txt = raw.decode('utf-8', errors='replace')
-			clean_txt = ref['bytes'].decode('utf-8', errors='replace') if isinstance(ref.get('bytes'), bytes) else ''
-			r = WinAdaptationCatalog.matches_canonical_adaptation(rel, txt, clean_text=clean_txt, allow_pre_adapted_clean=True)
-		return r
-	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
-	# @used-by :meth:`CoreModificationAuditor.__collect_selective_roots()`
-	# @used-by :meth:`CoreModificationAuditor.__walk_tree()`
-	@classmethod
-	def __is_leftover(cls, name: str) -> bool:
-		low = name.lower()
-		return any((low.endswith(suf) for suf in cls.__LEFTOVER_SUFFIXES))
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`CoreModificationAuditor.__iter_candidates()`
 	def __is_skip_whitelist(self, low: str) -> bool:
@@ -186,43 +159,6 @@ class CoreModificationAuditor:
 				continue
 			kept.append(dn)
 		dnames[:] = kept
-	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
-	# @used-by :meth:`CoreModificationAuditor.__collect_selective_roots()`
-	# @used-by :meth:`CoreModificationAuditor.__iter_candidates()`
-	# @used-by :meth:`CoreModificationAuditor.__walk_tree()`
-	@staticmethod
-	def __push_candidate(rel: str, seen: set[str], out: list[str]) -> None:
-		norm = WinAdaptationCatalog.normalize_path(rel)
-		low = norm.lower()
-		if low not in seen:
-			seen.add(low)
-			out.append(norm)
-	# 2026-12-28
-	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
-	# https://github.com/dmitry-ai/harness/issues/1140
-	# @used-by :meth:`CoreModificationAuditor.__classify_modified()`
-	@classmethod
-	def __summarize_diff(cls, rel: str, raw: bytes, ref_bytes: Any) -> dict[str, Any]:
-		if (not isinstance(ref_bytes, bytes)) or cls.__is_binary(rel, raw) or cls.__is_binary(rel, ref_bytes):
-			r: dict[str, Any] = {'added_lines': 0, 'hunks': 1, 'removed_lines': 0, 'status': 'binary_modified'}
-		else:
-			base_l = ref_bytes.replace(b'\r\n', b'\n').replace(b'\r', b'\n').decode('utf-8', errors='replace').splitlines()
-			cur_l = raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n').decode('utf-8', errors='replace').splitlines()
-			ops = [op for op in difflib.SequenceMatcher(None, base_l, cur_l, autojunk=False).get_opcodes() if 'equal' != op[0]]
-			r = {'added_lines': sum((op[4] - op[3] for op in ops)), 'hunks': len(ops), 'removed_lines': sum((op[2] - op[1] for op in ops)), 'status': 'modified'}
-		return r
-	# 2026-12-28
-	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
-	# https://github.com/dmitry-ai/harness/issues/1140
-	# @used-by :meth:`CoreModificationAuditor.__audit_unmatched()`
-	@classmethod
-	def __summarize_patch_added(cls, rel: str, raw: bytes) -> dict[str, Any]:
-		if cls.__is_binary(rel, raw):
-			r: dict[str, Any] = {'added_lines': 0, 'hunks': 1, 'removed_lines': 0, 'status': 'binary_patch_added'}
-		else:
-			cnt = len(raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n').decode('utf-8', errors='replace').splitlines())
-			r = {'added_lines': cnt, 'hunks': 1, 'removed_lines': 0, 'status': 'patch_added'}
-		return r
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`CoreModificationAuditor.__iter_candidates()`
 	def __walk_tree(self, base: Path, seen: set[str], out: list[str]) -> None:
@@ -268,6 +204,70 @@ class CoreModificationAuditor:
 		errors = (f'CLEAN_REFERENCE_MISSING:{ver}',) if missing_ref else ()
 		valid = all((not errors, not untracked, not stale))
 		return {'checked_count': state['checked'], 'core_modifications': tuple(sorted(set(state['core']))), 'core_version': self.__ref.core_version, 'diffs_summary': {k: state['diffs_summary'][k] for k in sorted(state['diffs_summary'])}, 'errors': errors, 'patch_added_files': tuple(sorted(set(state['patch_added']))), 'reference_available': not missing_ref, 'stale_clean_entries': stale, 'store_root': self.__store.as_posix(), 'untracked_modifications': untracked, 'unverified_count': state['unverified'], 'valid': valid, 'whitelisted_count': len(wl), 'win_adaptations': tuple(sorted(set(state['win'])))}
+	# 2026-12-28
+	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+	# https://github.com/dmitry-ai/harness/issues/1140
+	# @used-by :meth:`CoreModificationAuditor.__summarize_diff()`
+	# @used-by :meth:`CoreModificationAuditor.__summarize_patch_added()`
+	# @used-by :meth:`CoreModificationAuditor.sha256_lf()`
+	@classmethod
+	def __is_binary(cls, rel_path: str, raw: bytes) -> bool:
+		return Path(rel_path).suffix.lower() in cls.__BINARY_SUFFIXES or b'\x00' in raw[:8192]
+	# 2026-12-27 "Fix WinAdaptationCatalog monorepo path mapping and Magento 2.4 Image asset normalization": https://github.com/dmitry-ai/harness/issues/1012
+	# @used-by :meth:`CoreModificationAuditor.__audit_one()`
+	@staticmethod
+	def __is_committed_monorepo_win(rel: str, raw: bytes, ref: dict[str, Any]) -> bool:
+		if 'monorepo_head' != ref.get('source') or (not WinAdaptationCatalog.is_canonical_path(rel)):
+			r = False
+		else:
+			txt = raw.decode('utf-8', errors='replace')
+			clean_txt = ref['bytes'].decode('utf-8', errors='replace') if isinstance(ref.get('bytes'), bytes) else ''
+			r = WinAdaptationCatalog.matches_canonical_adaptation(rel, txt, clean_text=clean_txt, allow_pre_adapted_clean=True)
+		return r
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`CoreModificationAuditor.__collect_selective_roots()`
+	# @used-by :meth:`CoreModificationAuditor.__walk_tree()`
+	@classmethod
+	def __is_leftover(cls, name: str) -> bool:
+		low = name.lower()
+		return any((low.endswith(suf) for suf in cls.__LEFTOVER_SUFFIXES))
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`CoreModificationAuditor.__collect_selective_roots()`
+	# @used-by :meth:`CoreModificationAuditor.__iter_candidates()`
+	# @used-by :meth:`CoreModificationAuditor.__walk_tree()`
+	@staticmethod
+	def __push_candidate(rel: str, seen: set[str], out: list[str]) -> None:
+		norm = WinAdaptationCatalog.normalize_path(rel)
+		low = norm.lower()
+		if low not in seen:
+			seen.add(low)
+			out.append(norm)
+	# 2026-12-28
+	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+	# https://github.com/dmitry-ai/harness/issues/1140
+	# @used-by :meth:`CoreModificationAuditor.__classify_modified()`
+	@classmethod
+	def __summarize_diff(cls, rel: str, raw: bytes, ref_bytes: Any) -> dict[str, Any]:
+		if (not isinstance(ref_bytes, bytes)) or cls.__is_binary(rel, raw) or cls.__is_binary(rel, ref_bytes):
+			r: dict[str, Any] = {'added_lines': 0, 'hunks': 1, 'removed_lines': 0, 'status': 'binary_modified'}
+		else:
+			base_l = ref_bytes.replace(b'\r\n', b'\n').replace(b'\r', b'\n').decode('utf-8', errors='replace').splitlines()
+			cur_l = raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n').decode('utf-8', errors='replace').splitlines()
+			ops = [op for op in difflib.SequenceMatcher(None, base_l, cur_l, autojunk=False).get_opcodes() if 'equal' != op[0]]
+			r = {'added_lines': sum((op[4] - op[3] for op in ops)), 'hunks': len(ops), 'removed_lines': sum((op[2] - op[1] for op in ops)), 'status': 'modified'}
+		return r
+	# 2026-12-28
+	# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+	# https://github.com/dmitry-ai/harness/issues/1140
+	# @used-by :meth:`CoreModificationAuditor.__audit_unmatched()`
+	@classmethod
+	def __summarize_patch_added(cls, rel: str, raw: bytes) -> dict[str, Any]:
+		if cls.__is_binary(rel, raw):
+			r: dict[str, Any] = {'added_lines': 0, 'hunks': 1, 'removed_lines': 0, 'status': 'binary_patch_added'}
+		else:
+			cnt = len(raw.replace(b'\r\n', b'\n').replace(b'\r', b'\n').decode('utf-8', errors='replace').splitlines())
+			r = {'added_lines': cnt, 'hunks': 1, 'removed_lines': 0, 'status': 'patch_added'}
+		return r
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`CoreModificationAuditor.audit()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__build_diagnostic()`

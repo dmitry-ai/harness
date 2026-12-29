@@ -111,29 +111,6 @@ class LocalBindingResolver:
 			if val and (not any((ch in val for ch in ('$', '%', '*', '?')))):
 				r = val
 		return r
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`LocalBindingResolver.__consume_spaced_assignment()`
-	# @used-by :meth:`LocalBindingResolver.__split_inline_assignment()`
-	@staticmethod
-	def __has_dynamic_marker(val: str) -> bool:
-		return any((ch in val for ch in ('$', '%', '(', ')', '`')))
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`LocalBindingResolver.consume_assignment()`
-	@staticmethod
-	def __is_inline_dynamic_assign(tok: ShellToken) -> bool:
-		r = False
-		if 'word' == tok.kind and 'single' != tok.quote and '=' in tok.value:
-			lhs, rhs = tok.value.split('=', 1)
-			ps_lhs = (lhs.startswith('$') and LocalBindingResolver.is_ident(lhs[1:])) or (lhs.lower().startswith('$env:') and LocalBindingResolver.is_ident(lhs[5:]))
-			r = ps_lhs or (LocalBindingResolver.is_ident(lhs) and any((ch in rhs for ch in ('(', '`'))))
-		return r
-	# 2026-12-28
-	# "Expand shell iteration constructs fail-closed during static command parsing":
-	# https://github.com/dmitry-ai/harness/issues/1148
-	# @used-by :meth:`LocalBindingResolver.__extract_foreach_item()`
-	@staticmethod
-	def __is_pure_var_tok(tok: ShellToken) -> bool:
-		return '' == tok.quote and tok.value.startswith('$') and (LocalBindingResolver.is_ident(tok.value[1:]) or (tok.value.lower().startswith('$env:') and LocalBindingResolver.is_ident(tok.value[5:])))
 	# @used-by :meth:`LocalBindingResolver.__expand_at_dollar()`
 	# @used-by :meth:`LocalBindingResolver.__expand_braced()`
 	def __lookup(self, name: str) -> str | None:
@@ -164,46 +141,6 @@ class LocalBindingResolver:
 			self.local_vars[lhs.lower()] = rhs
 			r = True
 		return r
-	# @used-by :meth:`LocalBindingResolver.__expand_at_dollar()`
-	@staticmethod
-	def __scan_ident_end(value: str, start: int) -> int:
-		i, n = (start, len(value))
-		while i < n and (value[i].isalnum() or '_' == value[i]):
-			i += 1
-		return i
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`LocalBindingResolver.parse_literal_list()`
-	@classmethod
-	def __split_foreach_rhs_parts(cls, rhs_text: str) -> list[str] | None:
-		parts, buf, quote, ok = ([], [], '', True)
-		for ch in rhs_text:
-			quote, ok = cls.__step_rhs_char(ch, quote, buf, parts)
-			if not ok:
-				break
-		tail = ''.join(buf).strip()
-		if ok and tail:
-			parts.append(tail)
-		return parts if ok and (not quote) else None
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`LocalBindingResolver.__split_foreach_rhs_parts()`
-	@staticmethod
-	def __step_rhs_char(ch: str, quote: str, buf: list[str], parts: list[str]) -> tuple[str, bool]:
-		r_q, ok = (quote, True)
-		if quote:
-			buf.append(ch)
-			r_q = '' if ch == quote else quote
-		elif ch in ("'", '"'):
-			r_q = ch
-			buf.append(ch)
-		elif ch in (',', ';', '\n', '\r'):
-			if (item := ''.join(buf).strip()):
-				parts.append(item)
-			buf.clear()
-		elif ch in ('(', ')', '{', '}', '|', '&'):
-			ok = False
-		else:
-			buf.append(ch)
-		return (r_q, ok)
 	# @used-by :meth:`LocalBindingResolver.consume_assignment()`
 	def __split_inline_assignment(self, tok: ShellToken) -> bool:
 		r = False
@@ -293,28 +230,6 @@ class LocalBindingResolver:
 			r = self.parse_foreach_literal_header(sub.value)
 		return r
 	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
-	# @used-by :meth:`Df.Harness.Command.ShellLoopExpander.ShellLoopExpander.expand_block()`
-	@staticmethod
-	def extract_foreach_var_name(seg: list[ShellToken]) -> str | None:
-		r: str | None = None
-		if any(('word' == t.kind and 'foreach' == t.value.lower() for t in seg)) and None is not (sub := next((t for t in seg if 'subshell' == t.kind), None)):
-			toks = ShellLexer(sub.value.strip()).tokenize()
-			if 3 <= len(toks) and 'word' == toks[0].kind and toks[0].value.startswith('$') and LocalBindingResolver.is_ident(toks[0].value[1:]) and 'word' == toks[1].kind and 'in' == toks[1].value.lower():
-				r = toks[0].value[1:].lower()
-		return r
-	# @used-by :meth:`Df.Harness.Command.ShellLoopExpander.ShellLoopExpander.__parse_posix_header()`
-	# @used-by :meth:`Df.Harness.Command.WrapperUnwrapper.WrapperUnwrapper.__split_env_pair()`
-	# @used-by :meth:`LocalBindingResolver.__evict_binding()`
-	# @used-by :meth:`LocalBindingResolver.__is_inline_dynamic_assign()`
-	# @used-by :meth:`LocalBindingResolver.__is_pure_var_tok()`
-	# @used-by :meth:`LocalBindingResolver.__record_binding()`
-	# @used-by :meth:`LocalBindingResolver.__split_inline_assignment()`
-	# @used-by :meth:`LocalBindingResolver.extract_foreach_var_name()`
-	# @used-by :meth:`LocalBindingResolver.parse_foreach_literal_header()`
-	@staticmethod
-	def is_ident(name: str) -> bool:
-		return bool(name) and (name[0].isalpha() or '_' == name[0]) and all((c.isalnum() or '_' == c for c in name))
-	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
 	# @used-by :meth:`LocalBindingResolver.extract_foreach_spec()`
 	# @used-by tests/61–80/62.py::T62::t1
 	def parse_foreach_literal_header(self, header: str) -> tuple[str, list[str]] | None:
@@ -395,3 +310,88 @@ class LocalBindingResolver:
 		cloned.local_vars = {k: v for k, v in self.local_vars.items() if k not in lows}
 		cloned.env_vars = {k: v for k, v in self.env_vars.items() if k not in ups}
 		return cloned
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`LocalBindingResolver.__consume_spaced_assignment()`
+	# @used-by :meth:`LocalBindingResolver.__split_inline_assignment()`
+	@staticmethod
+	def __has_dynamic_marker(val: str) -> bool:
+		return any((ch in val for ch in ('$', '%', '(', ')', '`')))
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`LocalBindingResolver.consume_assignment()`
+	@staticmethod
+	def __is_inline_dynamic_assign(tok: ShellToken) -> bool:
+		r = False
+		if 'word' == tok.kind and 'single' != tok.quote and '=' in tok.value:
+			lhs, rhs = tok.value.split('=', 1)
+			ps_lhs = (lhs.startswith('$') and LocalBindingResolver.is_ident(lhs[1:])) or (lhs.lower().startswith('$env:') and LocalBindingResolver.is_ident(lhs[5:]))
+			r = ps_lhs or (LocalBindingResolver.is_ident(lhs) and any((ch in rhs for ch in ('(', '`'))))
+		return r
+	# 2026-12-28
+	# "Expand shell iteration constructs fail-closed during static command parsing":
+	# https://github.com/dmitry-ai/harness/issues/1148
+	# @used-by :meth:`LocalBindingResolver.__extract_foreach_item()`
+	@staticmethod
+	def __is_pure_var_tok(tok: ShellToken) -> bool:
+		return '' == tok.quote and tok.value.startswith('$') and (LocalBindingResolver.is_ident(tok.value[1:]) or (tok.value.lower().startswith('$env:') and LocalBindingResolver.is_ident(tok.value[5:])))
+	# @used-by :meth:`LocalBindingResolver.__expand_at_dollar()`
+	@staticmethod
+	def __scan_ident_end(value: str, start: int) -> int:
+		i, n = (start, len(value))
+		while i < n and (value[i].isalnum() or '_' == value[i]):
+			i += 1
+		return i
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`LocalBindingResolver.parse_literal_list()`
+	@classmethod
+	def __split_foreach_rhs_parts(cls, rhs_text: str) -> list[str] | None:
+		parts, buf, quote, ok = ([], [], '', True)
+		for ch in rhs_text:
+			quote, ok = cls.__step_rhs_char(ch, quote, buf, parts)
+			if not ok:
+				break
+		tail = ''.join(buf).strip()
+		if ok and tail:
+			parts.append(tail)
+		return parts if ok and (not quote) else None
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`LocalBindingResolver.__split_foreach_rhs_parts()`
+	@staticmethod
+	def __step_rhs_char(ch: str, quote: str, buf: list[str], parts: list[str]) -> tuple[str, bool]:
+		r_q, ok = (quote, True)
+		if quote:
+			buf.append(ch)
+			r_q = '' if ch == quote else quote
+		elif ch in ("'", '"'):
+			r_q = ch
+			buf.append(ch)
+		elif ch in (',', ';', '\n', '\r'):
+			if (item := ''.join(buf).strip()):
+				parts.append(item)
+			buf.clear()
+		elif ch in ('(', ')', '{', '}', '|', '&'):
+			ok = False
+		else:
+			buf.append(ch)
+		return (r_q, ok)
+	# 2026-12-27 "Harden shell write-target parsing and PreToolUse Issue-First gating": https://github.com/dmitry-ai/harness/issues/1017
+	# @used-by :meth:`Df.Harness.Command.ShellLoopExpander.ShellLoopExpander.expand_block()`
+	@staticmethod
+	def extract_foreach_var_name(seg: list[ShellToken]) -> str | None:
+		r: str | None = None
+		if any(('word' == t.kind and 'foreach' == t.value.lower() for t in seg)) and None is not (sub := next((t for t in seg if 'subshell' == t.kind), None)):
+			toks = ShellLexer(sub.value.strip()).tokenize()
+			if 3 <= len(toks) and 'word' == toks[0].kind and toks[0].value.startswith('$') and LocalBindingResolver.is_ident(toks[0].value[1:]) and 'word' == toks[1].kind and 'in' == toks[1].value.lower():
+				r = toks[0].value[1:].lower()
+		return r
+	# @used-by :meth:`Df.Harness.Command.ShellLoopExpander.ShellLoopExpander.__parse_posix_header()`
+	# @used-by :meth:`Df.Harness.Command.WrapperUnwrapper.WrapperUnwrapper.__split_env_pair()`
+	# @used-by :meth:`LocalBindingResolver.__evict_binding()`
+	# @used-by :meth:`LocalBindingResolver.__is_inline_dynamic_assign()`
+	# @used-by :meth:`LocalBindingResolver.__is_pure_var_tok()`
+	# @used-by :meth:`LocalBindingResolver.__record_binding()`
+	# @used-by :meth:`LocalBindingResolver.__split_inline_assignment()`
+	# @used-by :meth:`LocalBindingResolver.extract_foreach_var_name()`
+	# @used-by :meth:`LocalBindingResolver.parse_foreach_literal_header()`
+	@staticmethod
+	def is_ident(name: str) -> bool:
+		return bool(name) and (name[0].isalpha() or '_' == name[0]) and all((c.isalnum() or '_' == c for c in name))

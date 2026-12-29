@@ -17,30 +17,6 @@ class Renderer:
 	def __init__(self, source: str, previous: str | None=None) -> None:
 		self.__source = source
 		self.__previous = previous
-	# @used-by :meth:`Renderer.__render_lines()`
-	@staticmethod
-	def __format_ref(current: str, mapping: dict, anchors: dict, marks: str, start: str, end: str | None) -> str:
-		# @used-by :meth:`Renderer.__format_ref()`
-		def label(anchor: str) -> str:
-			part, _, number = anchor.partition('.') if re.match('^[IVXLC]+\\.', anchor) else ('', '', anchor)
-			return number if part == current else anchor
-		left = label(mapping[start])
-		return f'[{marks}{left}-{label(mapping[end])}](#{anchors[start]})' if end else f'[{marks}{left}](#{anchors[start]})'
-	# @used-by :meth:`Renderer.render()`
-	@staticmethod
-	def __parse_metadata(lines: list, findings: list[Finding]) -> dict:
-		metadata: dict = {}
-		for line in lines:
-			match = ARTICLE_SOURCE_META.match(line.raw) if 'comment' == line.kind else None
-			if match:
-				try:
-					value = json.loads(match.group(1))
-					if not isinstance(value, dict) or value.get('anchor_prefix', '') not in ('', '§') or any((prefix not in ('', '§') for prefix in value.get('anchor_prefixes', {}).values())):
-						raise ValueError('anchor prefix must be empty or §')
-					metadata.update(value)
-				except (ValueError, TypeError, AttributeError) as exc:
-					findings.append(Finding('error', 'KEY-METADATA', line.no, str(exc)))
-		return metadata
 	# @used-by :meth:`Renderer.render()`
 	def __render_lines(self, lines: list, numbers: dict, mapping: dict, anchors: dict, findings: list[Finding], external_changes: list) -> str:
 		out: list[str] = []
@@ -80,3 +56,27 @@ class Renderer:
 		StructureAuditor(rendered_lines, NumberedParser(rendered_lines).parse(), ref_findings).audit()
 		findings.extend((f for f in ref_findings if f.rule in _REF_RULES))
 		return (markdown, report, findings)
+	# @used-by :meth:`Renderer.__render_lines()`
+	@staticmethod
+	def __format_ref(current: str, mapping: dict, anchors: dict, marks: str, start: str, end: str | None) -> str:
+		# @used-by :meth:`Renderer.__format_ref()`
+		def label(anchor: str) -> str:
+			part, _, number = anchor.partition('.') if re.match('^[IVXLC]+\\.', anchor) else ('', '', anchor)
+			return number if part == current else anchor
+		left = label(mapping[start])
+		return f'[{marks}{left}-{label(mapping[end])}](#{anchors[start]})' if end else f'[{marks}{left}](#{anchors[start]})'
+	# @used-by :meth:`Renderer.render()`
+	@staticmethod
+	def __parse_metadata(lines: list, findings: list[Finding]) -> dict:
+		metadata: dict = {}
+		for line in lines:
+			match = ARTICLE_SOURCE_META.match(line.raw) if 'comment' == line.kind else None
+			if match:
+				try:
+					value = json.loads(match.group(1))
+					if not isinstance(value, dict) or value.get('anchor_prefix', '') not in ('', '§') or any((prefix not in ('', '§') for prefix in value.get('anchor_prefixes', {}).values())):
+						raise ValueError('anchor prefix must be empty or §')
+					metadata.update(value)
+				except (ValueError, TypeError, AttributeError) as exc:
+					findings.append(Finding('error', 'KEY-METADATA', line.no, str(exc)))
+		return metadata

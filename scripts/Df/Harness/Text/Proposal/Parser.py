@@ -32,17 +32,6 @@ class Parser:
 				self.__findings.append(Finding('error', parent_rule, line.no, f'no preceding parent {parent}', line.raw))
 		known[name] = block
 		return block
-	# @used-by :meth:`Df.Harness.Text.Proposal.Renderer.Renderer.__next_number()`
-	# @used-by :meth:`Parser.__build_block()`
-	@staticmethod
-	def parent_name(name: str, known: Mapping[str, Block]) -> str | None:
-		segments = name.split('.')
-		if 1 == len(segments):
-			r = None
-		else:
-			parent = '.'.join(segments[:-1])
-			r = '.'.join(segments[:-2]) if parent not in known and '0' == segments[-2] and ('.'.join(segments[:-2]) in known) else parent
-		return r
 	# @used-by :func:`Df.Harness.lib.text_sections.dfh_parse_addressed()`
 	# @used-by :func:`agent_tools.proposal.parse_blocks()`
 	# @used-by :meth:`Df.Harness.Text.Proposal.Linter.Linter.lint()`
@@ -61,4 +50,15 @@ class Parser:
 				continue
 			r.append(self.__build_block(line, match, known))
 		dfh_close_spans(r, self.__lines)
+		return r
+	# @used-by :meth:`Df.Harness.Text.Proposal.Renderer.Renderer.__next_number()`
+	# @used-by :meth:`Parser.__build_block()`
+	@staticmethod
+	def parent_name(name: str, known: Mapping[str, Block]) -> str | None:
+		segments = name.split('.')
+		if 1 == len(segments):
+			r = None
+		else:
+			parent = '.'.join(segments[:-1])
+			r = '.'.join(segments[:-2]) if parent not in known and '0' == segments[-2] and ('.'.join(segments[:-2]) in known) else parent
 		return r

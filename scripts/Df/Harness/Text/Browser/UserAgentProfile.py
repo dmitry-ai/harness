@@ -25,6 +25,9 @@ class UserAgentProfile:
 	def cli_flag(self) -> str:
 		return f'--user-agent={self.user_agent}'
 	# @used-by :func:`Df.Harness.lib.browser.dfh_headless_mcp_args()`
+	def mcp_flag(self) -> str:
+		return f'--chromeArg=--user-agent={self.user_agent}'
+	# @used-by :func:`Df.Harness.lib.browser.dfh_headless_mcp_args()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessShell.HeadlessShell.__enter__()`
 	# @used-by :meth:`UserAgentProfile.for_shell()`
 	@classmethod
@@ -61,6 +64,3 @@ class UserAgentProfile:
 		raw = str(executable or '')
 		m_full = _FULL_VERSION_RE.search(raw)
 		return cls(m_full.group(1) if None is not m_full else cls.DEFAULT_VERSION, suffix=suffix)
-	# @used-by :func:`Df.Harness.lib.browser.dfh_headless_mcp_args()`
-	def mcp_flag(self) -> str:
-		return f'--chromeArg=--user-agent={self.user_agent}'

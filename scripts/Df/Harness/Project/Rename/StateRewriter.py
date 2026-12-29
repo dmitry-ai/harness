@@ -21,6 +21,27 @@ class StateRewriter:
 		self.__old_root, self.__new_root = (old_root, new_root)
 		self.__new_label, self.__new_label_kind = (new_label, new_label_kind)
 		self.__backups, self.__state_moves = (backups, state_moves)
+	# @used-by :func:`agent_tools.project_rename_state.rewrite_project_internal_state()`
+	# @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__apply_mutations()`
+	def rewrite(self) -> dict:
+		old_state, new_state = self.migrate_journal_state(self.__old_root, self.__new_root, backups=self.__backups, state_moves=self.__state_moves)
+		pairs = RenameLineage.path_pairs(self.__old_root, self.__new_root, old_state, new_state)
+		state, old_pj_sha, new_pj_sha = self.__update_project_json(self.__old_root, self.__new_root, self.__new_label, self.__new_label_kind, self.__backups)
+		self.__update_folder_rule(self.__new_root, self.__new_label, self.__backups)
+		pp = project_paths(self.__new_root, exact_root=True)
+		self.__rewrite_json_file(pp.data_dir / 'workflow.json', [*pairs, (old_pj_sha, new_pj_sha)], self.__backups)
+		self.__rewrite_json_file(pp.data_dir / 'rendered.json', pairs, self.__backups)
+		if pp.turns_dir.is_dir():
+			for tf in sorted(pp.turns_dir.glob('*.json')):
+				self.__rewrite_json_file(tf, pairs, self.__backups)
+		if pp.scratch_dir.is_dir():
+			for df in sorted(pp.scratch_dir.glob('answer-*.md')):
+				orig = df.read_text(encoding='utf-8-sig')
+				updated = df_text_rewrite_pairs(orig, pairs)
+				if updated != orig:
+					self.__record_backup(df, self.__backups)
+					replace_bytes(df, updated.encode('utf-8'))
+		return state
 	# @used-by :meth:`StateRewriter.__rewrite_json_file()`
 	# @used-by :meth:`StateRewriter.__update_folder_rule()`
 	# @used-by :meth:`StateRewriter.__update_project_json()`
@@ -89,27 +110,6 @@ class StateRewriter:
 		new_sha = RenameLineage.capture_file_sha(target_file)
 		if old_sha and new_sha and old_sha != new_sha:
 			cls.__rewrite_json_file(project_paths(new_root, exact_root=True).data_dir / 'workflow.json', [(old_sha, new_sha)])
-	# @used-by :func:`agent_tools.project_rename_state.rewrite_project_internal_state()`
-	# @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__apply_mutations()`
-	def rewrite(self) -> dict:
-		old_state, new_state = self.migrate_journal_state(self.__old_root, self.__new_root, backups=self.__backups, state_moves=self.__state_moves)
-		pairs = RenameLineage.path_pairs(self.__old_root, self.__new_root, old_state, new_state)
-		state, old_pj_sha, new_pj_sha = self.__update_project_json(self.__old_root, self.__new_root, self.__new_label, self.__new_label_kind, self.__backups)
-		self.__update_folder_rule(self.__new_root, self.__new_label, self.__backups)
-		pp = project_paths(self.__new_root, exact_root=True)
-		self.__rewrite_json_file(pp.data_dir / 'workflow.json', [*pairs, (old_pj_sha, new_pj_sha)], self.__backups)
-		self.__rewrite_json_file(pp.data_dir / 'rendered.json', pairs, self.__backups)
-		if pp.turns_dir.is_dir():
-			for tf in sorted(pp.turns_dir.glob('*.json')):
-				self.__rewrite_json_file(tf, pairs, self.__backups)
-		if pp.scratch_dir.is_dir():
-			for df in sorted(pp.scratch_dir.glob('answer-*.md')):
-				orig = df.read_text(encoding='utf-8-sig')
-				updated = df_text_rewrite_pairs(orig, pairs)
-				if updated != orig:
-					self.__record_backup(df, self.__backups)
-					replace_bytes(df, updated.encode('utf-8'))
-		return state
 	# @used-by :func:`agent_tools.project_rename_state.rewrite_launcher_handoffs()`
 	# @used-by :meth:`Df.Harness.Project.Rename.ProjectRenamer.ProjectRenamer.__apply_mutations()`
 	@classmethod

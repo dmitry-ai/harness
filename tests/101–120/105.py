@@ -33,28 +33,6 @@ class T105(unittest.TestCase):
 	# 2026-12-27
 	# "Track virtual working directories across shell write-target analysis":
 	# https://github.com/dmitry-ai/harness/issues/1099
-	# @used-by :meth:`T105.t1()`
-	# @used-by :meth:`T105.t2()`
-	# @used-by :meth:`T105.t3()`
-	# @used-by :meth:`T105.t4()`
-	@classmethod
-	def _case_dir(cls, name: str) -> Path:
-		d = cls._TMP_ROOT / name
-		d.mkdir(parents=True, exist_ok=True)
-		return d
-	# 2026-12-27
-	# "Track virtual working directories across shell write-target analysis":
-	# https://github.com/dmitry-ai/harness/issues/1099
-	# @used-by :meth:`T105.t4()`
-	@staticmethod
-	def _seed_git_repo(repo: Path, slug: str) -> None:
-		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
-		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
-		(repo / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8')
-		(repo / '.git/config').write_text(f'[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
-	# 2026-12-27
-	# "Track virtual working directories across shell write-target analysis":
-	# https://github.com/dmitry-ai/harness/issues/1099
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		root = self._case_dir('cd_literal')
@@ -271,3 +249,25 @@ class T105(unittest.TestCase):
 		cmds = ('Push-Location \ua616/data/scratch; Push-Location "a*no_match"; Pop-Location; Set-Content scripts/foo.py x', 'Push-Location \ua616/data/scratch; Push-Location $env:NO_SUCH; Pop-Location; Set-Content scripts/foo.py x', "Set-Location '-Path' \ua616/data/scratch; Set-Content scripts/foo.py 'x'", "Set-Location '-Path:\ua616/data/scratch'; Set-Content scripts/foo.py 'x'", "Set-Location -Path=\ua616/data/scratch; Set-Content scripts/foo.py 'x'", "Set-Location -Verbose:bogus \ua616/data/scratch; Set-Content scripts/foo.py 'x'", "Set-Location -ErrorAction -Bogus \ua616/data/scratch; Set-Content scripts/foo.py 'x'", 'cd \ua616/data/scratch; pushd ../..; popd -Verbose; echo hi > scripts/foo.py')
 		for cmd in cmds:
 			self.assertIsNotNone(IssueFirstPreToolEvaluator('run_command', {'CommandLine': cmd}, pay).evaluate(), cmd)
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`T105.t1()`
+	# @used-by :meth:`T105.t2()`
+	# @used-by :meth:`T105.t3()`
+	# @used-by :meth:`T105.t4()`
+	@classmethod
+	def _case_dir(cls, name: str) -> Path:
+		d = cls._TMP_ROOT / name
+		d.mkdir(parents=True, exist_ok=True)
+		return d
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`T105.t4()`
+	@staticmethod
+	def _seed_git_repo(repo: Path, slug: str) -> None:
+		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
+		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
+		(repo / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8')
+		(repo / '.git/config').write_text(f'[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')

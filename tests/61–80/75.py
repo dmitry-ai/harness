@@ -37,27 +37,6 @@ class T75(unittest.TestCase):
 	# "Allow declared single-class path modules in DesignProxyEvaluator":
 	# https://github.com/dmitry-ai/harness/issues/1113
 	_WARM = (tuple((importlib.import_module(m) for m in ('Df.Harness.Arch.DesignIssueScopeResolver', 'Df.Harness.Arch.FindingScopeSpecification', 'Df.Harness.Arch.RegressionGenealogySpecification', 'Df.Harness.Arch.ReviewStore', 'Df.Harness.Arch.SiblingSupersessionSpecification', 'Df.Harness.Arch.SymbolContractVerifier', 'Df.Harness.Arch.TriageIssuePolicy', 'Df.Harness.Arch.TriggerClassifier', 'Df.Harness.Git.WorktreeTransaction', 'Df.Harness.Issue.EvidenceWorkspace', 'agent_tools.path_registry', 'agent_tools.tdd.enforcement'))), importlib.import_module('agent_tools.path_registry').load_registry())
-	# 2026-12-27
-	# "Pre-warm lazy tdd enforcement imports in T75 to prevent 100ms duration spikes":
-	# https://github.com/dmitry-ai/harness/issues/1079
-	# @used-by :meth:`T75.t2()`
-	# @used-by :meth:`T75.t4()`
-	# @used-by :meth:`T75.t5()`
-	@staticmethod
-	def _fake_pp(rt: Path) -> SimpleNamespace:
-		return SimpleNamespace(evidence_dir=Path(rt) / '\ua616/KB/Evidence')
-	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
-	# @used-by :meth:`T75.t4()`
-	# @used-by :meth:`T75.t5()`
-	@classmethod
-	def _seed_design(cls, root: Path, issue_url: str) -> tuple[dict, str]:
-		pkg_rel = 'ꘖ/data/arch-reviews/packages/design-demo.json'
-		pkg_p = root / pkg_rel
-		pkg_p.parent.mkdir(parents=True, exist_ok=True)
-		pkg = {'allowed_cross_imports': ['Df.Harness'], 'declared_participants': ['scripts/Df/Harness/Arch/Alpha.py', 'scripts/Df/Harness/Arch/Beta.py', 'scripts/Df/Harness/Arch/Gamma.py'], 'issue_url': issue_url, 'spec_text': cls._SPEC}
-		pkg_p.write_text(json.dumps(pkg), encoding='utf-8')
-		idx = {'approved_modules': {}, 'approved_subjects': {'sub1': {'issue_url': issue_url, 'kind': 'design', 'package': pkg_rel}}, 'open_findings': [], 'review_owners': {}}
-		return (idx, pkg_rel)
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -244,3 +223,24 @@ class T75(unittest.TestCase):
 				self.assertEqual(('matched', None), DesignProxyEvaluator.evaluate_pre_tool_write('scripts/Df/Harness/lib/code_size_ops.py', None, f'# {url}\ndef check() -> int:\n\treturn 1\n', {'triggered': True}, idx, [root], repo=root, conversation_id=None))
 				for rel, src in (('scripts/Df/Harness/Codec/JsonlLineCodec.py', f'# {url}\nclass JsonlLineCodec:\n\tdef other(self) -> int:\n\t\treturn 1\n'), ('scripts/Df/Harness/Hook/TraceEventCache.py', f'# {url}\nclass split_lines:\n\tpass\n'), ('scripts/Df/Harness/Hook/TraceEventCache.py', f'# {url}\nclass required_method:\n\tpass\n'), ('scripts/Df/Harness/Hook/BoundMod.py', f'# {url}\nclass BoundMod:\n\tdef other(self) -> int:\n\t\treturn 1\n')):
 					self.assertEqual('design_mismatch', DesignProxyEvaluator.evaluate_pre_tool_write(rel, None, src, {'triggered': True}, idx, [root], repo=root, conversation_id=None)[0], rel)
+	# 2026-12-27
+	# "Pre-warm lazy tdd enforcement imports in T75 to prevent 100ms duration spikes":
+	# https://github.com/dmitry-ai/harness/issues/1079
+	# @used-by :meth:`T75.t2()`
+	# @used-by :meth:`T75.t4()`
+	# @used-by :meth:`T75.t5()`
+	@staticmethod
+	def _fake_pp(rt: Path) -> SimpleNamespace:
+		return SimpleNamespace(evidence_dir=Path(rt) / '\ua616/KB/Evidence')
+	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+	# @used-by :meth:`T75.t4()`
+	# @used-by :meth:`T75.t5()`
+	@classmethod
+	def _seed_design(cls, root: Path, issue_url: str) -> tuple[dict, str]:
+		pkg_rel = 'ꘖ/data/arch-reviews/packages/design-demo.json'
+		pkg_p = root / pkg_rel
+		pkg_p.parent.mkdir(parents=True, exist_ok=True)
+		pkg = {'allowed_cross_imports': ['Df.Harness'], 'declared_participants': ['scripts/Df/Harness/Arch/Alpha.py', 'scripts/Df/Harness/Arch/Beta.py', 'scripts/Df/Harness/Arch/Gamma.py'], 'issue_url': issue_url, 'spec_text': cls._SPEC}
+		pkg_p.write_text(json.dumps(pkg), encoding='utf-8')
+		idx = {'approved_modules': {}, 'approved_subjects': {'sub1': {'issue_url': issue_url, 'kind': 'design', 'package': pkg_rel}}, 'open_findings': [], 'review_owners': {}}
+		return (idx, pkg_rel)

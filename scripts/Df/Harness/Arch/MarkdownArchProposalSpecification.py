@@ -28,6 +28,24 @@ class MarkdownArchProposalSpecification:
 	__OP_OBJECT_RE = re.compile(r'(?i)\b(?:github\s+issue|issues?|tickets?|reports?|comments?|notes?|logs?|lines?|backups?|checklists?|summar(?:y|ies)|\u0442\u0438\u043a\u0435\u0442\w*|\u043e\u0442\u0447[\u0435\u0451]\u0442\w*|\u043a\u043e\u043c\u043c\u0435\u043d\u0442\u0430\u0440\w*|\u0437\u0430\u043c\u0435\u0442\u043a\w*|\u043b\u043e\u0433\w*|\u0441\u0442\u0440\u043e\u043a\w*|\u043a\u043e\u043f\u0438\w*)\s+(?:referencing|mentioning|summarizing|for|from|about|on|of|regarding|\u0434\u043b\u044f|\u043f\u043e|\u0438\u0437|\u043e\u0431?)\b')
 	__WIRE_STRUCT_RE = re.compile(rf'(?i)\b(?:wir(?:e|ing|es)|register(?:ing|s)?|integrat(?:e|ing|es)|\u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u0442\u044c|\u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0430\w*|\u043f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u043c|\u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u043e\u0432\u0430\u0442\u044c|\u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\w*|\u0438\u043d\u0442\u0435\u0433\u0440\u0438\u0440\u043e\u0432\u0430\u0442\u044c|\u0438\u043d\u0442\u0435\u0433\u0440\u0438\u0440\u0443\w*)((?:[^\S\r\n]+(?:\*\*|__)?(?:`[^`\r\n]+`|[\w./()-]+(?<!\.))(?:\*\*|__)?){{0,4}})[^\S\r\n]+(?:into|in|to|\u0432|\u043a)[^\S\r\n]+(?:[^\s,;:!?.()\[\]]+[^\S\r\n]+){{0,2}}{_STRUCT_TARGET_PAT}')
 	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
+	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__eval_m_sections_genealogy()`
+	# @used-by :meth:`MarkdownArchProposalSpecification.__evaluate_non_issue_sections()`
+	def is_affirmative_code_fix(self, section_text: str) -> bool:
+		txt = self.__FENCE_RE.sub('', section_text or '')
+		return self.__has_affirmative_match(self.__CODE_FIX_RE, txt, check_op_group=True, extra_reject_re=self.__FIX_NOUN_PREFIX_RE)
+	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__has_proposal_prose()`
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__has_affirmative_m_line()`
+	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__matches_unit_pred()`
+	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__eval_m_sections_genealogy()`
+	# @used-by :meth:`MarkdownArchProposalSpecification.__evaluate_non_issue_sections()`
+	def is_satisfied_by(self, section_text: str, signals: Sequence[str] | None=None) -> bool:
+		if signals and 'class_decl' in signals:
+			r = True
+		else:
+			txt = self.__FENCE_RE.sub('', section_text or '')
+			r = self.__has_affirmative_match(self.__DESIGN_VERB_RE, txt) or self.__has_affirmative_match(self.__CREATE_STRUCT_RE, txt, check_op_group=True) or self.__has_affirmative_match(self.__WIRE_STRUCT_RE, txt)
+		return r
+	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 	# @used-by :meth:`MarkdownArchProposalSpecification.evaluate_sections()`
 	@classmethod
 	def __evaluate_non_issue_sections(cls, sections: Sequence[str], scan_fn: Callable[[str], list[str]], regression_escalated: bool, regression_escalated_sections: Sequence[bool] | None) -> tuple[bool, bool]:
@@ -72,22 +90,4 @@ class MarkdownArchProposalSpecification:
 			r = (2 <= len(m_hits) or esc, 3 <= len(m_hits) or esc)
 		else:
 			r = cls.__evaluate_non_issue_sections(sections, scan_fn, regression_escalated, regression_escalated_sections)
-		return r
-	# 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
-	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__eval_m_sections_genealogy()`
-	# @used-by :meth:`MarkdownArchProposalSpecification.__evaluate_non_issue_sections()`
-	def is_affirmative_code_fix(self, section_text: str) -> bool:
-		txt = self.__FENCE_RE.sub('', section_text or '')
-		return self.__has_affirmative_match(self.__CODE_FIX_RE, txt, check_op_group=True, extra_reject_re=self.__FIX_NOUN_PREFIX_RE)
-	# @used-by :meth:`Df.Harness.Arch.AuditReportReceiptLedger.AuditReportReceiptLedger.__has_proposal_prose()`
-	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__has_affirmative_m_line()`
-	# @used-by :meth:`Df.Harness.Arch.ResponseUnitDigestSpecification.ResponseUnitDigestSpecification.__matches_unit_pred()`
-	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.__eval_m_sections_genealogy()`
-	# @used-by :meth:`MarkdownArchProposalSpecification.__evaluate_non_issue_sections()`
-	def is_satisfied_by(self, section_text: str, signals: Sequence[str] | None=None) -> bool:
-		if signals and 'class_decl' in signals:
-			r = True
-		else:
-			txt = self.__FENCE_RE.sub('', section_text or '')
-			r = self.__has_affirmative_match(self.__DESIGN_VERB_RE, txt) or self.__has_affirmative_match(self.__CREATE_STRUCT_RE, txt, check_op_group=True) or self.__has_affirmative_match(self.__WIRE_STRUCT_RE, txt)
 		return r

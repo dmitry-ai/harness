@@ -30,79 +30,6 @@ import unittest
 # 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 class T46(unittest.TestCase):
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-	# @used-by :meth:`T46.t1()`
-	# @used-by :meth:`T46.t3()`
-	# @used-by :meth:`T46.t4()`
-	# @used-by :meth:`T46.t7()`
-	@staticmethod
-	def _make_tar_gz(files: dict[str, bytes]) -> bytes:
-		buf = io.BytesIO()
-		with tarfile.open(fileobj=buf, mode='w:gz') as tf:
-			for name, data in files.items():
-				info = tarfile.TarInfo(name=name)
-				info.size = len(data)
-				tf.addfile(info, io.BytesIO(data))
-		return buf.getvalue()
-	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-	# @used-by :meth:`T46.t3()`
-	# @used-by :meth:`T46.t7()`
-	@staticmethod
-	def _seed_protected_and_stale(store: Path) -> dict[str, Path]:
-		items = {'env': store / 'app/etc/env.php', 'auth': store / 'auth.json', 'dotenv': store / '.env', 'git': store / '.git/HEAD', 'nested_git': store / 'vendor/ngp/core/.git/HEAD', 'nested_file': store / 'vendor/ngp/core/Local.php', 'idea': store / '.idea/workspace.xml', 'var': store / 'var/log/a.log', 'gen': store / 'generated/code/A.php', 'media': store / 'pub/media/a.jpg', 'static': store / 'pub/static/a.js', 'gi': store / '.gitignore', 'stale_app': store / 'app/code/Stale/Old.php', 'stale_vendor': store / 'vendor/amasty/x/Old.php', 'stale_err': store / 'pub/errors/stale.html'}
-		for key, fp in items.items():
-			fp.parent.mkdir(parents=True, exist_ok=True)
-			fp.write_text(f'keep-{key}\n', encoding='utf-8')
-		return items
-	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-	# @used-by :meth:`T46.t1()`
-	# @used-by :meth:`T46.t11()`
-	# @used-by :meth:`T46.t12()`
-	# @used-by :meth:`T46.t2()`
-	# @used-by :meth:`T46.t3()`
-	# @used-by :meth:`T46.t4()`
-	# @used-by :meth:`T46.t5()`
-	# @used-by :meth:`T46.t7()`
-	@staticmethod
-	def _seed_store(root: Path, local_ver: str='2.4.3', ref_ver: str='2.4.8-p5') -> tuple[Path, Path, MagentoProjectConfig]:
-		store, ref_root = (root / 'site/2025-09-03/\u26ef', root / 'm2v')
-		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'vendor/magento/module-email', store / 'vendor/amasty/x', ref_root / ref_ver / 'vendor/magento/module-email'):
-			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
-		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2262'}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}), encoding='utf-8')
-		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': local_ver}]}), encoding='utf-8')
-		(ref_root / ref_ver / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': ref_ver}]}), encoding='utf-8')
-		return (store, ref_root, MagentoProjectConfig.load(root))
-	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-	# @used-by :meth:`T46.t1()`
-	# @used-by :meth:`T46.t10()`
-	# @used-by :meth:`T46.t11()`
-	# @used-by :meth:`T46.t12()`
-	# @used-by :meth:`T46.t2()`
-	# @used-by :meth:`T46.t3()`
-	# @used-by :meth:`T46.t4()`
-	# @used-by :meth:`T46.t5()`
-	# @used-by :meth:`T46.t7()`
-	# @used-by :meth:`T46.t8()`
-	# @used-by :meth:`T46.t9()`
-	@staticmethod
-	def _transport(inv: dict, tar_bytes: bytes, calls: list[str] | None=None, seen: list[str] | None=None) -> SshPosixTransport:
-		# @used-by :meth:`T46._transport()`
-		def _run(argv, input_text=None, timeout=60.0):
-			if None is not calls:
-				calls.append('run')
-			if None is not seen:
-				seen.append(str(input_text or ''))
-			return SimpleNamespace(returncode=0, stdout=json.dumps(inv), stderr='')
-		# @used-by :meth:`T46._transport()`
-		def _stream(argv, input_bytes, on_chunk, timeout=60.0):
-			if None is not calls:
-				calls.append('stream')
-			if None is not seen:
-				seen.append(input_bytes.decode('utf-8', errors='replace'))
-			on_chunk(tar_bytes)
-			return (0, '', False)
-		return SshPosixTransport(ssh_exe='ssh', runner_fn=_run, stream_runner_fn=_stream)
-	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -343,3 +270,76 @@ class T46(unittest.TestCase):
 			env_p.write_text(json.dumps(envs), encoding='utf-8')
 			exp = MagentoSnapshotReconciler._MagentoSnapshotReconciler__expected_env_drift_set({'expected_env_drift': ['/', './', 'pub/custom.ini']})
 			self.assertTrue('' not in exp and 'pub/custom.ini' in exp)
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# @used-by :meth:`T46.t1()`
+	# @used-by :meth:`T46.t3()`
+	# @used-by :meth:`T46.t4()`
+	# @used-by :meth:`T46.t7()`
+	@staticmethod
+	def _make_tar_gz(files: dict[str, bytes]) -> bytes:
+		buf = io.BytesIO()
+		with tarfile.open(fileobj=buf, mode='w:gz') as tf:
+			for name, data in files.items():
+				info = tarfile.TarInfo(name=name)
+				info.size = len(data)
+				tf.addfile(info, io.BytesIO(data))
+		return buf.getvalue()
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# @used-by :meth:`T46.t3()`
+	# @used-by :meth:`T46.t7()`
+	@staticmethod
+	def _seed_protected_and_stale(store: Path) -> dict[str, Path]:
+		items = {'env': store / 'app/etc/env.php', 'auth': store / 'auth.json', 'dotenv': store / '.env', 'git': store / '.git/HEAD', 'nested_git': store / 'vendor/ngp/core/.git/HEAD', 'nested_file': store / 'vendor/ngp/core/Local.php', 'idea': store / '.idea/workspace.xml', 'var': store / 'var/log/a.log', 'gen': store / 'generated/code/A.php', 'media': store / 'pub/media/a.jpg', 'static': store / 'pub/static/a.js', 'gi': store / '.gitignore', 'stale_app': store / 'app/code/Stale/Old.php', 'stale_vendor': store / 'vendor/amasty/x/Old.php', 'stale_err': store / 'pub/errors/stale.html'}
+		for key, fp in items.items():
+			fp.parent.mkdir(parents=True, exist_ok=True)
+			fp.write_text(f'keep-{key}\n', encoding='utf-8')
+		return items
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# @used-by :meth:`T46.t1()`
+	# @used-by :meth:`T46.t11()`
+	# @used-by :meth:`T46.t12()`
+	# @used-by :meth:`T46.t2()`
+	# @used-by :meth:`T46.t3()`
+	# @used-by :meth:`T46.t4()`
+	# @used-by :meth:`T46.t5()`
+	# @used-by :meth:`T46.t7()`
+	@staticmethod
+	def _seed_store(root: Path, local_ver: str='2.4.3', ref_ver: str='2.4.8-p5') -> tuple[Path, Path, MagentoProjectConfig]:
+		store, ref_root = (root / 'site/2025-09-03/\u26ef', root / 'm2v')
+		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'vendor/magento/module-email', store / 'vendor/amasty/x', ref_root / ref_ver / 'vendor/magento/module-email'):
+			d.mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
+		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2262'}, 'production': {'confinement_prefix': '/home/u/site/html', 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}), encoding='utf-8')
+		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': local_ver}]}), encoding='utf-8')
+		(ref_root / ref_ver / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': ref_ver}]}), encoding='utf-8')
+		return (store, ref_root, MagentoProjectConfig.load(root))
+	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
+	# @used-by :meth:`T46.t1()`
+	# @used-by :meth:`T46.t10()`
+	# @used-by :meth:`T46.t11()`
+	# @used-by :meth:`T46.t12()`
+	# @used-by :meth:`T46.t2()`
+	# @used-by :meth:`T46.t3()`
+	# @used-by :meth:`T46.t4()`
+	# @used-by :meth:`T46.t5()`
+	# @used-by :meth:`T46.t7()`
+	# @used-by :meth:`T46.t8()`
+	# @used-by :meth:`T46.t9()`
+	@staticmethod
+	def _transport(inv: dict, tar_bytes: bytes, calls: list[str] | None=None, seen: list[str] | None=None) -> SshPosixTransport:
+		# @used-by :meth:`T46._transport()`
+		def _run(argv, input_text=None, timeout=60.0):
+			if None is not calls:
+				calls.append('run')
+			if None is not seen:
+				seen.append(str(input_text or ''))
+			return SimpleNamespace(returncode=0, stdout=json.dumps(inv), stderr='')
+		# @used-by :meth:`T46._transport()`
+		def _stream(argv, input_bytes, on_chunk, timeout=60.0):
+			if None is not calls:
+				calls.append('stream')
+			if None is not seen:
+				seen.append(input_bytes.decode('utf-8', errors='replace'))
+			on_chunk(tar_bytes)
+			return (0, '', False)
+		return SshPosixTransport(ssh_exe='ssh', runner_fn=_run, stream_runner_fn=_stream)

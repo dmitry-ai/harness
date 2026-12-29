@@ -17,20 +17,6 @@ class SessionDetector:
 	def __init__(self, conversation_id: str | None=None, env: dict[str, str] | None=None) -> None:
 		self.__conversation_id = conversation_id
 		self.__environ = dict(os.environ) if None is env else dict(env)
-	# @used-by :meth:`SessionDetector.detect()`
-	@staticmethod
-	def __fallback_env_session(environ: dict[str, str]) -> tuple[str, str]:
-		from agent_tools.meta.transcripts import _parse_antigravity_source_metadata
-		meta_cid, _ = _parse_antigravity_source_metadata(environ)
-		ag_raw = str(environ.get('ANTIGRAVITY_CONVERSATION_ID') or '').strip() or str(meta_cid or '').strip()
-		cx_raw = str(environ.get('CODEX_THREAD_ID') or '').strip()
-		if ag_raw:
-			r = ('antigravity', ag_raw.lower())
-		elif cx_raw:
-			r = ('codex', cx_raw.lower())
-		else:
-			r = ('', '')
-		return r
 	# @used-by :func:`agent_tools.issues.turn_scope.detect_active_session()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__resolve_commit_cids()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__persist_evidence()`
@@ -52,3 +38,17 @@ class SessionDetector:
 		eff_cid = explicit if explicit else str(env_cid or '').strip().lower()
 		eff_plat = str(plat or '').strip().lower()
 		return (eff_plat, eff_cid)
+	# @used-by :meth:`SessionDetector.detect()`
+	@staticmethod
+	def __fallback_env_session(environ: dict[str, str]) -> tuple[str, str]:
+		from agent_tools.meta.transcripts import _parse_antigravity_source_metadata
+		meta_cid, _ = _parse_antigravity_source_metadata(environ)
+		ag_raw = str(environ.get('ANTIGRAVITY_CONVERSATION_ID') or '').strip() or str(meta_cid or '').strip()
+		cx_raw = str(environ.get('CODEX_THREAD_ID') or '').strip()
+		if ag_raw:
+			r = ('antigravity', ag_raw.lower())
+		elif cx_raw:
+			r = ('codex', cx_raw.lower())
+		else:
+			r = ('', '')
+		return r

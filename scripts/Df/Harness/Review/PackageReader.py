@@ -45,18 +45,6 @@ class PackageReader:
 		Classifier(root_p, cur_state, value, exclude_package=self.__package, approved_fn=self.__approved_fn).classify(spec, cand_bytes.decode('utf-8'))
 		if 'routine' == data['risk'] and QuorumEvaluator(root_p, cur_state).significant_findings(data['subject_sha256']):
 			raise ValueError('A significant/critical finding requires a significant package and two independent A.A')
-	# @used-by :func:`agent_tools.review._package_handler()`
-	# @used-by :meth:`Df.Harness.Review.InputReceiptBuilder.InputReceiptBuilder.build()`
-	# @used-by :meth:`PackageReader.read_package()`
-	@classmethod
-	def package_handler(cls, kind):
-		if 'client_text' == kind and kind not in PACKAGE_HANDLERS:
-			importlib.import_module('agent_tools.text_review')
-		return PACKAGE_HANDLERS.get(kind)
-	# @used-by :func:`agent_tools.review.register_package_handler()`
-	@classmethod
-	def register_handler(cls, kind, *, package_reader, contract_factory=None) -> None:
-		PACKAGE_HANDLERS[kind] = {'package_reader': package_reader, 'contract_factory': contract_factory}
 	# @used-by :func:`agent_tools.review.read_package()`
 	# @used-by :meth:`Df.Harness.Review.ApprovalChecker.ApprovalChecker.check()`
 	# @used-by :meth:`Df.Harness.Review.InputReceiptBuilder.InputReceiptBuilder.build()`
@@ -78,3 +66,15 @@ class PackageReader:
 				self.__validate_current(root_p, cur_state, data, cand_bytes)
 			r = data
 		return r
+	# @used-by :func:`agent_tools.review._package_handler()`
+	# @used-by :meth:`Df.Harness.Review.InputReceiptBuilder.InputReceiptBuilder.build()`
+	# @used-by :meth:`PackageReader.read_package()`
+	@classmethod
+	def package_handler(cls, kind):
+		if 'client_text' == kind and kind not in PACKAGE_HANDLERS:
+			importlib.import_module('agent_tools.text_review')
+		return PACKAGE_HANDLERS.get(kind)
+	# @used-by :func:`agent_tools.review.register_package_handler()`
+	@classmethod
+	def register_handler(cls, kind, *, package_reader, contract_factory=None) -> None:
+		PACKAGE_HANDLERS[kind] = {'package_reader': package_reader, 'contract_factory': contract_factory}

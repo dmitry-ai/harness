@@ -309,11 +309,6 @@ class TurnAuditor:
 		self.check_multi_subtask_decomposition(committed_by_repo, required_by_repo)
 		orphans = OrphanTurnIssueSpecification(self.root, self.workspace, self.candidate_repos).audit_turn(self, committed_by_repo)
 		return {'verified': not self.violations, 'touched_repos': {str(k): sorted(v) for k, v in self.repo_touched.items()}, 'issues': self.checked_issues, 'similar_projects': sim_status, 'violations': self.violations, 'warnings': self.warnings, 'orphan_open_urls': orphans, **({'deferred_children': getattr(self, 'deferred_children', [])} if getattr(self, 'deferred_children', None) else {})}
-	# 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
-	# @used-by :mod:`agent_tools.issues.auditor`
-	@classmethod
-	def bind_runtime_hooks(cls, *, verify_fn=None) -> None:
-		cls.__verify_fn = verify_fn
 	# 2026-12-16 "Exempt external closed standalone repairs from TurnAuditor multi-commit check": https://github.com/dmitry-ai/harness/issues/770
 	# @used-by :meth:`TurnAuditor.__getattr__()`
 	# @used-by :meth:`TurnAuditor.audit()`
@@ -339,23 +334,6 @@ class TurnAuditor:
 					self.violations.extend((f'EXEC-5 violation: multi-commit subtask issue {c_url} created in {slug} lacks a --parent link to a parent problem issue' for c_url in unparented))
 				ScopeCompletenessChecker(self, slug).check(code_repo, parent_nums)
 			dfh_verify_multi_subtask_counts(impl_m_roots, per_repo, total_child_urls, self.violations)
-	# @used-by :func:`agent_tools.issue_lifecycle._collect_turn_issues()`
-	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__turn_mutated_issue_urls()`
-	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__candidate_turn_issues()`
-	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_issues()`
-	# @used-by :meth:`TurnAuditor.__collect_repos_and_issues()`
-	@staticmethod
-	def collect_turn_issues(turn: dict, turn_state: dict | None, *, has_competing_open_turns: bool=False) -> dict[str, dict]:
-		turn_issues: dict[str, dict] = {}
-		ts_cid, ts_plat = (str((turn_state or {}).get('conversation_id') or '').strip(), str((turn_state or {}).get('platform') or '').strip().lower())
-		gh_raw = (turn_state or {}).get('github_issues') or []
-		gh_items = list(gh_raw.values()) if isinstance(gh_raw, dict) else list(gh_raw)
-		native_items = [it for it in (turn.get('issue_actions') or []) if isinstance(it, dict)]
-		native_urls = {(it.get('url') or '').strip() for it in native_items if (it.get('url') or '').strip()}
-		for item in dfh_filter_turn_state_items(gh_items, ts_cid, ts_plat, native_urls, has_competing_open_turns=has_competing_open_turns) + native_items:
-			if isinstance(item, dict):
-				dfh_merge_turn_issue_item(turn_issues, item)
-		return turn_issues
 	# @used-by :meth:`TurnAuditor.__check_repo_commits_and_files()`
 	# @used-by :meth:`TurnAuditor.__getattr__()`
 	def inspect_touched_code_file(self, code_repo: Path, rel: str, required_issues: set[str], committed_urls: set[str]) -> None:
@@ -391,3 +369,25 @@ class TurnAuditor:
 					pnum = self.__extract_saved_parent({}, iss_obj, str(iss_obj.get('body') or ''), slug)
 					break
 		return pnum if isinstance(pnum, int) and pnum != int(num) and (not require_parent_evidence or self.workspace.evidence_issue_files(self.root, slug, f'issue-{pnum}.json', self.candidate_repos)) else None
+	# 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
+	# @used-by :mod:`agent_tools.issues.auditor`
+	@classmethod
+	def bind_runtime_hooks(cls, *, verify_fn=None) -> None:
+		cls.__verify_fn = verify_fn
+	# @used-by :func:`agent_tools.issue_lifecycle._collect_turn_issues()`
+	# @used-by :meth:`Df.Harness.Arch.Evaluator.Evaluator.__turn_mutated_issue_urls()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__candidate_turn_issues()`
+	# @used-by :meth:`Df.Harness.Meta.Blocks.Blocks.build_issues()`
+	# @used-by :meth:`TurnAuditor.__collect_repos_and_issues()`
+	@staticmethod
+	def collect_turn_issues(turn: dict, turn_state: dict | None, *, has_competing_open_turns: bool=False) -> dict[str, dict]:
+		turn_issues: dict[str, dict] = {}
+		ts_cid, ts_plat = (str((turn_state or {}).get('conversation_id') or '').strip(), str((turn_state or {}).get('platform') or '').strip().lower())
+		gh_raw = (turn_state or {}).get('github_issues') or []
+		gh_items = list(gh_raw.values()) if isinstance(gh_raw, dict) else list(gh_raw)
+		native_items = [it for it in (turn.get('issue_actions') or []) if isinstance(it, dict)]
+		native_urls = {(it.get('url') or '').strip() for it in native_items if (it.get('url') or '').strip()}
+		for item in dfh_filter_turn_state_items(gh_items, ts_cid, ts_plat, native_urls, has_competing_open_turns=has_competing_open_turns) + native_items:
+			if isinstance(item, dict):
+				dfh_merge_turn_issue_item(turn_issues, item)
+		return turn_issues

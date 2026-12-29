@@ -24,48 +24,6 @@ class T94(unittest.TestCase):
 	_SHARED: dict[str, Path] | None = None
 	_WT = Path(__file__).resolve().parents[2]
 	# 2026-12-27
-	# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
-	# https://github.com/dmitry-ai/harness/issues/1124
-	# @used-by :meth:`T94.t1()`
-	# @used-by :meth:`T94.t10()`
-	# @used-by :meth:`T94.t11()`
-	# @used-by :meth:`T94.t4()`
-	# @used-by :meth:`T94.t5()`
-	# @used-by :meth:`T94.t6()`
-	# @used-by :meth:`T94.t7()`
-	# @used-by :meth:`T94.t8()`
-	# @used-by :meth:`T94.t9()`
-	@classmethod
-	def _env(cls) -> dict[str, Path]:
-		if None is cls._SHARED:
-			td = tempfile.TemporaryDirectory()
-			atexit.register(td.cleanup)
-			cls._SHARED = cls._seed_env(Path(td.name).resolve())
-		return cls._SHARED
-	# 2026-12-27
-	# "Implement IdeaPhpInspectionRunner CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1094
-	# @used-by :meth:`T94._env()`
-	# @used-by :meth:`T94.t4()`
-	@classmethod
-	def _seed_env(cls, root: Path, *, v2_unicode: bool=False) -> dict[str, Path]:
-		ml = root / 'm_latest'
-		rel_m = '\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef' if v2_unicode else 'm'
-		(ml / '.idea/m-latest--1/.idea').mkdir(parents=True)
-		(ml / '.idea/.properties').write_text(f'df.m=../{rel_m}\n', encoding='utf-8')
-		ml_core = ml / rel_m / 'vendor/mage2pro/core'
-		ml_core.mkdir(parents=True)
-		(ml_core / 'composer.json').write_text('{"name":"mage2pro/core","type":"magento2-module"}', encoding='utf-8')
-		(ml_core / 'Method.php').write_text('<?php\n', encoding='utf-8')
-		jb, appd, jar = (root / 'jb/IntelliJ IDEA 2026.3/bin', root / 'appdata/JetBrains/IntelliJIdea2026.3', root / 'df-idea.jar')
-		jb.mkdir(parents=True)
-		(jb / 'inspect.bat').write_bytes(b'')
-		(appd / 'inspection').mkdir(parents=True)
-		(appd / 'plugins').mkdir(parents=True)
-		(appd / 'inspection/dfediuk.xml').write_text(cls._PROFILE_XML, encoding='utf-8')
-		jar.write_bytes(b'x')
-		return {'appdata': root / 'appdata', 'jar': jar, 'jb': root / 'jb', 'ml': ml, 'ml_core': ml_core}
-	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :mod:`unittest`
@@ -299,3 +257,45 @@ class T94(unittest.TestCase):
 			self.assertEqual(Path('C:/work/m'), IdeaPhpInspectionRunner.DEFAULT_M_LATEST)
 		finally:
 			idea_exe.unlink(missing_ok=True)
+	# 2026-12-27
+	# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
+	# https://github.com/dmitry-ai/harness/issues/1124
+	# @used-by :meth:`T94.t1()`
+	# @used-by :meth:`T94.t10()`
+	# @used-by :meth:`T94.t11()`
+	# @used-by :meth:`T94.t4()`
+	# @used-by :meth:`T94.t5()`
+	# @used-by :meth:`T94.t6()`
+	# @used-by :meth:`T94.t7()`
+	# @used-by :meth:`T94.t8()`
+	# @used-by :meth:`T94.t9()`
+	@classmethod
+	def _env(cls) -> dict[str, Path]:
+		if None is cls._SHARED:
+			td = tempfile.TemporaryDirectory()
+			atexit.register(td.cleanup)
+			cls._SHARED = cls._seed_env(Path(td.name).resolve())
+		return cls._SHARED
+	# 2026-12-27
+	# "Implement IdeaPhpInspectionRunner CLI verifier":
+	# https://github.com/dmitry-ai/harness/issues/1094
+	# @used-by :meth:`T94._env()`
+	# @used-by :meth:`T94.t4()`
+	@classmethod
+	def _seed_env(cls, root: Path, *, v2_unicode: bool=False) -> dict[str, Path]:
+		ml = root / 'm_latest'
+		rel_m = '\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef' if v2_unicode else 'm'
+		(ml / '.idea/m-latest--1/.idea').mkdir(parents=True)
+		(ml / '.idea/.properties').write_text(f'df.m=../{rel_m}\n', encoding='utf-8')
+		ml_core = ml / rel_m / 'vendor/mage2pro/core'
+		ml_core.mkdir(parents=True)
+		(ml_core / 'composer.json').write_text('{"name":"mage2pro/core","type":"magento2-module"}', encoding='utf-8')
+		(ml_core / 'Method.php').write_text('<?php\n', encoding='utf-8')
+		jb, appd, jar = (root / 'jb/IntelliJ IDEA 2026.3/bin', root / 'appdata/JetBrains/IntelliJIdea2026.3', root / 'df-idea.jar')
+		jb.mkdir(parents=True)
+		(jb / 'inspect.bat').write_bytes(b'')
+		(appd / 'inspection').mkdir(parents=True)
+		(appd / 'plugins').mkdir(parents=True)
+		(appd / 'inspection/dfediuk.xml').write_text(cls._PROFILE_XML, encoding='utf-8')
+		jar.write_bytes(b'x')
+		return {'appdata': root / 'appdata', 'jar': jar, 'jb': root / 'jb', 'ml': ml, 'ml_core': ml_core}

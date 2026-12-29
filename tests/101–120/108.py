@@ -12,18 +12,6 @@ class T108(unittest.TestCase):
 	# 2026-12-27
 	# "Enforce html=False option in dfh_markdown_it_parser":
 	# https://github.com/dmitry-ai/harness/issues/1121
-	# @used-by :meth:`T108.t1()`
-	# @used-by :meth:`T108.t2()`
-	@staticmethod
-	def _all_types(tokens: list) -> set[str]:
-		out: set[str] = set()
-		for tok in tokens:
-			out.add(tok.type)
-			out.update((ch.type for ch in (tok.children or ())))
-		return out
-	# 2026-12-27
-	# "Enforce html=False option in dfh_markdown_it_parser":
-	# https://github.com/dmitry-ai/harness/issues/1121
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		samples = ('<div>\nscripts/Rogue.py\n</div>\n', '<h2>Target Architecture</h2>\n', '# 1. Architecture Falsifier <img alt="Target Architecture">\n', 'See <a href="scripts/Rogue.py">diff</a> and <img src="scripts/Rogue.py">.\n')
@@ -55,5 +43,17 @@ class T108(unittest.TestCase):
 		self.assertEqual(('Real Title', set()), (title, ambiguous))
 		self.assertEqual(['Real Title', 'Setup Guide'], [h['text'] for h in headings])
 		self.assertEqual({'real-title', 'setup-guide'}, anchors)
+	# 2026-12-27
+	# "Enforce html=False option in dfh_markdown_it_parser":
+	# https://github.com/dmitry-ai/harness/issues/1121
+	# @used-by :meth:`T108.t1()`
+	# @used-by :meth:`T108.t2()`
+	@staticmethod
+	def _all_types(tokens: list) -> set[str]:
+		out: set[str] = set()
+		for tok in tokens:
+			out.add(tok.type)
+			out.update((ch.type for ch in (tok.children or ())))
+		return out
 if '__main__' == __name__:
 	unittest.main()

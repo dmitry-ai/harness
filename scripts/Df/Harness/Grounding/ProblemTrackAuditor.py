@@ -22,6 +22,24 @@ class ProblemTrackAuditor:
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__extract_doc5_issue_urls()`
 	def __init__(self, blocks: list[dict]) -> None:
 		self.__blocks = blocks
+	# 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
+	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
+	# @used-by :func:`agent_tools.problem_tracks.companion_track_issues()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc5SchemaCheck.Doc5SchemaCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__extract_doc5_issue_urls()`
+	def audit(self) -> list[str]:
+		core = [blk for blk in self.__blocks if 'command_hygiene' != (blk.get('companion_track') or CommandHygieneAuditSpecification.classify_companion_track(str(blk.get('header') or '')))]
+		matches = [self.__block_track_matches(blk) for blk in core]
+		track_indices = {name: [idx for idx, m in enumerate(matches) if name in m] for name in _COMPANION_ORDER}
+		errs: list[str] = []
+		if 4 > len(core):
+			errs.append(f'DOC-5 / df-analysis: Complex problem analysis must include at least 4 separate ## 0..## 4 analyses (Primary Problem + separate Culprit/Provenance, Test & Verification Escape, and Journal & Reporting Integrity analyses; found {len(core)})')
+		for name in _COMPANION_ORDER:
+			if not track_indices[name]:
+				errs.append(f'DOC-5 / df-analysis: Missing separate ## 0..## 4 companion analysis for {_TRACK_LABELS[name]}')
+		if 4 <= len(core) and all(track_indices.values()) and (not self.__has_distinct_assignment(track_indices)):
+			errs.append('DOC-5 / df-analysis: Culprit/Provenance, Test & Verification Escape, and Journal & Reporting Integrity must each occupy a distinct ## 0..## 4 analysis separate from the Primary Problem and from each other')
+		return errs
 	# @used-by :meth:`ProblemTrackAuditor.__block_track_matches()`
 	@staticmethod
 	def __block_scope_text(block: dict) -> str:
@@ -45,24 +63,6 @@ class ProblemTrackAuditor:
 	@staticmethod
 	def __has_distinct_assignment(track_indices: dict[str, list[int]]) -> bool:
 		return any((ic != it and ic != ij and it != ij for ic in track_indices['culprit'] for it in track_indices['test_escape'] for ij in track_indices['journal_reporting']))
-	# 2026-11-28 "Implement hierarchical mixed-turn DOC-5 parser and problem-issue specification": https://github.com/dmitry-ai/harness/issues/428
-	# 2026-12-21 "Implement conditional one-line clean companion tracks and Command-Line Hygiene audit": https://github.com/dmitry-ai/harness/issues/808
-	# @used-by :func:`agent_tools.problem_tracks.companion_track_issues()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Doc5SchemaCheck.Doc5SchemaCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.__extract_doc5_issue_urls()`
-	def audit(self) -> list[str]:
-		core = [blk for blk in self.__blocks if 'command_hygiene' != (blk.get('companion_track') or CommandHygieneAuditSpecification.classify_companion_track(str(blk.get('header') or '')))]
-		matches = [self.__block_track_matches(blk) for blk in core]
-		track_indices = {name: [idx for idx, m in enumerate(matches) if name in m] for name in _COMPANION_ORDER}
-		errs: list[str] = []
-		if 4 > len(core):
-			errs.append(f'DOC-5 / df-analysis: Complex problem analysis must include at least 4 separate ## 0..## 4 analyses (Primary Problem + separate Culprit/Provenance, Test & Verification Escape, and Journal & Reporting Integrity analyses; found {len(core)})')
-		for name in _COMPANION_ORDER:
-			if not track_indices[name]:
-				errs.append(f'DOC-5 / df-analysis: Missing separate ## 0..## 4 companion analysis for {_TRACK_LABELS[name]}')
-		if 4 <= len(core) and all(track_indices.values()) and (not self.__has_distinct_assignment(track_indices)):
-			errs.append('DOC-5 / df-analysis: Culprit/Provenance, Test & Verification Escape, and Journal & Reporting Integrity must each occupy a distinct ## 0..## 4 analysis separate from the Primary Problem and from each other')
-		return errs
 	# @used-by :func:`agent_tools.problem_tracks.extract_problem_blocks()`
 	@classmethod
 	def extract_blocks(cls, text: str, _mask_fn=None, _top_head_re=None) -> list[dict]:

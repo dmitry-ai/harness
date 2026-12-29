@@ -31,26 +31,6 @@ class T126(unittest.TestCase):
 	# 2026-12-29
 	# "Exempt upstream Magento core files from personal style, param, and arch gates":
 	# https://github.com/dmitry-ai/harness/issues/1225
-	# @used-by :meth:`T126.t1()`
-	# @used-by :meth:`T126.t2()`
-	# @used-by :meth:`T126.t3()`
-	# @used-by :meth:`T126.t4()`
-	# @used-by :meth:`T126.t5()`
-	@classmethod
-	def _mk_store(cls, name: str) -> tuple[Path, Path]:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		proj = Path(cls._td.name).resolve() / name
-		store = proj / 'store'
-		(proj / 'ꘖ/apps/magento').mkdir(parents=True, exist_ok=True)
-		(store / 'bin').mkdir(parents=True, exist_ok=True)
-		(store / 'bin/magento').write_text('#!/usr/bin/env php\n', encoding='utf-8')
-		(proj / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'owned_modules': {'ngp/core': {'scope': 'dedicated'}}}), encoding='utf-8')
-		return (proj, store)
-	# 2026-12-29
-	# "Exempt upstream Magento core files from personal style, param, and arch gates":
-	# https://github.com/dmitry-ai/harness/issues/1225
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		proj, store = self._mk_store('t1')
@@ -129,5 +109,25 @@ class T126(unittest.TestCase):
 		up_f.parent.mkdir(parents=True, exist_ok=True)
 		with patch.object(RepoGate, 'is_issue_tracked', return_value=True), patch.object(TddEnforcement, 'git_head_text', return_value=None), patch('Df.Harness.Gate.IssueCommentScanner.df_git_root', return_value=store):
 			self.assertIsNone(IssueCommentPreToolGate().check('write_file', {'Content': php, 'Path': str(up_f)}, {'cwd': str(store)}))
+	# 2026-12-29
+	# "Exempt upstream Magento core files from personal style, param, and arch gates":
+	# https://github.com/dmitry-ai/harness/issues/1225
+	# @used-by :meth:`T126.t1()`
+	# @used-by :meth:`T126.t2()`
+	# @used-by :meth:`T126.t3()`
+	# @used-by :meth:`T126.t4()`
+	# @used-by :meth:`T126.t5()`
+	@classmethod
+	def _mk_store(cls, name: str) -> tuple[Path, Path]:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		proj = Path(cls._td.name).resolve() / name
+		store = proj / 'store'
+		(proj / 'ꘖ/apps/magento').mkdir(parents=True, exist_ok=True)
+		(store / 'bin').mkdir(parents=True, exist_ok=True)
+		(store / 'bin/magento').write_text('#!/usr/bin/env php\n', encoding='utf-8')
+		(proj / 'ꘖ/apps/magento/config.json').write_text(json.dumps({'owned_modules': {'ngp/core': {'scope': 'dedicated'}}}), encoding='utf-8')
+		return (proj, store)
 if '__main__' == __name__:
 	unittest.main()

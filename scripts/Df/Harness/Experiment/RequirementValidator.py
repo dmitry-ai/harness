@@ -21,6 +21,30 @@ class RequirementValidator:
 	# @used-by :meth:`Df.Harness.Workflow.QuestionContractAuditor.QuestionContractAuditor.issues()`
 	def __init__(self, requirements) -> None:
 		self.__requirements = requirements
+	# @used-by :meth:`RequirementValidator.issues()`
+	def __check_one(self, number: int, req, seen: set[str], issues: list[str]) -> None:
+		label = f'Requirement {number}'
+		if not isinstance(req, dict):
+			issues.append(label + ': object required')
+		else:
+			self.__check_fields(label, req, seen, issues)
+			self.__check_method_and_scope(label, req, issues)
+			issues.extend(AssertionValidator(label, req, OPERATORS).issues())
+	# @used-by :func:`agent_tools.experiments.requirement_issues()`
+	# @used-by :meth:`Df.Harness.Experiment.PlanLoader.PlanLoader.load_plan()`
+	# @used-by :meth:`Df.Harness.Experiment.PlanPreparer.PlanPreparer.prepare_plan()`
+	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.__check_header()`
+	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__init_run()`
+	# @used-by :meth:`Df.Harness.Workflow.QuestionAdder.QuestionAdder.add()`
+	# @used-by :meth:`Df.Harness.Workflow.QuestionContractAuditor.QuestionContractAuditor.issues()`
+	def issues(self) -> list[str]:
+		if not isinstance(self.__requirements, list) or not self.__requirements:
+			raw = ['Research needs nonempty property-specific experimental requirements']
+		else:
+			raw, seen = ([], set())
+			for number, req in enumerate(self.__requirements, 1):
+				self.__check_one(number, req, seen, raw)
+		return IssueHintAnnotator('experiment', raw).annotate()
 	# @used-by :meth:`RequirementValidator.__check_one()`
 	@staticmethod
 	def __check_fields(label: str, req: dict, seen: set[str], issues: list[str]) -> None:
@@ -48,15 +72,6 @@ class RequirementValidator:
 			issues.append(label + ': scope.objects must identify the exact sampled objects')
 		if not isinstance(req.get('conditions'), dict):
 			issues.append(label + ': explicit conditions object required')
-	# @used-by :meth:`RequirementValidator.issues()`
-	def __check_one(self, number: int, req, seen: set[str], issues: list[str]) -> None:
-		label = f'Requirement {number}'
-		if not isinstance(req, dict):
-			issues.append(label + ': object required')
-		else:
-			self.__check_fields(label, req, seen, issues)
-			self.__check_method_and_scope(label, req, issues)
-			issues.extend(AssertionValidator(label, req, OPERATORS).issues())
 	# @used-by :func:`agent_tools.experiments.digest()`
 	# @used-by :meth:`Df.Harness.Experiment.AssertionEvaluator.AssertionEvaluator.__evaluate_one()`
 	# @used-by :meth:`Df.Harness.Experiment.PlanLoader.PlanLoader.load_plan()`
@@ -69,18 +84,3 @@ class RequirementValidator:
 	@staticmethod
 	def digest(value) -> str:
 		return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
-	# @used-by :func:`agent_tools.experiments.requirement_issues()`
-	# @used-by :meth:`Df.Harness.Experiment.PlanLoader.PlanLoader.load_plan()`
-	# @used-by :meth:`Df.Harness.Experiment.PlanPreparer.PlanPreparer.prepare_plan()`
-	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.__check_header()`
-	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__init_run()`
-	# @used-by :meth:`Df.Harness.Workflow.QuestionAdder.QuestionAdder.add()`
-	# @used-by :meth:`Df.Harness.Workflow.QuestionContractAuditor.QuestionContractAuditor.issues()`
-	def issues(self) -> list[str]:
-		if not isinstance(self.__requirements, list) or not self.__requirements:
-			raw = ['Research needs nonempty property-specific experimental requirements']
-		else:
-			raw, seen = ([], set())
-			for number, req in enumerate(self.__requirements, 1):
-				self.__check_one(number, req, seen, raw)
-		return IssueHintAnnotator('experiment', raw).annotate()

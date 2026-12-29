@@ -16,17 +16,6 @@ class PrimaryCapabilities:
 		self.__root = root
 		self.__ref = ref
 		self.__claim_properties = frozenset(claim_properties) if isinstance(claim_properties, (list, tuple, set, frozenset)) else frozenset()
-	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
-	# @used-by :meth:`PrimaryCapabilities.verified_probe_error_urls()`
-	@staticmethod
-	def __iter_verified_probe_claims(data: dict) -> list[dict]:
-		out: list[dict] = []
-		if isinstance(data, dict):
-			for sec in PrimaryCapabilities.__CLAIM_SECTIONS:
-				items = data.get(sec)
-				if isinstance(items, list):
-					out.extend((c for c in items if isinstance(c, dict) and 'verified' == c.get('verification_status') and 'hypothesis' != c.get('knowledge_type') and (not c.get('missing_checks')) and isinstance(c.get('properties'), list) and 'probe_error' in c['properties']))
-		return out
 	# @used-by :meth:`PrimaryCapabilities.resolve()`
 	def __resolve_experiment(self) -> tuple[set[str], dict]:
 		from Df.Harness.Experiment.RunLoader import RunLoader
@@ -35,19 +24,6 @@ class PrimaryCapabilities:
 		if not asset or LocalSourceResolver(self.__root, asset['path']).resolve() != LocalSourceResolver(self.__root, self.__ref['source']).resolve() or asset.get('sha256') != self.__ref['source_sha256']:
 			raise ValueError('Experiment source must be the exact recorded artifact and hash')
 		return (set(exp.get('capabilities', [])), self.__verify_quote())
-	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
-	# @used-by :meth:`PrimaryCapabilities.verified_probe_error_urls()`
-	@classmethod
-	def __verified_probe_ref_url(cls, root, claim: dict, ref) -> str | None:
-		r: str | None = None
-		if isinstance(ref, dict) and 'observation' == ref.get('kind'):
-			try:
-				caps, saved = cls(root, ref, claim_properties=claim.get('properties') or ()).resolve()
-			except (OSError, ValueError, KeyError, IndexError, TypeError, UnicodeError, ImportError):
-				caps, saved = (set(), {})
-			if 'probe_error' in caps and True is saved.get('probe_metadata') and isinstance(ref.get('source'), str):
-				r = urldefrag(ref['source'].strip())[0].rstrip('/')
-		return r
 	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
 	# @used-by :meth:`PrimaryCapabilities.__resolve_experiment()`
 	# @used-by :meth:`PrimaryCapabilities.resolve()`
@@ -82,6 +58,30 @@ class PrimaryCapabilities:
 			r = (ManifestPrimaryVerifier(self.__root, self.__ref).verify(), self.__verify_quote())
 		else:
 			r = self.__resolve_experiment()
+		return r
+	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
+	# @used-by :meth:`PrimaryCapabilities.verified_probe_error_urls()`
+	@staticmethod
+	def __iter_verified_probe_claims(data: dict) -> list[dict]:
+		out: list[dict] = []
+		if isinstance(data, dict):
+			for sec in PrimaryCapabilities.__CLAIM_SECTIONS:
+				items = data.get(sec)
+				if isinstance(items, list):
+					out.extend((c for c in items if isinstance(c, dict) and 'verified' == c.get('verification_status') and 'hypothesis' != c.get('knowledge_type') and (not c.get('missing_checks')) and isinstance(c.get('properties'), list) and 'probe_error' in c['properties']))
+		return out
+	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
+	# @used-by :meth:`PrimaryCapabilities.verified_probe_error_urls()`
+	@classmethod
+	def __verified_probe_ref_url(cls, root, claim: dict, ref) -> str | None:
+		r: str | None = None
+		if isinstance(ref, dict) and 'observation' == ref.get('kind'):
+			try:
+				caps, saved = cls(root, ref, claim_properties=claim.get('properties') or ()).resolve()
+			except (OSError, ValueError, KeyError, IndexError, TypeError, UnicodeError, ImportError):
+				caps, saved = (set(), {})
+			if 'probe_error' in caps and True is saved.get('probe_metadata') and isinstance(ref.get('source'), str):
+				r = urldefrag(ref['source'].strip())[0].rstrip('/')
 		return r
 	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_verified_probe_errors()`

@@ -13,6 +13,19 @@ import re
 class LinkLocalTargetCheck:
 	ASPECT_ID = 'link.local_target'
 	RULE_REF = 'LINK-1'
+	# 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__response_auditor_specs()`
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		idx = ctx.evidence_index()
+		out: list[str] = []
+		if None is not idx.root:
+			grounding_cache: dict = {}
+			for iss in LocalSourceAuditor(idx.root, idx.response, observed_texts=idx.grounding_observed_texts(), cache=grounding_cache).run():
+				if iss not in out:
+					out.append(iss)
+			for tf in idx.touched_files or []:
+				self.__check_touched_markdown(idx, str(tf).strip(), grounding_cache, out)
+		return tuple((Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=m) for m in out))
 	# @used-by :meth:`LinkLocalTargetCheck.__check_touched_markdown()`
 	@staticmethod
 	def __audit_touched_text(idx: Any, tf_path: Path, tf_text: str, grounding_cache: dict) -> list[str]:
@@ -41,16 +54,3 @@ class LinkLocalTargetCheck:
 							out.append(msg)
 			except OSError:
 				pass
-	# 2026-12-24 "Switch ResponseAuditor onto GateEngine and EvidenceIndexProvider": https://github.com/dmitry-ai/harness/issues/876
-	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__response_auditor_specs()`
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		idx = ctx.evidence_index()
-		out: list[str] = []
-		if None is not idx.root:
-			grounding_cache: dict = {}
-			for iss in LocalSourceAuditor(idx.root, idx.response, observed_texts=idx.grounding_observed_texts(), cache=grounding_cache).run():
-				if iss not in out:
-					out.append(iss)
-			for tf in idx.touched_files or []:
-				self.__check_touched_markdown(idx, str(tf).strip(), grounding_cache, out)
-		return tuple((Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=m) for m in out))

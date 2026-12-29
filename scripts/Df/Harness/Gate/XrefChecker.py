@@ -65,6 +65,25 @@ class XrefChecker:
 		self.__path = path
 		self.__source = source or ''
 		self.__baseline_source = baseline_source
+	# @used-by :func:`agent_tools.xref_gate.check_file_xref_violations()`
+	# @used-by :meth:`Df.Harness.Gate.XrefPreToolGate.XrefPreToolGate.check()`
+	# @used-by :meth:`XrefChecker.verify_legacy_changed_files()`
+	# @used-by tests/21–40/21.py::T21::t4
+	# @used-by tests/81–100/85.py::T85::t2
+	# @used-by tests/81–100/87.py::T87::t1
+	# @used-by tests/81–100/87.py::T87::t2
+	# @used-by tests/81–100/87.py::T87::t3
+	def check(self) -> list[str]:
+		rel = Path(self.__path).as_posix()
+		lang = XrefChecker.lang_for_rel(rel)
+		if None is lang:
+			r: list[str] = []
+		else:
+			# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
+			checker = {'java': JavaSyncer.check_file_local, 'js': JsSyncer.check_file_local, 'php': PhpSyncer.check_file_local, 'python': PythonSyncer.check_file_local}[lang]
+			strict_existing = (None is self.__baseline_source) if 'php' == lang else (None is self.__baseline_source or XrefChecker.has_xref_marker(self.__baseline_source))
+			r = [XrefChecker.format_error(e) for e in checker(rel, self.__source, baseline_source=self.__baseline_source, strict_existing=strict_existing)]
+		return r
 	# @used-by :meth:`XrefChecker.is_governed_repo()`
 	# @used-by :meth:`XrefChecker.is_pre_tool_governed()`
 	# @used-by :meth:`XrefChecker.is_repo_lang_synced()`
@@ -255,22 +274,3 @@ class XrefChecker:
 				if None is not text:
 					errs.extend(XrefChecker(rel, text, baseline_source=base_fn(repo, rel)).check())
 		return errs
-	# @used-by :func:`agent_tools.xref_gate.check_file_xref_violations()`
-	# @used-by :meth:`Df.Harness.Gate.XrefPreToolGate.XrefPreToolGate.check()`
-	# @used-by :meth:`XrefChecker.verify_legacy_changed_files()`
-	# @used-by tests/21–40/21.py::T21::t4
-	# @used-by tests/81–100/85.py::T85::t2
-	# @used-by tests/81–100/87.py::T87::t1
-	# @used-by tests/81–100/87.py::T87::t2
-	# @used-by tests/81–100/87.py::T87::t3
-	def check(self) -> list[str]:
-		rel = Path(self.__path).as_posix()
-		lang = XrefChecker.lang_for_rel(rel)
-		if None is lang:
-			r: list[str] = []
-		else:
-			# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
-			checker = {'java': JavaSyncer.check_file_local, 'js': JsSyncer.check_file_local, 'php': PhpSyncer.check_file_local, 'python': PythonSyncer.check_file_local}[lang]
-			strict_existing = (None is self.__baseline_source) if 'php' == lang else (None is self.__baseline_source or XrefChecker.has_xref_marker(self.__baseline_source))
-			r = [XrefChecker.format_error(e) for e in checker(rel, self.__source, baseline_source=self.__baseline_source, strict_existing=strict_existing)]
-		return r

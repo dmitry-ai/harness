@@ -20,95 +20,6 @@ class T101(unittest.TestCase):
 	# 2026-12-27
 	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
 	# https://github.com/dmitry-ai/harness/issues/1101
-	# @used-by :meth:`T101.t1()`
-	# @used-by :meth:`T101.t10()`
-	# @used-by :meth:`T101.t2()`
-	# @used-by :meth:`T101.t3()`
-	# @used-by :meth:`T101.t4()`
-	# @used-by :meth:`T101.t5()`
-	# @used-by :meth:`T101.t6()`
-	# @used-by :meth:`T101.t7()`
-	# @used-by :meth:`T101.t8()`
-	# @used-by :meth:`T101.t9()`
-	@classmethod
-	def _fake_git(cls, state: dict[str, dict[str, object]], log: list[list[str]]):
-		# @used-by :meth:`T101._fake_git()`
-		def _run(cmd, **_kw):
-			args = [str(c) for c in cmd]
-			log.append(args)
-			idx = args.index('-C')
-			repo = Path(args[idx + 1]).resolve().as_posix().lower()
-			rc, out = cls._git_reply(args[idx + 2:], state.get(repo, {}))
-			return SimpleNamespace(returncode=rc, stdout=out, stderr='')
-		return _run
-	# 2026-12-27
-	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
-	# https://github.com/dmitry-ai/harness/issues/1101
-	# @used-by :meth:`T101._fake_git()`
-	@staticmethod
-	def _git_reply(sub: list[str], st: dict[str, object]) -> tuple[int, str]:
-		op = sub[0] if sub else ''
-		if 'rev-parse' == op:
-			val = str(st.get('head', 'aaa111')) if 'HEAD' == sub[1] else str((st.get('tag_shas') or {}).get(sub[1].removesuffix('^{commit}'), ''))
-			r = (0, val) if val else (128, '')
-		elif op in ('checkout', 'merge'):
-			st['head'] = sub[-1]
-			r = (0, '')
-		else:
-			br = str(st.get('branch', 'refs/heads/main'))
-			tbl = {'merge-base': (0 if st.get('is_ancestor', True) else 1, ''), 'show': (0, str(st.get('tag_composer', '{"name":"mage2pro/core","require":{"php":">=7.1.0"}}'))), 'status': (0, str(st.get('porcelain', ''))), 'symbolic-ref': (0, br) if br else (1, ''), 'tag': (0, '\n'.join((str(t) for t in st.get('tags', ()))))}
-			r = tbl.get(op, (0, ''))
-		return r
-	# 2026-12-27
-	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
-	# https://github.com/dmitry-ai/harness/issues/1101
-	# @used-by :meth:`T101._shared_env()`
-	@staticmethod
-	def _seed_workspaces(root: Path) -> dict[str, Path]:
-		ml, cl, cl_php, idle = (root / 'clients/m/latest', root / 'clients/innomuebles', root / 'clients/php_branch', root / 'clients/inactive')
-		for ws, slug in ((ml, 'm-latest'), (cl, 'inno'), (cl_php, 'phpb'), (idle, 'idle')):
-			(ws / f'.idea/{slug}--1/.idea').mkdir(parents=True)
-			(ws / '.idea/.properties').write_text('df.m=../m\n', encoding='utf-8')
-			(ws / 'm').mkdir(parents=True)
-		(ml / 'm/composer.json').write_text('{"require":{"php":"~8.3.0"}}', encoding='utf-8')
-		(cl / 'm/composer.json').write_text('{"require":{"magento/product-community-edition":"2.4.8"}}', encoding='utf-8')
-		(cl_php / 'm/composer.json').write_text('{"require":{"php":"~8.1.0||~8.2.0||~8.3.0"}}', encoding='utf-8')
-		(cl / '.idea/inno--1/.idea/php.xml').write_text('<project><component name="PhpProjectSharedConfiguration" php_language_level="8.3"/></project>', encoding='utf-8')
-		pkgs = [(ml / 'm/vendor/mage2pro/core', 'mage2pro/core'), (ml / 'm/vendor/mage2pro/stripe', 'mage2pro/stripe'), (cl / 'm/vendor/mage2pro/core', 'mage2pro/core'), (cl / 'm/vendor/mage2pro/alignet', 'mage2pro/alignet'), (cl_php / 'm/vendor/mage2pro/core', 'mage2pro/core'), (idle / 'm/vendor/mage2pro/core', 'mage2pro/core')]
-		for pkg_p, name in pkgs:
-			(pkg_p / '.git').mkdir(parents=True)
-			(pkg_p / 'composer.json').write_text(f'{{"name":"{name}","type":"magento2-module"}}', encoding='utf-8')
-		sa, bad_ws = (root / 'standalone/core', root / 'bad_macro')
-		(sa / '.git').mkdir(parents=True)
-		(sa / 'composer.json').write_text('{"name":"mage2pro/core","type":"magento2-module"}', encoding='utf-8')
-		(bad_ws / '.idea/bad--1/.idea').mkdir(parents=True)
-		(bad_ws / '.idea/.properties').write_text('df.m=${missing}\n', encoding='utf-8')
-		return {'bad_ws': bad_ws, 'cl': cl, 'cl_core': cl / 'm/vendor/mage2pro/core', 'cl_php': cl_php, 'cl_php_core': cl_php / 'm/vendor/mage2pro/core', 'idle_core': idle / 'm/vendor/mage2pro/core', 'ml': ml, 'ml_core': ml / 'm/vendor/mage2pro/core', 'ml_m': ml / 'm', 'ml_stripe': ml / 'm/vendor/mage2pro/stripe', 'sa': sa}
-	# 2026-12-27
-	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
-	# https://github.com/dmitry-ai/harness/issues/1101
-	# @used-by :meth:`T101.t1()`
-	# @used-by :meth:`T101.t10()`
-	# @used-by :meth:`T101.t2()`
-	# @used-by :meth:`T101.t3()`
-	# @used-by :meth:`T101.t4()`
-	# @used-by :meth:`T101.t5()`
-	# @used-by :meth:`T101.t6()`
-	# @used-by :meth:`T101.t7()`
-	# @used-by :meth:`T101.t8()`
-	# @used-by :meth:`T101.t9()`
-	@classmethod
-	def _shared_env(cls, *, php_branch: bool=False) -> dict[str, Path]:
-		if 'base' not in cls._CACHE:
-			td = tempfile.TemporaryDirectory()
-			atexit.register(td.cleanup)
-			base = cls._seed_workspaces(Path(td.name).resolve())
-			cls._CACHE['base'] = base
-			cls._CACHE['php'] = {**base, 'cl': base['cl_php'], 'cl_core': base['cl_php_core']}
-		return cls._CACHE['php' if php_branch else 'base']
-	# 2026-12-27
-	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
-	# https://github.com/dmitry-ai/harness/issues/1101
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertIs(Mage2ProWorkspaceSynchronizer, AppRegistry.load_symbol('magento', 'mage2pro_workspace_synchronizer', primary=self._WT))
@@ -248,3 +159,92 @@ class T101(unittest.TestCase):
 		# "Remove live-prose and live-config mirror tests from Harness test suite":
 		# https://github.com/dmitry-ai/harness/issues/1236
 		self.assertTrue(r_sub['valid'] and 0 == r_sub['updated_count'])
+	# 2026-12-27
+	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+	# https://github.com/dmitry-ai/harness/issues/1101
+	# @used-by :meth:`T101.t1()`
+	# @used-by :meth:`T101.t10()`
+	# @used-by :meth:`T101.t2()`
+	# @used-by :meth:`T101.t3()`
+	# @used-by :meth:`T101.t4()`
+	# @used-by :meth:`T101.t5()`
+	# @used-by :meth:`T101.t6()`
+	# @used-by :meth:`T101.t7()`
+	# @used-by :meth:`T101.t8()`
+	# @used-by :meth:`T101.t9()`
+	@classmethod
+	def _fake_git(cls, state: dict[str, dict[str, object]], log: list[list[str]]):
+		# @used-by :meth:`T101._fake_git()`
+		def _run(cmd, **_kw):
+			args = [str(c) for c in cmd]
+			log.append(args)
+			idx = args.index('-C')
+			repo = Path(args[idx + 1]).resolve().as_posix().lower()
+			rc, out = cls._git_reply(args[idx + 2:], state.get(repo, {}))
+			return SimpleNamespace(returncode=rc, stdout=out, stderr='')
+		return _run
+	# 2026-12-27
+	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+	# https://github.com/dmitry-ai/harness/issues/1101
+	# @used-by :meth:`T101._fake_git()`
+	@staticmethod
+	def _git_reply(sub: list[str], st: dict[str, object]) -> tuple[int, str]:
+		op = sub[0] if sub else ''
+		if 'rev-parse' == op:
+			val = str(st.get('head', 'aaa111')) if 'HEAD' == sub[1] else str((st.get('tag_shas') or {}).get(sub[1].removesuffix('^{commit}'), ''))
+			r = (0, val) if val else (128, '')
+		elif op in ('checkout', 'merge'):
+			st['head'] = sub[-1]
+			r = (0, '')
+		else:
+			br = str(st.get('branch', 'refs/heads/main'))
+			tbl = {'merge-base': (0 if st.get('is_ancestor', True) else 1, ''), 'show': (0, str(st.get('tag_composer', '{"name":"mage2pro/core","require":{"php":">=7.1.0"}}'))), 'status': (0, str(st.get('porcelain', ''))), 'symbolic-ref': (0, br) if br else (1, ''), 'tag': (0, '\n'.join((str(t) for t in st.get('tags', ()))))}
+			r = tbl.get(op, (0, ''))
+		return r
+	# 2026-12-27
+	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+	# https://github.com/dmitry-ai/harness/issues/1101
+	# @used-by :meth:`T101._shared_env()`
+	@staticmethod
+	def _seed_workspaces(root: Path) -> dict[str, Path]:
+		ml, cl, cl_php, idle = (root / 'clients/m/latest', root / 'clients/innomuebles', root / 'clients/php_branch', root / 'clients/inactive')
+		for ws, slug in ((ml, 'm-latest'), (cl, 'inno'), (cl_php, 'phpb'), (idle, 'idle')):
+			(ws / f'.idea/{slug}--1/.idea').mkdir(parents=True)
+			(ws / '.idea/.properties').write_text('df.m=../m\n', encoding='utf-8')
+			(ws / 'm').mkdir(parents=True)
+		(ml / 'm/composer.json').write_text('{"require":{"php":"~8.3.0"}}', encoding='utf-8')
+		(cl / 'm/composer.json').write_text('{"require":{"magento/product-community-edition":"2.4.8"}}', encoding='utf-8')
+		(cl_php / 'm/composer.json').write_text('{"require":{"php":"~8.1.0||~8.2.0||~8.3.0"}}', encoding='utf-8')
+		(cl / '.idea/inno--1/.idea/php.xml').write_text('<project><component name="PhpProjectSharedConfiguration" php_language_level="8.3"/></project>', encoding='utf-8')
+		pkgs = [(ml / 'm/vendor/mage2pro/core', 'mage2pro/core'), (ml / 'm/vendor/mage2pro/stripe', 'mage2pro/stripe'), (cl / 'm/vendor/mage2pro/core', 'mage2pro/core'), (cl / 'm/vendor/mage2pro/alignet', 'mage2pro/alignet'), (cl_php / 'm/vendor/mage2pro/core', 'mage2pro/core'), (idle / 'm/vendor/mage2pro/core', 'mage2pro/core')]
+		for pkg_p, name in pkgs:
+			(pkg_p / '.git').mkdir(parents=True)
+			(pkg_p / 'composer.json').write_text(f'{{"name":"{name}","type":"magento2-module"}}', encoding='utf-8')
+		sa, bad_ws = (root / 'standalone/core', root / 'bad_macro')
+		(sa / '.git').mkdir(parents=True)
+		(sa / 'composer.json').write_text('{"name":"mage2pro/core","type":"magento2-module"}', encoding='utf-8')
+		(bad_ws / '.idea/bad--1/.idea').mkdir(parents=True)
+		(bad_ws / '.idea/.properties').write_text('df.m=${missing}\n', encoding='utf-8')
+		return {'bad_ws': bad_ws, 'cl': cl, 'cl_core': cl / 'm/vendor/mage2pro/core', 'cl_php': cl_php, 'cl_php_core': cl_php / 'm/vendor/mage2pro/core', 'idle_core': idle / 'm/vendor/mage2pro/core', 'ml': ml, 'ml_core': ml / 'm/vendor/mage2pro/core', 'ml_m': ml / 'm', 'ml_stripe': ml / 'm/vendor/mage2pro/stripe', 'sa': sa}
+	# 2026-12-27
+	# "Implement Mage2ProWorkspaceSynchronizer CLI facade":
+	# https://github.com/dmitry-ai/harness/issues/1101
+	# @used-by :meth:`T101.t1()`
+	# @used-by :meth:`T101.t10()`
+	# @used-by :meth:`T101.t2()`
+	# @used-by :meth:`T101.t3()`
+	# @used-by :meth:`T101.t4()`
+	# @used-by :meth:`T101.t5()`
+	# @used-by :meth:`T101.t6()`
+	# @used-by :meth:`T101.t7()`
+	# @used-by :meth:`T101.t8()`
+	# @used-by :meth:`T101.t9()`
+	@classmethod
+	def _shared_env(cls, *, php_branch: bool=False) -> dict[str, Path]:
+		if 'base' not in cls._CACHE:
+			td = tempfile.TemporaryDirectory()
+			atexit.register(td.cleanup)
+			base = cls._seed_workspaces(Path(td.name).resolve())
+			cls._CACHE['base'] = base
+			cls._CACHE['php'] = {**base, 'cl': base['cl_php'], 'cl_core': base['cl_php_core']}
+		return cls._CACHE['php' if php_branch else 'base']

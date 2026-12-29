@@ -36,43 +36,6 @@ class T42(unittest.TestCase):
 	# 2026-12-27 "Pre-warm post-allow PreToolRegistry recorder modules in T42": https://github.com/dmitry-ai/harness/issues/1045
 	_WARM = (AspectCatalog.build_registry(), PreToolRegistry.discover(tool_name='edit_file'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), runtime_snapshot.is_harness_code_repo, worktree_flow.is_linked_worktree, tuple((importlib.import_module(m) for m in ('Df.Core.Git.SystemGitResolver', 'Df.Harness.Arch.RepoOwnerResolver', 'Df.Harness.Gate.GateEnforcementPolicy', 'Df.Harness.Gate.RepoTouchLedger', 'Df.Harness.Gate.UnresolvedActionLedger', 'Df.Harness.Git.AgentContextDetector', 'Df.Harness.Git.GitGlobalOptsScanner', 'Df.Harness.Git.MainCheckoutMutationSpecification', 'Df.Harness.Git.RepoGate', 'Df.Harness.Issue.IssueFirstPreToolEvaluator', 'Df.Harness.Issue.IssueFirstPreToolReceipt', 'Df.Harness.Platform.OpenCode.PreToolSnapshotCache', 'Df.Harness.Policy.ActivePolicyProjection', 'Df.Harness.Policy.PolicyReportValidator', 'Df.Harness.Policy.TurnPolicyRepository', 'Df.Harness.Receipt.ExecutionReceiptRepository', 'Df.Harness.Tdd.WriteClassificationReceipt', 'Df.Harness.lib.journal', 'agent_tools.path_registry'))))
 	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
-	# @used-by :meth:`T42.t10()`
-	# @used-by :meth:`T42.t13()`
-	# @used-by :meth:`T42.t15()`
-	# @used-by :meth:`T42.t4()`
-	# @used-by :meth:`T42.t5()`
-	@staticmethod
-	def _fake_extractor(payload_fn):
-		prompts: list[str] = []
-		return SimpleNamespace(extract=lambda prompt, timeout=12.0: (prompts.append(prompt) or {'latency_ms': 1, 'model': 'fake-policy', 'platform': 'antigravity', 'raw_text': json.dumps(payload_fn(next((ln.split(':', 1)[1].strip() for ln in prompt.splitlines() if ln.startswith('package_sha256:')), ''), json.loads(prompt.split('INPUT_JSON:\n', 1)[1])), ensure_ascii=False)}), prompts=prompts)
-	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
-	# @used-by :meth:`T42.t13()`
-	@staticmethod
-	def _seed_meta_ref_turn(base: Path, cid: str, tk: str, text: str) -> tuple[Path, Path]:
-		tdir, meta_f = (base / '\ua616/data/turns', base / '\U0001f56e/\ua66eM/\u227a/181\u2013200/191.md')
-		tdir.mkdir(parents=True)
-		meta_f.parent.mkdir(parents=True)
-		meta_f.write_text(text, encoding='utf-8', newline='\n')
-		(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'key': tk, 'native_start_step': 521, 'project_root': str(base), 'status': 'open'}), encoding='utf-8')
-		ActiveTurnPointer.write(tdir, cid, {'conversation_id': cid, 'role': 'primary', 'turn_key': tk})
-		return (tdir, meta_f)
-	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
-	# @used-by :meth:`T42.t1()`
-	# @used-by :meth:`T42.t10()`
-	# @used-by :meth:`T42.t4()`
-	# @used-by :meth:`T42.t5()`
-	@staticmethod
-	def _seed_prior_turn(base: Path, cid: str, response_text: str, policy: dict | None=None) -> Path:
-		tdir = base / '\ua616/data/turns'
-		resp_path = base / '\ua66e/\u227a/561\u2013580/562.md'
-		tdir.mkdir(parents=True, exist_ok=True)
-		resp_path.parent.mkdir(parents=True, exist_ok=True)
-		header = '```json\n{\n\t"Time": "2026-12-26 22:52:22 UTC+3",\n\t"Project": {\n\t\t"Name": "Harness",\n\t\t"Path": "' + base.as_posix() + '"\n\t}\n}\n```\n\n'
-		resp_path.write_text(header + response_text, encoding='utf-8', newline='\n')
-		prev = {'aspect_policy': policy if None is not policy else {'deltas': [], 'effective': {'grants': {}, 'restrictions': {}}, 'presets': []}, 'conversation_id': cid, 'key': 'tk-prev', 'native_start_step': 0, 'prepared': {'response_file': str(resp_path)}, 'project_root': str(base), 'status': 'delivered'}
-		(tdir / 'tk-prev.json').write_text(json.dumps(prev, ensure_ascii=False), encoding='utf-8')
-		return resp_path
-	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -354,3 +317,40 @@ class T42(unittest.TestCase):
 			self.assertIsNotNone(jgate.check('run_command', {'CommandLine': cmd}, {'cwd': cwd}))
 		with patch.object(Path, 'resolve', return_value=Path('C:/work/proj/\U0001f56e/\ua66eM/\u227a/181\u2013200/191.md')):
 			self.assertIsNotNone(jgate.check('edit_file', {'Path': 'C:/work/proj/alias.md'}, {'cwd': cwd}))
+	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+	# @used-by :meth:`T42.t10()`
+	# @used-by :meth:`T42.t13()`
+	# @used-by :meth:`T42.t15()`
+	# @used-by :meth:`T42.t4()`
+	# @used-by :meth:`T42.t5()`
+	@staticmethod
+	def _fake_extractor(payload_fn):
+		prompts: list[str] = []
+		return SimpleNamespace(extract=lambda prompt, timeout=12.0: (prompts.append(prompt) or {'latency_ms': 1, 'model': 'fake-policy', 'platform': 'antigravity', 'raw_text': json.dumps(payload_fn(next((ln.split(':', 1)[1].strip() for ln in prompt.splitlines() if ln.startswith('package_sha256:')), ''), json.loads(prompt.split('INPUT_JSON:\n', 1)[1])), ensure_ascii=False)}), prompts=prompts)
+	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
+	# @used-by :meth:`T42.t13()`
+	@staticmethod
+	def _seed_meta_ref_turn(base: Path, cid: str, tk: str, text: str) -> tuple[Path, Path]:
+		tdir, meta_f = (base / '\ua616/data/turns', base / '\U0001f56e/\ua66eM/\u227a/181\u2013200/191.md')
+		tdir.mkdir(parents=True)
+		meta_f.parent.mkdir(parents=True)
+		meta_f.write_text(text, encoding='utf-8', newline='\n')
+		(tdir / f'{tk}.json').write_text(json.dumps({'conversation_id': cid, 'key': tk, 'native_start_step': 521, 'project_root': str(base), 'status': 'open'}), encoding='utf-8')
+		ActiveTurnPointer.write(tdir, cid, {'conversation_id': cid, 'role': 'primary', 'turn_key': tk})
+		return (tdir, meta_f)
+	# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993
+	# @used-by :meth:`T42.t1()`
+	# @used-by :meth:`T42.t10()`
+	# @used-by :meth:`T42.t4()`
+	# @used-by :meth:`T42.t5()`
+	@staticmethod
+	def _seed_prior_turn(base: Path, cid: str, response_text: str, policy: dict | None=None) -> Path:
+		tdir = base / '\ua616/data/turns'
+		resp_path = base / '\ua66e/\u227a/561\u2013580/562.md'
+		tdir.mkdir(parents=True, exist_ok=True)
+		resp_path.parent.mkdir(parents=True, exist_ok=True)
+		header = '```json\n{\n\t"Time": "2026-12-26 22:52:22 UTC+3",\n\t"Project": {\n\t\t"Name": "Harness",\n\t\t"Path": "' + base.as_posix() + '"\n\t}\n}\n```\n\n'
+		resp_path.write_text(header + response_text, encoding='utf-8', newline='\n')
+		prev = {'aspect_policy': policy if None is not policy else {'deltas': [], 'effective': {'grants': {}, 'restrictions': {}}, 'presets': []}, 'conversation_id': cid, 'key': 'tk-prev', 'native_start_step': 0, 'prepared': {'response_file': str(resp_path)}, 'project_root': str(base), 'status': 'delivered'}
+		(tdir / 'tk-prev.json').write_text(json.dumps(prev, ensure_ascii=False), encoding='utf-8')
+		return resp_path

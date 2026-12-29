@@ -8,6 +8,16 @@ from Df.Harness.Grounding.HypothesisCoverageSpecification import HypothesisCover
 class Doc2HypothesesCheck:
 	ASPECT_ID = 'doc2.hypotheses'
 	RULE_REF = 'DOC-2'
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__df_analysis_specs()`
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		ht = ctx.heading_tree()
+		if ht.eff_mode in ('mixed_problem', 'problem'):
+			msgs = self.__evaluate_problem_blocks(ht)
+		elif 'general' == ht.eff_mode:
+			msgs = self.__evaluate_general(ht)
+		else:
+			msgs = []
+		return tuple((Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=m) for m in msgs))
 	# @used-by :meth:`Doc2HypothesesCheck.evaluate()`
 	@staticmethod
 	def __evaluate_general(ht) -> list[str]:
@@ -33,13 +43,3 @@ class Doc2HypothesesCheck:
 			ht.record_telemetry(f"cov:block:{entry['idx']}", adm_count=len(cov_errs))
 			msgs.extend((f'{prefix}{err}' for err in cov_errs))
 		return msgs
-	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__df_analysis_specs()`
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		ht = ctx.heading_tree()
-		if ht.eff_mode in ('mixed_problem', 'problem'):
-			msgs = self.__evaluate_problem_blocks(ht)
-		elif 'general' == ht.eff_mode:
-			msgs = self.__evaluate_general(ht)
-		else:
-			msgs = []
-		return tuple((Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=m) for m in msgs))

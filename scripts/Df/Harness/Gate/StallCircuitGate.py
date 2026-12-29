@@ -38,12 +38,6 @@ class StallCircuitGate:
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		state = self.__resolve_state(name, args, payload)
 		return state.check_allowed() if None is not state else None
-	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
-	# @used-by :meth:`StallCircuitGate.record_outcome()`
-	@staticmethod
-	def extract_denied_gate(reason: str | None) -> str | None:
-		m = _GATE_NAME_RE.search(str(reason or '').strip())
-		return m.group(1).strip() if None is not m else None
 	# @used-by :meth:`Df.Harness.Aspect.Observers.StallCircuitObserver.StallCircuitObserver.on_decision()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__record_stall_outcome()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
@@ -57,3 +51,9 @@ class StallCircuitGate:
 				gate = denied_gate or StallCircuitGate.extract_denied_gate(decision.get('reason'))
 				if gate and StallCircuitGate.NAME != gate:
 					state.record_denial(gate, denied_reason or str(decision.get('reason') or ''))
+	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
+	# @used-by :meth:`StallCircuitGate.record_outcome()`
+	@staticmethod
+	def extract_denied_gate(reason: str | None) -> str | None:
+		m = _GATE_NAME_RE.search(str(reason or '').strip())
+		return m.group(1).strip() if None is not m else None

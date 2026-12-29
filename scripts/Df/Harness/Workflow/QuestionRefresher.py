@@ -38,11 +38,6 @@ class QuestionRefresher:
 		q['inputs'] = cur_inputs
 		q.setdefault('input_refreshes', []).append({'at': HashCollector.utc_now(), 'reason': self.__reason, 'changed': changed})
 		self.__sync_research_stage(state, q)
-	# @used-by :meth:`QuestionRefresher.__is_formatting_only_history()`
-	# @used-by :meth:`QuestionRefresher.__verify_intake_index()`
-	@staticmethod
-	def __is_doc4_clean(text: str) -> bool:
-		return (not KbAuditor.doc4_sentence_issues(text)) and (not dfh_scan_doc4_sentence_issues(text, mode='hook'))
 	# @used-by :meth:`QuestionRefresher.__verify_non_semantic_input()`
 	def __is_formatting_only_history(self, path, old_sha: str, new_text: str) -> bool:
 		hist = self.__pp.data_dir / 'render-history' / df_sha256(str(path.resolve()).encode())[:16] / (old_sha + path.suffix)
@@ -53,15 +48,6 @@ class QuestionRefresher:
 		research = state.get('stages', {}).get('research')
 		if isinstance(research, dict) and isinstance(research.get('research_questions'), dict) and self.__ident in research['research_questions']:
 			research['research_questions'][self.__ident] = deepcopy(q)
-	# @used-by :meth:`QuestionRefresher.__verify_non_semantic_input()`
-	@classmethod
-	def __verify_intake_index(cls, rel: str, raw: bytes, text: str, old_sha: str) -> None:
-		if not text.startswith(IntakePathGuard.INDEX_MARKER) or (not cls.__is_doc4_clean(text)):
-			raise ValueError(f'Generated intake index ({rel}) must carry INDEX_MARKER and satisfy DOC-4 before refresh')
-		norm = raw.replace(b'\r\n', b'\n')
-		matched = any((v in norm and df_sha256(norm.replace(v, cls.__LEGACY_INTRO, 1)) == old_sha for v in cls.__SPLIT_INTRO_VARIANTS))
-		if not matched:
-			raise ValueError(f'Generated intake index ({rel}) differs substantively from legacy line-4 migration; use question-add with --supersedes')
 	# @used-by :meth:`QuestionRefresher.__apply()`
 	def __verify_non_semantic_input(self, rel: str, old_sha: str) -> None:
 		target = inside(self.__root, rel)
@@ -78,3 +64,17 @@ class QuestionRefresher:
 		audit: dict = {'action': 'refresh_question', 'question_id': self.__ident, 'reason': self.__reason}
 		upd = (lambda ev, fn: StateUpdater(self.__root, ev, fn).update()) if None is self.__update_fn else (lambda ev, fn: self.__update_fn(self.__root, ev, fn))
 		return upd(audit, lambda state: self.__apply(state, audit))
+	# @used-by :meth:`QuestionRefresher.__is_formatting_only_history()`
+	# @used-by :meth:`QuestionRefresher.__verify_intake_index()`
+	@staticmethod
+	def __is_doc4_clean(text: str) -> bool:
+		return (not KbAuditor.doc4_sentence_issues(text)) and (not dfh_scan_doc4_sentence_issues(text, mode='hook'))
+	# @used-by :meth:`QuestionRefresher.__verify_non_semantic_input()`
+	@classmethod
+	def __verify_intake_index(cls, rel: str, raw: bytes, text: str, old_sha: str) -> None:
+		if not text.startswith(IntakePathGuard.INDEX_MARKER) or (not cls.__is_doc4_clean(text)):
+			raise ValueError(f'Generated intake index ({rel}) must carry INDEX_MARKER and satisfy DOC-4 before refresh')
+		norm = raw.replace(b'\r\n', b'\n')
+		matched = any((v in norm and df_sha256(norm.replace(v, cls.__LEGACY_INTRO, 1)) == old_sha for v in cls.__SPLIT_INTRO_VARIANTS))
+		if not matched:
+			raise ValueError(f'Generated intake index ({rel}) differs substantively from legacy line-4 migration; use question-add with --supersedes')

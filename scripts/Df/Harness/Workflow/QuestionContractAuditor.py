@@ -23,10 +23,6 @@ class QuestionContractAuditor:
 			out.append('Research requirement results are incomplete')
 		if any((item.get('status') in ('unverified', 'unavailable') for item in results if isinstance(item, dict))) and (not self.__question.get('gap')):
 			out.append('Unavailable/unverified requirements require an explicit question gap')
-	# @used-by :meth:`QuestionContractAuditor.issues()`
-	@staticmethod
-	def __expected_map(requirements) -> dict:
-		return {req['id']: req for req in requirements if isinstance(req, dict) and isinstance(req.get('id'), str)} if isinstance(requirements, list) else {}
 	# @used-by :meth:`Df.Harness.Workflow.QuestionFinisher.QuestionFinisher.__apply()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRegistry.QuestionRegistry.contract_issues()`
 	def issues(self) -> list[str]:
@@ -38,3 +34,7 @@ class QuestionContractAuditor:
 		else:
 			self.__check_results(self.__expected_map(requirements), results, r)
 		return r
+	# @used-by :meth:`QuestionContractAuditor.issues()`
+	@staticmethod
+	def __expected_map(requirements) -> dict:
+		return {req['id']: req for req in requirements if isinstance(req, dict) and isinstance(req.get('id'), str)} if isinstance(requirements, list) else {}

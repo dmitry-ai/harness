@@ -14,6 +14,34 @@ class UserUrlPolicy:
 		failed = frozenset((UserUrlPolicy.apex_host(h) for h in failed_apex_hosts if h)) - working
 		clients = frozenset((UserUrlPolicy.apex_host(h) for h in client_site_hosts if h))
 		self.__working_apex_hosts, self.__failed_apex_hosts, self.__client_site_hosts = (working, failed, clients)
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck.Link5NonWwwPolicyCheck.evaluate()`
+	def check_urls(self, urls: Iterable[str]) -> list[str]:
+		errors: list[str] = []
+		for url in dict.fromkeys(urls or ()):
+			if not self.is_www_host(url):
+				continue
+			apex = self.apex_host(url)
+			if apex in self.__failed_apex_hosts:
+				continue
+			clean = self.strip_www(url)
+			if apex in self.__working_apex_hosts:
+				errors.append(f'LINK-5: Omit leading www. in user-facing URL {url} -> use {clean} (\ua616/KB/Evidence confirms non-www. works)')
+			elif apex in self.__client_site_hosts:
+				errors.append(f'LINK-5: Omit leading www. in user-facing client URL {url} -> use {clean} (or record failing non-www. root observation in \ua616/KB/Evidence)')
+		return errors
+	# @used-by unused
+	@property
+	def client_site_hosts(self) -> frozenset[str]:
+		return self.__client_site_hosts
+	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.__collect_selected()`
+	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.sync_initial()`
+	@property
+	def failed_apex_hosts(self) -> frozenset[str]:
+		return self.__failed_apex_hosts
+	# @used-by unused
+	@property
+	def working_apex_hosts(self) -> frozenset[str]:
+		return self.__working_apex_hosts
 	# @used-by :meth:`UserUrlPolicy.classify_observation()`
 	@staticmethod
 	def __is_root_path(path: str, query: str) -> bool:
@@ -76,21 +104,6 @@ class UserUrlPolicy:
 		parsed = UserUrlPolicy.__urlsplit_safe(raw) if '://' in raw else None
 		host = ((parsed.hostname or '').lower() if None is not parsed else '') if '://' in raw else raw.lower().split('/', 1)[0].split(':', 1)[0]
 		return host[4:] if host.startswith('www.') and '.' in host[4:] else host
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck.Link5NonWwwPolicyCheck.evaluate()`
-	def check_urls(self, urls: Iterable[str]) -> list[str]:
-		errors: list[str] = []
-		for url in dict.fromkeys(urls or ()):
-			if not self.is_www_host(url):
-				continue
-			apex = self.apex_host(url)
-			if apex in self.__failed_apex_hosts:
-				continue
-			clean = self.strip_www(url)
-			if apex in self.__working_apex_hosts:
-				errors.append(f'LINK-5: Omit leading www. in user-facing URL {url} -> use {clean} (\ua616/KB/Evidence confirms non-www. works)')
-			elif apex in self.__client_site_hosts:
-				errors.append(f'LINK-5: Omit leading www. in user-facing client URL {url} -> use {clean} (or record failing non-www. root observation in \ua616/KB/Evidence)')
-		return errors
 	# @used-by :meth:`Df.Harness.Grounding.EvidenceBundleIngestor.EvidenceBundleIngestor.__ingest_observation_bundle()`
 	# @used-by :meth:`Df.Harness.Research.EvidenceQuerier.EvidenceQuerier.__record_apex_status()`
 	# @used-by :meth:`UserUrlPolicy.from_evidence_dir()`
@@ -109,10 +122,6 @@ class UserUrlPolicy:
 			elif host and UserUrlPolicy.__is_root_path(parsed.path, parsed.query) and (bool(err) or (isinstance(status, int) and 400 <= status)):
 				r = ('failed', host)
 		return r
-	# @used-by unused
-	@property
-	def client_site_hosts(self) -> frozenset[str]:
-		return self.__client_site_hosts
 	# @used-by :meth:`Df.Harness.Aspect.Providers.EvidenceIndexProvider.EvidenceIndexProvider.client_site_hosts()`
 	@staticmethod
 	def collect_client_site_hosts(analysis_json: Path, project_json: Path) -> frozenset[str]:
@@ -128,11 +137,6 @@ class UserUrlPolicy:
 			if apex and 'upwork.com' != apex:
 				hosts.add(apex)
 		return frozenset(hosts)
-	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.__collect_selected()`
-	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.sync_initial()`
-	@property
-	def failed_apex_hosts(self) -> frozenset[str]:
-		return self.__failed_apex_hosts
 	# @used-by :meth:`Df.Harness.Project.WebsiteCardSyncer.WebsiteCardSyncer.__format_url()`
 	# @used-by tests/41–60/52.py::T52::t2
 	@staticmethod
@@ -209,7 +213,3 @@ class UserUrlPolicy:
 	@staticmethod
 	def strip_www(url: str) -> str:
 		return UserUrlPolicy.__slice_www_prefix(url) if UserUrlPolicy.is_www_host(url) else url
-	# @used-by unused
-	@property
-	def working_apex_hosts(self) -> frozenset[str]:
-		return self.__working_apex_hosts

@@ -24,17 +24,6 @@ class WebsiteCardSyncer:
 	# @used-by :meth:`Df.Harness.Project.CardSyncAuditor.CardSyncAuditor.audit()`
 	def __init__(self, root, value: dict, *, selections=None, check: bool=False) -> None:
 		self.__root, self.__value, self.__selections, self.__check = (root, value, selections, check)
-	# @used-by :meth:`WebsiteCardSyncer.__compute_bare_payload()`
-	@staticmethod
-	def __anchor_offset(previous: bytes) -> int:
-		pos = 3 if previous.startswith(b'\xef\xbb\xbf') else 0
-		if previous[pos:].startswith(b'# '):
-			eol = previous.find(b'\n', pos)
-			pos = eol + 1 if 0 <= eol else len(previous)
-		hit = _JOB_LINE_RE.match(previous[pos:])
-		if None is not hit:
-			pos += hit.end()
-		return pos
 	# @used-by :meth:`WebsiteCardSyncer.__sync_selected()`
 	def __collect_selected(self, pp, selected: list[dict]) -> tuple[list[dict], list[str]] | None:
 		identities = {claim['id']: claim for claim in self.__value['identity']}
@@ -55,6 +44,41 @@ class WebsiteCardSyncer:
 					lines.append(formatted)
 			stored.append({'url': url, 'role': site['role'], 'basis_id': site['basis_id'], 'basis_sha256': sha})
 		return r
+	# @used-by :meth:`WebsiteCardSyncer.sync()`
+	def __sync_selected(self, pp, overview_md: Path, selected: list[dict]) -> dict:
+		issues = self.website_issues({**self.__value, 'websites': selected})
+		if issues:
+			raise ValueError(issues)
+		built = self.__collect_selected(pp, selected)
+		if None is built:
+			r = {'status': 'conflict', 'target': str(overview_md), 'detail': 'Website identity evidence changed; reassess its explicit selection'}
+		else:
+			stored, url_lines = built
+			r = self.__sync_bare_urls(pp, overview_md, url_lines, check=self.__check, source=pp.kb_dir / 'Analysis.json', attributes=stored)
+		return r
+	# 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
+	# @used-by :func:`agent_tools.knowledge.sync_website_card()`
+	# @used-by :meth:`Df.Harness.Analysis.Publisher.Publisher.publish()`
+	# @used-by :meth:`Df.Harness.Project.CardSyncAuditor.CardSyncAuditor.audit()`
+	def sync(self) -> dict:
+		from agent_tools.path_registry import project_paths
+		pp = project_paths(self.__root, exact_root=True)
+		overview_md = dfh_resolve_overview_md(pp)
+		state = json.loads(pp.rendered_json.read_bytes()) if pp.rendered_json.exists() else {}
+		cached = state.get(str(overview_md), {}).get('managed_blocks', {}).get('websites', {}).get('data')
+		selected = self.__selections if None is not self.__selections else self.__value.get('websites', cached)
+		return {'status': 'unassessed', 'target': str(overview_md)} if None is selected else self.__sync_selected(pp, overview_md, selected)
+	# @used-by :meth:`WebsiteCardSyncer.__compute_bare_payload()`
+	@staticmethod
+	def __anchor_offset(previous: bytes) -> int:
+		pos = 3 if previous.startswith(b'\xef\xbb\xbf') else 0
+		if previous[pos:].startswith(b'# '):
+			eol = previous.find(b'\n', pos)
+			pos = eol + 1 if 0 <= eol else len(previous)
+		hit = _JOB_LINE_RE.match(previous[pos:])
+		if None is not hit:
+			pos += hit.end()
+		return pos
 	# @used-by :meth:`WebsiteCardSyncer.__sync_bare_urls()`
 	@classmethod
 	def __commit_result(cls, target: Path, receipt_path: Path, previous: bytes, payload: bytes, block: bytes, owned: dict | None, receipts: dict, entry: dict, *, check: bool, source, attributes, url_lines: list[str]) -> dict:
@@ -166,18 +190,6 @@ class WebsiteCardSyncer:
 				payload, block, perr = cls.__compute_bare_payload(previous, url_lines, owned, target)
 				r = perr if None is not perr else cls.__commit_result(target, pp.rendered_json, previous, payload, block, owned, receipts, entry, check=check, source=source, attributes=attributes, url_lines=url_lines)
 		return r
-	# @used-by :meth:`WebsiteCardSyncer.sync()`
-	def __sync_selected(self, pp, overview_md: Path, selected: list[dict]) -> dict:
-		issues = self.website_issues({**self.__value, 'websites': selected})
-		if issues:
-			raise ValueError(issues)
-		built = self.__collect_selected(pp, selected)
-		if None is built:
-			r = {'status': 'conflict', 'target': str(overview_md), 'detail': 'Website identity evidence changed; reassess its explicit selection'}
-		else:
-			stored, url_lines = built
-			r = self.__sync_bare_urls(pp, overview_md, url_lines, check=self.__check, source=pp.kb_dir / 'Analysis.json', attributes=stored)
-		return r
 	# @used-by :meth:`WebsiteCardSyncer.__commit_result()`
 	@staticmethod
 	def __write_render_files(target: Path, receipt_path: Path, payload: bytes, changed: bool, r_changed: bool, meta: dict, receipts: dict, entry: dict, base: dict, sha: str) -> dict:
@@ -192,18 +204,6 @@ class WebsiteCardSyncer:
 				replace_bytes(receipt_path, (json.dumps(receipts, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
 			r = {**base, 'status': 'published' if changed else 'unchanged', 'sha256': sha}
 		return r
-	# 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
-	# @used-by :func:`agent_tools.knowledge.sync_website_card()`
-	# @used-by :meth:`Df.Harness.Analysis.Publisher.Publisher.publish()`
-	# @used-by :meth:`Df.Harness.Project.CardSyncAuditor.CardSyncAuditor.audit()`
-	def sync(self) -> dict:
-		from agent_tools.path_registry import project_paths
-		pp = project_paths(self.__root, exact_root=True)
-		overview_md = dfh_resolve_overview_md(pp)
-		state = json.loads(pp.rendered_json.read_bytes()) if pp.rendered_json.exists() else {}
-		cached = state.get(str(overview_md), {}).get('managed_blocks', {}).get('websites', {}).get('data')
-		selected = self.__selections if None is not self.__selections else self.__value.get('websites', cached)
-		return {'status': 'unassessed', 'target': str(overview_md)} if None is selected else self.__sync_selected(pp, overview_md, selected)
 	# 2026-11-28 "Use .md root card via v2_upwork profile": https://github.com/dmitry-ai/harness/issues/415
 	# 2026-11-28 "Switch root .md to bare URLs and structured Red Flags headings": https://github.com/dmitry-ai/harness/issues/417
 	# @used-by :func:`agent_tools.knowledge.sync_initial_website()`

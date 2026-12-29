@@ -5,25 +5,6 @@ class CodeStylePreToolGate:
 	NAME = 'CODE-STYLE-GATE'
 	PRIORITY = 125
 	TOOLS = frozenset({'write_file', 'edit_file'})
-	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
-	# @used-by :meth:`CodeStylePreToolGate.check()`
-	@staticmethod
-	def __check_nonpy(repo_root, target, rel: str, new_text: str, name: str, pl: dict) -> list[str]:
-		from Df.Harness.Aspect.Stage import Stage
-		from Df.Harness.Aspect.StageAdapter import StageAdapter
-		from Df.Harness.Gate.NonPyCodeStyleSpecification import NonPyCodeStyleSpecification
-		pol = StageAdapter.resolve_policy_for_pre_tool(pl, target_path=str(target))
-		return NonPyCodeStyleSpecification(repo_root, rel, new_text, policy=pol, stage=Stage.PRE_TOOL, tool_name=name).violations()
-	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
-	# @used-by :meth:`CodeStylePreToolGate.check()`
-	@staticmethod
-	def __check_python(repo_root, target, rel: str, new_text: str, name: str, pl: dict) -> list[str]:
-		from Df.Harness.Aspect.Stage import Stage
-		from Df.Harness.Aspect.StageAdapter import StageAdapter
-		from Df.Harness.Gate.CodeStyleChecker import CodeStyleChecker
-		from Df.Harness.Tdd.Enforcement import Enforcement
-		pol = StageAdapter.resolve_policy_for_pre_tool(pl, target_path=str(target))
-		return CodeStyleChecker(rel, new_text, baseline_source=Enforcement.git_head_text(repo_root, rel), policy=pol, stage=Stage.PRE_TOOL, tool_name=name).check()
 	# 2026-12-17 "Enforce mage2pro non-Python coding conventions in rules and gates": https://github.com/dmitry-ai/harness/issues/772
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
@@ -52,3 +33,22 @@ class CodeStylePreToolGate:
 					errs = self.__check_python(repo_root, target, rel, new_text, name, pl) if None is not py_target else self.__check_nonpy(repo_root, target, rel, new_text, name, pl)
 					r = '; '.join(errs[:3]) if errs else None
 		return r
+	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
+	# @used-by :meth:`CodeStylePreToolGate.check()`
+	@staticmethod
+	def __check_nonpy(repo_root, target, rel: str, new_text: str, name: str, pl: dict) -> list[str]:
+		from Df.Harness.Aspect.Stage import Stage
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		from Df.Harness.Gate.NonPyCodeStyleSpecification import NonPyCodeStyleSpecification
+		pol = StageAdapter.resolve_policy_for_pre_tool(pl, target_path=str(target))
+		return NonPyCodeStyleSpecification(repo_root, rel, new_text, policy=pol, stage=Stage.PRE_TOOL, tool_name=name).violations()
+	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
+	# @used-by :meth:`CodeStylePreToolGate.check()`
+	@staticmethod
+	def __check_python(repo_root, target, rel: str, new_text: str, name: str, pl: dict) -> list[str]:
+		from Df.Harness.Aspect.Stage import Stage
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		from Df.Harness.Gate.CodeStyleChecker import CodeStyleChecker
+		from Df.Harness.Tdd.Enforcement import Enforcement
+		pol = StageAdapter.resolve_policy_for_pre_tool(pl, target_path=str(target))
+		return CodeStyleChecker(rel, new_text, baseline_source=Enforcement.git_head_text(repo_root, rel), policy=pol, stage=Stage.PRE_TOOL, tool_name=name).check()

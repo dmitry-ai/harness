@@ -69,6 +69,79 @@ class SshPosixTransport:
 		self.__runner = runner_fn if None is not runner_fn else self.__default_runner
 		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 		self.__stream_runner = stream_runner_fn if None is not stream_runner_fn else self.__default_stream_runner
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`SshPosixTransport.run_script()`
+	# @used-by :meth:`SshPosixTransport.stream_script_to_file()`
+	# @used-by tests/1–20/17.py::T17::t16
+	def build_ssh_argv(self, ssh_target: str, *, extra_options: Sequence[str]=()) -> list[str]:
+		target = str(ssh_target or '').strip()
+		if not target:
+			raise ValueError('ssh_target is required for remote transport')
+		# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
+		if None is self.__ssh_exe:
+			self.__ssh_exe = tool_path('ssh', project_root=self.__project_root)
+		opts = tuple(extra_options) if extra_options else self.__ssh_options
+		return [self.__ssh_exe.as_posix(), *opts, target, "tr -d '\\r' | bash -s"]
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight.MagentoDbPrivilegePreflight.capture()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__execute_detached_plan()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__poll_detached_worker()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__recover_failed_launch()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._execute_plan()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer.MagentoEmergencyRecoverer.__execute_and_verify()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoLogPruner.MagentoLogPruner.prune_logs()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.audit_drift()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.inspect_remote()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator._run_post_deploy_command()`
+	# @used-by tests/1–20/7.py::T7::t15
+	# @used-by tests/1–20/7.py::T7::t5
+	def run_script(self, ssh_target: str, script: str, *, confinement_prefix: str='', deploy_key: str='', env_vars: Mapping[str, str] | None=None, unset_vars: Sequence[str]=(), ssh_options: Sequence[str]=(), timeout: float=600.0) -> dict[str, Any]:
+		if confinement_prefix:
+			self.assert_confined(confinement_prefix, confinement_prefix)
+		argv = self.build_ssh_argv(ssh_target, extra_options=ssh_options)
+		payload = self.__prepend_env_header(script, deploy_key=deploy_key, env_vars=env_vars, unset_vars=unset_vars)
+		t0 = time.monotonic()
+		try:
+			proc = self.__runner(argv, input_text=payload, timeout=timeout)
+			rc, out_t, err_t, timed_out = (int(proc.returncode), str(proc.stdout or ''), str(proc.stderr or ''), False)
+		except (subprocess.TimeoutExpired, TimeoutError) as exc:
+			rc, out_t, err_t, timed_out = (124, str(getattr(exc, 'stdout', '') or ''), f'SSH transport timed out after {timeout}s ({exc})', True)
+		return {'argv': argv, 'duration_seconds': round(time.monotonic() - t0, 3), 'exit_code': rc, 'ok': 0 == rc and (not timed_out), 'stderr': err_t, 'stdout': out_t, 'timed_out': timed_out}
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__stream_and_finalize()`
+	# @used-by tests/121–140/129.py::T129::t3
+	# @used-by tests/21–40/32.py::T32::t2
+	def stream_script_to_file(self, ssh_target: str, script: str, output_path: Path | str, *, confinement_prefix: str='', deploy_key: str='', env_vars: Mapping[str, str] | None=None, unset_vars: Sequence[str]=(), ssh_options: Sequence[str]=(), timeout: float=600.0, max_bytes: int=536870912, chunk_size: int=65536) -> dict[str, Any]:
+		if confinement_prefix:
+			self.assert_confined(confinement_prefix, confinement_prefix)
+		argv, out, limit = (self.build_ssh_argv(ssh_target, extra_options=ssh_options), Path(output_path).resolve(), max(1, int(max_bytes)))
+		payload = self.__prepend_env_header(script, deploy_key=deploy_key, env_vars=env_vars, unset_vars=unset_vars).encode('utf-8')
+		out.parent.mkdir(parents=True, exist_ok=True)
+		t0, written, limit_hit, err_msg, ok = (time.monotonic(), 0, False, '', False)
+		# 2026-12-29
+		# "Enforce try..finally RAII cleanup in SshPosixTransport and atomic writes in PayloadWorkspace":
+		# https://github.com/dmitry-ai/harness/issues/1231
+		try:
+			with out.open('wb') as fh:
+				# @used-by :meth:`SshPosixTransport.stream_script_to_file()`
+				def _write(chunk: bytes) -> None:
+					nonlocal written
+					written += len(chunk)
+					if limit < written:
+						raise OverflowError(f'STREAM_MAX_BYTES_EXCEEDED: {written} > {limit}')
+					fh.write(chunk)
+				try:
+					rc, err_t, timed_out = self.__stream_runner(argv, input_bytes=payload, on_chunk=_write, timeout=timeout, chunk_size=chunk_size) if self.__stream_runner == self.__default_stream_runner else self.__stream_runner(argv, input_bytes=payload, on_chunk=_write, timeout=timeout)
+				except OverflowError as exc:
+					rc, err_t, timed_out, limit_hit, err_msg = (122, '', False, True, str(exc))
+				except (subprocess.TimeoutExpired, TimeoutError) as exc:
+					rc, err_t, timed_out = (124, f'SSH stream timed out after {timeout}s ({exc})', True)
+			ok = 0 == rc and (not timed_out) and (not limit_hit)
+		finally:
+			if not ok:
+				out.unlink(missing_ok=True)
+		return {'argv': argv, 'bytes_written': written, 'duration_seconds': round(time.monotonic() - t0, 3), 'error': err_msg or (err_t if not ok else ''), 'exit_code': rc, 'limit_exceeded': limit_hit, 'ok': ok, 'output_path': out.as_posix(), 'stderr': err_t, 'timed_out': timed_out}
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by :meth:`SshPosixTransport.__finish_stream_proc()`
 	@staticmethod
@@ -300,19 +373,6 @@ class SshPosixTransport:
 		lines.append('rm -rf "$_DF_STAGE" 2>/dev/null || true')
 		return '(\n' + '\n'.join(lines) + '\n)\n'
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`SshPosixTransport.run_script()`
-	# @used-by :meth:`SshPosixTransport.stream_script_to_file()`
-	# @used-by tests/1–20/17.py::T17::t16
-	def build_ssh_argv(self, ssh_target: str, *, extra_options: Sequence[str]=()) -> list[str]:
-		target = str(ssh_target or '').strip()
-		if not target:
-			raise ValueError('ssh_target is required for remote transport')
-		# 2026-12-26 "Fix cold-start duration spikes in T17 and T23 via lazy SSH resolution": https://github.com/dmitry-ai/harness/issues/973
-		if None is self.__ssh_exe:
-			self.__ssh_exe = tool_path('ssh', project_root=self.__project_root)
-		opts = tuple(extra_options) if extra_options else self.__ssh_options
-		return [self.__ssh_exe.as_posix(), *opts, target, "tr -d '\\r' | bash -s"]
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight.MagentoDbPrivilegePreflight.capture()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__poll_detached_worker()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__recover_failed_launch()`
@@ -346,66 +406,6 @@ class SshPosixTransport:
 		text = str(val)
 		escaped = text.replace("'", "'\"'\"'")
 		return f"'{escaped}'" if text else "''"
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight.MagentoDbPrivilegePreflight.capture()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__execute_detached_plan()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__poll_detached_worker()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__recover_failed_launch()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._execute_plan()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer.MagentoEmergencyRecoverer.__execute_and_verify()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoLogPruner.MagentoLogPruner.prune_logs()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.audit_drift()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.inspect_remote()`
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator._run_post_deploy_command()`
-	# @used-by tests/1–20/7.py::T7::t15
-	# @used-by tests/1–20/7.py::T7::t5
-	def run_script(self, ssh_target: str, script: str, *, confinement_prefix: str='', deploy_key: str='', env_vars: Mapping[str, str] | None=None, unset_vars: Sequence[str]=(), ssh_options: Sequence[str]=(), timeout: float=600.0) -> dict[str, Any]:
-		if confinement_prefix:
-			self.assert_confined(confinement_prefix, confinement_prefix)
-		argv = self.build_ssh_argv(ssh_target, extra_options=ssh_options)
-		payload = self.__prepend_env_header(script, deploy_key=deploy_key, env_vars=env_vars, unset_vars=unset_vars)
-		t0 = time.monotonic()
-		try:
-			proc = self.__runner(argv, input_text=payload, timeout=timeout)
-			rc, out_t, err_t, timed_out = (int(proc.returncode), str(proc.stdout or ''), str(proc.stderr or ''), False)
-		except (subprocess.TimeoutExpired, TimeoutError) as exc:
-			rc, out_t, err_t, timed_out = (124, str(getattr(exc, 'stdout', '') or ''), f'SSH transport timed out after {timeout}s ({exc})', True)
-		return {'argv': argv, 'duration_seconds': round(time.monotonic() - t0, 3), 'exit_code': rc, 'ok': 0 == rc and (not timed_out), 'stderr': err_t, 'stdout': out_t, 'timed_out': timed_out}
-	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__stream_and_finalize()`
-	# @used-by tests/121–140/129.py::T129::t3
-	# @used-by tests/21–40/32.py::T32::t2
-	def stream_script_to_file(self, ssh_target: str, script: str, output_path: Path | str, *, confinement_prefix: str='', deploy_key: str='', env_vars: Mapping[str, str] | None=None, unset_vars: Sequence[str]=(), ssh_options: Sequence[str]=(), timeout: float=600.0, max_bytes: int=536870912, chunk_size: int=65536) -> dict[str, Any]:
-		if confinement_prefix:
-			self.assert_confined(confinement_prefix, confinement_prefix)
-		argv, out, limit = (self.build_ssh_argv(ssh_target, extra_options=ssh_options), Path(output_path).resolve(), max(1, int(max_bytes)))
-		payload = self.__prepend_env_header(script, deploy_key=deploy_key, env_vars=env_vars, unset_vars=unset_vars).encode('utf-8')
-		out.parent.mkdir(parents=True, exist_ok=True)
-		t0, written, limit_hit, err_msg, ok = (time.monotonic(), 0, False, '', False)
-		# 2026-12-29
-		# "Enforce try..finally RAII cleanup in SshPosixTransport and atomic writes in PayloadWorkspace":
-		# https://github.com/dmitry-ai/harness/issues/1231
-		try:
-			with out.open('wb') as fh:
-				# @used-by :meth:`SshPosixTransport.stream_script_to_file()`
-				def _write(chunk: bytes) -> None:
-					nonlocal written
-					written += len(chunk)
-					if limit < written:
-						raise OverflowError(f'STREAM_MAX_BYTES_EXCEEDED: {written} > {limit}')
-					fh.write(chunk)
-				try:
-					rc, err_t, timed_out = self.__stream_runner(argv, input_bytes=payload, on_chunk=_write, timeout=timeout, chunk_size=chunk_size) if self.__stream_runner == self.__default_stream_runner else self.__stream_runner(argv, input_bytes=payload, on_chunk=_write, timeout=timeout)
-				except OverflowError as exc:
-					rc, err_t, timed_out, limit_hit, err_msg = (122, '', False, True, str(exc))
-				except (subprocess.TimeoutExpired, TimeoutError) as exc:
-					rc, err_t, timed_out = (124, f'SSH stream timed out after {timeout}s ({exc})', True)
-			ok = 0 == rc and (not timed_out) and (not limit_hit)
-		finally:
-			if not ok:
-				out.unlink(missing_ok=True)
-		return {'argv': argv, 'bytes_written': written, 'duration_seconds': round(time.monotonic() - t0, 3), 'error': err_msg or (err_t if not ok else ''), 'exit_code': rc, 'limit_exceeded': limit_hit, 'ok': ok, 'output_path': out.as_posix(), 'stderr': err_t, 'timed_out': timed_out}
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._rollback()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployPlanBuilder.MagentoDeployPlanBuilder.__build_hot_overlay()`

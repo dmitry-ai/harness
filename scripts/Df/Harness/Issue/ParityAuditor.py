@@ -33,19 +33,6 @@ class ParityAuditor:
 			self.__violations.append(f'EXEC-5 / SCOPE-4 parity violation: changes in similar source [{src_lbl}] require parity with peer {peer_root.as_posix()}{hint}; update peer code, file a porting GitHub issue via df_github_issue.py create --repo {target_repo}, or record an audited exemption via harness.py similar-project-exempt "{self.__root.as_posix()}" --peer "{target_repo}" --reason "<technical justification >= 30 chars>"')
 		rec = {'group_id': item.get('group_id'), 'source_projects': [Path(sp).as_posix() for sp in item.get('source_projects') or ()], 'peer_root': peer_root.as_posix(), 'peer_repos': peer_slugs, 'satisfied': satisfied, 'resolution': resolution, 'evidence': matched_ev}
 		return (rec, satisfied)
-	# @used-by :meth:`ParityAuditor.__match_exemption()`
-	@staticmethod
-	def __exemption_matches(ex: dict, peer_key: str, slug_keys: set[str]) -> bool:
-		ex_root_raw = str(ex.get('peer_root') or '').strip()
-		root_hit = False
-		if ex_root_raw:
-			try:
-				root_hit = Path(ex_root_raw).resolve().as_posix().lower() == peer_key
-			except OSError:
-				root_hit = ex_root_raw.replace('\\', '/').rstrip('/').lower() == peer_key
-		ex_repos = {str(s).strip().lower() for s in (ex.get('peer_repos') or ()) if str(s).strip()}
-		ex_peer = str(ex.get('peer') or '').strip().lower()
-		return root_hit or bool(ex_repos & slug_keys) or bool(ex_peer and (ex_peer in slug_keys or ex_peer.replace('\\', '/').rstrip('/') == peer_key))
 	# @used-by :meth:`ParityAuditor.__resolve_peer_parity()`
 	def __find_peer_issue(self, slug_keys: set[str]) -> tuple[str | None, str | None]:
 		res, ev = (None, None)
@@ -75,11 +62,6 @@ class ParityAuditor:
 				except (OSError, ValueError):
 					pass
 		return items
-	# @used-by :meth:`ParityAuditor.__resolve_peer_parity()`
-	@classmethod
-	def __match_exemption(cls, exemptions: list[dict], peer_root: Path, peer_slugs: list[str]) -> dict | None:
-		peer_key, slug_keys = (peer_root.as_posix().lower(), {s.lower() for s in peer_slugs})
-		return next((ex for ex in exemptions if 30 <= len(str(ex.get('reason') or '').strip()) and cls.__exemption_matches(ex, peer_key, slug_keys)), None)
 	# @used-by :meth:`ParityAuditor.__evaluate_peer_item()`
 	def __resolve_peer_parity(self, item: dict, peer_root: Path, peer_slugs: list[str], exemptions: list[dict]) -> tuple[str | None, str | None]:
 		if item.get('peer_touched'):
@@ -109,6 +91,24 @@ class ParityAuditor:
 				all_ok = all_ok and ok
 			r = {'verified': all_ok, 'peers': peer_records}
 		return r
+	# @used-by :meth:`ParityAuditor.__match_exemption()`
+	@staticmethod
+	def __exemption_matches(ex: dict, peer_key: str, slug_keys: set[str]) -> bool:
+		ex_root_raw = str(ex.get('peer_root') or '').strip()
+		root_hit = False
+		if ex_root_raw:
+			try:
+				root_hit = Path(ex_root_raw).resolve().as_posix().lower() == peer_key
+			except OSError:
+				root_hit = ex_root_raw.replace('\\', '/').rstrip('/').lower() == peer_key
+		ex_repos = {str(s).strip().lower() for s in (ex.get('peer_repos') or ()) if str(s).strip()}
+		ex_peer = str(ex.get('peer') or '').strip().lower()
+		return root_hit or bool(ex_repos & slug_keys) or bool(ex_peer and (ex_peer in slug_keys or ex_peer.replace('\\', '/').rstrip('/') == peer_key))
+	# @used-by :meth:`ParityAuditor.__resolve_peer_parity()`
+	@classmethod
+	def __match_exemption(cls, exemptions: list[dict], peer_root: Path, peer_slugs: list[str]) -> dict | None:
+		peer_key, slug_keys = (peer_root.as_posix().lower(), {s.lower() for s in peer_slugs})
+		return next((ex for ex in exemptions if 30 <= len(str(ex.get('reason') or '').strip()) and cls.__exemption_matches(ex, peer_key, slug_keys)), None)
 	# @used-by :meth:`ParityAuditor.__evaluate_peer_item()`
 	# @used-by :meth:`ParityAuditor.similar_project_repo_slugs()`
 	@staticmethod

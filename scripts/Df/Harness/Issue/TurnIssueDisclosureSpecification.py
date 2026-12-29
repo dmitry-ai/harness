@@ -14,21 +14,6 @@ class TurnIssueDisclosureSpecification:
 		self.__response = response
 		self.__root = Path(root).resolve() if None is not root else None
 		self.__candidate_repos = tuple(candidate_repos or ())
-	# @used-by :meth:`TurnIssueDisclosureSpecification.validate()`
-	@staticmethod
-	def __is_disclosed(prose: str, slug: str, num: int) -> bool:
-		esc = re.escape(slug)
-		url_pat = rf'https://github\.com/{esc}/issues/{int(num)}(?!\d)'
-		short_pat = rf'(?<![A-Za-z0-9_.-]){esc}#{int(num)}(?!\d)'
-		return bool(re.search(url_pat, prose, re.I) or re.search(short_pat, prose, re.I))
-	# @used-by :meth:`TurnIssueDisclosureSpecification.validate()`
-	@classmethod
-	def __mutating_actions(cls, info: dict[str, Any]) -> list[str]:
-		raw = [str(a).strip().lower() for a in (info.get('actions') or ()) if a]
-		last = str(info.get('last_action') or '').strip().lower()
-		if last and last not in raw:
-			raw.append(last)
-		return sorted({a for a in raw if a in cls.__MUTATING_ACTIONS})
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.audit()`
 	def validate(self) -> list[str]:
 		r: list[str] = []
@@ -44,3 +29,18 @@ class TurnIssueDisclosureSpecification:
 					acts_s = ', '.join(mut_acts)
 					r.append(f'EXEC-5 / UNDISCLOSED_TURN_ISSUE: Active turn mutated GitHub issue {url} ({acts_s}, state={eff_st}) without disclosing it in the response prose')
 		return r
+	# @used-by :meth:`TurnIssueDisclosureSpecification.validate()`
+	@staticmethod
+	def __is_disclosed(prose: str, slug: str, num: int) -> bool:
+		esc = re.escape(slug)
+		url_pat = rf'https://github\.com/{esc}/issues/{int(num)}(?!\d)'
+		short_pat = rf'(?<![A-Za-z0-9_.-]){esc}#{int(num)}(?!\d)'
+		return bool(re.search(url_pat, prose, re.I) or re.search(short_pat, prose, re.I))
+	# @used-by :meth:`TurnIssueDisclosureSpecification.validate()`
+	@classmethod
+	def __mutating_actions(cls, info: dict[str, Any]) -> list[str]:
+		raw = [str(a).strip().lower() for a in (info.get('actions') or ()) if a]
+		last = str(info.get('last_action') or '').strip().lower()
+		if last and last not in raw:
+			raw.append(last)
+		return sorted({a for a in raw if a in cls.__MUTATING_ACTIONS})

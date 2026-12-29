@@ -14,6 +14,27 @@ class Code3BlockCommentContinuityCheck:
 	__JS_TEMPLATE_SUFFIXES = frozenset({'.cjs', '.js', '.jsx', '.mjs', '.ts', '.tsx'})
 	__PRAGMA_RE = re.compile(r'^(?://|#)\s*(?:@?ts-|eslint-|noinspection\b|phpcs:|phpstan-|psalm-)', re.I)
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
+	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__issue_comment_style_specs()`
+	# @used-by tests/121–140/126.py::T126::t4
+	# @used-by tests/81–100/83.py::T83::t15
+	# @used-by tests/81–100/83.py::T83::t4
+	# @used-by tests/81–100/83.py::T83::t7
+	# @used-by tests/81–100/83.py::T83::t8
+	# @used-by tests/81–100/83.py::T83::t9
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		rel = IssueCommentScanner.rel_for_context(ctx)
+		suf = df_path_suffix(rel)
+		out: list[Violation] = []
+		if suf in IssueCommentScanner.BLOCK_DOC_SUFFIXES and IssueCommentScanner.is_governed_rel(rel) and (not NonPyCodeStyleSpecification.is_upstream_magento_core_file(ctx)):
+			text = ctx.raw_text()
+			lines, meta = (text.splitlines(), (suf, rel))
+			docs, line_cmts = self.__collect_docblocks(lines, self.scan_c_comments(text, suf))
+			for st, en, blk in docs:
+				for hit in (self.__check_before(lines, (st, blk), line_cmts, meta), self.__check_after(lines, en, line_cmts, meta)):
+					if None is not hit:
+						out.append(hit)
+		return tuple(out)
+	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# @used-by :meth:`Code3BlockCommentContinuityCheck.evaluate()`
 	@classmethod
 	def __check_after(cls, lines: list[str], end_ln: int, line_cmts: set[int], meta: tuple[str, str]) -> Violation | None:
@@ -146,27 +167,6 @@ class Code3BlockCommentContinuityCheck:
 		else:
 			i, ln = (i + 1, ln + (1 if '\n' == ch else 0))
 		return (i, ln, item)
-	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
-	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__issue_comment_style_specs()`
-	# @used-by tests/121–140/126.py::T126::t4
-	# @used-by tests/81–100/83.py::T83::t15
-	# @used-by tests/81–100/83.py::T83::t4
-	# @used-by tests/81–100/83.py::T83::t7
-	# @used-by tests/81–100/83.py::T83::t8
-	# @used-by tests/81–100/83.py::T83::t9
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		rel = IssueCommentScanner.rel_for_context(ctx)
-		suf = df_path_suffix(rel)
-		out: list[Violation] = []
-		if suf in IssueCommentScanner.BLOCK_DOC_SUFFIXES and IssueCommentScanner.is_governed_rel(rel) and (not NonPyCodeStyleSpecification.is_upstream_magento_core_file(ctx)):
-			text = ctx.raw_text()
-			lines, meta = (text.splitlines(), (suf, rel))
-			docs, line_cmts = self.__collect_docblocks(lines, self.scan_c_comments(text, suf))
-			for st, en, blk in docs:
-				for hit in (self.__check_before(lines, (st, blk), line_cmts, meta), self.__check_after(lines, en, line_cmts, meta)):
-					if None is not hit:
-						out.append(hit)
-		return tuple(out)
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3IssueCommentWrapCheck.Code3IssueCommentWrapCheck.__iter_comment_lines()`
 	@classmethod

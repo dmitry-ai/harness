@@ -27,17 +27,6 @@ class ProjectRenamer:
 		self.__ag_dirs, self.__folders_json = (antigravity_projects_dirs, antigravity_folders_json)
 		self.__targets, self.__registrars, self.__launcher_root = (targets, registrars, launcher_root)
 		self.__update_index_fn, self.__pre_snap_fn, self.__verify_fn = (update_index_fn, pre_snap_fn, verify_fn)
-	# @used-by :meth:`ProjectRenamer.__build_ag_registrar()`
-	# @used-by :meth:`ProjectRenamer.__sync_registrations()`
-	@staticmethod
-	def __antigravity_dirs_map(override: dict[str, Path] | None) -> dict[str, Path]:
-		if None is not override:
-			r = {k: Path(v) for k, v in override.items()}
-		else:
-			insts = platform_instances('antigravity', include_disabled=False)
-			ordered = sorted(insts.items(), key=lambda kv: (0 if kv[1].get('primary') else 1, kv[0]))
-			r = {iid: Path(inst['system_paths']['projects_dir']) for iid, inst in ordered if inst.get('system_paths', {}).get('projects_dir')}
-		return r
 	# @used-by :meth:`ProjectRenamer.rename()`
 	def __apply_mutations(self, old_root: Path, new_root: Path, new_label: str, new_kind: str, pj_old: dict, eff_launcher: Path | None, pre_snap: dict, backups: list, state_moves: list) -> tuple[str | None, dict | None, dict]:
 		clear_path_cache()
@@ -50,6 +39,71 @@ class ProjectRenamer:
 		reg_info = self.__sync_registrations(old_root, new_root, new_label, pj_old.get('request_date'), backups)
 		post_ver = PostRenameVerifier(old_root, new_root, pre_snap, launcher_root=eff_launcher).verify() if None is self.__verify_fn else self.__verify_fn(old_root, new_root, pre_snap, launcher_root=eff_launcher)
 		return (idx_file, reg_info, post_ver)
+	# @used-by :meth:`ProjectRenamer.__apply_mutations()`
+	def __sync_registrations(self, old_root: Path, new_root: Path, new_label: str, day_str: str, backups: list) -> dict | None:
+		daily_default = (Path(settings()['workspace_root']).resolve() / settings()['daily_root']).resolve()
+		regs_f = project_paths(new_root, exact_root=True).registrations_json
+		should = self.__register_native if None is not self.__register_native else (regs_f.is_file() or new_root.is_relative_to(daily_default))
+		r = None
+		if should:
+			pid = self.__sync_antigravity_native_files(old_root, new_root, new_label, day_str, self.__antigravity_dirs_map(self.__ag_dirs), backups)
+			eff_regs = dict(self.__registrars or {})
+			if 'antigravity' not in eff_regs:
+				custom_ag = self.__build_ag_registrar(self.__ag_dirs, self.__folders_json, pid)
+				if None is not custom_ag:
+					eff_regs['antigravity'] = custom_ag
+			backups.append((regs_f, regs_f.read_bytes() if regs_f.is_file() else None))
+			old_sha = RenameLineage.capture_file_sha(regs_f)
+			r = Registry(new_root, new_label, day_str).register(targets=self.__targets, registrars=eff_regs or None, single=False)
+			StateRewriter.refresh_workflow_file_hash(new_root, regs_f, old_sha)
+		return r
+	# @used-by :meth:`ProjectRenamer.rename()`
+	def __validate_inputs(self) -> tuple[Path, Path, str, str, dict]:
+		old_root = Path(self.__project_root).resolve()
+		pj_path = project_paths(old_root, exact_root=True).project_json
+		if not old_root.is_dir() or (not pj_path.is_file()):
+			raise ValueError(f'Existing Upwork project with \ua616/project.json required: {old_root}')
+		if not self.__domain and (not self.__topic):
+			raise LabelError('Specify --domain <host> or --topic "<Title>" for rename-project')
+		new_label, new_kind, _ = InitLabelResolver(domain=self.__domain, topic=self.__topic, strict_domain=bool(self.__domain)).resolve()
+		pj_old = json.loads(pj_path.read_text(encoding='utf-8-sig'))
+		match = _SEQ_PREFIX_RE.match(old_root.name)
+		new_root = old_root.parent / (f'{match.group(1)} - {new_label}' if match else new_label)
+		if new_root != old_root and new_root.exists() and old_root.name.casefold() != new_root.name.casefold():
+			raise FileExistsError(f'Target project directory already exists: {new_root}')
+		return (old_root, new_root, new_label, new_kind, pj_old)
+	# @used-by :func:`agent_tools.project_rename.rename_project()`
+	# @used-by :meth:`ProjectRenamer.maybe_promote_domain()`
+	def rename(self) -> dict:
+		old_root, new_root, new_label, new_kind, pj_old = self.__validate_inputs()
+		eff_launcher = PostRenameVerifier.infer_launcher_root(old_root, self.infer_daily_root(old_root, self.__daily_root), self.__launcher_root)
+		pre_snap = PostRenameVerifier.capture_pre_snapshot(old_root) if None is self.__pre_snap_fn else self.__pre_snap_fn(old_root)
+		same_dir, backups, state_moves = (new_root == old_root, [], [])
+		moved_cwd = None if same_dir else self.__rename_dir_safe(old_root, new_root)
+		try:
+			idx_file, reg_info, post_ver = self.__apply_mutations(old_root, new_root, new_label, new_kind, pj_old, eff_launcher, pre_snap, backups, state_moves)
+		except Exception:
+			self.__rollback(old_root, new_root, same_dir, moved_cwd, backups, state_moves)
+			raise
+		if not post_ver['valid']:
+			self.__rollback(old_root, new_root, same_dir, moved_cwd, backups, state_moves)
+			r = {'valid': False, 'renamed': False, 'rolled_back': True, 'old_project_dir': str(old_root), 'project_dir': str(old_root), 'job_id': pj_old['job_id'], 'label': pj_old.get('label'), 'launcher_root': str(eff_launcher) if None is not eff_launcher else None, 'post_verification': post_ver, 'errors': post_ver['errors']}
+		else:
+			if None is not moved_cwd and new_root.is_dir():
+				os.chdir(new_root)
+			r = {'valid': True, 'renamed': not same_dir, 'old_project_dir': str(old_root), 'project_dir': str(new_root), 'job_id': pj_old['job_id'], 'label': new_label, 'label_kind': new_kind, 'launcher_root': str(eff_launcher) if None is not eff_launcher else None, 'projects_index': idx_file, 'registration': reg_info, 'post_verification': post_ver}
+		return r
+	# @used-by :meth:`ProjectRenamer.__build_ag_registrar()`
+	# @used-by :meth:`ProjectRenamer.__sync_registrations()`
+	@staticmethod
+	def __antigravity_dirs_map(override: dict[str, Path] | None) -> dict[str, Path]:
+		if None is not override:
+			r = {k: Path(v) for k, v in override.items()}
+		else:
+			insts = platform_instances('antigravity', include_disabled=False)
+			ordered = sorted(insts.items(), key=lambda kv: (0 if kv[1].get('primary') else 1, kv[0]))
+			r = {iid: Path(inst['system_paths']['projects_dir']) for iid, inst in ordered if inst.get('system_paths', {}).get('projects_dir')}
+		return r
 	# @used-by :meth:`ProjectRenamer.__sync_registrations()`
 	@classmethod
 	def __build_ag_registrar(cls, ag_dirs: dict[str, Path] | None, folders_json: Path | None, preferred_id: str | None):
@@ -161,39 +215,6 @@ class ProjectRenamer:
 						payload['projectResources'] = {**(payload.get('projectResources') or {}), 'resources': [{'folderUri': new_root.as_uri()}]}
 						replace_bytes(target, (json.dumps(payload, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))
 		return pid
-	# @used-by :meth:`ProjectRenamer.__apply_mutations()`
-	def __sync_registrations(self, old_root: Path, new_root: Path, new_label: str, day_str: str, backups: list) -> dict | None:
-		daily_default = (Path(settings()['workspace_root']).resolve() / settings()['daily_root']).resolve()
-		regs_f = project_paths(new_root, exact_root=True).registrations_json
-		should = self.__register_native if None is not self.__register_native else (regs_f.is_file() or new_root.is_relative_to(daily_default))
-		r = None
-		if should:
-			pid = self.__sync_antigravity_native_files(old_root, new_root, new_label, day_str, self.__antigravity_dirs_map(self.__ag_dirs), backups)
-			eff_regs = dict(self.__registrars or {})
-			if 'antigravity' not in eff_regs:
-				custom_ag = self.__build_ag_registrar(self.__ag_dirs, self.__folders_json, pid)
-				if None is not custom_ag:
-					eff_regs['antigravity'] = custom_ag
-			backups.append((regs_f, regs_f.read_bytes() if regs_f.is_file() else None))
-			old_sha = RenameLineage.capture_file_sha(regs_f)
-			r = Registry(new_root, new_label, day_str).register(targets=self.__targets, registrars=eff_regs or None, single=False)
-			StateRewriter.refresh_workflow_file_hash(new_root, regs_f, old_sha)
-		return r
-	# @used-by :meth:`ProjectRenamer.rename()`
-	def __validate_inputs(self) -> tuple[Path, Path, str, str, dict]:
-		old_root = Path(self.__project_root).resolve()
-		pj_path = project_paths(old_root, exact_root=True).project_json
-		if not old_root.is_dir() or (not pj_path.is_file()):
-			raise ValueError(f'Existing Upwork project with \ua616/project.json required: {old_root}')
-		if not self.__domain and (not self.__topic):
-			raise LabelError('Specify --domain <host> or --topic "<Title>" for rename-project')
-		new_label, new_kind, _ = InitLabelResolver(domain=self.__domain, topic=self.__topic, strict_domain=bool(self.__domain)).resolve()
-		pj_old = json.loads(pj_path.read_text(encoding='utf-8-sig'))
-		match = _SEQ_PREFIX_RE.match(old_root.name)
-		new_root = old_root.parent / (f'{match.group(1)} - {new_label}' if match else new_label)
-		if new_root != old_root and new_root.exists() and old_root.name.casefold() != new_root.name.casefold():
-			raise FileExistsError(f'Target project directory already exists: {new_root}')
-		return (old_root, new_root, new_label, new_kind, pj_old)
 	# @used-by :func:`agent_tools.project_rename.apply_domain_promotion()`
 	@classmethod
 	def apply_domain_promotion(cls, project_root: Path, analysis_value: dict, result: dict, *, register_native: bool | None=None, launcher_root: Path | None=None, maybe_promote_fn=None) -> dict:
@@ -241,27 +262,6 @@ class ProjectRenamer:
 			else:
 				res = cls(root, domain=domain, daily_root=daily_root, register_native=register_native, launcher_root=launcher_root).rename() if None is rename_fn else rename_fn(root, domain=domain, daily_root=daily_root, register_native=register_native, launcher_root=launcher_root)
 				r = {**res, 'basis_id': basis_id}
-		return r
-	# @used-by :func:`agent_tools.project_rename.rename_project()`
-	# @used-by :meth:`ProjectRenamer.maybe_promote_domain()`
-	def rename(self) -> dict:
-		old_root, new_root, new_label, new_kind, pj_old = self.__validate_inputs()
-		eff_launcher = PostRenameVerifier.infer_launcher_root(old_root, self.infer_daily_root(old_root, self.__daily_root), self.__launcher_root)
-		pre_snap = PostRenameVerifier.capture_pre_snapshot(old_root) if None is self.__pre_snap_fn else self.__pre_snap_fn(old_root)
-		same_dir, backups, state_moves = (new_root == old_root, [], [])
-		moved_cwd = None if same_dir else self.__rename_dir_safe(old_root, new_root)
-		try:
-			idx_file, reg_info, post_ver = self.__apply_mutations(old_root, new_root, new_label, new_kind, pj_old, eff_launcher, pre_snap, backups, state_moves)
-		except Exception:
-			self.__rollback(old_root, new_root, same_dir, moved_cwd, backups, state_moves)
-			raise
-		if not post_ver['valid']:
-			self.__rollback(old_root, new_root, same_dir, moved_cwd, backups, state_moves)
-			r = {'valid': False, 'renamed': False, 'rolled_back': True, 'old_project_dir': str(old_root), 'project_dir': str(old_root), 'job_id': pj_old['job_id'], 'label': pj_old.get('label'), 'launcher_root': str(eff_launcher) if None is not eff_launcher else None, 'post_verification': post_ver, 'errors': post_ver['errors']}
-		else:
-			if None is not moved_cwd and new_root.is_dir():
-				os.chdir(new_root)
-			r = {'valid': True, 'renamed': not same_dir, 'old_project_dir': str(old_root), 'project_dir': str(new_root), 'job_id': pj_old['job_id'], 'label': new_label, 'label_kind': new_kind, 'launcher_root': str(eff_launcher) if None is not eff_launcher else None, 'projects_index': idx_file, 'registration': reg_info, 'post_verification': post_ver}
 		return r
 	# @used-by :func:`agent_tools.project_rename.resolve_promotable_target_domain()`
 	# @used-by :meth:`Df.Harness.Project.DriftAuditor.DriftAuditor.audit()`

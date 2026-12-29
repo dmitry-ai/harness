@@ -19,6 +19,25 @@ class SubprocessHygieneChecker:
 		self.__path = path
 		self.__source = source
 		self.__baseline_source = baseline_source
+	# @used-by :func:`agent_tools.subprocess_hygiene_gate.check_subprocess_hygiene_violations()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck.StagedSubprocessHygieneCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_write()`
+	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneStagedGate.SubprocessHygieneStagedGate.verify()`
+	# @used-by tests/21–40/23.py::T23::t1
+	def check(self) -> list[str]:
+		r: list[str] = []
+		if SubprocessHygieneChecker.is_target(self.__path):
+			rel_label = Path(self.__path).as_posix()
+			cur = SubprocessHygieneChecker.__scan_source_findings(rel_label, self.__source)
+			if cur:
+				base = SubprocessHygieneChecker.__scan_source_findings(rel_label, self.__baseline_source) if None is not self.__baseline_source else None
+				base_counts = Counter((sig for sig, _ in (base or ())))
+				for sig, msg in cur:
+					if 0 < base_counts[sig]:
+						base_counts[sig] -= 1
+					else:
+						r.append(msg)
+		return r
 	# @used-by :meth:`SubprocessHygieneChecker.__scan_source_findings()`
 	@staticmethod
 	def __call_violations(call: ast.Call, fn_name: str, rel_label: str) -> list[tuple[tuple[str, str, str], str]]:
@@ -107,22 +126,3 @@ class SubprocessHygieneChecker:
 		rel = Path(str(path)).as_posix()
 		low = rel.casefold()
 		return low.endswith('.py') and (not low.startswith(('\ua616/', '\ua66e/', '.git/'))) and (CodeClassifier.is_test_file(rel) or bool(SubprocessHygieneChecker.__LAUNCHER_NAME_RE.search(Path(rel).name)))
-	# @used-by :func:`agent_tools.subprocess_hygiene_gate.check_subprocess_hygiene_violations()`
-	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedSubprocessHygieneCheck.StagedSubprocessHygieneCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_write()`
-	# @used-by :meth:`Df.Harness.Gate.SubprocessHygieneStagedGate.SubprocessHygieneStagedGate.verify()`
-	# @used-by tests/21–40/23.py::T23::t1
-	def check(self) -> list[str]:
-		r: list[str] = []
-		if SubprocessHygieneChecker.is_target(self.__path):
-			rel_label = Path(self.__path).as_posix()
-			cur = SubprocessHygieneChecker.__scan_source_findings(rel_label, self.__source)
-			if cur:
-				base = SubprocessHygieneChecker.__scan_source_findings(rel_label, self.__baseline_source) if None is not self.__baseline_source else None
-				base_counts = Counter((sig for sig, _ in (base or ())))
-				for sig, msg in cur:
-					if 0 < base_counts[sig]:
-						base_counts[sig] -= 1
-					else:
-						r.append(msg)
-		return r

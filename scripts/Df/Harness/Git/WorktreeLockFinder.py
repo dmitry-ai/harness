@@ -17,11 +17,6 @@ class WorktreeLockFinder:
 	def __init__(self, wt_path: Path, *, process_rows: list[dict[str, Any]] | None=None) -> None:
 		self.__wt_path = Path(wt_path).resolve()
 		self.__process_rows = process_rows
-	# @used-by :meth:`WorktreeLockFinder.__parse_row()`
-	# @used-by :meth:`WorktreeLockFinder.find()`
-	@staticmethod
-	def __norm_posix(value: str | Path) -> str:
-		return df_path_posix(value or '').casefold().rstrip('/')
 	# @used-by :meth:`WorktreeLockFinder.find()`
 	def __parse_row(self, row: dict[str, Any], target_posix: str, target_win: str) -> dict[str, Any] | None:
 		r: dict[str, Any] | None = None
@@ -37,6 +32,25 @@ class WorktreeLockFinder:
 					name = str(row.get('Name') or row.get('name') or 'unknown').strip()
 					r = {'pid': pid, 'name': name, 'command_line': cmd[:300]}
 		return r
+	# @used-by :func:`agent_tools.worktree_guard.find_worktree_lock_holders()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeRemovalGuard.WorktreeRemovalGuard.__find_holders()`
+	def find(self) -> list[dict[str, Any]]:
+		rows = self.__process_rows if None is not self.__process_rows else self.__query_win32()
+		target_posix = self.__norm_posix(self.__wt_path)
+		target_win = str(self.__wt_path).casefold().rstrip('\\')
+		found: list[dict[str, Any]] = []
+		seen: set[int] = set()
+		for row in rows:
+			item = self.__parse_row(row, target_posix, target_win)
+			if None is not item and item['pid'] not in seen:
+				seen.add(item['pid'])
+				found.append(item)
+		return found
+	# @used-by :meth:`WorktreeLockFinder.__parse_row()`
+	# @used-by :meth:`WorktreeLockFinder.find()`
+	@staticmethod
+	def __norm_posix(value: str | Path) -> str:
+		return df_path_posix(value or '').casefold().rstrip('/')
 	# @used-by :meth:`WorktreeLockFinder.find()`
 	@staticmethod
 	def __query_win32() -> list[dict[str, Any]]:
@@ -69,17 +83,3 @@ class WorktreeLockFinder:
 				cands = []
 			r = next((str(Path(cand)) for cand in cands if Path(cand).is_file()), 'pwsh')
 		return r
-	# @used-by :func:`agent_tools.worktree_guard.find_worktree_lock_holders()`
-	# @used-by :meth:`Df.Harness.Git.WorktreeRemovalGuard.WorktreeRemovalGuard.__find_holders()`
-	def find(self) -> list[dict[str, Any]]:
-		rows = self.__process_rows if None is not self.__process_rows else self.__query_win32()
-		target_posix = self.__norm_posix(self.__wt_path)
-		target_win = str(self.__wt_path).casefold().rstrip('\\')
-		found: list[dict[str, Any]] = []
-		seen: set[int] = set()
-		for row in rows:
-			item = self.__parse_row(row, target_posix, target_win)
-			if None is not item and item['pid'] not in seen:
-				seen.add(item['pid'])
-				found.append(item)
-		return found

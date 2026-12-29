@@ -111,30 +111,6 @@ class WorktreeRebaseVerifier:
 			elif 'unresolved' == kind:
 				closed = False
 		return closed
-	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
-	# @used-by :meth:`WorktreeRebaseVerifier.__collect_node_tags()`
-	# @used-by :meth:`WorktreeRebaseVerifier.__extract_local_symbol_tags()`
-	@staticmethod
-	def __extract_header_tags(lines: list[str], start_line: int) -> list[str]:
-		tags: list[str] = []
-		idx = start_line - 2
-		while 0 <= idx and (not lines[idx].strip() or lines[idx].lstrip().startswith(('#', '@'))):
-			if lines[idx].lstrip().startswith('#'):
-				m = WorktreeRebaseVerifier.__XREF_LINE_RE.match(lines[idx])
-				if None is not m:
-					tags.append(m.group(1))
-			idx -= 1
-		return tags
-	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
-	# @used-by :meth:`WorktreeRebaseVerifier.__collect_node_tags()`
-	@staticmethod
-	def __extract_local_symbol_tags(lines: list[str], sym: str) -> list[str]:
-		pat = re.compile(rf'^\s*(?:async\s+)?(?:def|class)\s+{re.escape(sym)}\b')
-		tags: list[str] = []
-		for idx, line in enumerate(lines, start=1):
-			if None is not pat.match(line):
-				tags.extend(WorktreeRebaseVerifier.__extract_header_tags(lines, idx))
-		return tags
 	# @used-by :meth:`WorktreeRebaseVerifier.__check_diff_coverage()`
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_uncached_land_checks()`
@@ -379,12 +355,6 @@ class WorktreeRebaseVerifier:
 			found.setdefault(cand.resolve(), cand)
 		return (sorted(found.values()), xref_closed)
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
-	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
-	@staticmethod
-	def __uncovered_summary(added: dict) -> dict:
-		uncovered = [f"{rel}:{fn['name']} (L{fn.get('start_line', fn.get('lineno', 1))})" for rel, v in sorted(added.items()) for fn in v]
-		return {'valid': False, 'checked_functions': len(uncovered), 'uncovered': uncovered}
-	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__select_preflight_tests()`
 	def __walk_xref_callers(self, tests_dir: Path, added: dict, *, max_tests: int) -> tuple[list[Path], bool]:
 		queue: list[tuple[Path, int | None, str | None]] = [(self.__wt_path / rel, int(fn.get('start_line', fn.get('lineno', 1))), None) for rel, funcs in sorted(added.items()) for fn in funcs]
@@ -427,3 +397,33 @@ class WorktreeRebaseVerifier:
 					parent_err = self.__check_parent_requirement()
 					r = (self.__fail_land('parent_required', parent_err), 0, None, None) if None is not parent_err else self.__run_land_checks()
 		return r
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__collect_node_tags()`
+	# @used-by :meth:`WorktreeRebaseVerifier.__extract_local_symbol_tags()`
+	@staticmethod
+	def __extract_header_tags(lines: list[str], start_line: int) -> list[str]:
+		tags: list[str] = []
+		idx = start_line - 2
+		while 0 <= idx and (not lines[idx].strip() or lines[idx].lstrip().startswith(('#', '@'))):
+			if lines[idx].lstrip().startswith('#'):
+				m = WorktreeRebaseVerifier.__XREF_LINE_RE.match(lines[idx])
+				if None is not m:
+					tags.append(m.group(1))
+			idx -= 1
+		return tags
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__collect_node_tags()`
+	@staticmethod
+	def __extract_local_symbol_tags(lines: list[str], sym: str) -> list[str]:
+		pat = re.compile(rf'^\s*(?:async\s+)?(?:def|class)\s+{re.escape(sym)}\b')
+		tags: list[str] = []
+		for idx, line in enumerate(lines, start=1):
+			if None is not pat.match(line):
+				tags.extend(WorktreeRebaseVerifier.__extract_header_tags(lines, idx))
+		return tags
+	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
+	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`
+	@staticmethod
+	def __uncovered_summary(added: dict) -> dict:
+		uncovered = [f"{rel}:{fn['name']} (L{fn.get('start_line', fn.get('lineno', 1))})" for rel, v in sorted(added.items()) for fn in v]
+		return {'valid': False, 'checked_functions': len(uncovered), 'uncovered': uncovered}

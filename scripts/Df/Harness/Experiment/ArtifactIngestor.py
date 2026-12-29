@@ -72,6 +72,12 @@ class ArtifactIngestor:
 				saved.append({'id': ident, 'role': 'native-tool-output', 'native_event_id': event['id'], 'sha256': df_sha256(raw), 'bytes': len(raw)})
 				contents[ident] = raw
 			self.__append_aliases(saved, contents, native_aliases, {ev['id']: ev for ev in trace['events']})
+	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.record_run()`
+	def ingest(self) -> tuple[list, dict]:
+		saved, contents, native_aliases = self.__ingest_raw()
+		self.__ingest_trace(saved, contents, native_aliases)
+		self.__run['artifacts'] = saved
+		return (saved, contents)
 	# @used-by :meth:`ArtifactIngestor.__build_item()`
 	# @used-by :meth:`Df.Harness.Experiment.ArtifactVerifier.ArtifactVerifier.__verify_artifact()`
 	@staticmethod
@@ -88,12 +94,6 @@ class ArtifactIngestor:
 			except (ValueError, TypeError, AttributeError):
 				pass
 		return (artifact, raw)
-	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.record_run()`
-	def ingest(self) -> tuple[list, dict]:
-		saved, contents, native_aliases = self.__ingest_raw()
-		self.__ingest_trace(saved, contents, native_aliases)
-		self.__run['artifacts'] = saved
-		return (saved, contents)
 	# @used-by :meth:`ArtifactIngestor.__append_aliases()`
 	# @used-by :meth:`ArtifactIngestor.__ingest_trace()`
 	# @used-by :meth:`Df.Harness.Experiment.ArtifactVerifier.ArtifactVerifier.__verify_trace()`

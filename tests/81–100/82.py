@@ -42,70 +42,6 @@ class T82(unittest.TestCase):
 	_TMP_ROOT = Path(tempfile.mkdtemp(prefix='df_t82_')).resolve()
 	_WARM = (AspectCatalog.sub_registry(AspectCatalog.ISSUE_SCOPE_ASPECT_IDS), IssueScopeContextResolver.resolve({'env': {}}), Linter().lint('Warm issue body text.\n', is_title=False, parent_number=1), Linter().lint_issue_scope('Warm title', _GOOD_LEAF, {'env': {}, 'policy': TurnAspectPolicy.empty()}), TurnTelemetryRepository.sync_active_pointer(_TMP_ROOT, _TMP_ROOT, 'w', 'w', native_start_step=0, backend=_TMP_ROOT), _warm_ro.workspace_issue_allowances(None), _warm_app.read_digest(_TMP_ROOT, 'warm', 'warm'), _warm_tpr.read_policy(_TMP_ROOT, 'warm'), StageAdapter.resolve_policy(), WorktreeAuditPolicy.logical_unit_count(_TMP_ROOT, ['scripts/a.py']), github_issue.build_parser(), extract_leading_metadata_header('plain'), _warm_pp(_TMP_ROOT), _warm_imp)
 	atexit.register(shutil.rmtree, _TMP_ROOT, True)
-	# 2026-12-27
-	# "Preserve leading JSON metadata header during df_github_issue edit":
-	# https://github.com/dmitry-ai/harness/issues/1068
-	# @used-by :meth:`T82.t6()`
-	# @used-by :meth:`T82.t7()`
-	# @used-by :meth:`T82.t8()`
-	@staticmethod
-	def _edit_args(bf: Path, root: Path, no_meta: bool=False) -> SimpleNamespace:
-		return SimpleNamespace(body_file=str(bf), consume_input=False, conversation=None, issue=5, label=None, no_metadata=no_meta, parent=None, project_root=str(root), repo='acme/demo', repo_root=str(root), state=None, target_locale='en-US', title=None, title_file=None)
-	# 2026-12-27
-	# "Preserve leading JSON metadata header during df_github_issue edit":
-	# https://github.com/dmitry-ai/harness/issues/1068
-	# @used-by :meth:`T82.t6()`
-	# @used-by :meth:`T82.t7()`
-	# @used-by :meth:`T82.t8()`
-	@staticmethod
-	def _edit_scope_ctx(root: Path) -> tuple[list[tuple[Path, Path]], dict]:
-		return ([(root / '\ua616/KB/Evidence/GitHub', root / '\ua616/data/turns')], {'backend': None, 'code_repo': root, 'conversation_id': None, 'env': {}, 'instance': None, 'platform': None, 'policy': TurnAspectPolicy.empty(), 'project_root': root, 'turn_key': None, 'turns_dir': None})
-	# 2026-12-27
-	# "Preserve leading JSON metadata header during df_github_issue edit":
-	# https://github.com/dmitry-ai/harness/issues/1068
-	# @used-by :meth:`T82.t6()`
-	# @used-by :meth:`T82.t7()`
-	# @used-by :meth:`T82.t8()`
-	@staticmethod
-	def _fake_edit_api(store: dict[str, str], patches: list[dict]):
-		# @used-by :meth:`T82._fake_edit_api()`
-		def _api(endpoint: str, *, method: str='GET', payload: dict | None=None, paginate: bool=False):
-			if 'PATCH' == method and isinstance(payload, dict):
-				patches.append(dict(payload))
-				if 'body' in payload:
-					store['body'] = str(payload['body'])
-			return {'body': store['body'], 'html_url': 'https://github.com/acme/demo/issues/5', 'id': 500, 'number': 5, 'state': 'open', 'title': 'Fix metadata edit'}
-		return _api
-	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
-	# @used-by :meth:`T82.t1()`
-	# @used-by :meth:`T82.t4()`
-	# @used-by :meth:`T82.t5()`
-	@staticmethod
-	def _extract_reply(prompt: str, atomic: bool, tasks: list[str] | None=None) -> dict:
-		sha = next((ln.split(':', 1)[1].strip() for ln in prompt.splitlines() if ln.startswith('package_sha256:')), '')
-		pay = {'atomic': atomic, 'detected_tasks': list(tasks or ()), 'package_sha256': sha, 'rationale': 'checked', 'schema_version': 1}
-		return {'latency_ms': 1, 'model': 'test', 'platform': 'antigravity', 'raw_text': json.dumps(pay)}
-	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
-	# @used-by :meth:`T82.t1()`
-	# @used-by :meth:`T82.t2()`
-	# @used-by :meth:`T82.t3()`
-	# @used-by :meth:`T82.t6()`
-	# @used-by :meth:`T82.t7()`
-	# @used-by :meth:`T82.t8()`
-	@classmethod
-	def _seed_ws(cls, name: str, body_text: str, *, slug: str='acme/demo') -> tuple[Path, Path, Path]:
-		root = cls._TMP_ROOT / name
-		tdir, sc = (root / '\ua616/data/turns', root / '\ua616/data/scratch')
-		tdir.mkdir(parents=True, exist_ok=True)
-		sc.mkdir(parents=True, exist_ok=True)
-		(root / '.git').mkdir(exist_ok=True)
-		(root / '.git/config').write_text(f'[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
-		bf = sc / 'body.md'
-		# 2026-12-27
-		# "Preserve leading JSON metadata header during df_github_issue edit":
-		# https://github.com/dmitry-ai/harness/issues/1068
-		bf.write_text(body_text, encoding='utf-8', newline='\n')
-		return (root, tdir, bf)
 	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -243,5 +179,69 @@ class T82(unittest.TestCase):
 			rc_no = Service(api_fn=self._fake_edit_api(s_no, p_no), linter=Linter()).cmd_edit(self._edit_args(bf, root, no_meta=True))
 		self.assertEqual((0, 0, 0), (rc_rem, rc_new, rc_no))
 		self.assertEqual((meta, meta, None), (extract_leading_metadata_header(p_rem[0]['body'])[0], extract_leading_metadata_header(p_new[0]['body'])[0], extract_leading_metadata_header(p_no[0]['body'])[0]))
+	# 2026-12-27
+	# "Preserve leading JSON metadata header during df_github_issue edit":
+	# https://github.com/dmitry-ai/harness/issues/1068
+	# @used-by :meth:`T82.t6()`
+	# @used-by :meth:`T82.t7()`
+	# @used-by :meth:`T82.t8()`
+	@staticmethod
+	def _edit_args(bf: Path, root: Path, no_meta: bool=False) -> SimpleNamespace:
+		return SimpleNamespace(body_file=str(bf), consume_input=False, conversation=None, issue=5, label=None, no_metadata=no_meta, parent=None, project_root=str(root), repo='acme/demo', repo_root=str(root), state=None, target_locale='en-US', title=None, title_file=None)
+	# 2026-12-27
+	# "Preserve leading JSON metadata header during df_github_issue edit":
+	# https://github.com/dmitry-ai/harness/issues/1068
+	# @used-by :meth:`T82.t6()`
+	# @used-by :meth:`T82.t7()`
+	# @used-by :meth:`T82.t8()`
+	@staticmethod
+	def _edit_scope_ctx(root: Path) -> tuple[list[tuple[Path, Path]], dict]:
+		return ([(root / '\ua616/KB/Evidence/GitHub', root / '\ua616/data/turns')], {'backend': None, 'code_repo': root, 'conversation_id': None, 'env': {}, 'instance': None, 'platform': None, 'policy': TurnAspectPolicy.empty(), 'project_root': root, 'turn_key': None, 'turns_dir': None})
+	# 2026-12-27
+	# "Preserve leading JSON metadata header during df_github_issue edit":
+	# https://github.com/dmitry-ai/harness/issues/1068
+	# @used-by :meth:`T82.t6()`
+	# @used-by :meth:`T82.t7()`
+	# @used-by :meth:`T82.t8()`
+	@staticmethod
+	def _fake_edit_api(store: dict[str, str], patches: list[dict]):
+		# @used-by :meth:`T82._fake_edit_api()`
+		def _api(endpoint: str, *, method: str='GET', payload: dict | None=None, paginate: bool=False):
+			if 'PATCH' == method and isinstance(payload, dict):
+				patches.append(dict(payload))
+				if 'body' in payload:
+					store['body'] = str(payload['body'])
+			return {'body': store['body'], 'html_url': 'https://github.com/acme/demo/issues/5', 'id': 500, 'number': 5, 'state': 'open', 'title': 'Fix metadata edit'}
+		return _api
+	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+	# @used-by :meth:`T82.t1()`
+	# @used-by :meth:`T82.t4()`
+	# @used-by :meth:`T82.t5()`
+	@staticmethod
+	def _extract_reply(prompt: str, atomic: bool, tasks: list[str] | None=None) -> dict:
+		sha = next((ln.split(':', 1)[1].strip() for ln in prompt.splitlines() if ln.startswith('package_sha256:')), '')
+		pay = {'atomic': atomic, 'detected_tasks': list(tasks or ()), 'package_sha256': sha, 'rationale': 'checked', 'schema_version': 1}
+		return {'latency_ms': 1, 'model': 'test', 'platform': 'antigravity', 'raw_text': json.dumps(pay)}
+	# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+	# @used-by :meth:`T82.t1()`
+	# @used-by :meth:`T82.t2()`
+	# @used-by :meth:`T82.t3()`
+	# @used-by :meth:`T82.t6()`
+	# @used-by :meth:`T82.t7()`
+	# @used-by :meth:`T82.t8()`
+	@classmethod
+	def _seed_ws(cls, name: str, body_text: str, *, slug: str='acme/demo') -> tuple[Path, Path, Path]:
+		root = cls._TMP_ROOT / name
+		tdir, sc = (root / '\ua616/data/turns', root / '\ua616/data/scratch')
+		tdir.mkdir(parents=True, exist_ok=True)
+		sc.mkdir(parents=True, exist_ok=True)
+		(root / '.git').mkdir(exist_ok=True)
+		(root / '.git/config').write_text(f'[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
+		bf = sc / 'body.md'
+		# 2026-12-27
+		# "Preserve leading JSON metadata header during df_github_issue edit":
+		# https://github.com/dmitry-ai/harness/issues/1068
+		bf.write_text(body_text, encoding='utf-8', newline='\n')
+		return (root, tdir, bf)
 if '__main__' == __name__:
 	unittest.main()

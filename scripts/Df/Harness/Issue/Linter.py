@@ -38,6 +38,60 @@ _TECH_MARKERS = ('app/code/', 'vendor/', '::', '### Problem', '## 1. Root Cause'
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class Linter:
 	__normalize_fn = None
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :func:`agent_tools.github_issue.lint_issue_markdown()`
+	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
+	# @used-by :meth:`Df.Harness.Issue.RepoAuditor.RepoAuditor.__audit_comments()`
+	# @used-by :meth:`Df.Harness.Issue.RepoAuditor.RepoAuditor.__audit_issues()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__edit_parent_only()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__lint_remote_body_for_parent()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__mutation_readback_check()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__post_close_comment()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.run_verified_mutation()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
+	# @used-by tests/101–120/114.py
+	# @used-by tests/21–40/24.py::T24::t10
+	# @used-by tests/21–40/25.py::T25::t4
+	# @used-by tests/61–80/80.py::T80::t1
+	# @used-by tests/81–100/82.py
+	def lint(self, text: str, *, is_title: bool=False, target_locale: str='en-US', container_text: str | None=None, check_structure_policy: bool=True, parent_number: int | None=None, repo: str | None=None, self_number: int | None=None, workspace_root: Path | None=None, allow_triage_only: bool=False, allow_design_draft: bool=False) -> list[dict[str, Any]]:
+		from Df.Harness.Grounding.LocaleVerifier import LocaleVerifier
+		r: list[dict[str, Any]] = []
+		if not isinstance(text, str) or not text.strip():
+			r.append({'code': 'EMPTY_TEXT', 'message': 'Text is empty or whitespace-only'})
+		else:
+			# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
+			self.__check_encoding_and_patterns(text, r)
+			if not is_title:
+				self.__check_body_blocks(text, r, check_structure_policy=check_structure_policy, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=workspace_root, allow_triage_only=allow_triage_only, allow_design_draft=allow_design_draft)
+			r.extend(LocaleVerifier(text, target_locale=target_locale, container_text=container_text, is_title=is_title).verify())
+		return r
+	# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
+	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__mutation_readback_check()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.run_verified_mutation()`
+	# @used-by tests/101–120/114.py
+	# @used-by tests/61–80/80.py::T80::t2
+	# @used-by tests/81–100/82.py
+	# @used-by tests/81–100/82.py::T82::t3
+	# @uses :meth:`Df.Harness.Aspect.Checks.Exec5IssueAtomicScopeCheck.Exec5IssueAtomicScopeCheck.evaluate()`
+	def lint_issue_scope(self, title: str | None, body: str | None, ctx: Mapping[str, Any] | None=None) -> list[dict[str, str]]:
+		c = ctx if isinstance(ctx, Mapping) else {}
+		pair = self.__resolve_scope_inputs(title, body, c)
+		r: list[dict[str, str]] = []
+		if None is not pair:
+			from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+			from Df.Harness.Aspect.GateEngine import GateEngine
+			from Df.Harness.Aspect.Stage import Stage
+			from Df.Harness.Aspect.StageAdapter import StageAdapter
+			# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
+			ec = self.__enrich_scope_ctx(c)
+			pol = self.__resolve_scope_policy(ec)
+			tgt, s_ctx = StageAdapter.for_answer_prepare(pair[1], surface='markdown_file', extra={**ec, 'body': pair[1], 'policy': pol, 'title': pair[0]}, policy=pol)
+			dec = GateEngine(AspectCatalog.sub_registry(AspectCatalog.ISSUE_SCOPE_ASPECT_IDS)).evaluate(Stage.ANSWER_PREPARE, tgt, s_ctx, policy=pol)
+			r = [{'code': v.fingerprint or 'ISSUE_SCOPE_VIOLATION', 'message': v.message.partition(': ')[2] or v.message} for v in dec['violations']]
+		return r
 	# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
 	# @used-by :meth:`Linter.lint()`
@@ -213,60 +267,6 @@ class Linter:
 			r = None
 		else:
 			r = int(m.group(2) or m.group(3))
-		return r
-	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
-	# @used-by :func:`agent_tools.github_issue.lint_issue_markdown()`
-	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
-	# @used-by :meth:`Df.Harness.Issue.RepoAuditor.RepoAuditor.__audit_comments()`
-	# @used-by :meth:`Df.Harness.Issue.RepoAuditor.RepoAuditor.__audit_issues()`
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.__edit_parent_only()`
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.__lint_remote_body_for_parent()`
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.__mutation_readback_check()`
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.__post_close_comment()`
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.run_verified_mutation()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_comments_evidence()`
-	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__lint_saved_issue_obj()`
-	# @used-by tests/101–120/114.py
-	# @used-by tests/21–40/24.py::T24::t10
-	# @used-by tests/21–40/25.py::T25::t4
-	# @used-by tests/61–80/80.py::T80::t1
-	# @used-by tests/81–100/82.py
-	def lint(self, text: str, *, is_title: bool=False, target_locale: str='en-US', container_text: str | None=None, check_structure_policy: bool=True, parent_number: int | None=None, repo: str | None=None, self_number: int | None=None, workspace_root: Path | None=None, allow_triage_only: bool=False, allow_design_draft: bool=False) -> list[dict[str, Any]]:
-		from Df.Harness.Grounding.LocaleVerifier import LocaleVerifier
-		r: list[dict[str, Any]] = []
-		if not isinstance(text, str) or not text.strip():
-			r.append({'code': 'EMPTY_TEXT', 'message': 'Text is empty or whitespace-only'})
-		else:
-			# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
-			self.__check_encoding_and_patterns(text, r)
-			if not is_title:
-				self.__check_body_blocks(text, r, check_structure_policy=check_structure_policy, parent_number=parent_number, repo=repo, self_number=self_number, workspace_root=workspace_root, allow_triage_only=allow_triage_only, allow_design_draft=allow_design_draft)
-			r.extend(LocaleVerifier(text, target_locale=target_locale, container_text=container_text, is_title=is_title).verify())
-		return r
-	# 2026-12-27 "Retire legacy issue regex heuristics and wire atomic scope enforcement": https://github.com/dmitry-ai/harness/issues/1054
-	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.__mutation_readback_check()`
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.run_verified_mutation()`
-	# @used-by tests/101–120/114.py
-	# @used-by tests/61–80/80.py::T80::t2
-	# @used-by tests/81–100/82.py
-	# @used-by tests/81–100/82.py::T82::t3
-	# @uses :meth:`Df.Harness.Aspect.Checks.Exec5IssueAtomicScopeCheck.Exec5IssueAtomicScopeCheck.evaluate()`
-	def lint_issue_scope(self, title: str | None, body: str | None, ctx: Mapping[str, Any] | None=None) -> list[dict[str, str]]:
-		c = ctx if isinstance(ctx, Mapping) else {}
-		pair = self.__resolve_scope_inputs(title, body, c)
-		r: list[dict[str, str]] = []
-		if None is not pair:
-			from Df.Harness.Aspect.AspectCatalog import AspectCatalog
-			from Df.Harness.Aspect.GateEngine import GateEngine
-			from Df.Harness.Aspect.Stage import Stage
-			from Df.Harness.Aspect.StageAdapter import StageAdapter
-			# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
-			ec = self.__enrich_scope_ctx(c)
-			pol = self.__resolve_scope_policy(ec)
-			tgt, s_ctx = StageAdapter.for_answer_prepare(pair[1], surface='markdown_file', extra={**ec, 'body': pair[1], 'policy': pol, 'title': pair[0]}, policy=pol)
-			dec = GateEngine(AspectCatalog.sub_registry(AspectCatalog.ISSUE_SCOPE_ASPECT_IDS)).evaluate(Stage.ANSWER_PREPARE, tgt, s_ctx, policy=pol)
-			r = [{'code': v.fingerprint or 'ISSUE_SCOPE_VIOLATION', 'message': v.message.partition(': ')[2] or v.message} for v in dec['violations']]
 		return r
 	# @used-by :func:`agent_tools.github_issue.normalize_newlines()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__mutation_readback_check()`

@@ -28,23 +28,6 @@ class LabelValidator:
 	def __reject_kebab(self, clean: str) -> None:
 		if self.is_kebab(clean):
 			raise LabelError(f'Machine-style lowercase kebab-case slug "{clean}" is prohibited; pass a verified --domain <host> or a human-readable --topic "<Title>" (e.g., "Magento & GA4")')
-	# @used-by :func:`agent_tools.project_labels.is_kebab_slug()`
-	# @used-by :meth:`LabelValidator.__reject_kebab()`
-	@staticmethod
-	def is_kebab(value: str) -> bool:
-		return isinstance(value, str) and bool(_KEBAB_SLUG_RE.fullmatch(value))
-	# @used-by :func:`agent_tools.project_labels.is_valid_domain_label()`
-	# @used-by :meth:`Df.Harness.Project.DomainNormalizer.DomainNormalizer.normalize()`
-	# @used-by :meth:`LabelValidator.validate()`
-	@staticmethod
-	def is_valid_domain(value: str) -> bool:
-		r = False
-		if isinstance(value, str) and 253 >= len(value) and ('.' in value) and (not any((c.isspace() for c in value))):
-			low = value.lower()
-			parts = low.split('.')
-			if (not low.startswith('www.')) and 2 <= len(parts) and parts[-1] not in _NON_DOMAIN_EXTS and _TLD_RE.fullmatch(parts[-1]):
-				r = all((bool(_HOST_LABEL_RE.fullmatch(part)) for part in parts))
-		return r
 	# @used-by :func:`agent_tools.project_labels.validate_domain_label()`
 	# @used-by :func:`agent_tools.project_labels.validate_label_safe()`
 	# @used-by :func:`agent_tools.project_labels.validate_topic_label()`
@@ -61,4 +44,21 @@ class LabelValidator:
 		else:
 			self.__reject_kebab(clean)
 			r = clean
+		return r
+	# @used-by :func:`agent_tools.project_labels.is_kebab_slug()`
+	# @used-by :meth:`LabelValidator.__reject_kebab()`
+	@staticmethod
+	def is_kebab(value: str) -> bool:
+		return isinstance(value, str) and bool(_KEBAB_SLUG_RE.fullmatch(value))
+	# @used-by :func:`agent_tools.project_labels.is_valid_domain_label()`
+	# @used-by :meth:`Df.Harness.Project.DomainNormalizer.DomainNormalizer.normalize()`
+	# @used-by :meth:`LabelValidator.validate()`
+	@staticmethod
+	def is_valid_domain(value: str) -> bool:
+		r = False
+		if isinstance(value, str) and 253 >= len(value) and ('.' in value) and (not any((c.isspace() for c in value))):
+			low = value.lower()
+			parts = low.split('.')
+			if (not low.startswith('www.')) and 2 <= len(parts) and parts[-1] not in _NON_DOMAIN_EXTS and _TLD_RE.fullmatch(parts[-1]):
+				r = all((bool(_HOST_LABEL_RE.fullmatch(part)) for part in parts))
 		return r

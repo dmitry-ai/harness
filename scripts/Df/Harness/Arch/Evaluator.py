@@ -13,6 +13,26 @@ class Evaluator:
 	# "Implement AuditReportReceiptLedger proxy for informational audit reports":
 	# https://github.com/dmitry-ai/harness/issues/1159
 	__NON_AUDIT_REASONS = frozenset({'explicit_architecture_change_flag', 'method_proposal_with_software_components', 'structural_parent_issue_proposal'})
+	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
+	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
+	# @used-by :func:`agent_tools.arch.evaluator.evaluate_response_architecture()`
+	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__run_contrast_checks()`
+	# @used-by :meth:`Evaluator.check_runner()`
+	# @used-by tests/101–120/110.py
+	# @used-by tests/101–120/110.py::T110::t1
+	# @used-by tests/101–120/110.py::T110::t2
+	# @used-by tests/101–120/110.py::T110::t3
+	# @used-by tests/101–120/110.py::T110::t4
+	# @used-by tests/101–120/110.py::T110::t5
+	# @used-by tests/101–120/110.py::T110::t7
+	def evaluate_response(self, root: Path | None, turn: dict[str, Any] | None, response: str | None, *, blocked_report: bool=False, conversation_id: str | None=None, turn_state: dict[str, Any] | None=None) -> dict[str, Any]:
+		text = response or ''
+		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
+		ws_root = Path(root).resolve() if None is not root else None
+		trig = TriggerClassifier.classify_markdown(text, is_issue=False, is_parent_issue=False, workspace_root=ws_root)
+		# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
+		patterns, violations = Evaluator.__evaluate_active_response(root, ws_root, turn, turn_state, text, trig, conversation_id, blocked_report=blocked_report)
+		return {'verified': not violations, 'triggered': bool(trig['triggered']), 'significant': False if blocked_report else bool(trig['significant']), 'reasons': list(trig['reasons']), 'patterns': patterns, 'violations': violations}
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	# @used-by :meth:`Evaluator.__evaluate_paradigm_invariants()`
 	@staticmethod
@@ -286,23 +306,3 @@ class Evaluator:
 	@staticmethod
 	def context_conversation_id(*sources: Any) -> str | None:
 		return next((str(src['conversation_id']) for src in sources if isinstance(src, dict) and src.get('conversation_id')), None)
-	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
-	# 2026-12-08 "Implement ReadOnlyTurnSpecification and design_draft turn telemetry": https://github.com/dmitry-ai/harness/issues/610
-	# @used-by :func:`agent_tools.arch.evaluator.evaluate_response_architecture()`
-	# @used-by :meth:`Df.Harness.Grounding.Doc5ReplayAuditor.Doc5ReplayAuditor.__run_contrast_checks()`
-	# @used-by :meth:`Evaluator.check_runner()`
-	# @used-by tests/101–120/110.py
-	# @used-by tests/101–120/110.py::T110::t1
-	# @used-by tests/101–120/110.py::T110::t2
-	# @used-by tests/101–120/110.py::T110::t3
-	# @used-by tests/101–120/110.py::T110::t4
-	# @used-by tests/101–120/110.py::T110::t5
-	# @used-by tests/101–120/110.py::T110::t7
-	def evaluate_response(self, root: Path | None, turn: dict[str, Any] | None, response: str | None, *, blocked_report: bool=False, conversation_id: str | None=None, turn_state: dict[str, Any] | None=None) -> dict[str, Any]:
-		text = response or ''
-		# 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
-		ws_root = Path(root).resolve() if None is not root else None
-		trig = TriggerClassifier.classify_markdown(text, is_issue=False, is_parent_issue=False, workspace_root=ws_root)
-		# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
-		patterns, violations = Evaluator.__evaluate_active_response(root, ws_root, turn, turn_state, text, trig, conversation_id, blocked_report=blocked_report)
-		return {'verified': not violations, 'triggered': bool(trig['triggered']), 'significant': False if blocked_report else bool(trig['significant']), 'reasons': list(trig['reasons']), 'patterns': patterns, 'violations': violations}

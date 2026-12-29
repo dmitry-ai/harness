@@ -98,18 +98,6 @@ class CdpSession:
 				r = msg.get('result', {})
 				break
 		return r
-	# 2026-12-29
-	# "Enforce try-finally subprocess teardown in WatchdogRunner, PytestWorkstealRunner, and CdpSession":
-	# https://github.com/dmitry-ai/harness/issues/1238
-	# @used-by :meth:`CdpSession.close()`
-	@staticmethod
-	def __send_close(proc) -> None:
-		if None is proc.poll() and proc.stdin and (not proc.stdin.closed):
-			try:
-				proc.stdin.write(json.dumps({'close': True}) + '\n')
-				proc.stdin.flush()
-			except OSError:
-				pass
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__set_sentinel_cookie()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__poll_target()`
@@ -185,3 +173,15 @@ class CdpSession:
 			self.__proc.stdin.flush()
 			r = self.__read_reply(method, self.__req_id)
 		return r
+	# 2026-12-29
+	# "Enforce try-finally subprocess teardown in WatchdogRunner, PytestWorkstealRunner, and CdpSession":
+	# https://github.com/dmitry-ai/harness/issues/1238
+	# @used-by :meth:`CdpSession.close()`
+	@staticmethod
+	def __send_close(proc) -> None:
+		if None is proc.poll() and proc.stdin and (not proc.stdin.closed):
+			try:
+				proc.stdin.write(json.dumps({'close': True}) + '\n')
+				proc.stdin.flush()
+			except OSError:
+				pass

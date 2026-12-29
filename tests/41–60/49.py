@@ -19,62 +19,6 @@ class T49(unittest.TestCase):
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
-	# @used-by :meth:`T49.t7()`
-	@staticmethod
-	def _seed_full_v2(root: Path, m_root: Path) -> tuple[Path, Path]:
-		apache_c, nginx_c = (root / 'apache.conf', root / 'nginx.conf')
-		apache_c.write_text(f'DocumentRoot "{m_root.as_posix()}/pub"\n', encoding='utf-8')
-		nginx_c.write_text(f'root "{m_root.as_posix()}/pub";\n', encoding='utf-8')
-		(root / '\ua616/paths.json').write_text(json.dumps({'fs_version': 2, 'journal_version': 3, 'profile': 'v2', 'paths': {'apache_vhost_conf': apache_c.as_posix(), 'nginx_vhost_conf': nginx_c.as_posix()}}), encoding='utf-8')
-		(root / '\ua616/project.json').write_text('{"apps":["magento"]}', encoding='utf-8')
-		(root / '\ua616/apps/magento').mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text('{"owned_modules":{"mage2pro/core":{"scope":"shared"}}}', encoding='utf-8')
-		(root / '\ua616/environments.json').write_text('{"environments":{"local":{"url":"https://localhost.com:2190/"}}}', encoding='utf-8')
-		(root / '.agents/context.json').write_text('{}', encoding='utf-8')
-		(root / '.agents/rules/90-project.md').write_text('# P\n', encoding='utf-8')
-		(root / '.idea/full-v2--1/.idea').mkdir(parents=True, exist_ok=True)
-		(root / '.idea/full-v2--1/.idea/.name').write_text('FV \u26ef \U0001d40c', encoding='utf-8')
-		return (apache_c, nginx_c)
-	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
-	# @used-by :meth:`T49.t1()`
-	# @used-by :meth:`T49.t2()`
-	# @used-by :meth:`T49.t3()`
-	# @used-by :meth:`T49.t6()`
-	# @used-by :meth:`T49.t7()`
-	# @used-by :meth:`T49.t8()`
-	# @used-by :meth:`T49.t9()`
-	@staticmethod
-	def _seed_magento(root: Path, *, dated: bool=False) -> Path:
-		for rel in ('\ua616/data', '\ua66e/\u227b', '\ua66e/\u227a', '\U0001f56e', '.agents/rules'):
-			(root / rel).mkdir(parents=True, exist_ok=True)
-		m_root = root / ('\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/shop.test/2026-05-01/\u26ef' if dated else '\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef')
-		for rel in ('app/etc', 'app/code/Acme/Demo', 'vendor/mage2pro/core', 'dev/tests/unit'):
-			(m_root / rel).mkdir(parents=True, exist_ok=True)
-		(m_root / 'app/etc/di.xml').write_text('<config/>', encoding='utf-8')
-		(m_root / 'composer.json').write_text('{"require":{"php":"~8.2.0||~8.3.0"}}', encoding='utf-8')
-		(m_root / 'app/code/Acme/Demo/composer.json').write_text('{}', encoding='utf-8')
-		(m_root / 'vendor/mage2pro/core/composer.json').write_text('{}', encoding='utf-8')
-		(m_root / 'dev/tests/unit/phpunit.xml.dist').write_text('<phpunit/>', encoding='utf-8')
-		return m_root
-	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
-	# @used-by :meth:`T49.t1()`
-	# @used-by :meth:`T49.t2()`
-	# @used-by :meth:`T49.t3()`
-	# @used-by :meth:`T49.t4()`
-	# @used-by :meth:`T49.t5()`
-	# @used-by :meth:`T49.t6()`
-	# @used-by :meth:`T49.t7()`
-	# @used-by :meth:`T49.t8()`
-	# @used-by :meth:`T49.t9()`
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		root.mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
@@ -241,5 +185,61 @@ class T49(unittest.TestCase):
 		self.assertEqual(['magento'], [p.profile_id for p in det.detect_profiles(ctx, requested=('magento', 'magento'))])
 		self.assertEqual([], MagentoProfile().audit_v2_layout(ctx)[0])
 		self.assertTrue(MagentoProfile().audit_project(ctx, {'df.m': '${missing}'})[0])
+	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`T49.t7()`
+	@staticmethod
+	def _seed_full_v2(root: Path, m_root: Path) -> tuple[Path, Path]:
+		apache_c, nginx_c = (root / 'apache.conf', root / 'nginx.conf')
+		apache_c.write_text(f'DocumentRoot "{m_root.as_posix()}/pub"\n', encoding='utf-8')
+		nginx_c.write_text(f'root "{m_root.as_posix()}/pub";\n', encoding='utf-8')
+		(root / '\ua616/paths.json').write_text(json.dumps({'fs_version': 2, 'journal_version': 3, 'profile': 'v2', 'paths': {'apache_vhost_conf': apache_c.as_posix(), 'nginx_vhost_conf': nginx_c.as_posix()}}), encoding='utf-8')
+		(root / '\ua616/project.json').write_text('{"apps":["magento"]}', encoding='utf-8')
+		(root / '\ua616/apps/magento').mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/apps/magento/config.json').write_text('{"owned_modules":{"mage2pro/core":{"scope":"shared"}}}', encoding='utf-8')
+		(root / '\ua616/environments.json').write_text('{"environments":{"local":{"url":"https://localhost.com:2190/"}}}', encoding='utf-8')
+		(root / '.agents/context.json').write_text('{}', encoding='utf-8')
+		(root / '.agents/rules/90-project.md').write_text('# P\n', encoding='utf-8')
+		(root / '.idea/full-v2--1/.idea').mkdir(parents=True, exist_ok=True)
+		(root / '.idea/full-v2--1/.idea/.name').write_text('FV \u26ef \U0001d40c', encoding='utf-8')
+		return (apache_c, nginx_c)
+	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`T49.t1()`
+	# @used-by :meth:`T49.t2()`
+	# @used-by :meth:`T49.t3()`
+	# @used-by :meth:`T49.t6()`
+	# @used-by :meth:`T49.t7()`
+	# @used-by :meth:`T49.t8()`
+	# @used-by :meth:`T49.t9()`
+	@staticmethod
+	def _seed_magento(root: Path, *, dated: bool=False) -> Path:
+		for rel in ('\ua616/data', '\ua66e/\u227b', '\ua66e/\u227a', '\U0001f56e', '.agents/rules'):
+			(root / rel).mkdir(parents=True, exist_ok=True)
+		m_root = root / ('\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/shop.test/2026-05-01/\u26ef' if dated else '\u2c0f/\u227b/\u2655/\u26ef/\U0001d416/\u26ef')
+		for rel in ('app/etc', 'app/code/Acme/Demo', 'vendor/mage2pro/core', 'dev/tests/unit'):
+			(m_root / rel).mkdir(parents=True, exist_ok=True)
+		(m_root / 'app/etc/di.xml').write_text('<config/>', encoding='utf-8')
+		(m_root / 'composer.json').write_text('{"require":{"php":"~8.2.0||~8.3.0"}}', encoding='utf-8')
+		(m_root / 'app/code/Acme/Demo/composer.json').write_text('{}', encoding='utf-8')
+		(m_root / 'vendor/mage2pro/core/composer.json').write_text('{}', encoding='utf-8')
+		(m_root / 'dev/tests/unit/phpunit.xml.dist').write_text('<phpunit/>', encoding='utf-8')
+		return m_root
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
+	# @used-by :meth:`T49.t1()`
+	# @used-by :meth:`T49.t2()`
+	# @used-by :meth:`T49.t3()`
+	# @used-by :meth:`T49.t4()`
+	# @used-by :meth:`T49.t5()`
+	# @used-by :meth:`T49.t6()`
+	# @used-by :meth:`T49.t7()`
+	# @used-by :meth:`T49.t8()`
+	# @used-by :meth:`T49.t9()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
 if '__main__' == __name__:
 	unittest.main()

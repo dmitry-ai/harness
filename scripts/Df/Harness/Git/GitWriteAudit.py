@@ -8,18 +8,6 @@ class GitWriteAudit:
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_git_write_commands()`
 	def __init__(self, text: str) -> None:
 		self.__text = text
-	# 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
-	# @used-by :meth:`GitWriteAudit.detect()`
-	@staticmethod
-	def __check_commit_segment(segment: str, tokens: list[str]) -> list[str]:
-		_, _, _, no_verify, all_flag, _ = CommitArgsParser(tokens).parse()
-		out: list[str] = []
-		clean_seg = segment.strip()
-		if no_verify:
-			out.append(f'git commit --no-verify/-n is prohibited ({clean_seg})')
-		if all_flag:
-			out.append(f'git commit -a/--all is prohibited ({clean_seg})')
-		return out
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_git_write_commands()`
 	def detect(self) -> list[str]:
 		r: list[str] = []
@@ -32,3 +20,15 @@ class GitWriteAudit:
 				elif 'commit' == subcommand:
 					r.extend(self.__check_commit_segment(segment, tokens))
 		return r
+	# 2026-12-08 "Move commit-message issue URL policy to OS-argv boundary behind CommitMessagePolicySpecification": https://github.com/dmitry-ai/harness/issues/621
+	# @used-by :meth:`GitWriteAudit.detect()`
+	@staticmethod
+	def __check_commit_segment(segment: str, tokens: list[str]) -> list[str]:
+		_, _, _, no_verify, all_flag, _ = CommitArgsParser(tokens).parse()
+		out: list[str] = []
+		clean_seg = segment.strip()
+		if no_verify:
+			out.append(f'git commit --no-verify/-n is prohibited ({clean_seg})')
+		if all_flag:
+			out.append(f'git commit -a/--all is prohibited ({clean_seg})')
+		return out

@@ -57,14 +57,6 @@ class TransientWaitRunner:
 					raise
 				retry_wait_s += self.__sleep_or_raise(exc, deadline)
 		return (res, attempts, retry_wait_s, exec_s)
-	# @used-by :meth:`TransientWaitRunner.__active_turn_paths()`
-	@staticmethod
-	def __extract_state_paths(st: dict) -> list[str]:
-		paths = [str(p) for p in (st.get('touched_files') or ()) if p]
-		lc = st.get('code_lifecycle_check')
-		if isinstance(lc, dict) and isinstance(lc.get('touched_repos'), dict):
-			paths.extend((str(k) for k in lc['touched_repos'] if k))
-		return paths
 	# @used-by :meth:`TransientWaitRunner.__is_transient()`
 	def __has_active_lease(self) -> bool:
 		return None is not self.__root and any((not LandingLease(cr).status()['free'] for cr in self.__workspace_code_repos(self.__root)))
@@ -84,19 +76,6 @@ class TransientWaitRunner:
 			r = self.__has_active_lease()
 		else:
 			r = False
-		return r
-	# @used-by :meth:`TransientWaitRunner.__resolve_target_repos()`
-	@staticmethod
-	def __map_path_to_repo(root_p: Path, raw_path: str, ws_set: set[Path]) -> Path | None:
-		cand = Path(raw_path.strip())
-		resolved = cand.resolve() if cand.is_absolute() else (root_p / cand).resolve()
-		if resolved in ws_set:
-			r: Path | None = resolved
-		else:
-			hit = WorktreePathResolver(resolved, lambda anc: (anc / '.git').exists()).resolve()
-			repo_hit = hit[0] if None is not hit else (resolved if (resolved / '.git').exists() else None)
-			main_r = RepoGate(repo_hit).main_repo().resolve() if None is not repo_hit else None
-			r = main_r if main_r in ws_set else None
 		return r
 	# @used-by :meth:`TransientWaitRunner.run()`
 	def __resolve_target_repos(self) -> list[Path]:
@@ -126,19 +105,6 @@ class TransientWaitRunner:
 		t0 = time.monotonic()
 		time.sleep(min(max(0.01, self.__poll), rem))
 		return time.monotonic() - t0
-	# @used-by :meth:`TransientWaitRunner.__active_turn_paths()`
-	@staticmethod
-	def __state_priority(st: dict, mtime_ns: int) -> tuple[int, str, int]:
-		status = str(st.get('status') or '')
-		rank = 3 if 'open' == status else (2 if 'prepared' == status else (1 if 'conflict' == status else 0))
-		return (rank, str(st.get('updated_at') or ''), mtime_ns)
-	# @used-by :meth:`TransientWaitRunner.__active_turn_paths()`
-	@staticmethod
-	def __turn_matches(st: dict, cid_low: str, plat_low: str, be_str: str) -> bool:
-		st_cid = str(st.get('conversation_id') or '').strip().lower()
-		st_plat = str(st.get('platform') or '').strip().lower()
-		st_be = str(st.get('native_backend') or '').strip()
-		return bool(st_cid and cid_low == st_cid and ((not plat_low) or (not st_plat) or plat_low == st_plat) and ((not be_str) or (not st_be) or be_str == st_be))
 	# @used-by :meth:`TransientWaitRunner.run()`
 	def __wait_active_leases(self, repos: list[Path], deadline: float) -> float:
 		waited = 0.0
@@ -154,20 +120,6 @@ class TransientWaitRunner:
 			if not res['ready']:
 				raise RetryableError(f'Timed out waiting for active landing lease on {cr.as_posix()}')
 		return waited
-	# @used-by :meth:`TransientWaitRunner.__has_active_lease()`
-	# @used-by :meth:`TransientWaitRunner.__resolve_target_repos()`
-	@staticmethod
-	def __workspace_code_repos(root: Path) -> list[Path]:
-		repos: list[Path] = []
-		try:
-			cands = list(project_paths(Path(root).resolve(), exact_root=True).code_repos)
-		except (OSError, ValueError):
-			cands = []
-		for cand in cands:
-			resolved = Path(cand).resolve()
-			if (resolved / '.git').exists() and resolved not in repos:
-				repos.append(resolved)
-		return repos
 	# @used-by :func:`agent_tools.repo_wait.is_transient_contention_error()`
 	# @used-by :func:`agent_tools.repo_wait.run_with_transient_wait()`
 	def run(self, *, probe_exc: BaseException | None=None) -> Any:
@@ -184,3 +136,51 @@ class TransientWaitRunner:
 				res['waited_seconds'] = round(lease_wait_s + retry_wait_s, 3)
 			r = res
 		return r
+	# @used-by :meth:`TransientWaitRunner.__active_turn_paths()`
+	@staticmethod
+	def __extract_state_paths(st: dict) -> list[str]:
+		paths = [str(p) for p in (st.get('touched_files') or ()) if p]
+		lc = st.get('code_lifecycle_check')
+		if isinstance(lc, dict) and isinstance(lc.get('touched_repos'), dict):
+			paths.extend((str(k) for k in lc['touched_repos'] if k))
+		return paths
+	# @used-by :meth:`TransientWaitRunner.__resolve_target_repos()`
+	@staticmethod
+	def __map_path_to_repo(root_p: Path, raw_path: str, ws_set: set[Path]) -> Path | None:
+		cand = Path(raw_path.strip())
+		resolved = cand.resolve() if cand.is_absolute() else (root_p / cand).resolve()
+		if resolved in ws_set:
+			r: Path | None = resolved
+		else:
+			hit = WorktreePathResolver(resolved, lambda anc: (anc / '.git').exists()).resolve()
+			repo_hit = hit[0] if None is not hit else (resolved if (resolved / '.git').exists() else None)
+			main_r = RepoGate(repo_hit).main_repo().resolve() if None is not repo_hit else None
+			r = main_r if main_r in ws_set else None
+		return r
+	# @used-by :meth:`TransientWaitRunner.__active_turn_paths()`
+	@staticmethod
+	def __state_priority(st: dict, mtime_ns: int) -> tuple[int, str, int]:
+		status = str(st.get('status') or '')
+		rank = 3 if 'open' == status else (2 if 'prepared' == status else (1 if 'conflict' == status else 0))
+		return (rank, str(st.get('updated_at') or ''), mtime_ns)
+	# @used-by :meth:`TransientWaitRunner.__active_turn_paths()`
+	@staticmethod
+	def __turn_matches(st: dict, cid_low: str, plat_low: str, be_str: str) -> bool:
+		st_cid = str(st.get('conversation_id') or '').strip().lower()
+		st_plat = str(st.get('platform') or '').strip().lower()
+		st_be = str(st.get('native_backend') or '').strip()
+		return bool(st_cid and cid_low == st_cid and ((not plat_low) or (not st_plat) or plat_low == st_plat) and ((not be_str) or (not st_be) or be_str == st_be))
+	# @used-by :meth:`TransientWaitRunner.__has_active_lease()`
+	# @used-by :meth:`TransientWaitRunner.__resolve_target_repos()`
+	@staticmethod
+	def __workspace_code_repos(root: Path) -> list[Path]:
+		repos: list[Path] = []
+		try:
+			cands = list(project_paths(Path(root).resolve(), exact_root=True).code_repos)
+		except (OSError, ValueError):
+			cands = []
+		for cand in cands:
+			resolved = Path(cand).resolve()
+			if (resolved / '.git').exists() and resolved not in repos:
+				repos.append(resolved)
+		return repos

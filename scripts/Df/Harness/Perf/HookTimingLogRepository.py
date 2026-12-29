@@ -34,6 +34,60 @@ class HookTimingLogRepository:
 	def __init__(self, store_dir: str | Path | None=None, *, max_bytes: int=MAX_BYTES) -> None:
 		self.__store_dir = HookTimingLogRepository.__resolve_store(store_dir)
 		self.__max_bytes = max(1, int(max_bytes))
+	# @used-by unused
+	def append_record(self, record: dict[str, Any]) -> bool:
+		r = False
+		try:
+			self.__store_dir.mkdir(parents=True, exist_ok=True)
+			self.rotate_if_needed()
+			# 2026-12-08 "Add conditional diagnostic fields to HookTimingLogRepository and hook runner telemetry": https://github.com/dmitry-ai/harness/issues/597
+			payload = self.__build_payload(record)
+			line = (json.dumps(payload, ensure_ascii=True, separators=(',', ':')) + '\n').encode('utf-8')
+			flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, 'O_BINARY', 0)
+			fd = os.open(str(self.log_path()), flags, 0o666)
+			try:
+				if 'nt' == os.name:
+					r = HookTimingLogRepository.__write_locked_nt(fd, line)
+				else:
+					os.write(fd, line)
+					r = True
+			finally:
+				os.close(fd)
+		except OSError:
+			r = False
+		return r
+	# @used-by :meth:`HookTimingLogRepository.query()`
+	# @used-by :meth:`HookTimingLogRepository.rotate_if_needed()`
+	def backup_path(self) -> Path:
+		return self.__store_dir / self.BACKUP_FILENAME
+	# @used-by :meth:`HookTimingLogRepository.append_record()`
+	# @used-by :meth:`HookTimingLogRepository.query()`
+	# @used-by :meth:`HookTimingLogRepository.rotate_if_needed()`
+	def log_path(self) -> Path:
+		return self.__store_dir / self.LOG_FILENAME
+	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_timeout_denial()`
+	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__has_active_blocker()`
+	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.collect_turn_timeout_incidents()`
+	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__hook_index()`
+	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
+	# @used-by tests/81–100/99.py::T99::t10
+	def query(self, *, conversation_id: str | None=None, start_ts: float | None=None, end_ts: float | None=None) -> list[dict[str, Any]]:
+		norm_cid = str(conversation_id).strip().lower() if conversation_id else None
+		rows = HookTimingLogRepository.__read_file(self.backup_path()) + HookTimingLogRepository.__read_file(self.log_path())
+		matched = [rec for rec in rows if HookTimingLogRepository.__matches(rec, norm_cid, start_ts, end_ts)]
+		matched.sort(key=lambda item: str(item.get('ts') or ''))
+		return matched
+	# @used-by :meth:`HookTimingLogRepository.append_record()`
+	def rotate_if_needed(self) -> bool:
+		r = False
+		lp = self.log_path()
+		try:
+			if lp.is_file() and self.__max_bytes <= lp.stat().st_size:
+				os.replace(lp, self.backup_path())
+				r = True
+		except OSError:
+			r = False
+		return r
 	# 2026-12-08 "Add conditional diagnostic fields to HookTimingLogRepository and hook runner telemetry": https://github.com/dmitry-ai/harness/issues/597
 	# @used-by :meth:`HookTimingLogRepository.append_record()`
 	@classmethod
@@ -112,60 +166,6 @@ class HookTimingLogRepository:
 				os.lseek(fd, 0, os.SEEK_SET)
 				msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
 		return locked
-	# @used-by unused
-	def append_record(self, record: dict[str, Any]) -> bool:
-		r = False
-		try:
-			self.__store_dir.mkdir(parents=True, exist_ok=True)
-			self.rotate_if_needed()
-			# 2026-12-08 "Add conditional diagnostic fields to HookTimingLogRepository and hook runner telemetry": https://github.com/dmitry-ai/harness/issues/597
-			payload = self.__build_payload(record)
-			line = (json.dumps(payload, ensure_ascii=True, separators=(',', ':')) + '\n').encode('utf-8')
-			flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, 'O_BINARY', 0)
-			fd = os.open(str(self.log_path()), flags, 0o666)
-			try:
-				if 'nt' == os.name:
-					r = HookTimingLogRepository.__write_locked_nt(fd, line)
-				else:
-					os.write(fd, line)
-					r = True
-			finally:
-				os.close(fd)
-		except OSError:
-			r = False
-		return r
-	# @used-by :meth:`HookTimingLogRepository.query()`
-	# @used-by :meth:`HookTimingLogRepository.rotate_if_needed()`
-	def backup_path(self) -> Path:
-		return self.__store_dir / self.BACKUP_FILENAME
-	# @used-by :meth:`HookTimingLogRepository.append_record()`
-	# @used-by :meth:`HookTimingLogRepository.query()`
-	# @used-by :meth:`HookTimingLogRepository.rotate_if_needed()`
-	def log_path(self) -> Path:
-		return self.__store_dir / self.LOG_FILENAME
-	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_timeout_denial()`
-	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__has_active_blocker()`
-	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.collect_turn_timeout_incidents()`
-	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__hook_index()`
-	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
-	# @used-by tests/81–100/99.py::T99::t10
-	def query(self, *, conversation_id: str | None=None, start_ts: float | None=None, end_ts: float | None=None) -> list[dict[str, Any]]:
-		norm_cid = str(conversation_id).strip().lower() if conversation_id else None
-		rows = HookTimingLogRepository.__read_file(self.backup_path()) + HookTimingLogRepository.__read_file(self.log_path())
-		matched = [rec for rec in rows if HookTimingLogRepository.__matches(rec, norm_cid, start_ts, end_ts)]
-		matched.sort(key=lambda item: str(item.get('ts') or ''))
-		return matched
-	# @used-by :meth:`HookTimingLogRepository.append_record()`
-	def rotate_if_needed(self) -> bool:
-		r = False
-		lp = self.log_path()
-		try:
-			if lp.is_file() and self.__max_bytes <= lp.stat().st_size:
-				os.replace(lp, self.backup_path())
-				r = True
-		except OSError:
-			r = False
-		return r
 	# @used-by :meth:`Df.Harness.Perf.AntigravityTimesheetAnalyzer.AntigravityTimesheetAnalyzer.__build_hooks_section()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__match_hooks()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`

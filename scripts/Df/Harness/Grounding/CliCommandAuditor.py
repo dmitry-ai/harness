@@ -40,6 +40,18 @@ class CliCommandAuditor:
 				self.__record_call_outcome(call, outs[c_idx] if c_idx < len(outs) else joined_outs, bg_cmds, passing)
 		self.__resolve_bg_completions(rows, bg_cmds, passing)
 		return passing
+	# @used-by :func:`agent_tools.cli_command_grounding.unverified_cli_command_issues()`
+	# @used-by :meth:`CliCommandAuditor.audit_turn_gates()`
+	def audit(self) -> list[str]:
+		errs: list[str] = []
+		if None is not self.__turn and 'standalone' != self.__turn.get('turn_id') and (not _DISCLAIMER_RE.search(self.__response or '')):
+			cmds = self.__extract_recommended(self.__response)
+			if cmds:
+				passing = self.__collect_passing_commands()
+				for subcmd, snippet, domain in cmds:
+					if not self.__command_verified(subcmd, domain, passing):
+						errs.append(f'EXEC-2 / VERIFY-4: Concrete mutating CLI command `{snippet}` is recommended without a passing live or shadow-replay run in the active turn (verify via shadow-replay or add an explicit untested warning)')
+		return errs
 	# @used-by :meth:`CliCommandAuditor.audit()`
 	@staticmethod
 	def __command_verified(subcmd: str, domain: str | None, passing_cmds: list[str]) -> bool:
@@ -105,18 +117,6 @@ class CliCommandAuditor:
 	@classmethod
 	def __subtree_span(cls, node: HeadingNode) -> int:
 		return 1 + len(node.body_lines) + sum((cls.__subtree_span(ch) for ch in node.children))
-	# @used-by :func:`agent_tools.cli_command_grounding.unverified_cli_command_issues()`
-	# @used-by :meth:`CliCommandAuditor.audit_turn_gates()`
-	def audit(self) -> list[str]:
-		errs: list[str] = []
-		if None is not self.__turn and 'standalone' != self.__turn.get('turn_id') and (not _DISCLAIMER_RE.search(self.__response or '')):
-			cmds = self.__extract_recommended(self.__response)
-			if cmds:
-				passing = self.__collect_passing_commands()
-				for subcmd, snippet, domain in cmds:
-					if not self.__command_verified(subcmd, domain, passing):
-						errs.append(f'EXEC-2 / VERIFY-4: Concrete mutating CLI command `{snippet}` is recommended without a passing live or shadow-replay run in the active turn (verify via shadow-replay or add an explicit untested warning)')
-		return errs
 	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
 	# @used-by :meth:`CliCommandAuditor.response_turn_gate_issues()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.validate()`

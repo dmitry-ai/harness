@@ -15,18 +15,6 @@ import xml.etree.ElementTree as ET
 # 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 class T48(unittest.TestCase):
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
-	# @used-by :meth:`T48.t3()`
-	# @used-by :meth:`T48.t4()`
-	# @used-by :meth:`T48.t5()`
-	# @used-by :meth:`T48.t7()`
-	# @used-by :meth:`T48.t8()`
-	# @used-by :meth:`T48.t9()`
-	@staticmethod
-	def _seed_v2(root: Path) -> Path:
-		for rel in ('\u2c0f/\u227b/\u2655/\u26ef', '\ua616/data', '\ua66e/\u227b', '\ua66e/\u227a', '\U0001f56e'):
-			(root / rel).mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertEqual(31, len(IdeaModels.EXCLUDE_PATTERNS))
@@ -180,5 +168,17 @@ class T48(unittest.TestCase):
 			self.assertEqual('node1', ServerProfile().module_specs(ctx)[0]['name'])
 			self.assertEqual(['\u2c0f/\u227b/\u2655/\u26ef/\U0001d412'], ServerProfile().root_excludes(ctx))
 			self.assertTrue(ProfileRegistry.default().describe())
+	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`T48.t3()`
+	# @used-by :meth:`T48.t4()`
+	# @used-by :meth:`T48.t5()`
+	# @used-by :meth:`T48.t7()`
+	# @used-by :meth:`T48.t8()`
+	# @used-by :meth:`T48.t9()`
+	@staticmethod
+	def _seed_v2(root: Path) -> Path:
+		for rel in ('\u2c0f/\u227b/\u2655/\u26ef', '\ua616/data', '\ua66e/\u227b', '\ua66e/\u227a', '\U0001f56e'):
+			(root / rel).mkdir(parents=True, exist_ok=True)
+		return root
 if '__main__' == __name__:
 	unittest.main()

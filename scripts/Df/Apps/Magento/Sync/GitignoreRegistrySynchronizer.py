@@ -60,6 +60,30 @@ class GitignoreRegistrySynchronizer:
 			r = (*scaf, *tuple(rep.get('violations') or ()))
 		return r
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_sync()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__finalize_pulled()`
+	# @used-by tests/101–120/104.py::T104::t4
+	# @used-by tests/101–120/104.py::T104::t5
+	# @used-by tests/1–20/16.py::T16::t10
+	# @used-by tests/1–20/16.py::T16::t2
+	# @used-by tests/1–20/16.py::T16::t7
+	# @used-by tests/1–20/16.py::T16::t8
+	# @used-by tests/21–40/38.py::T38::t3
+	def sync(self, *, check: bool=True, extra_whitelist: Sequence[str]=()) -> dict[str, Any]:
+		_ = check
+		audit = self.__auditor.audit()
+		gi = self.__store / '.gitignore'
+		# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
+		audit_errs = tuple(audit.get('errors') or ())
+		if audit_errs:
+			# 2026-12-28
+			# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
+			# https://github.com/dmitry-ai/harness/issues/1140
+			r: dict[str, Any] = {'added': (), 'audit': audit, 'changed': False, 'check': True, 'errors': audit_errs, 'gitignore_exists': gi.is_file(), 'gitignore_path': gi.as_posix(), 'hygiene_violations': (), 'in_sync': False, 'read_only': True, 'removed': (), 'valid': False}
+		else:
+			r = self.__build_diagnostic(audit, gi, extra_whitelist)
+		return r
+	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`GitignoreRegistrySynchronizer.resolve_project_store()`
 	@staticmethod
 	def __local_env_store(project_root: Path) -> Path | None:
@@ -104,27 +128,3 @@ class GitignoreRegistrySynchronizer:
 			raw_v = str(pp.var(v_key) or os.environ.get(v_key) or '').strip()
 			m2v = m2v if None is not m2v else (Path(raw_v).resolve() if raw_v and '${' not in raw_v else None)
 		return (store, m2v)
-	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
-	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_sync()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__finalize_pulled()`
-	# @used-by tests/101–120/104.py::T104::t4
-	# @used-by tests/101–120/104.py::T104::t5
-	# @used-by tests/1–20/16.py::T16::t10
-	# @used-by tests/1–20/16.py::T16::t2
-	# @used-by tests/1–20/16.py::T16::t7
-	# @used-by tests/1–20/16.py::T16::t8
-	# @used-by tests/21–40/38.py::T38::t3
-	def sync(self, *, check: bool=True, extra_whitelist: Sequence[str]=()) -> dict[str, Any]:
-		_ = check
-		audit = self.__auditor.audit()
-		gi = self.__store / '.gitignore'
-		# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
-		audit_errs = tuple(audit.get('errors') or ())
-		if audit_errs:
-			# 2026-12-28
-			# "Enforce read-only magento-sync diagnostics with explicit stage-core-baseline staging":
-			# https://github.com/dmitry-ai/harness/issues/1140
-			r: dict[str, Any] = {'added': (), 'audit': audit, 'changed': False, 'check': True, 'errors': audit_errs, 'gitignore_exists': gi.is_file(), 'gitignore_path': gi.as_posix(), 'hygiene_violations': (), 'in_sync': False, 'read_only': True, 'removed': (), 'valid': False}
-		else:
-			r = self.__build_diagnostic(audit, gi, extra_whitelist)
-		return r

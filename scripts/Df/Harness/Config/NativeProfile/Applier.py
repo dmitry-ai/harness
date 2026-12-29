@@ -136,15 +136,6 @@ class Applier:
 				restored.append(str(path))
 			except (ValueError, OSError, subprocess.SubprocessError) as exc:
 				issues.append({'file': str(path), 'message': str(exc)})
-	# @used-by :meth:`Applier.__prune_empty_parents()`
-	@staticmethod
-	def __try_rmdir(parent: Path) -> bool:
-		try:
-			parent.rmdir()
-			r = True
-		except OSError:
-			r = False
-		return r
 	# @used-by :meth:`Applier.__apply()`
 	def __verify(self) -> None:
 		for path, (before, _) in self.__plan.files.items():
@@ -172,3 +163,12 @@ class Applier:
 					result['issues'].extend(exc.rollback['issues'])
 		self.__attach_profile_views(result)
 		return result
+	# @used-by :meth:`Applier.__prune_empty_parents()`
+	@staticmethod
+	def __try_rmdir(parent: Path) -> bool:
+		try:
+			parent.rmdir()
+			r = True
+		except OSError:
+			r = False
+		return r

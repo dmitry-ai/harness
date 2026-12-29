@@ -18,33 +18,6 @@ import unittest
 # 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
 class T18(unittest.TestCase):
 	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
-	# @used-by :meth:`T18.t13()`
-	# @used-by :meth:`T18.t14()`
-	# @used-by :meth:`T18.t15()`
-	# @used-by :meth:`T18.t16()`
-	# @used-by :meth:`T18.t4()`
-	# @used-by :meth:`T18.t5()`
-	# @used-by :meth:`T18.t6()`
-	# @used-by :meth:`T18.t7()`
-	# @used-by :meth:`T18.t8()`
-	@staticmethod
-	def _mk_dirs(base: Path) -> tuple[Path, Path, Path]:
-		allow, prot, other = (base / 'allow', base / 'prot', base / 'other')
-		tuple((d.mkdir(parents=True, exist_ok=True) for d in (allow, prot, other)))
-		return (allow, prot, other)
-	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
-	# @used-by :meth:`T18.t13()`
-	# @used-by :meth:`T18.t14()`
-	# @used-by :meth:`T18.t6()`
-	# @used-by :meth:`T18.t7()`
-	@staticmethod
-	def _seed_db(db_path: Path) -> Path:
-		conn = sqlite3.connect(str(db_path))
-		conn.executescript('PRAGMA synchronous=OFF;CREATE TABLE items(v INT);INSERT INTO items VALUES(42)')
-		conn.commit()
-		conn.close()
-		return db_path
-	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertEqual('C:\\a\\b.db', FileUriCodec.decode_file_uri('file:///C:\\a\\b.db'))
@@ -342,3 +315,30 @@ class T18(unittest.TestCase):
 					self.assertRaisesRegex(RuntimeError, 'HERMETIC_TEST_VIOLATION', sys.audit, 'os.rmdir', bad, -1)
 				sys.audit('os.rmdir', f'{d_dot}.', -1)
 				self.assertNotIn(str(d_dot), HermeticTestFirewall._HermeticTestFirewall__RP_CACHE)
+	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
+	# @used-by :meth:`T18.t13()`
+	# @used-by :meth:`T18.t14()`
+	# @used-by :meth:`T18.t15()`
+	# @used-by :meth:`T18.t16()`
+	# @used-by :meth:`T18.t4()`
+	# @used-by :meth:`T18.t5()`
+	# @used-by :meth:`T18.t6()`
+	# @used-by :meth:`T18.t7()`
+	# @used-by :meth:`T18.t8()`
+	@staticmethod
+	def _mk_dirs(base: Path) -> tuple[Path, Path, Path]:
+		allow, prot, other = (base / 'allow', base / 'prot', base / 'other')
+		tuple((d.mkdir(parents=True, exist_ok=True) for d in (allow, prot, other)))
+		return (allow, prot, other)
+	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
+	# @used-by :meth:`T18.t13()`
+	# @used-by :meth:`T18.t14()`
+	# @used-by :meth:`T18.t6()`
+	# @used-by :meth:`T18.t7()`
+	@staticmethod
+	def _seed_db(db_path: Path) -> Path:
+		conn = sqlite3.connect(str(db_path))
+		conn.executescript('PRAGMA synchronous=OFF;CREATE TABLE items(v INT);INSERT INTO items VALUES(42)')
+		conn.commit()
+		conn.close()
+		return db_path

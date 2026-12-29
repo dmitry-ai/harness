@@ -44,18 +44,6 @@ class CaptureCommitter:
 		self.remaining(receipt, capture)
 		self.__retire_entries(capture, receipt)
 		self.__unlink_and_mark_drained(project, capture, state, manifest, receipt)
-	# @used-by :meth:`CaptureCommitter.remaining()`
-	@staticmethod
-	def __match_remaining_entry(entry: dict, capture: Path, files: dict[str, bytes], out: dict) -> None:
-		name = entry['original_relative_provenance']
-		retired = IntakePathGuard.retired_path(capture, name).relative_to(capture).as_posix()
-		if name in files and retired in files:
-			raise ValueError('Concurrent replacement is preserved alongside retired evidence')
-		for cand in (name, retired):
-			if cand in files:
-				if df_sha256(files[cand]) != entry['sha256']:
-					raise ValueError('Concurrent staging change; every remaining file is preserved')
-				out[cand] = entry
 	# @used-by :meth:`CaptureCommitter.__run_locked()`
 	def __prepare_receipt(self, project: Path, capture: Path, state: dict, manifest: Path) -> tuple[dict, dict[str, bytes]]:
 		if manifest.exists():
@@ -139,6 +127,18 @@ class CaptureCommitter:
 					pass
 			r = {**report, 'reason': str(exc)}
 		return r
+	# @used-by :meth:`CaptureCommitter.remaining()`
+	@staticmethod
+	def __match_remaining_entry(entry: dict, capture: Path, files: dict[str, bytes], out: dict) -> None:
+		name = entry['original_relative_provenance']
+		retired = IntakePathGuard.retired_path(capture, name).relative_to(capture).as_posix()
+		if name in files and retired in files:
+			raise ValueError('Concurrent replacement is preserved alongside retired evidence')
+		for cand in (name, retired):
+			if cand in files:
+				if df_sha256(files[cand]) != entry['sha256']:
+					raise ValueError('Concurrent staging change; every remaining file is preserved')
+				out[cand] = entry
 	# @used-by :func:`agent_tools.intake.drain_incoming()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_intake_drain()`
 	@classmethod

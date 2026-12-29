@@ -85,6 +85,42 @@ class WorkspaceGenerator:
 			r = aud
 		return r
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+	# @used-by :meth:`WorkspaceGenerator.apply()`
+	def __resolve_title_prefix(self, ctx: ProjectContext, slot1_suffix: str, opts: IdeaModels.ApplyOptions) -> str:
+		if opts.title_prefix and opts.title_prefix.strip():
+			r = opts.title_prefix.strip()
+		else:
+			existing = self.__detector.detect_existing_title_prefix(ctx, slot1_suffix)
+			if existing:
+				r = existing
+			elif opts.auto_title_prefix:
+				r = IdeaModels.derive_auto_prefix(ctx.project_name)
+			else:
+				r = ''
+		return r
+	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+	# @used-by :meth:`Df.Harness.Idea.IdeaCli.IdeaCli.__exec_apply()`
+	# @used-by tests/41–60/59.py
+	# @used-by tests/41–60/59.py::T59::t10
+	# @used-by tests/41–60/59.py::T59::t2
+	# @used-by tests/41–60/59.py::T59::t3
+	# @used-by tests/41–60/59.py::T59::t4
+	# @used-by tests/41–60/59.py::T59::t7
+	# @used-by tests/41–60/59.py::T59::t9
+	def apply(self, root: str | Path, options: IdeaModels.ApplyOptions | None=None) -> dict[str, Any]:
+		opts = IdeaModels.ApplyOptions() if None is options else options
+		ctx = self.__detector.detect_context(root)
+		active = self.__detector.detect_profiles(ctx, requested=opts.requested)
+		slot1 = self.__detector.resolve_slot1_suffix(active)
+		title_prefix = self.__resolve_title_prefix(ctx, slot1, opts)
+		if not title_prefix:
+			r: dict[str, Any] = {'errors': ['Missing --title-prefix (\u00a75-\u00a76); ask user via ask_question or pass --auto-title-prefix in autonomous mode'], 'prefix_required': True, 'profiles': [p.profile_id for p in active], 'project_root': ctx.root.as_posix(), 'valid': False, 'warnings': []}
+		elif opts.rename_only:
+			r = self.__apply_rename_only(ctx, active, opts, title_prefix)
+		else:
+			r = self.__finish_apply(ctx, active, opts, title_prefix)
+		return r
+	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`WorkspaceGenerator.__collect_plan()`
 	@staticmethod
 	def __plan_instance(ctx: ProjectContext, spec: IdeaModels.InstanceRenderSpec, tracker: IdeaModels.AuditCollector, planned: dict[Path, str]) -> None:
@@ -166,20 +202,6 @@ class WorkspaceGenerator:
 			r = ctx.project_name
 		return r
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-	# @used-by :meth:`WorkspaceGenerator.apply()`
-	def __resolve_title_prefix(self, ctx: ProjectContext, slot1_suffix: str, opts: IdeaModels.ApplyOptions) -> str:
-		if opts.title_prefix and opts.title_prefix.strip():
-			r = opts.title_prefix.strip()
-		else:
-			existing = self.__detector.detect_existing_title_prefix(ctx, slot1_suffix)
-			if existing:
-				r = existing
-			elif opts.auto_title_prefix:
-				r = IdeaModels.derive_auto_prefix(ctx.project_name)
-			else:
-				r = ''
-		return r
-	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`WorkspaceGenerator.__apply_rename_only()`
 	# @used-by :meth:`WorkspaceGenerator.__finish_apply()`
 	@staticmethod
@@ -193,28 +215,6 @@ class WorkspaceGenerator:
 					parent.mkdir(parents=True, exist_ok=True)
 			if dir_new[parent] or (not path.is_file()) or path.read_bytes() != raw:
 				path.write_bytes(raw)
-	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-	# @used-by :meth:`Df.Harness.Idea.IdeaCli.IdeaCli.__exec_apply()`
-	# @used-by tests/41–60/59.py
-	# @used-by tests/41–60/59.py::T59::t10
-	# @used-by tests/41–60/59.py::T59::t2
-	# @used-by tests/41–60/59.py::T59::t3
-	# @used-by tests/41–60/59.py::T59::t4
-	# @used-by tests/41–60/59.py::T59::t7
-	# @used-by tests/41–60/59.py::T59::t9
-	def apply(self, root: str | Path, options: IdeaModels.ApplyOptions | None=None) -> dict[str, Any]:
-		opts = IdeaModels.ApplyOptions() if None is options else options
-		ctx = self.__detector.detect_context(root)
-		active = self.__detector.detect_profiles(ctx, requested=opts.requested)
-		slot1 = self.__detector.resolve_slot1_suffix(active)
-		title_prefix = self.__resolve_title_prefix(ctx, slot1, opts)
-		if not title_prefix:
-			r: dict[str, Any] = {'errors': ['Missing --title-prefix (\u00a75-\u00a76); ask user via ask_question or pass --auto-title-prefix in autonomous mode'], 'prefix_required': True, 'profiles': [p.profile_id for p in active], 'project_root': ctx.root.as_posix(), 'valid': False, 'warnings': []}
-		elif opts.rename_only:
-			r = self.__apply_rename_only(ctx, active, opts, title_prefix)
-		else:
-			r = self.__finish_apply(ctx, active, opts, title_prefix)
-		return r
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`WorkspaceGenerator.__init__()`
 	@staticmethod

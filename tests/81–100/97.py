@@ -67,6 +67,154 @@ class T97(unittest.TestCase):
 	# 2026-12-27
 	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
 	# https://github.com/dmitry-ai/harness/issues/1109
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		root = Path(self._case_dir('t1'))
+		bad, bad_utf8, non_dict, ok = (root / 'bad.jsonl', root / 'badu.jsonl', root / 'nondict.jsonl', root / 'ok.jsonl')
+		bad.write_bytes(b'{"type":"USER_INPUT","step_index":1}\n{broken\n')
+		bad_utf8.write_bytes(b'{"type":"USER_INPUT","text":"\xff"}\n')
+		non_dict.write_bytes(b'[1, 2]\n')
+		ok.write_bytes(b'\xef\xbb\xbf' + ('{"content":"a\x85b\u2028c","step_index":1,"type":"USER_INPUT"}\n').encode('utf-8'))
+		self.assertEqual(([], 1, []), (dfh_read_jsonl_dicts(bad), len(dfh_read_jsonl_dicts(bad_utf8)), dfh_read_jsonl_dicts(non_dict)))
+		for p in (bad, bad_utf8, non_dict):
+			with self.assertRaises(ValueError):
+				dfh_read_jsonl_dicts(p, strict=True)
+		with self.assertRaises(ValueError):
+			dfh_read_last_user_segment(bad, by_step_index=True, strict=True)
+		self.assertEqual(1, len(dfh_read_jsonl_dicts(ok, strict=True)))
+		turns = root / 'turns'
+		turns.mkdir()
+		(turns / 'aaa-stall.json').write_text(json.dumps({'conversation_id': self._CID, 'role': 'primary', 'status': 'open'}), encoding='utf-8')
+		(turns / 'deliv.json').write_text(json.dumps({'conversation_id': self._CID, 'role': 'primary', 'status': 'delivered'}), encoding='utf-8')
+		(turns / 'open1.json').write_text(json.dumps({'conversation_id': self._CID, 'key': 'open1', 'native_start_step': 5, 'role': 'primary', 'status': 'open'}), encoding='utf-8')
+		self.assertEqual('open1', dfh_find_open_turn_state_for_session(turns, self._CID)[1]['key'])
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		td1, td2, td3 = (self._case_dir('t2a'), self._case_dir('t2b'), self._case_dir('t2c'))
+		with self._hermetic(td1):
+			root, be, tx, st = self._seed_workspace(td1)
+			res = self._run_stop(root, be, tx)
+			self.assertEqual(('continue', True), (res['decision'], '--blocked-report' in res['reason']))
+			(root / f"\ua616/data/turns/{st['key']}.json").unlink()
+			res_no = self._run_stop(root, be, tx)
+			self.assertEqual(('continue', True), (res_no['decision'], '--blocked-report' in res_no['reason']))
+			root3, be3, tx3, _ = self._seed_workspace(td3, prepared={'journal_steps': [1]}, status='preparation_unverified')
+			res_unver = self._run_stop(root3, be3, tx3)
+			self.assertEqual(('continue', True), (res_unver['decision'], '--blocked-report' in res_unver['reason']))
+			root2, be2, tx2, _ = self._seed_workspace(td2, opt_out=True)
+			self.assertEqual({'decision': 'allow'}, self._run_stop(root2, be2, tx2))
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		td = self._case_dir('t3')
+		with self._hermetic(td, light_check=True):
+			root, be, tx, st = self._seed_workspace(td)
+			tk, fail_ops = (st['key'], self._fast_ops(root, self._corrupt_native_fn()))
+			with self.assertRaises(ValueError):
+				dfh_begin(root, self._CID, backend=be, platform='antigravity', ops=fail_ops)
+			beg, chk = (dfh_begin(root, self._CID, backend=be, blocked_report=True, dry_run=True, platform='antigravity', ops=fail_ops), dfh_check_answer(root, self._banner_body('# 1. Blocker\n\nCorrupted.  \n'), self._CID, backend=be, blocked_report=True, platform='antigravity', ops=fail_ops))
+			self.assertEqual((True, tk), (beg['ok'], beg['turn_key']))
+			self.assertEqual(('primary', tk), (chk['role'], chk['turn_key']))
+			with self.assertRaises(ValueError):
+				dfh_begin(root, self._CID, backend=be, blocked_report=True, dry_run=True, platform='codex', ops=fail_ops)
+			tx.write_bytes(b'{"type":"USER_INPUT","step_index":1}\n')
+			with self.assertRaises(ValueError):
+				dfh_begin(root, self._CID, backend=be, blocked_report=True, dry_run=True, platform='antigravity', ops=self._fast_ops(root, self._corrupt_native_fn(exc=ValueError('ambiguous instance'))))
+			(root / f'\ua616/data/turns/{tk}.json').unlink()
+			with self.assertRaises(ValueError):
+				dfh_begin(root, self._CID, backend=be, blocked_report=True, dry_run=True, platform='antigravity', ops=fail_ops)
+			with mock.patch('Df.Harness.Completion.CorruptTranscriptFallbackState.dfh_scan_child_trace_turn', return_value={'compaction': {}, 'delegation': {}, 'exec5_violations': [], 'http_fetch_violations': [], 'issue_actions': [], 'requests': [], 'start_step': 1, 'touched_files': [], 'turn_id': 'c1'}):
+				self.assertEqual('child', dfh_check_answer(root, '# 1. Ok\n\nDone.  \n', self._CID, backend=be, platform='antigravity', ops=self._child_ops(root, be))['role'])
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		td = self._case_dir('t4')
+		with self._hermetic(td):
+			root, be, tx, st = self._seed_workspace(td)
+			tk, calls = (st['key'], {'n': 0})
+			fail_fn = self._corrupt_native_fn(calls)
+			dfh_unchanged(root, {'conversation_id': self._CID, 'corrupt_transcript_fallback': True, 'native_backend': str(be), 'platform': 'antigravity'}, {'corrupt_transcript_fallback': True, 'requests': st['requests'], 'turn_id': 'turn-1'}, ops={'native': fail_fn})
+			self.assertEqual(0, calls['n'])
+			(root / f'\ua616/data/turns/{tk}-unresolved-actions.json').write_text(json.dumps({'actions': [{'denied_at': '2026-12-27T18:00:05Z', 'gate_name': 'TEST-GATE', 'resolved': False, 'target_display': 'x.py', 'target_key': 'file:x.py'}]}), encoding='utf-8')
+			scratch = root / f'\ua616/data/scratch/answer-{tk}.md'
+			scratch.parent.mkdir(parents=True)
+			body = self._banner_body('# 1. External Transcript Blocker\n\nNative transcript JSONL is unreadable.  \n')
+			scratch.write_text(body, encoding='utf-8')
+			ops = {**self._fast_ops(root, fail_fn), 'begin': comp_mod.begin}
+			with mock.patch.object(comp_mod, '_completion_ops', return_value=ops), mock.patch('Df.Harness.Completion.AnswerPreparer.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch('Df.Harness.lib.completion_commands.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch.object(AnswerPreparer, '_AnswerPreparer__record_prepared_telemetry'), mock.patch('Df.Harness.lib.blocked_report_ops._run_runner_audits'):
+				prep = dfh_prepare_once(root, body, self._CID, backend=be, blocked_report=True, platform='antigravity', response_path=scratch, ops=ops)
+			saved = json.loads((root / f'\ua616/data/turns/{tk}.json').read_text(encoding='utf-8'))
+			self.assertEqual((True, 'prepared', 'blocked_report', True), (prep['ready'], prep['status'], prep['completion_kind'], saved.get('corrupt_transcript_fallback')))
+			self.assertEqual({'decision': 'allow'}, self._run_stop(root, be, tx))
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		root = Path(self._case_dir('t5')) / 'proj'
+		cont, turns = (root / '\ua616/data/continuation.md', root / '\ua616/data/turns')
+		turns.mkdir(parents=True)
+		cont.write_text('# 1. Blocker\n\nActive blocker: external transcript failed JSON parsing.  \nNext step: reopen session.  \n', encoding='utf-8')
+		pp = SimpleNamespace(continuation_md=cont, root=root, workflow_json=root / '\ua616/data/workflow.json')
+		fb_turn = {'conversation_id': self._CID, 'corrupt_transcript_fallback': True}
+		valid_body = self._banner_body('# 1. Blocker\n\nStopGate caught ValueError in TurnScanner on corrupt JSONL.  \n')
+		self.assertEqual([], dfh_blocked_report_issues(pp, valid_body, is_finalized=False, turn=fb_turn, workflow_exists=False))
+		no_banner = '# 1. Blocker\n\nStopGate caught ValueError on corrupt JSONL.  \n'
+		self.assertTrue(any(('refusal banner' in e.lower() for e in dfh_blocked_report_issues(pp, no_banner, is_finalized=False, turn=fb_turn, workflow_exists=False))))
+		g_ts = {'aspect_policy': {'effective': {'grants': {'file6.refusal_banner': ['chat_reply']}, 'restrictions': {}}, 'policy_sha256': 'g1'}, 'corrupt_transcript_fallback': True}
+		self.assertEqual([], dfh_blocked_report_issues(pp, no_banner, is_finalized=False, turn=fb_turn, turn_state=g_ts, workflow_exists=False))
+		(turns / 'tk5-unresolved-actions.json').write_text(json.dumps({'actions': [{'denied_at': '2026-12-27T18:00:05Z', 'gate_name': 'TEST-GATE', 'resolved': False, 'target_display': 'x.py', 'target_key': 'file:x.py'}]}), encoding='utf-8')
+		uwb = RefusalBannerSpecification.evaluate_unfinished_work({'blocked_report': True, 'response': valid_body, 'root': root, 'turn_key': 'tk5', 'turn_state': {'corrupt_transcript_fallback': True, 'key': 'tk5'}, 'turns_dir': turns})
+		self.assertEqual((True, True), (uwb.get('superseded_by_blocked_report'), uwb.get('verified')))
+		comp_body = self._banner_body('# 1. Blocker\n\nBlocked due to context compaction.  \n')
+		self.assertTrue(any(('compaction' in e.lower() for e in dfh_blocked_report_issues(pp, comp_body, is_finalized=False, turn=fb_turn, workflow_exists=False))))
+		cont.unlink()
+		self.assertTrue(any(('continuation.md' in e.lower() for e in dfh_blocked_report_issues(pp, valid_body, is_finalized=False, turn=fb_turn, workflow_exists=False))))
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		root, _, _, st = self._seed_workspace(self._case_dir('t6'))
+		tk = st['key']
+		args = SimpleNamespace(command='answer-prepare', conversation=None, platform='antigravity', project=str(root), response_file=str(root / f'\ua616/data/scratch/answer-{tk}.md'), turn_key=None)
+		self.assertEqual((self._CID, tk), _resolve_cli_turn_context(args, {'settings': lambda: self._SETTINGS}))
+		bad_args = SimpleNamespace(command='answer-prepare', conversation=None, platform='antigravity', project=str(root), response_file=str(root / f'\ua616/data/scratch/answer-{tk}.md'), turn_key='0' * 40)
+		with self.assertRaises(ValueError):
+			_resolve_cli_turn_context(bad_args, {'settings': lambda: self._SETTINGS})
+		with mock.patch.object(comp_mod, 'dfh_begin', return_value={'ok': True}) as m_beg:
+			self.assertEqual({'ok': True}, comp_mod.begin(root, self._CID, blocked_report=True, watch=False, watch_dir=None))
+			self.assertTrue(m_beg.call_args.kwargs['blocked_report'])
+		self.assertTrue(CorruptTranscriptFallbackState.is_fallback_turn({'corrupt_transcript_fallback': True}, None))
+		self.assertFalse(CorruptTranscriptFallbackState.is_fallback_turn({}, {}))
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		td1 = self._case_dir('t7a')
+		root, be, tx, st = self._SC['t7a']
+		root2, be2, _, _ = self._SC['t7b']
+		with self._hermetic(td1, light_check=True):
+			self.assertEqual('continue', self._run_stop(root, be, tx)['decision'])
+			scratch, body = (root / f"\ua616/data/scratch/answer-{st['key']}.md", self._banner_body('# 1. Blocker\n\nNon-dict JSONL transcript line.  \n'))
+			ops = {**{k: v for k, v in self._fast_ops(root, None).items() if 'native' != k}, 'begin': comp_mod.begin}
+			with mock.patch.object(comp_mod, '_completion_ops', return_value=ops), mock.patch('Df.Harness.Completion.AnswerPreparer.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch('Df.Harness.lib.completion_commands.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch.object(AnswerPreparer, '_AnswerPreparer__record_prepared_telemetry'), mock.patch('Df.Harness.lib.blocked_report_ops._run_runner_audits'):
+				prep = dfh_prepare_once(root, body, self._CID, backend=be, blocked_report=True, platform='antigravity', response_path=scratch, ops=ops)
+			self.assertEqual((True, 'prepared', {'decision': 'allow'}), (prep['ready'], prep['status'], self._run_stop(root, be, tx)))
+			self.assertTrue(json.loads((root / f"\ua616/data/turns/{st['key']}.json").read_text(encoding='utf-8')).get('corrupt_transcript_fallback'))
+			fb = CorruptTranscriptFallbackState.scan_or_fallback(root2, {'backend': str(be2), 'blocked_report': True, 'conversation': self._CID, 'platform': 'antigravity'}, {'folder': lambda _r: root2 / '\ua616/data/turns', 'settings': lambda: self._SETTINGS})
+			self.assertEqual((True, 1), (fb.get('corrupt_transcript_fallback'), len(fb.get('turns') or ())))
+	# 2026-12-27
+	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
+	# https://github.com/dmitry-ai/harness/issues/1109
 	# @used-by :meth:`T97._seed_ag_db()`
 	@classmethod
 	def _build_ag_db_bytes(cls, root: Path, *, with_user: bool) -> tuple[bytes, bytes]:
@@ -239,154 +387,6 @@ class T97(unittest.TestCase):
 			st.update({'completion_kind': 'blocked_report', 'readiness_check': {'checked_at': '2026-12-27T18:01:00+00:00', 'detail': 'ok', 'verified': 'prepared' == status}})
 		(turns / f'{tk}.json').write_text(json.dumps(st), encoding='utf-8')
 		return (root, be, tx, st)
-	# 2026-12-27
-	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
-	# https://github.com/dmitry-ai/harness/issues/1109
-	# @used-by :mod:`unittest`
-	def t1(self) -> None:
-		root = Path(self._case_dir('t1'))
-		bad, bad_utf8, non_dict, ok = (root / 'bad.jsonl', root / 'badu.jsonl', root / 'nondict.jsonl', root / 'ok.jsonl')
-		bad.write_bytes(b'{"type":"USER_INPUT","step_index":1}\n{broken\n')
-		bad_utf8.write_bytes(b'{"type":"USER_INPUT","text":"\xff"}\n')
-		non_dict.write_bytes(b'[1, 2]\n')
-		ok.write_bytes(b'\xef\xbb\xbf' + ('{"content":"a\x85b\u2028c","step_index":1,"type":"USER_INPUT"}\n').encode('utf-8'))
-		self.assertEqual(([], 1, []), (dfh_read_jsonl_dicts(bad), len(dfh_read_jsonl_dicts(bad_utf8)), dfh_read_jsonl_dicts(non_dict)))
-		for p in (bad, bad_utf8, non_dict):
-			with self.assertRaises(ValueError):
-				dfh_read_jsonl_dicts(p, strict=True)
-		with self.assertRaises(ValueError):
-			dfh_read_last_user_segment(bad, by_step_index=True, strict=True)
-		self.assertEqual(1, len(dfh_read_jsonl_dicts(ok, strict=True)))
-		turns = root / 'turns'
-		turns.mkdir()
-		(turns / 'aaa-stall.json').write_text(json.dumps({'conversation_id': self._CID, 'role': 'primary', 'status': 'open'}), encoding='utf-8')
-		(turns / 'deliv.json').write_text(json.dumps({'conversation_id': self._CID, 'role': 'primary', 'status': 'delivered'}), encoding='utf-8')
-		(turns / 'open1.json').write_text(json.dumps({'conversation_id': self._CID, 'key': 'open1', 'native_start_step': 5, 'role': 'primary', 'status': 'open'}), encoding='utf-8')
-		self.assertEqual('open1', dfh_find_open_turn_state_for_session(turns, self._CID)[1]['key'])
-	# 2026-12-27
-	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
-	# https://github.com/dmitry-ai/harness/issues/1109
-	# @used-by :mod:`unittest`
-	def t2(self) -> None:
-		td1, td2, td3 = (self._case_dir('t2a'), self._case_dir('t2b'), self._case_dir('t2c'))
-		with self._hermetic(td1):
-			root, be, tx, st = self._seed_workspace(td1)
-			res = self._run_stop(root, be, tx)
-			self.assertEqual(('continue', True), (res['decision'], '--blocked-report' in res['reason']))
-			(root / f"\ua616/data/turns/{st['key']}.json").unlink()
-			res_no = self._run_stop(root, be, tx)
-			self.assertEqual(('continue', True), (res_no['decision'], '--blocked-report' in res_no['reason']))
-			root3, be3, tx3, _ = self._seed_workspace(td3, prepared={'journal_steps': [1]}, status='preparation_unverified')
-			res_unver = self._run_stop(root3, be3, tx3)
-			self.assertEqual(('continue', True), (res_unver['decision'], '--blocked-report' in res_unver['reason']))
-			root2, be2, tx2, _ = self._seed_workspace(td2, opt_out=True)
-			self.assertEqual({'decision': 'allow'}, self._run_stop(root2, be2, tx2))
-	# 2026-12-27
-	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
-	# https://github.com/dmitry-ai/harness/issues/1109
-	# @used-by :mod:`unittest`
-	def t3(self) -> None:
-		td = self._case_dir('t3')
-		with self._hermetic(td, light_check=True):
-			root, be, tx, st = self._seed_workspace(td)
-			tk, fail_ops = (st['key'], self._fast_ops(root, self._corrupt_native_fn()))
-			with self.assertRaises(ValueError):
-				dfh_begin(root, self._CID, backend=be, platform='antigravity', ops=fail_ops)
-			beg, chk = (dfh_begin(root, self._CID, backend=be, blocked_report=True, dry_run=True, platform='antigravity', ops=fail_ops), dfh_check_answer(root, self._banner_body('# 1. Blocker\n\nCorrupted.  \n'), self._CID, backend=be, blocked_report=True, platform='antigravity', ops=fail_ops))
-			self.assertEqual((True, tk), (beg['ok'], beg['turn_key']))
-			self.assertEqual(('primary', tk), (chk['role'], chk['turn_key']))
-			with self.assertRaises(ValueError):
-				dfh_begin(root, self._CID, backend=be, blocked_report=True, dry_run=True, platform='codex', ops=fail_ops)
-			tx.write_bytes(b'{"type":"USER_INPUT","step_index":1}\n')
-			with self.assertRaises(ValueError):
-				dfh_begin(root, self._CID, backend=be, blocked_report=True, dry_run=True, platform='antigravity', ops=self._fast_ops(root, self._corrupt_native_fn(exc=ValueError('ambiguous instance'))))
-			(root / f'\ua616/data/turns/{tk}.json').unlink()
-			with self.assertRaises(ValueError):
-				dfh_begin(root, self._CID, backend=be, blocked_report=True, dry_run=True, platform='antigravity', ops=fail_ops)
-			with mock.patch('Df.Harness.Completion.CorruptTranscriptFallbackState.dfh_scan_child_trace_turn', return_value={'compaction': {}, 'delegation': {}, 'exec5_violations': [], 'http_fetch_violations': [], 'issue_actions': [], 'requests': [], 'start_step': 1, 'touched_files': [], 'turn_id': 'c1'}):
-				self.assertEqual('child', dfh_check_answer(root, '# 1. Ok\n\nDone.  \n', self._CID, backend=be, platform='antigravity', ops=self._child_ops(root, be))['role'])
-	# 2026-12-27
-	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
-	# https://github.com/dmitry-ai/harness/issues/1109
-	# @used-by :mod:`unittest`
-	def t4(self) -> None:
-		td = self._case_dir('t4')
-		with self._hermetic(td):
-			root, be, tx, st = self._seed_workspace(td)
-			tk, calls = (st['key'], {'n': 0})
-			fail_fn = self._corrupt_native_fn(calls)
-			dfh_unchanged(root, {'conversation_id': self._CID, 'corrupt_transcript_fallback': True, 'native_backend': str(be), 'platform': 'antigravity'}, {'corrupt_transcript_fallback': True, 'requests': st['requests'], 'turn_id': 'turn-1'}, ops={'native': fail_fn})
-			self.assertEqual(0, calls['n'])
-			(root / f'\ua616/data/turns/{tk}-unresolved-actions.json').write_text(json.dumps({'actions': [{'denied_at': '2026-12-27T18:00:05Z', 'gate_name': 'TEST-GATE', 'resolved': False, 'target_display': 'x.py', 'target_key': 'file:x.py'}]}), encoding='utf-8')
-			scratch = root / f'\ua616/data/scratch/answer-{tk}.md'
-			scratch.parent.mkdir(parents=True)
-			body = self._banner_body('# 1. External Transcript Blocker\n\nNative transcript JSONL is unreadable.  \n')
-			scratch.write_text(body, encoding='utf-8')
-			ops = {**self._fast_ops(root, fail_fn), 'begin': comp_mod.begin}
-			with mock.patch.object(comp_mod, '_completion_ops', return_value=ops), mock.patch('Df.Harness.Completion.AnswerPreparer.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch('Df.Harness.lib.completion_commands.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch.object(AnswerPreparer, '_AnswerPreparer__record_prepared_telemetry'), mock.patch('Df.Harness.lib.blocked_report_ops._run_runner_audits'):
-				prep = dfh_prepare_once(root, body, self._CID, backend=be, blocked_report=True, platform='antigravity', response_path=scratch, ops=ops)
-			saved = json.loads((root / f'\ua616/data/turns/{tk}.json').read_text(encoding='utf-8'))
-			self.assertEqual((True, 'prepared', 'blocked_report', True), (prep['ready'], prep['status'], prep['completion_kind'], saved.get('corrupt_transcript_fallback')))
-			self.assertEqual({'decision': 'allow'}, self._run_stop(root, be, tx))
-	# 2026-12-27
-	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
-	# https://github.com/dmitry-ai/harness/issues/1109
-	# @used-by :mod:`unittest`
-	def t5(self) -> None:
-		root = Path(self._case_dir('t5')) / 'proj'
-		cont, turns = (root / '\ua616/data/continuation.md', root / '\ua616/data/turns')
-		turns.mkdir(parents=True)
-		cont.write_text('# 1. Blocker\n\nActive blocker: external transcript failed JSON parsing.  \nNext step: reopen session.  \n', encoding='utf-8')
-		pp = SimpleNamespace(continuation_md=cont, root=root, workflow_json=root / '\ua616/data/workflow.json')
-		fb_turn = {'conversation_id': self._CID, 'corrupt_transcript_fallback': True}
-		valid_body = self._banner_body('# 1. Blocker\n\nStopGate caught ValueError in TurnScanner on corrupt JSONL.  \n')
-		self.assertEqual([], dfh_blocked_report_issues(pp, valid_body, is_finalized=False, turn=fb_turn, workflow_exists=False))
-		no_banner = '# 1. Blocker\n\nStopGate caught ValueError on corrupt JSONL.  \n'
-		self.assertTrue(any(('refusal banner' in e.lower() for e in dfh_blocked_report_issues(pp, no_banner, is_finalized=False, turn=fb_turn, workflow_exists=False))))
-		g_ts = {'aspect_policy': {'effective': {'grants': {'file6.refusal_banner': ['chat_reply']}, 'restrictions': {}}, 'policy_sha256': 'g1'}, 'corrupt_transcript_fallback': True}
-		self.assertEqual([], dfh_blocked_report_issues(pp, no_banner, is_finalized=False, turn=fb_turn, turn_state=g_ts, workflow_exists=False))
-		(turns / 'tk5-unresolved-actions.json').write_text(json.dumps({'actions': [{'denied_at': '2026-12-27T18:00:05Z', 'gate_name': 'TEST-GATE', 'resolved': False, 'target_display': 'x.py', 'target_key': 'file:x.py'}]}), encoding='utf-8')
-		uwb = RefusalBannerSpecification.evaluate_unfinished_work({'blocked_report': True, 'response': valid_body, 'root': root, 'turn_key': 'tk5', 'turn_state': {'corrupt_transcript_fallback': True, 'key': 'tk5'}, 'turns_dir': turns})
-		self.assertEqual((True, True), (uwb.get('superseded_by_blocked_report'), uwb.get('verified')))
-		comp_body = self._banner_body('# 1. Blocker\n\nBlocked due to context compaction.  \n')
-		self.assertTrue(any(('compaction' in e.lower() for e in dfh_blocked_report_issues(pp, comp_body, is_finalized=False, turn=fb_turn, workflow_exists=False))))
-		cont.unlink()
-		self.assertTrue(any(('continuation.md' in e.lower() for e in dfh_blocked_report_issues(pp, valid_body, is_finalized=False, turn=fb_turn, workflow_exists=False))))
-	# 2026-12-27
-	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
-	# https://github.com/dmitry-ai/harness/issues/1109
-	# @used-by :mod:`unittest`
-	def t6(self) -> None:
-		root, _, _, st = self._seed_workspace(self._case_dir('t6'))
-		tk = st['key']
-		args = SimpleNamespace(command='answer-prepare', conversation=None, platform='antigravity', project=str(root), response_file=str(root / f'\ua616/data/scratch/answer-{tk}.md'), turn_key=None)
-		self.assertEqual((self._CID, tk), _resolve_cli_turn_context(args, {'settings': lambda: self._SETTINGS}))
-		bad_args = SimpleNamespace(command='answer-prepare', conversation=None, platform='antigravity', project=str(root), response_file=str(root / f'\ua616/data/scratch/answer-{tk}.md'), turn_key='0' * 40)
-		with self.assertRaises(ValueError):
-			_resolve_cli_turn_context(bad_args, {'settings': lambda: self._SETTINGS})
-		with mock.patch.object(comp_mod, 'dfh_begin', return_value={'ok': True}) as m_beg:
-			self.assertEqual({'ok': True}, comp_mod.begin(root, self._CID, blocked_report=True, watch=False, watch_dir=None))
-			self.assertTrue(m_beg.call_args.kwargs['blocked_report'])
-		self.assertTrue(CorruptTranscriptFallbackState.is_fallback_turn({'corrupt_transcript_fallback': True}, None))
-		self.assertFalse(CorruptTranscriptFallbackState.is_fallback_turn({}, {}))
-	# 2026-12-27
-	# "Enforce fail-closed StopGate with corrupt-transcript blocked-report fallback":
-	# https://github.com/dmitry-ai/harness/issues/1109
-	# @used-by :mod:`unittest`
-	def t7(self) -> None:
-		td1 = self._case_dir('t7a')
-		root, be, tx, st = self._SC['t7a']
-		root2, be2, _, _ = self._SC['t7b']
-		with self._hermetic(td1, light_check=True):
-			self.assertEqual('continue', self._run_stop(root, be, tx)['decision'])
-			scratch, body = (root / f"\ua616/data/scratch/answer-{st['key']}.md", self._banner_body('# 1. Blocker\n\nNon-dict JSONL transcript line.  \n'))
-			ops = {**{k: v for k, v in self._fast_ops(root, None).items() if 'native' != k}, 'begin': comp_mod.begin}
-			with mock.patch.object(comp_mod, '_completion_ops', return_value=ops), mock.patch('Df.Harness.Completion.AnswerPreparer.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch('Df.Harness.lib.completion_commands.dfh_sync_antigravity_conversation_title', return_value=None), mock.patch.object(AnswerPreparer, '_AnswerPreparer__record_prepared_telemetry'), mock.patch('Df.Harness.lib.blocked_report_ops._run_runner_audits'):
-				prep = dfh_prepare_once(root, body, self._CID, backend=be, blocked_report=True, platform='antigravity', response_path=scratch, ops=ops)
-			self.assertEqual((True, 'prepared', {'decision': 'allow'}), (prep['ready'], prep['status'], self._run_stop(root, be, tx)))
-			self.assertTrue(json.loads((root / f"\ua616/data/turns/{st['key']}.json").read_text(encoding='utf-8')).get('corrupt_transcript_fallback'))
-			fb = CorruptTranscriptFallbackState.scan_or_fallback(root2, {'backend': str(be2), 'blocked_report': True, 'conversation': self._CID, 'platform': 'antigravity'}, {'folder': lambda _r: root2 / '\ua616/data/turns', 'settings': lambda: self._SETTINGS})
-			self.assertEqual((True, 1), (fb.get('corrupt_transcript_fallback'), len(fb.get('turns') or ())))
 T97._SC['t7a'] = T97._seed_workspace(T97._case_dir('t7a'))
 T97._seed_ag_db(T97._SC['t7a'][1], T97._SC['t7a'][0])
 T97._SC['t7a'][2].write_bytes(b'{"type":"USER_INPUT","step_index":1,"content":"Fix issue"}\n[1, 2]\n')

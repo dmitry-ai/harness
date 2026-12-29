@@ -17,19 +17,6 @@ class BlobUrlBuilder:
 		self.__frag = (lines or anchor or '').strip().lstrip('#')
 		self.__push = push
 		self.__date_override = date_override
-	# @used-by :meth:`BlobUrlBuilder.__validate_tree_path()`
-	@staticmethod
-	def __validate_blob_fragment(repo: Path, ref: str, rel_path: str, fragment: str) -> int:
-		proc = RepoGate(repo).run_read(['-c', 'core.quotepath=false', 'show', f'{ref}:{rel_path}'], check=False)
-		if 0 != proc.returncode:
-			raise ValueError(f'Path "{rel_path}" is missing at tag "{ref}" in {repo}')
-		total = max(1, len(proc.stdout.decode('utf-8', errors='replace').splitlines()))
-		m_ln = _LINE_FRAG_RE.fullmatch(fragment) if fragment else None
-		if None is not m_ln:
-			start, end = (int(m_ln.group(1)), int(m_ln.group(2) or m_ln.group(1)))
-			if 1 > start or start > end or end > total:
-				raise ValueError(f'Line anchor #{fragment} out of bounds (1..{total}) for {rel_path} at {ref}')
-		return total
 	# @used-by :func:`agent_tools.repo_tags.validate_tree_path_and_fragment()`
 	# @used-by :meth:`BlobUrlBuilder.build()`
 	def __validate_tree_path(self, repo: Path, ref: str, rel_path: str) -> tuple[str, int]:
@@ -57,3 +44,16 @@ class BlobUrlBuilder:
 		obj_type, _ = self.__validate_tree_path(repo_root, tag, rel_path)
 		kind = 'tree' if 'tree' == obj_type else 'blob'
 		return f'https://github.com/{slug}/{kind}/{tag}/{rel_path}' + (f'#{self.__frag}' if self.__frag else '')
+	# @used-by :meth:`BlobUrlBuilder.__validate_tree_path()`
+	@staticmethod
+	def __validate_blob_fragment(repo: Path, ref: str, rel_path: str, fragment: str) -> int:
+		proc = RepoGate(repo).run_read(['-c', 'core.quotepath=false', 'show', f'{ref}:{rel_path}'], check=False)
+		if 0 != proc.returncode:
+			raise ValueError(f'Path "{rel_path}" is missing at tag "{ref}" in {repo}')
+		total = max(1, len(proc.stdout.decode('utf-8', errors='replace').splitlines()))
+		m_ln = _LINE_FRAG_RE.fullmatch(fragment) if fragment else None
+		if None is not m_ln:
+			start, end = (int(m_ln.group(1)), int(m_ln.group(2) or m_ln.group(1)))
+			if 1 > start or start > end or end > total:
+				raise ValueError(f'Line anchor #{fragment} out of bounds (1..{total}) for {rel_path} at {ref}')
+		return total

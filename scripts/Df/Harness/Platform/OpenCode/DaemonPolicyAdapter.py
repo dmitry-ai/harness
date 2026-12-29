@@ -41,6 +41,83 @@ class DaemonPolicyAdapter:
 		self.__model = dict(raw_model) if isinstance(raw_model, Mapping) else None
 		self.__ops = dict(opts.get('_ops') or {})
 		self.__conversation_id = str(opts.get('conversation_id') or self.__ops.get('conversation_id') or '').strip() or None
+	# @used-by :meth:`DaemonPolicyAdapter.extract()`
+	def __post_generate(self, url: str, body: Mapping[str, Any], headers: dict[str, str], deadline: float) -> tuple[str, Any]:
+		rem = deadline - time.monotonic()
+		if 0.0 >= rem:
+			raise TimeoutError('OpenCode daemon generate/text exceeded timeout budget')
+		req = urllib.request.Request(url, data=json.dumps(body, ensure_ascii=False).encode('utf-8'), method='POST', headers=headers)
+		try:
+			with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=rem) as resp:
+				raw, status = (resp.read().decode('utf-8', errors='replace'), int(getattr(resp, 'status', 200)))
+		except urllib.error.HTTPError as exc:
+			# 2026-12-29
+			# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
+			# https://github.com/dmitry-ai/harness/issues/1221
+			if 404 == exc.code:
+				raise
+			raise RuntimeError(f'OpenCode daemon generate/text failed: {exc}') from exc
+		except (OSError, http.client.HTTPException, urllib.error.URLError) as exc:
+			if self.__is_timeout_exc(exc):
+				raise TimeoutError(f'OpenCode daemon generate/text timed out: {exc}') from exc
+			raise RuntimeError(f'OpenCode daemon generate/text failed: {exc}') from exc
+		return self.__parse_text_payload(raw, status)
+	# @used-by :meth:`DaemonPolicyAdapter.extract()`
+	def __resolve_model(self, svc: Mapping[str, Any]) -> dict[str, str] | None:
+		# 2026-12-29
+		# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
+		# https://github.com/dmitry-ai/harness/issues/1221
+		cand = self.__model or (svc.get('policy_model') if isinstance(svc.get('policy_model'), Mapping) else None)
+		r: dict[str, str] | None = None
+		if None is not cand:
+			pid, mid = (str(cand.get('providerID') or '').strip(), str(cand.get('id') or '').strip())
+			if pid and mid:
+				r = {'id': mid, 'providerID': pid}
+		return r
+	# @used-by :meth:`DaemonPolicyAdapter.extract()`
+	def __resolve_service(self) -> tuple[str, str, Mapping[str, Any]]:
+		if None is not self.__service:
+			svc: Mapping[str, Any] | None = self.__service
+		else:
+			if None is not self.__paths:
+				resolved: Mapping[str, Any] = self.__paths
+			else:
+				from Df.Harness.lib.oc_db import dfh_oc_paths
+				# 2026-12-29
+				# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
+				# https://github.com/dmitry-ai/harness/issues/1221
+				resolved = dfh_oc_paths(backend=self.__backend, instance=self.__instance, conversation_id=self.__conversation_id, settings_fn=self.__ops.get('settings'))
+			svc_p = Path(resolved['service_json']) if resolved.get('service_json') else None
+			svc = self.__read_service_json(svc_p)
+		if not isinstance(svc, Mapping):
+			raise RuntimeError('OpenCode service.json unavailable for policy extraction')
+		base_url = str(svc.get('url') or '').strip().rstrip('/')
+		parsed = urlparse(base_url)
+		if parsed.scheme not in ('http', 'https') or (parsed.hostname or '').lower() not in self.__LOOPBACK_HOSTS:
+			raise ValueError(f'Non-loopback OpenCode service URL is prohibited: {base_url!r}')
+		return (base_url, str(svc.get('password') or ''), svc)
+	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
+	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__invoke_extractor()`
+	# @used-by tests/121–140/124.py::T124::t5
+	# @used-by tests/121–140/124.py::T124::t6
+	def extract(self, prompt: str, *, timeout: float=12.0) -> dict[str, Any]:
+		t0 = time.monotonic()
+		deadline = t0 + min(max(0.01, float(timeout)), self.MAX_TIMEOUT_S)
+		base_url, password, svc = self.__resolve_service()
+		# 2026-12-29
+		# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
+		# https://github.com/dmitry-ai/harness/issues/1221
+		headers, plan = (self.__auth_headers(password), self.__attempt_plan(prompt, self.__resolve_model(svc)))
+		text, resp_model, used_model = ('', None, None)
+		for idx, (ep, body) in enumerate(plan):
+			try:
+				text, resp_model = self.__post_generate(f'{base_url}{ep}', body, headers, deadline)
+				used_model = body.get('model')
+				break
+			except urllib.error.HTTPError as exc:
+				if 404 != exc.code or idx == len(plan) - 1:
+					raise RuntimeError(f'OpenCode daemon generate/text failed: {exc}') from exc
+		return {'latency_ms': int((time.monotonic() - t0) * 1000), 'model': self.__format_model_name(resp_model, used_model), 'platform': 'opencode', 'raw_text': text}
 	# 2026-12-29
 	# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
 	# https://github.com/dmitry-ai/harness/issues/1221
@@ -102,27 +179,6 @@ class DaemonPolicyAdapter:
 		else:
 			raise RuntimeError(f'OpenCode daemon generate/text invalid response (HTTP {status})')
 		return r
-	# @used-by :meth:`DaemonPolicyAdapter.extract()`
-	def __post_generate(self, url: str, body: Mapping[str, Any], headers: dict[str, str], deadline: float) -> tuple[str, Any]:
-		rem = deadline - time.monotonic()
-		if 0.0 >= rem:
-			raise TimeoutError('OpenCode daemon generate/text exceeded timeout budget')
-		req = urllib.request.Request(url, data=json.dumps(body, ensure_ascii=False).encode('utf-8'), method='POST', headers=headers)
-		try:
-			with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=rem) as resp:
-				raw, status = (resp.read().decode('utf-8', errors='replace'), int(getattr(resp, 'status', 200)))
-		except urllib.error.HTTPError as exc:
-			# 2026-12-29
-			# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
-			# https://github.com/dmitry-ai/harness/issues/1221
-			if 404 == exc.code:
-				raise
-			raise RuntimeError(f'OpenCode daemon generate/text failed: {exc}') from exc
-		except (OSError, http.client.HTTPException, urllib.error.URLError) as exc:
-			if self.__is_timeout_exc(exc):
-				raise TimeoutError(f'OpenCode daemon generate/text timed out: {exc}') from exc
-			raise RuntimeError(f'OpenCode daemon generate/text failed: {exc}') from exc
-		return self.__parse_text_payload(raw, status)
 	# @used-by :meth:`DaemonPolicyAdapter.__resolve_service()`
 	@staticmethod
 	def __read_service_json(service_path: Path | None) -> Mapping[str, Any] | None:
@@ -135,59 +191,3 @@ class DaemonPolicyAdapter:
 			except (OSError, ValueError):
 				r = None
 		return r
-	# @used-by :meth:`DaemonPolicyAdapter.extract()`
-	def __resolve_model(self, svc: Mapping[str, Any]) -> dict[str, str] | None:
-		# 2026-12-29
-		# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
-		# https://github.com/dmitry-ai/harness/issues/1221
-		cand = self.__model or (svc.get('policy_model') if isinstance(svc.get('policy_model'), Mapping) else None)
-		r: dict[str, str] | None = None
-		if None is not cand:
-			pid, mid = (str(cand.get('providerID') or '').strip(), str(cand.get('id') or '').strip())
-			if pid and mid:
-				r = {'id': mid, 'providerID': pid}
-		return r
-	# @used-by :meth:`DaemonPolicyAdapter.extract()`
-	def __resolve_service(self) -> tuple[str, str, Mapping[str, Any]]:
-		if None is not self.__service:
-			svc: Mapping[str, Any] | None = self.__service
-		else:
-			if None is not self.__paths:
-				resolved: Mapping[str, Any] = self.__paths
-			else:
-				from Df.Harness.lib.oc_db import dfh_oc_paths
-				# 2026-12-29
-				# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
-				# https://github.com/dmitry-ai/harness/issues/1221
-				resolved = dfh_oc_paths(backend=self.__backend, instance=self.__instance, conversation_id=self.__conversation_id, settings_fn=self.__ops.get('settings'))
-			svc_p = Path(resolved['service_json']) if resolved.get('service_json') else None
-			svc = self.__read_service_json(svc_p)
-		if not isinstance(svc, Mapping):
-			raise RuntimeError('OpenCode service.json unavailable for policy extraction')
-		base_url = str(svc.get('url') or '').strip().rstrip('/')
-		parsed = urlparse(base_url)
-		if parsed.scheme not in ('http', 'https') or (parsed.hostname or '').lower() not in self.__LOOPBACK_HOSTS:
-			raise ValueError(f'Non-loopback OpenCode service URL is prohibited: {base_url!r}')
-		return (base_url, str(svc.get('password') or ''), svc)
-	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
-	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.__invoke_extractor()`
-	# @used-by tests/121–140/124.py::T124::t5
-	# @used-by tests/121–140/124.py::T124::t6
-	def extract(self, prompt: str, *, timeout: float=12.0) -> dict[str, Any]:
-		t0 = time.monotonic()
-		deadline = t0 + min(max(0.01, float(timeout)), self.MAX_TIMEOUT_S)
-		base_url, password, svc = self.__resolve_service()
-		# 2026-12-29
-		# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
-		# https://github.com/dmitry-ai/harness/issues/1221
-		headers, plan = (self.__auth_headers(password), self.__attempt_plan(prompt, self.__resolve_model(svc)))
-		text, resp_model, used_model = ('', None, None)
-		for idx, (ep, body) in enumerate(plan):
-			try:
-				text, resp_model = self.__post_generate(f'{base_url}{ep}', body, headers, deadline)
-				used_model = body.get('model')
-				break
-			except urllib.error.HTTPError as exc:
-				if 404 != exc.code or idx == len(plan) - 1:
-					raise RuntimeError(f'OpenCode daemon generate/text failed: {exc}') from exc
-		return {'latency_ms': int((time.monotonic() - t0) * 1000), 'model': self.__format_model_name(resp_model, used_model), 'platform': 'opencode', 'raw_text': text}

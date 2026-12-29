@@ -19,6 +19,19 @@ class RepoLinkResolver:
 	# @used-by :meth:`RepoLinkResolver.hydrate_local_urls()`
 	def __init__(self, root: Path | None) -> None:
 		self.__root = root
+	# @used-by :func:`agent_tools.repo_link_gate.resolve_local_github_blob()`
+	# @used-by :meth:`RepoLinkResolver.hydrate_local_urls()`
+	def resolve_blob(self, url: str) -> tuple[str, str] | None:
+		info = RepoLinkResolver.__parse_github_ref_url(url)
+		r: tuple[str, str] | None = None
+		if None is not info and 'blob' == info['kind'] and info['path']:
+			slug, ref, rel_path = (info['slug'], info['ref'], info['path'])
+			local_repo = find_local_code_repo(slug, project_root=self.__root)
+			if None is not local_repo and is_valid_repo_tag(ref) and RepoLinkResolver.__repo_has_tag(local_repo, ref):
+				text = RepoLinkResolver.__load_blob_text(local_repo, ref, rel_path)
+				if None is not text:
+					r = (f'{slug}@{ref}:{rel_path}', text)
+		return r
 	# @used-by :meth:`RepoLinkResolver.__validate_github_object()`
 	@staticmethod
 	def __cat_file_type(repo: Path, ref: str, rel_path: str) -> str | None:
@@ -177,17 +190,4 @@ class RepoLinkResolver:
 				r = [f'LINK-6: GitHub link {url} must reference an existing Git tag in {slug} (not "{ref}")']
 			else:
 				r = RepoLinkResolver.__validate_github_object(url, local_repo, info)
-		return r
-	# @used-by :func:`agent_tools.repo_link_gate.resolve_local_github_blob()`
-	# @used-by :meth:`RepoLinkResolver.hydrate_local_urls()`
-	def resolve_blob(self, url: str) -> tuple[str, str] | None:
-		info = RepoLinkResolver.__parse_github_ref_url(url)
-		r: tuple[str, str] | None = None
-		if None is not info and 'blob' == info['kind'] and info['path']:
-			slug, ref, rel_path = (info['slug'], info['ref'], info['path'])
-			local_repo = find_local_code_repo(slug, project_root=self.__root)
-			if None is not local_repo and is_valid_repo_tag(ref) and RepoLinkResolver.__repo_has_tag(local_repo, ref):
-				text = RepoLinkResolver.__load_blob_text(local_repo, ref, rel_path)
-				if None is not text:
-					r = (f'{slug}@{ref}:{rel_path}', text)
 		return r

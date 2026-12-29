@@ -13,17 +13,6 @@ class MechanicalProjector:
 		self.__text = text
 		self.__kind = kind
 		self.__mode = mode
-	# @used-by :meth:`MechanicalProjector.__project_prose()`
-	@staticmethod
-	def __project_links(item: str) -> str:
-		# @used-by :meth:`MechanicalProjector.__project_links()`
-		def link(match) -> str:
-			label, url = match.groups()
-			visible = unquote(re.sub('[*`]', '', label))
-			address = unquote(re.sub('^https?://', '', url.rstrip('>')))
-			return 'URL' if visible.rstrip('/') in (address.rstrip('/'), url.rstrip('>')) else label + '(URL)'
-		step = re.sub('\\[([^\\]]+)\\]\\(<?(https?://[^)]+)\\)', link, item)
-		return re.sub('https?://\\S+', lambda m: 'URL' + m.group()[len(next(dfh_bare_urls(m.group()))):], step)
 	# @used-by :meth:`MechanicalProjector.project()`
 	def __project_prose(self, value: str, current: str, identities: dict[str, str]) -> str:
 		protected = '`+[^`]*`+|«[^»]*»|“[^”]*”|(?<!\\w)"[^"\\n]+"'
@@ -64,3 +53,14 @@ class MechanicalProjector:
 				continue
 			out.append((self.__project_prose(line.raw, dfh_part_at(lines, line.no), identities) if 'prose' == line.kind else line.raw) + ending)
 		return ''.join(out)
+	# @used-by :meth:`MechanicalProjector.__project_prose()`
+	@staticmethod
+	def __project_links(item: str) -> str:
+		# @used-by :meth:`MechanicalProjector.__project_links()`
+		def link(match) -> str:
+			label, url = match.groups()
+			visible = unquote(re.sub('[*`]', '', label))
+			address = unquote(re.sub('^https?://', '', url.rstrip('>')))
+			return 'URL' if visible.rstrip('/') in (address.rstrip('/'), url.rstrip('>')) else label + '(URL)'
+		step = re.sub('\\[([^\\]]+)\\]\\(<?(https?://[^)]+)\\)', link, item)
+		return re.sub('https?://\\S+', lambda m: 'URL' + m.group()[len(next(dfh_bare_urls(m.group()))):], step)

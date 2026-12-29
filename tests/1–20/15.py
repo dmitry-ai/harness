@@ -31,80 +31,6 @@ class T15(unittest.TestCase):
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`T15.t10()`
-	# @used-by :meth:`T15.t14()`
-	# @used-by :meth:`T15.t15()`
-	# @used-by :meth:`T15.t9()`
-	@staticmethod
-	def _fake_transport(log: list[str]) -> SshPosixTransport:
-		# @used-by :meth:`T15._fake_transport()`
-		def _run(argv: list[str], *, input_text: str | None=None, timeout: float=60.0) -> Any:
-			log.append(input_text or '')
-			return SimpleNamespace(returncode=0, stdout='ok', stderr='')
-		return SshPosixTransport(ssh_exe='ssh', runner_fn=_run)
-	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`T15.t10()`
-	# @used-by :meth:`T15.t11()`
-	# @used-by :meth:`T15.t12()`
-	# @used-by :meth:`T15.t13()`
-	# @used-by :meth:`T15.t14()`
-	# @used-by :meth:`T15.t15()`
-	# @used-by :meth:`T15.t16()`
-	# @used-by :meth:`T15.t2()`
-	# @used-by :meth:`T15.t3()`
-	# @used-by :meth:`T15.t7()`
-	# @used-by :meth:`T15.t9()`
-	@staticmethod
-	def _seed_project(root: Path, *, core_ver: str='2.4.7-p4') -> tuple[Path, MagentoProjectConfig]:
-		store = root / 'store'
-		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'pub', store / 'vendor/ngp/core', store / 'vendor/third/pkg'):
-			d.mkdir(parents=True, exist_ok=True)
-		cfg_doc = {'default_branch': 'main', 'owned_modules': {'mage2pro/core': {'scope': 'shared'}, 'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps(cfg_doc), encoding='utf-8')
-		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266'}, 'production': {'confinement_prefix': '/home/u/site/html', 'critical_assets': ['pub/static/frontend/Smartwave/porto/en_GB/icon-fonts/font/porto-icons.woff2'], 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}
-		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
-		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': core_ver}]}), encoding='utf-8')
-		(store / '.gitignore').write_text('*\n!*/\n!/pub/get.php\n', encoding='utf-8', newline='\n')
-		(store / 'pub/get.php').write_text('<?php\necho 1;\n', encoding='utf-8', newline='\n')
-		(store / 'vendor/ngp/core/composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.1'}), encoding='utf-8')
-		return (store, MagentoProjectConfig.load(root))
-	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
-	# @used-by :meth:`T15.t10()`
-	# @used-by :meth:`T15.t11()`
-	# @used-by :meth:`T15.t12()`
-	# @used-by :meth:`T15.t13()`
-	# @used-by :meth:`T15.t14()`
-	# @used-by :meth:`T15.t15()`
-	# @used-by :meth:`T15.t16()`
-	# @used-by :meth:`T15.t2()`
-	# @used-by :meth:`T15.t3()`
-	# @used-by :meth:`T15.t7()`
-	# @used-by :meth:`T15.t9()`
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		root.mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by :meth:`T15.t10()`
-	# @used-by :meth:`T15.t11()`
-	# @used-by :meth:`T15.t12()`
-	# @used-by :meth:`T15.t13()`
-	# @used-by :meth:`T15.t14()`
-	# @used-by :meth:`T15.t15()`
-	# @used-by :meth:`T15.t5()`
-	# @used-by :meth:`T15.t6()`
-	# @used-by :meth:`T15.t8()`
-	# @used-by :meth:`T15.t9()`
-	@staticmethod
-	def _topology() -> dict[str, Any]:
-		rows = [{'area': 'frontend', 'code': 'Magento/blank', 'parent_id': None, 'theme_id': 1}, {'area': 'frontend', 'code': 'Smartwave/porto', 'parent_id': 1, 'theme_id': 2}, {'area': 'frontend', 'code': 'Hyva/default', 'parent_id': None, 'theme_id': 3}, {'area': 'frontend', 'code': 'Client/hyva', 'parent_id': 3, 'theme_id': 4}, {'area': 'adminhtml', 'code': 'Magento/backend', 'parent_id': None, 'theme_id': 5}]
-		cfgs = [{'path': 'design/theme/theme_id', 'scope': 'stores', 'scope_id': 1, 'value': '2'}, {'path': 'general/locale/code', 'scope': 'stores', 'scope_id': 1, 'value': 'en_GB'}, {'path': 'design/theme/theme_id', 'scope': 'stores', 'scope_id': 2, 'value': '4'}, {'path': 'general/locale/code', 'scope': 'stores', 'scope_id': 2, 'value': 'en_US'}, {'path': 'dev/static/sign', 'scope': 'default', 'scope_id': 0, 'value': '1'}]
-		return ThemeTopologyResolver.resolve(theme_rows=rows, store_configs=cfgs, admin_locales=('en_US',))
-	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		g = DeployGoalVector(cache=('block_html',), opcache_reset=True, reasons=('phtml_changed',))
@@ -375,3 +301,77 @@ class T15(unittest.TestCase):
 		# https://github.com/dmitry-ai/harness/issues/1092
 		res = orch.deploy('production', payload_dir=pdir, repo_heads={'store': 'abc'})
 		self.assertEqual((True, 'HotOverlayPlan', 1), (res['valid'], res['plan']['strategy'], len(ran)))
+	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
+	# @used-by :meth:`T15.t10()`
+	# @used-by :meth:`T15.t14()`
+	# @used-by :meth:`T15.t15()`
+	# @used-by :meth:`T15.t9()`
+	@staticmethod
+	def _fake_transport(log: list[str]) -> SshPosixTransport:
+		# @used-by :meth:`T15._fake_transport()`
+		def _run(argv: list[str], *, input_text: str | None=None, timeout: float=60.0) -> Any:
+			log.append(input_text or '')
+			return SimpleNamespace(returncode=0, stdout='ok', stderr='')
+		return SshPosixTransport(ssh_exe='ssh', runner_fn=_run)
+	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
+	# @used-by :meth:`T15.t10()`
+	# @used-by :meth:`T15.t11()`
+	# @used-by :meth:`T15.t12()`
+	# @used-by :meth:`T15.t13()`
+	# @used-by :meth:`T15.t14()`
+	# @used-by :meth:`T15.t15()`
+	# @used-by :meth:`T15.t16()`
+	# @used-by :meth:`T15.t2()`
+	# @used-by :meth:`T15.t3()`
+	# @used-by :meth:`T15.t7()`
+	# @used-by :meth:`T15.t9()`
+	@staticmethod
+	def _seed_project(root: Path, *, core_ver: str='2.4.7-p4') -> tuple[Path, MagentoProjectConfig]:
+		store = root / 'store'
+		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'pub', store / 'vendor/ngp/core', store / 'vendor/third/pkg'):
+			d.mkdir(parents=True, exist_ok=True)
+		cfg_doc = {'default_branch': 'main', 'owned_modules': {'mage2pro/core': {'scope': 'shared'}, 'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps(cfg_doc), encoding='utf-8')
+		envs = {'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost.com:2266'}, 'production': {'confinement_prefix': '/home/u/site/html', 'critical_assets': ['pub/static/frontend/Smartwave/porto/en_GB/icon-fonts/font/porto-icons.woff2'], 'edge_cache': {'provider': 'none'}, 'kind': 'remote', 'requires_receipt_from': ['local'], 'root_dir': '/home/u/site/html', 'ssh_target': 'u@host', 'verify_urls': ['https://example.com/']}}, 'schema_version': 1}
+		(root / '\ua616/environments.json').write_text(json.dumps(envs), encoding='utf-8')
+		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': core_ver}]}), encoding='utf-8')
+		(store / '.gitignore').write_text('*\n!*/\n!/pub/get.php\n', encoding='utf-8', newline='\n')
+		(store / 'pub/get.php').write_text('<?php\necho 1;\n', encoding='utf-8', newline='\n')
+		(store / 'vendor/ngp/core/composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '1.0.1'}), encoding='utf-8')
+		return (store, MagentoProjectConfig.load(root))
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+	# @used-by :meth:`T15.t10()`
+	# @used-by :meth:`T15.t11()`
+	# @used-by :meth:`T15.t12()`
+	# @used-by :meth:`T15.t13()`
+	# @used-by :meth:`T15.t14()`
+	# @used-by :meth:`T15.t15()`
+	# @used-by :meth:`T15.t16()`
+	# @used-by :meth:`T15.t2()`
+	# @used-by :meth:`T15.t3()`
+	# @used-by :meth:`T15.t7()`
+	# @used-by :meth:`T15.t9()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
+	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
+	# @used-by :meth:`T15.t10()`
+	# @used-by :meth:`T15.t11()`
+	# @used-by :meth:`T15.t12()`
+	# @used-by :meth:`T15.t13()`
+	# @used-by :meth:`T15.t14()`
+	# @used-by :meth:`T15.t15()`
+	# @used-by :meth:`T15.t5()`
+	# @used-by :meth:`T15.t6()`
+	# @used-by :meth:`T15.t8()`
+	# @used-by :meth:`T15.t9()`
+	@staticmethod
+	def _topology() -> dict[str, Any]:
+		rows = [{'area': 'frontend', 'code': 'Magento/blank', 'parent_id': None, 'theme_id': 1}, {'area': 'frontend', 'code': 'Smartwave/porto', 'parent_id': 1, 'theme_id': 2}, {'area': 'frontend', 'code': 'Hyva/default', 'parent_id': None, 'theme_id': 3}, {'area': 'frontend', 'code': 'Client/hyva', 'parent_id': 3, 'theme_id': 4}, {'area': 'adminhtml', 'code': 'Magento/backend', 'parent_id': None, 'theme_id': 5}]
+		cfgs = [{'path': 'design/theme/theme_id', 'scope': 'stores', 'scope_id': 1, 'value': '2'}, {'path': 'general/locale/code', 'scope': 'stores', 'scope_id': 1, 'value': 'en_GB'}, {'path': 'design/theme/theme_id', 'scope': 'stores', 'scope_id': 2, 'value': '4'}, {'path': 'general/locale/code', 'scope': 'stores', 'scope_id': 2, 'value': 'en_US'}, {'path': 'dev/static/sign', 'scope': 'default', 'scope_id': 0, 'value': '1'}]
+		return ThemeTopologyResolver.resolve(theme_rows=rows, store_configs=cfgs, admin_locales=('en_US',))

@@ -34,6 +34,30 @@ class PhpTestHygieneCheck:
 	__VERBOSE_TEST_RE = re.compile(r'^(?:test\w*|t\d)$', re.I)
 	__WRITE_TOOLS = frozenset({'apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
 	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
+	# @used-by tests/41–60/57.py::T57::_eval
+	# @used-by tests/81–100/90.py::T90::_eval
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		target, bound = self.__resolve_target(ctx)
+		out: list[Violation] = []
+		if None is not target:
+			pkg_root, pkg_name, min_php = self.__locate_package(target, bound)
+			if self.__is_php_test_path(target, pkg_root):
+				raw = ctx.raw_text() or ''
+				toks, _ = PhpLexer.tokenize(raw)
+				if toks:
+					rel = target.relative_to(pkg_root).as_posix() if target.is_relative_to(pkg_root) else target.name
+					global_calls, member_calls = PhpTestAnalyzer.collect_calls(toks)
+					classes, aliases = PhpTestAnalyzer.parse_structure(toks)
+					out.extend(self.__check_source_grep(toks, classes, rel))
+					out.extend(self.__check_mage2pro_phpunit(classes, member_calls, pkg_name, rel))
+					# 2026-12-27
+					# "Strict mage2pro PHPUnit hygiene":
+					# https://github.com/dmitry-ai/harness/issues/1076
+					out.extend(self.__check_mage2pro_strict((raw, toks, classes), ctx.baseline_text(), pkg_name, rel))
+					out.extend(self.__check_object_manager(toks, classes, aliases, rel))
+					out.extend(self.__check_php_version(toks, global_calls, min_php, rel))
+		return tuple(out)
+	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 	# @used-by :meth:`PhpTestHygieneCheck.__collect_php_src_vars()`
 	# @used-by :meth:`PhpTestHygieneCheck.__scope_has_source_grep()`
 	@staticmethod
@@ -316,27 +340,3 @@ class PhpTestHygieneCheck:
 				kind = 'missing' if 0 == gap else f'{gap}'
 				out.append((('member_spacing', f'{cname}:{pair_id}'), f"MAGENTO-2 ({rel}:{ln}): class '{cname}' has {kind} blank line(s) between members (II/A.1.3 requires exactly 1)"))
 		return out
-	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
-	# @used-by tests/41–60/57.py::T57::_eval
-	# @used-by tests/81–100/90.py::T90::_eval
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		target, bound = self.__resolve_target(ctx)
-		out: list[Violation] = []
-		if None is not target:
-			pkg_root, pkg_name, min_php = self.__locate_package(target, bound)
-			if self.__is_php_test_path(target, pkg_root):
-				raw = ctx.raw_text() or ''
-				toks, _ = PhpLexer.tokenize(raw)
-				if toks:
-					rel = target.relative_to(pkg_root).as_posix() if target.is_relative_to(pkg_root) else target.name
-					global_calls, member_calls = PhpTestAnalyzer.collect_calls(toks)
-					classes, aliases = PhpTestAnalyzer.parse_structure(toks)
-					out.extend(self.__check_source_grep(toks, classes, rel))
-					out.extend(self.__check_mage2pro_phpunit(classes, member_calls, pkg_name, rel))
-					# 2026-12-27
-					# "Strict mage2pro PHPUnit hygiene":
-					# https://github.com/dmitry-ai/harness/issues/1076
-					out.extend(self.__check_mage2pro_strict((raw, toks, classes), ctx.baseline_text(), pkg_name, rel))
-					out.extend(self.__check_object_manager(toks, classes, aliases, rel))
-					out.extend(self.__check_php_version(toks, global_calls, min_php, rel))
-		return tuple(out)

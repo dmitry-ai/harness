@@ -42,6 +42,21 @@ class VerificationSpecResolver:
 			if isinstance(vals, list):
 				out[key] = [self.__expand_token(str(v), reg) for v in vals]
 		return out
+	# @used-by :func:`agent_tools.polyglot_land.resolve_repo_verification_spec()`
+	# @used-by :meth:`Df.Harness.Git.PolyglotTestRunner.PolyglotTestRunner.run()`
+	# @used-by :meth:`Df.Harness.Git.RepoHealthChecker.RepoHealthChecker.check()`
+	def resolve(self) -> dict[str, Any] | None:
+		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
+		reg = load_registry()
+		eff_slug = (self.__slug or EvidenceWorkspace.origin_repo_slug(self.__main_repo) or '').strip().lower()
+		raw_map = reg.raw.get('repo_verification') or {}
+		found: dict[str, Any] | None = None
+		if eff_slug and isinstance(raw_map, dict):
+			for key, val in raw_map.items():
+				if str(key).strip().lower() == eff_slug and isinstance(val, dict):
+					found = self.__expand_spec(val, reg)
+					break
+		return found if None is not found else (self.__auto_node_spec(self.__wt_path) if None is not self.__wt_path else None)
 	# @used-by :meth:`VerificationSpecResolver.__expand_spec()`
 	@staticmethod
 	def __expand_token(raw: str, reg) -> str:
@@ -61,18 +76,3 @@ class VerificationSpecResolver:
 		except Exception:
 			r = 'node'
 		return r
-	# @used-by :func:`agent_tools.polyglot_land.resolve_repo_verification_spec()`
-	# @used-by :meth:`Df.Harness.Git.PolyglotTestRunner.PolyglotTestRunner.run()`
-	# @used-by :meth:`Df.Harness.Git.RepoHealthChecker.RepoHealthChecker.check()`
-	def resolve(self) -> dict[str, Any] | None:
-		from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
-		reg = load_registry()
-		eff_slug = (self.__slug or EvidenceWorkspace.origin_repo_slug(self.__main_repo) or '').strip().lower()
-		raw_map = reg.raw.get('repo_verification') or {}
-		found: dict[str, Any] | None = None
-		if eff_slug and isinstance(raw_map, dict):
-			for key, val in raw_map.items():
-				if str(key).strip().lower() == eff_slug and isinstance(val, dict):
-					found = self.__expand_spec(val, reg)
-					break
-		return found if None is not found else (self.__auto_node_spec(self.__wt_path) if None is not self.__wt_path else None)

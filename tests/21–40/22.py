@@ -28,20 +28,6 @@ importlib.import_module('Df.Harness.Gate.StagedGates').StagedGates(Path(__file__
 class T22(unittest.TestCase):
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
 	_td: tempfile.TemporaryDirectory[str] | None = None
-	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
-	# @used-by :meth:`T22.t3()`
-	# @used-by :meth:`T22.t5()`
-	# @used-by :meth:`T22.t6()`
-	# @used-by :meth:`T22.t7()`
-	# @used-by :meth:`T22.t8()`
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		root.mkdir(parents=True, exist_ok=True)
-		return root
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -226,3 +212,17 @@ class T22(unittest.TestCase):
 		with patch.object(Enforcement, 'git_index_text', return_value=clean), patch.object(Enforcement, 'git_head_text', return_value=clean):
 			self.assertEqual([], SingleCodecAstVisitor.verify_staged(repo, [rel], use_index=True))
 			self.assertEqual([], [e for e in StagedGates(repo, [rel], use_index=True).verify() if 'SingleCodecAstVisitor' in e])
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
+	# @used-by :meth:`T22.t3()`
+	# @used-by :meth:`T22.t5()`
+	# @used-by :meth:`T22.t6()`
+	# @used-by :meth:`T22.t7()`
+	# @used-by :meth:`T22.t8()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root

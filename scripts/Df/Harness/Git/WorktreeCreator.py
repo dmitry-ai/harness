@@ -19,6 +19,26 @@ class WorktreeCreator:
 		self.__base_ref = base_ref
 		self.__worktrees_dir = worktrees_dir
 		self.__git_exec = git_exec_fn if None is not git_exec_fn else dfh_git_exec
+	# @used-by :meth:`WorktreeCreator.begin()`
+	def __safe_task_id(self) -> str:
+		clean = _SAFE_TASK_RE.sub('-', str(self.__task_id or '').strip()).strip('-.')
+		if not clean:
+			raise ValueError('A non-empty task identifier is required')
+		return clean[:48]
+	# @used-by :func:`agent_tools.worktree_flow.worktree_begin()`
+	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
+	def begin(self) -> dict:
+		main_repo = RepoGate(self.__repo).main_repo()
+		safe_id = self.__safe_task_id()
+		branch = f'task/{safe_id}'
+		base_dir, ignore_info = dfh_prepare_worktrees_base_dir(main_repo, worktrees_dir=self.__worktrees_dir)
+		wt_path = (base_dir / safe_id).resolve()
+		if not (wt_path / '.git').exists():
+			proc = self.__git_exec(main_repo, 'worktree', 'add', '-b', branch, str(wt_path), self.__base_ref)
+			if 0 != proc.returncode:
+				raise RuntimeError(proc.stderr.strip() or proc.stdout.strip() or f'git worktree add failed for {wt_path}')
+		head = RepoGate(wt_path).git('rev-parse', 'HEAD').decode('utf-8', errors='replace').strip()
+		return {'valid': True, 'main_repo': main_repo.as_posix(), 'worktree': wt_path.as_posix(), 'branch': self.__current_branch(wt_path) or branch, 'base_ref': self.__base_ref, 'head': head, 'enclosing_ignore': ignore_info}
 	# 2026-12-27
 	# "Extend WorktreeCreator code-rule pre-credit for active apps and calling actors":
 	# https://github.com/dmitry-ai/harness/issues/1137
@@ -174,12 +194,6 @@ class WorktreeCreator:
 		if None is r:
 			r = WorktreeCreator.__child_actor_binding(main_repo, cid, child_ptr, is_codex)
 		return r
-	# @used-by :meth:`WorktreeCreator.begin()`
-	def __safe_task_id(self) -> str:
-		clean = _SAFE_TASK_RE.sub('-', str(self.__task_id or '').strip()).strip('-.')
-		if not clean:
-			raise ValueError('A non-empty task identifier is required')
-		return clean[:48]
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_worktree_begin()`
 	# @used-by tests/41–60/55.py::T55::t5
@@ -201,17 +215,3 @@ class WorktreeCreator:
 				out['code_rules_digest'] = {**entries[0], 'rules': entries}
 				out['code_rules_precredited'] = WorktreeCreator.__precredit_code_rules(main_p, conversation_id, [e['rule_id'] for e in entries])
 		return out
-	# @used-by :func:`agent_tools.worktree_flow.worktree_begin()`
-	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
-	def begin(self) -> dict:
-		main_repo = RepoGate(self.__repo).main_repo()
-		safe_id = self.__safe_task_id()
-		branch = f'task/{safe_id}'
-		base_dir, ignore_info = dfh_prepare_worktrees_base_dir(main_repo, worktrees_dir=self.__worktrees_dir)
-		wt_path = (base_dir / safe_id).resolve()
-		if not (wt_path / '.git').exists():
-			proc = self.__git_exec(main_repo, 'worktree', 'add', '-b', branch, str(wt_path), self.__base_ref)
-			if 0 != proc.returncode:
-				raise RuntimeError(proc.stderr.strip() or proc.stdout.strip() or f'git worktree add failed for {wt_path}')
-		head = RepoGate(wt_path).git('rev-parse', 'HEAD').decode('utf-8', errors='replace').strip()
-		return {'valid': True, 'main_repo': main_repo.as_posix(), 'worktree': wt_path.as_posix(), 'branch': self.__current_branch(wt_path) or branch, 'base_ref': self.__base_ref, 'head': head, 'enclosing_ignore': ignore_info}

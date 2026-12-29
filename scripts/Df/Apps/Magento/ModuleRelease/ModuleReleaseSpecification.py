@@ -26,6 +26,80 @@ class ModuleReleaseSpecification:
 		self.__remote_tags_fn = remote_tags_fn
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`ModuleReleaseSpecification.evaluate_repo()`
+	def __evaluate_git_state(self, resolved: Path, version: str, parsed: tuple[int, int, int, int, str] | None, errors: list[str]) -> dict[str, Any]:
+		clean = self.__is_working_tree_clean(resolved)
+		if not clean:
+			errors.append(f'Working tree in {resolved} has uncommitted changes')
+		head_sha = self.__read_head_sha(resolved)
+		local_tags = self.__read_local_tag_shas(resolved)
+		head_tags = sorted((t for t, sha in local_tags.items() if sha == head_sha))
+		expected_tag, head_tagged = (version, bool(version and version in head_tags))
+		if version and (not head_tagged):
+			errors.append(f'HEAD {head_sha[:12]} in {resolved} lacks Git semver tag matching composer.json version {version}')
+		prev = self.__max_ancestor_semver(local_tags, self.__read_ancestor_commits(resolved), head_sha)
+		bumped = None is parsed or None is prev or parsed > prev[0]
+		if not bumped and None is not prev:
+			errors.append(f'composer.json version {version} in {resolved} is not bumped above prior release tag {prev[1]}')
+		rem_cfg, branch_pushed, tag_pushed = self.__check_remote_state(resolved, head_sha, expected_tag, head_tagged, self.__remote_tags_fn, errors)
+		return {'branch_pushed': branch_pushed, 'bumped': bumped, 'clean': clean, 'expected_tag': expected_tag, 'head_sha': head_sha, 'head_tagged': head_tagged, 'head_tags': head_tags, 'prev_tag': prev[1] if None is not prev else None, 'rem_cfg': rem_cfg, 'tag_pushed': tag_pushed}
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by tests/1–20/12.py::T12::t10
+	# @used-by tests/1–20/12.py::T12::t11
+	def audit_turn_repo(self, repo: Path, rel_paths: Sequence[str], *, offline: bool=False) -> list[str]:
+		if not self.is_magento_composer_module(repo) or not any((self.is_programming_path(p) for p in rel_paths)):
+			r: list[str] = []
+		else:
+			err = self.verify_release_error(repo, offline=offline)
+			r = [err] if None is not err else []
+		return r
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`ModuleReleaseSpecification.evaluate_target()`
+	def discover_modules(self, target: Path, *, module_filters: Sequence[str]=()) -> list[Path]:
+		return ComposerModuleLocator.discover(target, module_filters=module_filters)
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.validate_workspace()`
+	# @used-by :meth:`ModuleReleaseSpecification.evaluate_target()`
+	# @used-by :meth:`ModuleReleaseSpecification.verify_release_error()`
+	# @used-by tests/1–20/12.py::T12::t7
+	def evaluate_repo(self, repo: Path, *, offline: bool=False) -> dict[str, Any]:
+		resolved, errors, warnings = (Path(repo).resolve(), [], [])
+		pkg_name, version, parsed = self.__validate_descriptor(resolved, errors)
+		git_st = self.__evaluate_git_state(resolved, version, parsed, errors)
+		slug = EvidenceWorkspace.origin_repo_slug(resolved)
+		lookup_fn = self.__instance_release_lookup if None is not self.__instance_release_lookup else type(self).__release_lookup_fn
+		gh_ok, gh_err = self.__check_github_release(slug, git_st['expected_tag'], version, git_st['rem_cfg'], lookup_fn=lookup_fn, offline=offline)
+		if False is gh_ok and None is not gh_err:
+			errors.append(gh_err)
+		return {'branch_pushed': git_st['branch_pushed'], 'errors': errors, 'expected_tag': git_st['expected_tag'], 'github_release_verified': gh_ok, 'head_sha': git_st['head_sha'], 'head_tagged': git_st['head_tagged'], 'head_tags': git_st['head_tags'], 'name': pkg_name, 'previous_release_tag': git_st['prev_tag'], 'released': not errors, 'repo': resolved.as_posix(), 'slug': slug, 'tag_pushed': git_st['tag_pushed'], 'version': version, 'version_bumped': git_st['bumped'], 'version_valid': None is not parsed, 'warnings': warnings, 'working_tree_clean': git_st['clean']}
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_module_release_check()`
+	# @used-by tests/1–20/12.py::T12::t10
+	def evaluate_target(self, target: Path, *, module_filters: Sequence[str]=(), offline: bool=False) -> dict[str, Any]:
+		t_res = Path(target).resolve()
+		modules = self.discover_modules(t_res, module_filters=module_filters)
+		results = [self.evaluate_repo(m, offline=offline) for m in modules]
+		errors = [f"[{r['name'] or r['repo']}] {e}" for r in results for e in r['errors']]
+		warnings: list[str] = []
+		if module_filters and (not modules):
+			errors.append(f'No Git-tracked Composer magento2-module repositories matched filters {list(module_filters)} under {t_res}')
+		elif not modules:
+			warnings.append(f'No Git-tracked Composer magento2-module repositories found under {t_res}')
+		rel_cnt = sum((1 for r in results if r['released']))
+		return {'errors': errors, 'module_count': len(results), 'modules': results, 'released_count': rel_cnt, 'target': t_res.as_posix(), 'unreleased_count': len(results) - rel_cnt, 'valid': not errors, 'warnings': warnings}
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`ModuleReleaseSpecification.audit_turn_repo()`
+	def verify_release_error(self, repo: Path, *, offline: bool=False) -> str | None:
+		res = self.evaluate_repo(repo, offline=offline)
+		if res['released']:
+			r: str | None = None
+		else:
+			name, prev, errs, repo_str = (res['name'] or str(repo), res['previous_release_tag'] or '0.0.0', '; '.join(res['errors']), res['repo'])
+			cli_path = (Path(__file__).resolve().parents[4] / 'harness.py').as_posix()
+			is_edit = any((e.startswith('GitHub Release ') and 'does not exist' not in e and 'lookup failed' not in e for e in res['errors']))
+			r = f'EXEC-5 violation: Composer Magento module {name} has invalid release metadata ({errs}). Run python "{cli_path}" github-release edit --repo-root "{repo_str}".' if is_edit else f'EXEC-5 violation: Composer Magento module {name} requires a new semantic release before completion ({errs}). Bump "version" in composer.json above {prev}, commit and push to origin, tag <X.Y.Z>, push refs/tags/<X.Y.Z>, and run python "{cli_path}" github-release create --repo-root "{repo_str}".'
+		return r
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`ModuleReleaseSpecification.evaluate_repo()`
 	@classmethod
 	def __check_github_release(cls, slug: str | None, tag: str, version: str, remote_cfg: dict[str, str], *, lookup_fn: Callable[[str, str], dict[str, Any] | None] | None, offline: bool) -> tuple[bool | None, str | None]:
 		if not slug or offline or (None is lookup_fn and remote_cfg['local_bare']):
@@ -53,24 +127,6 @@ class ModuleReleaseSpecification:
 		if rem_cfg['target'] and (not tag_pushed):
 			errors.append(f'Release tag {expected_tag} on {head_sha[:12]} is not pushed to origin')
 		return (rem_cfg, branch_pushed, tag_pushed)
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`ModuleReleaseSpecification.evaluate_repo()`
-	def __evaluate_git_state(self, resolved: Path, version: str, parsed: tuple[int, int, int, int, str] | None, errors: list[str]) -> dict[str, Any]:
-		clean = self.__is_working_tree_clean(resolved)
-		if not clean:
-			errors.append(f'Working tree in {resolved} has uncommitted changes')
-		head_sha = self.__read_head_sha(resolved)
-		local_tags = self.__read_local_tag_shas(resolved)
-		head_tags = sorted((t for t, sha in local_tags.items() if sha == head_sha))
-		expected_tag, head_tagged = (version, bool(version and version in head_tags))
-		if version and (not head_tagged):
-			errors.append(f'HEAD {head_sha[:12]} in {resolved} lacks Git semver tag matching composer.json version {version}')
-		prev = self.__max_ancestor_semver(local_tags, self.__read_ancestor_commits(resolved), head_sha)
-		bumped = None is parsed or None is prev or parsed > prev[0]
-		if not bumped and None is not prev:
-			errors.append(f'composer.json version {version} in {resolved} is not bumped above prior release tag {prev[1]}')
-		rem_cfg, branch_pushed, tag_pushed = self.__check_remote_state(resolved, head_sha, expected_tag, head_tagged, self.__remote_tags_fn, errors)
-		return {'branch_pushed': branch_pushed, 'bumped': bumped, 'clean': clean, 'expected_tag': expected_tag, 'head_sha': head_sha, 'head_tagged': head_tagged, 'head_tags': head_tags, 'prev_tag': prev[1] if None is not prev else None, 'rem_cfg': rem_cfg, 'tag_pushed': tag_pushed}
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`ModuleReleaseSpecification.__check_github_release()`
 	@staticmethod
@@ -216,16 +272,6 @@ class ModuleReleaseSpecification:
 			errors.append(f'composer.json in {resolved} has missing or non-semver "version" ({version!r}); set semver X.Y.Z')
 		return (pkg_name, version, parsed)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by tests/1–20/12.py::T12::t10
-	# @used-by tests/1–20/12.py::T12::t11
-	def audit_turn_repo(self, repo: Path, rel_paths: Sequence[str], *, offline: bool=False) -> list[str]:
-		if not self.is_magento_composer_module(repo) or not any((self.is_programming_path(p) for p in rel_paths)):
-			r: list[str] = []
-		else:
-			err = self.verify_release_error(repo, offline=offline)
-			r = [err] if None is not err else []
-		return r
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by tests/1–20/12.py::T12::t11
 	@classmethod
 	def bind_runtime_hooks(cls, *, release_lookup_fn: Callable[[str, str], dict[str, Any] | None] | None=None) -> None:
@@ -236,40 +282,6 @@ class ModuleReleaseSpecification:
 	def commit_touches_programming(cls, repo: Path, commit_sha: str) -> bool:
 		proc = cls.__git_read(Path(repo).resolve(), 'diff-tree', '--root', '--no-commit-id', '--name-only', '-r', commit_sha)
 		return 0 == proc.returncode and any((cls.is_programming_path(ln.strip()) for ln in proc.stdout.splitlines() if ln.strip()))
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`ModuleReleaseSpecification.evaluate_target()`
-	def discover_modules(self, target: Path, *, module_filters: Sequence[str]=()) -> list[Path]:
-		return ComposerModuleLocator.discover(target, module_filters=module_filters)
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.validate_workspace()`
-	# @used-by :meth:`ModuleReleaseSpecification.evaluate_target()`
-	# @used-by :meth:`ModuleReleaseSpecification.verify_release_error()`
-	# @used-by tests/1–20/12.py::T12::t7
-	def evaluate_repo(self, repo: Path, *, offline: bool=False) -> dict[str, Any]:
-		resolved, errors, warnings = (Path(repo).resolve(), [], [])
-		pkg_name, version, parsed = self.__validate_descriptor(resolved, errors)
-		git_st = self.__evaluate_git_state(resolved, version, parsed, errors)
-		slug = EvidenceWorkspace.origin_repo_slug(resolved)
-		lookup_fn = self.__instance_release_lookup if None is not self.__instance_release_lookup else type(self).__release_lookup_fn
-		gh_ok, gh_err = self.__check_github_release(slug, git_st['expected_tag'], version, git_st['rem_cfg'], lookup_fn=lookup_fn, offline=offline)
-		if False is gh_ok and None is not gh_err:
-			errors.append(gh_err)
-		return {'branch_pushed': git_st['branch_pushed'], 'errors': errors, 'expected_tag': git_st['expected_tag'], 'github_release_verified': gh_ok, 'head_sha': git_st['head_sha'], 'head_tagged': git_st['head_tagged'], 'head_tags': git_st['head_tags'], 'name': pkg_name, 'previous_release_tag': git_st['prev_tag'], 'released': not errors, 'repo': resolved.as_posix(), 'slug': slug, 'tag_pushed': git_st['tag_pushed'], 'version': version, 'version_bumped': git_st['bumped'], 'version_valid': None is not parsed, 'warnings': warnings, 'working_tree_clean': git_st['clean']}
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_module_release_check()`
-	# @used-by tests/1–20/12.py::T12::t10
-	def evaluate_target(self, target: Path, *, module_filters: Sequence[str]=(), offline: bool=False) -> dict[str, Any]:
-		t_res = Path(target).resolve()
-		modules = self.discover_modules(t_res, module_filters=module_filters)
-		results = [self.evaluate_repo(m, offline=offline) for m in modules]
-		errors = [f"[{r['name'] or r['repo']}] {e}" for r in results for e in r['errors']]
-		warnings: list[str] = []
-		if module_filters and (not modules):
-			errors.append(f'No Git-tracked Composer magento2-module repositories matched filters {list(module_filters)} under {t_res}')
-		elif not modules:
-			warnings.append(f'No Git-tracked Composer magento2-module repositories found under {t_res}')
-		rel_cnt = sum((1 for r in results if r['released']))
-		return {'errors': errors, 'module_count': len(results), 'modules': results, 'released_count': rel_cnt, 'target': t_res.as_posix(), 'unreleased_count': len(results) - rel_cnt, 'valid': not errors, 'warnings': warnings}
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.format_module_release_text()`
 	# @used-by tests/1–20/12.py::T12::t10
@@ -317,16 +329,4 @@ class ModuleReleaseSpecification:
 			r = f'GitHub Release {version} has invalid body (expected empty string)'
 		else:
 			r = None
-		return r
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`ModuleReleaseSpecification.audit_turn_repo()`
-	def verify_release_error(self, repo: Path, *, offline: bool=False) -> str | None:
-		res = self.evaluate_repo(repo, offline=offline)
-		if res['released']:
-			r: str | None = None
-		else:
-			name, prev, errs, repo_str = (res['name'] or str(repo), res['previous_release_tag'] or '0.0.0', '; '.join(res['errors']), res['repo'])
-			cli_path = (Path(__file__).resolve().parents[4] / 'harness.py').as_posix()
-			is_edit = any((e.startswith('GitHub Release ') and 'does not exist' not in e and 'lookup failed' not in e for e in res['errors']))
-			r = f'EXEC-5 violation: Composer Magento module {name} has invalid release metadata ({errs}). Run python "{cli_path}" github-release edit --repo-root "{repo_str}".' if is_edit else f'EXEC-5 violation: Composer Magento module {name} requires a new semantic release before completion ({errs}). Bump "version" in composer.json above {prev}, commit and push to origin, tag <X.Y.Z>, push refs/tags/<X.Y.Z>, and run python "{cli_path}" github-release create --repo-root "{repo_str}".'
 		return r

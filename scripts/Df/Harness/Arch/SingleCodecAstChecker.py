@@ -33,34 +33,6 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 		self.__enclosing_params: set[str] = set()
 		self.__func_depth = 0
 		self.violations: list[str] = []
-	# @used-by :meth:`SingleCodecAstChecker.__collect_mod_str_consts()`
-	# @used-by :meth:`SingleCodecAstChecker.__record_str_assign()`
-	@staticmethod
-	def __assign_targets_and_value(node: ast.AST) -> tuple[list[str], ast.AST | None]:
-		if isinstance(node, ast.Assign):
-			r: tuple[list[str], ast.AST | None] = ([t.id for t in node.targets if isinstance(t, ast.Name)], node.value)
-		elif isinstance(node, (ast.AnnAssign, ast.NamedExpr)) and isinstance(node.target, ast.Name):
-			r = ([node.target.id], node.value)
-		else:
-			r = ([], None)
-		return r
-	# @used-by :meth:`SingleCodecAstChecker.__collect_imports()`
-	# @used-by :meth:`SingleCodecAstChecker.__collect_mod_str_consts()`
-	# @used-by :meth:`SingleCodecAstChecker.__record_str_assign()`
-	@classmethod
-	def __binding_names(cls, node: ast.AST) -> set[str]:
-		r: set[str] = set()
-		if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-			r.add(node.name)
-		elif isinstance(node, ast.Assign):
-			r.update((n for tgt in node.targets for n in cls.__extract_target_names(tgt)))
-		elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr, ast.For, ast.AsyncFor)):
-			r.update(cls.__extract_target_names(node.target))
-		elif isinstance(node, (ast.With, ast.AsyncWith)):
-			r.update((n for item in node.items for n in cls.__extract_target_names(item.optional_vars)))
-		else:
-			r.update(cls.__named_clause_bindings(node))
-		return r
 	# @used-by :meth:`SingleCodecAstChecker.visit_Call()`
 	def __check_re_call(self, node: ast.Call) -> None:
 		re_fn = self.__re_call_name(node)
@@ -111,22 +83,6 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 			if None is not val:
 				vals.update({name: val for name in t_names})
 		self.__mod_str_consts = {k: v for k, v in vals.items() if 1 == counts.get(k, 0)}
-	# @used-by :meth:`SingleCodecAstChecker.__check_re_call()`
-	@staticmethod
-	def __extract_re_pattern_arg(node: ast.Call) -> ast.AST | None:
-		return node.args[0] if node.args else next((kw.value for kw in node.keywords if 'pattern' == kw.arg), None)
-	# @used-by :meth:`SingleCodecAstChecker.__binding_names()`
-	@classmethod
-	def __extract_target_names(cls, target: ast.AST | None) -> list[str]:
-		if isinstance(target, ast.Name):
-			r = [target.id]
-		elif isinstance(target, (ast.Tuple, ast.List)):
-			r = [name for elt in target.elts for name in cls.__extract_target_names(elt)]
-		elif isinstance(target, ast.Starred):
-			r = cls.__extract_target_names(target.value)
-		else:
-			r = []
-		return r
 	# @used-by :meth:`SingleCodecAstChecker.__check_unquote_func()`
 	def __is_canonical_shell_delegator(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
 		r = False
@@ -138,21 +94,6 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 			is_codec = isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id in self.__shell_codec_aliases and (fn.value.id not in blocked) and fn.attr in self.__SHELL_CODEC_METHODS
 			r = is_codec and all((isinstance(arg, ast.Name) and arg.id in params for arg in call.args)) and all((isinstance(kw.value, ast.Name) and kw.value.id in params for kw in call.keywords))
 		return r
-	# @used-by :meth:`SingleCodecAstChecker.__check_re_call()`
-	@classmethod
-	def __is_prohibited_uri_regex(cls, pat_text: str, re_fn: str) -> bool:
-		clean = cls.__INLINE_FLAGS_RE_PAT.sub('', pat_text.lower())
-		return bool(cls.__LEAD_SLASH_DRIVE_RE_PAT.search(clean) or cls.__CYGDRIVE_RE_PAT.search(clean) or 'file:///+' in clean or 'file:/{3' in clean or cls.__FILE_ANCHOR_RE_PAT.search(clean) or ('file:///' in clean and (re_fn in cls.__RE_ANCHORED_OR_SUB_FUNCS or cls.__DRIVE_CLASS_RE_PAT.search(clean))))
-	# @used-by :meth:`SingleCodecAstChecker.__binding_names()`
-	@staticmethod
-	def __named_clause_bindings(node: ast.AST) -> set[str]:
-		raw = node.rest if hasattr(ast, 'MatchMapping') and isinstance(node, ast.MatchMapping) else (node.name if isinstance(node, ast.ExceptHandler) or (hasattr(ast, 'MatchAs') and isinstance(node, (ast.MatchAs, ast.MatchStar))) else None)
-		return {raw} if isinstance(raw, str) else set()
-	# @used-by :meth:`SingleCodecAstChecker.__is_canonical_shell_delegator()`
-	# @used-by :meth:`SingleCodecAstChecker.__visit_func_scope()`
-	@staticmethod
-	def __param_names(args: ast.arguments) -> set[str]:
-		return {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg) if None is not a}
 	# @used-by :meth:`SingleCodecAstChecker.__check_re_call()`
 	def __re_call_name(self, call: ast.Call) -> str | None:
 		fn = call.func
@@ -195,25 +136,6 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 				self.__str_consts[name] = val
 			else:
 				self.__str_consts.pop(name, None)
-	# @used-by :meth:`SingleCodecAstChecker.__check_re_call()`
-	# @used-by :meth:`SingleCodecAstChecker.__check_replace_call()`
-	# @used-by :meth:`SingleCodecAstChecker.__collect_mod_str_consts()`
-	# @used-by :meth:`SingleCodecAstChecker.__record_str_assign()`
-	@classmethod
-	def __resolve_str_with(cls, node: ast.AST, env: dict[str, str]) -> str | None:
-		r: str | None = None
-		if isinstance(node, ast.Constant) and isinstance(node.value, str):
-			r = node.value
-		elif isinstance(node, ast.Name):
-			r = env.get(node.id)
-		elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-			left, right = (cls.__resolve_str_with(node.left, env), cls.__resolve_str_with(node.right, env))
-			if None is not left and None is not right:
-				r = left + right
-		elif isinstance(node, ast.JoinedStr):
-			parts = [v.value for v in node.values if isinstance(v, ast.Constant) and isinstance(v.value, str)]
-			r = ''.join(parts) if parts else None
-		return r
 	# @used-by :meth:`SingleCodecAstChecker.visit_AsyncFunctionDef()`
 	# @used-by :meth:`SingleCodecAstChecker.visit_FunctionDef()`
 	def __visit_func_scope(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
@@ -234,6 +156,121 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 		self.__enclosing_params = saved_params
 		self.__class_outer_consts = saved_outer
 		self.__str_consts = saved_consts
+	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
+	def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+		self.generic_visit(node)
+		self.__record_str_assign(node)
+	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
+	def visit_Assign(self, node: ast.Assign) -> None:
+		self.generic_visit(node)
+		self.__record_str_assign(node)
+	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
+	def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+		self.__visit_func_scope(node)
+	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
+	def visit_Call(self, node: ast.Call) -> None:
+		self.__check_re_call(node)
+		self.__check_replace_call(node)
+		self.generic_visit(node)
+	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
+	def visit_ClassDef(self, node: ast.ClassDef) -> None:
+		saved = dict(self.__str_consts)
+		saved_outer = self.__class_outer_consts
+		if None is saved_outer:
+			self.__class_outer_consts = saved
+		self.generic_visit(node)
+		self.__class_outer_consts = saved_outer
+		self.__str_consts = saved
+	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
+	def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+		self.__visit_func_scope(node)
+	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
+	def visit_Module(self, node: ast.Module) -> None:
+		self.__collect_imports(node)
+		self.__collect_mod_str_consts(node)
+		self.generic_visit(node)
+	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
+	def visit_NamedExpr(self, node: ast.NamedExpr) -> None:
+		self.generic_visit(node)
+		self.__record_str_assign(node)
+	# @used-by :meth:`SingleCodecAstChecker.__collect_mod_str_consts()`
+	# @used-by :meth:`SingleCodecAstChecker.__record_str_assign()`
+	@staticmethod
+	def __assign_targets_and_value(node: ast.AST) -> tuple[list[str], ast.AST | None]:
+		if isinstance(node, ast.Assign):
+			r: tuple[list[str], ast.AST | None] = ([t.id for t in node.targets if isinstance(t, ast.Name)], node.value)
+		elif isinstance(node, (ast.AnnAssign, ast.NamedExpr)) and isinstance(node.target, ast.Name):
+			r = ([node.target.id], node.value)
+		else:
+			r = ([], None)
+		return r
+	# @used-by :meth:`SingleCodecAstChecker.__collect_imports()`
+	# @used-by :meth:`SingleCodecAstChecker.__collect_mod_str_consts()`
+	# @used-by :meth:`SingleCodecAstChecker.__record_str_assign()`
+	@classmethod
+	def __binding_names(cls, node: ast.AST) -> set[str]:
+		r: set[str] = set()
+		if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+			r.add(node.name)
+		elif isinstance(node, ast.Assign):
+			r.update((n for tgt in node.targets for n in cls.__extract_target_names(tgt)))
+		elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr, ast.For, ast.AsyncFor)):
+			r.update(cls.__extract_target_names(node.target))
+		elif isinstance(node, (ast.With, ast.AsyncWith)):
+			r.update((n for item in node.items for n in cls.__extract_target_names(item.optional_vars)))
+		else:
+			r.update(cls.__named_clause_bindings(node))
+		return r
+	# @used-by :meth:`SingleCodecAstChecker.__check_re_call()`
+	@staticmethod
+	def __extract_re_pattern_arg(node: ast.Call) -> ast.AST | None:
+		return node.args[0] if node.args else next((kw.value for kw in node.keywords if 'pattern' == kw.arg), None)
+	# @used-by :meth:`SingleCodecAstChecker.__binding_names()`
+	@classmethod
+	def __extract_target_names(cls, target: ast.AST | None) -> list[str]:
+		if isinstance(target, ast.Name):
+			r = [target.id]
+		elif isinstance(target, (ast.Tuple, ast.List)):
+			r = [name for elt in target.elts for name in cls.__extract_target_names(elt)]
+		elif isinstance(target, ast.Starred):
+			r = cls.__extract_target_names(target.value)
+		else:
+			r = []
+		return r
+	# @used-by :meth:`SingleCodecAstChecker.__check_re_call()`
+	@classmethod
+	def __is_prohibited_uri_regex(cls, pat_text: str, re_fn: str) -> bool:
+		clean = cls.__INLINE_FLAGS_RE_PAT.sub('', pat_text.lower())
+		return bool(cls.__LEAD_SLASH_DRIVE_RE_PAT.search(clean) or cls.__CYGDRIVE_RE_PAT.search(clean) or 'file:///+' in clean or 'file:/{3' in clean or cls.__FILE_ANCHOR_RE_PAT.search(clean) or ('file:///' in clean and (re_fn in cls.__RE_ANCHORED_OR_SUB_FUNCS or cls.__DRIVE_CLASS_RE_PAT.search(clean))))
+	# @used-by :meth:`SingleCodecAstChecker.__binding_names()`
+	@staticmethod
+	def __named_clause_bindings(node: ast.AST) -> set[str]:
+		raw = node.rest if hasattr(ast, 'MatchMapping') and isinstance(node, ast.MatchMapping) else (node.name if isinstance(node, ast.ExceptHandler) or (hasattr(ast, 'MatchAs') and isinstance(node, (ast.MatchAs, ast.MatchStar))) else None)
+		return {raw} if isinstance(raw, str) else set()
+	# @used-by :meth:`SingleCodecAstChecker.__is_canonical_shell_delegator()`
+	# @used-by :meth:`SingleCodecAstChecker.__visit_func_scope()`
+	@staticmethod
+	def __param_names(args: ast.arguments) -> set[str]:
+		return {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg) if None is not a}
+	# @used-by :meth:`SingleCodecAstChecker.__check_re_call()`
+	# @used-by :meth:`SingleCodecAstChecker.__check_replace_call()`
+	# @used-by :meth:`SingleCodecAstChecker.__collect_mod_str_consts()`
+	# @used-by :meth:`SingleCodecAstChecker.__record_str_assign()`
+	@classmethod
+	def __resolve_str_with(cls, node: ast.AST, env: dict[str, str]) -> str | None:
+		r: str | None = None
+		if isinstance(node, ast.Constant) and isinstance(node.value, str):
+			r = node.value
+		elif isinstance(node, ast.Name):
+			r = env.get(node.id)
+		elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+			left, right = (cls.__resolve_str_with(node.left, env), cls.__resolve_str_with(node.right, env))
+			if None is not left and None is not right:
+				r = left + right
+		elif isinstance(node, ast.JoinedStr):
+			parts = [v.value for v in node.values if isinstance(v, ast.Constant) and isinstance(v.value, str)]
+			r = ''.join(parts) if parts else None
+		return r
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.__check_python()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.SingleCodecAstVisitor.SingleCodecAstVisitor.verify_staged()`
@@ -295,40 +332,3 @@ class SingleCodecAstChecker(ast.NodeVisitor):
 				if cls.is_target(rel):
 					errs.extend(cls.evaluate_source(pyf.read_text(encoding='utf-8', errors='replace'), rel_path=rel))
 		return errs
-	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
-	def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
-		self.generic_visit(node)
-		self.__record_str_assign(node)
-	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
-	def visit_Assign(self, node: ast.Assign) -> None:
-		self.generic_visit(node)
-		self.__record_str_assign(node)
-	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
-	def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
-		self.__visit_func_scope(node)
-	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
-	def visit_Call(self, node: ast.Call) -> None:
-		self.__check_re_call(node)
-		self.__check_replace_call(node)
-		self.generic_visit(node)
-	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
-	def visit_ClassDef(self, node: ast.ClassDef) -> None:
-		saved = dict(self.__str_consts)
-		saved_outer = self.__class_outer_consts
-		if None is saved_outer:
-			self.__class_outer_consts = saved
-		self.generic_visit(node)
-		self.__class_outer_consts = saved_outer
-		self.__str_consts = saved
-	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
-	def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-		self.__visit_func_scope(node)
-	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
-	def visit_Module(self, node: ast.Module) -> None:
-		self.__collect_imports(node)
-		self.__collect_mod_str_consts(node)
-		self.generic_visit(node)
-	# @used-by :meth:`SingleCodecAstChecker.evaluate_source()`
-	def visit_NamedExpr(self, node: ast.NamedExpr) -> None:
-		self.generic_visit(node)
-		self.__record_str_assign(node)

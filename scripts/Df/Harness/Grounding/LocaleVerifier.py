@@ -18,6 +18,37 @@ class LocaleVerifier:
 		self.__min_target_ratio = min_target_ratio
 		self.__min_alpha = min_alpha
 		self.__default_locale = default_locale
+	# @used-by :meth:`LocaleVerifier.verify()`
+	def __resolve_effective_target(self) -> str:
+		eff = (self.__target_locale or 'en-US').strip()
+		ct = self.__container_text
+		if ct and isinstance(ct, str) and ct.strip():
+			if self.__allow_explicit_en and _EXPLICIT_EN_REQ_RE.search(ct):
+				eff = 'und'
+			else:
+				eff = self.__target_from_container(eff, self.detect_prose_locale(self.extract_authored_prose(ct, is_title=False)))
+		return eff
+	# @used-by :meth:`LocaleVerifier.__resolve_effective_target()`
+	def __target_from_container(self, eff: str, c_info: dict) -> str:
+		r = eff
+		if 'und' == eff.lower():
+			c_dom = c_info['dominant_script']
+			if c_dom not in ('NONE', 'LATIN') and 6 <= c_info['script_counts'].get(c_dom, 0):
+				r = c_dom.lower()
+			elif 0 == c_info['total_alpha'] or 0 == c_info.get('word_count', 0):
+				r = self.__locale_to_target(self.__default_locale) or eff
+		elif 12 <= c_info['total_alpha'] and 'NONE' != c_info['dominant_script']:
+			r = c_info['dominant_script'].lower() if 'LATIN' != c_info['dominant_script'] else ('en-US' if 'en' == c_info['locale_family'] else eff)
+		return r
+	# @used-by :func:`agent_tools.source_grounding.verify_target_locale()`
+	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.lint()`
+	def verify(self) -> list[dict]:
+		r: list[dict] = []
+		eff_target = self.__resolve_effective_target()
+		info = self.detect_prose_locale(self.extract_authored_prose(self.__text, is_title=self.__is_title))
+		if 0 < info['total_alpha'] and 'und' != eff_target.lower():
+			r = self.__check_english_target(info, eff_target) if eff_target.lower().startswith('en') else self.__check_script_target(info, eff_target, self.__min_alpha, self.__min_target_ratio)
+		return r
 	# @used-by :meth:`LocaleVerifier.detect_prose_locale()`
 	@staticmethod
 	def __char_script(ch: str) -> str:
@@ -92,16 +123,6 @@ class LocaleVerifier:
 				base = norm.split('-', 1)[0]
 				r = _LOCALE_SCRIPT_MAP.get(norm) or _LOCALE_SCRIPT_MAP.get(base) or ('en-US' if 'en' == base else norm)
 		return r
-	# @used-by :meth:`LocaleVerifier.verify()`
-	def __resolve_effective_target(self) -> str:
-		eff = (self.__target_locale or 'en-US').strip()
-		ct = self.__container_text
-		if ct and isinstance(ct, str) and ct.strip():
-			if self.__allow_explicit_en and _EXPLICIT_EN_REQ_RE.search(ct):
-				eff = 'und'
-			else:
-				eff = self.__target_from_container(eff, self.detect_prose_locale(self.extract_authored_prose(ct, is_title=False)))
-		return eff
 	# @used-by :meth:`LocaleVerifier.detect_prose_locale()`
 	@staticmethod
 	def __resolve_locale_family(dominant_script: str, word_count: int, en_hits: int, non_en_hits: int, diacritic_words: int) -> str:
@@ -111,18 +132,6 @@ class LocaleVerifier:
 			r = 'latin-non-en'
 		else:
 			r = 'en'
-		return r
-	# @used-by :meth:`LocaleVerifier.__resolve_effective_target()`
-	def __target_from_container(self, eff: str, c_info: dict) -> str:
-		r = eff
-		if 'und' == eff.lower():
-			c_dom = c_info['dominant_script']
-			if c_dom not in ('NONE', 'LATIN') and 6 <= c_info['script_counts'].get(c_dom, 0):
-				r = c_dom.lower()
-			elif 0 == c_info['total_alpha'] or 0 == c_info.get('word_count', 0):
-				r = self.__locale_to_target(self.__default_locale) or eff
-		elif 12 <= c_info['total_alpha'] and 'NONE' != c_info['dominant_script']:
-			r = c_info['dominant_script'].lower() if 'LATIN' != c_info['dominant_script'] else ('en-US' if 'en' == c_info['locale_family'] else eff)
 		return r
 	# @used-by :func:`agent_tools.source_grounding.detect_prose_locale()`
 	# @used-by :meth:`LocaleVerifier.__resolve_effective_target()`
@@ -159,13 +168,4 @@ class LocaleVerifier:
 			r = ' '.join(re.sub('https?://\\S+|file://\\S+', ' ', clean).split())
 		else:
 			r = cls.__extract_body_prose(text)
-		return r
-	# @used-by :func:`agent_tools.source_grounding.verify_target_locale()`
-	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.lint()`
-	def verify(self) -> list[dict]:
-		r: list[dict] = []
-		eff_target = self.__resolve_effective_target()
-		info = self.detect_prose_locale(self.extract_authored_prose(self.__text, is_title=self.__is_title))
-		if 0 < info['total_alpha'] and 'und' != eff_target.lower():
-			r = self.__check_english_target(info, eff_target) if eff_target.lower().startswith('en') else self.__check_script_target(info, eff_target, self.__min_alpha, self.__min_target_ratio)
 		return r

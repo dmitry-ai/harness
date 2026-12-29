@@ -11,6 +11,21 @@ import re
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class RepoLinkGate:
 	__WIN_DRIVE_RE = re.compile(r'^[A-Za-z]:[/\\]')
+	# @used-by :func:`agent_tools.repo_link_gate.verify_staged_repo_links()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
+	# @used-by tests/1–20/6.py::T6::t10
+	# @used-by tests/21–40/23.py
+	def verify_staged(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True) -> list[str]:
+		violations: list[str] = []
+		# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+		md_rels = [norm for rel in staged_paths if (norm := rel.replace('\\', '/')).lower().endswith('.md') and (not RepoLinkResolver.is_skipped_doc(norm))]
+		blobs = GitBatchBlobReader.read_batch_text(repo_root, [f':{rel}' for rel in md_rels]) if use_index and md_rels else {}
+		for norm in md_rels:
+			text = RepoLinkGate.__read_staged_markdown(repo_root, norm, use_index, blobs)
+			if None is not text:
+				for err in RepoLinkGate.check_file(repo_root / norm, text, repo_root=repo_root):
+					violations.append(f'{norm}: {err}')
+		return violations
 	# @used-by :meth:`RepoLinkGate.check_chat()`
 	# @used-by :meth:`RepoLinkGate.check_file()`
 	@staticmethod
@@ -117,18 +132,3 @@ class RepoLinkGate:
 			else:
 				errors.extend(RepoLinkGate.__validate_relative_cross_repo(href, doc_p, doc_repo))
 		return dfa_unique_fast(errors)
-	# @used-by :func:`agent_tools.repo_link_gate.verify_staged_repo_links()`
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.verify()`
-	# @used-by tests/1–20/6.py::T6::t10
-	# @used-by tests/21–40/23.py
-	def verify_staged(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True) -> list[str]:
-		violations: list[str] = []
-		# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
-		md_rels = [norm for rel in staged_paths if (norm := rel.replace('\\', '/')).lower().endswith('.md') and (not RepoLinkResolver.is_skipped_doc(norm))]
-		blobs = GitBatchBlobReader.read_batch_text(repo_root, [f':{rel}' for rel in md_rels]) if use_index and md_rels else {}
-		for norm in md_rels:
-			text = RepoLinkGate.__read_staged_markdown(repo_root, norm, use_index, blobs)
-			if None is not text:
-				for err in RepoLinkGate.check_file(repo_root / norm, text, repo_root=repo_root):
-					violations.append(f'{norm}: {err}')
-		return violations

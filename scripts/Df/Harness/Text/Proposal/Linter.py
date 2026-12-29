@@ -74,23 +74,6 @@ class Linter:
 			if 'flat' == self.__profile.get('numbering') and 1 < len(block.number):
 				findings.append(Finding('error', 'PROPOSAL-FLAT', block.line, 'nested point in the selected flat profile', block.key))
 			self.__check_block_order(block, groups, findings)
-	# @used-by :meth:`Df.Harness.Text.Proposal.Renderer.Renderer.render()`
-	# @used-by :meth:`Linter.lint()`
-	@staticmethod
-	def check_references(lines: list[Line], blocks: list[Block], findings: list[Finding], profile: Mapping) -> None:
-		known = {block.key for block in blocks} | {str(n) for n in profile.get('reference_targets', [])}
-		for line in lines:
-			if line.kind not in ('prose', 'heading'):
-				continue
-			for match in dfh_proposal_number_refs(line.raw):
-				marks, start, dash, end = match.group('marks', 'start', 'dash', 'end')
-				if match.group('space'):
-					findings.append(Finding('error', 'PROPOSAL-REF-SPACE', line.no, 'write the point number immediately after §', match.group(0)))
-				if end and ('§§' != marks or '-' != dash) or (not end and '§§' == marks):
-					findings.append(Finding('error', 'PROPOSAL-RANGE', line.no, 'use §N for one point and §§N-M for a range', match.group(0)))
-				dfh_validate_ref_range(start, end, known, findings, line.no, match.group(0), order_key=lambda k: tuple(map(int, k.split('.'))), order_rule='PROPOSAL-RANGE-ORDER', order_msg='range endpoints must be in document order', check_dense=True)
-			if KEYED_REF.search(dfh_author_text(line.raw)):
-				findings.append(Finding('error', 'KEY-UNRENDERED', line.no, 'render keyed references before using the proposal', line.raw))
 	# @used-by :func:`Df.Harness.lib.text_sections.dfh_lint_document()`
 	# @used-by :func:`agent_tools.proposal.lint_text()`
 	def lint(self) -> list[Finding]:
@@ -111,3 +94,20 @@ class Linter:
 		ProseLinter(lines, 'proposal', self.__lang or dfh_detect_language(self.__text), r, self.__lexicon if None is not self.__lexicon else dfh_load_lexicon(), self.__bans if None is not self.__bans else dfh_find_bans(Path(self.__path) if self.__path else None)).check()
 		CodeBlockLinter(lines, r).check()
 		return r
+	# @used-by :meth:`Df.Harness.Text.Proposal.Renderer.Renderer.render()`
+	# @used-by :meth:`Linter.lint()`
+	@staticmethod
+	def check_references(lines: list[Line], blocks: list[Block], findings: list[Finding], profile: Mapping) -> None:
+		known = {block.key for block in blocks} | {str(n) for n in profile.get('reference_targets', [])}
+		for line in lines:
+			if line.kind not in ('prose', 'heading'):
+				continue
+			for match in dfh_proposal_number_refs(line.raw):
+				marks, start, dash, end = match.group('marks', 'start', 'dash', 'end')
+				if match.group('space'):
+					findings.append(Finding('error', 'PROPOSAL-REF-SPACE', line.no, 'write the point number immediately after §', match.group(0)))
+				if end and ('§§' != marks or '-' != dash) or (not end and '§§' == marks):
+					findings.append(Finding('error', 'PROPOSAL-RANGE', line.no, 'use §N for one point and §§N-M for a range', match.group(0)))
+				dfh_validate_ref_range(start, end, known, findings, line.no, match.group(0), order_key=lambda k: tuple(map(int, k.split('.'))), order_rule='PROPOSAL-RANGE-ORDER', order_msg='range endpoints must be in document order', check_dense=True)
+			if KEYED_REF.search(dfh_author_text(line.raw)):
+				findings.append(Finding('error', 'KEY-UNRENDERED', line.no, 'render keyed references before using the proposal', line.raw))

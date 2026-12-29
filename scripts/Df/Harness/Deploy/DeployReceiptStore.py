@@ -15,43 +15,6 @@ class DeployReceiptStore:
 	# @used-by tests/21–40/32.py::T32::t4
 	def __init__(self, receipts_dir: Path | str) -> None:
 		self.__dir = Path(receipts_dir).resolve()
-	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
-	# @used-by :meth:`DeployReceiptStore.load()`
-	@staticmethod
-	def __load_file(path: Path) -> dict[str, Any] | None:
-		r: dict[str, Any] | None = None
-		if path.is_file():
-			try:
-				doc = json.loads(path.read_text(encoding='utf-8'))
-				r = doc if isinstance(doc, dict) else None
-			except (OSError, ValueError):
-				r = None
-		return r
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`DeployReceiptStore.load()`
-	# @used-by :meth:`DeployReceiptStore.save()`
-	@staticmethod
-	def __safe_env_name(env_name: str) -> str:
-		clean = str(env_name or '').strip()
-		if not clean or any((ch in clean for ch in ('/', '\\', '..', '\x00'))):
-			raise ValueError(f'Unsafe environment name: {env_name!r}')
-		return clean
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`DeployReceiptStore.save()`
-	@staticmethod
-	def __write_json(path: Path, doc: Mapping[str, Any]) -> None:
-		path.parent.mkdir(parents=True, exist_ok=True)
-		with locked(path.with_suffix('.lock')):
-			replace_bytes(path, (json.dumps(doc, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
-	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
-	# @used-by :meth:`DeployReceiptStore.save()`
-	# @used-by :meth:`DeployReceiptStore.verify()`
-	@staticmethod
-	def compute_state_sha256(repo_heads: Mapping[str, str], *, non_git_digests: Mapping[str, str] | None=None) -> str:
-		norm_heads = {str(k).strip(): str(v).strip() for k, v in sorted(repo_heads.items(), key=lambda kv: str(kv[0]).strip())}
-		norm_ng = {str(k).strip(): str(v).strip() for k, v in sorted((non_git_digests or {}).items(), key=lambda kv: str(kv[0]).strip())}
-		blob = json.dumps({'non_git_digests': norm_ng, 'repo_heads': norm_heads}, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
-		return hashlib.sha256(blob.encode('utf-8')).hexdigest()
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`DeployReceiptStore.verify()`
 	# @used-by tests/21–40/40.py::T40::t4
@@ -143,3 +106,40 @@ class DeployReceiptStore:
 			if not ok:
 				errors.append(f'UPSTREAM_RECEIPT_MISSING: {reason}')
 		return {'checked': checked, 'errors': errors, 'valid': not errors}
+	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
+	# @used-by :meth:`DeployReceiptStore.load()`
+	@staticmethod
+	def __load_file(path: Path) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		if path.is_file():
+			try:
+				doc = json.loads(path.read_text(encoding='utf-8'))
+				r = doc if isinstance(doc, dict) else None
+			except (OSError, ValueError):
+				r = None
+		return r
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`DeployReceiptStore.load()`
+	# @used-by :meth:`DeployReceiptStore.save()`
+	@staticmethod
+	def __safe_env_name(env_name: str) -> str:
+		clean = str(env_name or '').strip()
+		if not clean or any((ch in clean for ch in ('/', '\\', '..', '\x00'))):
+			raise ValueError(f'Unsafe environment name: {env_name!r}')
+		return clean
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`DeployReceiptStore.save()`
+	@staticmethod
+	def __write_json(path: Path, doc: Mapping[str, Any]) -> None:
+		path.parent.mkdir(parents=True, exist_ok=True)
+		with locked(path.with_suffix('.lock')):
+			replace_bytes(path, (json.dumps(doc, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
+	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
+	# @used-by :meth:`DeployReceiptStore.save()`
+	# @used-by :meth:`DeployReceiptStore.verify()`
+	@staticmethod
+	def compute_state_sha256(repo_heads: Mapping[str, str], *, non_git_digests: Mapping[str, str] | None=None) -> str:
+		norm_heads = {str(k).strip(): str(v).strip() for k, v in sorted(repo_heads.items(), key=lambda kv: str(kv[0]).strip())}
+		norm_ng = {str(k).strip(): str(v).strip() for k, v in sorted((non_git_digests or {}).items(), key=lambda kv: str(kv[0]).strip())}
+		blob = json.dumps({'non_git_digests': norm_ng, 'repo_heads': norm_heads}, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+		return hashlib.sha256(blob.encode('utf-8')).hexdigest()

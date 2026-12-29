@@ -17,41 +17,6 @@ class T57(unittest.TestCase):
 	_WT = Path(__file__).resolve().parents[2]
 	_WRITE_TOOLS = frozenset({'apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
 	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
-	# @used-by :meth:`T57.t10()`
-	# @used-by :meth:`T57.t11()`
-	# @used-by :meth:`T57.t2()`
-	# @used-by :meth:`T57.t3()`
-	# @used-by :meth:`T57.t4()`
-	# @used-by :meth:`T57.t5()`
-	# @used-by :meth:`T57.t6()`
-	# @used-by :meth:`T57.t8()`
-	# @used-by :meth:`T57.t9()`
-	@staticmethod
-	def _eval(pkg: Path, rel: str, php: str, *, stage: Stage=Stage.PRE_TOOL) -> tuple:
-		fp = pkg / rel
-		tgt = TargetDescriptor(surface='code_file', path=rel if Stage.GIT_STAGED == stage else fp.as_posix(), tool_name='write_file' if Stage.PRE_TOOL == stage else None, file_ext=fp.suffix.lower(), repo_root=pkg.as_posix())
-		return PhpTestHygieneCheck().evaluate(StageContext(stage=stage, target=tgt, raw_text=php))
-	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
-	# @used-by :meth:`T57.t10()`
-	# @used-by :meth:`T57.t11()`
-	# @used-by :meth:`T57.t2()`
-	# @used-by :meth:`T57.t3()`
-	# @used-by :meth:`T57.t4()`
-	# @used-by :meth:`T57.t5()`
-	# @used-by :meth:`T57.t6()`
-	# @used-by :meth:`T57.t7()`
-	# @used-by :meth:`T57.t8()`
-	# @used-by :meth:`T57.t9()`
-	@staticmethod
-	def _seed_pkg(root: Path, name: str, php_req: str | None=None) -> Path:
-		pkg = root / 'vendor' / name
-		pkg.mkdir(parents=True, exist_ok=True)
-		doc: dict = {'name': name, 'type': 'magento2-module', 'version': '1.0.0'}
-		if None is not php_req:
-			doc['require'] = {'php': php_req}
-		(pkg / 'composer.json').write_text(json.dumps(doc), encoding='utf-8')
-		return pkg
-	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		specs = {s.id: s for s in AppRegistry.aspect_specs_for_apps(('magento',), primary=self._WT)}
@@ -193,3 +158,38 @@ class T57(unittest.TestCase):
 			self.assertEqual((), self._eval(ngp, 'Test/Unit/AcTest.php', om_ac))
 			self.assertEqual((), self._eval(m2p, 'Core/Test/OkTest.php', rel_ns))
 			self.assertTrue(any(('TestCase' in v.message for v in self._eval(m2p, 'Core/Test/TwoTest.php', two_ns))))
+	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
+	# @used-by :meth:`T57.t10()`
+	# @used-by :meth:`T57.t11()`
+	# @used-by :meth:`T57.t2()`
+	# @used-by :meth:`T57.t3()`
+	# @used-by :meth:`T57.t4()`
+	# @used-by :meth:`T57.t5()`
+	# @used-by :meth:`T57.t6()`
+	# @used-by :meth:`T57.t8()`
+	# @used-by :meth:`T57.t9()`
+	@staticmethod
+	def _eval(pkg: Path, rel: str, php: str, *, stage: Stage=Stage.PRE_TOOL) -> tuple:
+		fp = pkg / rel
+		tgt = TargetDescriptor(surface='code_file', path=rel if Stage.GIT_STAGED == stage else fp.as_posix(), tool_name='write_file' if Stage.PRE_TOOL == stage else None, file_ext=fp.suffix.lower(), repo_root=pkg.as_posix())
+		return PhpTestHygieneCheck().evaluate(StageContext(stage=stage, target=tgt, raw_text=php))
+	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
+	# @used-by :meth:`T57.t10()`
+	# @used-by :meth:`T57.t11()`
+	# @used-by :meth:`T57.t2()`
+	# @used-by :meth:`T57.t3()`
+	# @used-by :meth:`T57.t4()`
+	# @used-by :meth:`T57.t5()`
+	# @used-by :meth:`T57.t6()`
+	# @used-by :meth:`T57.t7()`
+	# @used-by :meth:`T57.t8()`
+	# @used-by :meth:`T57.t9()`
+	@staticmethod
+	def _seed_pkg(root: Path, name: str, php_req: str | None=None) -> Path:
+		pkg = root / 'vendor' / name
+		pkg.mkdir(parents=True, exist_ok=True)
+		doc: dict = {'name': name, 'type': 'magento2-module', 'version': '1.0.0'}
+		if None is not php_req:
+			doc['require'] = {'php': php_req}
+		(pkg / 'composer.json').write_text(json.dumps(doc), encoding='utf-8')
+		return pkg

@@ -92,6 +92,20 @@ class WorktreeLandParityChecker:
 						r = HookWorkspaceLocator.unwrap_project_root(cand) or cand
 						break
 		return r
+	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.verify_worktree_land_parity()`
+	def verify(self) -> dict[str, Any]:
+		proj = self.__resolve_project_root()
+		diff_info = DiffExecutability.classify_git_range(self.__wt_path, self.__merge_base_ref(), 'HEAD', project_root=proj)
+		active = self.__find_active_turn(proj) if diff_info.get('is_executable') else None
+		if None is active:
+			r: dict[str, Any] = {'checked': False, 'verified': True, 'violations': []}
+		else:
+			plat, cid, turn_key, state = active
+			events = self.__extract_events(proj, plat, cid, turn_key, state)
+			res = Evaluator(events, require_final_full_green=False, project_root=proj).evaluate()
+			matched = self.__match_worktree_violations(list(res.get('violations') or ()))
+			r = {'checked': True, 'verified': not matched, 'violations': matched}
+		return r
 	# @used-by :meth:`WorktreeLandParityChecker.__find_active_turn()`
 	@staticmethod
 	def __scan_open_turn(turns_dir: Path, cid_low: str) -> tuple[str, dict[str, Any]] | None:
@@ -120,18 +134,4 @@ class WorktreeLandParityChecker:
 				r = dfh_active_turn(native)
 			except ValueError:
 				r = turns[-1] if turns else None
-		return r
-	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.verify_worktree_land_parity()`
-	def verify(self) -> dict[str, Any]:
-		proj = self.__resolve_project_root()
-		diff_info = DiffExecutability.classify_git_range(self.__wt_path, self.__merge_base_ref(), 'HEAD', project_root=proj)
-		active = self.__find_active_turn(proj) if diff_info.get('is_executable') else None
-		if None is active:
-			r: dict[str, Any] = {'checked': False, 'verified': True, 'violations': []}
-		else:
-			plat, cid, turn_key, state = active
-			events = self.__extract_events(proj, plat, cid, turn_key, state)
-			res = Evaluator(events, require_final_full_green=False, project_root=proj).evaluate()
-			matched = self.__match_worktree_violations(list(res.get('violations') or ()))
-			r = {'checked': True, 'verified': not matched, 'violations': matched}
 		return r

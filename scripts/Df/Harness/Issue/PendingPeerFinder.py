@@ -17,6 +17,24 @@ class PendingPeerFinder:
 		self.__repo = repo
 		self.__project_root = project_root
 		self.__source_files = source_files
+	# @used-by :func:`agent_tools.github_issue._pending_similar_peer_slugs()`
+	# @used-by :func:`agent_tools.issues.service_helpers.pending_similar_peer_slugs()`
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.__finalize_close()`
+	def find(self) -> list[str]:
+		r: list[str] = []
+		if None is not self.__code_repo:
+			try:
+				from agent_tools.path_registry import project_paths
+				pp_repo = project_paths(self.__code_repo)
+			except (OSError, ValueError):
+				pp_repo = None
+			if None is not pp_repo:
+				peer_slugs = dfa_unique_fast([slug for peer in pp_repo.similar_projects for slug in ParityAuditor.similar_project_repo_slugs(peer)])
+				if peer_slugs:
+					turn_dirs = list(dict.fromkeys([*(tdir for _, tdir in self.__workspace.resolve_issue_targets(self.__source_files, self.__repo, project_root=self.__project_root)), pp_repo.turns_dir]))
+					recorded = self.__recorded_open_turn_repos(turn_dirs)
+					r = [s for s in peer_slugs if s.lower() not in recorded]
+		return r
 	# @used-by :meth:`PendingPeerFinder.__recorded_open_turn_repos()`
 	@staticmethod
 	def __collect_recorded_repos(tdata: dict[str, Any], recorded: set[str]) -> None:
@@ -47,21 +65,3 @@ class PendingPeerFinder:
 				if isinstance(tdata, dict) and 'open' == tdata.get('status'):
 					cls.__collect_recorded_repos(tdata, recorded)
 		return recorded
-	# @used-by :func:`agent_tools.github_issue._pending_similar_peer_slugs()`
-	# @used-by :func:`agent_tools.issues.service_helpers.pending_similar_peer_slugs()`
-	# @used-by :meth:`Df.Harness.Issue.Service.Service.__finalize_close()`
-	def find(self) -> list[str]:
-		r: list[str] = []
-		if None is not self.__code_repo:
-			try:
-				from agent_tools.path_registry import project_paths
-				pp_repo = project_paths(self.__code_repo)
-			except (OSError, ValueError):
-				pp_repo = None
-			if None is not pp_repo:
-				peer_slugs = dfa_unique_fast([slug for peer in pp_repo.similar_projects for slug in ParityAuditor.similar_project_repo_slugs(peer)])
-				if peer_slugs:
-					turn_dirs = list(dict.fromkeys([*(tdir for _, tdir in self.__workspace.resolve_issue_targets(self.__source_files, self.__repo, project_root=self.__project_root)), pp_repo.turns_dir]))
-					recorded = self.__recorded_open_turn_repos(turn_dirs)
-					r = [s for s in peer_slugs if s.lower() not in recorded]
-		return r

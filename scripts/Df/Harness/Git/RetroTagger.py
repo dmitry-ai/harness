@@ -22,31 +22,6 @@ class RetroTagger:
 		self.__include_groups = include_task_groups
 		self.__extra_commits = extra_commits
 		self.__remote = remote
-	# @used-by :meth:`RetroTagger.__plan()`
-	@staticmethod
-	def __build_entry(by_sha: dict[str, list[str]], row: tuple[str, str, str], reason: str, known: set[str], tz: ZoneInfo) -> dict:
-		sha, ci_iso, subj = row
-		day = datetime.fromisoformat(ci_iso.strip().replace('Z', '+00:00')).astimezone(tz).strftime('%Y-%m-%d')
-		existing = TagSelector(by_sha.get(sha, ())).pick()
-		if None is not existing:
-			r = {'sha': sha, 'day': day, 'tag': existing, 'already_tagged': True, 'reason': reason, 'subject': subj}
-		else:
-			tag = DateTagAllocator(known, day).allocate()
-			known.add(tag)
-			r = {'sha': sha, 'day': day, 'tag': tag, 'already_tagged': False, 'reason': reason, 'subject': subj}
-		return r
-	# @used-by :meth:`RetroTagger.__plan()`
-	@staticmethod
-	def __configured_tz() -> ZoneInfo:
-		tz_name = 'Europe/Istanbul'
-		try:
-			from agent_tools.runtime import settings
-			val = str((settings() or {}).get('timezone') or '').strip()
-			if val:
-				tz_name = val
-		except Exception:
-			pass
-		return ZoneInfo(tz_name)
 	# @used-by :meth:`RetroTagger.run()`
 	def __git_write(self, args: list[str], *, timeout: int=60) -> subprocess.CompletedProcess:
 		return subprocess.run(['git', '-C', str(self.__repo), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=timeout, creationflags=_NO_WINDOW)
@@ -121,3 +96,28 @@ class RetroTagger:
 				raise RuntimeError(f'git push {self.__remote} --tags failed: {p_proc.stderr.strip() or p_proc.stdout.strip()}')
 			pushed = True
 		return {'valid': True, 'repo': self.__repo.as_posix(), 'apply': bool(self.__apply), 'planned_count': len(plan), 'created_count': created, 'already_tagged_count': sum((1 for x in plan if x['already_tagged'])), 'pushed': pushed, 'planned': plan}
+	# @used-by :meth:`RetroTagger.__plan()`
+	@staticmethod
+	def __build_entry(by_sha: dict[str, list[str]], row: tuple[str, str, str], reason: str, known: set[str], tz: ZoneInfo) -> dict:
+		sha, ci_iso, subj = row
+		day = datetime.fromisoformat(ci_iso.strip().replace('Z', '+00:00')).astimezone(tz).strftime('%Y-%m-%d')
+		existing = TagSelector(by_sha.get(sha, ())).pick()
+		if None is not existing:
+			r = {'sha': sha, 'day': day, 'tag': existing, 'already_tagged': True, 'reason': reason, 'subject': subj}
+		else:
+			tag = DateTagAllocator(known, day).allocate()
+			known.add(tag)
+			r = {'sha': sha, 'day': day, 'tag': tag, 'already_tagged': False, 'reason': reason, 'subject': subj}
+		return r
+	# @used-by :meth:`RetroTagger.__plan()`
+	@staticmethod
+	def __configured_tz() -> ZoneInfo:
+		tz_name = 'Europe/Istanbul'
+		try:
+			from agent_tools.runtime import settings
+			val = str((settings() or {}).get('timezone') or '').strip()
+			if val:
+				tz_name = val
+		except Exception:
+			pass
+		return ZoneInfo(tz_name)

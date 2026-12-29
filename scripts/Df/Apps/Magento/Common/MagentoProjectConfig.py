@@ -28,6 +28,55 @@ class MagentoProjectConfig:
 		self.__owned_modules = self.__validate_owned(owned_modules)
 		self.__reference_policy = {**self.__DEFAULT_REF_POLICY, **{str(k): v for k, v in reference_policy.items()}}
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by tests/1–20/12.py::T12::t1
+	def dedicated_modules(self) -> tuple[str, ...]:
+		return tuple(sorted((k for k, v in self.__owned_modules.items() if 'dedicated' == v)))
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by tests/1–20/12.py::T12::t1
+	@property
+	def default_branch(self) -> str:
+		return self.__default_branch
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by tests/1–20/12.py::T12::t1
+	def is_owned_module(self, package_name: str) -> bool:
+		return None is not self.module_scope(package_name)
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.classify()`
+	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.classify_bytes()`
+	# @used-by :meth:`MagentoProjectConfig.is_owned_module()`
+	# @used-by tests/1–20/12.py::T12::t1
+	def module_scope(self, package_name: str) -> str | None:
+		return self.__owned_modules.get(str(package_name or '').strip().lower())
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__collect_candidate_repos()`
+	# @used-by :meth:`Df.Apps.Magento.Common.ComposerModuleLocator.ComposerModuleLocator.locate_owned()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_owned_touches()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__init__()`
+	@property
+	def owned_modules(self) -> dict[str, str]:
+		return dict(self.__owned_modules)
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__find_store_and_m2v()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__init__()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__resolve_project_m2v()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.resolve_project_store()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__resolve_roots()`
+	# @used-by :meth:`MagentoProjectConfig.to_dict()`
+	@property
+	def reference_policy(self) -> dict[str, Any]:
+		return dict(self.__reference_policy)
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by tests/1–20/12.py::T12::t1
+	def shared_modules(self) -> tuple[str, ...]:
+		return tuple(sorted((k for k, v in self.__owned_modules.items() if 'shared' == v)))
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.for_store()`
+	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.__init__()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__hygiene_violations()`
+	# @used-by tests/1–20/12.py::T12::t1
+	def to_dict(self) -> dict[str, Any]:
+		return {'config_path': self.__config_path.as_posix(), 'default_branch': self.__default_branch, 'owned_modules': {k: {'scope': v} for k, v in self.__owned_modules.items()}, 'project_root': self.__project_root.as_posix(), 'reference_policy': self.reference_policy, 'schema_version': 1}
+	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`MagentoProjectConfig.load()`
 	@staticmethod
 	def __parse_branch(raw: Mapping[str, Any], cfg_p: Path) -> str:
@@ -88,19 +137,6 @@ class MagentoProjectConfig:
 			out[norm_pkg] = norm_scope
 		return out
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by tests/1–20/12.py::T12::t1
-	def dedicated_modules(self) -> tuple[str, ...]:
-		return tuple(sorted((k for k, v in self.__owned_modules.items() if 'dedicated' == v)))
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by tests/1–20/12.py::T12::t1
-	@property
-	def default_branch(self) -> str:
-		return self.__default_branch
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by tests/1–20/12.py::T12::t1
-	def is_owned_module(self, package_name: str) -> bool:
-		return None is not self.module_scope(package_name)
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.classify_store_diff()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__validate_code_file()`
@@ -145,39 +181,3 @@ class MagentoProjectConfig:
 		owned = cls.__parse_owned_map(raw.get('owned_modules'))
 		ref_pol = raw.get('reference_policy') if isinstance(raw.get('reference_policy'), Mapping) else {}
 		return cls(root, cfg_p, branch, owned, ref_pol)
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.classify()`
-	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.classify_bytes()`
-	# @used-by :meth:`MagentoProjectConfig.is_owned_module()`
-	# @used-by tests/1–20/12.py::T12::t1
-	def module_scope(self, package_name: str) -> str | None:
-		return self.__owned_modules.get(str(package_name or '').strip().lower())
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__collect_candidate_repos()`
-	# @used-by :meth:`Df.Apps.Magento.Common.ComposerModuleLocator.ComposerModuleLocator.locate_owned()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_owned_touches()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.CoreModificationAuditor.CoreModificationAuditor.__init__()`
-	@property
-	def owned_modules(self) -> dict[str, str]:
-		return dict(self.__owned_modules)
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__find_store_and_m2v()`
-	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__init__()`
-	# @used-by :meth:`Df.Apps.Magento.Common.CleanCoreReferenceProvider.CleanCoreReferenceProvider.__resolve_project_m2v()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.resolve_project_store()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__resolve_roots()`
-	# @used-by :meth:`MagentoProjectConfig.to_dict()`
-	@property
-	def reference_policy(self) -> dict[str, Any]:
-		return dict(self.__reference_policy)
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by tests/1–20/12.py::T12::t1
-	def shared_modules(self) -> tuple[str, ...]:
-		return tuple(sorted((k for k, v in self.__owned_modules.items() if 'shared' == v)))
-	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
-	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.for_store()`
-	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.__init__()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.GitignoreRegistrySynchronizer.GitignoreRegistrySynchronizer.__hygiene_violations()`
-	# @used-by tests/1–20/12.py::T12::t1
-	def to_dict(self) -> dict[str, Any]:
-		return {'config_path': self.__config_path.as_posix(), 'default_branch': self.__default_branch, 'owned_modules': {k: {'scope': v} for k, v in self.__owned_modules.items()}, 'project_root': self.__project_root.as_posix(), 'reference_policy': self.reference_policy, 'schema_version': 1}

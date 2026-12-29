@@ -56,32 +56,6 @@ class T19(unittest.TestCase):
 	_WARM = (ActiveTurnPointer, PreToolSnapshotCache, RepoTouchLedger, *(importlib.import_module(m) for m in ('Df.Harness.Aspect.Observers.PreToolReceiptObserver', 'Df.Harness.Aspect.StageAdapter', 'Df.Harness.Gate.HookWorkspaceLocator', 'Df.Harness.Gate.StallCircuitGate', 'Df.Harness.Gate.TurnTelemetryRecorder', 'Df.Harness.Tdd.CodeClassifier', 'Df.Harness.Tdd.DiffExecutability', 'Df.Harness.Tdd.WorktreeScope', 'agent_tools.shell_audit')), EnvIsolationAuditor(Path(__file__).resolve().parents[2] / 'tests', scripts_dir=Path(__file__).resolve().parents[2] / 'scripts').run())
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
-	# @used-by :meth:`T19.t1()`
-	@staticmethod
-	def _mut_watched(path: Path) -> SimpleNamespace:
-		path.write_text('{"state": "dirty"}', encoding='utf-8')
-		return SimpleNamespace(returncode=0, stdout='ok', stderr='')
-	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
-	# @used-by :meth:`T19.t1()`
-	# @used-by :meth:`T19.t2()`
-	@staticmethod
-	def _raise_err(exc: BaseException) -> SimpleNamespace:
-		raise exc
-	# 2026-12-28
-	# "Pre-seed module fixtures for remaining borderline duration tests":
-	# https://github.com/dmitry-ai/harness/issues/1138
-	# @used-by :meth:`T19.t10()`
-	# @used-by :meth:`T19.t15()`
-	# @used-by tests/1–20/19.py
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		root.mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		to_cls = sys.modules[PolyglotTestRunner.__module__].subprocess.TimeoutExpired
@@ -317,6 +291,32 @@ class T19(unittest.TestCase):
 			rec = WriteClassificationReceipt.record_allowed_write('write_file', {'Content': 'x = 2\n', 'Path': str(new_f)}, {'conversationId': cid, 'cwd': str(base), 'turn_key': 'tk-1204'}, {'decision': 'allow'})
 		self.assertTrue(None is not rec and 'write_classification' == rec['kind'] and 'write_file' == rec['tool'])
 		self.assertEqual((cid, None, None), WriteClassificationReceipt._WriteClassificationReceipt__resolve_parent_for_platform({'conversationId': cid}, 'other', cid, None))
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :meth:`T19.t1()`
+	@staticmethod
+	def _mut_watched(path: Path) -> SimpleNamespace:
+		path.write_text('{"state": "dirty"}', encoding='utf-8')
+		return SimpleNamespace(returncode=0, stdout='ok', stderr='')
+	# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
+	# @used-by :meth:`T19.t1()`
+	# @used-by :meth:`T19.t2()`
+	@staticmethod
+	def _raise_err(exc: BaseException) -> SimpleNamespace:
+		raise exc
+	# 2026-12-28
+	# "Pre-seed module fixtures for remaining borderline duration tests":
+	# https://github.com/dmitry-ai/harness/issues/1138
+	# @used-by :meth:`T19.t10()`
+	# @used-by :meth:`T19.t15()`
+	# @used-by tests/1–20/19.py
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
 # 2026-12-28
 # "Pre-seed module fixtures for remaining borderline duration tests":
 # https://github.com/dmitry-ai/harness/issues/1138

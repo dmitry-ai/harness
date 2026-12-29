@@ -25,6 +25,17 @@ class ExternalWriteGate:
 	__HARNESS_ENTRYPOINTS = frozenset({'harness', 'upwork_project'})
 	__HARNESS_WRITE_SUBS = frozenset({'github-release'})
 	__PATH_FLAGS = frozenset({'--body-file', '--comment-file', '--notes-file', '--project-root', '--repo-root', '--spec-file', '--title-file', '-F', '-S'})
+	# @used-by :func:`agent_tools.gates.external_write.check()`
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		r = None
+		if 'run_command' == name:
+			cmd = args.get('CommandLine') or ''
+			for inv in CommandParser.parse_all(cmd):
+				hit = ExternalWriteGate.__check_inv(inv, cmd, payload=payload)
+				if None is not hit:
+					r = hit
+					break
+		return r
 	# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
 	# @used-by :meth:`ExternalWriteGate.__matching_open_turns()`
 	@staticmethod
@@ -244,17 +255,6 @@ class ExternalWriteGate:
 			if None is not hit and hit not in roots:
 				roots.append(hit)
 		return roots
-	# @used-by :func:`agent_tools.gates.external_write.check()`
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		r = None
-		if 'run_command' == name:
-			cmd = args.get('CommandLine') or ''
-			for inv in CommandParser.parse_all(cmd):
-				hit = ExternalWriteGate.__check_inv(inv, cmd, payload=payload)
-				if None is not hit:
-					r = hit
-					break
-		return r
 	# @used-by :func:`agent_tools.gates.external_write._upwork_project_root_for_command()`
 	@staticmethod
 	def upwork_project_root_for_command(cmd: str, extra_words: tuple[str, ...]=(), payload: dict | None=None) -> Path | None:

@@ -90,36 +90,12 @@ class EvidenceIndexProvider:
 		kb_hit = pp.project_json.is_file() and pp.kb_dir.is_dir() and bool(self.authored_urls)
 		return link_hit or www_hit or kb_hit or any((EvidenceBundleIngestor.norm_url(href) not in self.client_urls for href, _ in self.attributed_quotes))
 	# @used-by :meth:`EvidenceIndexProvider.__collect_client_urls()`
-	@staticmethod
-	def __read_project_job_id(pjson: Path, job_ids: set[str]) -> None:
-		if pjson.is_file():
-			try:
-				pdata = json.loads(pjson.read_text(encoding='utf-8-sig'))
-				if isinstance(pdata, dict) and isinstance(pdata.get('job_id'), str) and pdata['job_id'].startswith('~0'):
-					job_ids.add(pdata['job_id'].strip())
-			except (OSError, ValueError):
-				pass
-	# @used-by :meth:`EvidenceIndexProvider.__collect_client_urls()`
 	def __record_client_text_urls(self, text: str, job_ids: set[str]) -> None:
 		for u in dfh_bare_urls(text):
 			self.client_urls.add(EvidenceBundleIngestor.norm_url(u))
 			jid = extract_upwork_job_url_id(u, allow_query_or_fragment=True)
 			if jid:
 				job_ids.add(jid)
-	# @used-by :meth:`EvidenceIndexProvider.kb_membership_index()`
-	@staticmethod
-	def __record_kb_url(u: str, failed: set[str], kb_urls: set[str], kb_topics: set[tuple[str, str]]) -> None:
-		nu = EvidenceBundleIngestor.norm_url(u)
-		kb_urls.add(nu)
-		tk = EvidenceBundleIngestor.discourse_topic_key(nu)
-		if tk:
-			kb_topics.add(tk)
-		alias = UserUrlPolicy.non_www_alias(nu)
-		if alias and UserUrlPolicy.apex_host(nu) not in failed:
-			kb_urls.add(alias)
-			atk = EvidenceBundleIngestor.discourse_topic_key(alias)
-			if atk:
-				kb_topics.add(atk)
 	# @used-by :meth:`EvidenceIndexProvider.__extract_inline_block_refs()`
 	def __record_single_ext_quotes(self, ext_url: str, content: str) -> None:
 		for gq in re.findall('\u00ab([^\u00bb]{25,})\u00bb', content):
@@ -140,14 +116,6 @@ class EvidenceIndexProvider:
 				if u.startswith(('http://', 'https://')):
 					self.user_facing_urls.append(u)
 		return (in_g, in_d)
-	# @used-by :meth:`EvidenceIndexProvider.for_context()`
-	@classmethod
-	def build_from_context(cls, ctx: StageContext) -> EvidenceIndexProvider:
-		ex = ctx.extra
-		raw_root = ex.get('root') or ex.get('project_root') or ctx.target.repo_root
-		idx = cls(Path(raw_root) if raw_root else None, ctx.raw_text(), requests=ex.get('requests') or (), touched_files=ex.get('touched_files'), turn=ex.get('turn'), turn_state=ex.get('turn_state'))
-		idx.hydrate_external()
-		return idx
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Link5NonWwwPolicyCheck.Link5NonWwwPolicyCheck.evaluate()`
 	def client_site_hosts(self) -> frozenset[str]:
 		if None is self.__client_hosts:
@@ -171,16 +139,6 @@ class EvidenceIndexProvider:
 					self.__extract_blockquote_refs(block, last_para_ext_href)
 				elif block.children:
 					last_para_ext_href = self.__extract_inline_block_refs(block)
-	# @used-by :meth:`Df.Harness.Aspect.StageContext.StageContext.evidence_index()`
-	@classmethod
-	def for_context(cls, ctx: StageContext) -> EvidenceIndexProvider:
-		pre = ctx.extra.get('evidence_index')
-		if isinstance(pre, cls):
-			pre.hydrate_external()
-			r = pre
-		else:
-			r = ctx.get_or_compute('evidence_index', lambda: cls.build_from_context(ctx))
-		return r
 	# @used-by :meth:`Df.Harness.Aspect.Checks.LinkLocalTargetCheck.LinkLocalTargetCheck.evaluate()`
 	def grounding_observed_texts(self) -> dict[str, list[str]]:
 		extra = {nu: list(self.observed_texts.get(nu) or ()) + list(self.observed_error_probe_texts.get(nu) or ()) for nu in self.observed_error_probes & self.verified_probe_error_urls if self.observed_error_probe_texts.get(nu)}
@@ -200,22 +158,6 @@ class EvidenceIndexProvider:
 				EvidenceBundleIngestor(self).ingest()
 			self.__expand_client_url_aliases()
 			self.local_repo_urls = hydrate_local_repo_urls(self)
-	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
-	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.is_descriptive_title_label()`
-	# @used-by :meth:`EvidenceIndexProvider.__needs_evidence_scan()`
-	@staticmethod
-	def is_descriptive_title_label(label: str, href: str) -> bool:
-		text = (label or '').strip()
-		if not text or text.lower().startswith(('http://', 'https://', 'file:')):
-			r = False
-		else:
-			host = (urlsplit(href).hostname or '').lower()
-			if text.lower() in (host, f'www.{host}'):
-				r = False
-			else:
-				words = re.findall('[A-Za-z\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u04510-9]{2,}', text)
-				r = not (len(text.split()) < 3 or len(words) < 3 or len(text) < 15)
-		return r
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Kb1UrlMembershipCheck.Kb1UrlMembershipCheck.evaluate()`
 	# @used-by tests/41–60/52.py::T52::t3
 	def kb_membership_index(self) -> tuple[set[str], set[tuple[str, str]]] | None:
@@ -238,6 +180,64 @@ class EvidenceIndexProvider:
 						self.__record_kb_url(u, failed, kb_urls, kb_topics)
 				self.__kb_index = (kb_urls, kb_topics)
 		return self.__kb_index
+	# @used-by :meth:`EvidenceIndexProvider.__collect_client_urls()`
+	@staticmethod
+	def __read_project_job_id(pjson: Path, job_ids: set[str]) -> None:
+		if pjson.is_file():
+			try:
+				pdata = json.loads(pjson.read_text(encoding='utf-8-sig'))
+				if isinstance(pdata, dict) and isinstance(pdata.get('job_id'), str) and pdata['job_id'].startswith('~0'):
+					job_ids.add(pdata['job_id'].strip())
+			except (OSError, ValueError):
+				pass
+	# @used-by :meth:`EvidenceIndexProvider.kb_membership_index()`
+	@staticmethod
+	def __record_kb_url(u: str, failed: set[str], kb_urls: set[str], kb_topics: set[tuple[str, str]]) -> None:
+		nu = EvidenceBundleIngestor.norm_url(u)
+		kb_urls.add(nu)
+		tk = EvidenceBundleIngestor.discourse_topic_key(nu)
+		if tk:
+			kb_topics.add(tk)
+		alias = UserUrlPolicy.non_www_alias(nu)
+		if alias and UserUrlPolicy.apex_host(nu) not in failed:
+			kb_urls.add(alias)
+			atk = EvidenceBundleIngestor.discourse_topic_key(alias)
+			if atk:
+				kb_topics.add(atk)
+	# @used-by :meth:`EvidenceIndexProvider.for_context()`
+	@classmethod
+	def build_from_context(cls, ctx: StageContext) -> EvidenceIndexProvider:
+		ex = ctx.extra
+		raw_root = ex.get('root') or ex.get('project_root') or ctx.target.repo_root
+		idx = cls(Path(raw_root) if raw_root else None, ctx.raw_text(), requests=ex.get('requests') or (), touched_files=ex.get('touched_files'), turn=ex.get('turn'), turn_state=ex.get('turn_state'))
+		idx.hydrate_external()
+		return idx
+	# @used-by :meth:`Df.Harness.Aspect.StageContext.StageContext.evidence_index()`
+	@classmethod
+	def for_context(cls, ctx: StageContext) -> EvidenceIndexProvider:
+		pre = ctx.extra.get('evidence_index')
+		if isinstance(pre, cls):
+			pre.hydrate_external()
+			r = pre
+		else:
+			r = ctx.get_or_compute('evidence_index', lambda: cls.build_from_context(ctx))
+		return r
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.is_descriptive_title_label()`
+	# @used-by :meth:`EvidenceIndexProvider.__needs_evidence_scan()`
+	@staticmethod
+	def is_descriptive_title_label(label: str, href: str) -> bool:
+		text = (label or '').strip()
+		if not text or text.lower().startswith(('http://', 'https://', 'file:')):
+			r = False
+		else:
+			host = (urlsplit(href).hostname or '').lower()
+			if text.lower() in (host, f'www.{host}'):
+				r = False
+			else:
+				words = re.findall('[A-Za-z\\u0410-\\u042f\\u0430-\\u044f\\u0401\\u04510-9]{2,}', text)
+				r = not (len(text.split()) < 3 or len(words) < 3 or len(text) < 15)
+		return r
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Verify1LinkTitleCheck.Verify1LinkTitleCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Grounding.ResponseAuditor.ResponseAuditor.titles_compatible()`
 	@staticmethod

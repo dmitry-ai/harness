@@ -34,66 +34,6 @@ class ReadCache:
 	def __dirty_entries(self, repo: Path) -> list[tuple[str, str]]:
 		# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 		return [(code, rel_path) for code, rel_path, _ in self.__status_records(repo)]
-	# @used-by :meth:`ReadCache.__parse_diff_changed_urls()`
-	@staticmethod
-	def __extract_diff_header_path(line: str) -> str:
-		raw = line[4:].split('\t', 1)[0].strip().replace('\\', '/')
-		return '' if '/dev/null' == raw else raw
-	# @used-by :meth:`ReadCache.__tracked_diff_urls()`
-	# @used-by :meth:`ReadCache.dirty_referencing_issue()`
-	@staticmethod
-	def __file_urls(fpath: Path, extract_urls_fn) -> set[str]:
-		try:
-			r = set(extract_urls_fn(fpath.read_text(encoding='utf-8', errors='replace')))
-		except OSError:
-			r = set()
-		return r
-	# @used-by :meth:`ReadCache.__grep_issue_files()`
-	# @used-by :meth:`ReadCache.__status_records()`
-	# @used-by :meth:`ReadCache.__tracked_diff_urls()`
-	# @used-by :meth:`ReadCache.find_commit_for_issue()`
-	# @used-by :meth:`ReadCache.is_commit_on_upstream()`
-	# @used-by :meth:`ReadCache.latest_commit_urls_for_files()`
-	# @used-by :meth:`ReadCache.upstream_unpushed()`
-	@staticmethod
-	def __git_read(repo: Path, args: list[str]) -> subprocess.CompletedProcess:
-		env = {**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}
-		return subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, env=env, check=False, timeout=60, creationflags=_NO_WINDOW)
-	# 2026-12-29
-	# "Fix ReadCache.files_for_issue fallback beyond 100 commits":
-	# https://github.com/dmitry-ai/harness/issues/1212
-	# @used-by :meth:`ReadCache.files_for_issue()`
-	@classmethod
-	def __grep_issue_files(cls, repo: Path, issue_url: str, extract_urls_fn) -> set[str]:
-		proc = cls.__git_read(repo, ['-c', 'core.quotepath=false', 'log', f'--grep={issue_url}', '--fixed-strings', '--format=%x1e%H%x1f%B%x1f', '--name-status'])
-		raw = proc.stdout.decode('utf-8', errors='replace') if 0 == proc.returncode and proc.stdout else ''
-		_, _, by_issue, _, _ = cls.__parse_log_index(raw, extract_urls_fn)
-		return set(by_issue.get(issue_url) or ())
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`ReadCache.__parse_log_index()`
-	@staticmethod
-	def __index_log_record(sha: str, urls: list[str], files_blob: str, issue_to_sha: dict[str, str], file_to_urls: dict[str, list[str]], issue_to_files: dict[str, set[str]], file_to_hist: dict[str, list[str]]) -> None:
-		rels = ReadCache.__parse_log_paths(files_blob)
-		for url in urls:
-			issue_to_sha.setdefault(url, sha)
-			issue_to_files.setdefault(url, set()).update(rels)
-		for rel in rels:
-			file_to_urls.setdefault(rel, urls)
-			hist = file_to_hist.setdefault(rel, [])
-			for url in urls:
-				if url not in hist:
-					hist.append(url)
-	# @used-by :meth:`ReadCache.dirty_referencing_issue()`
-	@staticmethod
-	def __iter_untracked_files(resolved: Path, rel_path: str, suffixes: frozenset[str]) -> list[tuple[str, Path]]:
-		fpath = resolved / rel_path
-		if fpath.is_file():
-			r = [(rel_path, fpath)] if df_path_suffix(fpath) in suffixes else []
-		elif fpath.is_dir():
-			r = sorted(((p.relative_to(resolved).as_posix(), p) for p in fpath.rglob('*') if p.is_file() and df_path_suffix(p) in suffixes))
-		else:
-			r = []
-		return r
 	# @used-by :meth:`ReadCache.__load_log()`
 	# @used-by :meth:`ReadCache.__status_records()`
 	# @used-by :meth:`ReadCache.__tracked_diff_urls()`
@@ -132,64 +72,6 @@ class ReadCache:
 				if urls:
 					changed.setdefault(cur_path, set()).update(urls)
 		return changed
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`ReadCache.__grep_issue_files()`
-	# @used-by :meth:`ReadCache.__load_log()`
-	@staticmethod
-	def __parse_log_index(raw_out: str, extract_urls_fn) -> tuple[dict[str, str], dict[str, list[str]], dict[str, set[str]], dict[str, list[str]], int]:
-		issue_to_sha: dict[str, str] = {}
-		file_to_urls: dict[str, list[str]] = {}
-		issue_to_files: dict[str, set[str]] = {}
-		file_to_hist: dict[str, list[str]] = {}
-		rec_count = 0
-		for rec in (raw_out or '').split('\x1e'):
-			parts = rec.split('\x1f')
-			if 3 <= len(parts):
-				rec_count += 1
-				ReadCache.__index_log_record(parts[0].strip(), dfa_unique_fast(extract_urls_fn(parts[1])), parts[2], issue_to_sha, file_to_urls, issue_to_files, file_to_hist)
-		return (issue_to_sha, file_to_urls, issue_to_files, file_to_hist, rec_count)
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`ReadCache.__index_log_record()`
-	@staticmethod
-	def __parse_log_paths(files_blob: str) -> list[str]:
-		return [rel for ln in files_blob.splitlines() if ln.strip() for raw_p in (ln.split('\t')[1:] if '\t' in ln else (ln,)) if (rel := raw_p.strip().replace('\\', '/'))]
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`ReadCache.__status_records()`
-	# @used-by :meth:`ReadCache.parse_porcelain_z_entries()`
-	@staticmethod
-	def __parse_porcelain_z_records(status_out: str) -> list[tuple[str, str, str]]:
-		entries = [e for e in (status_out or '').split('\x00') if e]
-		parsed: list[tuple[str, str, str]] = []
-		idx = 0
-		while idx < len(entries):
-			entry = entries[idx]
-			status_code = entry[:2]
-			rel_path = entry[3:].replace('\\', '/')
-			orig_path = ''
-			if ('R' in status_code or 'C' in status_code) and idx + 1 < len(entries):
-				idx += 1
-				orig_path = entries[idx].replace('\\', '/')
-			if rel_path:
-				parsed.append((status_code, rel_path, orig_path))
-			idx += 1
-		return parsed
-	# 2026-12-24 "Memoize immutable commit-addressed Git reads in ImmutableGitReadCache": https://github.com/dmitry-ai/harness/issues/908
-	# @used-by :meth:`ReadCache.__key()`
-	@staticmethod
-	def __read_head_oid(repo: Path) -> str:
-		return ImmutableGitReadCache.read_head_oid(repo)
-	# @used-by unused
-	@staticmethod
-	def __read_packed_ref(gdir: Path, ref_name: str) -> str:
-		return ImmutableGitReadCache.read_packed_ref(gdir, ref_name)
-	# @used-by unused
-	@staticmethod
-	def __read_ref_oid(gdir: Path, ref_name: str) -> str:
-		return ImmutableGitReadCache.read_ref_oid(gdir, ImmutableGitReadCache.resolve_common_dir(gdir), ref_name)
-	# @used-by unused
-	@staticmethod
-	def __resolve_git_dir(repo: Path) -> Path | None:
-		return ImmutableGitReadCache.resolve_git_dir(repo)
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`ReadCache.__dirty_entries()`
 	# @used-by :meth:`ReadCache.staged_paths()`
@@ -308,16 +190,6 @@ class ReadCache:
 				if cu not in found:
 					found.append(cu)
 		return found
-	# @used-by :func:`agent_tools.issues.git_read_cache._parse_porcelain_z()`
-	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__dirty_files()`
-	@staticmethod
-	def parse_porcelain_z(status_out: str) -> list[str]:
-		return [rel_path for _, rel_path in ReadCache.parse_porcelain_z_entries(status_out)]
-	# @used-by :meth:`ReadCache.parse_porcelain_z()`
-	@staticmethod
-	def parse_porcelain_z_entries(status_out: str) -> list[tuple[str, str]]:
-		# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-		return [(code, rel_path) for code, rel_path, _ in ReadCache.__parse_porcelain_z_records(status_out)]
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by tests/21–40/29.py::T29::t1
 	def staged_paths(self, repo: Path) -> set[str]:
@@ -344,3 +216,131 @@ class ReadCache:
 		if has_upstream and 0 < unpushed and (not (commit_sha and self.is_commit_on_upstream(repo, commit_sha))):
 			raise ValueError(f'EXEC-5 violation: commit {commit_sha[:12]} referencing {issue_url} in {Path(repo).resolve()} has not been pushed to upstream (run git push before df_github_issue.py close)')
 		return True
+	# @used-by :meth:`ReadCache.__parse_diff_changed_urls()`
+	@staticmethod
+	def __extract_diff_header_path(line: str) -> str:
+		raw = line[4:].split('\t', 1)[0].strip().replace('\\', '/')
+		return '' if '/dev/null' == raw else raw
+	# @used-by :meth:`ReadCache.__tracked_diff_urls()`
+	# @used-by :meth:`ReadCache.dirty_referencing_issue()`
+	@staticmethod
+	def __file_urls(fpath: Path, extract_urls_fn) -> set[str]:
+		try:
+			r = set(extract_urls_fn(fpath.read_text(encoding='utf-8', errors='replace')))
+		except OSError:
+			r = set()
+		return r
+	# @used-by :meth:`ReadCache.__grep_issue_files()`
+	# @used-by :meth:`ReadCache.__status_records()`
+	# @used-by :meth:`ReadCache.__tracked_diff_urls()`
+	# @used-by :meth:`ReadCache.find_commit_for_issue()`
+	# @used-by :meth:`ReadCache.is_commit_on_upstream()`
+	# @used-by :meth:`ReadCache.latest_commit_urls_for_files()`
+	# @used-by :meth:`ReadCache.upstream_unpushed()`
+	@staticmethod
+	def __git_read(repo: Path, args: list[str]) -> subprocess.CompletedProcess:
+		env = {**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}
+		return subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, env=env, check=False, timeout=60, creationflags=_NO_WINDOW)
+	# 2026-12-29
+	# "Fix ReadCache.files_for_issue fallback beyond 100 commits":
+	# https://github.com/dmitry-ai/harness/issues/1212
+	# @used-by :meth:`ReadCache.files_for_issue()`
+	@classmethod
+	def __grep_issue_files(cls, repo: Path, issue_url: str, extract_urls_fn) -> set[str]:
+		proc = cls.__git_read(repo, ['-c', 'core.quotepath=false', 'log', f'--grep={issue_url}', '--fixed-strings', '--format=%x1e%H%x1f%B%x1f', '--name-status'])
+		raw = proc.stdout.decode('utf-8', errors='replace') if 0 == proc.returncode and proc.stdout else ''
+		_, _, by_issue, _, _ = cls.__parse_log_index(raw, extract_urls_fn)
+		return set(by_issue.get(issue_url) or ())
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`ReadCache.__parse_log_index()`
+	@staticmethod
+	def __index_log_record(sha: str, urls: list[str], files_blob: str, issue_to_sha: dict[str, str], file_to_urls: dict[str, list[str]], issue_to_files: dict[str, set[str]], file_to_hist: dict[str, list[str]]) -> None:
+		rels = ReadCache.__parse_log_paths(files_blob)
+		for url in urls:
+			issue_to_sha.setdefault(url, sha)
+			issue_to_files.setdefault(url, set()).update(rels)
+		for rel in rels:
+			file_to_urls.setdefault(rel, urls)
+			hist = file_to_hist.setdefault(rel, [])
+			for url in urls:
+				if url not in hist:
+					hist.append(url)
+	# @used-by :meth:`ReadCache.dirty_referencing_issue()`
+	@staticmethod
+	def __iter_untracked_files(resolved: Path, rel_path: str, suffixes: frozenset[str]) -> list[tuple[str, Path]]:
+		fpath = resolved / rel_path
+		if fpath.is_file():
+			r = [(rel_path, fpath)] if df_path_suffix(fpath) in suffixes else []
+		elif fpath.is_dir():
+			r = sorted(((p.relative_to(resolved).as_posix(), p) for p in fpath.rglob('*') if p.is_file() and df_path_suffix(p) in suffixes))
+		else:
+			r = []
+		return r
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`ReadCache.__grep_issue_files()`
+	# @used-by :meth:`ReadCache.__load_log()`
+	@staticmethod
+	def __parse_log_index(raw_out: str, extract_urls_fn) -> tuple[dict[str, str], dict[str, list[str]], dict[str, set[str]], dict[str, list[str]], int]:
+		issue_to_sha: dict[str, str] = {}
+		file_to_urls: dict[str, list[str]] = {}
+		issue_to_files: dict[str, set[str]] = {}
+		file_to_hist: dict[str, list[str]] = {}
+		rec_count = 0
+		for rec in (raw_out or '').split('\x1e'):
+			parts = rec.split('\x1f')
+			if 3 <= len(parts):
+				rec_count += 1
+				ReadCache.__index_log_record(parts[0].strip(), dfa_unique_fast(extract_urls_fn(parts[1])), parts[2], issue_to_sha, file_to_urls, issue_to_files, file_to_hist)
+		return (issue_to_sha, file_to_urls, issue_to_files, file_to_hist, rec_count)
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`ReadCache.__index_log_record()`
+	@staticmethod
+	def __parse_log_paths(files_blob: str) -> list[str]:
+		return [rel for ln in files_blob.splitlines() if ln.strip() for raw_p in (ln.split('\t')[1:] if '\t' in ln else (ln,)) if (rel := raw_p.strip().replace('\\', '/'))]
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`ReadCache.__status_records()`
+	# @used-by :meth:`ReadCache.parse_porcelain_z_entries()`
+	@staticmethod
+	def __parse_porcelain_z_records(status_out: str) -> list[tuple[str, str, str]]:
+		entries = [e for e in (status_out or '').split('\x00') if e]
+		parsed: list[tuple[str, str, str]] = []
+		idx = 0
+		while idx < len(entries):
+			entry = entries[idx]
+			status_code = entry[:2]
+			rel_path = entry[3:].replace('\\', '/')
+			orig_path = ''
+			if ('R' in status_code or 'C' in status_code) and idx + 1 < len(entries):
+				idx += 1
+				orig_path = entries[idx].replace('\\', '/')
+			if rel_path:
+				parsed.append((status_code, rel_path, orig_path))
+			idx += 1
+		return parsed
+	# 2026-12-24 "Memoize immutable commit-addressed Git reads in ImmutableGitReadCache": https://github.com/dmitry-ai/harness/issues/908
+	# @used-by :meth:`ReadCache.__key()`
+	@staticmethod
+	def __read_head_oid(repo: Path) -> str:
+		return ImmutableGitReadCache.read_head_oid(repo)
+	# @used-by unused
+	@staticmethod
+	def __read_packed_ref(gdir: Path, ref_name: str) -> str:
+		return ImmutableGitReadCache.read_packed_ref(gdir, ref_name)
+	# @used-by unused
+	@staticmethod
+	def __read_ref_oid(gdir: Path, ref_name: str) -> str:
+		return ImmutableGitReadCache.read_ref_oid(gdir, ImmutableGitReadCache.resolve_common_dir(gdir), ref_name)
+	# @used-by unused
+	@staticmethod
+	def __resolve_git_dir(repo: Path) -> Path | None:
+		return ImmutableGitReadCache.resolve_git_dir(repo)
+	# @used-by :func:`agent_tools.issues.git_read_cache._parse_porcelain_z()`
+	# @used-by :meth:`Df.Harness.Git.RepoWaiter.RepoWaiter.__dirty_files()`
+	@staticmethod
+	def parse_porcelain_z(status_out: str) -> list[str]:
+		return [rel_path for _, rel_path in ReadCache.parse_porcelain_z_entries(status_out)]
+	# @used-by :meth:`ReadCache.parse_porcelain_z()`
+	@staticmethod
+	def parse_porcelain_z_entries(status_out: str) -> list[tuple[str, str]]:
+		# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+		return [(code, rel_path) for code, rel_path, _ in ReadCache.__parse_porcelain_z_records(status_out)]

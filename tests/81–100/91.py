@@ -20,32 +20,6 @@ import unittest
 class T91(unittest.TestCase):
 	_WT = Path(__file__).resolve().parents[2]
 	# 2026-12-27 "Magento DI/ABI compatibility": https://github.com/dmitry-ai/harness/issues/1084
-	# @used-by :meth:`T91.t2()`
-	# @used-by :meth:`T91.t3()`
-	# @used-by :meth:`T91.t4()`
-	# @used-by :meth:`T91.t5()`
-	# @used-by :meth:`T91.t7()`
-	# @used-by :meth:`T91.t8()`
-	@staticmethod
-	def _eval(pkg: Path, rel: str, cur: str, *, base: str | None=None) -> tuple:
-		fp = pkg / rel
-		tgt = TargetDescriptor(surface='code_file', path=fp.as_posix(), tool_name='edit_file', file_ext='.php', repo_root=pkg.as_posix())
-		return PhpDiAbiCompatibilityCheck().evaluate(StageContext(stage=Stage.PRE_TOOL, target=tgt, raw_text=cur, baseline_text=base))
-	# 2026-12-27 "Magento DI/ABI compatibility": https://github.com/dmitry-ai/harness/issues/1084
-	# @used-by :meth:`T91.t1()`
-	# @used-by :meth:`T91.t2()`
-	# @used-by :meth:`T91.t3()`
-	# @used-by :meth:`T91.t4()`
-	# @used-by :meth:`T91.t5()`
-	# @used-by :meth:`T91.t7()`
-	# @used-by :meth:`T91.t8()`
-	@staticmethod
-	def _seed(root: Path, name: str='mage2pro/core') -> Path:
-		pkg = root / 'vendor' / name
-		pkg.mkdir(parents=True, exist_ok=True)
-		(pkg / 'composer.json').write_text(json.dumps({'name': name, 'type': 'magento2-module'}), encoding='utf-8')
-		return pkg
-	# 2026-12-27 "Magento DI/ABI compatibility": https://github.com/dmitry-ai/harness/issues/1084
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		specs = {s.id: s for s in AppRegistry.aspect_specs_for_apps(('magento',), primary=self._WT)}
@@ -191,3 +165,29 @@ class T91(unittest.TestCase):
 		# 2026-12-28
 		# "Use literal UTF-8 Unicode symbols": https://github.com/dmitry-ai/harness/issues/1198
 		self.assertEqual(Path('C:/work/m/Ⰿ/≻/♕/⛯/𝐖/2/latest/⛯/vendor/mage2pro'), PhpDiXmlScanner.DEFAULT_MAGE2PRO_ROOT)
+	# 2026-12-27 "Magento DI/ABI compatibility": https://github.com/dmitry-ai/harness/issues/1084
+	# @used-by :meth:`T91.t2()`
+	# @used-by :meth:`T91.t3()`
+	# @used-by :meth:`T91.t4()`
+	# @used-by :meth:`T91.t5()`
+	# @used-by :meth:`T91.t7()`
+	# @used-by :meth:`T91.t8()`
+	@staticmethod
+	def _eval(pkg: Path, rel: str, cur: str, *, base: str | None=None) -> tuple:
+		fp = pkg / rel
+		tgt = TargetDescriptor(surface='code_file', path=fp.as_posix(), tool_name='edit_file', file_ext='.php', repo_root=pkg.as_posix())
+		return PhpDiAbiCompatibilityCheck().evaluate(StageContext(stage=Stage.PRE_TOOL, target=tgt, raw_text=cur, baseline_text=base))
+	# 2026-12-27 "Magento DI/ABI compatibility": https://github.com/dmitry-ai/harness/issues/1084
+	# @used-by :meth:`T91.t1()`
+	# @used-by :meth:`T91.t2()`
+	# @used-by :meth:`T91.t3()`
+	# @used-by :meth:`T91.t4()`
+	# @used-by :meth:`T91.t5()`
+	# @used-by :meth:`T91.t7()`
+	# @used-by :meth:`T91.t8()`
+	@staticmethod
+	def _seed(root: Path, name: str='mage2pro/core') -> Path:
+		pkg = root / 'vendor' / name
+		pkg.mkdir(parents=True, exist_ok=True)
+		(pkg / 'composer.json').write_text(json.dumps({'name': name, 'type': 'magento2-module'}), encoding='utf-8')
+		return pkg

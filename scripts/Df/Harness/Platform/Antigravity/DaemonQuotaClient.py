@@ -39,10 +39,6 @@ class DaemonQuotaClient:
 				r = None
 		return r
 	# @used-by :meth:`DaemonQuotaClient.__query_daemon()`
-	@staticmethod
-	def __endpoints(daemon: Mapping[str, Any]) -> list[tuple[str, int]]:
-		return [(s, int(daemon[k])) for s, k in (('http', 'http_port'), ('https', 'https_port')) if isinstance(daemon.get(k), int) and (not isinstance(daemon.get(k), bool))]
-	# @used-by :meth:`DaemonQuotaClient.__query_daemon()`
 	def __post_method(self, scheme: str, port: int, method: str, headers: dict[str, str], deadline: float) -> dict[str, Any] | None:
 		rem = deadline - time.monotonic()
 		r: dict[str, Any] | None = None
@@ -85,3 +81,7 @@ class DaemonQuotaClient:
 			if None is not daemon and time.monotonic() < deadline:
 				r = self.__query_daemon(daemon, deadline)
 		return r
+	# @used-by :meth:`DaemonQuotaClient.__query_daemon()`
+	@staticmethod
+	def __endpoints(daemon: Mapping[str, Any]) -> list[tuple[str, int]]:
+		return [(s, int(daemon[k])) for s, k in (('http', 'http_port'), ('https', 'https_port')) if isinstance(daemon.get(k), int) and (not isinstance(daemon.get(k), bool))]

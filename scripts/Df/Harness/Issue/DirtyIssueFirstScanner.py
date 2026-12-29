@@ -15,6 +15,17 @@ class DirtyIssueFirstScanner:
 		self.__project_root = project_root
 		self.__source_files = source_files
 		self.__repo_root = repo_root
+	# @used-by :func:`agent_tools.github_issue._dirty_issue_first_files()`
+	# @used-by :func:`agent_tools.issues.service_helpers.dirty_issue_first_files()`
+	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.check_create_preflight()`
+	def scan(self) -> list[str]:
+		code_repo = self.__workspace.find_local_code_repo(self.__repo, project_root=self.__project_root, source_files=self.__source_files, repo_root=self.__repo_root)
+		r: list[str] = []
+		if None is not code_repo and (code_repo / '.git').exists() and (not self.__is_isolated_temp_root(code_repo, self.__project_root)):
+			proc = RepoGate(code_repo).run_read(['status', '--porcelain', '-z', '--untracked-files=all'], check=False)
+			if 0 == proc.returncode and proc.stdout:
+				r = self.__parse_dirty_porcelain(code_repo, proc.stdout)
+		return r
 	# @used-by :meth:`DirtyIssueFirstScanner.scan()`
 	@staticmethod
 	def __is_isolated_temp_root(code_repo: Path, project_root: str | Path | None) -> bool:
@@ -46,14 +57,3 @@ class DirtyIssueFirstScanner:
 				if (tracked or 'non_code' != cls_name) and (not (unborn and InitialScaffoldSpecification.is_scaffold_path(rel_path, cls_name))) and (rel_path not in dirty):
 					dirty.append(rel_path)
 		return sorted(dirty)
-	# @used-by :func:`agent_tools.github_issue._dirty_issue_first_files()`
-	# @used-by :func:`agent_tools.issues.service_helpers.dirty_issue_first_files()`
-	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.check_create_preflight()`
-	def scan(self) -> list[str]:
-		code_repo = self.__workspace.find_local_code_repo(self.__repo, project_root=self.__project_root, source_files=self.__source_files, repo_root=self.__repo_root)
-		r: list[str] = []
-		if None is not code_repo and (code_repo / '.git').exists() and (not self.__is_isolated_temp_root(code_repo, self.__project_root)):
-			proc = RepoGate(code_repo).run_read(['status', '--porcelain', '-z', '--untracked-files=all'], check=False)
-			if 0 == proc.returncode and proc.stdout:
-				r = self.__parse_dirty_porcelain(code_repo, proc.stdout)
-		return r

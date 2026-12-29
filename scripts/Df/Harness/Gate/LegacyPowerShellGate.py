@@ -17,6 +17,11 @@ class LegacyPowerShellGate:
 	__START_EXES = frozenset({'saps', 'start', 'start-process'})
 	__START_TARGET_FLAGS = frozenset({'-filepath', '-path', '-pspath'})
 	__START_VALUE = frozenset({'-args', '-argumentlist', '-credential', '-environment', '-redirectstandarderror', '-redirectstandardinput', '-redirectstandardoutput', '-rse', '-rsi', '-rso', '-runas', '-verb', '-windowstyle', '-workingdirectory'})
+	# @used-by :func:`agent_tools.gates.legacy_powershell.check()`
+	# @used-by tests/21–40/23.py::T23::t4
+	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
+		cmd = (args or {}).get('CommandLine') if 'run_command' == name else None
+		return self.check_command(str(cmd)) if cmd else None
 	# @used-by :meth:`LegacyPowerShellGate.__check_cmd_segment()`
 	# @used-by :meth:`LegacyPowerShellGate.__check_cmd_start()`
 	# @used-by :meth:`LegacyPowerShellGate.__check_cmd_tokens()`
@@ -223,11 +228,6 @@ class LegacyPowerShellGate:
 	@staticmethod
 	def __sub_invocation(inv: ParsedInvocation, toks: tuple[ShellToken, ...], base: str, first: str) -> ParsedInvocation:
 		return replace(inv, tokens=toks, argv=(first, *(t.value for t in toks[1:])), args=tuple((t.value for t in toks[1:])), executable=base, raw_executable=first, wrappers=(), env_overrides=(), redirects=())
-	# @used-by :func:`agent_tools.gates.legacy_powershell.check()`
-	# @used-by tests/21–40/23.py::T23::t4
-	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
-		cmd = (args or {}).get('CommandLine') if 'run_command' == name else None
-		return self.check_command(str(cmd)) if cmd else None
 	# @used-by :meth:`Df.Harness.Gate.RulesAuditChecker.RulesAuditChecker.__check_code_snippet()`
 	# @used-by :meth:`LegacyPowerShellGate.check()`
 	@classmethod

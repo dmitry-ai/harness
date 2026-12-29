@@ -34,37 +34,6 @@ class T41(unittest.TestCase):
 	# 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
 	_WARM = (AppRegistry.sub_registry_for_apps(('magento',), primary=_WT), PreToolRegistry.discover(tool_name='write_file'), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, [r for p in hook_budget_ops.HOOK_TRANSITIVE_POLICIES.values() for r in p['roots']]), links.validate_file(_WT / 'rules/12-architecture.md', local_anchors=True, readable_links=True), tuple((importlib.import_module(m) for m in ('Df.Apps.Magento.Aspect.PhpDiAbiCompatibilityCheck', 'Df.Apps.Magento.Aspect.PhpTestHygieneCheck', 'Df.Apps.Magento.Common.ComposerModuleLocator', 'Df.Apps.Magento.Common.MagentoProjectConfig', 'Df.Apps.Magento.Common.VendorPathClassifier', 'Df.Apps.Magento.Common.WinAdaptationCatalog', 'Df.Harness.Aspect.StageAdapter', 'agent_tools.path_registry'))))
 	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
-	# @used-by :meth:`T41.t10()`
-	# @used-by :meth:`T41.t2()`
-	# @used-by :meth:`T41.t3()`
-	# @used-by :meth:`T41.t4()`
-	# @used-by :meth:`T41.t8()`
-	# @used-by :meth:`T41.t9()`
-	@staticmethod
-	def _seed_magento(root: Path) -> Path:
-		store = root / 'store'
-		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'pub', store / 'vendor/ngp/core', store / 'vendor/mage2pro/core', store / 'vendor/third/pkg'):
-			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'mage2pro/core': {'scope': 'shared'}, 'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
-		(root / '\ua616/paths.json').write_text(json.dumps({'paths': {'client_code_dir': store.as_posix()}, 'version': 1}), encoding='utf-8')
-		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
-		(store / '.gitignore').write_text('*\n!*/\n!/vendor/legacy/kept.php\n', encoding='utf-8', newline='\n')
-		return store
-	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
-	# @used-by :meth:`T41.t5()`
-	# @used-by :meth:`T41.t6()`
-	# @used-by :meth:`T41.t9()`
-	@staticmethod
-	def _seed_rules_primary(base: Path) -> Path:
-		prim = base / 'prim'
-		for d in (prim / 'rules', prim / 'apps/magento/rules', prim / 'skills'):
-			d.mkdir(parents=True, exist_ok=True)
-		(prim / 'rules/00-scope.md').write_text('---\ntrigger: always_on\ndescription: "Scope"\n---\n# Scope\nAlways on rule.\n', encoding='utf-8', newline='\n')
-		(prim / 'apps/magento/app.json').write_text(json.dumps({'aspects': [], 'entrypoints': {}, 'id': 'magento', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
-		(prim / 'apps/magento/rules/20-magento-boundaries.md').write_text('---\ntrigger: model_decision\ndescription: "Magento boundaries"\n---\n# Magento\nOn demand.\n', encoding='utf-8', newline='\n')
-		return prim
-	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		self.assertEqual(self._EXPECTED_TOOLS, AppAspectPreToolGate.TOOLS)
@@ -251,3 +220,34 @@ class T41(unittest.TestCase):
 				AppRegistry.deploy_rules_for_subcommand('demo-push', primary=prim)
 		for rel in ('scripts/Df/Harness/App/AppManifestCatalog.py', 'scripts/Df/Harness/App/AppRegistry.py'):
 			self.assertEqual([], AppBoundarySpecification.evaluate_source((self._WT / rel).read_text(encoding='utf-8'), rel_path=rel), rel)
+	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+	# @used-by :meth:`T41.t10()`
+	# @used-by :meth:`T41.t2()`
+	# @used-by :meth:`T41.t3()`
+	# @used-by :meth:`T41.t4()`
+	# @used-by :meth:`T41.t8()`
+	# @used-by :meth:`T41.t9()`
+	@staticmethod
+	def _seed_magento(root: Path) -> Path:
+		store = root / 'store'
+		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'pub', store / 'vendor/ngp/core', store / 'vendor/mage2pro/core', store / 'vendor/third/pkg'):
+			d.mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/project.json').write_text(json.dumps({'apps': ['magento']}), encoding='utf-8')
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'mage2pro/core': {'scope': 'shared'}, 'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}), encoding='utf-8')
+		(root / '\ua616/paths.json').write_text(json.dumps({'paths': {'client_code_dir': store.as_posix()}, 'version': 1}), encoding='utf-8')
+		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
+		(store / '.gitignore').write_text('*\n!*/\n!/vendor/legacy/kept.php\n', encoding='utf-8', newline='\n')
+		return store
+	# 2026-12-26 "Harden cross-platform AppAspectPreToolGate and workspace rules-audit": https://github.com/dmitry-ai/harness/issues/989
+	# @used-by :meth:`T41.t5()`
+	# @used-by :meth:`T41.t6()`
+	# @used-by :meth:`T41.t9()`
+	@staticmethod
+	def _seed_rules_primary(base: Path) -> Path:
+		prim = base / 'prim'
+		for d in (prim / 'rules', prim / 'apps/magento/rules', prim / 'skills'):
+			d.mkdir(parents=True, exist_ok=True)
+		(prim / 'rules/00-scope.md').write_text('---\ntrigger: always_on\ndescription: "Scope"\n---\n# Scope\nAlways on rule.\n', encoding='utf-8', newline='\n')
+		(prim / 'apps/magento/app.json').write_text(json.dumps({'aspects': [], 'entrypoints': {}, 'id': 'magento', 'rules_dir': 'rules', 'schema_version': 1, 'skills_dir': 'skills'}), encoding='utf-8')
+		(prim / 'apps/magento/rules/20-magento-boundaries.md').write_text('---\ntrigger: model_decision\ndescription: "Magento boundaries"\n---\n# Magento\nOn demand.\n', encoding='utf-8', newline='\n')
+		return prim

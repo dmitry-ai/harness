@@ -35,6 +35,16 @@ class WorktreeCommandGuard:
 					r = True
 					break
 		return r
+	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_remove_commands()`
+	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_shell_deletions()`
+	def check(self, *, mode: str='remove') -> list[str]:
+		r: list[str] = []
+		if 'delete' == mode:
+			if self.__has_managed_delete():
+				r.append('EXEC-5: Direct shell/Python deletion of managed worktrees under `\ua616/data/worktrees/` is prohibited; use `harness.py worktree-cleanup` so locked worktrees are diagnosed rather than silently suppressed.')
+		elif self.__has_raw_wt_remove():
+			r.append('EXEC-5: Direct `git worktree remove` is prohibited; use `harness.py worktree-land` or `harness.py worktree-cleanup` so locked worktrees fail closed with lock-holder diagnostics.')
+		return r
 	# @used-by :meth:`WorktreeCommandGuard.__has_managed_delete()`
 	@staticmethod
 	def __has_wt_marker(text: str) -> bool:
@@ -46,13 +56,3 @@ class WorktreeCommandGuard:
 		is_shell_del = inv.executable in WorktreeCommandGuard.__DELETE_EXES and bool(inv.args)
 		is_py_del = inv.is_python and 'inline_code' == inv.python_target_kind and 'rmtree' in inv.python_target.lower()
 		return is_shell_del or is_py_del or ('rmtree' in inv.raw_segment.lower())
-	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_remove_commands()`
-	# @used-by :func:`agent_tools.worktree_guard.prohibited_worktree_shell_deletions()`
-	def check(self, *, mode: str='remove') -> list[str]:
-		r: list[str] = []
-		if 'delete' == mode:
-			if self.__has_managed_delete():
-				r.append('EXEC-5: Direct shell/Python deletion of managed worktrees under `\ua616/data/worktrees/` is prohibited; use `harness.py worktree-cleanup` so locked worktrees are diagnosed rather than silently suppressed.')
-		elif self.__has_raw_wt_remove():
-			r.append('EXEC-5: Direct `git worktree remove` is prohibited; use `harness.py worktree-land` or `harness.py worktree-cleanup` so locked worktrees fail closed with lock-holder diagnostics.')
-		return r

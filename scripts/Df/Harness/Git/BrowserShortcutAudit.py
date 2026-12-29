@@ -13,6 +13,21 @@ class BrowserShortcutAudit:
 	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_shortcut_mutation_commands()`
 	def __init__(self, text: str) -> None:
 		self.__text = text if isinstance(text, str) else ''
+	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_shortcut_mutation_commands()`
+	def detect(self) -> list[str]:
+		r: list[str] = []
+		filtered = BrowserShortcutAudit.__unsanctioned_text(self.__text) if self.__text.strip() else ''
+		low = filtered.lower()
+		if low.strip() and BrowserShortcutAudit.__is_mutating_shortcut(low):
+			for flag in BrowserShortcutAudit.__FORBIDDEN_FLAGS:
+				if flag in low:
+					r.append(f'prohibited Chrome shortcut flag `{flag}` (use normal chrome://extensions install, never .lnk injection)')
+			max_args = BrowserShortcutAudit.__max_args_len(filtered)
+			if max_args > 0:
+				total = BrowserShortcutAudit.__target_prefix_len(filtered, low) + 1 + max_args
+				if total > BrowserShortcutAudit.__MAX_EDITABLE_TARGET_LEN:
+					r.append(f'shortcut Target+Arguments length {total} exceeds Windows Explorer MAX_PATH-1 editable limit ({BrowserShortcutAudit.__MAX_EDITABLE_TARGET_LEN})')
+		return r
 	# @used-by :meth:`BrowserShortcutAudit.__max_args_len()`
 	# @used-by :meth:`BrowserShortcutAudit.__target_prefix_len()`
 	@staticmethod
@@ -102,18 +117,3 @@ class BrowserShortcutAudit:
 	@staticmethod
 	def __unsanctioned_text(text: str) -> str:
 		return '\n'.join((seg for seg in ShellSegmenter(text).split() if not CommandParser.is_sanctioned_runner(seg)))
-	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_shortcut_mutation_commands()`
-	def detect(self) -> list[str]:
-		r: list[str] = []
-		filtered = BrowserShortcutAudit.__unsanctioned_text(self.__text) if self.__text.strip() else ''
-		low = filtered.lower()
-		if low.strip() and BrowserShortcutAudit.__is_mutating_shortcut(low):
-			for flag in BrowserShortcutAudit.__FORBIDDEN_FLAGS:
-				if flag in low:
-					r.append(f'prohibited Chrome shortcut flag `{flag}` (use normal chrome://extensions install, never .lnk injection)')
-			max_args = BrowserShortcutAudit.__max_args_len(filtered)
-			if max_args > 0:
-				total = BrowserShortcutAudit.__target_prefix_len(filtered, low) + 1 + max_args
-				if total > BrowserShortcutAudit.__MAX_EDITABLE_TARGET_LEN:
-					r.append(f'shortcut Target+Arguments length {total} exceeds Windows Explorer MAX_PATH-1 editable limit ({BrowserShortcutAudit.__MAX_EDITABLE_TARGET_LEN})')
-		return r

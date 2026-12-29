@@ -93,6 +93,87 @@ class ShellCwdTracker:
 	# 2026-12-27
 	# "Track virtual working directories across shell write-target analysis":
 	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`ShellCwdTracker.iter_command_invocations()`
+	def __sync_before_seg(self, segs: Sequence[tuple[str, AnchorSpan, str, bool, bool]], prev_idx: int, hit_idx: int) -> None:
+		if hit_idx > prev_idx and ((self.__chain_cond_cd and 0 <= prev_idx and any((segs[j][2] not in self.__CHAIN_KEEP_OPS for j in range(prev_idx, hit_idx)))) or any((segs[j][4] for j in range(prev_idx + 1, hit_idx + 1)))):
+			self.__taint()
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`ShellCwdTracker.__advance_cd()`
+	# @used-by :meth:`ShellCwdTracker.__advance_push()`
+	# @used-by :meth:`ShellCwdTracker.__advance_scoped()`
+	# @used-by :meth:`ShellCwdTracker.__sync_before_seg()`
+	# @used-by :meth:`ShellCwdTracker.advance()`
+	def __taint(self) -> None:
+		self.__cwd = None
+		self.__stack.clear()
+		self.__chain_cond_cd = False
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`ShellCwdTracker.__advance_scoped()`
+	def advance(self, inv: ParsedInvocation) -> None:
+		exe, arg_toks = (self.norm_exe(inv.raw_executable), inv.tokens[1:])
+		if exe in self.__CD_EXES:
+			self.__advance_cd(exe, arg_toks)
+		elif exe in ('push-location', 'pushd'):
+			self.__advance_push(exe, arg_toks)
+		elif exe in ('pop-location', 'popd'):
+			self.__cwd = self.__stack.pop() if ((not arg_toks) if 'popd' == exe else self.__is_safe_pop_args(arg_toks)) and self.__stack else self.__taint()
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__pull_tainted_token()`
+	@property
+	def is_tainted(self) -> bool:
+		return None is self.__cwd
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__pull_tainted_token()`
+	def is_unresolvable(self, raw_target: str) -> bool:
+		cand = normalize_host_path(raw_target)
+		return self.__has_unsafe_drive_or_colon(raw_target, cand) or (None is self.__cwd and (not cand.is_absolute()))
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.concrete_targets_for_invocation()`
+	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.unresolved_targets_for_invocation()`
+	def partition_resolved(self, concrete_raws: Sequence[str], unresolved_raws: Sequence[str], dotnet_raws: Sequence[str]=()) -> tuple[list[Path], list[str]]:
+		resolved, unres, dn_set = ([], [], set(dotnet_raws))
+		for raw in concrete_raws:
+			if None is not (path := self.resolve_target(raw)):
+				resolved.append(path)
+			else:
+				unres.append(self.qualify_tainted(raw))
+		for raw in (dn_set & set(concrete_raws) if self.__initial_cwd != self.__cwd else ()):
+			if None is not (init_p := self.resolve_target(raw, use_initial=True)):
+				resolved.append(init_p)
+		unres.extend((self.qualify_unresolved(raw, use_initial=raw in dn_set and None is not self.__cwd) for raw in unresolved_raws))
+		return (resolved, unres)
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__pull_snapshot_unresolved()`
+	# @used-by :meth:`ShellCwdTracker.partition_resolved()`
+	def qualify_unresolved(self, raw_tok: str, *, use_initial: bool=False) -> str:
+		base, prefix = (self.__initial_cwd if use_initial else self.__cwd, self.__dynamic_prefix(raw_tok))
+		rel = (not prefix) or (not normalize_host_path(prefix).is_absolute())
+		tainted = None is base or ((not prefix) and self.__climb_out_of_meta(base) != base)
+		return self.qualify_tainted(raw_tok) if rel and tainted else (f"{base.as_posix().rstrip('/')}/{raw_tok}" if rel and self.__initial_cwd != base else raw_tok)
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
+	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__resolve_magento_store()`
+	# @used-by :meth:`ShellCwdTracker.__apply_target()`
+	# @used-by :meth:`ShellCwdTracker.partition_resolved()`
+	def resolve_target(self, raw_target: str, *, use_initial: bool=False) -> Path | None:
+		cand, base = (normalize_host_path(raw_target), self.__initial_cwd if use_initial else self.__cwd)
+		return None if self.__has_unsafe_drive_or_colon(raw_target, cand) else (cand.resolve() if cand.is_absolute() else ((base / cand).resolve() if None is not base else None))
+	# 2026-12-27
+	# "Track virtual working directories across shell write-target analysis":
+	# https://github.com/dmitry-ai/harness/issues/1099
 	# @used-by :meth:`ShellCwdTracker.__top_level_segments()`
 	@classmethod
 	def __build_top_seg(cls, item: tuple[str, list[ShellToken], str, bool], depth: list[int]) -> tuple[str, AnchorSpan, str, bool, bool]:
@@ -292,25 +373,6 @@ class ShellCwdTracker:
 	# "Track virtual working directories across shell write-target analysis":
 	# https://github.com/dmitry-ai/harness/issues/1099
 	# @used-by :meth:`ShellCwdTracker.iter_command_invocations()`
-	def __sync_before_seg(self, segs: Sequence[tuple[str, AnchorSpan, str, bool, bool]], prev_idx: int, hit_idx: int) -> None:
-		if hit_idx > prev_idx and ((self.__chain_cond_cd and 0 <= prev_idx and any((segs[j][2] not in self.__CHAIN_KEEP_OPS for j in range(prev_idx, hit_idx)))) or any((segs[j][4] for j in range(prev_idx + 1, hit_idx + 1)))):
-			self.__taint()
-	# 2026-12-27
-	# "Track virtual working directories across shell write-target analysis":
-	# https://github.com/dmitry-ai/harness/issues/1099
-	# @used-by :meth:`ShellCwdTracker.__advance_cd()`
-	# @used-by :meth:`ShellCwdTracker.__advance_push()`
-	# @used-by :meth:`ShellCwdTracker.__advance_scoped()`
-	# @used-by :meth:`ShellCwdTracker.__sync_before_seg()`
-	# @used-by :meth:`ShellCwdTracker.advance()`
-	def __taint(self) -> None:
-		self.__cwd = None
-		self.__stack.clear()
-		self.__chain_cond_cd = False
-	# 2026-12-27
-	# "Track virtual working directories across shell write-target analysis":
-	# https://github.com/dmitry-ai/harness/issues/1099
-	# @used-by :meth:`ShellCwdTracker.iter_command_invocations()`
 	@classmethod
 	@lru_cache(maxsize=256)
 	def __top_level_segments(cls, cmd: str) -> tuple[tuple[str, AnchorSpan, str, bool, bool], ...]:
@@ -345,18 +407,6 @@ class ShellCwdTracker:
 	# 2026-12-27
 	# "Track virtual working directories across shell write-target analysis":
 	# https://github.com/dmitry-ai/harness/issues/1099
-	# @used-by :meth:`ShellCwdTracker.__advance_scoped()`
-	def advance(self, inv: ParsedInvocation) -> None:
-		exe, arg_toks = (self.norm_exe(inv.raw_executable), inv.tokens[1:])
-		if exe in self.__CD_EXES:
-			self.__advance_cd(exe, arg_toks)
-		elif exe in ('push-location', 'pushd'):
-			self.__advance_push(exe, arg_toks)
-		elif exe in ('pop-location', 'popd'):
-			self.__cwd = self.__stack.pop() if ((not arg_toks) if 'popd' == exe else self.__is_safe_pop_args(arg_toks)) and self.__stack else self.__taint()
-	# 2026-12-27
-	# "Track virtual working directories across shell write-target analysis":
-	# https://github.com/dmitry-ai/harness/issues/1099
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__flag_value_token()`
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__step_magento_tok()`
 	# @used-by :meth:`ShellCwdTracker.__cd_path_flag()`
@@ -364,20 +414,6 @@ class ShellCwdTracker:
 	def attached_quote(rhs_raw: str, fallback: str) -> str:
 		toks = ShellLexer(rhs_raw).tokenize() if rhs_raw else []
 		return toks[0].quote if 1 == len(toks) and toks[0].quote in ('single', 'double') else ('' if 'mixed' == fallback else fallback)
-	# 2026-12-27
-	# "Track virtual working directories across shell write-target analysis":
-	# https://github.com/dmitry-ai/harness/issues/1099
-	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__pull_tainted_token()`
-	@property
-	def is_tainted(self) -> bool:
-		return None is self.__cwd
-	# 2026-12-27
-	# "Track virtual working directories across shell write-target analysis":
-	# https://github.com/dmitry-ai/harness/issues/1099
-	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__pull_tainted_token()`
-	def is_unresolvable(self, raw_target: str) -> bool:
-		cand = normalize_host_path(raw_target)
-		return self.__has_unsafe_drive_or_colon(raw_target, cand) or (None is self.__cwd and (not cand.is_absolute()))
 	# 2026-12-27
 	# "Track virtual working directories across shell write-target analysis":
 	# https://github.com/dmitry-ai/harness/issues/1099
@@ -423,23 +459,6 @@ class ShellCwdTracker:
 	# 2026-12-27
 	# "Track virtual working directories across shell write-target analysis":
 	# https://github.com/dmitry-ai/harness/issues/1099
-	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.concrete_targets_for_invocation()`
-	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.unresolved_targets_for_invocation()`
-	def partition_resolved(self, concrete_raws: Sequence[str], unresolved_raws: Sequence[str], dotnet_raws: Sequence[str]=()) -> tuple[list[Path], list[str]]:
-		resolved, unres, dn_set = ([], [], set(dotnet_raws))
-		for raw in concrete_raws:
-			if None is not (path := self.resolve_target(raw)):
-				resolved.append(path)
-			else:
-				unres.append(self.qualify_tainted(raw))
-		for raw in (dn_set & set(concrete_raws) if self.__initial_cwd != self.__cwd else ()):
-			if None is not (init_p := self.resolve_target(raw, use_initial=True)):
-				resolved.append(init_p)
-		unres.extend((self.qualify_unresolved(raw, use_initial=raw in dn_set and None is not self.__cwd) for raw in unresolved_raws))
-		return (resolved, unres)
-	# 2026-12-27
-	# "Track virtual working directories across shell write-target analysis":
-	# https://github.com/dmitry-ai/harness/issues/1099
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.dynamic_probe_path()`
 	@classmethod
 	def probe_dynamic_path(cls, raw_tok: str, cwd: Path | None) -> Path | None:
@@ -463,22 +482,3 @@ class ShellCwdTracker:
 	@staticmethod
 	def qualify_tainted(raw: str) -> str:
 		return raw if '$PWD' == raw or raw.startswith('$PWD/') else f'$PWD/{raw}'
-	# 2026-12-27
-	# "Track virtual working directories across shell write-target analysis":
-	# https://github.com/dmitry-ai/harness/issues/1099
-	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__pull_snapshot_unresolved()`
-	# @used-by :meth:`ShellCwdTracker.partition_resolved()`
-	def qualify_unresolved(self, raw_tok: str, *, use_initial: bool=False) -> str:
-		base, prefix = (self.__initial_cwd if use_initial else self.__cwd, self.__dynamic_prefix(raw_tok))
-		rel = (not prefix) or (not normalize_host_path(prefix).is_absolute())
-		tainted = None is base or ((not prefix) and self.__climb_out_of_meta(base) != base)
-		return self.qualify_tainted(raw_tok) if rel and tainted else (f"{base.as_posix().rstrip('/')}/{raw_tok}" if rel and self.__initial_cwd != base else raw_tok)
-	# 2026-12-27
-	# "Track virtual working directories across shell write-target analysis":
-	# https://github.com/dmitry-ai/harness/issues/1099
-	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__resolve_magento_store()`
-	# @used-by :meth:`ShellCwdTracker.__apply_target()`
-	# @used-by :meth:`ShellCwdTracker.partition_resolved()`
-	def resolve_target(self, raw_target: str, *, use_initial: bool=False) -> Path | None:
-		cand, base = (normalize_host_path(raw_target), self.__initial_cwd if use_initial else self.__cwd)
-		return None if self.__has_unsafe_drive_or_colon(raw_target, cand) else (cand.resolve() if cand.is_absolute() else ((base / cand).resolve() if None is not base else None))

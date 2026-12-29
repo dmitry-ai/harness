@@ -44,17 +44,6 @@ class LandingLease:
 		else:
 			queue[idx].update(pid=pid, heartbeat_at=now, ttl=ttl)
 		return idx + 1
-	# @used-by :meth:`LandingLease.__prune()`
-	@staticmethod
-	def __is_alive(entry: dict | None, now: float) -> bool:
-		r = False
-		if isinstance(entry, dict) and entry.get('owner'):
-			hb = float(entry.get('heartbeat_at') or entry.get('acquired_at') or entry.get('enqueued_at') or 0.0)
-			ttl = max(0.01, float(entry.get('ttl') or DEFAULT_TTL_SECONDS))
-			pid = entry.get('pid')
-			if now - hb <= ttl:
-				r = True if not isinstance(pid, int) else dfh_pid_is_alive(pid)
-		return r
 	# @used-by :meth:`LandingLease.__try_once()`
 	# @used-by :meth:`LandingLease.__unqueue()`
 	# @used-by :meth:`LandingLease.release()`
@@ -168,3 +157,14 @@ class LandingLease:
 		state = self.__load()
 		self.__prune(state, time.time())
 		return {'valid': True, 'repo': self.__main_repo.as_posix(), 'lease_file': self.__path.as_posix(), 'free': None is state.get('holder'), 'holder': state.get('holder'), 'queue': state.get('queue') or []}
+	# @used-by :meth:`LandingLease.__prune()`
+	@staticmethod
+	def __is_alive(entry: dict | None, now: float) -> bool:
+		r = False
+		if isinstance(entry, dict) and entry.get('owner'):
+			hb = float(entry.get('heartbeat_at') or entry.get('acquired_at') or entry.get('enqueued_at') or 0.0)
+			ttl = max(0.01, float(entry.get('ttl') or DEFAULT_TTL_SECONDS))
+			pid = entry.get('pid')
+			if now - hb <= ttl:
+				r = True if not isinstance(pid, int) else dfh_pid_is_alive(pid)
+		return r

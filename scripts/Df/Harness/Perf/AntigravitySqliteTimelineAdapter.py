@@ -13,6 +13,34 @@ class AntigravitySqliteTimelineAdapter:
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.build()`
 	def __init__(self, db_path: str | Path | None) -> None:
 		self.__db_path = Path(db_path).resolve() if None is not db_path else None
+	# @used-by :meth:`AntigravitySqliteTimelineAdapter.turn_bounds()`
+	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.build()`
+	def read_steps(self, *, start_step: int | None=None, end_step: int | None=None) -> dict[int, dict[str, Any]]:
+		r: dict[int, dict[str, Any]] = {}
+		if None is not self.__db_path and self.__db_path.is_file():
+			try:
+				with dfh_open_readonly_sqlite(self.__db_path) as conn:
+					if AntigravitySqliteTimelineAdapter.__has_metadata_column(conn):
+						for idx, stype, status, blob in conn.execute('SELECT idx, step_type, status, metadata FROM steps ORDER BY idx'):
+							i = int(idx)
+							if (None is start_step or i >= start_step) and (None is end_step or i <= end_step):
+								r[i] = {'step_index': i, 'step_type': int(stype), 'status': int(status), **AntigravitySqliteTimelineAdapter.__decode_metadata(blob)}
+			except (OSError, sqlite3.Error):
+				r = {}
+		return r
+	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_sqlite_delivery_timing()`
+	def turn_bounds(self, start_step: int, end_step: int) -> dict[str, Any] | None:
+		steps = self.read_steps(start_step=start_step, end_step=end_step)
+		s_rec, e_rec = (steps.get(int(start_step)), steps.get(int(end_step)))
+		r: dict[str, Any] | None = None
+		if None is not s_rec and None is not e_rec:
+			s_ep, s_iso = (s_rec.get('created_epoch'), s_rec.get('created_at'))
+			e_ep = e_rec.get('completed_epoch') if None is not e_rec.get('completed_epoch') else e_rec.get('created_epoch')
+			e_iso = e_rec.get('completed_at') if None is not e_rec.get('completed_at') else e_rec.get('created_at')
+			if None is not e_iso:
+				dur = round(max(0.0, e_ep - s_ep), 3) if None is not s_ep and None is not e_ep else None
+				r = {'start_utc': s_iso, 'start_epoch': s_ep, 'completed_utc': e_iso, 'completed_epoch': e_ep, 'duration_s': dur}
+		return r
 	# @used-by :meth:`AntigravitySqliteTimelineAdapter.__decode_metadata()`
 	@staticmethod
 	def __apply_meta_field(f_no: int, val: bytes, state: dict[str, Any]) -> None:
@@ -108,21 +136,6 @@ class AntigravitySqliteTimelineAdapter:
 	def __has_metadata_column(conn: sqlite3.Connection) -> bool:
 		cols = {row[1] for row in conn.execute('PRAGMA table_info(steps)').fetchall()}
 		return 'metadata' in cols
-	# @used-by :meth:`AntigravitySqliteTimelineAdapter.turn_bounds()`
-	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.build()`
-	def read_steps(self, *, start_step: int | None=None, end_step: int | None=None) -> dict[int, dict[str, Any]]:
-		r: dict[int, dict[str, Any]] = {}
-		if None is not self.__db_path and self.__db_path.is_file():
-			try:
-				with dfh_open_readonly_sqlite(self.__db_path) as conn:
-					if AntigravitySqliteTimelineAdapter.__has_metadata_column(conn):
-						for idx, stype, status, blob in conn.execute('SELECT idx, step_type, status, metadata FROM steps ORDER BY idx'):
-							i = int(idx)
-							if (None is start_step or i >= start_step) and (None is end_step or i <= end_step):
-								r[i] = {'step_index': i, 'step_type': int(stype), 'status': int(status), **AntigravitySqliteTimelineAdapter.__decode_metadata(blob)}
-			except (OSError, sqlite3.Error):
-				r = {}
-		return r
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_sqlite_delivery_timing()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.build()`
 	@staticmethod
@@ -140,17 +153,4 @@ class AntigravitySqliteTimelineAdapter:
 				if 5 <= len(tp.parents) and 'brain' == tp.parents[3].name:
 					cands.append(tp.parents[4] / 'conversations' / f'{cid}.db')
 			r = next((cand.resolve() for cand in cands if cand.is_file()), None)
-		return r
-	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_sqlite_delivery_timing()`
-	def turn_bounds(self, start_step: int, end_step: int) -> dict[str, Any] | None:
-		steps = self.read_steps(start_step=start_step, end_step=end_step)
-		s_rec, e_rec = (steps.get(int(start_step)), steps.get(int(end_step)))
-		r: dict[str, Any] | None = None
-		if None is not s_rec and None is not e_rec:
-			s_ep, s_iso = (s_rec.get('created_epoch'), s_rec.get('created_at'))
-			e_ep = e_rec.get('completed_epoch') if None is not e_rec.get('completed_epoch') else e_rec.get('created_epoch')
-			e_iso = e_rec.get('completed_at') if None is not e_rec.get('completed_at') else e_rec.get('created_at')
-			if None is not e_iso:
-				dur = round(max(0.0, e_ep - s_ep), 3) if None is not s_ep and None is not e_ep else None
-				r = {'start_utc': s_iso, 'start_epoch': s_ep, 'completed_utc': e_iso, 'completed_epoch': e_ep, 'duration_s': dur}
 		return r

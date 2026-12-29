@@ -24,18 +24,6 @@ class ProblemReportEvaluator:
 		self.__blocked_report = bool(blocked_report)
 		# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
 		self.__policy: Any = None
-	# @used-by :func:`Df.Harness.lib.blocked_report_ops._run_runner_audits()`
-	@staticmethod
-	def check_runner(runner: Any) -> None:
-		reqs = (runner.turn or {}).get('requests') or () if isinstance(getattr(runner, 'turn', None), dict) else ()
-		# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
-		# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
-		pol_fn = getattr(runner, 'active_policy', None)
-		ctx = AnswerAuditContext(runner.root, native=getattr(runner, 'native', None), policy=pol_fn() if callable(pol_fn) else None, requests=reqs, turn=runner.turn, turn_state=runner.value)
-		chk = ProblemReportEvaluator.from_context(runner.response, ctx, blocked_report=bool(getattr(runner, 'blocked_report', False))).evaluate()
-		runner.value['problem_report_check'] = chk
-		if not chk['verified']:
-			runner._fail_gate('problem_report', '; '.join(chk['violations']))
 	# @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__problem_report_messages()`
 	# @used-by :meth:`ProblemReportEvaluator.check_runner()`
@@ -48,6 +36,18 @@ class ProblemReportEvaluator:
 		# 2026-12-14 "Implement typed epistemic and Pareto candidate admissibility core": https://github.com/dmitry-ai/harness/issues/720
 		violations, quality = DfAnalysisValidator(self.__response, requests=self.__requests, mode='auto', turn_context=turn_ctx).validate_with_telemetry(include_scatter_banner=False, include_heading_numbering=False)
 		return {'verified': not violations, 'violations': violations, 'analysis_quality': quality}
+	# @used-by :func:`Df.Harness.lib.blocked_report_ops._run_runner_audits()`
+	@staticmethod
+	def check_runner(runner: Any) -> None:
+		reqs = (runner.turn or {}).get('requests') or () if isinstance(getattr(runner, 'turn', None), dict) else ()
+		# 2026-12-05 "Allow continuation blocked reports and progress-aware ThrashCircuitState": https://github.com/dmitry-ai/harness/issues/548
+		# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
+		pol_fn = getattr(runner, 'active_policy', None)
+		ctx = AnswerAuditContext(runner.root, native=getattr(runner, 'native', None), policy=pol_fn() if callable(pol_fn) else None, requests=reqs, turn=runner.turn, turn_state=runner.value)
+		chk = ProblemReportEvaluator.from_context(runner.response, ctx, blocked_report=bool(getattr(runner, 'blocked_report', False))).evaluate()
+		runner.value['problem_report_check'] = chk
+		if not chk['verified']:
+			runner._fail_gate('problem_report', '; '.join(chk['violations']))
 	# 2026-12-27 "Defer PreTool policy loading and inject AnswerAuditContext across completion": https://github.com/dmitry-ai/harness/issues/1038
 	# @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
 	# @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.__problem_report_messages()`

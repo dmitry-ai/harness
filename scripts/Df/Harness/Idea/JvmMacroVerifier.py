@@ -51,24 +51,6 @@ class JvmMacroVerifier:
 		self.__run_cmd = subprocess.run if None is run_cmd else run_cmd
 		self.__toolchain_finder = JvmMacroVerifier.find_idea_toolchain if None is toolchain_finder else toolchain_finder
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-	# @used-by :meth:`JvmMacroVerifier.__run_probe()`
-	@staticmethod
-	def __parse_probe_output(stdout: str, ctx: ProjectContext, macros: dict[str, str], errors: list[str]) -> dict[str, Any]:
-		mod_dir = ''
-		jvm_macros: dict[str, str] = {}
-		for ln in stdout.splitlines():
-			if ln.startswith('MOD_DIR='):
-				mod_dir = ln[8:].strip()
-			elif ln.startswith('MACRO=') and '=' in ln[6:]:
-				k, v = ln[6:].split('=', 1)
-				jvm_macros[k.strip()] = v.strip()
-		if not mod_dir:
-			errors.append('JVM PathMacroUtil.getModuleDir(_.iml) returned empty MOD_DIR')
-		elif Path(mod_dir).resolve() != ctx.root.resolve():
-			errors.append(f'JVM PathMacroUtil.getModuleDir(_.iml)={mod_dir} != {ctx.root}')
-		JvmMacroVerifier.__validate_jvm_macros(jvm_macros, ctx, macros, errors)
-		return {'jvm_macros': jvm_macros, 'module_dir': mod_dir}
-	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`JvmMacroVerifier.verify()`
 	def __run_probe(self, tc: tuple[Path, Path, Path], td: Path, ctx: ProjectContext, macros: dict[str, str]) -> tuple[dict[str, Any], list[str]]:
 		r: dict[str, Any] = {}
@@ -89,6 +71,42 @@ class JvmMacroVerifier:
 			else:
 				r = JvmMacroVerifier.__parse_probe_output(out_p.read_text(encoding='utf-8'), ctx, macros, errors)
 		return (r, errors)
+	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.audit()`
+	# @used-by tests/41–60/59.py::T59::t5
+	# @used-by tests/41–60/59.py::T59::t8
+	def verify(self, ctx: ProjectContext, macros: dict[str, str]) -> dict[str, Any]:
+		tc = self.__toolchain_finder()
+		plugins = self.__plugin_paths_fn()
+		if None is tc:
+			r: dict[str, Any] = {'available': False, 'errors': [], 'ide_plugin_instances': plugins, 'verified': True, 'warnings': ['IntelliJ IDEA JBR/jps-model.jar not found; skipped JVM check']}
+		elif macros and (not self.__jar_path.is_file()):
+			r = {'available': True, 'errors': [f'df-idea.jar not found at {self.__jar_path}; cannot verify macros via MacroPathResolver'], 'ide_plugin_instances': plugins, 'verified': False, 'warnings': []}
+		else:
+			with tempfile.TemporaryDirectory() as td:
+				td_p = Path(td)
+				(td_p / 'VerifyIdeaMacros.java').write_text(JvmMacroVerifier.__JAVA_PROBE, encoding='utf-8')
+				parsed, errors = self.__run_probe(tc, td_p, ctx, macros)
+			r = {'available': True, 'errors': errors, 'ide_plugin_instances': plugins, 'verified': not errors, 'warnings': [], **parsed}
+		return r
+	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+	# @used-by :meth:`JvmMacroVerifier.__run_probe()`
+	@staticmethod
+	def __parse_probe_output(stdout: str, ctx: ProjectContext, macros: dict[str, str], errors: list[str]) -> dict[str, Any]:
+		mod_dir = ''
+		jvm_macros: dict[str, str] = {}
+		for ln in stdout.splitlines():
+			if ln.startswith('MOD_DIR='):
+				mod_dir = ln[8:].strip()
+			elif ln.startswith('MACRO=') and '=' in ln[6:]:
+				k, v = ln[6:].split('=', 1)
+				jvm_macros[k.strip()] = v.strip()
+		if not mod_dir:
+			errors.append('JVM PathMacroUtil.getModuleDir(_.iml) returned empty MOD_DIR')
+		elif Path(mod_dir).resolve() != ctx.root.resolve():
+			errors.append(f'JVM PathMacroUtil.getModuleDir(_.iml)={mod_dir} != {ctx.root}')
+		JvmMacroVerifier.__validate_jvm_macros(jvm_macros, ctx, macros, errors)
+		return {'jvm_macros': jvm_macros, 'module_dir': mod_dir}
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`JvmMacroVerifier.__parse_probe_output()`
 	@staticmethod
@@ -128,22 +146,4 @@ class JvmMacroVerifier:
 				if java_e.is_file() and javac_e.is_file() and jps_j.is_file():
 					r = (java_e, javac_e, jps_j)
 					break
-		return r
-	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
-	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.audit()`
-	# @used-by tests/41–60/59.py::T59::t5
-	# @used-by tests/41–60/59.py::T59::t8
-	def verify(self, ctx: ProjectContext, macros: dict[str, str]) -> dict[str, Any]:
-		tc = self.__toolchain_finder()
-		plugins = self.__plugin_paths_fn()
-		if None is tc:
-			r: dict[str, Any] = {'available': False, 'errors': [], 'ide_plugin_instances': plugins, 'verified': True, 'warnings': ['IntelliJ IDEA JBR/jps-model.jar not found; skipped JVM check']}
-		elif macros and (not self.__jar_path.is_file()):
-			r = {'available': True, 'errors': [f'df-idea.jar not found at {self.__jar_path}; cannot verify macros via MacroPathResolver'], 'ide_plugin_instances': plugins, 'verified': False, 'warnings': []}
-		else:
-			with tempfile.TemporaryDirectory() as td:
-				td_p = Path(td)
-				(td_p / 'VerifyIdeaMacros.java').write_text(JvmMacroVerifier.__JAVA_PROBE, encoding='utf-8')
-				parsed, errors = self.__run_probe(tc, td_p, ctx, macros)
-			r = {'available': True, 'errors': errors, 'ide_plugin_instances': plugins, 'verified': not errors, 'warnings': [], **parsed}
 		return r

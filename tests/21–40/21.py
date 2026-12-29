@@ -32,24 +32,6 @@ class T21(unittest.TestCase):
 	_B_CALLS = '# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nfrom a import helper\n# @used-by unused\ndef run() -> int:\n\treturn helper()\n'
 	_B_DROPPED = '# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# @used-by unused\ndef run() -> int:\n\treturn 2\n'
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
-	# @used-by :meth:`T21.t1()`
-	# @used-by :meth:`T21.t13()`
-	# @used-by :meth:`T21.t2()`
-	# @used-by :meth:`T21.t3()`
-	# @used-by :meth:`T21.t9()`
-	@staticmethod
-	def _make_func(name: str, body_lines: int) -> str:
-		lines = [f'def {name}(x):', *(f'\tx = x + {i}' for i in range(max(1, body_lines - 1))), '\treturn x']
-		return '\n'.join(lines) + '\n'
-	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
-	# @used-by :meth:`T21.t6()`
-	# @used-by :meth:`T21.t8()`
-	@classmethod
-	def _seed_ab_repo(cls, dest: Path, extra: dict[str, str] | None=None) -> Path:
-		repo = clone_template_git_repo(dest)
-		fast_git_commit(repo, {'scripts/a.py': cls._A_SYNCED, 'scripts/b.py': cls._B_CALLS, **(extra or {})}, message='seed')
-		return repo
-	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		table = '\n'.join((f"\t'k{i}': {i}," for i in range(40)))
@@ -307,3 +289,21 @@ class T21(unittest.TestCase):
 		)
 		for src in bad:
 			self.assertTrue(InlinePythonBlobSpecification.evaluate_source(src, rel_path=rel), src)
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :meth:`T21.t1()`
+	# @used-by :meth:`T21.t13()`
+	# @used-by :meth:`T21.t2()`
+	# @used-by :meth:`T21.t3()`
+	# @used-by :meth:`T21.t9()`
+	@staticmethod
+	def _make_func(name: str, body_lines: int) -> str:
+		lines = [f'def {name}(x):', *(f'\tx = x + {i}' for i in range(max(1, body_lines - 1))), '\treturn x']
+		return '\n'.join(lines) + '\n'
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :meth:`T21.t6()`
+	# @used-by :meth:`T21.t8()`
+	@classmethod
+	def _seed_ab_repo(cls, dest: Path, extra: dict[str, str] | None=None) -> Path:
+		repo = clone_template_git_repo(dest)
+		fast_git_commit(repo, {'scripts/a.py': cls._A_SYNCED, 'scripts/b.py': cls._B_CALLS, **(extra or {})}, message='seed')
+		return repo

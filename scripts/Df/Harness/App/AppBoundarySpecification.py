@@ -11,20 +11,6 @@ class AppBoundarySpecification(ast.NodeVisitor):
 		self.__importlib_aliases: set[str] = set()
 		self.__import_module_aliases: set[str] = set()
 		self.violations: list[str] = []
-	# @used-by :meth:`AppBoundarySpecification.__init__()`
-	@staticmethod
-	def __caller_app_and_module(rel: str) -> tuple[str | None, str, bool]:
-		trimmed = rel[len('scripts/'):] if rel.startswith('scripts/') else rel
-		is_pkg = trimmed.endswith('/__init__.py') or '__init__.py' == trimmed
-		if trimmed.endswith('/__init__.py'):
-			mod = trimmed[:-len('/__init__.py')]
-		elif '__init__.py' == trimmed:
-			mod = ''
-		else:
-			mod = trimmed[:-3] if trimmed.endswith('.py') else trimmed
-		parts = Path(rel).parts
-		app = parts[3] if 4 <= len(parts) and ('scripts', 'Df', 'Apps') == parts[:3] and '__init__.py' != parts[3] else None
-		return (app, mod.replace('/', '.'), is_pkg)
 	# @used-by :meth:`AppBoundarySpecification.visit_Call()`
 	# @used-by :meth:`AppBoundarySpecification.visit_Import()`
 	# @used-by :meth:`AppBoundarySpecification.visit_ImportFrom()`
@@ -55,16 +41,6 @@ class AppBoundarySpecification(ast.NodeVisitor):
 			dots = len(raw) - len(raw.lstrip('.'))
 			r = self.__resolve_from_module(dots, raw[dots:], pkg)
 		return r
-	# @used-by :meth:`AppBoundarySpecification.__dynamic_import_arg()`
-	@staticmethod
-	def __extract_call_str_arg(call: ast.Call, pos: int, kw_name: str) -> str | None:
-		node: ast.expr | None = call.args[pos] if pos < len(call.args) else None
-		if None is node:
-			for kw in call.keywords:
-				if kw_name == kw.arg:
-					node = kw.value
-					break
-		return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
 	# @used-by :meth:`AppBoundarySpecification.__dynamic_import_arg()`
 	def __is_dynamic_import_callee(self, fn: ast.expr) -> bool:
 		if isinstance(fn, ast.Name):
@@ -104,6 +80,51 @@ class AppBoundarySpecification(ast.NodeVisitor):
 			pref = '.'.join(kept)
 			r = f'{pref}.{sub}' if pref and sub else f'{pref}{sub}'
 		return r
+	# @used-by :meth:`AppBoundarySpecification.evaluate_source()`
+	def visit_Call(self, node: ast.Call) -> None:
+		dyn = self.__dynamic_import_arg(node)
+		if None is not dyn:
+			self.__check_target_module(dyn, node.lineno)
+		self.generic_visit(node)
+	# @used-by :meth:`AppBoundarySpecification.evaluate_source()`
+	def visit_Import(self, node: ast.Import) -> None:
+		for alias in node.names:
+			self.__check_target_module(alias.name, node.lineno)
+		self.generic_visit(node)
+	# @used-by :meth:`AppBoundarySpecification.evaluate_source()`
+	def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+		base = self.__resolve_from_module(node.level or 0, node.module or '')
+		if base:
+			self.__check_target_module(base, node.lineno)
+		for alias in node.names:
+			if '*' != alias.name:
+				full = f'{base}.{alias.name}' if base else alias.name
+				self.__check_target_module(full, node.lineno)
+		self.generic_visit(node)
+	# @used-by :meth:`AppBoundarySpecification.__init__()`
+	@staticmethod
+	def __caller_app_and_module(rel: str) -> tuple[str | None, str, bool]:
+		trimmed = rel[len('scripts/'):] if rel.startswith('scripts/') else rel
+		is_pkg = trimmed.endswith('/__init__.py') or '__init__.py' == trimmed
+		if trimmed.endswith('/__init__.py'):
+			mod = trimmed[:-len('/__init__.py')]
+		elif '__init__.py' == trimmed:
+			mod = ''
+		else:
+			mod = trimmed[:-3] if trimmed.endswith('.py') else trimmed
+		parts = Path(rel).parts
+		app = parts[3] if 4 <= len(parts) and ('scripts', 'Df', 'Apps') == parts[:3] and '__init__.py' != parts[3] else None
+		return (app, mod.replace('/', '.'), is_pkg)
+	# @used-by :meth:`AppBoundarySpecification.__dynamic_import_arg()`
+	@staticmethod
+	def __extract_call_str_arg(call: ast.Call, pos: int, kw_name: str) -> str | None:
+		node: ast.expr | None = call.args[pos] if pos < len(call.args) else None
+		if None is node:
+			for kw in call.keywords:
+				if kw_name == kw.arg:
+					node = kw.value
+					break
+		return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
 	# @used-by :meth:`AppBoundarySpecification.scan_tree()`
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.__check_python()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedAstGuardsCheck.StagedAstGuardsCheck.evaluate()`
@@ -163,24 +184,3 @@ class AppBoundarySpecification(ast.NodeVisitor):
 				if cls.is_target(rel):
 					errs.extend(cls.evaluate_source(pyf.read_text(encoding='utf-8', errors='replace'), rel_path=rel))
 		return errs
-	# @used-by :meth:`AppBoundarySpecification.evaluate_source()`
-	def visit_Call(self, node: ast.Call) -> None:
-		dyn = self.__dynamic_import_arg(node)
-		if None is not dyn:
-			self.__check_target_module(dyn, node.lineno)
-		self.generic_visit(node)
-	# @used-by :meth:`AppBoundarySpecification.evaluate_source()`
-	def visit_Import(self, node: ast.Import) -> None:
-		for alias in node.names:
-			self.__check_target_module(alias.name, node.lineno)
-		self.generic_visit(node)
-	# @used-by :meth:`AppBoundarySpecification.evaluate_source()`
-	def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
-		base = self.__resolve_from_module(node.level or 0, node.module or '')
-		if base:
-			self.__check_target_module(base, node.lineno)
-		for alias in node.names:
-			if '*' != alias.name:
-				full = f'{base}.{alias.name}' if base else alias.name
-				self.__check_target_module(full, node.lineno)
-		self.generic_visit(node)

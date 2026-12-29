@@ -54,44 +54,6 @@ class TurnProvenanceRepository:
 			barrier = self.__project_closed_epic_barrier(code_repo, slug, epic_groups, bounds)
 			r = None is not barrier and self.__is_valid_post_epic_chain(barrier, repairs, None)
 		return r
-	# 2026-12-28
-	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
-	# https://github.com/dmitry-ai/harness/issues/1184
-	# @used-by :meth:`TurnProvenanceRepository.__is_external_closed_with_epics()`
-	# @used-by :meth:`TurnProvenanceRepository.__project_closed_epic()`
-	# @used-by :meth:`TurnProvenanceRepository.__project_closed_epic_child()`
-	# @used-by :meth:`TurnProvenanceRepository.__project_closed_predecessor()`
-	@staticmethod
-	def __closed_interval(iss: Mapping[str, Any] | None) -> tuple[datetime, datetime] | None:
-		from Df.Harness.Meta.TimestampFormatter import TimestampFormatter
-		r: tuple[datetime, datetime] | None = None
-		if isinstance(iss, Mapping) and 'closed' == str(iss.get('state', '')).strip().lower():
-			c_dt, e_dt = (TimestampFormatter.parse_timestamp(iss.get('created_at')), TimestampFormatter.parse_timestamp(iss.get('closed_at') or iss.get('updated_at')))
-			if None is not c_dt and None is not e_dt and c_dt <= e_dt:
-				r = (c_dt, e_dt)
-		return r
-	# 2026-12-28
-	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
-	# https://github.com/dmitry-ai/harness/issues/1184
-	# @used-by :meth:`TurnProvenanceRepository.__allows_post_epic_unparented()`
-	# @used-by :meth:`TurnProvenanceRepository.is_post_closure_repair_commit()`
-	@staticmethod
-	def __collect_epic_groups(nums: Collection[int], parent_of: Any, seed_parents: Collection[int]=()) -> dict[int, set[int]]:
-		groups: dict[int, set[int]] = {int(p): set() for p in seed_parents if int is type(p)}
-		for num in nums:
-			if None is not (pnum := parent_of(num)) and pnum != num:
-				groups.setdefault(pnum, set()).add(num)
-		return groups
-	# 2026-12-28
-	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
-	# https://github.com/dmitry-ai/harness/issues/1184
-	# @used-by :meth:`TurnProvenanceRepository.unparented_multi_commit_urls()`
-	@staticmethod
-	def __created_unparented_urls(turn_by_low: Mapping[str, dict[str, Any]], turn_repo_urls: set[str], resolve_parent_fn: Any) -> list[str]:
-		# 2026-12-29
-		# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
-		# https://github.com/dmitry-ai/harness/issues/1208
-		return [u for u in sorted(turn_repo_urls, key=lambda item: (item.lower(), item)) if 'create' in set(turn_by_low[u.lower()].get('actions') or ()) and None is resolve_parent_fn(turn_by_low[u.lower()]['repo'], int(turn_by_low[u.lower()]['number']))]
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`TurnProvenanceRepository.is_post_closure_repair_commit()`
 	def __eval_current_repair_chain(self, code_repo: Path, slug: str, current_num: int, preds: Sequence[tuple[datetime, datetime, str, str, frozenset[str]]], current_ev: Mapping[str, Any] | None) -> bool:
@@ -117,14 +79,6 @@ class TurnProvenanceRepository:
 			barrier = None if None is repairs else self.__project_closed_epic_barrier(code_repo, slug, epic_groups, bounds)
 			r = None is not repairs and None is not barrier and (self.__is_valid_post_epic_chain(barrier, repairs, cand) if is_open else self.__is_valid_post_epic_chain(barrier, [*repairs, cand], None))
 		return r
-	# 2026-12-28
-	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
-	# https://github.com/dmitry-ai/harness/issues/1184
-	# @used-by :meth:`TurnProvenanceRepository.__is_valid_disjoint_chain()`
-	# @used-by :meth:`TurnProvenanceRepository.__is_valid_post_epic_chain()`
-	@staticmethod
-	def __files_disjoint(fsets: Sequence[frozenset[str]]) -> bool:
-		return all(fsets) and sum((len(f) for f in fsets)) == len(set().union(*fsets))
 	# 2026-12-28
 	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
 	# https://github.com/dmitry-ai/harness/issues/1184
@@ -164,43 +118,6 @@ class TurnProvenanceRepository:
 			r = bool(t_low and a_low and t_low != a_low) or ('closed' == state and not (t_low and a_low and t_low == a_low))
 		return r
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`TurnProvenanceRepository.__eval_current_repair_chain()`
-	# @used-by :meth:`TurnProvenanceRepository.unparented_multi_commit_urls()`
-	@classmethod
-	def __is_valid_disjoint_chain(cls, closed_preds: Sequence[tuple[datetime, datetime, str, str, frozenset[str]]], open_tail: tuple[datetime, str, frozenset[str]] | None) -> bool:
-		total = len(closed_preds) + (1 if None is not open_tail else 0)
-		if (not closed_preds) or 2 > total:
-			r = False
-		else:
-			ordered = sorted(closed_preds, key=lambda item: (item[0], item[1], item[2]))
-			seq_ok = all((ordered[idx - 1][1] < ordered[idx][0] and 'defect' == ordered[idx][3] for idx in range(1, len(ordered))))
-			tail_ok = True if None is open_tail else ordered[-1][1] < open_tail[0]
-			fsets = [item[4] for item in ordered] + ([open_tail[2]] if None is not open_tail else [])
-			# 2026-12-28
-			# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
-			# https://github.com/dmitry-ai/harness/issues/1184
-			r = seq_ok and tail_ok and cls.__files_disjoint(fsets)
-		return r
-	# 2026-12-28
-	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
-	# https://github.com/dmitry-ai/harness/issues/1184
-	# @used-by :meth:`TurnProvenanceRepository.__allows_post_epic_unparented()`
-	# @used-by :meth:`TurnProvenanceRepository.__eval_post_epic_siblings()`
-	@classmethod
-	def __is_valid_post_epic_chain(cls, barrier: tuple[datetime, frozenset[str]], closed_repairs: Sequence[tuple[datetime, datetime, str, str, frozenset[str]]], open_tail: tuple[datetime, str, frozenset[str]] | None) -> bool:
-		ordered = sorted(closed_repairs, key=lambda item: (item[0], item[1], item[2]))
-		prev_end, seq_ok, fsets = (barrier[0], bool(ordered) or None is not open_tail, [barrier[1]])
-		for item in ordered:
-			if 'defect' != item[3] or prev_end >= item[0]:
-				seq_ok = False
-				break
-			prev_end = item[1]
-			fsets.append(item[4])
-		if None is not open_tail:
-			seq_ok = seq_ok and prev_end < open_tail[0]
-			fsets.append(open_tail[2])
-		return seq_ok and cls.__files_disjoint(fsets)
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`TurnProvenanceRepository.__project_closed_epic()`
 	# @used-by :meth:`TurnProvenanceRepository.__project_closed_epic_child()`
 	# @used-by :meth:`TurnProvenanceRepository.__project_closed_predecessor()`
@@ -208,14 +125,6 @@ class TurnProvenanceRepository:
 	def __issue_committed_files(self, code_repo: Path, url: str) -> frozenset[str]:
 		fn = getattr(self.__git_cache, 'files_for_issue', None)
 		return frozenset(fn(code_repo, url, dfh_extract_issue_urls)) if None is not fn else frozenset()
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`TurnProvenanceRepository.__project_closed_predecessor()`
-	# @used-by :meth:`TurnProvenanceRepository.__project_open_tail()`
-	@staticmethod
-	def __issue_kind(rec: Mapping[str, Any]) -> str:
-		from Df.Harness.Arch.RegressionGenealogySpecification import RegressionGenealogySpecification
-		labels = [str(lb.get('name') if isinstance(lb, Mapping) else lb) for lb in (rec.get('labels') or ())]
-		return RegressionGenealogySpecification.classify_issue_kind(str(rec.get('title') or ''), labels)
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`TurnProvenanceRepository.__is_external_closed_with_epics()`
 	# @used-by :meth:`TurnProvenanceRepository.__is_foreign_upstream_commit()`
@@ -312,12 +221,6 @@ class TurnProvenanceRepository:
 			if None is not created_dt and 'defect' == self.__issue_kind(iss) and files:
 				r = (created_dt, url, files)
 		return r
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`TurnProvenanceRepository.unparented_multi_commit_urls()`
-	@staticmethod
-	def __repo_turn_issues(slug: str, turn_issues: Mapping[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
-		slug_low = slug.lower()
-		return {k.lower(): v for k, v in turn_issues.items() if str(v.get('repo') or '').strip().lower() == slug_low}
 	# 2026-12-28
 	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
 	# https://github.com/dmitry-ai/harness/issues/1184
@@ -341,11 +244,6 @@ class TurnProvenanceRepository:
 		raw_p = slot.get('parent_number') if isinstance(slot, Mapping) else None
 		pnum = raw_p if int is type(raw_p) and raw_p != num else dfh_issue_parent_num(self.__load_issue_record(slug, num, code_repo), slug, num)
 		return pnum if None is not pnum and pnum != num else None
-	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`TurnProvenanceRepository.unparented_multi_commit_urls()`
-	@staticmethod
-	def __turn_issue_parents(turn_by_low: Mapping[str, dict[str, Any]], resolve_parent_fn: Any) -> set[int]:
-		return {p for info in turn_by_low.values() if None is not (p := resolve_parent_fn(info['repo'], int(info['number']), require_parent_evidence=False))}
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.check_commit_requires_parent()`
 	# @used-by tests/21–40/29.py::T29::t12
@@ -416,3 +314,105 @@ class TurnProvenanceRepository:
 			preds = self.__project_closed_predecessors(code_repo, slug, [int(turn_by_low[u.lower()]['number']) for u in sorted(turn_repo_urls)])
 			r = [] if None is not preds and self.__is_valid_disjoint_chain(preds, None) else unparented
 		return r
+	# 2026-12-28
+	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1184
+	# @used-by :meth:`TurnProvenanceRepository.__is_external_closed_with_epics()`
+	# @used-by :meth:`TurnProvenanceRepository.__project_closed_epic()`
+	# @used-by :meth:`TurnProvenanceRepository.__project_closed_epic_child()`
+	# @used-by :meth:`TurnProvenanceRepository.__project_closed_predecessor()`
+	@staticmethod
+	def __closed_interval(iss: Mapping[str, Any] | None) -> tuple[datetime, datetime] | None:
+		from Df.Harness.Meta.TimestampFormatter import TimestampFormatter
+		r: tuple[datetime, datetime] | None = None
+		if isinstance(iss, Mapping) and 'closed' == str(iss.get('state', '')).strip().lower():
+			c_dt, e_dt = (TimestampFormatter.parse_timestamp(iss.get('created_at')), TimestampFormatter.parse_timestamp(iss.get('closed_at') or iss.get('updated_at')))
+			if None is not c_dt and None is not e_dt and c_dt <= e_dt:
+				r = (c_dt, e_dt)
+		return r
+	# 2026-12-28
+	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1184
+	# @used-by :meth:`TurnProvenanceRepository.__allows_post_epic_unparented()`
+	# @used-by :meth:`TurnProvenanceRepository.is_post_closure_repair_commit()`
+	@staticmethod
+	def __collect_epic_groups(nums: Collection[int], parent_of: Any, seed_parents: Collection[int]=()) -> dict[int, set[int]]:
+		groups: dict[int, set[int]] = {int(p): set() for p in seed_parents if int is type(p)}
+		for num in nums:
+			if None is not (pnum := parent_of(num)) and pnum != num:
+				groups.setdefault(pnum, set()).add(num)
+		return groups
+	# 2026-12-28
+	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1184
+	# @used-by :meth:`TurnProvenanceRepository.unparented_multi_commit_urls()`
+	@staticmethod
+	def __created_unparented_urls(turn_by_low: Mapping[str, dict[str, Any]], turn_repo_urls: set[str], resolve_parent_fn: Any) -> list[str]:
+		# 2026-12-29
+		# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
+		# https://github.com/dmitry-ai/harness/issues/1208
+		return [u for u in sorted(turn_repo_urls, key=lambda item: (item.lower(), item)) if 'create' in set(turn_by_low[u.lower()].get('actions') or ()) and None is resolve_parent_fn(turn_by_low[u.lower()]['repo'], int(turn_by_low[u.lower()]['number']))]
+	# 2026-12-28
+	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1184
+	# @used-by :meth:`TurnProvenanceRepository.__is_valid_disjoint_chain()`
+	# @used-by :meth:`TurnProvenanceRepository.__is_valid_post_epic_chain()`
+	@staticmethod
+	def __files_disjoint(fsets: Sequence[frozenset[str]]) -> bool:
+		return all(fsets) and sum((len(f) for f in fsets)) == len(set().union(*fsets))
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`TurnProvenanceRepository.__eval_current_repair_chain()`
+	# @used-by :meth:`TurnProvenanceRepository.unparented_multi_commit_urls()`
+	@classmethod
+	def __is_valid_disjoint_chain(cls, closed_preds: Sequence[tuple[datetime, datetime, str, str, frozenset[str]]], open_tail: tuple[datetime, str, frozenset[str]] | None) -> bool:
+		total = len(closed_preds) + (1 if None is not open_tail else 0)
+		if (not closed_preds) or 2 > total:
+			r = False
+		else:
+			ordered = sorted(closed_preds, key=lambda item: (item[0], item[1], item[2]))
+			seq_ok = all((ordered[idx - 1][1] < ordered[idx][0] and 'defect' == ordered[idx][3] for idx in range(1, len(ordered))))
+			tail_ok = True if None is open_tail else ordered[-1][1] < open_tail[0]
+			fsets = [item[4] for item in ordered] + ([open_tail[2]] if None is not open_tail else [])
+			# 2026-12-28
+			# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
+			# https://github.com/dmitry-ai/harness/issues/1184
+			r = seq_ok and tail_ok and cls.__files_disjoint(fsets)
+		return r
+	# 2026-12-28
+	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1184
+	# @used-by :meth:`TurnProvenanceRepository.__allows_post_epic_unparented()`
+	# @used-by :meth:`TurnProvenanceRepository.__eval_post_epic_siblings()`
+	@classmethod
+	def __is_valid_post_epic_chain(cls, barrier: tuple[datetime, frozenset[str]], closed_repairs: Sequence[tuple[datetime, datetime, str, str, frozenset[str]]], open_tail: tuple[datetime, str, frozenset[str]] | None) -> bool:
+		ordered = sorted(closed_repairs, key=lambda item: (item[0], item[1], item[2]))
+		prev_end, seq_ok, fsets = (barrier[0], bool(ordered) or None is not open_tail, [barrier[1]])
+		for item in ordered:
+			if 'defect' != item[3] or prev_end >= item[0]:
+				seq_ok = False
+				break
+			prev_end = item[1]
+			fsets.append(item[4])
+		if None is not open_tail:
+			seq_ok = seq_ok and prev_end < open_tail[0]
+			fsets.append(open_tail[2])
+		return seq_ok and cls.__files_disjoint(fsets)
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`TurnProvenanceRepository.__project_closed_predecessor()`
+	# @used-by :meth:`TurnProvenanceRepository.__project_open_tail()`
+	@staticmethod
+	def __issue_kind(rec: Mapping[str, Any]) -> str:
+		from Df.Harness.Arch.RegressionGenealogySpecification import RegressionGenealogySpecification
+		labels = [str(lb.get('name') if isinstance(lb, Mapping) else lb) for lb in (rec.get('labels') or ())]
+		return RegressionGenealogySpecification.classify_issue_kind(str(rec.get('title') or ''), labels)
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`TurnProvenanceRepository.unparented_multi_commit_urls()`
+	@staticmethod
+	def __repo_turn_issues(slug: str, turn_issues: Mapping[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+		slug_low = slug.lower()
+		return {k.lower(): v for k, v in turn_issues.items() if str(v.get('repo') or '').strip().lower() == slug_low}
+	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`TurnProvenanceRepository.unparented_multi_commit_urls()`
+	@staticmethod
+	def __turn_issue_parents(turn_by_low: Mapping[str, dict[str, Any]], resolve_parent_fn: Any) -> set[int]:
+		return {p for info in turn_by_low.values() if None is not (p := resolve_parent_fn(info['repo'], int(info['number']), require_parent_evidence=False))}

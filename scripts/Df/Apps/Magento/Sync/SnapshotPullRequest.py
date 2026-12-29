@@ -36,16 +36,16 @@ class SnapshotPullRequest:
 	# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
 	# https://github.com/dmitry-ai/harness/issues/1201
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_sync_remote()`
+	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.pull_snapshot()`
+	# @used-by tests/21–40/38.py::T38::t5
+	def to_policy(self) -> SnapshotPolicySpecification:
+		return SnapshotPolicySpecification(extra_includes=self.include_paths, max_file_bytes=self.max_file_bytes, max_total_bytes=self.max_total_bytes, max_files=self.max_files)
+	# 2026-12-29
+	# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
+	# https://github.com/dmitry-ai/harness/issues/1201
+	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_sync_remote()`
 	# @used-by tests/21–40/38.py::T38::t5
 	@classmethod
 	def from_cli_args(cls, args: Any) -> SnapshotPullRequest:
 		raw_mfb, raw_mtb, raw_mf = (getattr(args, 'max_file_bytes', None), getattr(args, 'max_total_bytes', None), getattr(args, 'max_files', None))
 		return cls(allow_anomalies=bool(getattr(args, 'allow_anomalies', False)), apply_win_adaptations=not bool(getattr(args, 'no_win_adaptations', False)), dry_run=bool(getattr(args, 'dry_run', False)), force=bool(getattr(args, 'force', False)), include_paths=getattr(args, 'include_path', None) or (), max_file_bytes=SnapshotPolicySpecification.DEFAULT_MAX_FILE_BYTES if None is raw_mfb else int(raw_mfb), max_files=SnapshotPolicySpecification.DEFAULT_MAX_FILES if None is raw_mf else int(raw_mf), max_total_bytes=SnapshotPolicySpecification.DEFAULT_MAX_TOTAL_BYTES if None is raw_mtb else int(raw_mtb), mode=str(getattr(args, 'mode', 'delta') or 'delta'), reconcile_gitignore=not bool(getattr(args, 'no_reconcile_gitignore', False)))
-	# 2026-12-29
-	# "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
-	# https://github.com/dmitry-ai/harness/issues/1201
-	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_sync_remote()`
-	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.pull_snapshot()`
-	# @used-by tests/21–40/38.py::T38::t5
-	def to_policy(self) -> SnapshotPolicySpecification:
-		return SnapshotPolicySpecification(extra_includes=self.include_paths, max_file_bytes=self.max_file_bytes, max_total_bytes=self.max_total_bytes, max_files=self.max_files)

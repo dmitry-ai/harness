@@ -36,39 +36,6 @@ class T14(unittest.TestCase):
 	_WARM = (project_paths(Path(__file__).resolve().parents[2]),)
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
-	# @used-by :meth:`T14.t10()`
-	# @used-by :meth:`T14.t6()`
-	# @used-by :meth:`T14.t7()`
-	# @used-by tests/1–20/14.py
-	@staticmethod
-	def _seed_store(root: Path) -> tuple[Path, str]:
-		store = root / 'store'
-		m2v = root / 'm2v'
-		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'pub', store / 'vendor/ngp/core', store / 'vendor/mage2pro/core', store / 'vendor/third/pkg', m2v / '2.4.7-p4/pub'):
-			d.mkdir(parents=True, exist_ok=True)
-		cfg = {'default_branch': 'main', 'owned_modules': {'mage2pro/core': {'scope': 'shared'}, 'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps(cfg), encoding='utf-8')
-		(root / '\ua616/paths.json').write_text(json.dumps({'paths': {'client_code_dir': store.as_posix()}, 'variables': {'M2_VERSIONS_ROOT': m2v.as_posix()}, 'version': 1}), encoding='utf-8')
-		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
-		clean_get = "<?php\n$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n"
-		(m2v / '2.4.7-p4/pub/get.php').write_text(clean_get, encoding='utf-8', newline='\n')
-		# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
-		(store / '.gitignore').write_text('*\n!*/\n# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# https://mage2.pro/t/6415\n!/pub/get.php\n', encoding='utf-8', newline='\n')
-		return (store, clean_get)
-	# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
-	# @used-by :meth:`T14.t10()`
-	# @used-by :meth:`T14.t6()`
-	# @used-by :meth:`T14.t7()`
-	# @used-by tests/1–20/14.py
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		root.mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		base = '<?php\nnamespace Ngp\\Core\\Model;\nuse Magento\\Catalog\\Api\\ProductRepositoryInterface as PR;\nclass Foo {\n\tpublic const A = 1;\n\tpublic function __construct(private readonly PR $repo, int $limit = 5) {}\n\tpublic function run(PR $p): void { $x = 1; }\n\tprivate function helper(): int { return 1; }\n}\n'
@@ -353,6 +320,39 @@ class T14(unittest.TestCase):
 		self.assertFalse(MagentoCommandClassifier.classify('ssh u@h "git -C /html status && composer show && php -l index.php && find /html/pub -name x"')['blocked'])
 		self.assertTrue(MagentoCommandClassifier.classify('ssh u@h "find /html/pub -delete"')['blocked'])
 		self.assertTrue(MagentoCommandClassifier.classify('rsync -az a/ u@h:/html/')['blocked'])
+	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
+	# @used-by :meth:`T14.t10()`
+	# @used-by :meth:`T14.t6()`
+	# @used-by :meth:`T14.t7()`
+	# @used-by tests/1–20/14.py
+	@staticmethod
+	def _seed_store(root: Path) -> tuple[Path, str]:
+		store = root / 'store'
+		m2v = root / 'm2v'
+		for d in (root / '\ua616/apps/magento', store / 'app/etc', store / 'pub', store / 'vendor/ngp/core', store / 'vendor/mage2pro/core', store / 'vendor/third/pkg', m2v / '2.4.7-p4/pub'):
+			d.mkdir(parents=True, exist_ok=True)
+		cfg = {'default_branch': 'main', 'owned_modules': {'mage2pro/core': {'scope': 'shared'}, 'ngp/core': {'scope': 'dedicated'}}, 'reference_policy': {'local_versions_root_var': 'M2_VERSIONS_ROOT'}, 'schema_version': 1}
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps(cfg), encoding='utf-8')
+		(root / '\ua616/paths.json').write_text(json.dumps({'paths': {'client_code_dir': store.as_posix()}, 'variables': {'M2_VERSIONS_ROOT': m2v.as_posix()}, 'version': 1}), encoding='utf-8')
+		(store / 'composer.lock').write_text(json.dumps({'packages': [{'name': 'magento/product-community-edition', 'version': '2.4.7-p4'}]}), encoding='utf-8')
+		clean_get = "<?php\n$fileAbsolutePath = __DIR__ . '/' . $relativePath;\n"
+		(m2v / '2.4.7-p4/pub/get.php').write_text(clean_get, encoding='utf-8', newline='\n')
+		# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+		(store / '.gitignore').write_text('*\n!*/\n# 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk\n# https://mage2.pro/t/6415\n!/pub/get.php\n', encoding='utf-8', newline='\n')
+		return (store, clean_get)
+	# 2026-12-27 "Eliminate sub-100ms test duration spikes in T14/T58/T59": https://github.com/dmitry-ai/harness/issues/1030
+	# @used-by :meth:`T14.t10()`
+	# @used-by :meth:`T14.t6()`
+	# @used-by :meth:`T14.t7()`
+	# @used-by tests/1–20/14.py
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
 # 2026-12-28 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 _t14_b = T14._tmp_root('t14')
 _t14_r, _t14_e = (_t14_b / 'proj', _t14_b / 'ext_store')

@@ -35,77 +35,6 @@ class T119(unittest.TestCase):
 	# 2026-12-28
 	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
 	# https://github.com/dmitry-ai/harness/issues/1107
-	# @used-by tests/101–120/119.py
-	@classmethod
-	def _init_pairs(cls) -> dict[str, tuple[Path, Path, Path, Path]]:
-		out: dict[str, tuple[Path, Path, Path, Path]] = {}
-		# 2026-12-29 "Wire cross-repo receipt targets into OpenCode _merge_oc_receipts":
-		# https://github.com/dmitry-ai/harness/issues/1151
-		for name in ('t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 't10', 't11', 't12', 't13', 't14'):
-			base = cls._TMP / name
-			cli, cli_t = (base / 'client', base / 'client/\ua616/data/turns')
-			har_t, wt = (base / 'harness/\ua616/data/turns', base / 'harness/\ua616/data/worktrees/wt-fix')
-			for d in (cli_t, har_t, wt / 'scripts', wt / 'tests'):
-				d.mkdir(parents=True, exist_ok=True)
-			if name in ('t5', 't6', 't7', 't8', 't9', 't10', 't11', 't13', 't14'):
-				cls._seed_git(cli, 'acme/client')
-				cls._seed_git(wt, 'dmitry-ai/harness')
-			out[name] = (cli, cli_t, har_t, wt)
-		return out
-	# 2026-12-28
-	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
-	# https://github.com/dmitry-ai/harness/issues/1107
-	# @used-by :meth:`T119.t1()`
-	# @used-by :meth:`T119.t10()`
-	# @used-by :meth:`T119.t11()`
-	# @used-by :meth:`T119.t12()`
-	# @used-by :meth:`T119.t13()`
-	# @used-by :meth:`T119.t14()`
-	# @used-by :meth:`T119.t2()`
-	# @used-by :meth:`T119.t3()`
-	# @used-by :meth:`T119.t4()`
-	# @used-by :meth:`T119.t5()`
-	# @used-by :meth:`T119.t6()`
-	# @used-by :meth:`T119.t7()`
-	# @used-by :meth:`T119.t8()`
-	# @used-by :meth:`T119.t9()`
-	@classmethod
-	def _pair(cls, name: str) -> tuple[Path, Path, Path, Path]:
-		return cls._PAIRS[name]
-	# 2026-12-28
-	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
-	# https://github.com/dmitry-ai/harness/issues/1107
-	# @used-by :meth:`T119._init_pairs()`
-	@staticmethod
-	def _seed_git(repo: Path, slug: str) -> None:
-		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
-		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
-		(repo / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8')
-		(repo / '.git/config').write_text(f'[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
-	# 2026-12-28
-	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
-	# https://github.com/dmitry-ai/harness/issues/1107
-	# @used-by :meth:`T119.t10()`
-	# @used-by :meth:`T119.t11()`
-	# @used-by :meth:`T119.t12()`
-	# @used-by :meth:`T119.t13()`
-	# @used-by :meth:`T119.t14()`
-	# @used-by :meth:`T119.t2()`
-	# @used-by :meth:`T119.t3()`
-	# @used-by :meth:`T119.t4()`
-	# @used-by :meth:`T119.t5()`
-	# @used-by :meth:`T119.t6()`
-	# @used-by :meth:`T119.t7()`
-	# @used-by :meth:`T119.t8()`
-	# @used-by :meth:`T119.t9()`
-	@staticmethod
-	def _write_receipts(tdir: Path, rows: list[dict]) -> Path:
-		rp = tdir / ExecutionReceiptRepository.RECEIPT_FILENAME
-		rp.write_bytes(('\n'.join((json.dumps(r) for r in rows)) + '\n').encode('utf-8'))
-		return rp
-	# 2026-12-28
-	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
-	# https://github.com/dmitry-ai/harness/issues/1107
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		cli, cli_t, har_t, wt = self._pair('t1')
@@ -328,4 +257,75 @@ class T119(unittest.TestCase):
 		tdd_in = [EventsExtractor.build_file_write_event(1, tf, cwd=cli, non_executable=False), EventsExtractor.build_command_event(2, f'pytest "{tf}"', 'done', cwd=cli)]
 		tdd = hook_opencode_pretool_ops._merge_oc_receipts('tdd', tdd_in, pay, cli, None, self._CID, None, '2026-12-28T01:00:00+00:00', sts)
 		self.assertTrue(any((e.get('from_receipt') and (e.get('outcome') or {}).get('is_failure') for e in tdd)))
+	# 2026-12-28
+	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+	# https://github.com/dmitry-ai/harness/issues/1107
+	# @used-by tests/101–120/119.py
+	@classmethod
+	def _init_pairs(cls) -> dict[str, tuple[Path, Path, Path, Path]]:
+		out: dict[str, tuple[Path, Path, Path, Path]] = {}
+		# 2026-12-29 "Wire cross-repo receipt targets into OpenCode _merge_oc_receipts":
+		# https://github.com/dmitry-ai/harness/issues/1151
+		for name in ('t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 't10', 't11', 't12', 't13', 't14'):
+			base = cls._TMP / name
+			cli, cli_t = (base / 'client', base / 'client/\ua616/data/turns')
+			har_t, wt = (base / 'harness/\ua616/data/turns', base / 'harness/\ua616/data/worktrees/wt-fix')
+			for d in (cli_t, har_t, wt / 'scripts', wt / 'tests'):
+				d.mkdir(parents=True, exist_ok=True)
+			if name in ('t5', 't6', 't7', 't8', 't9', 't10', 't11', 't13', 't14'):
+				cls._seed_git(cli, 'acme/client')
+				cls._seed_git(wt, 'dmitry-ai/harness')
+			out[name] = (cli, cli_t, har_t, wt)
+		return out
+	# 2026-12-28
+	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+	# https://github.com/dmitry-ai/harness/issues/1107
+	# @used-by :meth:`T119.t1()`
+	# @used-by :meth:`T119.t10()`
+	# @used-by :meth:`T119.t11()`
+	# @used-by :meth:`T119.t12()`
+	# @used-by :meth:`T119.t13()`
+	# @used-by :meth:`T119.t14()`
+	# @used-by :meth:`T119.t2()`
+	# @used-by :meth:`T119.t3()`
+	# @used-by :meth:`T119.t4()`
+	# @used-by :meth:`T119.t5()`
+	# @used-by :meth:`T119.t6()`
+	# @used-by :meth:`T119.t7()`
+	# @used-by :meth:`T119.t8()`
+	# @used-by :meth:`T119.t9()`
+	@classmethod
+	def _pair(cls, name: str) -> tuple[Path, Path, Path, Path]:
+		return cls._PAIRS[name]
+	# 2026-12-28
+	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+	# https://github.com/dmitry-ai/harness/issues/1107
+	# @used-by :meth:`T119._init_pairs()`
+	@staticmethod
+	def _seed_git(repo: Path, slug: str) -> None:
+		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
+		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
+		(repo / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8')
+		(repo / '.git/config').write_text(f'[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
+	# 2026-12-28
+	# "Aggregate cross-repository execution receipts in ReceiptEventAdapter":
+	# https://github.com/dmitry-ai/harness/issues/1107
+	# @used-by :meth:`T119.t10()`
+	# @used-by :meth:`T119.t11()`
+	# @used-by :meth:`T119.t12()`
+	# @used-by :meth:`T119.t13()`
+	# @used-by :meth:`T119.t14()`
+	# @used-by :meth:`T119.t2()`
+	# @used-by :meth:`T119.t3()`
+	# @used-by :meth:`T119.t4()`
+	# @used-by :meth:`T119.t5()`
+	# @used-by :meth:`T119.t6()`
+	# @used-by :meth:`T119.t7()`
+	# @used-by :meth:`T119.t8()`
+	# @used-by :meth:`T119.t9()`
+	@staticmethod
+	def _write_receipts(tdir: Path, rows: list[dict]) -> Path:
+		rp = tdir / ExecutionReceiptRepository.RECEIPT_FILENAME
+		rp.write_bytes(('\n'.join((json.dumps(r) for r in rows)) + '\n').encode('utf-8'))
+		return rp
 T119._PAIRS = T119._init_pairs()

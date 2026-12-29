@@ -37,44 +37,6 @@ class T106(unittest.TestCase):
 	# 2026-12-28
 	# "Implement Emergency Mode policy compiler and recent gate denials":
 	# https://github.com/dmitry-ai/harness/issues/1146
-	# @used-by :meth:`T106.t4()`
-	# @used-by :meth:`T106.t5()`
-	# @used-by :meth:`T106.t6()`
-	# @used-by :meth:`T106.t7()`
-	@staticmethod
-	def _mk_extractor(presets: list[str], seen: list[str]) -> SimpleNamespace:
-		return SimpleNamespace(extract=lambda p, timeout=1.0: (seen.append(p), {'model': 'm', 'platform': 'antigravity', 'raw_text': json.dumps({'deltas': [], 'package_sha256': p.split('package_sha256: ', 1)[1].split('\n', 1)[0], 'presets': presets, 'schema_version': 1})})[1])
-	# 2026-12-28
-	# "Implement Emergency Mode policy compiler and recent gate denials":
-	# https://github.com/dmitry-ai/harness/issues/1146
-	# @used-by :meth:`T106.t10()`
-	# @used-by :meth:`T106.t11()`
-	# @used-by :meth:`T106.t12()`
-	# @used-by :meth:`T106.t13()`
-	# @used-by :meth:`T106.t14()`
-	# @used-by :meth:`T106.t15()`
-	# @used-by :meth:`T106.t16()`
-	# @used-by :meth:`T106.t17()`
-	# @used-by :meth:`T106.t18()`
-	# @used-by :meth:`T106.t3()`
-	# @used-by :meth:`T106.t4()`
-	# @used-by :meth:`T106.t5()`
-	# @used-by :meth:`T106.t6()`
-	# @used-by :meth:`T106.t7()`
-	# @used-by :meth:`T106.t8()`
-	# @used-by :meth:`T106.t9()`
-	@classmethod
-	def _tmp_turns(cls, name: str) -> tuple[Path, Path]:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		tdir = root / '\ua616/data/turns'
-		tdir.mkdir(parents=True, exist_ok=True)
-		return (root, tdir)
-	# 2026-12-28
-	# "Implement Emergency Mode policy compiler and recent gate denials":
-	# https://github.com/dmitry-ai/harness/issues/1146
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		reg = AspectCatalog.default_registry()
@@ -384,5 +346,43 @@ class T106(unittest.TestCase):
 			self.assertEqual(1, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk18', conversation_id=cid)))
 			add_land(code, wt2, '2099-01-01T00:00:03+00:00')
 			self.assertEqual(0, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk18', conversation_id=cid)))
+	# 2026-12-28
+	# "Implement Emergency Mode policy compiler and recent gate denials":
+	# https://github.com/dmitry-ai/harness/issues/1146
+	# @used-by :meth:`T106.t4()`
+	# @used-by :meth:`T106.t5()`
+	# @used-by :meth:`T106.t6()`
+	# @used-by :meth:`T106.t7()`
+	@staticmethod
+	def _mk_extractor(presets: list[str], seen: list[str]) -> SimpleNamespace:
+		return SimpleNamespace(extract=lambda p, timeout=1.0: (seen.append(p), {'model': 'm', 'platform': 'antigravity', 'raw_text': json.dumps({'deltas': [], 'package_sha256': p.split('package_sha256: ', 1)[1].split('\n', 1)[0], 'presets': presets, 'schema_version': 1})})[1])
+	# 2026-12-28
+	# "Implement Emergency Mode policy compiler and recent gate denials":
+	# https://github.com/dmitry-ai/harness/issues/1146
+	# @used-by :meth:`T106.t10()`
+	# @used-by :meth:`T106.t11()`
+	# @used-by :meth:`T106.t12()`
+	# @used-by :meth:`T106.t13()`
+	# @used-by :meth:`T106.t14()`
+	# @used-by :meth:`T106.t15()`
+	# @used-by :meth:`T106.t16()`
+	# @used-by :meth:`T106.t17()`
+	# @used-by :meth:`T106.t18()`
+	# @used-by :meth:`T106.t3()`
+	# @used-by :meth:`T106.t4()`
+	# @used-by :meth:`T106.t5()`
+	# @used-by :meth:`T106.t6()`
+	# @used-by :meth:`T106.t7()`
+	# @used-by :meth:`T106.t8()`
+	# @used-by :meth:`T106.t9()`
+	@classmethod
+	def _tmp_turns(cls, name: str) -> tuple[Path, Path]:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		tdir = root / '\ua616/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		return (root, tdir)
 if '__main__' == __name__:
 	unittest.main()

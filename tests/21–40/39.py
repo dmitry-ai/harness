@@ -167,21 +167,6 @@ class T39(unittest.TestCase):
 	# 2026-12-27
 	# "Enforce complete owned module release filesets in Composer bypass":
 	# https://github.com/dmitry-ai/harness/issues/1100
-	# @used-by :meth:`T39.t11()`
-	# @used-by :meth:`T39.t13()`
-	@staticmethod
-	def _seed_owned_store(root: Path) -> Path:
-		store = root / 'store'
-		for d in (root / '\ua616/apps/magento', store / 'vendor/ngp/core/etc'):
-			d.mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
-		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost/'}, 'production': {'confinement_prefix': '/srv/app', 'kind': 'remote', 'root_dir': '/srv/app/html', 'ssh_target': 'u@h'}}, 'schema_version': 1}), encoding='utf-8')
-		(store / 'vendor/ngp/core/composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '0.1.7'}), encoding='utf-8')
-		(store / 'vendor/ngp/core/etc/module.xml').write_text('<config><module name="Ngp_Core"/></config>', encoding='utf-8')
-		return store
-	# 2026-12-27
-	# "Enforce complete owned module release filesets in Composer bypass":
-	# https://github.com/dmitry-ai/harness/issues/1100
 	# @used-by :mod:`unittest`
 	def t10(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -270,3 +255,18 @@ class T39(unittest.TestCase):
 		ov = VendorOverlayRestorer.list_whitelisted_overlays(root, cfg, extra_uploads=rels, git_blob_fn=lambda _r, p: gi if '.gitignore' == p else None)
 		self.assertEqual(('app/etc/registration_globlist.php', 'app/functions.php'), ov)
 		self.assertEqual(ov, VendorOverlayRestorer.filter_overlays_for_remote(ov, touched_packages=('magento/magento2-base',)))
+	# 2026-12-27
+	# "Enforce complete owned module release filesets in Composer bypass":
+	# https://github.com/dmitry-ai/harness/issues/1100
+	# @used-by :meth:`T39.t11()`
+	# @used-by :meth:`T39.t13()`
+	@staticmethod
+	def _seed_owned_store(root: Path) -> Path:
+		store = root / 'store'
+		for d in (root / '\ua616/apps/magento', store / 'vendor/ngp/core/etc'):
+			d.mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/apps/magento/config.json').write_text(json.dumps({'default_branch': 'main', 'owned_modules': {'ngp/core': {'scope': 'dedicated'}}, 'schema_version': 1}), encoding='utf-8')
+		(root / '\ua616/environments.json').write_text(json.dumps({'environments': {'local': {'kind': 'local', 'root_dir': store.as_posix(), 'url': 'http://localhost/'}, 'production': {'confinement_prefix': '/srv/app', 'kind': 'remote', 'root_dir': '/srv/app/html', 'ssh_target': 'u@h'}}, 'schema_version': 1}), encoding='utf-8')
+		(store / 'vendor/ngp/core/composer.json').write_text(json.dumps({'name': 'ngp/core', 'type': 'magento2-module', 'version': '0.1.7'}), encoding='utf-8')
+		(store / 'vendor/ngp/core/etc/module.xml').write_text('<config><module name="Ngp_Core"/></config>', encoding='utf-8')
+		return store

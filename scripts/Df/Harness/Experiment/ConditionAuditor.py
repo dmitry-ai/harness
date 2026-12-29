@@ -36,6 +36,20 @@ class ConditionAuditor:
 			events = [ev for ev in self.__native_texts(ids) if 'inspect' in CallChainParser.event_actions(ev)]
 			if not self.__matches_session_mode(events, session.get('mode')):
 				issues.append('Browser mode needs native browser context inspection; no cookies does not prove Incognito')
+	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.issues()`
+	def issues(self) -> list[str]:
+		conditions = self.__run.get('conditions', {})
+		if not isinstance(conditions, dict):
+			r = ['Experimental conditions must be an object']
+		else:
+			r = []
+			try:
+				request_context({key: value for key, value in conditions.items() if key in CONTEXT_FIELDS})
+			except (ValueError, TypeError):
+				r.append('Invalid session/egress conditions')
+			self.__check_session(conditions, r)
+			self.__check_egress(conditions, r)
+		return r
 	# 2026-12-08 "Migrate remaining codec consumers and replace ConditionAuditor string unescaping": https://github.com/dmitry-ai/harness/issues/624
 	# @used-by :meth:`ConditionAuditor.__check_session()`
 	@staticmethod
@@ -54,17 +68,3 @@ class ConditionAuditor:
 	@staticmethod
 	def evidence_issues(ids, artifacts: dict, label: str) -> list[str]:
 		return [label + ': recorded primary artifact IDs required'] if not isinstance(ids, list) or not ids or any((not isinstance(x, str) or x not in artifacts for x in ids)) else []
-	# @used-by :meth:`Df.Harness.Experiment.RunAuditor.RunAuditor.issues()`
-	def issues(self) -> list[str]:
-		conditions = self.__run.get('conditions', {})
-		if not isinstance(conditions, dict):
-			r = ['Experimental conditions must be an object']
-		else:
-			r = []
-			try:
-				request_context({key: value for key, value in conditions.items() if key in CONTEXT_FIELDS})
-			except (ValueError, TypeError):
-				r.append('Invalid session/egress conditions')
-			self.__check_session(conditions, r)
-			self.__check_egress(conditions, r)
-		return r

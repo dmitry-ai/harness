@@ -46,23 +46,6 @@ class IntakeSourceEvaluator:
 			else:
 				local_source = ref['manifest']
 		return local_source
-	# @used-by :meth:`IntakeSourceEvaluator.evaluate()`
-	@staticmethod
-	def __validate_intake_ref(ref: dict) -> None:
-		loc = ref.get('locator')
-		valid = isinstance(ref.get('manifest'), str) and bool(ref['manifest'].strip()) and isinstance(ref.get('source_sha256'), str) and bool(ref['source_sha256'].strip()) and isinstance(ref.get('quote'), str) and bool(ref['quote'].strip()) and isinstance(loc, dict) and loc.get('type') in ('json_pointer', 'text', 'lines') and isinstance(loc.get('value'), str) and bool(loc['value']) and False is ref.get('documentation', False)
-		if not valid:
-			raise ValueError('Intake source-check requires manifest, source_sha256, quote, non-documentation flag and json_pointer/text/lines locator')
-	# @used-by :meth:`IntakeSourceEvaluator.evaluate()`
-	@staticmethod
-	def __verify_source_file(root_resolved: Path, state: dict, manifest_file: Path, manifest_doc, src_file: Path, ref: dict) -> None:
-		if '.json' != src_file.suffix.lower():
-			raise ValueError('Intake source-check for an Upwork job URL requires the JSON job snapshot, not plain-text request notes')
-		snap_file = dfh_inside(root_resolved, state['snapshot']) if isinstance(state.get('snapshot'), str) and state['snapshot'].strip() else None
-		if manifest_file != snap_file and isinstance(manifest_doc, dict) and isinstance(manifest_doc.get('entries'), list):
-			matched = next((e for e in manifest_doc['entries'] if isinstance(e, dict) and isinstance(e.get('durable_file'), str) and (dfh_inside(root_resolved, e['durable_file']) == src_file) and (e.get('sha256') == ref['source_sha256'])), None)
-			if not matched or 'source.json' != matched.get('original_relative_provenance'):
-				raise ValueError('Intake source-check for an Upwork job URL requires source.json provenance')
 	# @used-by :meth:`Df.Harness.Text.SourceEvaluator.SourceEvaluator.evaluate()`
 	def evaluate(self) -> dict:
 		from agent_tools.claims import _manifest_primary, _verify_quote
@@ -84,3 +67,20 @@ class IntakeSourceEvaluator:
 		snap_obs = snap_doc.get('captured_at') or snap_doc.get('observed_at')
 		cited, base_cited = (dfh_readable_reference(self.__spec['url']), urldefrag(dfh_readable_reference(self.__spec['url']))[0])
 		return {'url': cited, 'requested_url': base_cited, 'final_url': base_cited, 'method': 'INTAKE_SNAPSHOT', 'http_status': None, 'observed_at': snap_obs if isinstance(snap_obs, str) and snap_obs else None, 'body_sha256': local_ref['source_sha256'], 'currency': self.__spec['currency'], 'edition': self.__spec.get('edition'), 'inputs': dfh_evidence_inputs(self.__root, {'facts': [{'evidence': [local_ref]}]})}
+	# @used-by :meth:`IntakeSourceEvaluator.evaluate()`
+	@staticmethod
+	def __validate_intake_ref(ref: dict) -> None:
+		loc = ref.get('locator')
+		valid = isinstance(ref.get('manifest'), str) and bool(ref['manifest'].strip()) and isinstance(ref.get('source_sha256'), str) and bool(ref['source_sha256'].strip()) and isinstance(ref.get('quote'), str) and bool(ref['quote'].strip()) and isinstance(loc, dict) and loc.get('type') in ('json_pointer', 'text', 'lines') and isinstance(loc.get('value'), str) and bool(loc['value']) and False is ref.get('documentation', False)
+		if not valid:
+			raise ValueError('Intake source-check requires manifest, source_sha256, quote, non-documentation flag and json_pointer/text/lines locator')
+	# @used-by :meth:`IntakeSourceEvaluator.evaluate()`
+	@staticmethod
+	def __verify_source_file(root_resolved: Path, state: dict, manifest_file: Path, manifest_doc, src_file: Path, ref: dict) -> None:
+		if '.json' != src_file.suffix.lower():
+			raise ValueError('Intake source-check for an Upwork job URL requires the JSON job snapshot, not plain-text request notes')
+		snap_file = dfh_inside(root_resolved, state['snapshot']) if isinstance(state.get('snapshot'), str) and state['snapshot'].strip() else None
+		if manifest_file != snap_file and isinstance(manifest_doc, dict) and isinstance(manifest_doc.get('entries'), list):
+			matched = next((e for e in manifest_doc['entries'] if isinstance(e, dict) and isinstance(e.get('durable_file'), str) and (dfh_inside(root_resolved, e['durable_file']) == src_file) and (e.get('sha256') == ref['source_sha256'])), None)
+			if not matched or 'source.json' != matched.get('original_relative_provenance'):
+				raise ValueError('Intake source-check for an Upwork job URL requires source.json provenance')

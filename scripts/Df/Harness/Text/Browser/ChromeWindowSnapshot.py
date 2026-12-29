@@ -54,35 +54,6 @@ class ChromeWindowSnapshot:
 			except (OSError, RuntimeError, ValueError):
 				r = False
 		return r
-	# @used-by :meth:`ChromeWindowSnapshot.__close_via_cdp()`
-	# @used-by :meth:`ChromeWindowSnapshot.__verify_cdp_browser()`
-	@classmethod
-	def __cmdline_matches_udd(cls, mux: Any, user_data_dir: Path) -> bool:
-		res = mux.send('Browser.getBrowserCommandLine', {})
-		args = [str(a) for a in ((res or {}).get('arguments') or [])] if isinstance(res, dict) else []
-		udd = cls.__extract_flag(args, '--user-data-dir')
-		return None is not udd and str(Path(udd).resolve()).casefold() == str(user_data_dir.resolve()).casefold()
-	# @used-by :meth:`ChromeWindowSnapshot.__read_shortcut_args()`
-	@staticmethod
-	def __default_shortcut_dir() -> Path | None:
-		home = Path.home()
-		cands = (home / 'OneDrive' / 'Desktop', home / 'Desktop')
-		return next((p for p in cands if p.is_dir()), None)
-	# @used-by :meth:`ChromeWindowSnapshot.__cmdline_matches_udd()`
-	# @used-by :meth:`ChromeWindowSnapshot.filter_pids_for_user_data_dir()`
-	# @used-by :meth:`ChromeWindowSnapshot.select_shortcut_tokens()`
-	@staticmethod
-	def __extract_flag(toks: list[str], flag: str) -> str | None:
-		pref = f'{flag}='
-		r: str | None = None
-		for idx, tok in enumerate(toks):
-			if tok.startswith(pref):
-				r = tok[len(pref):].strip('"')
-				break
-			if tok == flag and idx + 1 < len(toks):
-				r = toks[idx + 1].strip('"')
-				break
-		return r
 	# @used-by :meth:`ChromeWindowSnapshot.capture()`
 	def __is_cdp_active(self, endpoint: str | None, expected_ws_path: str | None, user_data_dir: Path) -> bool:
 		return None is not self.__verify_cdp_browser(endpoint, expected_ws_path, user_data_dir)
@@ -93,30 +64,6 @@ class ChromeWindowSnapshot:
 		prof = ((browser.get('sessions') or {}).get(sid) or {}).get('profile') or {}
 		raw = prof.get('path') or load_registry().expand('${CHROME_PROFILE_DIR}')
 		return str(Path(raw).resolve()).casefold() == str(user_data_dir.resolve()).casefold()
-	# @used-by :meth:`ChromeWindowSnapshot.compute_placement_repairs()`
-	@classmethod
-	def __needs_repair(cls, before: dict, after: dict) -> bool:
-		b_norm = list(before.get('normal_rect') or [0, 0, 0, 0])
-		a_norm = list(after.get('normal_rect') or [0, 0, 0, 0])
-		b_rect = list(before.get('rect') or b_norm)
-		a_rect = list(after.get('rect') or a_norm)
-		norm_drift = any((cls.RECT_TOLERANCE_PX < abs(int(x) - int(y)) for x, y in zip(b_norm, a_norm)))
-		rect_drift = any((cls.RECT_TOLERANCE_PX < abs(int(x) - int(y)) for x, y in zip(b_rect, a_rect)))
-		flags_drift = int(before.get('flags') or 0) != int(after.get('flags') or 0)
-		return bool(before.get('zoomed')) != bool(after.get('zoomed')) or bool(before.get('minimized')) != bool(after.get('minimized')) or norm_drift or rect_drift or flags_drift
-	# @used-by :meth:`ChromeWindowSnapshot.capture()`
-	@staticmethod
-	def __read_active_profiles(user_data_dir: Path) -> list[str]:
-		ls = user_data_dir / 'Local State'
-		r: list[str] = []
-		if ls.is_file():
-			try:
-				data = json.loads(ls.read_text(encoding='utf-8'))
-				raw = (data.get('profile') or {}).get('last_active_profiles') or []
-				r = [str(p).strip() for p in raw if str(p).strip()]
-			except (OSError, ValueError):
-				r = []
-		return r
 	# @used-by :meth:`ChromeWindowSnapshot.build_launch_args()`
 	# @uses :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.read_shortcut_rows()`
 	def __read_shortcut_args(self, shortcut_dir: Path | None, profile_name: str) -> list[str]:
@@ -166,6 +113,94 @@ class ChromeWindowSnapshot:
 		ep, ws_path = self.__cdp_endpoint(user_data_dir, debug_port)
 		cdp_ok = bool(pids) and self.__is_cdp_active(ep, ws_path, user_data_dir)
 		return {'active_profiles': self.__read_active_profiles(user_data_dir), 'cdp_active': cdp_ok, 'cdp_endpoint': ep, 'cdp_ws_path': ws_path, 'pids': pids, 'user_data_dir': str(user_data_dir), 'windows': self.__os.enum_windows(set(pids))}
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__execute_restart()`
+	# @uses :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.close_via_uia()`
+	def graceful_exit(self, snapshot: dict, *, user_data_dir: Path | None=None, timeout: float=30.0) -> dict:
+		eff_udd = user_data_dir if None is not user_data_dir else Path(str(snapshot.get('user_data_dir') or '.'))
+		method, triggered = ('none', False)
+		if snapshot.get('cdp_active') and self.__close_via_cdp(snapshot.get('cdp_endpoint'), snapshot.get('cdp_ws_path'), eff_udd):
+			method, triggered = ('cdp_browser_close', True)
+		else:
+			wins = sorted(snapshot.get('windows') or [], key=lambda w: (bool(w.get('minimized')), int(w.get('z_order') or 0)))
+			for win in wins:
+				if self.__os.close_via_uia(int(win['hwnd'])):
+					method, triggered = ('uia_app_menu_exit', True)
+					break
+		deadline = time.monotonic() + max(1.0, float(timeout))
+		exited = triggered and (not bool(self.__chrome_pids(eff_udd)))
+		while triggered and (not exited) and time.monotonic() < deadline:
+			time.sleep(0.25)
+			exited = not bool(self.__chrome_pids(eff_udd))
+		return {'exited': exited, 'method': method if triggered else 'unavailable'}
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__relaunch_and_verify()`
+	# @uses :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.launch_detached()`
+	def launch_detached(self, chrome_exe: Path, launch_args: list[str]) -> dict:
+		return self.__os.launch_detached(chrome_exe, launch_args)
+	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__relaunch_and_verify()`
+	# @uses :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.apply_repair()`
+	# @uses :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.enum_windows()`
+	def restore_placement(self, snapshot: dict, *, user_data_dir: Path, timeout: float=30.0) -> dict:
+		before = list(snapshot.get('windows') or [])
+		after = self.__wait_windows_stabilized(user_data_dir, len(before), timeout)
+		repairs = self.compute_placement_repairs(before, after)
+		applied = [rep for rep in repairs if self.__os.apply_repair(rep)]
+		if applied:
+			time.sleep(0.35)
+			after = self.__os.enum_windows(set(self.__chrome_pids(user_data_dir)))
+		return {'after_window_count': len(after), 'before_window_count': len(before), 'repaired_windows': applied, 'zoomed_after': sum((1 for w in after if w.get('zoomed')))}
+	# @used-by :meth:`ChromeWindowSnapshot.__close_via_cdp()`
+	# @used-by :meth:`ChromeWindowSnapshot.__verify_cdp_browser()`
+	@classmethod
+	def __cmdline_matches_udd(cls, mux: Any, user_data_dir: Path) -> bool:
+		res = mux.send('Browser.getBrowserCommandLine', {})
+		args = [str(a) for a in ((res or {}).get('arguments') or [])] if isinstance(res, dict) else []
+		udd = cls.__extract_flag(args, '--user-data-dir')
+		return None is not udd and str(Path(udd).resolve()).casefold() == str(user_data_dir.resolve()).casefold()
+	# @used-by :meth:`ChromeWindowSnapshot.__read_shortcut_args()`
+	@staticmethod
+	def __default_shortcut_dir() -> Path | None:
+		home = Path.home()
+		cands = (home / 'OneDrive' / 'Desktop', home / 'Desktop')
+		return next((p for p in cands if p.is_dir()), None)
+	# @used-by :meth:`ChromeWindowSnapshot.__cmdline_matches_udd()`
+	# @used-by :meth:`ChromeWindowSnapshot.filter_pids_for_user_data_dir()`
+	# @used-by :meth:`ChromeWindowSnapshot.select_shortcut_tokens()`
+	@staticmethod
+	def __extract_flag(toks: list[str], flag: str) -> str | None:
+		pref = f'{flag}='
+		r: str | None = None
+		for idx, tok in enumerate(toks):
+			if tok.startswith(pref):
+				r = tok[len(pref):].strip('"')
+				break
+			if tok == flag and idx + 1 < len(toks):
+				r = toks[idx + 1].strip('"')
+				break
+		return r
+	# @used-by :meth:`ChromeWindowSnapshot.compute_placement_repairs()`
+	@classmethod
+	def __needs_repair(cls, before: dict, after: dict) -> bool:
+		b_norm = list(before.get('normal_rect') or [0, 0, 0, 0])
+		a_norm = list(after.get('normal_rect') or [0, 0, 0, 0])
+		b_rect = list(before.get('rect') or b_norm)
+		a_rect = list(after.get('rect') or a_norm)
+		norm_drift = any((cls.RECT_TOLERANCE_PX < abs(int(x) - int(y)) for x, y in zip(b_norm, a_norm)))
+		rect_drift = any((cls.RECT_TOLERANCE_PX < abs(int(x) - int(y)) for x, y in zip(b_rect, a_rect)))
+		flags_drift = int(before.get('flags') or 0) != int(after.get('flags') or 0)
+		return bool(before.get('zoomed')) != bool(after.get('zoomed')) or bool(before.get('minimized')) != bool(after.get('minimized')) or norm_drift or rect_drift or flags_drift
+	# @used-by :meth:`ChromeWindowSnapshot.capture()`
+	@staticmethod
+	def __read_active_profiles(user_data_dir: Path) -> list[str]:
+		ls = user_data_dir / 'Local State'
+		r: list[str] = []
+		if ls.is_file():
+			try:
+				data = json.loads(ls.read_text(encoding='utf-8'))
+				raw = (data.get('profile') or {}).get('last_active_profiles') or []
+				r = [str(p).strip() for p in raw if str(p).strip()]
+			except (OSError, ValueError):
+				r = []
+		return r
 	# @used-by :meth:`ChromeWindowSnapshot.restore_placement()`
 	@classmethod
 	def compute_placement_repairs(cls, before_windows: list[dict], after_windows: list[dict]) -> list[dict]:
@@ -199,29 +234,6 @@ class ChromeWindowSnapshot:
 					matched.add(pid)
 					changed = True
 		return sorted(matched)
-	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__execute_restart()`
-	# @uses :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.close_via_uia()`
-	def graceful_exit(self, snapshot: dict, *, user_data_dir: Path | None=None, timeout: float=30.0) -> dict:
-		eff_udd = user_data_dir if None is not user_data_dir else Path(str(snapshot.get('user_data_dir') or '.'))
-		method, triggered = ('none', False)
-		if snapshot.get('cdp_active') and self.__close_via_cdp(snapshot.get('cdp_endpoint'), snapshot.get('cdp_ws_path'), eff_udd):
-			method, triggered = ('cdp_browser_close', True)
-		else:
-			wins = sorted(snapshot.get('windows') or [], key=lambda w: (bool(w.get('minimized')), int(w.get('z_order') or 0)))
-			for win in wins:
-				if self.__os.close_via_uia(int(win['hwnd'])):
-					method, triggered = ('uia_app_menu_exit', True)
-					break
-		deadline = time.monotonic() + max(1.0, float(timeout))
-		exited = triggered and (not bool(self.__chrome_pids(eff_udd)))
-		while triggered and (not exited) and time.monotonic() < deadline:
-			time.sleep(0.25)
-			exited = not bool(self.__chrome_pids(eff_udd))
-		return {'exited': exited, 'method': method if triggered else 'unavailable'}
-	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__relaunch_and_verify()`
-	# @uses :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.launch_detached()`
-	def launch_detached(self, chrome_exe: Path, launch_args: list[str]) -> dict:
-		return self.__os.launch_detached(chrome_exe, launch_args)
 	# @used-by :meth:`ChromeWindowSnapshot.build_launch_args()`
 	@staticmethod
 	def normalize_launch_args(raw_args: list[str], *, user_data_dir: Path, profile_name: str, debug_port: int=DEFAULT_DEBUG_PORT) -> list[str]:
@@ -238,18 +250,6 @@ class ChromeWindowSnapshot:
 			elif tok and (not tok.startswith(drop_eq)):
 				kept.append(tok)
 		return [*kept, f'--profile-directory={profile_name}', f'--remote-debugging-port={int(debug_port)}', f'--user-data-dir={user_data_dir}']
-	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__relaunch_and_verify()`
-	# @uses :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.apply_repair()`
-	# @uses :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.enum_windows()`
-	def restore_placement(self, snapshot: dict, *, user_data_dir: Path, timeout: float=30.0) -> dict:
-		before = list(snapshot.get('windows') or [])
-		after = self.__wait_windows_stabilized(user_data_dir, len(before), timeout)
-		repairs = self.compute_placement_repairs(before, after)
-		applied = [rep for rep in repairs if self.__os.apply_repair(rep)]
-		if applied:
-			time.sleep(0.35)
-			after = self.__os.enum_windows(set(self.__chrome_pids(user_data_dir)))
-		return {'after_window_count': len(after), 'before_window_count': len(before), 'repaired_windows': applied, 'zoomed_after': sum((1 for w in after if w.get('zoomed')))}
 	# @used-by :meth:`ChromeWindowSnapshot.__read_shortcut_args()`
 	@classmethod
 	def select_shortcut_tokens(cls, rows: list[dict], profile_name: str) -> list[str]:

@@ -15,6 +15,12 @@ import sqlite3
 class LiteOverrideCli:
 	__MIN_REASON_LEN = 10
 	__RESOLVE_ERRORS = (OSError, RuntimeError, ValueError, sqlite3.Error)
+	# @used-by :meth:`LiteOverrideCli.register_commands()`
+	def register(self, register_fn: Callable) -> None:
+		common = (('project', {'type': Path}), ('--conversation', {'help': 'Actual current native conversation UUID; Codex can use CODEX_THREAD_ID'}), ('--backend', {'type': Path, 'help': 'Optional explicit native backend directory override'}), ('--journal', {'type': Path, 'help': 'Optional explicit journal directory override'}))
+		register_fn('lite-disable', 'Revoke an active or prepared one-shot lite override lease for the current turn', (*common, ('--reason', {'default': '', 'help': 'Optional audit reason for revoking the one-shot lite lease'})), LiteOverrideCli.__exec_lite_disable, exit_code_fn=lambda res: 0 if res.get('valid') else 2)
+		register_fn('lite-enable', 'Enable a user-authorized one-shot lite override lease for the current active turn', (*common, ('--reason', {'required': True, 'help': 'Explicit explanation (>= 10 chars) of the Harness gate loop or deadlock'})), LiteOverrideCli.__exec_lite_enable, exit_code_fn=lambda res: 0 if res.get('valid') else 2)
+		register_fn('lite-status', 'Inspect effective strict/lite mode and lease status for the current active turn', common, LiteOverrideCli.__exec_lite_status, exit_code_fn=lambda res: 0 if res.get('valid') else 2)
 	# 2026-12-24 "Retire legacy regex consent and journal opt-out parsers into AspectCatalog": https://github.com/dmitry-ai/harness/issues/874
 	# @used-by :meth:`LiteOverrideCli.__exec_lite_enable()`
 	@staticmethod
@@ -128,12 +134,6 @@ class LiteOverrideCli:
 			turn_key = dfh_turn_key(native, turn)
 			state = LiteOverrideCli.__read_turn_state_readonly(root_p, turn_key) if load_state else None
 		return (root_p, native, turn_key, turn, state)
-	# @used-by :meth:`LiteOverrideCli.register_commands()`
-	def register(self, register_fn: Callable) -> None:
-		common = (('project', {'type': Path}), ('--conversation', {'help': 'Actual current native conversation UUID; Codex can use CODEX_THREAD_ID'}), ('--backend', {'type': Path, 'help': 'Optional explicit native backend directory override'}), ('--journal', {'type': Path, 'help': 'Optional explicit journal directory override'}))
-		register_fn('lite-disable', 'Revoke an active or prepared one-shot lite override lease for the current turn', (*common, ('--reason', {'default': '', 'help': 'Optional audit reason for revoking the one-shot lite lease'})), LiteOverrideCli.__exec_lite_disable, exit_code_fn=lambda res: 0 if res.get('valid') else 2)
-		register_fn('lite-enable', 'Enable a user-authorized one-shot lite override lease for the current active turn', (*common, ('--reason', {'required': True, 'help': 'Explicit explanation (>= 10 chars) of the Harness gate loop or deadlock'})), LiteOverrideCli.__exec_lite_enable, exit_code_fn=lambda res: 0 if res.get('valid') else 2)
-		register_fn('lite-status', 'Inspect effective strict/lite mode and lease status for the current active turn', common, LiteOverrideCli.__exec_lite_status, exit_code_fn=lambda res: 0 if res.get('valid') else 2)
 	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_cli_group()`
 	@staticmethod
 	def register_commands(register_fn: Callable) -> None:

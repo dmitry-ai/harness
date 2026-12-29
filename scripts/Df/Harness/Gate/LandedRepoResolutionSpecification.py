@@ -38,6 +38,105 @@ class LandedRepoResolutionSpecification:
 		self.__landed = landed
 		self.__norm = norm_path_fn
 		self.__reflog_cache: dict[str, dict[str, float]] = {}
+	# 2026-12-29
+	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1210
+	# @used-by :meth:`LandedRepoResolutionSpecification.__matches_landed_path()`
+	# @used-by :meth:`LandedRepoResolutionSpecification.is_entry_resolved()`
+	def __has_rotated_reflog_land(self, raw_rr: str, d_ts: float) -> bool:
+		ws_root, wt_name = self.__workspace_removed_worktree(raw_rr)
+		r = False
+		if ws_root and wt_name:
+			branch = f'task/{wt_name}'.casefold() if self.__casefold else f'task/{wt_name}'
+			for cand in self.__workspace_repos(ws_root):
+				m_ts = self.__load_ff_merges(cand).get(branch)
+				if None is not m_ts and m_ts >= d_ts:
+					r = True
+					break
+		return r
+	# 2026-12-29
+	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1210
+	# @used-by :meth:`LandedRepoResolutionSpecification.is_entry_resolved()`
+	def __has_workspace_wt_land(self, rr: str, d_ts: float) -> bool:
+		prefixes = (f'{rr}{self.__WT_SEG}', f'{rr}/_{self.__WT_SEG}')
+		return any((k.startswith(prefixes) and ts >= d_ts for k, ts in self.__landed.items()))
+	# 2026-12-28
+	# "Resolve landed worktree git denials in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1149
+	# @used-by :meth:`LandedRepoResolutionSpecification.is_entry_resolved()`
+	def __legacy_v0_landed(self, entry: Mapping[str, Any], d_ts: float, max_display_len: int) -> bool:
+		td, r = (str(entry.get('target_display') or ''), False)
+		if 0 < len(td) < max_display_len:
+			from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
+			paths = MainCheckoutMutationSpecification.extract_mutating_target_paths(td, self.__legacy_v0_base_cwd(td, entry))
+			r = self.__targets_landed(paths, d_ts)
+		return r
+	# 2026-12-29
+	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1210
+	# @used-by :meth:`LandedRepoResolutionSpecification.__has_rotated_reflog_land()`
+	def __load_ff_merges(self, main_repo: str) -> dict[str, float]:
+		rk = self.__norm(main_repo)
+		if rk not in self.__reflog_cache:
+			merged: dict[str, float] = {}
+			for ln in self.__read_head_log(main_repo):
+				if None is not (hit := self.__parse_any_ff_merge(ln)):
+					bk = hit[0].casefold() if self.__casefold else hit[0]
+					merged[bk] = max(merged.get(bk, -1.0), hit[1])
+			self.__reflog_cache[rk] = merged
+		return self.__reflog_cache[rk]
+	# 2026-12-28
+	# "Resolve landed worktree git denials in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1149
+	# @used-by :meth:`LandedRepoResolutionSpecification.__targets_landed()`
+	def __matches_landed_path(self, raw_t: str, norm_p: str, d_ts: float) -> bool:
+		exact = norm_p in self.__landed and self.__landed[norm_p] >= d_ts
+		sub = any((ts >= d_ts and self.__is_worktree_path(lp) and norm_p.startswith(f'{lp}/') for lp, ts in self.__landed.items()))
+		return exact or sub or self.__has_rotated_reflog_land(raw_t, d_ts)
+	# 2026-12-28
+	# "Resolve landed worktree git denials in UnresolvedActionLedger":
+	# https://github.com/dmitry-ai/harness/issues/1149
+	# @used-by :meth:`LandedRepoResolutionSpecification.__legacy_v0_landed()`
+	# @used-by :meth:`LandedRepoResolutionSpecification.is_entry_resolved()`
+	def __targets_landed(self, raw_targets: Any, d_ts: float) -> bool:
+		r = False
+		if isinstance(raw_targets, (list, tuple)) and raw_targets:
+			pairs = [(str(t).strip(), self.__norm(t)) if isinstance(t, (str, Path)) and str(t).strip() else ('', '') for t in raw_targets]
+			r = all((bool(p) and self.__matches_landed_path(raw_t, p, d_ts) for raw_t, p in pairs))
+		return r
+	# 2026-12-29
+	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1210
+	# @used-by :meth:`LandedRepoResolutionSpecification.__has_rotated_reflog_land()`
+	def __workspace_repos(self, ws_root: str) -> tuple[str, ...]:
+		ws_norm, seen, repos = (self.__norm(ws_root), set(), [])
+		prefix = f'{ws_norm}/'
+		extra = [c for c in self.__landed if self.__WT_SEG not in c and (c == ws_norm or c.startswith(prefix))]
+		for c in (*self.__workspace_git_dirs(Path(ws_root)), *extra):
+			if (nk := self.__norm(c)) not in seen and (Path(c) / '.git').exists():
+				seen.add(nk)
+				repos.append(c)
+		return tuple(repos)
+	# 2026-12-29
+	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1210
+	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.read_unresolved()`
+	def is_entry_resolved(self, entry: Mapping[str, Any], d_ts: float | None, max_display_len: int=160) -> bool:
+		# 2026-12-28
+		# "Resolve landed worktree git denials in UnresolvedActionLedger":
+		# https://github.com/dmitry-ai/harness/issues/1149
+		if None is d_ts:
+			r = False
+		elif 'target_repos' in entry:
+			r = self.__targets_landed(entry.get('target_repos'), d_ts)
+		elif self.__GIT_MUTATION_GATE == str(entry.get('gate_name') or ''):
+			r = self.__legacy_v0_landed(entry, d_ts, max_display_len)
+		else:
+			raw_rr = str(entry.get('repo_root') or '').strip()
+			rr = self.__norm(raw_rr) if raw_rr else ''
+			r = bool(rr) and ((rr in self.__landed and self.__landed[rr] >= d_ts) or ('cmd:harness:worktree-cleanup' == entry.get('target_key') and self.__has_workspace_wt_land(rr, d_ts)) or self.__has_rotated_reflog_land(raw_rr, d_ts))
+		return r
 	# 2026-12-28
 	# "Resolve superseded worktree_cleanup denials in LandedRepoResolutionSpecification after same-repo landing":
 	# https://github.com/dmitry-ai/harness/issues/1176
@@ -77,29 +176,6 @@ class LandedRepoResolutionSpecification:
 				cand = Path(raw.split(':', 1)[1].strip())
 				r = cand if cand.is_absolute() else (repo / cand).resolve()
 		return r
-	# 2026-12-29
-	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
-	# https://github.com/dmitry-ai/harness/issues/1210
-	# @used-by :meth:`LandedRepoResolutionSpecification.__matches_landed_path()`
-	# @used-by :meth:`LandedRepoResolutionSpecification.is_entry_resolved()`
-	def __has_rotated_reflog_land(self, raw_rr: str, d_ts: float) -> bool:
-		ws_root, wt_name = self.__workspace_removed_worktree(raw_rr)
-		r = False
-		if ws_root and wt_name:
-			branch = f'task/{wt_name}'.casefold() if self.__casefold else f'task/{wt_name}'
-			for cand in self.__workspace_repos(ws_root):
-				m_ts = self.__load_ff_merges(cand).get(branch)
-				if None is not m_ts and m_ts >= d_ts:
-					r = True
-					break
-		return r
-	# 2026-12-29
-	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
-	# https://github.com/dmitry-ai/harness/issues/1210
-	# @used-by :meth:`LandedRepoResolutionSpecification.is_entry_resolved()`
-	def __has_workspace_wt_land(self, rr: str, d_ts: float) -> bool:
-		prefixes = (f'{rr}{self.__WT_SEG}', f'{rr}/_{self.__WT_SEG}')
-		return any((k.startswith(prefixes) and ts >= d_ts for k, ts in self.__landed.items()))
 	# 2026-12-28
 	# "Resolve clean non-tested worktree landings in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1135
@@ -138,31 +214,6 @@ class LandedRepoResolutionSpecification:
 				if 1 == len(invs) and (not invs[0][1]) and None is invs[0][2] and (not any(('-C' == k for k, _ in GitWriteCommandInspector.parse_git_argv(GitWriteCommandInspector.normalize_git_argv(invs[0][0]))[1]))):
 					r = rr
 		return r
-	# 2026-12-28
-	# "Resolve landed worktree git denials in UnresolvedActionLedger":
-	# https://github.com/dmitry-ai/harness/issues/1149
-	# @used-by :meth:`LandedRepoResolutionSpecification.is_entry_resolved()`
-	def __legacy_v0_landed(self, entry: Mapping[str, Any], d_ts: float, max_display_len: int) -> bool:
-		td, r = (str(entry.get('target_display') or ''), False)
-		if 0 < len(td) < max_display_len:
-			from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutationSpecification
-			paths = MainCheckoutMutationSpecification.extract_mutating_target_paths(td, self.__legacy_v0_base_cwd(td, entry))
-			r = self.__targets_landed(paths, d_ts)
-		return r
-	# 2026-12-29
-	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
-	# https://github.com/dmitry-ai/harness/issues/1210
-	# @used-by :meth:`LandedRepoResolutionSpecification.__has_rotated_reflog_land()`
-	def __load_ff_merges(self, main_repo: str) -> dict[str, float]:
-		rk = self.__norm(main_repo)
-		if rk not in self.__reflog_cache:
-			merged: dict[str, float] = {}
-			for ln in self.__read_head_log(main_repo):
-				if None is not (hit := self.__parse_any_ff_merge(ln)):
-					bk = hit[0].casefold() if self.__casefold else hit[0]
-					merged[bk] = max(merged.get(bk, -1.0), hit[1])
-			self.__reflog_cache[rk] = merged
-		return self.__reflog_cache[rk]
 	# 2026-12-29
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
@@ -170,14 +221,6 @@ class LandedRepoResolutionSpecification:
 	@staticmethod
 	def __matches_cid(rec: Mapping[str, Any], cid_low: str | None) -> bool:
 		return None is cid_low or cid_low in (str(rec.get('conversation_id') or '').strip().lower(), str(rec.get('actor_conversation_id') or '').strip().lower())
-	# 2026-12-28
-	# "Resolve landed worktree git denials in UnresolvedActionLedger":
-	# https://github.com/dmitry-ai/harness/issues/1149
-	# @used-by :meth:`LandedRepoResolutionSpecification.__targets_landed()`
-	def __matches_landed_path(self, raw_t: str, norm_p: str, d_ts: float) -> bool:
-		exact = norm_p in self.__landed and self.__landed[norm_p] >= d_ts
-		sub = any((ts >= d_ts and self.__is_worktree_path(lp) and norm_p.startswith(f'{lp}/') for lp, ts in self.__landed.items()))
-		return exact or sub or self.__has_rotated_reflog_land(raw_t, d_ts)
 	# 2026-12-28
 	# "Resolve landed worktree git denials in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1149
@@ -257,17 +300,6 @@ class LandedRepoResolutionSpecification:
 			hits = [ts for ln in cls.__read_head_log(main_repo) if None is not (ts := cls.__parse_ff_merge_ts(ln, branch)) and (None is cleanup_ts or ts <= cleanup_ts + 2.0)]
 			r = max(hits) if hits else None
 		return r
-	# 2026-12-28
-	# "Resolve landed worktree git denials in UnresolvedActionLedger":
-	# https://github.com/dmitry-ai/harness/issues/1149
-	# @used-by :meth:`LandedRepoResolutionSpecification.__legacy_v0_landed()`
-	# @used-by :meth:`LandedRepoResolutionSpecification.is_entry_resolved()`
-	def __targets_landed(self, raw_targets: Any, d_ts: float) -> bool:
-		r = False
-		if isinstance(raw_targets, (list, tuple)) and raw_targets:
-			pairs = [(str(t).strip(), self.__norm(t)) if isinstance(t, (str, Path)) and str(t).strip() else ('', '') for t in raw_targets]
-			r = all((bool(p) and self.__matches_landed_path(raw_t, p, d_ts) for raw_t, p in pairs))
-		return r
 	# 2026-12-29
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
@@ -290,19 +322,6 @@ class LandedRepoResolutionSpecification:
 		ws, tail = (norm[:idx], norm[idx + len(cls.__WT_SEG):]) if 0 < idx else ('', '')
 		ws = ws[:-2] if ws.endswith('/_') else ws
 		return (ws, tail) if ws and tail and '/' not in tail and (not Path(raw_rr).exists()) else ('', '')
-	# 2026-12-29
-	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
-	# https://github.com/dmitry-ai/harness/issues/1210
-	# @used-by :meth:`LandedRepoResolutionSpecification.__has_rotated_reflog_land()`
-	def __workspace_repos(self, ws_root: str) -> tuple[str, ...]:
-		ws_norm, seen, repos = (self.__norm(ws_root), set(), [])
-		prefix = f'{ws_norm}/'
-		extra = [c for c in self.__landed if self.__WT_SEG not in c and (c == ws_norm or c.startswith(prefix))]
-		for c in (*self.__workspace_git_dirs(Path(ws_root)), *extra):
-			if (nk := self.__norm(c)) not in seen and (Path(c) / '.git').exists():
-				seen.add(nk)
-				repos.append(c)
-		return tuple(repos)
 	# 2026-12-28
 	# "Resolve landed worktree git denials in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1149
@@ -317,25 +336,6 @@ class LandedRepoResolutionSpecification:
 			r['target_repos'] = cls.__merge_prev_targets(prev, list(dict.fromkeys((norm_path_fn(p) for p in paths))))
 		elif isinstance(prev, Mapping) and bool(prev) and (not prev.get('resolved')) and ('target_repos' in prev or cls.__GIT_MUTATION_GATE == str(prev.get('gate_name') or '')):
 			r['target_repos'] = []
-		return r
-	# 2026-12-29
-	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
-	# https://github.com/dmitry-ai/harness/issues/1210
-	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.read_unresolved()`
-	def is_entry_resolved(self, entry: Mapping[str, Any], d_ts: float | None, max_display_len: int=160) -> bool:
-		# 2026-12-28
-		# "Resolve landed worktree git denials in UnresolvedActionLedger":
-		# https://github.com/dmitry-ai/harness/issues/1149
-		if None is d_ts:
-			r = False
-		elif 'target_repos' in entry:
-			r = self.__targets_landed(entry.get('target_repos'), d_ts)
-		elif self.__GIT_MUTATION_GATE == str(entry.get('gate_name') or ''):
-			r = self.__legacy_v0_landed(entry, d_ts, max_display_len)
-		else:
-			raw_rr = str(entry.get('repo_root') or '').strip()
-			rr = self.__norm(raw_rr) if raw_rr else ''
-			r = bool(rr) and ((rr in self.__landed and self.__landed[rr] >= d_ts) or ('cmd:harness:worktree-cleanup' == entry.get('target_key') and self.__has_workspace_wt_land(rr, d_ts)) or self.__has_rotated_reflog_land(raw_rr, d_ts))
 		return r
 	# 2026-12-29
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":

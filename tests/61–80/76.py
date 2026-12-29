@@ -17,17 +17,6 @@ import unittest
 # @used-by :mod:`unittest`
 class T76(unittest.TestCase):
 	# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
-	# @used-by :meth:`T76.t5()`
-	# @used-by :meth:`T76.t6()`
-	@staticmethod
-	def _write_issue(root: Path, num: int, body: str, parent_num: int | None=None) -> Path:
-		ev_dir = root / '\ua616' / 'KB' / 'Evidence' / 'github' / 'acme__demo'
-		ev_dir.mkdir(parents=True, exist_ok=True)
-		ev_p = ev_dir / f'issue-{num}.json'
-		rec = {'issue': {'body': body, 'number': num, 'parent_number': parent_num, 'state': 'open'}, 'number': num, 'parent_number': parent_num, 'state': 'open'}
-		ev_p.write_text(json.dumps(rec), encoding='utf-8')
-		return ev_p
-	# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		valid = 'Scope Kind: `executable_code`\nTarget Slice: `scripts/Df/Harness/Issue/A.py`, `scripts/Df/Harness/Issue/B.py`\nAcceptance Invariant: `A` validates passports and `B` blocks unwaived parent commits.'
@@ -108,5 +97,16 @@ class T76(unittest.TestCase):
 		valid = 'Scope Kind: `executable_code`\nTarget Slice: `scripts/Df/Harness/Issue/A.py`\nAcceptance Invariant: `A` strips Emergency Mode metadata headers cleanly.'
 		prefixed = '```json\n{\n\t"Time": "2026-12-28T06:00:00+03:00",\n\t"Issue": "https://github.com/dmitry-ai/harness/issues/1175",\n\t"Project": {\n\t\t"Path": "C:/work/demo"\n\t},\n\t"Emergency Mode": {\n\t\t"Status": "active"\n\t}\n}\n```\n\n' + valid
 		self.assertEqual(valid, AtomicIssueContractSpecification.strip_leading_metadata(prefixed))
+	# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
+	# @used-by :meth:`T76.t5()`
+	# @used-by :meth:`T76.t6()`
+	@staticmethod
+	def _write_issue(root: Path, num: int, body: str, parent_num: int | None=None) -> Path:
+		ev_dir = root / '\ua616' / 'KB' / 'Evidence' / 'github' / 'acme__demo'
+		ev_dir.mkdir(parents=True, exist_ok=True)
+		ev_p = ev_dir / f'issue-{num}.json'
+		rec = {'issue': {'body': body, 'number': num, 'parent_number': parent_num, 'state': 'open'}, 'number': num, 'parent_number': parent_num, 'state': 'open'}
+		ev_p.write_text(json.dumps(rec), encoding='utf-8')
+		return ev_p
 if '__main__' == __name__:
 	unittest.main()

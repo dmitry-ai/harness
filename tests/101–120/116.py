@@ -31,55 +31,6 @@ class T116(unittest.TestCase):
 	# 2026-12-28
 	# "Implement Emergency Mode accountability gate across completion and stop planes":
 	# https://github.com/dmitry-ai/harness/issues/1166
-	# @used-by :meth:`T116.t3()`
-	# @used-by :meth:`T116.t9()`
-	@staticmethod
-	def _answer_ctx(root: Path, tdir: Path, cid: str, resp: str) -> dict:
-		pol = TurnAspectPolicy.from_dict({'effective': {'grants': {}, 'revokes': {}}, 'presets': ['emergency']})
-		return {'aspect_policy': pol, 'comp_chk': {'verified': False}, 'conversation_id': cid, 'del_chk': {'verified': True}, 'evicted_cited': [], 'exec5_chk': {'verified': False, 'violations': [{'commands': ['git status']}]}, 'http_chk': {'verified': True}, 'issue_first_chk': {'verified': False, 'violations': ['missing issue']}, 'lang_errs': ['stub'], 'lifecycle_chk': {'verified': True}, 'link_errs': ['bad link'], 'native': {'conversation_id': cid}, 'prob_errs': [], 'response': resp, 'role': 'primary', 'root': root, 'source_errs': [], 'tdd_chk': {'verified': True}, 'turn': {'requests': [{'text': 'fix site'}], 'start_step': 5}, 'turn_key': 'tk_em', 'turns_dir': tdir, 'value': {'conversation_id': cid, 'key': 'tk_em', 'native_start_step': 5}, 'wf_errs': ['workflow err']}
-	# 2026-12-28
-	# "Implement Emergency Mode accountability gate across completion and stop planes":
-	# https://github.com/dmitry-ai/harness/issues/1166
-	# @used-by :meth:`T116.t6()`
-	# @used-by :meth:`T116.t7()`
-	# @used-by :meth:`T116.t8()`
-	@staticmethod
-	def _seed_stop_workspace(root: Path, cid: str, reply: str) -> tuple[dict, Path]:
-		(root / '\ua616').mkdir(parents=True, exist_ok=True)
-		(root / '\ua616/project.json').write_text(json.dumps({'name': 'demo'}), encoding='utf-8')
-		be = root / 'ag_be'
-		log_p = be / 'brain' / cid / '.system_generated/logs/transcript_full.jsonl'
-		log_p.parent.mkdir(parents=True, exist_ok=True)
-		rows = [{'content': 'site is down', 'step_index': 1, 'type': 'USER_INPUT'}, {'content': reply, 'step_index': 2, 'type': 'PLANNER_RESPONSE'}]
-		log_p.write_text('\n'.join((json.dumps(r) for r in rows)) + '\n', encoding='utf-8')
-		payload = {'conversationId': cid, 'cwd': str(root), 'fullyIdle': True, 'terminationReason': 'NO_TOOL_CALL', 'transcriptPath': str(log_p)}
-		return (payload, be)
-	# 2026-12-28
-	# "Implement Emergency Mode accountability gate across completion and stop planes":
-	# https://github.com/dmitry-ai/harness/issues/1166
-	# @used-by :meth:`T116.t1()`
-	# @used-by :meth:`T116.t10()`
-	# @used-by :meth:`T116.t11()`
-	# @used-by :meth:`T116.t2()`
-	# @used-by :meth:`T116.t3()`
-	# @used-by :meth:`T116.t4()`
-	# @used-by :meth:`T116.t5()`
-	# @used-by :meth:`T116.t6()`
-	# @used-by :meth:`T116.t7()`
-	# @used-by :meth:`T116.t8()`
-	# @used-by :meth:`T116.t9()`
-	@classmethod
-	def _tmp_turns(cls, name: str) -> tuple[Path, Path]:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		tdir = root / '\ua616/data/turns'
-		tdir.mkdir(parents=True, exist_ok=True)
-		return (root, tdir)
-	# 2026-12-28
-	# "Implement Emergency Mode accountability gate across completion and stop planes":
-	# https://github.com/dmitry-ai/harness/issues/1166
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		_, tdir = self._tmp_turns('spec_sources')
@@ -267,3 +218,52 @@ class T116(unittest.TestCase):
 		self.assertNotIn('Emergency Mode', no_em)
 		self.assertEqual('active', with_em['Emergency Mode']['Status'])
 		self.assertEqual('agent_cli', with_em['Emergency Mode']['Trigger'])
+	# 2026-12-28
+	# "Implement Emergency Mode accountability gate across completion and stop planes":
+	# https://github.com/dmitry-ai/harness/issues/1166
+	# @used-by :meth:`T116.t3()`
+	# @used-by :meth:`T116.t9()`
+	@staticmethod
+	def _answer_ctx(root: Path, tdir: Path, cid: str, resp: str) -> dict:
+		pol = TurnAspectPolicy.from_dict({'effective': {'grants': {}, 'revokes': {}}, 'presets': ['emergency']})
+		return {'aspect_policy': pol, 'comp_chk': {'verified': False}, 'conversation_id': cid, 'del_chk': {'verified': True}, 'evicted_cited': [], 'exec5_chk': {'verified': False, 'violations': [{'commands': ['git status']}]}, 'http_chk': {'verified': True}, 'issue_first_chk': {'verified': False, 'violations': ['missing issue']}, 'lang_errs': ['stub'], 'lifecycle_chk': {'verified': True}, 'link_errs': ['bad link'], 'native': {'conversation_id': cid}, 'prob_errs': [], 'response': resp, 'role': 'primary', 'root': root, 'source_errs': [], 'tdd_chk': {'verified': True}, 'turn': {'requests': [{'text': 'fix site'}], 'start_step': 5}, 'turn_key': 'tk_em', 'turns_dir': tdir, 'value': {'conversation_id': cid, 'key': 'tk_em', 'native_start_step': 5}, 'wf_errs': ['workflow err']}
+	# 2026-12-28
+	# "Implement Emergency Mode accountability gate across completion and stop planes":
+	# https://github.com/dmitry-ai/harness/issues/1166
+	# @used-by :meth:`T116.t6()`
+	# @used-by :meth:`T116.t7()`
+	# @used-by :meth:`T116.t8()`
+	@staticmethod
+	def _seed_stop_workspace(root: Path, cid: str, reply: str) -> tuple[dict, Path]:
+		(root / '\ua616').mkdir(parents=True, exist_ok=True)
+		(root / '\ua616/project.json').write_text(json.dumps({'name': 'demo'}), encoding='utf-8')
+		be = root / 'ag_be'
+		log_p = be / 'brain' / cid / '.system_generated/logs/transcript_full.jsonl'
+		log_p.parent.mkdir(parents=True, exist_ok=True)
+		rows = [{'content': 'site is down', 'step_index': 1, 'type': 'USER_INPUT'}, {'content': reply, 'step_index': 2, 'type': 'PLANNER_RESPONSE'}]
+		log_p.write_text('\n'.join((json.dumps(r) for r in rows)) + '\n', encoding='utf-8')
+		payload = {'conversationId': cid, 'cwd': str(root), 'fullyIdle': True, 'terminationReason': 'NO_TOOL_CALL', 'transcriptPath': str(log_p)}
+		return (payload, be)
+	# 2026-12-28
+	# "Implement Emergency Mode accountability gate across completion and stop planes":
+	# https://github.com/dmitry-ai/harness/issues/1166
+	# @used-by :meth:`T116.t1()`
+	# @used-by :meth:`T116.t10()`
+	# @used-by :meth:`T116.t11()`
+	# @used-by :meth:`T116.t2()`
+	# @used-by :meth:`T116.t3()`
+	# @used-by :meth:`T116.t4()`
+	# @used-by :meth:`T116.t5()`
+	# @used-by :meth:`T116.t6()`
+	# @used-by :meth:`T116.t7()`
+	# @used-by :meth:`T116.t8()`
+	# @used-by :meth:`T116.t9()`
+	@classmethod
+	def _tmp_turns(cls, name: str) -> tuple[Path, Path]:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		tdir = root / '\ua616/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		return (root, tdir)

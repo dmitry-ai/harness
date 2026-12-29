@@ -28,22 +28,6 @@ class EvidenceQuerier:
 		self.__max_excerpt_chars, self.__exact_url_match, self.__valid_only = (max(1, int(max_excerpt_chars)), exact_url_match, valid_only)
 		self.__per_url_quotes = per_url_quotes
 		self.__allowed_error_probe_urls = {self.__norm_url(str(u)).lower() for u in (allowed_error_probe_urls or ()) if str(u or '').strip()}
-	# @used-by :meth:`EvidenceQuerier.__summarize_bundle()`
-	@staticmethod
-	def __attach_anchors(entry: dict, state: dict) -> None:
-		semantic: list[str] = []
-		for a in sorted(state['raw_anchors']):
-			if a in state['ambiguous_anchors'] or re.fullmatch('L(?:C)?\\d+(?:-L?(?:C)?\\d+)?', a):
-				continue
-			if a.startswith('user-content-') and 13 < len(a) and (a[13:] in state['raw_anchors']):
-				continue
-			semantic.append(a)
-		entry['anchors'] = semantic
-		sec_idx = []
-		for h in state['headings']:
-			sa = [str(x) for x in (h.get('section_anchors') or ()) if x and str(x) not in state['ambiguous_anchors']]
-			sec_idx.append({'level': h.get('level'), 'heading': h.get('text'), 'anchor': f'#{sa[0]}' if sa else (f"#{h['anchor']}" if h.get('anchor') else None)})
-		entry['sections'] = sec_idx
 	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
 	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
@@ -71,23 +55,6 @@ class EvidenceQuerier:
 			plain = live_text or str(state.get('plain_text') or '').strip()
 			sec_texts = [] if plain else [str(s.get('content') or '').strip() for s in eff_secs if str(s.get('content') or '').strip()]
 			r = (eff_secs, plain or '\n'.join(sec_texts) or raw_text or '')
-		return r
-	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
-	# @used-by :meth:`EvidenceQuerier.__collect_quote_windows()`
-	@staticmethod
-	def __center_window(text: str, rx: re.Pattern[str], limit: int) -> str:
-		flat = ' '.join(text.split())
-		if limit >= len(flat):
-			r = flat
-		else:
-			m = rx.search(flat)
-			if None is m:
-				r = flat[:limit]
-			else:
-				m_start, m_end = m.span()
-				pad = max(0, (limit - (m_end - m_start)) // 2)
-				start = max(0, min(m_start - pad, len(flat) - limit))
-				r = flat[start:start + limit].strip()
 		return r
 	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 	# @used-by :meth:`EvidenceQuerier.__attach_excerpt()`
@@ -129,25 +96,6 @@ class EvidenceQuerier:
 		else:
 			r = ' | '.join((f'[{k}] {v}' for k, v in anchor_map.items()))[:self.__max_excerpt_chars]
 		return r
-	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
-	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
-	# @used-by :meth:`EvidenceQuerier.__attach_grep()`
-	# @used-by :meth:`EvidenceQuerier.__excerpt_source()`
-	@staticmethod
-	def __hydrated_sections(obs_file: Path, data: dict, state: dict, raw_text: str) -> tuple[list[dict], str]:
-		eff_secs = list(state['sections'] or ())
-		live_text = ''
-		resp_bin = obs_file.parent / 'response.bin'
-		if eff_secs and all(('content' not in s for s in eff_secs)) and resp_bin.is_file():
-			try:
-				live = Extractor(resp_bin.read_bytes(), data.get('content_type') or 'text/html', 'html', data.get('charset') or 'utf-8', status=data.get('status')).extract()
-				if isinstance(live.get('sections'), list):
-					eff_secs = live['sections']
-				if isinstance(live.get('text'), str) and live['text'].strip():
-					live_text = live['text']
-			except Exception:
-				pass
-		return (eff_secs, live_text)
 	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 	# @used-by :meth:`EvidenceQuerier.__collect_quote_windows()`
 	def __match_quote_source(self, eff_secs: list[dict], fallback: str, rx: re.Pattern[str]) -> tuple[str, str | None]:
@@ -176,11 +124,6 @@ class EvidenceQuerier:
 				frags.append(norm)
 		return frags
 	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
-	# @used-by :meth:`EvidenceQuerier.__collect_quote_windows()`
-	@staticmethod
-	def __quote_regex(quote: str) -> re.Pattern[str]:
-		return re.compile('\\s+'.join((re.escape(tok) for tok in quote.split() if tok)), re.IGNORECASE)
-	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
 	# @used-by :meth:`EvidenceQuerier.__attach_excerpt()`
 	def __quotes_for_entry(self, entry: dict, failed_apex: set[str] | None=None) -> list[str]:
@@ -196,14 +139,6 @@ class EvidenceQuerier:
 						if q and q not in out:
 							out.append(q)
 		return out
-	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
-	# @used-by :meth:`EvidenceQuerier.__collect_anchor_excerpts()`
-	@staticmethod
-	def __section_matches_frag(sec: dict, frag: str) -> bool:
-		anchors = {str(a).lstrip('#').lower() for a in (sec.get('section_anchors') or ()) if a}
-		if sec.get('anchor'):
-			anchors.add(str(sec['anchor']).lstrip('#').lower())
-		return frag in anchors and bool(str(sec.get('content') or '').strip())
 	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
 	# @used-by :meth:`EvidenceQuerier.__summarize_bundle()`
 	def __attach_grep(self, entry: dict, obs_file: Path, data: dict, state: dict, raw_text: str, blob_lines: list[str], has_lc: bool, rx: re.Pattern) -> None:
@@ -217,36 +152,6 @@ class EvidenceQuerier:
 			eff_secs, _ = self.__hydrated_sections(obs_file, data, state, raw_text)
 			matches = EvidenceGrepper.grep_sections(eff_secs, state['plain_text'] or raw_text, rx, context_lines=self.__context_lines, max_matches=self.__max_matches)
 		entry['match_count'], entry['matches'] = (len(matches), matches)
-	# @used-by :meth:`EvidenceQuerier.__summarize_bundle()`
-	@classmethod
-	def __build_entry(cls, obs_file: Path, kb_dir: Path, data: dict, state: dict, blob_lines: list[str], valid_status: bool) -> tuple[dict, bool]:
-		url = str(data.get('url') or '').strip()
-		status = data.get('status')
-		h1_first = state['h1_list'][0] if state['h1_list'] else None
-		gh_range, has_lc = cls.__github_line_range(state['raw_anchors'], blob_lines)
-		valid_cite = bool(valid_status and (not state['is_shell']))
-		rel_obs = obs_file.parent.relative_to(kb_dir).as_posix() if obs_file.parent.is_relative_to(kb_dir) else obs_file.parent.as_posix()
-		# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
-		entry: dict = {'url': url, 'final_url': str(data.get('final_url') or url).strip(), 'observation': rel_obs, 'kind': data.get('kind') or 'get', 'status': status, 'valid_for_citation': valid_cite, 'is_error_probe': bool(dfh_is_error_probe(data)), 'observed_at': data.get('observed_at'), 'title': state['title'] or h1_first, 'h1': h1_first, 'h1_headings': state['h1_list'], 'word_count': state['word_count']}
-		if not valid_cite:
-			entry['invalid_reason'] = state['invalid_reason'] or f"error={data.get('error')} status={status}"
-		if gh_range:
-			entry['github_line_range'] = gh_range
-			if blob_lines and (not has_lc):
-				entry['line_anchor_hint'] = f'#L1-L{len(blob_lines)}'
-		return (entry, has_lc)
-	# @used-by :meth:`EvidenceQuerier.query()`
-	@staticmethod
-	def __collect_obs_files(pp) -> list[Path]:
-		http_dirs = [d for d in (pp.evidence_dir / 'HTTP', pp.root / '_/\ua616/KB/Evidence/HTTP', pp.root / '\ua616/KB/Evidence/HTTP') if d.is_dir()]
-		seen_dirs: set[Path] = set()
-		obs_files: list[Path] = []
-		for hd in http_dirs:
-			hd_res = hd.resolve()
-			if hd_res not in seen_dirs:
-				seen_dirs.add(hd_res)
-				obs_files.extend(sorted(hd_res.rglob('observation.json')))
-		return obs_files
 	# @used-by :meth:`EvidenceQuerier.query()`
 	def __compile_grep(self) -> re.Pattern | None:
 		r: re.Pattern | None = None
@@ -256,58 +161,10 @@ class EvidenceQuerier:
 			except re.error as exc:
 				raise ValueError(f'Invalid --grep regular expression: {exc}') from exc
 		return r
-	# @used-by :meth:`EvidenceQuerier.__build_entry()`
-	@staticmethod
-	def __github_line_range(raw_anchors: set[str], blob_lines: list[str]) -> tuple[str | None, bool]:
-		lc_nums = sorted({int(m.group(1)) for a in raw_anchors if (m := re.fullmatch('LC(\\d+)', a))})
-		has_lc = bool(lc_nums)
-		gh_range = f'#LC{lc_nums[0]}..#LC{lc_nums[-1]}' if lc_nums else (f'#LC1..#LC{len(blob_lines)}' if blob_lines else None)
-		return (gh_range, has_lc)
-	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
-	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
-	# @used-by :meth:`EvidenceQuerier.__select_entries()`
-	@classmethod
-	def __match_query_url(cls, qu: str, deduped: list[dict], *, exact: bool=False, failed_apex: set[str] | None=None) -> list[dict]:
-		q_norm, fa = (cls.__norm_url(qu).lower(), failed_apex or set())
-		q_keys = cls.__url_keys(qu, fa)
-		exact_hits = [it for it in deduped if (cls.__url_keys(it.get('url') or '', fa) | cls.__url_keys(it.get('final_url') or '', fa)) & ({q_norm} if it.get('is_error_probe') and (not it.get('valid_for_citation')) else q_keys)]
-		return exact_hits if exact or exact_hits else [it for it in deduped if q_norm in cls.__norm_url(it.get('url') or '').lower() or q_norm in cls.__norm_url(it.get('final_url') or '').lower()]
-	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
-	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
-	# @used-by :meth:`EvidenceQuerier.__match_query_url()`
-	# @used-by :meth:`EvidenceQuerier.__pool_entry_allowed()`
-	# @used-by :meth:`EvidenceQuerier.__query_fragments_for_entry()`
-	# @used-by :meth:`EvidenceQuerier.__quotes_for_entry()`
-	@classmethod
-	def __url_keys(cls, url: str, failed_apex: set[str] | None=None) -> set[str]:
-		norm = cls.__norm_url(url).lower()
-		out = {norm} if norm else set()
-		alias = UserUrlPolicy.non_www_alias(norm) if norm else None
-		if alias and (not failed_apex or UserUrlPolicy.apex_host(norm) not in failed_apex):
-			out.add(alias.lower())
-		return out
-	# @used-by :meth:`EvidenceQuerier.__init__()`
-	# @used-by :meth:`EvidenceQuerier.__match_query_url()`
-	# @used-by :meth:`EvidenceQuerier.__query_fragments_for_entry()`
-	# @used-by :meth:`EvidenceQuerier.__quotes_for_entry()`
-	# @used-by :meth:`EvidenceQuerier.__url_keys()`
-	# @used-by :meth:`EvidenceQuerier.query()`
-	@staticmethod
-	def __norm_url(url: str) -> str:
-		return urldefrag(str(url or '').strip())[0].rstrip('/')
 	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
 	# @used-by :meth:`EvidenceQuerier.query()`
 	def __pool_entry_allowed(self, item: dict, failed_apex: set[str]) -> bool:
 		return bool(item.get('valid_for_citation')) or (bool(item.get('is_error_probe')) and bool(self.__allowed_error_probe_urls) and bool((self.__url_keys(item.get('url') or '', failed_apex) | self.__url_keys(item.get('final_url') or '', failed_apex)) & self.__allowed_error_probe_urls))
-	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
-	# @used-by :meth:`EvidenceQuerier.__summarize_bundle()`
-	@staticmethod
-	def __record_apex_status(data: dict, working_apex: set[str], failed_apex: set[str]) -> None:
-		kind, apex = UserUrlPolicy.classify_observation(data)
-		if 'working' == kind and apex:
-			working_apex.add(apex)
-		elif 'failed' == kind and apex:
-			failed_apex.add(apex)
 	# @used-by :meth:`EvidenceQuerier.query()`
 	def __select_entries(self, deduped: list[dict], rx: re.Pattern | None, failed_apex: set[str] | None=None) -> tuple[list[dict], list[str]]:
 		query_urls = [str(u).strip() for u in (self.__urls or ()) if str(u).strip()]
@@ -370,3 +227,146 @@ class EvidenceQuerier:
 			for it in selected:
 				self.__attach_excerpt(it, *ctx_by_obs[it['observation']], eff_failed)
 		return {'valid': not missing, 'observation_count': len(selected), 'missing_urls': missing, 'observations': selected}
+	# @used-by :meth:`EvidenceQuerier.__summarize_bundle()`
+	@staticmethod
+	def __attach_anchors(entry: dict, state: dict) -> None:
+		semantic: list[str] = []
+		for a in sorted(state['raw_anchors']):
+			if a in state['ambiguous_anchors'] or re.fullmatch('L(?:C)?\\d+(?:-L?(?:C)?\\d+)?', a):
+				continue
+			if a.startswith('user-content-') and 13 < len(a) and (a[13:] in state['raw_anchors']):
+				continue
+			semantic.append(a)
+		entry['anchors'] = semantic
+		sec_idx = []
+		for h in state['headings']:
+			sa = [str(x) for x in (h.get('section_anchors') or ()) if x and str(x) not in state['ambiguous_anchors']]
+			sec_idx.append({'level': h.get('level'), 'heading': h.get('text'), 'anchor': f'#{sa[0]}' if sa else (f"#{h['anchor']}" if h.get('anchor') else None)})
+		entry['sections'] = sec_idx
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`EvidenceQuerier.__collect_quote_windows()`
+	@staticmethod
+	def __center_window(text: str, rx: re.Pattern[str], limit: int) -> str:
+		flat = ' '.join(text.split())
+		if limit >= len(flat):
+			r = flat
+		else:
+			m = rx.search(flat)
+			if None is m:
+				r = flat[:limit]
+			else:
+				m_start, m_end = m.span()
+				pad = max(0, (limit - (m_end - m_start)) // 2)
+				start = max(0, min(m_start - pad, len(flat) - limit))
+				r = flat[start:start + limit].strip()
+		return r
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`EvidenceQuerier.__attach_grep()`
+	# @used-by :meth:`EvidenceQuerier.__excerpt_source()`
+	@staticmethod
+	def __hydrated_sections(obs_file: Path, data: dict, state: dict, raw_text: str) -> tuple[list[dict], str]:
+		eff_secs = list(state['sections'] or ())
+		live_text = ''
+		resp_bin = obs_file.parent / 'response.bin'
+		if eff_secs and all(('content' not in s for s in eff_secs)) and resp_bin.is_file():
+			try:
+				live = Extractor(resp_bin.read_bytes(), data.get('content_type') or 'text/html', 'html', data.get('charset') or 'utf-8', status=data.get('status')).extract()
+				if isinstance(live.get('sections'), list):
+					eff_secs = live['sections']
+				if isinstance(live.get('text'), str) and live['text'].strip():
+					live_text = live['text']
+			except Exception:
+				pass
+		return (eff_secs, live_text)
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`EvidenceQuerier.__collect_quote_windows()`
+	@staticmethod
+	def __quote_regex(quote: str) -> re.Pattern[str]:
+		return re.compile('\\s+'.join((re.escape(tok) for tok in quote.split() if tok)), re.IGNORECASE)
+	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
+	# @used-by :meth:`EvidenceQuerier.__collect_anchor_excerpts()`
+	@staticmethod
+	def __section_matches_frag(sec: dict, frag: str) -> bool:
+		anchors = {str(a).lstrip('#').lower() for a in (sec.get('section_anchors') or ()) if a}
+		if sec.get('anchor'):
+			anchors.add(str(sec['anchor']).lstrip('#').lower())
+		return frag in anchors and bool(str(sec.get('content') or '').strip())
+	# @used-by :meth:`EvidenceQuerier.__summarize_bundle()`
+	@classmethod
+	def __build_entry(cls, obs_file: Path, kb_dir: Path, data: dict, state: dict, blob_lines: list[str], valid_status: bool) -> tuple[dict, bool]:
+		url = str(data.get('url') or '').strip()
+		status = data.get('status')
+		h1_first = state['h1_list'][0] if state['h1_list'] else None
+		gh_range, has_lc = cls.__github_line_range(state['raw_anchors'], blob_lines)
+		valid_cite = bool(valid_status and (not state['is_shell']))
+		rel_obs = obs_file.parent.relative_to(kb_dir).as_posix() if obs_file.parent.is_relative_to(kb_dir) else obs_file.parent.as_posix()
+		# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+		entry: dict = {'url': url, 'final_url': str(data.get('final_url') or url).strip(), 'observation': rel_obs, 'kind': data.get('kind') or 'get', 'status': status, 'valid_for_citation': valid_cite, 'is_error_probe': bool(dfh_is_error_probe(data)), 'observed_at': data.get('observed_at'), 'title': state['title'] or h1_first, 'h1': h1_first, 'h1_headings': state['h1_list'], 'word_count': state['word_count']}
+		if not valid_cite:
+			entry['invalid_reason'] = state['invalid_reason'] or f"error={data.get('error')} status={status}"
+		if gh_range:
+			entry['github_line_range'] = gh_range
+			if blob_lines and (not has_lc):
+				entry['line_anchor_hint'] = f'#L1-L{len(blob_lines)}'
+		return (entry, has_lc)
+	# @used-by :meth:`EvidenceQuerier.query()`
+	@staticmethod
+	def __collect_obs_files(pp) -> list[Path]:
+		http_dirs = [d for d in (pp.evidence_dir / 'HTTP', pp.root / '_/\ua616/KB/Evidence/HTTP', pp.root / '\ua616/KB/Evidence/HTTP') if d.is_dir()]
+		seen_dirs: set[Path] = set()
+		obs_files: list[Path] = []
+		for hd in http_dirs:
+			hd_res = hd.resolve()
+			if hd_res not in seen_dirs:
+				seen_dirs.add(hd_res)
+				obs_files.extend(sorted(hd_res.rglob('observation.json')))
+		return obs_files
+	# @used-by :meth:`EvidenceQuerier.__build_entry()`
+	@staticmethod
+	def __github_line_range(raw_anchors: set[str], blob_lines: list[str]) -> tuple[str | None, bool]:
+		lc_nums = sorted({int(m.group(1)) for a in raw_anchors if (m := re.fullmatch('LC(\\d+)', a))})
+		has_lc = bool(lc_nums)
+		gh_range = f'#LC{lc_nums[0]}..#LC{lc_nums[-1]}' if lc_nums else (f'#LC1..#LC{len(blob_lines)}' if blob_lines else None)
+		return (gh_range, has_lc)
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+	# @used-by :meth:`EvidenceQuerier.__select_entries()`
+	@classmethod
+	def __match_query_url(cls, qu: str, deduped: list[dict], *, exact: bool=False, failed_apex: set[str] | None=None) -> list[dict]:
+		q_norm, fa = (cls.__norm_url(qu).lower(), failed_apex or set())
+		q_keys = cls.__url_keys(qu, fa)
+		exact_hits = [it for it in deduped if (cls.__url_keys(it.get('url') or '', fa) | cls.__url_keys(it.get('final_url') or '', fa)) & ({q_norm} if it.get('is_error_probe') and (not it.get('valid_for_citation')) else q_keys)]
+		return exact_hits if exact or exact_hits else [it for it in deduped if q_norm in cls.__norm_url(it.get('url') or '').lower() or q_norm in cls.__norm_url(it.get('final_url') or '').lower()]
+	# 2026-12-07 "Implement external specification Memento hydration and HTTP-only KB auto-credit": https://github.com/dmitry-ai/harness/issues/577
+	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+	# @used-by :meth:`EvidenceQuerier.__match_query_url()`
+	# @used-by :meth:`EvidenceQuerier.__pool_entry_allowed()`
+	# @used-by :meth:`EvidenceQuerier.__query_fragments_for_entry()`
+	# @used-by :meth:`EvidenceQuerier.__quotes_for_entry()`
+	@classmethod
+	def __url_keys(cls, url: str, failed_apex: set[str] | None=None) -> set[str]:
+		norm = cls.__norm_url(url).lower()
+		out = {norm} if norm else set()
+		alias = UserUrlPolicy.non_www_alias(norm) if norm else None
+		if alias and (not failed_apex or UserUrlPolicy.apex_host(norm) not in failed_apex):
+			out.add(alias.lower())
+		return out
+	# @used-by :meth:`EvidenceQuerier.__init__()`
+	# @used-by :meth:`EvidenceQuerier.__match_query_url()`
+	# @used-by :meth:`EvidenceQuerier.__query_fragments_for_entry()`
+	# @used-by :meth:`EvidenceQuerier.__quotes_for_entry()`
+	# @used-by :meth:`EvidenceQuerier.__url_keys()`
+	# @used-by :meth:`EvidenceQuerier.query()`
+	@staticmethod
+	def __norm_url(url: str) -> str:
+		return urldefrag(str(url or '').strip())[0].rstrip('/')
+	# 2026-12-08 "Wire probe_error claims and scoped ResponseAuditor error-probe grounding": https://github.com/dmitry-ai/harness/issues/640
+	# @used-by :meth:`EvidenceQuerier.__summarize_bundle()`
+	@staticmethod
+	def __record_apex_status(data: dict, working_apex: set[str], failed_apex: set[str]) -> None:
+		kind, apex = UserUrlPolicy.classify_observation(data)
+		if 'working' == kind and apex:
+			working_apex.add(apex)
+		elif 'failed' == kind and apex:
+			failed_apex.add(apex)

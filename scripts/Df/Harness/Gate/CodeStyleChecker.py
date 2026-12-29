@@ -25,6 +25,28 @@ class CodeStyleChecker:
 		self.__policy = policy
 		self.__stage = stage
 		self.__tool_name = tool_name
+	# @used-by :func:`agent_tools.code_style_gate.check_python_style_violations()`
+	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_python()`
+	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
+	# @used-by tests/121–140/130.py::T130::t6
+	# @used-by tests/121–140/130.py::T130::t8
+	# @used-by tests/1–20/2.py::T2::t12
+	# @used-by tests/1–20/20.py
+	# @used-by tests/1–20/20.py::T20::t1
+	# @used-by tests/1–20/20.py::T20::t2
+	def check(self) -> list[str]:
+		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+		from Df.Harness.Aspect.GateEngine import GateEngine
+		from Df.Harness.Aspect.Stage import Stage
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		rel = Path(self.__path).as_posix()
+		eff_stage = self.__stage if None is not self.__stage else Stage.GIT_STAGED
+		if Stage.PRE_TOOL == eff_stage:
+			tgt, ctx = StageAdapter.for_pre_tool({'toolCall': {'name': self.__tool_name or 'edit_file', 'args': {'Path': rel}}}, raw_text=self.__source, baseline_text=self.__baseline_source, surface='code_file', allow_disk_baseline=False, policy=self.__policy)
+		else:
+			tgt, ctx = StageAdapter.for_git_staged(rel, self.__source, baseline_text=self.__baseline_source, surface='code_file', policy=self.__policy)
+		res = GateEngine(AspectCatalog.sub_registry(AspectCatalog.PYTHON_CODE_STYLE_ASPECT_IDS)).evaluate(eff_stage, tgt, ctx)
+		return [v.message for v in res['violations']]
 	# @used-by :meth:`CodeStyleChecker.analyze_context()`
 	@staticmethod
 	def __analyze_ctx_cached(ctx: StageContext) -> dict | None:
@@ -50,25 +72,3 @@ class CodeStyleChecker:
 			if None is not cur and None is not ctx.baseline_text():
 				base = cls.__analyze_ctx_cached(ctx.for_baseline())
 		return (cur, base)
-	# @used-by :func:`agent_tools.code_style_gate.check_python_style_violations()`
-	# @used-by :meth:`Df.Harness.Gate.CodeStylePreToolGate.CodeStylePreToolGate.__check_python()`
-	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
-	# @used-by tests/121–140/130.py::T130::t6
-	# @used-by tests/121–140/130.py::T130::t8
-	# @used-by tests/1–20/2.py::T2::t12
-	# @used-by tests/1–20/20.py
-	# @used-by tests/1–20/20.py::T20::t1
-	# @used-by tests/1–20/20.py::T20::t2
-	def check(self) -> list[str]:
-		from Df.Harness.Aspect.AspectCatalog import AspectCatalog
-		from Df.Harness.Aspect.GateEngine import GateEngine
-		from Df.Harness.Aspect.Stage import Stage
-		from Df.Harness.Aspect.StageAdapter import StageAdapter
-		rel = Path(self.__path).as_posix()
-		eff_stage = self.__stage if None is not self.__stage else Stage.GIT_STAGED
-		if Stage.PRE_TOOL == eff_stage:
-			tgt, ctx = StageAdapter.for_pre_tool({'toolCall': {'name': self.__tool_name or 'edit_file', 'args': {'Path': rel}}}, raw_text=self.__source, baseline_text=self.__baseline_source, surface='code_file', allow_disk_baseline=False, policy=self.__policy)
-		else:
-			tgt, ctx = StageAdapter.for_git_staged(rel, self.__source, baseline_text=self.__baseline_source, surface='code_file', policy=self.__policy)
-		res = GateEngine(AspectCatalog.sub_registry(AspectCatalog.PYTHON_CODE_STYLE_ASPECT_IDS)).evaluate(eff_stage, tgt, ctx)
-		return [v.message for v in res['violations']]

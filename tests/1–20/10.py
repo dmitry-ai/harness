@@ -27,105 +27,6 @@ class T10(unittest.TestCase):
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
-	# @used-by :meth:`T10.t1()`
-	# @used-by :meth:`T10.t2()`
-	# @used-by :meth:`T10.t3()`
-	# @used-by :meth:`T10.t4()`
-	# @used-by :meth:`T10.t5()`
-	# @used-by :meth:`T10.t6()`
-	# @used-by :meth:`T10.t7()`
-	# @used-by :meth:`T10.t8()`
-	# @used-by :meth:`T10.t9()`
-	@staticmethod
-	def _seed_project(root: Path) -> tuple[Path, Path]:
-		tdir, jdir = (root / '\ua616/data/turns', root / '\ua66e')
-		tdir.mkdir(parents=True, exist_ok=True)
-		(jdir / '\u227b/1\u201320').mkdir(parents=True, exist_ok=True)
-		(jdir / '\u227a/1\u201320').mkdir(parents=True, exist_ok=True)
-		return (tdir, jdir)
-	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
-	# @used-by :meth:`T10.t2()`
-	# @used-by :meth:`T10.t5()`
-	@staticmethod
-	def _seed_quota(tdir: Path, mtime: float, *, with_inst: bool=False) -> Path:
-		sc = tdir / 'subagent-concurrency'
-		sc.mkdir(parents=True, exist_ok=True)
-		(sc / 'quota-cache.json').write_text('{}', encoding='utf-8')
-		os.utime(sc / 'quota-cache.json', (mtime, mtime))
-		if with_inst:
-			(sc / 'quota-cache-A7.json').write_text('{}', encoding='utf-8')
-		return sc
-	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
-	# @used-by :meth:`T10.t1()`
-	# @used-by :meth:`T10.t2()`
-	# @used-by :meth:`T10.t3()`
-	# @used-by :meth:`T10.t4()`
-	# @used-by :meth:`T10.t5()`
-	# @used-by :meth:`T10.t6()`
-	# @used-by :meth:`T10.t7()`
-	# @used-by :meth:`T10.t8()`
-	# @used-by :meth:`T10.t9()`
-	@classmethod
-	def _tmp_root(cls, name: str) -> Path:
-		if None is cls._td:
-			cls._td = tempfile.TemporaryDirectory()
-			atexit.register(cls._td.cleanup)
-		root = Path(cls._td.name).resolve() / name
-		root.mkdir(parents=True, exist_ok=True)
-		return root
-	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
-	# @used-by :meth:`T10.t3()`
-	# @used-by :meth:`T10.t4()`
-	# @used-by :meth:`T10.t8()`
-	# @used-by :meth:`T10.t9()`
-	@staticmethod
-	def _write_ctx(tdir: Path, cid: str, payload: dict, mtime: float | None=None) -> Path:
-		fp = tdir / f'{cid}-active-context.json'
-		fp.write_text(json.dumps({'conversation_id': cid, **payload}), encoding='utf-8')
-		if None is not mtime:
-			os.utime(fp, (mtime, mtime))
-		return fp
-	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
-	# @used-by :meth:`T10.t8()`
-	@staticmethod
-	def _write_group(jdir: Path, turn_name: str, req_ids: list[str], steps: list[int]) -> Path:
-		gp = dfh_state_dir(jdir) / 'answer-groups' / f'{turn_name}.json'
-		gp.parent.mkdir(parents=True, exist_ok=True)
-		gp.write_text(json.dumps({'journal': str(jdir), 'request_ids': req_ids, 'status': 'complete', 'steps': steps, 'turn': turn_name}), encoding='utf-8')
-		return gp
-	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
-	# @used-by :meth:`T10.t2()`
-	# @used-by :meth:`T10.t5()`
-	# @used-by :meth:`T10.t7()`
-	@staticmethod
-	def _write_res(jdir: Path, entries: dict) -> Path:
-		res_p = dfh_state_dir(jdir) / TURN_RESERVATIONS_FILE
-		res_p.parent.mkdir(parents=True, exist_ok=True)
-		res_p.write_text(json.dumps({'reservations': entries}, indent=2), encoding='utf-8')
-		return res_p
-	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
-	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
-	# @used-by :meth:`T10.t1()`
-	# @used-by :meth:`T10.t2()`
-	# @used-by :meth:`T10.t3()`
-	# @used-by :meth:`T10.t4()`
-	# @used-by :meth:`T10.t5()`
-	# @used-by :meth:`T10.t7()`
-	# @used-by :meth:`T10.t8()`
-	# @used-by :meth:`T10.t9()`
-	@staticmethod
-	def _write_turn(tdir: Path, key: str, cid: str, status: str, ts_iso: str, *, backend: Path | None=None, platform: str='antigravity', requests: list[dict] | None=None, steps: list[int] | None=None) -> Path:
-		fp = tdir / f'{key}.json'
-		doc = {'conversation_id': cid, 'key': key, 'platform': platform, 'started_at': ts_iso, 'status': status, 'updated_at': ts_iso}
-		if None is not backend:
-			doc['native_backend'] = str(backend)
-		if None is not requests:
-			doc['requests'] = requests
-		if None is not steps:
-			doc['reserved_journal_steps'] = steps
-		fp.write_text(json.dumps(doc), encoding='utf-8')
-		return fp
-	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
@@ -294,3 +195,102 @@ class T10(unittest.TestCase):
 		self.assertFalse(p_child.exists())
 		self.assertEqual([rel_ign], rep['untracked_ignored_files'])
 		self.assertEqual(1, m_untrack.call_count)
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`T10.t1()`
+	# @used-by :meth:`T10.t2()`
+	# @used-by :meth:`T10.t3()`
+	# @used-by :meth:`T10.t4()`
+	# @used-by :meth:`T10.t5()`
+	# @used-by :meth:`T10.t6()`
+	# @used-by :meth:`T10.t7()`
+	# @used-by :meth:`T10.t8()`
+	# @used-by :meth:`T10.t9()`
+	@staticmethod
+	def _seed_project(root: Path) -> tuple[Path, Path]:
+		tdir, jdir = (root / '\ua616/data/turns', root / '\ua66e')
+		tdir.mkdir(parents=True, exist_ok=True)
+		(jdir / '\u227b/1\u201320').mkdir(parents=True, exist_ok=True)
+		(jdir / '\u227a/1\u201320').mkdir(parents=True, exist_ok=True)
+		return (tdir, jdir)
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`T10.t2()`
+	# @used-by :meth:`T10.t5()`
+	@staticmethod
+	def _seed_quota(tdir: Path, mtime: float, *, with_inst: bool=False) -> Path:
+		sc = tdir / 'subagent-concurrency'
+		sc.mkdir(parents=True, exist_ok=True)
+		(sc / 'quota-cache.json').write_text('{}', encoding='utf-8')
+		os.utime(sc / 'quota-cache.json', (mtime, mtime))
+		if with_inst:
+			(sc / 'quota-cache-A7.json').write_text('{}', encoding='utf-8')
+		return sc
+	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T10 and T17": https://github.com/dmitry-ai/harness/issues/1022
+	# @used-by :meth:`T10.t1()`
+	# @used-by :meth:`T10.t2()`
+	# @used-by :meth:`T10.t3()`
+	# @used-by :meth:`T10.t4()`
+	# @used-by :meth:`T10.t5()`
+	# @used-by :meth:`T10.t6()`
+	# @used-by :meth:`T10.t7()`
+	# @used-by :meth:`T10.t8()`
+	# @used-by :meth:`T10.t9()`
+	@classmethod
+	def _tmp_root(cls, name: str) -> Path:
+		if None is cls._td:
+			cls._td = tempfile.TemporaryDirectory()
+			atexit.register(cls._td.cleanup)
+		root = Path(cls._td.name).resolve() / name
+		root.mkdir(parents=True, exist_ok=True)
+		return root
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`T10.t3()`
+	# @used-by :meth:`T10.t4()`
+	# @used-by :meth:`T10.t8()`
+	# @used-by :meth:`T10.t9()`
+	@staticmethod
+	def _write_ctx(tdir: Path, cid: str, payload: dict, mtime: float | None=None) -> Path:
+		fp = tdir / f'{cid}-active-context.json'
+		fp.write_text(json.dumps({'conversation_id': cid, **payload}), encoding='utf-8')
+		if None is not mtime:
+			os.utime(fp, (mtime, mtime))
+		return fp
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :meth:`T10.t8()`
+	@staticmethod
+	def _write_group(jdir: Path, turn_name: str, req_ids: list[str], steps: list[int]) -> Path:
+		gp = dfh_state_dir(jdir) / 'answer-groups' / f'{turn_name}.json'
+		gp.parent.mkdir(parents=True, exist_ok=True)
+		gp.write_text(json.dumps({'journal': str(jdir), 'request_ids': req_ids, 'status': 'complete', 'steps': steps, 'turn': turn_name}), encoding='utf-8')
+		return gp
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# @used-by :meth:`T10.t2()`
+	# @used-by :meth:`T10.t5()`
+	# @used-by :meth:`T10.t7()`
+	@staticmethod
+	def _write_res(jdir: Path, entries: dict) -> Path:
+		res_p = dfh_state_dir(jdir) / TURN_RESERVATIONS_FILE
+		res_p.parent.mkdir(parents=True, exist_ok=True)
+		res_p.write_text(json.dumps({'reservations': entries}, indent=2), encoding='utf-8')
+		return res_p
+	# 2026-12-26 "Add sanctioned turn-sanitize CLI for stale turns and sidecars": https://github.com/dmitry-ai/harness/issues/952
+	# 2026-12-26 "Implement TurnSanitizer retirement and QuotaCachePolicy pivot-breach TTL": https://github.com/dmitry-ai/harness/issues/974
+	# @used-by :meth:`T10.t1()`
+	# @used-by :meth:`T10.t2()`
+	# @used-by :meth:`T10.t3()`
+	# @used-by :meth:`T10.t4()`
+	# @used-by :meth:`T10.t5()`
+	# @used-by :meth:`T10.t7()`
+	# @used-by :meth:`T10.t8()`
+	# @used-by :meth:`T10.t9()`
+	@staticmethod
+	def _write_turn(tdir: Path, key: str, cid: str, status: str, ts_iso: str, *, backend: Path | None=None, platform: str='antigravity', requests: list[dict] | None=None, steps: list[int] | None=None) -> Path:
+		fp = tdir / f'{key}.json'
+		doc = {'conversation_id': cid, 'key': key, 'platform': platform, 'started_at': ts_iso, 'status': status, 'updated_at': ts_iso}
+		if None is not backend:
+			doc['native_backend'] = str(backend)
+		if None is not requests:
+			doc['requests'] = requests
+		if None is not steps:
+			doc['reserved_journal_steps'] = steps
+		fp.write_text(json.dumps(doc), encoding='utf-8')
+		return fp

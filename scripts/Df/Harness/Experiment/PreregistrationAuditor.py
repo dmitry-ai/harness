@@ -18,16 +18,6 @@ class PreregistrationAuditor:
 		self.__pp = project_paths(root, exact_root=True)
 		self.__run = run
 		self.__events = events
-	# @used-by :meth:`PreregistrationAuditor.__check_timing()`
-	@staticmethod
-	def __after_plan(value, prepared_at: str) -> bool:
-		try:
-			observed = datetime.fromisoformat(value.replace('Z', '+00:00'))
-			prepared = datetime.fromisoformat(prepared_at)
-			r = None is not observed.tzinfo and observed > prepared
-		except (ValueError, TypeError, AttributeError):
-			r = False
-		return r
 	# @used-by :meth:`PreregistrationAuditor.issues()`
 	def __check_conditions(self, plan: dict, issues: list[str]) -> None:
 		expected = plan['requirement']['conditions']
@@ -52,20 +42,6 @@ class PreregistrationAuditor:
 		if self.__run['requirement']['method'] in ('browser_scenario', 'admin', 'serp'):
 			if not commits or not actions or (not any((c.get('output_step', -1) < min((e.get('step', -1) for e in actions)) for c in commits))):
 				issues.append('Native plan commitment receipt must precede the actual native observations/actions; a backdated file alone is not preregistration')
-	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
-	# @used-by :meth:`PreregistrationAuditor.__is_plan_commit()`
-	@staticmethod
-	def __extract_plan_cmds(raw_args) -> list[str]:
-		cands: list[str] = []
-		if isinstance(raw_args, dict):
-			cands.extend((raw_args[k] for k in ('CommandLine', 'cmd', 'command') if isinstance(raw_args.get(k), str) and raw_args[k].strip()))
-			code = raw_args.get('code')
-			if isinstance(code, str) and code.strip():
-				cands.append(code)
-				cands.extend(PreregistrationAuditor.__quoted_substrings(code))
-		elif isinstance(raw_args, str) and raw_args.strip():
-			cands.append(raw_args)
-		return cands
 	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :meth:`PreregistrationAuditor.__check_timing()`
 	def __is_plan_commit(self, event: dict) -> bool:
@@ -92,6 +68,44 @@ class PreregistrationAuditor:
 		except (OSError, KeyError, ValueError, TypeError):
 			early = ['Run needs a valid immutable plan committed before observations']
 		return (plan, early)
+	# @used-by :meth:`Df.Harness.Experiment.PlanStore.PlanStore.preregistration_issues()`
+	# @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.load_run()`
+	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__audit_run()`
+	def issues(self) -> list[str]:
+		plan, early = self.__load_plan()
+		if None is not early:
+			r = early
+		elif self.__run.get('status') not in ('verified', 'refuted'):
+			r = []
+		else:
+			r = []
+			self.__check_timing(plan, r)
+			self.__check_conditions(plan, r)
+		return r
+	# @used-by :meth:`PreregistrationAuditor.__check_timing()`
+	@staticmethod
+	def __after_plan(value, prepared_at: str) -> bool:
+		try:
+			observed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+			prepared = datetime.fromisoformat(prepared_at)
+			r = None is not observed.tzinfo and observed > prepared
+		except (ValueError, TypeError, AttributeError):
+			r = False
+		return r
+	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
+	# @used-by :meth:`PreregistrationAuditor.__is_plan_commit()`
+	@staticmethod
+	def __extract_plan_cmds(raw_args) -> list[str]:
+		cands: list[str] = []
+		if isinstance(raw_args, dict):
+			cands.extend((raw_args[k] for k in ('CommandLine', 'cmd', 'command') if isinstance(raw_args.get(k), str) and raw_args[k].strip()))
+			code = raw_args.get('code')
+			if isinstance(code, str) and code.strip():
+				cands.append(code)
+				cands.extend(PreregistrationAuditor.__quoted_substrings(code))
+		elif isinstance(raw_args, str) and raw_args.strip():
+			cands.append(raw_args)
+		return cands
 	# 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 	# @used-by :meth:`PreregistrationAuditor.__extract_plan_cmds()`
 	@staticmethod
@@ -107,17 +121,3 @@ class PreregistrationAuditor:
 			out.append(code[q_idx + 1:end])
 			pos = end + 1
 		return out
-	# @used-by :meth:`Df.Harness.Experiment.PlanStore.PlanStore.preregistration_issues()`
-	# @used-by :meth:`Df.Harness.Experiment.RunLoader.RunLoader.load_run()`
-	# @used-by :meth:`Df.Harness.Experiment.RunRecorder.RunRecorder.__audit_run()`
-	def issues(self) -> list[str]:
-		plan, early = self.__load_plan()
-		if None is not early:
-			r = early
-		elif self.__run.get('status') not in ('verified', 'refuted'):
-			r = []
-		else:
-			r = []
-			self.__check_timing(plan, r)
-			self.__check_conditions(plan, r)
-		return r

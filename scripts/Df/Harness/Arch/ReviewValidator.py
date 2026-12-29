@@ -101,28 +101,6 @@ class ReviewValidator:
 				if missing:
 					r.append(f"invariant_checks missing required canonical invariant(s): {', '.join(missing)}")
 		return r
-	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
-	# @used-by :meth:`ReviewValidator.__validate_invariant_checks()`
-	@staticmethod
-	def __validate_invariant_item(idx: int, item: Any, result: Any, seen: set[str]) -> list[str]:
-		if not isinstance(item, dict):
-			r = [f'invariant_checks[{idx}] must be a JSON object']
-		else:
-			r = []
-			inv, status, ev = (item.get('invariant'), item.get('status'), item.get('evidence'))
-			if inv not in ParadigmInvariantSpecification.CANONICAL_INVARIANTS:
-				r.append(f'invariant_checks[{idx}].invariant is invalid')
-			elif inv in seen:
-				r.append(f'invariant_checks[{idx}].invariant duplicates {inv}')
-			else:
-				seen.add(inv)
-			if status not in ParadigmInvariantSpecification.INVARIANT_STATUSES:
-				r.append(f'invariant_checks[{idx}].status must be satisfied, violated, or not_applicable')
-			if not isinstance(ev, str) or not ev.strip():
-				r.append(f'invariant_checks[{idx}].evidence must be a non-empty string')
-			if 'approved' == result and 'violated' == status:
-				r.append(f'approved verdict conflicts with invariant_checks[{idx}] ({inv} is violated)')
-		return r
 	# @used-by :meth:`ReviewValidator.validate()`
 	def __validate_pattern_check(self, idx: int, item: Any, *, result: Any) -> list[str]:
 		r: list[str] = []
@@ -179,4 +157,26 @@ class ReviewValidator:
 					r.extend(self.__validate_finding(idx, item))
 			# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
 			r.extend(self.__validate_invariant_checks(verdict, package))
+		return r
+	# 2026-12-07 "Implement taxonomic paradigm invariants and executable contract locks": https://github.com/dmitry-ai/harness/issues/581
+	# @used-by :meth:`ReviewValidator.__validate_invariant_checks()`
+	@staticmethod
+	def __validate_invariant_item(idx: int, item: Any, result: Any, seen: set[str]) -> list[str]:
+		if not isinstance(item, dict):
+			r = [f'invariant_checks[{idx}] must be a JSON object']
+		else:
+			r = []
+			inv, status, ev = (item.get('invariant'), item.get('status'), item.get('evidence'))
+			if inv not in ParadigmInvariantSpecification.CANONICAL_INVARIANTS:
+				r.append(f'invariant_checks[{idx}].invariant is invalid')
+			elif inv in seen:
+				r.append(f'invariant_checks[{idx}].invariant duplicates {inv}')
+			else:
+				seen.add(inv)
+			if status not in ParadigmInvariantSpecification.INVARIANT_STATUSES:
+				r.append(f'invariant_checks[{idx}].status must be satisfied, violated, or not_applicable')
+			if not isinstance(ev, str) or not ev.strip():
+				r.append(f'invariant_checks[{idx}].evidence must be a non-empty string')
+			if 'approved' == result and 'violated' == status:
+				r.append(f'approved verdict conflicts with invariant_checks[{idx}] ({inv} is violated)')
 		return r

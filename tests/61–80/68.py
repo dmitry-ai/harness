@@ -37,86 +37,6 @@ class T68(unittest.TestCase):
 	_WARM = (_warm_sa.resolve_policy_for_pre_tool({'cwd': str(_TMP_ROOT)}), _warm_scg(), _warm_wcr.classify_write('write_file', {'Content': 'x = 1'}, _TMP_ROOT / 'w.py', cwd=_TMP_ROOT), _warm_pp(_TMP_ROOT), _warm_swti.concrete_write_targets('echo ok', cwd=_TMP_ROOT), _warm_rie(0, 'echo ok', (), cwd=_TMP_ROOT, require_success=False).extract(), _warm_atp.resolve_turn_context({'conversationId': 'conv-warm', 'cwd': str(_TMP_ROOT)}), _warm_hwl.resolve_payload_workspace({'cwd': str(_TMP_ROOT)}), _warm_ife([{'action': 'create', 'kind': 'issue_action', 'number': 1, 'repo': 'acme/m2', 'state': 'open', 'step': 1, 'url': 'https://github.com/acme/m2/issues/1'}], project_root=_TMP_ROOT).evaluate(), dfh_issue_first_status(_TMP_ROOT, {'issue_first_events': []}), RulesServerGate({'cwd': str(_TMP_ROOT), 'toolCall': {'args': {}, 'name': 'read_file'}}).run(), *(importlib.import_module(m) for m in ('agent_tools.failfast_gate', 'agent_tools.gates', 'agent_tools.trace_event_cache', 'Df.Harness.Gate.TurnTelemetryRecorder', 'Df.Harness.Hook.ActiveSegmentCache', 'Df.Harness.Issue.IssueFirstCheckpointStore', 'Df.Harness.Issue.TurnScopeResolver', 'Df.Harness.Platform.OpenCode.PreToolSnapshotCache')))
 	atexit.register(shutil.rmtree, _TMP_ROOT, True)
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
-	# @used-by :meth:`T68.t1()`
-	# @used-by :meth:`T68.t10()`
-	# @used-by :meth:`T68.t11()`
-	# @used-by :meth:`T68.t14()`
-	# @used-by :meth:`T68.t2()`
-	# @used-by :meth:`T68.t3()`
-	# @used-by :meth:`T68.t4()`
-	# @used-by :meth:`T68.t5()`
-	# @used-by :meth:`T68.t6()`
-	# @used-by :meth:`T68.t7()`
-	# @used-by :meth:`T68.t8()`
-	# @used-by :meth:`T68.t9()`
-	# @used-by tests/61–80/68.py
-	@classmethod
-	def _case_dir(cls, name: str) -> tuple[Path, Path]:
-		root = cls._TMP_ROOT / name
-		turns = root / '\ua616/data/turns'
-		turns.mkdir(parents=True, exist_ok=True)
-		return (root, turns)
-	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
-	# @used-by :meth:`T68.t1()`
-	# @used-by :meth:`T68.t3()`
-	# @used-by :meth:`T68.t7()`
-	@staticmethod
-	def _cmd_ev(step: int, cmd: str, *, exit_code: int=0, is_failure: bool=False) -> dict:
-		return {'cmd': cmd, 'kind': 'command', 'outcome': {'exit_code': exit_code, 'is_failure': is_failure}, 'step': step, 'sub_step': 0}
-	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
-	# @used-by :meth:`T68.t1()`
-	# @used-by :meth:`T68.t10()`
-	# @used-by :meth:`T68.t12()`
-	# @used-by :meth:`T68.t13()`
-	# @used-by :meth:`T68.t2()`
-	# @used-by :meth:`T68.t3()`
-	# @used-by :meth:`T68.t4()`
-	# @used-by :meth:`T68.t6()`
-	# @used-by :meth:`T68.t7()`
-	# @used-by :meth:`T68.t8()`
-	# @used-by :meth:`T68.t9()`
-	@staticmethod
-	def _db_ctx():
-		return mock.patch.object(_warm_atp, '_ActiveTurnPointer__latest_user_step', staticmethod(lambda p: 1 if Path(p).is_file() else None))
-	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
-	# @used-by :meth:`T68.t1()`
-	# @used-by :meth:`T68.t10()`
-	# @used-by :meth:`T68.t2()`
-	# @used-by :meth:`T68.t3()`
-	# @used-by :meth:`T68.t4()`
-	# @used-by :meth:`T68.t6()`
-	# @used-by :meth:`T68.t7()`
-	# @used-by :meth:`T68.t8()`
-	# @used-by :meth:`T68.t9()`
-	# @used-by tests/61–80/68.py
-	@classmethod
-	def _pay(cls, root: Path, cid: str, tk: str, *, handoff_root: Path | None=None) -> dict:
-		turns, be = (root / '\ua616/data/turns', root / 'ag')
-		tp, db = (be / f'brain/{cid}/.system_generated/logs/transcript_full.jsonl', be / f'conversations/{cid}.db')
-		db.parent.mkdir(parents=True, exist_ok=True)
-		db.write_bytes(b'')
-		doc = {'backend': str(be), 'canon_root': str(root), 'conversation_id': cid, 'native_start_step': 1, 'role': 'primary', 'schema_version': 1, 'state_sig': None, 't_path': str(tp), 'turn_key': tk, 'turns_dir': str(turns), **({} if None is handoff_root else {'handoff_target_root': str(handoff_root)})}
-		(turns / f'{cid}-active-context.json').write_text(json.dumps(doc), encoding='utf-8')
-		return {'conversationId': cid, 'cwd': str(root), 'transcriptPath': str(tp), 'turn_key': tk}
-	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
-	# @used-by :meth:`T68.t1()`
-	# @used-by :meth:`T68.t10()`
-	# @used-by :meth:`T68.t2()`
-	# @used-by :meth:`T68.t3()`
-	# @used-by :meth:`T68.t4()`
-	# @used-by :meth:`T68.t5()`
-	# @used-by :meth:`T68.t6()`
-	# @used-by :meth:`T68.t7()`
-	# @used-by :meth:`T68.t8()`
-	# @used-by :meth:`T68.t9()`
-	# @used-by tests/61–80/68.py
-	@staticmethod
-	def _seed_git_repo(repo: Path, slug: str) -> None:
-		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
-		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
-		(repo / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8')
-		(repo / '.git/config').write_text(f'[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
-	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		root, turns = self._case_dir('step3298')
@@ -371,6 +291,86 @@ class T68(unittest.TestCase):
 				self.assertEqual((1, 1), (len(IssueFirstPreToolEvaluator.extract_antigravity_events(root / 't.jsonl', cwd=root, payload={'conversationId': cid}, turn_key='tk-pb', turns_dir=turns)[0]), len(IssueFirstPreToolEvaluator.extract_antigravity_events(root / 't.jsonl', cwd=root, payload={'conversationId': cid}, turn_key='tk-none', turns_dir=turns)[0])))
 			with mock.patch('agent_tools.trace_event_cache.load_transcript_rows_cached', return_value=[{'created_at': '2026-12-27T09:59:59+00:00', 'step_index': -1, 'type': 'USER_INPUT'}, {'created_at': '2026-12-27T10:00:00+00:00', 'step_index': 0, 'type': 'PLANNER_RESPONSE'}, {'created_at': '2026-12-27T10:00:01+00:00', 'step_index': 1, 'type': 'PLANNER_RESPONSE'}, {'created_at': '2026-12-27T10:00:02+00:00', 'step_index': 2, 'type': 'GENERIC'}, {'created_at': '2026-12-27T10:00:03+00:00', 'step_index': 3, 'type': 'SYSTEM_MESSAGE'}, {'created_at': '2026-12-27T10:00:04+00:00', 'step_index': 4, 'type': 'EPHEMERAL_MESSAGE'}]), mock.patch.object(IssueFirstPreToolReceipt, 'resolve_turn_binding', return_value=(cid, turns, 'tk-pb')):
 				self.assertEqual({0: '2026-12-27T10:00:00+00:00', 1: '2026-12-27T10:00:01+00:00'}, IssueFirstPreToolEvaluator._IssueFirstPreToolEvaluator__antigravity_receipt_turn(root / 't.jsonl', root, {'conversationId': cid}, ('tk-pb', turns))[0]['step_timestamps'])
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	# @used-by :meth:`T68.t1()`
+	# @used-by :meth:`T68.t10()`
+	# @used-by :meth:`T68.t11()`
+	# @used-by :meth:`T68.t14()`
+	# @used-by :meth:`T68.t2()`
+	# @used-by :meth:`T68.t3()`
+	# @used-by :meth:`T68.t4()`
+	# @used-by :meth:`T68.t5()`
+	# @used-by :meth:`T68.t6()`
+	# @used-by :meth:`T68.t7()`
+	# @used-by :meth:`T68.t8()`
+	# @used-by :meth:`T68.t9()`
+	# @used-by tests/61–80/68.py
+	@classmethod
+	def _case_dir(cls, name: str) -> tuple[Path, Path]:
+		root = cls._TMP_ROOT / name
+		turns = root / '\ua616/data/turns'
+		turns.mkdir(parents=True, exist_ok=True)
+		return (root, turns)
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	# @used-by :meth:`T68.t1()`
+	# @used-by :meth:`T68.t3()`
+	# @used-by :meth:`T68.t7()`
+	@staticmethod
+	def _cmd_ev(step: int, cmd: str, *, exit_code: int=0, is_failure: bool=False) -> dict:
+		return {'cmd': cmd, 'kind': 'command', 'outcome': {'exit_code': exit_code, 'is_failure': is_failure}, 'step': step, 'sub_step': 0}
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	# @used-by :meth:`T68.t1()`
+	# @used-by :meth:`T68.t10()`
+	# @used-by :meth:`T68.t12()`
+	# @used-by :meth:`T68.t13()`
+	# @used-by :meth:`T68.t2()`
+	# @used-by :meth:`T68.t3()`
+	# @used-by :meth:`T68.t4()`
+	# @used-by :meth:`T68.t6()`
+	# @used-by :meth:`T68.t7()`
+	# @used-by :meth:`T68.t8()`
+	# @used-by :meth:`T68.t9()`
+	@staticmethod
+	def _db_ctx():
+		return mock.patch.object(_warm_atp, '_ActiveTurnPointer__latest_user_step', staticmethod(lambda p: 1 if Path(p).is_file() else None))
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	# @used-by :meth:`T68.t1()`
+	# @used-by :meth:`T68.t10()`
+	# @used-by :meth:`T68.t2()`
+	# @used-by :meth:`T68.t3()`
+	# @used-by :meth:`T68.t4()`
+	# @used-by :meth:`T68.t6()`
+	# @used-by :meth:`T68.t7()`
+	# @used-by :meth:`T68.t8()`
+	# @used-by :meth:`T68.t9()`
+	# @used-by tests/61–80/68.py
+	@classmethod
+	def _pay(cls, root: Path, cid: str, tk: str, *, handoff_root: Path | None=None) -> dict:
+		turns, be = (root / '\ua616/data/turns', root / 'ag')
+		tp, db = (be / f'brain/{cid}/.system_generated/logs/transcript_full.jsonl', be / f'conversations/{cid}.db')
+		db.parent.mkdir(parents=True, exist_ok=True)
+		db.write_bytes(b'')
+		doc = {'backend': str(be), 'canon_root': str(root), 'conversation_id': cid, 'native_start_step': 1, 'role': 'primary', 'schema_version': 1, 'state_sig': None, 't_path': str(tp), 'turn_key': tk, 'turns_dir': str(turns), **({} if None is handoff_root else {'handoff_target_root': str(handoff_root)})}
+		(turns / f'{cid}-active-context.json').write_text(json.dumps(doc), encoding='utf-8')
+		return {'conversationId': cid, 'cwd': str(root), 'transcriptPath': str(tp), 'turn_key': tk}
+	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
+	# @used-by :meth:`T68.t1()`
+	# @used-by :meth:`T68.t10()`
+	# @used-by :meth:`T68.t2()`
+	# @used-by :meth:`T68.t3()`
+	# @used-by :meth:`T68.t4()`
+	# @used-by :meth:`T68.t5()`
+	# @used-by :meth:`T68.t6()`
+	# @used-by :meth:`T68.t7()`
+	# @used-by :meth:`T68.t8()`
+	# @used-by :meth:`T68.t9()`
+	# @used-by tests/61–80/68.py
+	@staticmethod
+	def _seed_git_repo(repo: Path, slug: str) -> None:
+		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
+		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
+		(repo / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8')
+		(repo / '.git/config').write_text(f'[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/{slug}.git\n', encoding='utf-8')
 # 2026-12-28
 # "Pre-seed module fixtures for remaining borderline duration tests":
 # https://github.com/dmitry-ai/harness/issues/1138

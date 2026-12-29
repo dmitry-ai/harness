@@ -14,6 +14,22 @@ class RegistrationStatusChecker:
 		from agent_tools.path_registry import project_paths
 		self.__pp = project_paths(root, exact_root=True)
 		self.__root = self.__pp.root
+	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__check_prereqs()`
+	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.complete()`
+	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.registration_status()`
+	# @used-by :meth:`Df.Harness.Workflow.StageStatusEvaluator.StageStatusEvaluator.__stage_current()`
+	# @used-by :meth:`Df.Harness.Workflow.StatusSnapshotBuilder.StatusSnapshotBuilder.build()`
+	def status(self) -> dict:
+		from agent_tools.runtime import platform_active, platform_name, settings
+		config, platform = (settings(), platform_name())
+		path = self.__pp.registrations_json
+		required = path.exists() or self.__root.is_relative_to(Path(config['workspace_root']) / config['daily_root'])
+		data = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+		receipt = data.get(platform) if isinstance(data, dict) else None
+		targets = self.__resolve_targets(config, platform, platform_active)
+		targets_status = {t: self.__target_entry(t, data, required) for t in targets}
+		pending = [t for t, info in targets_status.items() if not info['complete']]
+		return {'platform': platform, 'required': required, 'complete': targets_status[platform]['complete'], 'all_registered': not pending, 'targets': targets_status, 'pending_targets': pending, 'receipt': receipt}
 	# @used-by :meth:`RegistrationStatusChecker.target_complete()`
 	@staticmethod
 	def __resolve_profile(target: str, item: dict) -> str | None:
@@ -44,22 +60,6 @@ class RegistrationStatusChecker:
 		status = (item.get('status') if isinstance(item, dict) else None) or ('registered' if done else 'pending')
 		attempts = item.get('attempts', 0) if isinstance(item, dict) else 0
 		return {'complete': done, 'status': status, 'attempts': attempts}
-	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__check_prereqs()`
-	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.complete()`
-	# @used-by :meth:`Df.Harness.Workflow.StageEngine.StageEngine.registration_status()`
-	# @used-by :meth:`Df.Harness.Workflow.StageStatusEvaluator.StageStatusEvaluator.__stage_current()`
-	# @used-by :meth:`Df.Harness.Workflow.StatusSnapshotBuilder.StatusSnapshotBuilder.build()`
-	def status(self) -> dict:
-		from agent_tools.runtime import platform_active, platform_name, settings
-		config, platform = (settings(), platform_name())
-		path = self.__pp.registrations_json
-		required = path.exists() or self.__root.is_relative_to(Path(config['workspace_root']) / config['daily_root'])
-		data = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
-		receipt = data.get(platform) if isinstance(data, dict) else None
-		targets = self.__resolve_targets(config, platform, platform_active)
-		targets_status = {t: self.__target_entry(t, data, required) for t in targets}
-		pending = [t for t, info in targets_status.items() if not info['complete']]
-		return {'platform': platform, 'required': required, 'complete': targets_status[platform]['complete'], 'all_registered': not pending, 'targets': targets_status, 'pending_targets': pending, 'receipt': receipt}
 	# @used-by :func:`agent_tools.workflow._target_complete()`
 	# @used-by :meth:`RegistrationStatusChecker.__target_entry()`
 	@classmethod

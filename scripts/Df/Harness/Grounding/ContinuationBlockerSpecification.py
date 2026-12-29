@@ -16,6 +16,24 @@ class ContinuationBlockerSpecification:
 	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__continuation_blocker_urls()`
 	def __init__(self, root: Path | str | None) -> None:
 		self.__root = Path(root).resolve() if None is not root and str(root).strip() else None
+	# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
+	# @used-by :meth:`ContinuationBlockerSpecification.active_blocker_urls()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.forbidden_reason_issue()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.local_defect_issue()`
+	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__documented_blocked_family()`
+	def active_blocker_prose(self) -> str:
+		r = ''
+		if None is not self.__root:
+			cont_path = dfh_project_paths(self.__root, exact_root=True).continuation_md
+			if cont_path.is_file():
+				try:
+					r = self.active_blocker_text(cont_path.read_text(encoding='utf-8', errors='replace'))
+				except OSError:
+					r = ''
+		return r
+	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__continuation_blocker_urls()`
+	def active_blocker_urls(self) -> set[str]:
+		return ContinuationBlockerSpecification.__extract_urls(self.active_blocker_prose())
 	# @used-by :meth:`ContinuationBlockerSpecification.active_blocker_urls()`
 	# @used-by :meth:`ContinuationBlockerSpecification.extract_from_text()`
 	@staticmethod
@@ -42,21 +60,6 @@ class ContinuationBlockerSpecification:
 			r = (b_lvl, e_lvl)
 		return r
 	# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
-	# @used-by :meth:`ContinuationBlockerSpecification.active_blocker_urls()`
-	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.forbidden_reason_issue()`
-	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.local_defect_issue()`
-	# @used-by :meth:`Df.Harness.Completion.BlockedReportScopeSpecification.BlockedReportScopeSpecification.__documented_blocked_family()`
-	def active_blocker_prose(self) -> str:
-		r = ''
-		if None is not self.__root:
-			cont_path = dfh_project_paths(self.__root, exact_root=True).continuation_md
-			if cont_path.is_file():
-				try:
-					r = self.active_blocker_text(cont_path.read_text(encoding='utf-8', errors='replace'))
-				except OSError:
-					r = ''
-		return r
-	# 2026-12-08 "Disable client volume ceilings and prohibit rotation or compaction blocked-report exits": https://github.com/dmitry-ai/harness/issues/629
 	# @used-by :meth:`ContinuationBlockerSpecification.active_blocker_prose()`
 	# @used-by :meth:`ContinuationBlockerSpecification.extract_from_text()`
 	# @used-by :meth:`Df.Harness.Completion.BlockedReportPolicySpecification.BlockedReportPolicySpecification.continuation_issue()`
@@ -79,9 +82,6 @@ class ContinuationBlockerSpecification:
 			elif None is excluded_lvl and (None is not blocker_lvl or ContinuationBlockerSpecification.__BLOCKER_HINT_RE.search(line)):
 				lines.append(line)
 		return '\n'.join(lines)
-	# @used-by :meth:`Df.Harness.Grounding.ProblemIssueSpecification.ProblemIssueSpecification.__continuation_blocker_urls()`
-	def active_blocker_urls(self) -> set[str]:
-		return ContinuationBlockerSpecification.__extract_urls(self.active_blocker_prose())
 	# @used-by unused
 	@staticmethod
 	def extract_from_text(text: str) -> set[str]:

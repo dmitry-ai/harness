@@ -64,19 +64,6 @@ class CliRunner:
 	def __init__(self, argv=None, *, default_kind: str | None='article') -> None:
 		self.__argv = argv
 		self.__default_kind = default_kind
-	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
-	# @used-by :meth:`CliRunner.__review_source_handlers()`
-	@staticmethod
-	def __browser_check_spec(args) -> dict:
-		spec = dict(read_input_json(args.spec))
-		for attr, key in (('chrome_profile', 'chrome_profile'), ('profile_directory', 'profile_directory'), ('browser_context_id', 'browser_context_id')):
-			val = getattr(args, attr, None)
-			if None is not val:
-				spec[key] = val
-		for attr in ('allow_secondary_profile', 'allow_target_mutation'):
-			if True is getattr(args, attr, False):
-				spec[attr] = True
-		return spec
 	# @used-by :meth:`CliRunner.run()`
 	def __build_parser(self) -> argparse.ArgumentParser:
 		parser = argparse.ArgumentParser(prog='df_' + ('text' if None is self.__default_kind else self.__default_kind) + '.py', description=__doc__)
@@ -146,6 +133,30 @@ class CliRunner:
 			self.__write_rendered(args, value, previous, report)
 			r = 0
 		return r
+	# @used-by :func:`agent_tools.text_cli.main()`
+	def run(self) -> int:
+		if hasattr(sys.stdout, 'reconfigure'):
+			sys.stdout.reconfigure(encoding='utf-8')
+		args = self.__build_parser().parse_args(self.__argv)
+		try:
+			r = self.__dispatch(args)
+		except (OSError, ValueError, KeyError, TypeError, re.error) as exc:
+			print('ERROR: ' + str(exc), file=sys.stderr)
+			r = 2
+		return r
+	# 2026-12-05 "Propagate explicit Chrome profile selectors across collectors, Upwork extract, and provenance": https://github.com/dmitry-ai/harness/issues/545
+	# @used-by :meth:`CliRunner.__review_source_handlers()`
+	@staticmethod
+	def __browser_check_spec(args) -> dict:
+		spec = dict(read_input_json(args.spec))
+		for attr, key in (('chrome_profile', 'chrome_profile'), ('profile_directory', 'profile_directory'), ('browser_context_id', 'browser_context_id')):
+			val = getattr(args, attr, None)
+			if None is not val:
+				spec[key] = val
+		for attr in ('allow_secondary_profile', 'allow_target_mutation'):
+			if True is getattr(args, attr, False):
+				spec[attr] = True
+		return spec
 	# @used-by :meth:`CliRunner.__dispatch_flow()`
 	@staticmethod
 	def __review_source_handlers(args) -> dict:
@@ -207,14 +218,3 @@ class CliRunner:
 				print(finding.format(str(path)))
 			print(f'{path}: ' + ', '.join((f'{sum((f.severity == level for f in findings))} {level}(s)' for level in ('error', 'warning', 'note'))))
 		return int(any(('error' == f.severity for f in findings)))
-	# @used-by :func:`agent_tools.text_cli.main()`
-	def run(self) -> int:
-		if hasattr(sys.stdout, 'reconfigure'):
-			sys.stdout.reconfigure(encoding='utf-8')
-		args = self.__build_parser().parse_args(self.__argv)
-		try:
-			r = self.__dispatch(args)
-		except (OSError, ValueError, KeyError, TypeError, re.error) as exc:
-			print('ERROR: ' + str(exc), file=sys.stderr)
-			r = 2
-		return r

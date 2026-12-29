@@ -15,6 +15,35 @@ class CdpBypassAudit:
 	def __init__(self, text: str, *, config=None) -> None:
 		self.__text = text
 		self.__config = config
+	# @used-by :meth:`CdpBypassAudit.__is_sanctioned()`
+	def __is_sanctioned_addon(self, seg_norm: str) -> bool:
+		try:
+			from agent_tools.runtime import sanctioned_addon_code_roots
+			roots = sanctioned_addon_code_roots(self.__config)
+		except Exception:
+			roots = []
+		r = False
+		for root in roots:
+			r_norm = root.as_posix().rstrip('/').casefold()
+			if r_norm and (f'{r_norm}/' in seg_norm or seg_norm.endswith(r_norm)):
+				r = True
+				break
+		return r
+	# @used-by :meth:`CdpBypassAudit.detect()`
+	def __is_sanctioned(self, seg: str, seg_norm: str) -> bool:
+		return (not CdpBypassAudit.__is_inline_exec(seg)) and (CommandParser.is_sanctioned_runner(seg) or self.__is_sanctioned_addon(seg_norm))
+	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_cdp_bypass_commands()`
+	def detect(self) -> list[str]:
+		r: list[str] = []
+		if isinstance(self.__text, str) and self.__text.strip():
+			perim = dfh_protected_browser_perimeter(self.__config)
+			for seg in ShellSegmenter(self.__text).split():
+				seg_norm = seg.replace('\\\\', '/').replace('\\', '/').casefold()
+				if (not self.__is_sanctioned(seg, seg_norm)) and CdpBypassAudit.__matches_bypass(seg, seg_norm, perim):
+					snippet = ' '.join(seg.strip().split())[:240]
+					if snippet not in r:
+						r.append(snippet)
+		return r
 	# @used-by :meth:`CdpBypassAudit.__has_net_client()`
 	# @used-by :meth:`CdpBypassAudit.has_cdp_protocol_target()`
 	@staticmethod
@@ -83,23 +112,6 @@ class CdpBypassAudit:
 				r = True
 				break
 		return r
-	# @used-by :meth:`CdpBypassAudit.__is_sanctioned()`
-	def __is_sanctioned_addon(self, seg_norm: str) -> bool:
-		try:
-			from agent_tools.runtime import sanctioned_addon_code_roots
-			roots = sanctioned_addon_code_roots(self.__config)
-		except Exception:
-			roots = []
-		r = False
-		for root in roots:
-			r_norm = root.as_posix().rstrip('/').casefold()
-			if r_norm and (f'{r_norm}/' in seg_norm or seg_norm.endswith(r_norm)):
-				r = True
-				break
-		return r
-	# @used-by :meth:`CdpBypassAudit.detect()`
-	def __is_sanctioned(self, seg: str, seg_norm: str) -> bool:
-		return (not CdpBypassAudit.__is_inline_exec(seg)) and (CommandParser.is_sanctioned_runner(seg) or self.__is_sanctioned_addon(seg_norm))
 	# @used-by :meth:`CdpBypassAudit.detect()`
 	@staticmethod
 	def __matches_bypass(seg: str, seg_norm: str, perim: dict) -> bool:
@@ -111,18 +123,6 @@ class CdpBypassAudit:
 			r = True
 		else:
 			r = any((pdir and pdir in seg_norm and any((a in seg_norm for a in CdpBypassAudit.__PROFILE_ASSETS)) for pdir in perim['profile_dirs']))
-		return r
-	# @used-by :meth:`Df.Harness.Git.ShellInspector.ShellInspector.prohibited_cdp_bypass_commands()`
-	def detect(self) -> list[str]:
-		r: list[str] = []
-		if isinstance(self.__text, str) and self.__text.strip():
-			perim = dfh_protected_browser_perimeter(self.__config)
-			for seg in ShellSegmenter(self.__text).split():
-				seg_norm = seg.replace('\\\\', '/').replace('\\', '/').casefold()
-				if (not self.__is_sanctioned(seg, seg_norm)) and CdpBypassAudit.__matches_bypass(seg, seg_norm, perim):
-					snippet = ' '.join(seg.strip().split())[:240]
-					if snippet not in r:
-						r.append(snippet)
 		return r
 	# @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_config_json()`
 	# @used-by :func:`agent_tools.shell_audit.has_cdp_protocol_target()`

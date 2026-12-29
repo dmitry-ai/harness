@@ -87,20 +87,6 @@ class PdfExtractor:
 					page_lines.append({'page': page_num, 'top': top, 'left': left, 'height': max(height, 12), 'spans': [(left, is_bold, raw_txt)]})
 			r.extend(page_lines)
 		return r
-	# @used-by :meth:`PdfExtractor.__extract_from_xml()`
-	@staticmethod
-	def __detect_bold_fonts(root) -> set[str]:
-		r = {fs.attrib.get('id', '') for fs in root.findall('.//fontspec') if 'bold' in (fs.attrib.get('family') or '').lower()}
-		font_chars: dict[str, int] = {}
-		texts = [(t.attrib.get('font', ''), ''.join(t.itertext()).strip()) for page in root.findall('page') for t in page.findall('text')]
-		for fid, txt in texts:
-			if 1 < len(txt):
-				font_chars[fid] = font_chars.get(fid, 0) + len(txt)
-		dominant = max(font_chars, key=font_chars.get) if font_chars else None
-		for fid, txt in texts:
-			if fid != dominant and (txt.endswith(':') and 1 <= len(txt.split()) <= 5 or re.match('^(?:Phase|Step|Part|Section)\\s+\\d+\\b', txt)):
-				r.add(fid)
-		return r
 	# @used-by :meth:`PdfExtractor.extract()`
 	def __extract_from_pdftotext(self) -> str | None:
 		stdout = self._run_poppler('pdftotext', lambda tool, target: [tool, target, '-'])
@@ -132,22 +118,6 @@ class PdfExtractor:
 		except Exception:
 			r = None
 		return r
-	# @used-by :meth:`PdfExtractor.__extract_from_xml()`
-	@staticmethod
-	def __render_blocks(blocks: list[dict]) -> str | None:
-		out_lines: list[str] = []
-		for b in blocks:
-			if 'list' == b['kind']:
-				out_lines.append(f"{b['marker']} {b['text']}")
-			elif 'heading' != b['kind']:
-				out_lines.extend(MarkdownTableSanitizer.split_sentences_one_per_line(b['text']))
-			else:
-				htext = b['text'][:-1].strip() if b['text'].endswith(':') else b['text']
-				level = '##' if re.match('^(?:Phase|Step|Part)\\s+\\d+\\b', htext, re.I) else '#'
-				if out_lines and '' != out_lines[-1]:
-					out_lines.append('')
-				out_lines.append(f'{level} {htext}')
-		return MarkdownTableSanitizer.sanitize_kb_markdown('\n'.join(out_lines)) if out_lines else None
 	# @used-by :meth:`PdfExtractor.__collect_visual_lines()`
 	def __text_element_raw(self, t) -> str:
 		parts: list[str] = [t.text] if t.text else []
@@ -196,6 +166,36 @@ class PdfExtractor:
 		if None is r:
 			r = self.__extract_from_raw_streams()
 		return r
+	# @used-by :meth:`PdfExtractor.__extract_from_xml()`
+	@staticmethod
+	def __detect_bold_fonts(root) -> set[str]:
+		r = {fs.attrib.get('id', '') for fs in root.findall('.//fontspec') if 'bold' in (fs.attrib.get('family') or '').lower()}
+		font_chars: dict[str, int] = {}
+		texts = [(t.attrib.get('font', ''), ''.join(t.itertext()).strip()) for page in root.findall('page') for t in page.findall('text')]
+		for fid, txt in texts:
+			if 1 < len(txt):
+				font_chars[fid] = font_chars.get(fid, 0) + len(txt)
+		dominant = max(font_chars, key=font_chars.get) if font_chars else None
+		for fid, txt in texts:
+			if fid != dominant and (txt.endswith(':') and 1 <= len(txt.split()) <= 5 or re.match('^(?:Phase|Step|Part|Section)\\s+\\d+\\b', txt)):
+				r.add(fid)
+		return r
+	# @used-by :meth:`PdfExtractor.__extract_from_xml()`
+	@staticmethod
+	def __render_blocks(blocks: list[dict]) -> str | None:
+		out_lines: list[str] = []
+		for b in blocks:
+			if 'list' == b['kind']:
+				out_lines.append(f"{b['marker']} {b['text']}")
+			elif 'heading' != b['kind']:
+				out_lines.extend(MarkdownTableSanitizer.split_sentences_one_per_line(b['text']))
+			else:
+				htext = b['text'][:-1].strip() if b['text'].endswith(':') else b['text']
+				level = '##' if re.match('^(?:Phase|Step|Part)\\s+\\d+\\b', htext, re.I) else '#'
+				if out_lines and '' != out_lines[-1]:
+					out_lines.append('')
+				out_lines.append(f'{level} {htext}')
+		return MarkdownTableSanitizer.sanitize_kb_markdown('\n'.join(out_lines)) if out_lines else None
 	# @used-by :func:`agent_tools.upwork_data._find_poppler_tool()`
 	# @used-by :meth:`PdfExtractor._run_poppler()`
 	@staticmethod

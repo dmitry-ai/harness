@@ -23,18 +23,6 @@ class MarkdownSlopGate:
 			if policy.grants or policy.is_unrestricted():
 				viols = GateEngine(AspectCatalog.sub_registry({v.aspect_id for v in viols})).evaluate(Stage.PRE_TOOL, tgt, ctx, policy=policy)['violations']
 		return self.__format_violations(viols) if viols else None
-	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
-	# @used-by :meth:`MarkdownSlopGate.__evaluate_content()`
-	@staticmethod
-	def __format_violations(viols: tuple) -> str:
-		doc4 = [v.message for v in viols if 'DOC-4' == v.rule_ref]
-		if doc4:
-			r = re.sub('^DOC-4\\s+', '', doc4[0])
-		else:
-			from Df.Core.lib.array.other.unique_fast import dfa_unique_fast
-			unique = dfa_unique_fast([v.message for v in viols])
-			r = unique[0] if 1 == len(unique) else f'{len(unique)} grounding issues: ' + '; '.join(unique)
-		return r
 	# @used-by :func:`agent_tools.gates.markdown_slop.check()`
 	# @used-by :func:`check_markdown_slop._evaluate_payload()`
 	# @used-by tests/21–40/26.py
@@ -44,16 +32,6 @@ class MarkdownSlopGate:
 	# @used-by tests/61–80/72.py::T72::t5
 	def __init__(self, payload: dict) -> None:
 		self.__payload = payload
-	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-	# @used-by :meth:`MarkdownSlopGate.__resolve_violation_decision()`
-	@staticmethod
-	def __record_deferral(resolved: tuple, pending_deferrals: dict | None) -> None:
-		if None is pending_deferrals:
-			from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-			GateEnforcementPolicy.record_deferred_pre_tool(resolved[0], resolved[1], resolved[2], 'markdown_slop')
-		else:
-			pending_deferrals['resolved'] = resolved
-			pending_deferrals.setdefault('gates', []).append('markdown_slop')
 	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 	# @used-by :meth:`MarkdownSlopGate.run()`
 	def __resolve_violation_decision(self, violation: str, pending_deferrals: dict | None) -> dict:
@@ -92,3 +70,25 @@ class MarkdownSlopGate:
 	def run(self, *, pending_deferrals: dict | None=None) -> dict:
 		violation = self.check_violation()
 		return self.__resolve_violation_decision(violation, pending_deferrals) if violation else {'decision': 'allow'}
+	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
+	# @used-by :meth:`MarkdownSlopGate.__evaluate_content()`
+	@staticmethod
+	def __format_violations(viols: tuple) -> str:
+		doc4 = [v.message for v in viols if 'DOC-4' == v.rule_ref]
+		if doc4:
+			r = re.sub('^DOC-4\\s+', '', doc4[0])
+		else:
+			from Df.Core.lib.array.other.unique_fast import dfa_unique_fast
+			unique = dfa_unique_fast([v.message for v in viols])
+			r = unique[0] if 1 == len(unique) else f'{len(unique)} grounding issues: ' + '; '.join(unique)
+		return r
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :meth:`MarkdownSlopGate.__resolve_violation_decision()`
+	@staticmethod
+	def __record_deferral(resolved: tuple, pending_deferrals: dict | None) -> None:
+		if None is pending_deferrals:
+			from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+			GateEnforcementPolicy.record_deferred_pre_tool(resolved[0], resolved[1], resolved[2], 'markdown_slop')
+		else:
+			pending_deferrals['resolved'] = resolved
+			pending_deferrals.setdefault('gates', []).append('markdown_slop')

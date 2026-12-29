@@ -24,6 +24,28 @@ class SubagentChecker:
 		self.__state = state
 		self.__session_id = session_id
 		self.__conversations_db = conversations_db
+	# @used-by :func:`Df.Harness.lib.hook_subagent_ops.dfh_evaluate_schedule_subagent_block()`
+	# @used-by :func:`agent_tools.stop_subagent_check.has_running_subagents()`
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
+	# @used-by :meth:`SubagentChecker.__is_unrecorded_deferred()`
+	# @used-by tests/41–60/51.py::T51::t14
+	# @used-by tests/41–60/51.py::T51::t3
+	# @used-by tests/41–60/51.py::T51::t9
+	def run(self) -> bool:
+		st = self.__state
+		# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
+		if (not self.__has_any_work(st)) or st.get('killed_all'):
+			r = False
+		else:
+			db_rows = dfh_query_summary_children(self.__conversations_db, self.__session_id)
+			matched = dfh_filter_turn_db_rows(db_rows, st) if db_rows else []
+			killed = set(st.get('killed_uuids') or ())
+			active_rows = [row for row in matched if row['conversation_id'] not in killed]
+			if any((dfh_is_row_running(row) for row in active_rows)):
+				r = True
+			else:
+				r = self.__has_unmatched_pending(st, killed, {row['conversation_id'] for row in matched})
+		return r
 	# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
 	# @used-by :meth:`SubagentChecker.run()`
 	@staticmethod
@@ -331,26 +353,4 @@ class SubagentChecker:
 				r = loaded if isinstance(loaded, dict) else None
 			except (OSError, ValueError):
 				r = None
-		return r
-	# @used-by :func:`Df.Harness.lib.hook_subagent_ops.dfh_evaluate_schedule_subagent_block()`
-	# @used-by :func:`agent_tools.stop_subagent_check.has_running_subagents()`
-	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__build_ag_state_context()`
-	# @used-by :meth:`SubagentChecker.__is_unrecorded_deferred()`
-	# @used-by tests/41–60/51.py::T51::t14
-	# @used-by tests/41–60/51.py::T51::t3
-	# @used-by tests/41–60/51.py::T51::t9
-	def run(self) -> bool:
-		st = self.__state
-		# 2026-12-27 "Harden turn lifecycle gating and journal reservation preservation": https://github.com/dmitry-ai/harness/issues/1003
-		if (not self.__has_any_work(st)) or st.get('killed_all'):
-			r = False
-		else:
-			db_rows = dfh_query_summary_children(self.__conversations_db, self.__session_id)
-			matched = dfh_filter_turn_db_rows(db_rows, st) if db_rows else []
-			killed = set(st.get('killed_uuids') or ())
-			active_rows = [row for row in matched if row['conversation_id'] not in killed]
-			if any((dfh_is_row_running(row) for row in active_rows)):
-				r = True
-			else:
-				r = self.__has_unmatched_pending(st, killed, {row['conversation_id'] for row in matched})
 		return r

@@ -37,31 +37,6 @@ class CanaryWorkspaceBuilder:
 		self.__git_bin = git_bin or 'git'
 		self.__git_fn = git_fn
 	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
-	# @used-by :meth:`CanaryWorkspaceBuilder.__init_canary_repo()`
-	@staticmethod
-	def __append_git_config(repo: Path, extra: str) -> None:
-		cfg = repo / '.git/config'
-		cfg.write_text(cfg.read_text(encoding='utf-8') + extra, encoding='utf-8')
-	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
-	# @used-by :meth:`CanaryWorkspaceBuilder.build_large_scenario()`
-	@classmethod
-	def __build_large_rows(cls, repo: Path, test_f: Path, prod_f: Path, target_b: int) -> tuple[list[str], int]:
-		lines = [
-			json.dumps({'content': 'Large transcript canary for https://github.com/example/canary/issues/1', 'step_index': 0, 'type': 'USER_INPUT'}) + '\n',
-			json.dumps({'step_index': 1, 'tool_calls': [{'args': {'CommandLine': json.dumps('python scripts/df_github_issue.py fetch --repo example/canary --issue 1')}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}) + '\n',
-			json.dumps({'content': 'Command exited with code 0.\n' + json.dumps({'action': 'fetch', 'html_url': 'https://github.com/example/canary/issues/1', 'number': 1, 'ok': True, 'repo': 'example/canary', 'state': 'open'}) + '\n', 'step_index': 2, 'type': 'GENERIC'}) + '\n',
-		]
-		blob = ('tool output line ' + ('x' * 110) + '\n') * 128
-		total, step = (sum((len(x.encode('utf-8')) for x in lines)), 3)
-		while total < target_b:
-			p_ln = cls.__large_step_line(repo, prod_f, step)
-			g_ln = json.dumps({'content': blob, 'step_index': step + 1, 'type': 'GENERIC'}) + '\n'
-			lines.extend((p_ln, g_ln))
-			total += len(p_ln.encode('utf-8')) + len(g_ln.encode('utf-8'))
-			step += 2
-		lines.extend((json.dumps(r) + '\n' for r in cls.__red_test_rows(test_f, step)))
-		return (lines, step + 4)
-	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
 	# @used-by :meth:`CanaryWorkspaceBuilder.build_small_scenario()`
 	def __build_small_rows(self, repo: Path, test_f: Path, n_files: int) -> tuple[list[dict[str, Any]], int]:
 		rows: list[dict[str, Any]] = [{'content': 'Canary multi-commit turn', 'step_index': 0, 'type': 'USER_INPUT'}]
@@ -111,6 +86,90 @@ class CanaryWorkspaceBuilder:
 		test_f.parent.mkdir(parents=True, exist_ok=True)
 		test_f.write_text(self.CANARY_SEED_TEST_SOURCE, encoding='utf-8')
 		return (repo, tdir, test_f)
+	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_run_hook_spec_canary()`
+	# @used-by tests/61–80/72.py::T72::t11
+	# @used-by tests/61–80/72.py::T72::t2
+	def build_hook_spec_scenario(self, staging: Path) -> dict[str, Any]:
+		cid = self.CANARY_CID
+		proj = self.__base / 'canary_proj'
+		tdir = proj / '\ua616/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		backend = self.__base / 'ag_backend'
+		log = self.__seed_antigravity_dbs(backend, cid, include_summaries=True)
+		log.write_text(json.dumps({'content': 'canary', 'step_index': 0, 'type': 'USER_INPUT'}) + '\n', encoding='utf-8')
+		ident = ['antigravity', str(backend.resolve()), cid, f'ag-{cid}-0']
+		key = hashlib.sha256((json.dumps(ident, ensure_ascii=False, indent=2) + '\n').encode('utf-8')).hexdigest()[:40]
+		(tdir / f'{key}.json').write_text(json.dumps({'conversation_id': cid, 'key': key, 'native_start_step': 0, 'native_turn_id': f'ag-{cid}-0', 'status': 'open'}), encoding='utf-8')
+		return {'base': str(self.__base), 'cid': cid, 'log': str(log), 'mode': 'hook_spec', 'proj': str(proj), 'staging': str(Path(staging).resolve()), 'turn_key': key}
+	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_run_large_transcript_latency_canary()`
+	# @used-by tests/61–80/72.py::T72::t1
+	# @used-by tests/61–80/72.py::T72::t5
+	# @used-by tests/61–80/72.py::T72::t8
+	def build_large_scenario(self, staging: Path, budget: Mapping[str, Any], *, runs: int=3, target_bytes: int=2_500_000) -> dict[str, Any]:
+		repo, tdir, test_f = self.__init_canary_repo('canary_repo', '[user]\n\temail = c@example.com\n\tname = Canary\n[remote "origin"]\n\turl = https://github.com/example/canary.git\n')
+		ev = repo / '\ua616/KB/Evidence/GitHub/example__canary/issue-1.json'
+		ev.parent.mkdir(parents=True, exist_ok=True)
+		ev.write_text(json.dumps({'number': 1, 'repo': 'example/canary', 'state': 'open', 'title': 'Canary', 'url': 'https://github.com/example/canary/issues/1'}), encoding='utf-8')
+		prod_f = repo / 'src/m_00.py'
+		prod_f.parent.mkdir(parents=True, exist_ok=True)
+		prod_f.write_text(self.LARGE_PROD_SOURCE, encoding='utf-8')
+		self.__git(repo, 'add', self.CANARY_TEST_REL, 'src/m_00.py')
+		self.__git(repo, 'commit', '--no-verify', '-m', 'init')
+		backend = self.__base / 'ag_backend'
+		tx = self.__seed_antigravity_dbs(backend, self.CANARY_CID, include_summaries=False)
+		lines, step = self.__build_large_rows(repo, test_f, prod_f, target_bytes)
+		tx.write_text(''.join(lines), encoding='utf-8')
+		self.__seed_rule_read_digest(tdir, self.CANARY_TURN_KEY)
+		return {'budget': dict(budget), 'idx_dirs': [str(self.__base), str(tx.parent), str(tdir)], 'mode': 'large', 'next_step': step, 'prod_file': str(prod_f), 'repo': str(repo), 'runs': max(1, int(runs)), 'staging': str(Path(staging).resolve()), 'transcript': str(tx), **self.__large_payloads(repo, tx, backend, tdir)}
+	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+	# @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.__run_pre_tool_probe()`
+	# @used-by tests/61–80/72.py::T72::t1
+	# @used-by tests/61–80/72.py::T72::t10
+	def build_small_scenario(self, staging: Path, budget: Mapping[str, Any], *, committed_files: int=20) -> dict[str, Any]:
+		repo, tdir, test_f = self.__init_canary_repo('canary_repo', '[user]\n\temail = c@example.com\n\tname = Canary\n')
+		rows, step = self.__build_small_rows(repo, test_f, committed_files)
+		tx = self.__base / 'transcript_full.jsonl'
+		tx.write_text(''.join((json.dumps(r) + '\n' for r in rows)), encoding='utf-8')
+		return {'budget': dict(budget), 'idx_dirs': [str(self.__base), str(tdir)], 'mode': 'small', 'next_step': step, 'repo': str(repo), 'staging': str(Path(staging).resolve()), 'test_file': str(test_f), 'transcript': str(tx), **self.__small_payloads(repo, tx)}
+	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_validate_staged_release()`
+	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_run_hook_spec_canary()`
+	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_run_large_transcript_latency_canary()`
+	# @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.__run_pre_tool_probe()`
+	# @used-by tests/61–80/72.py::T72::t1
+	# @used-by tests/61–80/72.py::T72::t10
+	# @used-by tests/61–80/72.py::T72::t11
+	def write_spec(self, spec: Mapping[str, Any], filename: str='spec.json') -> Path:
+		target = self.__base / filename
+		target.write_text(json.dumps(spec, ensure_ascii=False, sort_keys=True), encoding='utf-8')
+		return target
+	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+	# @used-by :meth:`CanaryWorkspaceBuilder.__init_canary_repo()`
+	@staticmethod
+	def __append_git_config(repo: Path, extra: str) -> None:
+		cfg = repo / '.git/config'
+		cfg.write_text(cfg.read_text(encoding='utf-8') + extra, encoding='utf-8')
+	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
+	# @used-by :meth:`CanaryWorkspaceBuilder.build_large_scenario()`
+	@classmethod
+	def __build_large_rows(cls, repo: Path, test_f: Path, prod_f: Path, target_b: int) -> tuple[list[str], int]:
+		lines = [
+			json.dumps({'content': 'Large transcript canary for https://github.com/example/canary/issues/1', 'step_index': 0, 'type': 'USER_INPUT'}) + '\n',
+			json.dumps({'step_index': 1, 'tool_calls': [{'args': {'CommandLine': json.dumps('python scripts/df_github_issue.py fetch --repo example/canary --issue 1')}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}) + '\n',
+			json.dumps({'content': 'Command exited with code 0.\n' + json.dumps({'action': 'fetch', 'html_url': 'https://github.com/example/canary/issues/1', 'number': 1, 'ok': True, 'repo': 'example/canary', 'state': 'open'}) + '\n', 'step_index': 2, 'type': 'GENERIC'}) + '\n',
+		]
+		blob = ('tool output line ' + ('x' * 110) + '\n') * 128
+		total, step = (sum((len(x.encode('utf-8')) for x in lines)), 3)
+		while total < target_b:
+			p_ln = cls.__large_step_line(repo, prod_f, step)
+			g_ln = json.dumps({'content': blob, 'step_index': step + 1, 'type': 'GENERIC'}) + '\n'
+			lines.extend((p_ln, g_ln))
+			total += len(p_ln.encode('utf-8')) + len(g_ln.encode('utf-8'))
+			step += 2
+		lines.extend((json.dumps(r) + '\n' for r in cls.__red_test_rows(test_f, step)))
+		return (lines, step + 4)
 	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
 	# @used-by :meth:`CanaryWorkspaceBuilder.build_large_scenario()`
 	@classmethod
@@ -179,68 +238,9 @@ class CanaryWorkspaceBuilder:
 		scratch = [{'cwd': str(repo), 'toolCall': {'args': {'Content': 'Answer.  \n', 'Path': str(repo / '\ua616/data/scratch/answer-canary.md')}, 'name': 'write_file'}, 'transcriptPath': str(tx)}, {'cwd': str(repo), 'toolCall': {'args': {'CommandLine': 'python scripts/harness.py answer-prepare . --response-file x.md'}, 'name': 'run_command'}, 'transcriptPath': str(tx)}]
 		return {'code_payloads': code, 'scratch_payloads': scratch}
 	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
-	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_run_hook_spec_canary()`
-	# @used-by tests/61–80/72.py::T72::t11
-	# @used-by tests/61–80/72.py::T72::t2
-	def build_hook_spec_scenario(self, staging: Path) -> dict[str, Any]:
-		cid = self.CANARY_CID
-		proj = self.__base / 'canary_proj'
-		tdir = proj / '\ua616/data/turns'
-		tdir.mkdir(parents=True, exist_ok=True)
-		backend = self.__base / 'ag_backend'
-		log = self.__seed_antigravity_dbs(backend, cid, include_summaries=True)
-		log.write_text(json.dumps({'content': 'canary', 'step_index': 0, 'type': 'USER_INPUT'}) + '\n', encoding='utf-8')
-		ident = ['antigravity', str(backend.resolve()), cid, f'ag-{cid}-0']
-		key = hashlib.sha256((json.dumps(ident, ensure_ascii=False, indent=2) + '\n').encode('utf-8')).hexdigest()[:40]
-		(tdir / f'{key}.json').write_text(json.dumps({'conversation_id': cid, 'key': key, 'native_start_step': 0, 'native_turn_id': f'ag-{cid}-0', 'status': 'open'}), encoding='utf-8')
-		return {'base': str(self.__base), 'cid': cid, 'log': str(log), 'mode': 'hook_spec', 'proj': str(proj), 'staging': str(Path(staging).resolve()), 'turn_key': key}
-	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
-	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_run_large_transcript_latency_canary()`
-	# @used-by tests/61–80/72.py::T72::t1
-	# @used-by tests/61–80/72.py::T72::t5
-	# @used-by tests/61–80/72.py::T72::t8
-	def build_large_scenario(self, staging: Path, budget: Mapping[str, Any], *, runs: int=3, target_bytes: int=2_500_000) -> dict[str, Any]:
-		repo, tdir, test_f = self.__init_canary_repo('canary_repo', '[user]\n\temail = c@example.com\n\tname = Canary\n[remote "origin"]\n\turl = https://github.com/example/canary.git\n')
-		ev = repo / '\ua616/KB/Evidence/GitHub/example__canary/issue-1.json'
-		ev.parent.mkdir(parents=True, exist_ok=True)
-		ev.write_text(json.dumps({'number': 1, 'repo': 'example/canary', 'state': 'open', 'title': 'Canary', 'url': 'https://github.com/example/canary/issues/1'}), encoding='utf-8')
-		prod_f = repo / 'src/m_00.py'
-		prod_f.parent.mkdir(parents=True, exist_ok=True)
-		prod_f.write_text(self.LARGE_PROD_SOURCE, encoding='utf-8')
-		self.__git(repo, 'add', self.CANARY_TEST_REL, 'src/m_00.py')
-		self.__git(repo, 'commit', '--no-verify', '-m', 'init')
-		backend = self.__base / 'ag_backend'
-		tx = self.__seed_antigravity_dbs(backend, self.CANARY_CID, include_summaries=False)
-		lines, step = self.__build_large_rows(repo, test_f, prod_f, target_bytes)
-		tx.write_text(''.join(lines), encoding='utf-8')
-		self.__seed_rule_read_digest(tdir, self.CANARY_TURN_KEY)
-		return {'budget': dict(budget), 'idx_dirs': [str(self.__base), str(tx.parent), str(tdir)], 'mode': 'large', 'next_step': step, 'prod_file': str(prod_f), 'repo': str(repo), 'runs': max(1, int(runs)), 'staging': str(Path(staging).resolve()), 'transcript': str(tx), **self.__large_payloads(repo, tx, backend, tdir)}
-	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_validate_staged_release()`
 	# @used-by tests/61–80/72.py::T72::t11
 	# @used-by tests/61–80/72.py::T72::t2
 	@staticmethod
 	def build_release_validation_spec(staging: Path, canonical_primary: Path, entrypoints: Sequence[str]) -> dict[str, Any]:
 		return {'canonical_primary': Path(canonical_primary).resolve().as_posix(), 'entrypoints': list(entrypoints), 'mode': 'validate_release', 'staging': str(Path(staging).resolve())}
-	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
-	# @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.__run_pre_tool_probe()`
-	# @used-by tests/61–80/72.py::T72::t1
-	# @used-by tests/61–80/72.py::T72::t10
-	def build_small_scenario(self, staging: Path, budget: Mapping[str, Any], *, committed_files: int=20) -> dict[str, Any]:
-		repo, tdir, test_f = self.__init_canary_repo('canary_repo', '[user]\n\temail = c@example.com\n\tname = Canary\n')
-		rows, step = self.__build_small_rows(repo, test_f, committed_files)
-		tx = self.__base / 'transcript_full.jsonl'
-		tx.write_text(''.join((json.dumps(r) + '\n' for r in rows)), encoding='utf-8')
-		return {'budget': dict(budget), 'idx_dirs': [str(self.__base), str(tdir)], 'mode': 'small', 'next_step': step, 'repo': str(repo), 'staging': str(Path(staging).resolve()), 'test_file': str(test_f), 'transcript': str(tx), **self.__small_payloads(repo, tx)}
-	# 2026-12-27 "Replace inline canary probes with CanaryWorkspaceBuilder and isolated runners": https://github.com/dmitry-ai/harness/issues/1041
-	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_validate_staged_release()`
-	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_run_hook_spec_canary()`
-	# @used-by :func:`Df.Harness.lib.snapshot_canary_ops.dfh_run_large_transcript_latency_canary()`
-	# @used-by :meth:`Df.Harness.Runtime.CanaryProbe.CanaryProbe.__run_pre_tool_probe()`
-	# @used-by tests/61–80/72.py::T72::t1
-	# @used-by tests/61–80/72.py::T72::t10
-	# @used-by tests/61–80/72.py::T72::t11
-	def write_spec(self, spec: Mapping[str, Any], filename: str='spec.json') -> Path:
-		target = self.__base / filename
-		target.write_text(json.dumps(spec, ensure_ascii=False, sort_keys=True), encoding='utf-8')
-		return target

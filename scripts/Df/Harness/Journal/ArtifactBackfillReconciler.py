@@ -71,12 +71,6 @@ class ArtifactBackfillReconciler:
 		pol = PlanDeliverableSpecification.resolve_answer_policy(root=self.__root, conversation_id=ctx.get('conversation_id'), turn_key=ctx.get('turn_key'), turn=eff_turn, native=native_ctx, turn_state=state)
 		errs = [*PlanDeliverableSpecification.evaluate_answer_aspects(composite_text, AspectCatalog.ANSWER_DOC4_ASPECT_IDS, policy=pol), *(list(h_chk.get('violations') or ()) if not h_chk.get('verified', True) else ()), *dfh_response_link_issues(self.__root, composite_text, response_path=ctx['res_file'], policy=pol), *EphemeralArtifactLinkSpecification.violations(composite_text), *ScatterBannerAuditor(composite_text).audit(), *ResponseAuditor.from_context(composite_text, AnswerAuditContext(self.__root, doc4_checked=True, native=native_ctx, policy=pol, requests=reqs, skip_df_analysis=True, turn=eff_turn, turn_state=state)).validate()]
 		return (list(dict.fromkeys(errs)), evaluate_response_architecture(self.__root, None, composite_text, blocked_report=False, conversation_id=ctx['conversation_id'], turn_state=state))
-	# @used-by :meth:`ArtifactBackfillReconciler.__finalize_built_step()`
-	@staticmethod
-	def __build_header(header: dict[str, Any] | None, artifacts_meta: list[dict[str, Any]]) -> dict[str, Any] | None:
-		art_block = Blocks.build_artifacts(None, artifacts=artifacts_meta)
-		merged = {**header, 'Artifacts': art_block} if isinstance(header, dict) and art_block else None
-		return {k: merged[k] for k in (*_HEADER_KEY_ORDER, *merged) if k in merged} if None is not merged else header
 	# @used-by :meth:`ArtifactBackfillReconciler.__reconstruct_non_ag()`
 	def __codex_jsonl_artifacts(self, ctx: dict[str, Any], cid: str | None) -> list[dict[str, Any]]:
 		from Df.Harness.Platform.Codex.TurnArtifactAdapter import TurnArtifactAdapter as CodexTurnArtifactAdapter
@@ -107,22 +101,6 @@ class ArtifactBackfillReconciler:
 		with dfh_locked(lock_path):
 			r = self.__commit_locked(ctx, full_text)
 		return r
-	# @used-by :meth:`ArtifactBackfillReconciler.__reconstruct_artifacts()`
-	# @used-by :meth:`ArtifactBackfillReconciler.__reconstruct_non_ag()`
-	@classmethod
-	def __fallback_disk_artifacts(cls, raw_chat: str, cid: str | None, platform: str) -> list[dict[str, Any]]:
-		out, seen = ([], set())
-		for raw_uri in EphemeralArtifactLinkSpecification.extract_ephemeral_uris(raw_chat or ''):
-			uri = raw_uri.split('#', 1)[0].split('?', 1)[0]
-			raw_path = FileUriCodec.decode_file_uri(uri).replace('\\', '/')
-			seg = _OPENCODE_SEG_RE.match(raw_path) if 'opencode' == platform else _BRAIN_SEG_RE.match(raw_path)
-			if None is seg or ('opencode' != platform and cid and seg.group(2).lower() != cid.lower()):
-				continue
-			cand, key, sidecar = (Path(raw_path), raw_path.lower(), cls.__read_json_dict(Path(f'{raw_path}.metadata.json')))
-			if key not in seen and cand.is_file() and (None is sidecar or False is not sidecar.get('userFacing')):
-				seen.add(key)
-				out.append(TurnArtifactDescriptor(artifact_id=seg.group(1) if 'opencode' == platform else seg.group(3), backfilled=True, content=cand.read_text(encoding='utf-8', errors='replace'), platform=platform, source_path=raw_path, source_uri=uri).to_dict())
-		return out
 	# @used-by :meth:`ArtifactBackfillReconciler.__process_step()`
 	def __finalize_built_step(self, step: int, ctx: dict[str, Any], built: dict[str, Any]) -> dict[str, Any]:
 		meta = list(built['artifacts_meta'])
@@ -134,15 +112,6 @@ class ArtifactBackfillReconciler:
 		else:
 			adm = None if self.__dry_run else self.__commit_step(ctx, full_text)
 			r = {'admission': adm, 'anchors': [m.get('anchor') for m in meta], 'arch_telemetry': arch_tel, 'artifacts': meta, 'rewritten_uris': [u for m in meta for u in (m.get('rewritten_uris') or ())], 'step': step, 'status': 'dry_run_ready' if self.__dry_run else 'backfilled', 'structural_issues': [], 'valid': True}
-		return r
-	# @used-by :meth:`ArtifactBackfillReconciler.__resolve_step_context()`
-	@classmethod
-	def __find_matching_json(cls, folder: Path, direct_name: str | None, predicate) -> tuple[Path | None, dict[str, Any] | None]:
-		cand = folder / direct_name if direct_name else None
-		direct = cls.__read_json_dict(cand)
-		r: tuple[Path | None, dict[str, Any] | None] = (cand, direct) if None is not direct else (None, None)
-		if None is direct and folder.is_dir():
-			r = next(((fp, obj) for fp in sorted(folder.glob('*.json')) if None is not (obj := cls.__read_json_dict(fp)) and predicate(fp, obj)), (None, None))
 		return r
 	# @used-by :meth:`ArtifactBackfillReconciler.__reconstruct_artifacts()`
 	def __infer_brain_dir(self, transcript_path: str | None, raw_chat: str, cid: str | None) -> Path | None:
@@ -198,28 +167,6 @@ class ArtifactBackfillReconciler:
 		dfh_verify_admission(cap.reference, ident)
 		Publisher(jdir, reqs, full_text, token, req_ids, admission=cap, allow_backfill=True, reserved_turn_key=tk).run()
 		return dict(cap.reference)
-	# @used-by :meth:`ArtifactBackfillReconciler.__codex_jsonl_artifacts()`
-	# @used-by tests/101–120/102.py::T102::t6
-	@staticmethod
-	def __read_indexed_jsonl(path: Path) -> list[tuple[int, dict[str, Any]]]:
-		# 2026-12-28
-		# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
-		# https://github.com/dmitry-ai/harness/issues/1143
-		return JsonlLineCodec.read_indexed_dicts(path)
-	# @used-by :meth:`ArtifactBackfillReconciler.__apply_backfill_writes()`
-	# @used-by :meth:`ArtifactBackfillReconciler.__commit_locked()`
-	# @used-by :meth:`ArtifactBackfillReconciler.__fallback_disk_artifacts()`
-	# @used-by :meth:`ArtifactBackfillReconciler.__find_matching_json()`
-	@staticmethod
-	def __read_json_dict(path: Path | None) -> dict[str, Any] | None:
-		r: dict[str, Any] | None = None
-		if None is not path and path.is_file():
-			try:
-				obj = json.loads(path.read_text(encoding='utf-8'))
-				r = obj if isinstance(obj, dict) else None
-			except (OSError, ValueError):
-				pass
-		return r
 	# @used-by :meth:`ArtifactBackfillReconciler.__process_step()`
 	def __reconstruct_artifacts(self, ctx: dict[str, Any]) -> list[dict[str, Any]]:
 		cid, plat = (ctx['conversation_id'], ctx['platform'])
@@ -239,24 +186,6 @@ class ArtifactBackfillReconciler:
 		elif 'opencode' == plat:
 			scanned, oc_arts = self.__scan_native_artifacts(cid, ctx['start_step'], 'opencode')
 			r = oc_arts if scanned else self.__fallback_disk_artifacts(ctx['raw_chat'], cid, 'opencode')
-		return r
-	# @used-by :meth:`ArtifactBackfillReconciler.__reconstruct_artifacts()`
-	@staticmethod
-	def __resolve_ag_end_step(rows: list[dict[str, Any]], start_step: int, state: dict[str, Any] | None) -> int | None:
-		cand = ((state or {}).get('delivery') or {}).get('final_step') if isinstance(state, dict) else None
-		nxt = () if isinstance(cand, int) else sorted((int(row['step_index']) for row in rows if 'USER_INPUT' == row.get('type') and isinstance(row.get('step_index'), int) and row['step_index'] > start_step))
-		return cand if isinstance(cand, int) else (nxt[0] - 1 if nxt else None)
-	# @used-by :meth:`ArtifactBackfillReconciler.__codex_jsonl_artifacts()`
-	@staticmethod
-	def __resolve_codex_end_step(rows: list[tuple[int, dict[str, Any]]] | None, start_step: int, state: dict[str, Any] | None) -> int | None:
-		cand = ((state or {}).get('delivery') or {}).get('final_step') if isinstance(state, dict) else None
-		if isinstance(cand, int):
-			r: int | None = cand
-		else:
-			ev_types = ('task_started', 'task_complete', 'turn_aborted')
-			framed = any(('event_msg' == obj.get('type') and (obj.get('payload') or {}).get('type') in ev_types for _, obj in (rows or ())))
-			bounds = [idx if (obj.get('payload') or {}).get('type') in ('task_complete', 'turn_aborted') else idx - 1 for idx, obj in (rows or ()) if idx > start_step and 'event_msg' == obj.get('type') and (obj.get('payload') or {}).get('type') in ev_types] if framed else [idx - 1 for idx, obj in (rows or ()) if idx > start_step and (('response_item' == obj.get('type') and 'user' == (obj.get('payload') or {}).get('role')) or ('event_msg' == obj.get('type') and 'user_message' == (obj.get('payload') or {}).get('type')))]
-			r = min(bounds) if bounds else None
 		return r
 	# @used-by :meth:`ArtifactBackfillReconciler.__process_step()`
 	def __resolve_step_context(self, jdir: Path, step: int) -> dict[str, Any]:
@@ -295,13 +224,6 @@ class ArtifactBackfillReconciler:
 					steps.append(st_num)
 			r = sorted(set(steps))
 		return r
-	# @used-by :meth:`ArtifactBackfillReconciler.__commit_locked()`
-	@staticmethod
-	def __restore_snapshots(snaps: dict[Path, bytes | None], created: list[Path]) -> None:
-		for path, raw in snaps.items():
-			path.unlink(missing_ok=True) if None is raw else dfh_replace_bytes(path, raw)
-		for path in created:
-			path.unlink(missing_ok=True)
 	# @used-by :meth:`ArtifactBackfillReconciler.__reconstruct_non_ag()`
 	def __scan_native_artifacts(self, cid: str | None, start_step: int, plat: str) -> tuple[bool, list[dict[str, Any]]]:
 		r: tuple[bool, list[dict[str, Any]]] = (False, [])
@@ -313,6 +235,90 @@ class ArtifactBackfillReconciler:
 			except (OSError, RuntimeError, ValueError):
 				pass
 		return r
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_journal_backfill_artifacts()`
+	def run(self) -> dict[str, Any]:
+		jdir = dfh_journal_dir(self.__root, self.__journal_directory)
+		targets = self.__resolve_target_steps(jdir)
+		results = [self.__process_step(jdir, st) for st in targets]
+		return {'dry_run': self.__dry_run, 'journal': str(jdir), 'project_root': str(self.__root), 'results': results, 'targets': targets, 'valid': all((item.get('valid', False) for item in results)) if results else True}
+	# @used-by :meth:`ArtifactBackfillReconciler.__finalize_built_step()`
+	@staticmethod
+	def __build_header(header: dict[str, Any] | None, artifacts_meta: list[dict[str, Any]]) -> dict[str, Any] | None:
+		art_block = Blocks.build_artifacts(None, artifacts=artifacts_meta)
+		merged = {**header, 'Artifacts': art_block} if isinstance(header, dict) and art_block else None
+		return {k: merged[k] for k in (*_HEADER_KEY_ORDER, *merged) if k in merged} if None is not merged else header
+	# @used-by :meth:`ArtifactBackfillReconciler.__reconstruct_artifacts()`
+	# @used-by :meth:`ArtifactBackfillReconciler.__reconstruct_non_ag()`
+	@classmethod
+	def __fallback_disk_artifacts(cls, raw_chat: str, cid: str | None, platform: str) -> list[dict[str, Any]]:
+		out, seen = ([], set())
+		for raw_uri in EphemeralArtifactLinkSpecification.extract_ephemeral_uris(raw_chat or ''):
+			uri = raw_uri.split('#', 1)[0].split('?', 1)[0]
+			raw_path = FileUriCodec.decode_file_uri(uri).replace('\\', '/')
+			seg = _OPENCODE_SEG_RE.match(raw_path) if 'opencode' == platform else _BRAIN_SEG_RE.match(raw_path)
+			if None is seg or ('opencode' != platform and cid and seg.group(2).lower() != cid.lower()):
+				continue
+			cand, key, sidecar = (Path(raw_path), raw_path.lower(), cls.__read_json_dict(Path(f'{raw_path}.metadata.json')))
+			if key not in seen and cand.is_file() and (None is sidecar or False is not sidecar.get('userFacing')):
+				seen.add(key)
+				out.append(TurnArtifactDescriptor(artifact_id=seg.group(1) if 'opencode' == platform else seg.group(3), backfilled=True, content=cand.read_text(encoding='utf-8', errors='replace'), platform=platform, source_path=raw_path, source_uri=uri).to_dict())
+		return out
+	# @used-by :meth:`ArtifactBackfillReconciler.__resolve_step_context()`
+	@classmethod
+	def __find_matching_json(cls, folder: Path, direct_name: str | None, predicate) -> tuple[Path | None, dict[str, Any] | None]:
+		cand = folder / direct_name if direct_name else None
+		direct = cls.__read_json_dict(cand)
+		r: tuple[Path | None, dict[str, Any] | None] = (cand, direct) if None is not direct else (None, None)
+		if None is direct and folder.is_dir():
+			r = next(((fp, obj) for fp in sorted(folder.glob('*.json')) if None is not (obj := cls.__read_json_dict(fp)) and predicate(fp, obj)), (None, None))
+		return r
+	# @used-by :meth:`ArtifactBackfillReconciler.__codex_jsonl_artifacts()`
+	# @used-by tests/101–120/102.py::T102::t6
+	@staticmethod
+	def __read_indexed_jsonl(path: Path) -> list[tuple[int, dict[str, Any]]]:
+		# 2026-12-28
+		# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
+		# https://github.com/dmitry-ai/harness/issues/1143
+		return JsonlLineCodec.read_indexed_dicts(path)
+	# @used-by :meth:`ArtifactBackfillReconciler.__apply_backfill_writes()`
+	# @used-by :meth:`ArtifactBackfillReconciler.__commit_locked()`
+	# @used-by :meth:`ArtifactBackfillReconciler.__fallback_disk_artifacts()`
+	# @used-by :meth:`ArtifactBackfillReconciler.__find_matching_json()`
+	@staticmethod
+	def __read_json_dict(path: Path | None) -> dict[str, Any] | None:
+		r: dict[str, Any] | None = None
+		if None is not path and path.is_file():
+			try:
+				obj = json.loads(path.read_text(encoding='utf-8'))
+				r = obj if isinstance(obj, dict) else None
+			except (OSError, ValueError):
+				pass
+		return r
+	# @used-by :meth:`ArtifactBackfillReconciler.__reconstruct_artifacts()`
+	@staticmethod
+	def __resolve_ag_end_step(rows: list[dict[str, Any]], start_step: int, state: dict[str, Any] | None) -> int | None:
+		cand = ((state or {}).get('delivery') or {}).get('final_step') if isinstance(state, dict) else None
+		nxt = () if isinstance(cand, int) else sorted((int(row['step_index']) for row in rows if 'USER_INPUT' == row.get('type') and isinstance(row.get('step_index'), int) and row['step_index'] > start_step))
+		return cand if isinstance(cand, int) else (nxt[0] - 1 if nxt else None)
+	# @used-by :meth:`ArtifactBackfillReconciler.__codex_jsonl_artifacts()`
+	@staticmethod
+	def __resolve_codex_end_step(rows: list[tuple[int, dict[str, Any]]] | None, start_step: int, state: dict[str, Any] | None) -> int | None:
+		cand = ((state or {}).get('delivery') or {}).get('final_step') if isinstance(state, dict) else None
+		if isinstance(cand, int):
+			r: int | None = cand
+		else:
+			ev_types = ('task_started', 'task_complete', 'turn_aborted')
+			framed = any(('event_msg' == obj.get('type') and (obj.get('payload') or {}).get('type') in ev_types for _, obj in (rows or ())))
+			bounds = [idx if (obj.get('payload') or {}).get('type') in ('task_complete', 'turn_aborted') else idx - 1 for idx, obj in (rows or ()) if idx > start_step and 'event_msg' == obj.get('type') and (obj.get('payload') or {}).get('type') in ev_types] if framed else [idx - 1 for idx, obj in (rows or ()) if idx > start_step and (('response_item' == obj.get('type') and 'user' == (obj.get('payload') or {}).get('role')) or ('event_msg' == obj.get('type') and 'user_message' == (obj.get('payload') or {}).get('type')))]
+			r = min(bounds) if bounds else None
+		return r
+	# @used-by :meth:`ArtifactBackfillReconciler.__commit_locked()`
+	@staticmethod
+	def __restore_snapshots(snaps: dict[Path, bytes | None], created: list[Path]) -> None:
+		for path, raw in snaps.items():
+			path.unlink(missing_ok=True) if None is raw else dfh_replace_bytes(path, raw)
+		for path in created:
+			path.unlink(missing_ok=True)
 	# @used-by :meth:`ArtifactBackfillReconciler.__resolve_target_steps()`
 	@staticmethod
 	def __step_matches_all(jdir: Path, req_dir: Path, st_num: int, raw_chat: str) -> bool:
@@ -333,9 +339,3 @@ class ArtifactBackfillReconciler:
 		for rec in (state.get(k) for k in ('prepared', 'delivery', 'journal_record') if isinstance(state.get(k), dict)):
 			rec.update({'response_file': str(canon_res), 'response_sha256': new_sha, **({'group_sha256': grp_sha} if None is not grp_sha else {}), **({'admission': dict(new_adm)} if None is not new_adm else {})})
 		dfh_replace_bytes(state_file, json.dumps(state, ensure_ascii=False, indent=2).encode('utf-8'))
-	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_journal_backfill_artifacts()`
-	def run(self) -> dict[str, Any]:
-		jdir = dfh_journal_dir(self.__root, self.__journal_directory)
-		targets = self.__resolve_target_steps(jdir)
-		results = [self.__process_step(jdir, st) for st in targets]
-		return {'dry_run': self.__dry_run, 'journal': str(jdir), 'project_root': str(self.__root), 'results': results, 'targets': targets, 'valid': all((item.get('valid', False) for item in results)) if results else True}

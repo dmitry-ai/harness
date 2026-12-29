@@ -11,6 +11,12 @@ class Link6RepoBlobCheck:
 	ASPECT_ID = 'link6.repo_blob'
 	RULE_REF = 'LINK-6'
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
+	# @used-by unused
+	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
+		text = ctx.raw_text()
+		issues = self.__collect_issues(ctx, text) if text else []
+		return tuple((Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=msg, fingerprint=f"{self.ASPECT_ID}:{re.sub(r'\bline\s+\d+\b', 'line', msg, flags=re.I)}") for msg in issues))
+	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	# @used-by :meth:`Link6RepoBlobCheck.__collect_issues()`
 	@staticmethod
 	def __collect_file_issues(raw_path: str, text: str, exp_root: object) -> list[str]:
@@ -42,9 +48,3 @@ class Link6RepoBlobCheck:
 		else:
 			r = Link6RepoBlobCheck.__collect_file_issues(ctx.target.path, text, exp_root)
 		return r
-	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
-	# @used-by unused
-	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
-		text = ctx.raw_text()
-		issues = self.__collect_issues(ctx, text) if text else []
-		return tuple((Violation(aspect_id=self.ASPECT_ID, rule_ref=self.RULE_REF, message=msg, fingerprint=f"{self.ASPECT_ID}:{re.sub(r'\bline\s+\d+\b', 'line', msg, flags=re.I)}") for msg in issues))

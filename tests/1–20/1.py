@@ -32,42 +32,6 @@ import unittest
 # 2026-12-25 "Remove legacy subprocess tests while preserving conftest and git_fixture_cache": https://github.com/dmitry-ai/harness/issues/941
 # 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 class T1(unittest.TestCase):
-	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
-	# @used-by :meth:`T1.t4()`
-	@staticmethod
-	def _fake_git_read(diff_out: bytes):
-		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
-		# @used-by :meth:`T1._fake_git_read()`
-		def _read(_gate: object, args: list[str], **_kw: object) -> SimpleNamespace:
-			cmd = args[0] if args else ''
-			out = diff_out if 'diff' == cmd else (b'a' * 40 if 'rev-parse' == cmd else b'')
-			return SimpleNamespace(returncode=0, stdout=out)
-		return _read
-	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
-	# @used-by :meth:`T1.t3()`
-	# @used-by :meth:`T1.t9()`
-	@staticmethod
-	def _seed_layout(root: Path) -> Path:
-		(root / 'scripts').mkdir(parents=True, exist_ok=True)
-		num_f = root / 'tests/1\u201320/1.py'
-		num_f.parent.mkdir(parents=True, exist_ok=True)
-		num_f.write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
-		(root / 'tests/test_legacy.py').write_text('import unittest\n', encoding='utf-8')
-		live_f = root / 'tests/live/test_live_x.py'
-		live_f.parent.mkdir(parents=True, exist_ok=True)
-		live_f.write_text('import unittest\n', encoding='utf-8')
-		return num_f
-	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
-	# @used-by :meth:`T1.t7()`
-	# @used-by :meth:`T1.t8()`
-	@staticmethod
-	def _seed_xref(root: Path, m_src: str, t_src: str) -> tuple[Path, Path]:
-		mf, tf = (root / 'scripts/pkg/m.py', root / 'tests/1\u201320/1.py')
-		mf.parent.mkdir(parents=True, exist_ok=True)
-		tf.parent.mkdir(parents=True, exist_ok=True)
-		mf.write_text(m_src, encoding='utf-8')
-		tf.write_text(t_src, encoding='utf-8')
-		return (mf, tf)
 	# 2026-12-25 "Remove legacy subprocess tests while preserving conftest and git_fixture_cache": https://github.com/dmitry-ai/harness/issues/941
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :mod:`unittest`
@@ -238,3 +202,39 @@ class T1(unittest.TestCase):
 		self.assertEqual('tests/1\u201320/2.py', CanaryWorkspaceBuilder.CANARY_WRITE_TEST_REL)
 		self.assertNotIn('test_canary.py', CanaryWorkspaceBuilder.CANARY_SEED_TEST_SOURCE)
 		self.assertNotIn('test_canary.py', CanaryWorkspaceBuilder.CANARY_TEST_SOURCE)
+	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+	# @used-by :meth:`T1.t4()`
+	@staticmethod
+	def _fake_git_read(diff_out: bytes):
+		# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+		# @used-by :meth:`T1._fake_git_read()`
+		def _read(_gate: object, args: list[str], **_kw: object) -> SimpleNamespace:
+			cmd = args[0] if args else ''
+			out = diff_out if 'diff' == cmd else (b'a' * 40 if 'rev-parse' == cmd else b'')
+			return SimpleNamespace(returncode=0, stdout=out)
+		return _read
+	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
+	# @used-by :meth:`T1.t3()`
+	# @used-by :meth:`T1.t9()`
+	@staticmethod
+	def _seed_layout(root: Path) -> Path:
+		(root / 'scripts').mkdir(parents=True, exist_ok=True)
+		num_f = root / 'tests/1\u201320/1.py'
+		num_f.parent.mkdir(parents=True, exist_ok=True)
+		num_f.write_text('import unittest\nclass T1(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
+		(root / 'tests/test_legacy.py').write_text('import unittest\n', encoding='utf-8')
+		live_f = root / 'tests/live/test_live_x.py'
+		live_f.parent.mkdir(parents=True, exist_ok=True)
+		live_f.write_text('import unittest\n', encoding='utf-8')
+		return num_f
+	# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
+	# @used-by :meth:`T1.t7()`
+	# @used-by :meth:`T1.t8()`
+	@staticmethod
+	def _seed_xref(root: Path, m_src: str, t_src: str) -> tuple[Path, Path]:
+		mf, tf = (root / 'scripts/pkg/m.py', root / 'tests/1\u201320/1.py')
+		mf.parent.mkdir(parents=True, exist_ok=True)
+		tf.parent.mkdir(parents=True, exist_ok=True)
+		mf.write_text(m_src, encoding='utf-8')
+		tf.write_text(t_src, encoding='utf-8')
+		return (mf, tf)

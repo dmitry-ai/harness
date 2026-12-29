@@ -45,11 +45,6 @@ class BatchWorktreeLander:
 		self.__cfg = cfg
 		self.__retries = max(0, int(max_optimistic_retries))
 		self.__git_exec = cfg.get('git_exec_fn') if None is not cfg.get('git_exec_fn') else dfh_git_exec
-	# @used-by :meth:`BatchWorktreeLander.__phase2_commit()`
-	# @used-by :meth:`BatchWorktreeLander.__stage_and_verify()`
-	@staticmethod
-	def __branch_sha(main_repo: Path, target_branch: str) -> str:
-		return RepoGate(main_repo).git('rev-parse', target_branch).decode('utf-8', errors='replace').strip()
 	# @used-by :meth:`BatchWorktreeLander.__replay_single_commit()`
 	def __cherry_pick_three_way(self, staging: Path, sha: str, skip_paths: set[str], touched: set[str]) -> str | None:
 		cp = self.__git_exec(staging, 'cherry-pick', '--no-commit', sha)
@@ -92,39 +87,6 @@ class BatchWorktreeLander:
 		else:
 			r = self.__phase2_commit(main_repo, staging, st_branch, items, tips, tested_sha=tested_sha, total_runs=total_runs, test_res=test_res, plan=plan, attempt=attempt)
 		return r
-	# @used-by :meth:`BatchWorktreeLander.__preflight_overlap()`
-	@staticmethod
-	def __detect_overlaps(items: list[dict]) -> list[str]:
-		sem_c: dict[str, int] = {}
-		for it in items:
-			for p in it['semantic']:
-				sem_c[p] = sem_c.get(p, 0) + 1
-		return sorted((p for p, c in sem_c.items() if 2 <= c))
-	# @used-by :meth:`BatchWorktreeLander.__classify_files()`
-	# @used-by :meth:`BatchWorktreeLander.__replay_single_commit()`
-	@staticmethod
-	def __diff_entries(repo: Path, spec: str) -> list[tuple[str, str, str | None]]:
-		proc = RepoGate(repo).run_read(['diff', '--name-status', '-z', '-M', spec], check=False)
-		toks = [t for t in (proc.stdout.decode('utf-8', errors='replace') if 0 == proc.returncode else '').split('\x00') if t]
-		idx, out = (0, [])
-		while idx + 1 < len(toks):
-			st = toks[idx]
-			step = 3 if st[:1].upper() in ('R', 'C') and idx + 2 < len(toks) else 2
-			out.append((st, toks[idx + step - 1].replace('\\', '/'), toks[idx + 1].replace('\\', '/') if 3 == step else None))
-			idx += step
-		return out
-	# @used-by :meth:`BatchWorktreeLander.__fifo_fallback()`
-	# @used-by :meth:`BatchWorktreeLander.__merge_under_lease()`
-	# @used-by :meth:`BatchWorktreeLander.__phase2_commit()`
-	# @used-by :meth:`BatchWorktreeLander.__preflight()`
-	# @used-by :meth:`BatchWorktreeLander.__preflight_overlap()`
-	# @used-by :meth:`BatchWorktreeLander.__stage_and_verify()`
-	# @used-by :meth:`BatchWorktreeLander.land()`
-	@staticmethod
-	def __fail(main_repo: Path, wt: Path, branch: str, stage: str, err: str, *, worktrees: Sequence[Path]=(), test_runs: int=0, test_res: dict | None=None, plan: dict | None=None) -> dict:
-		out = dfh_fail_land(main_repo, wt, branch, stage, err, test_runs=test_runs, test_result=test_res, plan=plan)
-		out.update(batch=True, worktrees=[w.as_posix() for w in worktrees], tip_shas=[], tags=[])
-		return out
 	# @used-by :meth:`BatchWorktreeLander.__run_optimistic_loop()`
 	def __fifo_fallback(self, main_repo: Path, items: list[dict], *, prior_runs: int) -> dict:
 		cfg = self.__cfg
@@ -179,21 +141,6 @@ class BatchWorktreeLander:
 			br = RepoGate(wt).git('rev-parse', '--abbrev-ref', 'HEAD').decode('utf-8', errors='replace').strip()
 			r = ('branch_mismatch', f'Invalid worktree branch "{br}" for {wt}', None) if (not br) or br in ('HEAD', target_branch) else self.__inspect_commits(RepoGate(wt).main_repo(), wt, br, target_branch)
 		return r
-	# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
-	# @used-by :meth:`BatchWorktreeLander.__classify_files()`
-	# @used-by tests/1–20/1.py::T1::t8
-	@classmethod
-	def __is_xref_comment_only(cls, repo: Path, old_ref: str, new_ref: str, path: str, *, blobs: dict[str, str | None] | None=None) -> bool:
-		src = blobs if None is not blobs else GitBatchBlobReader.read_batch_text(repo, (f'{old_ref}:{path}', f'{new_ref}:{path}'))
-		old_txt, new_txt = (src.get(f'{old_ref}:{path}'), src.get(f'{new_ref}:{path}'))
-		if None is old_txt or None is new_txt or CommentDiff(path, old_txt, new_txt).classify() not in ('comment_only', 'unchanged', 'whitespace_only'):
-			r = False
-		else:
-			# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
-			old_l, new_l, is_auto = (old_txt.splitlines(), new_txt.splitlines(), lambda ln: bool(cls.__AUTO_USED_BY_RE.match(ln)) or Tags.is_auto_used_by_line(ln))
-			old_core, new_core = ([ln for ln in old_l if not (is_auto(ln) or cls.__DOCBLOCK_EDGE_RE.match(ln) or cls.__UNUSED_USED_BY_RE.match(ln))], [ln for ln in new_l if not (is_auto(ln) or cls.__DOCBLOCK_EDGE_RE.match(ln))])
-			r = old_core == new_core and [ln for ln in old_l if is_auto(ln) or cls.__UNUSED_USED_BY_RE.match(ln)] != [ln for ln in new_l if is_auto(ln)]
-		return r
 	# @used-by :meth:`BatchWorktreeLander.__commit_verified()`
 	# @used-by :meth:`BatchWorktreeLander.__phase2_commit()`
 	def __merge_under_lease(self, main_repo: Path, staging: Path, st_branch: str, items: list[dict], tip_shas: list[str], *, total_runs: int, test_res: dict | None, plan: dict | None, land_mode: str, attempt: int) -> dict:
@@ -244,21 +191,6 @@ class BatchWorktreeLander:
 			main_repo = items[0]['main_repo']
 			r = (self.__fail(main_repo, items[0]['wt'], items[0]['branch'], 'batch_overlap', f"Semantically overlapping files across batch worktrees: {', '.join(overlaps[:8])}", worktrees=[i['wt'] for i in items]), None, []) if overlaps else (None, main_repo, items)
 		return r
-	# @used-by :meth:`BatchWorktreeLander.land()`
-	# @used-by tests/101–120/106.py::T106::t14
-	@staticmethod
-	def __record_batch_receipts(main_repo: Path, items: list[dict], res: dict, *, started_ts: str) -> None:
-		# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
-		# 2026-12-29
-		# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
-		# https://github.com/dmitry-ai/harness/issues/1210
-		if (verified := OutcomeParser.is_verified_land_result(res)) or (isinstance(res, dict) and True is res.get('valid') and True is res.get('landed')):
-			from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResolutionSpecification
-			kind, test_runs, tr = (ExecutionReceiptRepository.WORKTREE_LAND_KIND if verified else ExecutionReceiptRepository.WORKTREE_MERGE_KIND, int(res.get('test_runs') or 0), res['test_result'] if verified else {})
-			for it in items:
-				tdir = ExecutionReceiptRepository.resolve_turns_dir(it['wt'])
-				# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
-				LandedRepoResolutionSpecification.mirror_landing(tdir or ExecutionReceiptRepository.resolve_turns_dir(main_repo), ExecutionReceiptRepository.record(kind, {'main_repo': str(main_repo), 'worktree_path': str(it['wt']), 'branch': it['branch'], 'ok': True, 'test_runs': test_runs, 'exit_code': 0, 'batch': True, 'started_ts': started_ts, **({k: tr[k] for k in ('selection_mode',) if tr.get(k)})}, target_path=it['wt'] if None is not tdir else main_repo, from_runner=True))
 	# @used-by :meth:`BatchWorktreeLander.__replay_worktrees()`
 	def __replay_item_commits(self, main_repo: Path, staging: Path, item: dict) -> tuple[str | None, int]:
 		err, n_commits, skip = (None, 0, item['xref_only'])
@@ -301,16 +233,6 @@ class BatchWorktreeLander:
 			# https://github.com/dmitry-ai/harness/issues/1129
 			err = self.__sync_combined_xref(staging, base)
 		return (err, counts)
-	# @used-by :meth:`BatchWorktreeLander.__stage_and_verify()`
-	@staticmethod
-	def __resolve_tip_shas(staging: Path, target_branch: str, counts: list[int]) -> list[str]:
-		shas = [s.strip() for s in RepoGate(staging).git('rev-list', '--reverse', f'{target_branch}..HEAD').decode('utf-8', errors='replace').splitlines() if s.strip()]
-		tips, idx = ([], 0)
-		for cnt in counts:
-			if 0 < cnt and idx + cnt <= len(shas):
-				tips.append(shas[idx + cnt - 1])
-			idx += cnt
-		return tips
 	# @used-by :meth:`BatchWorktreeLander.land()`
 	def __run_optimistic_loop(self, main_repo: Path, items: list[dict]) -> dict:
 		total_runs, r = (0, None)
@@ -374,3 +296,81 @@ class BatchWorktreeLander:
 			r = LandTimeoutEscalationSpecification.run_guarded(main_repo, items[0]['wt'], items[0]['branch'], target_branch=self.__cfg['target_branch'], workers=self.__cfg['workers'], run_fn=lambda: self.__run_optimistic_loop(main_repo, items), ledger_path=self.__cfg.get('land_attempts_path'), turn_key=self.__cfg.get('turn_key'), extra_fail_fields={'batch': True, 'worktrees': [i['wt'].as_posix() for i in items], 'tip_shas': [], 'tags': []}, extra_worktrees=[i['wt'] for i in items[1:]])
 			self.__record_batch_receipts(main_repo, items, r, started_ts=started_ts)
 		return r
+	# @used-by :meth:`BatchWorktreeLander.__phase2_commit()`
+	# @used-by :meth:`BatchWorktreeLander.__stage_and_verify()`
+	@staticmethod
+	def __branch_sha(main_repo: Path, target_branch: str) -> str:
+		return RepoGate(main_repo).git('rev-parse', target_branch).decode('utf-8', errors='replace').strip()
+	# @used-by :meth:`BatchWorktreeLander.__preflight_overlap()`
+	@staticmethod
+	def __detect_overlaps(items: list[dict]) -> list[str]:
+		sem_c: dict[str, int] = {}
+		for it in items:
+			for p in it['semantic']:
+				sem_c[p] = sem_c.get(p, 0) + 1
+		return sorted((p for p, c in sem_c.items() if 2 <= c))
+	# @used-by :meth:`BatchWorktreeLander.__classify_files()`
+	# @used-by :meth:`BatchWorktreeLander.__replay_single_commit()`
+	@staticmethod
+	def __diff_entries(repo: Path, spec: str) -> list[tuple[str, str, str | None]]:
+		proc = RepoGate(repo).run_read(['diff', '--name-status', '-z', '-M', spec], check=False)
+		toks = [t for t in (proc.stdout.decode('utf-8', errors='replace') if 0 == proc.returncode else '').split('\x00') if t]
+		idx, out = (0, [])
+		while idx + 1 < len(toks):
+			st = toks[idx]
+			step = 3 if st[:1].upper() in ('R', 'C') and idx + 2 < len(toks) else 2
+			out.append((st, toks[idx + step - 1].replace('\\', '/'), toks[idx + 1].replace('\\', '/') if 3 == step else None))
+			idx += step
+		return out
+	# @used-by :meth:`BatchWorktreeLander.__fifo_fallback()`
+	# @used-by :meth:`BatchWorktreeLander.__merge_under_lease()`
+	# @used-by :meth:`BatchWorktreeLander.__phase2_commit()`
+	# @used-by :meth:`BatchWorktreeLander.__preflight()`
+	# @used-by :meth:`BatchWorktreeLander.__preflight_overlap()`
+	# @used-by :meth:`BatchWorktreeLander.__stage_and_verify()`
+	# @used-by :meth:`BatchWorktreeLander.land()`
+	@staticmethod
+	def __fail(main_repo: Path, wt: Path, branch: str, stage: str, err: str, *, worktrees: Sequence[Path]=(), test_runs: int=0, test_res: dict | None=None, plan: dict | None=None) -> dict:
+		out = dfh_fail_land(main_repo, wt, branch, stage, err, test_runs=test_runs, test_result=test_res, plan=plan)
+		out.update(batch=True, worktrees=[w.as_posix() for w in worktrees], tip_shas=[], tags=[])
+		return out
+	# 2026-12-26 "Migrate remaining per-file git show callers to GitBatchBlobReader": https://github.com/dmitry-ai/harness/issues/961
+	# @used-by :meth:`BatchWorktreeLander.__classify_files()`
+	# @used-by tests/1–20/1.py::T1::t8
+	@classmethod
+	def __is_xref_comment_only(cls, repo: Path, old_ref: str, new_ref: str, path: str, *, blobs: dict[str, str | None] | None=None) -> bool:
+		src = blobs if None is not blobs else GitBatchBlobReader.read_batch_text(repo, (f'{old_ref}:{path}', f'{new_ref}:{path}'))
+		old_txt, new_txt = (src.get(f'{old_ref}:{path}'), src.get(f'{new_ref}:{path}'))
+		if None is old_txt or None is new_txt or CommentDiff(path, old_txt, new_txt).classify() not in ('comment_only', 'unchanged', 'whitespace_only'):
+			r = False
+		else:
+			# 2026-12-25 "Emit repo-relative nodeids instead of invalid Sphinx roles for numbered tests": https://github.com/dmitry-ai/harness/issues/944
+			old_l, new_l, is_auto = (old_txt.splitlines(), new_txt.splitlines(), lambda ln: bool(cls.__AUTO_USED_BY_RE.match(ln)) or Tags.is_auto_used_by_line(ln))
+			old_core, new_core = ([ln for ln in old_l if not (is_auto(ln) or cls.__DOCBLOCK_EDGE_RE.match(ln) or cls.__UNUSED_USED_BY_RE.match(ln))], [ln for ln in new_l if not (is_auto(ln) or cls.__DOCBLOCK_EDGE_RE.match(ln))])
+			r = old_core == new_core and [ln for ln in old_l if is_auto(ln) or cls.__UNUSED_USED_BY_RE.match(ln)] != [ln for ln in new_l if is_auto(ln)]
+		return r
+	# @used-by :meth:`BatchWorktreeLander.land()`
+	# @used-by tests/101–120/106.py::T106::t14
+	@staticmethod
+	def __record_batch_receipts(main_repo: Path, items: list[dict], res: dict, *, started_ts: str) -> None:
+		# 2026-12-25 "Add targeted_bootstrap landing mode for sub-100ms suite migration": https://github.com/dmitry-ai/harness/issues/932
+		# 2026-12-29
+		# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1210
+		if (verified := OutcomeParser.is_verified_land_result(res)) or (isinstance(res, dict) and True is res.get('valid') and True is res.get('landed')):
+			from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResolutionSpecification
+			kind, test_runs, tr = (ExecutionReceiptRepository.WORKTREE_LAND_KIND if verified else ExecutionReceiptRepository.WORKTREE_MERGE_KIND, int(res.get('test_runs') or 0), res['test_result'] if verified else {})
+			for it in items:
+				tdir = ExecutionReceiptRepository.resolve_turns_dir(it['wt'])
+				# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
+				LandedRepoResolutionSpecification.mirror_landing(tdir or ExecutionReceiptRepository.resolve_turns_dir(main_repo), ExecutionReceiptRepository.record(kind, {'main_repo': str(main_repo), 'worktree_path': str(it['wt']), 'branch': it['branch'], 'ok': True, 'test_runs': test_runs, 'exit_code': 0, 'batch': True, 'started_ts': started_ts, **({k: tr[k] for k in ('selection_mode',) if tr.get(k)})}, target_path=it['wt'] if None is not tdir else main_repo, from_runner=True))
+	# @used-by :meth:`BatchWorktreeLander.__stage_and_verify()`
+	@staticmethod
+	def __resolve_tip_shas(staging: Path, target_branch: str, counts: list[int]) -> list[str]:
+		shas = [s.strip() for s in RepoGate(staging).git('rev-list', '--reverse', f'{target_branch}..HEAD').decode('utf-8', errors='replace').splitlines() if s.strip()]
+		tips, idx = ([], 0)
+		for cnt in counts:
+			if 0 < cnt and idx + cnt <= len(shas):
+				tips.append(shas[idx + cnt - 1])
+			idx += cnt
+		return tips

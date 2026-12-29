@@ -26,20 +26,6 @@ class WorktreeLander:
 		self.__branch = branch
 		self.__cfg = cfg
 		self.__retries = max(0, int(max_optimistic_retries))
-	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
-	# @used-by :meth:`WorktreeLander.__fifo_fallback()`
-	# @used-by :meth:`WorktreeLander.__phase2_commit()`
-	# @used-by :meth:`WorktreeLander.__run_optimistic_loop()`
-	# @used-by :meth:`WorktreeLander.land()`
-	@staticmethod
-	def __annotate(res: dict, *, land_mode: str, optimistic_retries: int, total_test_runs: int) -> dict:
-		res['land_mode'] = land_mode
-		res['optimistic_retries'] = optimistic_retries
-		res['test_runs'] = total_test_runs
-		tr = res.get('test_result')
-		if isinstance(tr, dict) and tr.get('selection_mode'):
-			res['selection_mode'] = tr['selection_mode']
-		return res
 	# @used-by :meth:`WorktreeLander.__phase2_commit()`
 	# @used-by :meth:`WorktreeLander.__run_optimistic_loop()`
 	def __branch_sha(self) -> str:
@@ -162,3 +148,17 @@ class WorktreeLander:
 		# 2026-12-14 "Enforce TDD land parity and verified worktree_land receipts in WorktreeLander": https://github.com/dmitry-ai/harness/issues/741
 		self.__record_land_receipt(r, started_ts=started_ts)
 		return r
+	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
+	# @used-by :meth:`WorktreeLander.__fifo_fallback()`
+	# @used-by :meth:`WorktreeLander.__phase2_commit()`
+	# @used-by :meth:`WorktreeLander.__run_optimistic_loop()`
+	# @used-by :meth:`WorktreeLander.land()`
+	@staticmethod
+	def __annotate(res: dict, *, land_mode: str, optimistic_retries: int, total_test_runs: int) -> dict:
+		res['land_mode'] = land_mode
+		res['optimistic_retries'] = optimistic_retries
+		res['test_runs'] = total_test_runs
+		tr = res.get('test_result')
+		if isinstance(tr, dict) and tr.get('selection_mode'):
+			res['selection_mode'] = tr['selection_mode']
+		return res

@@ -41,32 +41,6 @@ class DirtyMainChecker:
 		gdir = self.__resolve_git_dir()
 		return [f'.git/{name}' for name in self.__CONFLICT_MARKERS if (gdir / name).exists()] if None is not gdir else []
 	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
-	# @used-by :meth:`DirtyMainChecker.find_blocking()`
-	@classmethod
-	def __is_unmerged(cls, xy: str) -> bool:
-		return 'U' in xy or xy in cls.__UNMERGED_CODES
-	# 2026-12-16 "Exempt non-overlapping V2 meta-runtime paths in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/761
-	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
-	# @used-by :meth:`DirtyMainChecker.find_blocking()`
-	@staticmethod
-	def __porcelain_entries(raw: str) -> list[tuple[str, str]]:
-		entries = [e for e in (raw or '').split('\x00') if e]
-		out: list[tuple[str, str]] = []
-		idx = 0
-		while idx < len(entries):
-			entry = entries[idx]
-			xy, cur = (entry[:2], entry[3:].replace('\\', '/').removeprefix('./'))
-			if cur:
-				out.append((xy, cur))
-			if any((c in ('R', 'C') for c in xy)) and idx + 1 < len(entries):
-				orig = entries[idx + 1].replace('\\', '/').removeprefix('./')
-				if orig:
-					out.append((xy, orig))
-				idx += 2
-			else:
-				idx += 1
-		return out
-	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
 	# @used-by :meth:`DirtyMainChecker.__git_conflict_markers()`
 	def __resolve_git_dir(self) -> Path | None:
 		cand = self.__main_repo / '.git'
@@ -104,3 +78,29 @@ class DirtyMainChecker:
 			blocked = [rel for _, rel in entries] if None is touched else [rel for xy, rel in entries if self.__is_unmerged(xy) or rel.casefold() in touched]
 			r = list(dict.fromkeys((*markers, *blocked)))
 		return r
+	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
+	# @used-by :meth:`DirtyMainChecker.find_blocking()`
+	@classmethod
+	def __is_unmerged(cls, xy: str) -> bool:
+		return 'U' in xy or xy in cls.__UNMERGED_CODES
+	# 2026-12-16 "Exempt non-overlapping V2 meta-runtime paths in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/761
+	# 2026-12-27 "Scope WorktreeIsolationGate concurrency per repository and allow disjoint dirty files in DirtyMainChecker": https://github.com/dmitry-ai/harness/issues/1010
+	# @used-by :meth:`DirtyMainChecker.find_blocking()`
+	@staticmethod
+	def __porcelain_entries(raw: str) -> list[tuple[str, str]]:
+		entries = [e for e in (raw or '').split('\x00') if e]
+		out: list[tuple[str, str]] = []
+		idx = 0
+		while idx < len(entries):
+			entry = entries[idx]
+			xy, cur = (entry[:2], entry[3:].replace('\\', '/').removeprefix('./'))
+			if cur:
+				out.append((xy, cur))
+			if any((c in ('R', 'C') for c in xy)) and idx + 1 < len(entries):
+				orig = entries[idx + 1].replace('\\', '/').removeprefix('./')
+				if orig:
+					out.append((xy, orig))
+				idx += 2
+			else:
+				idx += 1
+		return out

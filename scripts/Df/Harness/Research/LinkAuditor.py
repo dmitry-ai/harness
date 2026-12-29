@@ -17,6 +17,25 @@ class LinkAuditor:
 	def __init__(self, file_path: Path, **options) -> None:
 		self.__file_path = Path(file_path)
 		self.__options = options
+	# @used-by :func:`agent_tools.links.validate_file()`
+	# @used-by :meth:`Df.Harness.Git.CommitVerifier.CommitVerifier.__check_markdown()`
+	def validate_file(self) -> list[str]:
+		file_path = self.__file_path
+		try:
+			file_path = file_path.resolve()
+			content = file_path.read_text(encoding='utf-8')
+			from agent_tools.repo_link_gate import file_repo_link_issues
+			errors = self.validate_content(content, **self.__options) + file_repo_link_issues(file_path, content)
+			for href in self.references(content, self.__options.get('include_code', False))[0]:
+				path_text, fragment = self.__resolve_local_path_text(href)
+				if path_text:
+					err = self.__validate_local_target(file_path, href, path_text, fragment)
+					if err:
+						errors.append(err)
+			r = errors
+		except (OSError, UnicodeError, ValueError) as exc:
+			r = [f'{file_path}: {exc}']
+		return r
 	# @used-by :meth:`LinkAuditor.validate_content()`
 	@staticmethod
 	def __check_url_syntax(url: str, available_anchors: set[str], local_anchors: bool) -> str | None:
@@ -179,22 +198,3 @@ class LinkAuditor:
 		if readable_links:
 			errors.extend(cls.readable_link_issues(content))
 		return errors
-	# @used-by :func:`agent_tools.links.validate_file()`
-	# @used-by :meth:`Df.Harness.Git.CommitVerifier.CommitVerifier.__check_markdown()`
-	def validate_file(self) -> list[str]:
-		file_path = self.__file_path
-		try:
-			file_path = file_path.resolve()
-			content = file_path.read_text(encoding='utf-8')
-			from agent_tools.repo_link_gate import file_repo_link_issues
-			errors = self.validate_content(content, **self.__options) + file_repo_link_issues(file_path, content)
-			for href in self.references(content, self.__options.get('include_code', False))[0]:
-				path_text, fragment = self.__resolve_local_path_text(href)
-				if path_text:
-					err = self.__validate_local_target(file_path, href, path_text, fragment)
-					if err:
-						errors.append(err)
-			r = errors
-		except (OSError, UnicodeError, ValueError) as exc:
-			r = [f'{file_path}: {exc}']
-		return r

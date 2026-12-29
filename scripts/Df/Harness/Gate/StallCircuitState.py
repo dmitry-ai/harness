@@ -63,11 +63,6 @@ class StallCircuitState:
 			r['tripped_at'] = StallCircuitState.__opt_str(raw.get('tripped_at'))
 			r['updated_at'] = StallCircuitState.__opt_str(raw.get('updated_at'))
 		return r
-	# @used-by :meth:`StallCircuitState.__normalize_loaded()`
-	@staticmethod
-	def __opt_str(val: Any) -> str | None:
-		s = val.strip() if isinstance(val, str) else ''
-		return s or None
 	# @used-by :meth:`StallCircuitState.check_allowed()`
 	# @used-by :meth:`StallCircuitState.record_denial()`
 	# @used-by :meth:`StallCircuitState.record_progress()`
@@ -112,18 +107,6 @@ class StallCircuitState:
 				# https://github.com/dmitry-ai/harness/issues/1196
 				r = f'Zero-progress stall circuit tripped ({gate}, consecutive_denials={count}/{self.__max_denials}). Fix the underlying gate violation or, if trapped in an acute Harness gate deadlock, proactively activate Emergency Mode via harness.py emergency-enable "<project>" --reason "<deadlock>" (SCOPE-0). Otherwise persist verified state to \ua616/data/continuation.md, write the draft to \ua616/data/scratch/answer-{self.__turn_key}.md, and exit via harness.py answer-prepare --blocked-report.'
 		return r
-	# @used-by :meth:`StallCircuitState.__apply_denial()`
-	@staticmethod
-	def normalize_fingerprint(gate_name: str, reason: str) -> str:
-		gate = str(gate_name or '').strip().upper()
-		text = _REJECTED_PFX_RE.sub('', str(reason or '').strip())
-		text = _ISO_TS_RE.sub('<ts>', text)
-		text = _UUID_RE.sub('<uuid>', text)
-		text = _HEX_RE.sub('<hex>', text)
-		text = _COUNTER_RE.sub('<ctr>', text)
-		text = _LOC_NUM_RE.sub('<loc>', text)
-		norm = _WS_RE.sub(' ', text).strip().casefold()
-		return hashlib.sha256(f'{gate}\n{norm}'.encode('utf-8')).hexdigest()
 	# @used-by :meth:`Df.Harness.Gate.StallCircuitGate.StallCircuitGate.record_outcome()`
 	# @used-by tests/101–120/120.py::T120::t2
 	def record_denial(self, gate_name: str, reason: str) -> dict[str, Any]:
@@ -156,3 +139,20 @@ class StallCircuitState:
 	@property
 	def state_path(self) -> Path:
 		return self.__state_path
+	# @used-by :meth:`StallCircuitState.__normalize_loaded()`
+	@staticmethod
+	def __opt_str(val: Any) -> str | None:
+		s = val.strip() if isinstance(val, str) else ''
+		return s or None
+	# @used-by :meth:`StallCircuitState.__apply_denial()`
+	@staticmethod
+	def normalize_fingerprint(gate_name: str, reason: str) -> str:
+		gate = str(gate_name or '').strip().upper()
+		text = _REJECTED_PFX_RE.sub('', str(reason or '').strip())
+		text = _ISO_TS_RE.sub('<ts>', text)
+		text = _UUID_RE.sub('<uuid>', text)
+		text = _HEX_RE.sub('<hex>', text)
+		text = _COUNTER_RE.sub('<ctr>', text)
+		text = _LOC_NUM_RE.sub('<loc>', text)
+		norm = _WS_RE.sub(' ', text).strip().casefold()
+		return hashlib.sha256(f'{gate}\n{norm}'.encode('utf-8')).hexdigest()

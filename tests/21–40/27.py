@@ -32,17 +32,6 @@ class T27(unittest.TestCase):
 	_FULL = {'html': '<html><body><nav>Support</nav><div>Message one</div><div>Message two</div></body></html>', 'readyState': 'complete', 'textLen': 40, 'title': 'Portal', 'url': _URL}
 	_SHELL = {'html': '<html><body><nav>Support</nav><p>Loading</p></body></html>', 'readyState': 'complete', 'textLen': 18, 'title': 'Portal', 'url': _URL}
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
-	# @used-by :meth:`T27.t4()`
-	# @used-by :meth:`T27.t5()`
-	@staticmethod
-	def _poll_dom(pages: list[dict], **kwargs) -> tuple[dict, int, float]:
-		clock = FakeClock(1000.0)
-		sess = Mock()
-		sess.send.side_effect = lambda *_a, **_k: {'result': {'value': dict(pages[min(sess.send.call_count - 1, len(pages) - 1)])}}
-		with patch('Df.Harness.Text.Browser.DomPoller.time', clock):
-			data = DomPoller(sess, 'sid', kwargs.pop('timeout', 60), **kwargs).poll()
-		return (data, sess.send.call_count, clock.time() - 1000.0)
-	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -199,3 +188,14 @@ class T27(unittest.TestCase):
 		self.assertEqual('broken trace', Formatter.p(_BrokenTrace()))
 		self.assertEqual(('ok', 'hello', '\u00abhi\u00bb (str)'), (df_assert_stringable('ok', 'bad'), df_string('hello'), df_type('hi')))
 		self.assertIn('\n\tline1', df_dump(_MultiStr()))
+	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
+	# @used-by :meth:`T27.t4()`
+	# @used-by :meth:`T27.t5()`
+	@staticmethod
+	def _poll_dom(pages: list[dict], **kwargs) -> tuple[dict, int, float]:
+		clock = FakeClock(1000.0)
+		sess = Mock()
+		sess.send.side_effect = lambda *_a, **_k: {'result': {'value': dict(pages[min(sess.send.call_count - 1, len(pages) - 1)])}}
+		with patch('Df.Harness.Text.Browser.DomPoller.time', clock):
+			data = DomPoller(sess, 'sid', kwargs.pop('timeout', 60), **kwargs).poll()
+		return (data, sess.send.call_count, clock.time() - 1000.0)

@@ -23,28 +23,6 @@ class DiagnosticRepoScopeSpecification:
 		self.__ws_slug = ws_slug
 		self.__ws_root = Path(ws_root).resolve() if None is not ws_root else None
 		self.__ws_prefixes = self.__build_ws_prefixes(ws_repo, ws_root)
-	# @used-by :meth:`DiagnosticRepoScopeSpecification.__init__()`
-	@staticmethod
-	def __build_ws_prefixes(ws_repo: Path, ws_root: Path | None) -> tuple[str, ...]:
-		ws_res = ws_repo.resolve()
-		prefixes: list[str] = []
-		root_res = Path(ws_root).resolve() if None is not ws_root else None
-		if None is not root_res and ws_res.is_relative_to(root_res):
-			rel_p = ws_res.relative_to(root_res).as_posix().strip('./')
-			if rel_p:
-				prefixes.append(f'{rel_p}/')
-		ws_posix = ws_res.as_posix().rstrip('/').casefold()
-		prefixes.extend((f'{c}/' for c in ('code', *V2_CODE_RELS) if ws_posix.endswith(f'/{c.casefold()}')))
-		return tuple(dict.fromkeys(prefixes))
-	# @used-by :meth:`DiagnosticRepoScopeSpecification.__extract_diagnostic_sections()`
-	# @used-by :meth:`DiagnosticRepoScopeSpecification.is_satisfied_by()`
-	@staticmethod
-	def __strip_fenced(resp: str) -> str:
-		return '\n'.join((ln for _, ln, fenced in dfh_mask_fenced_lines(resp or '') if not fenced))
-	# @used-by :meth:`DiagnosticRepoScopeSpecification.is_satisfied_by()`
-	@staticmethod
-	def __extract_diagnostic_sections(resp: str) -> str:
-		return dfh_extract_markdown_sections(DiagnosticRepoScopeSpecification.__strip_fenced(resp), DiagnosticRepoScopeSpecification.__DIAG_MARKER_RE)
 	# @used-by :meth:`DiagnosticRepoScopeSpecification.is_satisfied_by()`
 	def __has_repo_uri_or_slug(self, diag: str) -> bool:
 		r = bool(self.__ws_slug and re.search(rf'https://github\.com/{re.escape(self.__ws_slug)}/(?:blob|tree)/', diag, re.I))
@@ -70,27 +48,6 @@ class DiagnosticRepoScopeSpecification:
 		enc_repo, enc_slug = RepoLinkResolver.enclosing_github_repo(Path(raw_p.rstrip('.,;:')))
 		return (None is not enc_repo and enc_repo == ws_res) or bool(enc_slug and self.__ws_slug and enc_slug.lower() == self.__ws_slug.lower())
 	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
-	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__basename_context()`
-	@staticmethod
-	def has_bare_py_candidate(text: str) -> bool:
-		return bool(DiagnosticRepoScopeSpecification.__BARE_PY_RE.search(text or ''))
-	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
-	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__basename_context()`
-	# @used-by :meth:`DiagnosticRepoScopeSpecification.is_satisfied_by()`
-	@staticmethod
-	def repo_py_basenames(ws_repo: Path) -> set[str]:
-		names: set[str] = set()
-		for _, dirs, files in os.walk(ws_repo):
-			dirs[:] = [d for d in dirs if d not in DiagnosticRepoScopeSpecification.__SKIP_WALK_DIRS]
-			for fn in files:
-				if fn.endswith('.py'):
-					names.add(fn)
-		return names
-	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.audit_target_repos()`
-	@staticmethod
-	def has_unstructured_diag_markers(resp: str) -> bool:
-		return bool(DiagnosticRepoScopeSpecification.__CH_MARKER_RE.search(resp)) and bool(DiagnosticRepoScopeSpecification.__M_MARKER_RE.search(resp))
-	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
 	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__match_unstructured_repos()`
 	def is_satisfied_by(self, resp: str, *, ambiguous_py_basenames: Collection[str]=frozenset(), py_basenames: Collection[str] | None=None, require_marker_sections: bool=True) -> bool:
 		diag = DiagnosticRepoScopeSpecification.__extract_diagnostic_sections(resp) if require_marker_sections else DiagnosticRepoScopeSpecification.__strip_fenced(resp)
@@ -111,3 +68,46 @@ class DiagnosticRepoScopeSpecification:
 				else:
 					r = False
 		return r
+	# @used-by :meth:`DiagnosticRepoScopeSpecification.__init__()`
+	@staticmethod
+	def __build_ws_prefixes(ws_repo: Path, ws_root: Path | None) -> tuple[str, ...]:
+		ws_res = ws_repo.resolve()
+		prefixes: list[str] = []
+		root_res = Path(ws_root).resolve() if None is not ws_root else None
+		if None is not root_res and ws_res.is_relative_to(root_res):
+			rel_p = ws_res.relative_to(root_res).as_posix().strip('./')
+			if rel_p:
+				prefixes.append(f'{rel_p}/')
+		ws_posix = ws_res.as_posix().rstrip('/').casefold()
+		prefixes.extend((f'{c}/' for c in ('code', *V2_CODE_RELS) if ws_posix.endswith(f'/{c.casefold()}')))
+		return tuple(dict.fromkeys(prefixes))
+	# @used-by :meth:`DiagnosticRepoScopeSpecification.__extract_diagnostic_sections()`
+	# @used-by :meth:`DiagnosticRepoScopeSpecification.is_satisfied_by()`
+	@staticmethod
+	def __strip_fenced(resp: str) -> str:
+		return '\n'.join((ln for _, ln, fenced in dfh_mask_fenced_lines(resp or '') if not fenced))
+	# @used-by :meth:`DiagnosticRepoScopeSpecification.is_satisfied_by()`
+	@staticmethod
+	def __extract_diagnostic_sections(resp: str) -> str:
+		return dfh_extract_markdown_sections(DiagnosticRepoScopeSpecification.__strip_fenced(resp), DiagnosticRepoScopeSpecification.__DIAG_MARKER_RE)
+	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__basename_context()`
+	@staticmethod
+	def has_bare_py_candidate(text: str) -> bool:
+		return bool(DiagnosticRepoScopeSpecification.__BARE_PY_RE.search(text or ''))
+	# 2026-12-14 "Implement single-pass ProblemBlockTargetResolver with section-scoped AST subtraction": https://github.com/dmitry-ai/harness/issues/721
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.__basename_context()`
+	# @used-by :meth:`DiagnosticRepoScopeSpecification.is_satisfied_by()`
+	@staticmethod
+	def repo_py_basenames(ws_repo: Path) -> set[str]:
+		names: set[str] = set()
+		for _, dirs, files in os.walk(ws_repo):
+			dirs[:] = [d for d in dirs if d not in DiagnosticRepoScopeSpecification.__SKIP_WALK_DIRS]
+			for fn in files:
+				if fn.endswith('.py'):
+					names.add(fn)
+		return names
+	# @used-by :meth:`Df.Harness.Issue.ProblemBlockTargetResolver.ProblemBlockTargetResolver.audit_target_repos()`
+	@staticmethod
+	def has_unstructured_diag_markers(resp: str) -> bool:
+		return bool(DiagnosticRepoScopeSpecification.__CH_MARKER_RE.search(resp)) and bool(DiagnosticRepoScopeSpecification.__M_MARKER_RE.search(resp))

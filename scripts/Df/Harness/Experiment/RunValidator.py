@@ -25,17 +25,17 @@ class RunValidator:
 	# @used-by :func:`agent_tools.experiments.evaluate_assertions()`
 	def evaluate_assertions(self) -> dict:
 		return AssertionEvaluator(self.run, self.contents, self.events).evaluate()
+	# @used-by :meth:`RunValidator.run_issues()`
+	def native_texts(self, ids: list) -> list[dict]:
+		return [self.events[nid] for ident in ids if isinstance(ident, str) and (nid := self.artifacts.get(ident, {}).get('native_event_id')) in self.events]
+	# @used-by unused
+	def run_issues(self) -> list[str]:
+		return RunAuditor(self.run, self.artifacts, self.events, self.native_texts).issues()
 	# @used-by :func:`agent_tools.experiments.load_experiment()`
 	@classmethod
 	def load(cls, root, reference: str) -> dict:
 		return RunLoader(root, reference).load_run()
-	# @used-by :meth:`RunValidator.run_issues()`
-	def native_texts(self, ids: list) -> list[dict]:
-		return [self.events[nid] for ident in ids if isinstance(ident, str) and (nid := self.artifacts.get(ident, {}).get('native_event_id')) in self.events]
 	# @used-by :func:`agent_tools.experiments.record_experiment()`
 	@classmethod
 	def record(cls, root, specification, *, tool_trace=None) -> dict:
 		return RunRecorder(root, specification, tool_trace=tool_trace).record_run()
-	# @used-by unused
-	def run_issues(self) -> list[str]:
-		return RunAuditor(self.run, self.artifacts, self.events, self.native_texts).issues()

@@ -28,23 +28,6 @@ class ClaimMapValidator:
 		is_sig = any((index[i].get('materiality') in ('significant', 'critical') or 'causal' == index[i].get('category') or bool(set(index[i].get('properties', [])) & _SIGNIFICANT_PROPS) for i in ids if i in index))
 		body = block['prose'] or block['text']
 		return {'claim_id': item['key'], 'essence': body, 'response_excerpt': body, 'section': section, 'role': item.get('role'), 'kb_claim_ids': ids, 'kb_claim_versions': {i: claim_digest(index[i]) for i in ids if i in index}, 'qualification': item.get('qualification'), 'goal_basis': item.get('goal_basis'), 'new_content': item.get('new_content'), 'reuse_basis': item.get('reuse_basis'), 'nonfactual_basis': item.get('nonfactual_basis'), 'materiality': 'significant' if is_sig else 'routine'}
-	# @used-by :meth:`ClaimMapValidator.__audit_block()`
-	@staticmethod
-	def __check_claim(ident: str, claim: dict, item: dict, block: dict, index: dict, used: dict, issues: list) -> set[str]:
-		status = claim.get('verification_status')
-		if status in ('unverified', 'unavailable', 'stale'):
-			issues.append(dfh_text_issue('text.unverified', 'An unresolved/stale claim cannot support client prose', key=item['key'], claim_id=ident))
-		if 'limited' == status:
-			qualification = item.get('qualification')
-			if not dfh_text_nonempty(qualification) or qualification not in block['prose']:
-				issues.append(dfh_text_issue('text.qualification', 'A limited claim needs its exact visible qualification', key=item['key'], claim_id=ident))
-			elif re.search('^(?:if|whether|when|unless|\\u0435\\u0441\\u043b\\u0438|\\u043f\\u0440\\u0438 \\u0443\\u0441\\u043b\\u043e\\u0432\\u0438\\u0438|\\u0432 \\u0441\\u043b\\u0443\\u0447\\u0430\\u0435)\\b', qualification.strip(), re.I):
-				issues.append(dfh_text_issue('text.qualification_lazy', 'A conditional conjunction is not a valid claim qualification; name the technical boundary or operational access restriction', key=item['key'], claim_id=ident))
-		if not (ident in used and 'inference' != item.get('role')):
-			used[ident] = item['key']
-		elif not dfh_text_nonempty(item.get('reuse_basis')):
-			issues.append(dfh_text_issue('text.repeat', 'A fact is introduced twice; remove the repetition or justify distinct scope/comparison', key=item['key'], previous=used[ident]))
-		return dfh_primary_numbers(claim, index)
 	# @used-by :meth:`ClaimMapValidator.__run_validation()`
 	def __load_registry(self, all_ids: set[str], issues: list, inputs: dict) -> dict:
 		index: dict = {}
@@ -74,6 +57,36 @@ class ClaimMapValidator:
 			if section in actual:
 				assessment.append(self.__audit_block(section, item, actual[section], index, used, issues))
 		return index
+	# @used-by :func:`agent_tools.text_claims.validate_map()`
+	# @used-by :meth:`Df.Harness.Text.WorkspaceCheckRunner.WorkspaceCheckRunner.run()`
+	def validate(self) -> dict:
+		issues, inputs, assessment, index = ([], {}, [], {})
+		if not isinstance(self.__manifest, dict) or 1 != self.__manifest.get('schema_version') or (not isinstance(self.__manifest.get('blocks'), list)):
+			r = {'valid': False, 'issues': [dfh_text_issue('text.map', 'A schema 1 paragraph map is required')], 'inputs': {}, 'claims': [], 'claim_versions': {}}
+		else:
+			try:
+				index = self.__run_validation(issues, inputs, assessment)
+			except (ValueError, OSError, KeyError, TypeError) as exc:
+				issues.append(dfh_text_issue('text.map_input', str(exc)))
+			r = {'valid': not issues, 'issues': issues, 'inputs': inputs, 'claims': assessment, 'claim_versions': {i: claim_digest(c) for i, c in index.items()}}
+		return r
+	# @used-by :meth:`ClaimMapValidator.__audit_block()`
+	@staticmethod
+	def __check_claim(ident: str, claim: dict, item: dict, block: dict, index: dict, used: dict, issues: list) -> set[str]:
+		status = claim.get('verification_status')
+		if status in ('unverified', 'unavailable', 'stale'):
+			issues.append(dfh_text_issue('text.unverified', 'An unresolved/stale claim cannot support client prose', key=item['key'], claim_id=ident))
+		if 'limited' == status:
+			qualification = item.get('qualification')
+			if not dfh_text_nonempty(qualification) or qualification not in block['prose']:
+				issues.append(dfh_text_issue('text.qualification', 'A limited claim needs its exact visible qualification', key=item['key'], claim_id=ident))
+			elif re.search('^(?:if|whether|when|unless|\\u0435\\u0441\\u043b\\u0438|\\u043f\\u0440\\u0438 \\u0443\\u0441\\u043b\\u043e\\u0432\\u0438\\u0438|\\u0432 \\u0441\\u043b\\u0443\\u0447\\u0430\\u0435)\\b', qualification.strip(), re.I):
+				issues.append(dfh_text_issue('text.qualification_lazy', 'A conditional conjunction is not a valid claim qualification; name the technical boundary or operational access restriction', key=item['key'], claim_id=ident))
+		if not (ident in used and 'inference' != item.get('role')):
+			used[ident] = item['key']
+		elif not dfh_text_nonempty(item.get('reuse_basis')):
+			issues.append(dfh_text_issue('text.repeat', 'A fact is introduced twice; remove the repetition or justify distinct scope/comparison', key=item['key'], previous=used[ident]))
+		return dfh_primary_numbers(claim, index)
 	# @used-by :meth:`ClaimMapValidator.__run_validation()`
 	@staticmethod
 	def __validate_block_entry(item, actual: dict, mapped: dict, issues: list) -> None:
@@ -103,16 +116,3 @@ class ClaimMapValidator:
 			issues.append(dfh_text_issue('text.unsourced', 'A substantive block must identify its KB claims', key=key))
 		if 'nonfactual' == item.get('role') and (not dfh_text_nonempty(item.get('nonfactual_basis'))):
 			issues.append(dfh_text_issue('text.nonfactual', 'A salutation/offer/question needs its exact nonfactual purpose; review confirms this classification', key=key))
-	# @used-by :func:`agent_tools.text_claims.validate_map()`
-	# @used-by :meth:`Df.Harness.Text.WorkspaceCheckRunner.WorkspaceCheckRunner.run()`
-	def validate(self) -> dict:
-		issues, inputs, assessment, index = ([], {}, [], {})
-		if not isinstance(self.__manifest, dict) or 1 != self.__manifest.get('schema_version') or (not isinstance(self.__manifest.get('blocks'), list)):
-			r = {'valid': False, 'issues': [dfh_text_issue('text.map', 'A schema 1 paragraph map is required')], 'inputs': {}, 'claims': [], 'claim_versions': {}}
-		else:
-			try:
-				index = self.__run_validation(issues, inputs, assessment)
-			except (ValueError, OSError, KeyError, TypeError) as exc:
-				issues.append(dfh_text_issue('text.map_input', str(exc)))
-			r = {'valid': not issues, 'issues': issues, 'inputs': inputs, 'claims': assessment, 'claim_versions': {i: claim_digest(c) for i, c in index.items()}}
-		return r

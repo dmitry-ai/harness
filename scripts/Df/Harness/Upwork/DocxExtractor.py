@@ -61,21 +61,6 @@ class DocxExtractor:
 				if rid and target:
 					r[rid] = target
 		return r
-	# @used-by :meth:`DocxExtractor.extract()`
-	@staticmethod
-	def __normalize_heading_levels(items: list[dict]) -> None:
-		heading_levels = [it['level'] for it in items if 'heading' == it['kind']]
-		min_lvl = min(heading_levels) if heading_levels else 1
-		if 1 < min_lvl:
-			first_h_seen = False
-			for it in items:
-				if 'heading' != it['kind']:
-					continue
-				if not first_h_seen and items[0] is it and (1 < heading_levels.count(min_lvl)):
-					it['level'] = 1
-					first_h_seen = True
-				else:
-					it['level'] = max(1, it['level'] - (min_lvl - 2 if first_h_seen else min_lvl - 1))
 	# @used-by :meth:`DocxExtractor.__parse_paragraph()`
 	def __num_props(self, elem) -> tuple[str | None, int]:
 		num_pr = elem.find(f'./{self.W}pPr/{self.W}numPr')
@@ -146,6 +131,44 @@ class DocxExtractor:
 			if None is not abs_id:
 				r[abs_id] = lvl_map
 		return r
+	# @used-by :func:`agent_tools.upwork_data.extract_docx_markdown()`
+	# @used-by :meth:`Df.Harness.Upwork.AttachmentExtractor.AttachmentExtractor.__extract_zip_doc()`
+	# @used-by tests/21–40/28.py::T28::t4
+	def extract(self) -> str:
+		with zipfile.ZipFile(io.BytesIO(self.raw_bytes)) as zf:
+			rels, num_formats = (self.__load_relationships(zf), self.__load_numbering(zf))
+			body = ET.fromstring(zf.read('word/document.xml')).find(f'./{self.W}body')
+			if None is body:
+				r = ''
+			else:
+				raw_items: list[dict] = []
+				list_counters: dict[tuple[str, int], int] = {}
+				state = {'active_field_url': None, 'in_field_result': False}
+				for elem in body:
+					if f'{self.W}tbl' == elem.tag:
+						raw_items.extend(self.__parse_table(elem))
+					elif f'{self.W}p' == elem.tag:
+						item = self.__parse_paragraph(elem, rels, num_formats, list_counters, state)
+						if None is not item:
+							raw_items.append(item)
+				self.__normalize_heading_levels(raw_items)
+				r = self.__render_items(raw_items)
+		return r
+	# @used-by :meth:`DocxExtractor.extract()`
+	@staticmethod
+	def __normalize_heading_levels(items: list[dict]) -> None:
+		heading_levels = [it['level'] for it in items if 'heading' == it['kind']]
+		min_lvl = min(heading_levels) if heading_levels else 1
+		if 1 < min_lvl:
+			first_h_seen = False
+			for it in items:
+				if 'heading' != it['kind']:
+					continue
+				if not first_h_seen and items[0] is it and (1 < heading_levels.count(min_lvl)):
+					it['level'] = 1
+					first_h_seen = True
+				else:
+					it['level'] = max(1, it['level'] - (min_lvl - 2 if first_h_seen else min_lvl - 1))
 	# @used-by :meth:`DocxExtractor.extract()`
 	@staticmethod
 	def __render_items(items: list[dict]) -> str:
@@ -182,27 +205,4 @@ class DocxExtractor:
 			key = (num_id, ilvl)
 			list_counters[key] = list_counters.get(key, 0) + 1
 			r = {'kind': 'list', 'text': f'{indent}{list_counters[key]}. {text}'}
-		return r
-	# @used-by :func:`agent_tools.upwork_data.extract_docx_markdown()`
-	# @used-by :meth:`Df.Harness.Upwork.AttachmentExtractor.AttachmentExtractor.__extract_zip_doc()`
-	# @used-by tests/21–40/28.py::T28::t4
-	def extract(self) -> str:
-		with zipfile.ZipFile(io.BytesIO(self.raw_bytes)) as zf:
-			rels, num_formats = (self.__load_relationships(zf), self.__load_numbering(zf))
-			body = ET.fromstring(zf.read('word/document.xml')).find(f'./{self.W}body')
-			if None is body:
-				r = ''
-			else:
-				raw_items: list[dict] = []
-				list_counters: dict[tuple[str, int], int] = {}
-				state = {'active_field_url': None, 'in_field_result': False}
-				for elem in body:
-					if f'{self.W}tbl' == elem.tag:
-						raw_items.extend(self.__parse_table(elem))
-					elif f'{self.W}p' == elem.tag:
-						item = self.__parse_paragraph(elem, rels, num_formats, list_counters, state)
-						if None is not item:
-							raw_items.append(item)
-				self.__normalize_heading_levels(raw_items)
-				r = self.__render_items(raw_items)
 		return r

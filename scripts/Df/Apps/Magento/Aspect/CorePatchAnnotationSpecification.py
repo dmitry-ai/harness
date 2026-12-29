@@ -42,6 +42,129 @@ class CorePatchAnnotationSpecification:
 	def __init__(self, reference_provider: CleanCoreReferenceProvider | None=None) -> None:
 		self.__ref = reference_provider
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+	# @used-by :meth:`CorePatchAnnotationSpecification.audit_repository()`
+	def __audit_file(self, store: Path, rel: str, errs: list[str]) -> bool:
+		ref_ok, clean_b, ver = self.__resolve_clean(rel)
+		if not ref_ok:
+			errs.append(f"MAGENTO-2: CLEAN_REFERENCE_MISSING ({ver}) — cannot verify clean baseline for '{rel}'")
+			r = False
+		else:
+			raw = (store / rel).read_bytes()
+			if None is clean_b:
+				errs.extend(self.__audit_unmatched_or_added(rel, raw))
+			elif not self.__bytes_match(rel, raw, clean_b):
+				errs.extend(self.__validate_modified(rel, raw, clean_b))
+			r = True
+		return r
+	# 2026-12-29
+	# "Align LayeredCommentProjector and CorePatchAnnotationSpecification precision with MagentoCommentDiffSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1227
+	# @used-by :meth:`CorePatchAnnotationSpecification.__audit_file()`
+	def __audit_unmatched_or_added(self, rel: str, raw: bytes) -> tuple[str, ...]:
+		parts = rel.lower().split('/')
+		pkg = f'{parts[1]}/{parts[2]}' if 3 <= len(parts) and 'vendor' == parts[0] else ''
+		unmatched_3p = bool(pkg) and None is not self.__ref and hasattr(self.__ref, 'is_package_version_matched') and (not self.__ref.is_package_version_matched(pkg))
+		if unmatched_3p:
+			if self.__is_comment_incapable(rel, raw):
+				r: tuple[str, ...] = ()
+			else:
+				_, cur_cmt = LayeredCommentProjector.build_line_maps(rel, raw.decode('utf-8'))
+				err = self.__check_provenance(rel, 1, [c for c in cur_cmt if c])
+				r = (err,) if None is not err else ()
+		else:
+			r = self.__check_new_patch_bytes(rel, raw)
+		return r
+	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+	# @used-by :meth:`CorePatchAnnotationSpecification.__audit_file()`
+	# @used-by :meth:`CorePatchAnnotationSpecification.__validate_added()`
+	# @used-by :meth:`CorePatchAnnotationSpecification.__validate_modified()`
+	# @used-by :meth:`CorePatchAnnotationSpecification.classify_store_diff()`
+	def __resolve_clean(self, rel: str) -> tuple[bool, bytes | None, str]:
+		ver = str(getattr(self.__ref, 'core_version', '') or 'unknown')
+		has_ref = None is not self.__ref and (self.__ref.has_reference_source() if hasattr(self.__ref, 'has_reference_source') else True)
+		if not has_ref or None is self.__ref:
+			r: tuple[bool, bytes | None, str] = (False, None, ver)
+		else:
+			try:
+				res = self.__ref.resolve(rel)
+				raw = res.get('bytes') if res.get('found') and isinstance(res.get('bytes'), bytes) else None
+				r = (True, raw, ver)
+			except (OSError, ValueError):
+				r = (False, None, ver)
+		return r
+	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+	# @used-by :meth:`CorePatchAnnotationSpecification.validate_staged()`
+	def __validate_added(self, rel: str, staged_bytes: bytes) -> tuple[str, ...]:
+		ref_ok, clean_b, ver = self.__resolve_clean(rel)
+		if not ref_ok:
+			r: tuple[str, ...] = (f"MAGENTO-2: CLEAN_REFERENCE_MISSING ({ver}) — cannot verify Commit-1 baseline for '{rel}'",)
+		elif None is clean_b:
+			r = self.__check_new_patch_bytes(rel, staged_bytes)
+		elif self.__bytes_match(rel, staged_bytes, clean_b):
+			r = ()
+		elif self.__is_utf8_text(rel, staged_bytes) and self.__is_utf8_text(rel, clean_b) and WinAdaptationCatalog.matches_canonical_adaptation(rel, (cand := staged_bytes.decode('utf-8')), clean_text=(clean := clean_b.decode('utf-8'))):
+			r = self.__check_hunks(rel, clean, cand)
+		else:
+			r = (f"MAGENTO-2: Newly added core/vendor file '{rel}' (Commit 1) must match clean Magento reference byte-for-byte before applying modifications in Commit 2",)
+		return r
+	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+	# @used-by :meth:`CorePatchAnnotationSpecification.__audit_file()`
+	# @used-by :meth:`CorePatchAnnotationSpecification.__classify_against_clean()`
+	# @used-by :meth:`CorePatchAnnotationSpecification.validate_staged()`
+	def __validate_modified(self, rel: str, staged_bytes: bytes, head_bytes: bytes | None) -> tuple[str, ...]:
+		ref_ok, clean_b, _ = self.__resolve_clean(rel) if None is not self.__ref else (False, None, '')
+		base_b = head_bytes if None is not head_bytes else clean_b
+		if (ref_ok and None is not clean_b and self.__bytes_match(rel, staged_bytes, clean_b)) or self.__is_comment_incapable(rel, staged_bytes) or (None is not base_b and (not self.__is_utf8_text(rel, base_b))):
+			r: tuple[str, ...] = ()
+		else:
+			r = self.__check_hunks(rel, '' if None is base_b else base_b.decode('utf-8'), staged_bytes.decode('utf-8'))
+		return r
+	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.audit_repository()`
+	# @used-by tests/121–140/127.py::T127::t4
+	def audit_repository(self, store_root: Path | str, config: MagentoProjectConfig) -> dict[str, Any]:
+		store, clf = (Path(store_root).resolve(), VendorPathClassifier(config))
+		gi = store / '.gitignore'
+		gi_txt = gi.read_text(encoding='utf-8', errors='replace') if gi.is_file() else ''
+		gi_errs = GitignoreHygieneSpecification.validate(gi_txt, clf)
+		patch_errs, checked = ([], [])
+		for rel in sorted(GitignoreHygieneSpecification.whitelist_paths(gi_txt).values()):
+			if GitignoreHygieneSpecification.is_governed_path(rel, clf.classify(rel)['classification']) and (store / rel).is_file():
+				checked.append(rel)
+				if not self.__audit_file(store, rel, patch_errs):
+					break
+		p_tup = tuple(patch_errs)
+		return {'checked_files': tuple(checked), 'gitignore_violations': gi_errs, 'patch_violations': p_tup, 'store_root': store.as_posix(), 'valid': (not gi_errs) and (not p_tup), 'violations': (*gi_errs, *p_tup)}
+	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
+	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__validate_code_file()`
+	# @used-by tests/101–120/104.py::T104::t7
+	# @used-by tests/121–140/127.py::T127::t2
+	# @used-by tests/121–140/127.py::T127::t3
+	# @used-by tests/81–100/100.py::T100::t16
+	# @used-by tests/81–100/100.py::T100::t18
+	# @used-by tests/81–100/100.py::T100::t3
+	# @used-by tests/81–100/100.py::T100::t4
+	# @used-by tests/81–100/100.py::T100::t5
+	# @used-by tests/81–100/100.py::T100::t6
+	# @used-by tests/81–100/100.py::T100::t8
+	def validate_staged(self, rel_path: str, staged_bytes: bytes, *, head_bytes: bytes | None=None, status: str='') -> tuple[str, ...]:
+		eff = status.strip().upper() if status else ('A' if None is head_bytes else 'M')
+		return self.__validate_added(rel_path, staged_bytes) if 'A' == eff else self.__validate_modified(rel_path, staged_bytes, head_bytes)
+	# 2026-12-29
+	# "Delegate Magento clean-core and upstream-patch TDD exemptions via AppRegistry and index-only staged checks":
+	# https://github.com/dmitry-ai/harness/issues/1228
+	# @used-by :meth:`CorePatchAnnotationSpecification.classify_store_diff()`
+	def __classify_against_clean(self, rel: str, clean_b: bytes, diff: tuple[str | None, str]) -> str | None:
+		old_text, new_text = diff
+		raw_b = new_text.encode('utf-8')
+		if self.__bytes_match(rel, raw_b, clean_b):
+			r: str | None = 'clean_core_restore'
+		elif not self.__validate_modified(rel, raw_b, old_text.encode('utf-8') if None is not old_text else clean_b):
+			r = 'upstream_core_patch'
+		else:
+			r = None
+		return r
+	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	# @used-by :meth:`CorePatchAnnotationSpecification.__hunk_violation()`
 	@classmethod
 	def __adjacent_comments(cls, cur_code: list[str], cur_cmt: list[str], s_ln: int) -> list[str]:
@@ -80,39 +203,6 @@ class CorePatchAnnotationSpecification:
 				k -= 1
 		out.reverse()
 		return out
-	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
-	# @used-by :meth:`CorePatchAnnotationSpecification.audit_repository()`
-	def __audit_file(self, store: Path, rel: str, errs: list[str]) -> bool:
-		ref_ok, clean_b, ver = self.__resolve_clean(rel)
-		if not ref_ok:
-			errs.append(f"MAGENTO-2: CLEAN_REFERENCE_MISSING ({ver}) — cannot verify clean baseline for '{rel}'")
-			r = False
-		else:
-			raw = (store / rel).read_bytes()
-			if None is clean_b:
-				errs.extend(self.__audit_unmatched_or_added(rel, raw))
-			elif not self.__bytes_match(rel, raw, clean_b):
-				errs.extend(self.__validate_modified(rel, raw, clean_b))
-			r = True
-		return r
-	# 2026-12-29
-	# "Align LayeredCommentProjector and CorePatchAnnotationSpecification precision with MagentoCommentDiffSpecification":
-	# https://github.com/dmitry-ai/harness/issues/1227
-	# @used-by :meth:`CorePatchAnnotationSpecification.__audit_file()`
-	def __audit_unmatched_or_added(self, rel: str, raw: bytes) -> tuple[str, ...]:
-		parts = rel.lower().split('/')
-		pkg = f'{parts[1]}/{parts[2]}' if 3 <= len(parts) and 'vendor' == parts[0] else ''
-		unmatched_3p = bool(pkg) and None is not self.__ref and hasattr(self.__ref, 'is_package_version_matched') and (not self.__ref.is_package_version_matched(pkg))
-		if unmatched_3p:
-			if self.__is_comment_incapable(rel, raw):
-				r: tuple[str, ...] = ()
-			else:
-				_, cur_cmt = LayeredCommentProjector.build_line_maps(rel, raw.decode('utf-8'))
-				err = self.__check_provenance(rel, 1, [c for c in cur_cmt if c])
-				r = (err,) if None is not err else ()
-		else:
-			r = self.__check_new_patch_bytes(rel, raw)
-		return r
 	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
 	# @used-by :meth:`CorePatchAnnotationSpecification.__audit_file()`
 	# @used-by :meth:`CorePatchAnnotationSpecification.__classify_against_clean()`
@@ -232,96 +322,6 @@ class CorePatchAnnotationSpecification:
 			else:
 				hunks.append((j1, j2))
 		return hunks
-	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
-	# @used-by :meth:`CorePatchAnnotationSpecification.__audit_file()`
-	# @used-by :meth:`CorePatchAnnotationSpecification.__validate_added()`
-	# @used-by :meth:`CorePatchAnnotationSpecification.__validate_modified()`
-	# @used-by :meth:`CorePatchAnnotationSpecification.classify_store_diff()`
-	def __resolve_clean(self, rel: str) -> tuple[bool, bytes | None, str]:
-		ver = str(getattr(self.__ref, 'core_version', '') or 'unknown')
-		has_ref = None is not self.__ref and (self.__ref.has_reference_source() if hasattr(self.__ref, 'has_reference_source') else True)
-		if not has_ref or None is self.__ref:
-			r: tuple[bool, bytes | None, str] = (False, None, ver)
-		else:
-			try:
-				res = self.__ref.resolve(rel)
-				raw = res.get('bytes') if res.get('found') and isinstance(res.get('bytes'), bytes) else None
-				r = (True, raw, ver)
-			except (OSError, ValueError):
-				r = (False, None, ver)
-		return r
-	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
-	# @used-by :meth:`CorePatchAnnotationSpecification.validate_staged()`
-	def __validate_added(self, rel: str, staged_bytes: bytes) -> tuple[str, ...]:
-		ref_ok, clean_b, ver = self.__resolve_clean(rel)
-		if not ref_ok:
-			r: tuple[str, ...] = (f"MAGENTO-2: CLEAN_REFERENCE_MISSING ({ver}) — cannot verify Commit-1 baseline for '{rel}'",)
-		elif None is clean_b:
-			r = self.__check_new_patch_bytes(rel, staged_bytes)
-		elif self.__bytes_match(rel, staged_bytes, clean_b):
-			r = ()
-		elif self.__is_utf8_text(rel, staged_bytes) and self.__is_utf8_text(rel, clean_b) and WinAdaptationCatalog.matches_canonical_adaptation(rel, (cand := staged_bytes.decode('utf-8')), clean_text=(clean := clean_b.decode('utf-8'))):
-			r = self.__check_hunks(rel, clean, cand)
-		else:
-			r = (f"MAGENTO-2: Newly added core/vendor file '{rel}' (Commit 1) must match clean Magento reference byte-for-byte before applying modifications in Commit 2",)
-		return r
-	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
-	# @used-by :meth:`CorePatchAnnotationSpecification.__audit_file()`
-	# @used-by :meth:`CorePatchAnnotationSpecification.__classify_against_clean()`
-	# @used-by :meth:`CorePatchAnnotationSpecification.validate_staged()`
-	def __validate_modified(self, rel: str, staged_bytes: bytes, head_bytes: bytes | None) -> tuple[str, ...]:
-		ref_ok, clean_b, _ = self.__resolve_clean(rel) if None is not self.__ref else (False, None, '')
-		base_b = head_bytes if None is not head_bytes else clean_b
-		if (ref_ok and None is not clean_b and self.__bytes_match(rel, staged_bytes, clean_b)) or self.__is_comment_incapable(rel, staged_bytes) or (None is not base_b and (not self.__is_utf8_text(rel, base_b))):
-			r: tuple[str, ...] = ()
-		else:
-			r = self.__check_hunks(rel, '' if None is base_b else base_b.decode('utf-8'), staged_bytes.decode('utf-8'))
-		return r
-	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
-	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.audit_repository()`
-	# @used-by tests/121–140/127.py::T127::t4
-	def audit_repository(self, store_root: Path | str, config: MagentoProjectConfig) -> dict[str, Any]:
-		store, clf = (Path(store_root).resolve(), VendorPathClassifier(config))
-		gi = store / '.gitignore'
-		gi_txt = gi.read_text(encoding='utf-8', errors='replace') if gi.is_file() else ''
-		gi_errs = GitignoreHygieneSpecification.validate(gi_txt, clf)
-		patch_errs, checked = ([], [])
-		for rel in sorted(GitignoreHygieneSpecification.whitelist_paths(gi_txt).values()):
-			if GitignoreHygieneSpecification.is_governed_path(rel, clf.classify(rel)['classification']) and (store / rel).is_file():
-				checked.append(rel)
-				if not self.__audit_file(store, rel, patch_errs):
-					break
-		p_tup = tuple(patch_errs)
-		return {'checked_files': tuple(checked), 'gitignore_violations': gi_errs, 'patch_violations': p_tup, 'store_root': store.as_posix(), 'valid': (not gi_errs) and (not p_tup), 'violations': (*gi_errs, *p_tup)}
-	# 2026-12-27 "Enforce Magento core patch hygiene": https://github.com/dmitry-ai/harness/issues/1111
-	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__validate_code_file()`
-	# @used-by tests/101–120/104.py::T104::t7
-	# @used-by tests/121–140/127.py::T127::t2
-	# @used-by tests/121–140/127.py::T127::t3
-	# @used-by tests/81–100/100.py::T100::t16
-	# @used-by tests/81–100/100.py::T100::t18
-	# @used-by tests/81–100/100.py::T100::t3
-	# @used-by tests/81–100/100.py::T100::t4
-	# @used-by tests/81–100/100.py::T100::t5
-	# @used-by tests/81–100/100.py::T100::t6
-	# @used-by tests/81–100/100.py::T100::t8
-	def validate_staged(self, rel_path: str, staged_bytes: bytes, *, head_bytes: bytes | None=None, status: str='') -> tuple[str, ...]:
-		eff = status.strip().upper() if status else ('A' if None is head_bytes else 'M')
-		return self.__validate_added(rel_path, staged_bytes) if 'A' == eff else self.__validate_modified(rel_path, staged_bytes, head_bytes)
-	# 2026-12-29
-	# "Delegate Magento clean-core and upstream-patch TDD exemptions via AppRegistry and index-only staged checks":
-	# https://github.com/dmitry-ai/harness/issues/1228
-	# @used-by :meth:`CorePatchAnnotationSpecification.classify_store_diff()`
-	def __classify_against_clean(self, rel: str, clean_b: bytes, diff: tuple[str | None, str]) -> str | None:
-		old_text, new_text = diff
-		raw_b = new_text.encode('utf-8')
-		if self.__bytes_match(rel, raw_b, clean_b):
-			r: str | None = 'clean_core_restore'
-		elif not self.__validate_modified(rel, raw_b, old_text.encode('utf-8') if None is not old_text else clean_b):
-			r = 'upstream_core_patch'
-		else:
-			r = None
-		return r
 	# 2026-12-29
 	# "Delegate Magento clean-core and upstream-patch TDD exemptions via AppRegistry and index-only staged checks":
 	# https://github.com/dmitry-ai/harness/issues/1228

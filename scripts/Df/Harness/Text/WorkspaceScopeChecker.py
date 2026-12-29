@@ -9,23 +9,6 @@ class WorkspaceScopeChecker:
 		self.__op = op
 		self.__base = base.decode('utf-8') if isinstance(base, (bytes, bytearray)) else base
 		self.__candidate = candidate
-	# @used-by :meth:`WorkspaceScopeChecker.check()`
-	@staticmethod
-	def __permitted_sections(allowed: list[str], names: list[str], issues: list[dict]) -> set[str]:
-		permit: set[str] = set()
-		for name in allowed:
-			if name in names:
-				permit.update((key for key in names if key == name or key.startswith(name + '.')))
-			elif 1 != name.count('-'):
-				issues.append({'code': 'text.allow', 'message': 'Unknown allowed section: ' + name})
-			else:
-				first, last = name.split('-')
-				if first not in names or last not in names or names.index(first) > names.index(last):
-					issues.append({'code': 'text.allow', 'message': 'Invalid allowed section range: ' + name})
-				else:
-					chosen = names[names.index(first):names.index(last) + 1]
-					permit.update((key for key in names if any((key == node or key.startswith(node + '.') for node in chosen))))
-		return permit
 	# @used-by :meth:`Df.Harness.Text.Workspace.Workspace.scope_issues()`
 	def check(self) -> list[dict]:
 		r: list[dict] = []
@@ -46,3 +29,20 @@ class WorkspaceScopeChecker:
 				if name not in permit and (not any((name.startswith(parent + '.') for parent in permit))):
 					r.append({'code': 'text.outside_scope', 'message': 'Added section outside scope: ' + name})
 		return r
+	# @used-by :meth:`WorkspaceScopeChecker.check()`
+	@staticmethod
+	def __permitted_sections(allowed: list[str], names: list[str], issues: list[dict]) -> set[str]:
+		permit: set[str] = set()
+		for name in allowed:
+			if name in names:
+				permit.update((key for key in names if key == name or key.startswith(name + '.')))
+			elif 1 != name.count('-'):
+				issues.append({'code': 'text.allow', 'message': 'Unknown allowed section: ' + name})
+			else:
+				first, last = name.split('-')
+				if first not in names or last not in names or names.index(first) > names.index(last):
+					issues.append({'code': 'text.allow', 'message': 'Invalid allowed section range: ' + name})
+				else:
+					chosen = names[names.index(first):names.index(last) + 1]
+					permit.update((key for key in names if any((key == node or key.startswith(node + '.') for node in chosen))))
+		return permit

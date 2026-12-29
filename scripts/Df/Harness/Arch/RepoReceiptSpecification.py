@@ -17,6 +17,25 @@ class RepoReceiptSpecification:
 	__GITHUB_URL_RE = re.compile(r'github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?(?:[\s/#]|$)', re.I)
 	__ISSUE_SLUG_RE = re.compile(r'^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/\d+(?:#.*)?$', re.I)
 	__ORIGIN_BLOCK_RE = re.compile(r'(?ms)^\[remote\s+"origin"\][^\[]*')
+	# 2026-12-13 "Resolve bound workspace arch-reviews index for cross-project commits": https://github.com/dmitry-ai/harness/issues/706
+	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.evaluate_pre_tool_use()`
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.verify_staged()`
+	def load_scoped_index(self, repo: Path | None, local_idx_paths: list[Path], *, extra_cross_roots: tuple[Path, ...] | list[Path]=()) -> tuple[dict[str, Any], list[Path]]:
+		slug = RepoReceiptSpecification.repo_slug(repo)
+		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
+		# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
+		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
+		# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
+		merged: dict[str, Any] = {'accepted_adr_precedents': {}, 'approved_modules': {}, 'approved_subjects': {}, 'convergence_ledgers': {}, 'open_findings': [], 'scoped_boundary_rulings': {}}
+		roots: list[Path] = []
+		loaded: set[str] = set()
+		for idx_p in local_idx_paths:
+			RepoReceiptSpecification.__merge_local_index(idx_p, slug, loaded, merged, roots)
+		RepoReceiptSpecification.__merge_harness_index(repo, slug, loaded, merged, roots)
+		for x_root in extra_cross_roots:
+			RepoReceiptSpecification.__merge_cross_root(repo, slug, x_root, loaded, merged, roots)
+		return (merged, roots)
 	# @used-by :meth:`RepoReceiptSpecification.__merge_cross_root()`
 	@staticmethod
 	def __is_in_tempdir(path: Path) -> bool:
@@ -276,22 +295,3 @@ class RepoReceiptSpecification:
 	@staticmethod
 	def review_owners(data: dict[str, Any]) -> dict[str, str]:
 		return {str(rev['review_id']): str(rev.get('parent_id') or '') for rev in data.get('reviews') or () if isinstance(rev, dict) and rev.get('review_id')}
-	# 2026-12-13 "Resolve bound workspace arch-reviews index for cross-project commits": https://github.com/dmitry-ai/harness/issues/706
-	# 2026-12-14 "Complete cross-repo arch Evaluator scoping and retire BoundWorkspaceResolver": https://github.com/dmitry-ai/harness/issues/725
-	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.evaluate_pre_tool_use()`
-	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.verify_staged()`
-	def load_scoped_index(self, repo: Path | None, local_idx_paths: list[Path], *, extra_cross_roots: tuple[Path, ...] | list[Path]=()) -> tuple[dict[str, Any], list[Path]]:
-		slug = RepoReceiptSpecification.repo_slug(repo)
-		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
-		# 2026-12-07 "Add artifact-scoped epistemic convergence ledger and non-locking remediation gate": https://github.com/dmitry-ai/harness/issues/573
-		# 2026-12-08 "Implement worktree single-pass audit, factual claim verifier, and ADR precedent store": https://github.com/dmitry-ai/harness/issues/613
-		# 2026-12-22 "Implement PivotSupersessionSpecification and ScopedBoundaryRulingSpecification with hash integration": https://github.com/dmitry-ai/harness/issues/822
-		merged: dict[str, Any] = {'accepted_adr_precedents': {}, 'approved_modules': {}, 'approved_subjects': {}, 'convergence_ledgers': {}, 'open_findings': [], 'scoped_boundary_rulings': {}}
-		roots: list[Path] = []
-		loaded: set[str] = set()
-		for idx_p in local_idx_paths:
-			RepoReceiptSpecification.__merge_local_index(idx_p, slug, loaded, merged, roots)
-		RepoReceiptSpecification.__merge_harness_index(repo, slug, loaded, merged, roots)
-		for x_root in extra_cross_roots:
-			RepoReceiptSpecification.__merge_cross_root(repo, slug, x_root, loaded, merged, roots)
-		return (merged, roots)

@@ -21,25 +21,6 @@ class TurnAspectPolicy:
 	policy_sha256: str = ''
 	policy_verification_required: bool = False
 	pending_retry: bool = False
-	# @used-by :meth:`TurnAspectPolicy.applied_event()`
-	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`
-	# @used-by :meth:`TurnAspectPolicy.is_active()`
-	@staticmethod
-	def __matches_surface(surfaces: frozenset[str] | None, surface: str) -> bool:
-		return None is not surfaces and ('any' in surfaces or surface in surfaces)
-	# @used-by :meth:`TurnAspectPolicy.from_dict()`
-	# @used-by :meth:`TurnAspectPolicy.from_digest()`
-	@staticmethod
-	def __norm_surface_map(raw: Any) -> dict[str, frozenset[str]]:
-		out: dict[str, frozenset[str]] = {}
-		if isinstance(raw, Mapping):
-			for key, vals in raw.items():
-				aid = str(key or '').strip()
-				if aid and isinstance(vals, (list, tuple, set, frozenset)):
-					clean = frozenset((str(v).strip() for v in vals if str(v).strip()))
-					if clean:
-						out[aid] = clean
-		return out
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_checks()`
 	# @used-by tests/101–120/103.py::T103::t3
 	# @used-by tests/21–40/36.py::T36::t4
@@ -60,6 +41,118 @@ class TurnAspectPolicy:
 			elif TurnAspectPolicy.__matches_surface(self.grants.get(spec.id), target.surface):
 				r = {'action': 'GRANT', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
 		return r
+	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__is_waived()`
+	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.__policy_flags()`
+	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.is_aspect_waived()`
+	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.is_waived()`
+	# @used-by :meth:`Df.Harness.Gate.BrowserMcpGate.BrowserMcpGate.check()`
+	# @used-by :meth:`Df.Harness.Gate.CodeSizePreToolGate.CodeSizePreToolGate.__policy_flags()`
+	# @used-by :meth:`Df.Harness.Gate.CodeSizeStagedGate.CodeSizeStagedGate.__policy_flags()`
+	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
+	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__code_size_flags()`
+	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
+	# @used-by tests/21–40/36.py::T36::t10
+	# @used-by tests/21–40/36.py::T36::t4
+	# @used-by tests/41–60/42.py::T42::t4
+	# @used-by tests/41–60/42.py::T42::t6
+	# @used-by tests/41–60/56.py::T56::t5
+	def grants_aspect(self, aspect_id: str, surface: str='any') -> bool:
+		return self.is_unrestricted() or TurnAspectPolicy.__matches_surface(self.grants.get(aspect_id), surface)
+	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_checks()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
+	# @used-by tests/101–120/103.py::T103::t3
+	# @used-by tests/21–40/36.py::T36::t3
+	# @used-by tests/21–40/36.py::T36::t4
+	# @used-by tests/21–40/36.py::T36::t8
+	def is_active(self, spec: AspectSpec, target: TargetDescriptor) -> bool:
+		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+		# 2026-12-27
+		# "Implement core Emergency Mode store and PreToolUse filter bypass":
+		# https://github.com/dmitry-ai/harness/issues/1134
+		if self.is_emergency():
+			r = False
+		elif Polarity.HARD_INVARIANT == spec.polarity:
+			r = True
+		elif Polarity.OPT_IN_RESTRICTION == spec.polarity:
+			r = (not self.is_unrestricted()) and TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface)
+		else:
+			waived = spec.waivable and (self.is_unrestricted() or TurnAspectPolicy.__matches_surface(self.grants.get(spec.id), target.surface))
+			r = not waived
+		return r
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy()`
+	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__is_emergency_active()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyCompletionSpecification.EmergencyCompletionSpecification.overlay_policy()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
+	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__is_emergency()`
+	# @used-by :meth:`TurnAspectPolicy.applied_event()`
+	# @used-by :meth:`TurnAspectPolicy.is_active()`
+	# @used-by :meth:`TurnAspectPolicy.is_unrestricted()`
+	# @used-by tests/101–120/103.py::T103::t12
+	# @used-by tests/101–120/103.py::T103::t14
+	# @used-by tests/101–120/103.py::T103::t15
+	# @used-by tests/101–120/103.py::T103::t3
+	# @used-by tests/101–120/103.py::T103::t4
+	def is_emergency(self) -> bool:
+		return any((self.EMERGENCY_PRESET == str(p or '').strip().lower() for p in self.presets))
+	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
+	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__is_waived()`
+	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.is_aspect_waived()`
+	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.is_waived()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
+	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__expand_aggregate_policy()`
+	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.filter_unwaived_paths()`
+	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_agent_staged()`
+	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
+	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
+	# @used-by :meth:`TurnAspectPolicy.applied_event()`
+	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`
+	# @used-by :meth:`TurnAspectPolicy.is_active()`
+	# @used-by tests/101–120/103.py::T103::t3
+	# @used-by tests/21–40/36.py::T36::t4
+	# @used-by tests/21–40/36.py::T36::t8
+	def is_unrestricted(self) -> bool:
+		# 2026-12-27
+		# "Implement core Emergency Mode store and PreToolUse filter bypass":
+		# https://github.com/dmitry-ai/harness/issues/1134
+		return self.is_emergency() or any((self.UNRESTRICTED_PRESET == str(p or '').strip().lower() for p in self.presets))
+	# 2026-12-27
+	# "Implement core Emergency Mode store and PreToolUse filter bypass":
+	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`Df.Harness.Gate.EmergencyCompletionSpecification.EmergencyCompletionSpecification.overlay_policy()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
+	# @used-by tests/101–120/103.py::T103::t3
+	# @used-by tests/101–120/103.py::T103::t5
+	# @used-by tests/101–120/117.py::T117::t1
+	# @used-by tests/101–120/117.py::T117::t2
+	def with_emergency(self, active: bool) -> TurnAspectPolicy:
+		nxt = set(self.presets)
+		nxt.add(self.EMERGENCY_PRESET) if active else nxt.discard(self.EMERGENCY_PRESET)
+		return TurnAspectPolicy(grants=self.grants, restrictions=self.restrictions, presets=frozenset(nxt), policy_sha256=self.policy_sha256, policy_verification_required=self.policy_verification_required, pending_retry=self.pending_retry)
+	# @used-by :meth:`TurnAspectPolicy.applied_event()`
+	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`
+	# @used-by :meth:`TurnAspectPolicy.is_active()`
+	@staticmethod
+	def __matches_surface(surfaces: frozenset[str] | None, surface: str) -> bool:
+		return None is not surfaces and ('any' in surfaces or surface in surfaces)
+	# @used-by :meth:`TurnAspectPolicy.from_dict()`
+	# @used-by :meth:`TurnAspectPolicy.from_digest()`
+	@staticmethod
+	def __norm_surface_map(raw: Any) -> dict[str, frozenset[str]]:
+		out: dict[str, frozenset[str]] = {}
+		if isinstance(raw, Mapping):
+			for key, vals in raw.items():
+				aid = str(key or '').strip()
+				if aid and isinstance(vals, (list, tuple, set, frozenset)):
+					clean = frozenset((str(v).strip() for v in vals if str(v).strip()))
+					if clean:
+						out[aid] = clean
+		return out
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_markdown_slop_issues()`
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__run_selected()`
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.resolve_policy()`
@@ -176,96 +269,3 @@ class TurnAspectPolicy:
 			presets = frozenset((str(p).strip().lower() for p in raw_presets if str(p).strip())) if isinstance(raw_presets, (list, tuple, set, frozenset)) else frozenset()
 			r = cls(grants=cls.__norm_surface_map(digest.get('active_grants')), restrictions=cls.__norm_surface_map(digest.get('active_restrictions')), presets=presets, policy_sha256=str(digest.get('policy_sha256') or '').strip(), policy_verification_required=bool(digest.get('policy_verification_required')), pending_retry=bool(digest.get('pending_retry')))
 		return r
-	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
-	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__is_waived()`
-	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.__policy_flags()`
-	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.is_aspect_waived()`
-	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.is_waived()`
-	# @used-by :meth:`Df.Harness.Gate.BrowserMcpGate.BrowserMcpGate.check()`
-	# @used-by :meth:`Df.Harness.Gate.CodeSizePreToolGate.CodeSizePreToolGate.__policy_flags()`
-	# @used-by :meth:`Df.Harness.Gate.CodeSizeStagedGate.CodeSizeStagedGate.__policy_flags()`
-	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
-	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__code_size_flags()`
-	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
-	# @used-by tests/21–40/36.py::T36::t10
-	# @used-by tests/21–40/36.py::T36::t4
-	# @used-by tests/41–60/42.py::T42::t4
-	# @used-by tests/41–60/42.py::T42::t6
-	# @used-by tests/41–60/56.py::T56::t5
-	def grants_aspect(self, aspect_id: str, surface: str='any') -> bool:
-		return self.is_unrestricted() or TurnAspectPolicy.__matches_surface(self.grants.get(aspect_id), surface)
-	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_checks()`
-	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
-	# @used-by tests/101–120/103.py::T103::t3
-	# @used-by tests/21–40/36.py::T36::t3
-	# @used-by tests/21–40/36.py::T36::t4
-	# @used-by tests/21–40/36.py::T36::t8
-	def is_active(self, spec: AspectSpec, target: TargetDescriptor) -> bool:
-		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
-		# 2026-12-27
-		# "Implement core Emergency Mode store and PreToolUse filter bypass":
-		# https://github.com/dmitry-ai/harness/issues/1134
-		if self.is_emergency():
-			r = False
-		elif Polarity.HARD_INVARIANT == spec.polarity:
-			r = True
-		elif Polarity.OPT_IN_RESTRICTION == spec.polarity:
-			r = (not self.is_unrestricted()) and TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface)
-		else:
-			waived = spec.waivable and (self.is_unrestricted() or TurnAspectPolicy.__matches_surface(self.grants.get(spec.id), target.surface))
-			r = not waived
-		return r
-	# 2026-12-27
-	# "Implement core Emergency Mode store and PreToolUse filter bypass":
-	# https://github.com/dmitry-ai/harness/issues/1134
-	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy()`
-	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__is_emergency_active()`
-	# @used-by :meth:`Df.Harness.Gate.EmergencyCompletionSpecification.EmergencyCompletionSpecification.overlay_policy()`
-	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
-	# @used-by :meth:`Df.Harness.Git.HookRunner.HookRunner.__is_emergency()`
-	# @used-by :meth:`TurnAspectPolicy.applied_event()`
-	# @used-by :meth:`TurnAspectPolicy.is_active()`
-	# @used-by :meth:`TurnAspectPolicy.is_unrestricted()`
-	# @used-by tests/101–120/103.py::T103::t12
-	# @used-by tests/101–120/103.py::T103::t14
-	# @used-by tests/101–120/103.py::T103::t15
-	# @used-by tests/101–120/103.py::T103::t3
-	# @used-by tests/101–120/103.py::T103::t4
-	def is_emergency(self) -> bool:
-		return any((self.EMERGENCY_PRESET == str(p or '').strip().lower() for p in self.presets))
-	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
-	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__is_waived()`
-	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.is_aspect_waived()`
-	# @used-by :meth:`Df.Harness.Arch.SubtaskSliceSpecification.SubtaskSliceSpecification.is_waived()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
-	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__expand_aggregate_policy()`
-	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.filter_unwaived_paths()`
-	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_agent_staged()`
-	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
-	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
-	# @used-by :meth:`TurnAspectPolicy.applied_event()`
-	# @used-by :meth:`TurnAspectPolicy.grants_aspect()`
-	# @used-by :meth:`TurnAspectPolicy.is_active()`
-	# @used-by tests/101–120/103.py::T103::t3
-	# @used-by tests/21–40/36.py::T36::t4
-	# @used-by tests/21–40/36.py::T36::t8
-	def is_unrestricted(self) -> bool:
-		# 2026-12-27
-		# "Implement core Emergency Mode store and PreToolUse filter bypass":
-		# https://github.com/dmitry-ai/harness/issues/1134
-		return self.is_emergency() or any((self.UNRESTRICTED_PRESET == str(p or '').strip().lower() for p in self.presets))
-	# 2026-12-27
-	# "Implement core Emergency Mode store and PreToolUse filter bypass":
-	# https://github.com/dmitry-ai/harness/issues/1134
-	# @used-by :meth:`Df.Harness.Gate.EmergencyCompletionSpecification.EmergencyCompletionSpecification.overlay_policy()`
-	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
-	# @used-by tests/101–120/103.py::T103::t3
-	# @used-by tests/101–120/103.py::T103::t5
-	# @used-by tests/101–120/117.py::T117::t1
-	# @used-by tests/101–120/117.py::T117::t2
-	def with_emergency(self, active: bool) -> TurnAspectPolicy:
-		nxt = set(self.presets)
-		nxt.add(self.EMERGENCY_PRESET) if active else nxt.discard(self.EMERGENCY_PRESET)
-		return TurnAspectPolicy(grants=self.grants, restrictions=self.restrictions, presets=frozenset(nxt), policy_sha256=self.policy_sha256, policy_verification_required=self.policy_verification_required, pending_retry=self.pending_retry)
