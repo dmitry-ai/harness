@@ -14,7 +14,7 @@ Run fail-fast targeted tests (`-x`/`-f`) in worktrees, delegating full-suite run
 ## EXEC-3
 Never touch or close user browser tabs, inject agent tabs into user Chrome windows, kill the shared browser, or delete its locks; open every agent tab strictly in a dedicated separate Chrome window (`Harness` broker / `newWindow: true`) in the verified profile.  
 ## EXEC-4
-Follow [FILE-3](01-file-boundaries.md#file-3) foreground-only lifecycle; never attach `schedule` timers to active tasks/subagents, and serialize repo landings exhausting foreground waits before escalating (see [execution-and-tdd.md](../references/rules/execution-and-tdd.md#exec-4) for lock/lease procedures).  
+Follow [FILE-3](01-file-boundaries.md#file-3) foreground-only lifecycle; never attach `schedule` timers to active tasks/subagents, serialize landings via cooperative FIFO tickets (`--shell-wait-budget`/`--wait-ticket`) without ad-hoc sleeps or `--workers 1` downgrades, and exhaust foreground waits before escalating (see [execution-and-tdd.md](../references/rules/execution-and-tdd.md#exec-4) for lock/lease procedures).  
 ## EXEC-5
 Mandatory `Issue-First`: open or `fetch` a parent GitHub issue before tests, code, or deliverables (`issue-first-check`).  
 Follow [df-github-issue](../skills/df-github-issue/SKILL.md) (before issue actions) for `--body-file`, `--parent <N>` (`>= 2` subtasks), atomic scope, URL-only commits, `git push`, daily `repo-tag` ([LINK-6](02-link-standards.md#link-6)), and `close` without `--no-verify`.  

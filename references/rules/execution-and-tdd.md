@@ -37,7 +37,9 @@ Core preventive invariants remain in [08-execution-and-tools.md](../../rules/08-
 ## EXEC-4
 
 1. Follow the foreground-only execution lifecycle in [FILE-3](../../rules/01-file-boundaries.md#file-3) with bounded in-process timeouts; never attach `schedule` timers (`DurationSeconds`) to active `run_command` or `invoke_subagent` tasks.  
-1. Serialize repository landings via `harness.py land-acquire --wait` and `land-release` (or isolated `swarm` / `workspace: "share"` working copies), exhausting foreground waits (`wait-repo`, `land-acquire --wait`, `answer-prepare --wait-timeout`) before escalating lock contention.  
+<!-- 2026-12-29 "Codify two-tier fail-closed worktree-land admission in Harness rules and docs": https://github.com/dmitry-ai/harness/issues/1275 -->  
+1. Serialize repository landings via two-tier fail-closed FIFO admission (`WorkerSemaphore.full_suite_slot` at host level + `LandingQueue` / `LandingLease` heartbeat / `CooperativeBatchCoordinator` Flat Combining at repository level), exhausting foreground waits (`wait-repo`, `land-acquire --wait`, `worktree-land --wait-ticket <ticket_id> [--repo <repo>]` on `stage: "queued_pending"`, and `answer-prepare --wait-timeout`) before escalating lock contention.  
+1. Never use ad-hoc shell `sleep` loops, multi-minute randomized wait delays, or manual `--workers 1` downgrades around `worktree-land`; use `--shell-wait-budget <S>` for bounded shell calls and resume the returned `ticket_id` via `--wait-ticket <ticket_id>`.  
 
 ## EXEC-5
 
