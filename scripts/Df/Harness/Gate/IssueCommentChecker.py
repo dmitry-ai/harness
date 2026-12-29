@@ -13,6 +13,7 @@ class IssueCommentChecker:
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.__eval_resolved()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
+	# @used-by tests/121–140/126.py::T126::t5
 	# @used-by tests/1–20/3.py::T3::t1
 	# @used-by tests/1–20/3.py::T3::t10
 	# @used-by tests/1–20/3.py::T3::t11
@@ -195,10 +196,14 @@ class IssueCommentChecker:
 				picked = []
 			added.extend(((qname, st, def_ln, kind) for st, def_ln, kind in picked))
 		return sorted(added, key=lambda x: x[1])
+	# 2026-12-29
+	# "Exempt upstream Magento core files from CODE-3 and issue-comment style gates":
+	# https://github.com/dmitry-ai/harness/issues/1226
 	# @used-by :func:`agent_tools.issue_comment_gate.check_issue_comment_violations()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.__eval_resolved()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
+	# @used-by tests/121–140/126.py::T126::t5
 	# @used-by tests/1–20/3.py::T3::t1
 	# @used-by tests/1–20/3.py::T3::t10
 	# @used-by tests/1–20/3.py::T3::t11
@@ -208,7 +213,7 @@ class IssueCommentChecker:
 	# @used-by tests/1–20/3.py::T3::t9
 	# @used-by tests/61–80/72.py::T72::t1
 	# @used-by tests/81–100/83.py::T83::t1
-	def check(self) -> list[str]:
+	def check(self, *, allow_hunk_author: bool=False) -> list[str]:
 		suffix = df_path_suffix(self.__path)
 		errs: list[str] = []
 		if suffix in IssueCommentScanner.SUPPORTED_SUFFIXES:
@@ -217,7 +222,8 @@ class IssueCommentChecker:
 			cur_scan = IssueCommentScanner(cur_lines, suffix).scan()
 			base_lines = self.__baseline_source.splitlines() if None is not self.__baseline_source else None
 			base_scan = IssueCommentScanner(base_lines, suffix).scan() if None is not base_lines else None
-			errs.extend(IssueCommentChecker.__check_author_headers(rel_label, cur_scan, base_scan))
+			if not allow_hunk_author:
+				errs.extend(IssueCommentChecker.__check_author_headers(rel_label, cur_scan, base_scan))
 			# 2026-12-26 "Enforce strict method issue-comment placement and 20-SLOC test limit": https://github.com/dmitry-ai/harness/issues/945
 			# 2026-12-26 "Enforce polyglot issue comments and worktree-land gate contracts": https://github.com/dmitry-ai/harness/issues/968
 			has_syms = suffix in IssueCommentScanner.SYMBOL_SUFFIXES

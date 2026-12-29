@@ -6,11 +6,19 @@ from Df.Apps.Magento.Common.VendorPathClassifier import VendorPathClassifier
 from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
 from Df.Harness.Arch.Enforcement import Enforcement
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+from Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck import Code3BlockCommentContinuityCheck
+from Df.Harness.Aspect.Checks.Code3IssueCommentWrapCheck import Code3IssueCommentWrapCheck
 from Df.Harness.Aspect.Checks.Code4FuncParamsCheck import Code4FuncParamsCheck
+from Df.Harness.Aspect.Checks.StagedIssueCommentCheck import StagedIssueCommentCheck
 from Df.Harness.Aspect.GateEngine import GateEngine
 from Df.Harness.Aspect.StageAdapter import StageAdapter
+from Df.Harness.Gate.IssueCommentChecker import IssueCommentChecker
+from Df.Harness.Gate.IssueCommentPreToolGate import IssueCommentPreToolGate
+from Df.Harness.Gate.IssueCommentStagedGate import IssueCommentStagedGate
 from Df.Harness.Gate.NonPyCodeStyleSpecification import NonPyCodeStyleSpecification
 from Df.Harness.Gate.PolyglotFuncParamsAnalyzer import PolyglotFuncParamsAnalyzer
+from Df.Harness.Git.RepoGate import RepoGate
+from Df.Harness.Tdd.Enforcement import Enforcement as TddEnforcement
 import atexit
 import json
 import tempfile
@@ -26,6 +34,8 @@ class T126(unittest.TestCase):
 	# @used-by :meth:`T126.t1()`
 	# @used-by :meth:`T126.t2()`
 	# @used-by :meth:`T126.t3()`
+	# @used-by :meth:`T126.t4()`
+	# @used-by :meth:`T126.t5()`
 	@classmethod
 	def _mk_store(cls, name: str) -> tuple[Path, Path]:
 		if None is cls._td:
@@ -87,5 +97,37 @@ class T126(unittest.TestCase):
 		with patch('Df.Harness.Arch.Enforcement._git_head_text', return_value=None):
 			entries, _, _ = Enforcement._Enforcement__staged_code_entries(store, ['vendor/magento/framework/A.php', 'vendor/ngp/core/A.php'], False)
 		self.assertEqual(['vendor/ngp/core/A.php'], [e['rel'] for e in entries])
+	# 2026-12-29
+	# "Exempt upstream Magento core files from CODE-3 and issue-comment style gates":
+	# https://github.com/dmitry-ai/harness/issues/1226
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		_, store = self._mk_store('t4')
+		php = "<?php\n/**\n * Upstream doc.\n */\n# 2026-12-29 \"A very long upstream issue comment line that exceeds one hundred and six visual characters\": https://github.com/national-glass-partitions/m/issues/99\n# 2026-12-29 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nclass P {\n\tfunction f() {}\n}\n"
+		_, up_ctx = StageAdapter.for_git_staged('pub/errors/processor.php', php, repo_root=str(store), surface='code_file')
+		_, own_ctx = StageAdapter.for_git_staged('vendor/ngp/core/P.php', php, repo_root=str(store), surface='code_file')
+		self.assertEqual((), Code3BlockCommentContinuityCheck().evaluate(up_ctx))
+		self.assertEqual((), Code3IssueCommentWrapCheck().evaluate(up_ctx))
+		self.assertTrue(bool(Code3BlockCommentContinuityCheck().evaluate(own_ctx)))
+		self.assertTrue(bool(Code3IssueCommentWrapCheck().evaluate(own_ctx)))
+		with patch.object(RepoGate, 'is_issue_tracked', return_value=True):
+			self.assertEqual((), StagedIssueCommentCheck().evaluate(up_ctx))
+			self.assertTrue(bool(StagedIssueCommentCheck().evaluate(own_ctx)))
+	# 2026-12-29
+	# "Exempt upstream Magento core files from CODE-3 and issue-comment style gates":
+	# https://github.com/dmitry-ai/harness/issues/1226
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		_, store = self._mk_store('t5')
+		php = "<?php\n/**\n * Doc.\n */\n# 2026-12-29 Dmitrii Fediuk https://github.com/dmitrii-fediuk\nclass P { function f() {} }\n"
+		self.assertEqual([], IssueCommentChecker('pub/errors/processor.php', php, require_new_symbol_comment=False).check(allow_hunk_author=True))
+		self.assertTrue(bool(IssueCommentChecker('vendor/ngp/core/P.php', php, require_new_symbol_comment=True).check(allow_hunk_author=False)))
+		with patch.object(RepoGate, 'is_issue_tracked', return_value=True), patch.object(TddEnforcement, 'git_index_text', return_value=php), patch.object(TddEnforcement, 'git_head_text', return_value=None):
+			self.assertEqual([], IssueCommentStagedGate(store, ['pub/errors/processor.php']).verify())
+			self.assertTrue(bool(IssueCommentStagedGate(store, ['vendor/ngp/core/P.php']).verify()))
+		up_f = store / 'pub/errors/processor.php'
+		up_f.parent.mkdir(parents=True, exist_ok=True)
+		with patch.object(RepoGate, 'is_issue_tracked', return_value=True), patch.object(TddEnforcement, 'git_head_text', return_value=None), patch('Df.Harness.Gate.IssueCommentScanner.df_git_root', return_value=store):
+			self.assertIsNone(IssueCommentPreToolGate().check('write_file', {'Content': php, 'Path': str(up_f)}, {'cwd': str(store)}))
 if '__main__' == __name__:
 	unittest.main()

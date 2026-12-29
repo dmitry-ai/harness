@@ -59,7 +59,10 @@ class NonPyCodeStyleSpecification:
 	# 2026-12-29
 	# "Exempt upstream Magento core files from personal style, param, and arch gates":
 	# https://github.com/dmitry-ai/harness/issues/1225
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck.Code3BlockCommentContinuityCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3IssueCommentWrapCheck.Code3IssueCommentWrapCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code4FuncParamsCheck.Code4FuncParamsCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
 	# @used-by :meth:`NonPyCodeStyleSpecification.is_magento_context()`
 	@classmethod
 	def is_upstream_magento_core_file(cls, ctx: StageContext) -> bool:
@@ -71,6 +74,8 @@ class NonPyCodeStyleSpecification:
 	# https://github.com/dmitry-ai/harness/issues/1225
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__resolve_pre_tool_target()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__staged_code_entries()`
+	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.__eval_resolved()`
+	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
 	# @used-by :meth:`NonPyCodeStyleSpecification.is_upstream_magento_core_file()`
 	# @used-by tests/121–140/126.py::T126::t1
 	@classmethod

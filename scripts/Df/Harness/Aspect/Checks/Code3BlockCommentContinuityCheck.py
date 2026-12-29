@@ -4,6 +4,7 @@ from Df.Core.lib.fs import df_path_suffix
 from Df.Harness.Aspect.StageContext import StageContext
 from Df.Harness.Aspect.Violation import Violation
 from Df.Harness.Gate.IssueCommentScanner import IssueCommentScanner
+from Df.Harness.Gate.NonPyCodeStyleSpecification import NonPyCodeStyleSpecification
 import re
 # 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 class Code3BlockCommentContinuityCheck:
@@ -147,6 +148,7 @@ class Code3BlockCommentContinuityCheck:
 		return (i, ln, item)
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__issue_comment_style_specs()`
+	# @used-by tests/121–140/126.py::T126::t4
 	# @used-by tests/81–100/83.py::T83::t15
 	# @used-by tests/81–100/83.py::T83::t4
 	# @used-by tests/81–100/83.py::T83::t7
@@ -156,7 +158,7 @@ class Code3BlockCommentContinuityCheck:
 		rel = IssueCommentScanner.rel_for_context(ctx)
 		suf = df_path_suffix(rel)
 		out: list[Violation] = []
-		if suf in IssueCommentScanner.BLOCK_DOC_SUFFIXES and IssueCommentScanner.is_governed_rel(rel):
+		if suf in IssueCommentScanner.BLOCK_DOC_SUFFIXES and IssueCommentScanner.is_governed_rel(rel) and (not NonPyCodeStyleSpecification.is_upstream_magento_core_file(ctx)):
 			text = ctx.raw_text()
 			lines, meta = (text.splitlines(), (suf, rel))
 			docs, line_cmts = self.__collect_docblocks(lines, self.scan_c_comments(text, suf))

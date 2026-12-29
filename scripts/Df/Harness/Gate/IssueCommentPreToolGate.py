@@ -24,6 +24,7 @@ class IssueCommentPreToolGate:
 	# @used-by :meth:`IssueCommentPreToolGate.check()`
 	def __eval_resolved(self, resolved: tuple, name: str, args: dict, meta: tuple[dict, bool]) -> str | None:
 		from Df.Harness.Gate.IssueCommentChecker import IssueCommentChecker
+		from Df.Harness.Gate.NonPyCodeStyleSpecification import NonPyCodeStyleSpecification
 		from Df.Harness.Git.RepoGate import RepoGate
 		from Df.Harness.Tdd.Enforcement import Enforcement
 		repo_root, target, rel = resolved
@@ -32,8 +33,12 @@ class IssueCommentPreToolGate:
 		r = None
 		if None is not new_text:
 			base = self.__resolve_baseline(repo_root, target, rel)
-			req_new = None is not repo_root and RepoGate(repo_root).is_issue_tracked()
-			errs = [] if extra_only else IssueCommentChecker(rel, new_text, baseline_source=base, require_new_symbol_comment=req_new).check()
+			# 2026-12-29
+			# "Exempt upstream Magento core files from CODE-3 and issue-comment style gates":
+			# https://github.com/dmitry-ai/harness/issues/1226
+			is_up = NonPyCodeStyleSpecification.is_upstream_magento_core_path(repo_root, rel)
+			req_new = None is not repo_root and (not is_up) and RepoGate(repo_root).is_issue_tracked()
+			errs = [] if extra_only else IssueCommentChecker(rel, new_text, baseline_source=base, require_new_symbol_comment=req_new).check(allow_hunk_author=is_up)
 			aids = frozenset({'code3.xref_removal_no_comment'}) if extra_only else None
 			errs.extend(self.__check_style_aspects(rel, new_text, base, {'aspect_ids': aids, 'payload': pl, 'repo_root': repo_root, 'target': target, 'tool': name}))
 			r = '; '.join(errs[:3]) if errs else None
@@ -69,6 +74,7 @@ class IssueCommentPreToolGate:
 		return r
 	# @used-by :func:`agent_tools.gates.issue_comment.check()`
 	# @used-by :func:`agent_tools.issue_comment_gate.evaluate_pre_tool_use_issue_comment()`
+	# @used-by tests/121–140/126.py::T126::t5
 	# @used-by tests/1–20/3.py::T3::t6
 	# @used-by tests/81–100/83.py::T83::t14
 	# @used-by tests/81–100/83.py::T83::t15

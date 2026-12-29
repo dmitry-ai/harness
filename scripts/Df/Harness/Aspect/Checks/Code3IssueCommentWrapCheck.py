@@ -5,6 +5,7 @@ from Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck import Code3Block
 from Df.Harness.Aspect.StageContext import StageContext
 from Df.Harness.Aspect.Violation import Violation
 from Df.Harness.Gate.IssueCommentScanner import IssueCommentScanner
+from Df.Harness.Gate.NonPyCodeStyleSpecification import NonPyCodeStyleSpecification
 from agent_tools.shell_audit import _GITHUB_ISSUE_URL_RE
 import io
 import re
@@ -166,6 +167,7 @@ class Code3IssueCommentWrapCheck:
 		return len(text.expandtabs(cls.TAB_WIDTH))
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# @used-by :meth:`Df.Harness.Aspect.AspectCatalog.AspectCatalog.__issue_comment_style_specs()`
+	# @used-by tests/121–140/126.py::T126::t4
 	# @used-by tests/81–100/83.py::T83::t11
 	# @used-by tests/81–100/83.py::T83::t15
 	# @used-by tests/81–100/83.py::T83::t3
@@ -173,7 +175,7 @@ class Code3IssueCommentWrapCheck:
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		rel = IssueCommentScanner.rel_for_context(ctx)
 		out: list[Violation] = []
-		if IssueCommentScanner.is_governed_rel(rel):
+		if IssueCommentScanner.is_governed_rel(rel) and (not NonPyCodeStyleSpecification.is_upstream_magento_core_file(ctx)):
 			text = ctx.raw_text()
 			lines, suf = (text.splitlines(), df_path_suffix(rel))
 			cmts = [(ln, raw, self.__split_prefix(raw)) for ln, raw in self.__iter_comment_lines(text, lines, suf) if not IssueCommentScanner.is_author_line(raw)]

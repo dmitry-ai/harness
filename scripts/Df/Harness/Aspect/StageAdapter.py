@@ -266,6 +266,7 @@ class StageAdapter:
 	# @used-by tests/101–120/102.py::T102::t11
 	# @used-by tests/121–140/125.py::T125::t5
 	# @used-by tests/121–140/126.py::T126::t2
+	# @used-by tests/121–140/126.py::T126::t4
 	# @used-by tests/1–20/2.py::T2::_ctx
 	# @used-by tests/1–20/2.py::T2::t4
 	# @used-by tests/1–20/20.py::T20::t7
