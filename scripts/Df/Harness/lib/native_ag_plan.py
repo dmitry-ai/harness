@@ -142,6 +142,8 @@ def _plan_ag_runner(plan: Any, config: Path, primary: Path, previous: dict, prof
 	except (ValueError, OSError) as exc:
 		plan.issue(runner_path, str(exc))
 # @used-by :func:`dfh_shared_native_outputs()`
+# @used-by tests/101–120/111.py
+# @used-by tests/101–120/111.py::T111::t5
 def _populate_ag_shared_outputs(out: dict, primary: Path, canon: Path, plats: dict) -> None:
 	from agent_tools.arch.native_role import populate_antigravity_roles
 	from agent_tools.upwork_project import canonical_global_hooks

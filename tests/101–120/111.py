@@ -20,7 +20,7 @@ from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptReposi
 from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter as _warm_rea
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier as _warm_cc
 from Df.Harness.Upwork.GlobalCustomizationManager import GlobalCustomizationManager
-from Df.Harness.lib import hook_budget_ops, native_links, runtime_launcher_templates
+from Df.Harness.lib import hook_budget_ops, native_ag_plan, native_links, runtime_launcher_templates
 from agent_tools.path_registry import project_paths as _warm_pp
 import atexit
 import io
@@ -36,27 +36,8 @@ import unittest
 class T111(unittest.TestCase):
 	_TMP_ROOT = Path(tempfile.mkdtemp(prefix='df_t111_')).resolve()
 	_WT = Path(__file__).resolve().parents[2]
-	_WARM = (_warm_atp.resolve_turn_context({'conversationId': 'conv-w', 'cwd': str(_TMP_ROOT)}), _warm_hwl.resolve_payload_workspace({'cwd': str(_TMP_ROOT)}), _warm_swti.concrete_write_targets('echo ok', cwd=_TMP_ROOT), _warm_rie(0, 'echo ok', (), cwd=_TMP_ROOT, require_success=False).extract(), _warm_ipe.resolve_target(_TMP_ROOT / 'w.py'), _warm_pp(_TMP_ROOT), _warm_rg(_TMP_ROOT).is_issue_tracked(), _warm_ros.governed_origin_slug(_TMP_ROOT), _warm_cc(_TMP_ROOT / 'w.py').classify(), _warm_rea.receipt_actor({}), _warm_irr.pair_receipts((), (), None), GlobalCustomizationManager.canonical_global_hooks(), IssueFirstPostToolReceipt.merge_targets((), ()), IssueFirstPreToolReceipt.load_and_apply([], _TMP_ROOT, {'conversation_id': 'w', 'turn_key': 'w'}), PostToolDeltaHook.evaluate({}), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, ('scripts/check_post_tool_delta.py',)))
+	_WARM = (_warm_atp.resolve_turn_context({'conversationId': 'conv-w', 'cwd': str(_TMP_ROOT)}), _warm_hwl.resolve_payload_workspace({'cwd': str(_TMP_ROOT)}), _warm_swti.concrete_write_targets('echo ok', cwd=_TMP_ROOT), _warm_rie(0, 'echo ok', (), cwd=_TMP_ROOT, require_success=False).extract(), _warm_ipe.resolve_target(_TMP_ROOT / 'w.py'), _warm_pp(_TMP_ROOT), _warm_rg(_TMP_ROOT).is_issue_tracked(), _warm_ros.governed_origin_slug(_TMP_ROOT), _warm_cc(_TMP_ROOT / 'w.py').classify(), _warm_rea.receipt_actor({}), _warm_irr.pair_receipts((), (), None), GlobalCustomizationManager.canonical_global_hooks(), IssueFirstPostToolReceipt.merge_targets((), ()), IssueFirstPreToolReceipt.load_and_apply([], _TMP_ROOT, {'conversation_id': 'w', 'turn_key': 'w'}), PostToolDeltaHook.evaluate({}), hook_budget_ops.dfh_evaluate_hot_hook_transitive_budgets(_WT, ('scripts/check_post_tool_delta.py',)), native_ag_plan._populate_ag_shared_outputs({}, _TMP_ROOT, _TMP_ROOT, {}))
 	atexit.register(shutil.rmtree, _TMP_ROOT, True)
-	# 2026-12-28
-	# "Wire Antigravity PostToolUse Git-delta hook producer":
-	# https://github.com/dmitry-ai/harness/issues/1162
-	# @used-by :meth:`T111.t1()`
-	@classmethod
-	def _seed_live(cls, name: str, cid: str, tk: str, call: tuple[str, int]) -> tuple[Path, Path, Path, dict]:
-		root = cls._TMP_ROOT / name
-		turns, repo, be = (root / '\ua616/data/turns', root / 'repo', root / 'ag')
-		turns.mkdir(parents=True, exist_ok=True)
-		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
-		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
-		(repo / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8')
-		(repo / '.git/config').write_text('[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/acme/m2.git\n', encoding='utf-8')
-		tp, db = (be / f'brain/{cid}/.system_generated/logs/transcript_full.jsonl', be / f'conversations/{cid}.db')
-		db.parent.mkdir(parents=True, exist_ok=True)
-		db.write_bytes(b'')
-		(turns / f'{cid}-active-context.json').write_text(json.dumps({'backend': str(be), 'canon_root': str(root), 'conversation_id': cid, 'native_start_step': 1, 'role': 'primary', 'schema_version': 1, 'state_sig': None, 't_path': str(tp), 'turn_key': tk, 'turns_dir': str(turns)}), encoding='utf-8')
-		pay = {'conversationId': cid, 'cwd': str(root), 'stepIdx': call[1], 'toolCall': {'args': {'CommandLine': 'python gen.py'}, 'id': call[0], 'name': 'run_command'}, 'transcriptPath': str(tp), 'turn_key': tk, 'workspacePaths': [str(root), str(repo)]}
-		return (root, turns, repo, pay)
 	# 2026-12-28
 	# "Wire Antigravity PostToolUse Git-delta hook producer":
 	# https://github.com/dmitry-ai/harness/issues/1162
@@ -135,8 +116,14 @@ class T111(unittest.TestCase):
 		pt = hooks['post-tool-delta-receipt']['PostToolUse']
 		self.assertEqual(('run_command', 10), (pt[0]['matcher'], pt[0]['hooks'][0]['timeout']))
 		self.assertIn('harness_hook_runner.py check_post_tool_delta.py', pt[0]['hooks'][0]['command'])
-		hooks_p = self._WT / 'platforms/antigravity/hooks.json'
-		self.assertEqual(native_links.dfh_json_bytes(hooks).decode('utf-8'), hooks_p.read_text(encoding='utf-8'))
+		# 2026-12-29
+		# "Reorder T111 methods and replace live hooks.json read with synthetic fixture":
+		# https://github.com/dmitry-ai/harness/issues/1265
+		emitted: dict = {}
+		native_ag_plan._populate_ag_shared_outputs(emitted, self._TMP_ROOT, self._TMP_ROOT, {})
+		raw_hooks = emitted[self._TMP_ROOT / 'platforms/antigravity/hooks.json']
+		self.assertEqual(native_links.dfh_json_bytes(GlobalCustomizationManager.canonical_global_hooks(self._TMP_ROOT)).decode('utf-8'), raw_hooks)
+		self.assertEqual([], HookManifestOverlapSpecification.evaluate_manifest_json(raw_hooks))
 		self.assertEqual([], HookManifestOverlapSpecification.verify_staged(self._WT, ('platforms/antigravity/hooks.json', 'scripts/Df/Harness/Upwork/GlobalCustomizationManager.py'), use_index=False))
 	# 2026-12-28
 	# "Wire Antigravity PostToolUse Git-delta hook producer":
@@ -188,3 +175,22 @@ class T111(unittest.TestCase):
 		self.assertEqual([norm('C:/work/real')], [norm(e['repo_root']) for e in spoof])
 		amb = _warm_rie(224, 'git -C $a init; git -C $b init', ('Initialized empty Git repository in C:/work/a/.git/\nInitialized empty Git repository in C:/work/b/.git/\n',), cwd=self._TMP_ROOT).extract()
 		self.assertEqual([norm(self._TMP_ROOT / '$a'), norm(self._TMP_ROOT / '$b')], [norm(e['repo_root']) for e in amb])
+	# 2026-12-28
+	# "Wire Antigravity PostToolUse Git-delta hook producer":
+	# https://github.com/dmitry-ai/harness/issues/1162
+	# @used-by :meth:`T111.t1()`
+	@classmethod
+	def _seed_live(cls, name: str, cid: str, tk: str, call: tuple[str, int]) -> tuple[Path, Path, Path, dict]:
+		root = cls._TMP_ROOT / name
+		turns, repo, be = (root / '\ua616/data/turns', root / 'repo', root / 'ag')
+		turns.mkdir(parents=True, exist_ok=True)
+		(repo / '.git/refs/heads').mkdir(parents=True, exist_ok=True)
+		(repo / '.git/HEAD').write_text('ref: refs/heads/main\n', encoding='utf-8')
+		(repo / '.git/refs/heads/main').write_text('a' * 40 + '\n', encoding='utf-8')
+		(repo / '.git/config').write_text('[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://github.com/acme/m2.git\n', encoding='utf-8')
+		tp, db = (be / f'brain/{cid}/.system_generated/logs/transcript_full.jsonl', be / f'conversations/{cid}.db')
+		db.parent.mkdir(parents=True, exist_ok=True)
+		db.write_bytes(b'')
+		(turns / f'{cid}-active-context.json').write_text(json.dumps({'backend': str(be), 'canon_root': str(root), 'conversation_id': cid, 'native_start_step': 1, 'role': 'primary', 'schema_version': 1, 'state_sig': None, 't_path': str(tp), 'turn_key': tk, 'turns_dir': str(turns)}), encoding='utf-8')
+		pay = {'conversationId': cid, 'cwd': str(root), 'stepIdx': call[1], 'toolCall': {'args': {'CommandLine': 'python gen.py'}, 'id': call[0], 'name': 'run_command'}, 'transcriptPath': str(tp), 'turn_key': tk, 'workspacePaths': [str(root), str(repo)]}
+		return (root, turns, repo, pay)
