@@ -192,6 +192,7 @@ class TurnAspectPolicy:
 	# @used-by tests/21–40/37.py::T37::t10
 	# @used-by tests/21–40/37.py::T37::t11
 	# @used-by tests/21–40/37.py::T37::t12
+	# @used-by tests/21–40/37.py::T37::t19
 	# @used-by tests/21–40/37.py::T37::t2
 	# @used-by tests/21–40/37.py::T37::t6
 	# @used-by tests/21–40/37.py::T37::t8

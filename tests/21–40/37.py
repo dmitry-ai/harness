@@ -28,23 +28,6 @@ import unittest
 # 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 class T37(unittest.TestCase):
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
-	# @used-by :meth:`T37.t10()`
-	# @used-by :meth:`T37.t13()`
-	# @used-by :meth:`T37.t2()`
-	# @used-by tests/21–40/37.py
-	@staticmethod
-	def _base_answer_ctx(root: Path, resp: str, pol: TurnAspectPolicy) -> dict:
-		ok = {'verified': True}
-		return {'addon_obs_chk': ok, 'arch_chk': ok, 'aspect_policy': pol, 'comp_chk': ok, 'del_chk': ok, 'doc4_errs': [], 'ephemeral_artifact_link_chk': ok, 'evicted_cited': [], 'exec5_chk': ok, 'hook_crash_chk': ok, 'http_chk': ok, 'issue_first_chk': ok, 'lang_errs': ['stub'], 'lifecycle_chk': ok, 'link_errs': [], 'plan_deliverable_chk': ok, 'prob_errs': [], 'problem_report_chk': ok, 'response': resp, 'role': 'primary', 'root': root, 'scope_deferral_chk': ok, 'source_errs': [], 'tdd_chk': ok, 'verification_observability_chk': ok, 'wf_errs': []}
-	# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
-	_WARM = (AnswerChecksGate().run(_base_answer_ctx(Path('.'), '# 1. W\nOk.  \n', TurnAspectPolicy.empty())), (lambda reg: tuple((reg.load_check(s) for s in reg.all_specs())))(AspectCatalog.sub_registry(AspectCatalog.GIT_STAGED_ASPECT_IDS)), GateEnforcementPolicy.allows_staged_gate('rules_audit', TurnAspectPolicy.empty()), TurnAuditor(Path('.'), {}))
-	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
-	# @used-by :meth:`T37.t3()`
-	@staticmethod
-	def _make_preparer(root: Path, state_p: Path, ap: dict) -> AnswerPreparer:
-		val = {'aspect_policy': ap, 'conversation_id': 'c1', 'key': 'tk1', 'prepared': None, 'status': 'open'}
-		return AnswerPreparer(root, 'Ok.  \n', {'turn_key': 'tk1'}, {'conversation_id': 'c1'}, {'requests': []}, _ops={'folder': lambda r: root / '\ua616/data/turns', 'now': lambda: '2026-12-26T00:00:00Z', 'persist': lambda p, v: None, 'state': lambda r, n, t: (state_p, val)})
-	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
 		with tempfile.TemporaryDirectory() as td:
@@ -330,3 +313,35 @@ class T37(unittest.TestCase):
 				with self.assertRaises(ValueError):
 					rg.verify_write_invocation(['commit', '-m', 'wip', '--', 'a.py', 'README.md'], subcommand='commit', cwd=root, agent_context=True)
 				rg.verify_write_invocation(['commit', '-m', 'wip', '--', 'a.py'], subcommand='commit', cwd=root, agent_context=True)
+	# 2026-12-29
+	# "Reorder interleaved gate classes to place instance methods before static helpers":
+	# https://github.com/dmitry-ai/harness/issues/1261
+	# @used-by :mod:`unittest`
+	def t19(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			ctx = {**self._base_answer_ctx(root, '# 1. Ok\nOk.  \n', TurnAspectPolicy.empty()), 'exec5_chk': {'verified': False, 'violations': [{'commands': ['git status']}]}, 'http_chk': {'verified': False, 'violations': [{'commands': ['curl x']}]}, 'lang_errs': [], 'lifecycle_chk': {'verified': False, 'violations': ['unpushed']}}
+			issues, checks = AnswerChecksGate().run(ctx)
+			self.assertEqual({'code_lifecycle', 'exec5', 'http_fetch'}, {it['gate_id'] for it in issues})
+			self.assertEqual((False, False, False, True), (checks['exec5'], checks['http_fetch'], checks['code_lifecycle'], checks['heading_numbering']))
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`T37.t10()`
+	# @used-by :meth:`T37.t13()`
+	# @used-by :meth:`T37.t19()`
+	# @used-by :meth:`T37.t2()`
+	# @used-by tests/21–40/37.py
+	@staticmethod
+	def _base_answer_ctx(root: Path, resp: str, pol: TurnAspectPolicy) -> dict:
+		ok = {'verified': True}
+		return {'addon_obs_chk': ok, 'arch_chk': ok, 'aspect_policy': pol, 'comp_chk': ok, 'del_chk': ok, 'doc4_errs': [], 'ephemeral_artifact_link_chk': ok, 'evicted_cited': [], 'exec5_chk': ok, 'hook_crash_chk': ok, 'http_chk': ok, 'issue_first_chk': ok, 'lang_errs': ['stub'], 'lifecycle_chk': ok, 'link_errs': [], 'plan_deliverable_chk': ok, 'prob_errs': [], 'problem_report_chk': ok, 'response': resp, 'role': 'primary', 'root': root, 'scope_deferral_chk': ok, 'source_errs': [], 'tdd_chk': ok, 'verification_observability_chk': ok, 'wf_errs': []}
+	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+	# @used-by :meth:`T37.t3()`
+	@staticmethod
+	def _make_preparer(root: Path, state_p: Path, ap: dict) -> AnswerPreparer:
+		val = {'aspect_policy': ap, 'conversation_id': 'c1', 'key': 'tk1', 'prepared': None, 'status': 'open'}
+		return AnswerPreparer(root, 'Ok.  \n', {'turn_key': 'tk1'}, {'conversation_id': 'c1'}, {'requests': []}, _ops={'folder': lambda r: root / '\ua616/data/turns', 'now': lambda: '2026-12-26T00:00:00Z', 'persist': lambda p, v: None, 'state': lambda r, n, t: (state_p, val)})
+	# 2026-12-27 "Fix cold-start duration spikes in staged and policy test modules": https://github.com/dmitry-ai/harness/issues/1006
+	# 2026-12-29
+	# "Reorder interleaved gate classes to place instance methods before static helpers":
+	# https://github.com/dmitry-ai/harness/issues/1261
+	_WARM = (AnswerChecksGate().run(_base_answer_ctx(Path('.'), '# 1. W\nOk.  \n', TurnAspectPolicy.empty())), (lambda reg: tuple((reg.load_check(s) for s in reg.all_specs())))(AspectCatalog.sub_registry(AspectCatalog.GIT_STAGED_ASPECT_IDS)), GateEnforcementPolicy.allows_staged_gate('rules_audit', TurnAspectPolicy.empty()), TurnAuditor(Path('.'), {}))
