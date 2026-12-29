@@ -324,6 +324,19 @@ class T37(unittest.TestCase):
 			issues, checks = AnswerChecksGate().run(ctx)
 			self.assertEqual({'code_lifecycle', 'exec5', 'http_fetch'}, {it['gate_id'] for it in issues})
 			self.assertEqual((False, False, False, True), (checks['exec5'], checks['http_fetch'], checks['code_lifecycle'], checks['heading_numbering']))
+	# 2026-12-29
+	# "Reorder StopChecksGate class body to place instance run before static helpers":
+	# https://github.com/dmitry-ai/harness/issues/1266
+	# @used-by :mod:`unittest`
+	def t20(self) -> None:
+		keys = list(StopChecksGate.__dict__)
+		self.assertLess(keys.index('run'), keys.index('STOP_GATES'))
+		st = {'code_lifecycle_check': {'verified': False, 'violations': ['unpushed']}, 'conversation_id': 'c1', 'issue_first_check': {'verified': False, 'violations': ['no issue']}, 'key': 'tk1', 'prepared': {'body_sha256': ''}, 'readiness_check': {'verified': True}, 'status': 'prepared', 'tdd_check': {'verified': False, 'violations': ['no red']}}
+		hit1 = StopChecksGate().run(dict(st))
+		hit2 = StopChecksGate().run({**st, 'issue_first_check': {'verified': True}})
+		hit3 = StopChecksGate().run({**st, 'code_lifecycle_check': {'verified': True}, 'issue_first_check': {'verified': True}})
+		self.assertTrue(None is not hit1 and 'ISSUE-FIRST' in hit1['reason'] and None is not hit2 and 'unpushed' in hit2['reason'] and None is not hit3 and 'no red' in hit3['reason'])
+		self.assertIsNone(StopChecksGate().run({**st, 'code_lifecycle_check': {'verified': True}, 'issue_first_check': {'verified': True}, 'tdd_check': {'verified': True}}))
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :meth:`T37.t10()`
 	# @used-by :meth:`T37.t13()`

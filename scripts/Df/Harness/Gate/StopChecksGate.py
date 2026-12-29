@@ -4,6 +4,52 @@ from __future__ import annotations
 from pathlib import Path
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class StopChecksGate:
+	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+	__RECEIPT_AWARE_GATES = frozenset({'answer_prepare_receipt', 'ephemeral_artifact_link', 'heading_numbering', 'scatter_banner', 'unfinished_work_banner'})
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :func:`agent_tools.gates.stop_checks.run_stop_gates()`
+	# @used-by tests/101–120/103.py::T103::t15
+	# @used-by tests/101–120/116.py::T116::t5
+	# @used-by tests/101–120/116.py::T116::t9
+	# @used-by tests/121–140/132.py::T132::t4
+	# @used-by tests/121–140/132.py::T132::t5
+	# @used-by tests/21–40/37.py::T37::t20
+	# @used-by tests/21–40/37.py::T37::t4
+	# @used-by tests/61–80/66.py::T66::t6
+	# @used-by tests/61–80/66.py::T66::t7
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_arch_audit()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_code_lifecycle()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_ephemeral_artifact_links()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_heading_numbering()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_issue_first()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_plan_deliverable()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_prepared()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_problem_report()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_receipt()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_scatter_banner()`
+	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_tdd()`
+	# 2026-12-29
+	# "Reorder StopChecksGate class body to place instance run before static helpers":
+	# https://github.com/dmitry-ai/harness/issues/1266
+	def run(self, state: dict, *, turns_dir: Path | None=None) -> dict | None:
+		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+		lite_lease, pol = (StopChecksGate.__resolve_lite_lease(state, turns_dir), StopChecksGate.__resolve_policy(state, turns_dir))
+		# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
+		receipt_ver = StopChecksGate.__verify_receipt(state)
+		r = None
+		for _, gate_id, fn in sorted(StopChecksGate.STOP_GATES, key=lambda item: item[0]):
+			# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+			# 2026-12-28
+			# "Implement Emergency Mode accountability gate across completion and stop planes":
+			# https://github.com/dmitry-ai/harness/issues/1166
+			if GateEnforcementPolicy.is_answer_gate_waived(gate_id, pol, lite_lease) or (None is not lite_lease and GateEnforcementPolicy.can_defer_answer_gate(gate_id)):
+				continue
+			# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
+			hit = StopChecksGate.__call_stop_gate(gate_id, fn, state, (receipt_ver, turns_dir))
+			if None is not hit:
+				r = hit
+				break
+		return r
 	# 2026-12-20 "Integrate composite deliverable assembly and plan artifact specifications into completion gates": https://github.com/dmitry-ai/harness/issues/791
 	# @used-by :meth:`StopChecksGate.__check_ephemeral_artifact_links()`
 	@staticmethod
@@ -308,8 +354,6 @@ class StopChecksGate:
 	def __verify_receipt(state: dict) -> dict:
 		from Df.Harness.Aspect.AnswerPrepareReceipt import AnswerPrepareReceipt
 		return AnswerPrepareReceipt.verify(state)
-	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
-	__RECEIPT_AWARE_GATES = frozenset({'answer_prepare_receipt', 'ephemeral_artifact_link', 'heading_numbering', 'scatter_banner', 'unfinished_work_banner'})
 	STOP_GATES = (
 		(10, 'prepared', __check_prepared),
 		# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
@@ -334,43 +378,3 @@ class StopChecksGate:
 		(40, 'plan_deliverable', __check_plan_deliverable),
 		(45, 'tdd', __check_tdd),
 	)
-	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-	# @used-by :func:`agent_tools.gates.stop_checks.run_stop_gates()`
-	# @used-by tests/101–120/103.py::T103::t15
-	# @used-by tests/101–120/116.py::T116::t5
-	# @used-by tests/101–120/116.py::T116::t9
-	# @used-by tests/121–140/132.py::T132::t4
-	# @used-by tests/121–140/132.py::T132::t5
-	# @used-by tests/21–40/37.py::T37::t4
-	# @used-by tests/61–80/66.py::T66::t6
-	# @used-by tests/61–80/66.py::T66::t7
-	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_arch_audit()`
-	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_code_lifecycle()`
-	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_ephemeral_artifact_links()`
-	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_heading_numbering()`
-	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_issue_first()`
-	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_plan_deliverable()`
-	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_prepared()`
-	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_problem_report()`
-	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_receipt()`
-	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_scatter_banner()`
-	# @uses :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__check_tdd()`
-	def run(self, state: dict, *, turns_dir: Path | None=None) -> dict | None:
-		from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-		lite_lease, pol = (StopChecksGate.__resolve_lite_lease(state, turns_dir), StopChecksGate.__resolve_policy(state, turns_dir))
-		# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
-		receipt_ver = StopChecksGate.__verify_receipt(state)
-		r = None
-		for _, gate_id, fn in sorted(StopChecksGate.STOP_GATES, key=lambda item: item[0]):
-			# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
-			# 2026-12-28
-			# "Implement Emergency Mode accountability gate across completion and stop planes":
-			# https://github.com/dmitry-ai/harness/issues/1166
-			if GateEnforcementPolicy.is_answer_gate_waived(gate_id, pol, lite_lease) or (None is not lite_lease and GateEnforcementPolicy.can_defer_answer_gate(gate_id)):
-				continue
-			# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
-			hit = StopChecksGate.__call_stop_gate(gate_id, fn, state, (receipt_ver, turns_dir))
-			if None is not hit:
-				r = hit
-				break
-		return r
