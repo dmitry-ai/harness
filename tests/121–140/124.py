@@ -1,6 +1,5 @@
 # 2026-12-29 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 from Df.Harness.Journal.OpenCodeLiveness import OpenCodeLiveness
@@ -28,78 +27,15 @@ import urllib.error
 # "Extract OpenCode SessionLivenessHelper for single-turn completion":
 # https://github.com/dmitry-ai/harness/issues/1220
 class T124(unittest.TestCase):
+	# 2026-12-29
+	# "Reuse shared SQLite fixture in T124 to stay under 100ms duration ceiling":
+	# https://github.com/dmitry-ai/harness/issues/1254
+	_CONN: sqlite3.Connection | None = None
 	_MODEL = json.dumps({'id': 'gemini-4-neon', 'providerID': 'google-ai-plan', 'variant': 'xhigh'})
 	_TMP = Path(tempfile.mkdtemp(prefix='df_t124_')).resolve()
+	_DB = _TMP / 'opencode.db'
 	_WARM = (_warm_ifg, _warm_sl().run())
 	atexit.register(shutil.rmtree, _TMP, True)
-	# 2026-12-29
-	# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
-	# https://github.com/dmitry-ai/harness/issues/1221
-	# @used-by :meth:`T124.t5()`
-	# @used-by :meth:`T124.t6()`
-	@staticmethod
-	def _fake_opener(replies: list[tuple[int, str]], seen: list[tuple[str, dict]]):
-		it = iter(replies)
-		# @used-by :meth:`T124._fake_opener()`
-		def _open(req, timeout=None):
-			seen.append((req.full_url, json.loads(req.data.decode('utf-8'))))
-			status, body = next(it)
-			if 400 <= status:
-				raise urllib.error.HTTPError(req.full_url, status, f'HTTP {status}', {}, io.BytesIO(body.encode('utf-8')))
-			return type('_R', (), {'__enter__': lambda s: s, '__exit__': lambda *a: False, 'read': lambda s: body.encode('utf-8'), 'status': status})()
-		return type('_Op', (), {'open': staticmethod(_open)})()
-	# 2026-12-29
-	# "Extract OpenCode SessionLivenessHelper for single-turn completion":
-	# https://github.com/dmitry-ai/harness/issues/1220
-	# @used-by :meth:`T124._seed_tel_db()`
-	# @used-by :meth:`T124.t1()`
-	# @used-by :meth:`T124.t2()`
-	# @used-by :meth:`T124.t3()`
-	# @used-by :meth:`T124.t4()`
-	# @used-by :meth:`T124.t9()`
-	@classmethod
-	def _seed_db(cls, name: str, spec: dict) -> tuple[Path, Path]:
-		ws = cls._TMP / name
-		ws.mkdir(parents=True, exist_ok=True)
-		db_p = ws / 'opencode.db'
-		with closing(sqlite3.connect(db_p)) as conn:
-			conn.executescript('PRAGMA synchronous=OFF; PRAGMA journal_mode=MEMORY; CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT, agent TEXT, model TEXT, time_created INTEGER, time_busy INTEGER, time_idle INTEGER, idle_outcome TEXT); CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, time_updated INTEGER, data TEXT); CREATE TABLE session_part (message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT, call_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT); CREATE TABLE job (id TEXT PRIMARY KEY, session_id TEXT, status TEXT);')
-			for row in spec.get('sessions', ()):
-				conn.execute('INSERT INTO session_v2 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', (row[0], row[1], str(ws), row[2], row[3], row[4], row[5], row[6], row[7]))
-			for row in spec.get('messages', ()):
-				conn.execute('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?, ?)', (row[0], row[1], row[2], row[3], row[4], row[5], json.dumps(row[6])))
-			for row in spec.get('parts', ()):
-				conn.execute('INSERT INTO session_part VALUES (?, ?, ?, ?, ?, ?, ?, ?)', (row[0], row[1], row[2], row[3], row[4], row[5], row[6], json.dumps(row[7])))
-			for row in spec.get('jobs', ()):
-				conn.execute('INSERT INTO job VALUES (?, ?, ?)', row)
-			conn.commit()
-		return (ws, db_p)
-	# 2026-12-29
-	# "Add OpenCode TurnTelemetryReader for digest and backfill pipelines":
-	# https://github.com/dmitry-ai/harness/issues/1222
-	# @used-by :meth:`T124.t7()`
-	# @used-by :meth:`T124.t8()`
-	@classmethod
-	def _seed_tel_db(cls, name: str) -> tuple[Path, Path]:
-		m_n, m_f = ({'id': 'gemini-4-neon', 'providerID': 'google-ai-plan', 'variant': 'xhigh'}, {'id': 'gemini-4-flash', 'providerID': 'google-ai-plan'})
-		msgs = [('u1', 'ses_tel_p', 'user', 1, 1000, 1000, {'text': 't1'}), ('a1', 'ses_tel_p', 'assistant', 2, 1100, 1500, {'model': m_n, 'time': {'created': 1100}, 'tokens': {'cache': {'read': 4000, 'write': 0}, 'input': 1000, 'output': 200, 'reasoning': 50}}), ('a2', 'ses_tel_p', 'assistant', 3, 1600, 1900, {'finish': 'stop', 'model': m_n, 'time': {'created': 1600}, 'tokens': {'cache': {'read': 1000}, 'input': 500, 'output': 100, 'reasoning': 20}}), ('u2', 'ses_tel_p', 'user', 4, 2000, 2000, {'text': 't2'}), ('a3', 'ses_tel_p', 'assistant', 5, 2100, 2200, {'finish': 'stop', 'model': m_n, 'tokens': {'cache': {'read': 0}, 'input': 99999, 'output': 99999, 'reasoning': 0}}), ('c1', 'ses_tel_c1', 'assistant', 1, 1200, 1400, {'finish': 'stop', 'model': m_f, 'tokens': {'cache': {'read': 600}, 'input': 300, 'output': 40, 'reasoning': 10}}), ('c2', 'ses_tel_c2', 'assistant', 1, 2150, 2190, {'finish': 'stop', 'model': m_f, 'tokens': {'cache': {'read': 0}, 'input': 88888, 'output': 0, 'reasoning': 0}})]
-		parts = [('a1', 'ses_tel_p', 0, 'tool', 'r1', 1110, 1120, {'name': 'read', 'state': {'input': {'path': 'a.py'}, 'output': 'x' * 21000, 'status': 'completed'}}), ('a1', 'ses_tel_p', 1, 'tool', 's1', 1130, 1140, {'name': 'shell', 'state': {'input': {'command': 'bash << EOF\necho hi\nEOF'}, 'metadata': {'exit': 2}, 'output': 'fail', 'status': 'completed'}}), ('a1', 'ses_tel_p', 2, 'tool', 'sub1', 1150, 1450, {'name': 'subagent', 'state': {'input': {'agent': 'arch-auditor'}, 'metadata': {'sessionID': 'ses_tel_c1'}, 'output': 'ok', 'status': 'completed'}}), ('a3', 'ses_tel_p', 0, 'tool', 'sub2', 2110, 2180, {'name': 'subagent', 'state': {'input': {'agent': 'af-worker'}, 'metadata': {'sessionID': 'ses_tel_c2'}, 'output': 'ok', 'status': 'completed'}})]
-		sess = [('ses_tel_p', None, 'build', cls._MODEL, 1000, 1000, 2200, 'succeeded'), ('ses_tel_c1', 'ses_tel_p', 'arch-auditor', cls._MODEL, 1150, 1150, 1450, 'succeeded'), ('ses_tel_c2', 'ses_tel_p', 'af-worker', cls._MODEL, 2110, 2110, 2180, 'succeeded')]
-		return cls._seed_db(name, {'messages': msgs, 'parts': parts, 'sessions': sess})
-	# 2026-12-29
-	# "Extract OpenCode SessionLivenessHelper for single-turn completion":
-	# https://github.com/dmitry-ai/harness/issues/1220
-	# @used-by :meth:`T124.t1()`
-	# @used-by :meth:`T124.t2()`
-	# @used-by :meth:`T124.t3()`
-	# @used-by :meth:`T124.t4()`
-	@classmethod
-	def _turn_spec(cls, sid: str, *, busy: int | None=1000, idle: int | None=2000, outcome: str | None='succeeded') -> dict:
-		return {
-			'messages': [('m1', sid, 'user', 1, 1000, 1000, {'text': 'go'}), ('m2', sid, 'assistant', 2, 1100, 1900, {'finish': 'stop', 'time': {'completed': 1900, 'created': 1100}})],
-			'parts': [('m2', sid, 0, 'text', None, 1100, 1900, {'text': 'Done reply'})],
-			'sessions': [(sid, None, 'build', cls._MODEL, 1000, busy, idle, outcome)],
-		}
 	# 2026-12-29
 	# "Extract OpenCode SessionLivenessHelper for single-turn completion":
 	# https://github.com/dmitry-ai/harness/issues/1220
@@ -113,6 +49,30 @@ class T124(unittest.TestCase):
 			turn = res['turns'][0]
 			self.assertEqual((True, False, 2, None), (turn['completed'], turn['aborted'], turn['completion_step'], res['active_turn_id']))
 	# 2026-12-29
+	# "Reuse shared SQLite fixture in T124 to stay under 100ms duration ceiling":
+	# https://github.com/dmitry-ai/harness/issues/1254
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		ws_e, db_e = self._seed_db('t2_no_resp', {'messages': [('m1', 'ses_wt5a_nr', 'user', 1, 1000, 1000, {'text': 'go'})], 'sessions': [('ses_wt5a_nr', None, 'build', self._MODEL, 1000, 1000, 2000, '')]})
+		self.assertEqual('idle_no_completed_turns', OpenCodeLiveness.classify({'native_backend': str(db_e)}, 'ses_wt5a_nr', 1))
+		self.assertFalse(TurnScanner(ws_e, 'ses_wt5a_nr', backend=db_e).scan()['turns'][0]['completed'])
+		ws_n, db_n = self._seed_db('t2_no_idle', self._turn_spec('ses_wt5a_ni', busy=None, idle=None, outcome=None))
+		self.assertEqual('not_idle', OpenCodeLiveness.classify({'native_backend': str(db_n)}, 'ses_wt5a_ni', 1))
+		self.assertFalse(TurnScanner(ws_n, 'ses_wt5a_ni', backend=db_n).scan()['turns'][0]['completed'])
+	# 2026-12-29
+	# "Reuse shared SQLite fixture in T124 to stay under 100ms duration ceiling":
+	# https://github.com/dmitry-ai/harness/issues/1254
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		sp_bg = self._turn_spec('ses_wt5a_bg2')
+		sp_bg['parts'].insert(0, ('m2', 'ses_wt5a_bg2', 0, 'tool', 'c1', 1100, 1200, {'name': 'shell', 'state': {'input': {'command': 'sleep 1'}, 'metadata': {'shellID': 'sh2'}, 'status': 'completed'}}))
+		ws_bg, db_bg = self._seed_db('t4_bg_open', sp_bg)
+		self.assertEqual('running_live', OpenCodeLiveness.classify({'native_backend': str(db_bg)}, 'ses_wt5a_bg2', 1))
+		sp_bg['messages'].append(('m3', 'ses_wt5a_bg2', 'synthetic', 3, 1500, 1500, {'metadata': {'shellID': 'sh2', 'source': 'shell'}, 'text': 'done'}))
+		ws_bg2, db_bg2 = self._seed_db('t4_bg_done', sp_bg)
+		self.assertEqual('idle_has_completed_turns', OpenCodeLiveness.classify({'native_backend': str(db_bg2)}, 'ses_wt5a_bg2', 1))
+		self.assertTrue(TurnScanner(ws_bg2, 'ses_wt5a_bg2', backend=db_bg2).scan()['turns'][0]['completed'])
+	# 2026-12-29
 	# "Extract OpenCode SessionLivenessHelper for single-turn completion":
 	# https://github.com/dmitry-ai/harness/issues/1220
 	# @used-by :mod:`unittest`
@@ -123,12 +83,6 @@ class T124(unittest.TestCase):
 			self.assertEqual('idle_no_completed_turns', OpenCodeLiveness.classify({'native_backend': str(db_p)}, sid, 1))
 			t_fail = TurnScanner(ws, sid, backend=db_p).scan()['turns'][0]
 			self.assertEqual((False, True, 2), (t_fail['completed'], t_fail['aborted'], t_fail['completion_step']))
-		ws_e, db_e = self._seed_db('t2_no_resp', {'messages': [('m1', 'ses_wt5a_nr', 'user', 1, 1000, 1000, {'text': 'go'})], 'sessions': [('ses_wt5a_nr', None, 'build', self._MODEL, 1000, 1000, 2000, '')]})
-		self.assertEqual('idle_no_completed_turns', OpenCodeLiveness.classify({'native_backend': str(db_e)}, 'ses_wt5a_nr', 1))
-		self.assertFalse(TurnScanner(ws_e, 'ses_wt5a_nr', backend=db_e).scan()['turns'][0]['completed'])
-		ws_n, db_n = self._seed_db('t2_no_idle', self._turn_spec('ses_wt5a_ni', busy=None, idle=None, outcome=None))
-		self.assertEqual('not_idle', OpenCodeLiveness.classify({'native_backend': str(db_n)}, 'ses_wt5a_ni', 1))
-		self.assertFalse(TurnScanner(ws_n, 'ses_wt5a_ni', backend=db_n).scan()['turns'][0]['completed'])
 	# 2026-12-29
 	# "Extract OpenCode SessionLivenessHelper for single-turn completion":
 	# https://github.com/dmitry-ai/harness/issues/1220
@@ -155,14 +109,6 @@ class T124(unittest.TestCase):
 		self.assertEqual('idle_no_completed_turns', OpenCodeLiveness.classify({'native_backend': str(db_u)}, 'ses_wt5a_unk', 1))
 		t_u = TurnScanner(ws_u, 'ses_wt5a_unk', backend=db_u).scan()['turns'][0]
 		self.assertEqual((False, True), (t_u['completed'], t_u['aborted']))
-		sp_bg = self._turn_spec('ses_wt5a_bg2')
-		sp_bg['parts'].insert(0, ('m2', 'ses_wt5a_bg2', 0, 'tool', 'c1', 1100, 1200, {'name': 'shell', 'state': {'input': {'command': 'sleep 1'}, 'metadata': {'shellID': 'sh2'}, 'status': 'completed'}}))
-		ws_bg, db_bg = self._seed_db('t4_bg_open', sp_bg)
-		self.assertEqual('running_live', OpenCodeLiveness.classify({'native_backend': str(db_bg)}, 'ses_wt5a_bg2', 1))
-		sp_bg['messages'].append(('m3', 'ses_wt5a_bg2', 'synthetic', 3, 1500, 1500, {'metadata': {'shellID': 'sh2', 'source': 'shell'}, 'text': 'done'}))
-		ws_bg2, db_bg2 = self._seed_db('t4_bg_done', sp_bg)
-		self.assertEqual('idle_has_completed_turns', OpenCodeLiveness.classify({'native_backend': str(db_bg2)}, 'ses_wt5a_bg2', 1))
-		self.assertTrue(TurnScanner(ws_bg2, 'ses_wt5a_bg2', backend=db_bg2).scan()['turns'][0]['completed'])
 		sp_err = self._turn_spec('ses_wt5a_err')
 		sp_err['messages'][1] = ('m2', 'ses_wt5a_err', 'assistant', 2, 1100, 1900, {'error': {'message': 'boom'}, 'finish': 'stop'})
 		ws_e, db_e = self._seed_db('t4_err', sp_err)
@@ -263,5 +209,91 @@ class T124(unittest.TestCase):
 		ag_tx = ws / 'ag.jsonl'
 		ag_tx.write_text(json.dumps({'input_tokens': 5, 'model': 'gemini-4-neon', 'step_index': 2, 'type': 'PLANNER_RESPONSE'}) + '\n', encoding='utf-8')
 		self.assertEqual(1, len(TelemetryBackfillCli._TelemetryBackfillCli__load_rows_for_state({'delivery': {'completion_step': 3, 'source_file': str(ag_tx)}, 'native_start_step': 1, 'platform': 'antigravity'})))
+	# 2026-12-29
+	# "Reuse shared SQLite fixture in T124 to stay under 100ms duration ceiling":
+	# https://github.com/dmitry-ai/harness/issues/1254
+	# @used-by :meth:`T124._seed_db()`
+	@classmethod
+	def _ensure_db(cls) -> sqlite3.Connection:
+		if None is cls._CONN:
+			conn = sqlite3.connect(cls._DB)
+			atexit.register(conn.close)
+			conn.executescript('PRAGMA synchronous=OFF; PRAGMA journal_mode=MEMORY; CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT, agent TEXT, model TEXT, time_created INTEGER, time_busy INTEGER, time_idle INTEGER, idle_outcome TEXT); CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, seq INTEGER, time_created INTEGER, time_updated INTEGER, data TEXT); CREATE TABLE session_part (message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT, call_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT); CREATE TABLE job (id TEXT PRIMARY KEY, session_id TEXT, status TEXT);')
+			cls._CONN = conn
+		return cls._CONN
+	# 2026-12-29
+	# "Fix OpenCode DaemonPolicyAdapter for Rune 2.6.7 response contract":
+	# https://github.com/dmitry-ai/harness/issues/1221
+	# @used-by :meth:`T124.t5()`
+	# @used-by :meth:`T124.t6()`
+	@staticmethod
+	def _fake_opener(replies: list[tuple[int, str]], seen: list[tuple[str, dict]]):
+		it = iter(replies)
+		# @used-by :meth:`T124._fake_opener()`
+		def _open(req, timeout=None):
+			seen.append((req.full_url, json.loads(req.data.decode('utf-8'))))
+			status, body = next(it)
+			if 400 <= status:
+				raise urllib.error.HTTPError(req.full_url, status, f'HTTP {status}', {}, io.BytesIO(body.encode('utf-8')))
+			return type('_R', (), {'__enter__': lambda s: s, '__exit__': lambda *a: False, 'read': lambda s: body.encode('utf-8'), 'status': status})()
+		return type('_Op', (), {'open': staticmethod(_open)})()
+	# 2026-12-29
+	# "Extract OpenCode SessionLivenessHelper for single-turn completion":
+	# https://github.com/dmitry-ai/harness/issues/1220
+	# @used-by :meth:`T124._seed_tel_db()`
+	# @used-by :meth:`T124.t1()`
+	# @used-by :meth:`T124.t10()`
+	# @used-by :meth:`T124.t11()`
+	# @used-by :meth:`T124.t2()`
+	# @used-by :meth:`T124.t3()`
+	# @used-by :meth:`T124.t4()`
+	# @used-by :meth:`T124.t9()`
+	@classmethod
+	def _seed_db(cls, name: str, spec: dict) -> tuple[Path, Path]:
+		ws = cls._TMP / name
+		ws.mkdir(parents=True, exist_ok=True)
+		# 2026-12-29
+		# "Reuse shared SQLite fixture in T124 to stay under 100ms duration ceiling":
+		# https://github.com/dmitry-ai/harness/issues/1254
+		conn = cls._ensure_db()
+		conn.executescript('DELETE FROM session_v2; DELETE FROM session_message; DELETE FROM session_part; DELETE FROM job;')
+		for row in spec.get('sessions', ()):
+			conn.execute('INSERT INTO session_v2 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', (row[0], row[1], str(ws), row[2], row[3], row[4], row[5], row[6], row[7]))
+		for row in spec.get('messages', ()):
+			conn.execute('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?, ?)', (row[0], row[1], row[2], row[3], row[4], row[5], json.dumps(row[6])))
+		for row in spec.get('parts', ()):
+			conn.execute('INSERT INTO session_part VALUES (?, ?, ?, ?, ?, ?, ?, ?)', (row[0], row[1], row[2], row[3], row[4], row[5], row[6], json.dumps(row[7])))
+		for row in spec.get('jobs', ()):
+			conn.execute('INSERT INTO job VALUES (?, ?, ?)', row)
+		conn.commit()
+		return (ws, cls._DB)
+	# 2026-12-29
+	# "Add OpenCode TurnTelemetryReader for digest and backfill pipelines":
+	# https://github.com/dmitry-ai/harness/issues/1222
+	# @used-by :meth:`T124.t7()`
+	# @used-by :meth:`T124.t8()`
+	@classmethod
+	def _seed_tel_db(cls, name: str) -> tuple[Path, Path]:
+		m_n, m_f = ({'id': 'gemini-4-neon', 'providerID': 'google-ai-plan', 'variant': 'xhigh'}, {'id': 'gemini-4-flash', 'providerID': 'google-ai-plan'})
+		msgs = [('u1', 'ses_tel_p', 'user', 1, 1000, 1000, {'text': 't1'}), ('a1', 'ses_tel_p', 'assistant', 2, 1100, 1500, {'model': m_n, 'time': {'created': 1100}, 'tokens': {'cache': {'read': 4000, 'write': 0}, 'input': 1000, 'output': 200, 'reasoning': 50}}), ('a2', 'ses_tel_p', 'assistant', 3, 1600, 1900, {'finish': 'stop', 'model': m_n, 'time': {'created': 1600}, 'tokens': {'cache': {'read': 1000}, 'input': 500, 'output': 100, 'reasoning': 20}}), ('u2', 'ses_tel_p', 'user', 4, 2000, 2000, {'text': 't2'}), ('a3', 'ses_tel_p', 'assistant', 5, 2100, 2200, {'finish': 'stop', 'model': m_n, 'tokens': {'cache': {'read': 0}, 'input': 99999, 'output': 99999, 'reasoning': 0}}), ('c1', 'ses_tel_c1', 'assistant', 1, 1200, 1400, {'finish': 'stop', 'model': m_f, 'tokens': {'cache': {'read': 600}, 'input': 300, 'output': 40, 'reasoning': 10}}), ('c2', 'ses_tel_c2', 'assistant', 1, 2150, 2190, {'finish': 'stop', 'model': m_f, 'tokens': {'cache': {'read': 0}, 'input': 88888, 'output': 0, 'reasoning': 0}})]
+		parts = [('a1', 'ses_tel_p', 0, 'tool', 'r1', 1110, 1120, {'name': 'read', 'state': {'input': {'path': 'a.py'}, 'output': 'x' * 21000, 'status': 'completed'}}), ('a1', 'ses_tel_p', 1, 'tool', 's1', 1130, 1140, {'name': 'shell', 'state': {'input': {'command': 'bash << EOF\necho hi\nEOF'}, 'metadata': {'exit': 2}, 'output': 'fail', 'status': 'completed'}}), ('a1', 'ses_tel_p', 2, 'tool', 'sub1', 1150, 1450, {'name': 'subagent', 'state': {'input': {'agent': 'arch-auditor'}, 'metadata': {'sessionID': 'ses_tel_c1'}, 'output': 'ok', 'status': 'completed'}}), ('a3', 'ses_tel_p', 0, 'tool', 'sub2', 2110, 2180, {'name': 'subagent', 'state': {'input': {'agent': 'af-worker'}, 'metadata': {'sessionID': 'ses_tel_c2'}, 'output': 'ok', 'status': 'completed'}})]
+		sess = [('ses_tel_p', None, 'build', cls._MODEL, 1000, 1000, 2200, 'succeeded'), ('ses_tel_c1', 'ses_tel_p', 'arch-auditor', cls._MODEL, 1150, 1150, 1450, 'succeeded'), ('ses_tel_c2', 'ses_tel_p', 'af-worker', cls._MODEL, 2110, 2110, 2180, 'succeeded')]
+		return cls._seed_db(name, {'messages': msgs, 'parts': parts, 'sessions': sess})
+	# 2026-12-29
+	# "Extract OpenCode SessionLivenessHelper for single-turn completion":
+	# https://github.com/dmitry-ai/harness/issues/1220
+	# @used-by :meth:`T124.t1()`
+	# @used-by :meth:`T124.t10()`
+	# @used-by :meth:`T124.t11()`
+	# @used-by :meth:`T124.t2()`
+	# @used-by :meth:`T124.t3()`
+	# @used-by :meth:`T124.t4()`
+	@classmethod
+	def _turn_spec(cls, sid: str, *, busy: int | None=1000, idle: int | None=2000, outcome: str | None='succeeded') -> dict:
+		return {
+			'messages': [('m1', sid, 'user', 1, 1000, 1000, {'text': 'go'}), ('m2', sid, 'assistant', 2, 1100, 1900, {'finish': 'stop', 'time': {'completed': 1900, 'created': 1100}})],
+			'parts': [('m2', sid, 0, 'text', None, 1100, 1900, {'text': 'Done reply'})],
+			'sessions': [(sid, None, 'build', cls._MODEL, 1000, busy, idle, outcome)],
+		}
 if '__main__' == __name__:
 	unittest.main()
