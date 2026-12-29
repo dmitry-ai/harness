@@ -3,8 +3,11 @@ from __future__ import annotations
 # 2026-12-29
 # "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
 # https://github.com/dmitry-ai/harness/issues/1208
+from Df.Core.Git.ImmutableGitReadCache import ImmutableGitReadCache
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
+from Df.Harness.Issue.ReadCache import ReadCache
 from Df.Harness.Issue.TurnProvenanceRepository import TurnProvenanceRepository
+dfh_extract_issue_urls = lambda s: [t for t in s.split() if t.startswith('https://')]
 from agent_tools import path_registry
 from contextlib import contextmanager
 from pathlib import Path
@@ -138,4 +141,21 @@ class T123(unittest.TestCase):
 		with self._temp_ws():
 			self.assertEqual([], prov.unparented_multi_commit_urls(self._EXT_REPO, self._SLUG, {u101, u102_mix}, {u101: ti[u101], u102: ti[u102]}, {self._WS_ROOT}, p_fn))
 			self.assertEqual([u102, u105_mix], prov.unparented_multi_commit_urls(self._EXT_REPO, self._SLUG, {u101, u102, u105_mix}, ti, {self._WS_ROOT}, p_fn))
+	# 2026-12-29
+	# "Fix ReadCache.files_for_issue fallback beyond 100 commits":
+	# https://github.com/dmitry-ai/harness/issues/1212
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		u_old = f'https://github.com/{self._SLUG}/issues/1068'
+		full100 = ''.join((f"\x1e{i:040x}\x1fhttps://github.com/{self._SLUG}/issues/{2000 + i}\x1fM\tscripts/f{i}.py\n" for i in range(100)))
+		grep_out = f"\x1e{'a' * 40}\x1f{u_old}\x1fM\tscripts/old.py\n".encode('utf-8')
+		short_log = f"\x1e{'b' * 40}\x1fhttps://github.com/{self._SLUG}/issues/2001\x1fM\ta.py\n"
+		rc, rc2 = (ReadCache(), ReadCache())
+		with patch.object(ImmutableGitReadCache, 'read_head_oid', return_value='1' * 40), patch.object(ImmutableGitReadCache, 'read_text', return_value=full100), patch.object(ReadCache, '_ReadCache__git_read', return_value=SimpleNamespace(returncode=0, stdout=grep_out)) as mock_git:
+			self.assertEqual({'scripts/old.py'}, rc.files_for_issue(self._EXT_REPO, u_old, dfh_extract_issue_urls))
+			self.assertEqual(1, mock_git.call_count)
+			self.assertIn(f'--grep={u_old}', mock_git.call_args.args[1])
+		with patch.object(ImmutableGitReadCache, 'read_head_oid', return_value='2' * 40), patch.object(ImmutableGitReadCache, 'read_text', return_value=short_log), patch.object(ReadCache, '_ReadCache__git_read') as mock_git2:
+			self.assertEqual(set(), rc2.files_for_issue(self._EXT_REPO, u_old, dfh_extract_issue_urls))
+			self.assertEqual(0, mock_git2.call_count)
 T123._URLS = T123._seed_fixture()

@@ -17,6 +17,7 @@ class ReadCache:
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.check_commit_requires_parent()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__init__()`
 	# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__init__()`
+	# @used-by tests/121–140/123.py::T123::t5
 	# @used-by tests/21–40/29.py::T29::t1
 	# @used-by tests/21–40/29.py::T29::t12
 	# @used-by tests/21–40/29.py::T29::t5
@@ -47,6 +48,7 @@ class ReadCache:
 		except OSError:
 			r = set()
 		return r
+	# @used-by :meth:`ReadCache.__grep_issue_files()`
 	# @used-by :meth:`ReadCache.__status_records()`
 	# @used-by :meth:`ReadCache.__tracked_diff_urls()`
 	# @used-by :meth:`ReadCache.find_commit_for_issue()`
@@ -57,6 +59,16 @@ class ReadCache:
 	def __git_read(repo: Path, args: list[str]) -> subprocess.CompletedProcess:
 		env = {**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}
 		return subprocess.run(['git', '--no-optional-locks', '-C', str(repo), *args], stdin=subprocess.DEVNULL, capture_output=True, env=env, check=False, timeout=60, creationflags=_NO_WINDOW)
+	# 2026-12-29
+	# "Fix ReadCache.files_for_issue fallback beyond 100 commits":
+	# https://github.com/dmitry-ai/harness/issues/1212
+	# @used-by :meth:`ReadCache.files_for_issue()`
+	@classmethod
+	def __grep_issue_files(cls, repo: Path, issue_url: str, extract_urls_fn) -> set[str]:
+		proc = cls.__git_read(repo, ['-c', 'core.quotepath=false', 'log', f'--grep={issue_url}', '--fixed-strings', '--format=%x1e%H%x1f%B%x1f', '--name-status'])
+		raw = proc.stdout.decode('utf-8', errors='replace') if 0 == proc.returncode and proc.stdout else ''
+		_, _, by_issue, _, _ = cls.__parse_log_index(raw, extract_urls_fn)
+		return set(by_issue.get(issue_url) or ())
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`ReadCache.__parse_log_index()`
 	@staticmethod
@@ -121,6 +133,7 @@ class ReadCache:
 					changed.setdefault(cur_path, set()).update(urls)
 		return changed
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`ReadCache.__grep_issue_files()`
 	# @used-by :meth:`ReadCache.__load_log()`
 	@staticmethod
 	def __parse_log_index(raw_out: str, extract_urls_fn) -> tuple[dict[str, str], dict[str, list[str]], dict[str, set[str]], dict[str, list[str]], int]:
@@ -231,11 +244,18 @@ class ReadCache:
 		_, _, _, file_to_hist, _ = self.__load_log(repo, extract_urls_fn)
 		return dfa_unique_fast([u for rel in paths for u in file_to_hist.get(rel.replace('\\', '/').removeprefix('./'), ())])
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by tests/121–140/123.py::T123::t5
 	# @used-by tests/21–40/29.py::T29::t1
 	# @used-by tests/21–40/29.py::T29::t12
 	def files_for_issue(self, repo: Path, issue_url: str, extract_urls_fn) -> set[str]:
-		_, _, issue_to_files, _, _ = self.__load_log(repo, extract_urls_fn)
-		return set(issue_to_files.get(issue_url) or ())
+		_, _, issue_to_files, _, complete = self.__load_log(repo, extract_urls_fn)
+		# 2026-12-29
+		# "Fix ReadCache.files_for_issue fallback beyond 100 commits":
+		# https://github.com/dmitry-ai/harness/issues/1212
+		r = set(issue_to_files.get(issue_url) or ())
+		if (not r) and (not complete):
+			r = self.__grep_issue_files(Path(repo).resolve(), issue_url, extract_urls_fn)
+		return r
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.verify()`
 	def find_commit_for_issue(self, repo: Path, issue_url: str, extract_urls_fn) -> str:
 		# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
