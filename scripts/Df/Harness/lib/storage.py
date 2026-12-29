@@ -180,6 +180,8 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.__mark_one_turn_abandoned()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.run()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
+# @used-by :meth:`Df.Harness.Model.ModelQuarantineStore.ModelQuarantineStore.record_failure()`
+# @used-by :meth:`Df.Harness.Model.ModelQuarantineStore.ModelQuarantineStore.save_candidates()`
 # @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.write_bundle()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__register_single()`
 # @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__commit_atomic()`
@@ -270,6 +272,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.__load_existing_group()`
 # @used-by :meth:`Df.Harness.Journal.Publisher.Publisher.run()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__abandon_turn()`
+# @used-by :meth:`Df.Harness.Model.ModelQuarantineStore.ModelQuarantineStore.__write_doc()`
 # @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__upsert_jsonl()`
 # @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.write_bundle()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__upsert_project_file()`

@@ -4,6 +4,46 @@
 	"workspace_root": "${UPWORK_ROOT}",
 	"timezone": "Europe/Istanbul",
 	"user_default_locale": "ru",
+	"control_plane": {
+		"denial_refresh_timeout_s": 9.0,
+		"quarantine_ttl_seconds": 300.0,
+		"profiles": {
+			"fast_classifier": {
+				"allow_orchestrator": false,
+				"exclude_tag_markers": [
+					"precursor",
+					"deprecated",
+					"legacy",
+					"retired"
+				],
+				"explicit_pins": [],
+				"min_remaining_quota_fraction": 0.05,
+				"preferred_thinking_levels": [
+					"medium",
+					"low"
+				],
+				"preferred_tier": "economy",
+				"timeout_seconds": 10.0
+			},
+			"semantic_compiler": {
+				"allow_orchestrator": false,
+				"exclude_tag_markers": [
+					"precursor",
+					"deprecated",
+					"legacy",
+					"retired"
+				],
+				"explicit_pins": [],
+				"min_remaining_quota_fraction": 0.05,
+				"preferred_thinking_levels": [
+					"high",
+					"medium"
+				],
+				"preferred_tier": "economy",
+				"timeout_seconds": 12.0
+			}
+		}
+	},
 	"daily_root": "${UPWORK_DAILY_REL}",
 	"registration": {
 		"targets": [

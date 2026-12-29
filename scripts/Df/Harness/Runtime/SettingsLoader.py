@@ -33,6 +33,7 @@ class SettingsLoader:
 	# @used-by :func:`Df.Harness.lib.runtime_instances._load_cfg()`
 	# @used-by :func:`agent_tools.runtime.settings()`
 	# @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.__init__()`
+	# @used-by :meth:`Df.Harness.Model.CognitiveProfile.CognitiveProfile.__load_runtime_cfg()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__resolve_pricing()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__load_pricing()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__register_multi()`
@@ -44,6 +45,7 @@ class SettingsLoader:
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.__allowed_db_paths()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__allowed_db_paths()`
 	# @used-by tests/121–140/124.py
+	# @used-by tests/141–160/144.py::T144::t5
 	def __init__(self, path: str | Path | None=None, *, default_file_fn: Any=None, primary: Path | None=None, code_anchor: Path | None=None, registry_file: Path | None=None) -> None:
 		self.__path = path
 		self.__default_file_fn = default_file_fn
@@ -84,6 +86,7 @@ class SettingsLoader:
 	# @used-by :func:`Df.Harness.lib.runtime_instances._load_cfg()`
 	# @used-by :func:`agent_tools.runtime.settings()`
 	# @used-by :meth:`Df.Harness.Cleanup.Scanner.Scanner.__init__()`
+	# @used-by :meth:`Df.Harness.Model.CognitiveProfile.CognitiveProfile.__load_runtime_cfg()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__resolve_pricing()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__load_pricing()`
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ProjectRegistrar.ProjectRegistrar.__register_multi()`
@@ -95,5 +98,6 @@ class SettingsLoader:
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ProofVerifier.ProofVerifier.__allowed_db_paths()`
 	# @used-by :meth:`Df.Harness.Platform.OpenCode.ToolTraceReader.ToolTraceReader.__allowed_db_paths()`
 	# @used-by tests/121–140/124.py
+	# @used-by tests/141–160/144.py::T144::t5
 	def run(self) -> dict:
 		return dfh_load_cached_settings(self.__resolve_file(), dfh_validate_runtime)
