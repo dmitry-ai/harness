@@ -312,21 +312,18 @@ class ActiveTurnPointer:
 	# @used-by :meth:`ActiveTurnPointer.write()`
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__probe_turns_pointer()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__follow_pointer_handoff()`
-	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__resolve_pointer_turn()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__scratch_target_allowed()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__read_existing_pointer()`
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.sync_handoff_pointer()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyCompletionSpecification.EmergencyCompletionSpecification.matching_record()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.__is_non_primary()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.__latest_step_from_pointer()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.__handoff_turns_dir()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.is_child_or_reviewer_payload()`
-	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
-	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.record_bypassed_for_payload()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.matching_record()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__is_active_open_turn()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__is_non_primary()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__latest_step_from_pointer()`
-	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.__is_active_for_cid()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__follow_handoff()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__load_pointer_turn_state()`
 	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__resolve_pointer_turn()`
@@ -334,10 +331,12 @@ class ActiveTurnPointer:
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__find_active_pointer()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__follow_handoff_ptr()`
 	# @used-by :meth:`Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.__follow_handoff()`
-	# @used-by :meth:`Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.__resolve_pointer()`
+	# @used-by :meth:`Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.__resolve_child_target()`
 	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.__sync_preset_single()`
 	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.__sync_single()`
-	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.read_digest()`
+	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.__walk_lineage()`
+	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.resolve_freestyle_owner()`
+	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.resolve_issue_parent_cid()`
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__follow_pointer()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__active_cid_turn_file()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetTurnScope.RatchetTurnScope.__unscoped_dir_receipts()`
@@ -345,6 +344,7 @@ class ActiveTurnPointer:
 	# @used-by tests/101–120/103.py::T103::t2
 	# @used-by tests/101–120/103.py::T103::t9
 	# @used-by tests/141–160/145.py::T145::t5
+	# @used-by tests/141–160/151.py::T151::t1
 	# @used-by tests/81–100/81.py
 	# @used-by tests/81–100/81.py::T81::t1
 	# @used-by tests/81–100/81.py::T81::t4
@@ -439,6 +439,10 @@ class ActiveTurnPointer:
 	# @used-by tests/141–160/145.py::T145::t7
 	# @used-by tests/141–160/145.py::T145::t8
 	# @used-by tests/141–160/145.py::T145::t9
+	# @used-by tests/141–160/151.py
+	# @used-by tests/141–160/151.py::T151::t1
+	# @used-by tests/141–160/151.py::T151::t5
+	# @used-by tests/141–160/151.py::T151::t7
 	# @used-by tests/21–40/36.py::T36::t10
 	# @used-by tests/41–60/42.py::T42::_seed_meta_ref_turn
 	# @used-by tests/41–60/42.py::T42::t4

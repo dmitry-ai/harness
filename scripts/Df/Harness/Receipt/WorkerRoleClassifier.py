@@ -52,6 +52,7 @@ class WorkerRoleClassifier:
 	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.verify_pivot_builder()`
 	# @used-by :meth:`Df.Harness.Gate.QuotaCachePolicy.QuotaCachePolicy.active_pivot_recorded_at()`
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__iter_non_exempt_workers()`
+	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.__is_builder_child()`
 	@classmethod
 	def is_builder_agent(cls, agent: Any, *, platform: str='') -> bool:
 		name, plat = (cls.__norm_agent(agent), str(platform or '').strip().lower())

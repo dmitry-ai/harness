@@ -8,6 +8,7 @@ from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.RepoLocator import RepoLocator, V2_CODE_RELS
 from Df.Harness.Issue.SessionDetector import SessionDetector
 from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
+from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
 from Df.Harness.lib.hook_runtime_ops import AUX_TURN_SUFFIXES
 from Df.Harness.lib.path_template import dfh_is_linked
 import json
@@ -198,6 +199,19 @@ class IssueScopeContextResolver:
 			base = tdir.parents[2]
 			r = base.parent if '_' == base.name and 3 < len(tdir.parents) else base
 		return r
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`IssueScopeContextResolver.__resolve_pointer()`
+	@classmethod
+	def __resolve_child_target(cls, tdir: Path, cid: str, plat: str, env: dict[str, str] | None) -> tuple[str, Mapping[str, Any] | None, bool]:
+		parent_cid, blocked = ActivePolicyProjection.resolve_issue_parent_cid(tdir, cid)
+		raw = None if blocked else ActiveTurnPointer.read(tdir, parent_cid or cid)
+		eff_cid = parent_cid or cid
+		if (not parent_cid) and isinstance(raw, Mapping) and 'child' == str(raw.get('role', '')).strip().lower():
+			prim = str(TurnScopeResolver.resolve_primary_cid(plat or str(raw.get('platform') or ''), cid, env=env) or '').strip().lower()
+			eff_cid, raw = (prim, ActiveTurnPointer.read(tdir, prim)) if prim and prim != cid else (cid, None)
+		return (eff_cid, raw, blocked)
 	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
 	# @used-by :meth:`IssueScopeContextResolver.resolve()`
 	@classmethod
@@ -217,21 +231,20 @@ class IssueScopeContextResolver:
 	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
 	# @used-by :meth:`IssueScopeContextResolver.__resolve_turn_state()`
 	@classmethod
-	def __resolve_pointer(cls, tdir: Path | None, cid: str, plat: str, env: dict[str, str] | None) -> tuple[Path | None, str, Mapping[str, Any]]:
+	def __resolve_pointer(cls, tdir: Path | None, cid: str, plat: str, env: dict[str, str] | None) -> tuple[Path | None, str, Mapping[str, Any], bool]:
 		if None is tdir or (not tdir.is_dir()) or (not cid):
-			r: tuple[Path | None, str, Mapping[str, Any]] = (tdir, cid, {})
+			r: tuple[Path | None, str, Mapping[str, Any], bool] = (tdir, cid, {}, False)
 		else:
-			eff_cid, raw = (cid, ActiveTurnPointer.read(tdir, cid))
-			if isinstance(raw, Mapping) and 'child' == str(raw.get('role') or '').strip().lower():
-				prim = TurnScopeResolver.resolve_primary_cid(plat or str(raw.get('platform') or ''), cid, env=env)
-				eff_cid = prim.lower() if prim else cid
-				raw = ActiveTurnPointer.read(tdir, eff_cid) if eff_cid != cid else None
+			# 2026-12-29
+			# "Inherit parent policy and overrides from child active-context pointers":
+			# https://github.com/dmitry-ai/harness/issues/1288
+			eff_cid, raw, blocked = cls.__resolve_child_target(tdir, cid, plat, env)
 			if isinstance(raw, Mapping) and 'child' != str(raw.get('role') or '').strip().lower():
 				eff_td, eff_ptr = cls.__follow_handoff(tdir, eff_cid, raw)
 				tk = str(eff_ptr.get('turn_key') or '').strip()
-				r = (eff_td, eff_cid, eff_ptr) if (not tk) or cls.__is_live_turn(eff_td, tk) else (eff_td, eff_cid, {})
+				r = (eff_td, eff_cid, eff_ptr, False) if (not tk) or cls.__is_live_turn(eff_td, tk) else (eff_td, eff_cid, {}, False)
 			else:
-				r = (tdir, eff_cid, {})
+				r = (tdir, eff_cid, {}, blocked)
 		return r
 	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
 	# @used-by :meth:`IssueScopeContextResolver.resolve()`
@@ -251,11 +264,14 @@ class IssueScopeContextResolver:
 	# @used-by :meth:`IssueScopeContextResolver.resolve()`
 	@classmethod
 	def __resolve_turn_state(cls, tdir: Path | None, env_plat: str, cid: str, env: dict[str, str] | None) -> tuple[Path | None, str, Mapping[str, Any], dict[str, Any]]:
-		tdir, cid, ptr = cls.__resolve_pointer(tdir, cid, env_plat, env)
-		need = (not ptr) or (not ptr.get('turn_key')) or (None is ptr.get('backend') and None is ptr.get('instance'))
+		# 2026-12-29
+		# "Inherit parent policy and overrides from child active-context pointers":
+		# https://github.com/dmitry-ai/harness/issues/1288
+		tdir, cid, ptr, blocked = cls.__resolve_pointer(tdir, cid, env_plat, env)
+		need = (not blocked) and ((not ptr) or (not ptr.get('turn_key')) or (None is ptr.get('backend') and None is ptr.get('instance')))
 		cid, tdata = cls.__load_open_turn(tdir, env_plat, cid, env) if need else (cid, {})
-		if (not ptr) and cid and None is not tdir:
-			tdir, cid, ptr = cls.__resolve_pointer(tdir, cid, env_plat, env)
+		if (not blocked) and (not ptr) and cid and None is not tdir:
+			tdir, cid, ptr, _ = cls.__resolve_pointer(tdir, cid, env_plat, env)
 		return (tdir, cid, ptr, tdata)
 	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
 	# @used-by :meth:`IssueScopeContextResolver.resolve()`
@@ -318,6 +334,10 @@ class IssueScopeContextResolver:
 	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
 	# @used-by :meth:`Df.Harness.Issue.IssueAtomicityVerifier.IssueAtomicityVerifier.__resolve_turn_binding()`
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__enrich_scope_ctx()`
+	# @used-by tests/141–160/151.py
+	# @used-by tests/141–160/151.py::T151::t4
+	# @used-by tests/141–160/151.py::T151::t5
+	# @used-by tests/141–160/151.py::T151::t8
 	# @used-by tests/81–100/81.py
 	# @used-by tests/81–100/81.py::T81::t2
 	# @used-by tests/81–100/81.py::T81::t3

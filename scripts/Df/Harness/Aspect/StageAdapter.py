@@ -105,29 +105,35 @@ class StageAdapter:
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`StageAdapter.__resolve_policy_inputs()`
 	@classmethod
-	def __resolve_inferred_turn(cls, tdir: Path | str | None, cid: str | None, payload: Mapping[str, Any] | None, target_path: str | None) -> tuple[Path | str | None, str | None]:
+	def __resolve_inferred_turn(cls, tdir: Path | str | None, cid: str | None, payload: Mapping[str, Any] | None, target_path: str | None) -> tuple[Path | str | None, str | None, str | None]:
 		s_tdir, s_tk = cls.__resolve_scratch_target(target_path)
 		if None is not s_tdir and s_tk:
-			r: tuple[Path | str | None, str | None] = (s_tdir, s_tk) if cls.__scratch_target_allowed(s_tdir, s_tk, cid) else (tdir, None)
+			# 2026-12-29
+			# "Inherit parent policy and overrides from child active-context pointers":
+			# https://github.com/dmitry-ai/harness/issues/1288
+			r: tuple[Path | str | None, str | None, str | None] = (s_tdir, cid, s_tk) if cls.__scratch_target_allowed(s_tdir, s_tk, cid) else (tdir, cid, None)
 		elif isinstance(payload, Mapping) and None is not tdir and cid:
 			r = cls.__resolve_pointer_turn(tdir, cid)
 		else:
-			r = (tdir, None)
+			r = (tdir, cid, None)
 		return r
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`StageAdapter.__resolve_inferred_turn()`
 	# @used-by :meth:`StageAdapter.resolve_live_policy()`
 	@classmethod
-	def __resolve_pointer_turn(cls, tdir: Path | str, cid: str) -> tuple[Path | str, str | None]:
-		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
-		ptr = ActiveTurnPointer.read(tdir, cid)
+	def __resolve_pointer_turn(cls, tdir: Path | str, cid: str) -> tuple[Path | str, str, str | None]:
+		# 2026-12-29
+		# "Inherit parent policy and overrides from child active-context pointers":
+		# https://github.com/dmitry-ai/harness/issues/1288
+		from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
+		owner_cid, ptr = ActivePolicyProjection.resolve_turn_pointer(tdir, cid)
 		eff_tdir, eff_tk = (tdir, None)
-		if isinstance(ptr, Mapping) and 'child' != str(ptr.get('role') or '').strip().lower():
-			eff_tdir, f_ptr = cls.__follow_pointer_handoff(tdir, cid, ptr)
+		if isinstance(ptr, Mapping):
+			eff_tdir, f_ptr = cls.__follow_pointer_handoff(tdir, owner_cid, ptr)
 			cand_tk = str(f_ptr.get('turn_key') or '').strip() if isinstance(f_ptr, Mapping) and 'child' != str(f_ptr.get('role') or '').strip().lower() else ''
 			if cand_tk and cls.__is_live_turn_state(eff_tdir, cand_tk):
 				eff_tk = cand_tk
-		return (eff_tdir, eff_tk)
+		return (eff_tdir, owner_cid, eff_tk)
 	# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`StageAdapter.allows_aspect_for_turn()`
@@ -145,7 +151,10 @@ class StageAdapter:
 		if None is tdir or (not cid):
 			tdir, cid = cls.__resolve_turns_and_cid(tdir, cid, root, payload)
 		if None is pol_doc and (not tk):
-			tdir, tk = cls.__resolve_inferred_turn(tdir, cid, payload, target_path)
+			# 2026-12-29
+			# "Inherit parent policy and overrides from child active-context pointers":
+			# https://github.com/dmitry-ai/harness/issues/1288
+			tdir, cid, tk = cls.__resolve_inferred_turn(tdir, cid, payload, target_path)
 		return (tdir, cid, tk, pol_doc)
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	# @used-by :meth:`StageAdapter.__resolve_inferred_turn()`
@@ -375,6 +384,15 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.__resolve_scope_policy()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
 	# @used-by tests/101–120/103.py::T103::t4
+	# @used-by tests/141–160/151.py
+	# @used-by tests/141–160/151.py::T151::t1
+	# @used-by tests/141–160/151.py::T151::t2
+	# @used-by tests/141–160/151.py::T151::t3
+	# @used-by tests/141–160/151.py::T151::t4
+	# @used-by tests/141–160/151.py::T151::t6
+	# @used-by tests/141–160/151.py::T151::t7
+	# @used-by tests/141–160/151.py::T151::t8
+	# @used-by tests/141–160/151.py::T151::t9
 	# @used-by tests/21–40/23.py
 	# @used-by tests/21–40/36.py::T36::t10
 	# @used-by tests/41–60/42.py::T42::t6
@@ -388,12 +406,15 @@ class StageAdapter:
 			for base in cls.__live_policy_roots(repo_or_root):
 				tdir = cls.__turns_dir_for_root(base)
 				if None is not tdir:
-					eff_tdir, tk = cls.__resolve_pointer_turn(tdir, cid)
 					# 2026-12-27
 					# "Implement core Emergency Mode store and PreToolUse filter bypass":
 					# https://github.com/dmitry-ai/harness/issues/1134
-					pol = cls.resolve_policy(turns_dir=eff_tdir, conversation_id=cid, turn_key=tk)
-					if tk or pol.is_emergency():
+					# 2026-12-29
+					# "Inherit parent policy and overrides from child active-context pointers":
+					# https://github.com/dmitry-ai/harness/issues/1288
+					eff_tdir, eff_cid, tk = cls.__resolve_pointer_turn(tdir, cid)
+					pol = cls.resolve_policy(turns_dir=eff_tdir, conversation_id=eff_cid, turn_key=tk)
+					if tk or pol.is_emergency() or pol.is_freestyle():
 						r = pol
 						break
 		return r
@@ -406,6 +427,7 @@ class StageAdapter:
 	# @used-by :meth:`StageAdapter.resolve_live_policy()`
 	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
 	# @used-by tests/101–120/103.py::T103::t4
+	# @used-by tests/141–160/151.py::T151::t9
 	# @used-by tests/41–60/42.py::T42::t4
 	# @used-by tests/41–60/56.py::T56::t5
 	# @used-by tests/81–100/82.py
@@ -426,9 +448,14 @@ class StageAdapter:
 		# 2026-12-27
 		# "Implement core Emergency Mode store and PreToolUse filter bypass":
 		# https://github.com/dmitry-ai/harness/issues/1134
+		# 2026-12-29
+		# "Inherit parent policy and overrides from child active-context pointers":
+		# https://github.com/dmitry-ai/harness/issues/1288
 		if None is not turns_dir and str(conversation_id or '').strip():
 			from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
-			r = EmergencyOverrideStore.overlay_policy(r, turns_dir, str(conversation_id).strip())
+			from Df.Harness.Gate.FreestyleOverrideStore import FreestyleOverrideStore
+			cid_s = str(conversation_id).strip()
+			r = FreestyleOverrideStore.overlay_policy(EmergencyOverrideStore.overlay_policy(r, turns_dir, cid_s), turns_dir, cid_s)
 		return r
 	# 2026-12-23 "Route MarkdownSlopGate through GateEngine and shared DOC-4 scan context": https://github.com/dmitry-ai/harness/issues/858
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__run_selected()`
@@ -443,6 +470,9 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__policy_and_surfaces()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__evaluate_content()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
+	# @used-by tests/141–160/151.py
+	# @used-by tests/141–160/151.py::T151::t1
+	# @used-by tests/141–160/151.py::T151::t7
 	# @used-by tests/61–80/68.py
 	@classmethod
 	def resolve_policy_for_pre_tool(cls, payload: Mapping[str, Any] | None, *, target_path: str | None=None) -> TurnAspectPolicy:

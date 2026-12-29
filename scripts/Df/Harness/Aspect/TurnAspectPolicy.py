@@ -69,6 +69,13 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__policy_allows_journal()`
 	# @used-by :meth:`Df.Harness.Gate.PythonIntegrity.PythonIntegrity.__code_size_flags()`
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__apply_policy_override()`
+	# @used-by tests/141–160/151.py::T151::t1
+	# @used-by tests/141–160/151.py::T151::t2
+	# @used-by tests/141–160/151.py::T151::t3
+	# @used-by tests/141–160/151.py::T151::t4
+	# @used-by tests/141–160/151.py::T151::t6
+	# @used-by tests/141–160/151.py::T151::t7
+	# @used-by tests/141–160/151.py::T151::t8
 	# @used-by tests/21–40/36.py::T36::t10
 	# @used-by tests/21–40/36.py::T36::t4
 	# @used-by tests/41–60/42.py::T42::t4
@@ -124,11 +131,19 @@ class TurnAspectPolicy:
 	# @used-by tests/101–120/103.py::T103::t3
 	# @used-by tests/101–120/103.py::T103::t4
 	# @used-by tests/141–160/145.py::T145::t5
+	# @used-by tests/141–160/151.py::T151::t2
+	# @used-by tests/141–160/151.py::T151::t3
+	# @used-by tests/141–160/151.py::T151::t4
+	# @used-by tests/141–160/151.py::T151::t6
+	# @used-by tests/141–160/151.py::T151::t7
+	# @used-by tests/141–160/151.py::T151::t8
+	# @used-by tests/141–160/151.py::T151::t9
 	def is_emergency(self) -> bool:
 		return any((self.EMERGENCY_PRESET == str(p or '').strip().lower() for p in self.presets))
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.overlay_policy()`
 	# @used-by :meth:`TurnAspectPolicy.applied_event()`
@@ -136,6 +151,12 @@ class TurnAspectPolicy:
 	# @used-by tests/141–160/145.py::T145::t10
 	# @used-by tests/141–160/145.py::T145::t4
 	# @used-by tests/141–160/145.py::T145::t5
+	# @used-by tests/141–160/151.py::T151::t3
+	# @used-by tests/141–160/151.py::T151::t4
+	# @used-by tests/141–160/151.py::T151::t6
+	# @used-by tests/141–160/151.py::T151::t7
+	# @used-by tests/141–160/151.py::T151::t8
+	# @used-by tests/141–160/151.py::T151::t9
 	def is_freestyle(self) -> bool:
 		return any((self.FREESTYLE_PRESET == str(p or '').strip().lower() for p in self.presets))
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
@@ -169,6 +190,8 @@ class TurnAspectPolicy:
 	# @used-by tests/101–120/103.py::T103::t5
 	# @used-by tests/101–120/117.py::T117::t1
 	# @used-by tests/101–120/117.py::T117::t2
+	# @used-by tests/141–160/151.py::T151::t2
+	# @used-by tests/141–160/151.py::T151::t4
 	def with_emergency(self, active: bool) -> TurnAspectPolicy:
 		nxt = set(self.presets)
 		nxt.add(self.EMERGENCY_PRESET) if active else nxt.discard(self.EMERGENCY_PRESET)
@@ -233,6 +256,9 @@ class TurnAspectPolicy:
 	# @used-by tests/141–160/145.py::T145::t4
 	# @used-by tests/141–160/145.py::T145::t5
 	# @used-by tests/141–160/145.py::T145::t9
+	# @used-by tests/141–160/151.py::T151::t2
+	# @used-by tests/141–160/151.py::T151::t4
+	# @used-by tests/141–160/151.py::T151::t9
 	# @used-by tests/21–40/26.py::T26::t8
 	# @used-by tests/21–40/31.py::T31::t10
 	# @used-by tests/21–40/36.py::T36::t10

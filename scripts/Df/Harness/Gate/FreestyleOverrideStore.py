@@ -4,6 +4,10 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+# 2026-12-29
+# "Inherit parent policy and overrides from child active-context pointers":
+# https://github.com/dmitry-ai/harness/issues/1288
+from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
 import json
 import re
 # 2026-12-29
@@ -13,12 +17,14 @@ class FreestyleOverrideStore:
 	ENTER_TOKENS = ('/df--freestyle', '$df--freestyle')
 	EXIT_TOKENS = ('$df--freestyle disable', '$df--freestyle off', '$df--strict', '/df--freestyle disable', '/df--freestyle off', '/df--strict')
 	FREESTYLE_CLI_SUBCMDS = frozenset({'freestyle-disable', 'freestyle-enable', 'freestyle-status'})
-	INTRINSIC_FREESTYLE_AGENTS = frozenset({'arch-strategist', 'freestyle-oracle'})
-	RELEASING_REVIEWER_AGENTS = frozenset({'arch', 'arch-auditor', 'upwork-aa'})
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	INTRINSIC_FREESTYLE_AGENTS = ActivePolicyProjection.INTRINSIC_FREESTYLE_AGENTS
+	RELEASING_REVIEWER_AGENTS = ActivePolicyProjection.RELEASING_REVIEWER_ROLES
 	SCHEMA_VERSION = 1
 	SUFFIX = '-freestyle.json'
 	TRIGGER_SOURCES = frozenset({'slash_command', 'user_cli', 'user_nl_directive'})
-	__INTRINSIC_POINTER_ROLES = frozenset({'arch-strategist', 'freestyle-oracle', 'strategist'})
 	__SAFE_ID_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 	__VALID_STATUSES = frozenset({'active', 'revoked'})
 	# 2026-12-29
@@ -45,18 +51,11 @@ class FreestyleOverrideStore:
 	# @used-by :meth:`FreestyleOverrideStore.overlay_policy()`
 	@classmethod
 	def __is_active_for_cid(cls, turns_dir: Path | str, cid: str) -> bool:
-		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
-		ptr = ActiveTurnPointer.read(turns_dir, cid)
-		if cls.is_releasing_reviewer(ptr):
-			r = False
-		elif cls.is_intrinsic_pointer(ptr):
-			r = True
-		elif isinstance(ptr, Mapping) and 'child' == str(ptr.get('role') or '').strip().lower():
-			p_cid = str(ptr.get('parent_cid') or '').strip().lower()
-			r = bool(p_cid) and None is not cls.load_active(turns_dir, p_cid)
-		else:
-			r = None is not cls.load_active(turns_dir, cid)
-		return r
+		# 2026-12-29
+		# "Inherit parent policy and overrides from child active-context pointers":
+		# https://github.com/dmitry-ai/harness/issues/1288
+		owner, intrinsic, blocked = ActivePolicyProjection.resolve_freestyle_owner(turns_dir, cid)
+		return (not blocked) and (intrinsic or (bool(owner) and None is not cls.load_active(turns_dir, owner)))
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
@@ -120,7 +119,6 @@ class FreestyleOverrideStore:
 	# @used-by :meth:`FreestyleOverrideStore.revoke()`
 	@staticmethod
 	def __sync_projection(turns_dir: Path | str, conversation_id: str, active: bool) -> None:
-		from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
 		ActivePolicyProjection.sync_freestyle(turns_dir, conversation_id, active)
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
@@ -145,6 +143,10 @@ class FreestyleOverrideStore:
 	# @used-by tests/141–160/145.py::T145::t12
 	# @used-by tests/141–160/145.py::T145::t3
 	# @used-by tests/141–160/145.py::T145::t4
+	# @used-by tests/141–160/151.py
+	# @used-by tests/141–160/151.py::T151::t3
+	# @used-by tests/141–160/151.py::T151::t6
+	# @used-by tests/141–160/151.py::T151::t7
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now
@@ -198,6 +200,7 @@ class FreestyleOverrideStore:
 	# https://github.com/dmitry-ai/harness/issues/1283
 	# @used-by tests/141–160/145.py::T145::t10
 	# @used-by tests/141–160/145.py::T145::t3
+	# @used-by tests/141–160/151.py::T151::t9
 	@classmethod
 	def is_freestyle_payload(cls, payload: Mapping[str, Any] | None) -> bool:
 		tdir, cid = cls.__extract_payload_turns(payload)
@@ -208,11 +211,14 @@ class FreestyleOverrideStore:
 	# @used-by :meth:`FreestyleOverrideStore.is_intrinsic_pointer()`
 	@classmethod
 	def is_intrinsic_agent(cls, agent: str | None) -> bool:
-		return str(agent or '').strip().lower() in cls.__INTRINSIC_POINTER_ROLES
+		# 2026-12-29
+		# "Inherit parent policy and overrides from child active-context pointers":
+		# https://github.com/dmitry-ai/harness/issues/1288
+		return str(agent or '').strip().lower() in ActivePolicyProjection.INTRINSIC_FREESTYLE_ROLES
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
-	# @used-by :meth:`FreestyleOverrideStore.__is_active_for_cid()`
+	# @used-by unused
 	@classmethod
 	def is_intrinsic_pointer(cls, ptr: Mapping[str, Any] | None) -> bool:
 		return isinstance(ptr, Mapping) and (cls.is_intrinsic_agent(ptr.get('agent')) or cls.is_intrinsic_agent(ptr.get('role')))
@@ -220,7 +226,6 @@ class FreestyleOverrideStore:
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
 	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.matching_record()`
-	# @used-by :meth:`FreestyleOverrideStore.__is_active_for_cid()`
 	@classmethod
 	def is_releasing_reviewer(cls, ptr: Mapping[str, Any] | None) -> bool:
 		return isinstance(ptr, Mapping) and (str(ptr.get('role') or '').strip().lower() in cls.RELEASING_REVIEWER_AGENTS or str(ptr.get('agent') or '').strip().lower() in cls.RELEASING_REVIEWER_AGENTS)
@@ -261,7 +266,9 @@ class FreestyleOverrideStore:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
 	# @used-by tests/141–160/145.py::T145::t10
+	# @used-by tests/141–160/151.py::T151::t9
 	@classmethod
 	def overlay_policy(cls, policy: Any, turns_dir: Path | str | None, conversation_id: str | None) -> Any:
 		r, cid = (policy, str(conversation_id or '').strip().lower())

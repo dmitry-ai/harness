@@ -18,7 +18,6 @@ class EmergencyOverrideStore:
 	SLASH_TOKEN = '/df--emergency'
 	SUFFIX = '-emergency.json'
 	TRIGGER_SOURCES = frozenset({'agent_cli', 'slash_command', 'user_nl_directive'})
-	__NON_PRIMARY_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'child', 'strategist'})
 	__SAFE_ID_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 	__UNQUOTED_META = frozenset(';&|<>(){}\n\r`')
 	__VALID_STATUSES = frozenset({'active', 'revoked'})
@@ -48,6 +47,17 @@ class EmergencyOverrideStore:
 			tdir = found[1] if None is not found else (raw_root / '\ua616/data/turns' if None is not raw_root and (raw_root / '\ua616/data/turns').is_dir() else None)
 			r = (tdir, eff_cid, t_path, norm)
 		return r
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`EmergencyOverrideStore.record_bypassed_for_payload()`
+	@staticmethod
+	def __handoff_turns_dir(tdir: Path, owner: str) -> Path | None:
+		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+		ptr = ActiveTurnPointer.read(tdir, owner)
+		ho_raw = str(ptr.get('handoff_target_root') or '').strip() if isinstance(ptr, Mapping) else ''
+		ho_tdir = Path(ho_raw).resolve() / 'ꘖ/data/turns' if ho_raw else None
+		return ho_tdir if None is not ho_tdir and ho_tdir != tdir.resolve() and ho_tdir.is_dir() else None
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
@@ -82,10 +92,14 @@ class EmergencyOverrideStore:
 			db_p = None
 		r = False
 		if None is not db_p and db_p.is_file():
+			# 2026-12-29
+			# "Inherit parent policy and overrides from child active-context pointers":
+			# https://github.com/dmitry-ai/harness/issues/1288
+			from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
 			try:
 				with closing(sqlite3.connect(db_p.resolve().as_uri() + '?mode=ro', uri=True, timeout=0.5)) as conn:
 					row = conn.execute('SELECT parent_id, agent FROM session_v2 WHERE LOWER(id)=LOWER(?)', (cid,)).fetchone()
-					r = None is not row and (bool(str(row[0] or '').strip()) or str(row[1] or '').strip().lower() in cls.__NON_PRIMARY_ROLES)
+					r = None is not row and (bool(str(row[0] or '').strip()) or str(row[1] or '').strip().lower() in ActivePolicyProjection.NON_PRIMARY_ROLES)
 			except (OSError, sqlite3.Error):
 				r = False
 		return r
@@ -225,6 +239,11 @@ class EmergencyOverrideStore:
 	# @used-by tests/121–140/132.py::T132::t3
 	# @used-by tests/121–140/132.py::T132::t4
 	# @used-by tests/121–140/132.py::T132::t5
+	# @used-by tests/141–160/151.py
+	# @used-by tests/141–160/151.py::T151::t2
+	# @used-by tests/141–160/151.py::T151::t3
+	# @used-by tests/141–160/151.py::T151::t6
+	# @used-by tests/141–160/151.py::T151::t7
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now
@@ -269,6 +288,7 @@ class EmergencyOverrideStore:
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__is_non_primary()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__is_priority0_emergency_cli()`
 	# @used-by tests/101–120/103.py::T103::t9
+	# @used-by tests/141–160/151.py::T151::t6
 	@classmethod
 	def is_child_or_reviewer_payload(cls, payload: Mapping[str, Any] | None) -> bool:
 		tdir, cid, t_path, norm = cls.__extract_payload_turns(payload)
@@ -311,10 +331,14 @@ class EmergencyOverrideStore:
 	# https://github.com/dmitry-ai/harness/issues/1241
 	# @used-by :meth:`Df.Harness.Gate.EmergencyCompletionSpecification.EmergencyCompletionSpecification.matching_record()`
 	# @used-by :meth:`EmergencyOverrideStore.is_child_or_reviewer_payload()`
-	# @used-by :meth:`EmergencyOverrideStore.overlay_policy()`
 	@classmethod
 	def is_non_primary_pointer(cls, ptr: Mapping[str, Any] | None) -> bool:
-		return isinstance(ptr, Mapping) and (str(ptr.get('role') or '').strip().lower() in cls.__NON_PRIMARY_ROLES or str(ptr.get('agent') or '').strip().lower() in cls.__NON_PRIMARY_ROLES)
+		# 2026-12-29
+		# "Inherit parent policy and overrides from child active-context pointers":
+		# https://github.com/dmitry-ai/harness/issues/1288
+		from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
+		roles = ActivePolicyProjection.NON_PRIMARY_ROLES
+		return isinstance(ptr, Mapping) and (str(ptr.get('role') or '').strip().lower() in roles or str(ptr.get('agent') or '').strip().lower() in roles)
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
@@ -331,6 +355,8 @@ class EmergencyOverrideStore:
 	# @used-by :meth:`EmergencyOverrideStore.revoke()`
 	# @used-by :meth:`EmergencyOverrideStore.sync_nl_presets()`
 	# @used-by :meth:`EmergencyOverrideStore.try_slash_emergency()`
+	# @used-by tests/141–160/151.py::T151::t7
+	# @used-by tests/141–160/151.py::T151::t8
 	@classmethod
 	def load(cls, turns_dir: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
 		r, cid = (None, str(conversation_id or '').strip().lower())
@@ -371,39 +397,42 @@ class EmergencyOverrideStore:
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy()`
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.recompile_for_pre_tool()`
+	# @used-by tests/141–160/151.py::T151::t2
+	# @used-by tests/141–160/151.py::T151::t4
 	@classmethod
 	def overlay_policy(cls, policy: Any, turns_dir: Path | str | None, conversation_id: str | None) -> Any:
 		r, cid = (policy, str(conversation_id or '').strip().lower())
 		if isinstance(policy, TurnAspectPolicy) and None is not turns_dir and cid:
-			try:
-				has_file = cls.store_path(turns_dir, cid).is_file()
-			except ValueError:
-				has_file = False
-			if has_file or policy.is_emergency():
-				from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
-				# 2026-12-29
-				# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
-				# https://github.com/dmitry-ai/harness/issues/1241
-				is_non_prim = cls.is_non_primary_pointer(ActiveTurnPointer.read(turns_dir, cid))
-				rec = None if is_non_prim else cls.load(turns_dir, cid)
-				r = policy.with_emergency(False) if is_non_prim else (policy.with_emergency(True) if isinstance(rec, dict) and 'active' == rec.get('status') else (policy.with_emergency(False) if isinstance(rec, dict) or policy.is_emergency() else policy))
+			# 2026-12-29
+			# "Inherit parent policy and overrides from child active-context pointers":
+			# https://github.com/dmitry-ai/harness/issues/1288
+			from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
+			owner, blocked = ActivePolicyProjection.resolve_emergency_owner(turns_dir, cid)
+			rec = None if blocked or (not owner) else cls.load(turns_dir, owner)
+			r = policy.with_emergency(False) if blocked else (policy.with_emergency(True) if isinstance(rec, dict) and 'active' == rec.get('status') else (policy.with_emergency(False) if isinstance(rec, dict) or policy.is_emergency() else policy))
 		return r
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_defer_gate()`
 	# @used-by tests/101–120/103.py::T103::t10
+	# @used-by tests/141–160/151.py
+	# @used-by tests/141–160/151.py::T151::t7
+	# @used-by tests/141–160/151.py::T151::t8
 	@classmethod
 	def record_bypassed_for_payload(cls, payload: Mapping[str, Any] | None, gate_name: str) -> None:
 		tdir, cid, _, _ = cls.__extract_payload_turns(payload)
 		if None is not tdir and cid and gate_name:
-			cls.record_bypassed_gate(tdir, cid, gate_name)
-			from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
-			ptr = ActiveTurnPointer.read(tdir, cid)
-			ho_raw = str(ptr.get('handoff_target_root') or '').strip() if isinstance(ptr, Mapping) else ''
-			ho_tdir = Path(ho_raw).resolve() / '\ua616/data/turns' if ho_raw else None
-			if None is not ho_tdir and ho_tdir != tdir.resolve() and ho_tdir.is_dir():
-				cls.record_bypassed_gate(ho_tdir, cid, gate_name)
+			# 2026-12-29
+			# "Inherit parent policy and overrides from child active-context pointers":
+			# https://github.com/dmitry-ai/harness/issues/1288
+			from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
+			owner, blocked = ActivePolicyProjection.resolve_emergency_owner(tdir, cid)
+			if (not blocked) and owner:
+				cls.record_bypassed_gate(tdir, owner, gate_name)
+				ho_tdir = cls.__handoff_turns_dir(tdir, owner)
+				if None is not ho_tdir:
+					cls.record_bypassed_gate(ho_tdir, owner, gate_name)
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
@@ -480,7 +509,6 @@ class EmergencyOverrideStore:
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.exec_enable()`
 	# @used-by :meth:`EmergencyOverrideStore.__persist()`
 	# @used-by :meth:`EmergencyOverrideStore.load()`
-	# @used-by :meth:`EmergencyOverrideStore.overlay_policy()`
 	# @used-by :meth:`EmergencyOverrideStore.record_bypassed_gate()`
 	# @used-by :meth:`EmergencyOverrideStore.revoke()`
 	@classmethod

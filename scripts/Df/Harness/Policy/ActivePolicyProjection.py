@@ -14,14 +14,86 @@ class ActivePolicyProjection:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
-	__NON_PRIMARY_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'child', 'freestyle-oracle', 'strategist', 'upwork-aa'})
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	INTRINSIC_FREESTYLE_AGENTS = frozenset({'arch-strategist', 'freestyle-oracle'})
+	INTRINSIC_FREESTYLE_ROLES = INTRINSIC_FREESTYLE_AGENTS | frozenset({'strategist'})
+	NON_PRIMARY_ROLES = INTRINSIC_FREESTYLE_ROLES | frozenset({'arch', 'arch-auditor', 'child', 'upwork-aa'})
+	RELEASING_REVIEWER_ROLES = frozenset({'arch', 'arch-auditor', 'upwork-aa'})
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`ActivePolicyProjection.__is_builder_child()`
+	# @used-by :meth:`ActivePolicyProjection.__is_disallowed_hop()`
+	@classmethod
+	def __is_blocked_hop(cls, ptr: Mapping[str, Any] | None) -> bool:
+		return cls.__is_releasing_reviewer_ptr(ptr) or cls.__is_intrinsic_ptr(ptr)
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`ActivePolicyProjection.__is_disallowed_hop()`
+	@classmethod
+	def __is_builder_child(cls, ptr: Mapping[str, Any] | None) -> bool:
+		from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
+		return cls.__is_child_ptr(ptr) and (not cls.__is_blocked_hop(ptr)) and WorkerRoleClassifier.is_builder_agent(ptr.get('agent'), platform=str(ptr.get('platform') or ''))
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`ActivePolicyProjection.__is_builder_child()`
+	# @used-by :meth:`ActivePolicyProjection.__is_disallowed_hop()`
+	# @used-by :meth:`ActivePolicyProjection.__is_legacy_anon_child()`
+	# @used-by :meth:`ActivePolicyProjection.__walk_lineage()`
+	@staticmethod
+	def __is_child_ptr(ptr: Any) -> bool:
+		return isinstance(ptr, Mapping) and 'child' == str(ptr.get('role') or '').strip().lower()
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`ActivePolicyProjection.__walk_lineage()`
+	@classmethod
+	def __is_disallowed_hop(cls, ptr: Mapping[str, Any] | None, require_builder: bool) -> bool:
+		return cls.__is_blocked_hop(ptr) or (require_builder and cls.__is_child_ptr(ptr) and (not cls.__is_builder_child(ptr)))
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`ActivePolicyProjection.__is_blocked_hop()`
+	# @used-by :meth:`ActivePolicyProjection.resolve_freestyle_owner()`
+	@classmethod
+	def __is_intrinsic_ptr(cls, ptr: Mapping[str, Any] | None) -> bool:
+		return isinstance(ptr, Mapping) and (str(ptr.get('role') or '').strip().lower() in cls.INTRINSIC_FREESTYLE_ROLES or str(ptr.get('agent') or '').strip().lower() in cls.INTRINSIC_FREESTYLE_ROLES)
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`ActivePolicyProjection.resolve_issue_parent_cid()`
+	@classmethod
+	def __is_legacy_anon_child(cls, ptr: Mapping[str, Any] | None) -> bool:
+		return cls.__is_child_ptr(ptr) and (not str(ptr.get('parent_cid') or '').strip()) and (not str(ptr.get('agent') or '').strip())
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`ActivePolicyProjection.__walk_lineage()`
+	@classmethod
+	def __is_non_primary_terminal(cls, ptr: Mapping[str, Any] | None, blocked: bool) -> bool:
+		return (not blocked) and None is not ptr and (not cls.__is_primary_ptr(ptr))
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
+	# @used-by :meth:`ActivePolicyProjection.__is_non_primary_terminal()`
 	# @used-by :meth:`ActivePolicyProjection.__sync_preset_single()`
+	# @used-by :meth:`ActivePolicyProjection.resolve_issue_parent_cid()`
+	# @used-by :meth:`ActivePolicyProjection.resolve_turn_pointer()`
 	@classmethod
 	def __is_primary_ptr(cls, ptr: Any) -> bool:
-		return isinstance(ptr, dict) and str(ptr.get('role') or '').strip().lower() not in cls.__NON_PRIMARY_ROLES and str(ptr.get('agent') or '').strip().lower() not in cls.__NON_PRIMARY_ROLES
+		return isinstance(ptr, dict) and str(ptr.get('role') or '').strip().lower() not in cls.NON_PRIMARY_ROLES and str(ptr.get('agent') or '').strip().lower() not in cls.NON_PRIMARY_ROLES
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`ActivePolicyProjection.__is_blocked_hop()`
+	# @used-by :meth:`ActivePolicyProjection.resolve_freestyle_owner()`
+	@classmethod
+	def __is_releasing_reviewer_ptr(cls, ptr: Mapping[str, Any] | None) -> bool:
+		return isinstance(ptr, Mapping) and (str(ptr.get('role') or '').strip().lower() in cls.RELEASING_REVIEWER_ROLES or str(ptr.get('agent') or '').strip().lower() in cls.RELEASING_REVIEWER_ROLES)
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
@@ -84,6 +156,20 @@ class ActivePolicyProjection:
 		except OSError:
 			r = None
 		return r
+	# 2026-12-29
+	# "Implement FreestyleOverrideStore policy preset and CLI":
+	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`ActivePolicyProjection.sync_emergency()`
+	# @used-by :meth:`ActivePolicyProjection.sync_freestyle()`
+	@classmethod
+	def __sync_preset(cls, turns_dir: Path | str, conversation_id: str, preset_name: str, active: bool) -> Path | None:
+		tdir, cid = (Path(turns_dir).resolve(), str(conversation_id or '').strip().lower())
+		r: Path | None = None
+		if cid and tdir.is_dir():
+			r, launcher = cls.__sync_preset_single(tdir, cid, preset_name, active)
+			if None is not launcher and launcher.is_dir() and launcher != tdir:
+				cls.__sync_preset_single(launcher, cid, preset_name, active)
+		return r
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
@@ -107,20 +193,6 @@ class ActivePolicyProjection:
 			l_raw = str(ptr.get('launcher_turns_dir') or '').strip()
 			launcher = Path(l_raw).resolve() if l_raw else None
 		return (written, launcher)
-	# 2026-12-29
-	# "Implement FreestyleOverrideStore policy preset and CLI":
-	# https://github.com/dmitry-ai/harness/issues/1283
-	# @used-by :meth:`ActivePolicyProjection.sync_emergency()`
-	# @used-by :meth:`ActivePolicyProjection.sync_freestyle()`
-	@classmethod
-	def __sync_preset(cls, turns_dir: Path | str, conversation_id: str, preset_name: str, active: bool) -> Path | None:
-		tdir, cid = (Path(turns_dir).resolve(), str(conversation_id or '').strip().lower())
-		r: Path | None = None
-		if cid and tdir.is_dir():
-			r, launcher = cls.__sync_preset_single(tdir, cid, preset_name, active)
-			if None is not launcher and launcher.is_dir() and launcher != tdir:
-				cls.__sync_preset_single(launcher, cid, preset_name, active)
-		return r
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`ActivePolicyProjection.sync()`
 	@staticmethod
@@ -139,11 +211,37 @@ class ActivePolicyProjection:
 			l_raw = str(ptr.get('launcher_turns_dir') or '').strip()
 			launcher = Path(l_raw).resolve() if l_raw else None
 		return (written, launcher)
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`ActivePolicyProjection.resolve_emergency_owner()`
+	# @used-by :meth:`ActivePolicyProjection.resolve_freestyle_owner()`
+	# @used-by :meth:`ActivePolicyProjection.resolve_issue_parent_cid()`
+	# @used-by :meth:`ActivePolicyProjection.resolve_turn_pointer()`
+	@classmethod
+	def __walk_lineage(cls, turns_dir: Path | str, cid: str, *, require_builder: bool=False) -> tuple[str, Mapping[str, Any] | None, bool]:
+		cur, cur_ptr, seen, blocked = (cid, ActiveTurnPointer.read(turns_dir, cid), {cid}, False)
+		for hop in range(4):
+			if cls.__is_disallowed_hop(cur_ptr, require_builder or 0 < hop):
+				cur, cur_ptr, blocked = ('', None, True)
+				break
+			if not cls.__is_child_ptr(cur_ptr):
+				break
+			nxt = str(cur_ptr.get('parent_cid') or '').strip().lower()
+			if (not nxt) or nxt in seen:
+				cur, cur_ptr = ('', None)
+				break
+			seen.add(nxt)
+			cur, cur_ptr = (nxt, ActiveTurnPointer.read(turns_dir, nxt))
+		if cls.__is_non_primary_terminal(cur_ptr, blocked):
+			cur, cur_ptr, blocked = ('', None, True)
+		return (cur, cur_ptr, blocked)
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :meth:`ActivePolicyProjection.__merge_preset_digest()`
 	# @used-by :meth:`ActivePolicyProjection.sync()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.sync_begin_projection()`
+	# @used-by tests/141–160/151.py::T151::_seed_parent
 	@staticmethod
 	def project_digest(policy_doc: Mapping[str, Any] | None) -> dict[str, Any]:
 		doc = policy_doc if isinstance(policy_doc, Mapping) else {}
@@ -167,10 +265,14 @@ class ActivePolicyProjection:
 	# @used-by tests/101–120/103.py::T103::t10
 	# @used-by tests/101–120/103.py::T103::t11
 	# @used-by tests/101–120/106.py::T106::t7
+	# @used-by tests/141–160/151.py::T151::t1
 	# @used-by tests/81–100/82.py
 	@staticmethod
 	def read_digest(turns_dir: Path | str, conversation_id: str, turn_key: str) -> dict[str, Any] | None:
-		ptr = ActiveTurnPointer.read(turns_dir, conversation_id)
+		# 2026-12-29
+		# "Inherit parent policy and overrides from child active-context pointers":
+		# https://github.com/dmitry-ai/harness/issues/1288
+		_, ptr = ActivePolicyProjection.resolve_turn_pointer(turns_dir, conversation_id)
 		tk = str(turn_key or '').strip()
 		r: dict[str, Any] | None = None
 		if isinstance(ptr, dict) and tk and tk == str(ptr.get('turn_key') or '').strip() and isinstance(ptr.get(ActivePolicyProjection.DIGEST_KEY), dict):
@@ -180,9 +282,68 @@ class ActivePolicyProjection:
 			if None is not cur_sig and cur_sig == ptr.get('state_sig') and cur_sig == dig.get('policy_state_sig'):
 				r = dict(dig)
 		return r
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.overlay_policy()`
+	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.record_bypassed_for_payload()`
+	# @used-by tests/141–160/151.py::T151::t8
+	@classmethod
+	def resolve_emergency_owner(cls, turns_dir: Path | str, conversation_id: str) -> tuple[str, bool]:
+		cid = str(conversation_id or '').strip().lower()
+		if not cid:
+			r: tuple[str, bool] = ('', True)
+		else:
+			root_cid, _, blocked = cls.__walk_lineage(turns_dir, cid, require_builder=True)
+			r = (root_cid, False) if (not blocked) and root_cid else ('', True)
+		return r
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.__is_active_for_cid()`
+	@classmethod
+	def resolve_freestyle_owner(cls, turns_dir: Path | str, conversation_id: str) -> tuple[str, bool, bool]:
+		cid = str(conversation_id or '').strip().lower()
+		ptr = ActiveTurnPointer.read(turns_dir, cid) if cid else None
+		if (not cid) or cls.__is_releasing_reviewer_ptr(ptr):
+			r: tuple[str, bool, bool] = ('', False, True)
+		elif cls.__is_intrinsic_ptr(ptr):
+			r = ('', True, False)
+		else:
+			root_cid, _, blocked = cls.__walk_lineage(turns_dir, cid, require_builder=False)
+			r = (root_cid, False, False) if (not blocked) and root_cid else ('', False, True)
+		return r
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.__resolve_child_target()`
+	# @used-by tests/141–160/151.py::T151::t8
+	@classmethod
+	def resolve_issue_parent_cid(cls, turns_dir: Path | str, conversation_id: str) -> tuple[str, bool]:
+		cid = str(conversation_id or '').strip().lower()
+		ptr = ActiveTurnPointer.read(turns_dir, cid) if cid else None
+		if (not cid) or cls.__is_legacy_anon_child(ptr):
+			r: tuple[str, bool] = ('', False)
+		else:
+			root_cid, root_ptr, blocked = cls.__walk_lineage(turns_dir, cid, require_builder=True)
+			ok = (not blocked) and bool(root_cid) and (None is root_ptr or cls.__is_primary_ptr(root_ptr))
+			r = (root_cid if root_cid != cid else '', False) if ok else ('', True)
+		return r
+	# 2026-12-29
+	# "Inherit parent policy and overrides from child active-context pointers":
+	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`ActivePolicyProjection.read_digest()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__resolve_pointer_turn()`
+	# @used-by tests/141–160/151.py
+	@classmethod
+	def resolve_turn_pointer(cls, turns_dir: Path | str, conversation_id: str) -> tuple[str, Mapping[str, Any] | None]:
+		cid = str(conversation_id or '').strip().lower()
+		root_cid, root_ptr, blocked = cls.__walk_lineage(turns_dir, cid, require_builder=True) if cid else ('', None, True)
+		return (root_cid, root_ptr) if (not blocked) and root_cid and cls.__is_primary_ptr(root_ptr) else (cid, None)
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__commit_atomic()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.sync_begin_projection()`
 	# @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.write_policy()`
+	# @used-by tests/141–160/151.py::T151::t7
 	@staticmethod
 	def sync(turns_dir: Path | str, conversation_id: str, turn_key: str, policy_doc: Mapping[str, Any] | None) -> Path | None:
 		tdir, cid, tk = (Path(turns_dir).resolve(), str(conversation_id or '').strip(), str(turn_key or '').strip())
