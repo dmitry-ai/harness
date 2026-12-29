@@ -15,6 +15,7 @@ def dirty_blocking_main_files(main_repo: Path, branch: str) -> list[str]:
 def resolve_repo_verification_spec(main_repo: Path, wt_path: Path | None=None, *, slug: str | None=None) -> dict[str, Any] | None:
 	return VerificationSpecResolver(main_repo, wt_path, slug=slug).resolve()
 # @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
+# @used-by :func:`agent_tools.worktree_flow._runtime_land_opts()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 # @used-by :mod:`agent_tools.polyglot_land`
@@ -22,6 +23,7 @@ def run_polyglot_land_tests(main_repo: Path, wt_path: Path, *, spec: dict[str, A
 	return PolyglotTestRunner(main_repo, wt_path, spec=spec, base_ref=base_ref, run_fn=subprocess.run).run()
 # @used-by :func:`Df.Harness.lib.hook_addon_ops.dfh_check_close_companion_health()`
 # @used-by :func:`agent_tools.worktree_flow._merge_and_finalize()`
+# @used-by :func:`agent_tools.worktree_flow._runtime_land_opts()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 # @used-by :mod:`agent_tools.polyglot_land`

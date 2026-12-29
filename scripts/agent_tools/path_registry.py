@@ -116,6 +116,8 @@ def paths_report(project: str | Path | None=None, *, expand: str | None=None, ch
 # @used-by :func:`Df.Harness.lib.worktree.dfh_prepare_worktrees_base_dir()`
 # @used-by :func:`agent_tools.evidence.source_reference()`
 # @used-by :func:`agent_tools.repo_wait._workspace_code_repos()`
+# @used-by :func:`agent_tools.worktree_flow._dispatch_single_with_budget()`
+# @used-by :func:`agent_tools.worktree_flow._resolve_wait_ticket_repo()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 # @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__read_registry_paths()`

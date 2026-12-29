@@ -17,6 +17,7 @@ from . import polyglot_land, worktree_guard
 from .git_gate import GitRepoGate
 from .git_ignore import ensure_worktree_dir_ignored
 from .path_registry import project_paths
+import json
 import subprocess
 LAND_STAGE_POLICIES: dict[str, str] = {
 	'diff_coverage': 'executable_only',
@@ -46,15 +47,48 @@ def _apply_porcelain_line(cur: dict, line: str) -> None:
 # @used-by unused
 def _attach_land_telemetry(result: dict, plan: dict | None) -> dict:
 	return dfh_attach_land_telemetry(result, plan)
+# @used-by :func:`_dispatch_single_with_budget()`
 # @used-by :func:`worktree_land()`
 def _current_branch(repo: Path) -> str:
 	proc = GitRepoGate(repo).run_read(['rev-parse', '--abbrev-ref', 'HEAD'], check=False)
 	return proc.stdout.decode('utf-8', errors='replace').strip() if 0 == proc.returncode else ''
+# 2026-12-29
+# "Expose resumable cooperative worktree-land CLI ticket options":
+# https://github.com/dmitry-ai/harness/issues/1273
+# @used-by :func:`dispatch_worktree_land()`
+def _dispatch_single_with_budget(worktree: Path, kw: dict) -> dict:
+	from .worktree_land_flow import execute_worktree_land_opts
+	wt_path = Path(worktree).resolve()
+	if not is_linked_worktree(wt_path):
+		raise ValueError(f'Not a linked git worktree: {wt_path}')
+	main_repo = GitRepoGate(wt_path).main_repo()
+	ensure_worktree_dir_ignored(project_paths(main_repo).data_dir / 'repo-leases')
+	return execute_worktree_land_opts(main_repo, wt_path, _current_branch(wt_path), _runtime_land_opts(kw))
 # @used-by unused
 def _fail_land(main_repo: Path, wt_path: Path, branch: str, stage: str, error: str, *, test_runs: int=0, test_result: dict | None=None, plan: dict | None=None) -> dict:
 	return dfh_fail_land(main_repo, wt_path, branch, stage, error, test_runs=test_runs, test_result=test_result, plan=plan)
+# 2026-12-29
+# "Expose resumable cooperative worktree-land CLI ticket options":
+# https://github.com/dmitry-ai/harness/issues/1273
+# @used-by :func:`_resolve_wait_ticket_repo()`
+def _find_ticket_repo(base: Path, ticket_id: str) -> tuple[Path, Path] | None:
+	r: tuple[Path, Path] | None = None
+	for anc in (base, *base.parents):
+		ldir = anc / 'ꘖ/data/repo-leases'
+		if ldir.is_dir():
+			hit = next(ldir.glob(f'*-tickets/{ticket_id}.json'), None)
+			if None is not hit:
+				try:
+					raw = json.loads(hit.read_text(encoding='utf-8'))
+					if isinstance(raw, dict) and raw.get('repo'):
+						r = (Path(str(raw['repo'])).resolve(), ldir)
+						break
+				except (OSError, ValueError):
+					pass
+	return r
 # @used-by :func:`_merge_and_finalize()`
 # @used-by :func:`_rebase_and_test()`
+# @used-by :func:`_runtime_land_opts()`
 # @used-by :func:`worktree_begin()`
 # @used-by :func:`worktree_cleanup()`
 # @used-by :func:`worktree_land()`
@@ -69,9 +103,65 @@ def _merge_and_finalize(main_repo: Path, wt_path: Path, branch: str, target_bran
 # @used-by unused
 def _rebase_and_test(main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool, workers: int | None, no_tests_reason: str | None=None) -> tuple[dict | None, int, dict | None, dict | None]:
 	return WorktreeRebaseVerifier(main_repo, wt_path, branch, target_branch, run_tests=run_tests, workers=workers, no_tests_reason=no_tests_reason, git_exec_fn=_git_exec, polyglot_test_fn=polyglot_land.run_polyglot_land_tests).verify()
+# 2026-12-29
+# "Expose resumable cooperative worktree-land CLI ticket options":
+# https://github.com/dmitry-ai/harness/issues/1273
+# @used-by :func:`dispatch_worktree_land()`
+def _resolve_wait_ticket_repo(args, wts: list[Path], ticket_id: str) -> tuple[Path, Path | None]:
+	raw_repo = getattr(args, 'repo', None)
+	if None is not raw_repo:
+		p = Path(raw_repo).resolve()
+		repo = GitRepoGate(p).main_repo() if (p / '.git').exists() else p
+		r: tuple[Path, Path | None] = (repo, project_paths(repo).data_dir / 'repo-leases')
+	elif wts and (Path(wts[0]).resolve() / '.git').exists():
+		repo = GitRepoGate(Path(wts[0]).resolve()).main_repo()
+		r = (repo, project_paths(repo).data_dir / 'repo-leases')
+	else:
+		probe = Path(wts[0]).resolve() if wts else Path.cwd().resolve()
+		found = _find_ticket_repo(probe, ticket_id)
+		if None is not found:
+			r = found
+		elif (probe / '.git').exists():
+			repo = GitRepoGate(probe).main_repo()
+			r = (repo, project_paths(repo).data_dir / 'repo-leases')
+		else:
+			raise ValueError(f'Cannot resolve repository for --wait-ticket {ticket_id}; pass --repo <path>')
+	return r
+# 2026-12-29
+# "Expose resumable cooperative worktree-land CLI ticket options":
+# https://github.com/dmitry-ai/harness/issues/1273
+# @used-by :func:`_dispatch_single_with_budget()`
+# @used-by :func:`dispatch_worktree_land()`
+def _runtime_land_opts(kw: dict) -> dict:
+	return {'cleanup_fn': worktree_cleanup, 'git_exec_fn': _git_exec, 'health_fn': polyglot_land.run_repo_health_check, 'leases_dir': None, 'polyglot_test_fn': polyglot_land.run_polyglot_land_tests, 'post_merge_fn': None, 'promote_snapshot': None, 'snapshot_store': None, **kw}
+# 2026-12-29
+# "Expose resumable cooperative worktree-land CLI ticket options":
+# https://github.com/dmitry-ai/harness/issues/1273
+# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_worktree_land()`
+# @used-by tests/121–140/139.py::T139::t13
+# @used-by tests/121–140/139.py::T139::t14
+def dispatch_worktree_land(args) -> dict:
+	from .worktree_land_flow import execute_wait_ticket
+	if bool(getattr(args, 'keep', False)) and bool(getattr(args, 'remove', False)):
+		raise ValueError('Cannot combine --keep and --remove in worktree-land')
+	raw = getattr(args, 'worktree', None)
+	wts = [Path(w) for w in raw] if isinstance(raw, (list, tuple)) else ([Path(raw)] if None is not raw else [])
+	kw = {'no_tests_reason': args.no_tests_reason, 'owner': args.owner, 'push': bool(args.push), 'record_impact': bool(getattr(args, 'record_impact', False)), 'remove': not bool(args.keep), 'run_tests': not args.no_tests, 'suite_timeout': getattr(args, 'suite_timeout', None), 'tag': bool(args.tag), 'target_branch': args.target, 'wait_timeout': args.timeout, 'workers': args.workers}
+	budget, wt_id = (getattr(args, 'shell_wait_budget', None), str(getattr(args, 'wait_ticket', None) or '').strip())
+	if wt_id:
+		repo, ldir = _resolve_wait_ticket_repo(args, wts, wt_id)
+		r = execute_wait_ticket(repo, wt_id, _runtime_land_opts({**kw, 'leases_dir': ldir, 'shell_wait_budget': budget}))
+	elif not wts:
+		raise ValueError('worktree-land requires at least one worktree path unless --wait-ticket is specified')
+	elif 1 == len(wts):
+		r = _dispatch_single_with_budget(wts[0], {**kw, 'shell_wait_budget': budget}) if None is not budget else worktree_land(wts[0], **kw)
+	else:
+		r = worktree_land_batch(wts, **kw)
+	return r
 # @used-by :meth:`Df.Harness.Gate.RepoTagGate.RepoTagGate.__resolve_origin_push_target()`
 def git_config_file(code_repo: Path) -> Path:
 	return dfh_git_config_file(code_repo)
+# @used-by :func:`_dispatch_single_with_budget()`
 # @used-by :func:`prioritized_worktree_candidates()`
 # @used-by :func:`worktree_land()`
 # @used-by :func:`worktree_land_batch()`
@@ -99,11 +189,12 @@ def worktree_begin(repo: Path | str, task_id: str, *, base_ref: str='main', work
 	return WorktreeCreator(repo, task_id, base_ref=base_ref, worktrees_dir=worktrees_dir, git_exec_fn=_git_exec).begin()
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_worktree_cleanup()`
 # @used-by :func:`_merge_and_finalize()`
+# @used-by :func:`_runtime_land_opts()`
 # @used-by :func:`worktree_land()`
 # @used-by :func:`worktree_land_batch()`
 def worktree_cleanup(repo: Path | str, target: Path | str, *, force: bool=False) -> dict:
 	return WorktreeCleaner(repo, target, force=force, git_exec_fn=_git_exec, lock_finder_fn=worktree_guard.find_worktree_lock_holders).cleanup()
-# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_worktree_land()`
+# @used-by :func:`dispatch_worktree_land()`
 def worktree_land(worktree: Path | str, *, target_branch: str='main', run_tests: bool=True, push: bool=False, remove: bool=True, owner: str | None=None, wait_timeout: float=600.0, leases_dir: Path | None=None, workers: int | None=None, post_merge_fn=None, promote_snapshot: bool | None=None, snapshot_store: Path | None=None, tag: bool=False, max_optimistic_retries: int=2, no_tests_reason: str | None=None, record_impact: bool=False, suite_timeout: float | None=None) -> dict:
 	from .worktree_land_flow import execute_optimistic_worktree_land
 	wt_path = Path(worktree).resolve()
@@ -116,7 +207,7 @@ def worktree_land(worktree: Path | str, *, target_branch: str='main', run_tests:
 	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
 	return execute_optimistic_worktree_land(main_repo, wt_path, branch, target_branch=target_branch, run_tests=run_tests, push=push, remove=remove, owner=owner, wait_timeout=wait_timeout, leases_dir=leases_dir, workers=workers, post_merge_fn=post_merge_fn, promote_snapshot=promote_snapshot, snapshot_store=snapshot_store, tag=tag, max_optimistic_retries=max_optimistic_retries, no_tests_reason=no_tests_reason, git_exec_fn=_git_exec, cleanup_fn=worktree_cleanup, health_fn=polyglot_land.run_repo_health_check, polyglot_test_fn=polyglot_land.run_polyglot_land_tests, record_impact=record_impact, suite_timeout=suite_timeout)
 # 2026-12-21 "Implement CommentDiff-aware BatchWorktreeLander for parallel DAG worktrees": https://github.com/dmitry-ai/harness/issues/799
-# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_worktree_land()`
+# @used-by :func:`dispatch_worktree_land()`
 def worktree_land_batch(worktrees: Sequence[Path | str], *, target_branch: str='main', run_tests: bool=True, push: bool=False, remove: bool=True, owner: str | None=None, wait_timeout: float=600.0, leases_dir: Path | None=None, workers: int | None=None, post_merge_fn=None, promote_snapshot: bool | None=None, snapshot_store: Path | None=None, tag: bool=False, max_optimistic_retries: int=2, no_tests_reason: str | None=None, worktrees_dir: Path | str | None=None, record_impact: bool=False, suite_timeout: float | None=None) -> dict:
 	if worktrees and None is leases_dir:
 		first = Path(worktrees[0]).resolve()

@@ -23,6 +23,7 @@ def _skipped_git_ignore_report() -> dict:
 # @used-by :func:`finalize_install_result()`
 def _skipped_meta_git_ignores_report() -> dict:
 	return {'valid': True, 'skipped': True, 'reason': 'isolated_primary', 'checked_count': 0, 'changed_count': 0, 'projects': [], 'written': [], 'issues': []}
+# @used-by :func:`agent_tools.worktree_flow._dispatch_single_with_budget()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 def ensure_worktree_dir_ignored(base_dir: Path | str) -> dict:

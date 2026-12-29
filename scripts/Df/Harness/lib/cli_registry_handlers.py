@@ -258,29 +258,13 @@ def dfh_exec_worktree_cleanup(args: Any) -> dict:
 	from agent_tools.worktree_flow import worktree_cleanup
 	return worktree_cleanup(args.repo, args.target, force=bool(args.force))
 # 2026-12-21 "Implement CommentDiff-aware BatchWorktreeLander for parallel DAG worktrees": https://github.com/dmitry-ai/harness/issues/799
-# @used-by unused
+# @used-by tests/121–140/139.py::T139::t12
 def dfh_exec_worktree_land(args: Any) -> dict:
-	from agent_tools.worktree_flow import worktree_land, worktree_land_batch
-	if args.keep and args.remove:
-		raise ValueError('Cannot combine --keep and --remove in worktree-land')
-	raw = args.worktree
-	wts = list(raw) if isinstance(raw, (list, tuple)) else [raw]
-	# 2026-12-24 "Fix full-anchor 900s timeout ceiling and cold-subprocess bottleneck in worktree-land": https://github.com/dmitry-ai/harness/issues/897
-	# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
-	kw = {'no_tests_reason': args.no_tests_reason, 'owner': args.owner, 'push': bool(args.push), 'record_impact': bool(getattr(args, 'record_impact', False)), 'remove': not bool(args.keep), 'run_tests': not args.no_tests, 'suite_timeout': getattr(args, 'suite_timeout', None), 'tag': bool(args.tag), 'target_branch': args.target, 'wait_timeout': args.timeout, 'workers': args.workers}
-	bypass_mc = bool(getattr(args, 'no_module_cache', False))
-	prev_mc = os.environ.get('HARNESS_NO_MODULE_CACHE')
-	if bypass_mc:
-		os.environ['HARNESS_NO_MODULE_CACHE'] = '1'
-	try:
-		r = worktree_land(wts[0], **kw) if 1 == len(wts) else worktree_land_batch(wts, **kw)
-	finally:
-		if bypass_mc:
-			if None is prev_mc:
-				os.environ.pop('HARNESS_NO_MODULE_CACHE', None)
-			else:
-				os.environ['HARNESS_NO_MODULE_CACHE'] = prev_mc
-	return r
+	# 2026-12-29
+	# "Expose resumable cooperative worktree-land CLI ticket options":
+	# https://github.com/dmitry-ai/harness/issues/1273
+	from agent_tools.worktree_flow import dispatch_worktree_land
+	return dispatch_worktree_land(args)
 # @used-by unused
 def dfh_exec_worktree_status(args: Any) -> dict:
 	from agent_tools.worktree_flow import worktree_status

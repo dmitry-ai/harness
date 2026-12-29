@@ -40,6 +40,8 @@ class RepoGate:
 	# @used-by :func:`agent_tools.git_gate.verify_repo_issue_ready_for_close()`
 	# @used-by :func:`agent_tools.git_gate.verify_staged_blob_sizes()`
 	# @used-by :func:`agent_tools.worktree_flow._current_branch()`
+	# @used-by :func:`agent_tools.worktree_flow._dispatch_single_with_budget()`
+	# @used-by :func:`agent_tools.worktree_flow._resolve_wait_ticket_repo()`
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land()`
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
@@ -242,6 +244,8 @@ class RepoGate:
 		return r
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_git_config_file()`
 	# @used-by :func:`agent_tools.git_gate._main_repo_for_worktree()`
+	# @used-by :func:`agent_tools.worktree_flow._dispatch_single_with_budget()`
+	# @used-by :func:`agent_tools.worktree_flow._resolve_wait_ticket_repo()`
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land()`
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.is_inside_harness_code()`

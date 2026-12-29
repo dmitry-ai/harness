@@ -25,6 +25,8 @@ class LandingQueue:
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.wait_for_ticket()`
 	# @used-by tests/121–140/129.py::T129::t15
 	# @used-by tests/121–140/129.py::T129::t16
+	# @used-by tests/121–140/139.py::T139::t12
+	# @used-by tests/121–140/139.py::T139::t14
 	# @used-by tests/121–140/139.py::T139::t2
 	# @used-by tests/121–140/139.py::T139::t3
 	# @used-by tests/121–140/139.py::T139::t4
@@ -126,6 +128,7 @@ class LandingQueue:
 	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.__run_batch_or_bisect()`
 	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.__run_single()`
 	# @used-by tests/121–140/129.py::T129::t15
+	# @used-by tests/121–140/139.py::T139::t12
 	# @used-by tests/121–140/139.py::T139::t4
 	# @used-by tests/121–140/139.py::T139::t7
 	def complete_ticket(self, ticket_id: str, status: str, *, result: dict[str, Any] | None=None, error: str | None=None) -> LandingTicket | None:
@@ -169,6 +172,7 @@ class LandingQueue:
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.wait_for_ticket()`
 	# @used-by :meth:`LandingQueue.wait_ticket()`
 	# @used-by tests/121–140/129.py::T129::t16
+	# @used-by tests/121–140/139.py::T139::t14
 	# @used-by tests/121–140/139.py::T139::t2
 	# @used-by tests/121–140/139.py::T139::t3
 	# @used-by tests/121–140/139.py::T139::t7

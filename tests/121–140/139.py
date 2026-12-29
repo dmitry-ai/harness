@@ -8,6 +8,7 @@ from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResoluti
 from Df.Harness.Git.BatchReplayEngine import BatchReplayEngine
 from Df.Harness.Git.BatchWorktreeLander import BatchWorktreeLander
 from Df.Harness.Git.CooperativeBatchCoordinator import CooperativeBatchCoordinator
+from Df.Harness.Git.DirtyMainChecker import DirtyMainChecker
 from Df.Harness.Git.LandAttemptLedger import LandAttemptLedger
 from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
 from Df.Harness.Git.LandingLease import LandingLease
@@ -15,10 +16,16 @@ from Df.Harness.Git.LandingQueue import LandingQueue
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.WorktreeDiffBaseSpecification import WorktreeDiffBaseSpecification
 from Df.Harness.Git.WorktreeLander import WorktreeLander
+from Df.Harness.Git.WorktreeMerger import WorktreeMerger
+from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
 from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 from Df.Harness.Tdd.Enforcement import Enforcement
 from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 from Df.Harness.Xref.Engine import Engine
+from Df.Harness.lib.cli_registry_defs import dfh_add_registered_parsers
+from Df.Harness.lib.cli_registry_handlers import dfh_exec_worktree_land
+from agent_tools.worktree_flow import dispatch_worktree_land
+import argparse
 import atexit
 import os
 import tempfile
@@ -205,7 +212,7 @@ class T139(unittest.TestCase):
 		wt.mkdir(exist_ok=True)
 		cfg = {'clock': clk, 'land_attempts_path': root / 'la.jsonl', 'leases_dir': root / 'ls', 'no_tests_reason': None, 'owner': 'd9', 'poll_interval': 0.1, 'post_merge_fn': None, 'promote_snapshot': False, 'push': False, 'remove': False, 'run_tests': False, 'snapshot_store': None, 'tag': False, 'target_branch': 'main', 'turn_key': 'tk9', 'wait_timeout': 0.2, 'workers': 1}
 		ok_s = {'branch': 'task/s1', 'head': '1' * 40, 'land_mode': 'cooperative_batch', 'landed': True, 'main_repo': root.as_posix(), 'pushed': False, 'removed': False, 'tag': None, 'tags': [], 'target_branch': 'main', 'test_result': {'ok': True, 'selection_mode': 'full_anchor', 'total_tests': 1}, 'test_runs': 1, 'valid': True, 'worktree': wt.as_posix()}
-		with patch.object(RepoGate, 'git', return_value=b''), patch.object(RepoGate, 'run_read', return_value=SimpleNamespace(returncode=0, stdout=b'')), patch.object(Enforcement, 'verify_worktree_land_parity', return_value={'verified': True, 'violations': []}), patch.object(WorktreeDiffBaseSpecification, 'probe_merge_tree', return_value=(True, 'tr')), patch('Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.full_suite_slot', side_effect=AssertionError('must not acquire slot when run_tests=False')), patch('Df.Harness.Git.WorktreeLander.SessionDetector.detect', return_value=('', '')), patch('Df.Harness.Git.WorktreeLander.DirtyMainChecker.find_blocking', return_value=[]), patch('Df.Harness.Git.WorktreeLander.WorktreeRebaseVerifier.verify', return_value=(None, 1, {'ok': True, 'selection_mode': 'full_anchor', 'total_tests': 1}, None)), patch('Df.Harness.Git.WorktreeLander.WorktreeMerger.merge', return_value=ok_s):
+		with patch.object(RepoGate, 'git', return_value=b''), patch.object(RepoGate, 'run_read', return_value=SimpleNamespace(returncode=0, stdout=b'')), patch.object(Enforcement, 'verify_worktree_land_parity', return_value={'verified': True, 'violations': []}), patch.object(WorktreeDiffBaseSpecification, 'probe_merge_tree', return_value=(True, 'tr')), patch('Df.Harness.TestRunner.WorkerSemaphore.WorkerSemaphore.full_suite_slot', side_effect=AssertionError('must not acquire slot when run_tests=False')), patch('Df.Harness.Git.WorktreeLander.SessionDetector.detect', return_value=('', '')), patch.object(DirtyMainChecker, 'find_blocking', return_value=[]), patch.object(WorktreeRebaseVerifier, 'verify', return_value=(None, 1, {'ok': True, 'selection_mode': 'full_anchor', 'total_tests': 1}, None)), patch.object(WorktreeMerger, 'merge', return_value=ok_s):
 			r1 = WorktreeLander(root, wt, 'task/s1', cfg).land()
 		self.assertTrue(r1['valid'] and r1['landed'] and 'cooperative_batch' == r1['land_mode'])
 	# 2026-12-29
@@ -246,10 +253,63 @@ class T139(unittest.TestCase):
 		rows = LandAttemptLedger.read_recent(root, ledger_path=lp)
 		self.assertTrue(b_ok['valid'] and 1 == len(rows) and rows[0]['valid'] and '1' * 40 == rows[0]['main_head_sha'] and '2' * 40 == rows[0]['landed_head_sha'] and wt_b.as_posix() in rows[0]['worktrees'])
 	# 2026-12-29
+	# "Expose resumable cooperative worktree-land CLI ticket options":
+	# https://github.com/dmitry-ai/harness/issues/1273
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		root, clk = (T139._dir('t12'), T139._clock(1_700_000_800.0))
+		ldir = root / 'ꘖ/data/repo-leases'
+		q = LandingQueue(root, leases_dir=ldir, clock=clk)
+		tk = T139._enqueue((q, clk, root), 'res1', push=False)
+		q.complete_ticket(tk.ticket_id, 'landed', result=T139._ok_single(root, tk))
+		p = argparse.ArgumentParser()
+		dfh_add_registered_parsers(p.add_subparsers(dest='cmd'), target_cmd='worktree-land')
+		ns0 = p.parse_args(['worktree-land', '--repo', str(root), '--wait-ticket', tk.ticket_id, '--shell-wait-budget', '2.5'])
+		self.assertTrue([] == ns0.worktree and root == ns0.repo and 2.5 == ns0.shell_wait_budget and (not hasattr(ns0, 'no_module_cache')))
+		with patch('agent_tools.worktree_flow.project_paths', return_value=SimpleNamespace(data_dir=root / 'ꘖ/data')):
+			r0 = dfh_exec_worktree_land(ns0)
+			gone_wt = root / 'ꘖ/data/worktrees/removed-wt'
+			r1 = dfh_exec_worktree_land(p.parse_args(['worktree-land', str(gone_wt), '--wait-ticket', tk.ticket_id]))
+		self.assertTrue(r0['valid'] and r0['landed'] and r1['valid'] and r1['landed'])
+	# 2026-12-29
+	# "Expose resumable cooperative worktree-land CLI ticket options":
+	# https://github.com/dmitry-ai/harness/issues/1273
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		root = T139._dir('t13')
+		base = {'keep': False, 'no_tests': False, 'no_tests_reason': None, 'owner': 'o', 'push': False, 'record_impact': False, 'remove': False, 'repo': None, 'shell_wait_budget': 3.0, 'suite_timeout': None, 'tag': False, 'target': 'main', 'timeout': 60.0, 'wait_ticket': None, 'workers': 2, 'worktree': []}
+		with self.assertRaises(ValueError):
+			dispatch_worktree_land(SimpleNamespace(**{**base, 'keep': True, 'remove': True}))
+		with self.assertRaises(ValueError):
+			dispatch_worktree_land(SimpleNamespace(**base))
+		wt = root / 'wt-b'
+		wt.mkdir(exist_ok=True)
+		(wt / '.git').write_text('gitdir: ../.git\n', encoding='utf-8')
+		seen: list[dict] = []
+		with patch('agent_tools.worktree_flow.GitRepoGate.main_repo', return_value=root), patch('agent_tools.worktree_flow.ensure_worktree_dir_ignored'), patch('agent_tools.worktree_flow._current_branch', return_value='task/b'), patch('agent_tools.worktree_land_flow.WorktreeLander', side_effect=lambda _m, _w, _b, o: (seen.append(o) or SimpleNamespace(land=lambda: {'landed': False, 'stage': 'queued_pending', 'valid': False}))):
+			res = dispatch_worktree_land(SimpleNamespace(**{**base, 'worktree': [wt]}))
+		self.assertTrue('queued_pending' == res['stage'] and 1 == len(seen) and 3.0 == seen[0]['shell_wait_budget'])
+	# 2026-12-29
+	# "Expose resumable cooperative worktree-land CLI ticket options":
+	# https://github.com/dmitry-ai/harness/issues/1273
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		root, clk = (T139._dir('t14'), T139._clock(1_700_000_900.0))
+		ldir = root / 'ꘖ/data/repo-leases'
+		q = LandingQueue(root, leases_dir=ldir, clock=clk)
+		tk = T139._enqueue((q, clk, root), 'lead1', push=False)
+		ns = SimpleNamespace(keep=False, no_tests=True, no_tests_reason=None, owner='o14', push=False, record_impact=False, remove=False, repo=root, shell_wait_budget=None, suite_timeout=None, tag=False, target='main', timeout=5.0, wait_ticket=tk.ticket_id, workers=1, worktree=[])
+		ok_s = {'branch': tk.branch, 'head': tk.head_sha, 'landed': True, 'main_repo': root.as_posix(), 'pushed': False, 'removed': True, 'tag': None, 'tags': [], 'target_branch': 'main', 'test_result': {'ok': True, 'selection_mode': 'full_anchor', 'total_tests': 1}, 'test_runs': 1, 'valid': True, 'worktree': tk.worktree_path}
+		with patch('agent_tools.worktree_flow.project_paths', return_value=SimpleNamespace(data_dir=root / 'ꘖ/data')), patch.object(RepoGate, 'git', return_value=b''), patch.object(RepoGate, 'run_read', return_value=SimpleNamespace(returncode=0, stdout=b'')), patch.object(DirtyMainChecker, 'find_blocking', return_value=[]), patch.object(WorktreeRebaseVerifier, 'verify', return_value=(None, 1, ok_s['test_result'], None)), patch.object(WorktreeMerger, 'merge', return_value=ok_s), patch.object(LandTimeoutEscalationSpecification, 'check_preflight', return_value=None), patch.object(LandAttemptLedger, 'record'), patch.object(ExecutionReceiptRepository, 'resolve_turns_dir', return_value=None):
+			res = dispatch_worktree_land(ns)
+		self.assertTrue(res['valid'] and res['landed'] and 'landed' == q.get_ticket(tk.ticket_id).status)
+	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
 	# @used-by :meth:`T139.t10()`
 	# @used-by :meth:`T139.t11()`
+	# @used-by :meth:`T139.t12()`
+	# @used-by :meth:`T139.t14()`
 	# @used-by :meth:`T139.t2()`
 	# @used-by :meth:`T139.t3()`
 	# @used-by :meth:`T139.t4()`
@@ -269,6 +329,9 @@ class T139(unittest.TestCase):
 	# @used-by :meth:`T139.t1()`
 	# @used-by :meth:`T139.t10()`
 	# @used-by :meth:`T139.t11()`
+	# @used-by :meth:`T139.t12()`
+	# @used-by :meth:`T139.t13()`
+	# @used-by :meth:`T139.t14()`
 	# @used-by :meth:`T139.t2()`
 	# @used-by :meth:`T139.t3()`
 	# @used-by :meth:`T139.t4()`
@@ -289,6 +352,8 @@ class T139(unittest.TestCase):
 	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
+	# @used-by :meth:`T139.t12()`
+	# @used-by :meth:`T139.t14()`
 	# @used-by :meth:`T139.t2()`
 	# @used-by :meth:`T139.t3()`
 	# @used-by :meth:`T139.t4()`
@@ -313,6 +378,7 @@ class T139(unittest.TestCase):
 	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
+	# @used-by :meth:`T139.t12()`
 	# @used-by :meth:`T139.t2()`
 	# @used-by :meth:`T139.t3()`
 	# @used-by :meth:`T139.t4()`

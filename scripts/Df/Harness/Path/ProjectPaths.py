@@ -276,6 +276,8 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.storage.dfh_data_dir_for()`
 	# @used-by :func:`Df.Harness.lib.text_workflow.dfh_text_folder()`
 	# @used-by :func:`Df.Harness.lib.trace_review._arch_target_repo_roots()`
+	# @used-by :func:`agent_tools.worktree_flow._dispatch_single_with_budget()`
+	# @used-by :func:`agent_tools.worktree_flow._resolve_wait_ticket_repo()`
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land()`
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 	# @used-by :meth:`Df.Harness.Analysis.Merger.Merger.__load_base()`

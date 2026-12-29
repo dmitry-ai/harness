@@ -33,6 +33,7 @@ from Df.Harness.lib.worktree import dfh_fail_land
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorktreeLander:
 	# @used-by :func:`agent_tools.worktree_land_flow.execute_optimistic_worktree_land()`
+	# @used-by :func:`agent_tools.worktree_land_flow.execute_worktree_land_opts()`
 	# @used-by :meth:`WorktreeLander.land_single_under_lease()`
 	# @used-by tests/121–140/139.py::T139::t4
 	# @used-by tests/121–140/139.py::T139::t9
@@ -123,6 +124,7 @@ class WorktreeLander:
 			rec = ExecutionReceiptRepository.record(kind, self.__build_land_receipt_payload(res['test_result'] if verified else {}, int(res.get('test_runs') or 0), started_ts), target_path=target_p, from_runner=True, **id_kw)
 			LandedRepoResolutionSpecification.mirror_landing(tdir or ExecutionReceiptRepository.resolve_turns_dir(self.__main_repo), rec)
 	# @used-by :func:`agent_tools.worktree_land_flow.execute_optimistic_worktree_land()`
+	# @used-by :func:`agent_tools.worktree_land_flow.execute_worktree_land_opts()`
 	# @used-by tests/121–140/139.py::T139::t4
 	# @used-by tests/121–140/139.py::T139::t9
 	def land(self) -> dict:
@@ -272,6 +274,7 @@ class WorktreeLander:
 	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
+	# @used-by :func:`agent_tools.worktree_land_flow.execute_wait_ticket()`
 	# @used-by tests/121–140/139.py::T139::t4
 	# @used-by tests/121–140/139.py::T139::t7
 	@classmethod
