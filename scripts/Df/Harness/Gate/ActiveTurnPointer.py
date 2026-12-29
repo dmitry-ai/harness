@@ -348,6 +348,8 @@ class ActiveTurnPointer:
 	# @used-by tests/81–100/81.py
 	# @used-by tests/81–100/81.py::T81::t1
 	# @used-by tests/81–100/81.py::T81::t4
+	# @used-by tests/81–100/81.py::T81::t5
+	# @used-by tests/81–100/81.py::T81::t6
 	@classmethod
 	def read(cls, turns_dir: Path | str, conversation_id: str) -> dict[str, Any] | None:
 		data, norm_cid = (None, str(conversation_id or '').strip().lower())

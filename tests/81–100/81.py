@@ -14,6 +14,7 @@ import atexit
 import check_pre_invocation
 import json
 import shutil
+import sqlite3
 import tempfile
 import unittest
 # 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
@@ -89,9 +90,84 @@ class T81(unittest.TestCase):
 		self.assertEqual('codex', ActiveTurnPointer.read(tdir, '44444444-4444-4444-8444-444444444444')['platform'])
 		repo_root = Path(__file__).resolve().parents[2]
 		self.assertEqual([], dfh_evaluate_hot_hook_transitive_budgets(repo_root, ['scripts/check_pre_invocation.py', 'scripts/Df/Harness/Hook/PreInvocationGate.py', 'scripts/Df/Harness/Gate/ActiveTurnPointer.py']))
+	# 2026-12-30
+	# "Persist child parent_cid and agent in fast-exit PreInvocation hooks":
+	# https://github.com/dmitry-ai/harness/issues/1299
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		root, tdir, _ = self._seed_ws('c5')
+		be, pcid, c1, c2 = (root / 'be', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333')
+		self._seed_ag_db(be, True, [(c1, pcid.upper(), 'Arch-Auditor')])
+		self.assertEqual({}, check_pre_invocation.evaluate_pre_invocation_payload({'conversationId': c1, 'cwd': str(root)}, backend_override=be))
+		p1 = ActiveTurnPointer.read(tdir, c1)
+		self.assertEqual((pcid, 'arch-auditor', 'child'), (p1['parent_cid'], p1['agent'], p1['role']))
+		be_leg = root / 'be_leg'
+		self._seed_ag_db(be_leg, False, [(c2, pcid, '')])
+		self.assertEqual({}, check_pre_invocation.evaluate_pre_invocation_payload({'conversationId': c2, 'cwd': str(root)}, backend_override=be_leg))
+		p2 = ActiveTurnPointer.read(tdir, c2)
+		self.assertEqual((pcid, 'child'), (p2['parent_cid'], p2['role']))
+		self.assertNotIn('agent', p2)
+	# 2026-12-30
+	# "Persist child parent_cid and agent in fast-exit PreInvocation hooks":
+	# https://github.com/dmitry-ai/harness/issues/1299
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		root, tdir, _ = self._seed_ws('c6')
+		db1, db2 = (root / 'oc1/opencode.db', root / 'oc2/opencode.db')
+		self._seed_oc_db(db1, True, [('ses_Child1', 'ses_Parent1', 'Freestyle-Oracle')])
+		self.assertEqual({}, check_pre_invocation.evaluate_pre_invocation_payload({'conversationId': 'ses_Child1', 'cwd': str(root), 'dbPath': str(db1), 'platform': 'opencode'}))
+		p1 = ActiveTurnPointer.read(tdir, 'ses_Child1')
+		self.assertEqual(('ses_Parent1', 'freestyle-oracle', 'child'), (p1['parent_cid'], p1['agent'], p1['role']))
+		self._seed_oc_db(db2, False, [('ses_Child2', 'ses_Parent2', '')])
+		self.assertEqual({}, check_pre_invocation.evaluate_pre_invocation_payload({'conversationId': 'ses_Child2', 'cwd': str(root), 'dbPath': str(db2), 'platform': 'opencode'}))
+		p2 = ActiveTurnPointer.read(tdir, 'ses_Child2')
+		self.assertEqual(('ses_Parent2', 'child'), (p2['parent_cid'], p2['role']))
+		self.assertNotIn('agent', p2)
+		self.assertEqual([], dfh_evaluate_hot_hook_transitive_budgets(self._WT, ['scripts/check_pre_invocation.py', 'scripts/pre_invocation_oc_fast.py']))
+	# 2026-12-30
+	# "Persist child parent_cid and agent in fast-exit PreInvocation hooks":
+	# https://github.com/dmitry-ai/harness/issues/1299
+	# @used-by :meth:`T81.t5()`
+	@staticmethod
+	def _seed_ag_db(be: Path, with_agent: bool, rows: list[tuple[str, str, str]]) -> None:
+		be.mkdir(parents=True, exist_ok=True)
+		conn = sqlite3.connect(be / 'conversation_summaries.db')
+		try:
+			cols = 'conversation_id TEXT, parent_conversation_id TEXT, agent_name TEXT' if with_agent else 'conversation_id TEXT, parent_conversation_id TEXT'
+			conn.execute(f'CREATE TABLE conversation_summaries ({cols})')
+			for cid, pcid, ag in rows:
+				if with_agent:
+					conn.execute('INSERT INTO conversation_summaries VALUES (?, ?, ?)', (cid, pcid, ag))
+				else:
+					conn.execute('INSERT INTO conversation_summaries VALUES (?, ?)', (cid, pcid))
+			conn.commit()
+		finally:
+			conn.close()
+	# 2026-12-30
+	# "Persist child parent_cid and agent in fast-exit PreInvocation hooks":
+	# https://github.com/dmitry-ai/harness/issues/1299
+	# @used-by :meth:`T81.t6()`
+	@staticmethod
+	def _seed_oc_db(db_p: Path, with_agent: bool, rows: list[tuple[str, str, str]]) -> None:
+		db_p.parent.mkdir(parents=True, exist_ok=True)
+		conn = sqlite3.connect(db_p)
+		try:
+			cols = 'id TEXT, parent_id TEXT, agent TEXT' if with_agent else 'id TEXT, parent_id TEXT'
+			conn.execute(f'CREATE TABLE session_v2 ({cols})')
+			conn.execute('CREATE TABLE session_message (session_id TEXT, seq INT, type TEXT)')
+			for sid, pid, ag in rows:
+				if with_agent:
+					conn.execute('INSERT INTO session_v2 VALUES (?, ?, ?)', (sid, pid, ag))
+				else:
+					conn.execute('INSERT INTO session_v2 VALUES (?, ?)', (sid, pid))
+			conn.commit()
+		finally:
+			conn.close()
 	# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
 	# @used-by :meth:`T81.t2()`
 	# @used-by :meth:`T81.t3()`
+	# @used-by :meth:`T81.t5()`
+	# @used-by :meth:`T81.t6()`
 	@classmethod
 	def _seed_ws(cls, name: str, slug: str='acme/demo') -> tuple[Path, Path, Path]:
 		root = cls._TMP_ROOT / name

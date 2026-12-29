@@ -184,15 +184,19 @@ def _fast_resolve_root(payload: dict) -> Path | None:
 	raw = cwd_raw or (ws[0].strip() if isinstance(ws, list) and 1 == len(ws) and isinstance(ws[0], str) else '')
 	return _fast_path_from_raw(raw) if raw else None
 # @used-by :func:`_fast_ag_exit()`
-def _fast_summary_primary(backend: Path, cid: str) -> str:
-	r = 'unavailable'
+def _fast_summary_primary(backend: Path, cid: str) -> tuple[str, str, str]:
+	# 2026-12-30
+	# "Persist child parent_cid and agent in fast-exit PreInvocation hooks":
+	# https://github.com/dmitry-ai/harness/issues/1299
+	r: tuple[str, str, str] = ('unavailable', '', '')
 	try:
 		with closing(sqlite3.connect((backend / 'conversation_summaries.db').resolve().as_uri() + '?mode=ro', uri=True)) as conn:
-			row = conn.execute('SELECT parent_conversation_id FROM conversation_summaries WHERE conversation_id=?', (cid,)).fetchone()
+			col = "COALESCE(agent_name, '')" if any(('agent_name' == str(c[1]).lower() for c in conn.execute('PRAGMA table_info(conversation_summaries)'))) else "''"
+			row = conn.execute(f"SELECT COALESCE(parent_conversation_id, ''), {col} FROM conversation_summaries WHERE lower(conversation_id)=?", (cid,)).fetchone()
 			if None is not row:
-				r = 'child' if bool(row[0]) else 'primary'
+				r = ('child', p_cid, str(row[1]).strip().lower()) if (p_cid := str(row[0]).strip().lower()) else ('primary', '', '')
 	except Exception:
-		r = 'unavailable'
+		r = ('unavailable', '', '')
 	return r
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_primary_covered()`
@@ -247,11 +251,14 @@ def _fast_write_active_context(t_dir: Path, cid: str, data: dict) -> None:
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_ag_exit()`
 # @used-by tests/81–100/81.py::T81::t1
-def _fast_write_child_context(root: Path, backend: Path, cid: str) -> None:
+def _fast_write_child_context(root: Path, backend: Path, cid: str, child_meta: tuple[str, str]=('', '')) -> None:
 	t_dir = _fast_default_turns_dir(root)
 	if None is not t_dir:
 		# 2026-12-27 "Persist turn pointer platform for CLI issue scope resolution": https://github.com/dmitry-ai/harness/issues/1056
-		_fast_write_active_context(t_dir, cid, {'backend': str(backend.resolve()), 'canon_root': str(root.resolve()), 'conversation_id': cid, 'platform': 'antigravity', 'role': 'child', 'schema_version': 1, 'updated_at': time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())})
+		# 2026-12-30
+		# "Persist child parent_cid and agent in fast-exit PreInvocation hooks":
+		# https://github.com/dmitry-ai/harness/issues/1299
+		_fast_write_active_context(t_dir, cid, {**({'agent': child_meta[1]} if child_meta[1] else {}), 'backend': str(backend.resolve()), 'canon_root': str(root.resolve()), 'conversation_id': cid, **({'parent_cid': child_meta[0]} if child_meta[0] else {}), 'platform': 'antigravity', 'role': 'child', 'schema_version': 1, 'updated_at': time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())})
 # @used-by unused
 def _format_turn_begin_message(canon_root: Path, res: dict) -> dict:
 	_ensure_scripts_on_path()
@@ -333,12 +340,15 @@ def _fast_ag_exit(payload: dict, backend_override: Path | None) -> dict | None:
 		t_path_raw = str(payload.get('transcriptPath') or '').strip()
 		backend = _fast_backend(t_path_raw, backend_override)
 		if None is not backend:
-			p_status = _fast_summary_primary(backend, cid)
+			# 2026-12-30
+			# "Persist child parent_cid and agent in fast-exit PreInvocation hooks":
+			# https://github.com/dmitry-ai/harness/issues/1299
+			p_status, p_cid, ag = _fast_summary_primary(backend, cid)
 			# 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 			if 'primary' == p_status and _fast_primary_covered(root, backend, cid, t_path_raw):
 				r = {}
 			elif 'child' == p_status:
-				_fast_write_child_context(root, backend, cid)
+				_fast_write_child_context(root, backend, cid, (p_cid, ag))
 				r = {}
 	return r
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
@@ -367,6 +377,8 @@ def _turns_dir(canon_root: Path) -> Path:
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`git_fixture_cache._dispatch_hook()`
 # @used-by :func:`main()`
+# @used-by tests/81–100/81.py::T81::t5
+# @used-by tests/81–100/81.py::T81::t6
 def evaluate_pre_invocation_payload(payload: dict, *, backend_override: Path | None=None) -> dict:
 	fast = _try_fast_exit(payload, backend_override=backend_override)
 	if None is not fast:

@@ -376,6 +376,7 @@ def dfh_evaluate_hook_source(rel_path: str, source: str) -> list[str]:
 # @used-by tests/61–80/77.py::T77::t1
 # @used-by tests/81–100/81.py
 # @used-by tests/81–100/81.py::T81::t4
+# @used-by tests/81–100/81.py::T81::t6
 # @used-by tests/81–100/89.py
 # @used-by tests/81–100/89.py::T89::t7
 def dfh_evaluate_hot_hook_transitive_budgets(repo_root: Path, target_rels: Sequence[str]) -> list[str]:
