@@ -78,6 +78,7 @@ import hashlib
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
 # @used-by tests/141–160/160.py::T160::t4
 # @used-by tests/141–160/160.py::T160::t5
+# @used-by tests/161–180/164.py::T164::_seed_pkg_and_prior
 def df_sha256(data: bytes) -> str:
 	return hashlib.sha256(data).hexdigest()
 # Return lowercase hex SHA-256 digest of a file's raw bytes.

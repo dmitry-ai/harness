@@ -51,6 +51,7 @@ class PackageEnvelopeReader:
 	# @used-by :func:`agent_tools.review.subject_digest()`
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__build_data()`
 	# @used-by :meth:`PackageEnvelopeReader.read_envelope()`
+	# @used-by tests/161–180/164.py::T164::_seed_pkg_and_prior
 	@staticmethod
 	def subject_digest(package: dict) -> str:
 		fields = ('project_root', 'job_id', 'requests', 'response', 'kb_inputs', 'evidence_inputs') if 'client_text' != package.get('kind') else ('project_root', 'job_id', 'requests', 'target', 'kb_inputs', 'evidence_inputs')

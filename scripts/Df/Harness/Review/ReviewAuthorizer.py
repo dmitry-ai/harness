@@ -16,6 +16,7 @@ class ReviewAuthorizer:
 	# @used-by :meth:`Df.Harness.Workflow.AnswerRecorder.AnswerRecorder.__authorize_and_select()`
 	# @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.run()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__run_approval_gate()`
+	# @used-by tests/161–180/164.py::T164::t2
 	def __init__(self, root, state: dict, *, response=None, package_path=None, request_ids=None, analysis_fn=None, package_reader=None, update_cache_fn=None, check_project_fn=None, inside_fn=None) -> None:
 		self.__root = root
 		self.__state = state
@@ -81,6 +82,7 @@ class ReviewAuthorizer:
 	# @used-by :meth:`Df.Harness.Workflow.AnswerRecorder.AnswerRecorder.__authorize_and_select()`
 	# @used-by :meth:`Df.Harness.Workflow.FinalizeStageRunner.FinalizeStageRunner.run()`
 	# @used-by :meth:`Df.Harness.Workflow.StageCompleter.StageCompleter.__run_approval_gate()`
+	# @used-by tests/161–180/164.py::T164::t2
 	def authorize(self) -> dict:
 		value = self.__analysis_fn(self.__root)
 		self.__check_prereqs(value)
@@ -93,7 +95,9 @@ class ReviewAuthorizer:
 		selected = evaluator.select_authorized_group(groups)
 		if None is selected:
 			detail = '; '.join(dict.fromkeys(diagnostics))
-			raise ValueError('Need current answer-bound approved A.A review; significant risk defaults to one independent adversarial falsifier reviewer (or two independent reviewers in standard/escalation mode)' + (': ' + detail if detail else ''))
+			# 2026-12-30 "Enforce single-falsifier scoped tracking in Review verifier":
+			# https://github.com/dmitry-ai/harness/issues/1317
+			raise ValueError('Need current answer-bound approved A.A review; significant risk requires one independent adversarial falsifier reviewer' + (': ' + detail if detail else ''))
 		path, package, eligible = selected
 		if None is self.__update_cache_fn:
 			MerkleCacheUpdater(self.__root, package, value, analysis_fn=self.__analysis_fn).update()
