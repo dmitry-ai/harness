@@ -17,15 +17,25 @@ class ReadCache:
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.check_commit_requires_parent()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__init__()`
 	# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__init__()`
+	# @used-by tests/121–140/123.py::T123::t10
 	# @used-by tests/121–140/123.py::T123::t5
 	# @used-by tests/121–140/123.py::T123::t7
+	# @used-by tests/121–140/123.py::T123::t8
+	# @used-by tests/121–140/123.py::T123::t9
 	# @used-by tests/21–40/29.py::T29::t1
 	# @used-by tests/21–40/29.py::T29::t12
 	# @used-by tests/21–40/29.py::T29::t5
 	def __init__(self) -> None:
 		self.__diff_cache: dict[tuple[Path, str, tuple[str, ...]], dict[str, set[str]]] = {}
+		# 2026-12-30
+		# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+		# https://github.com/dmitry-ai/harness/issues/1408
+		self.__grep_cache: dict[tuple[Path, str, str], tuple[tuple[str, ...], set[str]]] = {}
 		# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-		self.__log_cache: dict[tuple[Path, str], tuple[dict[str, str], dict[str, list[str]], dict[str, set[str]], dict[str, list[str]], bool]] = {}
+		# 2026-12-30
+		# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+		# https://github.com/dmitry-ai/harness/issues/1408
+		self.__log_cache: dict[tuple[Path, str], tuple[dict[str, list[str]], dict[str, list[str]], dict[str, set[str]], dict[str, list[str]], bool]] = {}
 		self.__status_cache: dict[tuple[Path, str], list[tuple[str, str, str]]] = {}
 		# 2026-12-30
 		# "Allow distinct pushed semver release batches in TurnProvenanceRepository":
@@ -34,11 +44,24 @@ class ReadCache:
 		# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
 		self.__upstream_ancestor_cache: dict[tuple[Path, str, str], bool] = {}
 		self.__upstream_cache: dict[tuple[Path, str], tuple[bool, int]] = {}
+	# 2026-12-30
+	# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+	# https://github.com/dmitry-ai/harness/issues/1408
+	# @used-by :meth:`ReadCache.commits_for_issue()`
+	# @used-by :meth:`ReadCache.files_for_issue()`
+	def __cached_grep_issue(self, repo: Path, issue_url: str, extract_urls_fn) -> tuple[tuple[str, ...], set[str]]:
+		key = (*self.__key(repo), issue_url)
+		cached = self.__grep_cache.get(key)
+		if None is cached:
+			cached = self.__grep_issue_log(key[0], issue_url, extract_urls_fn)
+			self.__grep_cache[key] = cached
+		return cached
 	# @used-by :meth:`ReadCache.dirty_paths()`
 	# @used-by :meth:`ReadCache.dirty_referencing_issue()`
 	def __dirty_entries(self, repo: Path) -> list[tuple[str, str]]:
 		# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 		return [(code, rel_path) for code, rel_path, _ in self.__status_records(repo)]
+	# @used-by :meth:`ReadCache.__cached_grep_issue()`
 	# @used-by :meth:`ReadCache.__load_log()`
 	# @used-by :meth:`ReadCache.__status_records()`
 	# @used-by :meth:`ReadCache.__tracked_diff_urls()`
@@ -49,17 +72,17 @@ class ReadCache:
 		return (resolved, self.__read_head_oid(resolved))
 	# 2026-12-24 "Memoize immutable commit-addressed Git reads in ImmutableGitReadCache": https://github.com/dmitry-ai/harness/issues/908
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by :meth:`ReadCache.commits_for_issue()`
 	# @used-by :meth:`ReadCache.file_commit_url_history()`
 	# @used-by :meth:`ReadCache.files_for_issue()`
-	# @used-by :meth:`ReadCache.find_commit_for_issue()`
 	# @used-by :meth:`ReadCache.latest_commit_urls_for_files()`
-	def __load_log(self, repo: Path, extract_urls_fn) -> tuple[dict[str, str], dict[str, list[str]], dict[str, set[str]], dict[str, list[str]], bool]:
+	def __load_log(self, repo: Path, extract_urls_fn) -> tuple[dict[str, list[str]], dict[str, list[str]], dict[str, set[str]], dict[str, list[str]], bool]:
 		key = self.__key(repo)
 		cached = self.__log_cache.get(key)
 		if None is cached:
 			raw = ImmutableGitReadCache.read_text(key[0], ('-c', 'core.quotepath=false', 'log', f'-n{_LOG_MAX_COUNT}', '--format=%x1e%H%x1f%B%x1f', '--name-status'), timeout=60) or ''
-			issue_to_sha, file_to_urls, issue_to_files, file_to_hist, count = self.__parse_log_index(raw, extract_urls_fn)
-			cached = (issue_to_sha, file_to_urls, issue_to_files, file_to_hist, _LOG_MAX_COUNT > count)
+			issue_to_shas, file_to_urls, issue_to_files, file_to_hist, count = self.__parse_log_index(raw, extract_urls_fn)
+			cached = (issue_to_shas, file_to_urls, issue_to_files, file_to_hist, _LOG_MAX_COUNT > count)
 			self.__log_cache[key] = cached
 		return cached
 	# @used-by :meth:`ReadCache.__tracked_diff_urls()`
@@ -106,6 +129,18 @@ class ReadCache:
 				self.__diff_cache[dkey] = cached
 			r = cached
 		return r
+	# 2026-12-30
+	# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+	# https://github.com/dmitry-ai/harness/issues/1408
+	# @used-by :meth:`ReadCache.find_commit_for_issue()`
+	# @used-by tests/121–140/123.py::T123::t10
+	# @used-by tests/121–140/123.py::T123::t9
+	def commits_for_issue(self, repo: Path, issue_url: str, extract_urls_fn) -> tuple[str, ...]:
+		issue_to_shas, _, _, _, complete = self.__load_log(repo, extract_urls_fn)
+		found = tuple(issue_to_shas.get(issue_url) or ())
+		if (not found) and (not complete):
+			found = self.__cached_grep_issue(repo, issue_url, extract_urls_fn)[0]
+		return found
 	# @used-by :meth:`ReadCache.has_dirty_for_paths()`
 	# @used-by tests/21–40/29.py::T29::t1
 	def dirty_paths(self, repo: Path) -> list[str]:
@@ -131,6 +166,7 @@ class ReadCache:
 		_, _, _, file_to_hist, _ = self.__load_log(repo, extract_urls_fn)
 		return dfa_unique_fast([u for rel in paths for u in file_to_hist.get(rel.replace('\\', '/').removeprefix('./'), ())])
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
+	# @used-by tests/121–140/123.py::T123::t10
 	# @used-by tests/121–140/123.py::T123::t5
 	# @used-by tests/21–40/29.py::T29::t1
 	# @used-by tests/21–40/29.py::T29::t12
@@ -141,23 +177,20 @@ class ReadCache:
 		# https://github.com/dmitry-ai/harness/issues/1212
 		r = set(issue_to_files.get(issue_url) or ())
 		if (not r) and (not complete):
-			r = self.__grep_issue_files(Path(repo).resolve(), issue_url, extract_urls_fn)
+			# 2026-12-30
+			# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+			# https://github.com/dmitry-ai/harness/issues/1408
+			r = set(self.__cached_grep_issue(repo, issue_url, extract_urls_fn)[1])
 		return r
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.verify()`
+	# @used-by tests/121–140/123.py::T123::t10
 	def find_commit_for_issue(self, repo: Path, issue_url: str, extract_urls_fn) -> str:
 		# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-		issue_to_sha, _, _, _, complete = self.__load_log(repo, extract_urls_fn)
-		r = issue_to_sha.get(issue_url, '')
-		if (not r) and (not complete):
-			proc = self.__git_read(Path(repo).resolve(), ['log', f'--grep={issue_url}', '--fixed-strings', '--format=%H%x1f%B%x1e'])
-			if 0 == proc.returncode and proc.stdout:
-				for rec in proc.stdout.decode('utf-8', errors='replace').split('\x1e'):
-					if '\x1f' in rec:
-						sha_cand, msg_cand = rec.split('\x1f', 1)
-						if issue_url in extract_urls_fn(msg_cand):
-							r = sha_cand.strip()
-							break
-		return r
+		# 2026-12-30
+		# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+		# https://github.com/dmitry-ai/harness/issues/1408
+		shas = self.commits_for_issue(repo, issue_url, extract_urls_fn)
+		return shas[0] if shas else ''
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__check_repo_commits_and_files()`
 	def has_dirty_for_paths(self, repo: Path, rel_paths: list[str]) -> bool:
 		dirty = self.dirty_paths(repo)
@@ -252,10 +285,9 @@ class ReadCache:
 		except OSError:
 			r = set()
 		return r
-	# @used-by :meth:`ReadCache.__grep_issue_files()`
+	# @used-by :meth:`ReadCache.__grep_issue_log()`
 	# @used-by :meth:`ReadCache.__status_records()`
 	# @used-by :meth:`ReadCache.__tracked_diff_urls()`
-	# @used-by :meth:`ReadCache.find_commit_for_issue()`
 	# @used-by :meth:`ReadCache.is_commit_on_upstream()`
 	# @used-by :meth:`ReadCache.latest_commit_urls_for_files()`
 	# @used-by :meth:`ReadCache.upstream_unpushed()`
@@ -266,20 +298,28 @@ class ReadCache:
 	# 2026-12-29
 	# "Fix ReadCache.files_for_issue fallback beyond 100 commits":
 	# https://github.com/dmitry-ai/harness/issues/1212
-	# @used-by :meth:`ReadCache.files_for_issue()`
+	# 2026-12-30
+	# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+	# https://github.com/dmitry-ai/harness/issues/1408
+	# @used-by :meth:`ReadCache.__cached_grep_issue()`
 	@classmethod
-	def __grep_issue_files(cls, repo: Path, issue_url: str, extract_urls_fn) -> set[str]:
+	def __grep_issue_log(cls, repo: Path, issue_url: str, extract_urls_fn) -> tuple[tuple[str, ...], set[str]]:
 		proc = cls.__git_read(repo, ['-c', 'core.quotepath=false', 'log', f'--grep={issue_url}', '--fixed-strings', '--format=%x1e%H%x1f%B%x1f', '--name-status'])
 		raw = proc.stdout.decode('utf-8', errors='replace') if 0 == proc.returncode and proc.stdout else ''
-		_, _, by_issue, _, _ = cls.__parse_log_index(raw, extract_urls_fn)
-		return set(by_issue.get(issue_url) or ())
+		by_shas, _, by_issue, _, _ = cls.__parse_log_index(raw, extract_urls_fn)
+		return (tuple(by_shas.get(issue_url) or ()), set(by_issue.get(issue_url) or ()))
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`ReadCache.__parse_log_index()`
 	@staticmethod
-	def __index_log_record(sha: str, urls: list[str], files_blob: str, issue_to_sha: dict[str, str], file_to_urls: dict[str, list[str]], issue_to_files: dict[str, set[str]], file_to_hist: dict[str, list[str]]) -> None:
+	def __index_log_record(sha: str, urls: list[str], files_blob: str, issue_to_shas: dict[str, list[str]], file_to_urls: dict[str, list[str]], issue_to_files: dict[str, set[str]], file_to_hist: dict[str, list[str]]) -> None:
 		rels = ReadCache.__parse_log_paths(files_blob)
 		for url in urls:
-			issue_to_sha.setdefault(url, sha)
+			# 2026-12-30
+			# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+			# https://github.com/dmitry-ai/harness/issues/1408
+			shas = issue_to_shas.setdefault(url, [])
+			if sha and sha not in shas:
+				shas.append(sha)
 			issue_to_files.setdefault(url, set()).update(rels)
 		for rel in rels:
 			file_to_urls.setdefault(rel, urls)
@@ -299,11 +339,14 @@ class ReadCache:
 			r = []
 		return r
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
-	# @used-by :meth:`ReadCache.__grep_issue_files()`
+	# @used-by :meth:`ReadCache.__grep_issue_log()`
 	# @used-by :meth:`ReadCache.__load_log()`
 	@staticmethod
-	def __parse_log_index(raw_out: str, extract_urls_fn) -> tuple[dict[str, str], dict[str, list[str]], dict[str, set[str]], dict[str, list[str]], int]:
-		issue_to_sha: dict[str, str] = {}
+	def __parse_log_index(raw_out: str, extract_urls_fn) -> tuple[dict[str, list[str]], dict[str, list[str]], dict[str, set[str]], dict[str, list[str]], int]:
+		# 2026-12-30
+		# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+		# https://github.com/dmitry-ai/harness/issues/1408
+		issue_to_shas: dict[str, list[str]] = {}
 		file_to_urls: dict[str, list[str]] = {}
 		issue_to_files: dict[str, set[str]] = {}
 		file_to_hist: dict[str, list[str]] = {}
@@ -312,8 +355,8 @@ class ReadCache:
 			parts = rec.split('\x1f')
 			if 3 <= len(parts):
 				rec_count += 1
-				ReadCache.__index_log_record(parts[0].strip(), dfa_unique_fast(extract_urls_fn(parts[1])), parts[2], issue_to_sha, file_to_urls, issue_to_files, file_to_hist)
-		return (issue_to_sha, file_to_urls, issue_to_files, file_to_hist, rec_count)
+				ReadCache.__index_log_record(parts[0].strip(), dfa_unique_fast(extract_urls_fn(parts[1])), parts[2], issue_to_shas, file_to_urls, issue_to_files, file_to_hist)
+		return (issue_to_shas, file_to_urls, issue_to_files, file_to_hist, rec_count)
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`ReadCache.__index_log_record()`
 	@staticmethod

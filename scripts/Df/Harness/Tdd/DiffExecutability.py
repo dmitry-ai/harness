@@ -159,7 +159,10 @@ class DiffExecutability:
 	# @used-by :meth:`DiffExecutability.classify_git_range()`
 	@staticmethod
 	def __git_diff_entries(repo: Path, base_ref: str, head_ref: str) -> list[tuple[str, str, str | None]] | None:
-		raw = DiffExecutability.__git_read_bytes(repo, ['diff', '--name-status', '-z', f'{base_ref}..{head_ref}'])
+		# 2026-12-30
+		# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+		# https://github.com/dmitry-ai/harness/issues/1408
+		raw = DiffExecutability.__git_read_bytes(repo, ['diff', '--cached', '--name-status', '-z', base_ref] if not head_ref else ['diff', '--name-status', '-z', f'{base_ref}..{head_ref}'])
 		if None is raw:
 			r = None
 		else:
@@ -222,7 +225,10 @@ class DiffExecutability:
 			r = MechanicalExemption.find_matching_recipes(repo, message=message, project_root=project_root)
 		else:
 			all_recipes = MechanicalExemption.find_matching_recipes(repo, project_root=project_root)
-			if not all_recipes:
+			# 2026-12-30
+			# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+			# https://github.com/dmitry-ai/harness/issues/1408
+			if (not all_recipes) or (not head_ref):
 				r = []
 			else:
 				raw_msgs = CommentDiff.git_read_text(repo, ['log', '--format=%B%x00', f'{base_ref}..{head_ref}']) or ''
@@ -254,6 +260,8 @@ class DiffExecutability:
 	# @used-by :func:`agent_tools.tdd.diff_executability.classify_git_range()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffContract.DiffContract.should_run_snapshot_canary()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.verify()`
+	# @used-by :meth:`DiffExecutability.filter_substantive_commits()`
+	# @used-by :meth:`DiffExecutability.filter_substantive_staged()`
 	# @used-by :meth:`DiffExecutability.resolve_land_test_plan()`
 	# @used-by tests/1–20/6.py::T6::t3
 	# @used-by tests/61–80/71.py::T71::t13
@@ -307,6 +315,29 @@ class DiffExecutability:
 		else:
 			r = DiffExecutability.__classify_modified_text(path, old_text, new_text, (repo_root, message, project_root))
 		return r
+	# 2026-12-30
+	# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+	# https://github.com/dmitry-ai/harness/issues/1408
+	# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__issue_committed_pair()`
+	@staticmethod
+	def filter_substantive_commits(repo_root: Path, raw_paths: frozenset[str], shas: tuple[str, ...]) -> frozenset[str]:
+		skip = frozenset({'comment_only', 'unchanged', 'whitespace_only'})
+		seen, non_comment = (set(), set())
+		for sha in shas:
+			for path, cat in (DiffExecutability.classify_git_range(repo_root, f'{sha}^', sha).get('file_categories') or {}).items():
+				seen.add(path)
+				if cat not in skip:
+					non_comment.add(path)
+		return frozenset((p for p in raw_paths if p not in seen or p in non_comment))
+	# 2026-12-30
+	# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+	# https://github.com/dmitry-ai/harness/issues/1408
+	# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__project_open_tail()`
+	@staticmethod
+	def filter_substantive_staged(repo_root: Path, staged_paths: frozenset[str]) -> frozenset[str]:
+		skip = frozenset({'comment_only', 'unchanged', 'whitespace_only'})
+		cats = DiffExecutability.classify_git_range(repo_root, 'HEAD', '').get('file_categories') or {}
+		return frozenset((p for p in staged_paths if cats.get(p) not in skip))
 	# @used-by :func:`agent_tools.tdd.diff_executability.format_land_diff_telemetry()`
 	@staticmethod
 	def format_land_diff_telemetry(plan: dict[str, Any] | None, *, max_files: int=DEFAULT_MAX_REPORTED_FILES) -> dict[str, Any]:

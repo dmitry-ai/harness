@@ -25,6 +25,8 @@ class TurnProvenanceRepository:
 	# @used-by tests/121–140/123.py::T123::t4
 	# @used-by tests/121–140/123.py::T123::t6
 	# @used-by tests/121–140/123.py::T123::t7
+	# @used-by tests/121–140/123.py::T123::t8
+	# @used-by tests/121–140/123.py::T123::t9
 	# @used-by tests/21–40/29.py::T29::t12
 	# @used-by tests/21–40/29.py::T29::t13
 	# @used-by tests/21–40/29.py::T29::t14
@@ -144,10 +146,28 @@ class TurnProvenanceRepository:
 	# @used-by :meth:`TurnProvenanceRepository.__project_closed_epic()`
 	# @used-by :meth:`TurnProvenanceRepository.__project_closed_epic_child()`
 	# @used-by :meth:`TurnProvenanceRepository.__project_closed_predecessor()`
-	# @used-by :meth:`TurnProvenanceRepository.__project_open_tail()`
 	def __issue_committed_files(self, code_repo: Path, url: str) -> frozenset[str]:
+		# 2026-12-30
+		# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+		# https://github.com/dmitry-ai/harness/issues/1408
+		raw, sub = self.__issue_committed_pair(code_repo, url)
+		return sub or raw
+	# 2026-12-30
+	# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+	# https://github.com/dmitry-ai/harness/issues/1408
+	# @used-by :meth:`TurnProvenanceRepository.__issue_committed_files()`
+	# @used-by :meth:`TurnProvenanceRepository.__project_open_tail()`
+	def __issue_committed_pair(self, code_repo: Path, url: str) -> tuple[frozenset[str], frozenset[str]]:
 		fn = getattr(self.__git_cache, 'files_for_issue', None)
-		return frozenset(fn(code_repo, url, dfh_extract_issue_urls)) if None is not fn else frozenset()
+		raw = frozenset(fn(code_repo, url, dfh_extract_issue_urls)) if None is not fn else frozenset()
+		c_fn = getattr(self.__git_cache, 'commits_for_issue', None)
+		shas = tuple(c_fn(code_repo, url, dfh_extract_issue_urls)) if raw and None is not c_fn else ()
+		if shas and (code_repo / '.git').exists():
+			from Df.Harness.Tdd.DiffExecutability import DiffExecutability
+			r = (raw, DiffExecutability.filter_substantive_commits(code_repo, raw, shas))
+		else:
+			r = (raw, raw)
+		return r
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`TurnProvenanceRepository.__is_external_closed_with_epics()`
 	# @used-by :meth:`TurnProvenanceRepository.__is_foreign_upstream_commit()`
@@ -241,7 +261,14 @@ class TurnProvenanceRepository:
 			created_dt = TimestampFormatter.parse_timestamp(iss.get('created_at'))
 			url = f'https://github.com/{slug}/issues/{int(num)}'
 			staged_fn = getattr(self.__git_cache, 'staged_paths', None)
-			files = self.__issue_committed_files(code_repo, url) | (frozenset(staged_fn(code_repo)) if None is not staged_fn else frozenset())
+			# 2026-12-30
+			# "Fix TurnProvenanceRepository counting comment-only xref files in disjointness checks":
+			# https://github.com/dmitry-ai/harness/issues/1408
+			raw_c, sub_c = self.__issue_committed_pair(code_repo, url)
+			raw_s = frozenset(staged_fn(code_repo)) if None is not staged_fn else frozenset()
+			from Df.Harness.Tdd.DiffExecutability import DiffExecutability
+			sub_s = DiffExecutability.filter_substantive_staged(code_repo, raw_s) if raw_s and isinstance(self.__git_cache, ReadCache) and (code_repo / '.git').exists() else raw_s
+			files = (sub_c | sub_s) or (raw_c | raw_s)
 			if None is not created_dt and 'defect' == self.__issue_kind(iss) and files:
 				r = (created_dt, url, files)
 		return r
@@ -284,6 +311,8 @@ class TurnProvenanceRepository:
 		return r
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.check_commit_requires_parent()`
+	# @used-by tests/121–140/123.py::T123::t8
+	# @used-by tests/121–140/123.py::T123::t9
 	# @used-by tests/21–40/29.py::T29::t12
 	# @used-by tests/21–40/29.py::T29::t13
 	# @used-by tests/21–40/29.py::T29::t4

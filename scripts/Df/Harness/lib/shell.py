@@ -29,7 +29,7 @@ def dfh_extract_comment_issue_urls(text: str) -> set[str]:
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__inspect_latest_commits()`
 # @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.inspect_touched_code_file()`
 # @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__is_foreign_upstream_commit()`
-# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__issue_committed_files()`
+# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__issue_committed_pair()`
 # @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__semver_release_for_url()`
 # @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.scope_turn_commit_urls()`
 # @used-by tests/21–40/29.py::T29::t1
