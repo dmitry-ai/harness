@@ -1,5 +1,6 @@
 # 2026-12-30 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -67,7 +68,9 @@ class T155(unittest.TestCase):
 		state_v = {'conversation_id': cid, 'exec5_check': {'verified': True}, 'journal': str(root / 'ꙮ'), 'key': tk, 'native_backend': nat['native_backend'], 'native_start_step': 1, 'native_turn_id': trn['turn_id'], 'platform': nat['platform'], 'prepared': None, 'project_root': str(root), 'requests': list(trn['requests']), 'status': 'open'}
 		(tdir / f'{tk}.json').write_text(json.dumps(state_v), encoding='utf-8')
 		fast_hit = lambda k, *_a: _PP_CACHE.get(Path(k[1]), pp)
-		with patch.object(_warm_cc, 'dfh_native_scan', return_value=nat), patch.object(_warm_pr2, 'dfh_load_registry', return_value=_WARM_REG), patch.object(_warm_pr2, 'dfh_lookup_fast_project_paths', side_effect=fast_hit), patch.object(_warm_jc, 'dfh_canonicalize_journal_dir_identity', side_effect=lambda d: Path(d)), patch.object(_warm_jc, 'dfh_raw_state_dir', side_effect=lambda d: Path(d).parent / 'ꘖ/data'), patch.object(_warm_fc, 'dfh_ensure_project_journal_upgraded', return_value=None), patch.object(_warm_pi.ProjectIdentity, 'resolve', return_value={'Name': 'Demo', 'Path': str(root)}), patch.object(_warm_blk.Blocks, 'build_issues', return_value=None), patch.object(_warm_sl.SettingsLoader, 'run', return_value={}):
+		# 2026-12-30 "Eliminate file-lock I/O latency in T155 capturer tests":
+		# https://github.com/dmitry-ai/harness/issues/1322
+		with self._fast_io(), patch.object(_warm_cc, 'dfh_native_scan', return_value=nat), patch.object(_warm_pr2, 'dfh_load_registry', return_value=_WARM_REG), patch.object(_warm_pr2, 'dfh_lookup_fast_project_paths', side_effect=fast_hit), patch.object(_warm_jc, 'dfh_canonicalize_journal_dir_identity', side_effect=lambda d: Path(d)), patch.object(_warm_jc, 'dfh_raw_state_dir', side_effect=lambda d: Path(d).parent / 'ꘖ/data'), patch.object(_warm_fc, 'dfh_ensure_project_journal_upgraded', return_value=None), patch.object(_warm_pi.ProjectIdentity, 'resolve', return_value={'Name': 'Demo', 'Path': str(root)}), patch.object(_warm_blk.Blocks, 'build_issues', return_value=None), patch.object(_warm_sl.SettingsLoader, 'run', return_value={}):
 			return cls(root, cid, 1, ctx).run()
 	# 2026-12-30
 	# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":
@@ -272,6 +275,16 @@ class T155(unittest.TestCase):
 			dec = StopGate(pay, backend_override=be, settings_fn=lambda: {'platforms': {}}).run()
 		self.assertEqual('allow', dec['decision'])
 		self.assertEqual([True], called)
+	# 2026-12-30 "Eliminate file-lock I/O latency in T155 capturer tests":
+	# https://github.com/dmitry-ai/harness/issues/1322
+	# @used-by :meth:`T155._run_capturer()`
+	@staticmethod
+	@contextmanager
+	def _fast_io():
+		w_fn = lambda p, d: (Path(p).parent.mkdir(parents=True, exist_ok=True), Path(p).write_bytes(d))
+		nolock = lambda _p, **_k: nullcontext()
+		with patch('Df.Harness.Hook.FreestyleCapturer.dfh_locked', nolock), patch('Df.Harness.Journal.Publisher.dfh_locked', nolock), patch('Df.Harness.Journal.Publisher.dfh_replace_bytes', side_effect=w_fn), patch('Df.Harness.Journal.Publisher.dfh_create_bytes', side_effect=w_fn), patch('Df.Harness.lib.journal_reservations.dfh_locked', nolock), patch('Df.Harness.lib.journal_reservations.dfh_replace_bytes', side_effect=w_fn), patch('Df.Harness.lib.storage.dfh_replace_bytes', side_effect=w_fn), patch.object(_warm_cc, 'dfh_sync_antigravity_conversation_title', return_value=None), patch.object(TelemetryDigestWriter, 'record_delivered', return_value=None):
+			yield
 	# 2026-12-30
 	# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":
 	# https://github.com/dmitry-ai/harness/issues/1307
