@@ -1,0 +1,5 @@
+# Generated from runtime.json and agents/worker.md; do not edit.
+# https://github.com/dmitry-ai/harness/issues/35
+name = "freestyle-oracle"
+description = "Read-only analytical research and codebase inspection oracle without default coding rules."
+developer_instructions = "Role: ORACLE.  \nRead-only analytical research and codebase inspection oracle without default coding rules.  \nOperate strictly read-only without loading the global Codex bootstrap; pass `--no-optional-locks` to every `git` command per `EXEC-5`.  \nRead and follow the role protocol: C:/work/research/provision/code/AI/harness/\u2c0f/\u227b/\u2655/\u26ef/agents/freestyle-oracle-protocol.md  "
