@@ -29,10 +29,12 @@ import time
 class GuardedCdp:
 	__AUTH_SETTLE = 1.5
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.__resolve_guard()`
+	# @used-by :meth:`Df.Harness.Text.Browser.BrowserInteractor.BrowserInteractor.exec_cli()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.authenticated_batch()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.extract()`
 	# @used-by tests/81–100/88.py::T88::_build_guard
+	# @used-by tests/81–100/88.py::T88::_build_interact_guard
 	def __init__(self, root, spec, *, config=None, http_get=None, cdp_call=None):
 		if None is root or not str(root).strip():
 			raise ValueError('An explicit project root is required')
@@ -80,6 +82,7 @@ class GuardedCdp:
 		return TabCreator(cdp_sess, self.get, anchor_target_id, verified_ctx, url, endpoint).create()
 	# @used-by :meth:`GuardedCdp.__batch_capture()`
 	# @used-by :meth:`GuardedCdp.authenticated_batch()`
+	# @used-by :meth:`GuardedCdp.authenticated_session()`
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	# @used-by :mod:`Df.Harness.Text.Browser.GuardedCdp`
 	def __broker_remove_tab(self, cdp_sess, anchor_target_id, ext_tab_id, target_id):
@@ -95,6 +98,7 @@ class GuardedCdp:
 		id_ref, id_hash = dfh_save_cdp_identity(self.root, {'schema_version': 1, 'observed_at': datetime.now(timezone.utc).isoformat(timespec='microseconds'), 'session_id': self.spec['session_id'], 'endpoint': endpoint, 'browser': report['browser']['product'], 'browser_websocket': browser_ws, 'target_id': target_id, 'target_mode': target_mode, 'closed_after_capture': closed, 'profile': report['profile'], 'target_profile': report.get('target_profile')})
 		return {'url': data.get('url') or url, 'html': data['html'], 'title': data.get('title') or '', 'target_id': target_id, 'target_mode': target_mode, 'closed_after_capture': closed, 'cdp_identity': id_ref, 'cdp_identity_sha256': id_hash, 'endpoint': endpoint, 'target_profile': report.get('target_profile')}
 	# @used-by :meth:`GuardedCdp.authenticated_batch()`
+	# @used-by :meth:`GuardedCdp.authenticated_session()`
 	# @used-by :meth:`GuardedCdp.call()`
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	# @used-by :meth:`GuardedCdp.create_target()`
@@ -113,6 +117,7 @@ class GuardedCdp:
 		return report
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`GuardedCdp.__batch_capture()`
+	# @used-by :meth:`GuardedCdp.authenticated_session()`
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	# @used-by tests/81–100/88.py::T88::t5
 	def __create_auth_target(self, mux, report: dict, url: str) -> tuple[str, object, str]:
@@ -152,14 +157,17 @@ class GuardedCdp:
 	# https://github.com/dmitry-ai/harness/issues/1103
 	# @used-by :meth:`GuardedCdp.__check()`
 	# @used-by :meth:`GuardedCdp.__create_target_id()`
+	# @used-by :meth:`GuardedCdp.authenticated_session()`
 	def __effective_cdp_call(self):
 		return self.__cdp_override if self.call_native is self.__default_call_native else self.call_native
 	# @used-by :meth:`GuardedCdp.__poll_target()`
+	# @used-by :meth:`GuardedCdp.authenticated_session()`
 	def __fallback_ws(self, endpoint: str, target_id: str) -> str | None:
 		cur_list = self.get(endpoint + '/json/list')
 		found = next((t for t in cur_list if isinstance(t, dict) and t.get('id') == target_id and t.get('webSocketDebuggerUrl')), None)
 		return dfh_checked_ws(found['webSocketDebuggerUrl'], endpoint) if found else None
 	# @used-by :meth:`GuardedCdp.authenticated_batch()`
+	# @used-by :meth:`GuardedCdp.authenticated_session()`
 	# @used-by :meth:`GuardedCdp.call()`
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	# @used-by :meth:`GuardedCdp.create_target()`
@@ -183,6 +191,7 @@ class GuardedCdp:
 			mux.detach_target(sid)
 	# @used-by :meth:`GuardedCdp.__navigate_tab()`
 	# @used-by :meth:`GuardedCdp.__validate_auth_url()`
+	# @used-by :meth:`GuardedCdp.authenticated_session()`
 	# @used-by :meth:`GuardedCdp.call()`
 	# @used-by :meth:`GuardedCdp.create_target()`
 	def __permitted(self, op: str) -> None:
@@ -216,6 +225,7 @@ class GuardedCdp:
 	def __restore_anchor_path(self) -> None:
 		AnchorExtensionJunction.restore(self.session.get('profile'))
 	# @used-by :meth:`GuardedCdp.__batch_capture()`
+	# @used-by :meth:`GuardedCdp.authenticated_session()`
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	def __validate_auth_url(self, url: str) -> None:
 		if 'browser' != self.session['surface']:
@@ -254,6 +264,7 @@ class GuardedCdp:
 				raise PermissionError('Existing user/app targets permit only authorized reads and screenshots')
 	# 2026-12-05 "Implement explicit Chrome profile resolution and context-isolated GuardedCdp": https://github.com/dmitry-ai/harness/issues/544
 	# @used-by :meth:`GuardedCdp.__batch_capture()`
+	# @used-by :meth:`GuardedCdp.authenticated_session()`
 	# @used-by :meth:`GuardedCdp.capture_authenticated_dom()`
 	def __verify_created_auth_context(self, mux, endpoint: str, target_id: str, effective_ctx: str | None) -> None:
 		if effective_ctx:
@@ -290,6 +301,30 @@ class GuardedCdp:
 				finally:
 					if tab:
 						self.__broker_remove_tab(mux, anchor_tid, tab['ext'] if anchor_tid else None, tab['id'])
+	# 2026-12-30
+	# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
+	# https://github.com/dmitry-ai/harness/issues/1325
+	# @used-by :meth:`Df.Harness.Text.Browser.BrowserInteractor.BrowserInteractor.run()`
+	@contextmanager
+	def authenticated_session(self, url: str):
+		self.__validate_auth_url(url)
+		self.__permitted('write')
+		with self.__lock():
+			report = self.__check(require_target=False)
+			tp = report.get('target_profile') or {}
+			eff_ctx, anchor_tid = (tp.get('browser_context_id'), ExtensionAnchorResolver.target_anchor(report, tp))
+			cdp_call = self.__effective_cdp_call()
+			with CdpSession(report['browser']['websocket_url'], self.config, cdp_call=cdp_call) as mux:
+				target_id, ext_tab_id, _ = self.__create_auth_target(mux, report, url)
+				page_sid = None
+				try:
+					self.__verify_created_auth_context(mux, report['endpoint'], target_id, eff_ctx)
+					page_sid = mux.attach_target(target_id, fallback_ws=self.__fallback_ws(report['endpoint'], target_id) if None is not cdp_call else None)
+					yield {'eval': lambda expr, timeout_ms=5000: mux.send('Runtime.evaluate', {'expression': expr, 'returnByValue': True}, session_id=page_sid, timeout_ms=timeout_ms), 'target_id': target_id}
+				finally:
+					if page_sid:
+						mux.detach_target(page_sid)
+					self.__broker_remove_tab(mux, anchor_tid, ext_tab_id if anchor_tid else None, target_id)
 	# @used-by :meth:`Df.Harness.Research.DomCapturer.DomCapturer.__read_dom()`
 	def call(self, method, params=None, *, include_identity=False):
 		params = deepcopy(params or {})

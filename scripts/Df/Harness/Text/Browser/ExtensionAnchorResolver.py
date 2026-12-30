@@ -119,6 +119,7 @@ class ExtensionAnchorResolver:
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__create_auth_target()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__create_target_id()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.authenticated_batch()`
+	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.authenticated_session()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.capture_authenticated_dom()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__run_mux()`
 	@staticmethod

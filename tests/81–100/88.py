@@ -1,5 +1,6 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from Df.Harness.Text.Browser.BrowserInteractor import BrowserInteractor
 from Df.Harness.Text.Browser.CdpDomCollector import CdpDomCollector
 from Df.Harness.Text.Browser.DedicatedWindowTargetCreator import DedicatedWindowTargetCreator
 from Df.Harness.Text.Browser.GuardedCdp import GuardedCdp
@@ -31,6 +32,14 @@ class T88(unittest.TestCase):
 	def _build_guard(self, root: Path, cdp_call=None) -> GuardedCdp:
 		cfg = {'text': {'browser': {'node': 'node', 'sessions': {'chrome-default': {'surface': 'browser', 'endpoint': 'http://127.0.0.1:9222', 'profile': {'path': 'C:/ChromeU', 'argument': '--user-data-dir'}, 'target_url_patterns': ['https://*'], 'allowed_operations': ['read']}}}}}
 		return GuardedCdp(root, {'session_id': 'chrome-default'}, config=cfg, cdp_call=cdp_call)
+	# 2026-12-30
+	# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
+	# https://github.com/dmitry-ai/harness/issues/1325
+	# @used-by :meth:`T88.t13()`
+	# @used-by :meth:`T88.t14()`
+	def _build_interact_guard(self, root: Path, cdp_call) -> GuardedCdp:
+		cfg = {'workspace_root': str(root), 'text': {'browser': {'node': 'node', 'sessions': {'chrome-default': {'surface': 'browser', 'endpoint': 'http://127.0.0.1:9222', 'profile': {'path': 'C:/ChromeU', 'argument': '--user-data-dir'}, 'target_url_patterns': ['https://*'], 'allowed_operations': ['create', 'read', 'write', 'close']}}}}}
+		return GuardedCdp(root, {'session_id': 'chrome-default'}, config=cfg, http_get=lambda _u: [{'id': 'tid-1', 'url': 'https://example.org/redirected', 'webSocketDebuggerUrl': 'ws://127.0.0.1:9222/devtools/page/tid-1'}], cdp_call=cdp_call)
 	# 2026-12-27
 	# "Preserve persistent CDP mux in GuardedCdp preflight":
 	# https://github.com/dmitry-ai/harness/issues/1078
@@ -233,3 +242,68 @@ class T88(unittest.TestCase):
 			DedicatedWindowTargetCreator.create_isolated_target(mux, 'https://example.org', {'in_default': False, 'verified_ctx': 'ctx-1'})
 		with self.assertRaises(RuntimeError):
 			DedicatedWindowTargetCreator.create_isolated_target(mux, 'https://example.org', {'in_default': True, 'verified_ctx': None})
+	# 2026-12-30
+	# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
+	# https://github.com/dmitry-ai/harness/issues/1325
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		calls, sleeps, wait_seq = ([], [], [RuntimeError('CDP Runtime.evaluate error: Execution context was destroyed'), {'result': {'value': {'blank': True, 'found': True}}}, {'result': {'value': {'blank': False, 'found': True}}}])
+		# @used-by :meth:`T88.t13()`
+		def fake_cdp(_url, method, params):
+			calls.append((method, params))
+			if 'Runtime.evaluate' == method and 'about:blank' in params.get('expression', ''):
+				nxt = wait_seq.pop(0)
+				if isinstance(nxt, Exception):
+					raise nxt
+				r = nxt
+			else:
+				r = {'targetId': 'tid-1'} if 'Target.createTarget' == method else {'sessionId': 'sid-1'} if 'Target.attachToTarget' == method else {'result': {'value': {'ok': True, 'value': 'FILLED'}}} if 'Runtime.evaluate' == method else {'success': True}
+			return r
+		report = {'valid': True, 'endpoint': 'http://127.0.0.1:9222', 'browser': {'websocket_url': 'ws://127.0.0.1:9222/devtools/browser/1', 'product': 'Chrome'}, 'profile': {'status': 'verified'}, 'target': {'status': 'omitted'}, 'target_profile': {'secondary_profile': False}, 'issues': []}
+		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Text.Browser.GuardedCdp.PreflightChecker', return_value=SimpleNamespace(check=lambda: report)):
+			guard = self._build_interact_guard(Path(td), fake_cdp)
+			steps = [{'action': 'wait', 'selector': 'input[aria-label="Add"]', 'timeout_ms': 500}, {'action': 'fill', 'selector': 'textarea.note', 'value': 0}, {'action': 'keydown', 'selector': 'input[aria-label="Add"]', 'key': 'Enter', 'wait_ms': 100}, {'action': 'click', 'selector': 'div[jsname="x8hlje"]', 'wait_ms': 200}, {'action': 'read', 'selector': 'div[data-item-value="ngp.lo"]'}]
+			res = BrowserInteractor(guard=guard, sleep_fn=sleeps.append).run('https://example.org/settings', steps)
+		evals = [p['expression'] for m, p in calls if 'Runtime.evaluate' == m]
+		self.assertTrue(res['valid'])
+		self.assertEqual([0.15, 0.15, 0.1, 0.2], sleeps)
+		self.assertIn('Object.getPrototypeOf(e)', evals[3])
+		self.assertEqual('Target.closeTarget', calls[-1][0])
+	# 2026-12-30
+	# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
+	# https://github.com/dmitry-ai/harness/issues/1325
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		calls = []
+		# @used-by :meth:`T88.t14()`
+		def fail_cdp(_url, method, _params):
+			calls.append(method)
+			if 'Runtime.evaluate' == method:
+				raise RuntimeError('eval boom')
+			return {'targetId': 'tid-1'} if 'Target.createTarget' == method else {'sessionId': 'sid-1'} if 'Target.attachToTarget' == method else {'success': True}
+		report = {'valid': True, 'endpoint': 'http://127.0.0.1:9222', 'browser': {'websocket_url': 'ws://127.0.0.1:9222/devtools/browser/1', 'product': 'Chrome'}, 'profile': {'status': 'verified'}, 'target': {'status': 'omitted'}, 'target_profile': {'secondary_profile': False}, 'issues': []}
+		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Text.Browser.GuardedCdp.PreflightChecker', return_value=SimpleNamespace(check=lambda: report)):
+			guard = self._build_interact_guard(Path(td), fail_cdp)
+			with self.assertRaises(RuntimeError):
+				BrowserInteractor(guard=guard).run('https://example.org/settings', [{'action': 'click', 'selector': '#save'}])
+		self.assertIn('Target.detachFromTarget', calls)
+		self.assertEqual('Target.closeTarget', calls[-1])
+	# 2026-12-30
+	# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
+	# https://github.com/dmitry-ai/harness/issues/1325
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		from Df.Harness.lib.cli_registry_defs import REGISTRY, dfh_ensure_builtin_plugins
+		guard = Mock()
+		bad = ([{'action': 'eval_raw', 'selector': 'body'}], [{'action': 'wait', 'selector': '#x', 'timeout_ms': 0}], [{'action': 'wait', 'selector': '#x', 'timeout_ms': 15000}], [{'action': 'click', 'selector': '#x', 'wait_ms': -1}], [{'action': 'keydown', 'selector': '#x', 'key_code': True}])
+		for steps in bad:
+			with self.assertRaises(ValueError):
+				BrowserInteractor(guard=guard).run('https://example.org/settings', steps)
+		guard.authenticated_session.assert_not_called()
+		dfh_ensure_builtin_plugins('browser-interact')
+		self.assertIn('browser-interact', REGISTRY)
+		with tempfile.TemporaryDirectory() as td, patch('Df.Harness.Text.Browser.GuardedCdp.GuardedCdp', return_value=guard), patch.object(BrowserInteractor, 'run', return_value={'steps': [], 'target_id': 't1', 'url': 'https://example.org', 'valid': True}):
+			sf = Path(td) / 'steps.json'
+			sf.write_text('[{"action":"read","selector":"h1"}]', encoding='utf-8')
+			out = BrowserInteractor.exec_cli(SimpleNamespace(chrome_profile='Default', consume_input=True, project=Path(td), session_id='chrome-default', steps_file=sf, url='https://example.org'))
+			self.assertTrue(out['valid'] and (not sf.exists()))

@@ -230,7 +230,7 @@ class SucuriWafClient:
 				r = {'client': cls(api_k, api_s, http_fn=http_fn, timeout=timeout), 'valid': True}
 		return r
 	# 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
-	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_cli_group()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_tool_group()`
 	@classmethod
 	def register_commands(cls, register_fn: Callable[..., None]) -> None:
 		specs = (('action', {'choices': cls.CLI_ACTIONS, 'help': 'Sucuri WAF API v2 operation'}), ('project', {'type': Path, 'help': 'Project root containing environments.json'}), ('--env', {'default': 'production', 'help': 'Environment key in environments.json (default: production)'}), ('--ip', {'default': '', 'help': 'IP address or CIDR (IPv4 /16-/32, IPv6 /64-/128) for allowlist-ip / delete-allowlist-ip'}), ('--duration', {'type': int, 'default': 0, 'help': 'Optional non-negative temporary allowlist duration in seconds'}), ('--path', {'default': '', 'help': 'Optional relative path for clear-cache'}), ('--date', {'default': '', 'help': 'Audit date YYYY-MM-DD for audit-trails'}), ('--query', {'default': '', 'help': 'Audit filter substring for audit-trails'}), ('--limit', {'type': int, 'default': 20, 'help': 'Max audit rows (default: 20)'}), ('--timeout', {'type': float, 'default': 30.0, 'help': 'HTTP timeout in seconds (default: 30)'}))

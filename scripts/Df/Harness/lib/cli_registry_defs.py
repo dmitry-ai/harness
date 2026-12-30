@@ -10,6 +10,10 @@ import argparse
 # 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 # 2026-12-22 "Implement sterile strategic pivot packaging and atomic worktree rollback": https://github.com/dmitry-ai/harness/issues/826
 ARCH_COMMANDS = frozenset({'arch-abort-dispatch', 'arch-check', 'arch-dispatch', 'arch-pivot-builder-prompt', 'arch-pivot-input', 'arch-prepare', 'arch-prepare-pivot', 'arch-record-adr-precedent', 'arch-record-pivot', 'arch-record-review', 'arch-review-input', 'arch-verify-factual-claim'})
+# 2026-12-30
+# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
+# https://github.com/dmitry-ai/harness/issues/1325
+BROWSER_INTERACT_COMMANDS = frozenset({'browser-interact'})
 # 2026-12-28
 # "Implement Emergency Mode CLI commands and lazy registry wiring":
 # https://github.com/dmitry-ai/harness/issues/1154
@@ -37,7 +41,10 @@ WAF_COMMANDS = frozenset({'sucuri-waf'})
 # 2026-12-29
 # "Implement FreestyleOverrideStore policy preset and CLI":
 # https://github.com/dmitry-ai/harness/issues/1283
-_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('idea', IDEA_COMMANDS), ('lite', LITE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
+# 2026-12-30
+# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
+# https://github.com/dmitry-ai/harness/issues/1325
+_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('browser_interact', BROWSER_INTERACT_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('idea', IDEA_COMMANDS), ('lite', LITE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
 _LOADED_GROUPS: set[str] = set()
 # @used-by :func:`_register_analysis_builtins()`
 def _exec_cli_docs(_args) -> dict:
@@ -114,7 +121,10 @@ def _register_builtins(group: str | None=None) -> None:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
-	groups = ('core', 'arch', 'emergency', 'freestyle', 'idea', 'lite', 'member_order', 'waf') if None is group else (group,)
+	# 2026-12-30
+	# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
+	# https://github.com/dmitry-ai/harness/issues/1325
+	groups = ('core', 'arch', 'browser_interact', 'emergency', 'freestyle', 'idea', 'lite', 'member_order', 'waf') if None is group else (group,)
 	for g in groups:
 		if g not in _LOADED_GROUPS:
 			_LOADED_GROUPS.add(g)
@@ -135,15 +145,11 @@ def _register_cli_group(g: str) -> None:
 	elif 'idea' == g:
 		from Df.Harness.Idea.IdeaCli import IdeaCli
 		IdeaCli().register(dfh_register_command)
-	# 2026-12-29
-	# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
-	# https://github.com/dmitry-ai/harness/issues/1247
-	elif 'member_order' == g:
-		from Df.Harness.Gate.PythonMemberOrderFixer import PythonMemberOrderFixer
-		PythonMemberOrderFixer.register_commands(dfh_register_command)
-	elif 'waf' == g:
-		from Df.Harness.Deploy.SucuriWafClient import SucuriWafClient
-		SucuriWafClient.register_commands(dfh_register_command)
+	elif g in ('browser_interact', 'member_order', 'waf'):
+		# 2026-12-30
+		# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
+		# https://github.com/dmitry-ai/harness/issues/1325
+		_register_tool_group(g)
 # 2026-12-29
 # "Implement FreestyleOverrideStore policy preset and CLI":
 # https://github.com/dmitry-ai/harness/issues/1283
@@ -158,6 +164,20 @@ def _register_override_group(g: str) -> None:
 	else:
 		from Df.Harness.Gate.LiteOverrideCli import LiteOverrideCli
 		LiteOverrideCli.register_commands(dfh_register_command)
+# 2026-12-30
+# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
+# https://github.com/dmitry-ai/harness/issues/1325
+# @used-by :func:`_register_cli_group()`
+def _register_tool_group(g: str) -> None:
+	if 'browser_interact' == g:
+		from Df.Harness.Text.Browser.BrowserInteractor import BrowserInteractor
+		BrowserInteractor.register_commands(dfh_register_command)
+	elif 'member_order' == g:
+		from Df.Harness.Gate.PythonMemberOrderFixer import PythonMemberOrderFixer
+		PythonMemberOrderFixer.register_commands(dfh_register_command)
+	else:
+		from Df.Harness.Deploy.SucuriWafClient import SucuriWafClient
+		SucuriWafClient.register_commands(dfh_register_command)
 # 2026-12-27 "Add Sucuri WAF API client and sucuri-waf CLI command": https://github.com/dmitry-ai/harness/issues/1032
 # @used-by :func:`_register_builtins()`
 def _register_lazy_group(g: str) -> None:
@@ -302,6 +322,7 @@ def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 # @used-by tests/61–80/61.py::T61::t5
 # @used-by tests/61–80/73.py::T73::t8
 # @used-by tests/81–100/85.py::T85::t5
+# @used-by tests/81–100/88.py::T88::t15
 def dfh_ensure_builtin_plugins(target_cmd: str | None=None) -> None:
 	if not REGISTRY:
 		_LOADED_GROUPS.clear()
@@ -321,6 +342,7 @@ def dfh_ensure_builtin_plugins(target_cmd: str | None=None) -> None:
 # @used-by :func:`_register_magento_builtins()`
 # @used-by :func:`_register_override_group()`
 # @used-by :func:`_register_runtime_builtins()`
+# @used-by :func:`_register_tool_group()`
 def dfh_register_command(name: str, help_text: str, specs: tuple | list, handler: Callable, *, exit_code_fn: Callable | None=None, text_fn: Callable | None=None) -> None:
 	REGISTRY[name] = {'help': help_text, 'specs': specs, 'handler': handler, 'exit_code_fn': exit_code_fn, 'text_fn': text_fn}
 # @used-by :func:`_exec_cli_docs()`

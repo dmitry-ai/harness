@@ -223,7 +223,7 @@ class PythonMemberOrderFixer:
 	# 2026-12-29
 	# "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
 	# https://github.com/dmitry-ai/harness/issues/1247
-	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_cli_group()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_defs._register_tool_group()`
 	@staticmethod
 	def register_commands(register_fn: Callable) -> None:
 		PythonMemberOrderFixer().register(register_fn)
