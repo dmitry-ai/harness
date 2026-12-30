@@ -21,6 +21,7 @@ class FailfastGate:
 	__TARGET_SYNC_WAIT_MS = 10000
 	__UNSAFE_CHARS = frozenset({'$', '&', '(', ';', '<', '>', '`', '|'})
 	# @used-by :func:`agent_tools.failfast_gate.evaluate_pre_tool_use_test_failfast()`
+	# @used-by tests/21–40/28.py::T28::t10
 	# @used-by tests/21–40/28.py::T28::t2
 	def evaluate(self, name: str, args: dict, *, cwd: str | Path | None=None) -> tuple[str | None, dict | None]:
 		r: tuple[str | None, dict | None] = (None, None)
@@ -208,7 +209,10 @@ class FailfastGate:
 		r: str | None = None
 		if info.get('ordinary_full_suite') and '1' != os.environ.get('HARNESS_LAND_VERIFIER'):
 			invs = [inv for inv in CommandParser.parse_all(cmd) if not inv.is_non_exec]
-			opt_out = any(('--force-full-suite' in inv.args or any(('HARNESS_LAND_VERIFIER' == k and '1' == v for k, v in inv.env_overrides)) for inv in invs))
+			# 2026-12-30
+			# "Recognize magento-phpunit-check and clean PHP worktree-land transitions in TDD Evaluator":
+			# https://github.com/dmitry-ai/harness/issues/1424
+			opt_out = any(('--force-full-suite' in inv.args or any(('HARNESS_LAND_VERIFIER' == k and '1' == v for k, v in inv.env_overrides)) or (bool(inv.args) and 'magento-phpunit-check' == inv.args[0].lower() and 'harness.py' == Path(str(inv.python_target if inv.is_python else inv.raw_executable or '').replace('\\', '/')).name.lower()) for inv in invs))
 			if not opt_out:
 				base_cwd = Path(cwd).resolve() if None is not cwd and str(cwd).strip() else None
 				targets = FailfastGate.__inv_arg_targets(invs, base_cwd)

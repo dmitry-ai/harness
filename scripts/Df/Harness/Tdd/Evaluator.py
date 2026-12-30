@@ -18,7 +18,9 @@ class Evaluator:
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__evaluate_events()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.verify()`
+	# @used-by tests/21–40/28.py::T28::t10
 	# @used-by tests/21–40/28.py::T28::t3
+	# @used-by tests/21–40/28.py::T28::t9
 	# @used-by tests/21–40/35.py::T35::_run_ag_scenario
 	# @used-by tests/21–40/35.py::T35::t6
 	def __init__(self, events: list[dict], *, require_final_full_green: bool=True, project_root: Path | None=None, is_exempt_fn: Callable | None=None, initial_state: dict | None=None) -> None:
@@ -28,7 +30,9 @@ class Evaluator:
 	# @used-by :func:`agent_tools.tdd.evaluator.evaluate_tdd_events()`
 	# @used-by :meth:`Df.Harness.Tdd.Enforcement.Enforcement.__load_pre_tool_tdd_state()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.verify()`
+	# @used-by tests/21–40/28.py::T28::t10
 	# @used-by tests/21–40/28.py::T28::t3
+	# @used-by tests/21–40/28.py::T28::t9
 	# @used-by tests/21–40/35.py::T35::_run_ag_scenario
 	# @used-by tests/21–40/35.py::T35::t6
 	def evaluate(self) -> dict:
@@ -342,6 +346,11 @@ class Evaluator:
 			st['cycle_green_step'] = step
 			if wt_green or Evaluator.__scope_is_ordinary_full(sk, ev, t_info):
 				Evaluator.__record_full_green(sk, st, st_ord, step, order, wt_green)
+		# 2026-12-30
+		# "Recognize magento-phpunit-check and clean PHP worktree-land transitions in TDD Evaluator":
+		# https://github.com/dmitry-ai/harness/issues/1424
+		if has_land and bool(outcome.get('worktree_land_landed')) and None is not WorktreeScope.split_key(sk)[1] and ((not st['any_prod_edit']) or (None is not st_ord['last_full_green'] and (None is st_ord['last_code_edit'] or st_ord['last_full_green'] > st_ord['last_code_edit']))):
+			st['state'] = 'LANDED'
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 	# @used-by :func:`agent_tools.tdd.evaluator._command_matches_scope()`
 	# @used-by :meth:`Evaluator.__apply_test_cmd_to_scopes()`
@@ -359,7 +368,7 @@ class Evaluator:
 			cmd_norm = CodeClassifier.norm_posix(str(event.get('cmd') or '')).lower()
 			cwd_raw = event.get('cwd')
 			cwd_p = Path(cwd_raw).resolve() if cwd_raw else None
-			extra_repo = outcome.get('worktree_land_main_repo') if outcome.get('worktree_land_full_green') else None
+			extra_repo = outcome.get('worktree_land_main_repo') if (outcome.get('worktree_land_full_green') or outcome.get('worktree_land_landed')) else None
 			targets = list(t_info.get('target_paths') or ()) + ([str(extra_repo)] if extra_repo else [])
 			resolved_scopes = Evaluator.__resolve_event_target_scopes(targets, cwd_p)
 			r = Evaluator.__scopes_overlap(resolved_scopes, scope_p, scope_key, scope_main_key, is_full_cmd) or any((Path(tf).name.lower() in cmd_norm or Path(tf).stem.lower() in cmd_norm for tf in written_test_files)) or scope_key in cmd_norm or ((not resolved_scopes) and Evaluator.__cwd_matches_scope(cwd_p, scope_p, scope_key, scope_main_key, is_full_cmd))

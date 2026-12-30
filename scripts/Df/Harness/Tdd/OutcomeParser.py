@@ -55,6 +55,7 @@ class OutcomeParser:
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__record_bg_task_completion()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
 	# @used-by tests/1–20/5.py::T5::t3
+	# @used-by tests/21–40/28.py::T28::t8
 	def __init__(self, outputs: list[str] | tuple[str, ...] | str, *, task_log_paths: list[Path] | None=None, first_fn=None) -> None:
 		self.__outputs = outputs
 		self.__task_log_paths = task_log_paths
@@ -72,6 +73,7 @@ class OutcomeParser:
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__record_bg_task_completion()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
 	# @used-by tests/1–20/5.py::T5::t3
+	# @used-by tests/21–40/28.py::T28::t8
 	def parse(self) -> dict:
 		parts = [self.__outputs] if isinstance(self.__outputs, str) else [str(o) for o in (self.__outputs or ()) if o]
 		combined = '\n'.join(parts)
@@ -89,35 +91,41 @@ class OutcomeParser:
 		ran_zero = bool(OutcomeParser.ZERO_TESTS_RE.search(full_text)) and (not has_fail_log)
 		is_fail = (None is not exit_code) and (0 != exit_code) and (not is_inv_err) and (not ran_zero)
 		is_pass = (0 == exit_code) and (not ran_zero) and (not is_inv_err)
-		wl_green, wl_repo, wl_fail = OutcomeParser.__classify_worktree_land_json(full_text, exit_code, ran_zero, log_cands)
+		wl_green, wl_landed, wl_repo, wl_fail = OutcomeParser.__classify_worktree_land_json(full_text, exit_code, ran_zero, log_cands)
 		has_rebase_done = bool(OutcomeParser.__REBASE_DONE_RE.search(full_text))
-		return {'background_log_path': bg_log_path, 'background_task_id': bg_task_id, 'exit_code': exit_code, 'has_fail_log': has_fail_log, 'has_rebase_conflict': OutcomeParser.__has_rebase_conflict(full_text, exit_code, has_rebase_done), 'has_rebase_done': has_rebase_done, 'is_failure': is_fail, 'is_invocation_error': is_inv_err, 'is_pass': is_pass, 'ran_zero_tests': ran_zero, 'worktree_land_failed': wl_fail, 'worktree_land_full_green': wl_green, 'worktree_land_main_repo': wl_repo}
+		return {'background_log_path': bg_log_path, 'background_task_id': bg_task_id, 'exit_code': exit_code, 'has_fail_log': has_fail_log, 'has_rebase_conflict': OutcomeParser.__has_rebase_conflict(full_text, exit_code, has_rebase_done), 'has_rebase_done': has_rebase_done, 'is_failure': is_fail, 'is_invocation_error': is_inv_err, 'is_pass': is_pass, 'ran_zero_tests': ran_zero, 'worktree_land_failed': wl_fail, 'worktree_land_full_green': wl_green, 'worktree_land_landed': wl_landed, 'worktree_land_main_repo': wl_repo}
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 	# @used-by :meth:`OutcomeParser.parse()`
 	@staticmethod
-	def __classify_worktree_land_json(full_text: str, exit_code: int | None, ran_zero: bool, log_candidates: list[Path]) -> tuple[bool, str | None, bool]:
-		wl_green, wl_repo, wl_fail = (False, None, False)
+	def __classify_worktree_land_json(full_text: str, exit_code: int | None, ran_zero: bool, log_candidates: list[Path]) -> tuple[bool, bool, str | None, bool]:
+		wl_green, wl_landed, wl_repo, wl_fail = (False, False, None, False)
 		if 0 == exit_code and (not ran_zero):
-			objs = OutcomeParser.__iter_top_level_json_dicts(full_text) if '"test_result"' in full_text else []
-			wl_green, wl_repo = OutcomeParser.__find_land_pass_repo(objs)
-			if (not wl_green) and log_candidates:
+			# 2026-12-30
+			# "Recognize magento-phpunit-check and clean PHP worktree-land transitions in TDD Evaluator":
+			# https://github.com/dmitry-ai/harness/issues/1424
+			objs = OutcomeParser.__iter_top_level_json_dicts(full_text) if '"test_result"' in full_text or '"landed"' in full_text else []
+			wl_green, wl_landed, wl_repo = OutcomeParser.__find_land_pass_repo(objs)
+			if (not wl_green) and (not wl_landed) and log_candidates:
 				log_txt = OutcomeParser.__read_worktree_land_logs(log_candidates)
-				if '"test_result"' in log_txt:
-					wl_green, wl_repo = OutcomeParser.__find_land_pass_repo(OutcomeParser.__iter_top_level_json_dicts(log_txt))
+				if '"test_result"' in log_txt or '"landed"' in log_txt:
+					wl_green, wl_landed, wl_repo = OutcomeParser.__find_land_pass_repo(OutcomeParser.__iter_top_level_json_dicts(log_txt))
 		elif None is not exit_code and 0 != exit_code and any((tok in full_text for tok in ('"test_result"', '"landed"', '"stage"'))):
 			objs = OutcomeParser.__iter_top_level_json_dicts(full_text)
 			wl_fail = any((False is obj.get('valid') and ('landed' in obj or 'stage' in obj) for obj in objs)) or bool(OutcomeParser.__TRUNC_LAND_FAIL_RE.search(full_text))
-		return (wl_green, wl_repo, wl_fail)
+		return (wl_green, wl_landed, wl_repo, wl_fail)
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 	# @used-by :meth:`OutcomeParser.__classify_worktree_land_json()`
 	@staticmethod
-	def __find_land_pass_repo(objs: list[dict]) -> tuple[bool, str | None]:
-		r: tuple[bool, str | None] = (False, None)
+	def __find_land_pass_repo(objs: list[dict]) -> tuple[bool, bool, str | None]:
+		r: tuple[bool, bool, str | None] = (False, False, None)
 		for obj in objs:
+			raw_repo = obj.get('main_repo')
+			repo = str(raw_repo) if isinstance(raw_repo, str) and raw_repo.strip() else None
 			if OutcomeParser.__is_valid_land_pass_obj(obj):
-				raw_repo = obj.get('main_repo')
-				r = (True, str(raw_repo) if isinstance(raw_repo, str) and raw_repo.strip() else None)
+				r = (True, True, repo)
 				break
+			if True is obj.get('valid') and True is obj.get('landed'):
+				r = (False, True, repo)
 		return r
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865

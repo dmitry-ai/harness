@@ -23,6 +23,7 @@ class CommandInspector:
 	__JVM_EXES = frozenset({'gradle', 'gradlew', 'mvn', 'mvnw'})
 	__NPM_EXES = frozenset({'bun', 'npm', 'pnpm', 'yarn'})
 	__PHP_RUNNERS = frozenset({'codecept', 'pest', 'phpunit'})
+	__PHPUNIT_CHECK_VAL_FLAGS = frozenset({'-c', '--bootstrap', '--codex-profile', '--config', '--format', '--instance', '--junit-xml', '--magento-root', '--max-seconds', '--php', '--phpunit', '--platform', '--timeout'})
 	__SIMPLE_RUNNERS = frozenset({'bats', 'ctest', 'invoke-pester'})
 	__STRIP_SUFFIXES = ('.bat', '.cmd', '.exe', '.phar')
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._build_oc_tdd_cmd_event()`
@@ -34,7 +35,9 @@ class CommandInspector:
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
 	# @used-by tests/21–40/28.py::T28::t1
+	# @used-by tests/21–40/28.py::T28::t10
 	# @used-by tests/21–40/28.py::T28::t2
+	# @used-by tests/21–40/28.py::T28::t8
 	def __init__(self, cmd: str, *, scope_root: Path | None=None, unique_fn=None) -> None:
 		self.__cmd, self.__scope_root, self.__unique_fn = (cmd, scope_root, unique_fn)
 	# 2026-11-27 "Recognize passing worktree-land full test runs in TDD-FULL-GATE": https://github.com/dmitry-ai/harness/issues/398
@@ -47,7 +50,9 @@ class CommandInspector:
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
 	# @used-by :meth:`Df.Harness.TestRunner.WatchdogRunner.WatchdogRunner.__emit_fallback_receipt()`
 	# @used-by tests/21–40/28.py::T28::t1
+	# @used-by tests/21–40/28.py::T28::t10
 	# @used-by tests/21–40/28.py::T28::t2
+	# @used-by tests/21–40/28.py::T28::t8
 	def classify_test_command(self) -> dict:
 		if not isinstance(self.__cmd, str) or not self.__cmd.strip():
 			r = {'has_ordinary_test': False, 'has_worktree_land': False, 'is_full_suite': False, 'is_test_cmd': False, 'ordinary_full_suite': False, 'rigged_failure': False, 'target_paths': [], 'worktree_land_only': False}
@@ -85,6 +90,7 @@ class CommandInspector:
 	def __has_flag(args: tuple[str, ...], flags: tuple[str, ...]) -> bool:
 		return any((a == fl or a.startswith(fl + '=') for a in args for fl in flags))
 	# @used-by :meth:`CommandInspector.__match_direct_script()`
+	# @used-by :meth:`CommandInspector.__match_harness_run_tests()`
 	# @used-by :meth:`CommandInspector.__match_js_runner()`
 	# @used-by :meth:`CommandInspector.__match_other_runner()`
 	# @used-by :meth:`CommandInspector.single_test_file_in_args()`
@@ -140,9 +146,18 @@ class CommandInspector:
 	@staticmethod
 	def __match_harness_run_tests(inv: ParsedInvocation) -> bool | None:
 		r: bool | None = None
-		if CommandInspector.__is_harness_script(inv) and inv.args and 'run-tests' == inv.args[0].lower():
-			pat = CommandInspector.__extract_pattern(inv.args[1:])
-			r = (not CommandInspector.__has_flag(inv.args[1:], ('--module',))) and (None is pat or '*' in pat or '?' in pat) and (not NarrowPytestFlagSpecification.has_narrowing_subdir(inv.args[1:]))
+		if CommandInspector.__is_harness_script(inv) and inv.args:
+			sub = inv.args[0].lower()
+			if 'run-tests' == sub:
+				pat = CommandInspector.__extract_pattern(inv.args[1:])
+				r = (not CommandInspector.__has_flag(inv.args[1:], ('--module',))) and (None is pat or '*' in pat or '?' in pat) and (not NarrowPytestFlagSpecification.has_narrowing_subdir(inv.args[1:]))
+			# 2026-12-30
+			# "Recognize magento-phpunit-check and clean PHP worktree-land transitions in TDD Evaluator":
+			# https://github.com/dmitry-ai/harness/issues/1424
+			elif 'magento-phpunit-check' == sub and (not CommandInspector.__has_flag(inv.args[1:], ('-h', '--help', '--junit-xml'))):
+				pos = CommandInspector.__phpunit_check_positionals(inv.args[1:])
+				if pos:
+					r = not CommandInspector.__has_single_test(pos)
 		return r
 	# @used-by :meth:`CommandInspector.__classify_inv()`
 	@staticmethod
@@ -199,6 +214,22 @@ class CommandInspector:
 				base = base[:-len(suf)]
 				break
 		return base
+	# 2026-12-30
+	# "Recognize magento-phpunit-check and clean PHP worktree-land transitions in TDD Evaluator":
+	# https://github.com/dmitry-ai/harness/issues/1424
+	# @used-by :meth:`CommandInspector.__match_harness_run_tests()`
+	@staticmethod
+	def __phpunit_check_positionals(args: tuple[str, ...]) -> tuple[str, ...]:
+		out: list[str] = []
+		skip_next = False
+		for tok in args:
+			if skip_next:
+				skip_next = False
+			elif tok in CommandInspector.__PHPUNIT_CHECK_VAL_FLAGS:
+				skip_next = True
+			elif not tok.startswith('-'):
+				out.append(tok)
+		return tuple(out)
 	# 2026-12-13 "Recognize PowerShell build.ps1 test runs in CommandInspector": https://github.com/dmitry-ai/harness/issues/711
 	# @used-by :meth:`CommandInspector.__match_ps_build_runner()`
 	@staticmethod

@@ -176,7 +176,9 @@ class EventsExtractor:
 	# @used-by tests/101–120/119.py::T119::t13
 	# @used-by tests/101–120/119.py::T119::t14
 	# @used-by tests/101–120/119.py::T119::t7
+	# @used-by tests/21–40/28.py::T28::t10
 	# @used-by tests/21–40/28.py::T28::t3
+	# @used-by tests/21–40/28.py::T28::t9
 	# @used-by tests/21–40/35.py::T35::_run_ag_scenario
 	@staticmethod
 	def build_command_event(step: int, cmd: str, outputs: list[str] | tuple[str, ...] | str, *, cwd: Path | None=None, scope_hint: Path | None=None, sub_step: int | None=None, subagent_id: str | None=None) -> dict:
@@ -201,7 +203,9 @@ class EventsExtractor:
 	# @used-by tests/101–120/119.py::T119::t13
 	# @used-by tests/101–120/119.py::T119::t14
 	# @used-by tests/101–120/119.py::T119::t7
+	# @used-by tests/21–40/28.py::T28::t10
 	# @used-by tests/21–40/28.py::T28::t3
+	# @used-by tests/21–40/28.py::T28::t9
 	@staticmethod
 	def build_file_write_event(step: int, raw_path: str | Path, *, cwd: Path | None=None, content: str | None=None, sub_step: int | None=None, subagent_id: str | None=None, non_executable: bool | None=None, non_executable_source: str | None=None, tool: str | None=None) -> dict:
 		cand = normalize_host_path(raw_path)

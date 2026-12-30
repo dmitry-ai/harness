@@ -4,9 +4,11 @@ from pathlib import Path
 from unittest.mock import patch
 from Df.Harness.Arch.ReviewerCallFilter import ReviewerCallFilter
 from Df.Harness.Gate.FailfastGate import FailfastGate
+from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter
 from Df.Harness.Tdd.CommandInspector import CommandInspector
 from Df.Harness.Tdd.Evaluator import Evaluator
 from Df.Harness.Tdd.EventsExtractor import EventsExtractor
+from Df.Harness.Tdd.OutcomeParser import OutcomeParser
 from Df.Harness.lib.completion_checks import dfh_is_client_deliverable_path
 from Df.Harness.lib.issue import dfh_is_excluded_meta_rel
 from agent_tools.upwork_data import DocxMarkdownExtractor, PdfMarkdownExtractor, discover_pdf_ligature_repairs, extract_attachment_markdown, format_table_bullet_rows, sanitize_kb_markdown
@@ -111,3 +113,64 @@ class T28(unittest.TestCase):
 			self.assertTrue(bool(CommandInspector.shell_write_targets(bound_cmd, cwd=base)))
 			self.assertTrue(ReviewerCallFilter.is_unsafe_reviewer_command(bound_cmd))
 			self.assertTrue(ReviewerCallFilter.is_unsafe_reviewer_command(f'echo pwn > {base.as_posix()}/$f'))
+	# 2026-12-30
+	# "Recognize magento-phpunit-check and clean PHP worktree-land transitions in TDD Evaluator":
+	# https://github.com/dmitry-ai/harness/issues/1424
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		full = CommandInspector('python harness.py magento-phpunit-check C:/repo/Catalog/Test').classify_test_command()
+		self.assertTrue(full['is_test_cmd'] and full['is_full_suite'] and full['ordinary_full_suite'])
+		one = CommandInspector('python harness.py magento-phpunit-check C:/repo/Catalog/Test/Image.php').classify_test_command()
+		self.assertTrue(one['is_test_cmd'] and (not one['is_full_suite']))
+		jxml = CommandInspector('python harness.py magento-phpunit-check --junit-xml out.xml').classify_test_command()
+		self.assertFalse(jxml['is_test_cmd'] or jxml['is_full_suite'])
+		land = OutcomeParser('Command exited with code 0.\nCommand output:\n{"landed": true, "main_repo": "C:/repo", "test_result": null, "test_runs": 0, "valid": true}').parse()
+		self.assertTrue(land['worktree_land_landed'] and (not land['worktree_land_full_green']) and 'C:/repo' == land['worktree_land_main_repo'])
+	# 2026-12-30
+	# "Recognize magento-phpunit-check and clean PHP worktree-land transitions in TDD Evaluator":
+	# https://github.com/dmitry-ai/harness/issues/1424
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = clone_template_git_repo(Path(td).resolve() / 'm')
+			wt = root / 'ꘖ/data/worktrees/php1'
+			t_file, t_dir = (wt / 'Catalog/Test/Image.php', wt / 'Catalog/Test')
+			t_dir.mkdir(parents=True)
+			(wt / 'Catalog/Plugin').mkdir(parents=True)
+			land_out = f'Command exited with code 0.\nCommand output:\n{{"landed": true, "main_repo": "{root.as_posix()}", "test_result": null, "test_runs": 0, "valid": true}}'
+			base_ev = [
+				EventsExtractor.build_file_write_event(1, t_file, non_executable=False),
+				EventsExtractor.build_command_event(2, f'python harness.py magento-phpunit-check "{t_file.as_posix()}"', ['Command exited with code 1.\nFAIL'], cwd=wt),
+				EventsExtractor.build_file_write_event(3, wt / 'Catalog/Plugin/Image.php', non_executable=False),
+			]
+			land_ev = EventsExtractor.build_command_event(5, f'python harness.py worktree-land "{wt.as_posix()}"', [land_out], cwd=root)
+			res_ok = Evaluator([*base_ev, EventsExtractor.build_command_event(4, f'python harness.py magento-phpunit-check "{t_dir.as_posix()}"', ['Command exited with code 0.\nPASS'], cwd=wt), land_ev]).evaluate()
+			self.assertTrue(res_ok['verified'], res_ok)
+			self.assertEqual('LANDED', next(iter(res_ok['scopes'].values()))['state'])
+			res_no = Evaluator([*base_ev, land_ev]).evaluate()
+			self.assertFalse(res_no['verified'])
+			self.assertNotEqual('LANDED', next(iter(res_no['scopes'].values()))['state'])
+	# 2026-12-30
+	# "Recognize magento-phpunit-check and clean PHP worktree-land transitions in TDD Evaluator":
+	# https://github.com/dmitry-ai/harness/issues/1424
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		self.assertFalse(CommandInspector('python harness.py magento-phpunit-check --format text').classify_test_command()['is_test_cmd'])
+		boot_cmd = CommandInspector('python harness.py magento-phpunit-check --bootstrap C:/m/dev/tests/unit/framework/bootstrap.php C:/repo/Catalog/Test').classify_test_command()
+		self.assertTrue(boot_cmd['is_test_cmd'] and boot_cmd['is_full_suite'] and boot_cmd['ordinary_full_suite'])
+		with tempfile.TemporaryDirectory() as td:
+			root = clone_template_git_repo(Path(td).resolve() / 'm')
+			wt = root / 'ꘖ/data/worktrees/php2'
+			t_dir, t_file = (wt / 'Catalog/Test', wt / 'Catalog/Test/A.php')
+			t_dir.mkdir(parents=True)
+			(wt / '.git').write_text('gitdir: ../.git/worktrees/php2\n', encoding='utf-8')
+			deny, _ = FailfastGate().evaluate('run_command', {'CommandLine': f'python scripts/harness.py magento-phpunit-check "{t_dir.as_posix()}"', 'cwd': wt.as_posix()})
+			self.assertIsNone(deny)
+			rec = {'exit_code': 0, 'kind': 'worktree_merge', 'main_repo': root.as_posix(), 'ok': True, 'platform': 'opencode', 'ts': '2026-12-30T10:00:02Z', 'worktree_path': wt.as_posix()}
+			merged = ReceiptEventAdapter.merge_tdd_events([EventsExtractor.build_command_event(2, f'python harness.py worktree-land "{wt.as_posix()}"', ['Command exited with code 0.'], cwd=root)], [rec], step_timestamps={2: '2026-12-30T10:00:01Z'})
+			rec_ev = next((e for e in merged if e.get('from_receipt')))
+			self.assertTrue(rec_ev['outcome']['worktree_land_landed'] and (not rec_ev['outcome']['worktree_land_full_green']) and 2 == rec_ev['step'])
+			land_out = f'Command exited with code 0.\nCommand output:\n{{"landed": true, "main_repo": "{root.as_posix()}", "test_result": null, "test_runs": 0, "valid": true}}'
+			c_ev = [EventsExtractor.build_file_write_event(1, t_file, non_executable=False), EventsExtractor.build_command_event(2, f'python harness.py magento-phpunit-check "{t_file.as_posix()}"', ['Command exited with code 1.\nFAIL'], cwd=wt), EventsExtractor.build_file_write_event(3, wt / 'Catalog/A.php', non_executable=False), EventsExtractor.build_command_event(4, f'python harness.py magento-phpunit-check "{t_dir.as_posix()}" && python harness.py worktree-land "{wt.as_posix()}"', [land_out], cwd=wt)]
+			res_c = Evaluator(c_ev).evaluate()
+			self.assertTrue(res_c['verified'] and 'LANDED' == next(iter(res_c['scopes'].values()))['state'], res_c)

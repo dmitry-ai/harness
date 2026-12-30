@@ -347,7 +347,9 @@ def clone_template_committed_pair(work_dest: Path, bare_dest: Path, *, key: str,
 # @used-by tests/21–40/21.py::T21::t5
 # @used-by tests/21–40/21.py::T21::t7
 # @used-by tests/21–40/23.py::T23::t2
+# @used-by tests/21–40/28.py::T28::t10
 # @used-by tests/21–40/28.py::T28::t3
+# @used-by tests/21–40/28.py::T28::t9
 def clone_template_git_repo(dest: Path, *, initial_branch: str='main', remote_url: str | None=None, push_url: str | None=None, instead_of: str | None=None) -> Path:
 	target = Path(dest)
 	_init_git_layout(target / '.git', initial_branch, _WORK_CONFIG, is_bare=False)

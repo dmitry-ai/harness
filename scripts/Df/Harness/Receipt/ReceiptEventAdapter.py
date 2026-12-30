@@ -158,9 +158,12 @@ class ReceiptEventAdapter:
 	@classmethod
 	def __project_tdd_receipt(cls, rec: Mapping[str, Any], step: int, sub_step: int, *, merged: Sequence[dict[str, Any]], used_cmds: set[tuple[int, str]], self_actor_id: str | None=None) -> dict[str, Any] | None:
 		kind, (actor, is_sub), r = (str(rec.get('kind') or ''), cls.receipt_actor(rec, self_actor_id=self_actor_id), None)
-		if kind in ('test_run', 'worktree_land'):
+		# 2026-12-30
+		# "Recognize magento-phpunit-check and clean PHP worktree-land transitions in TDD Evaluator":
+		# https://github.com/dmitry-ai/harness/issues/1424
+		if kind in ('test_run', 'worktree_land', 'worktree_merge'):
 			is_conc, conc_sub = cls.__resolve_same_step_anchor(step, actor, is_sub, rec, merged, used_cmds)
-			r = {**(cls.__project_worktree_land if 'worktree_land' == kind else cls.__project_test_run)(rec, step, sub_step, same_step_concurrent=is_conc, concurrent_sub_step=conc_sub), **({'subagent_id': actor} if is_sub else {})}
+			r = {**(cls.__project_worktree_land if kind in ('worktree_land', 'worktree_merge') else cls.__project_test_run)(rec, step, sub_step, same_step_concurrent=is_conc, concurrent_sub_step=conc_sub), **({'subagent_id': actor} if is_sub else {})}
 		return r
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`ReceiptEventAdapter.__project_tdd_receipt()`
@@ -179,9 +182,12 @@ class ReceiptEventAdapter:
 	# @used-by :meth:`ReceiptEventAdapter.__project_tdd_receipt()`
 	@staticmethod
 	def __project_worktree_land(rec: Mapping[str, Any], step: int, sub_step: int, *, same_step_concurrent: bool=False, concurrent_sub_step: int=0) -> dict[str, Any]:
-		ok = bool(rec.get('ok')) and 0 == int(rec.get('exit_code', 0)) and OutcomeParser.is_valid_land_selection(rec.get('selection_mode'), rec.get('impact_proof_sha256'))
-		main_r, wt_p = (str(rec.get('main_repo') or ''), str(rec.get('worktree_path') or ''))
-		return {'cmd': f'harness.py worktree-land {wt_p or main_r}', 'commit_scope': None, 'cwd': main_r or wt_p, 'from_receipt': True, 'is_git_commit': False, 'kind': 'command', 'outcome': {'exit_code': 0 if ok else 1, 'has_fail_log': not ok, 'is_failure': not ok, 'is_pass': ok, 'status': 'pass' if ok else 'fail', 'worktree_land_failed': not ok, 'worktree_land_full_green': ok, 'worktree_land_main_repo': main_r or None}, 'same_step_concurrent': same_step_concurrent, 'step': int(step), 'sub_step': int(concurrent_sub_step) if same_step_concurrent else int(sub_step), 'test_info': {'has_ordinary_test': False, 'has_worktree_land': True, 'is_full_suite': ok, 'is_test_cmd': True, 'ordinary_full_suite': False, 'rigged_failure': False, 'target_paths': [t for t in (wt_p, main_r) if t], 'worktree_land_only': True}}
+		# 2026-12-30
+		# "Recognize magento-phpunit-check and clean PHP worktree-land transitions in TDD Evaluator":
+		# https://github.com/dmitry-ai/harness/issues/1424
+		is_m = 'worktree_merge' == str(rec.get('kind') or '')
+		ok, main_r, wt_p = (bool(rec.get('ok')) and 0 == int(rec.get('exit_code', 0)) and (is_m or OutcomeParser.is_valid_land_selection(rec.get('selection_mode'), rec.get('impact_proof_sha256'))), str(rec.get('main_repo') or ''), str(rec.get('worktree_path') or ''))
+		return {'cmd': f'harness.py worktree-land {wt_p or main_r}', 'commit_scope': None, 'cwd': main_r or wt_p, 'from_receipt': True, 'is_git_commit': False, 'kind': 'command', 'outcome': {'exit_code': 0 if ok else 1, 'has_fail_log': not ok, 'is_failure': not ok, 'is_pass': ok, 'status': 'pass' if ok else 'fail', 'worktree_land_failed': not ok, 'worktree_land_full_green': ok and (not is_m), 'worktree_land_landed': ok, 'worktree_land_main_repo': main_r or None}, 'same_step_concurrent': same_step_concurrent, 'step': int(step), 'sub_step': int(concurrent_sub_step) if same_step_concurrent else int(sub_step), 'test_info': {'has_ordinary_test': False, 'has_worktree_land': True, 'is_full_suite': ok and (not is_m), 'is_test_cmd': True, 'ordinary_full_suite': False, 'rigged_failure': False, 'target_paths': [t for t in (wt_p, main_r) if t], 'worktree_land_only': True}}
 	# 2026-12-14 "Enforce causal test-receipt alignment and symmetric worktree TDD scoping": https://github.com/dmitry-ai/harness/issues/740
 	# @used-by :meth:`ReceiptEventAdapter.__score_test_bonuses()`
 	@staticmethod
@@ -239,7 +245,7 @@ class ReceiptEventAdapter:
 		if is_sub and None is not (sub_st := cls.__resolve_subagent_step(actor, rec, ts_pairs, merged, used_counts, self_actor_id=self_actor_id)):
 			r = sub_st
 		else:
-			eff_pairs = sub_pairs if is_sub else (non_wo_pairs if 'opencode' == str(rec.get('platform') or '').strip().lower() and 'worktree_land' != str(rec.get('kind') or '') else cmd_pairs)
+			eff_pairs = sub_pairs if is_sub else (non_wo_pairs if 'opencode' == str(rec.get('platform') or '').strip().lower() and str(rec.get('kind') or '') not in ('worktree_land', 'worktree_merge') else cmd_pairs)
 			rec_ts = ExecutionReceiptRepository.parse_iso_ts(rec.get('started_ts')) or ExecutionReceiptRepository.parse_iso_ts(rec.get('ts'))
 			if None is rec_ts or (not eff_pairs):
 				r = default_step
@@ -265,7 +271,7 @@ class ReceiptEventAdapter:
 	def __score_cmd_match(cls, ev: Mapping[str, Any], rec: Mapping[str, Any]) -> int:
 		t_info, cmd_s = (ev.get('test_info') or {}, str(ev.get('cmd') or ''))
 		cmd_low, invs = (cmd_s.lower(), cls.__parse_invs(cmd_s))
-		is_land_rec, rec_full = ('worktree_land' == str(rec.get('kind') or ''), bool(rec.get('is_full_suite')))
+		is_land_rec, rec_full = (str(rec.get('kind') or '') in ('worktree_land', 'worktree_merge'), bool(rec.get('is_full_suite')))
 		is_non_test = cls.__is_non_test_tool(ev, invs, t_info)
 		outer_w = set() if is_land_rec else cls.__wrapper_targets(cls.__parse_invs(str(rec.get('command_text') or '')))
 		if outer_w:
@@ -357,7 +363,7 @@ class ReceiptEventAdapter:
 	# https://github.com/dmitry-ai/harness/issues/1107
 	def load_tdd_receipts(cls, *, target_path: str | Path | Sequence[str | Path] | None=None, turns_dir: str | Path | Sequence[str | Path] | None=None, conversation_id: str | None=None, actor_conversation_id: str | None=None, turn_key: str | None=None, start_ts: str | float | None=None, end_ts: str | float | None=None) -> list[dict[str, Any]]:
 		# 2026-12-14 "Record full-file write classification receipts and worktree cleanup retirement": https://github.com/dmitry-ai/harness/issues/749
-		rows = ExecutionReceiptRepository.query(turns_dir=turns_dir, target_path=target_path, kinds=('test_run', 'worktree_cleanup', 'worktree_land', 'write_classification'), conversation_id=conversation_id, actor_conversation_id=actor_conversation_id, turn_key=turn_key, start_ts=start_ts, end_ts=end_ts) if conversation_id or actor_conversation_id or turn_key else []
+		rows = ExecutionReceiptRepository.query(turns_dir=turns_dir, target_path=target_path, kinds=('test_run', 'worktree_cleanup', 'worktree_land', 'worktree_merge', 'write_classification'), conversation_id=conversation_id, actor_conversation_id=actor_conversation_id, turn_key=turn_key, start_ts=start_ts, end_ts=end_ts) if conversation_id or actor_conversation_id or turn_key else []
 		q_ids = {s for s in (str(conversation_id or '').strip().lower(), str(actor_conversation_id or '').strip().lower()) if s}
 		return [{**rec, '_local_actor': True} if q_ids and str(rec.get('actor_conversation_id') or '').strip().lower() in q_ids and str(rec.get('actor_conversation_id') or '').strip().lower() != str(rec.get('conversation_id') or '').strip().lower() else rec for rec in cls.__dedup_tdd_receipts(rows)]
 	# @used-by :func:`Df.Harness.lib.completion_checks.dfh_issue_first_status()`
@@ -380,6 +386,7 @@ class ReceiptEventAdapter:
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__merge_receipts()`
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__merge_delta_receipts()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__extract_events()`
+	# @used-by tests/21–40/28.py::T28::t10
 	@classmethod
 	def merge_tdd_events(cls, events: Sequence[dict[str, Any]], receipts: Sequence[Mapping[str, Any]], *, step_timestamps: Mapping[Any, Any] | None=None, has_run_command: bool=True, default_step: int=0, self_actor_id: str | None=None, subagent_steps: Collection[int] | None=None, denied_writes: Any=None) -> list[dict[str, Any]]:
 		merged = list(events or ())
@@ -388,7 +395,7 @@ class ReceiptEventAdapter:
 			if has_run_command:
 				cmd_pairs, non_wo_pairs, sub_pairs = cls.candidate_step_pairs(merged, ts_pairs, subagent_steps)
 				used_counts, used_cmds = ({}, set())
-				for idx, rec in enumerate((r for r in receipts if r.get('kind') in ('test_run', 'worktree_land'))):
+				for idx, rec in enumerate((r for r in receipts if r.get('kind') in ('test_run', 'worktree_land', 'worktree_merge'))):
 					step = cls.__resolve_tdd_step(rec, cmd_pairs, non_wo_pairs, sub_pairs, ts_pairs, default_step, merged, used_counts, self_actor_id=self_actor_id)
 					if None is not (ev := cls.__project_tdd_receipt(rec, step, 900 + idx, merged=merged, used_cmds=used_cmds, self_actor_id=self_actor_id)):
 						merged.append(ev)

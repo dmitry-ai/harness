@@ -292,14 +292,19 @@ class T63(unittest.TestCase):
 			with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=bind):
 				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': f'git -C "{r1}" pull --ff-only'}, pay, deny)
 				UnresolvedActionLedger.record_outcome('run_command', {'CommandLine': f'git -C "{r2}" merge --ff-only origin/main'}, pay, deny)
-			with patch.object(ExecutionReceiptRepository, 'is_suppressed', return_value=False), patch.object(ExecutionReceiptRepository, 'resolve_turns_dir', return_value=tdir), patch.object(ExecutionReceiptRepository, '_ExecutionReceiptRepository__resolve_session_identity', return_value=('antigravity', cid, cid)):
+			with patch.object(ExecutionReceiptRepository, 'is_suppressed', return_value=False), patch.object(ExecutionReceiptRepository, 'resolve_turns_dir', return_value=tdir), patch('Df.Harness.Issue.SessionDetector.SessionDetector.detect', return_value=('antigravity', cid)), patch('Df.Harness.Issue.TurnScopeResolver.TurnScopeResolver.resolve_primary_cid', return_value=cid):
 				wl = WorktreeLander(r1, wt1, 'task/s1', {})
 				wl._WorktreeLander__record_land_receipt({'valid': False, 'landed': False, 'test_runs': 0}, started_ts='2026-12-28T00:00:00+00:00')
 				self.assertEqual(2, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk18', conversation_id=cid)))
 				wl._WorktreeLander__record_land_receipt({'valid': True, 'landed': True, 'test_runs': 0, 'test_result': None}, started_ts='2026-12-28T00:00:01+00:00')
 				WorktreeLander(r2, wt2, 'task/s2', {})._WorktreeLander__record_land_receipt({'valid': True, 'landed': True, 'test_runs': 0, 'test_result': None}, started_ts='2026-12-28T00:00:02+00:00')
 			self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, 'tk18', conversation_id=cid))
-			self.assertEqual([], ReceiptEventAdapter.load_tdd_receipts(turns_dir=tdir, conversation_id=cid))
+			# 2026-12-30
+			# "Recognize magento-phpunit-check and clean PHP worktree landings in TDD-FULL-GATE":
+			# https://github.com/dmitry-ai/harness/issues/1424
+			# RATCHET-OK: Issue #1424 intentionally loads worktree_merge receipts in ReceiptEventAdapter.load_tdd_receipts
+			tdd_recs = ReceiptEventAdapter.load_tdd_receipts(turns_dir=tdir, conversation_id=cid)
+			self.assertTrue(2 == len(tdd_recs) and all(('worktree_merge' == r['kind'] and 0 == r['test_runs'] for r in tdd_recs)))
 	# 2026-12-28
 	# "Resolve clean non-tested worktree landings in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1135

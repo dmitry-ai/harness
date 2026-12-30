@@ -305,6 +305,7 @@ class WorktreeScope:
 	# @used-by :meth:`Df.Harness.Receipt.AuxTddReceiptAdapter.AuxTddReceiptAdapter.__project_cleanup_receipt()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__record_full_green()`
 	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__retire_worktree_scope()`
+	# @used-by :meth:`Df.Harness.Tdd.Evaluator.Evaluator.__update_scope_from_test_cmd()`
 	# @used-by :meth:`WorktreeScope.canonical_scope_path()`
 	# @used-by :meth:`WorktreeScope.scope_matches_commit()`
 	# @used-by :meth:`WorktreeScope.scope_matches_worktree()`
