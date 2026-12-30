@@ -333,6 +333,9 @@ GIT_MAIN = (
 )
 _COMPILED_COMMON: dict[str, object] | None = None
 # 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
+# @used-by tests/101–120/111.py::T111::t10
+# @used-by tests/101–120/111.py::T111::t11
+# @used-by tests/101–120/111.py::T111::t12
 # @used-by tests/101–120/111.py::T111::t6
 def dfh_compile_runner_common() -> dict[str, object]:
 	global _COMPILED_COMMON

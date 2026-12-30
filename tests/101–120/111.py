@@ -20,7 +20,7 @@ from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptReposi
 from Df.Harness.Receipt.ReceiptEventAdapter import ReceiptEventAdapter as _warm_rea
 from Df.Harness.Tdd.CodeClassifier import CodeClassifier as _warm_cc
 from Df.Harness.Upwork.GlobalCustomizationManager import GlobalCustomizationManager
-from Df.Harness.lib import hook_budget_ops, native_ag_plan, native_links, runtime_launcher_templates
+from Df.Harness.lib import hook_budget_ops, native_ag_plan, native_links, runtime_launcher_templates, runtime_watchdog_templates
 from agent_tools.path_registry import project_paths as _warm_pp
 import atexit
 import io
@@ -56,6 +56,60 @@ class T111(unittest.TestCase):
 			out = IssueFirstPreToolReceipt.load_and_apply([], root, {'conversation_id': cid, 'turn_key': 'tk-1'})
 			rows = ExecutionReceiptRepository.query(kind=IssueFirstPostToolReceipt.RECEIPT_KIND, conversation_id=cid, turn_key='tk-1')
 			self.assertEqual(([(7, 'created.py', True)], 1, []), ([(e['step'], e['rel_path'], e['from_receipt']) for e in out], len(rows), list((turns / IssueFirstPostToolReceipt.SNAPSHOT_DIR).glob('*.json'))))
+	# 2026-12-30
+	# "Allow safe diagnostic timeout_analytical_allow recovery in hook watchdog for active analytical
+	# turns":
+	# https://github.com/dmitry-ai/harness/issues/1363
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		ns = runtime_launcher_templates.dfh_compile_runner_common()
+		ns['FALLBACK_PRIMARY'], fn = (str(self._WT), ns['_watchdog_timeout_response'])
+		cid, l_dir, t_dir, st_p = self._seed_ana('ana t10', 'analytical', handoff=True)
+		tmp_f, h_py = (Path(tempfile.gettempdir()) / 'df_t111_ana_probe.txt', self._WT / 'scripts/harness.py')
+		mk = lambda n, a, cwd=l_dir.as_uri(): fn('check_rules_and_server_gate.py', json.dumps({'conversationId': cid, 'cwd': str(cwd), 'toolCall': {'args': a, 'name': n}}))[2]
+		self.assertEqual('timeout_analytical_allow', mk('write_file', {'Content': 'ok', 'Path': str(t_dir / 'ꘖ/data/scratch/note.txt')}))
+		self.assertEqual('timeout_analytical_allow', mk('write_file', {'Content': 'ok', 'Path': str(tmp_f)}))
+		for cmd in ('git status', 'rg foo src', f'python "{h_py}" doctor', 'find src -name x.py'):
+			self.assertEqual('timeout_analytical_allow', mk('run_command', {'CommandLine': cmd}), cmd)
+		self.assertEqual('timeout_deny', mk('write_file', {'Content': 'x = 1', 'Path': str(t_dir / 'app.py')}))
+		self.assertEqual('timeout_deny', mk('write_file', {'Content': '127.0.0.1:9222', 'Path': str(t_dir / 'ꘖ/data/scratch/cdp.txt')}))
+		st_p.write_text(json.dumps({'status': 'open', 'extra': 'mutated'}), encoding='utf-8')
+		self.assertEqual('timeout_deny', mk('run_command', {'CommandLine': 'git status'}))
+	# 2026-12-30
+	# "Allow safe diagnostic timeout_analytical_allow recovery in hook watchdog for active analytical
+	# turns":
+	# https://github.com/dmitry-ai/harness/issues/1363
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		ns = runtime_launcher_templates.dfh_compile_runner_common()
+		fn = ns['_watchdog_timeout_response']
+		cid, _, t_dir, _ = self._seed_ana('ana_t11', 'freestyle', handoff=False)
+		mk = lambda c, r_cid=cid, d=t_dir: fn('check_rules_and_server_gate.py', json.dumps({'conversationId': r_cid, 'cwd': str(d), 'toolCall': {'args': {'CommandLine': c}, 'name': 'run_command'}}))[2]
+		self.assertEqual('timeout_analytical_allow', mk('git status'))
+		for bad in ('git status && rm -rf x', 'cat a | bash', 'python record_step.py', 'python harness.py freestyle-enable .', 'python harness.py magento-deploy run .', 'ssh u@h ls', 'scp a u@h:b', 'rm -rf src', 'git checkout -- a', 'rg --pre sh x', 'find . -delete', 'cat ꙮ/≺/1.md', 'cat ꘖ/data/turns/x.json', 'curl http://127.0.0.1:9222/json'):
+			self.assertEqual('timeout_deny', mk(bad), bad)
+		cid_rev, _, r_dir, _ = self._seed_ana('ana_t11_rev', 'freestyle', handoff=False, role='arch-auditor')
+		self.assertEqual('timeout_deny', mk('git status', r_cid=cid_rev, d=r_dir))
+		cid_em, _, e_dir, _ = self._seed_ana('ana_t11_em', 'emergency', handoff=False)
+		self.assertEqual('timeout_analytical_allow', mk('git status', r_cid=cid_em, d=e_dir))
+	# 2026-12-30
+	# "Allow safe diagnostic timeout_analytical_allow recovery in hook watchdog for active analytical
+	# turns":
+	# https://github.com/dmitry-ai/harness/issues/1363
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		ns = runtime_launcher_templates.dfh_compile_runner_common()
+		fn = ns['_watchdog_timeout_response']
+		cid, _, t_dir, _ = self._seed_ana('ana_t12', 'analytical', handoff=False)
+		evil_h, sib = (Path(tempfile.gettempdir()) / 'harness.py', self._TMP_ROOT / 'sib/ꘖ/data/scratch/x.txt')
+		mk = lambda n, a, ex=None: fn('check_rules_and_server_gate.py', json.dumps({'conversationId': cid, 'cwd': str(t_dir), **(ex or {}), 'toolCall': {'args': a, 'name': n}}))[2]
+		for bad in ('python harness.py doctor', f'python "{evil_h}" doctor', 'uniq in.txt out.py', 'date -s 2026-01-01', 'hostname evil'):
+			self.assertEqual('timeout_deny', mk('run_command', {'CommandLine': bad}), bad)
+		self.assertEqual('timeout_deny', mk('write_file', {'Content': 'ok', 'Path': str(sib)}))
+		self.assertEqual('timeout_deny', mk('edit_file', {'Edits': [{'Replacement': '127.0.0.1:9222', 'Target': 'a'}], 'Path': str(t_dir / 'ꘖ/data/scratch/cdp.txt')}))
+		self.assertEqual('timeout_deny', mk('run_command', {'CommandLine': 'git status'}, {'role': 'arch-auditor'}))
+		self.assertEqual('timeout_analytical_allow', mk('write_file', {'Content': 'ok', 'Path': 'ꘖ/data/scratch/rel.txt'}))
+		self.assertIn(runtime_watchdog_templates.WATCHDOG_ROUTING, runtime_launcher_templates.RUNNER_COMMON)
 	# 2026-12-28
 	# "Wire Antigravity PostToolUse Git-delta hook producer":
 	# https://github.com/dmitry-ai/harness/issues/1162
@@ -175,6 +229,30 @@ class T111(unittest.TestCase):
 		self.assertEqual([norm('C:/work/real')], [norm(e['repo_root']) for e in spoof])
 		amb = _warm_rie(224, 'git -C $a init; git -C $b init', ('Initialized empty Git repository in C:/work/a/.git/\nInitialized empty Git repository in C:/work/b/.git/\n',), cwd=self._TMP_ROOT).extract()
 		self.assertEqual([norm(self._TMP_ROOT / '$a'), norm(self._TMP_ROOT / '$b')], [norm(e['repo_root']) for e in amb])
+	# 2026-12-30
+	# "Allow safe diagnostic timeout_analytical_allow recovery in hook watchdog for active analytical
+	# turns":
+	# https://github.com/dmitry-ai/harness/issues/1363
+	# @used-by :meth:`T111.t10()`
+	# @used-by :meth:`T111.t11()`
+	# @used-by :meth:`T111.t12()`
+	@classmethod
+	def _seed_ana(cls, name: str, mode: str, *, handoff: bool, role: str='primary') -> tuple[str, Path, Path, Path]:
+		base = cls._TMP_ROOT / name
+		cid, tk = (f'22222222-2222-4222-8222-{abs(hash(name)) % 10**12:012d}', 'a' * 40)
+		l_dir, t_dir = (base / 'launcher', base / 'target')
+		(l_turns := l_dir / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
+		(t_turns := t_dir / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
+		st_p = t_turns / f'{tk}.json'
+		st_p.write_text(json.dumps({'status': 'open'}), encoding='utf-8')
+		sig = [st_p.stat().st_mtime_ns, st_p.stat().st_size]
+		dig = {'policy_state_sig': sig, 'presets': ['analytical']} if 'analytical' == mode else {}
+		(t_turns / f'{cid}-active-context.json').write_text(json.dumps({'aspect_policy_digest': dig, 'conversation_id': cid, 'role': role, 'state_sig': sig, 'turn_key': tk, 'turns_dir': str(t_turns)}), encoding='utf-8')
+		if mode in ('emergency', 'freestyle'):
+			(t_turns / f'{cid}-{mode}.json').write_text(json.dumps({'conversation_id': cid, 'status': 'active'}), encoding='utf-8')
+		if handoff:
+			(l_turns / f'{cid}-active-context.json').write_text(json.dumps({'conversation_id': cid, 'handoff_target_root': str(t_dir), 'role': role, 'turn_key': 'old', 'turns_dir': str(l_turns)}), encoding='utf-8')
+		return (cid, l_dir, t_dir, st_p)
 	# 2026-12-28
 	# "Wire Antigravity PostToolUse Git-delta hook producer":
 	# https://github.com/dmitry-ai/harness/issues/1162
