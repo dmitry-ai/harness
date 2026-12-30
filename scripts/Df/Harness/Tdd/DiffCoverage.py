@@ -227,6 +227,7 @@ class DiffCoverage:
 	# @used-by :func:`agent_tools.tdd.diff_coverage.select_targeted_test_modules()`
 	# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__related_test_stems()`
 	# @used-by :meth:`Df.Harness.Git.XrefCallerSelector.XrefCallerSelector.select_preflight_tests()`
+	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__touched_test_rels()`
 	# @used-by :meth:`DiffCoverage.verify_repo()`
 	# @used-by :meth:`DiffCoverage.verify_worktree()`
 	@staticmethod

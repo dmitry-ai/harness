@@ -3,12 +3,18 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from Df.Harness.Arch.DiffCohesionSpecification import DiffCohesionSpecification
 from Df.Harness.Git.LandAttemptLedger import LandAttemptLedger
+from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
 from Df.Harness.Git.RepoGate import RepoGate
+from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
 from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
+from Df.Harness.Tdd.DiffCoverage import DiffCoverage
+from Df.Harness.Tdd.PerTestDurationGate import PerTestDurationGate
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.TestRunner.UnittestDurationRunner import UnittestDurationRunner
+import json
 import os
 import tempfile
 import unittest
@@ -117,5 +123,61 @@ class T182(unittest.TestCase):
 					LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: {'error': 'slow', 'landed': False, 'stage': 'duration_ratchet', 'test_result': {'failed_module': '46', 'ok': False}, 'valid': False}, ledger_path=lp, turn_key='tk')
 				res = LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp)
 		self.assertTrue(None is not res and LandTimeoutEscalationSpecification.ESCALATION_STAGE == res['stage'])
+	# 2026-12-30
+	# "Harden PerTestDurationGate overflow confirmation and untouched contention recovery":
+	# https://github.com/dmitry-ai/harness/issues/1398
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		self.assertEqual(2, PerTestDurationGate.MAX_OVERFLOW_CONFIRM_BATCHES)
+		with tempfile.TemporaryDirectory() as td:
+			root, sdir = (Path(td).resolve(), Path(td).resolve() / 'shards')
+			(root / 'tests').mkdir(parents=True)
+			sdir.mkdir()
+			(sdir / 'w15.json').write_text(json.dumps({f'tests/1–20/1.py::T1::t{i}': {'call': 0.14, 'setup': 0.0, 'teardown': 0.0, 'total': 0.14} for i in range(1, 16)}), encoding='utf-8')
+			att: list[int] = []
+			ok15, _, _ = PerTestDurationGate.evaluate(root, root / 'tests', sdir, total_tests=15, diff_files=(), confirm_fn=lambda _t, nids: (att.append(len(nids)) or {n: {'call': 0.02 if 3 == len(att) else 0.14, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.02 if 3 == len(att) else 0.14} for n in nids}))
+			self.assertTrue(ok15 and [15, 15, 15] == att)
+			(sdir / 'w15.json').unlink()
+			ov = {f'tests/1–20/2.py::T2::t{i}': {'call': 0.15, 'setup': 0.0, 'teardown': 0.0, 'total': 0.15} for i in range(1, 70)}
+			ov['tests/1–20/9.py::T9::t1'] = {'call': 0.11, 'setup': 0.0, 'teardown': 0.0, 'total': 0.11}
+			(sdir / 'w70.json').write_text(json.dumps(ov), encoding='utf-8')
+			seen_ov: list[list[str]] = []
+			with patch.object(DiffCoverage, 'select_targeted_test_modules', return_value=[root / 'tests/1–20/9.py']):
+				ok70, _, tel70 = PerTestDurationGate.evaluate(root, root / 'tests', sdir, total_tests=70, diff_files=('scripts/a.py',), confirm_fn=lambda _t, nids: (seen_ov.append(list(nids)) or {n: {'call': 0.13 if '9.py' in n else 0.02, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.13 if '9.py' in n else 0.02} for n in nids}))
+		self.assertTrue((not ok70) and 'tests/1–20/9.py::T9::t1' in seen_ov[0] and 10 == tel70['unconfirmed_overflow_count'] and 'tests/1–20/9.py::T9::t1' in tel70['touched_breaches'])
+	# 2026-12-30
+	# "Harden PerTestDurationGate overflow confirmation and untouched contention recovery":
+	# https://github.com/dmitry-ai/harness/issues/1398
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			br = {'tests/1–20/1.py::T1::t1': {'call': 0.14, 'setup': 0.0, 'teardown': 0.0, 'total': 0.14}}
+			tel = {'candidate_count': 15, 'confirmed_breaches': br, 'touched_breaches': {}, 'untouched_breaches': br}
+			anc = lambda _e: (True, 1, {'ok': True, 'total_tests': 15}, {'valid': True})
+			with patch.object(PerTestDurationGate, 'evaluate', return_value=(False, ['slow'], tel)):
+				with patch.object(PerTestDurationGate, 'reconfirm_nodeids', return_value={}):
+					ok_rec, _, res_rec, _ = LandSuiteRunner(root, 'main', workers=1).run_suite(root / 'tests', anchor_fn=anc)
+				with patch.object(PerTestDurationGate, 'reconfirm_nodeids', side_effect=TimeoutError('barrier busy')):
+					ok_to, _, res_to, _ = LandSuiteRunner(root, 'main', workers=1).run_suite(root / 'tests', anchor_fn=anc)
+				with patch.object(PerTestDurationGate, 'reconfirm_nodeids', return_value=br):
+					ok_p, _, res_p, _ = LandSuiteRunner(root, 'main', workers=1).run_suite(root / 'tests', anchor_fn=anc)
+		self.assertTrue(ok_rec and res_rec['host_contention_recovered'] and (not ok_to) and 'transient_host_contention' == res_to['failure_stage'])
+		self.assertTrue((not ok_p) and 'duration_ratchet' == res_p['failure_stage'])
+		self.assertEqual({}, PerTestDurationGate.reconfirm_nodeids(Path('.'), ['tests/1–20/1.py::T1::t1'], confirm_fn=lambda _t, _n: {'tests/1–20/1.py::T1::t1': {'call': 0.01, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.01}}))
+	# 2026-12-30
+	# "Harden PerTestDurationGate overflow confirmation and untouched contention recovery":
+	# https://github.com/dmitry-ai/harness/issues/1398
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			(root / 'tests').mkdir()
+			plan = {'blocked_error': None, 'diff_info': {'executable_files': ['scripts/a.py'], 'is_executable': True}, 'should_run_tests': True}
+			fake_res = {'error': 'barrier contention detail', 'failure_stage': 'transient_host_contention', 'ok': False}
+			git_ok = lambda _r, *_a: SimpleNamespace(returncode=0, stderr='', stdout='')
+			with patch('agent_tools.python_integrity.verify_worktree_python_changes', return_value=[]), patch('agent_tools.xref_gate.verify_worktree_xref_changes', return_value=[]), patch('agent_tools.tdd.diff_executability.resolve_land_test_plan', return_value=plan), patch.object(TestLayoutSpecification, 'missing_harness_regression_test_error', return_value=None), patch.object(DiffCohesionSpecification, 'check_worktree', return_value=None), patch.object(DiffCoverage, 'find_added_production_functions', return_value={}), patch.object(LandSuiteRunner, 'run_suite', return_value=(False, 1, fake_res, {'valid': True})):
+				err, _, _, _ = WorktreeRebaseVerifier(root, root, 'task/x', 'main', run_tests=True, workers=1, git_exec_fn=git_ok).verify()
+		self.assertTrue(None is not err and 'transient_host_contention' == err['stage'] and 'barrier contention detail' == err['error'])
 if '__main__' == __name__:
 	unittest.main()

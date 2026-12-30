@@ -116,13 +116,17 @@ class T4(unittest.TestCase):
 			payload = {f'tests/1\u201320/4.py::T4::t{i}': {'setup': 0.0, 'call': 0.15, 'teardown': 0.0, 'total': 0.15} for i in range(1, 27)}
 			T4._write_shard(sdir, 'w0.json', payload)
 			called = []
-			ok, viol, _ = PerTestDurationGate.evaluate(root, root / 'tests', sdir, total_tests=26, diff_files=('scripts/Df/Core/x.py',), confirm_fn=lambda _t, nids: (called.append(nids) or {}))
+			# 2026-12-30
+			# "Harden PerTestDurationGate overflow confirmation and untouched contention recovery":
+			# https://github.com/dmitry-ai/harness/issues/1398
+			# RATCHET-OK: Issue #1398 removes unchecked overflow rest attribution, reporting unconfirmed_overflow_count=16 instead of 26 breaches
+			ok, viol, tel = PerTestDurationGate.evaluate(root, root / 'tests', sdir, total_tests=26, diff_files=('scripts/Df/Core/x.py',), confirm_fn=lambda _t, nids: (called.append(nids) or {}))
 			self.assertFalse(ok)
 			# 2026-12-29
 			# "Enforce fail-closed host worker admission and barriered duration confirmation":
 			# https://github.com/dmitry-ai/harness/issues/1259
 			self.assertEqual([10], [len(b) for b in called])
-			self.assertEqual(26, len(viol))
+			self.assertEqual((10, 16), (len(viol), tel['unconfirmed_overflow_count']))
 			self.assertTrue(all(('PROD_DURATION_REGRESSION' in m for m in viol)))
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :mod:`unittest`

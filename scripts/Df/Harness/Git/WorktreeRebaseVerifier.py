@@ -36,6 +36,7 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by tests/161–180/180.py::T180::t4
 	# @used-by tests/181–200/181.py::T181::t5
+	# @used-by tests/181–200/182.py::T182::t9
 	# @used-by tests/1–20/1.py::T1::t7
 	# @used-by tests/1–20/1.py::T1::t8
 	# @used-by tests/1–20/5.py::T5::t11
@@ -272,8 +273,11 @@ class WorktreeRebaseVerifier:
 		if not ok_tests:
 			stage = str((test_res or {}).get('failure_stage') or 'tests')
 			# 2026-12-25 "Implement per-module subgraph verification cache and test duration ratchet": https://github.com/dmitry-ai/harness/issues/910
+			# 2026-12-30
+			# "Harden PerTestDurationGate overflow confirmation and untouched contention recovery":
+			# https://github.com/dmitry-ai/harness/issues/1398
 			ratchet_err = str((test_res or {}).get('error') or 'Test duration ratchet budget exceeded')
-			msg = ratchet_err if 'duration_ratchet' == stage else ('Host state mutated during sandboxed tests' if 'host_mutation' == stage else ('Sandboxed land tests timed out' if (test_res or {}).get('timed_out') else 'Full test suite failed on rebased worktree'))
+			msg = ratchet_err if stage in ('duration_ratchet', 'transient_host_contention') else ('Host state mutated during sandboxed tests' if 'host_mutation' == stage else ('Sandboxed land tests timed out' if (test_res or {}).get('timed_out') else 'Full test suite failed on rebased worktree'))
 			err: dict | None = self.__fail_land(stage, msg, test_runs=test_runs, test_result=test_res, plan=plan)
 		else:
 			err = self.__check_diff_coverage(test_runs, test_res, plan, cov=cov_res) if eff_run else None
@@ -311,6 +315,7 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by tests/161–180/180.py::T180::t4
 	# @used-by tests/181–200/181.py::T181::t5
+	# @used-by tests/181–200/182.py::T182::t9
 	# @used-by tests/61–80/78.py::T78::t5
 	# @used-by tests/61–80/78.py::T78::t6
 	def verify(self) -> tuple[dict | None, int, dict | None, dict | None]:

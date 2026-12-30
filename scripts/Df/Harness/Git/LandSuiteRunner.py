@@ -18,6 +18,7 @@ class LandSuiteRunner:
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by tests/121–140/135.py::T135::t6
 	# @used-by tests/121–140/135.py::T135::t7
+	# @used-by tests/181–200/182.py::T182::t8
 	# @used-by tests/1–20/5.py::T5::t4
 	# @used-by tests/1–20/5.py::T5::t7
 	def __init__(self, wt_path: Path, target_branch: str, *, workers: int | None, suite_timeout: float | None=None) -> None:
@@ -33,14 +34,15 @@ class LandSuiteRunner:
 			expected = max(0, int(res.get('total_tests') or 0))
 			dur_ok, viol, tel = PerTestDurationGate.evaluate(self.__wt_path, tests_dir, dur_dir, total_tests=expected, base_ref=self.__target_branch)
 			out = {**res, **tel}
-			if not dur_ok:
-				# 2026-12-29
-				# "Enforce fail-closed host worker admission and barriered duration confirmation":
-				# https://github.com/dmitry-ai/harness/issues/1259
-				first_nid = next(iter(tel.get('confirmed_breaches') or ()), '')
-				failed_mod = Path(first_nid.split('::', 1)[0]).stem if first_nid else out.get('failed_module')
-				out.update({'error': '; '.join(viol), 'exit_code': 1, 'failed_module': failed_mod, 'failure_output': '\n'.join(viol), 'failure_stage': 'duration_ratchet', 'ok': False, 'ratchet_violations': viol, 'valid': False})
-			r = (dur_ok, out)
+			# 2026-12-30
+			# "Harden PerTestDurationGate overflow confirmation and untouched contention recovery":
+			# https://github.com/dmitry-ai/harness/issues/1398
+			if dur_ok:
+				r = (True, out)
+			elif (not tel.get('touched_breaches')) and tel.get('untouched_breaches') and PerTestDurationGate.CANARY_PROBE_SIZE < int(tel.get('candidate_count') or 0):
+				r = self.__retry_untouched_breaches(tests_dir, out, list(tel['untouched_breaches']), viol)
+			else:
+				r = (False, LandSuiteRunner.__fail_duration_result(out, viol))
 		return r
 	# @used-by :meth:`LandSuiteRunner.run_suite()`
 	def __default_anchor_run(self, tests_dir: Path, dur_env: dict[str, str] | None) -> tuple[bool, int, dict | None, dict]:
@@ -48,9 +50,28 @@ class LandSuiteRunner:
 		# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 		res = run_parallel_tests(tests_dir, workers=self.__workers, failfast=True, env_extra=dur_env, emit_receipt=False, suite_timeout=self.__suite_timeout)
 		return (bool(res.get('ok')), 1, res, {'checked_functions': 0, 'uncovered': [], 'valid': True})
+	# 2026-12-30
+	# "Harden PerTestDurationGate overflow confirmation and untouched contention recovery":
+	# https://github.com/dmitry-ai/harness/issues/1398
+	# @used-by :meth:`LandSuiteRunner.__apply_duration_gate()`
+	def __retry_untouched_breaches(self, tests_dir: Path, out: dict, untouched_nids: list[str], viol: list[str]) -> tuple[bool, dict]:
+		try:
+			rem = PerTestDurationGate.reconfirm_nodeids(tests_dir, untouched_nids)
+		except TimeoutError as exc:
+			out.update({'error': str(exc), 'exit_code': 1, 'failed_module': out.get('failed_module'), 'failure_output': str(exc), 'failure_stage': 'transient_host_contention', 'ok': False, 'ratchet_violations': viol, 'valid': False})
+			r: tuple[bool, dict] = (False, out)
+		else:
+			if not rem:
+				out.update({'confirmed_breaches': {}, 'host_contention_recovered': True, 'untouched_breaches': {}})
+				r = (True, out)
+			else:
+				out['confirmed_breaches'] = rem
+				r = (False, LandSuiteRunner.__fail_duration_result(out, viol))
+		return r
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by tests/121–140/135.py::T135::t6
 	# @used-by tests/121–140/135.py::T135::t7
+	# @used-by tests/181–200/182.py::T182::t8
 	# @used-by tests/1–20/5.py::T5::t4
 	# @used-by tests/1–20/5.py::T5::t7
 	def run_suite(self, tests_dir: Path, *, anchor_fn: Callable | None=None) -> tuple[bool, int, dict | None, dict]:
@@ -69,6 +90,17 @@ class LandSuiteRunner:
 			except TimeoutError as exc:
 				ok, runs, res, cov = (False, 0, {'error': str(exc), 'exit_code': 1, 'failed_module': None, 'failure_output': str(exc), 'failure_stage': 'worker_slot_timeout', 'ok': False, 'timed_out': True, 'valid': False}, {'checked_functions': 0, 'uncovered': [], 'valid': False})
 		return (ok, runs, LandSuiteRunner.__stamp(res), cov)
+	# 2026-12-30
+	# "Harden PerTestDurationGate overflow confirmation and untouched contention recovery":
+	# https://github.com/dmitry-ai/harness/issues/1398
+	# @used-by :meth:`LandSuiteRunner.__apply_duration_gate()`
+	# @used-by :meth:`LandSuiteRunner.__retry_untouched_breaches()`
+	@staticmethod
+	def __fail_duration_result(out: dict, viol: list[str]) -> dict:
+		first_nid = next(iter(out.get('confirmed_breaches') or ()), '')
+		failed_mod = Path(first_nid.split('::', 1)[0]).stem if first_nid else out.get('failed_module')
+		out.update({'error': '; '.join(viol), 'exit_code': 1, 'failed_module': failed_mod, 'failure_output': '\n'.join(viol), 'failure_stage': 'duration_ratchet', 'ok': False, 'ratchet_violations': viol, 'valid': False})
+		return out
 	# 2026-12-26 "Dismantle retired selective test caches and test-timings persistence": https://github.com/dmitry-ai/harness/issues/955
 	# @used-by :meth:`LandSuiteRunner.run_suite()`
 	@staticmethod
