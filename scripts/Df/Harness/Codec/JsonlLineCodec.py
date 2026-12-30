@@ -45,25 +45,45 @@ class JsonlLineCodec:
 	def __parse_dict_lines(cls, text: str, *, strict: bool) -> list[dict[str, Any]]:
 		rows: list[dict[str, Any]] = []
 		for line in cls.split_lines(text):
-			if line.strip(' \t\r'):
-				obj = json.loads(line)
+			# 2026-12-31
+			# "Truncate NUL tails and fsync durable JSONL appenders":
+			# https://github.com/dmitry-ai/harness/issues/1436
+			cleaned = line if strict else line.strip('\x00')
+			if cleaned.strip(' \t\r'):
+				obj = json.loads(cleaned)
 				if isinstance(obj, dict):
 					rows.append(obj)
 				elif strict:
 					raise ValueError('JSONL record must be a JSON object')
 		return rows
+	# 2026-12-31
+	# "Truncate NUL tails and fsync durable JSONL appenders":
+	# https://github.com/dmitry-ai/harness/issues/1436
+	# @used-by :meth:`JsonlLineCodec.parse_bytes_prefix()`
+	@staticmethod
+	def __strip_nul_span(lb: bytes, bom: int) -> tuple[int, int, str]:
+		span = lb[bom:]
+		lead = len(span) - len(span.lstrip(b'\x00'))
+		body = span[lead:]
+		emit_len = len(body.rstrip(b' \t\r\n\x00')) if b'\x00' in body else len(body)
+		return (bom + lead, emit_len, body.decode('utf-8', errors='replace').strip(' \t\r\n\x00'))
 	# 2026-12-28
 	# "Migrate telemetry and archive JSONL readers to JsonlLineCodec":
 	# https://github.com/dmitry-ai/harness/issues/1143
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.__jsonl_compacted()`
 	# @used-by :meth:`Df.Harness.Arch.ConvergenceLedger.ConvergenceLedger.detect_proof_compaction()`
 	# @used-by tests/101–120/102.py::T102::t5
+	# @used-by tests/181–200/197.py::T197::t4
 	@classmethod
 	def iter_file_dicts(cls, path: Path | str) -> Iterator[dict[str, Any]]:
 		for line in cls.iter_lines(path):
-			if line.strip(' \t\r'):
+			# 2026-12-31
+			# "Truncate NUL tails and fsync durable JSONL appenders":
+			# https://github.com/dmitry-ai/harness/issues/1436
+			cleaned = line.strip('\x00')
+			if cleaned.strip(' \t\r'):
 				try:
-					obj = json.loads(line)
+					obj = json.loads(cleaned)
 				except ValueError:
 					obj = None
 				if isinstance(obj, dict):
@@ -104,6 +124,7 @@ class JsonlLineCodec:
 	# "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
 	# https://github.com/dmitry-ai/harness/issues/1102
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._parse_jsonl_prefix()`
+	# @used-by tests/181–200/197.py::T197::t4
 	# @used-by tests/81–100/99.py::T99::t2
 	@classmethod
 	def parse_bytes_prefix(cls, raw: bytes, *, base_offset: int=0) -> tuple[list[tuple[int, int, dict[str, Any]]], int, bool]:
@@ -111,7 +132,10 @@ class JsonlLineCodec:
 		pos, consumed, truncated = (0, 0, False)
 		for lb in cls.split_bytes_keepends(raw):
 			bom = cls.__bom_len(lb, at_start=0 == base_offset + pos)
-			trimmed = lb[bom:].decode('utf-8', errors='replace').strip(' \t\r\n')
+			# 2026-12-31
+			# "Truncate NUL tails and fsync durable JSONL appenders":
+			# https://github.com/dmitry-ai/harness/issues/1436
+			off, emit_len, trimmed = cls.__strip_nul_span(lb, bom)
 			if trimmed:
 				try:
 					obj = json.loads(trimmed)
@@ -121,7 +145,7 @@ class JsonlLineCodec:
 					truncated = True
 					break
 				if isinstance(obj, dict):
-					entries.append((base_offset + pos + bom, len(lb) - bom, obj))
+					entries.append((base_offset + pos + off, emit_len, obj))
 			pos += len(lb)
 			consumed = pos
 		return (entries, consumed, truncated)
@@ -177,6 +201,7 @@ class JsonlLineCodec:
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__load_jsonl_incidents()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstInheritor.IssueFirstInheritor.__read_transcript_rows()`
 	# @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__read_file()`
+	# @used-by tests/181–200/197.py::T197::t4
 	# @used-by tests/81–100/99.py::T99::t7
 	@classmethod
 	def read_file_dicts(cls, path: Path | str, *, skip_invalid: bool=True) -> list[dict[str, Any]]:
@@ -185,9 +210,13 @@ class JsonlLineCodec:
 		else:
 			r = []
 			for line in cls.read_lines(path):
-				if line.strip(' \t\r'):
+				# 2026-12-31
+				# "Truncate NUL tails and fsync durable JSONL appenders":
+				# https://github.com/dmitry-ai/harness/issues/1436
+				cleaned = line.strip('\x00')
+				if cleaned.strip(' \t\r'):
 					try:
-						obj = json.loads(line)
+						obj = json.loads(cleaned)
 					except ValueError:
 						obj = None
 					if isinstance(obj, dict):
@@ -216,13 +245,18 @@ class JsonlLineCodec:
 	# https://github.com/dmitry-ai/harness/issues/1143
 	# @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__read_indexed_jsonl()`
 	# @used-by tests/101–120/102.py::T102::t5
+	# @used-by tests/181–200/197.py::T197::t4
 	@classmethod
 	def read_indexed_dicts(cls, path: Path | str) -> list[tuple[int, dict[str, Any]]]:
 		r: list[tuple[int, dict[str, Any]]] = []
 		for idx, line in enumerate(cls.iter_lines(path)):
-			if line.strip(' \t\r'):
+			# 2026-12-31
+			# "Truncate NUL tails and fsync durable JSONL appenders":
+			# https://github.com/dmitry-ai/harness/issues/1436
+			cleaned = line.strip('\x00')
+			if cleaned.strip(' \t\r'):
 				try:
-					obj = json.loads(line)
+					obj = json.loads(cleaned)
 				except ValueError:
 					obj = None
 				if isinstance(obj, dict):
@@ -233,6 +267,7 @@ class JsonlLineCodec:
 	# https://github.com/dmitry-ai/harness/issues/1102
 	# @used-by :func:`Df.Harness.lib.hook_runtime_ops.dfh_read_jsonl_dicts()`
 	# @used-by :meth:`JsonlLineCodec.read_file_dicts()`
+	# @used-by tests/181–200/197.py::T197::t4
 	# @used-by tests/81–100/99.py::T99::t3
 	@classmethod
 	def read_jsonl_dicts(cls, path: Path | str, *, strict: bool=False) -> list[dict[str, Any]]:

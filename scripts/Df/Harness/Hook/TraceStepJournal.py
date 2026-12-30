@@ -8,6 +8,9 @@ from typing import Any
 # "Introduce RFC 8259 LF-only JsonlLineCodec across core trace readers":
 # https://github.com/dmitry-ai/harness/issues/1102
 from Df.Harness.Codec.JsonlLineCodec import JsonlLineCodec
+# 2026-12-31
+# "Truncate NUL tails and fsync durable JSONL appenders": https://github.com/dmitry-ai/harness/issues/1436
+from Df.Harness.Receipt.AtomicJsonlAppender import AtomicJsonlAppender
 from Df.Harness.lib.storage import dfh_locked
 import json
 class TraceStepJournal:
@@ -94,9 +97,19 @@ class TraceStepJournal:
 				jfh.truncate(valid_bytes)
 				jfh.seek(valid_bytes)
 				jfh.write(line)
+				# 2026-12-31
+				# "Truncate NUL tails and fsync durable JSONL appenders":
+				# https://github.com/dmitry-ai/harness/issues/1436
+				jfh.flush()
+				AtomicJsonlAppender.fsync_if_durable(jfh.fileno(), jpath)
 		else:
 			with open(jpath, 'ab') as jfh:
 				jfh.write(line)
+				# 2026-12-31
+				# "Truncate NUL tails and fsync durable JSONL appenders":
+				# https://github.com/dmitry-ai/harness/issues/1436
+				jfh.flush()
+				AtomicJsonlAppender.fsync_if_durable(jfh.fileno(), jpath)
 	# @used-by :meth:`TraceStepJournal.append_delta()`
 	# @used-by :meth:`TraceStepJournal.save_full()`
 	@classmethod
@@ -109,6 +122,7 @@ class TraceStepJournal:
 		replace_bytes(idx_path, (json.dumps(payload, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 		cls.journal_path(idx_path).unlink(missing_ok=True)
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache._read_incremental_tail()`
+	# @used-by tests/181–200/197.py::T197::t3
 	@classmethod
 	def append_delta(cls, idx_path: Path | None, fh: Any, source: str, expected_offset: int, total_bytes: int, all_rows: Sequence[Mapping[str, Any]], added_rows: Sequence[Mapping[str, Any]], prior_delta_rows: int, *, to_entry: Callable[..., dict[str, Any]], read_slice_sha256: Callable[[Any, int, int], str], replace_bytes: Callable[[Path, bytes], None]) -> None:
 		if None is not idx_path and expected_offset < total_bytes:
@@ -125,12 +139,14 @@ class TraceStepJournal:
 	# @used-by :meth:`TraceStepJournal.__write_delta_locked()`
 	# @used-by :meth:`TraceStepJournal.__write_full_locked()`
 	# @used-by :meth:`TraceStepJournal.load_combined()`
+	# @used-by tests/181–200/197.py::T197::t3
 	# @used-by tests/81–100/99.py::T99::t6
 	@staticmethod
 	def journal_path(idx_path: Path) -> Path:
 		return idx_path.with_name(f'{idx_path.stem}.journal.jsonl')
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache.dfh_load_disk_index()`
 	# @used-by :func:`Df.Harness.lib.hook_trace_cache.dfh_read_from_disk()`
+	# @used-by tests/181–200/197.py::T197::t3
 	# @used-by tests/81–100/99.py::T99::t6
 	@classmethod
 	def load_combined(cls, idx_path: Path | None, base: dict[str, Any] | None) -> tuple[dict[str, Any] | None, int]:
