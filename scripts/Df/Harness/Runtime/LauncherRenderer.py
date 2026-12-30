@@ -13,6 +13,8 @@ class LauncherRenderer:
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_deploy_git_hooks()`
 	# @used-by :func:`agent_tools.runtime_launchers.git_hook_launcher_source()`
 	# @used-by :func:`agent_tools.runtime_launchers.harness_hook_runner_source()`
+	# @used-by tests/161–180/179.py
+	# @used-by tests/161–180/179.py::T179::t1
 	def __init__(self, primary: str | Path, *, store_dir: str | Path | None=None, kind: str='hook_runner') -> None:
 		self.__primary = Path(primary).resolve()
 		self.__store_dir = store_dir
@@ -25,6 +27,8 @@ class LauncherRenderer:
 	# @used-by :func:`Df.Harness.lib.runtime_snapshot_ops.dfh_deploy_git_hooks()`
 	# @used-by :func:`agent_tools.runtime_launchers.git_hook_launcher_source()`
 	# @used-by :func:`agent_tools.runtime_launchers.harness_hook_runner_source()`
+	# @used-by tests/161–180/179.py
+	# @used-by tests/161–180/179.py::T179::t1
 	def run(self) -> str:
 		fb_lit = json.dumps(self.__primary.as_posix(), ensure_ascii=True)
 		st_lit = json.dumps(self.__resolve_store().as_posix(), ensure_ascii=True)

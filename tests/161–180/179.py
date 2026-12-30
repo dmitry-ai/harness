@@ -1,0 +1,179 @@
+# 2026-12-30 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from pathlib import Path
+from unittest import mock
+from Df.Harness.Runtime.LauncherRenderer import LauncherRenderer
+from Df.Harness.lib import runtime_launcher_templates, runtime_watchdog_templates
+from Df.Harness.lib.templates import git_main, hook_runner_template, runner_common, watchdog_analytical, watchdog_routing
+import ast
+import atexit
+import importlib
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+# 2026-12-30
+# "Extract runtime watchdog and launcher templates into native modules":
+# https://github.com/dmitry-ai/harness/issues/1384
+class T179(unittest.TestCase):
+	_TMP = Path(tempfile.mkdtemp(prefix='df_t179_')).resolve()
+	_WT = Path(__file__).resolve().parents[2]
+	_WARM = LauncherRenderer(_WT, kind='hook_runner').run()
+	atexit.register(shutil.rmtree, _TMP, True)
+	# 2026-12-30
+	# "Extract runtime watchdog and launcher templates into native modules":
+	# https://github.com/dmitry-ai/harness/issues/1384
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		tdir = self._WT / 'scripts/Df/Harness/lib/templates'
+		names = ('git_hook_wrapper.sh', 'git_main.py', 'hook_runner_template.py', 'runner_common.py', 'watchdog_analytical.py', 'watchdog_routing.py')
+		self.assertTrue(all(((tdir / n).is_file() for n in names)))
+		self.assertFalse((tdir / '__init__.py').exists())
+		hook_src = LauncherRenderer(self._WT, kind='hook_runner').run()
+		git_src = LauncherRenderer(self._WT, kind='git_hook').run()
+		ast.parse(hook_src)
+		ast.parse(git_src)
+		self.assertNotIn('Df.Harness', hook_src)
+		self.assertNotIn('Df.Harness', git_src)
+		self.assertTrue(hook_src.startswith(runtime_launcher_templates.HOOK_RUNNER_HEADER))
+		self.assertTrue(git_src.startswith(runtime_launcher_templates.GIT_HOOK_LAUNCHER_HEADER))
+		self.assertIn(runtime_watchdog_templates.WATCHDOG_ROUTING, runtime_launcher_templates.RUNNER_COMMON)
+	# 2026-12-30
+	# "Extract runtime watchdog and launcher templates into native modules":
+	# https://github.com/dmitry-ai/harness/issues/1384
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		root = self._TMP / 't10'
+		(root / 'scripts').mkdir(parents=True, exist_ok=True)
+		(root / 'scripts/ok.py').write_text('print("OK")\n', encoding='utf-8')
+		out = io.StringIO()
+		with mock.patch.object(hook_runner_template, 'FALLBACK_PRIMARY', str(root)), mock.patch.object(hook_runner_template, 'RUNTIME_STORE', str(root / 'store')), mock.patch.object(hook_runner_template, 'TIMING_LOG_FILENAME', 't.jsonl'), mock.patch.object(hook_runner_template, 'TIMING_SCHEMA_FIELDS', ('ts', 'script', 'event', 'cid', 'ms', 'decision', 'sha')), mock.patch.object(sys, 'argv', ['runner', 'ok.py']), mock.patch.object(sys, 'stdin', io.StringIO('')), mock.patch.object(sys, 'stdout', out):
+			hook_runner_template.main()
+		self.assertEqual('OK\n', out.getvalue())
+		with mock.patch.object(git_main, '_run_from_snapshot', return_value=(True, 0)), mock.patch.object(sys, 'argv', ['launcher', '--hook', 'pre-commit']), self.assertRaises(SystemExit) as se:
+			git_main.main()
+		self.assertEqual(0, se.exception.code)
+	# 2026-12-30
+	# "Extract runtime watchdog and launcher templates into native modules":
+	# https://github.com/dmitry-ai/harness/issues/1384
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		ns = runtime_launcher_templates.dfh_compile_runner_common()
+		self.assertEqual('_SyncedTemplateNamespace', type(ns).__name__)
+		wa = importlib.import_module('Df.Harness.lib.templates.watchdog_analytical')
+		orig = ns.get('FALLBACK_PRIMARY')
+		try:
+			ns['FALLBACK_PRIMARY'] = 'C:/fake/primary'
+			self.assertEqual(('C:/fake/primary', 'C:/fake/primary'), (getattr(wa, 'FALLBACK_PRIMARY', None), dict(ns)['FALLBACK_PRIMARY']))
+			self.assertEqual('v', ns.setdefault('_T179_PROBE', 'v'))
+			ns.update({'_T179_PROBE': 'v2'})
+			self.assertEqual('v2', ns.pop('_T179_PROBE'))
+			ns['_T179_DEL'] = 1
+			del ns['_T179_DEL']
+			self.assertNotIn('_T179_DEL', wa.__dict__)
+		finally:
+			ns.pop('FALLBACK_PRIMARY', None) if None is orig else ns.__setitem__('FALLBACK_PRIMARY', orig)
+	# 2026-12-30
+	# "Extract runtime watchdog and launcher templates into native modules":
+	# https://github.com/dmitry-ai/harness/issues/1384
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		sh = runtime_launcher_templates.dfh_git_hook_shell_wrapper('pre-commit', version_info=(3, 15))
+		self.assertTrue(sh.startswith('#!/bin/sh\n' + runtime_launcher_templates.GIT_HOOK_LAUNCHER_HEADER))
+		self.assertIn('python -X lazy_imports=all "$LAUNCHER" --hook pre-commit "$@"', sh)
+		sh_old = runtime_launcher_templates.dfh_git_hook_shell_wrapper('pre-push', version_info=(3, 14))
+		self.assertIn('python "$LAUNCHER" --hook pre-push "$@"', sh_old)
+	# 2026-12-30
+	# "Extract runtime watchdog and launcher templates into native modules":
+	# https://github.com/dmitry-ai/harness/issues/1384
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		root, h_py = (self._TMP / 't4', self._WT / 'scripts/harness.py')
+		turns = root / 'ꘖ/data/turns'
+		turns.mkdir(parents=True, exist_ok=True)
+		cid = '33333333-3333-4333-8333-333333333333'
+		(turns / f'{cid}-active-context.json').write_text(json.dumps({'conversation_id': cid, 'role': 'primary', 'turn_key': 'tk', 'turns_dir': str(turns)}), encoding='utf-8')
+		(turns / f'{cid}-freestyle.json').write_text(json.dumps({'status': 'active'}), encoding='utf-8')
+		data = {'conversationId': cid, 'cwd': str(root)}
+		ok, owners = watchdog_analytical._is_analytical_turn_active(data)
+		self.assertTrue(ok and root.resolve() in owners)
+		self.assertTrue(watchdog_analytical._is_analytical_write_safe({'Content': 'ok'}, 'ꘖ/data/scratch/a.txt', data, owners))
+		with mock.patch.dict(watchdog_analytical.__dict__, {'FALLBACK_PRIMARY': str(self._WT)}):
+			self.assertTrue(watchdog_analytical._is_analytical_safe_cmd('git status'))
+			self.assertTrue(watchdog_analytical._is_analytical_safe_cmd(f'python "{h_py}" doctor'))
+			self.assertFalse(watchdog_analytical._is_analytical_safe_cmd('git status && rm -rf x'))
+	# 2026-12-30
+	# "Extract runtime watchdog and launcher templates into native modules":
+	# https://github.com/dmitry-ai/harness/issues/1384
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		wt_dir = 'C:/p/ꘖ/data/worktrees/w1'
+		mk = lambda n, a: watchdog_routing._watchdog_timeout_response('check_rules_and_server_gate.py', json.dumps({'toolCall': {'args': a, 'name': n}}))[2]
+		self.assertEqual(8.0, watchdog_routing._watchdog_seconds('check_post_tool_delta.py'))
+		self.assertEqual('timeout_fallback', watchdog_routing._watchdog_timeout_response('check_stop_gate.py', '')[2])
+		self.assertEqual('timeout_fallback', mk('read_file', {'Path': 'a.py'}))
+		self.assertEqual('timeout_recovery_allow', mk('write_file', {'Path': 'C:/p/ꘖ/data/scratch/a.md'}))
+		self.assertEqual('timeout_recovery_allow', mk('run_command', {'CommandLine': 'python harness.py answer-prepare .'}))
+		self.assertEqual('timeout_self_repair_allow', mk('write_file', {'Path': f'{wt_dir}/a.py'}))
+		for cmd in (f'git -C {wt_dir} status', f'pytest {wt_dir}/t.py', f'python harness.py arch-prepare --repo {wt_dir}', 'python harness.py arch-record-review --report C:/p/ꘖ/data/scratch/r.json'):
+			self.assertEqual('timeout_self_repair_allow', mk('run_command', {'CommandLine': cmd}), cmd)
+		self.assertEqual('timeout_deny', mk('run_command', {'CommandLine': 'rm -rf /'}))
+	# 2026-12-30
+	# "Extract runtime watchdog and launcher templates into native modules":
+	# https://github.com/dmitry-ai/harness/issues/1384
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		store = self._TMP / 't6'
+		for sha, body in (('cur', 'raise RuntimeError("boom")\n'), ('prev', 'print("PREV")\nraise SystemExit(0)\n')):
+			sp = store / 'releases' / sha / 'scripts/s.py'
+			sp.parent.mkdir(parents=True, exist_ok=True)
+			sp.write_text(body, encoding='utf-8')
+		(store / 'current.json').write_text(json.dumps({'current': 'cur', 'previous': 'prev'}), encoding='utf-8')
+		meta, out, err = ({}, io.StringIO(), io.StringIO())
+		with mock.patch.object(sys, 'stdout', out), mock.patch.object(sys, 'stderr', err):
+			handled, rc = runner_common._run_from_snapshot(store, 's.py', [], {'capture_stdout': True, 'meta': meta, 'raw_stdin': '', 'watchdog_s': 5.0})
+		self.assertEqual((True, 0, 'prev', 'PREV\n'), (handled, rc, meta.get('sha'), out.getvalue()))
+		self.assertTrue((store / 'fallback.log').is_file())
+	# 2026-12-30
+	# "Extract runtime watchdog and launcher templates into native modules":
+	# https://github.com/dmitry-ai/harness/issues/1384
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		store, out, err = (self._TMP / 't7', io.StringIO(), io.StringIO())
+		with mock.patch.object(os, '_exit') as m_exit:
+			runner_common._timeout_fallback_exit(store, ('c1', 'p1'), {'script': 'check_pre_invocation.py', 'stdin': '', 't0': None, 'timeout_s': 2.0}, (out, err))
+		self.assertEqual(('{}', 0), (out.getvalue(), m_exit.call_args[0][0]))
+		self.assertIn('Hook watchdog timeout', err.getvalue())
+	# 2026-12-30
+	# "Extract runtime watchdog and launcher templates into native modules":
+	# https://github.com/dmitry-ai/harness/issues/1384
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		base = self._TMP / 't8'
+		ag_dir = base / 'prim/platforms/antigravity'
+		ag_dir.mkdir(parents=True, exist_ok=True)
+		(ag_dir / 'rules.json').write_text(json.dumps({'entries': [{'path': 'rules/a.md'}]}), encoding='utf-8')
+		cfg = base / 'cfg'
+		cfg.mkdir(parents=True, exist_ok=True)
+		(cfg / 'rules.json').write_text(json.dumps({'entries': [{'path': str(base / 'code/rules')}], 'inherits': [{'path': str(ag_dir / 'rules.json')}]}), encoding='utf-8')
+		with mock.patch.object(hook_runner_template, '__file__', str(cfg / 'runner.py')), mock.patch.object(hook_runner_template, 'FALLBACK_PRIMARY', str(base / 'Ⰿ/≻/♕/⛯')):
+			prims = hook_runner_template._discover_primaries()
+		self.assertIn((base / 'prim').resolve(), prims)
+		self.assertIn((base / 'Ⰿ/≻/♕/⛯').resolve(), prims)
+	# 2026-12-30
+	# "Extract runtime watchdog and launcher templates into native modules":
+	# https://github.com/dmitry-ai/harness/issues/1384
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		store = self._TMP / 't9'
+		cid = '44444444-4444-4444-8444-444444444444'
+		raw_in = json.dumps({'transcriptPath': f'C:/ag/brain/{cid}/logs/t.jsonl', 'workspacePaths': ['C:/work/m']})
+		out_json = json.dumps({'decision': 'deny', 'reason': 'blocked'})
+		patches = {'TIMING_BACKUP_FILENAME': 't.bak', 'TIMING_DIAGNOSTIC_DECISIONS': ('deny',), 'TIMING_LOG_FILENAME': 't.jsonl', 'TIMING_MAX_BYTES': 1024, 'TIMING_MAX_DIAGNOSTIC_CHARS': 80, 'TIMING_OPTIONAL_DIAGNOSTIC_FIELDS': ('cwd', 'detail'), 'TIMING_SCHEMA_FIELDS': ('ts', 'script', 'event', 'cid', 'ms', 'decision', 'sha')}
+		with mock.patch.dict(hook_runner_template.__dict__, patches):
+			hook_runner_template._append_hook_timing(store, 'check_rules_and_server_gate.py', {'elapsed_ms': 1.5, 'out': out_json, 'raw_stdin': raw_in, 'rc': 0, 'snapshot_sha': 'abc'})
+		rec = json.loads((store / 't.jsonl').read_text(encoding='utf-8').splitlines()[-1])
+		self.assertEqual((cid, 'deny', 'C:/work/m', 'blocked'), (rec['cid'], rec['decision'], rec['cwd'], rec['detail']))
