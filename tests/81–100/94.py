@@ -379,7 +379,10 @@ class T94(unittest.TestCase):
 		# "Add descriptor-closure IdeaPluginPruner and per-run idea.log verification":
 		# https://github.com/dmitry-ai/harness/issues/1264
 		with zipfile.ZipFile(appd / 'plugins/php-impl/lib/php.jar', 'w') as zf:
-			zf.writestr('META-INF/plugin.xml', '<idea-plugin><id>com.jetbrains.php</id></idea-plugin>')
+			# 2026-12-31
+			# "Filter IDEA inspection profiles by com.jetbrains.php and SQL descriptors":
+			# https://github.com/dmitry-ai/harness/issues/1449
+			zf.writestr('META-INF/plugin.xml', '<idea-plugin><id>com.jetbrains.php</id><extensions defaultExtensionNs="com.intellij"><localInspection shortName="PhpUndefinedMethodInspection"/></extensions></idea-plugin>')
 		(appd / 'inspection/dfediuk.xml').write_text(cls._PROFILE_XML, encoding='utf-8')
 		jar.write_bytes(b'x')
 		return {'appdata': root / 'appdata', 'jar': jar, 'jb': root / 'jb', 'ml': ml, 'ml_core': ml_core}

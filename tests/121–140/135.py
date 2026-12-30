@@ -183,7 +183,10 @@ class T135(unittest.TestCase):
 			q = WorkerSlotQueue(sdir, clock_fn=clk.monotonic, sleep_fn=clk.sleep)
 			fs_a = q.acquire_full_suite('repo-a', ttl_s=60.0, timeout=1.0, poll_interval=0.1)
 			opts = {'df_idea_jar': root / 'df-idea.jar', 'inspect_bat': root / 'inspect.bat', 'plugins_dir': root, 'profile_xml': root / 'prof.xml', 'project_root': ws}
-			with patch('Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPluginPruner.prepare_disabled_plugins', return_value={'active': False, 'errors': []}):
+			# 2026-12-31
+			# "Filter IDEA inspection profiles by com.jetbrains.php and SQL descriptors":
+			# https://github.com/dmitry-ai/harness/issues/1449
+			with patch('Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPluginPruner.prepare_disabled_plugins', return_value={'active': False, 'errors': []}), patch('Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPluginPruner.php_and_sql_inspection_ids', return_value={'PhpUndefinedVariableInspection'}):
 				r_to = IdeaPhpInspectionRunner(opts=opts, runner_fn=lambda *_a, **_k: (_ for _ in ()).throw(AssertionError('must not launch')), slot_ctx_fn=lambda _t: WorkerSemaphore.full_suite_slot(slots_dir=sdir, timeout=0.2, queue=q)).run_target(ws / 'A.php', timeout=0.2)
 			self.assertTrue((not r_to['valid']) and 124 == r_to['exit_code'] and any(('full-suite slot' in e for e in r_to['errors'])) and q.release_named(fs_a))
 			(sdir / WorkerSlotQueue.FULL_SUITE_LEASE).write_text(json.dumps({'acquired_at': clk.time(), 'expires_at': clk.time() + 120.0, 'owner': 'dead-fs', 'pid': 999999}), encoding='utf-8')

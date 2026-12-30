@@ -128,6 +128,38 @@ class T136(unittest.TestCase):
 		res = IdeaPluginPruner.prepare_disabled_plugins(root / 'cfg', jb / 'bin/idea.exe', user_p, {'df_idea_jar': df_jar, 'profile_xml': prof})
 		self.assertTrue(res['active'] and (not res['errors']) and {'cond.IncDep', 'opt.A', 'opt.B', 'opt.ReqInA', 'req.Shared'}.issubset(set(res['kept'])))
 		self.assertIn('opt.Sibling', res['disabled'])
+	# 2026-12-31
+	# "Filter IDEA inspection profiles by com.jetbrains.php and SQL descriptors":
+	# https://github.com/dmitry-ai/harness/issues/1449
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		root = self._base() / 't8'
+		jb, user_p, _, df_jar = self._seed_idea(root, include_optional=False)
+		self._write_jar(jb / 'plugins/DatabaseTools/lib/db.jar', {'META-INF/plugin.xml': '<idea-plugin><id>com.intellij.database</id><extensions defaultExtensionNs="com.intellij"><localInspection shortName="SqlResolve" implementationClass="com.intellij.sql.SqlResolveInspection"/><localInspection shortName="SqlTypeInspection"/></extensions></idea-plugin>'})
+		self._write_jar(user_p / 'php-impl/lib/php.jar', {'META-INF/plugin.xml': '<idea-plugin><id>com.jetbrains.php</id><extensions defaultExtensionNs="com.intellij"><localInspection shortName="MessDetectorValidationInspection"/><localInspection shortName="PhpUndefinedMethodInspection"/></extensions></idea-plugin>'})
+		ids = IdeaPluginPruner.php_and_sql_inspection_ids(jb / 'bin/idea.exe', user_p, df_idea_jar=df_jar)
+		self.assertTrue({'MessDetectorValidationInspection', 'PhpUndefinedMethodInspection', 'SqlResolve', 'SqlResolveInspection', 'SqlTypeInspection'}.issubset(ids))
+		src, dst = (root / 'dfediuk.xml', root / 'out/php-sql.xml')
+		src.write_text('<profile version="1.0"><inspection_tool class="MessDetectorValidationInspection" enabled="true"/><inspection_tool class="SqlResolveInspection" enabled="true"/><inspection_tool class="FakePhpFromKotlin" enabled="true"/><inspection_tool class="SqlTypeInspection" enabled="false"/></profile>', encoding='utf-8')
+		cnt, errs = IdeaPhpInspectionRunner.build_php_only_profile(src, dst, allowed_tools=ids)
+		self.assertEqual((2, []), (cnt, errs))
+		txt = dst.read_text(encoding='utf-8')
+		self.assertTrue('class="MessDetectorValidationInspection" enabled="true"' in txt and 'class="SqlResolveInspection" enabled="true"' in txt and 'class="FakePhpFromKotlin" enabled="false"' in txt)
+	# 2026-12-31
+	# "Filter IDEA inspection profiles by com.jetbrains.php and SQL descriptors":
+	# https://github.com/dmitry-ai/harness/issues/1449
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		root = self._base() / 't9'
+		jb, user_p, _, df_jar = self._seed_idea(root, include_optional=False)
+		self._write_jar(jb / 'plugins/DatabaseTools/lib/db.jar', {'META-INF/plugin.xml': '<idea-plugin><id>com.intellij.database</id><module value="com.intellij.modules.sql"/></idea-plugin>'})
+		self._write_jar(jb / 'plugins/SqlAlias/lib/sa.jar', {'META-INF/plugin.xml': '<idea-plugin><id>com.vendor.sql.alias</id><depends>com.intellij.modules.sql</depends><extensions defaultExtensionNs="com.intellij"><localInspection shortName="SqlDialectAliasCheck"/></extensions></idea-plugin>'})
+		self._write_jar(jb / 'plugins/OptBridge/lib/ob.jar', {'META-INF/plugin.xml': '<idea-plugin><id>com.vendor.opt.bridge</id><depends optional="true" config-file="php-bridge.xml">com.jetbrains.php</depends></idea-plugin>', 'META-INF/php-bridge.xml': '<idea-plugin><extensions defaultExtensionNs="com.intellij"><localInspection shortName="OptPhpBridgeCheck"/></extensions></idea-plugin>'})
+		ids = IdeaPluginPruner.php_and_sql_inspection_ids(jb / 'bin/idea.exe', user_p, df_idea_jar=df_jar)
+		self.assertTrue({'OptPhpBridgeCheck', 'SqlDialectAliasCheck'}.issubset(ids))
+		src, dst = (root / 'dfediuk.xml', root / 'out/empty.xml')
+		src.write_text('<profile version="1.0"><inspection_tool class="PhpUndefinedMethodInspection" enabled="true"/></profile>', encoding='utf-8')
+		self.assertEqual(0, IdeaPhpInspectionRunner.build_php_only_profile(src, dst, allowed_tools=set())[0])
 	# 2026-12-29
 	# "Add descriptor-closure IdeaPluginPruner and per-run idea.log verification":
 	# https://github.com/dmitry-ai/harness/issues/1264
@@ -138,6 +170,8 @@ class T136(unittest.TestCase):
 	# @used-by :meth:`T136.t5()`
 	# @used-by :meth:`T136.t6()`
 	# @used-by :meth:`T136.t7()`
+	# @used-by :meth:`T136.t8()`
+	# @used-by :meth:`T136.t9()`
 	@classmethod
 	def _base(cls) -> Path:
 		if None is cls._TMP:
@@ -154,6 +188,8 @@ class T136(unittest.TestCase):
 	# @used-by :meth:`T136.t4()`
 	# @used-by :meth:`T136.t6()`
 	# @used-by :meth:`T136.t7()`
+	# @used-by :meth:`T136.t8()`
+	# @used-by :meth:`T136.t9()`
 	@classmethod
 	def _seed_idea(cls, root: Path, *, include_optional: bool) -> tuple[Path, Path, Path, Path]:
 		jb, user_p, df_jar = (root / 'jb', root / 'user_plugins', root / 'df-idea.jar')
@@ -182,6 +218,8 @@ class T136(unittest.TestCase):
 	# @used-by :meth:`T136.t3()`
 	# @used-by :meth:`T136.t6()`
 	# @used-by :meth:`T136.t7()`
+	# @used-by :meth:`T136.t8()`
+	# @used-by :meth:`T136.t9()`
 	@staticmethod
 	def _write_jar(jar_p: Path, entries: dict[str, str]) -> None:
 		jar_p.parent.mkdir(parents=True, exist_ok=True)

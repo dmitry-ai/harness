@@ -1,6 +1,6 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from pathlib import Path
 from typing import Any
 from Df.Apps.Magento.Common.MagentoWorkspaceRouter import MagentoWorkspaceRouter
@@ -130,7 +130,11 @@ class IdeaPhpInspectionRunner:
 		try:
 			with dfh_locked(iso_dir / '.inspect.lock', timeout=timeout):
 				php_prof = iso_dir / 'dfediuk-php-only.xml'
-				cnt, perrs = self.build_php_only_profile(paths['profile_xml'], php_prof)
+				# 2026-12-31
+				# "Filter IDEA inspection profiles by com.jetbrains.php and SQL descriptors":
+				# https://github.com/dmitry-ai/harness/issues/1449
+				allowed = IdeaPluginPruner.php_and_sql_inspection_ids(paths['inspect_bat'], paths['plugins_dir'], df_idea_jar=paths['df_idea_jar'])
+				cnt, perrs = self.build_php_only_profile(paths['profile_xml'], php_prof, allowed_tools=allowed)
 				# 2026-12-29
 				# "Add descriptor-closure IdeaPluginPruner and per-run idea.log verification":
 				# https://github.com/dmitry-ai/harness/issues/1264
@@ -207,11 +211,16 @@ class IdeaPhpInspectionRunner:
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.build_php_only_profile()`
 	@staticmethod
-	def __filter_profile_tree(root: ET.Element) -> int:
+	def __filter_profile_tree(root: ET.Element, allowed_tools: Collection[str] | None=None) -> int:
 		root.attrib['is_locked'] = 'true'
 		cnt = 0
 		for el in root.iter('inspection_tool'):
-			keep = 'php' in str(el.attrib.get('class') or '').lower() and 'true' == str(el.attrib.get('enabled') or '').lower()
+			# 2026-12-31
+			# "Filter IDEA inspection profiles by com.jetbrains.php and SQL descriptors":
+			# https://github.com/dmitry-ai/harness/issues/1449
+			cname = str(el.attrib.get('class') or '').strip()
+			matched = cname in allowed_tools if None is not allowed_tools else ('php' in cname.lower() or cname.lower().startswith(('sql', 'mysql')))
+			keep = matched and 'true' == str(el.attrib.get('enabled') or '').lower()
 			el.attrib['enabled'] = 'true' if keep else 'false'
 			if (not keep) and 'enabled_by_default' in el.attrib:
 				el.attrib['enabled_by_default'] = 'false'
@@ -278,9 +287,11 @@ class IdeaPhpInspectionRunner:
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
 	# @used-by :meth:`IdeaPhpInspectionRunner.__run_locked()`
+	# @used-by tests/121–140/136.py::T136::t8
+	# @used-by tests/121–140/136.py::T136::t9
 	# @used-by tests/81–100/94.py::T94::t2
 	@classmethod
-	def build_php_only_profile(cls, src_xml: Path | str, dst_xml: Path | str) -> tuple[int, list[str]]:
+	def build_php_only_profile(cls, src_xml: Path | str, dst_xml: Path | str, *, allowed_tools: Collection[str] | None=None) -> tuple[int, list[str]]:
 		src, dst = (Path(src_xml).resolve(), Path(dst_xml).resolve())
 		try:
 			tree = ET.parse(src)
@@ -288,7 +299,10 @@ class IdeaPhpInspectionRunner:
 			r: tuple[int, list[str]] = (0, [f'Failed to parse inspection profile {src.as_posix()}: {exc}'])
 		else:
 			root = tree.getroot()
-			cnt = cls.__filter_profile_tree(root) if 'profile' == root.tag else -1
+			# 2026-12-31
+			# "Filter IDEA inspection profiles by com.jetbrains.php and SQL descriptors":
+			# https://github.com/dmitry-ai/harness/issues/1449
+			cnt = cls.__filter_profile_tree(root, allowed_tools) if 'profile' == root.tag else -1
 			if 0 < cnt:
 				dst.parent.mkdir(parents=True, exist_ok=True)
 				tree.write(dst, encoding='utf-8', xml_declaration=True)

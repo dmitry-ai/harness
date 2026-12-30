@@ -16,6 +16,10 @@ import zipfile
 class IdeaPluginPruner:
 	CORE_ID = 'com.intellij'
 	PHP_PLUGIN_ID = 'com.jetbrains.php'
+	# 2026-12-31
+	# "Filter IDEA inspection profiles by com.jetbrains.php and SQL descriptors":
+	# https://github.com/dmitry-ai/harness/issues/1449
+	SQL_PLUGIN_IDS = frozenset({'com.intellij.database', 'com.intellij.sql'})
 	__LOADED_PHP_RE = re.compile(r'Loaded (?:bundled|custom) plugins:.*\(com\.jetbrains\.php,')
 	__REQ_LOADINGS = frozenset({'embedded', 'required'})
 	# 2026-12-29
@@ -54,6 +58,7 @@ class IdeaPluginPruner:
 	# 2026-12-29
 	# "Add descriptor-closure IdeaPluginPruner and per-run idea.log verification":
 	# https://github.com/dmitry-ai/harness/issues/1264
+	# @used-by :meth:`IdeaPluginPruner.php_and_sql_inspection_ids()`
 	# @used-by :meth:`IdeaPluginPruner.prepare_disabled_plugins()`
 	@classmethod
 	def __discover_plugins(cls, jb_home: Path, plugins_dir: Path | None, df_idea_jar: Path | None) -> tuple[dict[str, dict[str, Any]], str | None]:
@@ -110,16 +115,15 @@ class IdeaPluginPruner:
 	@staticmethod
 	def __extract_inspections(root: ET.Element, target: set[str]) -> None:
 		for el in root.iter():
-			tag = el.tag.rsplit('}', 1)[-1]
-			if tag in ('globalInspection', 'localInspection'):
-				sn = str(el.attrib.get('shortName') or '').strip()
-				if sn:
-					target.add(sn)
-				elif (impl := str(el.attrib.get('implementationClass') or '').strip()):
+			if el.tag.rsplit('}', 1)[-1] in ('globalInspection', 'localInspection'):
+				if (sn := str(el.attrib.get('shortName') or '').strip()):
+					# 2026-12-31
+					# "Filter IDEA inspection profiles by com.jetbrains.php and SQL descriptors":
+					# https://github.com/dmitry-ai/harness/issues/1449
+					target.update((sn, sn if sn.endswith('Inspection') else f'{sn}Inspection'))
+				if (impl := str(el.attrib.get('implementationClass') or '').strip()):
 					simple = impl.rsplit('.', 1)[-1].rsplit('$', 1)[-1]
-					target.add(simple)
-					if simple.endswith('Inspection') and 10 < len(simple):
-						target.add(simple[:-10])
+					target.update((simple, simple[:-10]) if simple.endswith('Inspection') and 10 < len(simple) else (simple,))
 	# 2026-12-29
 	# "Add descriptor-closure IdeaPluginPruner and per-run idea.log verification":
 	# https://github.com/dmitry-ai/harness/issues/1264
@@ -346,6 +350,18 @@ class IdeaPluginPruner:
 		cfg_d.mkdir(parents=True, exist_ok=True)
 		if (not dp_file.is_file()) or dp_file.read_bytes() != raw:
 			dfh_replace_bytes(dp_file, raw)
+	# 2026-12-31
+	# "Filter IDEA inspection profiles by com.jetbrains.php and SQL descriptors":
+	# https://github.com/dmitry-ai/harness/issues/1449
+	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.__run_locked()`
+	# @used-by tests/121–140/136.py::T136::t8
+	# @used-by tests/121–140/136.py::T136::t9
+	@classmethod
+	def php_and_sql_inspection_ids(cls, inspect_bat: Path | str, plugins_dir: Path | str | None, *, df_idea_jar: Path | str | None=None) -> set[str]:
+		plugins, _ = cls.__discover_plugins(Path(inspect_bat).resolve().parents[1], Path(plugins_dir).resolve() if None is not plugins_dir else None, Path(df_idea_jar).resolve() if None is not df_idea_jar else None)
+		roots = {cls.PHP_PLUGIN_ID, *cls.SQL_PLUGIN_IDS}
+		rsyms = roots | {sym for pid in roots if pid in plugins for sym in plugins[pid]['provides']}
+		return {t for pid, rec in plugins.items() for t in ((rec['inspections'] | set(rec['opt_insp_deps'])) if pid in roots or bool(rsyms & rec['required_deps']) else {k for k, deps in rec['opt_insp_deps'].items() if rsyms & deps})}
 	# 2026-12-29
 	# "Add descriptor-closure IdeaPluginPruner and per-run idea.log verification":
 	# https://github.com/dmitry-ai/harness/issues/1264
