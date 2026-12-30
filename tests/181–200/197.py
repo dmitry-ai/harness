@@ -175,3 +175,29 @@ class T197(unittest.TestCase):
 				with self.assertRaises(OSError):
 					PerTestDurationPlugin.write_records_shard(sdir, rec, worker='gw1')
 			self.assertEqual([], [p for p in sdir.iterdir() if p.name.startswith('.') or '.tmp' == p.suffix])
+	# 2026-12-31
+	# "Harden check_pre_invocation fast context writes with stdlib fsync":
+	# https://github.com/dmitry-ai/harness/issues/1444
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t9(self) -> None:
+		import check_pre_invocation
+		with tempfile.TemporaryDirectory() as td:
+			tdir, orig_rep, tries, synced = (Path(td), os.replace, [0], [])
+			# 2026-12-31
+			# "Harden check_pre_invocation fast context writes with stdlib fsync":
+			# https://github.com/dmitry-ai/harness/issues/1444
+			# @used-by :meth:`T197.t9()`
+			def _flaky(src: Path, tgt: Path) -> None:
+				tries[0] += 1
+				if 1 == tries[0]:
+					raise PermissionError('locked')
+				orig_rep(src, tgt)
+			cid = '11111111-1111-4111-8111-111111111111'
+			with mock.patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '0'}, clear=False), mock.patch('os.fsync', side_effect=synced.append), mock.patch('os.replace', side_effect=_flaky), mock.patch('time.sleep'):
+				check_pre_invocation._fast_write_active_context(tdir, cid, {'role': 'primary', 'turn_key': 'tk1'})
+			self.assertTrue((tdir / f'{cid}-active-context.json').is_file())
+			self.assertEqual((1, 2, []), (len(synced), tries[0], [p for p in tdir.iterdir() if p.name.startswith('.')]))
+			with mock.patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}, clear=False), mock.patch('os.replace', side_effect=OSError('disk full')):
+				check_pre_invocation._fast_write_active_context(tdir, '22222222-2222-4222-8222-222222222222', {'role': 'primary'})
+			self.assertEqual([], [p for p in tdir.iterdir() if p.name.startswith('.')])

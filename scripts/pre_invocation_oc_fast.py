@@ -4,8 +4,24 @@ from contextlib import closing
 from pathlib import Path
 import hashlib
 import json
+import os
 import sqlite3
 import time
+# 2026-12-31
+# "Harden check_pre_invocation fast context writes with stdlib fsync":
+# https://github.com/dmitry-ai/harness/issues/1444
+# @used-by :func:`atomic_write_json_fast()`
+def _fast_fsync_fd(fd: int, target: Path) -> None:
+	skip = False
+	if '1' == os.environ.get('HARNESS_TEST_NO_FSYNC'):
+		import tempfile
+		try:
+			target.resolve().relative_to(Path(tempfile.gettempdir()).resolve())
+			skip = True
+		except ValueError:
+			skip = False
+	if not skip:
+		os.fsync(fd)
 # @used-by :func:`try_fast_exit()`
 def _fast_oc_db_pair(payload: dict, backend_override: Path | None) -> tuple[Path | None, Path | None]:
 	raw_db = str(payload.get('dbPath') or '').strip()
@@ -93,6 +109,41 @@ def _fast_oc_write_child(root: Path, db_pair: tuple[Path, Path], child: tuple[st
 		backend, db_p = db_pair
 		real_id, p_id, agent = child
 		helpers['write_ctx'](t_dir, real_id.lower(), {**({'agent': agent} if agent else {}), 'backend': str(backend.resolve()), 'canon_root': str(root.resolve()), 'conversation_id': real_id, 'db_path': str(db_p.resolve()), **({'parent_cid': p_id} if p_id else {}), 'platform': 'opencode', 'role': 'child', 'schema_version': 1, 'session_id': real_id, 'updated_at': time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())})
+# 2026-12-31
+# "Harden check_pre_invocation fast context writes with stdlib fsync":
+# https://github.com/dmitry-ai/harness/issues/1444
+# @used-by :func:`atomic_write_json_fast()`
+def _fast_replace_retry(src: Path, target: Path) -> None:
+	for attempt in range(10):
+		try:
+			os.replace(src, target)
+			break
+		except PermissionError:
+			if 9 == attempt:
+				raise
+			time.sleep(0.025)
+# 2026-12-31
+# "Harden check_pre_invocation fast context writes with stdlib fsync":
+# https://github.com/dmitry-ai/harness/issues/1444
+# @used-by :func:`check_pre_invocation._fast_write_active_context()`
+def atomic_write_json_fast(target: Path, data: dict) -> None:
+	tmp = target.parent / f'.{target.stem}.{os.getpid()}.{os.urandom(4).hex()}.tmp'
+	flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_BINARY', 0)
+	try:
+		fd = os.open(str(tmp), flags, 0o600)
+		try:
+			with os.fdopen(fd, 'wb') as fh:
+				fh.write((json.dumps(data, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
+				fh.flush()
+				_fast_fsync_fd(fh.fileno(), target)
+			_fast_replace_retry(tmp, target)
+		finally:
+			try:
+				tmp.unlink(missing_ok=True)
+			except OSError:
+				pass
+	except OSError:
+		pass
 # @used-by :func:`check_pre_invocation._try_fast_exit()`
 def try_fast_exit(payload: dict, backend_override: Path | None, helpers: dict) -> dict | None:
 	raw_cid = str(payload.get('conversationId') or payload.get('sessionId') or '').strip()

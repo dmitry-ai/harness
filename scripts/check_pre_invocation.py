@@ -24,6 +24,7 @@ def _binding_violation_message(exc: ValueError, canon_root: Path, conversation_i
 	return dfh_binding_violation_message(exc, canon_root, conversation_id, backend)
 # @used-by :func:`_binding_violation_message()`
 # @used-by :func:`_expected_turn_key()`
+# @used-by :func:`_fast_write_active_context()`
 # @used-by :func:`_format_turn_begin_message()`
 # @used-by :func:`_is_tracked_and_non_umbrella()`
 # @used-by :func:`_latest_completed_user_step()`
@@ -235,19 +236,16 @@ def _fast_turn_covered(t_dir: Path, backend: Path, cid: str, step: int) -> dict 
 # @used-by :func:`_fast_sync_primary_pointer()`
 # @used-by :func:`_fast_write_child_context()`
 # @used-by :func:`_try_fast_exit()`
+# @used-by tests/181–200/197.py::T197::t9
 def _fast_write_active_context(t_dir: Path, cid: str, data: dict) -> None:
 	target = t_dir / f'{cid}-active-context.json'
 	if not _fast_is_link(target):
-		tmp = t_dir / f'.{cid}-active-context.{os.getpid()}.{os.urandom(4).hex()}.tmp'
-		try:
-			with os.fdopen(os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as fh:
-				fh.write((json.dumps(data, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
-			os.replace(tmp, target)
-		except OSError:
-			try:
-				tmp.unlink(missing_ok=True)
-			except OSError:
-				pass
+		# 2026-12-31
+		# "Harden check_pre_invocation fast context writes with stdlib fsync":
+		# https://github.com/dmitry-ai/harness/issues/1444
+		_ensure_scripts_on_path()
+		import pre_invocation_oc_fast
+		pre_invocation_oc_fast.atomic_write_json_fast(target, data)
 # 2026-12-08 "Implement stdlib ActiveTurnPointer and hook sidecar lifecycle": https://github.com/dmitry-ai/harness/issues/631
 # @used-by :func:`_fast_ag_exit()`
 # @used-by tests/81–100/81.py::T81::t1
