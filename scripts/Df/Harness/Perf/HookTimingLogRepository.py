@@ -19,7 +19,10 @@ class HookTimingLogRepository:
 	# 2026-12-08 "Add conditional diagnostic fields to HookTimingLogRepository and hook runner telemetry": https://github.com/dmitry-ai/harness/issues/597
 	# 2026-12-22 "Implement event-typed fail-closed watchdog timeout policy in hook runner": https://github.com/dmitry-ai/harness/issues/837
 	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
-	DIAGNOSTIC_DECISIONS = ('terminate', 'error', 'timeout_fallback', 'timeout_deny', 'timeout_recovery_allow', 'timeout_self_repair_allow')
+	# 2026-12-30
+	# "Register timeout_analytical_allow decision in hook timing telemetry consumers":
+	# https://github.com/dmitry-ai/harness/issues/1361
+	DIAGNOSTIC_DECISIONS = ('terminate', 'error', 'timeout_analytical_allow', 'timeout_fallback', 'timeout_deny', 'timeout_recovery_allow', 'timeout_self_repair_allow')
 	LOG_FILENAME = 'hook-timings.jsonl'
 	MAX_BYTES = 2_097_152
 	MAX_DIAGNOSTIC_CHARS = 400
@@ -31,10 +34,11 @@ class HookTimingLogRepository:
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__hook_index()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
 	# @used-by tests/81–100/99.py::T99::t10
+	# @used-by tests/81–100/99.py::T99::t14
 	def __init__(self, store_dir: str | Path | None=None, *, max_bytes: int=MAX_BYTES) -> None:
 		self.__store_dir = HookTimingLogRepository.__resolve_store(store_dir)
 		self.__max_bytes = max(1, int(max_bytes))
-	# @used-by unused
+	# @used-by tests/81–100/99.py::T99::t14
 	def append_record(self, record: dict[str, Any]) -> bool:
 		r = False
 		try:
@@ -71,6 +75,7 @@ class HookTimingLogRepository:
 	# @used-by :meth:`Df.Harness.Perf.TelemetryBackfillCli.TelemetryBackfillCli.__hook_index()`
 	# @used-by :meth:`Df.Harness.Perf.TimesheetBuilder.TimesheetBuilder.__load_hook_timings()`
 	# @used-by tests/81–100/99.py::T99::t10
+	# @used-by tests/81–100/99.py::T99::t14
 	def query(self, *, conversation_id: str | None=None, start_ts: float | None=None, end_ts: float | None=None) -> list[dict[str, Any]]:
 		norm_cid = str(conversation_id).strip().lower() if conversation_id else None
 		rows = HookTimingLogRepository.__read_file(self.backup_path()) + HookTimingLogRepository.__read_file(self.log_path())

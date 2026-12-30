@@ -19,6 +19,10 @@ from Df.Harness.Issue.IssueFirstInheritor import IssueFirstInheritor
 # https://github.com/dmitry-ai/harness/issues/1141
 from Df.Harness.Issue.TurnScopeResolver import TurnScopeResolver
 from Df.Harness.Meta.TranscriptReader import TranscriptReader
+# 2026-12-30
+# "Register timeout_analytical_allow decision in hook timing telemetry consumers":
+# https://github.com/dmitry-ai/harness/issues/1361
+from Df.Harness.Perf.CommandIncidentClassifier import CommandIncidentClassifier
 from Df.Harness.Perf.HookTimingLogRepository import HookTimingLogRepository
 # 2026-12-28
 # "Migrate transcript and rollout JSONL readers to JsonlLineCodec":
@@ -271,3 +275,18 @@ class T99(unittest.TestCase):
 			out_tx = dfh_build_stop_transcript(tx, 'done-body', root / 'out')
 			out_rows = JsonlLineCodec.parse_jsonl_objects(out_tx)
 			self.assertEqual([self._TRICKY, 'done-body'], [r['content'] for r in out_rows])
+	# 2026-12-30
+	# "Register timeout_analytical_allow decision in hook timing telemetry consumers":
+	# https://github.com/dmitry-ai/harness/issues/1361
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			repo = HookTimingLogRepository(Path(td))
+			rec = {'conversation_id': 'c2', 'cwd': 'C:/proj', 'decision': 'timeout_analytical_allow', 'detail': 'Hook watchdog timeout after 25s', 'elapsed_ms': 25001.0, 'event': 'PreToolUse', 'script': 'check_rules_and_server_gate.py', 'snapshot_sha': 's1', 'ts': '2026-12-30T09:00:00+00:00'}
+			self.assertTrue(repo.append_record(rec) and repo.append_record({**rec, 'ts': '2026-12-30T09:00:05+00:00'}))
+			rows = repo.query(conversation_id='c2')
+			self.assertEqual(('C:/proj', 'Hook watchdog timeout after 25s'), (rows[0].get('cwd'), rows[0].get('detail')))
+			tc = {'conversation_id': 'c2', 'start_step': 1, 'start_ts': '2026-12-30T08:59:00+00:00'}
+			hits = CommandIncidentClassifier.collect_turn_timeout_incidents(tc, store_dir=td)
+			self.assertEqual(['timeout_analytical_allow', 'timeout_analytical_allow'], [h['kind'] for h in hits])
+			self.assertEqual([], CommandIncidentClassifier.detect_repeated_infra_incidents([], tc, store_dir=td))

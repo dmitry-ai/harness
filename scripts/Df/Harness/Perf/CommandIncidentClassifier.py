@@ -20,7 +20,10 @@ class CommandIncidentClassifier:
 	SCOPE4_REPEAT_THRESHOLD = 2
 	SNAPSHOT_FAILURE_STAGES = frozenset({'ff_merge', 'post_land_health', 'push', 'snapshot_promote', 'worktree_cleanup'})
 	# 2026-12-24 "Raise hook watchdog budget with worktree self-repair allowlist and fast watchdog tests": https://github.com/dmitry-ai/harness/issues/879
-	TIMEOUT_DECISIONS = frozenset({'timeout_deny', 'timeout_fallback', 'timeout_self_repair_allow'})
+	# 2026-12-30
+	# "Register timeout_analytical_allow decision in hook timing telemetry consumers":
+	# https://github.com/dmitry-ai/harness/issues/1361
+	TIMEOUT_DECISIONS = frozenset({'timeout_analytical_allow', 'timeout_deny', 'timeout_fallback', 'timeout_self_repair_allow'})
 	# @used-by :meth:`CommandIncidentClassifier.__collect_trace_promo_hits()`
 	@classmethod
 	def __collect_bg_promo_hits(cls, rows: list[dict[str, Any]], bg_map: dict[str, tuple[str, int]], hits: list[tuple[int, dict[str, Any]]]) -> None:
@@ -263,6 +266,7 @@ class CommandIncidentClassifier:
 		return r
 	# @used-by :meth:`CommandIncidentClassifier.detect_repeated_infra_incidents()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__collect_hook_timeout_incidents()`
+	# @used-by tests/81–100/99.py::T99::t14
 	@classmethod
 	def collect_turn_timeout_incidents(cls, turn_context: dict[str, Any] | None, *, store_dir: str | Path | None=None, rows: list[dict[str, Any]] | None=None) -> list[dict[str, Any]]:
 		tc = turn_context if isinstance(turn_context, dict) else {}
@@ -279,6 +283,7 @@ class CommandIncidentClassifier:
 		return r
 	# 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_detect_hook_crashes()`
+	# @used-by tests/81–100/99.py::T99::t14
 	@classmethod
 	def detect_repeated_infra_incidents(cls, rows: list[dict[str, Any]], turn: dict[str, Any] | None, *, native: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, store_dir: str | Path | None=None) -> list[dict[str, Any]]:
 		from Df.Harness.Perf.LandTimeoutIncidentDetector import LandTimeoutIncidentDetector
