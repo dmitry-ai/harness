@@ -24,6 +24,9 @@ _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 # 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 class SshPosixTransport:
 	__DEFAULT_OPTS = ('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=accept-new', '-o', 'ConnectTimeout=30', '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=6')
+	# 2026-12-30 "Enrich Cygwin SSH exit-255 ENOBUFS stderr diagnostics in SshPosixTransport":
+	# https://github.com/dmitry-ai/harness/issues/1372
+	__ENOBUFS_HINT = 'Cygwin SSH ENOBUFS (wsock_events exhausted): inspect and stop orphaned ssh-agent.exe processes and verify flock-guarded agent startup in SHELL_HOME/.bashrc.'
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoEmergencyRecoverer.MagentoEmergencyRecoverer.__init__()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoLogPruner.MagentoLogPruner.__init__()`
@@ -58,6 +61,7 @@ class SshPosixTransport:
 	# @used-by tests/21–40/30.py::T30::t6
 	# @used-by tests/21–40/30.py::T30::t8
 	# @used-by tests/21–40/30.py::T30::t9
+	# @used-by tests/21–40/32.py::T32::t13
 	# @used-by tests/21–40/32.py::T32::t2
 	# @used-by tests/21–40/38.py::T38::t1
 	# @used-by tests/21–40/38.py::T38::t2
@@ -104,6 +108,7 @@ class SshPosixTransport:
 	# @used-by tests/1–20/7.py::T7::t15
 	# @used-by tests/1–20/7.py::T7::t17
 	# @used-by tests/1–20/7.py::T7::t5
+	# @used-by tests/21–40/32.py::T32::t13
 	def run_script(self, ssh_target: str, script: str, *, confinement_prefix: str='', deploy_key: str='', env_vars: Mapping[str, str] | None=None, unset_vars: Sequence[str]=(), ssh_options: Sequence[str]=(), timeout: float=600.0) -> dict[str, Any]:
 		if confinement_prefix:
 			self.assert_confined(confinement_prefix, confinement_prefix)
@@ -115,11 +120,15 @@ class SshPosixTransport:
 			rc, out_t, err_t, timed_out = (int(proc.returncode), str(proc.stdout or ''), str(proc.stderr or ''), False)
 		except (subprocess.TimeoutExpired, TimeoutError) as exc:
 			rc, out_t, err_t, timed_out = (124, str(getattr(exc, 'stdout', '') or ''), f'SSH transport timed out after {timeout}s ({exc})', True)
+		# 2026-12-30 "Enrich Cygwin SSH exit-255 ENOBUFS stderr diagnostics in SshPosixTransport":
+		# https://github.com/dmitry-ai/harness/issues/1372
+		err_t = self.__enrich_stderr(rc, err_t)
 		return {'argv': argv, 'duration_seconds': round(time.monotonic() - t0, 3), 'exit_code': rc, 'ok': 0 == rc and (not timed_out), 'stderr': err_t, 'stdout': out_t, 'timed_out': timed_out}
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__stream_and_finalize()`
 	# @used-by tests/121–140/129.py::T129::t3
 	# @used-by tests/1–20/7.py::T7::t17
+	# @used-by tests/21–40/32.py::T32::t13
 	# @used-by tests/21–40/32.py::T32::t2
 	def stream_script_to_file(self, ssh_target: str, script: str, output_path: Path | str, *, confinement_prefix: str='', deploy_key: str='', env_vars: Mapping[str, str] | None=None, unset_vars: Sequence[str]=(), ssh_options: Sequence[str]=(), timeout: float=600.0, max_bytes: int=536870912, chunk_size: int=65536) -> dict[str, Any]:
 		if confinement_prefix:
@@ -146,7 +155,9 @@ class SshPosixTransport:
 					rc, err_t, timed_out, limit_hit, err_msg = (122, '', False, True, str(exc))
 				except (subprocess.TimeoutExpired, TimeoutError) as exc:
 					rc, err_t, timed_out = (124, f'SSH stream timed out after {timeout}s ({exc})', True)
-			ok = 0 == rc and (not timed_out) and (not limit_hit)
+			# 2026-12-30 "Enrich Cygwin SSH exit-255 ENOBUFS stderr diagnostics in SshPosixTransport":
+			# https://github.com/dmitry-ai/harness/issues/1372
+			ok, err_t = (0 == rc and (not timed_out) and (not limit_hit), self.__enrich_stderr(rc, err_t))
 		finally:
 			if not ok:
 				out.unlink(missing_ok=True)
@@ -222,6 +233,17 @@ class SshPosixTransport:
 						take = chunk[:limit - kept]
 						err_buf.append(take)
 						kept += len(take)
+	# 2026-12-30 "Enrich Cygwin SSH exit-255 ENOBUFS stderr diagnostics in SshPosixTransport":
+	# https://github.com/dmitry-ai/harness/issues/1372
+	# @used-by :meth:`SshPosixTransport.run_script()`
+	# @used-by :meth:`SshPosixTransport.stream_script_to_file()`
+	@classmethod
+	def __enrich_stderr(cls, rc: int, stderr: str) -> str:
+		if 255 == rc and 'no buffer space available' in stderr.lower() and cls.__ENOBUFS_HINT not in stderr:
+			r = f'{stderr.rstrip()}\n{cls.__ENOBUFS_HINT}' if stderr.strip() else cls.__ENOBUFS_HINT
+		else:
+			r = stderr
+		return r
 	# 2026-12-26 "Implement universal Df.Harness.Deploy deployment engine": https://github.com/dmitry-ai/harness/issues/948
 	# @used-by :meth:`SshPosixTransport.build_atomic_switch_script()`
 	@classmethod

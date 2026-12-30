@@ -243,6 +243,20 @@ class T32(unittest.TestCase):
 			orch.verify_local(repo_heads={})
 			MagentoCliAdapter.exec_verify_local(SimpleNamespace(asset_url=[], conversation='', env='local', http_timeout=15.0, owner='bot', payload_dir=None, project=root, store_root=store, url=['https://localhost:2271/']), orchestrator_factory=lambda _p: orch, verifier_factory=lambda: ver, head_reader=lambda _p: '')
 			self.assertEqual([{'X-Local': '1'}, {'X-Local': '1'}], seen_hdrs)
+	# 2026-12-30 "Enrich Cygwin SSH exit-255 ENOBUFS stderr diagnostics in SshPosixTransport":
+	# https://github.com/dmitry-ai/harness/issues/1372
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		root = self._tmp_root('t13')
+		tr_err = SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda *_a, **_kw: SimpleNamespace(returncode=255, stdout='', stderr='socket: No buffer space available'), stream_runner_fn=lambda *_a, **_kw: (255, 'socket: No buffer space available', False))
+		r_run = tr_err.run_script('u@h', 'echo hi')
+		r_str = tr_err.stream_script_to_file('u@h', 'echo hi', root / 's.bin', confinement_prefix='/srv')
+		self.assertTrue((not r_run['ok']) and 'wsock_events' in r_run['stderr'] and 'ssh-agent.exe' in r_run['stderr'])
+		self.assertTrue((not r_str['ok']) and 'wsock_events' in r_str['stderr'] and 'wsock_events' in r_str['error'])
+		tr_other = SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda *_a, **_kw: SimpleNamespace(returncode=255, stdout='', stderr='Permission denied'))
+		self.assertNotIn('wsock_events', tr_other.run_script('u@h', 'echo hi')['stderr'])
+		tr_rc1 = SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda *_a, **_kw: SimpleNamespace(returncode=1, stdout='', stderr='No buffer space available'))
+		self.assertNotIn('wsock_events', tr_rc1.run_script('u@h', 'echo hi')['stderr'])
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by tests/21–40/32.py
 	@staticmethod
@@ -261,6 +275,7 @@ class T32(unittest.TestCase):
 	# @used-by :meth:`T32.t10()`
 	# @used-by :meth:`T32.t11()`
 	# @used-by :meth:`T32.t12()`
+	# @used-by :meth:`T32.t13()`
 	# @used-by :meth:`T32.t2()`
 	# @used-by :meth:`T32.t4()`
 	# @used-by :meth:`T32.t5()`
