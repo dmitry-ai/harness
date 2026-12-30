@@ -63,8 +63,10 @@ import hashlib
 # @used-by :meth:`Df.Harness.Review.PackageEnvelopeReader.PackageEnvelopeReader.subject_digest()`
 # @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__persist_package()`
 # @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__write_candidate()`
+# @used-by :meth:`Df.Harness.Review.QuorumEvaluator.QuorumEvaluator.__hydrate_entry_scope()`
 # @used-by :meth:`Df.Harness.Review.ReportAuthenticator.ReportAuthenticator.__auth_independent()`
 # @used-by :meth:`Df.Harness.Review.ReviewAuthorizer.ReviewAuthorizer.authorize()`
+# @used-by :meth:`Df.Harness.Review.SignificantFindingScanner.SignificantFindingScanner.__report_digest_valid()`
 # @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__load_and_check()`
 # @used-by :meth:`Df.Harness.Review.VerdictPreparer.VerdictPreparer.__write_artifacts()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.__capture_new()`
@@ -74,6 +76,8 @@ import hashlib
 # @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__is_formatting_only_history()`
 # @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__verify_intake_index()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.__saved_answers()`
+# @used-by tests/141–160/160.py::T160::t4
+# @used-by tests/141–160/160.py::T160::t5
 def df_sha256(data: bytes) -> str:
 	return hashlib.sha256(data).hexdigest()
 # Return lowercase hex SHA-256 digest of a file's raw bytes.

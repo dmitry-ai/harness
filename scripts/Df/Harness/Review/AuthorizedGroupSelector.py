@@ -15,7 +15,10 @@ class AuthorizedGroupSelector:
 			eligible = [item for item in reviews if (self.__allow_self and 'routine' == package['risk']) or item.get('independent')]
 			latest = self.__evaluator.latest_for_subject(package)
 			if not self.__evaluator.has_unhandled_verdicts(package, latest):
-				eligible = [item for item in eligible if latest[item['reviewer_id']]['id'] == item['id']]
+				# 2026-12-30
+				# "Key cross-revision review finding tracking by requests and operation":
+				# https://github.com/dmitry-ai/harness/issues/1313
+				eligible = [item for item in eligible if item['reviewer_id'] in latest and latest[item['reviewer_id']]['id'] == item['id']]
 				if self.__evaluator.quorum_satisfied(package, latest, eligible, allow_falsifier_or_cached=self.__allow_fast):
 					r = (path, package, eligible)
 					break

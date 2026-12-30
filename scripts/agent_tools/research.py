@@ -164,6 +164,7 @@ def fetch(url, headers, timeout):
 # @used-by :meth:`Df.Harness.Review.NativeProofVerifier.NativeProofVerifier.verify()`
 # @used-by :meth:`Df.Harness.Review.PackageEnvelopeReader.PackageEnvelopeReader.__init__()`
 # @used-by :meth:`Df.Harness.Review.PackageReader.PackageReader.__init__()`
+# @used-by :meth:`Df.Harness.Review.QuorumEvaluator.QuorumEvaluator.__hydrate_entry_scope()`
 # @used-by :meth:`Df.Harness.Review.ReportAuthenticator.ReportAuthenticator.__init__()`
 # @used-by :meth:`Df.Harness.Review.ReviewAuthorizer.ReviewAuthorizer.__init__()`
 # @used-by :meth:`Df.Harness.Review.SignificantFindingScanner.SignificantFindingScanner.has_significant()`

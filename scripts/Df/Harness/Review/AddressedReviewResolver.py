@@ -6,6 +6,8 @@ from agent_tools.research import inside
 class AddressedReviewResolver:
 	# @used-by :func:`agent_tools.review.resolve_addressed_reviews()`
 	# @used-by :meth:`Df.Harness.Review.VerdictRecorder.VerdictRecorder.record()`
+	# @used-by tests/141–160/160.py::T160::t3
+	# @used-by tests/141–160/160.py::T160::t5
 	def __init__(self, root, data: dict, package: dict, independent: bool, existing_reviews: list[dict]) -> None:
 		self.__root = root
 		self.__data = data
@@ -14,12 +16,18 @@ class AddressedReviewResolver:
 		self.__existing = existing_reviews
 	# @used-by :meth:`AddressedReviewResolver.resolve_addressed()`
 	def __resolve_one(self, resolution, prior_by_id: dict) -> tuple[str, list[str]]:
+		# 2026-12-30
+		# "Key cross-revision review finding tracking by requests and operation":
+		# https://github.com/dmitry-ai/harness/issues/1313
+		from Df.Harness.Review.QuorumEvaluator import QuorumEvaluator
 		prior = prior_by_id.get(resolution.get('review_id')) if isinstance(resolution, dict) and df_is_sne(resolution.get('review_id')) else None
-		if not prior or prior.get('subject_sha256') != self.__package['subject_sha256'] or (not df_is_sne(resolution.get('basis'))) or (not isinstance(resolution.get('evidence'), list)) or (not resolution['evidence']):
-			raise ValueError('Authored review resolution needs same-subject prior verdict, basis and saved evidence')
+		if not prior or (not QuorumEvaluator.matches_scope(prior, self.__package, root=self.__root)) or (not df_is_sne(resolution.get('basis'))) or (not isinstance(resolution.get('evidence'), list)) or (not resolution['evidence']):
+			raise ValueError('Authored review resolution needs same-scope prior verdict, basis and saved evidence')
 		return (prior['id'], [inside(self.__root, item).relative_to(self.__root).as_posix() for item in resolution['evidence']])
 	# @used-by :func:`agent_tools.review.resolve_addressed_reviews()`
 	# @used-by :meth:`Df.Harness.Review.VerdictRecorder.VerdictRecorder.record()`
+	# @used-by tests/141–160/160.py::T160::t3
+	# @used-by tests/141–160/160.py::T160::t5
 	def resolve_addressed(self) -> tuple[list[str], list[str]]:
 		addresses = self.__data.get('addresses_reviews', [])
 		if not isinstance(addresses, list):

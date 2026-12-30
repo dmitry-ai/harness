@@ -6,6 +6,7 @@ _REVIEW_SCHEMA = 2
 # 2026-11-26 "Move analysis workflow classes into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/380
 class ApprovalChecker:
 	# @used-by :meth:`Df.Harness.Review.QuorumEvaluator.QuorumEvaluator.approval_current()`
+	# @used-by tests/141–160/160.py::T160::t4
 	def __init__(self, root, state: dict, evaluator, approval, *, package_reader=None, inside_fn=None) -> None:
 		self.__root = root
 		self.__state = state
@@ -15,7 +16,10 @@ class ApprovalChecker:
 		self.__inside = inside if None is inside_fn else inside_fn
 	# @used-by :meth:`ApprovalChecker.__verify_package()`
 	def __entry_stale(self, item: dict, latest: dict) -> bool:
-		return 'approved' != item.get('result') or latest[item['reviewer_id']].get('id') != item['id'] or (not self.__evaluator.findings_closed(item)) or (not self.__evaluator.entry_proof_current(item))
+		# 2026-12-30
+		# "Key cross-revision review finding tracking by requests and operation":
+		# https://github.com/dmitry-ai/harness/issues/1313
+		return 'approved' != item.get('result') or item['reviewer_id'] not in latest or latest[item['reviewer_id']].get('id') != item['id'] or (not self.__evaluator.findings_closed(item)) or (not self.__evaluator.entry_proof_current(item))
 	# @used-by :meth:`ApprovalChecker.check()`
 	def __verify_package(self, package: dict) -> bool:
 		r = False
@@ -28,6 +32,7 @@ class ApprovalChecker:
 				r = self.__evaluator.quorum_satisfied(package, latest, eligible)
 		return r
 	# @used-by :meth:`Df.Harness.Review.QuorumEvaluator.QuorumEvaluator.approval_current()`
+	# @used-by tests/141–160/160.py::T160::t4
 	def check(self) -> bool:
 		r = False
 		if isinstance(self.__approval, dict) and self.__approval.get('package') and self.__approval.get('review_ids'):
