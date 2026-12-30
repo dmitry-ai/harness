@@ -51,6 +51,7 @@ class FreestyleCompletionSpecification:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__is_freestyle_state()`
 	# @used-by :meth:`FreestyleCompletionSpecification.matching_record_for_steps()`
 	# @used-by :meth:`FreestyleCompletionSpecification.overlay_policy()`
 	# @used-by tests/141–160/145.py::T145::t4
@@ -65,6 +66,8 @@ class FreestyleCompletionSpecification:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_freestyle_mode()`
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_handoff_freestyle_dir()`
 	# @used-by tests/141–160/145.py::T145::t12
 	@classmethod
 	def matching_record_for_steps(cls, turns_dir: Path | str | None, conversation_id: str | None, steps: Sequence[int | None]) -> tuple[dict[str, Any] | None, int | None]:
@@ -90,6 +93,7 @@ class FreestyleCompletionSpecification:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__is_freestyle_state()`
 	# @used-by :meth:`FreestyleCompletionSpecification.stop_candidate_steps()`
 	# @used-by tests/141–160/145.py::T145::t12
 	@staticmethod
@@ -114,6 +118,8 @@ class FreestyleCompletionSpecification:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_freestyle_mode()`
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__resolve_handoff_freestyle_dir()`
 	# @used-by tests/141–160/145.py::T145::t12
 	@classmethod
 	def stop_candidate_steps(cls, last_user_step: int | None, matched_state: Mapping[str, Any] | None, extra_state: Mapping[str, Any] | None=None) -> tuple[int, ...]:

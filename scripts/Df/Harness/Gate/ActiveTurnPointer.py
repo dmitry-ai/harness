@@ -289,6 +289,7 @@ class ActiveTurnPointer:
 		return r
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__finalize_delivered_sidecars()`
 	# @used-by :meth:`Df.Harness.Completion.TurnSidecarCleaner.TurnSidecarCleaner.on_turn_abandoned()`
+	# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 	@classmethod
 	def clear_if_turn_key(cls, turns_dir: Path | str, conversation_id: str, turn_key: str) -> bool:
 		tk = str(turn_key or '').strip()
@@ -346,6 +347,7 @@ class ActiveTurnPointer:
 	# @used-by tests/101–120/103.py::T103::t9
 	# @used-by tests/141–160/145.py::T145::t5
 	# @used-by tests/141–160/151.py::T151::t1
+	# @used-by tests/141–160/155.py::T155::t1
 	# @used-by tests/81–100/81.py
 	# @used-by tests/81–100/81.py::T81::t1
 	# @used-by tests/81–100/81.py::T81::t4
@@ -457,6 +459,7 @@ class ActiveTurnPointer:
 	# @used-by tests/141–160/154.py::T154::t3
 	# @used-by tests/141–160/154.py::T154::t5
 	# @used-by tests/141–160/154.py::T154::t8
+	# @used-by tests/141–160/155.py::T155::t1
 	# @used-by tests/21–40/36.py::T36::t10
 	# @used-by tests/41–60/42.py::T42::_seed_meta_ref_turn
 	# @used-by tests/41–60/42.py::T42::t4

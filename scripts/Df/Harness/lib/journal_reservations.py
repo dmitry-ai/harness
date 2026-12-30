@@ -142,6 +142,8 @@ def dfh_is_released_conflict(entry: Any) -> bool:
 # @used-by :meth:`Df.Harness.Journal.IntegrityAuditor.IntegrityAuditor.run()`
 # @used-by :meth:`Df.Harness.Journal.LivenessProbe.LivenessProbe.prune_stale_open_reservations()`
 # @used-by :meth:`Df.Harness.Journal.TurnSanitizer.TurnSanitizer.__process_journal_reservations()`
+# @used-by tests/141–160/155.py::T155::t1
+# @used-by tests/141–160/155.py::T155::t8
 # @used-by tests/41–60/54.py::T54::t1
 # @used-by tests/41–60/54.py::T54::t2
 # @used-by tests/41–60/54.py::T54::t8
@@ -229,6 +231,8 @@ def dfh_read_turn_reservations(directory: Path, *, include_released: bool=False)
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops._prune_one_conflict_reservation()`
 # @used-by :func:`Df.Harness.lib.journal_integrity_ops.dfh_finalize_conflict_turn()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__publish_files()`
 def dfh_release_turn_steps(directory: Path, turn_key: str, *, request_ids: list[str] | None=None) -> bool:
 	eff = Path(directory).resolve()
 	journal_state = dfh_state_dir(eff)
@@ -241,6 +245,7 @@ def dfh_release_turn_steps(directory: Path, turn_key: str, *, request_ids: list[
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
 # @used-by :func:`Df.Harness.lib.completion_record._maybe_prepend_journal_metadata()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__publish_files()`
 def dfh_reserve_turn_steps(directory: Path, turn_key: str, conversation_id: str, request_ids: list[str]) -> list[int]:
 	from Df.Harness.lib.journal_records import dfh_completed_request_group_index, dfh_get_existing_step_ids
 	if not isinstance(turn_key, str) or (not turn_key.strip()) or (not isinstance(request_ids, list)) or (not request_ids) or any((not isinstance(x, str) or (not x) for x in request_ids)):

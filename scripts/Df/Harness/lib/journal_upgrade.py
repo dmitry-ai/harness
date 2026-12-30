@@ -216,11 +216,13 @@ def _unit_needs_upgrade(src_jdir: Path, dst_jdir: Path) -> bool:
 # @used-by :func:`Df.Harness.lib.completion_commands._begin_live()`
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_record_emergency_locked()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.run()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__capture_locked()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_journal_upgrade()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectConfigurator.ProjectConfigurator.configure()`
 # @used-by :meth:`Df.Harness.Workflow.AnswerRecorder.AnswerRecorder.record()`
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.adopt()`
 # @used-by :meth:`Df.Harness.Workflow.WorkflowResumer.WorkflowResumer.resume()`
+# @used-by tests/141–160/155.py
 def dfh_ensure_project_journal_upgraded(root: str | Path, *, selected: str | Path | None=None) -> dict:
 	pp = dfh_project_paths(Path(root).resolve(), exact_root=True)
 	if None is not selected:

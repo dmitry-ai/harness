@@ -123,6 +123,7 @@ class FreestyleOverrideStore:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Meta.Builders.Builders.build_journal()`
 	# @used-by tests/141–160/145.py::T145::t1
 	@classmethod
 	def build_journal_metadata(cls, project_root: Path | str | None, conversation_id: str | None) -> dict[str, Any] | None:
@@ -162,6 +163,16 @@ class FreestyleOverrideStore:
 	# @used-by tests/141–160/154.py::T154::t6
 	# @used-by tests/141–160/154.py::T154::t7
 	# @used-by tests/141–160/154.py::T154::t9
+	# @used-by tests/141–160/155.py
+	# @used-by tests/141–160/155.py::T155::t1
+	# @used-by tests/141–160/155.py::T155::t11
+	# @used-by tests/141–160/155.py::T155::t12
+	# @used-by tests/141–160/155.py::T155::t2
+	# @used-by tests/141–160/155.py::T155::t3
+	# @used-by tests/141–160/155.py::T155::t4
+	# @used-by tests/141–160/155.py::T155::t5
+	# @used-by tests/141–160/155.py::T155::t8
+	# @used-by tests/141–160/155.py::T155::t9
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now
@@ -318,6 +329,7 @@ class FreestyleOverrideStore:
 	# @used-by tests/141–160/145.py::T145::t4
 	# @used-by tests/141–160/153.py::T153::t4
 	# @used-by tests/141–160/153.py::T153::t5
+	# @used-by tests/141–160/155.py::T155::t3
 	@classmethod
 	def revoke(cls, turns_dir: Path | str, conversation_id: str, *, reason: str='', revoked_step: int | None=None) -> dict[str, Any] | None:
 		cid, r = (str(conversation_id or '').strip().lower(), None)

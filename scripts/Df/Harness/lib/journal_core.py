@@ -381,6 +381,7 @@ def dfh_same_journal_identity(first: str | Path | None, second: str | Path | Non
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_write_turn_reservations()`
 # @used-by :func:`Df.Harness.lib.shadow_clone.dfh_remap_shadow_state()`
 # @used-by :func:`Df.Harness.lib.shadow_command.dfh_stage_command_shadow_copies()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__publish_files()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__commit_step()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__resolve_step_context()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.__existing_step_ids_resilient()`

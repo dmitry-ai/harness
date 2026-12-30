@@ -71,6 +71,35 @@ class TelemetryDigestWriter:
 	@classmethod
 	def __first_target(cls, args: Mapping[str, Any]) -> str:
 		return next((val.strip()[:cls.MAX_TARGET_CHARS] for k in cls.__TARGET_KEYS if isinstance((val := args.get(k)), str) and val.strip()), '')
+	# 2026-12-30
+	# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":
+	# https://github.com/dmitry-ai/harness/issues/1307
+	# @used-by :meth:`TelemetryDigestWriter.write_bundle()`
+	@classmethod
+	def __is_freestyle_from_turns_dir(cls, turns_dir: Path, metric: Mapping[str, Any]) -> bool:
+		r, tk, cid = (False, str(metric.get('turn_key') or '').strip(), str(metric.get('conversation_id') or '').strip())
+		if turns_dir.is_dir() and (tk or cid):
+			st_p = turns_dir / f'{tk}.json' if tk else None
+			val = cls.__parse_json_dict(st_p.read_text(encoding='utf-8')) if None is not st_p and st_p.is_file() else {}
+			r = cls.__is_freestyle_state(turns_dir, cid, {}, val or {})
+		return r
+	# 2026-12-30
+	# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":
+	# https://github.com/dmitry-ai/harness/issues/1307
+	# @used-by :meth:`TelemetryDigestWriter.__is_freestyle_from_turns_dir()`
+	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
+	@staticmethod
+	def __is_freestyle_state(turns_dir: Path, cid: str, turn: Mapping[str, Any], value: Mapping[str, Any]) -> bool:
+		deliv = value.get('delivery') if isinstance(value.get('delivery'), Mapping) else {}
+		ap = value.get('aspect_policy') if isinstance(value.get('aspect_policy'), Mapping) else {}
+		presets = ap.get('presets') if isinstance(ap.get('presets'), Sequence) else ()
+		if 'freestyle_mode' in (value.get('completion_provenance'), deliv.get('completion_provenance')) or 'freestyle' in presets:
+			r = True
+		else:
+			from Df.Harness.Gate.FreestyleCompletionSpecification import FreestyleCompletionSpecification
+			step = FreestyleCompletionSpecification.resolve_turn_step(turn, value)
+			r = None is not FreestyleCompletionSpecification.matching_record(turns_dir, cid, step)
+		return r
 	# @used-by :meth:`TelemetryDigestWriter.__scan_planner_calls()`
 	@classmethod
 	def __is_large_full_read(cls, name: str, args: Mapping[str, Any], nxt: Mapping[str, Any] | None) -> bool:
@@ -115,6 +144,7 @@ class TelemetryDigestWriter:
 		except ValueError:
 			r = None
 		return r
+	# @used-by :meth:`TelemetryDigestWriter.__is_freestyle_from_turns_dir()`
 	# @used-by :meth:`TelemetryDigestWriter.__parse_args()`
 	# @used-by :meth:`TelemetryDigestWriter.__parse_lines()`
 	@staticmethod
@@ -170,6 +200,10 @@ class TelemetryDigestWriter:
 			# "Extract ModelPricingMatcher with unpriced model drift detection for TelemetryDigestWriter":
 			# https://github.com/dmitry-ai/harness/issues/1290
 			metric, timeline, incidents = cls.build_digest_from_rows(rows, turn_key=tk, conversation_id=cid, platform=plat, phase=phase, started_at=started, completed_at=completed, quota_start=q_start, quota_end=q_end, model_pricing=ModelPricingMatcher.load_pricing(eff_ops), existing_metrics=cls.read_metrics(t_dir))
+			# 2026-12-30
+			# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":
+			# https://github.com/dmitry-ai/harness/issues/1307
+			metric['freestyle'] = cls.__is_freestyle_state(dfh_project_paths(root, exact_root=True).turns_dir, cid, turn, value)
 			cls.write_bundle(t_dir, metric, timeline, incidents)
 			r = metric
 		except (OSError, ValueError):
@@ -270,6 +304,8 @@ class TelemetryDigestWriter:
 	# @used-by tests/141–160/148.py::T148::t3
 	# @used-by tests/141–160/148.py::T148::t4
 	# @used-by tests/141–160/149.py::T149::t2
+	# @used-by tests/141–160/155.py
+	# @used-by tests/141–160/155.py::T155::t7
 	@classmethod
 	def build_digest_from_rows(cls, rows: Sequence[Mapping[str, Any]], *, turn_key: str, conversation_id: str, platform: str, phase: str, started_at: str | None=None, completed_at: str | None=None, quota_start: Mapping[str, Any] | None=None, quota_end: Mapping[str, Any] | None=None, model_pricing: Mapping[str, Any] | None=None, existing_metrics: Sequence[Mapping[str, Any]]=()) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
 		state: dict[str, Any] = {'bash_heredoc_calls': 0, 'full_file_reads_over_20kb': 0, 'incidents': [], 'model_tokens': {}, 'models': {}, 'tokens': {'cache_read_tokens': 0, 'fresh_input_tokens': 0, 'output_tokens': 0, 'peak_context_tokens': 0, 'thinking_tokens': 0}}
@@ -282,7 +318,12 @@ class TelemetryDigestWriter:
 		q_delta = cls.__compute_quota_delta(quota_start, quota_end)
 		usd, unpriced = ModelPricingMatcher.compute_usage_cost(state['model_tokens'], model_pricing or {})
 		conc_keys = cls.__compute_overlap(turn_key, started_at, completed_at, existing_metrics)
-		metric: dict[str, Any] = {'api_usd_equivalent': usd, 'bash_heredoc_calls': state['bash_heredoc_calls'], 'completed_at': completed_at, 'concurrent_turn_keys': conc_keys, 'concurrent_turns': bool(conc_keys), 'conversation_id': conversation_id, 'duration_s': dur_s, 'full_file_reads_over_20kb': state['full_file_reads_over_20kb'], 'models': dict(sorted(state['models'].items())), 'phase': phase, 'platform': platform, 'quota_delta': q_delta, 'quota_end': dict(quota_end) if isinstance(quota_end, Mapping) else None, 'quota_start': dict(quota_start) if isinstance(quota_start, Mapping) else None, 'schema_version': cls.SCHEMA_VERSION, 'started_at': started_at, 'step_count': len(rows), 'timeline_file': f'{cls.TIMELINES_SUBDIR}/{cls.__safe_key(turn_key)}.jsonl', 'tokens': state['tokens'], 'turn_key': turn_key, 'unpriced_models': unpriced, 'unpriced_models_detected': bool(unpriced), 'usd_per_quota_pct': cls.__compute_usd_per_pct(usd, q_delta)}
+		# 2026-12-30
+		# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":
+		# https://github.com/dmitry-ai/harness/issues/1307
+		cp_count = sum((1 for r in rows if 'CHECKPOINT' == str(r.get('type') or '')))
+		prior_fs = any((m.get('turn_key') == turn_key and m.get('phase') == phase and True is m.get('freestyle') for m in existing_metrics))
+		metric: dict[str, Any] = {'api_usd_equivalent': usd, 'bash_heredoc_calls': state['bash_heredoc_calls'], 'checkpoint_count': cp_count, 'completed_at': completed_at, 'concurrent_turn_keys': conc_keys, 'concurrent_turns': bool(conc_keys), 'conversation_id': conversation_id, 'duration_s': dur_s, 'freestyle': prior_fs, 'full_file_reads_over_20kb': state['full_file_reads_over_20kb'], 'models': dict(sorted(state['models'].items())), 'phase': phase, 'platform': platform, 'quota_delta': q_delta, 'quota_end': dict(quota_end) if isinstance(quota_end, Mapping) else None, 'quota_start': dict(quota_start) if isinstance(quota_start, Mapping) else None, 'schema_version': cls.SCHEMA_VERSION, 'started_at': started_at, 'step_count': len(rows), 'timeline_file': f'{cls.TIMELINES_SUBDIR}/{cls.__safe_key(turn_key)}.jsonl', 'tokens': state['tokens'], 'turn_key': turn_key, 'unpriced_models': unpriced, 'unpriced_models_detected': bool(unpriced), 'usd_per_quota_pct': cls.__compute_usd_per_pct(usd, q_delta)}
 		return (metric, timeline, state['incidents'])
 	# @used-by :func:`Df.Harness.lib.completion_commands._capture_begin_quota()`
 	@classmethod
@@ -308,11 +349,14 @@ class TelemetryDigestWriter:
 	# @used-by :meth:`TelemetryDigestWriter.__record_phase()`
 	# @used-by tests/101–120/102.py::T102::t6
 	# @used-by tests/121–140/124.py::T124::t8
+	# @used-by tests/141–160/155.py::T155::t11
 	@classmethod
 	def read_metrics(cls, t_dir: Path) -> list[dict[str, Any]]:
 		return cls.__read_jsonl_file(Path(t_dir) / cls.METRICS_FILENAME)
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__record_delivered_telemetry()`
+	# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 	# @used-by tests/121–140/124.py::T124::t7
+	# @used-by tests/141–160/155.py::T155::t7
 	@classmethod
 	def record_delivered(cls, root: Path, native: Mapping[str, Any], turn: Mapping[str, Any], value: Mapping[str, Any], *, ops: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		return cls.__record_phase(root, native, turn, value, phase='delivered', ops=ops)
@@ -329,6 +373,7 @@ class TelemetryDigestWriter:
 	# @used-by tests/121–140/124.py::T124::t8
 	# @used-by tests/121–140/124.py::T124::t9
 	# @used-by tests/141–160/149.py::T149::t2
+	# @used-by tests/141–160/155.py::T155::t11
 	@classmethod
 	def telemetry_dir(cls, root: str | Path) -> Path:
 		return dfh_project_paths(root, exact_root=True).data_dir / cls.TELEMETRY_SUBDIR
@@ -339,9 +384,13 @@ class TelemetryDigestWriter:
 	def write_bundle(cls, t_dir: Path, metric: Mapping[str, Any], timeline: Sequence[Mapping[str, Any]], incidents: Sequence[Mapping[str, Any]]) -> None:
 		base, tl_dir = (Path(t_dir), Path(t_dir) / cls.TIMELINES_SUBDIR)
 		tl_dir.mkdir(parents=True, exist_ok=True)
+		# 2026-12-30
+		# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":
+		# https://github.com/dmitry-ai/harness/issues/1307
+		eff_m = {**metric, 'freestyle': True} if (not metric.get('freestyle')) and cls.__is_freestyle_from_turns_dir(base.parent / 'turns', metric) else metric
 		with dfh_locked(base / 'telemetry.lock'):
 			tl_body = '\n'.join((json.dumps(row, ensure_ascii=False, sort_keys=True) for row in timeline)) + ('\n' if timeline else '')
-			dfh_replace_bytes(tl_dir / f"{cls.__safe_key(str(metric.get('turn_key') or ''))}.jsonl", tl_body.encode('utf-8'))
-			cls.__upsert_jsonl(base / cls.METRICS_FILENAME, [metric], lambda row: (str(row.get('turn_key') or ''), str(row.get('phase') or '')))
+			dfh_replace_bytes(tl_dir / f"{cls.__safe_key(str(eff_m.get('turn_key') or ''))}.jsonl", tl_body.encode('utf-8'))
+			cls.__upsert_jsonl(base / cls.METRICS_FILENAME, [eff_m], lambda row: (str(row.get('turn_key') or ''), str(row.get('phase') or '')))
 			if incidents:
 				cls.__upsert_jsonl(base / cls.INCIDENTS_FILENAME, incidents, lambda row: (str(row.get('turn_key') or ''), row.get('step_index')))

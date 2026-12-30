@@ -116,7 +116,9 @@ class PlanDeliverableSpecification:
 	# @used-by :func:`Df.Harness.lib.hook_stop_ops._build_emergency_response()`
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__init_composite()`
 	# @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_unprepared_response()`
+	# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__build_response()`
 	# @used-by :meth:`PlanDeliverableSpecification.collect_check_payload()`
+	# @used-by tests/141–160/155.py
 	@classmethod
 	def assemble_for_turn(cls, response_text: str, turn: dict[str, Any] | None) -> tuple[str, list[dict[str, Any]]]:
 		raw = response_text or ''

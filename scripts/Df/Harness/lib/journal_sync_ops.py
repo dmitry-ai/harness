@@ -292,17 +292,22 @@ def dfh_reconcile_foreign_open_reservations(root: Path, current_cid: str | None,
 		dfh_prune_resolved_from_index(turns_dir, prepared, checked, read_fn=read_fn, had_entries=True)
 	return synced
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 # @used-by :mod:`agent_tools.journal_sync_all`
 # @used-by tests/101–120/116.py::T116::t10
+# @used-by tests/141–160/155.py::T155::t6
 # @used-by tests/41–60/51.py::T51::t18
 def dfh_resolve_sync_provenance(value: dict[str, Any], *, adopt_conflict: bool) -> str:
-	if value.get('prepared') and (not adopt_conflict):
-		r = 'prepared'
 	# 2026-12-28
 	# "Preserve emergency_mode completion provenance in dfh_resolve_sync_provenance":
 	# https://github.com/dmitry-ai/harness/issues/1170
-	elif value.get('completion_provenance') in ('emergency_mode', 'stop_gate_emergency_capture') and (not adopt_conflict):
+	# 2026-12-30
+	# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":
+	# https://github.com/dmitry-ai/harness/issues/1307
+	if (not adopt_conflict) and ('freestyle_mode' == value.get('completion_provenance') or ((not value.get('prepared')) and value.get('completion_provenance') in ('emergency_mode', 'stop_gate_emergency_capture'))):
 		r = str(value['completion_provenance'])
+	elif value.get('prepared') and (not adopt_conflict):
+		r = 'prepared'
 	elif value.get('recovered_after_delivery'):
 		r = 'recovered_native'
 	else:

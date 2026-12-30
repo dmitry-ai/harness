@@ -207,6 +207,7 @@ def dfh_failure_fingerprint(matched_state: dict | None, decision: dict, last_use
 	parts = [str(decision.get('reason') or ''), str(st.get('status') or ''), str(rc.get('gate_id') or ''), str(rc.get('detail') or ''), str(rc.get('checked_at') or ''), str(last_user_step)]
 	return hashlib.sha256('\x1f'.join(parts).encode('utf-8')).hexdigest()
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.run()`
 # @used-by :mod:`agent_tools.stop_emergency_capture`
 def dfh_find_target_turn(native: dict[str, Any], last_user_step: int) -> dict[str, Any] | None:
 	r = None

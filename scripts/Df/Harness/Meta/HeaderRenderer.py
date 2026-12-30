@@ -57,6 +57,9 @@ class HeaderRenderer:
 	# @used-by :meth:`HeaderRenderer.strip_leading()`
 	# @used-by tests/101–120/113.py::T113::t7
 	# @used-by tests/101–120/113.py::T113::t8
+	# @used-by tests/141–160/155.py::T155::t1
+	# @used-by tests/141–160/155.py::T155::t5
+	# @used-by tests/141–160/155.py::T155::t9
 	# @used-by tests/61–80/64.py::T64::t10
 	# @used-by tests/61–80/64.py::T64::t2
 	@staticmethod
@@ -73,12 +76,15 @@ class HeaderRenderer:
 		return r
 	# @used-by :func:`agent_tools.meta.headers._is_harness_metadata_obj()`
 	# @used-by :meth:`HeaderRenderer.extract_leading()`
+	# @used-by tests/141–160/155.py::T155::t5
 	@staticmethod
 	def is_harness_metadata_obj(obj: Any) -> bool:
 		proj = obj.get('Project') if isinstance(obj, dict) else None
 		has_proj = isinstance(proj, dict) and isinstance(proj.get('Path'), str) and bool(proj['Path'].strip())
 		return bool(obj) and isinstance(obj, dict) and set(obj).issubset(HeaderRenderer.HARNESS_TOP_KEYS) and has_proj and any((k in obj for k in ('Time', 'Issue', 'Journal', 'Agent', 'Trace')))
 	# @used-by :func:`agent_tools.meta.headers.prepend_metadata_header()`
+	# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__build_response()`
+	# @used-by tests/141–160/155.py::T155::t5
 	@staticmethod
 	def prepend(body: str, data: dict[str, Any]) -> str:
 		return HeaderRenderer(data).render() + HeaderRenderer.strip_leading(body)

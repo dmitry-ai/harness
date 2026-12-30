@@ -171,6 +171,7 @@ def dfh_active_turn(native: dict[str, Any]) -> dict[str, Any] | None:
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
 # @used-by :func:`agent_tools.completion.conversation_journal_steps()`
 # @used-by :func:`dfh_sync_antigravity_conversation_title()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__publish_files()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_plan()`
 def dfh_conversation_journal_steps(root: str | Path, journal_directory: Any, conversation_id: str, *, ops: dict[str, Any] | None=None) -> list[int]:
 	eff_ops = ops or {}
@@ -267,6 +268,7 @@ def dfh_is_default_native_ops(ops: dict[str, Any]) -> bool:
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__defer_unprepared_segment()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__resolve_unprepared_response()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__capture_locked()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.run()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.verify_restored_conflict_turn()`
@@ -307,6 +309,7 @@ def dfh_json(value: Any) -> bytes:
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__init__()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.run()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__scan_native_artifacts()`
 # @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__extract_events()`
 def dfh_native_scan(root: str | Path, conversation: str | None=None, *, platform: str | None=None, backend: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
@@ -368,6 +371,7 @@ def dfh_native_stat_fingerprint(native: dict[str, Any] | None, *, ops: dict[str,
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.mark_prepared()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.record_deferred_gates()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideStore.LiteOverrideStore.revoke()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_sibling_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_target_state()`
 # @used-by tests/141–160/153.py
@@ -386,6 +390,7 @@ def dfh_now() -> str:
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__persist_lite_diagnostics()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__record_and_raise_gate_failure()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 def dfh_persist(path: Path, value: dict[str, Any], *, ops: dict[str, Any] | None=None) -> None:
 	eff_ops = ops or {}
 	read_fn = eff_ops.get('read') or dfh_read_meta
@@ -440,6 +445,7 @@ def dfh_prepare_native_scope():
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__child_check_value()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__sync_delivered_title()`
 # @used-by :meth:`Df.Harness.Completion.TurnReceiptRepository.TurnReceiptRepository.__init__()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__publish_files()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.verify_restored_conflict_turn()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__apply_writes()`
@@ -461,6 +467,7 @@ def dfh_read_meta(path: Path) -> dict[str, Any]:
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__is_unrecorded_precheck_conflict()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__precheck_reconcile_state()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__try_record_turn()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__capture_locked()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.verify_restored_conflict_turn()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_sibling_entry()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__validate_turn_state()`
@@ -471,6 +478,7 @@ def dfh_recorded(value: dict[str, Any]) -> dict[str, Any] | None:
 # @used-by :func:`agent_tools.completion._sync_antigravity_conversation_title()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__sync_delivered_title()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.run()`
 def dfh_sync_antigravity_conversation_title(root: str | Path, native: dict[str, Any], journal_directory: Any=None, *, dry_run: bool=False, ops: dict[str, Any] | None=None) -> dict[str, Any] | None:
 	eff_ops = ops or {}
@@ -508,8 +516,11 @@ def dfh_sync_antigravity_conversation_title(root: str | Path, native: dict[str, 
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_eligible()`
 # @used-by :meth:`Df.Harness.Gate.LiteOverrideCli.LiteOverrideCli.__resolve_active_context()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.run()`
 # @used-by :meth:`Df.Harness.Journal.ConflictReconcileCompatibility.ConflictReconcileCompatibility.resolve_delivered_suffix_turn()`
 # @used-by :meth:`Df.Harness.Tdd.MechanicalExemption.MechanicalExemption.__resolve_turn_key()`
+# @used-by tests/141–160/155.py::T155::_run_capturer
+# @used-by tests/141–160/155.py::T155::t1
 # @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
 # @used-by tests/61–80/64.py::T64::_seed_delivered_group
 # @used-by tests/61–80/64.py::T64::_seed_scenario
@@ -527,6 +538,7 @@ def dfh_turn_key(native: dict[str, Any], turn: dict[str, Any]) -> str:
 # @used-by :func:`agent_tools.completion._turn_lock()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_eligible()`
 # @used-by :meth:`Df.Harness.Hook.EmergencyCapturer.EmergencyCapturer.run()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.run()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__commit_step()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__commit_locked()`
 def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None) -> Path:

@@ -161,6 +161,7 @@ def _verify_recorded_readback(directory: Path, req_dir: Path, res_dir: Path, ste
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
 # @used-by :func:`agent_tools.completion._group()`
 # @used-by :func:`dfh_record()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__publish_files()`
 def dfh_group(root: str | Path, native: dict, turn: dict, response: str, directory: Path, *, allow_reprepare: bool=False, ops: dict[str, Any] | None=None) -> tuple[str, list[str] | None]:
 	eff_ops = ops or {}
 	hash_fn, read_fn = (eff_ops.get('hash') or dfh_hash, eff_ops.get('read') or dfh_read_meta)
@@ -205,6 +206,7 @@ def dfh_matches_recorded_response(recorded: Any, raw_response: str, raw_sha: str
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__verify_delivered_fast_path()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._record_journal_entry()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__try_record_turn()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__publish_files()`
 def dfh_record(root: str | Path, native: dict, turn: dict, response: str, directory: Any, *, existing: dict | None=None, purpose: str='publication', allow_reprepare: bool=False, adopt_conflict: bool=False, ops: dict[str, Any] | None=None) -> tuple[dict, dict]:
 	eff_ops = ops or {}
 	if purpose not in ('publication', 'observation'):

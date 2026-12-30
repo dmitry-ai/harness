@@ -85,6 +85,7 @@ def df_sha256_file(path: str | Path) -> str:
 # Return lowercase hex SHA-256 digest of UTF-8 encoded text.
 # @used-by :func:`Df.Harness.lib.hook_stop_ops._record_emergency_files()`
 # @used-by :meth:`Df.Harness.Grounding.MarkdownBaselineResolver.MarkdownBaselineResolver.__snapshot_baseline()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 # @used-by :meth:`Df.Harness.Text.DraftSnapshotter.DraftSnapshotter.snapshot()`
 def df_sha256_text(text: str) -> str:
 	return df_sha256(text.encode('utf-8'))

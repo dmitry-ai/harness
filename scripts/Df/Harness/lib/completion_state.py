@@ -171,6 +171,7 @@ def dfh_conflict(root: str | Path, path: Path, value: dict, native: dict, turn: 
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__init__()`
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.load_check_context()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__reconcile_turn()`
+# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__capture_locked()`
 def dfh_load_turn_state(root: str | Path, native: dict, turn: dict, *, recovered: bool=False, allow_extended: bool=False, journal_directory: Any=None, strict_journal: bool=False, ops: dict[str, Any] | None=None) -> tuple[Path, dict[str, Any]]:
 	eff_ops = ops or {}
 	root_p = dfh_canonicalize_root_dir(root, dfh_load_registry())

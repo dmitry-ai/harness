@@ -19,6 +19,7 @@ import os
 class TelemetryBackfillCli:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_backfill_telemetry()`
 	# @used-by tests/121–140/124.py::T124::t8
+	# @used-by tests/141–160/155.py::T155::t11
 	def __init__(self, project: str | Path, *, dry_run: bool=False, limit: int=0, timing_store: str | Path | None=None, model_pricing: Mapping[str, Any] | None=None) -> None:
 		self.__pp = dfh_project_paths(project, exact_root=True)
 		self.__dry_run = bool(dry_run)
@@ -101,6 +102,7 @@ class TelemetryBackfillCli:
 		return r
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_backfill_telemetry()`
 	# @used-by tests/121–140/124.py::T124::t8
+	# @used-by tests/141–160/155.py::T155::t11
 	def run(self) -> dict[str, Any]:
 		t_dir, all_metas, hook_idx, pricing = (TelemetryDigestWriter.telemetry_dir(self.__pp.root), self.__load_turn_metas(), self.__hook_index(), self.__resolve_pricing())
 		existing = TelemetryDigestWriter.read_metrics(t_dir)

@@ -7,6 +7,10 @@ from typing import Any
 # "Project Emergency Mode metadata into journal response headers in Builders":
 # https://github.com/dmitry-ai/harness/issues/1174
 from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+# 2026-12-30
+# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":
+# https://github.com/dmitry-ai/harness/issues/1307
+from Df.Harness.Gate.FreestyleOverrideStore import FreestyleOverrideStore
 from Df.Harness.Meta.Blocks import Blocks
 # 2026-12-12 "Integrate OpenCode into Harness metadata and agent context resolution": https://github.com/dmitry-ai/harness/issues/691
 from Df.Harness.Meta.OpenCodeContextReader import OpenCodeContextReader
@@ -290,8 +294,10 @@ class Builders:
 		return r
 	# 2026-12-20 "Implement composite deliverable envelope codec and journal artifact header metadata": https://github.com/dmitry-ai/harness/issues/788
 	# @used-by :func:`agent_tools.meta.builders.build_journal_metadata()`
+	# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__build_response()`
 	# @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_header()`
 	# @used-by tests/101–120/116.py::T116::t11
+	# @used-by tests/141–160/155.py::T155::t5
 	@staticmethod
 	def build_journal(root: str | Path, native: dict[str, Any], turn: dict[str, Any], *, journal_dir: str | Path, steps: list[int], turn_key: str, turn_state_path: str | Path | None=None, group_file: str | Path | None=None, conversation_steps: list[int] | None=None, request_at: datetime | str | None=None, response_at: datetime | str | None=None, tz=None, artifacts: list[dict[str, Any]] | tuple[dict[str, Any], ...] | None=None) -> dict[str, Any]:
 		from agent_tools.path_registry import canonicalize_root_dir, project_paths
@@ -306,8 +312,7 @@ class Builders:
 		# 2026-12-10 "Enforce cross-repository DOC-5 issue ownership and problem-metadata conversation binding": https://github.com/dmitry-ai/harness/issues/658
 		conv_label = Blocks.conversation_label(summary_title=Blocks.summary_title_for_root(summary_row, canon_root), conversation_steps=conv_steps, current_steps=steps)
 		state_p = Path(turn_state_path) if None is not turn_state_path else (pp.turns_dir / f'{turn_key}.json')
-		turn_trace = Blocks.build_turn_trace(turn_index=state['turn_index'], turn_id=turn.get('turn_id'), turn_key=turn_key, start_step=state['start_step'], final_step=state['final_step'], state_path=state_p, canon_root=canon_root)
-		journal_trace = Blocks.build_journal_trace(jdir, steps, group_file, canon_root=canon_root)
+		turn_trace, journal_trace = (Blocks.build_turn_trace(turn_index=state['turn_index'], turn_id=turn.get('turn_id'), turn_key=turn_key, start_step=state['start_step'], final_step=state['final_step'], state_path=state_p, canon_root=canon_root), Blocks.build_journal_trace(jdir, steps, group_file, canon_root=canon_root))
 		trace_block = Blocks.build_trace(cid=cid, turn_trace=turn_trace, journal_trace=journal_trace, transcript_path=native.get('source_file'))
 		# 2026-12-02 "Project turn-mutated GitHub issues into journal response metadata headers": https://github.com/dmitry-ai/harness/issues/516
 		# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
@@ -316,7 +321,10 @@ class Builders:
 		# 2026-12-28
 		# "Project Emergency Mode metadata into journal response headers in Builders":
 		# https://github.com/dmitry-ai/harness/issues/1174
-		extras = (('Journal', Blocks.build_journal(steps, conv_label)), ('Agent', Blocks.build_agent(platform, instance_id, state['model'], state['effort'])), ('Clarifications', Blocks.build_clarifications(turn, state_p, tz)), ('Issues', Blocks.build_issues(turn, state_p, root=canon_root)), ('Lite Override', Blocks.build_lite_override(canon_root, state_p, cid=cid, turn_key=turn_key)), ('Emergency Mode', EmergencyOverrideStore.build_journal_metadata(canon_root, cid)), ('Aspect Policy', Blocks.build_aspect_policy(state_p)), ('Artifacts', Blocks.build_artifacts(turn, artifacts=artifacts)), ('Trace', trace_block))
+		# 2026-12-30
+		# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":
+		# https://github.com/dmitry-ai/harness/issues/1307
+		extras = (('Journal', Blocks.build_journal(steps, conv_label)), ('Agent', Blocks.build_agent(platform, instance_id, state['model'], state['effort'])), ('Clarifications', Blocks.build_clarifications(turn, state_p, tz)), ('Issues', Blocks.build_issues(turn, state_p, root=canon_root)), ('Lite Override', Blocks.build_lite_override(canon_root, state_p, cid=cid, turn_key=turn_key)), ('Emergency Mode', EmergencyOverrideStore.build_journal_metadata(canon_root, cid)), ('Freestyle Mode', FreestyleOverrideStore.build_journal_metadata(canon_root, cid)), ('Aspect Policy', Blocks.build_aspect_policy(state_p)), ('Artifacts', Blocks.build_artifacts(turn, artifacts=artifacts)), ('Trace', trace_block))
 		return Builders.__assemble_optional_blocks({'Time': time_block, 'Project': project_info}, extras)
 	# 2026-11-28 "Reject invalid or foreign GitHub issues in problem-metadata builder and CLI": https://github.com/dmitry-ai/harness/issues/429
 	# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
