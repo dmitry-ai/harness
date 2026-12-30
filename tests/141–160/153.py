@@ -2,6 +2,14 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Aspect.AspectCatalog import AspectCatalog
+# 2026-12-30
+# "Add turn-scoped analytical preset to Control Plane policy compiler":
+# https://github.com/dmitry-ai/harness/issues/1338
+from Df.Harness.Aspect.AspectSpec import AspectSpec
+from Df.Harness.Aspect.Polarity import Polarity
+from Df.Harness.Aspect.Stage import Stage
+from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
+from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
 from Df.Harness.Gate.FreestyleOverrideStore import FreestyleOverrideStore
 from Df.Harness.Model.ControlPlaneGateway import ControlPlaneGateway
@@ -123,12 +131,51 @@ class T153(unittest.TestCase):
 		d4 = PolicyCompilerService.compile_turn_policy(tdir, 'tk6d', conversation_id=cid, platform='antigravity', requests=[{'native_step': 8, 'text': '/df--strict'}, {'native_step': 9, 'text': 'use lite'}], registry=self._REG, extractor=ext, persist=False)
 		self.assertEqual((2, ['lite']), (len(calls), d4['presets']))
 		self.assertIsNone(FreestyleOverrideStore.load_active(tdir, cid))
+	# 2026-12-30
+	# "Add turn-scoped analytical preset to Control Plane policy compiler":
+	# https://github.com/dmitry-ai/harness/issues/1338
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		self.assertEqual('analytical', TurnAspectPolicy.ANALYTICAL_PRESET)
+		self.assertIn('analytical', PolicyReportValidator.VALID_PRESETS)
+		out = PolicyReportValidator.validate_report({'deltas': [], 'package_sha256': 'sha2', 'presets': ['analytical'], 'schema_version': 1}, expected_package_sha256='sha2', registry=self._REG)
+		self.assertEqual(['analytical'], out['presets'])
+		pol = TurnAspectPolicy(presets=frozenset({'analytical'}), policy_sha256='p-an')
+		self.assertTrue(pol.is_analytical())
+		tdd_sp = self._REG.get('gate.tdd')
+		cdp_sp = self._REG.get('gate.cdp_bypass')
+		opt_sp = AspectSpec(id='opt.demo', rule_ref='SCOPE-1', polarity=Polarity.OPT_IN_RESTRICTION, waivable=True, stages=frozenset({Stage.PRE_TOOL}), allowed_surfaces=frozenset({'any'}), module_path='', class_name='')
+		tgt = TargetDescriptor(surface='shell')
+		self.assertFalse(pol.is_active(tdd_sp, tgt))
+		self.assertEqual('PRESET_ANALYTICAL', pol.applied_event(tdd_sp, tgt)['action'])
+		self.assertTrue(pol.is_active(cdp_sp, tgt))
+		self.assertFalse(pol.is_active(opt_sp, tgt))
+		built = PolicyPromptBuilder.build(self._REG, [{'native_step': 2, 'text': 'Investigate why orders stopped'}])
+		self.assertIn('"analytical"', built['prompt'])
+	# 2026-12-30
+	# "Add turn-scoped analytical preset to Control Plane policy compiler":
+	# https://github.com/dmitry-ai/harness/issues/1338
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		from Df.Harness.Policy.PresetPolicyReconciler import PresetPolicyReconciler
+		tdir, cid, calls = (self._turns('c8'), '88888888-8888-4888-8888-888888888888', [])
+		d1 = PolicyCompilerService.compile_turn_policy(tdir, 'tk8a', conversation_id=cid, platform='antigravity', requests=[{'native_step': 2, 'text': 'Разберись, почему нет заказов'}], registry=self._REG, extractor=self._mk_ext(['analytical'], calls), persist=False)
+		self.assertEqual((['analytical'], [], ''), (d1['presets'], d1['conversation_presets'], d1['compiled_ref_sha']))
+		self.assertIsNone(FreestyleOverrideStore.load_active(tdir, cid))
+		d2 = PolicyCompilerService.compile_turn_policy(tdir, 'tk8b', conversation_id=cid, platform='antigravity', requests=[{'native_step': 5, 'text': 'Исправь баг и задеплой'}], prior_policy=d1, registry=self._REG, extractor=self._mk_ext([], calls), persist=False)
+		self.assertEqual((2, [], []), (len(calls), d2['presets'], d2['conversation_presets']))
+		FreestyleOverrideStore.enable(tdir, cid, reason='on', options={'activated_step': 5, 'trigger_source': 'slash_command'})
+		d_sc = PolicyCompilerService.compile_turn_policy(tdir, 'tk8c', conversation_id=cid, platform='antigravity', requests=[{'native_step': 6, 'text': '/df--strict'}], registry=self._REG, extractor=self._mk_ext([], calls), persist=False)
+		self.assertNotIn('compiled_ref_sha', d_sc)
+		rec = PresetPolicyReconciler.reconcile_doc({'conversation_presets': ['analytical', 'lite'], 'effective': {'grants': {}, 'restrictions': {}}, 'policy_sha256': 'old', 'presets': ['analytical', 'lite']}, tdir, cid)
+		self.assertEqual((['analytical', 'lite'], ['lite']), (rec['presets'], rec['conversation_presets']))
 	# 2026-12-30 "Reconcile freestyle preset at turn-begin in PolicyCompilerService":
 	# https://github.com/dmitry-ai/harness/issues/1301
 	# @used-by :meth:`T153.t2()`
 	# @used-by :meth:`T153.t3()`
 	# @used-by :meth:`T153.t4()`
 	# @used-by :meth:`T153.t6()`
+	# @used-by :meth:`T153.t8()`
 	@staticmethod
 	def _mk_ext(presets: list[str], calls: list[str]):
 		# @used-by :meth:`T153._mk_ext()`
@@ -145,6 +192,7 @@ class T153(unittest.TestCase):
 	# @used-by :meth:`T153.t4()`
 	# @used-by :meth:`T153.t5()`
 	# @used-by :meth:`T153.t6()`
+	# @used-by :meth:`T153.t8()`
 	@classmethod
 	def _turns(cls, name: str) -> Path:
 		tdir = cls._TMP_ROOT / name / 'ꘖ/data/turns'

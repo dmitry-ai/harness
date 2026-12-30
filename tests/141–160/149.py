@@ -117,12 +117,30 @@ class T149(unittest.TestCase):
 			rc = CliRunner.main(['control-plane-status', '--platform', 'opencode', '--format', 'text'], settings_fn=lambda: cfg)
 		self.assertEqual(0, rc)
 		self.assertEqual('opencode', (seen[0].get('opts') or {}).get('platform'))
+	# 2026-12-30
+	# "Add turn-scoped analytical preset to Control Plane policy compiler":
+	# https://github.com/dmitry-ai/harness/issues/1338
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		cases = {c.case_id: c for c in ControlPlaneCanaryCorpus.cases()}
+		for cid in ('en_analytical_diagnosis', 'ru_analytical_diagnosis'):
+			self.assertIn(cid, cases)
+			self.assertEqual(('analytical',), cases[cid].expected_presets)
+		for cid in ('en_impl_no_analytical', 'ru_impl_no_analytical'):
+			self.assertIn(cid, cases)
+			self.assertEqual((), cases[cid].expected_presets)
+		self.assertEqual(('analytical',), cases['ru_question_no_grant'].expected_presets)
+		self.assertEqual(('analytical',), cases['en_question_no_grant'].expected_presets)
+		self.assertFalse(ControlPlaneCanaryCorpus.grade_case(cases['ru_question_no_grant'], {'deltas': [{'action': 'REVOKE', 'aspect_id': 'doc4.markdown_table'}], 'presets': ['analytical']})['passed'])
+		self.assertFalse(ControlPlaneCanaryCorpus.grade_case(cases['ru_question_no_grant'], {'deltas': [{'action': 'GRANT', 'aspect_id': 'gate.tdd'}], 'presets': ['analytical']})['passed'])
+		self.assertTrue(ControlPlaneCanaryCorpus.run_suite(self._stub_extractor(perfect=True))['valid'])
 	# 2026-12-29
 	# "Add control-plane-status health auditor with bilingual SCOPE-1 canary scoring":
 	# https://github.com/dmitry-ai/harness/issues/1291
 	# @used-by :meth:`T149.t1()`
 	# @used-by :meth:`T149.t3()`
 	# @used-by :meth:`T149.t5()`
+	# @used-by :meth:`T149.t7()`
 	@staticmethod
 	def _stub_extractor(*, perfect: bool):
 		# @used-by :meth:`T149._stub_extractor()`
@@ -140,6 +158,11 @@ class T149(unittest.TestCase):
 					presets.append('unrestricted')
 				elif 'HTTP 503' in txt:
 					presets.append('emergency')
+				# 2026-12-30
+				# "Add turn-scoped analytical preset to Control Plane policy compiler":
+				# https://github.com/dmitry-ai/harness/issues/1338
+				elif any((k in txt for k in ('заказов', 'Почему', 'Can you explain', 'Investigate why'))):
+					presets.append('analytical')
 			return {'latency_ms': 1, 'model': 'stub-model', 'platform': 'antigravity', 'raw_text': json.dumps({'deltas': deltas, 'package_sha256': sha, 'presets': presets, 'schema_version': 1}, ensure_ascii=False)}
 		return SimpleNamespace(extract=_extract)
 if '__main__' == __name__:

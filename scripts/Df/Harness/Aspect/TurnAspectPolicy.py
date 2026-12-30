@@ -9,6 +9,10 @@ from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
 # 2026-12-23 "Implement StageContext flyweight providers and GateEngine pipeline": https://github.com/dmitry-ai/harness/issues/845
 @dataclass(frozen=True)
 class TurnAspectPolicy:
+	# 2026-12-30
+	# "Add turn-scoped analytical preset to Control Plane policy compiler":
+	# https://github.com/dmitry-ai/harness/issues/1338
+	ANALYTICAL_PRESET = 'analytical'
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
@@ -26,10 +30,24 @@ class TurnAspectPolicy:
 	policy_sha256: str = ''
 	policy_verification_required: bool = False
 	pending_retry: bool = False
+	# 2026-12-30
+	# "Add turn-scoped analytical preset to Control Plane policy compiler":
+	# https://github.com/dmitry-ai/harness/issues/1338
+	# @used-by :meth:`TurnAspectPolicy.applied_event()`
+	def __free_or_analytical_action(self) -> str:
+		return 'PRESET_FREESTYLE' if self.is_freestyle() else 'PRESET_ANALYTICAL'
+	# 2026-12-30
+	# "Add turn-scoped analytical preset to Control Plane policy compiler":
+	# https://github.com/dmitry-ai/harness/issues/1338
+	# @used-by :meth:`TurnAspectPolicy.applied_event()`
+	# @used-by :meth:`TurnAspectPolicy.is_active()`
+	def __is_free_or_analytical(self) -> bool:
+		return self.is_freestyle() or self.is_analytical()
 	# @used-by :meth:`Df.Harness.Aspect.GateEngine.GateEngine.__run_checks()`
 	# @used-by tests/101–120/103.py::T103::t3
 	# @used-by tests/141–160/145.py::T145::t5
 	# @used-by tests/141–160/145.py::T145::t9
+	# @used-by tests/141–160/153.py::T153::t7
 	# @used-by tests/21–40/36.py::T36::t4
 	# @used-by tests/21–40/36.py::T36::t8
 	def applied_event(self, spec: AspectSpec, target: TargetDescriptor) -> dict[str, Any] | None:
@@ -43,7 +61,10 @@ class TurnAspectPolicy:
 		# 2026-12-29
 		# "Implement FreestyleOverrideStore policy preset and CLI":
 		# https://github.com/dmitry-ai/harness/issues/1283
-		elif Polarity.OPT_IN_RESTRICTION == spec.polarity and (not self.is_unrestricted()) and (not self.is_freestyle()) and TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface):
+		# 2026-12-30
+		# "Add turn-scoped analytical preset to Control Plane policy compiler":
+		# https://github.com/dmitry-ai/harness/issues/1338
+		elif Polarity.OPT_IN_RESTRICTION == spec.polarity and (not self.is_unrestricted()) and (not self.__is_free_or_analytical()) and TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface):
 			r = {'action': 'RESTRICT', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
 		elif Polarity.DEFAULT_ENFORCED == spec.polarity and spec.waivable:
 			if self.is_unrestricted():
@@ -51,8 +72,11 @@ class TurnAspectPolicy:
 			# 2026-12-29
 			# "Implement FreestyleOverrideStore policy preset and CLI":
 			# https://github.com/dmitry-ai/harness/issues/1283
-			elif self.is_freestyle() and spec.id not in self.FREESTYLE_PROTECTED_ASPECTS:
-				r = {'action': 'PRESET_FREESTYLE', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
+			# 2026-12-30
+			# "Add turn-scoped analytical preset to Control Plane policy compiler":
+			# https://github.com/dmitry-ai/harness/issues/1338
+			elif self.__is_free_or_analytical() and spec.id not in self.FREESTYLE_PROTECTED_ASPECTS:
+				r = {'action': self.__free_or_analytical_action(), 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
 			elif TurnAspectPolicy.__matches_surface(self.grants.get(spec.id), target.surface):
 				r = {'action': 'GRANT', 'aspect_id': spec.id, 'policy_sha256': self.policy_sha256, 'surface': target.surface}
 		return r
@@ -89,6 +113,7 @@ class TurnAspectPolicy:
 	# @used-by tests/101–120/103.py::T103::t3
 	# @used-by tests/141–160/145.py::T145::t5
 	# @used-by tests/141–160/145.py::T145::t9
+	# @used-by tests/141–160/153.py::T153::t7
 	# @used-by tests/21–40/36.py::T36::t3
 	# @used-by tests/21–40/36.py::T36::t4
 	# @used-by tests/21–40/36.py::T36::t8
@@ -105,15 +130,28 @@ class TurnAspectPolicy:
 			# 2026-12-29
 			# "Implement FreestyleOverrideStore policy preset and CLI":
 			# https://github.com/dmitry-ai/harness/issues/1283
-			r = (not self.is_unrestricted()) and (not self.is_freestyle()) and TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface)
+			# 2026-12-30
+			# "Add turn-scoped analytical preset to Control Plane policy compiler":
+			# https://github.com/dmitry-ai/harness/issues/1338
+			r = (not self.is_unrestricted()) and (not self.__is_free_or_analytical()) and TurnAspectPolicy.__matches_surface(self.restrictions.get(spec.id), target.surface)
 		else:
 			# 2026-12-29
 			# "Implement FreestyleOverrideStore policy preset and CLI":
 			# https://github.com/dmitry-ai/harness/issues/1283
-			fs_waived = self.is_freestyle() and spec.id not in self.FREESTYLE_PROTECTED_ASPECTS
+			# 2026-12-30
+			# "Add turn-scoped analytical preset to Control Plane policy compiler":
+			# https://github.com/dmitry-ai/harness/issues/1338
+			fs_waived = self.__is_free_or_analytical() and spec.id not in self.FREESTYLE_PROTECTED_ASPECTS
 			waived = spec.waivable and (self.is_unrestricted() or fs_waived or TurnAspectPolicy.__matches_surface(self.grants.get(spec.id), target.surface))
 			r = not waived
 		return r
+	# 2026-12-30
+	# "Add turn-scoped analytical preset to Control Plane policy compiler":
+	# https://github.com/dmitry-ai/harness/issues/1338
+	# @used-by :meth:`TurnAspectPolicy.__is_free_or_analytical()`
+	# @used-by tests/141–160/153.py::T153::t7
+	def is_analytical(self) -> bool:
+		return any((self.ANALYTICAL_PRESET == str(p or '').strip().lower() for p in self.presets))
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
@@ -146,8 +184,8 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.overlay_policy()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.overlay_policy()`
-	# @used-by :meth:`TurnAspectPolicy.applied_event()`
-	# @used-by :meth:`TurnAspectPolicy.is_active()`
+	# @used-by :meth:`TurnAspectPolicy.__free_or_analytical_action()`
+	# @used-by :meth:`TurnAspectPolicy.__is_free_or_analytical()`
 	# @used-by tests/141–160/145.py::T145::t10
 	# @used-by tests/141–160/145.py::T145::t4
 	# @used-by tests/141–160/145.py::T145::t5

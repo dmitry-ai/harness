@@ -12,6 +12,11 @@ import json
 # https://github.com/dmitry-ai/harness/issues/1301
 class PresetPolicyReconciler:
 	STORE_PRESETS = frozenset({TurnAspectPolicy.EMERGENCY_PRESET, TurnAspectPolicy.FREESTYLE_PRESET})
+	# 2026-12-30
+	# "Add turn-scoped analytical preset to Control Plane policy compiler":
+	# https://github.com/dmitry-ai/harness/issues/1338
+	TURN_ONLY_PRESETS = frozenset({TurnAspectPolicy.ANALYTICAL_PRESET})
+	NON_CARRIED_PRESETS = STORE_PRESETS | TURN_ONLY_PRESETS
 	# 2026-12-30 "Reconcile freestyle preset at turn-begin in PolicyCompilerService":
 	# https://github.com/dmitry-ai/harness/issues/1301
 	# @used-by :meth:`PresetPolicyReconciler.__try_freestyle()`
@@ -41,7 +46,10 @@ class PresetPolicyReconciler:
 	def __build_deterministic_doc(cls, base_ctx: Mapping[str, Any], presets: list[str], model: str) -> dict[str, Any]:
 		eff = dict(base_ctx['prior_eff'])
 		pol_sha = hashlib.sha256(json.dumps({'effective': eff, 'presets': presets}, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
-		conv_p = [p for p in presets if p not in cls.STORE_PRESETS]
+		# 2026-12-30
+		# "Add turn-scoped analytical preset to Control Plane policy compiler":
+		# https://github.com/dmitry-ai/harness/issues/1338
+		conv_p = [p for p in presets if p not in cls.NON_CARRIED_PRESETS]
 		return {'circuit_key': base_ctx['circuit_key'], 'compiled_clarifications_count': int(base_ctx.get('clar_count') or 0), 'compiled_user_step': base_ctx.get('user_step'), 'conversation_deltas': list(base_ctx.get('prior_deltas') or ()), 'conversation_presets': conv_p, 'deltas': [], 'effective': eff, 'latency_ms': 0, 'model': model, 'package_sha256': '', 'pending_retry': False, 'platform': str(base_ctx.get('platform') or ''), 'policy_sha256': pol_sha, 'policy_verification_required': False, 'presets': presets, 'registry_version': str(base_ctx.get('reg_ver') or ''), 'retry_attempts': 0, 'schema_version': 1}
 	# 2026-12-30 "Reconcile freestyle preset at turn-begin in PolicyCompilerService":
 	# https://github.com/dmitry-ai/harness/issues/1301
@@ -159,6 +167,7 @@ class PresetPolicyReconciler:
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_turn_policy()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.sync_begin_projection()`
 	# @used-by tests/141–160/153.py::T153::t5
+	# @used-by tests/141–160/153.py::T153::t8
 	@classmethod
 	def reconcile_doc(cls, doc: Mapping[str, Any], turns_dir: Path | None, conversation_id: str | None) -> dict[str, Any]:
 		out, cid = (dict(doc), str(conversation_id or '').strip())
@@ -168,7 +177,10 @@ class PresetPolicyReconciler:
 			cur_p = [q for p in (out.get('presets') or ()) if isinstance(p, str) and (q := p.strip().lower())]
 			base_p = set(cur_p) - cls.STORE_PRESETS
 			want_p = sorted(base_p | ({TurnAspectPolicy.EMERGENCY_PRESET} if em_on else set()) | ({TurnAspectPolicy.FREESTYLE_PRESET} if fs_on else set()))
-			want_cp = [p for p in (out.get('conversation_presets') or ()) if str(p).strip().lower() not in cls.STORE_PRESETS]
+			# 2026-12-30
+			# "Add turn-scoped analytical preset to Control Plane policy compiler":
+			# https://github.com/dmitry-ai/harness/issues/1338
+			want_cp = [p for p in (out.get('conversation_presets') or ()) if str(p).strip().lower() not in cls.NON_CARRIED_PRESETS]
 			if want_p != cur_p or want_cp != list(out.get('conversation_presets') or ()):
 				eff = out.get('effective') if isinstance(out.get('effective'), Mapping) else {}
 				out.update({'conversation_presets': want_cp, 'policy_sha256': hashlib.sha256(json.dumps({'effective': eff, 'presets': want_p}, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest(), 'presets': want_p})

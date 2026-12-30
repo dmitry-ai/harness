@@ -106,7 +106,10 @@ class PolicyCompilerService:
 			# https://github.com/dmitry-ai/harness/issues/1301
 			nl_steps = (ops.get('_emergency_nl_step', user_step), ops.get('_freestyle_nl_step', user_step))
 			presets = PresetPolicyReconciler.sync_nl_presets(ops, prior_presets, cur_presets, nl_steps)
-			conv_presets = [p for p in presets if p not in PresetPolicyReconciler.STORE_PRESETS]
+			# 2026-12-30
+			# "Add turn-scoped analytical preset to Control Plane policy compiler":
+			# https://github.com/dmitry-ai/harness/issues/1338
+			conv_presets = [p for p in presets if p not in PresetPolicyReconciler.NON_CARRIED_PRESETS]
 			eff = cls.__fold_deltas(prior_deltas, cur_deltas)
 			r = cls.__build_policy_doc(effective=eff, presets=presets, deltas=cur_deltas, conversation_deltas=conv_deltas, conversation_presets=conv_presets, circuit_key=circuit_key, compiled_user_step=user_step, compiled_clarifications_count=clar_count, registry_version=reg_ver, pending_retry=False, retry_attempts=0, package_sha256=built['package_sha256'], model=str(raw_res.get('model') or ''), platform=str(raw_res.get('platform') or platform), latency_ms=int(raw_res.get('latency_ms') or 0))
 			# 2026-12-29
@@ -130,7 +133,10 @@ class PolicyCompilerService:
 			# https://github.com/dmitry-ai/harness/issues/1146
 			# 2026-12-30 "Reconcile freestyle preset at turn-begin in PolicyCompilerService":
 			# https://github.com/dmitry-ai/harness/issues/1301
-			r = ([dict(d) for d in (raw_d or ()) if isinstance(d, Mapping) and 'conversation' == d.get('lifetime')], sorted({q for p in (raw_p or ()) if isinstance(p, str) and (q := p.strip().lower()) and q not in PresetPolicyReconciler.STORE_PRESETS}))
+			# 2026-12-30
+			# "Add turn-scoped analytical preset to Control Plane policy compiler":
+			# https://github.com/dmitry-ai/harness/issues/1338
+			r = ([dict(d) for d in (raw_d or ()) if isinstance(d, Mapping) and 'conversation' == d.get('lifetime')], sorted({q for p in (raw_p or ()) if isinstance(p, str) and (q := p.strip().lower()) and q not in PresetPolicyReconciler.NON_CARRIED_PRESETS}))
 		return r
 	# 2026-12-25 "Wire AppRegistry into PreToolUse and staged gate pipelines": https://github.com/dmitry-ai/harness/issues/925
 	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
@@ -263,6 +269,15 @@ class PolicyCompilerService:
 		hit_clean = (not cb['allowed']) and isinstance(existing, Mapping) and (not bool(existing.get('pending_retry')))
 		hit_pending = isinstance(existing, Mapping) and (not is_retry) and bool(existing.get('pending_retry')) and cur_key == str(existing.get('failed_circuit_key') or '')
 		return hit_clean or hit_pending
+	# 2026-12-30
+	# "Add turn-scoped analytical preset to Control Plane policy compiler":
+	# https://github.com/dmitry-ai/harness/issues/1338
+	# @used-by :meth:`PolicyCompilerService.compile_turn_policy()`
+	@staticmethod
+	def __stamp_ref_sha(raw: dict[str, Any], ref_sha: str) -> dict[str, Any]:
+		if raw.get('package_sha256') and (not raw.get('pending_retry')) and (not raw.get('last_error')):
+			raw['compiled_ref_sha'] = str(ref_sha or '')
+		return raw
 	# @used-by :meth:`PolicyCompilerService.sync_begin_projection()`
 	@staticmethod
 	def __state_sig(path: Path | None) -> list[int] | None:
@@ -306,6 +321,7 @@ class PolicyCompilerService:
 	# @used-by tests/141–160/153.py::T153::t3
 	# @used-by tests/141–160/153.py::T153::t4
 	# @used-by tests/141–160/153.py::T153::t6
+	# @used-by tests/141–160/153.py::T153::t8
 	# @used-by tests/41–60/42.py::T42::t10
 	# @used-by tests/41–60/42.py::T42::t13
 	# @used-by tests/41–60/42.py::T42::t15
@@ -339,7 +355,10 @@ class PolicyCompilerService:
 			raw = cls.__compile_unlocked(registry=reg, platform=platform, requests=requests, clarifications=clarifications, prior_policy=prior_ctx, extra_attachments=extra_attachments, extractor=extractor, timeout=timeout, backend=backend, instance=instance, ops=eff_ops, circuit_key=cur_key, clar_count=clar_cnt, prior_retries=cls.__prior_retries_for_key(existing, cur_key), is_retry=is_retry)
 		# 2026-12-30 "Reconcile freestyle preset at turn-begin in PolicyCompilerService":
 		# https://github.com/dmitry-ai/harness/issues/1301
-		r = PresetPolicyReconciler.reconcile_doc(raw, tdir, conversation_id)
+		# 2026-12-30
+		# "Add turn-scoped analytical preset to Control Plane policy compiler":
+		# https://github.com/dmitry-ai/harness/issues/1338
+		r = PresetPolicyReconciler.reconcile_doc(raw if reused else cls.__stamp_ref_sha(raw, ref_sha), tdir, conversation_id)
 		if persist and ((not reused) or (isinstance(existing, Mapping) and r.get('presets') != existing.get('presets'))):
 			# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 			# 2026-12-26 "Fix multi-turn SCOPE-1 policy compilation and cross-repo gate enforcement": https://github.com/dmitry-ai/harness/issues/993

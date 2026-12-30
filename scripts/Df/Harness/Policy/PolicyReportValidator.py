@@ -16,7 +16,10 @@ class PolicyReportValidator:
 	# https://github.com/dmitry-ai/harness/issues/1146
 	# 2026-12-30 "Reconcile freestyle preset at turn-begin in PolicyCompilerService":
 	# https://github.com/dmitry-ai/harness/issues/1301
-	VALID_PRESETS = frozenset({'emergency', 'freestyle', 'lite', 'unrestricted'})
+	# 2026-12-30
+	# "Add turn-scoped analytical preset to Control Plane policy compiler":
+	# https://github.com/dmitry-ai/harness/issues/1338
+	VALID_PRESETS = frozenset({'analytical', 'emergency', 'freestyle', 'lite', 'unrestricted'})
 	VALID_SOURCE_KINDS = frozenset({'clarification', 'user_input'})
 	# @used-by :meth:`PolicyReportValidator.__validate_delta()`
 	@staticmethod
@@ -95,6 +98,7 @@ class PolicyReportValidator:
 	# @used-by :meth:`PolicyReportValidator.validate_raw()`
 	# @used-by tests/101–120/106.py::T106::t1
 	# @used-by tests/141–160/153.py::T153::t1
+	# @used-by tests/141–160/153.py::T153::t7
 	# @used-by tests/21–40/36.py::T36::t6
 	@classmethod
 	def validate_report(cls, report: Mapping[str, Any], *, expected_package_sha256: str, registry: AspectRegistry) -> dict[str, Any]:
