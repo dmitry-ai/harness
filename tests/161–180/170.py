@@ -16,6 +16,7 @@ import unittest
 # https://github.com/dmitry-ai/harness/issues/1336
 class T170(unittest.TestCase):
 	_ENG: GateEngine | None = None
+	_PHP = '<?php\n'
 	_SEED: dict[str, Path] = {}
 	_td: tempfile.TemporaryDirectory[str] | None = None
 	# 2026-12-30
@@ -66,6 +67,7 @@ class T170(unittest.TestCase):
 		nested = self._SEED['core'].parent / 'test/m/vendor/mage2pro/core'
 		nested.mkdir(parents=True, exist_ok=True)
 		(nested / 'composer.json').write_text(json.dumps({'name': 'mage2pro/core', 'type': 'magento2-module'}), encoding='utf-8')
+		self._seed_lib(nested)
 		abs_p = (nested / 'Catalog/I.php').as_posix()
 		bad = "<?php\nnamespace Df\\Catalog;\nfinal class I { function f(array $r):array {return array_map('intval', $r);} }"
 		_, ctx = StageAdapter.for_pre_tool({'cwd': str(nested), 'toolCall': {'args': {'Path': abs_p}, 'name': 'write_file'}}, raw_text=bad, surface='code_file')
@@ -114,11 +116,37 @@ class T170(unittest.TestCase):
 		for d, doc in ((core, {'name': 'mage2pro/core', 'type': 'magento2-module'}), (third, {'name': 'acme/standalone', 'type': 'magento2-module'}), (client, {'name': 'acme/client', 'require': {'mage2pro/core': '*'}, 'type': 'magento2-module'})):
 			d.mkdir()
 			(d / 'composer.json').write_text(json.dumps(doc), encoding='utf-8')
+		# 2026-12-30
+		# "Replace hardcoded MagentoCoreReuseCheck with self-indexing CoreHelperCatalog":
+		# https://github.com/dmitry-ai/harness/issues/1437
+		cls._seed_lib(core)
+		cls._seed_lib(client / 'vendor/mage2pro/core', with_manifest=True)
 		spec = next((s for s in AppRegistry.aspect_specs_for_apps(('magento',)) if MagentoCoreReuseCheck.ASPECT_ID == s.id))
 		reg = AspectRegistry()
 		reg.register(spec)
 		cls._ENG = GateEngine(reg)
 		return {'client': client, 'core': core, 'third': third}
+	# 2026-12-30
+	# "Replace hardcoded MagentoCoreReuseCheck with self-indexing CoreHelperCatalog":
+	# https://github.com/dmitry-ai/harness/issues/1437
+	# @used-by :meth:`T170._seed()`
+	# @used-by :meth:`T170.t4()`
+	@classmethod
+	def _seed_lib(cls, core_root: Path, *, with_manifest: bool=False) -> None:
+		if with_manifest:
+			core_root.mkdir(parents=True, exist_ok=True)
+			(core_root / 'composer.json').write_text(json.dumps({'name': 'mage2pro/core', 'type': 'magento2-module'}), encoding='utf-8')
+		files = {
+			'Core/lib/array/find.php': 'function dfa(array $a, $k, $d = null) {return array_key_exists($k, $a) && null !== $a[$k] ? $a[$k] : $d;}',
+			'Core/lib/text/contains.php': 'function df_contains(string $haystack, string $needle):bool {return false !== strpos($haystack, $needle);}',
+			'Core/lib/text/csv.php': "function df_csv_parse(string $s):array {return array_filter(array_map('trim', explode(',', $s)));}",
+			'Core/lib/text/eq.php': 'function df_strings_are_equal_ci(string $a, string $b):bool {return 0 === strcasecmp($a, $b);}',
+			'Qa/lib/validation/assert/int.php': "function df_int_simple($v):array {return array_map('intval', $v);}",
+		}
+		for rel, body in files.items():
+			p = core_root / rel
+			p.parent.mkdir(parents=True, exist_ok=True)
+			p.write_text(cls._PHP + body, encoding='utf-8')
 # 2026-12-30
 # "Enforce mage2pro/core reuse-first policy and 3x-in-5-years helper uniqueness gate":
 # https://github.com/dmitry-ai/harness/issues/1336

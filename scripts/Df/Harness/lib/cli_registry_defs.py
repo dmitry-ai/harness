@@ -216,6 +216,10 @@ def _register_lazy_group(g: str) -> None:
 # 2026-12-17 "Add serialized Magento build and deploy CLI orchestrator": https://github.com/dmitry-ai/harness/issues/781
 # @used-by :func:`_register_lazy_group()`
 def _register_magento_builtins() -> None:
+	# 2026-12-30
+	# "Replace hardcoded MagentoCoreReuseCheck with self-indexing CoreHelperCatalog":
+	# https://github.com/dmitry-ai/harness/issues/1437
+	dfh_register_command('magento-core-search', 'Search self-indexed mage2pro/core df_*/dfa_*/dfp_* helper functions by name, domain, PHP stdlib primitive, or Magento service', (('query', {'nargs': '?', 'default': '', 'help': 'Keyword, stdlib primitive, or Magento class name to search'}), ('--core-root', {'type': Path, 'help': 'Optional explicit mage2pro/core root directory override'}), ('--m-latest', {'type': Path, 'help': 'Optional m/latest workspace root override'}), ('--target', {'type': Path, 'help': 'Optional target module path used to resolve enclosing mage2pro/core'}), ('--limit', {'type': int, 'default': 20, 'help': 'Maximum number of matches to return (default: 20)'}), ('--format', {'choices': ('json', 'text'), 'default': 'json', 'help': 'Output format (default: json)'})), _handler('dfh_exec_magento_core_search'), exit_code_fn=lambda res: int(res.get('exit_code', 0 if res.get('valid') else 2)), text_fn=_handler('dfh_format_magento_core_search'))
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
@@ -307,6 +311,7 @@ def _register_runtime_builtins() -> None:
 # @used-by tests/161–180/168.py::T168::t8
 # @used-by tests/181–200/186.py::T186::t2
 # @used-by tests/181–200/188.py::T188::t4
+# @used-by tests/181–200/199.py::T199::t5
 # @used-by tests/1–20/16.py::T16::t14
 # @used-by tests/1–20/17.py::T17::_build_parser
 # @used-by tests/21–40/40.py::T40::t12

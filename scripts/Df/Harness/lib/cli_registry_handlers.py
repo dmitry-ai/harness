@@ -114,6 +114,14 @@ def dfh_exec_land_release(args: Any) -> dict:
 def dfh_exec_land_status(args: Any) -> dict:
 	from agent_tools.landing_lease import lease_status
 	return lease_status(args.repo)
+# 2026-12-30
+# "Replace hardcoded MagentoCoreReuseCheck with self-indexing CoreHelperCatalog":
+# https://github.com/dmitry-ai/harness/issues/1437
+# @used-by unused
+# @uses :meth:`Df.Apps.Magento.Common.CoreHelperCatalog.CoreHelperCatalog.exec_cli()`
+def dfh_exec_magento_core_search(args: Any) -> dict:
+	from Df.Harness.App.AppRegistry import AppRegistry
+	return AppRegistry.load_symbol('magento', 'core_helper_catalog').exec_cli(args)
 # 2026-12-17 "Add serialized Magento build and deploy CLI orchestrator": https://github.com/dmitry-ai/harness/issues/781
 # @used-by tests/1–20/17.py::T17::t3
 def dfh_exec_magento_deploy(args: Any) -> dict:
@@ -326,6 +334,14 @@ def dfh_format_evidence_excerpt(res: dict, args: Any) -> str | None:
 		from Df.Harness.Analysis.CodeOutlineCli import CodeOutlineCli
 		r = CodeOutlineCli.format_excerpt(res)
 	return r
+# 2026-12-30
+# "Replace hardcoded MagentoCoreReuseCheck with self-indexing CoreHelperCatalog":
+# https://github.com/dmitry-ai/harness/issues/1437
+# @used-by unused
+# @uses :meth:`Df.Apps.Magento.Common.CoreHelperCatalog.CoreHelperCatalog.format_text()`
+def dfh_format_magento_core_search(res: dict, args: Any) -> str | None:
+	from Df.Harness.App.AppRegistry import AppRegistry
+	return None if 'json' == args.format else AppRegistry.load_symbol('magento', 'core_helper_catalog').format_text(res, args)
 # @used-by tests/1–20/17.py::T17::t11
 def dfh_format_magento_deploy(res: dict, args: Any) -> str | None:
 	if 'json' == args.format:

@@ -192,4 +192,9 @@ class T57(unittest.TestCase):
 		if None is not php_req:
 			doc['require'] = {'php': php_req}
 		(pkg / 'composer.json').write_text(json.dumps(doc), encoding='utf-8')
+		# 2026-12-30
+		# "Replace hardcoded MagentoCoreReuseCheck with self-indexing CoreHelperCatalog":
+		# https://github.com/dmitry-ai/harness/issues/1437
+		if 'mage2pro/core' == name:
+			(pkg / 'Core/lib').mkdir(parents=True, exist_ok=True)
 		return pkg

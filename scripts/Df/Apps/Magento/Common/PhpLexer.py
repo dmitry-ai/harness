@@ -273,10 +273,11 @@ class PhpLexer:
 			pre.pop()
 		return (''.join((v for tk, v in pre if tk in ('ID', 'NS', 'OP'))), by_ref, variadic)
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
-	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCoreReuseCheck.MagentoCoreReuseCheck.__call_end()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__parse_group_use()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__scan_func_params()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__scope_has_source_grep()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CoreHelperCatalog.CoreHelperCatalog.__parse_func()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CoreHelperIdiomMatcher.CoreHelperIdiomMatcher.__call_end()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpAstAbiExtractor.PhpAstAbiExtractor.__parse_method()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpAstAbiExtractor.PhpAstAbiExtractor.__skip_method_body()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestAnalyzer.PhpTestAnalyzer.__match_stub_assign()`
@@ -346,9 +347,10 @@ class PhpLexer:
 				i += 1
 		return out
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
-	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCoreReuseCheck.MagentoCoreReuseCheck.__collect_issues()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__check_php_optional_types()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.evaluate()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CoreHelperCatalog.CoreHelperCatalog.__index_file()`
+	# @used-by :meth:`Df.Apps.Magento.Common.CoreHelperIdiomMatcher.CoreHelperIdiomMatcher.match_source()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpAstAbiExtractor.PhpAstAbiExtractor.__tokenize()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestStrictRules.PhpTestStrictRules.collect_strict_raw()`
 	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationRecipes.WinAdaptationRecipes.__find_php_close()`

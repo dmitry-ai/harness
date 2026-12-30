@@ -267,6 +267,7 @@
 	"deploy_subcommands": ["magento-deploy", "magento-sync"],
 	"entrypoints": {
 		"cli_adapter": "Df.Apps.Magento.Cli.MagentoCliAdapter:MagentoCliAdapter",
+		"core_helper_catalog": "Df.Apps.Magento.Common.CoreHelperCatalog:CoreHelperCatalog",
 		"core_modification_auditor": "Df.Apps.Magento.Sync.CoreModificationAuditor:CoreModificationAuditor",
 		"core_patch_spec": "Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification:CorePatchAnnotationSpecification",
 		"deploy_orchestrator": "Df.Apps.Magento.Deploy.MagentoDeployOrchestrator:MagentoDeployOrchestrator",

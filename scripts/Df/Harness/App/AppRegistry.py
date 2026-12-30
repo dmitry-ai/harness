@@ -310,6 +310,7 @@ class AppRegistry:
 		# https://github.com/dmitry-ai/harness/issues/1104
 		app_ids = cls.active_app_ids_for_repo(root) if None is not root else AppManifestCatalog.installed_app_ids(cls.apps_root(primary))
 		return next((s for s in cls.aspect_specs_for_apps(app_ids, primary=primary) if aspect_id == s.id), None)
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_core_search()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_deploy_lease()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_idea_inspect()`
@@ -319,6 +320,7 @@ class AppRegistry:
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_sync()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_sync_mage2pro()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_magento_verify_local()`
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_core_search()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_deploy()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_idea_inspect()`
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_magento_module_release_check()`
