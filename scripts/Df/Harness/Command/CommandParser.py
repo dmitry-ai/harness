@@ -295,6 +295,7 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Command.ShellWriteTargetInspector.ShellWriteTargetInspector.__pull_snapshot_tokens()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.is_clean_emergency_cli()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.__check_inv()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.check_agent_freestyle_enable()`
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__deploy_rules_for_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__is_mutating_inv()`
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__shell_key()`
@@ -307,6 +308,7 @@ class CommandParser:
 	def classify_invocation(cls, inv: ParsedInvocation) -> tuple[str, str] | None:
 		return cls.__tool_and_subcommand(inv)
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__shell_violates_raw()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.check_agent_freestyle_enable()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__may_touch_turns()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__shell_mutates_journal()`
 	# @used-by :meth:`Df.Harness.Git.MainCheckoutMutationSpecification.MainCheckoutMutationSpecification.extract_mutating_target_paths()`
@@ -399,6 +401,8 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.is_clean_emergency_cli()`
 	# @used-by :meth:`Df.Harness.Gate.ExternalWriteGate.ExternalWriteGate.check()`
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__worktree_full_suite_deny()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__check_shell_readonly()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.check_agent_freestyle_enable()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__runs_record_step()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__shell_mutates_journal()`
 	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.__scan_command()`

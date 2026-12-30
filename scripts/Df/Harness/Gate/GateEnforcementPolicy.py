@@ -3,7 +3,6 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Any
-from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._fail_gate()`
 # @used-by :meth:`Df.Harness.Gate.AnswerChecksGate.AnswerChecksGate.run()`
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.run()`
@@ -28,6 +27,10 @@ class GateEnforcementPolicy:
 	# https://github.com/dmitry-ai/harness/issues/1134
 	EMERGENCY_IMMUNE_ANSWER_GATES = frozenset({'emergency_report'})
 	EMERGENCY_IMMUNE_PRE_TOOL_MODULES = frozenset({'epistemic_convergence', 'review_prompt', 'reviewer_isolation'})
+	# 2026-12-30
+	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+	# https://github.com/dmitry-ai/harness/issues/1304
+	FREESTYLE_PRESERVED_PRE_TOOL_MODULES = frozenset({'browser_mcp', 'cdp_bypass', 'journal_write'})
 	# 2026-12-20 "Implement transactional ArtifactBackfillReconciler and journal-backfill-artifacts CLI": https://github.com/dmitry-ai/harness/issues/792
 	# 2026-12-24 "Bind signed AnswerPrepareReceipt to StopChecksGate verification": https://github.com/dmitry-ai/harness/issues/872
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
@@ -54,7 +57,10 @@ class GateEnforcementPolicy:
 	def __has_lite_candidate(turns_dir: Path, cid: str, turn_key: str) -> bool:
 		r, valid = (False, True)
 		try:
-			r = LiteOverrideStore.lease_path(turns_dir, turn_key).is_file()
+			# 2026-12-30
+			# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+			# https://github.com/dmitry-ai/harness/issues/1304
+			r = GateEnforcementPolicy.__lite_store().lease_path(turns_dir, turn_key).is_file()
 		except ValueError:
 			valid = False
 		if valid and (not r):
@@ -70,6 +76,18 @@ class GateEnforcementPolicy:
 				from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
 				r = (Path(turns_dir) / f'{turn_key}.json').is_file() or None is not EmergencyOverrideStore.load_active(turns_dir, cid)
 		return r
+	# 2026-12-30
+	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+	# https://github.com/dmitry-ai/harness/issues/1304
+	# @used-by :meth:`GateEnforcementPolicy.__has_lite_candidate()`
+	# @used-by :meth:`GateEnforcementPolicy.flush_deferred_pre_tools()`
+	# @used-by :meth:`GateEnforcementPolicy.load_active_lease()`
+	# @used-by :meth:`GateEnforcementPolicy.record_deferred_pre_tool()`
+	# @used-by :meth:`GateEnforcementPolicy.record_deferred_pre_tools()`
+	@staticmethod
+	def __lite_store() -> Any:
+		from Df.Harness.Gate.LiteOverrideStore import LiteOverrideStore
+		return LiteOverrideStore
 	# @used-by :meth:`GateEnforcementPolicy.resolve_pre_tool_lease()`
 	@classmethod
 	def __load_if_present(cls, turns_dir: Path, cid: str, turn_key: str, *, allow_prepared: bool) -> dict[str, Any] | None:
@@ -160,6 +178,7 @@ class GateEnforcementPolicy:
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
 	# @used-by tests/101–120/103.py::T103::t5
+	# @used-by tests/141–160/154.py::T154::t7
 	# @used-by tests/21–40/36.py::T36::t11
 	# @used-by tests/21–40/36.py::T36::t15
 	@classmethod
@@ -167,7 +186,10 @@ class GateEnforcementPolicy:
 		# 2026-12-27
 		# "Implement core Emergency Mode store and PreToolUse filter bypass":
 		# https://github.com/dmitry-ai/harness/issues/1134
-		if cls.is_emergency_policy(policy):
+		# 2026-12-30
+		# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+		# https://github.com/dmitry-ai/harness/issues/1304
+		if cls.is_emergency_policy(policy) or cls.is_freestyle_policy(policy):
 			r = True
 		else:
 			from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
@@ -178,6 +200,7 @@ class GateEnforcementPolicy:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.filter_unwaived_paths()`
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.hook_policy_allows()`
 	# @used-by tests/101–120/103.py::T103::t5
+	# @used-by tests/141–160/154.py::T154::t7
 	# @used-by tests/21–40/36.py::T36::t11
 	# @used-by tests/21–40/36.py::T36::t15
 	@classmethod
@@ -186,8 +209,13 @@ class GateEnforcementPolicy:
 		# 2026-12-27
 		# "Implement core Emergency Mode store and PreToolUse filter bypass":
 		# https://github.com/dmitry-ai/harness/issues/1134
+		# 2026-12-30
+		# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+		# https://github.com/dmitry-ai/harness/issues/1304
 		if cls.is_emergency_policy(policy):
 			r = key not in cls.EMERGENCY_IMMUNE_PRE_TOOL_MODULES
+		elif cls.is_freestyle_policy(policy):
+			r = key not in cls.freestyle_preserved_pre_tool_modules()
 		else:
 			from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
 			aids = ('gate.journal_write',) if 'journal_write' == key else HarnessGateSpecs.aspect_ids_for_pre_tool(key)
@@ -249,7 +277,19 @@ class GateEnforcementPolicy:
 			resolved = pending.get('resolved')
 			gates = list(pending.get('gates') or ())
 			if None is not resolved and gates:
-				LiteOverrideStore.record_deferred_gates(resolved[0], resolved[1], resolved[2], gates)
+				# 2026-12-30
+				# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+				# https://github.com/dmitry-ai/harness/issues/1304
+				GateEnforcementPolicy.__lite_store().record_deferred_gates(resolved[0], resolved[1], resolved[2], gates)
+	# 2026-12-30
+	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+	# https://github.com/dmitry-ai/harness/issues/1304
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.fast_path_decision()`
+	# @used-by :meth:`GateEnforcementPolicy.allows_pre_tool_module()`
+	# @used-by tests/141–160/154.py::T154::t11
+	@classmethod
+	def freestyle_preserved_pre_tool_modules(cls) -> frozenset[str]:
+		return cls.FREESTYLE_PRESERVED_PRE_TOOL_MODULES | cls.EMERGENCY_IMMUNE_PRE_TOOL_MODULES
 	# 2026-12-27
 	# "Implement core Emergency Mode store and PreToolUse filter bypass":
 	# https://github.com/dmitry-ai/harness/issues/1134
@@ -271,6 +311,15 @@ class GateEnforcementPolicy:
 	@staticmethod
 	def is_emergency_policy(policy: Any) -> bool:
 		return None is not policy and hasattr(policy, 'is_emergency') and bool(policy.is_emergency())
+	# 2026-12-30
+	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+	# https://github.com/dmitry-ai/harness/issues/1304
+	# @used-by :meth:`GateEnforcementPolicy.allows_hook_gate()`
+	# @used-by :meth:`GateEnforcementPolicy.allows_pre_tool_module()`
+	# @used-by tests/141–160/154.py::T154::t7
+	@staticmethod
+	def is_freestyle_policy(policy: Any) -> bool:
+		return None is not policy and hasattr(policy, 'is_freestyle') and bool(policy.is_freestyle())
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`GateEnforcementPolicy.is_answer_gate_waived()`
 	# @used-by tests/21–40/36.py::T36::t11
@@ -287,15 +336,24 @@ class GateEnforcementPolicy:
 	@staticmethod
 	def load_active_lease(turns_dir: Path | None, conversation_id: str | None, turn_key: str | None, *, allow_prepared: bool=False, response_sha256: str | None=None) -> dict[str, Any] | None:
 		cid, tk = (str(conversation_id or '').strip(), str(turn_key or '').strip())
-		return LiteOverrideStore.load_effective_lease(Path(turns_dir), cid, tk, allow_prepared=allow_prepared, response_sha256=response_sha256) if None is not turns_dir and cid and tk else None
+		# 2026-12-30
+		# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+		# https://github.com/dmitry-ai/harness/issues/1304
+		return GateEnforcementPolicy.__lite_store().load_effective_lease(Path(turns_dir), cid, tk, allow_prepared=allow_prepared, response_sha256=response_sha256) if None is not turns_dir and cid and tk else None
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__record_deferral()`
 	@staticmethod
 	def record_deferred_pre_tool(turns_dir: Path, conversation_id: str, turn_key: str, gate_id: str) -> None:
-		LiteOverrideStore.record_deferred_gate(turns_dir, conversation_id, turn_key, gate_id)
+		# 2026-12-30
+		# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+		# https://github.com/dmitry-ai/harness/issues/1304
+		GateEnforcementPolicy.__lite_store().record_deferred_gate(turns_dir, conversation_id, turn_key, gate_id)
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__finalize_deferrals()`
 	@staticmethod
 	def record_deferred_pre_tools(turns_dir: Path, conversation_id: str, turn_key: str, gate_ids: list[str] | tuple[str, ...]) -> None:
-		LiteOverrideStore.record_deferred_gates(turns_dir, conversation_id, turn_key, gate_ids)
+		# 2026-12-30
+		# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+		# https://github.com/dmitry-ai/harness/issues/1304
+		GateEnforcementPolicy.__lite_store().record_deferred_gates(turns_dir, conversation_id, turn_key, gate_ids)
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_defer_gate()`
 	# @used-by :meth:`Df.Harness.Hook.MarkdownSlopGate.MarkdownSlopGate.__resolve_violation_decision()`
 	@classmethod

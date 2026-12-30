@@ -370,6 +370,7 @@ class AspectCatalog:
 	# @used-by tests/121–140/130.py
 	# @used-by tests/141–160/142.py
 	# @used-by tests/141–160/142.py::T142::t2
+	# @used-by tests/141–160/154.py
 	# @used-by tests/1–20/2.py::T2::t4
 	# @used-by tests/1–20/20.py::T20::t8
 	# @used-by tests/1–20/3.py::T3::t5

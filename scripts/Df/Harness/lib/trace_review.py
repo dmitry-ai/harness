@@ -82,6 +82,7 @@ def _read_verified_package_repo(cand: Path, pkgs_res: Path, idx_pkgs: set[str]) 
 				r = None
 	return r
 # @used-by :func:`_arch_target_repo_roots()`
+# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__check_sibling_read()`
 # @used-by :meth:`Df.Harness.Gate.ReviewerIsolationPreToolGate.ReviewerIsolationPreToolGate.__active_package_target_roots()`
 def _validated_target_roots(raw_repo: str, project_root: Path, daily_root: Path) -> list[Path]:
 	raw_p = Path(raw_repo)

@@ -396,6 +396,7 @@ class AppWriteContentProjector:
 	# 2026-12-27
 	# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
 	# https://github.com/dmitry-ai/harness/issues/1071
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__normalized_calls()`
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__policy_and_surfaces()`
 	@classmethod
 	def target_paths(cls, name: str, args: Mapping[str, Any], payload: Mapping[str, Any] | None=None) -> tuple[str, ...]:

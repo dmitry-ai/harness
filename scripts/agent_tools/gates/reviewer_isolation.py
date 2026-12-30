@@ -1,13 +1,20 @@
 # 2026-12-22 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
 from __future__ import annotations
+# 2026-12-30
+# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+# https://github.com/dmitry-ai/harness/issues/1304
+from Df.Harness.Gate.FreestyleReadOnlyGuard import FreestyleReadOnlyGuard
 from pathlib import Path
 import json
 NAME = 'REVIEWER-ISOLATION-GATE'
 PRIORITY = 15
-TOOLS = frozenset({'edit_file', 'read_file', 'run_command', 'write_file'})
+# 2026-12-30
+# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+# https://github.com/dmitry-ai/harness/issues/1304
+TOOLS = FreestyleReadOnlyGuard.REVIEWER_ISOLATION_TOOLS
 # 2026-12-23 "Retire policy-verifier role manifests and pre-tool filters": https://github.com/dmitry-ai/harness/issues/857
-_CANDIDATE_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'child', 'strategist'})
+_CANDIDATE_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'child', 'strategist', 'upwork-aa'})
 # @used-by :func:`_is_candidate_child_context()`
 def _ctx_is_candidate(data: object) -> bool:
 	r = False
@@ -35,9 +42,15 @@ def _is_candidate_child_context(payload: dict) -> bool:
 		r = bool(cid and any((str(payload.get(k) or '').strip() for k in ('dbPath', 'db_path', 'transcriptPath', 'transcript_path'))))
 	return r
 # @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__load_builtin_entry()`
+# @used-by tests/141–160/154.py::T154::t14
 def check(name: str, args: dict, payload: dict | None=None) -> str | None:
 	if not isinstance(payload, dict) or (not _is_candidate_child_context(payload)):
 		r: str | None = None
+	# 2026-12-30
+	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+	# https://github.com/dmitry-ai/harness/issues/1304
+	elif None is not (err := FreestyleReadOnlyGuard.check_releasing_reviewer_strict(name, args, payload)):
+		r = err
 	else:
 		from Df.Harness.Gate.ReviewerIsolationPreToolGate import ReviewerIsolationPreToolGate
 		r = ReviewerIsolationPreToolGate().check(name, args, payload)

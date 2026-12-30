@@ -45,12 +45,18 @@ class PostToolDeltaHook:
 	# @used-by tests/101–120/111.py
 	# @used-by tests/101–120/111.py::T111::t1
 	# @used-by tests/101–120/111.py::T111::t2
+	# @used-by tests/141–160/154.py::T154::t6
 	@staticmethod
 	def evaluate(payload: Any) -> dict[str, Any]:
 		if isinstance(payload, Mapping) and None is not (call := PostToolDeltaHook.__extract_call(payload)):
 			try:
-				from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
-				IssueFirstPreToolReceipt.record_post_tool_call(call[0], call[1], payload)
+				# 2026-12-30
+				# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+				# https://github.com/dmitry-ai/harness/issues/1304
+				from Df.Harness.Gate.FreestyleReadOnlyGuard import FreestyleReadOnlyGuard
+				if not FreestyleReadOnlyGuard.is_fast_path_payload(payload):
+					from Df.Harness.Issue.IssueFirstPreToolReceipt import IssueFirstPreToolReceipt
+					IssueFirstPreToolReceipt.record_post_tool_call(call[0], call[1], payload)
 			except Exception:
 				pass
 		return {}

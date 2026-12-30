@@ -324,6 +324,7 @@ class ActiveTurnPointer:
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__is_active_open_turn()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__is_non_primary()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__latest_step_from_pointer()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.classify_payload()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__follow_handoff()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__load_pointer_turn_state()`
 	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__resolve_pointer_turn()`
@@ -390,7 +391,7 @@ class ActiveTurnPointer:
 					cache[ckey] = r
 		return r
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.run()`
-	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
+	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__run_strict()`
 	# @used-by tests/101–120/109.py::T109::t10
 	# @used-by tests/101–120/109.py::T109::t5
 	# @used-by tests/101–120/109.py::T109::t6
@@ -446,6 +447,16 @@ class ActiveTurnPointer:
 	# @used-by tests/141–160/151.py::T151::t5
 	# @used-by tests/141–160/151.py::T151::t7
 	# @used-by tests/141–160/152.py::T152::t3
+	# @used-by tests/141–160/154.py::T154::_seed_proj
+	# @used-by tests/141–160/154.py::T154::t10
+	# @used-by tests/141–160/154.py::T154::t14
+	# @used-by tests/141–160/154.py::T154::t15
+	# @used-by tests/141–160/154.py::T154::t16
+	# @used-by tests/141–160/154.py::T154::t17
+	# @used-by tests/141–160/154.py::T154::t2
+	# @used-by tests/141–160/154.py::T154::t3
+	# @used-by tests/141–160/154.py::T154::t5
+	# @used-by tests/141–160/154.py::T154::t8
 	# @used-by tests/21–40/36.py::T36::t10
 	# @used-by tests/41–60/42.py::T42::_seed_meta_ref_turn
 	# @used-by tests/41–60/42.py::T42::t4

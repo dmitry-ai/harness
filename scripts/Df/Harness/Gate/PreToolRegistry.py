@@ -41,7 +41,10 @@ class PreToolRegistry:
 		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 		'review_prompt': frozenset({'invoke_subagent', 'send_message', 'subagent'}),
 		# 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
-		'reviewer_isolation': frozenset({'edit_file', 'read_file', 'run_command', 'write_file'}),
+		# 2026-12-30
+		# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+		# https://github.com/dmitry-ai/harness/issues/1304
+		'reviewer_isolation': frozenset({'apply_patch', 'bash', 'edit', 'edit_file', 'exec', 'exec_command', 'multi_replace_file_content', 'patch', 'read', 'read_file', 'replace_file_content', 'run_command', 'shell', 'view_file', 'write', 'write_file', 'write_to_file'}),
 		# 2026-12-27
 		# "Consolidate cross-platform rule-edit projection in AppWriteContentProjector":
 		# https://github.com/dmitry-ai/harness/issues/1071
@@ -84,6 +87,14 @@ class PreToolRegistry:
 	# @used-by tests/141–160/152.py::T152::t3
 	# @used-by tests/141–160/152.py::T152::t4
 	# @used-by tests/141–160/152.py::T152::t5
+	# @used-by tests/141–160/154.py::T154::t1
+	# @used-by tests/141–160/154.py::T154::t13
+	# @used-by tests/141–160/154.py::T154::t15
+	# @used-by tests/141–160/154.py::T154::t16
+	# @used-by tests/141–160/154.py::T154::t4
+	# @used-by tests/141–160/154.py::T154::t5
+	# @used-by tests/141–160/154.py::T154::t8
+	# @used-by tests/141–160/154.py::T154::t9
 	# @used-by tests/1–20/19.py::T19::t10
 	# @used-by tests/1–20/19.py::T19::t11
 	# @used-by tests/21–40/23.py
@@ -115,6 +126,7 @@ class PreToolRegistry:
 		suffix = mod_name[len(prefix):] if 'agent_tools.gates' == self.__pkg_name and mod_name.startswith(prefix) else ''
 		return suffix if suffix and '.' not in suffix else None
 	# @used-by :meth:`PreToolRegistry.__load_builtins()`
+	# @used-by :meth:`PreToolRegistry.run()`
 	# @uses :func:`agent_tools.gates.app_aspects.check()`
 	# @uses :func:`agent_tools.gates.arch_audit.check()`
 	# @uses :func:`agent_tools.gates.ask_question_gate.check()`
@@ -316,6 +328,14 @@ class PreToolRegistry:
 	# @used-by tests/141–160/152.py::T152::t3
 	# @used-by tests/141–160/152.py::T152::t4
 	# @used-by tests/141–160/152.py::T152::t5
+	# @used-by tests/141–160/154.py::T154::t1
+	# @used-by tests/141–160/154.py::T154::t13
+	# @used-by tests/141–160/154.py::T154::t15
+	# @used-by tests/141–160/154.py::T154::t16
+	# @used-by tests/141–160/154.py::T154::t4
+	# @used-by tests/141–160/154.py::T154::t5
+	# @used-by tests/141–160/154.py::T154::t8
+	# @used-by tests/141–160/154.py::T154::t9
 	# @used-by tests/1–20/19.py::T19::t10
 	# @used-by tests/1–20/19.py::T19::t11
 	# @used-by tests/21–40/23.py
@@ -335,10 +355,16 @@ class PreToolRegistry:
 	# @used-by tests/61–80/68.py::T68::t6
 	# @used-by tests/81–100/98.py::T98::t4
 	def run(self, name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True, pending_deferrals: dict | None=None) -> dict:
+		# 2026-12-30
+		# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+		# https://github.com/dmitry-ai/harness/issues/1304
+		from Df.Harness.Gate.FreestyleReadOnlyGuard import FreestyleReadOnlyGuard
+		if 'agent_tools.gates' == self.__pkg_name and None is not (fast := FreestyleReadOnlyGuard.fast_path_decision(name, args, payload, loader=self.__load_builtin_entry)):
+			r = fast
 		# 2026-12-27
 		# "Implement core Emergency Mode store and PreToolUse filter bypass":
 		# https://github.com/dmitry-ai/harness/issues/1134
-		if PreToolRegistry.__is_priority0_emergency_cli(name, args, payload):
+		elif PreToolRegistry.__is_priority0_emergency_cli(name, args, payload):
 			r = {'decision': 'allow'}
 		# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
 		elif not ('agent_tools.gates' == self.__pkg_name and name in PreToolRegistry.__SCOPED_TOOLS and isinstance(payload, dict) and payload):

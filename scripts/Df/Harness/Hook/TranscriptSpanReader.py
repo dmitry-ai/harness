@@ -66,7 +66,7 @@ class TranscriptSpanReader:
 				r = None
 		return r
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.run()`
-	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
+	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__run_strict()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.extract_incremental_with_stats()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstPreToolEvaluator.IssueFirstPreToolEvaluator.extract_antigravity_events()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.extract()`

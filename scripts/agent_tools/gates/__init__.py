@@ -12,6 +12,7 @@ def discover_pre_tool_gates(*, tool_name: str | None=None, extra_dirs: list[Path
 # 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
 # 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 # @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__run_pipeline()`
+# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
 # @used-by :mod:`agent_tools.gates`
 def run_pre_tool_gates(name: str, args: dict, payload: dict, *, extra_dirs: list[Path] | tuple[Path, ...] | None=None, record_stall: bool=True, pending_deferrals: dict | None=None) -> dict:
 	return PreToolRegistry(pkg_name=__name__, pkg_dir=Path(__file__).resolve().parent).run(name, args, payload, extra_dirs=extra_dirs, record_stall=record_stall, pending_deferrals=pending_deferrals)

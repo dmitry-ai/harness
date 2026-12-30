@@ -152,6 +152,16 @@ class FreestyleOverrideStore:
 	# @used-by tests/141–160/153.py::T153::t3
 	# @used-by tests/141–160/153.py::T153::t5
 	# @used-by tests/141–160/153.py::T153::t6
+	# @used-by tests/141–160/154.py::T154::t1
+	# @used-by tests/141–160/154.py::T154::t11
+	# @used-by tests/141–160/154.py::T154::t13
+	# @used-by tests/141–160/154.py::T154::t16
+	# @used-by tests/141–160/154.py::T154::t19
+	# @used-by tests/141–160/154.py::T154::t4
+	# @used-by tests/141–160/154.py::T154::t5
+	# @used-by tests/141–160/154.py::T154::t6
+	# @used-by tests/141–160/154.py::T154::t7
+	# @used-by tests/141–160/154.py::T154::t9
 	@classmethod
 	def enable(cls, turns_dir: Path | str, conversation_id: str, *, reason: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
 		from Df.Harness.lib.completion_core import dfh_now
@@ -269,6 +279,7 @@ class FreestyleOverrideStore:
 	# https://github.com/dmitry-ai/harness/issues/1283
 	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.is_step_exempt()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.exec_status()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__classify_store_mode()`
 	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.__apply_freestyle_exit()`
 	# @used-by :meth:`Df.Harness.Policy.PresetPolicyReconciler.PresetPolicyReconciler.reconcile_doc()`
 	# @used-by :meth:`FreestyleOverrideStore.__is_active_for_cid()`

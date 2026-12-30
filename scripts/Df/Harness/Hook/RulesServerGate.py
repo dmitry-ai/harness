@@ -3,6 +3,7 @@ from __future__ import annotations
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class RulesServerGate:
 	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
+	# @used-by tests/141–160/154.py::T154::t6
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/21–40/36.py
 	# @used-by tests/21–40/36.py::T36::t13
@@ -28,7 +29,7 @@ class RulesServerGate:
 		# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 		self.__flush_issue_first_receipt(name, args, decision)
 	# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
-	# @used-by :meth:`RulesServerGate.run()`
+	# @used-by :meth:`RulesServerGate.__run_strict()`
 	def __run_pipeline(self, name: str, args: dict, pending: dict) -> dict:
 		from agent_tools.gates import run_pre_tool_gates
 		# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
@@ -38,21 +39,14 @@ class RulesServerGate:
 		self.__flush_pending_deferrals(r, pending)
 		self.__flush_telemetry(name, args, r)
 		return r
-	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
-	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
-	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
-	# @used-by tests/21–40/26.py::T26::t2
-	# @used-by tests/21–40/36.py
-	# @used-by tests/21–40/36.py::T36::t13
-	# @used-by tests/21–40/36.py::T36::t17
-	# @used-by tests/61–80/68.py
-	# @used-by tests/61–80/68.py::T68::t8
-	def run(self) -> dict:
+	# 2026-12-30
+	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+	# https://github.com/dmitry-ai/harness/issues/1304
+	# @used-by :meth:`RulesServerGate.run()`
+	def __run_strict(self, name: str, args: dict) -> dict:
 		from Df.Harness.Gate.PreToolRegistry import PreToolRegistry
 		# 2026-12-27 "Scope PreToolUse gate pipelines under a shared TranscriptSpanReader session": https://github.com/dmitry-ai/harness/issues/1044
 		from Df.Harness.Hook.TranscriptSpanReader import TranscriptSpanReader
-		tool_call = self.__payload.get('toolCall', {})
-		name, args = (tool_call.get('name', ''), tool_call.get('args', {}))
 		pending: dict = {}
 		if name not in PreToolRegistry.BUILTIN_TOOLS_MANIFEST['stall_circuit']:
 			with TranscriptSpanReader.session():
@@ -63,6 +57,29 @@ class RulesServerGate:
 			with ActiveTurnPointer.scoped_turn_context(), TranscriptSpanReader.session():
 				r = self.__run_pipeline(name, args, pending)
 				StallCircuitGate().record_outcome(name, args, self.__payload, r, denied_gate=StallCircuitGate.extract_denied_gate(r.get('reason')), denied_reason=r.get('reason'))
+		return r
+	# 2026-12-02 "Implement StallCircuitState and StallCircuitGate zero-progress loop detector": https://github.com/dmitry-ai/harness/issues/537
+	# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
+	# @used-by :func:`check_rules_and_server_gate._evaluate_payload()`
+	# @used-by tests/141–160/154.py::T154::t6
+	# @used-by tests/21–40/26.py::T26::t2
+	# @used-by tests/21–40/36.py
+	# @used-by tests/21–40/36.py::T36::t13
+	# @used-by tests/21–40/36.py::T36::t17
+	# @used-by tests/61–80/68.py
+	# @used-by tests/61–80/68.py::T68::t8
+	def run(self) -> dict:
+		# 2026-12-30
+		# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
+		# https://github.com/dmitry-ai/harness/issues/1304
+		from Df.Harness.Gate.FreestyleReadOnlyGuard import FreestyleReadOnlyGuard
+		tool_call = self.__payload.get('toolCall', {})
+		name, args = (tool_call.get('name', ''), tool_call.get('args', {}))
+		if FreestyleReadOnlyGuard.is_fast_path_payload(self.__payload):
+			from agent_tools.gates import run_pre_tool_gates
+			r = run_pre_tool_gates(name, args, self.__payload, record_stall=False)
+		else:
+			r = self.__run_strict(name, args)
 		return r
 	# 2026-12-20 "Support Python data-model Xref edges and linked-worktree full-suite guard": https://github.com/dmitry-ai/harness/issues/796
 	# @used-by :meth:`RulesServerGate.__run_pipeline()`
