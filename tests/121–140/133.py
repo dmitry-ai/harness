@@ -25,8 +25,11 @@ class T133(unittest.TestCase):
 		ctx, errs = MagentoWorkspaceRouter.resolve_context(sa / 'A.php', m_latest_root=ml)
 		self.assertTrue((not errs) and None is not ctx and 'm-latest--1' == ctx['instance_dir'].name and (ml_core / 'A.php').resolve() == ctx['target_files'][0])
 		(sa / 'A.php').write_text('<?php // drift\n', encoding='utf-8')
-		ctx_bad, e_bad = MagentoWorkspaceRouter.resolve_context(sa / 'A.php', m_latest_root=ml)
-		self.assertTrue(None is ctx_bad and any(('differs from m/latest mirror' in e for e in e_bad)))
+		# 2026-12-31
+		# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+		# https://github.com/dmitry-ai/harness/issues/1442
+		ctx_ov, e_ov = MagentoWorkspaceRouter.resolve_context(sa / 'A.php', m_latest_root=ml)
+		self.assertTrue((not e_ov) and None is not ctx_ov and (sa / 'A.php').resolve() == ctx_ov['target_files'][0] and sa.resolve() == (ctx_ov.get('worktree_overlay') or {}).get('worktree_root'))
 	# 2026-12-29
 	# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
 	# https://github.com/dmitry-ai/harness/issues/1256
@@ -46,8 +49,11 @@ class T133(unittest.TestCase):
 		ctx, errs = MagentoWorkspaceRouter.resolve_targets((sa_c / 'A.php', sa_m / 'M.php'), m_latest_root=ml)
 		self.assertTrue((not errs) and None is not ctx and ((ml_core / 'A.php').resolve(), (ml_moip / 'M.php').resolve()) == ctx['target_files'] and (ml / 'm').resolve() == ctx['magento_root'])
 		(sa_m / 'M.php').write_text('<?php // changed\n', encoding='utf-8')
+		# 2026-12-31
+		# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+		# https://github.com/dmitry-ai/harness/issues/1442
 		ctx2, e2 = MagentoWorkspaceRouter.resolve_targets((sa_c / 'A.php', sa_m / 'M.php'), m_latest_root=ml)
-		self.assertTrue(None is ctx2 and any(('differs from m/latest mirror' in e for e in e2)))
+		self.assertTrue((not e2) and None is not ctx2 and ((ml_core / 'A.php').resolve(), (sa_m / 'M.php').resolve()) == ctx2['target_files'] and sa_m.resolve() == (ctx2.get('worktree_overlay') or {}).get('worktree_root'))
 	# 2026-12-29
 	# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
 	# https://github.com/dmitry-ai/harness/issues/1256

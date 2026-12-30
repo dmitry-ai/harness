@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from Df.Apps.Magento.Common.MagentoWorkspaceRouter import MagentoWorkspaceRouter
 from Df.Apps.Magento.Verify.PhpStanRunner import PhpStanRunner
 from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.lib import cli_registry_defs, cli_registry_handlers
@@ -68,8 +69,12 @@ class T134(unittest.TestCase):
 		self.assertTrue(res['valid'] and 1 == len(seen) and '--level' in seen[0] and '4' in seen[0] and '--memory-limit' in seen[0] and '1G' in seen[0])
 		self.assertEqual(str((env['core'] / 'Info.php').resolve()), seen[0][-1])
 		(sa / 'Info.php').write_text('<?php // drift\n', encoding='utf-8')
-		res_bad = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda *_a, **_k: SimpleNamespace(returncode=0, stderr='', stdout=ok_out)).run_targets((sa / 'Info.php',))
-		self.assertTrue((not res_bad['valid']) and any(('differs from m/latest mirror' in e for e in res_bad['errors'])))
+		# 2026-12-31
+		# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+		# https://github.com/dmitry-ai/harness/issues/1442
+		seen_wt: list[list[str]] = []
+		res_wt = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda cmd, **_k: (seen_wt.append(list(cmd)) or SimpleNamespace(returncode=0, stderr='', stdout=ok_out))).run_targets((sa / 'Info.php',))
+		self.assertTrue(res_wt['valid'] and 1 == len(seen_wt) and str((sa / 'Info.php').resolve()) == seen_wt[0][-1] and MagentoWorkspaceRouter.DEFAULT_M_LATEST == PhpStanRunner.DEFAULT_M_LATEST)
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262

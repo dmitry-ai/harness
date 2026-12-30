@@ -84,6 +84,7 @@ class IdeaInspectionReportParser:
 	# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
 	# https://github.com/dmitry-ai/harness/issues/1269
 	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.__merge_proc_result()`
+	# @used-by tests/181–200/200.py::T200::t5
 	# @used-by tests/81–100/94.py::T94::t13
 	@classmethod
 	def collect_outputs(cls, out_dir: Path, ctx: dict[str, Any], min_rank: int) -> tuple[list[dict[str, Any]], list[str], bool]:

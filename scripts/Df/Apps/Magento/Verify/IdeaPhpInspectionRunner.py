@@ -9,6 +9,10 @@ from Df.Apps.Magento.Common.MagentoWorkspaceRouter import MagentoWorkspaceRouter
 # https://github.com/dmitry-ai/harness/issues/1269
 from Df.Apps.Magento.Verify.IdeaInspectionReportParser import IdeaInspectionReportParser
 from Df.Apps.Magento.Verify.IdeaPluginPruner import IdeaPluginPruner
+# 2026-12-31
+# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+# https://github.com/dmitry-ai/harness/issues/1442
+from Df.Apps.Magento.Verify.MagentoWorktreeAnalysisSandbox import MagentoWorktreeAnalysisSandbox
 from Df.Harness.Idea.JvmMacroVerifier import JvmMacroVerifier
 from Df.Harness.TestRunner.WorkerSemaphore import WorkerSemaphore
 from Df.Harness.lib.storage import dfh_locked
@@ -44,6 +48,8 @@ class IdeaPhpInspectionRunner:
 	# @used-by :meth:`IdeaPhpInspectionRunner.exec_cli()`
 	# @used-by tests/121–140/135.py::T135::t8
 	# @used-by tests/121–140/136.py::T136::t4
+	# @used-by tests/181–200/200.py::T200::t4
+	# @used-by tests/181–200/200.py::T200::t5
 	# @used-by tests/81–100/94.py::T94::t11
 	# @used-by tests/81–100/94.py::T94::t12
 	# @used-by tests/81–100/94.py::T94::t13
@@ -135,7 +141,11 @@ class IdeaPhpInspectionRunner:
 					# 2026-12-29
 					# "Serialize headless IdeaPhpInspectionRunner via WorkerSemaphore.full_suite_slot":
 					# https://github.com/dmitry-ai/harness/issues/1269
-					r = self.__run_in_slot(iso_dir, paths, ctx, {'deadline': deadline, 'php_profile': php_prof, 'php_tool_count': cnt, 'sev': sev})
+					# 2026-12-31
+					# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+					# https://github.com/dmitry-ai/harness/issues/1442
+					eff_ctx = self.__apply_worktree_sandbox(ctx)
+					r = self.__run_in_slot(iso_dir, paths, eff_ctx, {'deadline': deadline, 'php_profile': php_prof, 'php_tool_count': cnt, 'sev': sev})
 		except TimeoutError as exc:
 			r = self.__empty_result([f'Timed out waiting for IDEA inspection lock or host worker slot: {exc}'], exit_code=124, min_severity=sev)
 		return r
@@ -145,6 +155,8 @@ class IdeaPhpInspectionRunner:
 	# @used-by :meth:`IdeaPhpInspectionRunner.exec_cli()`
 	# @used-by tests/121–140/135.py::T135::t8
 	# @used-by tests/121–140/136.py::T136::t4
+	# @used-by tests/181–200/200.py::T200::t4
+	# @used-by tests/181–200/200.py::T200::t5
 	# @used-by tests/81–100/94.py::T94::t11
 	# @used-by tests/81–100/94.py::T94::t12
 	# @used-by tests/81–100/94.py::T94::t13
@@ -160,6 +172,19 @@ class IdeaPhpInspectionRunner:
 		else:
 			paths, perrs = self.__resolve_tool_paths(bool(ctx['idea_macros']))
 			r = self.__empty_result(perrs, min_severity=sev) if perrs else self.__run_locked(ctx['workspace_root'] / '\ua616/data/idea-inspect' / ctx['workspace_root'].name, paths, ctx, (sev, timeout))
+		return r
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :meth:`IdeaPhpInspectionRunner.__run_locked()`
+	@staticmethod
+	def __apply_worktree_sandbox(ctx: dict[str, Any]) -> dict[str, Any]:
+		ov, m_root, inst = (ctx.get('worktree_overlay'), ctx.get('magento_root'), ctx.get('instance_dir'))
+		if None is not ov and None is not m_root and None is not inst:
+			sb = MagentoWorktreeAnalysisSandbox.prepare_idea_sandbox(ctx['workspace_root'], inst, m_root, ov)
+			r = {**ctx, 'instance_dir': sb['sandbox_instance_dir']}
+		else:
+			r = ctx
 		return r
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
@@ -207,7 +232,23 @@ class IdeaPhpInspectionRunner:
 		if 0 == rc and None is not plan.get('log_dir'):
 			errors.extend(IdeaPluginPruner.verify_php_plugin_loaded(plan['log_dir']))
 		valid = 0 == rc and (not errors) and (not problems)
+		# 2026-12-31
+		# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+		# https://github.com/dmitry-ai/harness/issues/1442
+		cls.__record_receipt(ctx, min_severity, valid)
 		return {'command': cmd, 'errors': errors, 'exit_code': rc if 0 != rc else (0 if valid else 2), 'idea_exit_code': rc, 'instance_dir': ctx['instance_dir'].as_posix(), 'min_severity': min_severity, 'php_tool_count': plan['php_tool_count'], 'problem_count': len(problems), 'problems': problems, 'profile_xml': plan['php_profile'].as_posix(), 'valid': valid, 'workspace_root': ctx['workspace_root'].as_posix()}
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :meth:`IdeaPhpInspectionRunner.__merge_proc_result()`
+	@staticmethod
+	def __record_receipt(ctx: dict[str, Any], min_severity: str, valid: bool) -> None:
+		if valid and (not ctx.get('target_files')):
+			ov = ctx.get('worktree_overlay')
+			scope = Path(ctx['scope_dir']).resolve()
+			wt_root = Path(ov['worktree_root']).resolve() if isinstance(ov, dict) and ov.get('worktree_root') else None
+			if None is wt_root or scope == wt_root:
+				MagentoWorktreeAnalysisSandbox.write_receipt(ctx['workspace_root'], 'magento_idea_inspect', wt_root or scope, {'min_severity': min_severity, 'problem_count': 0, 'valid': True})
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094

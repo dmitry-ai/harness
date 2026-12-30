@@ -14,30 +14,44 @@ import os
 class MagentoWorkspaceRouter:
 	DEFAULT_M_LATEST = Path('C:/work/m')
 	__PHP_EXTS = frozenset({'.php', '.phtml'})
-	# 2026-12-29
-	# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
-	# https://github.com/dmitry-ai/harness/issues/1256
-	# @used-by :meth:`MagentoWorkspaceRouter.__map_filters()`
-	# @used-by :meth:`MagentoWorkspaceRouter.__map_single_to_m_latest()`
-	@classmethod
-	def __check_parity(cls, src: Path, dst: Path) -> str | None:
-		bad = False
-		if src.resolve() != dst.resolve():
-			if src.is_file():
-				bad = (not dst.is_file()) or src.read_bytes() != dst.read_bytes()
-			else:
-				sm, dm = (cls.__php_tree_map(src), cls.__php_tree_map(dst))
-				bad = set(sm) != set(dm) or any((sm[k].read_bytes() != dm[k].read_bytes() for k in sm))
-		return f'Target differs from m/latest mirror ({src.as_posix()} != {dst.as_posix()}); sync or pass --project-root' if bad else None
+	__SKIP_DIRS = frozenset({'.git', 'generated', 'node_modules', 'var', 'vendor', 'ꘖ', 'ꙮ'})
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :meth:`MagentoWorkspaceRouter.__map_to_m_latest()`
+	@staticmethod
+	def __apply_pkg_filters(pkg_dir: Path, mirror_pkg: Path, filters: Sequence[Path], is_ext: bool) -> tuple[list[Path], list[str]]:
+		bad = [f'Filter path escapes package {pkg_dir.as_posix()}: {sf.as_posix()}' for sf in filters if not sf.is_relative_to(pkg_dir)]
+		remapped = [sf.resolve() if is_ext else (mirror_pkg / sf.relative_to(pkg_dir)).resolve() for sf in filters] if not bad else []
+		return (remapped, bad)
 	# 2026-12-29
 	# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
 	# https://github.com/dmitry-ai/harness/issues/1256
 	# @used-by :meth:`MagentoWorkspaceRouter.__route_multi_mirrors()`
 	@classmethod
-	def __collect_mirror_results(cls, res: Sequence[tuple[Path | None, str | None, bool]], pctx: Any, m_dir: Path | None) -> tuple[dict[str, Any] | None, list[str], bool]:
-		errs = [err for _, err, _ in res if None is not err]
-		mapped = [mp for mp, _, _ in res if None is not mp]
-		return (None, errs, True) if errs else (cls.__make_ctx(pctx, None, mapped, m_dir), [], True)
+	def __collect_mirror_results(cls, res: Sequence[tuple[Path | None, str | None, dict[str, Any] | None, bool]], pctx: Any, m_dir: Path | None) -> tuple[dict[str, Any] | None, list[str], bool]:
+		errs = [err for _, err, _, _ in res if None is not err]
+		mapped = [mp for mp, _, _, _ in res if None is not mp]
+		dedup: dict[str, dict[str, Any]] = {}
+		for _, _, ov, _ in res:
+			if None is not ov:
+				dedup.setdefault(str(ov['worktree_root']).lower(), ov)
+		return (None, errs, True) if errs else (cls.__make_ctx(pctx, None, mapped, (m_dir, tuple(dedup.values()))), [], True)
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :meth:`MagentoWorkspaceRouter.__is_same_tree()`
+	@classmethod
+	def __collect_php_files(cls, root: Path) -> dict[str, Path]:
+		out: dict[str, Path] = {}
+		for cur, dirs, files in os.walk(root):
+			dirs[:] = sorted((d for d in dirs if d not in cls.__SKIP_DIRS))
+			cur_p = Path(cur)
+			for fn in files:
+				fp = cur_p / fn
+				if fp.suffix.lower() in cls.__PHP_EXTS:
+					out[fp.relative_to(root).as_posix().lower()] = fp
+		return out
 	# 2026-12-29
 	# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
 	# https://github.com/dmitry-ai/harness/issues/1256
@@ -75,6 +89,20 @@ class MagentoWorkspaceRouter:
 	def __find_mage2pro_pkg(tpath: Path) -> tuple[Path, str] | None:
 		base = tpath if tpath.is_dir() else tpath.parent
 		return next(((c, n.split('/', 1)[1]) for c in (base, *base.parents) if (n := str((ComposerModuleLocator.read_manifest(c) or {}).get('name') or '').strip()).lower().startswith('mage2pro/')), None)
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :meth:`MagentoWorkspaceRouter.__map_single_to_m_latest()`
+	@classmethod
+	def __is_same_tree(cls, src: Path, dst: Path) -> bool:
+		if not dst.exists():
+			r = False
+		elif src.is_file():
+			r = dst.is_file() and src.read_bytes() == dst.read_bytes()
+		else:
+			sm, dm = (cls.__collect_php_files(src), cls.__collect_php_files(dst))
+			r = set(sm) == set(dm) and all((sm[k].read_bytes() == dm[k].read_bytes() for k in sm))
+		return r
 	# 2026-12-29
 	# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
 	# https://github.com/dmitry-ai/harness/issues/1256
@@ -85,43 +113,31 @@ class MagentoWorkspaceRouter:
 	# @used-by :meth:`MagentoWorkspaceRouter.__route_single()`
 	# @used-by :meth:`MagentoWorkspaceRouter.resolve_context()`
 	@classmethod
-	def __make_ctx(cls, pctx: Any, mapped: Path | None, file_filters: Sequence[Path], m_root: Path | None=None) -> dict[str, Any]:
+	def __make_ctx(cls, pctx: Any, mapped: Path | None, file_filters: Sequence[Path], extra: tuple[Path | None, tuple[dict[str, Any], ...]]=(None, ())) -> dict[str, Any]:
+		m_root, overlays = extra
 		tfiles, scope = cls.__scope_and_targets(pctx, mapped, file_filters, m_root)
 		inst = pctx.existing_instances[0].resolve() if None is not pctx and pctx.existing_instances else None
 		raw_m = m_root if None is not m_root else ((cls.__resolve_magento_dir(pctx, allow_headless=True) if None is not pctx else None) or cls.__find_enclosing_magento_root(scope))
 		eff_m = raw_m.resolve() if None is not raw_m else None
 		ws_root = pctx.root.resolve() if None is not pctx else (eff_m or scope)
-		return {'idea_macros': dict(pctx.idea_macros) if None is not pctx else {}, 'instance_dir': inst, 'magento_root': eff_m, 'scope_dir': scope, 'target_files': tfiles, 'workspace_root': ws_root}
-	# 2026-12-29
-	# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
-	# https://github.com/dmitry-ai/harness/issues/1256
-	# @used-by :meth:`MagentoWorkspaceRouter.__map_to_m_latest()`
-	@classmethod
-	def __map_filters(cls, pkg_dir: Path, mirror_pkg: Path, filters: Sequence[Path]) -> tuple[list[Path], list[str]]:
-		mapped_f, errs = ([], [])
-		for sf in filters:
-			if not sf.is_relative_to(pkg_dir):
-				errs.append(f'Filter path escapes package {pkg_dir.as_posix()}: {sf.as_posix()}')
-			else:
-				df = (mirror_pkg / sf.relative_to(pkg_dir)).resolve()
-				if None is not (perr := cls.__check_parity(sf, df)):
-					errs.append(perr)
-				mapped_f.append(df)
-		return (mapped_f, errs)
+		# 2026-12-31
+		# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+		# https://github.com/dmitry-ai/harness/issues/1442
+		return {'idea_macros': dict(pctx.idea_macros) if None is not pctx else {}, 'instance_dir': inst, 'magento_root': eff_m, 'scope_dir': scope, 'target_files': tfiles, 'workspace_root': ws_root, 'worktree_overlay': overlays[0] if overlays else None, 'worktree_overlays': overlays}
 	# 2026-12-29
 	# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
 	# https://github.com/dmitry-ai/harness/issues/1256
 	# @used-by :meth:`MagentoWorkspaceRouter.__route_multi_mirrors()`
 	@classmethod
-	def __map_one_mirror_target(cls, tp: Path, pctx: Any, m_dir: Path | None) -> tuple[Path | None, str | None, bool]:
+	def __map_one_mirror_target(cls, tp: Path, pctx: Any, m_dir: Path | None) -> tuple[Path | None, str | None, dict[str, Any] | None, bool]:
 		found = cls.__find_mage2pro_pkg(tp)
 		if None is not found:
-			_, mapped, perr, has_m = cls.__map_single_to_m_latest(found, tp, (pctx, m_dir))
-			r: tuple[Path | None, str | None, bool] = (mapped, perr, has_m)
+			_, mapped, ov, err, has_m = cls.__map_single_to_m_latest(found, tp, (pctx, m_dir))
+			r: tuple[Path | None, str | None, dict[str, Any] | None, bool] = (mapped, err, ov, has_m)
 		elif None is not m_dir and tp.resolve().is_relative_to(m_dir.resolve()):
-			r = (tp.resolve(), None, True)
+			r = (tp.resolve(), None, None, True)
 		else:
-			r = (None, None, False)
+			r = (None, None, None, False)
 		return r
 	# 2026-12-29
 	# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
@@ -129,15 +145,21 @@ class MagentoWorkspaceRouter:
 	# @used-by :meth:`MagentoWorkspaceRouter.__map_one_mirror_target()`
 	# @used-by :meth:`MagentoWorkspaceRouter.__map_to_m_latest()`
 	@classmethod
-	def __map_single_to_m_latest(cls, found: tuple[Path, str], tpath: Path, mirror_ctx: tuple[Any, Path | None], *, check_parity: bool=True) -> tuple[Path | None, Path | None, str | None, bool]:
+	def __map_single_to_m_latest(cls, found: tuple[Path, str], tpath: Path, mirror_ctx: tuple[Any, Path | None]) -> tuple[Path | None, Path | None, dict[str, Any] | None, str | None, bool]:
 		pkg_dir, subpkg = found
 		pctx, m_dir = mirror_ctx
 		mirror_pkg = (m_dir / 'vendor/mage2pro' / subpkg).resolve() if None is not m_dir else None
-		mapped = (mirror_pkg / tpath.relative_to(pkg_dir)).resolve() if None is not mirror_pkg else None
-		if None is mirror_pkg or None is mapped or (not mapped.exists()):
-			r: tuple[Path | None, Path | None, str | None, bool] = (None, None, f'Mirror for mage2pro/{subpkg} not found under {(m_dir or pctx.root).as_posix()}', False)
+		if None is mirror_pkg or (not mirror_pkg.is_dir()):
+			r: tuple[Path | None, Path | None, dict[str, Any] | None, str | None, bool] = (None, None, None, f'Mirror for mage2pro/{subpkg} not found under {(m_dir or pctx.root).as_posix()}', False)
 		else:
-			r = (mirror_pkg, mapped, cls.__check_parity(tpath, mapped) if check_parity else None, True)
+			# 2026-12-31
+			# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+			# https://github.com/dmitry-ai/harness/issues/1442
+			mirror_t = (mirror_pkg / tpath.relative_to(pkg_dir)).resolve()
+			is_ext = pkg_dir.resolve() != mirror_pkg and (not cls.__is_same_tree(pkg_dir, mirror_pkg))
+			ov = {'mirror_root': mirror_pkg, 'package_name': f'mage2pro/{subpkg}', 'worktree_root': pkg_dir.resolve()} if is_ext else None
+			mapped = tpath.resolve() if is_ext else mirror_t
+			r = (mirror_pkg, mapped, ov, None, True)
 		return r
 	# 2026-12-29
 	# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
@@ -147,22 +169,16 @@ class MagentoWorkspaceRouter:
 	def __map_to_m_latest(cls, found: tuple[Path, str], tpath: Path, m_latest_root: Path | str | None, filters: Sequence[Path]) -> tuple[dict[str, Any] | None, list[str], bool]:
 		pctx = ProjectDetector.detect_context(cls.DEFAULT_M_LATEST if None is m_latest_root else m_latest_root)
 		m_dir = cls.__resolve_magento_dir(pctx) if pctx.existing_instances else None
-		mirror_pkg, mapped, perr, has_m = cls.__map_single_to_m_latest(found, tpath, (pctx, m_dir), check_parity=not filters)
+		mirror_pkg, mapped, ov, perr, has_m = cls.__map_single_to_m_latest(found, tpath, (pctx, m_dir))
+		ovs = (ov,) if None is not ov else ()
 		if (not has_m) or None is mirror_pkg or None is mapped:
 			r: tuple[dict[str, Any] | None, list[str], bool] = (None, [perr] if perr else [], False)
 		elif filters:
-			remapped, ferrs = cls.__map_filters(found[0], mirror_pkg, filters)
-			r = (None, ferrs, True) if ferrs else (cls.__make_ctx(pctx, mapped, remapped, m_dir), [], True)
+			remapped, bad = cls.__apply_pkg_filters(found[0], mirror_pkg, filters, bool(ovs))
+			r = (None, bad, True) if bad else (cls.__make_ctx(pctx, mapped, remapped, (m_dir, ovs)), [], True)
 		else:
-			r = (None, [perr], True) if None is not perr else (cls.__make_ctx(pctx, mapped, (), m_dir), [], True)
+			r = (cls.__make_ctx(pctx, mapped, (), (m_dir, ovs)), [], True)
 		return r
-	# 2026-12-29
-	# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
-	# https://github.com/dmitry-ai/harness/issues/1256
-	# @used-by :meth:`MagentoWorkspaceRouter.__check_parity()`
-	@classmethod
-	def __php_tree_map(cls, root: Path) -> dict[str, Path]:
-		return {p.relative_to(root).as_posix().lower(): p for p in root.rglob('*') if p.is_file() and p.suffix.lower() in cls.__PHP_EXTS} if root.is_dir() else {}
 	# 2026-12-29
 	# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
 	# https://github.com/dmitry-ai/harness/issues/1256
@@ -176,7 +192,7 @@ class MagentoWorkspaceRouter:
 			pctx = ProjectDetector.detect_context(pr)
 			m_root = cls.__resolve_magento_dir(pctx, allow_headless=not require_idea) or cls.__find_enclosing_magento_root(pr)
 			ok = bool(pctx.existing_instances) if require_idea else (bool(pctx.existing_instances) or None is not m_root)
-			r = (cls.__make_ctx(pctx, None, paths, m_root), []) if ok else (None, [f'No Magento/IDEA workspace found under {pctx.root.as_posix()}'])
+			r = (cls.__make_ctx(pctx, None, paths, (m_root, ())), []) if ok else (None, [f'No Magento/IDEA workspace found under {pctx.root.as_posix()}'])
 		return r
 	# 2026-12-29
 	# "Extract shared MagentoWorkspaceRouter facade from IdeaPhpInspectionRunner":
@@ -215,9 +231,9 @@ class MagentoWorkspaceRouter:
 		pctx = ProjectDetector.detect_context(cls.DEFAULT_M_LATEST if None is m_latest_root else m_latest_root)
 		m_dir = cls.__resolve_magento_dir(pctx, allow_headless=not require_idea) if (pctx.existing_instances or (not require_idea)) else None
 		res = [cls.__map_one_mirror_target(tp, pctx, m_dir) for tp in paths]
-		hits = sum((int(has_m) for _, _, has_m in res))
+		hits = sum((int(has_m) for _, _, _, has_m in res))
 		if 0 == hits:
-			r: tuple[dict[str, Any] | None, list[str], bool] = (None, [err for _, err, _ in res if err], False)
+			r: tuple[dict[str, Any] | None, list[str], bool] = (None, [err for _, err, _, _ in res if err], False)
 		elif len(res) != hits:
 			r = (None, ['Cannot mix m/latest mirror targets with non-mirror targets'], True)
 		else:
@@ -235,7 +251,7 @@ class MagentoWorkspaceRouter:
 			r: tuple[dict[str, Any] | None, list[str]] = (None, cerrs) if cerrs else (cls.__make_ctx(enc, None, paths), [])
 		elif (not require_idea) and None is not (m_root := cls.__find_enclosing_magento_root(paths[0])):
 			cerrs = cls.__containment_errors(paths, m_root)
-			r = (None, cerrs) if cerrs else (cls.__make_ctx(None, None, paths, m_root), [])
+			r = (None, cerrs) if cerrs else (cls.__make_ctx(None, None, paths, (m_root, ())), [])
 		else:
 			r = (None, fallback_errs or [f'No IntelliJ IDEA workspace found for {paths[0].as_posix()}' if require_idea else f'No Magento root found for {paths[0].as_posix()}'])
 		return r
@@ -274,6 +290,8 @@ class MagentoWorkspaceRouter:
 	# https://github.com/dmitry-ai/harness/issues/1256
 	# @used-by :meth:`Df.Apps.Magento.Verify.IdeaPhpInspectionRunner.IdeaPhpInspectionRunner.resolve_context()`
 	# @used-by tests/121–140/133.py::T133::t1
+	# @used-by tests/181–200/200.py::T200::t3
+	# @used-by tests/181–200/200.py::T200::t5
 	@classmethod
 	def resolve_context(cls, target: Path | str, *, project_root: Path | str | None=None, m_latest_root: Path | str | None=None, file_filters: Sequence[Path | str]=()) -> tuple[dict[str, Any] | None, list[str]]:
 		tpath = Path(target).resolve()
@@ -296,6 +314,7 @@ class MagentoWorkspaceRouter:
 	# @used-by tests/121–140/133.py::T133::t5
 	# @used-by tests/121–140/133.py::T133::t6
 	# @used-by tests/121–140/133.py::T133::t7
+	# @used-by tests/181–200/200.py::T200::t3
 	@classmethod
 	def resolve_targets(cls, targets: Sequence[Path | str], *, project_root: Path | str | None=None, m_latest_root: Path | str | None=None, require_idea: bool=True) -> tuple[dict[str, Any] | None, list[str]]:
 		paths = [Path(t).resolve() for t in (targets or ())]

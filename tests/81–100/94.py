@@ -193,8 +193,11 @@ class T94(unittest.TestCase):
 		ctx_a, e2 = IdeaPhpInspectionRunner.resolve_context(cl_al / 'Resp.php', m_latest_root=env['ml'])
 		self.assertTrue((not e2) and None is not ctx_a and 'acme--1' == ctx_a['instance_dir'].name)
 		(cl_core / 'Method.php').write_text('<?php // changed\n', encoding='utf-8')
+		# 2026-12-31
+		# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+		# https://github.com/dmitry-ai/harness/issues/1442
 		ctx_diff, e_diff = IdeaPhpInspectionRunner.resolve_context(cl_core / 'Method.php', m_latest_root=env['ml'])
-		self.assertTrue(None is ctx_diff and any(('differs from m/latest mirror' in e for e in e_diff)))
+		self.assertTrue((not e_diff) and None is not ctx_diff and (cl_core / 'Method.php').resolve() == ctx_diff['target_files'][0] and 'mage2pro/core' == (ctx_diff.get('worktree_overlay') or {}).get('package_name'))
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094
@@ -237,8 +240,11 @@ class T94(unittest.TestCase):
 		ctx_ok, e_ok = IdeaPhpInspectionRunner.resolve_context(sa, m_latest_root=env['ml'])
 		self.assertTrue((not e_ok) and None is not ctx_ok and 'm-latest--1' == ctx_ok['instance_dir'].name)
 		(sa / 'Extra.php').write_text('<?php\n', encoding='utf-8')
-		ctx_bad, e_bad = IdeaPhpInspectionRunner.resolve_context(sa, m_latest_root=env['ml'])
-		self.assertTrue(None is ctx_bad and any(('differs from m/latest mirror' in e for e in e_bad)))
+		# 2026-12-31
+		# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+		# https://github.com/dmitry-ai/harness/issues/1442
+		ctx_ov, e_ov = IdeaPhpInspectionRunner.resolve_context(sa, m_latest_root=env['ml'])
+		self.assertTrue((not e_ov) and None is not ctx_ov and sa.resolve() == ctx_ov['scope_dir'] and sa.resolve() == (ctx_ov.get('worktree_overlay') or {}).get('worktree_root'))
 	# 2026-12-27
 	# "Use native idea.exe launcher with isolated vmoptions in IdeaPhpInspectionRunner":
 	# https://github.com/dmitry-ai/harness/issues/1124

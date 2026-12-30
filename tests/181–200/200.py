@@ -1,0 +1,192 @@
+# 2026-12-31 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+from __future__ import annotations
+from contextlib import nullcontext
+from pathlib import Path
+from types import SimpleNamespace
+from Df.Apps.Magento.Common.MagentoWorkspaceRouter import MagentoWorkspaceRouter
+from Df.Apps.Magento.Verify.IdeaInspectionReportParser import IdeaInspectionReportParser
+from Df.Apps.Magento.Verify.IdeaPhpInspectionRunner import IdeaPhpInspectionRunner
+from Df.Apps.Magento.Verify.MagentoWorktreeAnalysisSandbox import MagentoWorktreeAnalysisSandbox
+import json
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+import zipfile
+# 2026-12-31
+# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+# https://github.com/dmitry-ai/harness/issues/1442
+class T200(unittest.TestCase):
+	_PHP = '<?php\n'
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :mod:`unittest`
+	def t1(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			ws, m_root, wt, inst = self._seed_env(Path(td).resolve())
+			orig_iml = (inst / 'Magento.iml').read_text(encoding='utf-8')
+			sb = MagentoWorktreeAnalysisSandbox.prepare_idea_sandbox(ws, inst, m_root, {'mirror_root': m_root / 'vendor/mage2pro/core', 'package_name': 'mage2pro/core', 'worktree_root': wt})
+			self.assertTrue(sb['sandbox_instance_dir'].is_dir())
+			self.assertTrue(sb['sandbox_instance_dir'].is_relative_to(ws / 'ꘖ/data/idea-inspect-sandbox'))
+			self.assertEqual('.idea', sb['sandbox_idea_dir'].name)
+			props = (sb['sandbox_idea_dir'] / '.properties').read_text(encoding='utf-8')
+			self.assertIn('df.extra=', props)
+			self.assertEqual(m_root.resolve(), (sb['sandbox_idea_dir'] / dict((ln.split('=', 1) for ln in props.splitlines()))['df.m']).resolve())
+			sb_iml = ET.fromstring((sb['sandbox_instance_dir'] / 'Magento.iml').read_text(encoding='utf-8'))
+			urls = [c.attrib.get('url', '') for c in sb_iml.findall('.//content')]
+			self.assertIn(f'file://{wt.as_posix()}', urls)
+			ex = [e.attrib.get('url', '') for e in sb_iml.findall('.//excludeFolder')]
+			self.assertIn('file://$df.m$/vendor/mage2pro/core', ex)
+			self.assertEqual(orig_iml, (inst / 'Magento.iml').read_text(encoding='utf-8'))
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :mod:`unittest`
+	def t2(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			ws, _, wt, _ = self._seed_env(Path(td).resolve())
+			php = wt / 'Catalog/Image.php'
+			h1 = MagentoWorktreeAnalysisSandbox.tree_sha256(wt)
+			rec_p = MagentoWorktreeAnalysisSandbox.write_receipt(ws, 'magento_idea_inspect', wt, {'min_severity': 'ERROR', 'problem_count': 0, 'valid': True})
+			self.assertTrue(rec_p.is_file())
+			rec = MagentoWorktreeAnalysisSandbox.read_receipt(ws, 'magento_idea_inspect', wt)
+			self.assertIsNotNone(rec)
+			self.assertEqual(h1, rec['tree_sha256'])
+			self.assertTrue(MagentoWorktreeAnalysisSandbox.is_receipt_fresh(ws, 'magento_idea_inspect', wt, min_severity='ERROR'))
+			self.assertFalse(MagentoWorktreeAnalysisSandbox.is_receipt_fresh(ws, 'magento_idea_inspect', wt, min_severity='WARNING'))
+			php.write_text(self._PHP + 'class Image { function x():int {return 2;} }', encoding='utf-8')
+			self.assertNotEqual(h1, MagentoWorktreeAnalysisSandbox.tree_sha256(wt))
+			self.assertFalse(MagentoWorktreeAnalysisSandbox.is_receipt_fresh(ws, 'magento_idea_inspect', wt))
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :mod:`unittest`
+	def t3(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			ws, m_root, wt, _ = self._seed_env(Path(td).resolve())
+			php, same_php = (wt / 'Catalog/Image.php', wt / 'Catalog/Same.php')
+			ctx, errs = MagentoWorkspaceRouter.resolve_context(same_php, m_latest_root=ws)
+			self.assertEqual([], errs)
+			self.assertIsNotNone(ctx)
+			self.assertEqual((same_php.resolve(),), ctx['target_files'])
+			self.assertEqual('mage2pro/core', ctx['worktree_overlay']['package_name'])
+			self.assertEqual(wt.resolve(), ctx['worktree_overlay']['worktree_root'])
+			wt2 = self._seed_second_pkg(Path(td).resolve(), m_root)
+			ctx2, errs2 = MagentoWorkspaceRouter.resolve_targets((php, wt2 / 'Method.php'), m_latest_root=ws, require_idea=False)
+			self.assertEqual([], errs2)
+			self.assertEqual(m_root.resolve(), ctx2['magento_root'])
+			self.assertEqual((wt.resolve(), wt2.resolve()), tuple((o['worktree_root'] for o in ctx2['worktree_overlays'])))
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			ws, _, wt, _ = self._seed_env(base)
+			opts, seen_cmd = (self._seed_fake_idea_tools(base), [])
+			runner = IdeaPhpInspectionRunner(opts={**opts, 'm_latest_root': ws}, runner_fn=lambda cmd, **kw: self._fake_idea_run(cmd, kw, seen_cmd), slot_ctx_fn=lambda _: nullcontext())
+			res_full = runner.run_target(wt)
+			self.assertTrue(res_full['valid'], res_full)
+			self.assertIn('idea-inspect-sandbox', res_full['instance_dir'])
+			self.assertIn(wt.as_posix(), ' '.join(seen_cmd).replace('\\', '/'))
+			self.assertTrue(MagentoWorktreeAnalysisSandbox.is_receipt_fresh(ws, 'magento_idea_inspect', wt, min_severity='WARNING'))
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			ws, m_root, wt, _ = self._seed_env(base)
+			opts, seen_cmd = (self._seed_fake_idea_tools(base), [])
+			runner = IdeaPhpInspectionRunner(opts={**opts, 'm_latest_root': ws}, runner_fn=lambda cmd, **kw: self._fake_idea_run(cmd, kw, seen_cmd), slot_ctx_fn=lambda _: nullcontext())
+			res_part = runner.run_target(wt / 'Catalog/Image.php')
+			self.assertTrue(res_part['valid'], res_part)
+			self.assertFalse(MagentoWorktreeAnalysisSandbox.is_receipt_fresh(ws, 'magento_idea_inspect', wt, min_severity='WARNING'))
+			ctx, _ = MagentoWorkspaceRouter.resolve_context(wt, m_latest_root=ws)
+			probs, errs, _ = IdeaInspectionReportParser.collect_outputs(self._seed_prob_dir(base), {**ctx, 'scope_dir': m_root}, IdeaInspectionReportParser.SEVERITY_RANK['WARNING'])
+			self.assertEqual(([], (m_root / 'app/Foo.php').resolve().as_posix()), (errs, probs[0]['file']))
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :meth:`T200.t4()`
+	# @used-by :meth:`T200.t5()`
+	@staticmethod
+	def _fake_idea_run(cmd: list[str], kw: dict, seen_cmd: list[str]) -> SimpleNamespace:
+		seen_cmd.extend(cmd)
+		out_d = Path(cmd[cmd.index('-d') - 1])
+		(out_d / '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
+		log_p = next((ln.split('=', 1)[1] for ln in Path(kw['env']['IDEA_PROPERTIES']).read_text(encoding='utf-8').splitlines() if ln.startswith('idea.log.path=')), '')
+		(Path(log_p) / 'idea.log').write_text('Loaded bundled plugins: (com.jetbrains.php, 2026.3)\n', encoding='utf-8')
+		return SimpleNamespace(returncode=0, stdout='', stderr='')
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :meth:`T200.t1()`
+	# @used-by :meth:`T200.t2()`
+	# @used-by :meth:`T200.t3()`
+	# @used-by :meth:`T200.t4()`
+	# @used-by :meth:`T200.t5()`
+	@classmethod
+	def _seed_env(cls, base: Path) -> tuple[Path, Path, Path, Path]:
+		ws = base / 'm'
+		m_root = ws / 'Ⰿ/≻/♕/⛯/𝐖/2/latest/⛯'
+		mirror, wt, inst = (m_root / 'vendor/mage2pro/core', base / 'wt-core', ws / '.idea/m--1')
+		for d in (ws / 'ꘖ/data', inst / '.idea', mirror / 'Catalog', wt / 'Catalog', m_root / 'app/etc'):
+			d.mkdir(parents=True, exist_ok=True)
+		(m_root / 'vendor/autoload.php').write_text(cls._PHP, encoding='utf-8')
+		(ws / '.idea/.properties').write_text('df.m=../Ⰿ/≻/♕/⛯/𝐖/2/latest/⛯\ndf.extra=../ꘖ\n', encoding='utf-8')
+		(ws / '.idea/_.iml').write_text('<module type="JAVA_MODULE" version="4"><component name="NewModuleRootManager"><content url="file://$MODULE_DIR$"/></component></module>', encoding='utf-8')
+		(inst / '.idea/modules.xml').write_text('<project version="4"><component name="ProjectModuleManager"><modules><module fileurl="file://$PROJECT_DIR$/Magento.iml" filepath="$PROJECT_DIR$/Magento.iml"/><module fileurl="file://$PROJECT_DIR$/../_.iml" filepath="$PROJECT_DIR$/../_.iml"/></modules></component></project>', encoding='utf-8')
+		(inst / 'Magento.iml').write_text('<module type="JAVA_MODULE" version="4"><component name="NewModuleRootManager"><content url="file://$df.m$"><excludeFolder url="file://$df.m$/var"/></content></component></module>', encoding='utf-8')
+		for root, val in ((mirror, '0'), (wt, '1')):
+			(root / 'composer.json').write_text(json.dumps({'name': 'mage2pro/core', 'type': 'magento2-module'}), encoding='utf-8')
+			(root / 'Catalog/Image.php').write_text(cls._PHP + f'class Image {{ function x():int {{return {val};}} }}', encoding='utf-8')
+			(root / 'Catalog/Same.php').write_text(cls._PHP + 'class Same {}', encoding='utf-8')
+		return (ws, m_root, wt, inst)
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :meth:`T200.t4()`
+	# @used-by :meth:`T200.t5()`
+	@staticmethod
+	def _seed_fake_idea_tools(base: Path) -> dict[str, Path]:
+		jb = base / 'jb'
+		(jb / 'bin').mkdir(parents=True)
+		(jb / 'plugins/php/lib').mkdir(parents=True)
+		ibat = jb / 'bin/idea.exe'
+		ibat.write_text('', encoding='utf-8')
+		with zipfile.ZipFile(jb / 'plugins/php/lib/php.jar', 'w') as zf:
+			zf.writestr('META-INF/plugin.xml', '<idea-plugin><id>com.jetbrains.php</id><extensions><localInspection shortName="PhpUndefinedMethodInspection"/></extensions></idea-plugin>')
+		prof = base / 'dfediuk.xml'
+		prof.write_text('<profile version="1.0"><inspection_tool class="PhpUndefinedMethodInspection" enabled="true" level="WARNING"/></profile>', encoding='utf-8')
+		df_jar = base / 'df-idea.jar'
+		with zipfile.ZipFile(df_jar, 'w') as zf:
+			zf.writestr('META-INF/plugin.xml', '<idea-plugin><id>df.idea</id></idea-plugin>')
+		return {'df_idea_jar': df_jar, 'inspect_bat': ibat, 'plugins_dir': jb / 'plugins', 'profile_xml': prof}
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :meth:`T200.t5()`
+	@staticmethod
+	def _seed_prob_dir(base: Path) -> Path:
+		out = base / 'prob-out'
+		out.mkdir(parents=True, exist_ok=True)
+		(out / '.descriptions.xml').write_text('<inspections/>', encoding='utf-8')
+		(out / 'PhpUndefinedMethodInspection.xml').write_text('<problems><problem><file>file://$df.m$/app/Foo.php</file><line>3</line><problem_class severity="WARNING">Method not found</problem_class><description>bad</description></problem></problems>', encoding='utf-8')
+		return out
+	# 2026-12-31
+	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
+	# https://github.com/dmitry-ai/harness/issues/1442
+	# @used-by :meth:`T200.t3()`
+	@classmethod
+	def _seed_second_pkg(cls, base: Path, m_root: Path) -> Path:
+		m2, wt2 = (m_root / 'vendor/mage2pro/moip', base / 'wt-moip')
+		for root, val in ((m2, '0'), (wt2, '1')):
+			root.mkdir(parents=True, exist_ok=True)
+			(root / 'composer.json').write_text(json.dumps({'name': 'mage2pro/moip', 'type': 'magento2-module'}), encoding='utf-8')
+			(root / 'Method.php').write_text(cls._PHP + f'class Method {{ function m():int {{return {val};}} }}', encoding='utf-8')
+		return wt2
+if '__main__' == __name__:
+	unittest.main()
