@@ -397,6 +397,7 @@ def dfh_tool_value(name: str, *, project_root: str | Path | None=None, registry:
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.run()`
 # @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.resolve_primary()`
 # @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.harness_turns_dir()`
+# @used-by :meth:`Df.Harness.Idea.V2LayoutAuditor.V2LayoutAuditor.__manual_dir_name()`
 # @used-by :meth:`Df.Harness.Journal.JournalCoordinateResolver.JournalCoordinateResolver.__var()`
 # @used-by :meth:`Df.Harness.Model.ModelQuarantineStore.ModelQuarantineStore.__default_store_path()`
 # @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__resolve_store()`

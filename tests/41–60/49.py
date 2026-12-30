@@ -185,7 +185,27 @@ class T49(unittest.TestCase):
 		self.assertEqual(['magento'], [p.profile_id for p in det.detect_profiles(ctx, requested=('magento', 'magento'))])
 		self.assertEqual([], MagentoProfile().audit_v2_layout(ctx)[0])
 		self.assertTrue(MagentoProfile().audit_project(ctx, {'df.m': '${missing}'})[0])
+	# 2026-12-30
+	# "Reject deprecated legacy manual journal paths in V2LayoutAuditor":
+	# https://github.com/dmitry-ai/harness/issues/1406
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		root = self._tmp_root('t10-man')
+		self._seed_full_v2(root, self._seed_magento(root))
+		(root / '🕮/ꙮM').mkdir(parents=True)
+		(root / '.agents/rules/90-project.md').write_text('Журналы: `ꙮ/{≻,≺}`, ручной `🕮/ꙮM/{≻,≺}`.\n', encoding='utf-8')
+		self.assertEqual([], V2LayoutAuditor.audit(ProjectContext.scan(root), [])[0])
+		bad_dir = root / '🕮/ꙮ - Manual'
+		bad_dir.mkdir(parents=True)
+		self.assertTrue(any(('ꙮ - Manual' in e for e in V2LayoutAuditor.audit(ProjectContext.scan(root), [])[0])))
+		bad_dir.rmdir()
+		(root / '.agents/rules/90-project.md').write_text('ручной `🕮/ꙮ - Manual` и `🕮/Legacy/ꙮ`\n', encoding='utf-8')
+		errs = V2LayoutAuditor.audit(ProjectContext.scan(root), [])[0]
+		self.assertTrue(any(('ꙮ - Manual' in e for e in errs)) and any(('🕮/Legacy/ꙮ' in e for e in errs)))
+		(root / '.agents/rules/90-project.md').write_text('ручной `🕮/ꙮGhost`\n', encoding='utf-8')
+		self.assertTrue(any(('🕮/ꙮGhost' in e for e in V2LayoutAuditor.audit(ProjectContext.scan(root), [])[0])))
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
+	# @used-by :meth:`T49.t10()`
 	# @used-by :meth:`T49.t7()`
 	@staticmethod
 	def _seed_full_v2(root: Path, m_root: Path) -> tuple[Path, Path]:
@@ -204,6 +224,7 @@ class T49(unittest.TestCase):
 		return (apache_c, nginx_c)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`T49.t1()`
+	# @used-by :meth:`T49.t10()`
 	# @used-by :meth:`T49.t2()`
 	# @used-by :meth:`T49.t3()`
 	# @used-by :meth:`T49.t6()`
@@ -225,6 +246,7 @@ class T49(unittest.TestCase):
 		return m_root
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
 	# @used-by :meth:`T49.t1()`
+	# @used-by :meth:`T49.t10()`
 	# @used-by :meth:`T49.t2()`
 	# @used-by :meth:`T49.t3()`
 	# @used-by :meth:`T49.t4()`
