@@ -33,7 +33,9 @@ class AspectCatalog:
 	# https://github.com/dmitry-ai/harness/issues/1346
 	# "Enforce universal polyglot Stringified Code Blob ban":
 	# https://github.com/dmitry-ai/harness/issues/1347
-	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.test_structure_header', 'code3.xref_removal_no_comment', 'code4.func_params', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
+	# "Enforce mage2pro PHP private property naming via Code2PhpPrivatePropNamingCheck":
+	# https://github.com/dmitry-ai/harness/issues/1432
+	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.test_structure_header', 'code3.xref_removal_no_comment', 'code4.func_params', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
 	ISSUE_COMMENT_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.xref_removal_no_comment'})
@@ -55,7 +57,9 @@ class AspectCatalog:
 	# https://github.com/dmitry-ai/harness/issues/1347
 	# "Extend code1.yoda check to polyglot code and SQL predicates":
 	# https://github.com/dmitry-ai/harness/issues/1387
-	NON_PY_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code4.func_params'})
+	# "Enforce mage2pro PHP private property naming via Code2PhpPrivatePropNamingCheck":
+	# https://github.com/dmitry-ai/harness/issues/1432
+	NON_PY_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code4.func_params'})
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
@@ -196,6 +200,10 @@ class AspectCatalog:
 			# https://github.com/dmitry-ai/harness/issues/1347
 			AspectSpec(id='code1.stringified_code_blob', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=249, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1StringifiedCodeBlobCheck', class_name='Code1StringifiedCodeBlobCheck', description='CODE-1 universal polyglot ban on Stringified Code Blobs (inline php -r, node -e, python -c, pwsh -Command, eval/exec, embedded code strings) / Универсальный запрет строковых блоков кода во всех языках CODE-1'),
 			AspectSpec(id='code1.magento_eof_newline', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=250, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck', class_name='Code1MagentoEofNewlineCheck', description='Forbid trailing blank lines or trailing newlines at EOF in Magento repository files / Запрет пустой строки или перевода строки в конце файлов Magento CODE-1'),
+			# 2026-12-30
+			# "Enforce mage2pro PHP private property naming via Code2PhpPrivatePropNamingCheck":
+			# https://github.com/dmitry-ai/harness/issues/1432
+			AspectSpec(id='code2.php_private_prop_naming', rule_ref='CODE-2', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=253, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code2PhpPrivatePropNamingCheck', class_name='Code2PhpPrivatePropNamingCheck', description='Enforce mage2pro II/A.2.8-II/A.2.9 private property naming (private $_camelCase vs private static $UPPER_SNAKE_CASE) / Именование приватных PHP-свойств II/A.2.8-II/A.2.9 CODE-2'),
 			AspectSpec(id='code2.php_use_alias', rule_ref='CODE-2', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=255, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck', class_name='Code2PhpUseAliasCheck', description='Require short uppercase PHP use aliases per mage2pro conventions / Короткие заглавные псевдонимы PHP use по стандарту mage2pro CODE-2'),
 			AspectSpec(id='code2.js_private_jsdoc', rule_ref='CODE-2', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=260, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck', class_name='Code2JsPrivateJsdocCheck', description='Require @private JSDoc tags, leading underscores, and alphabetical order on JS private members / Тег @private, подчёркивание и алфавитный порядок приватных JS-методов CODE-2'),
 			# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
@@ -418,6 +426,7 @@ class AspectCatalog:
 	# @used-by tests/181–200/187.py
 	# @used-by tests/181–200/187.py::T187::t4
 	# @used-by tests/181–200/193.py
+	# @used-by tests/181–200/195.py::T195::t3
 	# @used-by tests/1–20/2.py::T2::t4
 	# @used-by tests/1–20/20.py::T20::t8
 	# @used-by tests/1–20/3.py::T3::t5

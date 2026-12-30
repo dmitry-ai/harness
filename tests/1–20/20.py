@@ -149,8 +149,11 @@ class T20(unittest.TestCase):
 		# 2026-12-30
 		# "Extend code1.yoda to polyglot code and SQL predicates":
 		# https://github.com/dmitry-ai/harness/issues/1387
-		# RATCHET-OK: Issue #1387 adds code1.yoda to AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS
-		expected = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code4.func_params'})
+		# 2026-12-30
+		# "Enforce mage2pro PHP private property naming via Code2PhpPrivatePropNamingCheck":
+		# https://github.com/dmitry-ai/harness/issues/1432
+		# RATCHET-OK: Issue #1432 adds code2.php_private_prop_naming to AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS
+		expected = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code4.func_params'})
 		self.assertEqual(expected, AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS)
 		lazy_mods = (
 			'Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck',
@@ -160,6 +163,7 @@ class T20(unittest.TestCase):
 			'Df.Harness.Aspect.Checks.Code1StringifiedCodeBlobCheck',
 			'Df.Harness.Aspect.Checks.Code1YodaCheck',
 			'Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck',
+			'Df.Harness.Aspect.Checks.Code2PhpPrivatePropNamingCheck',
 			'Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck',
 			'Df.Harness.Aspect.Checks.Code4FuncParamsCheck',
 			'Df.Harness.Aspect.Providers.JsLexerProvider',
