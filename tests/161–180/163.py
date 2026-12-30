@@ -118,6 +118,23 @@ class T163(unittest.TestCase):
 			def_rows, def_err = LocalSequenceSuffixVerifier.query_active_profiles(s['store'] / 'app/etc/env.php')
 		self.assertEqual((1, None, 10.0), (len(def_rows), def_err, mock_run.call_args.kwargs['timeout']))
 	# 2026-12-30
+	# "Extract LocalSequenceSuffixVerifier PHP probe blob into sequence_suffix_probe.php":
+	# https://github.com/dmitry-ai/harness/issues/1366
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		seen: list[tuple[str, ...]] = []
+		out = json.dumps({'db_error': '', 'rows': [{'is_active': 1, 'meta_id': 1, 'profile_id': 1, 'suffix': '-DF2190'}]})
+		# @used-by :meth:`T163.t8()`
+		def _cap(cmd: tuple[str, ...], _to: float) -> SimpleNamespace:
+			seen.append(tuple(cmd))
+			return SimpleNamespace(returncode=0, stderr='', stdout=out)
+		env_php = (self._SEEDS['t4']['store'] / 'app/etc/env.php').resolve()
+		rows, err = LocalSequenceSuffixVerifier.query_active_profiles(env_php, probe_runner=_cap)
+		expected = (Path(__file__).resolve().parents[2] / 'scripts/Df/Apps/Magento/Php/sequence_suffix_probe.php').resolve()
+		self.assertEqual((1, None), (len(rows), err))
+		self.assertTrue(expected.is_file() and ('php', str(expected), env_php.as_posix()) == seen[0])
+		self.assertNotIn('-r', seen[0])
+	# 2026-12-30
 	# "Verify local Magento sales_sequence_profile suffix against port":
 	# https://github.com/dmitry-ai/harness/issues/1321
 	# @used-by :meth:`T163.t7()`

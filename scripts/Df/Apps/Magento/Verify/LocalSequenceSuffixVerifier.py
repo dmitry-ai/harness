@@ -10,7 +10,10 @@ import subprocess
 # "Verify local Magento sales_sequence_profile suffix against port":
 # https://github.com/dmitry-ai/harness/issues/1321
 class LocalSequenceSuffixVerifier:
-	__PROBE_PHP = r"""$p=$argv[1]??"";$err="";$rows=[];$pdo=null;try{$env=is_file($p)?@include $p:null;$db=is_array($env)?($env["db"]["connection"]["default"]??null):null;if(!is_array($db)){$err="Missing db.connection.default in app/etc/env.php";}else{$pfx=(string)($env["db"]["table_prefix"]??"");if(!preg_match('/^[A-Za-z0-9_]*$/',$pfx)){$err="Invalid db.table_prefix in app/etc/env.php";}else{$h=trim((string)($db["host"]??"127.0.0.1"));$dn=(string)($db["dbname"]??"");if(!empty($db["unix_socket"])){$dsn="mysql:unix_socket=".$db["unix_socket"].";dbname=".$dn;}elseif(0===strpos($h,"/")){$dsn="mysql:unix_socket=".$h.";dbname=".$dn;}elseif(false!==strrpos($h,":")&&ctype_digit(substr($h,strrpos($h,":")+1))){$dsn="mysql:host=".trim(substr($h,0,strrpos($h,":")),"[]").";port=".substr($h,strrpos($h,":")+1).";dbname=".$dn;}else{$dsn="mysql:host=".$h.";dbname=".$dn;}$pdo=new PDO($dsn,(string)($db["username"]??""),(string)($db["password"]??""),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_TIMEOUT=>5]);$rows=$pdo->query("SELECT profile_id, meta_id, suffix, is_active FROM `{$pfx}sales_sequence_profile` WHERE is_active = 1 ORDER BY profile_id")->fetchAll(PDO::FETCH_ASSOC)?:[];}}}catch(\Throwable $e){$err=$e->getMessage();}finally{$pdo=null;}echo json_encode(["db_error"=>$err,"rows"=>$rows]);"""
+	# 2026-12-30
+	# "Extract LocalSequenceSuffixVerifier PHP probe blob into sequence_suffix_probe.php":
+	# https://github.com/dmitry-ai/harness/issues/1366
+	__PROBE_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/sequence_suffix_probe.php').resolve()
 	# 2026-12-30
 	# "Verify local Magento sales_sequence_profile suffix against port":
 	# https://github.com/dmitry-ai/harness/issues/1321
@@ -153,10 +156,14 @@ class LocalSequenceSuffixVerifier:
 	# @used-by :meth:`LocalSequenceSuffixVerifier.__load_rows()`
 	# @used-by tests/161–180/163.py::T163::t4
 	# @used-by tests/161–180/163.py::T163::t7
+	# @used-by tests/161–180/163.py::T163::t8
 	@classmethod
 	def query_active_profiles(cls, env_php: Path, *, php_bin: str='php', probe_runner: Callable[[Sequence[str], float], Any] | None=None, timeout: float=10.0) -> tuple[tuple[Mapping[str, Any], ...], str | None]:
 		runner = probe_runner if None is not probe_runner else cls.__run_php_probe
-		cmd = (php_bin, '-r', cls.__PROBE_PHP, env_php.resolve().as_posix())
+		# 2026-12-30
+		# "Extract LocalSequenceSuffixVerifier PHP probe blob into sequence_suffix_probe.php":
+		# https://github.com/dmitry-ai/harness/issues/1366
+		cmd = (php_bin, str(cls.__PROBE_SCRIPT), env_php.resolve().as_posix())
 		try:
 			proc = runner(cmd, timeout)
 		except (OSError, TimeoutError, subprocess.SubprocessError) as exc:
