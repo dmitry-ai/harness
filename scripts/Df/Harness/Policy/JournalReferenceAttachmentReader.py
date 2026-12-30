@@ -203,6 +203,7 @@ class JournalReferenceAttachmentReader:
 		return hashlib.sha256(json.dumps(norm, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest() if norm else ''
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalReferenceAttachmentReader.resolve_referenced_specs()`
+	# @used-by tests/141–160/152.py::T152::t6
 	# @used-by tests/41–60/42.py::T42::t11
 	# @used-by tests/41–60/42.py::T42::t14
 	@classmethod

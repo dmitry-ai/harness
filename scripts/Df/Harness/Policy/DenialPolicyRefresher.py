@@ -119,10 +119,15 @@ class DenialPolicyRefresher:
 	def __has_refresh_signal(tdir: Path, tk: str, st: Mapping[str, Any], cid: str) -> tuple[bool, PriorTurnContext]:
 		reqs, clars = (st.get('requests') or (), st.get('clarifications') or ())
 		step = st.get('native_start_step') if int is type(st.get('native_start_step')) else None
-		specs, _ = JournalReferenceAttachmentReader.resolve_referenced_specs(tdir, tk, {'clarifications': clars, 'requests': reqs}, {'journal_dir': st.get('journal'), 'project_root': st.get('project_root')})
+		# 2026-12-30
+		# "Short-circuit redundant policy refreshes in DenialPolicyRefresher when referenced specs are
+		# already compiled":
+		# https://github.com/dmitry-ai/harness/issues/1359
+		specs, ref_sha = JournalReferenceAttachmentReader.resolve_referenced_specs(tdir, tk, {'clarifications': clars, 'requests': reqs}, {'journal_dir': st.get('journal'), 'project_root': st.get('project_root')})
 		pctx = PriorAssistantContextReader.load_prior_context(tdir, cid, tk, step) if cid else PriorTurnContext()
 		has_uncompiled = any((not bool(it.get('policy_compiled', False)) for it in pctx.prior_user_requests))
-		return (bool(specs or has_uncompiled), pctx)
+		specs_uncompiled = bool(specs) and (not DenialPolicyRefresher.__specs_already_compiled(st, ref_sha))
+		return (bool(specs_uncompiled or has_uncompiled), pctx)
 	# 2026-12-29
 	# "Add bounded PreToolUse denial policy refresh proxy via DenialPolicyRefresher":
 	# https://github.com/dmitry-ai/harness/issues/1255
@@ -253,6 +258,21 @@ class DenialPolicyRefresher:
 			if committed and None is not clean_doc:
 				r = TurnAspectPolicy.from_dict(clean_doc)
 		return r
+	# 2026-12-30
+	# "Short-circuit redundant policy refreshes in DenialPolicyRefresher when referenced specs are
+	# already compiled":
+	# https://github.com/dmitry-ai/harness/issues/1359
+	# @used-by :meth:`DenialPolicyRefresher.__has_refresh_signal()`
+	@staticmethod
+	def __specs_already_compiled(st: Mapping[str, Any], ref_sha: str) -> bool:
+		ap = st.get('aspect_policy')
+		r = False
+		if isinstance(ap, Mapping) and ref_sha and ref_sha == str(ap.get('compiled_ref_sha') or '') and str(ap.get('circuit_key') or '').strip() and (not ap.get('pending_retry')) and (not ap.get('policy_verification_required')) and (not str(ap.get('last_error') or '').strip()) and (not str(ap.get('failed_circuit_key') or '').strip()):
+			c_step, c_clar = (ap.get('compiled_user_step'), ap.get('compiled_clarifications_count'))
+			steps = [v for it in (st.get('requests') or ()) if isinstance(it, Mapping) and int is type(v := it.get('native_step', it.get('step'))) and 0 <= v]
+			clars = sum((1 for it in (st.get('clarifications') or ()) if isinstance(it, Mapping) and int is type(it.get('answer_step')) and 0 <= it['answer_step']))
+			r = ((not steps) or (int is type(c_step) and max(steps) <= c_step)) and int is type(c_clar) and clars <= c_clar
+		return r
 	# 2026-12-29
 	# "Add bounded PreToolUse denial policy refresh proxy via DenialPolicyRefresher":
 	# https://github.com/dmitry-ai/harness/issues/1255
@@ -282,6 +302,7 @@ class DenialPolicyRefresher:
 	# "Add bounded PreToolUse denial policy refresh proxy via DenialPolicyRefresher":
 	# https://github.com/dmitry-ai/harness/issues/1255
 	# @used-by :meth:`DenialPolicyRefresher.recompile_for_pre_tool()`
+	# @used-by tests/141–160/152.py::T152::t6
 	# @used-by tests/41–60/56.py::T56::t11
 	# @used-by tests/41–60/56.py::T56::t12
 	# @used-by tests/41–60/56.py::T56::t15

@@ -121,10 +121,30 @@ class T152(unittest.TestCase):
 		with patch.object(PreToolRegistry, 'discover', return_value=[g1, g2]), patch.object(StageAdapter, 'refresh_on_pre_tool_denial', side_effect=lambda p, *_a: (seen_pay.append(dict(p)) or gran)) as m_ref:
 			res = PreToolRegistry().run('edit_file', {'filePath': 'sub/x.py'}, {'cwd': str(_T3_BASE)}, record_stall=False)
 		self.assertTrue('deny' == res['decision'] and 2 == checks[0] and 1 == m_ref.call_count and 'edit_file' == seen_pay[0]['toolCall']['name'] and seen_pay[0]['toolCall']['args']['Path'].endswith('x.py'))
+	# 2026-12-30
+	# "Short-circuit redundant policy refreshes in DenialPolicyRefresher when referenced specs are already
+	# compiled":
+	# https://github.com/dmitry-ai/harness/issues/1359
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		base, cid, tk, tdir = (_T3_BASE, '34343434-3434-4343-8343-343434343434', 'b' * 40, _T3_TDIR)
+		_, ref_sha = JournalReferenceAttachmentReader.load_for_turn(base, [{'native_step': 1, 'text': 'do ꙮ.10.1'}])
+		fresh = {'circuit_key': 'ck-1', 'compiled_clarifications_count': 0, 'compiled_ref_sha': ref_sha, 'compiled_user_step': 1, 'pending_retry': False, 'policy_verification_required': False}
+		st_p, calls = (tdir / f'{tk}.json', [])
+		ext = self._grant_extractor('gate.tdd', calls)
+		den = {'aspect_ids': ['gate.tdd'], 'reason': 'blocked'}
+		st_p.write_text(json.dumps({'aspect_policy': fresh, 'conversation_id': cid, 'key': tk, 'native_start_step': 1, 'platform': 'antigravity', 'project_root': str(base), 'requests': [{'native_step': 1, 'text': 'do ꙮ.10.1'}], 'status': 'open'}), encoding='utf-8')
+		self.assertIsNone(DenialPolicyRefresher.maybe_recompile(tdir, tk, den, {'conversation_id': cid, 'extractor': ext}))
+		self.assertEqual(0, len(calls))
+		for stale in ({**fresh, 'compiled_ref_sha': 'old'}, {**fresh, 'pending_retry': True}, {**fresh, 'last_error': 'err'}, {**fresh, 'policy_verification_required': True}):
+			st_p.write_text(json.dumps({'aspect_policy': stale, 'conversation_id': cid, 'key': tk, 'native_start_step': 1, 'platform': 'antigravity', 'project_root': str(base), 'requests': [{'native_step': 1, 'text': 'do ꙮ.10.1'}], 'status': 'open'}), encoding='utf-8')
+			self.assertIsNotNone(DenialPolicyRefresher.maybe_recompile(tdir, tk, den, {'conversation_id': cid, 'extractor': ext}))
+		self.assertEqual(4, len(calls))
 	# 2026-12-29
 	# "Wire bounded DenialPolicyRefresher proxy into PreToolRegistry":
 	# https://github.com/dmitry-ai/harness/issues/1285
 	# @used-by :meth:`T152.t3()`
+	# @used-by :meth:`T152.t6()`
 	@staticmethod
 	def _grant_extractor(aspect_id: str, calls: list[int]):
 		# @used-by :meth:`T152._grant_extractor()`
