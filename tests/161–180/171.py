@@ -4,6 +4,9 @@ from pathlib import Path
 from unittest.mock import patch
 from Df.Harness.Arch.NativeRole import NativeRole
 from Df.Harness.Config.NativeProfile.Plan import Plan
+from Df.Harness.Gate.FreestyleReadOnlyGuard import FreestyleReadOnlyGuard
+from Df.Harness.Gate.SubagentConcurrencyPreToolGate import SubagentConcurrencyPreToolGate
+from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
 from Df.Harness.lib.native_ag_plan import dfh_shared_native_outputs
 from Df.Harness.lib.native_codex_roles import dfh_retire_shared_roles
 from Df.Harness.lib import native_links as _nl
@@ -90,6 +93,53 @@ class T171(unittest.TestCase):
 		dfh_retire_shared_roles(plan_act, prim, {'profiles': {}, 'shared': {}})
 		self.assertNotIn(_nl.dfh_absolute(ag_p), plan_act.files)
 	# 2026-12-30
+	# "Enforce quota-gated ORACLE concurrency and upwork-aa role classification":
+	# https://github.com/dmitry-ai/harness/issues/1353
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		self.assertEqual('ORACLE', WorkerRoleClassifier.classify_role('antigravity', 'freestyle-oracle'))
+		self.assertEqual('AA', WorkerRoleClassifier.classify_role('antigravity', 'upwork-aa'))
+		self.assertTrue(WorkerRoleClassifier.is_aa_child('antigravity', 'upwork-aa'))
+		self.assertTrue(WorkerRoleClassifier.is_aa_child('antigravity', 'self'))
+		self.assertFalse(WorkerRoleClassifier.is_aa_child('antigravity', 'freestyle-oracle'))
+		self.assertFalse(WorkerRoleClassifier.is_aa_child('opencode', 'freestyle-oracle'))
+		self.assertIsNone(WorkerRoleClassifier.spawn_step_bucket('{"subagent_type": "freestyle-oracle"}'))
+		self.assertEqual('aa_subagent_steps', WorkerRoleClassifier.spawn_step_bucket('{"subagent_type": "upwork-aa"}'))
+	# 2026-12-30
+	# "Enforce quota-gated ORACLE concurrency and upwork-aa role classification":
+	# https://github.com/dmitry-ai/harness/issues/1353
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		prim, _ = T171._SEEDS['t6']
+		(prim / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
+		pay = {'conversationId': '11111111-1111-4111-8111-111111111111', 'cwd': str(prim), 'model': 'gemini-4-neon', 'transcriptPath': str(prim / 'profiles/Antigravity-A7/home/.gemini/antigravity/brain/11111111-1111-4111-8111-111111111111/.system_generated/logs/transcript_full.jsonl')}
+		low_q = {'quota_summary': {'response': {'groups': [{'buckets': [{'bucketId': 'gemini-5h', 'remainingFraction': 0.1, 'resetTime': '2026-12-31T00:00:00Z', 'window': '5h'}], 'label': 'Gemini Models'}]}}}
+		hi_q = {'quota_summary': {'response': {'groups': [{'buckets': [{'bucketId': 'gemini-5h', 'remainingFraction': 0.9, 'resetTime': '2026-12-31T00:00:00Z', 'window': '5h'}], 'label': 'Gemini Models'}]}}}
+		g_low = SubagentConcurrencyPreToolGate(now_fn=lambda: 1798329600.0, quota_fn=lambda: low_q, running_fn=lambda _p, _c: 0)
+		self.assertIsNotNone(g_low.check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'af-worker'}, pay))
+		self.assertIsNotNone(g_low.check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'upwork-af'}, pay))
+		self.assertIsNone(g_low.check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'freestyle-oracle'}, pay))
+		g_low_1 = SubagentConcurrencyPreToolGate(now_fn=lambda: 1798329700.0, quota_fn=lambda: low_q, running_fn=lambda _p, _c: 1)
+		self.assertIsNotNone(g_low_1.check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'freestyle-oracle'}, pay))
+		g_hi_1 = SubagentConcurrencyPreToolGate(now_fn=lambda: 1798329800.0, quota_fn=lambda: hi_q, running_fn=lambda _p, _c: 1)
+		self.assertIsNone(g_hi_1.check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'freestyle-oracle'}, pay))
+		with patch.object(FreestyleReadOnlyGuard, 'classify_payload', return_value='user_freestyle'):
+			self.assertIsNone(g_low_1.check('invoke_subagent', {'Subagents': [{'TypeName': 'freestyle-oracle'}] * 3}, pay))
+	# 2026-12-30
+	# "Enforce quota-gated ORACLE concurrency and upwork-aa role classification":
+	# https://github.com/dmitry-ai/harness/issues/1353
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		prim, _ = T171._SEEDS['t7']
+		(prim / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
+		oc_pay = {'cwd': str(prim), 'dbPath': str(prim / 'OpenCode-A6/opencode.db'), 'sessionId': 'ses_o1'}
+		ag_pay = {'conversationId': '22222222-2222-4222-8222-222222222222', 'cwd': str(prim), 'model': 'gemini-4-neon', 'transcriptPath': str(prim / 'profiles/Antigravity-A7/home/.gemini/antigravity/brain/22222222-2222-4222-8222-222222222222/.system_generated/logs/transcript_full.jsonl')}
+		self.assertIsNone(SubagentConcurrencyPreToolGate(now_fn=lambda: 1798329900.0, running_fn=lambda _p, _c: 0).check('subagent', {'agent': 'freestyle-oracle'}, oc_pay))
+		self.assertIsNotNone(SubagentConcurrencyPreToolGate(now_fn=lambda: 1798329950.0, running_fn=lambda _p, _c: 1).check('subagent', {'agent': 'freestyle-oracle'}, oc_pay))
+		self.assertIsNotNone(SubagentConcurrencyPreToolGate(now_fn=lambda: 1798330000.0, quota_fn=lambda: None, running_fn=lambda _p, _c: 1).check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'freestyle-oracle'}, ag_pay))
+		self.assertIsNotNone(SubagentConcurrencyPreToolGate(now_fn=lambda: 1798330050.0, quota_fn=lambda: {'quota_summary': {'response': {'groups': []}}}, running_fn=lambda _p, _c: 1).check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'freestyle-oracle'}, ag_pay))
+		self.assertIsNotNone(SubagentConcurrencyPreToolGate(now_fn=lambda: 1798330100.0, running_fn=lambda _p, _c: 1).check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'freestyle-oracle'}, {}))
+	# 2026-12-30
 	# "Project isolated read-only ORACLE and upwork-aa manifests across platforms":
 	# https://github.com/dmitry-ai/harness/issues/1350
 	# @used-by tests/161–180/171.py
@@ -115,6 +165,6 @@ class T171(unittest.TestCase):
 		root = Path(cls._td.name).resolve() / name
 		root.mkdir(parents=True, exist_ok=True)
 		return root
-T171._SEEDS = {k: T171._seed_primary(T171._tmp_root(k)) for k in ('t1', 't2', 't3', 't4')}
+T171._SEEDS = {k: T171._seed_primary(T171._tmp_root(k)) for k in ('t1', 't2', 't3', 't4', 't6', 't7')}
 if '__main__' == __name__:
 	unittest.main()

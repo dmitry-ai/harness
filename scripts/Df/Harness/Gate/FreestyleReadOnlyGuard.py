@@ -405,6 +405,7 @@ class FreestyleReadOnlyGuard:
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
+	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__is_user_freestyle()`
 	# @used-by :meth:`FreestyleReadOnlyGuard.check_releasing_reviewer_strict()`
 	# @used-by :meth:`FreestyleReadOnlyGuard.fast_path_decision()`
 	# @used-by :meth:`FreestyleReadOnlyGuard.is_fast_path_payload()`

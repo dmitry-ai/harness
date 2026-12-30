@@ -17,7 +17,10 @@ class SubagentConcurrencyPreToolGate:
 	__DEFAULTS: dict[str, Any] = {
 		'enforce_weekly_uniform_pacing': True,
 		# 2026-12-23 "Retire policy-verifier role manifests and pre-tool filters": https://github.com/dmitry-ai/harness/issues/857
-		'exempt_agent_types': ('af-worker', 'arch-auditor', 'arch-strategist', 'browser', 'upwork-aa', 'upwork-af'),
+		# 2026-12-30
+		# "Enforce quota-gated ORACLE concurrency and upwork-aa role classification":
+		# https://github.com/dmitry-ai/harness/issues/1353
+		'exempt_agent_types': ('arch-auditor', 'arch-strategist', 'browser', 'research', 'upwork-aa'),
 		'max_concurrent_workers': 2,
 		'min_parallel_quota_fraction': 0.25,
 		'quota_cache_ttl_seconds': 60.0,
@@ -32,6 +35,8 @@ class SubagentConcurrencyPreToolGate:
 	}
 	__SAFE_ID_RE = re.compile(r'[^A-Za-z0-9_.-]+')
 	# @used-by :func:`agent_tools.gates.subagent_concurrency.check()`
+	# @used-by tests/161–180/171.py::T171::t6
+	# @used-by tests/161–180/171.py::T171::t7
 	# @used-by tests/1–20/11.py::T11::t1
 	# @used-by tests/1–20/11.py::T11::t11
 	# @used-by tests/1–20/11.py::T11::t13
@@ -47,7 +52,7 @@ class SubagentConcurrencyPreToolGate:
 		self.__policy_override = policy_override
 		self.__quota_fn = quota_fn
 		self.__running_fn = running_fn
-	# @used-by :meth:`SubagentConcurrencyPreToolGate.check()`
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_workers()`
 	def __check_and_record_ramp(self, turns_dir: Path | None, cid: str, requested: int, running: int, policy: dict[str, Any]) -> str | None:
 		cap, win, now = (int(policy['max_concurrent_workers']), float(policy['ramp_window_seconds']), float(self.__now_fn()))
 		safe = self.__safe_cid(cid)
@@ -60,20 +65,23 @@ class SubagentConcurrencyPreToolGate:
 			except (OSError, TimeoutError, ValueError):
 				r = self.__format_cap_err(running, requested, cap) if cap < running + requested else None
 		return r
-	# @used-by :meth:`SubagentConcurrencyPreToolGate.check()`
-	def __check_quota(self, turns_dir: Path | None, cid: str, policy: dict[str, Any], *, workers: list[dict[str, Any]], p_map: Mapping[str, Any], t_path: Path | None, tool_name: str) -> tuple[str | None, bool]:
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_workers()`
+	def __check_quota(self, turns_dir: Path | None, cid: str, policy: dict[str, Any], *, workers: list[dict[str, Any]], p_map: Mapping[str, Any], t_path: Path | None, tool_name: str) -> tuple[str | None, bool, bool]:
 		# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 		be = self.__resolve_backend(p_map, t_path)
-		r, used_sr = (None, False)
+		# 2026-12-30
+		# "Enforce quota-gated ORACLE concurrency and upwork-aa role classification":
+		# https://github.com/dmitry-ai/harness/issues/1353
+		r, used_sr, quota_ok = (None, False, False)
 		if None is not self.__quota_fn or QuotaCachePolicy.is_antigravity_session(p_map, be, t_path, tool_name):
 			inst_key = QuotaCachePolicy.resolve_instance_key(backend=be, instance=p_map.get('instance'), transcript_path=t_path, db_path=p_map.get('dbPath'))
 			q = self.__load_quota(turns_dir, float(policy['quota_cache_ttl_seconds']), inst_key, be)
 			if isinstance(q, Mapping):
-				r, used_sr = self.__evaluate_quota_payload(q, turns_dir, cid, inst_key, policy, workers=workers, p_map=p_map, t_path=t_path, tool_name=tool_name)
-		return (r, used_sr)
+				r, used_sr, quota_ok = self.__evaluate_quota_payload(q, turns_dir, cid, inst_key, policy, workers=workers, p_map=p_map, t_path=t_path, tool_name=tool_name)
+		return (r, used_sr, quota_ok)
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_quota()`
-	def __evaluate_quota_payload(self, q: Mapping[str, Any], turns_dir: Path | None, cid: str, inst_key: str, policy: dict[str, Any], *, workers: list[dict[str, Any]], p_map: Mapping[str, Any], t_path: Path | None, tool_name: str) -> tuple[str | None, bool]:
+	def __evaluate_quota_payload(self, q: Mapping[str, Any], turns_dir: Path | None, cid: str, inst_key: str, policy: dict[str, Any], *, workers: list[dict[str, Any]], p_map: Mapping[str, Any], t_path: Path | None, tool_name: str) -> tuple[str | None, bool, bool]:
 		parent_fam = QuotaCachePolicy.resolve_parent_model_family(p_map, t_path=t_path)
 		fam = QuotaCachePolicy.resolve_model_family(workers, p_map, t_path=t_path)
 		rem_5h, wk_pairs = QuotaCachePolicy.extract_buckets(q, model_family=fam)
@@ -89,7 +97,11 @@ class SubagentConcurrencyPreToolGate:
 				r, used_sr = (None, True)
 			elif None is not piv_ts:
 				QuotaCachePolicy.record_pivot_breach(turns_dir, cid, inst_key, pivot_recorded_at=piv_ts, parent_family=parent_fam, workers=workers, data=q, now_ts=float(self.__now_fn()))
-		return (r, used_sr)
+		# 2026-12-30
+		# "Enforce quota-gated ORACLE concurrency and upwork-aa role classification":
+		# https://github.com/dmitry-ai/harness/issues/1353
+		quota_ok = None is r and (not used_sr) and (None is not rem_5h or bool(wk_pairs))
+		return (r, used_sr, quota_ok)
 	# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__evaluate_quota_payload()`
 	def __evaluate_regular_quota(self, rem_5h: float | None, wk_pairs: list[tuple[float, float]], policy: dict[str, Any]) -> str | None:
@@ -115,7 +127,25 @@ class SubagentConcurrencyPreToolGate:
 			pace = (1.0 - worst[1]) / max(0.001, 1.0 - worst[2])
 			r = f'Subagent worker spawn blocked: weekly quota burn exceeds uniform pace ({worst[1] * 100:.1f}% remaining vs {worst[2] * 100:.1f}% of week remaining; {pace:.2f}x uniform pace); execute sequentially in parent warm cache.'
 		return r
+	# 2026-12-30
+	# "Enforce quota-gated ORACLE concurrency and upwork-aa role classification":
+	# https://github.com/dmitry-ai/harness/issues/1353
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.check()`
+	def __check_workers(self, name: str, workers: list[dict[str, Any]], pol: dict[str, Any], p_map: dict) -> str | None:
+		all_oracle = self.__is_all_oracle(workers)
+		if all_oracle and self.__is_user_freestyle(p_map):
+			r: str | None = None
+		else:
+			cid, t_path, tdir = self.__resolve_session_context(p_map)
+			r, used_sr, quota_ok = self.__check_quota(tdir, cid, pol, workers=workers, p_map=p_map, t_path=t_path, tool_name=name) if (None is not self.__quota_fn or cid or None is not tdir) else (None, False, False)
+			cap_override = int(pol['self_repair_max_concurrent_workers']) if used_sr else (1 if all_oracle and (not quota_ok) else None)
+			if all_oracle and None is not r:
+				r = None
+			if None is r:
+				eff_pol = {**pol, 'max_concurrent_workers': cap_override} if None is not cap_override else pol
+				r = self.__check_and_record_ramp(tdir, cid, len(workers), self.__count_running(p_map, cid, t_path), eff_pol)
+		return r
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_workers()`
 	def __count_running(self, payload: dict, cid: str, t_path: Path | None) -> int:
 		if None is not self.__running_fn:
 			r = max(0, int(self.__running_fn(payload, cid)))
@@ -184,6 +214,8 @@ class SubagentConcurrencyPreToolGate:
 				dfh_replace_bytes(fp, (json.dumps({'conversation_id': cid, 'timestamps': recent}, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
 		return r
 	# @used-by :func:`agent_tools.gates.subagent_concurrency.check()`
+	# @used-by tests/161–180/171.py::T171::t6
+	# @used-by tests/161–180/171.py::T171::t7
 	# @used-by tests/1–20/11.py::T11::t1
 	# @used-by tests/1–20/11.py::T11::t11
 	# @used-by tests/1–20/11.py::T11::t13
@@ -202,15 +234,10 @@ class SubagentConcurrencyPreToolGate:
 			exempt = frozenset((str(x) for x in (pol.get('exempt_agent_types') or ())))
 			workers = self.__iter_non_exempt_workers(args, exempt, tool_name=name)
 			if workers:
-				p_map = payload if isinstance(payload, dict) else {}
-				cid, t_path, tdir = self.__resolve_session_context(p_map)
-				used_sr = False
-				if None is not self.__quota_fn or cid or None is not tdir:
-					# 2026-12-26 "Isolate per-instance quota cache and prevent pivot-builder pacing deadlock": https://github.com/dmitry-ai/harness/issues/938
-					r, used_sr = self.__check_quota(tdir, cid, pol, workers=workers, p_map=p_map, t_path=t_path, tool_name=name)
-				if None is r:
-					eff_pol = {**pol, 'max_concurrent_workers': int(pol['self_repair_max_concurrent_workers'])} if used_sr else pol
-					r = self.__check_and_record_ramp(tdir, cid, len(workers), self.__count_running(p_map, cid, t_path), eff_pol)
+				# 2026-12-30
+				# "Enforce quota-gated ORACLE concurrency and upwork-aa role classification":
+				# https://github.com/dmitry-ai/harness/issues/1353
+				r = self.__check_workers(name, workers, pol, payload if isinstance(payload, dict) else {})
 		return r
 	# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__count_running()`
@@ -242,6 +269,14 @@ class SubagentConcurrencyPreToolGate:
 	@staticmethod
 	def __format_cap_err(active: int, requested: int, cap: int) -> str:
 		return f'Subagent worker burst blocked: {active} active + {requested} requested exceeds max_concurrent_workers={cap}; execute sequentially in parent warm cache or keep concurrent workers <= {cap}.'
+	# 2026-12-30
+	# "Enforce quota-gated ORACLE concurrency and upwork-aa role classification":
+	# https://github.com/dmitry-ai/harness/issues/1353
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_workers()`
+	@classmethod
+	def __is_all_oracle(cls, workers: list[dict[str, Any]]) -> bool:
+		from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
+		return bool(workers) and all(('ORACLE' == WorkerRoleClassifier.classify_role('', cls.__item_agent_type(it)) for it in workers))
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__iter_non_exempt_workers()`
 	@classmethod
 	def __is_exempt_reviewer(cls, item: Mapping[str, Any]) -> bool:
@@ -252,7 +287,16 @@ class SubagentConcurrencyPreToolGate:
 			from Df.Harness.Gate.ReviewPromptPreToolGate import ReviewPromptPreToolGate
 			r = None is not ReviewPromptPreToolGate.classify_review_kind(dict(item))
 		return r
+	# 2026-12-30
+	# "Enforce quota-gated ORACLE concurrency and upwork-aa role classification":
+	# https://github.com/dmitry-ai/harness/issues/1353
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_workers()`
+	@staticmethod
+	def __is_user_freestyle(p_map: Mapping[str, Any]) -> bool:
+		from Df.Harness.Gate.FreestyleReadOnlyGuard import FreestyleReadOnlyGuard
+		return 'user_freestyle' == FreestyleReadOnlyGuard.classify_payload(p_map)
 	# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__is_all_oracle()`
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__is_exempt_reviewer()`
 	# @used-by :meth:`SubagentConcurrencyPreToolGate.__iter_non_exempt_workers()`
 	@staticmethod
@@ -286,7 +330,7 @@ class SubagentConcurrencyPreToolGate:
 			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 			r = HookWorkspaceLocator.active_backend(t_path, None) if None is not t_path else None
 		return r
-	# @used-by :meth:`SubagentConcurrencyPreToolGate.check()`
+	# @used-by :meth:`SubagentConcurrencyPreToolGate.__check_workers()`
 	@staticmethod
 	def __resolve_session_context(p_map: dict) -> tuple[str, Path | None, Path | None]:
 		if not any((p_map.get(k) for k in ('conversationId', 'sessionId', 'cwd', 'dbPath', 'transcriptPath', 'workspacePaths'))):
