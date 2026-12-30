@@ -26,8 +26,13 @@ import argparse
 # "Eliminate per-test TemporaryDirectory and lazy-import duration spikes in T21":
 # https://github.com/dmitry-ai/harness/issues/1294
 import atexit
+# 2026-12-30
+# "Extract MagentoLogPruner remote PHP blob into prune_logs.php":
+# https://github.com/dmitry-ai/harness/issues/1367
+import base64
 import io
 import json
+import re
 import shutil
 import tarfile
 import tempfile
@@ -189,7 +194,11 @@ class T46(unittest.TestCase):
 		self.assertTrue(live['valid'] and (not live['dry_run']) and ['run'] == calls)
 		self.assertEqual(['var/log/mage2.pro/a.log'], live['deleted_files'])
 		self.assertEqual(['var/report/b.log'], live['missing_files'])
-		self.assertTrue(any(('is_link' in s and 'unlink' in s for s in seen)))
+		# 2026-12-30
+		# "Extract MagentoLogPruner remote PHP blob into prune_logs.php":
+		# https://github.com/dmitry-ai/harness/issues/1367
+		dec8 = [base64.b64decode(m.group(1)).decode('utf-8') for s in seen if ' -r ' not in s and (m := re.search(r"printf '%s' '([A-Za-z0-9+/=]+)'", s))]
+		self.assertTrue(any(('is_link' in d and 'unlink' in d for d in dec8)))
 	# 2026-12-27
 	# "Add confined remote log pruning to magento-sync":
 	# https://github.com/dmitry-ai/harness/issues/1116
@@ -218,7 +227,10 @@ class T46(unittest.TestCase):
 		for bad in (('/var/log/mage2.pro/a.log',), ('///var/report/123',), ('.//var/report/123',), ('\\var\\log\\mage2.pro\\a.log',)):
 			self.assertFalse(pruner.prune_logs('production', bad, dry_run=True)['valid'], bad)
 		ok = pruner.prune_logs('production', ('var/log/mage2.pro/a.log',), dry_run=False)
-		self.assertTrue(ok['valid'] and any(('/home/u/site' in s and 'explode' in s and '$rp!==$cur' in s and 'exit(2)' in s for s in seen)))
+		# 2026-12-30
+		# "Extract MagentoLogPruner remote PHP blob into prune_logs.php":
+		# https://github.com/dmitry-ai/harness/issues/1367
+		self.assertTrue(ok['valid'] and any(('/home/u/site' in s and ' -r ' not in s and '( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT;' in s and 'php -f "$_df_php" --' in s and (m := re.search(r"printf '%s' '([A-Za-z0-9+/=]+)'", s)) and (d := base64.b64decode(m.group(1)).decode('utf-8')) and d.startswith('<?php') and 'explode' in d and '$rp !== $cur' in d and 'exit(2)' in d for s in seen)))
 		paths = ('var/log/mage2.pro/a.log', 'var/report/b.log')
 		for bad_out in ({}, {'deleted_files': 'var/log/mage2.pro/a.log', 'missing_files': [], 'rejected_files': []}, {'deleted_files': [1], 'missing_files': [], 'rejected_files': []}, {'deleted_files': ['var/log/mage2.pro/a.log'], 'missing_files': [], 'rejected_files': []}, {'deleted_files': ['var/log/mage2.pro/a.log'], 'missing_files': ['var/log/mage2.pro/a.log'], 'rejected_files': []}):
 			bad_p = MagentoLogPruner(Path('.'), registry=reg, transport=self._transport(bad_out, b''))

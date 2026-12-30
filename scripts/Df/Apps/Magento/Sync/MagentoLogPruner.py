@@ -13,7 +13,10 @@ import json
 class MagentoLogPruner:
 	ALLOWED_PREFIXES = ('var/log/mage2.pro/', 'var/report/')
 	__GLOB_CHARS = frozenset({'*', '?', '[', ']'})
-	__PRUNE_PHP = r"""$r=getcwd();$rr=false===$r?false:realpath($r);$cf=isset($argv[2])?realpath($argv[2]):false;if(false===$rr||false===$cf||($rr!==$cf&&0!==strpos($rr,rtrim($cf,"/")."/"))){fwrite(STDERR,"CONFINEMENT_FAILED");exit(2);}if(!isset($argv[1])){fwrite(STDERR,"MISSING_PAYLOAD");exit(2);}$raw=base64_decode($argv[1],true);$list=false===$raw?null:json_decode($raw,true);if(!is_array($list)||array_values($list)!==$list){fwrite(STDERR,"INVALID_PAYLOAD");exit(2);}$pfx=rtrim($rr,"/")."/";$a1=$pfx."var/log/mage2.pro/";$a2=$pfx."var/report/";$del=[];$miss=[];$rej=[];foreach($list as $rel){if(!is_string($rel)||""===$rel||"/"===$rel[0]||false!==strpos($rel,"..")||false!==strpos($rel,"\0")){$rej[]=(string)$rel;continue;}if(0!==strpos($rel,"var/log/mage2.pro/")&&0!==strpos($rel,"var/report/")){$rej[]=$rel;continue;}$cur=rtrim($rr,"/");$sym=false;foreach(explode("/",$rel) as $seg){if(""===$seg||"."===$seg||".."===$seg){$sym=true;break;}$cur.="/".$seg;if(is_link($cur)){$sym=true;break;}}if($sym){$rej[]=$rel;continue;}if(!file_exists($cur)){$miss[]=$rel;continue;}$rp=realpath($cur);if(false===$rp||$rp!==$cur||(0!==strpos($rp,$a1)&&0!==strpos($rp,$a2))||!is_file($rp)){$rej[]=$rel;continue;}if(@unlink($rp)){$del[]=$rel;}else{$rej[]=$rel;}}echo json_encode(["deleted_files"=>$del,"missing_files"=>$miss,"rejected_files"=>$rej]);"""
+	# 2026-12-30
+	# "Extract MagentoLogPruner remote PHP blob into prune_logs.php":
+	# https://github.com/dmitry-ai/harness/issues/1367
+	__PRUNE_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/prune_logs.php').resolve()
 	# 2026-12-27
 	# "Add confined remote log pruning to magento-sync":
 	# https://github.com/dmitry-ai/harness/issues/1116
@@ -42,7 +45,11 @@ class MagentoLogPruner:
 		else:
 			paths_b64 = base64.b64encode(json.dumps(planned).encode('utf-8')).decode('ascii')
 			conf_q = SshPosixTransport.posix_quote(env_cfg['confinement_prefix'])
-			script = f'cd {SshPosixTransport.posix_quote(root_dir)}\nphp -r {SshPosixTransport.posix_quote(self.__PRUNE_PHP)} -- {SshPosixTransport.posix_quote(paths_b64)} {conf_q}\n'
+			# 2026-12-30
+			# "Extract MagentoLogPruner remote PHP blob into prune_logs.php":
+			# https://github.com/dmitry-ai/harness/issues/1367
+			php_b64 = base64.b64encode(self.__PRUNE_SCRIPT.read_bytes()).decode('ascii')
+			script = f'cd {SshPosixTransport.posix_quote(root_dir)}\n( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT; printf \'%s\' {SshPosixTransport.posix_quote(php_b64)} | base64 -d > "$_df_php"; php -f "$_df_php" -- {SshPosixTransport.posix_quote(paths_b64)} {conf_q} )\n'
 			res = self.__transport.run_script(env_cfg['ssh_target'], script, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'])
 			r = self.__parse_remote_output(env_name, planned, res)
 		return r
