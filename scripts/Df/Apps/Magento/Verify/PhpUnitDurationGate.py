@@ -3,7 +3,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from Df.Apps.Magento.Verify.PhpUnitWorktreeBootstrap import PhpUnitWorktreeBootstrap
 import math
+import os
 import shutil
 import subprocess
 import tempfile
@@ -19,6 +21,8 @@ class PhpUnitDurationGate:
 	# "Implement PhpUnitDurationGate CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1090
 	# @used-by :meth:`PhpUnitDurationGate.exec_cli()`
+	# @used-by tests/81–100/92.py::T92::t10
+	# @used-by tests/81–100/92.py::T92::t12
 	# @used-by tests/81–100/92.py::T92::t4
 	# @used-by tests/81–100/92.py::T92::t5
 	# @used-by tests/81–100/92.py::T92::t6
@@ -32,9 +36,17 @@ class PhpUnitDurationGate:
 	# "Implement PhpUnitDurationGate CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1090
 	# @used-by :meth:`PhpUnitDurationGate.run_target()`
-	def __exec_runner(self, cmd: list[str], junit_p: Path, limit: float, timeout: float) -> dict[str, Any]:
+	def __exec_runner(self, cmd: list[str], junit_p: Path, run_cfg: tuple[float, float, dict[str, str]]) -> dict[str, Any]:
+		limit, timeout, env_extra = run_cfg
 		try:
-			proc = self.__runner(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, check=False)
+			# 2026-12-30
+			# "Add Composer worktree bootstrap and import pre-warming to PhpUnitDurationGate":
+			# https://github.com/dmitry-ai/harness/issues/1421
+			kw: dict[str, Any] = {'capture_output': True, 'check': False, 'encoding': 'utf-8', 'errors': 'replace', 'stdin': subprocess.DEVNULL, 'text': True, 'timeout': timeout}
+			if env_extra:
+				base_env = {k: v for k, v in os.environ.items() if not k.startswith('DF_PHPUNIT_')}
+				kw['env'] = {**base_env, **env_extra}
+			proc = self.__runner(cmd, **kw)
 			r = self.__merge_proc_result(proc, junit_p, cmd, limit)
 		except (subprocess.TimeoutExpired, TimeoutError) as exc:
 			r = self.__empty_result(limit, [f'PHPUnit timed out after {timeout:.1f}s: {exc}'], exit_code=124, cmd=cmd)
@@ -45,6 +57,8 @@ class PhpUnitDurationGate:
 	# "Implement PhpUnitDurationGate CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1090
 	# @used-by :meth:`PhpUnitDurationGate.exec_cli()`
+	# @used-by tests/81–100/92.py::T92::t10
+	# @used-by tests/81–100/92.py::T92::t12
 	# @used-by tests/81–100/92.py::T92::t4
 	# @used-by tests/81–100/92.py::T92::t5
 	# @used-by tests/81–100/92.py::T92::t6
@@ -59,30 +73,36 @@ class PhpUnitDurationGate:
 		else:
 			with tempfile.TemporaryDirectory() as td:
 				junit_p = Path(td) / 'phpunit-junit.xml'
-				cmd, errs = self.__build_command(tpath, junit_p, {**self.__opts, 'config_xml': config_xml, 'php_exe': php_exe})
-				r = self.__empty_result(lim, errs) if errs else self.__exec_runner(cmd, junit_p, lim, timeout)
+				# 2026-12-30
+				# "Add Composer worktree bootstrap and import pre-warming to PhpUnitDurationGate":
+				# https://github.com/dmitry-ai/harness/issues/1421
+				cmd, env_extra, errs = self.__build_command(tpath, junit_p, {**self.__opts, 'config_xml': config_xml, 'php_exe': php_exe})
+				r = self.__empty_result(lim, errs) if errs else self.__exec_runner(cmd, junit_p, (lim, timeout, env_extra))
 		return r
 	# 2026-12-27
 	# "Implement PhpUnitDurationGate CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1090
 	# @used-by :meth:`PhpUnitDurationGate.run_target()`
 	@classmethod
-	def __build_command(cls, target: Path, junit_out: Path, opts: dict[str, Any]) -> tuple[list[str], list[str]]:
-		root = cls.__resolve_magento_root(target, opts.get('magento_root'))
+	def __build_command(cls, target: Path, junit_out: Path, opts: dict[str, Any]) -> tuple[list[str], dict[str, str], list[str]]:
+		# 2026-12-30
+		# "Add Composer worktree bootstrap and import pre-warming to PhpUnitDurationGate":
+		# https://github.com/dmitry-ai/harness/issues/1421
+		root = PhpUnitWorktreeBootstrap.resolve_magento_root(target, opts.get('magento_root'), cls.__PHPUNIT_CANDIDATES, m_latest_root=opts.get('m_latest_root'))
 		phpunit = cls.__resolve_phpunit_bin(root, opts.get('phpunit_bin'))
 		php_bin = str(opts.get('php_exe') or '').strip() or shutil.which('php') or 'php'
 		if None is phpunit:
-			r: tuple[list[str], list[str]] = ([], [f'PHPUnit binary not found for target {target.as_posix()}'])
+			r: tuple[list[str], dict[str, str], list[str]] = ([], {}, [f'PHPUnit binary not found for target {target.as_posix()}'])
 		else:
-			cmd = [php_bin, str(phpunit), '--log-junit', str(junit_out)]
-			cfg, boot = (opts.get('config_xml'), opts.get('bootstrap'))
+			boot_p, env_extra = PhpUnitWorktreeBootstrap.resolve_bootstrap(target, root, opts)
+			cmd = [php_bin, str(boot_p), str(phpunit)] if None is not boot_p and 'phpunit_worktree_bootstrap.php' == boot_p.name else [php_bin, str(phpunit)]
+			cmd.extend(['--do-not-cache-result', '--log-junit', str(junit_out)])
+			cfg = opts.get('config_xml')
 			cmd.extend(['-c', str(Path(cfg).resolve())] if None is not cfg else ['--no-configuration'])
-			if None is not boot:
-				cmd.extend(['--bootstrap', str(Path(boot).resolve())])
-			elif None is cfg and None is not root and (root / 'vendor/autoload.php').is_file():
-				cmd.extend(['--bootstrap', str((root / 'vendor/autoload.php').resolve())])
+			if None is not boot_p:
+				cmd.extend(['--bootstrap', str(boot_p)])
 			cmd.append(str(target))
-			r = (cmd, [])
+			r = (cmd, env_extra, [])
 		return r
 	# 2026-12-27
 	# "Implement PhpUnitDurationGate CLI verifier":
@@ -190,20 +210,6 @@ class PhpUnitDurationGate:
 		if 'warningtestcase' in full.lower() and full not in st['warned']:
 			st['warned'].append(full)
 			st['errors'].append(f'PHPUnit synthetic warning testcase: {full}')
-	# 2026-12-27
-	# "Implement PhpUnitDurationGate CLI verifier":
-	# https://github.com/dmitry-ai/harness/issues/1090
-	# @used-by :meth:`PhpUnitDurationGate.__build_command()`
-	@classmethod
-	def __resolve_magento_root(cls, target: Path, explicit: Path | str | None) -> Path | None:
-		r: Path | None = Path(explicit).resolve() if None is not explicit else None
-		if None is r:
-			base = target if target.is_dir() else target.parent
-			for cand in (base, *base.parents):
-				if any(((cand / rel).is_file() for rel in cls.__PHPUNIT_CANDIDATES)):
-					r = cand
-					break
-		return r
 	# 2026-12-27
 	# "Implement PhpUnitDurationGate CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1090

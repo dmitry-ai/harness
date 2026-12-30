@@ -3,11 +3,14 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from Df.Apps.Magento.Verify.PhpUnitDurationGate import PhpUnitDurationGate
+from Df.Apps.Magento.Verify.PhpUnitWorktreeBootstrap import PhpUnitWorktreeBootstrap
 from Df.Harness.App.AppRegistry import AppRegistry
 from Df.Harness.lib import cli_registry_defs, cli_registry_handlers
 import argparse
+import os
 import tempfile
 import unittest
+from unittest.mock import patch
 # 2026-12-27
 # "Implement PhpUnitDurationGate CLI verifier":
 # https://github.com/dmitry-ai/harness/issues/1090
@@ -177,9 +180,83 @@ class T92(unittest.TestCase):
 			self.assertTrue('-c' in cmds[0] and '--bootstrap' in cmds[0] and '--no-configuration' not in cmds[0])
 			both = PhpUnitDurationGate.exec_cli(SimpleNamespace(target=tf, junit_xml=cfg, max_seconds=0.1))
 			self.assertTrue((not both['valid']) and any(('combine' in e.lower() for e in both['errors'])))
+	# 2026-12-30
+	# "Add Composer worktree bootstrap and import pre-warming to PhpUnitDurationGate":
+	# https://github.com/dmitry-ai/harness/issues/1421
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			store, _ = self._seed_store(base / 'store')
+			wt = base / 'wt-core'
+			tf = wt / 'Catalog/Test/Image.php'
+			tf.parent.mkdir(parents=True)
+			(wt / 'composer.json').write_text('{"name":"mage2pro/core","type":"magento2-module","autoload":{"psr-4":{"Df\\\\":""}}}', encoding='utf-8')
+			tf.write_text('<?php\nuse Df\\Catalog\\Plugin\\Image;\n', encoding='utf-8')
+			seen: dict[str, object] = {}
+			# @used-by :meth:`T92.t10()`
+			def _run(cmd, **kw):
+				seen['cmd'], seen['env'] = (list(cmd), dict(kw.get('env') or {}))
+				Path(cmd[cmd.index('--log-junit') + 1]).write_text("<testsuite><testcase classname='Df\\Catalog\\Test\\Image' name='t01' time='0.01'/></testsuite>", encoding='utf-8')
+				return SimpleNamespace(returncode=0, stdout='', stderr='')
+			res = PhpUnitDurationGate(opts={'magento_root': store}, runner_fn=_run).run_target(tf, php_exe='php')
+			self.assertTrue(res['valid'])
+			boot_arg = Path(seen['cmd'][seen['cmd'].index('--bootstrap') + 1])
+			self.assertEqual('phpunit_worktree_bootstrap.php', boot_arg.name)
+			self.assertEqual((str(store), str(wt), 'mage2pro/core', str(tf)), (seen['env']['DF_PHPUNIT_MAGENTO_ROOT'], seen['env']['DF_PHPUNIT_WORKTREE_ROOT'], seen['env']['DF_PHPUNIT_PACKAGE_NAME'], seen['env']['DF_PHPUNIT_TARGET_FILE']))
+	# 2026-12-30
+	# "Add Composer worktree bootstrap and import pre-warming to PhpUnitDurationGate":
+	# https://github.com/dmitry-ai/harness/issues/1421
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			store, bare_tf = self._seed_store(base / 'store')
+			boot0, env0 = PhpUnitWorktreeBootstrap.resolve_bootstrap(bare_tf, store, {})
+			self.assertEqual(((store / 'vendor/autoload.php').resolve(), {}), (boot0, env0))
+			imp_tf = store / 'app/code/Acme/Demo/Test/A.php'
+			imp_tf.parent.mkdir(parents=True)
+			imp_tf.write_text('<?php\nuse Acme\\Demo\\Model\\Foo;\n', encoding='utf-8')
+			boot1, env1 = PhpUnitWorktreeBootstrap.resolve_bootstrap(imp_tf, store, {})
+			self.assertTrue(None is not boot1 and boot1.is_file() and 'phpunit_worktree_bootstrap.php' == boot1.name)
+			self.assertEqual({'DF_PHPUNIT_MAGENTO_ROOT': str(store), 'DF_PHPUNIT_TARGET_FILE': str(imp_tf)}, env1)
+			m_root = PhpUnitWorktreeBootstrap.resolve_magento_root(imp_tf, None, ('vendor/bin/phpunit',))
+			self.assertEqual(store, m_root)
+			out_tf, ml = (base / 'ext/A.php', base / 'ml')
+			out_tf.parent.mkdir(parents=True)
+			(base / 'ext/composer.json').write_text('{"name":"mage2pro/core","type":"magento2-module"}', encoding='utf-8')
+			ml_store, _ = self._seed_store(ml / 'Ⰿ/≻/♕/⛯/𝐖/2/latest/⛯')
+			self.assertEqual(ml_store.resolve(), PhpUnitWorktreeBootstrap.resolve_magento_root(out_tf, None, ('vendor/bin/phpunit',), m_latest_root=ml))
+	# 2026-12-30
+	# "Add Composer worktree bootstrap and import pre-warming to PhpUnitDurationGate":
+	# https://github.com/dmitry-ai/harness/issues/1421
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			store, _ = self._seed_store(Path(td).resolve() / 'store')
+			imp_tf = store / 'app/code/Acme/Demo/Test/A.php'
+			imp_tf.parent.mkdir(parents=True)
+			imp_tf.write_text('<?php\nuse Acme\\Demo\\Model\\Foo;\n', encoding='utf-8')
+			seen: dict[str, object] = {}
+			# @used-by :meth:`T92.t12()`
+			def _run(cmd, **kw):
+				seen['cmd'], seen['env'] = (list(cmd), dict(kw.get('env') or {}))
+				Path(cmd[cmd.index('--log-junit') + 1]).write_text("<testsuite><testcase classname='A' name='t01' time='0.01'/></testsuite>", encoding='utf-8')
+				return SimpleNamespace(returncode=0, stdout='', stderr='')
+			with patch.dict(os.environ, {'DF_PHPUNIT_PACKAGE_NAME': 'stale/pkg', 'DF_PHPUNIT_WORKTREE_ROOT': '/stale/wt'}):
+				res = PhpUnitDurationGate(runner_fn=_run).run_target(imp_tf, php_exe='php')
+			self.assertTrue(res['valid'])
+			boot_arg = Path(seen['cmd'][seen['cmd'].index('--bootstrap') + 1])
+			self.assertEqual(str(boot_arg), seen['cmd'][1])
+			self.assertIn('--do-not-cache-result', seen['cmd'])
+			self.assertLess(seen['cmd'].index(str(boot_arg)), seen['cmd'].index('--log-junit'))
+			self.assertTrue('DF_PHPUNIT_WORKTREE_ROOT' not in seen['env'] and 'DF_PHPUNIT_PACKAGE_NAME' not in seen['env'])
 	# 2026-12-27
 	# "Implement PhpUnitDurationGate CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1090
+	# @used-by :meth:`T92.t10()`
+	# @used-by :meth:`T92.t11()`
+	# @used-by :meth:`T92.t12()`
 	# @used-by :meth:`T92.t4()`
 	# @used-by :meth:`T92.t5()`
 	# @used-by :meth:`T92.t6()`
@@ -188,6 +265,8 @@ class T92(unittest.TestCase):
 	@staticmethod
 	def _seed_store(root: Path) -> tuple[Path, Path]:
 		(root / 'vendor/bin').mkdir(parents=True, exist_ok=True)
+		(root / 'bin').mkdir(parents=True, exist_ok=True)
+		(root / 'bin/magento').write_text('#!/usr/bin/env php\n', encoding='utf-8')
 		(root / 'vendor/bin/phpunit').write_text('#!/usr/bin/env php\n', encoding='utf-8')
 		(root / 'vendor/autoload.php').write_text('<?php\n', encoding='utf-8')
 		tf = root / 'vendor/mage2pro/core/Payment/Test/Method.php'

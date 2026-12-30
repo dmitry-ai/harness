@@ -131,6 +131,7 @@ class ProjectDetector:
 	# @used-by :meth:`Df.Apps.Magento.Common.MagentoWorkspaceRouter.MagentoWorkspaceRouter.resolve_context()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.__idea_php_level()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.__resolve_store_dir()`
+	# @used-by :meth:`Df.Apps.Magento.Verify.PhpUnitWorktreeBootstrap.PhpUnitWorktreeBootstrap.__m_latest_magento_root()`
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.audit()`
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.apply()`
 	# @used-by :meth:`ProjectDetector.detect()`

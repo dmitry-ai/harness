@@ -175,6 +175,7 @@ class ComposerModuleLocator:
 	# @used-by :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.__composer_php_parts()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.__route_project()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.__scan_mage2pro()`
+	# @used-by :meth:`Df.Apps.Magento.Verify.PhpUnitWorktreeBootstrap.PhpUnitWorktreeBootstrap.__find_module()`
 	@staticmethod
 	def read_manifest(repo: Path) -> dict[str, Any] | None:
 		p = Path(repo).resolve() / 'composer.json'
