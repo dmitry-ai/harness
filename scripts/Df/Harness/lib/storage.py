@@ -271,6 +271,8 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__update_locked()`
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__persist_if_dirty()`
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.sync_ledger()`
+# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__rollback_written()`
+# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__write_planned()`
 # @used-by :meth:`Df.Harness.Issue.IssueAtomicityVerifier.IssueAtomicityVerifier.__write_disk_cache()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__save_checkpoint()`
 # @used-by :meth:`Df.Harness.Issue.IssueFirstPostToolReceipt.IssueFirstPostToolReceipt.capture_pre_call_snapshot()`
@@ -298,6 +300,7 @@ def dfh_read_addressed_json(path: Path, *, suffix: str='', stem_match: bool=Fals
 # @used-by tests/121–140/129.py::T129::t12
 # @used-by tests/121–140/129.py::T129::t13
 # @used-by tests/121–140/139.py
+# @used-by tests/41–60/59.py::T59::t11
 def dfh_replace_bytes(path: Path, data: bytes) -> None:
 	AtomicWriter(path, data, mode='replace').run()
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_conflict()`

@@ -12,6 +12,10 @@ from Df.Harness.Idea.ProjectDetector import ProjectDetector
 from Df.Harness.Idea.PropertiesResolver import PropertiesResolver
 from Df.Harness.Idea.WorkspaceAuditor import WorkspaceAuditor
 from Df.Harness.Idea.WorkspaceXmlBuilder import WorkspaceXmlBuilder
+# 2026-12-31
+# "Make IDEA WorkspaceGenerator writes atomic with preimage rollback":
+# https://github.com/dmitry-ai/harness/issues/1452
+from Df.Harness.lib.storage import dfh_replace_bytes
 import subprocess
 # 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 class WorkspaceGenerator:
@@ -19,6 +23,7 @@ class WorkspaceGenerator:
 	# @used-by :meth:`Df.Harness.Idea.IdeaCli.IdeaCli.__exec_apply()`
 	# @used-by tests/41–60/59.py
 	# @used-by tests/41–60/59.py::T59::t10
+	# @used-by tests/41–60/59.py::T59::t11
 	# @used-by tests/41–60/59.py::T59::t2
 	# @used-by tests/41–60/59.py::T59::t3
 	# @used-by tests/41–60/59.py::T59::t4
@@ -102,6 +107,7 @@ class WorkspaceGenerator:
 	# @used-by :meth:`Df.Harness.Idea.IdeaCli.IdeaCli.__exec_apply()`
 	# @used-by tests/41–60/59.py
 	# @used-by tests/41–60/59.py::T59::t10
+	# @used-by tests/41–60/59.py::T59::t11
 	# @used-by tests/41–60/59.py::T59::t2
 	# @used-by tests/41–60/59.py::T59::t3
 	# @used-by tests/41–60/59.py::T59::t4
@@ -178,6 +184,19 @@ class WorkspaceGenerator:
 			slot = int(tail) if tail.isdigit() else idx
 			planned[inst_dir / '.idea/.name'] = InstanceXmlBuilder.render_name_file(title_prefix, slot, slot1_suffix)
 		return planned
+	# 2026-12-31
+	# "Make IDEA WorkspaceGenerator writes atomic with preimage rollback":
+	# https://github.com/dmitry-ai/harness/issues/1452
+	# @used-by :meth:`WorkspaceGenerator.__write_planned()`
+	@staticmethod
+	def __record_missing_dirs(parent: Path, created_dirs: list[Path], seen_dirs: set[Path]) -> None:
+		cur = parent
+		while (not cur.exists()) and cur not in seen_dirs:
+			seen_dirs.add(cur)
+			created_dirs.append(cur)
+			if cur == cur.parent:
+				break
+			cur = cur.parent
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`WorkspaceGenerator.__collect_plan()`
 	@staticmethod
@@ -201,20 +220,46 @@ class WorkspaceGenerator:
 		else:
 			r = ctx.project_name
 		return r
+	# 2026-12-31
+	# "Make IDEA WorkspaceGenerator writes atomic with preimage rollback":
+	# https://github.com/dmitry-ai/harness/issues/1452
+	# @used-by :meth:`WorkspaceGenerator.__write_planned()`
+	@staticmethod
+	def __rollback_written(preimages: list[tuple[Path, bytes | None]], created_dirs: list[Path], exc: BaseException) -> None:
+		failed: list[str] = []
+		for path, old_raw in reversed(preimages):
+			try:
+				path.unlink(missing_ok=True) if None is old_raw else dfh_replace_bytes(path, old_raw)
+			except OSError as rb_err:
+				failed.append(f'{path.as_posix()}: {rb_err}')
+		for d in sorted(created_dirs, key=lambda p: len(p.parts), reverse=True):
+			try:
+				d.rmdir()
+			except OSError:
+				pass
+		if failed:
+			exc.add_note(f"Rollback failed for {len(failed)} path(s): {'; '.join(failed)}")
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`WorkspaceGenerator.__apply_rename_only()`
 	# @used-by :meth:`WorkspaceGenerator.__finish_apply()`
 	@staticmethod
 	def __write_planned(planned: dict[Path, str], planned_bin: dict[Path, bytes]) -> None:
-		dir_new: dict[Path, bool] = {}
-		for path, raw in (*((p, b.encode('utf-8')) for p, b in planned.items()), *planned_bin.items()):
-			parent = path.parent
-			if parent not in dir_new:
-				dir_new[parent] = not parent.is_dir()
-				if dir_new[parent]:
-					parent.mkdir(parents=True, exist_ok=True)
-			if dir_new[parent] or (not path.is_file()) or path.read_bytes() != raw:
-				path.write_bytes(raw)
+		# 2026-12-31
+		# "Make IDEA WorkspaceGenerator writes atomic with preimage rollback":
+		# https://github.com/dmitry-ai/harness/issues/1452
+		items = (*((p, b.replace('\r\n', '\n').encode('utf-8')) for p, b in planned.items()), *planned_bin.items())
+		preimages: list[tuple[Path, bytes | None]] = []
+		created_dirs, seen_dirs = ([], set())
+		try:
+			for path, raw in items:
+				old_raw = path.read_bytes() if path.is_file() else None
+				if old_raw != raw:
+					WorkspaceGenerator.__record_missing_dirs(path.parent, created_dirs, seen_dirs)
+					preimages.append((path, old_raw))
+					dfh_replace_bytes(path, raw)
+		except BaseException as exc:
+			WorkspaceGenerator.__rollback_written(preimages, created_dirs, exc)
+			raise
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :meth:`WorkspaceGenerator.__init__()`
 	@staticmethod

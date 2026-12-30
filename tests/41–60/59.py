@@ -8,6 +8,7 @@ from Df.Harness.Idea.JvmMacroVerifier import JvmMacroVerifier
 from Df.Harness.Idea.ProjectContext import ProjectContext
 from Df.Harness.Idea.PropertiesResolver import PropertiesResolver
 from Df.Harness.Idea.WorkspaceAuditor import WorkspaceAuditor
+from Df.Harness.Idea import WorkspaceGenerator as wg_mod
 from Df.Harness.Idea.WorkspaceGenerator import WorkspaceGenerator
 from Df.Harness.lib import cli_registry_defs
 from Df.Harness.lib.path_resolve import dfh_load_registry
@@ -36,6 +37,34 @@ class T59(unittest.TestCase):
 		re_res = gen.apply(root, IdeaModels.ApplyOptions(instances=2))
 		self.assertTrue(re_res['valid'] and (root / '.idea/m-latest--2/.idea/icon.svg').is_file())
 		self.assertEqual('ML', re_res['title_prefix'])
+	# 2026-12-31
+	# "Make IDEA WorkspaceGenerator writes atomic with preimage rollback":
+	# https://github.com/dmitry-ai/harness/issues/1452
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		root = self._tmp_root('t11-atomic')
+		self._seed_v2_magento(root)
+		u_iml = root / '.idea/_.iml'
+		u_iml.parent.mkdir(parents=True, exist_ok=True)
+		u_iml.write_bytes(b'<old-iml/>')
+		orig_rep, seen, fail_rb = (wg_mod.dfh_replace_bytes, [], [False])
+		# @used-by :meth:`T59.t11()`
+		def _boom(path: Path, data: bytes) -> None:
+			seen.append(path)
+			if 5 == len(seen) or (fail_rb[0] and 5 < len(seen) and path == u_iml):
+				raise OSError('disk full')
+			orig_rep(path, data)
+		with patch.object(wg_mod, 'dfh_replace_bytes', side_effect=_boom):
+			with self.assertRaises(OSError):
+				WorkspaceGenerator(idea_running_fn=lambda: []).apply(root, IdeaModels.ApplyOptions(instances=1, title_prefix='RB'))
+			self.assertEqual(b'<old-iml/>', u_iml.read_bytes())
+			self.assertFalse((root / '.idea/.properties').exists() or (root / '.idea/t11-atomic--1/.idea/.name').exists())
+			self.assertEqual(((), False), (ProjectContext.scan(root).existing_instances, (root / '.idea/t11-atomic--1').exists()))
+			seen.clear()
+			fail_rb[0] = True
+			with self.assertRaises(OSError) as cm:
+				WorkspaceGenerator(idea_running_fn=lambda: []).apply(root, IdeaModels.ApplyOptions(instances=1, title_prefix='RB'))
+		self.assertTrue(any(('Rollback failed' in n for n in getattr(cm.exception, '__notes__', ()))))
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
@@ -190,6 +219,7 @@ class T59(unittest.TestCase):
 		self.assertIn('<content url="file://$MODULE_DIR$">', joined)
 		self.assertIn('missing or empty <content url>', joined)
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+	# @used-by :meth:`T59.t11()`
 	# @used-by :meth:`T59.t5()`
 	# @used-by :meth:`T59.t6()`
 	# @used-by :meth:`T59.t9()`
@@ -213,6 +243,7 @@ class T59(unittest.TestCase):
 		(root / '.agents/rules/90-project.md').write_text('# P\n', encoding='utf-8')
 		return m_root
 	# 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
+	# @used-by :meth:`T59.t11()`
 	# @used-by :meth:`T59.t5()`
 	# @used-by :meth:`T59.t6()`
 	# @used-by :meth:`T59.t7()`
