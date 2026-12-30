@@ -39,6 +39,16 @@ def _is_tier0_path(norm: str, name: str) -> bool:
 # @used-by :func:`dfh_classify_provenance_tier()`
 def _is_tier2_path(norm: str, name: str) -> bool:
 	return name in _TIER2_NAMES or any((seg in norm for seg in _TIER2_SEGMENTS)) or bool(re.search('/\\ua66e/(?:[^/]+/)?\\u227a/', norm)) or norm.endswith('-audit.json')
+# 2026-12-30
+# "Implement JournalCoordinate value object, JournalCoordinateResolver, and manual journal provenance":
+# https://github.com/dmitry-ai/harness/issues/1412
+# @used-by :func:`dfh_classify_provenance_tier()`
+def _journal_provenance_tier(path: Path, norm: str) -> str | None:
+	r: str | None = None
+	if 'ꙮ' in norm:
+		from Df.Harness.Journal.JournalCoordinateResolver import JournalCoordinateResolver
+		r = JournalCoordinateResolver.classify_journal_provenance(path)
+	return r
 # @used-by :func:`dfh_resolve_local_href()`
 def _resolve_candidate_file(cand: Path) -> Path | None:
 	r: Path | None = None
@@ -61,12 +71,18 @@ def _resolve_candidate_file(cand: Path) -> Path | None:
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__build_hydrated_info()`
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__resolve_source_info()`
 # @used-by :meth:`Df.Harness.Grounding.Tier0Index.Tier0Index.__scan_base_dir()`
+# @used-by tests/181–200/184.py::T184::t5
 def dfh_classify_provenance_tier(path: Path, root: Path | None=None) -> str:
 	_ = root
 	norm = '/' + path.as_posix().lower().lstrip('/')
 	name = path.name.lower()
+	# 2026-12-30
+	# "Implement JournalCoordinate value object, JournalCoordinateResolver, and manual journal provenance":
+	# https://github.com/dmitry-ai/harness/issues/1412
 	if _is_tier2_path(norm, name):
 		r = 'tier_2'
+	elif None is not (j_tier := _journal_provenance_tier(path, norm)):
+		r = j_tier
 	elif _is_tier0_path(norm, name):
 		r = 'tier_0'
 	else:

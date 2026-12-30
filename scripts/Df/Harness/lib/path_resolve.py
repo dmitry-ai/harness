@@ -252,6 +252,7 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by tests/141–160/155.py
 # @used-by tests/141–160/155.py::T155::_run_capturer
 # @used-by tests/141–160/156.py
+# @used-by tests/181–200/184.py::T184::t5
 # @used-by tests/1–20/8.py
 def dfh_project_paths(path_or_root: str | Path, *, registry: Any=None, env: dict[str, str] | None=None, exact_root: bool=False, journal_sig_fn: Any=None) -> ProjectPaths:
 	reg = registry or dfh_load_registry(env=env)
@@ -395,11 +396,13 @@ def dfh_tool_value(name: str, *, project_root: str | Path | None=None, registry:
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.run()`
 # @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.resolve_primary()`
 # @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.harness_turns_dir()`
+# @used-by :meth:`Df.Harness.Journal.JournalCoordinateResolver.JournalCoordinateResolver.__var()`
 # @used-by :meth:`Df.Harness.Model.ModelQuarantineStore.ModelQuarantineStore.__default_store_path()`
 # @used-by :meth:`Df.Harness.Perf.HookTimingLogRepository.HookTimingLogRepository.__resolve_store()`
 # @used-by :meth:`Df.Harness.Receipt.CrossRepoReceiptLocator.CrossRepoReceiptLocator.__harness_turns_dir()`
 # @used-by :meth:`Df.Harness.Receipt.HermeticTestFirewall.HermeticTestFirewall.__harness_roots()`
 # @used-by :meth:`Df.Harness.Runtime.SettingsLoader.SettingsLoader.__resolve_file()`
+# @used-by tests/181–200/184.py::T184::t5
 def dfh_var_value(name: str, *, registry: Any=None) -> str:
 	reg = registry or dfh_load_registry()
 	if name not in reg.resolved_variables:

@@ -517,6 +517,7 @@ class ProjectPaths:
 	# @used-by :meth:`Df.Harness.Upwork.ProjectInitializer.ProjectInitializer.__init_locked_state()`
 	# @used-by :meth:`Df.Harness.Workflow.HealthAuditor.HealthAuditor.__check_deliverable_links()`
 	# @used-by :meth:`Df.Harness.Workflow.StatusSnapshotBuilder.StatusSnapshotBuilder.__proposals()`
+	# @used-by tests/181–200/184.py::T184::t5
 	def path(self, name: str, default: str | Path | None=None) -> Path | None:
 		if name in ('journal_dir', 'journal_req_dir', 'journal_res_dir'):
 			self.__ensure_journal_initialized()
