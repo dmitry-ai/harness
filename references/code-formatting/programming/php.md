@@ -11,7 +11,7 @@ Derived from `mage2pro/core` (`765` `.php` files).
 1. Place `namespace ...;` directly below `<?php` and `use ...;` imports directly below `namespace` without blank lines.  
 1. Keep `use` imports sorted alphabetically (case-insensitive).  
 1. Always assign short uppercase aliases for imported classes and interfaces (for example, `use Throwable as Th;`, `use Magento\Framework\UrlInterface as U;`, `use Magento\Sales\Model\Order as O;`), and alias an extended parent class as `_P` (`use Magento\Framework\View\Element\AbstractBlock as _P;`).  
-1. Explicitly document the type of local and template variables when not obvious from syntax using trailing `/** @var Type $var */` PHPDoc (`$store = df_store(); /** @var S $store */`), in both `.php` and `.phtml`.  
+1. Explicitly document the type of local and template variables when not obvious from syntax using trailing `/** @var Type $var */` PHPDoc on the same line (`$store = df_store(); /** @var S $store */`, `$rc = $this->createMock(RC::class); /** @var RC&MockObject $rc */`) whenever the combined line fits within IntelliJ IDEA's `130` visual columns (counting `\t` as `4`; place `/** @var ... */` on the preceding line only when the combined line exceeds `130` columns), and in production PHP pair Magento `*Interface` aliases with their concrete implementation class (`/** @var IMetadata|Metadata $meta */`, `/** @var IAdapter|Mysql $conn */`, `/** @var ICache|Cache $c */`, `/** @var IState|State $state */`) so IDE static analysis resolves implementation methods cleanly.  
 
 ## Classes, Visibility, and Members
 

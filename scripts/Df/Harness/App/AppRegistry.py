@@ -257,6 +257,8 @@ class AppRegistry:
 	# @used-by tests/161–180/169.py::T169::t5
 	# @used-by tests/161–180/170.py::T170::_seed
 	# @used-by tests/161–180/170.py::T170::t4
+	# @used-by tests/181–200/185.py::T185::_seed
+	# @used-by tests/181–200/185.py::T185::t4
 	# @used-by tests/1–20/14.py::T14::t19
 	# @used-by tests/1–20/16.py::T16::t5
 	# @used-by tests/21–40/36.py::T36::t5

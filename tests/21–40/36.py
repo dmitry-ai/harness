@@ -131,7 +131,11 @@ class T36(unittest.TestCase):
 		# "Enforce mage2pro/core reuse-first policy and 3x-in-5-years helper uniqueness gate":
 		# https://github.com/dmitry-ai/harness/issues/1336
 		# RATCHET-OK: Issue #1336 adds registered waivable Magento aspect magento.core_reuse_first (priority 149) to apps/magento/app.json
-		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown', 'magento.env_config_transfer', 'magento.module_release', 'magento.composer_version_digits', 'magento.php_test_hygiene', 'magento.php_di_abi_compatibility', 'magento.core_fix_module_scope', 'magento.module_mirror_compat', 'magento.core_reuse_first'), tuple((s.id for s in specs)))
+		# 2026-12-30
+		# "Enforce inline 130-column PHPDoc @var placement and Interface|Implementation unions":
+		# https://github.com/dmitry-ai/harness/issues/1386
+		# RATCHET-OK: Issue #1386 adds registered waivable Magento aspect magento.php_doc_style (priority 150) to apps/magento/app.json
+		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown', 'magento.env_config_transfer', 'magento.module_release', 'magento.composer_version_digits', 'magento.php_test_hygiene', 'magento.php_di_abi_compatibility', 'magento.core_fix_module_scope', 'magento.module_mirror_compat', 'magento.core_reuse_first', 'magento.php_doc_style'), tuple((s.id for s in specs)))
 		self.assertEqual(ComposerVersionDigitsCheck.ASPECT_ID, specs[5].id)
 		self.assertEqual(('Df.Apps.Magento.Aspect.MagentoEnvConfigTransferCheck', 'Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck', 'Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck', 'Df.Apps.Magento.Aspect.MagentoCoreReuseCheck'), (specs[3].module_path, specs[8].module_path, specs[9].module_path, specs[10].module_path))
 		self.assertTrue(all((Polarity.DEFAULT_ENFORCED == s.polarity and s.waivable and bool(s.description) for s in specs)))
