@@ -28,6 +28,10 @@ PURPOSES = {'AA': 'Independent substantive review of the five stages and KB cons
 # https://github.com/dmitry-ai/harness/issues/1352
 RETIRED_GENERATED_ROLE_FILES = ('agents/af-worker.md', 'platforms/opencode/agents/af-worker.md', 'platforms/codex/agents/upwork-af.toml')
 START = '<!-- harness:native-loader:start -->'
+# 2026-12-30
+# "Extract native_links inline Node.js junction blob into create_junction.mjs":
+# https://github.com/dmitry-ai/harness/issues/1378
+_JUNCTION_SCRIPT = (Path(__file__).resolve().parents[1] / 'Config/Js/create_junction.mjs').resolve()
 # @used-by :func:`Df.Harness.lib.native_ag_plan._resolve_shared_owned_hash()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_antigravity_plan()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_profile_state()`
@@ -83,6 +87,7 @@ def dfh_configuration(primary: str | Path, *, settings_fn: Any=None) -> dict:
 # @used-by :func:`agent_tools.native_profiles._directory_link()`
 # @used-by :func:`dfh_restore_directory_link()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.ManagedLink.ManagedLink.create()`
+# @used-by tests/161–180/176.py::T176::t6
 def dfh_directory_link(target: str | Path, path: str | Path, primary: str | Path, *, settings_fn: Any=None) -> None:
 	path_p = Path(path)
 	dfh_prepare_link_parent(path_p, 'skill')
@@ -90,7 +95,10 @@ def dfh_directory_link(target: str | Path, path: str | Path, primary: str | Path
 		path_p.symlink_to(target, target_is_directory=True)
 	else:
 		node = (dfh_configuration(primary, settings_fn=settings_fn)['platforms'].get('codex') or {}).get('node', 'node')
-		result = subprocess.run([node, '-e', "require('node:fs').symlinkSync(process.argv[1],process.argv[2],'junction')", str(target), str(path_p)], capture_output=True, text=True, timeout=15)
+		# 2026-12-30
+		# "Extract native_links inline Node.js junction blob into create_junction.mjs":
+		# https://github.com/dmitry-ai/harness/issues/1378
+		result = subprocess.run([node, str(_JUNCTION_SCRIPT), str(target), str(path_p)], capture_output=True, text=True, timeout=15)
 		if result.returncode:
 			raise OSError(f'Directory junction creation failed: {result.stderr.strip()}')
 # @used-by :func:`Df.Harness.lib.native_codex_roles._handle_existing_codex_link()`

@@ -17,7 +17,12 @@ from Df.Harness.Text.Browser.ChromeSettingsPipeRunner import ChromeSettingsPipeR
 # "Extract codex_control inline Node.js blob into codex_shared_control.mjs":
 # https://github.com/dmitry-ai/harness/issues/1376
 from Df.Harness.lib.codex_control import dfh_shared_control
+# 2026-12-30
+# "Extract native_links inline Node.js junction blob into create_junction.mjs":
+# https://github.com/dmitry-ai/harness/issues/1378
+from Df.Harness.lib.native_links import dfh_directory_link
 import json
+import tempfile
 import unittest
 # 2026-12-30
 # "Extract MagentoCommentDiffSpecification tokenizer PHP blob into comment_diff_tokenize.php":
@@ -103,3 +108,23 @@ class T176(unittest.TestCase):
 		self.assertEqual(['node', str(expected), ui_path.as_uri()], seen[0][0])
 		self.assertTrue('-e' not in seen[0][0] and '--input-type=module' not in seen[0][0])
 		self.assertEqual({'command': 'ping'}, json.loads(seen[0][1]))
+	# 2026-12-30
+	# "Extract native_links inline Node.js junction blob into create_junction.mjs":
+	# https://github.com/dmitry-ai/harness/issues/1378
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		seen: list[list[str]] = []
+		# @used-by :meth:`T176.t6()`
+		def _run(cmd: list[str], **_kw: object) -> SimpleNamespace:
+			seen.append(list(cmd))
+			return SimpleNamespace(returncode=0, stderr='', stdout='')
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			tgt, dst = (root / 'src', root / 'dst/link')
+			tgt.mkdir()
+			with patch('Df.Harness.lib.native_links.os.name', 'nt'), patch('Df.Harness.lib.native_links.subprocess.run', side_effect=_run):
+				dfh_directory_link(tgt, dst, root, settings_fn=lambda _p=None: {'platforms': {'codex': {'node': 'node'}}})
+		expected = (Path(__file__).resolve().parents[2] / 'scripts/Df/Harness/Config/Js/create_junction.mjs').resolve()
+		self.assertTrue(expected.is_file())
+		self.assertEqual(['node', str(expected), str(tgt), str(dst)], seen[0])
+		self.assertNotIn('-e', seen[0])
