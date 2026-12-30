@@ -26,6 +26,10 @@ from Df.Apps.Magento.Sync.MagentoSnapshotReconciler import MagentoSnapshotReconc
 # "Encapsulate Magento snapshot pull options in frozen SnapshotPullRequest":
 # https://github.com/dmitry-ai/harness/issues/1201
 from Df.Apps.Magento.Sync.SnapshotPullRequest import SnapshotPullRequest
+# 2026-12-30
+# "Verify local Magento sales_sequence_profile suffix against port":
+# https://github.com/dmitry-ai/harness/issues/1321
+from Df.Apps.Magento.Verify.LocalSequenceSuffixVerifier import LocalSequenceSuffixVerifier
 # 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
 from Df.Apps.Magento.Verify.MagentoLocalVhostCheck import MagentoLocalVhostCheck
 from Df.Core.lib.git import df_git_read_text
@@ -65,8 +69,17 @@ class MagentoCliAdapter:
 	def __env_verify_headers(ec: Mapping[str, Any]) -> Mapping[str, str] | None:
 		raw = ec.get('verify_headers') or (ec.get('extra') or {}).get('verify_headers')
 		return raw if isinstance(raw, Mapping) else None
-	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
+	# 2026-12-30
+	# "Verify local Magento sales_sequence_profile suffix against port":
+	# https://github.com/dmitry-ai/harness/issues/1321
 	# @used-by :meth:`MagentoCliAdapter.exec_verify_local()`
+	@classmethod
+	def __evaluate_local_preflight(cls, args: Any, ec: Mapping[str, Any], store_root: Path | str | None) -> dict[str, Any]:
+		vhost = cls.__evaluate_local_vhost(args.project, ec, store_root)
+		seq = LocalSequenceSuffixVerifier.evaluate(ec, store_root=store_root, urls=tuple(getattr(args, 'url', None) or ()))
+		return {'checks': [*vhost['checks'], *seq['checks']], 'errors': [*vhost['errors'], *seq['errors']], 'sequence_suffix_check': seq, 'valid': bool(vhost['valid'] and seq['valid']), 'vhost_check': vhost}
+	# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
+	# @used-by :meth:`MagentoCliAdapter.__evaluate_local_preflight()`
 	@staticmethod
 	def __evaluate_local_vhost(project_root: Path | str, ec: Mapping[str, Any], store_root: Path | str | None) -> dict[str, Any]:
 		if 'local' != str(ec.get('kind') or 'local').strip().lower():
@@ -239,11 +252,17 @@ class MagentoCliAdapter:
 		if urls or assets or 30.0 != timeout:
 			ver = ver_obj.verify(urls or ec.get('verify_urls') or (), asset_urls=assets or ec.get('critical_assets') or (), timeout=timeout, headers=cls.__env_verify_headers(ec))
 			rec = orch.receipts.save(ec['name'], repo_heads=ctx['heads'], non_git_digests=ctx['ng'], payload_sha256=ctx['p_sha'], valid=bool(ver['valid']), checks=ver['checks'], conversation_id=str(getattr(args, 'conversation', '') or ''), owner=str(getattr(args, 'owner', '') or ''))
-			r: dict[str, Any] = {'env': env_name, 'errors': list(ver.get('errors') or ()), 'exit_code': 0 if ver['valid'] else 2, 'receipt': rec, 'valid': bool(ver['valid']), 'verification': ver, 'vhost_check': ctx['vhost_check']}
+			# 2026-12-30
+			# "Verify local Magento sales_sequence_profile suffix against port":
+			# https://github.com/dmitry-ai/harness/issues/1321
+			r: dict[str, Any] = {'env': env_name, 'errors': list(ver.get('errors') or ()), 'exit_code': 0 if ver['valid'] else 2, 'receipt': rec, 'sequence_suffix_check': ctx['sequence_suffix_check'], 'valid': bool(ver['valid']), 'verification': ver, 'vhost_check': ctx['vhost_check']}
 		else:
 			res = orch.verify_local(env_name=env_name, repo_heads=ctx['heads'], non_git_digests=ctx['ng'], payload_sha256=ctx['p_sha'], owner=getattr(args, 'owner', None), conversation_id=str(getattr(args, 'conversation', '') or ''))
 			ver_errs = list((res.get('verification') or {}).get('errors') or ())
-			r = {**res, 'env': env_name, 'errors': ver_errs, 'exit_code': 0 if res.get('valid') else 2, 'vhost_check': ctx['vhost_check']}
+			# 2026-12-30
+			# "Verify local Magento sales_sequence_profile suffix against port":
+			# https://github.com/dmitry-ai/harness/issues/1321
+			r = {**res, 'env': env_name, 'errors': ver_errs, 'exit_code': 0 if res.get('valid') else 2, 'sequence_suffix_check': ctx['sequence_suffix_check'], 'vhost_check': ctx['vhost_check']}
 		return r
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by :meth:`MagentoCliAdapter.__exec_deploy_run()`
@@ -353,6 +372,8 @@ class MagentoCliAdapter:
 		return r
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :meth:`MagentoCliAdapter.exec_deploy()`
+	# @used-by tests/161–180/163.py::T163::t5
+	# @used-by tests/161–180/163.py::T163::t6
 	# @used-by tests/1–20/17.py::T17::t13
 	# @used-by tests/1–20/17.py::T17::t14
 	# @used-by tests/21–40/32.py::T32::t12
@@ -371,13 +392,16 @@ class MagentoCliAdapter:
 		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 		ng = cls.collect_non_git_digests(args.project, pdir, config=orch.config if hasattr(orch, 'config') else None)
 		# 2026-12-27 "Harden local Magento vhost verification and static Harness rule guards": https://github.com/dmitry-ai/harness/issues/1035
+		# 2026-12-30
+		# "Verify local Magento sales_sequence_profile suffix against port":
+		# https://github.com/dmitry-ai/harness/issues/1321
 		ec = orch.registry.get(env_name)
-		vhost = cls.__evaluate_local_vhost(args.project, ec, store_arg)
-		if vhost['valid']:
-			r = cls.__run_verify_http(args, orch, ver_obj, {'ec': ec, 'env_name': env_name, 'heads': heads, 'ng': ng, 'p_sha': p_sha, 'vhost_check': vhost})
+		pre = cls.__evaluate_local_preflight(args, ec, store_arg)
+		if pre['valid']:
+			r = cls.__run_verify_http(args, orch, ver_obj, {'ec': ec, 'env_name': env_name, 'heads': heads, 'ng': ng, 'p_sha': p_sha, 'sequence_suffix_check': pre['sequence_suffix_check'], 'vhost_check': pre['vhost_check']})
 		else:
-			rec = orch.receipts.save(ec['name'], repo_heads=heads, non_git_digests=ng, payload_sha256=p_sha, valid=False, checks=vhost['checks'], conversation_id=str(getattr(args, 'conversation', '') or ''), owner=str(getattr(args, 'owner', '') or ''))
-			r = {'env': env_name, 'errors': list(vhost['errors']), 'exit_code': 2, 'receipt': rec, 'valid': False, 'verification': {'checks': [], 'errors': [], 'valid': False}, 'vhost_check': vhost}
+			rec = orch.receipts.save(ec['name'], repo_heads=heads, non_git_digests=ng, payload_sha256=p_sha, valid=False, checks=pre['checks'], conversation_id=str(getattr(args, 'conversation', '') or ''), owner=str(getattr(args, 'owner', '') or ''))
+			r = {'env': env_name, 'errors': list(pre['errors']), 'exit_code': 2, 'receipt': rec, 'sequence_suffix_check': pre['sequence_suffix_check'], 'valid': False, 'verification': {'checks': [], 'errors': [], 'valid': False}, 'vhost_check': pre['vhost_check']}
 		return r
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by tests/1–20/17.py::T17::t13

@@ -53,6 +53,8 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/101–120/118.py::T118::t5
 	# @used-by tests/101–120/118.py::T118::t7
+	# @used-by tests/161–180/163.py::T163::t5
+	# @used-by tests/161–180/163.py::T163::t6
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
