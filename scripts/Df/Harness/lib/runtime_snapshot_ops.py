@@ -35,6 +35,22 @@ REQUIRED_ENTRYPOINTS = ('check_markdown_slop.py', 'check_rules_and_server_gate.p
 def _is_excluded_archive_member(name: str) -> bool:
 	norm = str(name or '').replace('\\', '/').lstrip('./')
 	return 'scripts/shim' == norm or norm.startswith('scripts/shim/')
+# 2026-12-30
+# "Fsync extracted runtime snapshot release files in dfh_safe_extract_tar":
+# https://github.com/dmitry-ai/harness/issues/1435
+# @used-by :func:`dfh_safe_extract_tar()`
+def _write_synced_bytes(target: Path, payload: bytes) -> None:
+	skip = False
+	if '1' == os.environ.get('HARNESS_TEST_NO_FSYNC'):
+		try:
+			skip = target.resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())
+		except (OSError, ValueError):
+			skip = False
+	with target.open('wb') as fh:
+		fh.write(payload)
+		fh.flush()
+		if not skip:
+			os.fsync(fh.fileno())
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.__getattr__()`
 # @used-by :func:`dfh_finalize_native_install()`
 # @used-by :mod:`agent_tools.runtime_snapshot`
@@ -198,6 +214,7 @@ def dfh_runtime_store_dir(primary: str | Path | None=None, *, store_dir: str | P
 		r = (dfh_data_dir_for(prim_p) / 'runtime-snapshots').resolve()
 	return r
 # @used-by :func:`dfh_export_git_archive()`
+# @used-by tests/181–200/192.py::T192::t12
 def dfh_safe_extract_tar(tf: tarfile.TarFile, dest: Path) -> None:
 	base = dest.resolve()
 	for member in tf.getmembers():
@@ -213,7 +230,11 @@ def dfh_safe_extract_tar(tf: tarfile.TarFile, dest: Path) -> None:
 			target.parent.mkdir(parents=True, exist_ok=True)
 			src = tf.extractfile(member)
 			if None is not src:
-				target.write_bytes(src.read())
+				# 2026-12-30
+				# "Fsync extracted runtime snapshot release files in dfh_safe_extract_tar":
+				# https://github.com/dmitry-ai/harness/issues/1435
+				with src:
+					_write_synced_bytes(target, src.read())
 # @used-by :func:`dfh_ensure_repo_git_hooks()`
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__activate_release()`
 def dfh_set_local_hooks_path(main_repo: Path, hooks_dir: Path) -> None:

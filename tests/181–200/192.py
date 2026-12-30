@@ -3,7 +3,9 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
+import io
 import os
+import tarfile
 import tempfile
 import unittest
 # 2026-12-30
@@ -198,3 +200,22 @@ class T192(unittest.TestCase):
 			res = WorktreeFsyncer.ensure_global_git_fsync(check=False)
 		self.assertTrue(res['valid'])
 		self.assertTrue(all('--replace-all' in c for c in cmds if '--get' not in c))
+	# 2026-12-30
+	# "Fsync extracted runtime snapshot release files in dfh_safe_extract_tar":
+	# https://github.com/dmitry-ai/harness/issues/1435
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t12(self) -> None:
+		from Df.Harness.lib.runtime_snapshot_ops import dfh_safe_extract_tar
+		buf = io.BytesIO()
+		with tarfile.open(fileobj=buf, mode='w:') as tf:
+			data = b'{"ok":true}\n'
+			info = tarfile.TarInfo('paths.json')
+			info.size = len(data)
+			tf.addfile(info, io.BytesIO(data))
+		buf.seek(0)
+		calls: list[int] = []
+		with tempfile.TemporaryDirectory() as td, tarfile.open(fileobj=buf, mode='r:') as tf, mock.patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '0'}, clear=False), mock.patch('os.fsync', side_effect=calls.append):
+			dfh_safe_extract_tar(tf, Path(td))
+			self.assertEqual(b'{"ok":true}\n', (Path(td) / 'paths.json').read_bytes())
+		self.assertEqual(1, len(calls))
