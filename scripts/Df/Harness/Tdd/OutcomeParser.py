@@ -50,6 +50,8 @@ class OutcomeParser:
 	# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__is_passing_prepare_output()`
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__collect_bg_promo_hits()`
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__inspect_row_call()`
+	# @used-by :meth:`Df.Harness.Perf.LandTimeoutIncidentDetector.LandTimeoutIncidentDetector.__bg_land_success_steps()`
+	# @used-by :meth:`Df.Harness.Perf.LandTimeoutIncidentDetector.LandTimeoutIncidentDetector.__scan_row_land_success()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__record_bg_task_completion()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
 	# @used-by tests/1–20/5.py::T5::t3
@@ -65,6 +67,8 @@ class OutcomeParser:
 	# @used-by :meth:`Df.Harness.Hook.SubagentChecker.SubagentChecker.__is_passing_prepare_output()`
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__collect_bg_promo_hits()`
 	# @used-by :meth:`Df.Harness.Perf.CommandIncidentClassifier.CommandIncidentClassifier.__inspect_row_call()`
+	# @used-by :meth:`Df.Harness.Perf.LandTimeoutIncidentDetector.LandTimeoutIncidentDetector.__bg_land_success_steps()`
+	# @used-by :meth:`Df.Harness.Perf.LandTimeoutIncidentDetector.LandTimeoutIncidentDetector.__scan_row_land_success()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__record_bg_task_completion()`
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.build_command_event()`
 	# @used-by tests/1–20/5.py::T5::t3

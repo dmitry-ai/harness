@@ -117,6 +117,7 @@ class CommandIncidentClassifier:
 				break
 		return r
 	# @used-by :meth:`CommandIncidentClassifier.classify_command_output()`
+	# @used-by :meth:`CommandIncidentClassifier.detect_repeated_infra_incidents()`
 	@classmethod
 	def __infra_subcommand(cls, cmd: str) -> str | None:
 		from Df.Harness.Command.CommandParser import CommandParser
@@ -252,6 +253,7 @@ class CommandIncidentClassifier:
 	# @used-by :meth:`CommandIncidentClassifier.__collect_bg_promo_hits()`
 	# @used-by :meth:`CommandIncidentClassifier.__inspect_row_call()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__classify_infra_failure()`
+	# @used-by tests/181–200/182.py::T182::t10
 	@classmethod
 	def classify_command_output(cls, cmd: str, out_txt: str, exit_code: int | None) -> dict[str, Any] | None:
 		from Df.Harness.Perf.LandTimeoutIncidentDetector import LandTimeoutIncidentDetector
@@ -283,20 +285,30 @@ class CommandIncidentClassifier:
 		return r
 	# 2026-12-23 "Enforce land timeout escalation and isolated attempt telemetry": https://github.com/dmitry-ai/harness/issues/866
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_detect_hook_crashes()`
+	# @used-by tests/181–200/182.py::T182::t10
+	# @used-by tests/181–200/182.py::T182::t11
 	# @used-by tests/81–100/99.py::T99::t14
 	@classmethod
 	def detect_repeated_infra_incidents(cls, rows: list[dict[str, Any]], turn: dict[str, Any] | None, *, native: dict[str, Any] | None=None, turn_state: dict[str, Any] | None=None, store_dir: str | Path | None=None) -> list[dict[str, Any]]:
 		from Df.Harness.Perf.LandTimeoutIncidentDetector import LandTimeoutIncidentDetector
-		r = LandTimeoutIncidentDetector.collect_trace_incidents(cls.__collect_trace_promo_hits(rows), cls.SCOPE4_REPEAT_THRESHOLD)
+		# 2026-12-30
+		# "Auto-clear resolved land timeout escalations after successful landing":
+		# https://github.com/dmitry-ai/harness/issues/1399
+		hits = cls.__collect_trace_promo_hits(rows)
 		tc = {'native': native, 'turn': turn, 'turn_state': turn_state}
+		_, start_ts, end_ts, _ = cls.__resolve_turn_window(tc, store_dir, rows=rows)
+		esc_steps = LandTimeoutIncidentDetector.escalation_steps(hits)
+		last_ok = max(LandTimeoutIncidentDetector.collect_land_success_steps(rows, cls.__infra_subcommand, cls.extract_json_objects), default=None) if esc_steps else None
+		cleared = LandTimeoutIncidentDetector.is_cleared_by_receipt(rows, esc_steps, turn_state, (start_ts, end_ts))
+		r = LandTimeoutIncidentDetector.collect_trace_incidents(hits, cls.SCOPE4_REPEAT_THRESHOLD, last_land_success_step=last_ok, cleared_by_receipt=cleared)
 		deny_hits = [it for it in cls.collect_turn_timeout_incidents(tc, store_dir=store_dir, rows=rows) if 'timeout_deny' == it['kind']]
 		if cls.SCOPE4_REPEAT_THRESHOLD <= len(deny_hits):
 			start_step = turn['start_step'] if isinstance((turn or {}).get('start_step'), int) else 0
 			r.append({'count': len(deny_hits), 'error': f"Repeated timeout_deny ({len(deny_hits)}x): {deny_hits[0]['detail']}", 'hook': 'timeout_deny', 'kind': 'timeout_deny', 'step': start_step})
-		_, start_ts, end_ts, _ = cls.__resolve_turn_window(tc, store_dir, rows=rows)
 		r.extend(LandTimeoutIncidentDetector.detect_from_context(turn, turn_state, start_ts=start_ts, end_ts=end_ts))
 		return r
 	# @used-by :meth:`CommandIncidentClassifier.classify_command_output()`
+	# @used-by :meth:`CommandIncidentClassifier.detect_repeated_infra_incidents()`
 	@classmethod
 	def extract_json_objects(cls, text: str) -> list[dict[str, Any]]:
 		from Df.Harness.Tdd.OutcomeParser import OutcomeParser

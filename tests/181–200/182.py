@@ -9,6 +9,9 @@ from Df.Harness.Git.LandSuiteRunner import LandSuiteRunner
 from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.WorktreeRebaseVerifier import WorktreeRebaseVerifier
+from Df.Harness.Perf.CommandIncidentClassifier import CommandIncidentClassifier
+from Df.Harness.Perf.LandTimeoutIncidentDetector import LandTimeoutIncidentDetector
+from Df.Harness.Receipt.ExecutionReceiptRepository import ExecutionReceiptRepository
 from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
 from Df.Harness.Tdd.DiffCoverage import DiffCoverage
 from Df.Harness.Tdd.PerTestDurationGate import PerTestDurationGate
@@ -179,5 +182,38 @@ class T182(unittest.TestCase):
 			with patch('agent_tools.python_integrity.verify_worktree_python_changes', return_value=[]), patch('agent_tools.xref_gate.verify_worktree_xref_changes', return_value=[]), patch('agent_tools.tdd.diff_executability.resolve_land_test_plan', return_value=plan), patch.object(TestLayoutSpecification, 'missing_harness_regression_test_error', return_value=None), patch.object(DiffCohesionSpecification, 'check_worktree', return_value=None), patch.object(DiffCoverage, 'find_added_production_functions', return_value={}), patch.object(LandSuiteRunner, 'run_suite', return_value=(False, 1, fake_res, {'valid': True})):
 				err, _, _, _ = WorktreeRebaseVerifier(root, root, 'task/x', 'main', run_tests=True, workers=1, git_exec_fn=git_ok).verify()
 		self.assertTrue(None is not err and 'transient_host_contention' == err['stage'] and 'barrier contention detail' == err['error'])
+	# 2026-12-30
+	# "Auto-clear resolved land timeout escalations after successful landing":
+	# https://github.com/dmitry-ai/harness/issues/1399
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		cmd = 'python harness.py worktree-land C:/wt --push --tag --remove'
+		esc_out = 'Command exited with code 2.\nCommand output:\n{"stage": "exec1_harness_defect_escalation", "valid": false, "error": "repeat"}'
+		ok_trunc = 'Command exited with code 0.\nCommand output:\n{\n  "landed": true,\n  "valid": true,\n  "module_durations": {'
+		self.assertIsNone(CommandIncidentClassifier.classify_command_output(cmd, ok_trunc, 0))
+		self.assertEqual('land_timeout_escalation', CommandIncidentClassifier.classify_command_output(cmd, esc_out, 2)['kind'])
+		rows_ok = [{'step_index': 10, 'tool_calls': [{'args': {'CommandLine': cmd}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': esc_out, 'step_index': 11, 'type': 'GENERIC'}, {'step_index': 20, 'tool_calls': [{'args': {'CommandLine': cmd}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': 'Tool is running as a background task with task id: c/task-9', 'step_index': 21, 'type': 'GENERIC'}, {'content': f'Task id "c/task-9" finished with result:\n{ok_trunc}', 'step_index': 25, 'type': 'SYSTEM_MESSAGE'}]
+		self.assertEqual([], CommandIncidentClassifier.detect_repeated_infra_incidents(rows_ok, {'start_step': 0}))
+		rows_new = [*rows_ok, {'step_index': 30, 'tool_calls': [{'args': {'CommandLine': cmd}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': esc_out, 'step_index': 31, 'type': 'GENERIC'}]
+		inc = CommandIncidentClassifier.detect_repeated_infra_incidents(rows_new, {'start_step': 0})
+		self.assertTrue(1 == len(inc) and 30 == inc[0]['step'])
+	# 2026-12-30
+	# "Auto-clear resolved land timeout escalations after successful landing":
+	# https://github.com/dmitry-ai/harness/issues/1399
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		cmd = 'python harness.py worktree-land C:/wt --push --tag --remove'
+		esc_out = 'Command exited with code 2.\nCommand output:\n{"stage": "exec1_harness_defect_escalation", "valid": false, "error": "repeat"}'
+		rows = [{'created_at': '2026-12-30T10:00:00+00:00', 'step_index': 10, 'tool_calls': [{'args': {'CommandLine': cmd}, 'name': 'run_command'}], 'type': 'PLANNER_RESPONSE'}, {'content': esc_out, 'step_index': 11, 'type': 'GENERIC'}]
+		with tempfile.TemporaryDirectory() as td:
+			tdir = Path(td).resolve() / 'ꘖ/data/turns'
+			tdir.mkdir(parents=True)
+			(tdir / ExecutionReceiptRepository.RECEIPT_FILENAME).write_text(json.dumps({'conversation_id': 'c1', 'kind': ExecutionReceiptRepository.WORKTREE_LAND_KIND, 'landed': True, 'ts': '2026-12-30T10:05:00+00:00', 'turn_key': 'tk1', 'valid': True}) + '\n', encoding='utf-8')
+			ts = {'conversation_id': 'c1', 'key': 'tk1', 'project_root': str(Path(td).resolve()), 'runtime_store_dir': str(tdir), 'turns_dir': str(tdir)}
+			self.assertEqual([], CommandIncidentClassifier.detect_repeated_infra_incidents(rows, {'conversation_id': 'c1', 'start_step': 0}, turn_state=ts))
+			(tdir / ExecutionReceiptRepository.RECEIPT_FILENAME).write_text(json.dumps({'conversation_id': 'c1', 'kind': ExecutionReceiptRepository.WORKTREE_LAND_KIND, 'landed': True, 'ts': '2026-12-30T09:55:00+00:00', 'turn_key': 'tk1', 'valid': True}) + '\n', encoding='utf-8')
+			still = CommandIncidentClassifier.detect_repeated_infra_incidents(rows, {'conversation_id': 'c1', 'start_step': 0}, turn_state=ts)
+		self.assertTrue(1 == len(still) and 'land_timeout_escalation' == still[0]['kind'])
+		self.assertEqual([], LandTimeoutIncidentDetector.collect_trace_incidents([(10, {'detail': 'e', 'kind': 'land_timeout_escalation', 'stage': 'exec1_harness_defect_escalation'})], 2, last_land_success_step=20))
 if '__main__' == __name__:
 	unittest.main()
