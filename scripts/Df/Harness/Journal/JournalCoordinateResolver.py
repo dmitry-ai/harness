@@ -284,6 +284,7 @@ class JournalCoordinateResolver:
 	# 2026-12-30
 	# "Implement JournalCoordinate value object, JournalCoordinateResolver, and manual journal provenance":
 	# https://github.com/dmitry-ai/harness/issues/1412
+	# @used-by :meth:`Df.Harness.Journal.JournalCli.JournalCli.__eval_spec()`
 	# @used-by :meth:`Df.Harness.Policy.JournalReferenceAttachmentReader.JournalReferenceAttachmentReader.__load_excerpt()`
 	# @used-by :meth:`JournalCoordinateResolver.__attach_request()`
 	# @used-by tests/181–200/184.py::T184::t3
@@ -307,6 +308,7 @@ class JournalCoordinateResolver:
 	# 2026-12-30
 	# "Implement JournalCoordinate value object, JournalCoordinateResolver, and manual journal provenance":
 	# https://github.com/dmitry-ai/harness/issues/1412
+	# @used-by :meth:`Df.Harness.Journal.JournalCli.JournalCli.__eval_spec()`
 	# @used-by :meth:`JournalCoordinateResolver.read_entry()`
 	# @used-by tests/181–200/184.py::T184::t3
 	# @used-by tests/181–200/184.py::T184::t4

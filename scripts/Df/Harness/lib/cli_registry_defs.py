@@ -24,6 +24,10 @@ EMERGENCY_COMMANDS = frozenset({'emergency-disable', 'emergency-enable', 'emerge
 FREESTYLE_COMMANDS = frozenset({'freestyle-disable', 'freestyle-enable', 'freestyle-status'})
 # 2026-12-27 "Implement V2 IDEA workspace automation engine and CLI facade": https://github.com/dmitry-ai/harness/issues/1011
 IDEA_COMMANDS = frozenset({'idea-apply', 'idea-audit', 'idea-detect'})
+# 2026-12-30
+# "Add lazy journal-resolve and journal-read CLI commands":
+# https://github.com/dmitry-ai/harness/issues/1416
+JOURNAL_COMMANDS = frozenset({'journal-read', 'journal-resolve'})
 LITE_COMMANDS = frozenset({'lite-disable', 'lite-enable', 'lite-status'})
 # 2026-12-29
 # "Add MemberOrderRefactorSpecification and member-order-fix CLI for verified class reordering":
@@ -44,7 +48,10 @@ WAF_COMMANDS = frozenset({'sucuri-waf'})
 # 2026-12-30
 # "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
 # https://github.com/dmitry-ai/harness/issues/1325
-_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('browser_interact', BROWSER_INTERACT_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('idea', IDEA_COMMANDS), ('lite', LITE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
+# 2026-12-30
+# "Add lazy journal-resolve and journal-read CLI commands":
+# https://github.com/dmitry-ai/harness/issues/1416
+_GROUP_COMMANDS = (('arch', ARCH_COMMANDS), ('browser_interact', BROWSER_INTERACT_COMMANDS), ('emergency', EMERGENCY_COMMANDS), ('freestyle', FREESTYLE_COMMANDS), ('idea', IDEA_COMMANDS), ('journal', JOURNAL_COMMANDS), ('lite', LITE_COMMANDS), ('member_order', MEMBER_ORDER_COMMANDS), ('waf', WAF_COMMANDS))
 _LOADED_GROUPS: set[str] = set()
 # @used-by :func:`_register_analysis_builtins()`
 def _exec_cli_docs(_args) -> dict:
@@ -130,7 +137,10 @@ def _register_builtins(group: str | None=None) -> None:
 	# 2026-12-30
 	# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
 	# https://github.com/dmitry-ai/harness/issues/1325
-	groups = ('core', 'arch', 'browser_interact', 'emergency', 'freestyle', 'idea', 'lite', 'member_order', 'waf') if None is group else (group,)
+	# 2026-12-30
+	# "Add lazy journal-resolve and journal-read CLI commands":
+	# https://github.com/dmitry-ai/harness/issues/1416
+	groups = ('core', 'arch', 'browser_interact', 'emergency', 'freestyle', 'idea', 'journal', 'lite', 'member_order', 'waf') if None is group else (group,)
 	for g in groups:
 		if g not in _LOADED_GROUPS:
 			_LOADED_GROUPS.add(g)
@@ -151,6 +161,12 @@ def _register_cli_group(g: str) -> None:
 	elif 'idea' == g:
 		from Df.Harness.Idea.IdeaCli import IdeaCli
 		IdeaCli().register(dfh_register_command)
+	elif 'journal' == g:
+		# 2026-12-30
+		# "Add lazy journal-resolve and journal-read CLI commands":
+		# https://github.com/dmitry-ai/harness/issues/1416
+		from Df.Harness.Journal.JournalCli import JournalCli
+		JournalCli.register_commands(dfh_register_command)
 	elif g in ('browser_interact', 'member_order', 'waf'):
 		# 2026-12-30
 		# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
@@ -290,6 +306,7 @@ def _register_runtime_builtins() -> None:
 # @used-by tests/141–160/149.py::T149::t4
 # @used-by tests/161–180/168.py::T168::t8
 # @used-by tests/181–200/186.py::T186::t2
+# @used-by tests/181–200/188.py::T188::t4
 # @used-by tests/1–20/16.py::T16::t14
 # @used-by tests/1–20/17.py::T17::_build_parser
 # @used-by tests/21–40/40.py::T40::t12
@@ -323,6 +340,7 @@ def dfh_add_registered_parsers(sub, *, target_cmd: str | None=None) -> bool:
 # @used-by :meth:`Df.Harness.Cli.RegistryExecutor.RegistryExecutor.run()`
 # @used-by tests/101–120/118.py::T118::t10
 # @used-by tests/121–140/131.py::T131::t5
+# @used-by tests/181–200/188.py::T188::t1
 # @used-by tests/1–20/10.py::T10::t3
 # @used-by tests/1–20/10.py::T10::t6
 # @used-by tests/1–20/17.py

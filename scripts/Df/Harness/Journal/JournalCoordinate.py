@@ -137,6 +137,7 @@ class JournalCoordinate:
 	# 2026-12-30
 	# "Implement JournalCoordinate value object, JournalCoordinateResolver, and manual journal provenance":
 	# https://github.com/dmitry-ai/harness/issues/1412
+	# @used-by :meth:`Df.Harness.Journal.JournalCli.JournalCli.__eval_spec()`
 	# @used-by :meth:`JournalCoordinate.__iter_text_coords()`
 	# @used-by tests/181–200/184.py::T184::t2
 	@classmethod
