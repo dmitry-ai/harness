@@ -215,6 +215,17 @@ class T49(unittest.TestCase):
 		specs = MagentoProfile().module_specs(ProjectContext.scan(root))
 		self.assertEqual([], specs[0]['sources'])
 		self.assertIn('var', specs[0]['excludes'])
+	# 2026-12-31
+	# "Drop excluded directories from preserved IDEA sourceFolder entries":
+	# https://github.com/dmitry-ai/harness/issues/1447
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		root = self._tmp_root('t12-ex')
+		old_iml = root / 'Magento.iml'
+		old_iml.write_text('<module><component name="NewModuleRootManager"><content url="file://$df.m$"><sourceFolder url="file://$df.m$/var" isTestSource="false"/><sourceFolder url="file://$df.m$/lib" isTestSource="false"/></content></component></module>', encoding='utf-8')
+		re_iml = InstanceXmlBuilder.render_module_iml({'name': 'Magento', 'macro': 'df.m', 'excludes': ['var'], 'sources': []}, existing_iml=old_iml)
+		sf_urls = [el.attrib.get('url') for el in ET.fromstring(re_iml).findall('.//sourceFolder')]
+		self.assertEqual(['file://$df.m$/lib'], sf_urls)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`T49.t10()`
 	# @used-by :meth:`T49.t7()`
@@ -260,6 +271,7 @@ class T49(unittest.TestCase):
 	# @used-by :meth:`T49.t1()`
 	# @used-by :meth:`T49.t10()`
 	# @used-by :meth:`T49.t11()`
+	# @used-by :meth:`T49.t12()`
 	# @used-by :meth:`T49.t2()`
 	# @used-by :meth:`T49.t3()`
 	# @used-by :meth:`T49.t4()`

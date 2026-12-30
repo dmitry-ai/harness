@@ -42,7 +42,10 @@ class InstanceXmlBuilder:
 					extra_ex.append(u)
 			for sf in root_el.findall('.//sourceFolder'):
 				u = sf.attrib.get('url', '')
-				if u and u.startswith(base_url) and u not in seen_src:
+				# 2026-12-31
+				# "Drop excluded directories from preserved IDEA sourceFolder entries":
+				# https://github.com/dmitry-ai/harness/issues/1447
+				if u and u.startswith(base_url) and u not in seen_src and u not in skip_ex:
 					seen_src.add(u)
 					extra_src.append(dict(sf.attrib))
 		return (extra_ex, extra_src)
@@ -97,6 +100,7 @@ class InstanceXmlBuilder:
 		return InstanceXmlBuilder.__serialize(root_el)
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__plan_instance()`
+	# @used-by tests/41–60/49.py::T49::t12
 	# @used-by tests/41–60/49.py::T49::t4
 	# @used-by tests/41–60/49.py::T49::t8
 	@staticmethod
