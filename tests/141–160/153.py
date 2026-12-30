@@ -169,6 +169,16 @@ class T153(unittest.TestCase):
 		self.assertNotIn('compiled_ref_sha', d_sc)
 		rec = PresetPolicyReconciler.reconcile_doc({'conversation_presets': ['analytical', 'lite'], 'effective': {'grants': {}, 'restrictions': {}}, 'policy_sha256': 'old', 'presets': ['analytical', 'lite']}, tdir, cid)
 		self.assertEqual((['analytical', 'lite'], ['lite']), (rec['presets'], rec['conversation_presets']))
+	# 2026-12-30
+	# "Clarify analytical preset boundary for plan authoring in PolicyPromptBuilder":
+	# https://github.com/dmitry-ai/harness/issues/1404
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		built = PolicyPromptBuilder.build(self._REG, [{'native_step': 2, 'text': 'Составь итоговый план работ для будущего поручения в формате «Делай ꙮ.<ID>»'}])
+		prompt = built['prompt']
+		self.assertIn('«Делай ꙮ.<ID>»', prompt)
+		self.assertIn('authoring a plan for future', prompt)
+		self.assertIn('Делай ꙮ...', prompt)
 	# 2026-12-30 "Reconcile freestyle preset at turn-begin in PolicyCompilerService":
 	# https://github.com/dmitry-ai/harness/issues/1301
 	# @used-by :meth:`T153.t2()`
