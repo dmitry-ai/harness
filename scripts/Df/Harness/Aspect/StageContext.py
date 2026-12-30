@@ -17,6 +17,9 @@ class StageContext:
 	# @used-by tests/161–180/165.py::T165::_eval
 	# @used-by tests/161–180/165.py::T165::t5
 	# @used-by tests/161–180/165.py::T165::t8
+	# @used-by tests/161–180/177.py::T177::t2
+	# @used-by tests/161–180/177.py::T177::t4
+	# @used-by tests/161–180/177.py::T177::t7
 	# @used-by tests/1–20/14.py::T14::t10
 	# @used-by tests/1–20/14.py::T14::t14
 	# @used-by tests/1–20/14.py::T14::t18

@@ -7,6 +7,11 @@ from Df.Harness.Aspect.StageContext import StageContext
 from Df.Harness.Aspect.Violation import Violation
 from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Command.ShellLexer import ShellLexer
+# 2026-12-30
+# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
+# protected paths":
+# https://github.com/dmitry-ai/harness/issues/1364
+from Df.Harness.Gate.ProtectedPathMutationSpecification import ProtectedPathMutationSpecification
 import posixpath
 # 2026-12-23 "Enforce turns state perimeter and locked ActiveTurnPointer policy projection": https://github.com/dmitry-ai/harness/issues/847
 class TurnStatePerimeterCheck:
@@ -14,16 +19,13 @@ class TurnStatePerimeterCheck:
 	__CD_EXES = frozenset({'cd', 'chdir', 'push-location', 'pushd', 'set-location', 'sl'})
 	__DENY_FILE = 'FILE-3 / FILE-4: Direct file writes or edits inside \ua616/data/turns/** are prohibited; use sanctioned harness.py CLI commands.'
 	__DENY_SHELL = 'FILE-3 / FILE-4: Unsanctioned shell mutations targeting \ua616/data/turns/** are prohibited; use sanctioned harness.py CLI commands.'
-	__FIND_MUTATING_FLAGS = frozenset({'-delete', '-exec', '-execdir', '-fls', '-fprint', '-fprint0', '-fprintf', '-ok', '-okdir'})
-	__GIT_FORBIDDEN_FLAGS = frozenset({'--config-env', '--output', '-c'})
-	__GIT_READONLY_SUBS = frozenset({'branch', 'cat-file', 'describe', 'diff', 'log', 'ls-files', 'ls-tree', 'rev-list', 'rev-parse', 'show', 'status', 'tag'})
-	__GIT_VAL_FLAGS = frozenset({'--git-dir', '--work-tree', '-C'})
 	__HARNESS_SCRIPTS_DIR = Path(__file__).resolve().parents[4]
-	__READONLY_EXES = frozenset({'cat', 'dir', 'get-childitem', 'get-content', 'get-item', 'grep', 'head', 'ls', 'rg', 'select-string', 'stat', 'tail', 'test-path', 'type', 'wc'})
-	__SAFE_READONLY_EXES = __READONLY_EXES | __CD_EXES
 	__SANCTIONED_NAMES = frozenset({'harness.py', 'upwork_project.py'})
 	__WRITE_TOOLS = frozenset({'edit', 'edit_file', 'multi_replace_file_content', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__check_turn_perimeter()`
+	# @used-by tests/161–180/177.py::T177::t2
+	# @used-by tests/161–180/177.py::T177::t4
+	# @used-by tests/161–180/177.py::T177::t7
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		name = str(ctx.target.tool_name or '')
 		r: tuple[Violation, ...] = ()
@@ -74,24 +76,6 @@ class TurnStatePerimeterCheck:
 				r = arg
 				break
 		return r
-	# @used-by :meth:`TurnStatePerimeterCheck.__is_readonly_inv()`
-	@staticmethod
-	def __git_readonly_ok(args: tuple[str, ...]) -> bool:
-		bad = any((a in TurnStatePerimeterCheck.__GIT_FORBIDDEN_FLAGS or a.startswith(('--output=', '--config-env=', '-c')) for a in args))
-		sub, skip = ('', False)
-		for arg in args:
-			if skip:
-				skip = False
-			elif arg in TurnStatePerimeterCheck.__GIT_VAL_FLAGS:
-				skip = True
-			elif not arg.startswith('-'):
-				sub = arg.lower()
-				break
-		return (not bad) and sub in TurnStatePerimeterCheck.__GIT_READONLY_SUBS
-	# @used-by :meth:`TurnStatePerimeterCheck.__is_safe_inv()`
-	@staticmethod
-	def __has_cmd_subst(inv: Any) -> bool:
-		return any((TurnStatePerimeterCheck.__tok_has_cmd_subst(t) for t in (getattr(inv, 'tokens', ()) or ())))
 	# @used-by :meth:`TurnStatePerimeterCheck.__invs_violate()`
 	@staticmethod
 	def __has_turns_redirect(inv: Any, eff_cwd: str) -> bool:
@@ -107,23 +91,14 @@ class TurnStatePerimeterCheck:
 			unsafe = unsafe or (not TurnStatePerimeterCheck.__is_safe_inv(inv, eff_cwd))
 			eff_cwd = TurnStatePerimeterCheck.__advance_cwd(inv, eff_cwd)
 		return has_redir or (mentions and unsafe)
-	# @used-by :meth:`TurnStatePerimeterCheck.__is_safe_inv()`
-	@staticmethod
-	def __is_readonly_inv(inv: Any) -> bool:
-		exe = str(getattr(inv, 'executable', '') or '').lower()
-		raw_args = getattr(inv, 'args', ()) or ()
-		args = tuple((str(a) for a in raw_args))
-		if 'find' == exe:
-			r = not any((a.lower() in TurnStatePerimeterCheck.__FIND_MUTATING_FLAGS for a in args))
-		elif 'git' == exe:
-			r = TurnStatePerimeterCheck.__git_readonly_ok(args)
-		else:
-			r = exe in TurnStatePerimeterCheck.__SAFE_READONLY_EXES
-		return r
 	# @used-by :meth:`TurnStatePerimeterCheck.__invs_violate()`
 	@staticmethod
 	def __is_safe_inv(inv: Any, eff_cwd: str) -> bool:
-		return (not TurnStatePerimeterCheck.__has_cmd_subst(inv)) and (TurnStatePerimeterCheck.__is_sanctioned_cli(inv, eff_cwd) or TurnStatePerimeterCheck.__is_readonly_inv(inv))
+		# 2026-12-30
+		# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
+		# protected paths":
+		# https://github.com/dmitry-ai/harness/issues/1364
+		return (not ProtectedPathMutationSpecification.has_unsafe_shell_meta(inv, allow_git_write=False)) and (TurnStatePerimeterCheck.__is_sanctioned_cli(inv, eff_cwd) or ProtectedPathMutationSpecification.is_readonly_invocation(inv, allow_git_write=False))
 	# @used-by :meth:`TurnStatePerimeterCheck.__is_safe_inv()`
 	@staticmethod
 	def __is_sanctioned_cli(inv: Any, eff_cwd: str) -> bool:
@@ -223,10 +198,6 @@ class TurnStatePerimeterCheck:
 			if c.startswith('-') and ':' in c:
 				extra.append(c.split(':', 1)[1])
 		return cands + extra
-	# @used-by :meth:`TurnStatePerimeterCheck.__has_cmd_subst()`
-	@staticmethod
-	def __tok_has_cmd_subst(tok: Any) -> bool:
-		return tok.kind in ('scriptblock', 'subshell') or ('single' != tok.quote and ('$(' in tok.raw or '`' in tok.raw))
 	# @used-by :meth:`TurnStatePerimeterCheck.__mentions_turns()`
 	# @used-by :meth:`TurnStatePerimeterCheck.__path_targets_turns()`
 	# @used-by :meth:`TurnStatePerimeterCheck.evaluate()`

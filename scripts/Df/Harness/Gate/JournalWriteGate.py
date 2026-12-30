@@ -2,6 +2,11 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Command.CommandParser import CommandParser
+# 2026-12-30
+# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
+# protected paths":
+# https://github.com/dmitry-ai/harness/issues/1364
+from Df.Harness.Gate.ProtectedPathMutationSpecification import ProtectedPathMutationSpecification
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 class JournalWriteGate:
@@ -11,15 +16,14 @@ class JournalWriteGate:
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	__CD_EXES = frozenset({'cd', 'chdir', 'push-location', 'pushd', 'set-location', 'sl'})
 	__DIR_KINDS = frozenset({'req', 'res', '\u227a', '\u227b'})
-	__GIT_FORBIDDEN_FLAGS = frozenset({'--config-env', '--output', '-c'})
-	__GIT_SAFE_SUBS = frozenset({'add', 'branch', 'cat-file', 'commit', 'describe', 'diff', 'log', 'ls-files', 'ls-tree', 'push', 'rev-list', 'rev-parse', 'show', 'status', 'tag'})
-	__GIT_VAL_FLAGS = frozenset({'--git-dir', '--work-tree', '-C'})
 	__HARNESS_SCRIPTS_DIR = Path(__file__).resolve().parents[3]
 	__JOURNAL_ROOTS = frozenset({'\ua66e', '\ua66em'})
-	__READONLY_EXES = frozenset({'cat', 'dir', 'get-childitem', 'get-content', 'get-item', 'grep', 'head', 'ls', 'rg', 'select-string', 'stat', 'tail', 'test-path', 'type', 'wc'})
-	__SAFE_READONLY_EXES = __READONLY_EXES | __CD_EXES
 	__SANCTIONED_SCRIPTS = frozenset({'df_github_issue.py', 'harness.py', 'upwork_project.py', 'validate_links.py'})
 	# @used-by :func:`agent_tools.gates.journal_write.check()`
+	# @used-by tests/161–180/177.py::T177::t1
+	# @used-by tests/161–180/177.py::T177::t4
+	# @used-by tests/161–180/177.py::T177::t6
+	# @used-by tests/161–180/177.py::T177::t7
 	# @used-by tests/21–40/36.py::T36::t14
 	# @used-by tests/21–40/36.py::T36::t16
 	# @used-by tests/41–60/42.py::T42::t15
@@ -120,21 +124,6 @@ class JournalWriteGate:
 				pass
 		return any((JournalWriteGate.__is_journal_path(c) for c in cands if c))
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
-	# @used-by :meth:`JournalWriteGate.__is_safe_journal_inv()`
-	@staticmethod
-	def __git_journal_safe(args: tuple[str, ...]) -> bool:
-		bad = any((a in JournalWriteGate.__GIT_FORBIDDEN_FLAGS or a.startswith(('--output=', '--config-env=', '-c')) for a in args))
-		sub, skip = ('', False)
-		for arg in args:
-			if skip:
-				skip = False
-			elif arg in JournalWriteGate.__GIT_VAL_FLAGS:
-				skip = True
-			elif not arg.startswith('-'):
-				sub = arg.lower()
-				break
-		return (not bad) and sub in JournalWriteGate.__GIT_SAFE_SUBS
-	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__shell_mutates_journal()`
 	@staticmethod
 	def __inv_mentions_journal(inv, eff_cwd: str) -> bool:
@@ -178,10 +167,11 @@ class JournalWriteGate:
 	# @used-by :meth:`JournalWriteGate.__shell_mutates_journal()`
 	@staticmethod
 	def __is_safe_journal_inv(inv, eff_cwd: str) -> bool:
-		has_subst = any((t.kind in ('scriptblock', 'subshell') or ('single' != t.quote and ('$(' in t.raw or '`' in t.raw)) for t in (getattr(inv, 'tokens', ()) or ())))
-		exe = str(getattr(inv, 'executable', '') or '').lower()
-		is_git = 'git' == exe and JournalWriteGate.__git_journal_safe(tuple((str(a) for a in (getattr(inv, 'args', ()) or ()))))
-		return (not has_subst) and (JournalWriteGate.__is_sanctioned_cli(inv, eff_cwd) or is_git or exe in JournalWriteGate.__SAFE_READONLY_EXES)
+		# 2026-12-30
+		# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
+		# protected paths":
+		# https://github.com/dmitry-ai/harness/issues/1364
+		return (not ProtectedPathMutationSpecification.has_unsafe_shell_meta(inv, allow_git_write=True)) and (JournalWriteGate.__is_sanctioned_cli(inv, eff_cwd) or ProtectedPathMutationSpecification.is_readonly_invocation(inv, allow_git_write=True))
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__is_safe_journal_inv()`
 	@staticmethod

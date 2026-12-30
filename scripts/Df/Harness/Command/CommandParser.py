@@ -410,6 +410,7 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__shell_mutates_journal()`
 	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.__scan_command()`
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__deploy_rules_for_cmd()`
+	# @used-by :meth:`Df.Harness.Gate.ProtectedPathMutationSpecification.ProtectedPathMutationSpecification.__is_readonly_scriptblock()`
 	# @used-by :meth:`Df.Harness.Gate.ServerHygieneGate.ServerHygieneGate.__is_remote_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.SubprocessHygienePreToolGate.SubprocessHygienePreToolGate.__check_command()`
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__resolve_shell_targets()`
@@ -437,6 +438,8 @@ class CommandParser:
 	# @used-by tests/101–120/107.py::T107::t12
 	# @used-by tests/101–120/107.py::T107::t4
 	# @used-by tests/101–120/107.py::T107::t9
+	# @used-by tests/161–180/177.py::T177::t3
+	# @used-by tests/161–180/177.py::T177::t6
 	# @used-by tests/61–80/62.py::T62::t1
 	# @used-by tests/61–80/62.py::T62::t15
 	@classmethod
