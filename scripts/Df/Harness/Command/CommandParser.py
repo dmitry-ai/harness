@@ -431,6 +431,7 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Tdd.EventsExtractor.EventsExtractor.__safe_commit_repo()`
 	# @used-by :meth:`Df.Harness.Tdd.ServiceExempt.ServiceExempt.__is_service_command()`
 	# @used-by tests/101–120/105.py::T105::t14
+	# @used-by tests/101–120/107.py::T107::t12
 	# @used-by tests/101–120/107.py::T107::t4
 	# @used-by tests/101–120/107.py::T107::t9
 	# @used-by tests/61–80/62.py::T62::t1

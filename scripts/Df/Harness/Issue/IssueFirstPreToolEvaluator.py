@@ -36,6 +36,7 @@ class IssueFirstPreToolEvaluator:
 	# @used-by tests/101–120/105.py::T105::t8
 	# @used-by tests/101–120/105.py::T105::t9
 	# @used-by tests/101–120/107.py
+	# @used-by tests/101–120/107.py::T107::t12
 	# @used-by tests/101–120/107.py::T107::t4
 	# @used-by tests/101–120/107.py::T107::t8
 	# @used-by tests/61–80/62.py::T62::t13
@@ -266,6 +267,7 @@ class IssueFirstPreToolEvaluator:
 	# @used-by tests/101–120/105.py::T105::t8
 	# @used-by tests/101–120/105.py::T105::t9
 	# @used-by tests/101–120/107.py
+	# @used-by tests/101–120/107.py::T107::t12
 	# @used-by tests/101–120/107.py::T107::t4
 	# @used-by tests/101–120/107.py::T107::t8
 	# @used-by tests/61–80/62.py::T62::t13

@@ -2,6 +2,9 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Harness.Command.CommandParser import CommandParser
+# 2026-12-30
+# "Handle POSIX escaped single quotes in ShellLexer": https://github.com/dmitry-ai/harness/issues/1323
+from Df.Harness.Command.ShellLexer import ShellLexer
 from Df.Harness.Command.ShellWriteTargetInspector import ShellWriteTargetInspector
 from Df.Harness.Gate.RepoOwnershipSpecification import RepoOwnershipSpecification as _warm_ros
 from Df.Harness.Git.RepoGate import RepoGate as _warm_rg
@@ -230,3 +233,18 @@ class T107(unittest.TestCase):
 		ml_pipe = "@('a.py', 'b.py') |\n  ForEach-Object { Set-Content \"dst/$_\" 'x' }"
 		self.assertEqual([repo / 'dst/a.py', repo / 'dst/b.py'], ShellWriteTargetInspector.concrete_write_targets(ml_pipe, cwd=repo))
 		self.assertFalse(ShellWriteTargetInspector.has_unresolved_dynamic_write(ml_pipe, cwd=repo))
+	# 2026-12-30
+	# "Handle POSIX escaped single quotes in ShellLexer": https://github.com/dmitry-ai/harness/issues/1323
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		repo, pay = (self._REPO, self._PAY)
+		cmd = "C:/tools/cygwin/bin/bash.exe -lc 'php -r '\\''$pdo->query(\"SELECT 1\");'\\'''"
+		toks = ShellLexer(cmd).tokenize()
+		self.assertEqual((3, 'single', 'php -r \'$pdo->query("SELECT 1");\''), (len(toks), toks[2].quote, toks[2].value))
+		invs = CommandParser.parse_all(cmd)
+		self.assertEqual((1, 'bash', ()), (len(invs), invs[0].executable, invs[0].redirects))
+		self.assertEqual(([], False, None), (ShellWriteTargetInspector.concrete_write_targets(cmd, cwd=repo), ShellWriteTargetInspector.has_unresolved_dynamic_write(cmd, cwd=repo), IssueFirstPreToolEvaluator('run_command', {'CommandLine': cmd}, pay).evaluate()))
+		sub = ShellLexer("echo $(bash -lc 'echo '\\''a)b'\\''')").tokenize()
+		self.assertEqual((2, 'subshell'), (len(sub), sub[1].kind))
+		keep = ShellLexer("echo 'don''t' 'don'\\''t' C:\\work\\a.py").tokenize()
+		self.assertEqual((['echo', "don't", "don't", 'C:\\work\\a.py'], ['', 'single', 'single', '']), ([t.value for t in keep], [t.quote for t in keep]))

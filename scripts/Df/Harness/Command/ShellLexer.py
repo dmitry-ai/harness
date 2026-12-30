@@ -49,6 +49,7 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeScope.WorktreeScope.__iter_git_flag_paths()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.filter_pids_for_user_data_dir()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.select_shortcut_tokens()`
+	# @used-by tests/101–120/107.py::T107::t12
 	def __init__(self, text: str) -> None:
 		self.__text = str(text or '')
 	# @used-by :meth:`ShellLexer.tokenize()`
@@ -185,6 +186,11 @@ class ShellLexer:
 			r = (self.__read_single_quote(pos)[1], depth)
 		elif '"' == ch:
 			r = (self.__read_double_quote(pos)[1], depth)
+		# 2026-12-30
+		# "Handle POSIX escaped single quotes in ShellLexer":
+		# https://github.com/dmitry-ai/harness/issues/1323
+		elif "\\'" == text[pos:pos + 2]:
+			r = (pos + 2, depth)
 		elif open_ch == ch:
 			r = (pos + 1, depth + 1)
 		elif close_ch == ch:
@@ -234,6 +240,11 @@ class ShellLexer:
 			r = (val, 'double', nxt)
 		elif '`' == ch and pos + 1 < len(text):
 			r = (ShellLexer.__BACKTICK_MAP.get(text[pos + 1], text[pos + 1]), '', pos + 2)
+		# 2026-12-30
+		# "Handle POSIX escaped single quotes in ShellLexer":
+		# https://github.com/dmitry-ai/harness/issues/1323
+		elif "\\'" == text[pos:pos + 2]:
+			r = ("'", 'single', pos + 2)
 		else:
 			r = (ch, '', pos + 1)
 		return r
@@ -300,6 +311,7 @@ class ShellLexer:
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.filter_pids_for_user_data_dir()`
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.select_shortcut_tokens()`
 	# @used-by :meth:`ShellLexer.split_token_segments()`
+	# @used-by tests/101–120/107.py::T107::t12
 	def tokenize(self) -> list[ShellToken]:
 		text, n = (self.__text, len(self.__text))
 		i, out, heredocs = (0, [], [])
