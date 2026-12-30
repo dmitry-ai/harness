@@ -156,6 +156,7 @@ class TurnAspectPolicy:
 	# @used-by :meth:`Df.Harness.Gate.AnalyticalToolCallSpecification.AnalyticalToolCallSpecification.strip_analytical()`
 	# @used-by :meth:`TurnAspectPolicy.__is_free_or_analytical()`
 	# @used-by tests/141–160/151.py::T151::t10
+	# @used-by tests/141–160/152.py::T152::t7
 	# @used-by tests/141–160/153.py::T153::t7
 	# @used-by tests/161–180/175.py::T175::t4
 	def is_analytical(self) -> bool:

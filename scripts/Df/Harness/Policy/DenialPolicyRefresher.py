@@ -7,6 +7,10 @@ from Df.Core.Codec.FileUriCodec import FileUriCodec
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Codec.PathUriCodec import PathUriCodec
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+# 2026-12-30
+# "Enforce analytical mutation fallthrough on refreshed PreToolUse policies in DenialPolicyRefresher":
+# https://github.com/dmitry-ai/harness/issues/1360
+from Df.Harness.Gate.AnalyticalToolCallSpecification import AnalyticalToolCallSpecification
 from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
 from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
 # 2026-12-29
@@ -335,6 +339,7 @@ class DenialPolicyRefresher:
 	# https://github.com/dmitry-ai/harness/issues/1255
 	# @used-by :meth:`Df.Harness.App.AppAspectPreToolGate.AppAspectPreToolGate.__maybe_refresh_denial()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.refresh_on_pre_tool_denial()`
+	# @used-by tests/141–160/152.py::T152::t7
 	# @used-by tests/41–60/56.py::T56::t14
 	# @used-by tests/41–60/56.py::T56::t15
 	@classmethod
@@ -343,5 +348,10 @@ class DenialPolicyRefresher:
 		r: TurnAspectPolicy | None = None
 		if None is not tdir and tk:
 			pol = cls.maybe_recompile(tdir, tk, denial, {'conversation_id': cid, **(opts or {})})
-			r = EmergencyOverrideStore.overlay_policy(pol, tdir, cid) if None is not pol and cid else pol
+			# 2026-12-30
+			# "Enforce analytical mutation fallthrough on refreshed PreToolUse policies in
+			# DenialPolicyRefresher":
+			# https://github.com/dmitry-ai/harness/issues/1360
+			eff = EmergencyOverrideStore.overlay_policy(pol, tdir, cid) if None is not pol and cid else pol
+			r = AnalyticalToolCallSpecification.enforce_pre_tool_policy(eff, payload)
 		return r

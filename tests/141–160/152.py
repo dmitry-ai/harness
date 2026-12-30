@@ -140,6 +140,22 @@ class T152(unittest.TestCase):
 			st_p.write_text(json.dumps({'aspect_policy': stale, 'conversation_id': cid, 'key': tk, 'native_start_step': 1, 'platform': 'antigravity', 'project_root': str(base), 'requests': [{'native_step': 1, 'text': 'do ꙮ.10.1'}], 'status': 'open'}), encoding='utf-8')
 			self.assertIsNotNone(DenialPolicyRefresher.maybe_recompile(tdir, tk, den, {'conversation_id': cid, 'extractor': ext}))
 		self.assertEqual(4, len(calls))
+	# 2026-12-30
+	# "Enforce analytical mutation fallthrough on refreshed PreToolUse policies in DenialPolicyRefresher":
+	# https://github.com/dmitry-ai/harness/issues/1360
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		base, cid, tk, tdir = (_T3_BASE, '56565656-5656-4565-8565-565656565656', 'c' * 40, _T3_TDIR)
+		st_p = tdir / f'{tk}.json'
+		ActiveTurnPointer.write(tdir, cid, {'canon_root': str(base), 'conversation_id': cid, 'role': 'primary', 'turn_key': tk, 'turns_dir': str(tdir)})
+		ext = SimpleNamespace(extract=lambda p, timeout=12.0, profile='semantic_compiler': {'latency_ms': 1, 'model': 'stub', 'platform': 'antigravity', 'raw_text': json.dumps({'deltas': [], 'package_sha256': next((ln.split(':', 1)[1].strip() for ln in p.splitlines() if ln.startswith('package_sha256:')), ''), 'presets': ['analytical'], 'schema_version': 1})})
+		st_doc = {'conversation_id': cid, 'key': tk, 'native_start_step': 1, 'platform': 'antigravity', 'project_root': str(base), 'requests': [{'native_step': 1, 'text': 'do ꙮ.10.1'}], 'status': 'open'}
+		st_p.write_text(json.dumps(st_doc), encoding='utf-8')
+		pol_mut = DenialPolicyRefresher.recompile_for_pre_tool({'conversationId': cid, 'cwd': str(base), 'toolCall': {'args': {'Path': str(base / 'app.py')}, 'name': 'edit_file'}}, {'aspect_ids': ['gate.tdd'], 'reason': 'blocked'}, opts={'extractor': ext})
+		self.assertTrue(None is not pol_mut and (not pol_mut.is_analytical()))
+		st_p.write_text(json.dumps(st_doc), encoding='utf-8')
+		pol_ok = DenialPolicyRefresher.recompile_for_pre_tool({'conversationId': cid, 'cwd': str(base), 'toolCall': {'args': {'Path': str(base / 'ꘖ/data/scratch/note.md')}, 'name': 'write_file'}}, {'aspect_ids': ['gate.tdd'], 'reason': 'blocked'}, opts={'extractor': ext})
+		self.assertTrue(None is not pol_ok and pol_ok.is_analytical())
 	# 2026-12-29
 	# "Wire bounded DenialPolicyRefresher proxy into PreToolRegistry":
 	# https://github.com/dmitry-ai/harness/issues/1285

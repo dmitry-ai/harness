@@ -454,6 +454,7 @@ class ActiveTurnPointer:
 	# @used-by tests/141–160/151.py::T151::t5
 	# @used-by tests/141–160/151.py::T151::t7
 	# @used-by tests/141–160/152.py::T152::t3
+	# @used-by tests/141–160/152.py::T152::t7
 	# @used-by tests/141–160/154.py::T154::_seed_proj
 	# @used-by tests/141–160/154.py::T154::t10
 	# @used-by tests/141–160/154.py::T154::t14

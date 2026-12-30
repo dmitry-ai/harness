@@ -377,6 +377,7 @@ class AnalyticalToolCallSpecification:
 	# https://github.com/dmitry-ai/harness/issues/1351
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.refresh_on_pre_tool_denial()`
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy_for_pre_tool()`
+	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.recompile_for_pre_tool()`
 	@classmethod
 	def enforce_pre_tool_policy(cls, policy: TurnAspectPolicy | None, payload: Mapping[str, Any] | None) -> TurnAspectPolicy | None:
 		return cls.strip_analytical(policy) if None is not policy and policy.is_analytical() and (not cls.allows_payload(payload)) else policy
