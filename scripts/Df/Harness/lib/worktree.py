@@ -34,6 +34,7 @@ def dfh_collect_snapshot_warnings(snap: dict | None) -> list[str]:
 # @used-by :func:`agent_tools.worktree_flow._fail_land()`
 # @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__fail()`
 # @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.__evaluate_unrelated()`
+# @used-by :meth:`Df.Harness.Git.LandTimeoutEscalationSpecification.LandTimeoutEscalationSpecification.check_preflight()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__pending_or_timeout()`
 # @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__preflight()`

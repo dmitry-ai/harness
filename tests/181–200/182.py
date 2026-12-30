@@ -3,9 +3,13 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from Df.Harness.Git.LandAttemptLedger import LandAttemptLedger
+from Df.Harness.Git.LandTimeoutEscalationSpecification import LandTimeoutEscalationSpecification
+from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
 from Df.Harness.Tdd.TestLayoutSpecification import TestLayoutSpecification
 from Df.Harness.TestRunner.UnittestDurationRunner import UnittestDurationRunner
+import os
 import tempfile
 import unittest
 # 2026-12-30
@@ -73,5 +77,45 @@ class T182(unittest.TestCase):
 		fail_ticks = iter((1.0, 1.25))
 		with patch.object(TestLayoutSpecification, 'is_test_method_name', return_value=False):
 			self.assertEqual(1, UnittestDurationRunner.run_nodeids(tdir, ['tests/1–20/1.py::T1::t2'], shards_dir=None, perf_counter_fn=lambda: next(fail_ticks)))
+	# 2026-12-30
+	# "Add active sibling repair deduplication to LandTimeoutEscalationSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1397
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		self.assertEqual((2700, 'awaiting_active_repair_worktree'), (LandTimeoutEscalationSpecification.ACTIVE_REPAIR_TTL_SECONDS, LandTimeoutEscalationSpecification.AWAITING_REPAIR_STAGE))
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			wt, sib, lp = (root / 'wt', root / 'sib', root / 'la.jsonl')
+			wt.mkdir()
+			(sib / '.git').mkdir(parents=True)
+			(sib / '.git/index').write_text('x', encoding='utf-8')
+			os.utime(sib / '.git/index', (1_700_000_000, 1_700_000_000))
+			porc = f'worktree {root.as_posix()}\nbranch refs/heads/main\n\nworktree {wt.as_posix()}\nbranch refs/heads/task/a\n\nworktree {sib.as_posix()}\nbranch refs/heads/task/fix\n'.encode()
+			with patch.object(RepoGate, 'run_read', side_effect=lambda a, check=False: SimpleNamespace(returncode=0, stdout=porc if 'worktree' == a[0] else (b'1699990000\n' if 'log' == a[0] else (b' M scripts/Df/Harness/Tdd/PerTestDurationGate.py\n' if 'status' == a[0] else b'')))), patch.object(LandTimeoutEscalationSpecification, 'CLOCK_FN', staticmethod(lambda: 1_700_001_000.0)):
+				for stg in ('transient_host_contention', 'awaiting_active_repair_worktree'):
+					LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda s=stg: {'error': s, 'landed': False, 'stage': s, 'valid': False}, ledger_path=lp, turn_key='tk')
+				self.assertEqual([], LandAttemptLedger.read_recent(root, ledger_path=lp))
+				for _ in range(2):
+					LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: {'error': 'slow', 'landed': False, 'stage': 'duration_ratchet', 'test_result': {'failed_module': '46', 'ok': False}, 'valid': False}, ledger_path=lp, turn_key='tk')
+				res = LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp)
+		self.assertTrue(None is not res and 'awaiting_active_repair_worktree' == res['stage'] and 'task/fix' == res['active_repair_branch'])
+	# 2026-12-30
+	# "Add active sibling repair deduplication to LandTimeoutEscalationSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1397
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			wt, sib, lp = (root / 'wt', root / 'sib', root / 'la.jsonl')
+			wt.mkdir()
+			(sib / '.git').mkdir(parents=True)
+			(sib / '.git/index').write_text('x', encoding='utf-8')
+			os.utime(sib / '.git/index', (1_700_000_000, 1_700_000_000))
+			porc = f'worktree {sib.as_posix()}\nbranch refs/heads/task/stale\n'.encode()
+			with patch.object(RepoGate, 'run_read', side_effect=lambda a, check=False: SimpleNamespace(returncode=0, stdout=porc if 'worktree' == a[0] else (b'1700000000\n' if 'log' == a[0] else (b' M scripts/Df/Harness/Tdd/PerTestDurationGate.py\n' if 'status' == a[0] else b'')))), patch.object(LandTimeoutEscalationSpecification, 'CLOCK_FN', staticmethod(lambda: 1_700_003_600.0)):
+				for _ in range(2):
+					LandTimeoutEscalationSpecification.run_guarded(root, wt, 'task/a', target_branch='main', workers=2, run_fn=lambda: {'error': 'slow', 'landed': False, 'stage': 'duration_ratchet', 'test_result': {'failed_module': '46', 'ok': False}, 'valid': False}, ledger_path=lp, turn_key='tk')
+				res = LandTimeoutEscalationSpecification.check_preflight(root, wt, 'task/a', target_branch='main', workers=2, ledger_path=lp)
+		self.assertTrue(None is not res and LandTimeoutEscalationSpecification.ESCALATION_STAGE == res['stage'])
 if '__main__' == __name__:
 	unittest.main()
