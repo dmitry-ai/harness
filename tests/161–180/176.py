@@ -9,6 +9,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Apps.Magento.Aspect.MagentoCommentDiffSpecification import MagentoCommentDiffSpecification
 from Df.Harness.Text.Browser.ChromePipeRunner import ChromePipeRunner
+# 2026-12-30
+# "Extract ChromeSettingsPipeRunner inline Node.js blob into chrome_settings_pipe.mjs":
+# https://github.com/dmitry-ai/harness/issues/1375
+from Df.Harness.Text.Browser.ChromeSettingsPipeRunner import ChromeSettingsPipeRunner
 import json
 import unittest
 # 2026-12-30
@@ -59,3 +63,22 @@ class T176(unittest.TestCase):
 		self.assertTrue('-e' not in seen[0][0] and '--input-type=module' not in seen[0][0])
 		cfg = json.loads(seen[0][1]['HARNESS_EXT_INSTALL_CFG'])
 		self.assertEqual(('Default', 'hid'), (cfg['profileName'], cfg['harnessExtensionId']))
+	# 2026-12-30
+	# "Extract ChromeSettingsPipeRunner inline Node.js blob into chrome_settings_pipe.mjs":
+	# https://github.com/dmitry-ai/harness/issues/1375
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		seen: list[tuple[list[str], dict[str, str]]] = []
+		out = json.dumps({'failed': {}, 'failed_uninstalls': {}, 'uninstalled': ['ext1']})
+		# @used-by :meth:`T176.t4()`
+		def _popen(cmd: list[str], **kw: object) -> SimpleNamespace:
+			seen.append((list(cmd), dict(kw.get('env') or {})))
+			return SimpleNamespace(communicate=lambda **_k: (out, ''), poll=lambda: 0, returncode=0)
+		with patch('Df.Harness.Text.Browser.ChromeSettingsPipeRunner.dfh_node_binary', return_value='node'), patch('Df.Harness.Text.Browser.ChromeSettingsPipeRunner.WorkerSemaphore.browser_slot', return_value=nullcontext()), patch('Df.Harness.Text.Browser.ChromeSettingsPipeRunner.subprocess.Popen', side_effect=_popen):
+			res = ChromeSettingsPipeRunner({}).apply_profile(chrome_exe=Path('chrome.exe'), launch_args=['--x'], profile_name='Default', updates={'a.b': True}, uninstall_exts=['ext1'])
+		expected = (Path(__file__).resolve().parents[2] / 'scripts/Df/Harness/Text/Browser/Js/chrome_settings_pipe.mjs').resolve()
+		self.assertTrue(expected.is_file() and ['ext1'] == res['uninstalled'])
+		self.assertEqual(['node', str(expected)], seen[0][0])
+		self.assertTrue('-e' not in seen[0][0] and '--input-type=module' not in seen[0][0])
+		cfg = json.loads(seen[0][1]['HARNESS_SETTINGS_SYNC_CFG'])
+		self.assertEqual(('apply', {'a.b': True}, ['ext1']), (cfg['mode'], cfg['updates'], cfg['uninstallExts']))
