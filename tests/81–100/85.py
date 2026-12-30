@@ -41,11 +41,14 @@ class T85(unittest.TestCase):
 	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		src = "<?php\nfinal class Svc {\n\t/**\n\t * 2026-12-27 Note.\n\t * @used-by view/frontend/a.phtml\n\t * @used-by \\Df\\Core\\Runner::go()\n\t */\n\tprivate static function calc():int {return 1;}\n\t/** @used-by \\App::main() */\n\tstatic function run():int {return self::calc();}\n}"
+		# 2026-12-30
+		# "Validate non-PHP @used-by paths and plugin @see entries in PHP Xref Syncer":
+		# https://github.com/dmitry-ai/harness/issues/1388
+		src = "<?php\nfinal class Svc {\n\t/**\n\t * 2026-12-27 Note.\n\t * @used-by vendor/acme/mod/view/frontend/a.phtml\n\t * @used-by \\Df\\Core\\Runner::go()\n\t */\n\tprivate static function calc():int {return 1;}\n\t/** @used-by \\App::main() */\n\tstatic function run():int {return self::calc();}\n}"
 		updated = PhpSyncer.sync_source('svc.php', src)
 		self.assertFalse(updated.endswith('\n'))
 		ub_lines = [ln.strip() for ln in updated.splitlines() if '@used-by' in ln and 'App::main' not in ln]
-		self.assertEqual(['* @used-by self::run()', '* @used-by \\Df\\Core\\Runner::go()', '* @used-by view/frontend/a.phtml'], ub_lines)
+		self.assertEqual(['* @used-by self::run()', '* @used-by \\Df\\Core\\Runner::go()', '* @used-by vendor/acme/mod/view/frontend/a.phtml'], ub_lines)
 		with tempfile.TemporaryDirectory() as td:
 			root = Path(td).resolve()
 			(root / 'svc.php').write_text(src, encoding='utf-8')
@@ -94,12 +97,15 @@ class T85(unittest.TestCase):
 		self.assertTrue(any(('Box.run' in e and 'missing @used-by' in e for e in PhpSyncer.check_file_local('Box.php', trail_var, strict_existing=True))))
 		blank_sep = "<?php\n/** @used-by \\App::cls() */\n\nfunction orphan():void {}\n"
 		self.assertTrue(any(('orphan' in e for e in PhpSyncer.check_file_local('O.php', blank_sep, strict_existing=True))))
-		coloc = "<?php\nfinal class C {\n\t/** 2026-12-27 @override @see \\Base::run() @used-by \\App::go() */\n\tfunction run():void {}\n\t/**\n\t * @used-by \\Df\\Core\\Runner::go()\n\t * @used-by view/a.phtml\n\t * @used-by df_helper()\n\t */\n\tprivate static function calc():int {return 1;}\n\t/** @used-by \\App::main() */\n\tstatic function go():int {return self::calc();}\n}"
+		# 2026-12-30
+		# "Validate non-PHP @used-by paths and plugin @see entries in PHP Xref Syncer":
+		# https://github.com/dmitry-ai/harness/issues/1388
+		coloc = "<?php\nfinal class C {\n\t/** 2026-12-27 @override @see \\Base::run() @used-by \\App::go() */\n\tfunction run():void {}\n\t/**\n\t * @used-by \\Df\\Core\\Runner::go()\n\t * @used-by vendor/acme/mod/view/a.phtml\n\t * @used-by df_helper()\n\t */\n\tprivate static function calc():int {return 1;}\n\t/** @used-by \\App::main() */\n\tstatic function go():int {return self::calc();}\n}"
 		synced = PhpSyncer.sync_source('C.php', coloc)
 		self.assertEqual([], PhpSyncer.check_file_local('C.php', synced, strict_existing=True))
 		self.assertIn('2026-12-27 @override @see \\Base::run()', synced)
 		calc_ub = [ln.strip() for ln in synced.splitlines() if ln.strip().startswith('* @used-by')]
-		self.assertEqual(['* @used-by self::go()', '* @used-by df_helper()', '* @used-by \\Df\\Core\\Runner::go()', '* @used-by view/a.phtml'], calc_ub)
+		self.assertEqual(['* @used-by self::go()', '* @used-by df_helper()', '* @used-by \\Df\\Core\\Runner::go()', '* @used-by vendor/acme/mod/view/a.phtml'], calc_ub)
 	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
@@ -129,3 +135,58 @@ class T85(unittest.TestCase):
 		errs_strict = PhpSyncer.check_file_local('Payment/Method.php', edit_other, baseline_source=base, strict_existing=True)
 		self.assertEqual(1, len(errs_strict), errs_strict)
 		self.assertIn('Method.accept missing @used-by', errs_strict[0])
+	# 2026-12-30
+	# "Validate non-PHP @used-by paths and plugin @see entries in PHP Xref Syncer":
+	# https://github.com/dmitry-ai/harness/issues/1388
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		ok_plugin = self._php('final class Image {\n\t/** @see \\Magento\\Catalog\\Model\\ResourceModel\\Product\\Image::getRelatedWebsiteIds() */\n\tfunction afterGetRelatedWebsiteIds(Sb $sb, array $r):array {return $r;}\n}')
+		bad_di = self._php('/** @used-by Catalog/etc/di.xml */\nfinal class Image {\n\t/** @used-by Catalog/etc/di.xml */\n\tfunction afterRun(Sb $sb):void {}\n}')
+		ok_urls = self._php('final class B {\n\t/**\n\t * @used-by https://github.com/mage2pro/core/blob/2.3.3/Checkout/view/frontend/layout/checkout_index_index.xml#L13\n\t * @used-by vendor/cabinetsbay/catalog/view/frontend/templates/view.phtml\n\t * @used-by app/design/frontend/Acme/default/templates/a.phtml\n\t */\n\tfunction render():string {return "";}\n}')
+		self.assertEqual([], PhpSyncer.check_file_local('Catalog/Plugin/Model/Image.php', ok_plugin, strict_existing=True))
+		errs_di = PhpSyncer.check_file_local('Catalog/Plugin/Model/Image.php', bad_di, strict_existing=True)
+		self.assertEqual(2, len(errs_di), errs_di)
+		self.assertTrue(all(('Catalog/etc/di.xml' in e for e in errs_di)))
+		self.assertEqual([], PhpSyncer.check_file_local('Checkout/B.php', ok_urls, strict_existing=True))
+		self.assertEqual([], PhpSyncer.check_file_local('Catalog/Plugin/Model/Image.php', bad_di, baseline_source=bad_di, strict_existing=False))
+	# 2026-12-30
+	# "Validate non-PHP @used-by paths and plugin @see entries in PHP Xref Syncer":
+	# https://github.com/dmitry-ai/harness/issues/1388
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		ok_non_doc = self._php("final class X {\n\t// @used-by Catalog/etc/di.xml\n\t/* @used-by Catalog/etc/di.xml */\n\t/** @used-by \\App::go() */\n\tfunction f():string {return 'x @used-by Catalog/etc/di.xml';}\n}")
+		ok_store = self._php('final class X {\n\t/** @used-by example.com: vendor/acme/mod/view/a.phtml */\n\tfunction f():void {}\n}')
+		bad_prefixed = self._php('final class X {\n\t/** @used-by see Catalog/etc/di.xml */ // note\n\tfunction f():void {}\n}')
+		bad_dfe = self._php('final class X {\n\t/** @used-by Dfe_Foo/etc/di.xml */\n\tfunction f():void {}\n}')
+		bad_no_line = self._php('final class X {\n\t/** @used-by https://github.com/mage2pro/core/blob/2.3.3/a/b.csv */\n\tfunction f():void {}\n}')
+		bad_plugin_di = self._php('final class P {\n\t/** @see \\Foo::bar()\n\t * @used-by vendor/mage2pro/core/Catalog/etc/di.xml\n\t */\n\tfunction afterBar(Sb $sb):void {}\n}')
+		bad_free = self._php('/** @see \\Foo::bar() */\nfunction beforeRun():void {}')
+		self.assertEqual([], PhpSyncer.check_file_local('Catalog/X.php', ok_non_doc, strict_existing=True))
+		self.assertEqual([], PhpSyncer.check_file_local('Catalog/X.php', ok_store, strict_existing=True))
+		errs_p = PhpSyncer.check_file_local('Catalog/X.php', bad_prefixed, strict_existing=True)
+		self.assertTrue(any(('see Catalog/etc/di.xml' in e and '// note' not in e for e in errs_p)), errs_p)
+		self.assertTrue(PhpSyncer.check_file_local('Catalog/X.php', bad_dfe, strict_existing=True))
+		self.assertTrue(PhpSyncer.check_file_local('Catalog/X.php', bad_no_line, strict_existing=True))
+		self.assertTrue(PhpSyncer.check_file_local('Catalog/Plugin/P.php', bad_plugin_di, strict_existing=True))
+		errs_f = PhpSyncer.check_file_local('Catalog/Plugin/Free.php', bad_free, strict_existing=True)
+		self.assertTrue(any(('missing @used-by' in e for e in errs_f)), errs_f)
+	# 2026-12-30
+	# "Validate non-PHP @used-by paths and plugin @see entries in PHP Xref Syncer":
+	# https://github.com/dmitry-ai/harness/issues/1388
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		ok_empty = self._php('/**/\n// @used-by Catalog/etc/di.xml\n/** @used-by \\App::go() */\nfunction f():void {}')
+		ok_docs = self._php('final class X {\n\t/** @see https://devdocs.magento.com/guides/v2.4/extension-dev-guide/plugins.html\n\t * @see \\Foo::bar() via di.xml\n\t * @used-by \\App::go()\n\t */\n\tfunction f():void {}\n}')
+		bad_see_bare = self._php('final class X {\n\t/** @see Catalog/etc/di.xml\n\t * @used-by \\App::go()\n\t */\n\tfunction f():void {}\n}')
+		self.assertEqual([], PhpSyncer.check_file_local('Catalog/X.php', ok_empty, strict_existing=True))
+		self.assertEqual([], PhpSyncer.check_file_local('Catalog/X.php', ok_docs, strict_existing=True))
+		self.assertTrue(PhpSyncer.check_file_local('Catalog/X.php', bad_see_bare, strict_existing=True))
+	# 2026-12-30
+	# "Validate non-PHP @used-by paths and plugin @see entries in PHP Xref Syncer":
+	# https://github.com/dmitry-ai/harness/issues/1388
+	# @used-by :meth:`T85.t10()`
+	# @used-by :meth:`T85.t11()`
+	# @used-by :meth:`T85.t9()`
+	@staticmethod
+	def _php(body: str) -> str:
+		return '<' + '?php\n' + body

@@ -7,6 +7,10 @@ from Df.Harness.Gate.NonPySymbolScanner import NonPySymbolScanner
 # "Ratchet untouched legacy override methods in Xref check_file_local":
 # https://github.com/dmitry-ai/harness/issues/1118
 from Df.Harness.Xref.OverrideRatchet import OverrideRatchet
+# 2026-12-30
+# "Validate non-PHP @used-by paths and plugin @see entries in PHP Xref Syncer":
+# https://github.com/dmitry-ai/harness/issues/1388
+from Df.Harness.Xref.Php.PhpDocPolicy import PhpDocPolicy
 import os
 import re
 # 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
@@ -281,8 +285,11 @@ class Syncer:
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.check()`
 	# @used-by :meth:`Syncer.check_repo()`
 	# @used-by tests/81–100/85.py::T85::t1
+	# @used-by tests/81–100/85.py::T85::t10
+	# @used-by tests/81–100/85.py::T85::t11
 	# @used-by tests/81–100/85.py::T85::t6
 	# @used-by tests/81–100/85.py::T85::t8
+	# @used-by tests/81–100/85.py::T85::t9
 	@classmethod
 	def check_file_local(cls, rel_posix: str, source: str, *, baseline_source: str | None=None, strict_existing: bool=False) -> list[str]:
 		suf = df_path_suffix(rel_posix) or '.php'
@@ -304,9 +311,12 @@ class Syncer:
 				errs.append(f'XREF: {rel_posix}:{def_ln} PHP @override method {qn} missing @see reference')
 			if is_ov and (not hdr['used_by']):
 				errs.append(f'XREF: {rel_posix}:{def_ln} PHP @override method {qn} missing @used-by reference')
-			elif (not is_ov) and (not hdr['has_test']) and (not hdr['used_by']) and (strict_existing or qn not in base_missing):
+			# 2026-12-30
+			# "Validate non-PHP @used-by paths and plugin @see entries in PHP Xref Syncer":
+			# https://github.com/dmitry-ai/harness/issues/1388
+			elif (not is_ov) and (not hdr['has_test']) and (not hdr['used_by']) and (not PhpDocPolicy.is_plugin_see_method(rel_posix, qn, hdr)) and (strict_existing or qn not in base_missing):
 				errs.append(f'XREF: {rel_posix}:{def_ln} PHP {kind} {qn} missing @used-by')
-		return errs
+		return [*errs, *PhpDocPolicy.ratchet_non_php_used_by(rel_posix, lines, baseline_source, strict_existing)]
 	# 2026-12-27 "Ratcheted PHP Xref verification": https://github.com/dmitry-ai/harness/issues/1066
 	# @used-by :meth:`Df.Harness.Xref.Engine.Engine.check()`
 	# @used-by tests/81–100/85.py::T85::t4
