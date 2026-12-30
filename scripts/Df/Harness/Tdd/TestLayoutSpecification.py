@@ -80,7 +80,7 @@ class TestLayoutSpecification:
 		parts = tuple((p for p in norm_rel.replace('\\', '/').lstrip('./').split('/') if p and '.' != p))
 		idx = max((i for i, p in enumerate(parts) if 'tests' == p.lower()), default=-1)
 		return parts[idx + 1:] if 0 <= idx else parts
-	# @used-by unused
+	# @used-by :meth:`Df.Harness.Git.TestModuleRelocator.TestModuleRelocator.target_rel_for()`
 	@staticmethod
 	def bucket_for_number(num: int) -> str:
 		val = int(num)
@@ -111,6 +111,7 @@ class TestLayoutSpecification:
 		return r
 	# 2026-12-25 "Enforce Journal-mirrored numbered test layout across runners and verifiers": https://github.com/dmitry-ai/harness/issues/942
 	# @used-by :func:`Df.Harness.lib.env_isolation_ops.dfh_audit_metadata_test_env_isolation()`
+	# @used-by :meth:`Df.Harness.Git.TestModuleRelocator.TestModuleRelocator.next_free_number()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__run_added_cov_suite()`
 	# @used-by :meth:`Df.Harness.Tdd.DiffCoverage.DiffCoverage.select_targeted_test_modules()`
 	# @used-by :meth:`Df.Harness.TestRunner.ParallelRunner.ParallelRunner.discover_modules()`
@@ -130,6 +131,7 @@ class TestLayoutSpecification:
 			r = sorted((p.resolve() for p in root.rglob(pattern) if p.is_file() and (not TestLayoutSpecification.__is_in_skipped_dir(p, root, skip))), key=lambda p: p.relative_to(root).as_posix())
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Git.TestModuleRelocator.TestModuleRelocator.relocate_source()`
 	# @used-by :meth:`TestLayoutSpecification.is_numbered_test_method()`
 	@staticmethod
 	def expected_class_name(num: int) -> str:
@@ -269,6 +271,9 @@ class TestLayoutSpecification:
 			r = res_m.relative_to(res_t).as_posix() if res_m.is_relative_to(res_t) else mod_path.name
 		return r
 	# @used-by :meth:`Df.Harness.Aspect.Checks.TestStructureHeaderCheck.TestStructureHeaderCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Git.TestModuleRelocator.TestModuleRelocator.is_relocatable_test_rel()`
+	# @used-by :meth:`Df.Harness.Git.TestModuleRelocator.TestModuleRelocator.next_free_number()`
+	# @used-by :meth:`Df.Harness.Git.TestModuleRelocator.TestModuleRelocator.relocate_source()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.is_wildcard_target()`
 	# @used-by :meth:`Df.Harness.Tdd.RatchetGuard.RatchetGuard.match_target()`
 	# @used-by :meth:`TestLayoutSpecification.is_numbered_test_method()`

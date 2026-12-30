@@ -35,6 +35,7 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by tests/161–180/180.py::T180::t4
+	# @used-by tests/181–200/181.py::T181::t5
 	# @used-by tests/1–20/1.py::T1::t7
 	# @used-by tests/1–20/1.py::T1::t8
 	# @used-by tests/1–20/5.py::T5::t11
@@ -309,6 +310,7 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
 	# @used-by tests/161–180/180.py::T180::t4
+	# @used-by tests/181–200/181.py::T181::t5
 	# @used-by tests/61–80/78.py::T78::t5
 	# @used-by tests/61–80/78.py::T78::t6
 	def verify(self) -> tuple[dict | None, int, dict | None, dict | None]:
@@ -319,7 +321,12 @@ class WorktreeRebaseVerifier:
 		reb = self.__git_exec(self.__wt_path, 'rebase', self.__diff_base)
 		if 0 != reb.returncode:
 			self.__git_exec(self.__wt_path, 'rebase', '--abort')
-			r: tuple[dict | None, int, dict | None, dict | None] = (self.__fail_land('rebase', reb.stderr.strip() or reb.stdout.strip()), 0, None, None)
+			# 2026-12-30
+			# "Implement atomic TestModuleRelocator replay across worktree landings":
+			# https://github.com/dmitry-ai/harness/issues/1394
+			from Df.Harness.Git.BatchReplayEngine import BatchReplayEngine
+			fb = BatchReplayEngine(self.__main_repo, git_exec_fn=self.__git_exec).replay_single_worktree_atomic(self.__wt_path, self.__branch, self.__diff_base)
+			r: tuple[dict | None, int, dict | None, dict | None] = self.__verify_rebased() if None is fb else (self.__fail_land('rebase', reb.stderr.strip() or reb.stdout.strip()), 0, None, None)
 		else:
 			# 2026-12-30
 			# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":

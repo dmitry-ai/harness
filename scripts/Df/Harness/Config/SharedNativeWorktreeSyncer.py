@@ -110,6 +110,7 @@ class SharedNativeWorktreeSyncer:
 	# 2026-12-30
 	# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
 	# https://github.com/dmitry-ai/harness/issues/1393
+	# @used-by :meth:`Df.Harness.Git.WorktreeDiffBaseSpecification.WorktreeDiffBaseSpecification.__is_auto_reconcilable()`
 	# @used-by :meth:`SharedNativeWorktreeSyncer.check()`
 	# @used-by :meth:`SharedNativeWorktreeSyncer.is_managed_projection_rel()`
 	# @used-by :meth:`SharedNativeWorktreeSyncer.managed_rels()`
@@ -126,6 +127,7 @@ class SharedNativeWorktreeSyncer:
 	# https://github.com/dmitry-ai/harness/issues/1393
 	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__replay_single_commit()`
 	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.classify_files()`
+	# @used-by :meth:`Df.Harness.Git.WorktreeDiffBaseSpecification.WorktreeDiffBaseSpecification.__is_auto_reconcilable()`
 	# @used-by tests/161–180/180.py::T180::t1
 	@classmethod
 	def is_managed_projection_rel(cls, rel: str, repo: Path | None=None, *, settings_fn: Any=None) -> bool:
