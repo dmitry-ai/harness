@@ -19,7 +19,12 @@ from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.Deploy.StorefrontVerifier import StorefrontVerifier
 from Df.Harness.lib.cli_registry_defs import REGISTRY, dfh_ensure_builtin_plugins
 import atexit
+# 2026-12-30
+# "Extract MagentoDbPrivilegePreflight remote PHP blob into preflight.php":
+# https://github.com/dmitry-ai/harness/issues/1368
+import base64
 import json
+import re
 import tempfile
 import unittest
 # 2026-12-28
@@ -207,6 +212,26 @@ class T118(unittest.TestCase):
 		self.assertTrue((not r_miss['valid']) and any(('MISSING_ENV' in e for e in r_miss['errors'])))
 		r_ok = MagentoCliAdapter.exec_deploy(SimpleNamespace(action='recover', env='production', force=True, project=Path('.'), reason='worker dead'), recoverer_factory=lambda _p: SimpleNamespace(recover=lambda env, **kw: (seen.append((env, bool(kw.get('force')), str(kw.get('reason') or ''))) or {'env': env, 'exit_code': 0, 'valid': True})))
 		self.assertTrue(r_ok['valid'] and [('production', True, 'worker dead')] == seen)
+	# 2026-12-30
+	# "Extract MagentoDbPrivilegePreflight remote PHP blob into preflight.php":
+	# https://github.com/dmitry-ai/harness/issues/1368
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		seen: list[str] = []
+		out = json.dumps({'core_version': '2.4.7-p4', 'db_checked': True, 'db_grants': [], 'db_name': 'm2', 'db_temp_table_ok': True, 'files_b64': {}, 'installed_packages': {}})
+		tr = SshPosixTransport(ssh_exe=Path('ssh'), runner_fn=lambda _a, **kw: (seen.append(str(kw.get('input_text') or '')), SimpleNamespace(returncode=0, stderr='', stdout=out))[1])
+		ws = SimpleNamespace(delete_paths=(), upload_paths=('app/code/A/B/X.php',))
+		env = {'confinement_prefix': '/srv/app', 'deploy_key': '', 'env_vars': {}, 'root_dir': '/srv/app/html', 'ssh_options': (), 'ssh_target': 'u@prod'}
+		res = MagentoDbPrivilegePreflight(tr, Path('.')).capture(env, ws, skip_db=False)
+		expected = (Path(__file__).resolve().parents[2] / 'scripts/Df/Apps/Magento/Php/preflight.php').resolve()
+		self.assertTrue(expected.is_file() and '2.4.7-p4' == res['core_version'] and 1 == len(seen))
+		sc = seen[0]
+		self.assertNotIn(' -r ', sc)
+		self.assertIn('( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT;', sc)
+		m = re.search(r"printf '%s' '([A-Za-z0-9+/=]+)' \| base64 -d > \"\$_df_php\"; php -f \"\$_df_php\" -- ", sc)
+		self.assertIsNotNone(m)
+		dec = base64.b64decode(m.group(1)).decode('utf-8')
+		self.assertTrue(dec.startswith('<?php') and 'SHOW GRANTS FOR CURRENT_USER()' in dec and MagentoDbPrivilegePreflight.DB_VALIDATOR_REL in dec)
 	# 2026-12-28
 	# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
 	# https://github.com/dmitry-ai/harness/issues/1182

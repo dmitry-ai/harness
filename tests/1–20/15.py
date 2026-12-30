@@ -10,6 +10,10 @@ from Df.Apps.Magento.Deploy.AffectedThemeSelector import AffectedThemeSelector
 from Df.Apps.Magento.Deploy.ComposerBypassEvaluator import ComposerBypassEvaluator
 from Df.Apps.Magento.Deploy.DeployGoalResolver import DeployGoalResolver
 from Df.Apps.Magento.Deploy.DeployGoalVector import DeployGoalVector
+# 2026-12-30
+# "Extract MagentoDbPrivilegePreflight remote PHP blob into preflight.php":
+# https://github.com/dmitry-ai/harness/issues/1368
+from Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight import MagentoDbPrivilegePreflight
 from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrchestrator
 from Df.Apps.Magento.Deploy.MagentoDeployPlanBuilder import MagentoDeployPlanBuilder
 from Df.Apps.Magento.Deploy.PayloadProvenanceValidator import PayloadProvenanceValidator
@@ -140,8 +144,12 @@ class T15(unittest.TestCase):
 	# @used-by :mod:`unittest`
 	def t14(self) -> None:
 		php = getattr(MagentoDeployOrchestrator, '_MagentoDeployOrchestrator__PREFLIGHT_PHP')
-		self.assertIn(r"""preg_match('/<module\b[^>]*\bname=["\']([^"\']+)["\']/',$mxml,$mm)""", php)
-		self.assertIn('$cv=$pkgs["magento/product-community-edition"]["version"]??$pkgs["magento/product-enterprise-edition"]["version"]??$pkgs["magento/magento2-base"]["version"]??"";', php)
+		# 2026-12-30
+		# "Extract MagentoDbPrivilegePreflight remote PHP blob into preflight.php":
+		# https://github.com/dmitry-ai/harness/issues/1368
+		self.assertEqual(MagentoDbPrivilegePreflight.PREFLIGHT_PHP, php)
+		self.assertIn(r"""preg_match('/<module\b[^>]*\bname=["\']([^"\']+)["\']/', $mxml, $mm)""", php)
+		self.assertIn("$cv = $pkgs['magento/product-community-edition']['version'] ?? $pkgs['magento/product-enterprise-edition']['version'] ?? $pkgs['magento/magento2-base']['version'] ?? '';", php)
 		# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
 		root = self._tmp_root('t14')
 		store, cfg = self._seed_project(root, core_ver='2.4.7-p4')

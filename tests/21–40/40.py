@@ -13,6 +13,10 @@ from Df.Apps.Magento.Deploy.ComposerBypassEvaluator import ComposerBypassEvaluat
 from Df.Apps.Magento.Deploy.DeployGoalResolver import DeployGoalResolver
 from Df.Apps.Magento.Deploy.DeployGoalVector import DeployGoalVector
 from Df.Apps.Magento.Deploy.HyvaLocalBuilder import HyvaLocalBuilder
+# 2026-12-30
+# "Extract MagentoDbPrivilegePreflight remote PHP blob into preflight.php":
+# https://github.com/dmitry-ai/harness/issues/1368
+from Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight import MagentoDbPrivilegePreflight
 from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrchestrator
 from Df.Apps.Magento.Deploy.MagentoDeployPlanBuilder import MagentoDeployPlanBuilder
 from Df.Apps.Magento.Deploy.PayloadProvenanceValidator import PayloadProvenanceValidator
@@ -86,7 +90,10 @@ class T40(unittest.TestCase):
 			sb1 = orch._capture_preflight(orch.registry.get('production'), ws_php, {'dry_run': True, 'run_id': 'r1'})
 			orch._capture_preflight(orch.registry.get('production'), ws_js, {'dry_run': True, 'run_id': 'r2'})
 			orch._capture_preflight(orch.registry.get('production'), ws_php, {'dry_run': False, 'run_id': 'r3'})
-			self.assertTrue("'1'\n" in seen_scripts[0] and "'0'\n" in seen_scripts[1] and "'0'\n" in seen_scripts[2])
+			# 2026-12-30
+			# "Extract MagentoDbPrivilegePreflight remote PHP blob into preflight.php":
+			# https://github.com/dmitry-ai/harness/issues/1368
+			self.assertTrue(bool(MagentoDbPrivilegePreflight.PREFLIGHT_PHP) and "'1' )\n" in seen_scripts[0] and "'0' )\n" in seen_scripts[1] and "'0' )\n" in seen_scripts[2])
 			self.assertEqual('hyva', sb1['topology']['areas']['frontend'][0]['engine'])
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :mod:`unittest`
