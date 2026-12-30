@@ -9,14 +9,19 @@ from Df.Harness.Xref.Python.Graph import Graph
 from Df.Harness.Xref.Python.Model import Model
 from Df.Harness.Xref.Python.Overrides import Overrides
 from Df.Harness.Xref.Python.Tags import Tags
+# 2026-12-31
+# "Use atomic writes across Xref language syncers": https://github.com/dmitry-ai/harness/issues/1454
+from Df.Harness.lib.storage import dfh_replace_bytes
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class Syncer:
 	# @used-by :func:`agent_tools.xref.python_sync.sync_python_repo()`
 	# @used-by tests/1–20/1.py::T1::t7
+	# @used-by tests/81–100/87.py::T87::t7
 	def __init__(self, repo_root: Path) -> None:
 		self.__repo_root = Path(repo_root).resolve()
 	# @used-by :func:`agent_tools.xref.python_sync.sync_python_repo()`
 	# @used-by tests/1–20/1.py::T1::t7
+	# @used-by tests/81–100/87.py::T87::t7
 	def sync(self, *, apply: bool=True, files: list[str] | None=None) -> dict:
 		repo_index = Model(self.__repo_root).build_repo_index()
 		used_by = Graph(repo_index).build()
@@ -32,7 +37,10 @@ class Syncer:
 			if updated != finfo['source']:
 				changed.append(rel)
 				if apply:
-					(self.__repo_root / rel).write_text(updated, encoding='utf-8', newline='\n')
+					# 2026-12-31
+					# "Use atomic writes across Xref language syncers":
+					# https://github.com/dmitry-ai/harness/issues/1454
+					dfh_replace_bytes(self.__repo_root / rel, updated.replace('\r\n', '\n').encode('utf-8'))
 		return {'applied': apply, 'changed_count': len(changed), 'changed_files': changed, 'file_count': len(target_rels), 'lang': 'python', 'repo': self.__repo_root.as_posix(), 'valid': True, 'warnings': warnings}
 	# 2026-12-27
 	# "Ratchet untouched legacy override methods in Xref check_file_local":

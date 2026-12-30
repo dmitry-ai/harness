@@ -6,6 +6,9 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+# 2026-12-31
+# "Use atomic writes across Xref language syncers": https://github.com/dmitry-ai/harness/issues/1454
+from Df.Harness.Config.AtomicWriter import AtomicWriter
 from Df.Harness.Gate.XrefChecker import XrefChecker
 from Df.Harness.Xref.Java.Syncer import Syncer as JavaSyncer
 from Df.Harness.Xref.Js.Syncer import Syncer as JsSyncer
@@ -117,3 +120,24 @@ class T87(unittest.TestCase):
 			stripped = lib_dir.casefold() not in [str(Path(e).resolve()).casefold() for e in sys.path if e]
 		self.assertTrue(stripped)
 		self.assertEqual({'issue_count': 0, 'valid': True}, json.loads(buf.getvalue()))
+	# 2026-12-31
+	# "Use atomic writes across Xref language syncers": https://github.com/dmitry-ai/harness/issues/1454
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		seen: list[tuple[Path, bytes]] = []
+		orig_init = AtomicWriter.__init__
+		# @used-by :meth:`T87.t7()`
+		def _spy(inst: AtomicWriter, path: str | Path, data: bytes, *, mode: str='replace') -> None:
+			seen.append((Path(path), data))
+			orig_init(inst, path, data, mode=mode)
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			(root / 'a.py').write_bytes(b'def f() -> int:\r\n\treturn 1\r\ndef g() -> int:\r\n\treturn f()\r\n')
+			(root / 'a.js').write_bytes(b'function f() { return 1; }\r\nfunction g() { return f(); }\r\n')
+			(root / 'A.java').write_bytes(b'public class A {\r\n\tstatic int f() { return 1; }\r\n\tstatic int g() { return f(); }\r\n}\r\n')
+			with patch.object(AtomicWriter, '__init__', autospec=True, side_effect=_spy):
+				self.assertEqual(['a.py'], PythonSyncer(root).sync(apply=True)['changed_files'])
+				self.assertEqual(['a.js'], JsSyncer(root).sync(apply=True)['changed_files'])
+				self.assertEqual(['A.java'], JavaSyncer(root).sync(apply=True)['changed_files'])
+			self.assertEqual([root / 'a.py', root / 'a.js', root / 'A.java'], [p for p, _ in seen])
+			self.assertTrue(all((b'\r' not in raw for _, raw in seen)))
