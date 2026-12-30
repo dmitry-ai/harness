@@ -9,6 +9,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Apps.Magento.Aspect.MagentoCommentDiffSpecification import MagentoCommentDiffSpecification
 # 2026-12-30
+# "Extract WorktreeLockFinder inline PowerShell query into find_win32_processes.ps1":
+# https://github.com/dmitry-ai/harness/issues/1382
+from Df.Harness.Git.WorktreeLockFinder import WorktreeLockFinder
+# 2026-12-30
 # "Extract Doc5ReplayAuditor inline Python blob into doc5_worktree_corpus_runner.py":
 # https://github.com/dmitry-ai/harness/issues/1381
 from Df.Harness.Grounding.Doc5ReplayAuditor import Doc5ReplayAuditor
@@ -169,3 +173,22 @@ class T176(unittest.TestCase):
 		self.assertTrue(stripped and str(sdir) == first_path)
 		m_aud.assert_called_once_with(sdir.parent, sdir / 'fx')
 		self.assertEqual({'checked': 2, 'valid': True}, json.loads(buf.getvalue()))
+	# 2026-12-30
+	# "Extract WorktreeLockFinder inline PowerShell query into find_win32_processes.ps1":
+	# https://github.com/dmitry-ai/harness/issues/1382
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		seen: list[list[str]] = []
+		with tempfile.TemporaryDirectory() as td:
+			wt = Path(td).resolve()
+			row = json.dumps({'CommandLine': f'python "{wt}/run.py"', 'Name': 'python.exe', 'ProcessId': 4242})
+			# @used-by :meth:`T176.t9()`
+			def _run(cmd: list[str], **_kw: object) -> SimpleNamespace:
+				seen.append(list(cmd))
+				return SimpleNamespace(returncode=0, stderr='', stdout=row)
+			with patch('Df.Harness.Git.WorktreeLockFinder.df_is_windows', return_value=True), patch('Df.Harness.Git.WorktreeLockFinder.shutil.which', return_value='pwsh'), patch('Df.Harness.Git.WorktreeLockFinder.subprocess.run', side_effect=_run):
+				found = WorktreeLockFinder(wt).find()
+		expected = (Path(__file__).resolve().parents[2] / 'scripts/Df/Harness/Git/Ps/find_win32_processes.ps1').resolve()
+		self.assertTrue(expected.is_file() and (not hasattr(sys.modules[WorktreeLockFinder.__module__], '_PS_PROC_QUERY')))
+		self.assertEqual(['pwsh', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(expected)], seen[0])
+		self.assertTrue('-Command' not in seen[0] and 1 == len(found) and 4242 == found[0]['pid'])

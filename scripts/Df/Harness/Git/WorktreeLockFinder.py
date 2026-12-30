@@ -9,11 +9,15 @@ import os
 import shutil
 import subprocess
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-_PS_PROC_QUERY = 'Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress'
+# 2026-12-30
+# "Extract WorktreeLockFinder inline PowerShell query into find_win32_processes.ps1":
+# https://github.com/dmitry-ai/harness/issues/1382
+_PS_PROC_SCRIPT = (Path(__file__).resolve().parent / 'Ps/find_win32_processes.ps1').resolve()
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class WorktreeLockFinder:
 	# @used-by :func:`agent_tools.worktree_guard.find_worktree_lock_holders()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRemovalGuard.WorktreeRemovalGuard.__find_holders()`
+	# @used-by tests/161–180/176.py::T176::t9
 	def __init__(self, wt_path: Path, *, process_rows: list[dict[str, Any]] | None=None) -> None:
 		self.__wt_path = Path(wt_path).resolve()
 		self.__process_rows = process_rows
@@ -34,6 +38,7 @@ class WorktreeLockFinder:
 		return r
 	# @used-by :func:`agent_tools.worktree_guard.find_worktree_lock_holders()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeRemovalGuard.WorktreeRemovalGuard.__find_holders()`
+	# @used-by tests/161–180/176.py::T176::t9
 	def find(self) -> list[dict[str, Any]]:
 		rows = self.__process_rows if None is not self.__process_rows else self.__query_win32()
 		target_posix = self.__norm_posix(self.__wt_path)
@@ -58,7 +63,10 @@ class WorktreeLockFinder:
 		if df_is_windows():
 			try:
 				# 2026-12-08 "Replace git.cmd shim with native executable launcher and migrate WorktreeLockFinder to pwsh": https://github.com/dmitry-ai/harness/issues/620
-				proc = subprocess.run([WorktreeLockFinder.__resolve_pwsh(), '-NoProfile', '-Command', _PS_PROC_QUERY], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=15, check=False, creationflags=_NO_WINDOW)
+				# 2026-12-30
+				# "Extract WorktreeLockFinder inline PowerShell query into find_win32_processes.ps1":
+				# https://github.com/dmitry-ai/harness/issues/1382
+				proc = subprocess.run([WorktreeLockFinder.__resolve_pwsh(), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(_PS_PROC_SCRIPT)], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=15, check=False, creationflags=_NO_WINDOW)
 			except (OSError, subprocess.SubprocessError):
 				proc = None
 			if None is not proc and 0 == proc.returncode and proc.stdout.strip():
