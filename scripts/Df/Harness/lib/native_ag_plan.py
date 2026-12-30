@@ -7,7 +7,7 @@ from Df.Harness.Path.CacheStore import CacheStore
 from Df.Harness.Runtime.LauncherRenderer import LauncherRenderer
 from Df.Harness.lib.config_blocks import DISCOVERY_KINDS, dfh_frontmatter, dfh_has_linked_ancestor, dfh_load_discovery_manifest, dfh_resolve_manifest_entry
 from Df.Harness.lib.config_codex import dfh_loader
-from Df.Harness.lib.native_links import ISSUE, PURPOSES, dfh_absolute, dfh_configuration, dfh_hash, dfh_json_bytes, dfh_relocated_primaries, dfh_same_path
+from Df.Harness.lib.native_links import ISOLATED_ROLES, ISSUE, PURPOSES, dfh_absolute, dfh_configuration, dfh_hash, dfh_json_bytes, dfh_relocated_primaries, dfh_same_path
 from Df.Harness.lib.path_resolve import dfh_var_value
 from Df.Harness.lib.runtime_launcher_templates import HOOK_RUNNER_HEADER
 import json
@@ -145,20 +145,23 @@ def _plan_ag_runner(plan: Any, config: Path, primary: Path, previous: dict, prof
 # @used-by tests/101–120/111.py
 # @used-by tests/101–120/111.py::T111::t5
 def _populate_ag_shared_outputs(out: dict, primary: Path, canon: Path, plats: dict) -> None:
-	from agent_tools.arch.native_role import populate_antigravity_roles
+	from Df.Harness.Arch.NativeRole import NativeRole
 	from agent_tools.upwork_project import canonical_global_hooks
 	for kind in DISCOVERY_KINDS:
 		out[primary / f'platforms/antigravity/{kind}.json'] = dfh_json_bytes({'entries': [{'path': (canon / kind).as_posix()}]}).decode('utf-8')
 	out[primary / 'platforms/antigravity/hooks.json'] = dfh_json_bytes(canonical_global_hooks(canon)).decode('utf-8')
-	populate_antigravity_roles(out, primary, canon, plats.get('antigravity') or {})
+	NativeRole().populate_antigravity(out, primary, canon, plats.get('antigravity') or {})
 # @used-by :func:`dfh_shared_native_outputs()`
 def _populate_codex_shared_outputs(out: dict, primary: Path, canon: Path, settings_fn: Any) -> None:
-	from agent_tools.arch.native_role import codex_role_protocol_path
+	from Df.Harness.Arch.NativeRole import NativeRole
 	bootstrap = canon / 'platforms/codex/AGENTS.md'
 	out[primary / 'platforms/codex/AGENTS.md'] = f'# Harness: Codex\n\n<!-- Generated from canonical rules; {ISSUE} -->\n\n' + dfh_loader(primary, display_root=canon) + '\n'
 	for role, name, purpose, _ in dfh_role_values(primary, settings_fn=settings_fn):
-		proto_p = codex_role_protocol_path(canon, role)
-		instructions = f'Role: {role}.  \n{purpose}  \nRead and execute the shared Codex bootstrap before work, including all mandatory rule sources: {bootstrap.as_posix()}  \nAlso read the protocol: {proto_p}  '
+		proto_p = NativeRole.codex_protocol_path(canon, role)
+		# 2026-12-30
+		# "Project isolated read-only ORACLE and upwork-aa manifests across platforms":
+		# https://github.com/dmitry-ai/harness/issues/1350
+		instructions = f'Role: {role}.  \n{purpose}  \nOperate strictly read-only without loading the global Codex bootstrap; pass `--no-optional-locks` to every `git` command per `EXEC-5`.  \nRead and follow the role protocol: {proto_p}  ' if role in ISOLATED_ROLES else f'Role: {role}.  \n{purpose}  \nRead and execute the shared Codex bootstrap before work, including all mandatory rule sources: {bootstrap.as_posix()}  \nAlso read the protocol: {proto_p}  '
 		out[primary / f'platforms/codex/agents/{name}.toml'] = f'# Generated from runtime.json and agents/worker.md; do not edit.\n# {ISSUE}\nname = {json.dumps(name)}\ndescription = {json.dumps(purpose)}\n' + dfh_model_fields(primary, role, settings_fn=settings_fn) + f'developer_instructions = {json.dumps(instructions)}\n'
 # @used-by :func:`dfh_shared_plan()`
 def _resolve_shared_owned_hash(plan: Any, shared_state: dict, path: Path, prim_abs: Path, relocated: tuple[Path, ...]) -> Any:
@@ -260,7 +263,10 @@ def dfh_role_values(primary: str | Path, *, settings_fn: Any=None) -> list[tuple
 	# 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
 	# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
 	# 2026-12-23 "Retire policy-verifier role manifests and pre-tool filters": https://github.com/dmitry-ai/harness/issues/857
-	values = [(role, roles[role]['agent'], PURPOSES[role], roles[role]) for role in ('AA', 'AF', 'ARCH', 'BUILDER', 'STRATEGIST') if role in roles]
+	# 2026-12-30
+	# "Project isolated read-only ORACLE and upwork-aa manifests across platforms":
+	# https://github.com/dmitry-ai/harness/issues/1350
+	values = [(role, roles[role]['agent'], PURPOSES[role], roles[role]) for role in ('AA', 'AF', 'ARCH', 'BUILDER', 'ORACLE', 'STRATEGIST') if role in roles]
 	if any((not isinstance(name, str) or not re.fullmatch('[A-Za-z0-9_-]+', name) for _, name, _, _ in values)) or len({name for _, name, _, _ in values}) != len(values):
 		raise ValueError('Native role identifiers must be distinct safe filenames')
 	return values
@@ -268,6 +274,7 @@ def dfh_role_values(primary: str | Path, *, settings_fn: Any=None) -> list[tuple
 # @used-by :func:`dfh_shared_plan()`
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__build_codex_disabled()`
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__build_codex_enabled()`
+# @used-by tests/161–180/171.py::T171::t3
 def dfh_shared_native_outputs(primary: str | Path | None=None, *, settings_fn: Any=None) -> dict[Path, str]:
 	prim_p = Path(primary if None is not primary else dfh_var_value('HARNESS_CODE')).resolve()
 	out: dict[Path, str] = {}

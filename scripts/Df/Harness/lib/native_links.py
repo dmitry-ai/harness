@@ -11,11 +11,18 @@ import os
 import subprocess
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 END = '<!-- harness:native-loader:end -->'
+# 2026-12-30
+# "Project isolated read-only ORACLE and upwork-aa manifests across platforms":
+# https://github.com/dmitry-ai/harness/issues/1350
+ISOLATED_ROLES = ('AA', 'ARCH', 'ORACLE', 'STRATEGIST')
 ISSUE = 'https://github.com/dmitry-ai/harness/issues/35'
 # 2026-12-22 "Implement cross-platform code-worker role and quota-gated flat orchestration": https://github.com/dmitry-ai/harness/issues/820
 # 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
 # 2026-12-23 "Retire policy-verifier role manifests and pre-tool filters": https://github.com/dmitry-ai/harness/issues/857
-PURPOSES = {'AA': 'Independent substantive review of the five stages and KB consistency.', 'AF': 'Collection and extraction of evidence for an assigned question.', 'ARCH': 'Independent falsifier audit of software design patterns and architecture specifications.', 'BUILDER': 'Isolated linked-worktree code and test implementation worker without nested subagents.', 'STRATEGIST': 'Sterile read-only strategic pivot arbitration over divergent architecture audits.'}
+# 2026-12-30
+# "Project isolated read-only ORACLE and upwork-aa manifests across platforms":
+# https://github.com/dmitry-ai/harness/issues/1350
+PURPOSES = {'AA': 'Independent substantive review of the five stages and KB consistency.', 'AF': 'Collection and extraction of evidence for an assigned question.', 'ARCH': 'Independent falsifier audit of software design patterns and architecture specifications.', 'BUILDER': 'Isolated linked-worktree code and test implementation worker without nested subagents.', 'ORACLE': 'Read-only analytical research and codebase inspection oracle without default coding rules.', 'STRATEGIST': 'Sterile read-only strategic pivot arbitration over divergent architecture audits.'}
 START = '<!-- harness:native-loader:start -->'
 # @used-by :func:`Df.Harness.lib.native_ag_plan._resolve_shared_owned_hash()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_antigravity_plan()`

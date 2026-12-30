@@ -92,11 +92,14 @@ class T58(unittest.TestCase):
 		oc_cfg = {'roles': {'AA': {'agent': 'upwork-aa'}, 'AF': {'agent': 'af-worker'}, 'ARCH': {'agent': 'arch-auditor'}, 'BUILDER': {'agent': 'code-worker'}, 'STRATEGIST': {'agent': 'arch-strategist'}}, 'subagents': {'selection': 'parent'}}
 		out: dict[Path, str] = {}
 		NativeRole.populate_opencode(out, prim, canon, oc_cfg)
-		for agent in ('code-worker', 'upwork-aa', 'af-worker'):
+		# 2026-12-30
+		# "Project isolated read-only ORACLE and upwork-aa manifests across platforms":
+		# https://github.com/dmitry-ai/harness/issues/1350
+		for agent in ('code-worker', 'af-worker'):
 			body = out[prim / f'platforms/opencode/agents/{agent}.md']
 			self.assertIn(f"- {(canon / 'rules/11-code-formatting.md').as_posix()} — Code style", body)
 			self.assertIn('apps/<app>/rules/*.md', body)
-		for ro_agent in ('arch-auditor', 'arch-strategist'):
+		for ro_agent in ('arch-auditor', 'arch-strategist', 'upwork-aa'):
 			ro_body = out[prim / f'platforms/opencode/agents/{ro_agent}.md']
 			self.assertNotIn('11-code-formatting.md', ro_body)
 			self.assertIn('effect: deny', ro_body)
