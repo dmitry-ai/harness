@@ -15,7 +15,10 @@ import subprocess
 class MagentoCommentDiffSpecification:
 	__INI_NAMES = frozenset({'.editorconfig', '.user.ini'})
 	__PHP_OUT_TOKS = frozenset({'T_ECHO', 'T_INCLUDE', 'T_INCLUDE_ONCE', 'T_OPEN_TAG_WITH_ECHO', 'T_PRINT', 'T_REQUIRE', 'T_REQUIRE_ONCE'})
-	__PHP_TOKENIZE_CODE = '$in=json_decode(stream_get_contents(STDIN),true);$o=[];foreach($in as $s){try{$ts=PhpToken::tokenize($s,TOKEN_PARSE);}catch(Throwable $e){exit(2);}$r=[];foreach($ts as $t){if($t->id===T_BAD_CHARACTER){exit(3);}$r[]=[$t->getTokenName(),$t->pos,strlen($t->text)];}$o[]=$r;}echo json_encode($o);'
+	# 2026-12-30
+	# "Extract MagentoCommentDiffSpecification tokenizer PHP blob into comment_diff_tokenize.php":
+	# https://github.com/dmitry-ai/harness/issues/1358
+	__PHP_TOKENIZE_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/comment_diff_tokenize.php').resolve()
 	__RAWTEXT_TAGS = frozenset({'iframe', 'noembed', 'noframes', 'noscript', 'plaintext', 'script', 'style', 'textarea', 'title', 'xmp'})
 	__VOID_TAGS = frozenset({'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'})
 	__NO_SELF_END = __RAWTEXT_TAGS | __VOID_TAGS | {'pre'}
@@ -124,7 +127,10 @@ class MagentoCommentDiffSpecification:
 	def __run_php_tokenize(cls, pair: tuple[str, str]) -> list[list[tuple[str, int, int]]] | None:
 		r: list[list[tuple[str, int, int]]] | None = None
 		try:
-			proc = subprocess.run(['php', '-d', 'short_open_tag=0', '-r', cls.__PHP_TOKENIZE_CODE], input=json.dumps(list(pair)).encode('utf-8'), capture_output=True, timeout=10, check=False, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+			# 2026-12-30
+			# "Extract MagentoCommentDiffSpecification tokenizer PHP blob into comment_diff_tokenize.php":
+			# https://github.com/dmitry-ai/harness/issues/1358
+			proc = subprocess.run(['php', '-d', 'short_open_tag=0', str(cls.__PHP_TOKENIZE_SCRIPT)], input=json.dumps(list(pair)).encode('utf-8'), capture_output=True, timeout=10, check=False, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 			r = [[(str(n), int(pos), int(ln)) for n, pos, ln in row] for row in data] if 0 == proc.returncode and isinstance((data := json.loads(proc.stdout.decode('utf-8'))), list) and 2 == len(data) else None
 		except (OSError, ValueError, subprocess.SubprocessError):
 			r = None
@@ -271,6 +277,8 @@ class MagentoCommentDiffSpecification:
 	# @used-by tests/121–140/125.py::T125::t7
 	# @used-by tests/121–140/125.py::T125::t8
 	# @used-by tests/121–140/125.py::T125::t9
+	# @used-by tests/161–180/176.py::T176::t1
+	# @used-by tests/161–180/176.py::T176::t2
 	@classmethod
 	def is_comment_only(cls, rel: str, base: str, raw_text: str, *, php_runner: Callable[[tuple[str, str]], list[list[tuple[str, int, int]]] | None] | None=None) -> bool:
 		from Df.Harness.Tdd.CommentDiff import CommentDiff
