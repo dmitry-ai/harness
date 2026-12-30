@@ -406,8 +406,8 @@ class CommandParser:
 	# @used-by :meth:`Df.Harness.Gate.FailfastGate.FailfastGate.__worktree_full_suite_deny()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__check_shell_readonly()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.check_agent_freestyle_enable()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__pipelines_mutate_journal()`
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__runs_record_step()`
-	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__shell_mutates_journal()`
 	# @used-by :meth:`Df.Harness.Gate.LegacyPowerShellGate.LegacyPowerShellGate.__scan_command()`
 	# @used-by :meth:`Df.Harness.Gate.OnDemandRuleReadGate.OnDemandRuleReadGate.__deploy_rules_for_cmd()`
 	# @used-by :meth:`Df.Harness.Gate.ProtectedPathMutationSpecification.ProtectedPathMutationSpecification.__is_readonly_scriptblock()`

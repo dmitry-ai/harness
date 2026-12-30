@@ -16,6 +16,10 @@ class JournalWriteGate:
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	__CD_EXES = frozenset({'cd', 'chdir', 'push-location', 'pushd', 'set-location', 'sl'})
 	__DIR_KINDS = frozenset({'req', 'res', '\u227a', '\u227b'})
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	__DYN_REDIR_CHARS = '$%`*?[{'
 	__HARNESS_SCRIPTS_DIR = Path(__file__).resolve().parents[3]
 	__JOURNAL_ROOTS = frozenset({'\ua66e', '\ua66em'})
 	__SANCTIONED_SCRIPTS = frozenset({'df_github_issue.py', 'harness.py', 'upwork_project.py', 'validate_links.py'})
@@ -24,6 +28,11 @@ class JournalWriteGate:
 	# @used-by tests/161–180/177.py::T177::t4
 	# @used-by tests/161–180/177.py::T177::t6
 	# @used-by tests/161–180/177.py::T177::t7
+	# @used-by tests/181–200/183.py::T183::t1
+	# @used-by tests/181–200/183.py::T183::t3
+	# @used-by tests/181–200/183.py::T183::t6
+	# @used-by tests/181–200/183.py::T183::t7
+	# @used-by tests/181–200/183.py::T183::t8
 	# @used-by tests/21–40/36.py::T36::t14
 	# @used-by tests/21–40/36.py::T36::t16
 	# @used-by tests/41–60/42.py::T42::t15
@@ -49,7 +58,7 @@ class JournalWriteGate:
 			r = JournalWriteGate.__check_turn_perimeter(name, safe_args, payload)
 		return r
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
-	# @used-by :meth:`JournalWriteGate.__shell_mutates_journal()`
+	# @used-by :meth:`JournalWriteGate.__pipelines_mutate_journal()`
 	@staticmethod
 	def __advance_cwd(inv, cur_cwd: str) -> str:
 		exe = str(getattr(inv, 'executable', '') or '').lower()
@@ -79,6 +88,7 @@ class JournalWriteGate:
 		return r
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__advance_cwd()`
+	# @used-by :meth:`JournalWriteGate.__has_raw_journal_redirect()`
 	@staticmethod
 	def __extract_cd_target(args: tuple[str, ...]) -> str:
 		r, take_next = ('', False)
@@ -123,8 +133,25 @@ class JournalWriteGate:
 			except OSError:
 				pass
 		return any((JournalWriteGate.__is_journal_path(c) for c in cands if c))
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`JournalWriteGate.__pipelines_mutate_journal()`
+	# @used-by :meth:`JournalWriteGate.__seg_has_unsafe_redir()`
+	@staticmethod
+	def __has_raw_journal_redirect(exp: str, cwd_raw: str, depth: int = 0) -> bool:
+		from Df.Harness.Command.ShellLexer import ShellLexer
+		eff_cwd, r = (cwd_raw, False)
+		for seg in ([] if 4 <= depth else ShellLexer(exp).split_token_segments()):
+			if JournalWriteGate.__seg_has_unsafe_redir(seg, eff_cwd, depth):
+				r = True
+				break
+			words = [str(t.value) for t in seg if 'word' == t.kind]
+			if words and words[0].lower() in JournalWriteGate.__CD_EXES and (tgt := JournalWriteGate.__extract_cd_target(tuple(words[1:]))):
+				eff_cwd = JournalWriteGate.__join_norm(eff_cwd, tgt)
+		return r
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
-	# @used-by :meth:`JournalWriteGate.__shell_mutates_journal()`
+	# @used-by :meth:`JournalWriteGate.__pipelines_mutate_journal()`
 	@staticmethod
 	def __inv_mentions_journal(inv, eff_cwd: str) -> bool:
 		vals = [str(getattr(inv, 'raw_segment', '') or ''), str(getattr(inv, 'raw_executable', '') or ''), str(getattr(inv, 'python_target', '') or ''), *(str(a) for a in (getattr(inv, 'args', ()) or ())), *(str(t.value) for t in (getattr(inv, 'tokens', ()) or ()))]
@@ -164,14 +191,27 @@ class JournalWriteGate:
 			r = bool(parts) and (parts[-1] in JournalWriteGate.__JOURNAL_ROOTS or any((parts[i] in JournalWriteGate.__JOURNAL_ROOTS and any((p in JournalWriteGate.__DIR_KINDS for p in parts[i + 1:i + 3])) for i in range(len(parts) - 1))))
 		return r
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
-	# @used-by :meth:`JournalWriteGate.__shell_mutates_journal()`
+	# @used-by :meth:`JournalWriteGate.__pipelines_mutate_journal()`
 	@staticmethod
-	def __is_safe_journal_inv(inv, eff_cwd: str) -> bool:
+	def __is_safe_journal_inv(inv, eff_cwd: str, heredocs: tuple[str, ...] = ()) -> bool:
 		# 2026-12-30
 		# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
 		# protected paths":
 		# https://github.com/dmitry-ai/harness/issues/1364
-		return (not ProtectedPathMutationSpecification.has_unsafe_shell_meta(inv, allow_git_write=True)) and (JournalWriteGate.__is_sanctioned_cli(inv, eff_cwd) or ProtectedPathMutationSpecification.is_readonly_invocation(inv, allow_git_write=True))
+		# 2026-12-30
+		# "Harden read-only journal and turn-state shell and Python AST inspection":
+		# https://github.com/dmitry-ai/harness/issues/1407
+		chk_inv = JournalWriteGate.__strip_non_journal_redirects(inv, eff_cwd)
+		return (not ProtectedPathMutationSpecification.has_unsafe_shell_meta(chk_inv, allow_git_write=True, heredocs=heredocs)) and (JournalWriteGate.__is_sanctioned_cli(chk_inv, eff_cwd) or ProtectedPathMutationSpecification.is_readonly_invocation(chk_inv, allow_git_write=True, heredocs=heredocs))
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`JournalWriteGate.__seg_has_unsafe_redir()`
+	# @used-by :meth:`JournalWriteGate.__strip_non_journal_redirects()`
+	@staticmethod
+	def __is_safe_non_journal_redir(op: str, tgt: str, eff_cwd: str) -> bool:
+		benign = op in ('2>&1', '1>&2') or (op.endswith('>&') and tgt in ('1', '2')) or tgt.lower() in ('&1', '&2', '/dev/null', '$null')
+		return ('>' not in op) or benign or (bool(tgt) and (not any((c in tgt for c in JournalWriteGate.__DYN_REDIR_CHARS))) and (not JournalWriteGate.__path_targets_journal(tgt, eff_cwd)))
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__is_safe_journal_inv()`
 	@staticmethod
@@ -191,6 +231,7 @@ class JournalWriteGate:
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__advance_cwd()`
 	# @used-by :meth:`JournalWriteGate.__file_targets_journal()`
+	# @used-by :meth:`JournalWriteGate.__has_raw_journal_redirect()`
 	# @used-by :meth:`JournalWriteGate.__path_targets_journal()`
 	@staticmethod
 	def __join_norm(base: str, raw: str) -> str:
@@ -227,10 +268,31 @@ class JournalWriteGate:
 		return posixpath.normpath(cleaned) if cleaned else ''
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__inv_mentions_journal()`
-	# @used-by :meth:`JournalWriteGate.__shell_mutates_journal()`
+	# @used-by :meth:`JournalWriteGate.__is_safe_non_journal_redir()`
+	# @used-by :meth:`JournalWriteGate.__pipelines_mutate_journal()`
 	@staticmethod
 	def __path_targets_journal(raw: str, eff_cwd: str) -> bool:
 		return JournalWriteGate.__text_mentions_journal(raw) or JournalWriteGate.__text_mentions_journal(JournalWriteGate.__join_norm(eff_cwd, raw))
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`JournalWriteGate.__shell_mutates_journal()`
+	@staticmethod
+	def __pipelines_mutate_journal(exp: str, cwd_raw: str) -> bool:
+		hdocs = ProtectedPathMutationSpecification.extract_heredocs(exp)
+		eff_cwd, any_m, any_u, r = (cwd_raw, False, False, JournalWriteGate.__has_raw_journal_redirect(exp, cwd_raw))
+		for grp in ([] if r else ProtectedPathMutationSpecification.group_pipelines(exp, tuple(CommandParser.parse_all(exp)))):
+			grp_m, grp_u, grp_r = (False, False, False)
+			for inv in grp:
+				grp_r = grp_r or any(('>' in str(op) and JournalWriteGate.__path_targets_journal(str(tgt), eff_cwd) for op, tgt in (getattr(inv, 'redirects', ()) or ())))
+				grp_m = grp_m or JournalWriteGate.__inv_mentions_journal(inv, eff_cwd) or (bool(getattr(inv, 'has_heredoc', False)) and JournalWriteGate.__text_mentions_journal(exp))
+				grp_u = grp_u or (not JournalWriteGate.__is_safe_journal_inv(inv, eff_cwd, hdocs))
+				eff_cwd = JournalWriteGate.__advance_cwd(inv, eff_cwd)
+			any_m, any_u = (any_m or grp_m, any_u or grp_u)
+			if grp_r or (grp_m and grp_u) or (any_m and any_u):
+				r = True
+				break
+		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`JournalWriteGate.check()`
 	@staticmethod
@@ -252,22 +314,33 @@ class JournalWriteGate:
 				r = True
 				break
 		return r
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`JournalWriteGate.__has_raw_journal_redirect()`
+	@staticmethod
+	def __seg_has_unsafe_redir(seg: list, eff_cwd: str, depth: int) -> bool:
+		r = False
+		for i, t in enumerate(seg):
+			if t.kind in ('op', 'redirect') and '>' in t.value:
+				tgt = str(seg[i + 1].value) if i + 1 < len(seg) and seg[i + 1].kind not in ('op', 'redirect') else ''
+				if not JournalWriteGate.__is_safe_non_journal_redir(str(t.value), tgt, eff_cwd):
+					r = True
+					break
+			elif t.kind in ('scriptblock', 'subshell') and JournalWriteGate.__has_raw_journal_redirect(str(t.value), eff_cwd, depth + 1):
+				r = True
+				break
+		return r
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.check()`
 	@staticmethod
 	def __shell_mutates_journal(cmd: str, cwd_raw: str) -> bool:
 		exp = CommandParser.expand_local_vars(cmd) if '$' in cmd else cmd
 		blob = f'{cmd} {exp} {cwd_raw}'.lower()
-		r = False
-		if '\ua66e' in blob or '\\ua66e' in blob:
-			eff_cwd, mentions, unsafe, has_redir = (cwd_raw, False, False, False)
-			for inv in CommandParser.parse_all(exp):
-				has_redir = has_redir or any(('>' in str(op) and JournalWriteGate.__path_targets_journal(str(tgt), eff_cwd) for op, tgt in (getattr(inv, 'redirects', ()) or ())))
-				mentions = mentions or JournalWriteGate.__inv_mentions_journal(inv, eff_cwd)
-				unsafe = unsafe or (not JournalWriteGate.__is_safe_journal_inv(inv, eff_cwd))
-				eff_cwd = JournalWriteGate.__advance_cwd(inv, eff_cwd)
-			r = has_redir or (mentions and unsafe)
-		return r
+		# 2026-12-30
+		# "Harden read-only journal and turn-state shell and Python AST inspection":
+		# https://github.com/dmitry-ai/harness/issues/1407
+		return ('\ua66e' in blob or '\\ua66e' in blob) and JournalWriteGate.__pipelines_mutate_journal(exp, cwd_raw)
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__text_mentions_journal()`
 	@staticmethod
@@ -278,9 +351,22 @@ class JournalWriteGate:
 				cands.extend(decoded.split(sep))
 		extra = [c.split(':', 1)[1] for c in cands if c.startswith('-') and ':' in c]
 		return cands + extra
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`JournalWriteGate.__is_safe_journal_inv()`
+	@staticmethod
+	def __strip_non_journal_redirects(inv, eff_cwd: str):
+		redirs = tuple((getattr(inv, 'redirects', ()) or ()))
+		r = inv
+		if redirs and all((JournalWriteGate.__is_safe_non_journal_redir(str(op), str(tgt), eff_cwd) for op, tgt in redirs)):
+			from dataclasses import replace
+			r = replace(inv, redirects=())
+		return r
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__inv_mentions_journal()`
 	# @used-by :meth:`JournalWriteGate.__path_targets_journal()`
+	# @used-by :meth:`JournalWriteGate.__pipelines_mutate_journal()`
 	@staticmethod
 	def __text_mentions_journal(raw: str) -> bool:
 		decoded = str(raw or '').replace('\\ua66e', '\ua66e').replace('\\uA66E', '\ua66e').replace('\\u227a', '\u227a').replace('\\u227A', '\u227a').replace('\\u227b', '\u227b').replace('\\u227B', '\u227b')

@@ -1,9 +1,13 @@
 # 2026-12-30 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-import ast
-import re
 from typing import Any
+import re
 from Df.Harness.Command.CommandParser import CommandParser
+# 2026-12-30
+# "Harden read-only journal and turn-state shell and Python AST inspection":
+# https://github.com/dmitry-ai/harness/issues/1407
+from Df.Harness.Command.ShellLexer import ShellLexer
+from Df.Harness.Gate.ReadOnlyPythonAstSpecification import ReadOnlyPythonAstSpecification
 # 2026-12-30
 # "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
 # protected paths":
@@ -13,7 +17,12 @@ class ProtectedPathMutationSpecification:
 	__AWK_BANNED_PREFIXES = ('-E', '-d', '-f', '-i', '-l', '-o', '-p', '--dump-variables', '--exec', '--file', '--include', '--load', '--pretty-print', '--profile')
 	__AWK_EXES = frozenset({'awk', 'gawk', 'mawk', 'nawk'})
 	__AWK_MUTATE_RE = re.compile(r'\bsystem\s*\(|\bgetline\b|\bclose\s*\(|[|>]', re.IGNORECASE)
-	__CMD_SUBST_RE = re.compile(r'\$\(|`|@\(|@\{|[{}]')
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	__BASH_EXES = frozenset({'bash', 'dash', 'sh', 'zsh'})
+	__BASH_SAFE_FLAGS = frozenset({'--login', '--noprofile', '--norc', '-e', '-l', '-u'})
+	__CMD_SUBST_RE = re.compile(r'\$\(|\$\{|`|@\(|@\{|[{}]')
 	__FIND_MUTATE_FLAGS = frozenset({'-delete', '-exec', '-execdir', '-fls', '-fprint', '-fprint0', '-fprintf', '-ok', '-okdir'})
 	__GIT_BRANCH_RO_FLAGS = frozenset({'--all', '--contains', '--list', '--merged', '--no-contains', '--no-merged', '--points-at', '--remotes', '--show-current', '--sort', '--verbose', '-a', '-l', '-r', '-v', '-vv'})
 	__GIT_PATH_FLAGS = frozenset({'-C', '--git-dir', '--work-tree'})
@@ -24,16 +33,26 @@ class ProtectedPathMutationSpecification:
 	__GIT_WRITE_SUBS = frozenset({'add', 'commit', 'push', 'stage'})
 	__MAX_DEPTH = 4
 	__PS_CMP_OPS = frozenset({'-and', '-cgt', '-clike', '-clt', '-cmatch', '-contains', '-eq', '-ge', '-gt', '-in', '-le', '-like', '-lt', '-match', '-ne', '-not', '-notcontains', '-notin', '-notlike', '-notmatch', '-or'})
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	__PS_EXES = frozenset({'powershell', 'pwsh'})
 	__PS_PROP_RE = re.compile(r'^\$(?:_|psitem)(?:\.[a-z_][a-z0-9_]*)*$', re.IGNORECASE)
+	__PS_SAFE_FLAGS = frozenset({'-noninteractive', '-nologo', '-noprofile'})
+	__PS_UTF8_LHS_RE = re.compile(r'^(?:\[(?:system\.)?console\]::(?:input|output)encoding|\$outputencoding)$', re.IGNORECASE)
+	__PS_UTF8_RHS_RE = re.compile(r'^\[(?:system\.)?text\.(?:encoding\]::utf8|utf8encoding\]::new\((?:\$false|\$true)?\))$', re.IGNORECASE)
 	__PS_VAL_RE = re.compile(r'^(?:-?\d+(?:\.\d+)?|\$true|\$false|\$null|[\w.*?/\\:+-]+)$', re.IGNORECASE)
-	__PY_ALLOWED_MODULES = frozenset({'ast', 'base64', 'bisect', 'calendar', 'collections', 'csv', 'dataclasses', 'datetime', 'decimal', 'difflib', 'enum', 'fnmatch', 'fractions', 'functools', 'glob', 'hashlib', 'heapq', 'html', 'itertools', 'json', 'math', 'pathlib', 'posixpath', 'pprint', 're', 'statistics', 'string', 'textwrap', 'time', 'tomllib', 'typing', 'unicodedata', 'urllib.parse', 'uuid'})
-	__PY_BANNED_NAMES = frozenset({'__import__', 'breakpoint', 'compile', 'delattr', 'eval', 'exec', 'getattr', 'globals', 'input', 'locals', 'setattr', 'vars'})
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	__PY_INLINE_SUBST_RE = re.compile(r'\$\(|\$\{|`|@\(|@\{')
 	__PY_NON_EXEC_FLAGS = frozenset({'--help', '--help-all', '--help-env', '--help-xoptions', '--version', '-?', '-V', '-h'})
-	__PY_RO_MODES = frozenset({'r', 'rb', 'rt'})
-	__PY_SAFE_ATTRS = frozenset({'Counter', 'DictReader', 'OrderedDict', 'Path', 'PurePath', 'PurePosixPath', 'SequenceMatcher', 'add', 'append', 'as_posix', 'b64decode', 'b64encode', 'basename', 'casefold', 'ceil', 'chain', 'close', 'combinations', 'compile', 'count', 'date', 'datetime', 'decode', 'dedent', 'defaultdict', 'deque', 'difference', 'digest', 'dirname', 'dumps', 'encode', 'end', 'endswith', 'exists', 'extend', 'filter', 'find', 'findall', 'finditer', 'floor', 'fnmatch', 'format', 'fromtimestamp', 'fullmatch', 'get', 'glob', 'group', 'groupby', 'groupdict', 'groups', 'hexdigest', 'index', 'intersection', 'is_absolute', 'is_dir', 'is_file', 'is_symlink', 'isalnum', 'isalpha', 'isdigit', 'islice', 'islower', 'isoformat', 'isspace', 'isupper', 'items', 'iterdir', 'join', 'joinpath', 'keys', 'load', 'loads', 'log', 'lower', 'lstat', 'lstrip', 'match', 'md5', 'mean', 'median', 'most_common', 'name', 'ndiff', 'normpath', 'now', 'parent', 'parents', 'parse', 'parse_qs', 'partial', 'partition', 'parts', 'pformat', 'pprint', 'product', 'read', 'read_bytes', 'read_text', 'reader', 'readline', 'readlines', 'reduce', 'relative_to', 'removeprefix', 'removesuffix', 'resolve', 'reverse', 'rfind', 'rglob', 'rpartition', 'rsplit', 'rstrip', 'samefile', 'search', 'sha1', 'sha256', 'shorten', 'sort', 'span', 'split', 'splitext', 'splitlines', 'sqrt', 'st_mtime', 'st_mtime_ns', 'st_size', 'start', 'startswith', 'stat', 'stdev', 'stem', 'strftime', 'strip', 'strptime', 'sub', 'suffix', 'suffixes', 'timedelta', 'timezone', 'title', 'unified_diff', 'union', 'unquote', 'update', 'upper', 'urlparse', 'urlsplit', 'utc', 'values', 'walk', 'with_name', 'with_suffix', 'zfill'})
-	__PY_SAFE_BUILTINS = frozenset({'abs', 'all', 'any', 'ascii', 'bin', 'bool', 'bytearray', 'bytes', 'callable', 'chr', 'complex', 'dict', 'divmod', 'enumerate', 'filter', 'float', 'format', 'frozenset', 'hash', 'hex', 'id', 'int', 'isinstance', 'issubclass', 'iter', 'len', 'list', 'map', 'max', 'min', 'next', 'oct', 'ord', 'pow', 'print', 'range', 'repr', 'reversed', 'round', 'set', 'slice', 'sorted', 'str', 'sum', 'tuple', 'zip'})
 	__RO_EXES = frozenset({'?', 'basename', 'cat', 'cd', 'chdir', 'column', 'comm', 'compare-object', 'cut', 'diff', 'dir', 'dirname', 'echo', 'egrep', 'fgrep', 'file', 'format-list', 'format-table', 'gc', 'gci', 'get-childitem', 'get-content', 'get-filehash', 'get-item', 'get-itemproperty', 'get-location', 'grep', 'group-object', 'head', 'join-path', 'jq', 'ls', 'md5sum', 'measure-object', 'nl', 'push-location', 'pushd', 'pwd', 'readlink', 'realpath', 'resolve-path', 'select', 'select-object', 'select-string', 'set-location', 'sha256sum', 'sl', 'sls', 'sort-object', 'split-path', 'stat', 'strings', 'tail', 'test', 'test-path', 'tr', 'type', 'wc', 'where', 'where-object', 'write-host', 'write-output', 'zcat', 'zgrep'})
 	__SAFE_ENV_KEYS = frozenset({'LANG', 'LC_ALL', 'NO_COLOR', 'PYTHONIOENCODING', 'PYTHONUTF8', 'TERM'})
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	__SINGLE_PIPE_RE = re.compile(r'(?<!\|)\|(?!\|)')
 	__UNIQ_VAL_FLAGS = frozenset({'-f', '-s', '-w', '--check-chars', '--skip-chars', '--skip-fields'})
 	# 2026-12-30
 	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
@@ -41,17 +60,20 @@ class ProtectedPathMutationSpecification:
 	# https://github.com/dmitry-ai/harness/issues/1364
 	# @used-by :meth:`ProtectedPathMutationSpecification.is_readonly_invocation()`
 	@staticmethod
-	def __dispatch_exe(inv: Any, allow_git_write: bool) -> bool:
+	def __dispatch_exe(inv: Any, allow_git_write: bool, depth: int, heredocs: tuple[str, ...]) -> bool:
 		exe = str(getattr(inv, 'executable', '') or '').lower()
 		args = tuple((str(a) for a in (getattr(inv, 'args', ()) or ())))
 		if bool(getattr(inv, 'is_python', False)):
-			r = ProtectedPathMutationSpecification.__is_python_inv_readonly(inv)
+			r = ProtectedPathMutationSpecification.__is_python_inv_readonly(inv, heredocs)
 		elif 'git' == exe:
 			r = ProtectedPathMutationSpecification.__is_git_readonly(args, allow_git_write)
-		elif exe in ProtectedPathMutationSpecification.__RO_EXES or ProtectedPathMutationSpecification.__is_ps_var_expr(inv):
+		# 2026-12-30
+		# "Harden read-only journal and turn-state shell and Python AST inspection":
+		# https://github.com/dmitry-ai/harness/issues/1407
+		elif exe in ProtectedPathMutationSpecification.__RO_EXES or ProtectedPathMutationSpecification.__is_ps_var_expr(inv) or ProtectedPathMutationSpecification.__is_ps_utf8_prologue(inv):
 			r = True
 		else:
-			r = ProtectedPathMutationSpecification.__dispatch_guarded_exe(exe, args)
+			r = ProtectedPathMutationSpecification.__dispatch_guarded_exe(exe, args, allow_git_write, depth)
 		return r
 	# 2026-12-30
 	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
@@ -59,7 +81,7 @@ class ProtectedPathMutationSpecification:
 	# https://github.com/dmitry-ai/harness/issues/1364
 	# @used-by :meth:`ProtectedPathMutationSpecification.__dispatch_exe()`
 	@staticmethod
-	def __dispatch_guarded_exe(exe: str, args: tuple[str, ...]) -> bool:
+	def __dispatch_guarded_exe(exe: str, args: tuple[str, ...], allow_git_write: bool, depth: int) -> bool:
 		if exe in ProtectedPathMutationSpecification.__AWK_EXES:
 			r = not any((a in ProtectedPathMutationSpecification.__AWK_BANNED_FLAGS or a.startswith(ProtectedPathMutationSpecification.__AWK_BANNED_PREFIXES) or ProtectedPathMutationSpecification.__AWK_MUTATE_RE.search(a) for a in args))
 		elif 'find' == exe:
@@ -70,6 +92,13 @@ class ProtectedPathMutationSpecification:
 			r = not any((a in ('--compress-program', '--output') or a.startswith(('--compress-program=', '--output=')) or ('-' == a[:1] and (not a.startswith('--')) and 'o' in a[1:]) for a in args))
 		elif 'uniq' == exe:
 			r = ProtectedPathMutationSpecification.__is_uniq_readonly(args)
+		# 2026-12-30
+		# "Harden read-only journal and turn-state shell and Python AST inspection":
+		# https://github.com/dmitry-ai/harness/issues/1407
+		elif exe in ProtectedPathMutationSpecification.__BASH_EXES:
+			r = ProtectedPathMutationSpecification.__is_bash_readonly(args, allow_git_write, depth)
+		elif exe in ProtectedPathMutationSpecification.__PS_EXES:
+			r = ProtectedPathMutationSpecification.__is_ps_subshell_readonly(args, allow_git_write, depth)
 		else:
 			r = False
 		return r
@@ -90,14 +119,10 @@ class ProtectedPathMutationSpecification:
 	# @used-by :meth:`ProtectedPathMutationSpecification.has_unsafe_shell_meta()`
 	@staticmethod
 	def __has_unsafe_redirect(inv: Any) -> bool:
-		r = False
-		for op, tgt in getattr(inv, 'redirects', ()) or ():
-			op_s, tgt_s = (str(op), str(tgt))
-			ok = (op_s in ('2>&1', '1>&2') and '' == tgt_s) or (op_s.endswith('>&') and tgt_s in ('1', '2')) or tgt_s.lower() in ('&1', '&2', '/dev/null', '$null')
-			if '>' in op_s and (not ok):
-				r = True
-				break
-		return r
+		# 2026-12-30
+		# "Harden read-only journal and turn-state shell and Python AST inspection":
+		# https://github.com/dmitry-ai/harness/issues/1407
+		return any(('>' in str(op) and (not ProtectedPathMutationSpecification.__is_safe_redir(str(op), str(tgt))) for op, tgt in (getattr(inv, 'redirects', ()) or ())))
 	# 2026-12-30
 	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
 	# protected paths":
@@ -105,17 +130,27 @@ class ProtectedPathMutationSpecification:
 	# @used-by :meth:`ProtectedPathMutationSpecification.has_unsafe_shell_meta()`
 	@staticmethod
 	def __has_unsafe_tok(inv: Any, allow_git_write: bool, depth: int) -> bool:
-		r, pat = (False, ProtectedPathMutationSpecification.__CMD_SUBST_RE)
-		for tok in getattr(inv, 'tokens', ()) or ():
-			if 'subshell' == tok.kind:
-				r = True
+		# 2026-12-30
+		# "Harden read-only journal and turn-state shell and Python AST inspection":
+		# https://github.com/dmitry-ai/harness/issues/1407
+		is_py_c = bool(getattr(inv, 'is_python', False)) and 'inline_code' == getattr(inv, 'python_target_kind', '')
+		py_code = str(getattr(inv, 'python_target', '') or '') if is_py_c else ''
+		return any((ProtectedPathMutationSpecification.__is_tok_unsafe(tok, (is_py_c, py_code), allow_git_write, depth) for tok in (getattr(inv, 'tokens', ()) or ())))
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`ProtectedPathMutationSpecification.__dispatch_guarded_exe()`
+	@staticmethod
+	def __is_bash_readonly(args: tuple[str, ...], allow_git_write: bool, depth: int) -> bool:
+		r, idx, n = (False, 0, len(args))
+		while idx < n:
+			a = args[idx]
+			if a in ProtectedPathMutationSpecification.__BASH_SAFE_FLAGS:
+				idx += 1
+			elif a.startswith('-') and (not a.startswith('--')) and a.endswith('c') and set(a[1:-1]).issubset({'e', 'l', 'u'}):
+				r = idx + 2 == n and ProtectedPathMutationSpecification.__is_readonly_scriptblock(args[idx + 1], allow_git_write, depth)
 				break
-			if 'scriptblock' == tok.kind:
-				if not ProtectedPathMutationSpecification.__is_readonly_scriptblock(str(tok.value), allow_git_write, depth):
-					r = True
-					break
-			elif 'single' != tok.quote and (pat.search(str(getattr(tok, 'raw', '') or '')) or pat.search(str(tok.value))):
-				r = True
+			else:
 				break
 		return r
 	# 2026-12-30
@@ -207,6 +242,44 @@ class ProtectedPathMutationSpecification:
 		bad = any((a.startswith('-') and a.lower() not in ('-q', '--quiet', '--short') for a in rest))
 		return (not bad) and 1 >= pos
 	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`ProtectedPathMutationSpecification.group_pipelines()`
+	@staticmethod
+	def __is_piped_gap(gap: str) -> bool:
+		m = ProtectedPathMutationSpecification.__SINGLE_PIPE_RE.search(gap)
+		return None is not m and (not any((s in gap[:m.start()] for s in (';', '\n', '&&', '||')))) and (not any((s in gap[m.end():] for s in (';', '&&', '||'))))
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`ProtectedPathMutationSpecification.__dispatch_guarded_exe()`
+	@staticmethod
+	def __is_ps_subshell_readonly(args: tuple[str, ...], allow_git_write: bool, depth: int) -> bool:
+		r, idx, n = (False, 0, len(args))
+		while idx < n:
+			low = args[idx].lower()
+			if low in ProtectedPathMutationSpecification.__PS_SAFE_FLAGS:
+				idx += 1
+			elif '-executionpolicy' == low and idx + 1 < n:
+				idx += 2
+			elif low in ('-c', '-command'):
+				r = idx + 2 == n and ProtectedPathMutationSpecification.__is_readonly_scriptblock(args[idx + 1], allow_git_write, depth)
+				break
+			else:
+				break
+		return r
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`ProtectedPathMutationSpecification.__dispatch_exe()`
+	@staticmethod
+	def __is_ps_utf8_prologue(inv: Any) -> bool:
+		argv = tuple((str(a) for a in (getattr(inv, 'argv', ()) or ())))
+		lhs_re, rhs_re = (ProtectedPathMutationSpecification.__PS_UTF8_LHS_RE, ProtectedPathMutationSpecification.__PS_UTF8_RHS_RE)
+		is_chcp = 'chcp' == str(getattr(inv, 'executable', '') or '').lower() and ('65001',) == tuple((str(a) for a in (getattr(inv, 'args', ()) or ())))
+		is_assign = bool(argv) and 1 == len(argv) % 2 and bool(rhs_re.match(argv[-1])) and all((bool(lhs_re.match(argv[i])) and '=' == argv[i + 1] for i in range(0, len(argv) - 1, 2)))
+		return is_chcp or is_assign
+	# 2026-12-30
 	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
 	# protected paths":
 	# https://github.com/dmitry-ai/harness/issues/1364
@@ -217,55 +290,44 @@ class ProtectedPathMutationSpecification:
 		prop_re, val_re, ops = (ProtectedPathMutationSpecification.__PS_PROP_RE, ProtectedPathMutationSpecification.__PS_VAL_RE, ProtectedPathMutationSpecification.__PS_CMP_OPS)
 		return bool(toks) and bool(prop_re.match(str(toks[0].value))) and all(('single' == t.quote or bool(prop_re.match(str(t.value))) or str(t.value).lower() in ops or bool(val_re.match(str(t.value))) for t in toks[1:]))
 	# 2026-12-30
-	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
-	# protected paths":
-	# https://github.com/dmitry-ai/harness/issues/1364
-	# @used-by :meth:`ProtectedPathMutationSpecification.__py_ast_ok()`
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`ProtectedPathMutationSpecification.__is_python_inv_readonly()`
+	# @used-by :meth:`ProtectedPathMutationSpecification.has_unsafe_shell_meta()`
 	@staticmethod
-	def __is_py_call_ok(node: ast.Call, allowed_names: frozenset[str], call_funcs: set[int]) -> bool:
-		call_funcs.add(id(node.func))
-		if isinstance(node.func, ast.Name):
-			nm = node.func.id
-			r = ProtectedPathMutationSpecification.__is_py_open_ro(node, 1) if 'open' == nm else ((nm in ProtectedPathMutationSpecification.__PY_SAFE_BUILTINS or nm in allowed_names) and (not nm.startswith('__')))
-		elif isinstance(node.func, ast.Attribute):
-			attr = node.func.attr
-			r = ProtectedPathMutationSpecification.__is_py_open_ro(node, 0) if 'open' == attr else attr in ProtectedPathMutationSpecification.__PY_SAFE_ATTRS
-		else:
-			r = False
-		return r
-	# 2026-12-30
-	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
-	# protected paths":
-	# https://github.com/dmitry-ai/harness/issues/1364
-	# @used-by :meth:`ProtectedPathMutationSpecification.__is_py_call_ok()`
-	@staticmethod
-	def __is_py_open_ro(node: ast.Call, mode_idx: int) -> bool:
-		if any((isinstance(a, ast.Starred) for a in node.args)) or any((None is k.arg for k in node.keywords)):
-			r = False
-		else:
-			kw_mode = next((k.value for k in node.keywords if 'mode' == k.arg), None)
-			mode_node = kw_mode if None is not kw_mode else (node.args[mode_idx] if mode_idx < len(node.args) else None)
-			r = None is mode_node or (isinstance(mode_node, ast.Constant) and isinstance(mode_node.value, str) and mode_node.value in ProtectedPathMutationSpecification.__PY_RO_MODES)
-		return r
+	def __is_python_heredoc_readonly(inv: Any, heredocs: tuple[str, ...]) -> bool:
+		kind = str(getattr(inv, 'python_target_kind', '') or '')
+		return bool(getattr(inv, 'is_python', False)) and bool(heredocs) and kind in ('interactive', 'stdin') and all((ProtectedPathMutationSpecification.is_readonly_python_code(b) for b in heredocs))
 	# 2026-12-30
 	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
 	# protected paths":
 	# https://github.com/dmitry-ai/harness/issues/1364
 	# @used-by :meth:`ProtectedPathMutationSpecification.__dispatch_exe()`
 	@staticmethod
-	def __is_python_inv_readonly(inv: Any) -> bool:
+	def __is_python_inv_readonly(inv: Any, heredocs: tuple[str, ...]) -> bool:
 		argv = tuple((str(a) for a in (getattr(inv, 'argv', ()) or ())))
 		strict_non_exec = 2 == len(argv) and argv[1] in ProtectedPathMutationSpecification.__PY_NON_EXEC_FLAGS
-		return strict_non_exec or ('inline_code' == getattr(inv, 'python_target_kind', '') and bool(getattr(inv, 'python_target', '')) and ProtectedPathMutationSpecification.is_readonly_python_code(str(inv.python_target)))
+		inline_ok = 'inline_code' == getattr(inv, 'python_target_kind', '') and bool(getattr(inv, 'python_target', '')) and ProtectedPathMutationSpecification.is_readonly_python_code(str(inv.python_target))
+		# 2026-12-30
+		# "Harden read-only journal and turn-state shell and Python AST inspection":
+		# https://github.com/dmitry-ai/harness/issues/1407
+		hdoc_ok = bool(getattr(inv, 'has_heredoc', False)) and ProtectedPathMutationSpecification.__is_python_heredoc_readonly(inv, heredocs)
+		return strict_non_exec or inline_ok or hdoc_ok
 	# 2026-12-30
 	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
 	# protected paths":
 	# https://github.com/dmitry-ai/harness/issues/1364
-	# @used-by :meth:`ProtectedPathMutationSpecification.__has_unsafe_tok()`
+	# @used-by :meth:`ProtectedPathMutationSpecification.__is_bash_readonly()`
+	# @used-by :meth:`ProtectedPathMutationSpecification.__is_ps_subshell_readonly()`
+	# @used-by :meth:`ProtectedPathMutationSpecification.__is_tok_unsafe()`
 	@staticmethod
 	def __is_readonly_scriptblock(body: str, allow_git_write: bool, depth: int) -> bool:
-		invs = () if ProtectedPathMutationSpecification.__MAX_DEPTH <= depth else CommandParser.parse_all(body)
-		return bool(invs) and all((ProtectedPathMutationSpecification.is_readonly_invocation(sub, allow_git_write=allow_git_write, depth=depth + 1) for sub in invs))
+		# 2026-12-30
+		# "Harden read-only journal and turn-state shell and Python AST inspection":
+		# https://github.com/dmitry-ai/harness/issues/1407
+		invs = () if ProtectedPathMutationSpecification.__MAX_DEPTH <= depth or ProtectedPathMutationSpecification.has_unsafe_raw_redirect(body) else CommandParser.parse_all(body)
+		hdocs = ProtectedPathMutationSpecification.extract_heredocs(body) if invs else ()
+		return bool(invs) and all((ProtectedPathMutationSpecification.is_readonly_invocation(sub, allow_git_write=allow_git_write, depth=depth + 1, heredocs=hdocs) for sub in invs))
 	# 2026-12-30
 	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
 	# protected paths":
@@ -275,6 +337,30 @@ class ProtectedPathMutationSpecification:
 	def __is_safe_env_wrapper(w: Any, safe_keys: frozenset[str]) -> bool:
 		raw = tuple((str(t) for t in (getattr(w, 'raw_tokens', ()) or ())))
 		return 'env' == getattr(w, 'kind', '') and bool(raw) and all(('=' in t and (not t.startswith('-')) and t.split('=', 1)[0].upper() in safe_keys for t in raw))
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`ProtectedPathMutationSpecification.__has_unsafe_redirect()`
+	# @used-by :meth:`ProtectedPathMutationSpecification.has_unsafe_raw_redirect()`
+	@staticmethod
+	def __is_safe_redir(op_s: str, tgt_s: str) -> bool:
+		return op_s in ('2>&1', '1>&2') or (op_s.endswith('>&') and tgt_s in ('1', '2')) or tgt_s.lower() in ('&1', '&2', '/dev/null', '$null')
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`ProtectedPathMutationSpecification.__has_unsafe_tok()`
+	@staticmethod
+	def __is_tok_unsafe(tok: Any, py_ctx: tuple[bool, str], allow_git_write: bool, depth: int) -> bool:
+		if 'subshell' == tok.kind:
+			r = True
+		elif 'scriptblock' == tok.kind:
+			r = not ProtectedPathMutationSpecification.__is_readonly_scriptblock(str(tok.value), allow_git_write, depth)
+		elif 'single' == tok.quote:
+			r = False
+		else:
+			pat = ProtectedPathMutationSpecification.__PY_INLINE_SUBST_RE if py_ctx[0] and tok.value == py_ctx[1] else ProtectedPathMutationSpecification.__CMD_SUBST_RE
+			r = bool(pat.search(str(getattr(tok, 'raw', '') or '')) or pat.search(str(tok.value)))
+		return r
 	# 2026-12-30
 	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
 	# protected paths":
@@ -294,78 +380,68 @@ class ProtectedPathMutationSpecification:
 				skip = True
 		return 1 >= pos
 	# 2026-12-30
-	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
-	# protected paths":
-	# https://github.com/dmitry-ai/harness/issues/1364
-	# @used-by :meth:`ProtectedPathMutationSpecification.__py_collect_allowed()`
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`ProtectedPathMutationSpecification.extract_heredocs()`
 	@staticmethod
-	def __py_add_from_import(node: ast.ImportFrom, allowed_names: set[str]) -> bool:
-		r = 0 == (node.level or 0) and (node.module or '') in ProtectedPathMutationSpecification.__PY_ALLOWED_MODULES
-		if r:
-			for alias in node.names:
-				nm = alias.name
-				if nm not in ProtectedPathMutationSpecification.__PY_SAFE_ATTRS:
-					r = False
-					break
-				allowed_names.add(alias.asname or nm)
+	def __quoted_heredoc_delim(cmd: str, pos: int) -> str:
+		tail = cmd[pos:].lstrip(' \t')
+		end = tail.find("'", 1) if tail.startswith("'") else -1
+		cand = tail[1:end] if -1 != end else ''
+		return cand if cand and all((c.isalnum() or c in '_-' for c in cand)) else ''
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`ProtectedPathMutationSpecification.extract_heredocs()`
+	@staticmethod
+	def __strip_heredoc_delim(body: str, delim: str) -> str | None:
+		lines = body.splitlines()
+		return '\n'.join(lines[:-1]) if lines and delim == lines[-1].lstrip('\t') else None
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__invs_violate()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__pipelines_mutate_journal()`
+	# @used-by :meth:`ProtectedPathMutationSpecification.__is_readonly_scriptblock()`
+	@staticmethod
+	def extract_heredocs(cmd: str) -> tuple[str, ...]:
+		toks = ShellLexer(cmd).tokenize()
+		delims = [ProtectedPathMutationSpecification.__quoted_heredoc_delim(cmd, t.span.end) for t in toks if 'redirect' == t.kind and t.value in ('<<', '<<-')]
+		bodies = [str(t.value) for t in toks if 'heredoc' == t.kind]
+		r: tuple[str, ...] = ()
+		if delims and len(delims) == len(bodies) and all(delims):
+			out = [ProtectedPathMutationSpecification.__strip_heredoc_delim(b, d) for b, d in zip(bodies, delims)]
+			r = tuple((x for x in out if None is not x)) if all((None is not x for x in out)) else ()
 		return r
 	# 2026-12-30
-	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
-	# protected paths":
-	# https://github.com/dmitry-ai/harness/issues/1364
-	# @used-by :meth:`ProtectedPathMutationSpecification.__py_collect_allowed()`
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`Df.Harness.Aspect.Checks.TurnStatePerimeterCheck.TurnStatePerimeterCheck.__invs_violate()`
+	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__pipelines_mutate_journal()`
 	@staticmethod
-	def __py_add_import(node: ast.Import, allowed_names: set[str]) -> bool:
-		r = True
-		for alias in node.names:
-			if alias.name not in ProtectedPathMutationSpecification.__PY_ALLOWED_MODULES:
-				r = False
-				break
-			allowed_names.add(alias.asname or alias.name.split('.', 1)[0])
-		return r
+	def group_pipelines(cmd: str, invs: tuple[Any, ...]) -> tuple[tuple[Any, ...], ...]:
+		groups: list[list[Any]] = []
+		for inv in invs:
+			if not groups:
+				groups.append([inv])
+			else:
+				prev = groups[-1][-1]
+				p_end = int(getattr(getattr(prev, 'span', None), 'end', 0) or 0)
+				c_start = int(getattr(getattr(inv, 'span', None), 'start', 0) or 0)
+				gap = cmd[p_end:c_start] if c_start >= p_end else ''
+				if c_start < p_end or ProtectedPathMutationSpecification.__is_piped_gap(gap) or (bool(getattr(inv, 'is_inside_loop', False)) and '}' not in gap):
+					groups[-1].append(inv)
+				else:
+					groups.append([inv])
+		return tuple((tuple(g) for g in groups))
 	# 2026-12-30
-	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
-	# protected paths":
-	# https://github.com/dmitry-ai/harness/issues/1364
-	# @used-by :meth:`ProtectedPathMutationSpecification.is_readonly_python_code()`
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
+	# @used-by :meth:`ProtectedPathMutationSpecification.__is_readonly_scriptblock()`
 	@staticmethod
-	def __py_ast_ok(tree: ast.AST, allowed_names: frozenset[str]) -> bool:
-		nodes, call_funcs = (list(ast.walk(tree)), set())
-		return all((ProtectedPathMutationSpecification.__is_py_call_ok(n, allowed_names, call_funcs) for n in nodes if isinstance(n, ast.Call))) and all((ProtectedPathMutationSpecification.__py_ref_ok(n, call_funcs) for n in nodes))
-	# 2026-12-30
-	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
-	# protected paths":
-	# https://github.com/dmitry-ai/harness/issues/1364
-	# @used-by :meth:`ProtectedPathMutationSpecification.is_readonly_python_code()`
-	@staticmethod
-	def __py_collect_allowed(tree: ast.AST) -> tuple[bool, frozenset[str]]:
-		ok, allowed = (True, set())
-		for node in ast.walk(tree):
-			if isinstance(node, ast.Import) and (not ProtectedPathMutationSpecification.__py_add_import(node, allowed)):
-				ok = False
-				break
-			if isinstance(node, ast.ImportFrom) and (not ProtectedPathMutationSpecification.__py_add_from_import(node, allowed)):
-				ok = False
-				break
-			if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-				allowed.add(node.name)
-		return (ok, frozenset(allowed))
-	# 2026-12-30
-	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
-	# protected paths":
-	# https://github.com/dmitry-ai/harness/issues/1364
-	# @used-by :meth:`ProtectedPathMutationSpecification.__py_ast_ok()`
-	@staticmethod
-	def __py_ref_ok(node: ast.AST, call_funcs: set[int]) -> bool:
-		if isinstance(node, ast.Name) and id(node) not in call_funcs:
-			nm = node.id
-			r = (not nm.startswith('__')) and 'open' != nm and nm not in ProtectedPathMutationSpecification.__PY_BANNED_NAMES
-		elif isinstance(node, ast.Attribute):
-			at = node.attr
-			r = ('open' == at and id(node) in call_funcs) or at in ProtectedPathMutationSpecification.__PY_SAFE_ATTRS
-		else:
-			r = True
-		return r
+	def has_unsafe_raw_redirect(cmd: str) -> bool:
+		toks = ShellLexer(cmd).tokenize()
+		return any((not ProtectedPathMutationSpecification.__is_safe_redir(str(t.value), str(toks[i + 1].value) if i + 1 < len(toks) and toks[i + 1].kind not in ('op', 'redirect') else '') for i, t in enumerate(toks) if t.kind in ('op', 'redirect') and '>' in t.value))
 	# 2026-12-30
 	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
 	# protected paths":
@@ -374,8 +450,12 @@ class ProtectedPathMutationSpecification:
 	# @used-by :meth:`Df.Harness.Gate.JournalWriteGate.JournalWriteGate.__is_safe_journal_inv()`
 	# @used-by :meth:`ProtectedPathMutationSpecification.is_readonly_invocation()`
 	@staticmethod
-	def has_unsafe_shell_meta(inv: Any, allow_git_write: bool = False, depth: int = 0) -> bool:
-		return ProtectedPathMutationSpecification.__MAX_DEPTH < depth or bool(getattr(inv, 'has_heredoc', False)) or ProtectedPathMutationSpecification.__has_unsafe_env_or_wrapper(inv) or ProtectedPathMutationSpecification.__has_unsafe_redirect(inv) or ProtectedPathMutationSpecification.__has_unsafe_tok(inv, allow_git_write, depth)
+	def has_unsafe_shell_meta(inv: Any, allow_git_write: bool = False, depth: int = 0, heredocs: tuple[str, ...] = ()) -> bool:
+		# 2026-12-30
+		# "Harden read-only journal and turn-state shell and Python AST inspection":
+		# https://github.com/dmitry-ai/harness/issues/1407
+		unsafe_hd = bool(getattr(inv, 'has_heredoc', False)) and (not ProtectedPathMutationSpecification.__is_python_heredoc_readonly(inv, heredocs))
+		return ProtectedPathMutationSpecification.__MAX_DEPTH < depth or unsafe_hd or ProtectedPathMutationSpecification.__has_unsafe_env_or_wrapper(inv) or ProtectedPathMutationSpecification.__has_unsafe_redirect(inv) or ProtectedPathMutationSpecification.__has_unsafe_tok(inv, allow_git_write, depth)
 	# 2026-12-30
 	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
 	# protected paths":
@@ -385,23 +465,24 @@ class ProtectedPathMutationSpecification:
 	# @used-by :meth:`ProtectedPathMutationSpecification.__is_readonly_scriptblock()`
 	# @used-by tests/161–180/177.py::T177::t3
 	@staticmethod
-	def is_readonly_invocation(inv: Any, allow_git_write: bool = False, depth: int = 0) -> bool:
-		return (not ProtectedPathMutationSpecification.has_unsafe_shell_meta(inv, allow_git_write=allow_git_write, depth=depth)) and ProtectedPathMutationSpecification.__dispatch_exe(inv, allow_git_write)
+	def is_readonly_invocation(inv: Any, allow_git_write: bool = False, depth: int = 0, heredocs: tuple[str, ...] = ()) -> bool:
+		# 2026-12-30
+		# "Harden read-only journal and turn-state shell and Python AST inspection":
+		# https://github.com/dmitry-ai/harness/issues/1407
+		return (not ProtectedPathMutationSpecification.has_unsafe_shell_meta(inv, allow_git_write=allow_git_write, depth=depth, heredocs=heredocs)) and ProtectedPathMutationSpecification.__dispatch_exe(inv, allow_git_write, depth, heredocs)
 	# 2026-12-30
 	# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
 	# protected paths":
 	# https://github.com/dmitry-ai/harness/issues/1364
+	# @used-by :meth:`ProtectedPathMutationSpecification.__is_python_heredoc_readonly()`
 	# @used-by :meth:`ProtectedPathMutationSpecification.__is_python_inv_readonly()`
 	# @used-by tests/161–180/177.py::T177::t3
 	# @used-by tests/161–180/177.py::T177::t5
 	# @used-by tests/161–180/177.py::T177::t7
+	# @used-by tests/181–200/183.py::T183::t5
 	@staticmethod
 	def is_readonly_python_code(code: str) -> bool:
-		try:
-			tree = ast.parse(code)
-		except SyntaxError:
-			r = False
-		else:
-			ok, allowed_names = ProtectedPathMutationSpecification.__py_collect_allowed(tree)
-			r = ok and ProtectedPathMutationSpecification.__py_ast_ok(tree, allowed_names)
-		return r
+		# 2026-12-30
+		# "Harden read-only journal and turn-state shell and Python AST inspection":
+		# https://github.com/dmitry-ai/harness/issues/1407
+		return ReadOnlyPythonAstSpecification.is_readonly(code)

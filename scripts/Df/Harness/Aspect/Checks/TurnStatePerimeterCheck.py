@@ -26,6 +26,9 @@ class TurnStatePerimeterCheck:
 	# @used-by tests/161–180/177.py::T177::t2
 	# @used-by tests/161–180/177.py::T177::t4
 	# @used-by tests/161–180/177.py::T177::t7
+	# @used-by tests/181–200/183.py::T183::t2
+	# @used-by tests/181–200/183.py::T183::t4
+	# @used-by tests/181–200/183.py::T183::t6
 	def evaluate(self, ctx: StageContext) -> tuple[Violation, ...]:
 		name = str(ctx.target.tool_name or '')
 		r: tuple[Violation, ...] = ()
@@ -81,24 +84,37 @@ class TurnStatePerimeterCheck:
 	def __has_turns_redirect(inv: Any, eff_cwd: str) -> bool:
 		redirects = getattr(inv, 'redirects', ()) or ()
 		return any(('>' in str(op) and TurnStatePerimeterCheck.__path_targets_turns(str(tgt), eff_cwd) for op, tgt in redirects))
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
 	# @used-by :meth:`TurnStatePerimeterCheck.__shell_violates_raw()`
 	@staticmethod
-	def __invs_violate(invs: tuple[Any, ...], cwd: str) -> bool:
-		eff_cwd, mentions, unsafe, has_redir = (cwd, False, False, False)
-		for inv in invs:
-			has_redir = has_redir or TurnStatePerimeterCheck.__has_turns_redirect(inv, eff_cwd)
-			mentions = mentions or TurnStatePerimeterCheck.__mentions_turns(inv, eff_cwd)
-			unsafe = unsafe or (not TurnStatePerimeterCheck.__is_safe_inv(inv, eff_cwd))
-			eff_cwd = TurnStatePerimeterCheck.__advance_cwd(inv, eff_cwd)
-		return has_redir or (mentions and unsafe)
+	def __invs_violate(exp_cmd: str, invs: tuple[Any, ...], cwd: str) -> bool:
+		hdocs = ProtectedPathMutationSpecification.extract_heredocs(exp_cmd)
+		eff_cwd, any_m, any_u, r = (cwd, False, False, False)
+		for grp in ProtectedPathMutationSpecification.group_pipelines(exp_cmd, invs):
+			grp_m, grp_u, grp_r = (False, False, False)
+			for inv in grp:
+				grp_r = grp_r or TurnStatePerimeterCheck.__has_turns_redirect(inv, eff_cwd)
+				grp_m = grp_m or TurnStatePerimeterCheck.__mentions_turns(inv, eff_cwd) or (bool(getattr(inv, 'has_heredoc', False)) and TurnStatePerimeterCheck.is_turns_path(exp_cmd))
+				grp_u = grp_u or (not TurnStatePerimeterCheck.__is_safe_inv(inv, eff_cwd, hdocs))
+				eff_cwd = TurnStatePerimeterCheck.__advance_cwd(inv, eff_cwd)
+			any_m, any_u = (any_m or grp_m, any_u or grp_u)
+			if grp_r or (grp_m and grp_u) or (any_m and any_u):
+				r = True
+				break
+		return r
+	# 2026-12-30
+	# "Harden read-only journal and turn-state shell and Python AST inspection":
+	# https://github.com/dmitry-ai/harness/issues/1407
 	# @used-by :meth:`TurnStatePerimeterCheck.__invs_violate()`
 	@staticmethod
-	def __is_safe_inv(inv: Any, eff_cwd: str) -> bool:
+	def __is_safe_inv(inv: Any, eff_cwd: str, heredocs: tuple[str, ...] = ()) -> bool:
 		# 2026-12-30
 		# "Extract ProtectedPathMutationSpecification to admit read-only shell and Python inspection on
 		# protected paths":
 		# https://github.com/dmitry-ai/harness/issues/1364
-		return (not ProtectedPathMutationSpecification.has_unsafe_shell_meta(inv, allow_git_write=False)) and (TurnStatePerimeterCheck.__is_sanctioned_cli(inv, eff_cwd) or ProtectedPathMutationSpecification.is_readonly_invocation(inv, allow_git_write=False))
+		return (not ProtectedPathMutationSpecification.has_unsafe_shell_meta(inv, allow_git_write=False, heredocs=heredocs)) and (TurnStatePerimeterCheck.__is_sanctioned_cli(inv, eff_cwd) or ProtectedPathMutationSpecification.is_readonly_invocation(inv, allow_git_write=False, heredocs=heredocs))
 	# @used-by :meth:`TurnStatePerimeterCheck.__is_safe_inv()`
 	@staticmethod
 	def __is_sanctioned_cli(inv: Any, eff_cwd: str) -> bool:
@@ -184,7 +200,10 @@ class TurnStatePerimeterCheck:
 		r = bool(exp_cmd) and TurnStatePerimeterCheck.__scan_segments(exp_cmd, cwd, depth)
 		if not r:
 			invs = tuple(CommandParser.parse_all(exp_cmd)) if None is pre_invs or exp_cmd != cmd else pre_invs
-			r = TurnStatePerimeterCheck.__invs_violate(invs, cwd)
+			# 2026-12-30
+			# "Harden read-only journal and turn-state shell and Python AST inspection":
+			# https://github.com/dmitry-ai/harness/issues/1407
+			r = TurnStatePerimeterCheck.__invs_violate(exp_cmd, invs, cwd)
 		return r
 	# @used-by :meth:`TurnStatePerimeterCheck.is_turns_path()`
 	@staticmethod
@@ -198,6 +217,7 @@ class TurnStatePerimeterCheck:
 			if c.startswith('-') and ':' in c:
 				extra.append(c.split(':', 1)[1])
 		return cands + extra
+	# @used-by :meth:`TurnStatePerimeterCheck.__invs_violate()`
 	# @used-by :meth:`TurnStatePerimeterCheck.__mentions_turns()`
 	# @used-by :meth:`TurnStatePerimeterCheck.__path_targets_turns()`
 	# @used-by :meth:`TurnStatePerimeterCheck.evaluate()`

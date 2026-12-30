@@ -20,6 +20,9 @@ class StageContext:
 	# @used-by tests/161–180/177.py::T177::t2
 	# @used-by tests/161–180/177.py::T177::t4
 	# @used-by tests/161–180/177.py::T177::t7
+	# @used-by tests/181–200/183.py::T183::t2
+	# @used-by tests/181–200/183.py::T183::t4
+	# @used-by tests/181–200/183.py::T183::t6
 	# @used-by tests/1–20/14.py::T14::t10
 	# @used-by tests/1–20/14.py::T14::t14
 	# @used-by tests/1–20/14.py::T14::t18
