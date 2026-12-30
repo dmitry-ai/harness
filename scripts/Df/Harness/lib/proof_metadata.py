@@ -117,14 +117,55 @@ def dfh_executor_metadata_equivalent(saved: object, live: object, *, allow_legac
 		hist_ok = _history_equivalent(saved.get('observation_history'), live.get('observation_history'))
 		r = stable_ok and obs_ok and req_ok and ver_ok and src_ok and hist_ok
 	return r
+# 2026-12-30
+# "Accept derived model_verification status transition in dfh_proof_semantically_equivalent":
+# https://github.com/dmitry-ai/harness/issues/1433
+# @used-by :func:`dfh_proof_semantically_equivalent()`
+def _model_verification_equivalent(saved: dict, live: dict) -> bool:
+	in_s, in_l = ('model_verification' in saved, 'model_verification' in live)
+	smv, lmv = (saved.get('model_verification'), live.get('model_verification'))
+	if in_s != in_l:
+		r = False
+	elif smv == lmv:
+		r = True
+	else:
+		r = _model_verification_transition_ok(smv, lmv, _verification_status(saved), _verification_status(live))
+	return r
+# 2026-12-30
+# "Accept derived model_verification status transition in dfh_proof_semantically_equivalent":
+# https://github.com/dmitry-ai/harness/issues/1433
+# @used-by :func:`_model_verification_equivalent()`
+def _model_verification_transition_ok(smv: object, lmv: object, s_st: str | None, l_st: str | None) -> bool:
+	allowed = ('unverified', 'verified')
+	if isinstance(smv, str) and isinstance(lmv, str) and ':' in smv and ':' in lmv:
+		sp, ss = smv.split(':', 1)
+		lp, ls = lmv.split(':', 1)
+		r = (sp, lp, ss) == (s_st, l_st, ls) and s_st in allowed and l_st in allowed
+	else:
+		r = False
+	return r
+# 2026-12-30
+# "Accept derived model_verification status transition in dfh_proof_semantically_equivalent":
+# https://github.com/dmitry-ai/harness/issues/1433
+# @used-by :func:`_model_verification_equivalent()`
+def _verification_status(proof: dict) -> str | None:
+	meta = proof.get('executor_metadata')
+	ver = meta.get('verification') if isinstance(meta, dict) else None
+	st = ver.get('status') if isinstance(ver, dict) else None
+	return st if isinstance(st, str) else None
 # @used-by :func:`dfh_reuse_equivalent_proof()`
 # @used-by tests/181–200/191.py::T191::t3
+# @used-by tests/181–200/191.py::T191::t5
 def dfh_proof_semantically_equivalent(saved: object, live: object) -> bool:
 	r = False
 	if isinstance(saved, dict) and isinstance(live, dict):
-		saved_rest = {k: v for k, v in saved.items() if 'executor_metadata' != k}
-		live_rest = {k: v for k, v in live.items() if 'executor_metadata' != k}
-		r = saved_rest == live_rest and dfh_executor_metadata_equivalent(saved.get('executor_metadata'), live.get('executor_metadata'), allow_legacy_generation_model=True)
+		# 2026-12-30
+		# "Accept derived model_verification status transition in dfh_proof_semantically_equivalent":
+		# https://github.com/dmitry-ai/harness/issues/1433
+		skip = frozenset({'executor_metadata', 'model_verification'})
+		saved_rest = {k: v for k, v in saved.items() if k not in skip}
+		live_rest = {k: v for k, v in live.items() if k not in skip}
+		r = saved_rest == live_rest and _model_verification_equivalent(saved, live) and dfh_executor_metadata_equivalent(saved.get('executor_metadata'), live.get('executor_metadata'), allow_legacy_generation_model=True)
 	return r
 # @used-by :func:`Df.Harness.lib.trace_review.dfh_persist_review_proof()`
 # @used-by tests/181–200/191.py::T191::t3

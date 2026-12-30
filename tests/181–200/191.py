@@ -80,12 +80,30 @@ class T191(unittest.TestCase):
 		s_ext = self.__sample_meta({'effort': 'high', 'model': 'gemini-4-neon', 'selection': 'inherit', 'source': src}, verification={'detail': 'd', 'effort': 'verified', 'extra': 'a', 'model': 'verified', 'status': 'verified'})
 		l_ext = self.__sample_meta({'effort': None, 'model': None, 'selection': 'inherit', 'source': src}, verification={'detail': 'd', 'effort': 'unverified', 'extra': 'b', 'model': 'unverified', 'status': 'unverified'})
 		self.assertFalse(dfh_executor_metadata_equivalent(s_ext, l_ext))
+	# 2026-12-30
+	# "Accept derived model_verification status transition in dfh_proof_semantically_equivalent":
+	# https://github.com/dmitry-ai/harness/issues/1433
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		src = {'kind': 'invoke_subagent', 'native_file': 'p.jsonl', 'step': 601}
+		s_meta = self.__sample_meta({'effort': None, 'executor_model': None, 'generation_model': 'gemini-4-neon', 'model': 'gemini-4-neon', 'selection': 'inherit', 'source': src}, verification={'detail': 'd', 'effort': 'unverified', 'model': 'verified', 'status': 'unverified'})
+		l_meta = self.__sample_meta({'effort': 'high', 'executor_model': 'gemini-4-neon', 'generation_model': 'gemini-4-neon', 'model': 'gemini-4-neon', 'selection': 'inherit', 'source': src}, verification={'detail': 'd', 'effort': 'verified', 'model': 'verified', 'status': 'verified'})
+		p_s = {'executor_metadata': s_meta, 'final_response_sha256': 'deadbeef', 'model_verification': 'unverified: native generation/executor fields'}
+		p_l = {'executor_metadata': l_meta, 'final_response_sha256': 'deadbeef', 'model_verification': 'verified: native generation/executor fields'}
+		self.assertTrue(dfh_proof_semantically_equivalent(p_s, p_l) and dfh_proof_semantically_equivalent(p_l, p_s))
+		self.assertFalse(dfh_proof_semantically_equivalent(p_s, {**p_l, 'model_verification': 'verified: tampered'}))
+		self.assertFalse(dfh_proof_semantically_equivalent(p_s, {**p_l, 'model_verification': 'mismatch: native generation/executor fields'}))
+		self.assertFalse(dfh_proof_semantically_equivalent(p_s, {**p_l, 'final_response_sha256': 'other'}))
+		self.assertFalse(dfh_proof_semantically_equivalent({'executor_metadata': 'corrupt', 'model_verification': 'unverified: x'}, {'executor_metadata': 'corrupt', 'model_verification': 'verified: x'}))
+		self.assertFalse(dfh_proof_semantically_equivalent({'executor_metadata': {'verification': 'corrupt'}, 'model_verification': 'unverified: x'}, p_l))
+		self.assertFalse(dfh_proof_semantically_equivalent({'executor_metadata': s_meta, 'model_verification': None}, {'executor_metadata': s_meta}))
 	# 2026-12-30 "Tolerate post-compaction inherited requested degradation in proof_metadata":
 	# https://github.com/dmitry-ai/harness/issues/1414
 	# @used-by :meth:`T191.t1()`
 	# @used-by :meth:`T191.t2()`
 	# @used-by :meth:`T191.t3()`
 	# @used-by :meth:`T191.t4()`
+	# @used-by :meth:`T191.t5()`
 	@staticmethod
 	def __sample_meta(requested: dict, observed: dict | None=None, verification: dict | None=None) -> dict:
 		obs = observed if None is not observed else {'effort': 'high', 'generation_model': 'gemini-4-neon', 'model': 'gemini-4-neon'}
