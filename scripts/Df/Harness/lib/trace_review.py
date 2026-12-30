@@ -38,7 +38,11 @@ def _arch_index_packages(arch_dir: Path) -> tuple[bool, set[str]]:
 def _arch_target_repo_roots(root: Path, prompts, *, storage_root: Path | None=None) -> tuple[Path, ...]:
 	project_root = Path(root).resolve()
 	pkg_root = Path(storage_root).resolve() if None is not storage_root else project_root
-	daily_root = next((p for p in project_root.parents if 'daily' == p.name), project_root.parent)
+	# 2026-12-30
+	# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+	# https://github.com/dmitry-ai/harness/issues/1405
+	from agent_tools.project_rename_state import daily_root_for
+	daily_root = daily_root_for(project_root)
 	arch_dir = dfh_project_paths(pkg_root, exact_root=True).data_dir / 'arch-reviews'
 	pkgs_dir = arch_dir / 'packages'
 	idx_ok, idx_pkgs = _arch_index_packages(arch_dir)
@@ -84,7 +88,8 @@ def _read_verified_package_repo(cand: Path, pkgs_res: Path, idx_pkgs: set[str]) 
 # @used-by :func:`_arch_target_repo_roots()`
 # @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__check_sibling_read()`
 # @used-by :meth:`Df.Harness.Gate.ReviewerIsolationPreToolGate.ReviewerIsolationPreToolGate.__active_package_target_roots()`
-def _validated_target_roots(raw_repo: str, project_root: Path, daily_root: Path) -> list[Path]:
+# @used-by tests/181–200/190.py::T190::t3
+def _validated_target_roots(raw_repo: str, project_root: Path, daily_root: Path | None) -> list[Path]:
 	raw_p = Path(raw_repo)
 	out: list[Path] = []
 	if not dfh_is_linked(raw_p):
@@ -92,12 +97,15 @@ def _validated_target_roots(raw_repo: str, project_root: Path, daily_root: Path)
 			res = raw_p.resolve()
 		except OSError:
 			res = None
-		if None is not res and res.is_dir() and (res / '.git').exists() and res != daily_root and (not project_root.is_relative_to(res)):
+		# 2026-12-30
+		# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+		# https://github.com/dmitry-ai/harness/issues/1405
+		if None is not res and res.is_dir() and (res / '.git').exists() and (None is daily_root or res != daily_root) and (not project_root.is_relative_to(res)):
 			out.append(res)
 			enc = _enclosing_target_root(raw_p)
 			if None is not enc and (not dfh_is_linked(enc)):
 				enc_res = enc.resolve()
-				if enc_res != daily_root and (not project_root.is_relative_to(enc_res)):
+				if (None is daily_root or enc_res != daily_root) and (not project_root.is_relative_to(enc_res)):
 					out.append(enc_res)
 	return out
 # @used-by :func:`_iter_normalized_tool_calls()`
@@ -130,7 +138,7 @@ def _check_candidate_read_coverage(info: dict) -> str | None:
 			r = f'reviewer performed a partial/truncated read of candidate response {name} ({detail})'
 	return r
 # @used-by :func:`dfh_reviewer_isolation_issues()`
-def _check_isolation_call(roots: tuple[Path, Path, tuple[Path, ...]], name: str, args: dict, raw_cmd: str, *, role: str='AA') -> list[str]:
+def _check_isolation_call(roots: tuple[Path, Path | None, tuple[Path, ...]], name: str, args: dict, raw_cmd: str, *, role: str='AA') -> list[str]:
 	project_root, daily_root, extra_allowed_roots = roots
 	r: list[str] = []
 	# 2026-12-12 "Implement OpenCode review provenance and platform adapter modules": https://github.com/dmitry-ai/harness/issues/689
@@ -142,13 +150,18 @@ def _check_isolation_call(roots: tuple[Path, Path, tuple[Path, ...]], name: str,
 		# https://github.com/dmitry-ai/harness/issues/1310
 		if _is_file_writing_isolation_cmd(_extract_shell_cmd(args, raw_cmd), role=role, project_root=project_root):
 			r.append('reviewer executed a file-writing command or ad-hoc generator script')
-	for key in ('AbsolutePath', 'Path', 'TargetFile', 'DirectoryPath', 'SearchPath', 'Cwd', 'path', 'workdir'):
-		val = args.get(key)
-		if isinstance(val, str) and val.strip():
-			from agent_tools.project_rename_state import find_sibling_project_path
-			sib = find_sibling_project_path(val, project_root, daily_root, extra_allowed_roots=extra_allowed_roots)
-			if None is not sib:
-				r.append(f'reviewer accessed sibling project path {sib}')
+	# 2026-12-30
+	# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+	# https://github.com/dmitry-ai/harness/issues/1405
+	if None is not daily_root:
+		from agent_tools.project_rename_state import find_sibling_project_path_scoped
+		allow_j = 'STRATEGIST' == role.upper()
+		for key in ('AbsolutePath', 'Cwd', 'DirectoryPath', 'Path', 'SearchPath', 'TargetFile', 'filePath', 'file_path', 'path', 'workdir'):
+			val = args.get(key)
+			if isinstance(val, str) and val.strip():
+				sib = find_sibling_project_path_scoped(val, (project_root, daily_root), extra_allowed_roots=extra_allowed_roots, allow_journal_reads=allow_j)
+				if None is not sib:
+					r.append(f'reviewer accessed sibling project path {sib}')
 	return r
 # @used-by :func:`_iter_normalized_tool_calls()`
 def _codex_calls_from_row(row: dict) -> list[tuple]:
@@ -346,9 +359,15 @@ def dfh_review_trace_defects(root, prompts, rows, *, role: str='AA', storage_roo
 # @used-by :func:`dfh_review_trace_defects()`
 # @used-by :meth:`Df.Harness.Platform.TraceAnalyzer.TraceAnalyzer.run()`
 # @used-by tests/141–160/157.py::T157::t3
+# @used-by tests/181–200/190.py::T190::t3
+# @used-by tests/181–200/190.py::T190::t4
 def dfh_reviewer_isolation_issues(root, rows, *, extra_allowed_roots: tuple[Path, ...]=(), role: str='AA') -> list[str]:
 	project_root = Path(root).resolve()
-	daily_root = next((p for p in project_root.parents if 'daily' == p.name), project_root.parent)
+	# 2026-12-30
+	# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+	# https://github.com/dmitry-ai/harness/issues/1405
+	from agent_tools.project_rename_state import daily_root_for
+	daily_root = daily_root_for(project_root)
 	r: list[str] = []
 	# 2026-12-30
 	# "Delegate STRATEGIST read-only trace shell checks to FreestyleReadOnlyGuard":

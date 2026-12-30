@@ -12,22 +12,56 @@ class RenameLineage:
 	# 2026-12-29
 	# "Allow Harness protocol doc reads in RenameLineage.find_sibling_project_path":
 	# https://github.com/dmitry-ai/harness/issues/1252
-	# @used-by :meth:`RenameLineage.find_sibling_project_path()`
+	# @used-by :meth:`RenameLineage.__is_allowed_candidate()`
 	@classmethod
 	def __harness_doc_roots(cls) -> tuple[Path, ...]:
 		code_root = Path(__file__).resolve().parents[5]
-		roots = [code_root]
-		if 'worktrees' == code_root.parent.name and 'ꘖ' == code_root.parents[2].name:
-			main_root = code_root.parents[3] / 'Ⰿ/≻/♕/⛯'
-			if main_root.is_dir():
+		# 2026-12-30
+		# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+		# https://github.com/dmitry-ai/harness/issues/1405
+		roots, metas = ([code_root], [])
+		if ('Ⰿ', '≻', '♕', '⛯') == code_root.parts[-4:]:
+			metas.append(code_root.parents[3])
+		elif 'worktrees' == code_root.parent.name and 'ꘖ' == code_root.parents[2].name:
+			main_meta = code_root.parents[3]
+			metas.append(main_meta)
+			if (main_root := main_meta / 'Ⰿ/≻/♕/⛯').is_dir():
 				roots.append(main_root)
-		return tuple((root / d for root in roots for d in cls._HARNESS_DOC_DIRS))
+		return tuple((root / d for root in roots for d in cls._HARNESS_DOC_DIRS)) + tuple((m / j for m in metas for j in ('ꙮ', '🕮/ꙮM')))
 	# @used-by :meth:`RenameLineage.same_journal_identity_with_rename()`
 	# @used-by :meth:`RenameLineage.same_project_root_check()`
 	@classmethod
 	def __has_rename_lineage(cls, existing_root: Path, missing_root: Path) -> bool:
 		target_key = missing_root.as_posix().casefold()
 		return any((cand.as_posix().casefold() == target_key for cand in cls.__rename_lineage_roots(existing_root)))
+	# 2026-12-30
+	# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+	# https://github.com/dmitry-ai/harness/issues/1405
+	# @used-by :meth:`RenameLineage.find_sibling_project_path_scoped()`
+	@classmethod
+	def __is_allowed_candidate(cls, candidate: Path, project_root: Path, extra_allowed_roots: tuple[Path, ...], allow_journal_reads: bool) -> bool:
+		allowed = (project_root, *cls.__rename_lineage_roots(project_root))
+		in_project = any((cls.__is_relative_ci(candidate, rp) or cls.__is_relative_ci(rp, candidate) for rp in allowed))
+		in_extra = any((cls.__is_relative_ci(candidate, ep) for ep in extra_allowed_roots))
+		in_harness = any((cls.__is_relative_ci(candidate, dp) for dp in cls.__harness_doc_roots()))
+		return in_project or in_extra or in_harness or (allow_journal_reads and cls.__is_readonly_journal(candidate))
+	# 2026-12-30
+	# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+	# https://github.com/dmitry-ai/harness/issues/1405
+	# @used-by :meth:`RenameLineage.__is_allowed_candidate()`
+	@staticmethod
+	def __is_readonly_journal(candidate: Path) -> bool:
+		from Df.Harness.Journal.JournalCoordinateResolver import JournalCoordinateResolver
+		return JournalCoordinateResolver.is_readonly_journal_path(candidate)
+	# 2026-12-30
+	# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+	# https://github.com/dmitry-ai/harness/issues/1405
+	# @used-by :meth:`RenameLineage.__is_allowed_candidate()`
+	# @used-by :meth:`RenameLineage.find_sibling_project_path_scoped()`
+	@staticmethod
+	def __is_relative_ci(cand: Path, base: Path) -> bool:
+		c_p, b_p = (cand.as_posix().casefold().rstrip('/'), base.as_posix().casefold().rstrip('/'))
+		return c_p == b_p or c_p.startswith(b_p + '/')
 	# @used-by :meth:`RenameLineage.same_journal_identity_with_rename()`
 	@staticmethod
 	def __is_under_journal_root(path: Path) -> Path | None:
@@ -38,7 +72,7 @@ class RenameLineage:
 			r = path.parent.parent
 		return r
 	# @used-by :meth:`RenameLineage.__has_rename_lineage()`
-	# @used-by :meth:`RenameLineage.find_sibling_project_path()`
+	# @used-by :meth:`RenameLineage.__is_allowed_candidate()`
 	@staticmethod
 	def __rename_lineage_roots(existing_root: Path) -> tuple[Path, ...]:
 		pj_path = existing_root / '\ua616/project.json'
@@ -60,25 +94,40 @@ class RenameLineage:
 	@staticmethod
 	def capture_file_sha(path: Path) -> str | None:
 		return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+	# 2026-12-30
+	# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+	# https://github.com/dmitry-ai/harness/issues/1405
+	# @used-by :func:`agent_tools.project_rename_state.daily_root_for()`
+	# @used-by tests/181–200/190.py::T190::t4
+	@staticmethod
+	def daily_root_for(project_root: Path) -> Path | None:
+		return next((p for p in project_root.parents if 'daily' == p.name.casefold()), None)
 	# 2026-11-28 "Recognize cross-repo approved arch-auditor receipts in Enforcement.verify_staged": https://github.com/dmitry-ai/harness/issues/467
 	# @used-by :func:`agent_tools.project_rename_state.find_sibling_project_path()`
 	# @used-by tests/121–140/137.py::T137::t1
+	# @used-by tests/181–200/190.py::T190::t1
 	@classmethod
-	def find_sibling_project_path(cls, raw_val: str, project_root: Path, daily_root: Path, *, extra_allowed_roots: tuple[Path, ...]=()) -> Path | None:
+	def find_sibling_project_path(cls, raw_val: str, project_root: Path, daily_root: Path | None, *, extra_allowed_roots: tuple[Path, ...]=()) -> Path | None:
+		# 2026-12-30
+		# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+		# https://github.com/dmitry-ai/harness/issues/1405
+		return cls.find_sibling_project_path_scoped(raw_val, (project_root, daily_root), extra_allowed_roots=extra_allowed_roots)
+	# 2026-12-30
+	# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+	# https://github.com/dmitry-ai/harness/issues/1405
+	# @used-by :func:`agent_tools.project_rename_state.find_sibling_project_path_scoped()`
+	# @used-by :meth:`RenameLineage.find_sibling_project_path()`
+	# @used-by tests/181–200/190.py::T190::t1
+	@classmethod
+	def find_sibling_project_path_scoped(cls, raw_val: str, scope: tuple[Path, Path | None], *, extra_allowed_roots: tuple[Path, ...]=(), allow_journal_reads: bool=False) -> Path | None:
+		project_root, daily_root = scope
 		r: Path | None = None
-		try:
-			candidate = Path(raw_val).resolve()
-		except OSError:
-			candidate = None
-		if None is not candidate and candidate.is_relative_to(daily_root):
-			allowed = (project_root, *cls.__rename_lineage_roots(project_root))
-			in_project = any((candidate.is_relative_to(root_p) or root_p.is_relative_to(candidate) for root_p in allowed))
-			in_extra = any((candidate.is_relative_to(extra_p) for extra_p in extra_allowed_roots))
-			# 2026-12-29
-			# "Allow Harness protocol doc reads in RenameLineage.find_sibling_project_path":
-			# https://github.com/dmitry-ai/harness/issues/1252
-			in_harness_docs = any((candidate.is_relative_to(doc_p) for doc_p in cls.__harness_doc_roots()))
-			if (not in_project) and (not in_extra) and (not in_harness_docs):
+		if None is not daily_root:
+			try:
+				candidate = Path(raw_val).resolve()
+			except OSError:
+				candidate = None
+			if None is not candidate and cls.__is_relative_ci(candidate, daily_root) and (not cls.__is_allowed_candidate(candidate, project_root, extra_allowed_roots, allow_journal_reads)):
 				r = candidate
 		return r
 	# @used-by :func:`agent_tools.project_rename_state._path_pairs()`

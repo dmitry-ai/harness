@@ -95,16 +95,20 @@ class FreestyleReadOnlyGuard:
 	@classmethod
 	def __check_sibling_read(cls, args: Mapping[str, Any], proj: Path | None, *, include_active_packages: bool=False) -> str | None:
 		r: str | None = None
+		# 2026-12-30
+		# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+		# https://github.com/dmitry-ai/harness/issues/1405
 		if None is not proj:
-			from agent_tools.project_rename_state import find_sibling_project_path
-			daily, extra = (next((p for p in proj.parents if 'daily' == p.name), proj.parent), [cls.__HARNESS_CORE_ROOT])
-			if include_active_packages:
-				from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
-				from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
-				from Df.Harness.lib.trace_review import _validated_target_roots
-				extra.extend((p for c in (proj, proj / '_') if ReviewIndexRepository.index_path(c).is_file() for e in (ReviewIndexRepository.load(c).get('packages') or {}).values() if isinstance(e, Mapping) and e.get('state') in (ReviewPackageState.DISPATCHED, ReviewPackageState.FROZEN) and (raw := str(e.get('target_repo') or '').strip()) for p in _validated_target_roots(raw, proj, daily)))
-			sib = next((h for k in cls.PATH_KEYS if isinstance((v := args.get(k)), str) and v.strip() and None is not (h := find_sibling_project_path(v, proj, daily, extra_allowed_roots=tuple(dict.fromkeys(extra))))), None)
-			r = f'Cross-project read outside analysis scope blocked ({sib})' if None is not sib else None
+			from agent_tools.project_rename_state import daily_root_for, find_sibling_project_path_scoped
+			if None is not (daily := daily_root_for(proj)):
+				extra = [cls.__HARNESS_CORE_ROOT]
+				if include_active_packages:
+					from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
+					from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
+					from Df.Harness.lib.trace_review import _validated_target_roots
+					extra.extend((p for c in (proj, proj / '_') if ReviewIndexRepository.index_path(c).is_file() for e in (ReviewIndexRepository.load(c).get('packages') or {}).values() if isinstance(e, Mapping) and e.get('state') in (ReviewPackageState.DISPATCHED, ReviewPackageState.FROZEN) and (raw := str(e.get('target_repo') or '').strip()) for p in _validated_target_roots(raw, proj, daily)))
+				sib = next((h for k in cls.PATH_KEYS if isinstance((v := args.get(k)), str) and v.strip() and None is not (h := find_sibling_project_path_scoped(v, (proj, daily), extra_allowed_roots=tuple(dict.fromkeys(extra)), allow_journal_reads=not include_active_packages))), None)
+				r = f'Cross-project read outside analysis scope blocked ({sib})' if None is not sib else None
 		return r
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
@@ -396,6 +400,8 @@ class FreestyleReadOnlyGuard:
 	# @used-by tests/141–160/154.py::T154::t17
 	# @used-by tests/141–160/154.py::T154::t2
 	# @used-by tests/141–160/154.py::T154::t3
+	# @used-by tests/181–200/190.py::T190::t2
+	# @used-by tests/181–200/190.py::T190::t4
 	@classmethod
 	def check_intrinsic(cls, name: str, args: Mapping[str, Any] | None, payload: Mapping[str, Any] | None) -> str | None:
 		return cls.__check_readonly(name, args, payload, releasing=False)

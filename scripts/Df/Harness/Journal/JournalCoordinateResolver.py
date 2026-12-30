@@ -275,6 +275,7 @@ class JournalCoordinateResolver:
 	# 2026-12-30
 	# "Implement JournalCoordinate value object, JournalCoordinateResolver, and manual journal provenance":
 	# https://github.com/dmitry-ai/harness/issues/1412
+	# @used-by :meth:`Df.Harness.Project.Rename.RenameLineage.RenameLineage.__is_readonly_journal()`
 	# @used-by tests/181–200/184.py::T184::t5
 	@classmethod
 	def is_readonly_journal_path(cls, path: Path) -> bool:

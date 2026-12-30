@@ -17,8 +17,14 @@ class ReviewerIsolationPreToolGate:
 	# 2026-12-23 "Retire policy-verifier role manifests and pre-tool filters": https://github.com/dmitry-ai/harness/issues/857
 	REVIEWER_ROLES = frozenset({'aa', 'arch', 'arch-auditor', 'arch-strategist', 'strategist', 'upwork-aa'})
 	SHELL_TOOLS = frozenset({'bash', 'exec', 'exec_command', 'run_command', 'shell', 'shell_command'})
+	# 2026-12-30
+	# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+	# https://github.com/dmitry-ai/harness/issues/1405
+	STRATEGIST_ROLES = frozenset({'arch-strategist', 'strategist'})
 	# @used-by :func:`agent_tools.gates.reviewer_isolation.check()`
 	# @used-by tests/161–180/164.py::T164::t5
+	# @used-by tests/181–200/190.py::T190::t2
+	# @used-by tests/181–200/190.py::T190::t4
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		if isinstance(payload, Mapping):
@@ -36,7 +42,7 @@ class ReviewerIsolationPreToolGate:
 		return r
 	# @used-by :meth:`ReviewerIsolationPreToolGate.__resolve_allowed_roots()`
 	@staticmethod
-	def __active_package_target_roots(project_root: Path, daily_root: Path) -> list[Path]:
+	def __active_package_target_roots(project_root: Path, daily_root: Path | None) -> list[Path]:
 		from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 		from Df.Harness.Arch.ReviewPackageState import ReviewPackageState
 		from Df.Harness.lib.trace_review import _validated_target_roots
@@ -66,16 +72,21 @@ class ReviewerIsolationPreToolGate:
 		root_raw = str((ctx or {}).get('canon_root') or payload.get('cwd') or '').strip()
 		if root_raw:
 			project_root = ReviewerIsolationPreToolGate.__unwrap_project_root(Path(root_raw).resolve())
-			daily_root = next((p for p in project_root.parents if 'daily' == p.name), project_root.parent)
-			extra = ReviewerIsolationPreToolGate.__resolve_allowed_roots(project_root, daily_root)
-			from agent_tools.project_rename_state import find_sibling_project_path
-			for key in ReviewerIsolationPreToolGate.PATH_KEYS:
-				val = args.get(key)
-				if isinstance(val, str) and val.strip():
-					sib = find_sibling_project_path(val, project_root, daily_root, extra_allowed_roots=extra)
-					if None is not sib:
-						r = f'REVIEWER-ISOLATION-GATE: Cross-project read outside review scope blocked ({sib})'
-						break
+			# 2026-12-30
+			# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+			# https://github.com/dmitry-ai/harness/issues/1405
+			from agent_tools.project_rename_state import daily_root_for, find_sibling_project_path_scoped
+			daily_root = daily_root_for(project_root)
+			if None is not daily_root:
+				extra = ReviewerIsolationPreToolGate.__resolve_allowed_roots(project_root, daily_root)
+				allow_j = ReviewerIsolationPreToolGate.__is_strategist_session(payload, ctx)
+				for key in ReviewerIsolationPreToolGate.PATH_KEYS:
+					val = args.get(key)
+					if isinstance(val, str) and val.strip():
+						sib = find_sibling_project_path_scoped(val, (project_root, daily_root), extra_allowed_roots=extra, allow_journal_reads=allow_j)
+						if None is not sib:
+							r = f'REVIEWER-ISOLATION-GATE: Cross-project read outside review scope blocked ({sib})'
+							break
 		return r
 	# @used-by :meth:`ReviewerIsolationPreToolGate.__load_active_context()`
 	@staticmethod
@@ -84,6 +95,15 @@ class ReviewerIsolationPreToolGate:
 		names = tuple(dict.fromkeys((f'{cid.lower()}-active-context.json', f'{cid}-active-context.json')))
 		cands = (anc / rel_dir / nm for anc in (start, *start.parents[:4]) for rel_dir in ('\ua616/data/turns', '_/\ua616/data/turns') for nm in names)
 		return next((fp for fp in cands if fp.is_file()), None)
+	# 2026-12-30
+	# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+	# https://github.com/dmitry-ai/harness/issues/1405
+	# @used-by :meth:`ReviewerIsolationPreToolGate.__check_sibling_reads()`
+	@staticmethod
+	def __is_strategist_session(payload: Mapping[str, Any], ctx: Mapping[str, Any] | None) -> bool:
+		cid = str((ctx or {}).get('conversation_id') or payload.get('conversationId') or payload.get('conversation_id') or payload.get('sessionId') or payload.get('session_id') or '').strip()
+		tags = {str((ctx or {}).get(k) or '').strip().lower() for k in ('agent', 'role')}
+		return bool(tags & ReviewerIsolationPreToolGate.STRATEGIST_ROLES) or (bool(cid) and ReviewerIsolationPreToolGate.__resolve_child_agent(payload, ctx, cid) in ReviewerIsolationPreToolGate.STRATEGIST_ROLES)
 	# @used-by :meth:`ReviewerIsolationPreToolGate.__resolve_reviewer_session()`
 	@staticmethod
 	def __load_active_context(payload: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -114,8 +134,9 @@ class ReviewerIsolationPreToolGate:
 		return r
 	# @used-by :meth:`ReviewerIsolationPreToolGate.__check_sibling_reads()`
 	@staticmethod
-	def __resolve_allowed_roots(project_root: Path, daily_root: Path) -> tuple[Path, ...]:
+	def __resolve_allowed_roots(project_root: Path, daily_root: Path | None) -> tuple[Path, ...]:
 		return tuple(ReviewerIsolationPreToolGate.__active_package_target_roots(project_root, daily_root))
+	# @used-by :meth:`ReviewerIsolationPreToolGate.__is_strategist_session()`
 	# @used-by :meth:`ReviewerIsolationPreToolGate.__resolve_reviewer_session()`
 	@staticmethod
 	def __resolve_child_agent(payload: Mapping[str, Any], ctx: Mapping[str, Any] | None, cid: str) -> str:

@@ -80,7 +80,10 @@ class T154(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1304
 	# @used-by :mod:`unittest`
 	def t3(self) -> None:
-		daily = _ROOT / 't3_daily'
+		# 2026-12-30
+		# "Scope sibling isolation to daily projects and admit read-only cross-project journals":
+		# https://github.com/dmitry-ai/harness/issues/1405
+		daily = _ROOT / 't3/daily'
 		base = daily / 'proj_a'
 		sib = daily / 'proj_b'
 		(base / 'ꘖ/data/turns').mkdir(parents=True, exist_ok=True)
@@ -158,7 +161,7 @@ class T154(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1304
 	# @used-by :mod:`unittest`
 	def t8(self) -> None:
-		daily = _ROOT / 't8_daily'
+		daily = _ROOT / 't8/daily'
 		base, sib = (daily / 'proj_a', daily / 'proj_b')
 		tdir, ev = (base / 'ꘖ/data/turns', base / 'evil.txt')
 		tdir.mkdir(parents=True, exist_ok=True)
@@ -251,7 +254,7 @@ class T154(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1304
 	# @used-by :mod:`unittest`
 	def t14(self) -> None:
-		daily = _ROOT / 't14_daily'
+		daily = _ROOT / 't14/daily'
 		base, sib = (daily / 'proj_a', daily / 'proj_b')
 		tdir = base / 'ꘖ/data/turns'
 		tdir.mkdir(parents=True, exist_ok=True)
