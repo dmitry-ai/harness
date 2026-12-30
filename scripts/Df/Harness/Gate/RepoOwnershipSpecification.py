@@ -282,6 +282,7 @@ class RepoOwnershipSpecification:
 	# @used-by :meth:`Df.Harness.Issue.OrphanTurnIssueSpecification.OrphanTurnIssueSpecification.__is_governed_repo()`
 	# @used-by :meth:`RepoOwnershipSpecification.__evaluate_slug()`
 	# @used-by :meth:`RepoOwnershipSpecification.__is_commitless_tagged_release()`
+	# @used-by tests/61–80/73.py::T73::t4
 	@staticmethod
 	def is_owned_repo(slug: str | None, *, owned_owners: frozenset[str] | None=None) -> bool:
 		r = False

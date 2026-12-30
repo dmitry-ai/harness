@@ -116,6 +116,9 @@ class T73(unittest.TestCase):
 		self.assertIsNone(RepoOwnershipSpecification.evaluate('release', 'github-release', ('edit', '--repo-root', str(repo), '--tag', '2.0.0'), [{}], owned_owners=owners))
 		(repo / 'composer.json').write_text(json.dumps({'name': 'dmitry-ai/mod', 'version': '1.0.0'}), encoding='utf-8')
 		self.assertIsNone(RepoOwnershipSpecification.evaluate('release', 'github-release', ('create', '--repo-root', str(repo)), [{}], owned_owners=owners))
+		# 2026-12-30 "Register df-servers in paths.json owned_github_owners":
+		# https://github.com/dmitry-ai/harness/issues/1428
+		self.assertTrue(RepoOwnershipSpecification.is_owned_repo('df-servers/meta'))
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
