@@ -27,9 +27,11 @@ class AspectCatalog:
 	# "Enforce polyglot non-static-before-static class member ordering via AspectCatalog gate":
 	# https://github.com/dmitry-ai/harness/issues/1240
 	# 2026-12-30
+	# "Enforce canonical technical term casing across all languages":
+	# https://github.com/dmitry-ai/harness/issues/1345
 	# "Forbid stringified class names across all languages":
 	# https://github.com/dmitry-ai/harness/issues/1346
-	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code1.magento_eof_newline', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.test_structure_header', 'code3.xref_removal_no_comment', 'code4.func_params', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
+	GIT_STAGED_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.tab_indent', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.test_structure_header', 'code3.xref_removal_no_comment', 'code4.func_params', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard', 'staged.ast_guards', 'staged.gate_policy_invariant', 'staged.hook_specs', 'staged.issue_comment', 'staged.subprocess_hygiene'})
 	# 2026-12-27 "Comment wrap and continuity": https://github.com/dmitry-ai/harness/issues/1059
 	# 2026-12-29 "Xref-removal no-comment": https://github.com/dmitry-ai/harness/issues/1211
 	ISSUE_COMMENT_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code3.block_comment_continuity', 'code3.issue_comment_wrap', 'code3.xref_removal_no_comment'})
@@ -43,9 +45,11 @@ class AspectCatalog:
 	# "Enforce polyglot non-static-before-static class member ordering via AspectCatalog gate":
 	# https://github.com/dmitry-ai/harness/issues/1240
 	# 2026-12-30
+	# "Enforce canonical technical term casing across all languages":
+	# https://github.com/dmitry-ai/harness/issues/1345
 	# "Forbid stringified class names across all languages":
 	# https://github.com/dmitry-ai/harness/issues/1346
-	NON_PY_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code4.func_params'})
+	NON_PY_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code4.func_params'})
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
@@ -53,9 +57,11 @@ class AspectCatalog:
 	# "Enforce polyglot non-static-before-static class member ordering via AspectCatalog gate":
 	# https://github.com/dmitry-ai/harness/issues/1240
 	# 2026-12-30
+	# "Enforce canonical technical term casing across all languages":
+	# https://github.com/dmitry-ai/harness/issues/1345
 	# "Forbid stringified class names across all languages":
 	# https://github.com/dmitry-ai/harness/issues/1346
-	PYTHON_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.tab_indent', 'code1.yoda', 'code3.test_structure_header', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard'})
+	PYTHON_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.member_static_order', 'code1.no_blank_lines', 'code1.single_quotes', 'code1.single_return', 'code1.stringified_class_name', 'code1.tab_indent', 'code1.yoda', 'code3.test_structure_header', 'code4.test_quality_hygiene', 'code4.test_sleep_budget', 'code4.test_subprocess_guard'})
 	# 2026-12-24 "Enforce RefusalBannerSpecification and semantic AskQuestionGate while retiring LitePromptSpecification": https://github.com/dmitry-ai/harness/issues/881
 	REFUSAL_BANNER_ASPECT_IDS: frozenset[str] = frozenset({'file6.refusal_banner'})
 	# 2026-12-24 "Implement EvidenceIndexProvider and atomic ResponseAuditor aspect checks": https://github.com/dmitry-ai/harness/issues/875
@@ -148,6 +154,7 @@ class AspectCatalog:
 		)
 	# 2026-12-24 "Implement JsLexerProvider and non-Python code-style checks on GateEngine": https://github.com/dmitry-ai/harness/issues/889
 	# @used-by :meth:`AspectCatalog.build_registry()`
+	# @uses :meth:`Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck.Code1CanonicalTermCasingCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`
 	# @uses :meth:`Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck.Code1StringifiedClassNameCheck.evaluate()`
@@ -167,6 +174,10 @@ class AspectCatalog:
 			# "Populate bilingual semantic descriptions for atomic AspectCatalog entries":
 			# https://github.com/dmitry-ai/harness/issues/1284
 			AspectSpec(id='code1.member_static_order', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=245, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck', class_name='Code1MemberStaticOrderCheck', description='CODE-1 non-static (instance) before static class member ordering across Python, PHP, JavaScript, TypeScript, and Java / Порядок нестатических членов класса перед статическими CODE-1'),
+			# 2026-12-30
+			# "Enforce canonical technical term casing across all languages":
+			# https://github.com/dmitry-ai/harness/issues/1345
+			AspectSpec(id='code1.canonical_term_casing', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=247, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck', class_name='Code1CanonicalTermCasingCheck', description='CODE-1 canonical technical term casing (GraphQL, GitHub, PowerShell, TypeScript, etc.) across all languages / Единообразный регистр технических терминов во всех языках CODE-1'),
 			# 2026-12-30
 			# "Forbid stringified class names across all languages":
 			# https://github.com/dmitry-ai/harness/issues/1346
@@ -387,6 +398,7 @@ class AspectCatalog:
 	# @used-by tests/141–160/142.py::T142::t2
 	# @used-by tests/141–160/154.py
 	# @used-by tests/161–180/172.py::T172::t4
+	# @used-by tests/161–180/174.py::T174::t4
 	# @used-by tests/1–20/2.py::T2::t4
 	# @used-by tests/1–20/20.py::T20::t8
 	# @used-by tests/1–20/3.py::T3::t5

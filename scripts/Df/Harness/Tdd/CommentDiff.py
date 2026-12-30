@@ -159,6 +159,7 @@ class CommentDiff:
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.extract_symbols()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck.Code1StringifiedClassNameCheck.__extract_lexed_strings()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck.Code3XrefRemovalNoCommentCheck.is_target_rel()`
+	# @used-by :meth:`Df.Harness.Gate.CanonicalTermCasingSpecification.CanonicalTermCasingSpecification.__code_text()`
 	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.strip_code_comments()`
 	@staticmethod
 	def detect_language(path: str | Path, *, content: str | None=None) -> str | None:
@@ -195,6 +196,7 @@ class CommentDiff:
 	# @used-by :meth:`CommentDiff.classify()`
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.extract_symbols()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck.Code1StringifiedClassNameCheck.__extract_lexed_strings()`
+	# @used-by :meth:`Df.Harness.Gate.CanonicalTermCasingSpecification.CanonicalTermCasingSpecification.__code_text()`
 	@staticmethod
 	def lex_language(lang: str, source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
 		direct = CommentDiff.__DIRECT_LEXERS.get(lang)

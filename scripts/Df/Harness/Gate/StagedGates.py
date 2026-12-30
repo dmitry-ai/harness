@@ -69,7 +69,11 @@ class StagedGates:
 		eng, has_app_ratchet, eff_pol = eval_ctx
 		base = Enforcement.git_head_text(self.__repo_root, rel) if (has_app_ratchet or self.__needs_head_baseline(rel)) else None
 		surf = 'code_file' if self.__is_code_style_target(rel) else None
-		tgt, ctx = StageAdapter.for_git_staged(rel, text, baseline_text=base, repo_root=str(self.__repo_root), surface=surf, policy=eff_pol)
+		# 2026-12-30
+		# "Enforce canonical technical term casing across all languages":
+		# https://github.com/dmitry-ai/harness/issues/1345
+		extra = {'git_head_resolver': (lambda r=rel: Enforcement.git_head_text(self.__repo_root, r))} if None is base and self.__is_code_style_target(rel) else None
+		tgt, ctx = StageAdapter.for_git_staged(rel, text, baseline_text=base, repo_root=str(self.__repo_root), surface=surf, extra=extra, policy=eff_pol)
 		return [v.message for v in eng.evaluate(Stage.GIT_STAGED, tgt, ctx)['violations']]
 	# @used-by :meth:`StagedGates.verify_per_file()`
 	def __normalized_paths(self) -> list[str]:

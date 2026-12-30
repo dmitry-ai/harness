@@ -136,11 +136,14 @@ class T20(unittest.TestCase):
 		# "Enforce polyglot non-static-before-static class member ordering via AspectCatalog gate":
 		# https://github.com/dmitry-ai/harness/issues/1240
 		# 2026-12-30
+		# "Enforce canonical technical term casing across all languages":
+		# https://github.com/dmitry-ai/harness/issues/1345
 		# "Forbid stringified class names across all languages":
 		# https://github.com/dmitry-ai/harness/issues/1346
-		expected = frozenset({'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code4.func_params'})
+		expected = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code4.func_params'})
 		self.assertEqual(expected, AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS)
 		lazy_mods = (
+			'Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck',
 			'Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck',
 			'Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck',
 			'Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck',

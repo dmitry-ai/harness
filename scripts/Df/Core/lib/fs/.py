@@ -21,6 +21,7 @@ def df_path_posix(path: str | Path) -> str:
 # @used-by :func:`agent_tools.xref_gate._path_suffix()`
 # @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.evaluate_targets()`
 # @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.is_ratchet_target()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck.Code1CanonicalTermCasingCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck.Code1StringifiedClassNameCheck.evaluate()`

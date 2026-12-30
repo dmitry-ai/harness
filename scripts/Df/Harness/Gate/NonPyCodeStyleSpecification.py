@@ -22,6 +22,7 @@ class NonPyCodeStyleSpecification:
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
 	# @used-by tests/121–140/126.py::T126::t2
 	# @used-by tests/121–140/130.py::T130::t6
+	# @used-by tests/161–180/174.py::T174::t5
 	# @used-by tests/1–20/20.py
 	# @used-by tests/1–20/20.py::T20::t4
 	# @used-by tests/41–60/45.py::T45::t8
@@ -39,7 +40,10 @@ class NonPyCodeStyleSpecification:
 	# @used-by :meth:`NonPyCodeStyleSpecification.violations()`
 	def __git_head_resolver(self):
 		r = None
-		if None is not self.__repo_root and df_path_suffix(self.__rel) in self.PARAM_CHECK_EXTS and (self.__repo_root / '.git').exists():
+		# 2026-12-30
+		# "Enforce canonical technical term casing across all languages":
+		# https://github.com/dmitry-ai/harness/issues/1345
+		if None is not self.__repo_root and df_path_suffix(self.__rel) in self.EXTS and (self.__repo_root / '.git').exists():
 			repo, rel = (self.__repo_root, self.__rel)
 			# 2026-12-26 "Enforce polyglot four-parameter limit and exception taxonomy in AspectCatalog": https://github.com/dmitry-ai/harness/issues/998
 			# @used-by :meth:`NonPyCodeStyleSpecification.__git_head_resolver()`
@@ -52,6 +56,7 @@ class NonPyCodeStyleSpecification:
 	# @used-by :meth:`Df.Harness.Gate.CodeStyleStagedGate.CodeStyleStagedGate.verify()`
 	# @used-by tests/121–140/126.py::T126::t2
 	# @used-by tests/121–140/130.py::T130::t6
+	# @used-by tests/161–180/174.py::T174::t5
 	# @used-by tests/1–20/20.py
 	# @used-by tests/1–20/20.py::T20::t4
 	# @used-by tests/41–60/45.py::T45::t8
@@ -102,6 +107,7 @@ class NonPyCodeStyleSpecification:
 	# 2026-12-29
 	# "Exempt upstream Magento core files from personal style, param, and arch gates":
 	# https://github.com/dmitry-ai/harness/issues/1225
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck.Code1CanonicalTermCasingCheck.__is_candidate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.__is_candidate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck.Code1StringifiedClassNameCheck.__is_candidate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck.Code3BlockCommentContinuityCheck.evaluate()`
@@ -164,6 +170,7 @@ class NonPyCodeStyleSpecification:
 	@staticmethod
 	def is_supported_rel(rel: str) -> bool:
 		return (not rel.casefold().startswith(('\ua616/', '\ua66e/', '.git/'))) and df_path_suffix(rel) in NonPyCodeStyleSpecification.EXTS
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck.Code1CanonicalTermCasingCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck.Code1MagentoEofNewlineCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck.Code1MemberStaticOrderCheck.evaluate()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck.Code1StringifiedClassNameCheck.evaluate()`
