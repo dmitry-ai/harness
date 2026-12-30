@@ -18,6 +18,10 @@ import time
 import unittest
 # 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 class UnittestDurationRunner:
+	# 2026-12-30
+	# "Implement local warm anti-jitter retries in duration test runners":
+	# https://github.com/dmitry-ai/harness/issues/1396
+	MAX_LOCAL_RETRIES = 2
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# 2026-12-26 "Implement reversible HermeticTestFirewall for pytest and unittest": https://github.com/dmitry-ai/harness/issues/962
 	# @used-by :meth:`UnittestDurationRunner.run_module()`
@@ -65,7 +69,6 @@ class UnittestDurationRunner:
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :meth:`UnittestDurationRunner.run_module()`
 	# @used-by :meth:`UnittestDurationRunner.run_nodeids()`
-	# @used-by tests/1–20/4.py::T4::t10
 	@staticmethod
 	def __load_module(mod_path: Path) -> Any:
 		p = Path(mod_path).resolve()
@@ -139,10 +142,15 @@ class UnittestDurationRunner:
 		nid = UnittestDurationRunner.__nodeid_for(test, repo_root)
 		passed = id(test) not in res._df_failed
 		if enforce_local and passed and max_s < dur:
-			passed = False
-			res.failures.append((test, f'PER-TEST-DURATION-GATE: {nid} took {dur:.4f}s, exceeding hard limit {max_s:.3f}s (0 waivers)\n'))
-			if res.failfast:
-				res.stop()
+			# 2026-12-30
+			# "Implement local warm anti-jitter retries in duration test runners":
+			# https://github.com/dmitry-ai/harness/issues/1396
+			dur = UnittestDurationRunner.__retry_local_duration(test, clock_fn, dur)
+			if max_s < dur:
+				passed = False
+				res.failures.append((test, f'PER-TEST-DURATION-GATE: {nid} took {dur:.4f}s, exceeding hard limit {max_s:.3f}s (0 waivers)\n'))
+				if res.failfast:
+					res.stop()
 		records[nid] = {'call': dur, 'passed': passed, 'setup': 0.0, 'teardown': 0.0, 'total': dur}
 		unittest.TextTestResult.stopTest(res, test)
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
@@ -164,6 +172,25 @@ class UnittestDurationRunner:
 	@staticmethod
 	def __resolve_tests_root(tests_dir: Path, repo_root: Path) -> Path:
 		return (repo_root / 'tests').resolve() if (repo_root / 'tests').is_dir() else Path(tests_dir).resolve()
+	# 2026-12-30
+	# "Implement local warm anti-jitter retries in duration test runners":
+	# https://github.com/dmitry-ai/harness/issues/1396
+	# @used-by :meth:`UnittestDurationRunner.__on_stop()`
+	@staticmethod
+	def __retry_local_duration(test: unittest.TestCase, clock_fn: Callable[[], float], best_dur: float) -> float:
+		max_s = PerTestDurationPlugin.HARD_MAX_TEST_SECONDS
+		meth = str(getattr(test, '_testMethodName', '') or '')
+		if meth:
+			for _ in range(UnittestDurationRunner.MAX_LOCAL_RETRIES):
+				scratch = unittest.TestResult()
+				t0 = float(clock_fn())
+				type(test)(meth).run(scratch)
+				cand = round(max(0.0, float(clock_fn()) - t0), 6)
+				if scratch.wasSuccessful() and cand < best_dur:
+					best_dur = cand
+				if scratch.wasSuccessful() and max_s >= best_dur:
+					break
+		return best_dur
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :meth:`Df.Harness.Tdd.PerTestDurationGate.PerTestDurationGate.__confirm_batch()`
 	@staticmethod
@@ -222,6 +249,8 @@ class UnittestDurationRunner:
 			return UnittestDurationRunner.__execute_suite(suite, repo_root, failfast=failfast, buffer_output=buffer_output, shards_dir=shards_dir, worker=f'ut-{Path(module_path).stem}', perf_counter_fn=perf_counter_fn, stream=stream)
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :meth:`UnittestDurationRunner.main()`
+	# @used-by tests/181–200/182.py::T182::t3
+	# @used-by tests/181–200/182.py::T182::t4
 	# @used-by tests/1–20/18.py::T18::t11
 	# @used-by tests/1–20/4.py::T4::t10
 	# @used-by tests/1–20/4.py::T4::t8

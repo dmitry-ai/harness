@@ -177,7 +177,11 @@ class T4(unittest.TestCase):
 			loaded = PerTestDurationGate.load_shards(sdir)
 			self.assertAlmostEqual(0.02, loaded['tests/1\u201320/9.py::T9::t1']['total'], places=4)
 			self.assertAlmostEqual(0.15, loaded['tests/1\u201320/9.py::T9::t2']['total'], places=4)
-			ticks2 = iter((1.0, 1.15))
+			# 2026-12-30
+			# "Implement local warm anti-jitter retries in duration test runners":
+			# https://github.com/dmitry-ai/harness/issues/1396
+			# RATCHET-OK: Issue #1396 adds 2 local warm anti-jitter retries (3 total samples) in UnittestDurationRunner
+			ticks2 = iter((1.0, 1.15, 2.0, 2.15, 3.0, 3.15))
 			rc_slow = UnittestDurationRunner.run_nodeids(tdir, ['tests/1\u201320/9.py::T9::t1'], shards_dir=None, perf_counter_fn=lambda: next(ticks2))
 			self.assertNotEqual(0, rc_slow)
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
@@ -208,10 +212,14 @@ class T4(unittest.TestCase):
 			bdir.mkdir(parents=True)
 			mod_p = bdir / '8.py'
 			mod_p.write_text('import unittest\nclass T8(unittest.TestCase):\n\tdef t1(self):\n\t\tself.assertTrue(True)\n\tdef t2(self):\n\t\tself.assertTrue(True)\n', encoding='utf-8')
-			with patch.object(UnittestDurationRunner, '_UnittestDurationRunner__load_module', wraps=UnittestDurationRunner._UnittestDurationRunner__load_module) as m_ld:
+			# 2026-12-30
+			# "Implement local warm anti-jitter retries in duration test runners":
+			# https://github.com/dmitry-ai/harness/issues/1396
+			# RATCHET-OK: Issue #1396 replaces private SUT patch with spec_from_file_location and 3-attempt ticks
+			with patch.object(importlib.util, 'spec_from_file_location', wraps=importlib.util.spec_from_file_location) as m_ld:
 				UnittestDurationRunner.run_nodeids(bdir, ['tests/1\u201320/8.py::T8::t1', 'tests/1\u201320/8.py::T8::t2'], shards_dir=sdir, perf_counter_fn=lambda: 1.0)
 			self.assertEqual(1, m_ld.call_count)
-			t_ff = iter((1.0, 1.15, 2.0, 2.01))
+			t_ff = iter((1.0, 1.15, 1.2, 1.35, 1.4, 1.55, 2.0, 2.01))
 			self.assertEqual(1, UnittestDurationRunner.run_nodeids(bdir, ['tests/1\u201320/8.py::T8::t1', 'tests/1\u201320/8.py::T8::t2'], failfast=True, shards_dir=None, perf_counter_fn=lambda: next(t_ff)))
 			self.assertEqual(2.0, next(t_ff))
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
@@ -221,12 +229,18 @@ class T4(unittest.TestCase):
 		fake_pt = SimpleNamespace(hookimpl=lambda **kw: (seen_h.append(bool(kw.get('hookwrapper'))) or (lambda fn: fn)))
 		orig_fn = PerTestDurationPlugin.pytest_runtest_makereport
 		plain_fn = lambda s, i, c: orig_fn(s, i, c)
-		with patch.dict(sys.modules, {'pytest': None}), patch.object(PerTestDurationPlugin, 'pytest_runtest_makereport', plain_fn):
+		# 2026-12-30
+		# "Implement local warm anti-jitter retries in duration test runners":
+		# https://github.com/dmitry-ai/harness/issues/1396
+		# RATCHET-OK: Issue #1396 registers pytest_runtest_protocol(tryfirst=True) alongside pytest_runtest_makereport
+		orig_pr = PerTestDurationPlugin.pytest_runtest_protocol
+		plain_pr = lambda s, i, n: orig_pr(s, i, n)
+		with patch.dict(sys.modules, {'pytest': None}), patch.object(PerTestDurationPlugin, 'pytest_runtest_makereport', plain_fn), patch.object(PerTestDurationPlugin, 'pytest_runtest_protocol', plain_pr):
 			PerTestDurationPlugin()
 			self.assertEqual([], seen_h)
-		with patch.dict(sys.modules, {'pytest': fake_pt}), patch.object(PerTestDurationPlugin, 'pytest_runtest_makereport', plain_fn):
+		with patch.dict(sys.modules, {'pytest': fake_pt}), patch.object(PerTestDurationPlugin, 'pytest_runtest_makereport', plain_fn), patch.object(PerTestDurationPlugin, 'pytest_runtest_protocol', plain_pr):
 			PerTestDurationPlugin()
-			self.assertEqual([True], seen_h)
+			self.assertEqual([True, False], seen_h)
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :mod:`unittest`
 	def t12(self) -> None:
