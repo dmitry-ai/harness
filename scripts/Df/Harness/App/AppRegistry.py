@@ -253,6 +253,8 @@ class AppRegistry:
 	# @used-by :meth:`AppRegistry.merged_registry_for_root()`
 	# @used-by :meth:`AppRegistry.sub_registry_for_apps()`
 	# @used-by :meth:`Df.Harness.Gate.StagedGates.StagedGates.__staged_registry()`
+	# @used-by tests/161–180/169.py::T169::_seed
+	# @used-by tests/161–180/169.py::T169::t5
 	# @used-by tests/1–20/14.py::T14::t19
 	# @used-by tests/1–20/16.py::T16::t5
 	# @used-by tests/21–40/36.py::T36::t5

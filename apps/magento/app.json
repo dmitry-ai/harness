@@ -186,6 +186,31 @@
 				"write_to_file"
 			],
 			"waivable": true
+		},
+		{
+			"allowed_surfaces": ["any"],
+			"class_name": "MagentoModuleMirrorCompatCheck",
+			"default_lifetime": "turn",
+			"description": "Enforce mirrored top-level Df_* modules in mage2pro/core and optional Magento module compatibility",
+			"id": "magento.module_mirror_compat",
+			"module_path": "Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck",
+			"polarity": "DEFAULT_ENFORCED",
+			"priority": 148,
+			"ratchet_legacy": true,
+			"rule_ref": "MAGENTO-4",
+			"stages": ["PRE_TOOL", "GIT_STAGED"],
+			"tool_selector": [
+				"apply_patch",
+				"edit",
+				"edit_file",
+				"multi_replace_file_content",
+				"patch",
+				"replace_file_content",
+				"write",
+				"write_file",
+				"write_to_file"
+			],
+			"waivable": true
 		}
 	],
 	"deploy_rules": ["rules/21-magento-deploy-lockdown.md"],
