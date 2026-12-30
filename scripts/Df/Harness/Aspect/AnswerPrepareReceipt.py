@@ -105,6 +105,7 @@ class AnswerPrepareReceipt:
 		digest = cls.__canonical_digest(turn_key, resp_sha, body_sha, pol_sha, completed)
 		return {'body_sha256': body_sha, 'completed_gates': list(completed), 'policy_sha256': pol_sha, 'receipt_sha256': digest, 'response_sha256': resp_sha, 'schema_version': cls.SCHEMA_VERSION, 'turn_key': turn_key}
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
+	# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__finalize()`
 	# @used-by tests/61–80/64.py::T64::t10
 	# @used-by tests/61–80/66.py::T66::t6
 	@classmethod
@@ -116,6 +117,8 @@ class AnswerPrepareReceipt:
 			prep['answer_prepare_receipt'] = r
 		return r
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__verify_receipt()`
+	# @used-by tests/141–160/156.py::T156::t1
+	# @used-by tests/141–160/156.py::T156::t8
 	# @used-by tests/61–80/64.py::T64::t10
 	@classmethod
 	def verify(cls, state: Mapping[str, Any]) -> dict[str, Any]:

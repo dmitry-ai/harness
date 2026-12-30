@@ -151,6 +151,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.__collect_review_inputs()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.collect_verified_inputs()`
 # @used-by tests/141–160/155.py
+# @used-by tests/141–160/156.py
 # @used-by tests/1–20/16.py
 # @used-by tests/1–20/16.py::T16::t6
 # @used-by tests/1–20/17.py
@@ -250,6 +251,7 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by tests/101–120/113.py::T113::t5
 # @used-by tests/141–160/155.py
 # @used-by tests/141–160/155.py::T155::_run_capturer
+# @used-by tests/141–160/156.py
 # @used-by tests/1–20/8.py
 def dfh_project_paths(path_or_root: str | Path, *, registry: Any=None, env: dict[str, str] | None=None, exact_root: bool=False, journal_sig_fn: Any=None) -> ProjectPaths:
 	reg = registry or dfh_load_registry(env=env)

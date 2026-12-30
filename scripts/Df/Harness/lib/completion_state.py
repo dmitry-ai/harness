@@ -4,6 +4,10 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 from Df.Harness.Completion.NarrowReconciler import NarrowReconciler
+# 2026-12-30
+# "Implement FreestyleCompletionFastPath and revoked-step immunity":
+# https://github.com/dmitry-ai/harness/issues/1309
+from Df.Harness.Gate.FreestyleCompletionSpecification import FreestyleCompletionSpecification
 from Df.Harness.lib.completion_checks import dfh_budget_status, dfh_call_turn_status, dfh_delegation_status, dfh_exec5_status, dfh_gate_resolved, dfh_http_fetch_status, dfh_instruction_snapshot, dfh_is_client_deliverable_path, dfh_issue_first_status, dfh_similar_projects_metadata, dfh_tdd_status
 from Df.Harness.lib.completion_compaction import dfh_compaction_status
 from Df.Harness.lib.completion_core import dfh_active_native_capture, dfh_active_turn, dfh_hash, dfh_is_default_native_ops, dfh_journal_dir, dfh_json, dfh_native_scan, dfh_native_stat_fingerprint, dfh_now, dfh_persist, dfh_policy, dfh_read_meta, dfh_recorded, dfh_turn_key, dfh_turn_lock, dfh_turns_folder
@@ -22,6 +26,14 @@ def _apply_inactive_check_defaults(value: dict[str, Any], historical_done: bool)
 		value['issue_first_check'] = {'verified': True, 'repos': {}, 'violations': []}
 	if not historical_done and 'tdd_check' not in value:
 		value['tdd_check'] = {'verified': True, 'scopes': {}, 'violations': []}
+# 2026-12-30
+# "Implement FreestyleCompletionFastPath and revoked-step immunity":
+# https://github.com/dmitry-ai/harness/issues/1309
+# @used-by :func:`_refresh_core_checks()`
+# @used-by :func:`dfh_new_turn_state()`
+def _freestyle_revoked_step(root: Path, cid: Any, ops: dict[str, Any]) -> int | None:
+	tdir = (ops.get('folder') or dfh_turns_folder)(root)
+	return FreestyleCompletionSpecification.revoked_step_for(tdir, str(cid or '').strip() or None)
 # 2026-12-07 "Add ExecutionReceiptRepository and migrate Issue-First gate off command regexes": https://github.com/dmitry-ai/harness/issues/565
 # 2026-12-07 "Add PytestReceiptPlugin, TDD/worktree receipts, and migrate remaining consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # @used-by :func:`dfh_new_turn_state()`
@@ -77,7 +89,12 @@ def _refresh_core_checks(root: Path, key: str, turn: dict, value: dict, active_v
 	read_fn = ops.get('read') or dfh_read_meta
 	comp_fn = ops.get('compaction_status') or (lambda r, k, t: dfh_compaction_status(r, k, t, folder_fn=folder_fn, read_fn=read_fn, is_deliv_fn=dfh_is_client_deliverable_path))
 	budget_fn = ops.get('budget_status') or (lambda r, t: dfh_budget_status(r, t, ops=ops))
-	checks = (('exec5_check', lambda: dfh_exec5_status(turn, root, key, ops=ops)), ('http_fetch_check', lambda: dfh_http_fetch_status(turn, root, key, ops=ops)), ('compaction_check', lambda: comp_fn(root, key, turn)), ('delegation_check', lambda: dfh_delegation_status(root, turn)), ('budget_check', lambda: budget_fn(root, turn)))
+	# 2026-12-30
+	# "Implement FreestyleCompletionFastPath and revoked-step immunity":
+	# https://github.com/dmitry-ai/harness/issues/1309
+	rstep = _freestyle_revoked_step(root, value.get('conversation_id'), ops)
+	chk_ops = {**ops, 'revoked_step': rstep} if int is type(rstep) else ops
+	checks = (('exec5_check', lambda: dfh_exec5_status(turn, root, key, ops=chk_ops)), ('http_fetch_check', lambda: dfh_http_fetch_status(turn, root, key, ops=chk_ops)), ('compaction_check', lambda: comp_fn(root, key, turn)), ('delegation_check', lambda: dfh_delegation_status(root, turn, revoked_step=rstep)), ('budget_check', lambda: budget_fn(root, turn)))
 	for name, check in checks:
 		if active_validation or name not in value:
 			value[name] = check()
@@ -192,6 +209,7 @@ def dfh_load_turn_state(root: str | Path, native: dict, turn: dict, *, recovered
 	return (path, value)
 # @used-by :func:`agent_tools.completion._new()`
 # @used-by :func:`dfh_load_turn_state()`
+# @used-by tests/141–160/156.py::T156::t6
 def dfh_new_turn_state(root: str | Path, native: dict, turn: dict, *, recovered: bool=False, journal_directory: Any=None, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	eff_ops = ops or {}
 	canon_root = dfh_canonicalize_root_dir(root, dfh_load_registry())
@@ -204,7 +222,12 @@ def dfh_new_turn_state(root: str | Path, native: dict, turn: dict, *, recovered:
 	budget_fn = eff_ops.get('budget_status') or (lambda r, t: dfh_budget_status(r, t, ops=eff_ops))
 	dir_fn = eff_ops.get('directory') or dfh_journal_dir
 	policy_fn = eff_ops.get('policy') or (lambda: dfh_policy(ops=eff_ops))
-	r = {'schema_version': 1, 'key': key, 'project_root': str(canon_root), 'platform': native['platform'], 'native_backend': native['native_backend'], 'conversation_id': native['conversation_id'], 'native_turn_id': turn['turn_id'], 'native_start_step': turn['start_step'], 'requests': turn['requests'], 'role': 'primary', 'journal_required': True, 'journal': str(dir_fn(canon_root, journal_directory)), 'applicable_rules': policy_fn(), 'git_optional_locks_env': os.environ.setdefault('GIT_OPTIONAL_LOCKS', '0'), 'exec5_check': dfh_exec5_status(turn, canon_root, key, ops=eff_ops), 'http_fetch_check': dfh_http_fetch_status(turn, canon_root, key, ops=eff_ops), 'compaction_check': comp_fn(canon_root, key, turn), 'delegation_check': dfh_delegation_status(canon_root, turn), 'budget_check': budget_fn(canon_root, turn), 'issue_first_check': issue_first_chk, 'code_lifecycle_check': lifecycle, 'tdd_check': tdd_chk, 'instruction_snapshot': dfh_instruction_snapshot(canon_root, native, stage='recovery' if recovered else 'turn-begin', ops=eff_ops), 'format_independent': True, 'rule_comprehension_verified': False, 'required_completion': ['answer-prepare', 'native-delivery-check'], 'status': 'open', 'prepared': None, 'delivery': None, 'recovered_after_delivery': recovered, 'created_at': (eff_ops.get('now') or dfh_now)()}
+	# 2026-12-30
+	# "Implement FreestyleCompletionFastPath and revoked-step immunity":
+	# https://github.com/dmitry-ai/harness/issues/1309
+	rstep = _freestyle_revoked_step(canon_root, native.get('conversation_id'), eff_ops)
+	chk_ops = {**eff_ops, 'revoked_step': rstep} if int is type(rstep) else eff_ops
+	r = {'schema_version': 1, 'key': key, 'project_root': str(canon_root), 'platform': native['platform'], 'native_backend': native['native_backend'], 'conversation_id': native['conversation_id'], 'native_turn_id': turn['turn_id'], 'native_start_step': turn['start_step'], 'requests': turn['requests'], 'role': 'primary', 'journal_required': True, 'journal': str(dir_fn(canon_root, journal_directory)), 'applicable_rules': policy_fn(), 'git_optional_locks_env': os.environ.setdefault('GIT_OPTIONAL_LOCKS', '0'), 'exec5_check': dfh_exec5_status(turn, canon_root, key, ops=chk_ops), 'http_fetch_check': dfh_http_fetch_status(turn, canon_root, key, ops=chk_ops), 'compaction_check': comp_fn(canon_root, key, turn), 'delegation_check': dfh_delegation_status(canon_root, turn, revoked_step=rstep), 'budget_check': budget_fn(canon_root, turn), 'issue_first_check': issue_first_chk, 'code_lifecycle_check': lifecycle, 'tdd_check': tdd_chk, 'instruction_snapshot': dfh_instruction_snapshot(canon_root, native, stage='recovery' if recovered else 'turn-begin', ops=eff_ops), 'format_independent': True, 'rule_comprehension_verified': False, 'required_completion': ['answer-prepare', 'native-delivery-check'], 'status': 'open', 'prepared': None, 'delivery': None, 'recovered_after_delivery': recovered, 'created_at': (eff_ops.get('now') or dfh_now)()}
 	if sim_paths:
 		r['similar_projects'] = sim_paths
 	if sim_repos:
@@ -246,6 +269,7 @@ def dfh_same_saved_request(old_req: Any, cur_req: Any, root: Path) -> bool:
 # 2026-12-06 "Implement lazy initialization across Harness hooks and CLI startup": https://github.com/dmitry-ai/harness/issues/556
 # @used-by :func:`agent_tools.completion._unchanged()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.run()`
+# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.try_run()`
 # @used-by tests/81–100/97.py::T97::t4
 def dfh_unchanged(root: str | Path, native: dict, turn: dict, *, ops: dict[str, Any] | None=None) -> None:
 	# 2026-12-27

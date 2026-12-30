@@ -181,6 +181,7 @@ def dfh_group(root: str | Path, native: dict, turn: dict, response: str, directo
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__active_lite_lease()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__resolve_reprepare_and_conflict()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__verify_delivered_fast_path()`
+# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__prepare_conflict_and_reprepare()`
 def dfh_matches_recorded_response(recorded: Any, raw_response: str, raw_sha: str, *, ops: dict[str, Any] | None=None) -> bool:
 	hash_fn = (ops or {}).get('hash') or dfh_hash
 	if not isinstance(recorded, dict):
@@ -205,6 +206,7 @@ def dfh_matches_recorded_response(recorded: Any, raw_response: str, raw_sha: str
 # @used-by :func:`agent_tools.completion._record()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__verify_delivered_fast_path()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._record_journal_entry()`
+# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__record_entry()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__try_record_turn()`
 # @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__publish_files()`
 def dfh_record(root: str | Path, native: dict, turn: dict, response: str, directory: Any, *, existing: dict | None=None, purpose: str='publication', allow_reprepare: bool=False, adopt_conflict: bool=False, ops: dict[str, Any] | None=None) -> tuple[dict, dict]:

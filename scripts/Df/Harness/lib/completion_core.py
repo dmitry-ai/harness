@@ -235,6 +235,7 @@ def dfh_format_conversation_journal_title(steps: Any) -> str:
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__build_plan()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_sibling_state()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.__write_target_state()`
+# @used-by tests/141–160/156.py::T156::_base_ops
 # @used-by tests/41–60/54.py::T54::_seed_delivered_suffix
 # @used-by tests/41–60/54.py::T54::_write_group
 # @used-by tests/61–80/64.py::T64::_seed_delivered_group
@@ -359,6 +360,7 @@ def dfh_native_stat_fingerprint(native: dict[str, Any] | None, *, ops: dict[str,
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__record_and_raise_gate_failure()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__seal_primary_deliverables()`
+# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__finalize()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__build_delivery()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
 # @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.enable()`
@@ -389,6 +391,7 @@ def dfh_now() -> str:
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__persist_lite_diagnostics()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__record_and_raise_gate_failure()`
+# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__finalize()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
 # @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 def dfh_persist(path: Path, value: dict[str, Any], *, ops: dict[str, Any] | None=None) -> None:
@@ -463,6 +466,7 @@ def dfh_read_meta(path: Path) -> dict[str, Any]:
 # @used-by :func:`Df.Harness.lib.hook_stop_ops.dfh_record_emergency_locked()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__verify_delivered_fast_path()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer._record_journal_entry()`
+# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__record_entry()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__complete_turn_delivery()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__is_unrecorded_precheck_conflict()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__precheck_reconcile_state()`
@@ -477,6 +481,7 @@ def dfh_recorded(value: dict[str, Any]) -> dict[str, Any] | None:
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_sync_conversation_title()`
 # @used-by :func:`agent_tools.completion._sync_antigravity_conversation_title()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__finalize_prepared_state()`
+# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__finalize()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__sync_delivered_title()`
 # @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 # @used-by :meth:`Df.Harness.Journal.ConflictStepRestorer.ConflictStepRestorer.run()`
@@ -556,6 +561,7 @@ def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_ratchet_ok()`
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_similar_project_exempt()`
 # @used-by :func:`Df.Harness.lib.completion_recovery.dfh_sync_conversation_title()`
+# @used-by :func:`Df.Harness.lib.completion_state._freestyle_revoked_step()`
 # @used-by :func:`Df.Harness.lib.completion_state._load_turn_similar_exemptions()`
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_core_checks()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_conflict()`
@@ -576,6 +582,7 @@ def dfh_turn_lock(root: str | Path, key: str, *, ops: dict[str, Any] | None=None
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.active_policy()`
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__child_check_value()`
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__find_matching_state()`
+# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__is_active()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__finalize_delivered_sidecars()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__prune_delivered_checkpoint_recovery()`
 # @used-by :meth:`Df.Harness.Completion.JournalReconciler.JournalReconciler.__sync_delivered_title()`

@@ -4,6 +4,10 @@ from pathlib import Path
 from typing import Any
 # 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 from Df.Harness.Aspect.AnswerPrepareReceipt import AnswerPrepareReceipt
+# 2026-12-30
+# "Implement FreestyleCompletionFastPath and revoked-step immunity":
+# https://github.com/dmitry-ai/harness/issues/1309
+from Df.Harness.Completion.FreestyleCompletionFastPath import FreestyleCompletionFastPath
 # 2026-12-26 "Seal closed primary deliverables during auxiliary EXEC-1 self-repair": https://github.com/dmitry-ai/harness/issues/978
 from Df.Harness.Completion.PrimaryDeliverableCheckpoint import PrimaryDeliverableCheckpoint
 # 2026-12-28
@@ -29,6 +33,7 @@ class AnswerPreparer:
 	# 2026-12-08 "Add BlockedReportInputSpecification and thread response_path across completion": https://github.com/dmitry-ai/harness/issues/635
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
 	# @used-by tests/101–120/116.py::T116::t4
+	# @used-by tests/141–160/156.py::T156::_make_preparer
 	# @used-by tests/21–40/26.py::T26::t11
 	# @used-by tests/21–40/33.py::T33::t11
 	# @used-by tests/21–40/33.py::T33::t3
@@ -419,13 +424,19 @@ class AnswerPreparer:
 			self.__policy = PlanDeliverableSpecification.resolve_answer_policy(root=self.root, turns_dir=turns_dir, turn=self.turn, native=self.native, turn_state=self.value)
 		return self.__policy
 	# @used-by :func:`Df.Harness.lib.completion_commands.dfh_prepare_once()`
+	# @used-by tests/141–160/156.py::T156::t1
+	# @used-by tests/141–160/156.py::T156::t2
+	# @used-by tests/141–160/156.py::T156::t3
+	# @used-by tests/141–160/156.py::T156::t8
 	# @used-by tests/21–40/26.py::T26::t11
 	# @used-by tests/21–40/33.py::T33::t8
 	# @used-by tests/61–80/66.py::T66::t5
 	def run(self) -> dict[str, Any]:
-		delivered = self.__verify_delivered_fast_path()
-		if None is not delivered:
-			r = delivered
+		# 2026-12-30
+		# "Implement FreestyleCompletionFastPath and revoked-step immunity":
+		# https://github.com/dmitry-ai/harness/issues/1309
+		if None is not (fast := self.__verify_delivered_fast_path() or FreestyleCompletionFastPath.try_run(self, ops=self.__ops)):
+			r = fast
 		else:
 			# 2026-12-02 "Enforce GateEnforcementPolicy with standalone FILE-6 guard and journal telemetry": https://github.com/dmitry-ai/harness/issues/525
 			self.__resolve_reprepare_and_conflict()

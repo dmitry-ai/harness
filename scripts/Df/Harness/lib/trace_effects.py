@@ -32,6 +32,7 @@ def _compute_evicted_unreread(pre_cp_reads: list[str], post_cp_reads: list[str],
 				continue
 		evicted.append(p)
 	return evicted
+# @used-by :func:`dfh_recompute_delegation_after_step()`
 # @used-by :func:`dfh_summarize_turn_activity()`
 def _compute_unpersisted_streaks(t_steps: list, sub_steps: list, kb_steps: list, f_reads: list, svc_steps) -> tuple[int, int, int]:
 	reads_by_step: dict[Any, list[str]] = {}
@@ -166,6 +167,12 @@ def _record_token_usage(totals: Counter, missing: Counter, group: dict, src: dic
 		else:
 			missing[field] += 1
 			group['missing'][field] += 1
+# 2026-12-30
+# "Implement FreestyleCompletionFastPath and revoked-step immunity":
+# https://github.com/dmitry-ai/harness/issues/1309
+# @used-by :func:`dfh_summarize_turn_activity()`
+def _source_read_steps(f_reads) -> list[tuple[Any, str]]:
+	return [(st, rp) for st, rp in f_reads if rp.lower().endswith('/kb/source.md')]
 # @used-by :func:`_track_turn_steps()`
 def _track_invoke_subagent(step_idx, name: str, raw_args, acc: dict) -> None:
 	if 'spawned_subagents' in acc:
@@ -174,7 +181,10 @@ def _track_invoke_subagent(step_idx, name: str, raw_args, acc: dict) -> None:
 		acc['subagent_steps'].append(step_idx)
 	for sub in dfh_iter_antigravity_subagents({'name': name, 'args': raw_args}):
 		tname = str(sub.get('TypeName') or '').strip().lower()
-		target_steps = acc['aa_subagent_steps'] if 'self' == tname else (acc['af_subagent_steps'] if tname else None)
+		# 2026-12-30
+		# "Implement FreestyleCompletionFastPath and revoked-step immunity":
+		# https://github.com/dmitry-ai/harness/issues/1309
+		target_steps = acc['aa_subagent_steps'] if tname in ('self', 'upwork-aa') else (acc['af_subagent_steps'] if tname and tname not in ('arch-auditor', 'arch-strategist', 'freestyle-oracle') else None)
 		if None is not target_steps and step_idx not in target_steps:
 			target_steps.append(step_idx)
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
@@ -259,6 +269,7 @@ def dfh_collect_subagent_bfs(root_id: str, root_p: Path, seeds, resolve_child, a
 # @used-by :meth:`Df.Harness.Platform.Antigravity.TurnScanner.TurnScanner.__scan_segment()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__start_turn()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__start_turn()`
+# @used-by tests/141–160/156.py::T156::t7
 # @used-by tests/21–40/35.py::T35::_run_ag_scenario
 # @used-by tests/21–40/35.py::T35::t3
 # @used-by tests/21–40/35.py::T35::t4
@@ -286,6 +297,18 @@ def dfh_merge_turn_accumulators(items: list[dict], *, allow_step_output_recovery
 	for k in _ACCUMULATOR_INTERNAL_KEYS:
 		r.pop(k, None)
 	return r
+# 2026-12-30
+# "Implement FreestyleCompletionFastPath and revoked-step immunity":
+# https://github.com/dmitry-ai/harness/issues/1309
+# @used-by :func:`Df.Harness.lib.completion_checks.dfh_delegation_status()`
+def dfh_recompute_delegation_after_step(deleg: dict[str, Any], cutoff_step: int) -> dict[str, Any]:
+	keep = lambda items: [s for s in (items or ()) if int is not type(s) or s > cutoff_step]
+	t_steps, sub_steps = (keep(deleg.get('tool_steps')), keep(deleg.get('subagent_steps')))
+	aa_steps, af_steps = (keep(deleg.get('aa_subagent_steps')), keep(deleg.get('af_subagent_steps')))
+	kb_steps, svc_steps = (keep(deleg.get('kb_persistence_steps')), keep(deleg.get('completion_service_steps')))
+	f_reads = [(st, rp) for st, rp in (deleg.get('source_read_steps') or ()) if int is not type(st) or st > cutoff_step]
+	cur_streak, max_streak, max_src_reads = _compute_unpersisted_streaks(t_steps, sub_steps, kb_steps, f_reads, svc_steps)
+	return {**deleg, 'tool_step_count': len(t_steps), 'subagent_step_count': len(sub_steps), 'aa_subagent_step_count': len(aa_steps), 'af_subagent_step_count': len(af_steps), 'kb_persistence_step_count': len(kb_steps), 'unpersisted_step_streak': cur_streak, 'max_unpersisted_step_streak': max_streak, 'max_unpersisted_source_reads': max_src_reads, 'tool_steps': t_steps, 'subagent_steps': sub_steps, 'aa_subagent_steps': aa_steps, 'af_subagent_steps': af_steps, 'kb_persistence_steps': kb_steps, 'completion_service_steps': svc_steps, 'source_read_steps': f_reads}
 # @used-by :func:`_record_file_tool_effects()`
 # @used-by :func:`_record_patch_effects()`
 def dfh_record_canonical_path(root_p, step_idx, raw_path, is_read: bool, file_reads: list, file_writes: list, touched_files: list) -> None:
@@ -311,6 +334,7 @@ def dfh_record_canonical_path(root_p, step_idx, raw_path, is_read: bool, file_re
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__handle_tool_call_row()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__record_tool_part()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__visit_one_subagent_part()`
+# @used-by tests/141–160/156.py::T156::t7
 def dfh_record_normalized_tool_effects(root_p, step_idx, name: str, raw_args, raw_cmd, acc: dict, *, extra_violation=None, track_turn_steps: bool=False, transcript_tokens=(), cmd_outputs=None, sub_step=None, shell_violations_fn=None) -> dict | None:
 	args = raw_args if isinstance(raw_args, dict) else dfh_parse_tool_args(raw_args)
 	scan_text = str(raw_cmd or '')
@@ -352,6 +376,9 @@ def dfh_summarize_token_records(events, bindings=None, *, extra=None, field_map=
 # @used-by :func:`dfh_merge_turn_accumulators()`
 # @used-by :meth:`Df.Harness.Platform.Codex.TurnScanner.TurnScanner.__finalize_turn()`
 # @used-by :meth:`Df.Harness.Platform.OpenCode.TurnScanner.TurnScanner.__finalize_turn()`
+# @used-by tests/141–160/156.py::T156::t5
+# @used-by tests/141–160/156.py::T156::t6
+# @used-by tests/141–160/156.py::T156::t7
 def dfh_summarize_turn_activity(cp_steps, t_steps, sub_steps, aa_steps, af_steps, kb_steps, tr_steps, records, f_reads, f_writes, *, svc_steps=(), aa_part_errs=None, allow_step_output_recovery: bool=False, inspection_steps=None) -> tuple[dict, dict]:
 	last_cp = max(cp_steps) if cp_steps else None
 	pre_cp_steps = [s for s in t_steps if None is not last_cp and s < last_cp]
@@ -364,5 +391,8 @@ def dfh_summarize_turn_activity(cp_steps, t_steps, sub_steps, aa_steps, af_steps
 	cur_streak, max_streak, max_src_reads = _compute_unpersisted_streaks(t_steps, sub_steps, kb_steps, f_reads, svc_steps)
 	insp_cnt = dfh_count_inspection_steps(inspection_steps, sub_steps, kb_steps, f_reads)
 	comp = {'occurred': bool(cp_steps), 'checkpoint_steps': cp_steps, 'last_checkpoint_step': last_cp, 'pre_checkpoint_tool_steps': pre_cp_steps, 'post_checkpoint_recovery_steps': post_cp_rec, 'recovered_in_trace': not cp_steps or (not pre_cp_steps) or bool(post_cp_rec), 'pre_checkpoint_records': pre_cp_records, 'pre_checkpoint_read_files': pre_cp_reads, 'post_checkpoint_read_files': post_cp_reads, 'post_checkpoint_written_files': post_cp_writes, 'evicted_unreread_files': evicted}
-	deleg = {'tool_step_count': len(t_steps), 'primary_inspection_step_count': insp_cnt, 'subagent_step_count': len(sub_steps), 'aa_subagent_step_count': len(aa_steps), 'aa_partial_read_violations': list(aa_part_errs or []), 'af_subagent_step_count': len(af_steps), 'kb_persistence_step_count': len(kb_steps), 'unpersisted_step_streak': cur_streak, 'max_unpersisted_step_streak': max_streak, 'max_unpersisted_source_reads': max_src_reads}
+	# 2026-12-30
+	# "Implement FreestyleCompletionFastPath and revoked-step immunity":
+	# https://github.com/dmitry-ai/harness/issues/1309
+	deleg = {'tool_step_count': len(t_steps), 'primary_inspection_step_count': insp_cnt, 'subagent_step_count': len(sub_steps), 'aa_subagent_step_count': len(aa_steps), 'aa_partial_read_violations': list(aa_part_errs or []), 'af_subagent_step_count': len(af_steps), 'kb_persistence_step_count': len(kb_steps), 'unpersisted_step_streak': cur_streak, 'max_unpersisted_step_streak': max_streak, 'max_unpersisted_source_reads': max_src_reads, 'tool_steps': list(t_steps), 'subagent_steps': list(sub_steps), 'aa_subagent_steps': list(aa_steps), 'af_subagent_steps': list(af_steps), 'kb_persistence_steps': list(kb_steps), 'completion_service_steps': list(svc_steps or ()), 'source_read_steps': _source_read_steps(f_reads)}
 	return (comp, deleg)

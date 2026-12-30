@@ -51,6 +51,7 @@ class FreestyleCompletionSpecification:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__is_active()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__is_freestyle_state()`
 	# @used-by :meth:`FreestyleCompletionSpecification.matching_record_for_steps()`
 	# @used-by :meth:`FreestyleCompletionSpecification.overlay_policy()`
@@ -93,6 +94,7 @@ class FreestyleCompletionSpecification:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__is_active()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__is_freestyle_state()`
 	# @used-by :meth:`FreestyleCompletionSpecification.stop_candidate_steps()`
 	# @used-by tests/141–160/145.py::T145::t12
@@ -104,6 +106,7 @@ class FreestyleCompletionSpecification:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :func:`Df.Harness.lib.completion_state._freestyle_revoked_step()`
 	# @used-by :meth:`FreestyleCompletionSpecification.is_step_exempt()`
 	# @used-by tests/141–160/145.py::T145::t4
 	@classmethod

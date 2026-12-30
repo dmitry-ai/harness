@@ -154,6 +154,7 @@ def dfh_build_compaction_file_index(root: Path, pre_reads: list[str], post_reads
 # @used-by :func:`Df.Harness.lib.completion_recovery._build_dry_run_checkpoint()`
 # @used-by :func:`Df.Harness.lib.completion_recovery._execute_checkpoint_recovery()`
 # @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__build_prepared_result()`
+# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__build_result()`
 def dfh_compact_compaction_check(comp_check: dict, *, index_file: str | None=None) -> dict:
 	occurred = bool(comp_check.get('occurred'))
 	eff_idx = (index_file if None is not index_file else comp_check.get('index_file')) if occurred else None

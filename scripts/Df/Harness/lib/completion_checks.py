@@ -13,6 +13,10 @@ from Df.Harness.lib.path_resolve import dfh_load_registry, dfh_project_paths, df
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir, dfh_is_app_only_project_json
 from Df.Harness.lib.runtime_context import dfh_default_user_locale
 from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
+# 2026-12-30
+# "Implement FreestyleCompletionFastPath and revoked-step immunity":
+# https://github.com/dmitry-ai/harness/issues/1309
+from Df.Harness.lib.trace_effects import dfh_recompute_delegation_after_step
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 GATE_SPECS = (
 	('exec5', ('EXEC-5 violation in active turn (git read',), lambda root_p, turn, value, rc: bool(value.get('exec5_check', {}).get('verified'))),
@@ -166,9 +170,16 @@ def dfh_call_turn_status(fn: Any, root: str | Path, turn: dict[str, Any], *, con
 # @used-by :func:`Df.Harness.lib.completion_state._refresh_core_checks()`
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__child_check_value()`
+# @used-by tests/141–160/156.py::T156::t5
 # @used-by tests/1–20/16.py::T16::t6
-def dfh_delegation_status(root: str | Path, turn: dict[str, Any]) -> dict[str, Any]:
+def dfh_delegation_status(root: str | Path, turn: dict[str, Any], *, revoked_step: int | None=None) -> dict[str, Any]:
 	del_info = dict(turn.get('delegation') or {})
+	# 2026-12-30
+	# "Implement FreestyleCompletionFastPath and revoked-step immunity":
+	# https://github.com/dmitry-ai/harness/issues/1309
+	rstep = revoked_step if int is type(revoked_step) else turn.get('freestyle_revoked_step')
+	if int is type(rstep) and 'tool_steps' in del_info:
+		del_info = dfh_recompute_delegation_after_step(del_info, rstep)
 	tool_steps = int(del_info.get('tool_step_count') or 0)
 	sub_steps = int(del_info.get('subagent_step_count') or 0)
 	aa_steps = int(del_info.get('aa_subagent_step_count') if 'aa_subagent_step_count' in del_info else sub_steps)
@@ -177,7 +188,7 @@ def dfh_delegation_status(root: str | Path, turn: dict[str, Any]) -> dict[str, A
 	cur_streak = int(del_info.get('unpersisted_step_streak') if 'unpersisted_step_streak' in del_info else tool_steps if 0 == sub_steps and 0 == kb_steps else 0)
 	max_streak = int(del_info.get('max_unpersisted_step_streak') if 'max_unpersisted_step_streak' in del_info else cur_streak)
 	max_src_reads = int(del_info.get('max_unpersisted_source_reads') or 0)
-	issue_actions_count = len(turn.get('issue_actions') or [])
+	issue_actions_count = sum((1 for a in (turn.get('issue_actions') or []) if not (int is type(rstep) and isinstance(a, dict) and int is type(a.get('step')) and a['step'] <= rstep)))
 	aa_part_errs = list(del_info.get('aa_partial_read_violations') or [])
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	pjson = dfh_project_paths(root, exact_root=True).project_json
@@ -188,6 +199,7 @@ def dfh_delegation_status(root: str | Path, turn: dict[str, Any]) -> dict[str, A
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
 # @used-by :func:`agent_tools.completion._exec5_status()`
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__child_check_value()`
+# @used-by tests/141–160/156.py::T156::t4
 def dfh_exec5_status(turn: dict[str, Any], root: Any=None, key: Any=None, *, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	return dfh_recoverable_step_status(turn, 'exec5_violations', 'covered_exec5_steps', root, key, ops=ops)
 # @used-by :func:`Df.Harness.lib.completion_commands._collect_check_payload()`
@@ -219,6 +231,7 @@ def dfh_hook_crash_status(root: str | Path, native: dict[str, Any] | None, turn:
 # @used-by :func:`Df.Harness.lib.completion_state.dfh_new_turn_state()`
 # @used-by :func:`agent_tools.completion._http_fetch_status()`
 # @used-by :meth:`Df.Harness.Completion.CorruptTranscriptFallbackState.CorruptTranscriptFallbackState.__child_check_value()`
+# @used-by tests/141–160/156.py::T156::t4
 def dfh_http_fetch_status(turn: dict[str, Any], root: Any=None, key: Any=None, *, ops: dict[str, Any] | None=None) -> dict[str, Any]:
 	return dfh_recoverable_step_status(turn, 'http_fetch_violations', 'covered_http_fetch_steps', root, key, ops=ops)
 # @used-by :func:`Df.Harness.lib.completion_state._upgrade_turn_defaults()`
@@ -314,7 +327,11 @@ def dfh_issue_first_status(root: str | Path, turn: dict[str, Any], *, conversati
 # @used-by :func:`dfh_exec5_status()`
 # @used-by :func:`dfh_http_fetch_status()`
 def dfh_recoverable_step_status(turn: dict[str, Any], violations_key: str, covered_key: str, root: Any=None, key: Any=None, *, ops: dict[str, Any] | None=None) -> dict[str, Any]:
-	violations = list(turn.get(violations_key) or [])
+	# 2026-12-30
+	# "Implement FreestyleCompletionFastPath and revoked-step immunity":
+	# https://github.com/dmitry-ai/harness/issues/1309
+	rstep = (ops or {}).get('revoked_step') if None is not (ops or {}).get('revoked_step') else turn.get('freestyle_revoked_step')
+	violations = [it for it in (turn.get(violations_key) or []) if not (int is type(rstep) and isinstance(it, dict) and int is type(it.get('step')) and it['step'] <= rstep)]
 	rec = dfh_violation_recovery(root, key, ops=ops) if violations else {}
 	covered = set(rec.get(covered_key) or [])
 	unrecovered = [item for item in violations if item.get('step') not in covered]

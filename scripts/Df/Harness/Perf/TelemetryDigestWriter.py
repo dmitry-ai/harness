@@ -361,6 +361,7 @@ class TelemetryDigestWriter:
 	def record_delivered(cls, root: Path, native: Mapping[str, Any], turn: Mapping[str, Any], value: Mapping[str, Any], *, ops: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		return cls.__record_phase(root, native, turn, value, phase='delivered', ops=ops)
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.__record_prepared_telemetry()`
+	# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__finalize()`
 	# @used-by tests/121–140/124.py::T124::t8
 	# @used-by tests/121–140/124.py::T124::t9
 	@classmethod
