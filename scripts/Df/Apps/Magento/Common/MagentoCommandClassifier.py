@@ -6,6 +6,11 @@ from typing import Any
 # "Enforce SCOPE-1 gating for privileged magento-deploy flags and setup:db:status classification":
 # https://github.com/dmitry-ai/harness/issues/1158
 from Df.Apps.Magento.Common.MagentoDeployInvocationInspector import MagentoDeployInvocationInspector
+# 2026-12-30
+# "Extract MagentoPosixReadOnlySpecification to admit benign stream redirects and read-only POSIX
+# SSH diagnostics":
+# https://github.com/dmitry-ai/harness/issues/1373
+from Df.Apps.Magento.Common.MagentoPosixReadOnlySpecification import MagentoPosixReadOnlySpecification
 from Df.Harness.Command.CommandParser import CommandParser
 from Df.Harness.Command.ShellLexer import ShellLexer
 # 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
@@ -23,7 +28,6 @@ class MagentoCommandClassifier:
 	__PHP_RO_SHORT = frozenset('ilmv')
 	__PHP_SAFE_INI = frozenset({'date.timezone', 'display_errors', 'error_reporting', 'max_execution_time', 'memory_limit', 'opcache.enable_cli'})
 	__PHP_SAFE_SHORT = frozenset('ilmnqv')
-	__POSIX_RO = frozenset({'[', 'basename', 'cat', 'cd', 'df', 'dirname', 'du', 'echo', 'free', 'grep', 'head', 'id', 'ls', 'printf', 'ps', 'pwd', 'readlink', 'realpath', 'stat', 'tail', 'test', 'tr', 'true', 'uname', 'uptime', 'wc', 'which', 'whoami'})
 	# 2026-12-27 "Forbid cross-environment Magento artifact uploads and reckless Composer updates": https://github.com/dmitry-ai/harness/issues/1018
 	__REMOTE_XFER = frozenset({'ftp', 'lftp', 'ncftp', 'plink', 'pscp', 'psftp', 'rclone', 'rsync', 'scp', 'sftp', 'winscp', 'winscp.com'})
 	__SANCTIONED_SUBS = frozenset({'magento-deploy', 'magento-deploy-lease', 'magento-module-release-check', 'magento-sync', 'magento-verify-local'})
@@ -107,7 +111,11 @@ class MagentoCommandClassifier:
 			shell_invs = tuple((ri for ri in remote_invs if str(getattr(ri, 'executable', '') or '').lower() in cls.__SHELL_EXES))
 			if shell_invs or bool(getattr(inv, 'has_heredoc', False)):
 				ro = cls.__eval_ssh_shell(command, inv, remote_invs, shell_invs)
-			elif remote_invs and (not any((str(op) not in ('<<', '<<-') for op, _ in (getattr(inv, 'redirects', ()) or ())))):
+			# 2026-12-30
+			# "Extract MagentoPosixReadOnlySpecification to admit benign stream redirects and read-only POSIX
+			# SSH diagnostics":
+			# https://github.com/dmitry-ai/harness/issues/1373
+			elif remote_invs and (not any((str(op) not in ('<<', '<<-') and (not MagentoPosixReadOnlySpecification.is_safe_ro_redirect(str(op), str(tgt))) for op, tgt in (getattr(inv, 'redirects', ()) or ())))):
 				ro = all((cls.__is_remote_inv_readonly(ri) for ri in remote_invs))
 		return {'blocked': not ro, 'kind': 'readonly_remote_ssh' if ro else 'raw_remote_deploy', 'read_only': ro, 'reason': '' if ro else 'Raw mutating remote SSH deployment blocked; use harness.py magento-deploy'}
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
@@ -151,7 +159,11 @@ class MagentoCommandClassifier:
 	def __has_unsafe_inv_meta(inv: Any, *, any_redir: bool=False) -> bool:
 		has_wr = bool(getattr(inv, 'wrappers', ())) or bool(getattr(inv, 'env_overrides', ()))
 		redirs = tuple(getattr(inv, 'redirects', ()) or ())
-		has_rd = bool(redirs) if any_redir else any(('>' in str(op) for op, _ in redirs))
+		# 2026-12-30
+		# "Extract MagentoPosixReadOnlySpecification to admit benign stream redirects and read-only POSIX
+		# SSH diagnostics":
+		# https://github.com/dmitry-ai/harness/issues/1373
+		has_rd = bool(redirs) if any_redir else any(('>' in str(op) and (not MagentoPosixReadOnlySpecification.is_safe_ro_redirect(str(op), str(tgt))) for op, tgt in redirs))
 		return has_wr or has_rd or bool(getattr(inv, 'has_heredoc', False))
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`MagentoCommandClassifier.__is_php_script_readonly()`
@@ -249,15 +261,11 @@ class MagentoCommandClassifier:
 	# @used-by :meth:`MagentoCommandClassifier.__is_remote_inv_readonly()`
 	@classmethod
 	def __is_posix_readonly(cls, exe: str, args: Sequence[str]) -> bool:
-		if 'sort' == exe:
-			r = not any((cls.__is_sort_mut_arg(a) for a in args))
-		elif 'rg' == exe:
-			r = not any((a.startswith('--pre') for a in args))
-		elif 'env' == exe:
-			r = not args
-		else:
-			r = exe in cls.__POSIX_RO
-		return r
+		# 2026-12-30
+		# "Extract MagentoPosixReadOnlySpecification to admit benign stream redirects and read-only POSIX
+		# SSH diagnostics":
+		# https://github.com/dmitry-ai/harness/issues/1373
+		return MagentoPosixReadOnlySpecification.is_posix_readonly(exe, args)
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`MagentoCommandClassifier.__eval_ssh()`
 	# @used-by :meth:`MagentoCommandClassifier.__eval_ssh_shell()`
@@ -288,11 +296,6 @@ class MagentoCommandClassifier:
 	def __is_safe_echo_arg(tok: Any) -> bool:
 		no_exp = 'single' == tok.quote or ('$' not in str(tok.raw) and '`' not in str(tok.raw))
 		return no_exp and (not str(tok.value).startswith('-'))
-	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
-	# @used-by :meth:`MagentoCommandClassifier.__is_posix_readonly()`
-	@staticmethod
-	def __is_sort_mut_arg(a: str) -> bool:
-		return a in ('--compress-program', '--output') or a.startswith(('--compress-program=', '--output=')) or (a.startswith('-') and (not a.startswith('--')) and 'o' in a[1:])
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`MagentoCommandClassifier.__eval_ssh_shell()`
 	@classmethod
@@ -352,6 +355,10 @@ class MagentoCommandClassifier:
 		return r
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoDeployLockdownCheck.MagentoDeployLockdownCheck.evaluate()`
+	# @used-by tests/161–180/178.py::T178::t1
+	# @used-by tests/161–180/178.py::T178::t2
+	# @used-by tests/161–180/178.py::T178::t3
+	# @used-by tests/161–180/178.py::T178::t5
 	# @used-by tests/1–20/14.py::T14::t11
 	# @used-by tests/1–20/14.py::T14::t12
 	# @used-by tests/1–20/14.py::T14::t13
