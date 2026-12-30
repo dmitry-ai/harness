@@ -9,6 +9,10 @@ from Df.Apps.Magento.Deploy.MagentoDeployOrchestrator import MagentoDeployOrches
 from Df.Harness.Deploy.StorefrontVerifier import StorefrontVerifier
 from Df.Harness.Text.Browser.CdpSession import CdpSession
 from Df.Harness.Text.Browser.DomPoller import DomPoller
+# 2026-12-30
+# "Extract browser CDP client and mux session inline Node.js blobs into native ESM modules":
+# https://github.com/dmitry-ai/harness/issues/1379
+from Df.Harness.lib.browser import dfh_transport
 import atexit
 import io
 import json
@@ -154,6 +158,32 @@ class T167(unittest.TestCase):
 			sess.enable_events(('Log.entryAdded',), session_id='s1', max_events=2, error_only=True)
 			drained = sess.drain_events()
 			self.assertEqual((2, 2), (len(drained), sess.dropped_events))
+	# 2026-12-30
+	# "Extract browser CDP client and mux session inline Node.js blobs into native ESM modules":
+	# https://github.com/dmitry-ai/harness/issues/1379
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		seen_run: list[tuple[list[str], str]] = []
+		seen_popen: list[tuple[list[str], dict[str, str]]] = []
+		js_dir = Path(__file__).resolve().parents[2] / 'scripts/Df/Harness/Text/Browser/Js'
+		# @used-by :meth:`T167.t9()`
+		def _run(cmd: list[str], **kw: object) -> SimpleNamespace:
+			seen_run.append((list(cmd), str(kw.get('input') or '')))
+			return SimpleNamespace(returncode=0, stderr='', stdout='{"ok": 1}')
+		# @used-by :meth:`T167.t9()`
+		def _popen(cmd: list[str], **kw: object) -> SimpleNamespace:
+			seen_popen.append((list(cmd), dict(kw.get('env') or {})))
+			return SimpleNamespace(poll=lambda: 0, stderr=io.StringIO(), stdin=io.StringIO(), stdout=io.StringIO('{"ready": true}\n'), wait=lambda **_k: 0)
+		cfg = {'text': {'browser': {'node': 'node'}}}
+		with patch('Df.Harness.lib.browser.subprocess.run', side_effect=_run), patch('Df.Harness.Text.Browser.CdpSession.subprocess.Popen', side_effect=_popen):
+			res = dfh_transport(cfg, None)('ws://127.0.0.1:9222/t', 'Page.enable', {'a': 1}, session_id='s1')
+			with CdpSession('ws://127.0.0.1:9222/b', cfg):
+				pass
+		c_p, m_p = ((js_dir / 'cdp_client.mjs').resolve(), (js_dir / 'cdp_mux_session.mjs').resolve())
+		self.assertTrue(c_p.is_file() and m_p.is_file() and 1 == res['ok'])
+		self.assertEqual((['node', str(c_p)], ['node', str(m_p)]), (seen_run[0][0], seen_popen[0][0]))
+		self.assertTrue('-e' not in seen_run[0][0] and '-e' not in seen_popen[0][0] and 'ws://127.0.0.1:9222/b' == seen_popen[0][1]['HARNESS_CDP_WS'])
+		self.assertEqual('s1', json.loads(seen_run[0][1])['sessionId'])
 	# 2026-12-30
 	# "Verify browser console errors in StorefrontVerifier":
 	# https://github.com/dmitry-ai/harness/issues/1320

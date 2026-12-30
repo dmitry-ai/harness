@@ -15,12 +15,13 @@ from urllib.request import urlopen
 from agent_tools.runtime import extract_platform_homes, platform_settings, settings
 from agent_tools.storage import locked, write_immutable_bytes
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
+# 2026-12-30
+# "Extract browser CDP client and mux session inline Node.js blobs into native ESM modules":
+# https://github.com/dmitry-ai/harness/issues/1379
+CDP_CLIENT_SCRIPT = (Path(__file__).resolve().parents[1] / 'Text/Browser/Js/cdp_client.mjs').resolve()
+CDP_MUX_SESSION_SCRIPT = (Path(__file__).resolve().parents[1] / 'Text/Browser/Js/cdp_mux_session.mjs').resolve()
 DOM_CAPTURE_EXPR = '({url:location.href,html:document.documentElement?document.documentElement.outerHTML:"",title:document.title||"",readyState:document.readyState||"",textLen:document.body?(document.body.innerText||"").trim().length:0})'
 MINIMAL_DOM_CAPTURE_EXPR = '({url:location.href,html:document.documentElement.outerHTML})'
-NODE_CLIENT = "\nlet input='';for await(const chunk of process.stdin) input+=chunk;\nconst {url,method,params,sessionId}=JSON.parse(input);\nconst result=await new Promise((resolve,reject)=>{\n const socket=new WebSocket(url);const timer=setTimeout(()=>{socket.close();reject(new Error('CDP timeout'));},12000);\n socket.onopen=()=>socket.send(JSON.stringify({id:1,method,params:params||{},...(sessionId?{sessionId}:{})}));\n socket.onerror=()=>{clearTimeout(timer);reject(new Error('CDP connection failed'));};\n socket.onmessage=event=>{const message=JSON.parse(event.data);if(message.id!==1)return;\n  clearTimeout(timer);socket.close();if(message.error)reject(new Error(JSON.stringify(message.error)));else resolve(message.result);};\n socket.onclose=()=>{clearTimeout(timer);reject(new Error('CDP socket closed before its response'));};\n});process.stdout.write(JSON.stringify(result));\n"
-# 2026-12-30
-# "Verify browser console errors in StorefrontVerifier": https://github.com/dmitry-ai/harness/issues/1320
-NODE_MUX_SESSION = "\nimport readline from 'node:readline';\nconst browserUrl=process.env.HARNESS_CDP_WS;\nconst pending=new Map(),reqUrls=new Map();\nlet eventMethods=null,eventSid=null,eventErrorOnly=false;\nfunction filterEvent(m){\n const p=m.params||{};\n if(!eventErrorOnly)return m;\n if(m.method==='Network.requestWillBeSent'){\n  const rid=String(p.requestId||''),u=String((p.request||{}).url||'');\n  if(rid&&u){if(reqUrls.size>=2048)reqUrls.delete(reqUrls.keys().next().value);reqUrls.set(rid,u);}\n  return null;\n }\n if(m.method==='Network.responseReceived'){if(p.requestId)reqUrls.delete(String(p.requestId));return Number((p.response||{}).status||0)>=400?m:null;}\n if(m.method==='Network.loadingFailed'){const rid=String(p.requestId||''),u=reqUrls.get(rid)||'';reqUrls.delete(rid);return p.canceled?null:{method:m.method,sessionId:m.sessionId,params:u&&!p.url?{...p,url:u}:p};}\n if(m.method==='Runtime.consoleAPICalled')return p.type==='error'?m:null;\n if(m.method==='Log.entryAdded')return (p.entry||{}).level==='error'?m:null;\n return m;\n}\nconst socket=new WebSocket(browserUrl);\nawait new Promise((resolve,reject)=>{\n const timer=setTimeout(()=>{try{socket.close();}catch{}reject(new Error('CDP browser connect timeout'));},10000);\n socket.onopen=()=>{clearTimeout(timer);resolve();};\n socket.onerror=()=>{clearTimeout(timer);reject(new Error('CDP browser connection failed'));};\n});\nprocess.stdout.write(JSON.stringify({ready:true})+'\\n');\nsocket.onmessage=event=>{\n let msg;try{msg=JSON.parse(event.data);}catch{return;}\n if(typeof msg.method==='string'&&eventMethods&&eventMethods.has(msg.method)&&(!eventSid||msg.sessionId===eventSid)){const out=filterEvent(msg);if(out)process.stdout.write(JSON.stringify({event:out.method,params:out.params||{},sessionId:out.sessionId||''})+'\\n');return;}\n if(typeof msg.id!=='number'||!pending.has(msg.id))return;\n const entry=pending.get(msg.id);pending.delete(msg.id);clearTimeout(entry.timer);\n const out=msg.error?{req_id:msg.id,error:msg.error}:{req_id:msg.id,result:msg.result||{}};\n process.stdout.write(JSON.stringify(out)+'\\n');\n};\nsocket.onclose=()=>{\n for(const [id,entry] of pending.entries()){clearTimeout(entry.timer);process.stdout.write(JSON.stringify({req_id:id,error:{message:'CDP socket closed'}})+'\\n');}\n pending.clear();reqUrls.clear();process.exit(0);\n};\nconst rl=readline.createInterface({input:process.stdin,crlfDelay:Infinity});\nrl.on('line',line=>{\n if(!line.trim())return;\n let req;try{req=JSON.parse(line);}catch{return;}\n if(req.close){try{socket.close();}catch{}rl.close();return;}\n if(req.subscribe_events!==undefined){eventMethods=req.subscribe_events?new Set(Array.isArray(req.event_methods)?req.event_methods:[]):null;eventSid=req.sessionId||null;eventErrorOnly=Boolean(req.subscribe_events&&req.error_only);reqUrls.clear();process.stdout.write(JSON.stringify({req_id:req.req_id,result:{subscribed:Boolean(eventMethods)}})+'\\n');return;}\n const id=req.req_id;const timeoutMs=Math.max(1000,Number(req.timeout_ms||12000));\n const timer=setTimeout(()=>{if(pending.has(id)){pending.delete(id);process.stdout.write(JSON.stringify({req_id:id,error:{message:'CDP request timeout'}})+'\\n');}},timeoutMs);\n pending.set(id,{timer});\n const payload={id,method:req.method,params:req.params||{}};\n if(req.sessionId)payload.sessionId=req.sessionId;\n socket.send(JSON.stringify(payload));\n});\nrl.on('close',()=>{try{socket.close();}catch{}});\n"
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 READ_ONLY_CDP_EXPRESSIONS = {
 	'dom_capture': DOM_CAPTURE_EXPR,
@@ -306,6 +307,7 @@ def dfh_session(spec, config):
 # @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__collect_direct_port()`
 # @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__init__()`
 # @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__run_checks()`
+# @used-by tests/161–180/167.py::T167::t9
 def dfh_transport(config, override):
 	if None is not override:
 		r = override
@@ -318,7 +320,10 @@ def dfh_transport(config, override):
 			payload = {'url': url, 'method': method, 'params': params or {}}
 			if session_id:
 				payload['sessionId'] = session_id
-			result = subprocess.run([node, '--input-type=module', '-e', NODE_CLIENT], input=json.dumps(payload), capture_output=True, text=True, timeout=16, creationflags=NO_WINDOW)
+			# 2026-12-30
+			# "Extract browser CDP client and mux session inline Node.js blobs into native ESM modules":
+			# https://github.com/dmitry-ai/harness/issues/1379
+			result = subprocess.run([node, str(CDP_CLIENT_SCRIPT)], input=json.dumps(payload), capture_output=True, text=True, timeout=16, creationflags=NO_WINDOW)
 			if result.returncode:
 				raise RuntimeError('CDP request failed: ' + (result.stderr.strip() or 'no native response'))
 			return json.loads(result.stdout)

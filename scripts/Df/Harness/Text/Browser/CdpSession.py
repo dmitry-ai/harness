@@ -5,7 +5,10 @@ import json
 import os
 import subprocess
 from Df.Harness.TestRunner.ProcessTree import ProcessTree
-from Df.Harness.lib.browser import NODE_MUX_SESSION, dfh_node_binary
+# 2026-12-30
+# "Extract browser CDP client and mux session inline Node.js blobs into native ESM modules":
+# https://github.com/dmitry-ai/harness/issues/1379
+from Df.Harness.lib.browser import CDP_MUX_SESSION_SCRIPT, dfh_node_binary
 from agent_tools.runtime import settings
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class CdpSession:
@@ -24,6 +27,7 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__run_mux()`
 	# @used-by tests/161–180/167.py::T167::t1
 	# @used-by tests/161–180/167.py::T167::t8
+	# @used-by tests/161–180/167.py::T167::t9
 	# @used-by tests/1–20/5.py::T5::t14
 	def __init__(self, browser_ws, config=None, *, cdp_call=None):
 		self.browser_ws = browser_ws
@@ -57,13 +61,17 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__run_mux()`
 	# @used-by tests/161–180/167.py::T167::t1
 	# @used-by tests/161–180/167.py::T167::t8
+	# @used-by tests/161–180/167.py::T167::t9
 	# @used-by tests/1–20/5.py::T5::t14
 	def __enter__(self):
 		if None is self.__override:
 			node = dfh_node_binary(self.config)
 			if not node:
 				raise ValueError('Configure a Node runtime for the persistent CDP session')
-			self.__proc = subprocess.Popen([node, '--input-type=module', '-e', NODE_MUX_SESSION], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', bufsize=1, env={**os.environ, 'HARNESS_CDP_WS': self.browser_ws}, **ProcessTree.normal_popen_kwargs())
+			# 2026-12-30
+			# "Extract browser CDP client and mux session inline Node.js blobs into native ESM modules":
+			# https://github.com/dmitry-ai/harness/issues/1379
+			self.__proc = subprocess.Popen([node, str(CDP_MUX_SESSION_SCRIPT)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', bufsize=1, env={**os.environ, 'HARNESS_CDP_WS': self.browser_ws}, **ProcessTree.normal_popen_kwargs())
 			# 2026-12-29
 			# "Enforce try-finally subprocess teardown in WatchdogRunner, PytestWorkstealRunner, and CdpSession":
 			# https://github.com/dmitry-ai/harness/issues/1238
@@ -94,6 +102,7 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__run_mux()`
 	# @used-by tests/161–180/167.py::T167::t1
 	# @used-by tests/161–180/167.py::T167::t8
+	# @used-by tests/161–180/167.py::T167::t9
 	def __exit__(self, exc_type, exc, tb):
 		self.close()
 		return False
