@@ -156,6 +156,7 @@ class CommentDiff:
 	# @used-by :func:`agent_tools.tdd.comment_diff.detect_comment_language()`
 	# @used-by :meth:`CommentDiff.classify()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCommentDiffSpecification.MagentoCommentDiffSpecification.is_comment_only()`
+	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.extract_symbols()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code3XrefRemovalNoCommentCheck.Code3XrefRemovalNoCommentCheck.is_target_rel()`
 	# @used-by :meth:`Df.Harness.Git.DiffContractTokenExtractor.DiffContractTokenExtractor.strip_code_comments()`
 	@staticmethod
@@ -191,6 +192,7 @@ class CommentDiff:
 		return 'whitespace_only' == CommentDiff(path, old_text, new_text).classify()
 	# @used-by :func:`agent_tools.tdd.comment_diff.lex_language()`
 	# @used-by :meth:`CommentDiff.classify()`
+	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.extract_symbols()`
 	@staticmethod
 	def lex_language(lang: str, source: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
 		direct = CommentDiff.__DIRECT_LEXERS.get(lang)

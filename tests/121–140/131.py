@@ -240,5 +240,31 @@ class T131(unittest.TestCase):
 		gen_old = 'class G {\n\tx = foo\n\tstatic s() { return 1; }\n\t*gen() { yield 2; }\n}\n'
 		gen_bad = 'class G {\n\tx = foo\n\t*gen() { yield 2; }\n\tstatic s() { return 1; }\n}\n'
 		self.assertFalse(MemberOrderRefactorSpecification.is_member_order_only('UI/g.mjs', gen_old, gen_bad))
+	# 2026-12-30
+	# "Strip comments before generic class regex in TriggerClassifier.extract_symbols":
+	# https://github.com/dmitry-ai/harness/issues/1339
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		php = '<?php\nnamespace Df\\Framework\\Log;\n/** "no class registered for scheme" */\n# class fakeHash\n// function fakeSlash\nclass Dispatcher {\n\tfunction handle($d):bool {$s = "class inStr"; return true;}\n}\n'
+		syms = TriggerClassifier.extract_symbols(php, rel_path='Framework/Log/Dispatcher.php')
+		self.assertEqual({'Dispatcher'}, syms['classes'])
+		self.assertEqual({'Dispatcher'}, syms['top_classes'])
+		self.assertEqual({'handle'}, syms['functions'])
+	# 2026-12-30
+	# "Strip comments before generic class regex in TriggerClassifier.extract_symbols":
+	# https://github.com/dmitry-ai/harness/issues/1339
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		php = "<?php\n// class fake ?> <?php #[Attr] class RealPhp {\n\tfunction run($d):bool {$h = <<<'EOT'\nclass FakeDoc {}\nEOT;\n\treturn Foo::class === $d->class;}\n}\n"
+		self.assertEqual(({'RealPhp'}, {'run'}), (TriggerClassifier.extract_symbols(php, rel_path='a.php')['classes'], TriggerClassifier.extract_symbols(php, rel_path='a.php')['functions']))
+		js = "const a = `don't`; class RealJs { #field = 1; } const b = `can't`; const r = /'/; class AfterRe {} const r2 = /'/; const t = `class FakeTpl {}`;\n"
+		self.assertEqual({'RealJs', 'AfterRe'}, TriggerClassifier.extract_symbols(js, rel_path='web/app.js')['classes'])
+		rs = "fn f<'a>() {} struct RealRs {} fn g<'b>() {} const S: &str = r#\"struct FakeRaw {}\"#; #![allow(unused)] struct AfterAttr {}\n"
+		self.assertEqual(({'RealRs', 'AfterAttr'}, {'f', 'g'}), (TriggerClassifier.extract_symbols(rs, rel_path='src/lib.rs')['classes'], TriggerClassifier.extract_symbols(rs, rel_path='src/lib.rs')['functions']))
+		jv = 'class RealJv { String s = """\nclass FakeBlock {}\n"""; }\n'
+		go = "package p\nvar s = `don't\nstruct FakeGo {}`\nfunc RealGo() {}\n"
+		self.assertEqual({'RealJv'}, TriggerClassifier.extract_symbols(jv, rel_path='src/A.java')['classes'])
+		self.assertEqual((set(), {'RealGo'}), (TriggerClassifier.extract_symbols(go, rel_path='pkg/a.go')['classes'], TriggerClassifier.extract_symbols(go, rel_path='pkg/a.go')['functions']))
+		self.assertEqual({'FallbackCls'}, TriggerClassifier.extract_symbols('class FallbackCls {}', rel_path='unknown.xyz')['classes'])
 if '__main__' == __name__:
 	unittest.main()

@@ -9,6 +9,10 @@ from Df.Harness.Arch.MarkdownArchProposalSpecification import MarkdownArchPropos
 from Df.Harness.Arch.StructureVisitor import StructureVisitor
 # 2026-12-02 "Scope TriggerClassifier and TurnAuditor to workspace repos and guard RepoLinkResolver OSError": https://github.com/dmitry-ai/harness/issues/443
 from Df.Harness.Issue.RepoLocator import V2_CODE_RELS
+# 2026-12-30
+# "Strip comments before generic class regex in TriggerClassifier.extract_symbols":
+# https://github.com/dmitry-ai/harness/issues/1339
+from Df.Harness.Tdd.CommentDiff import CommentDiff
 # 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
 from Df.Harness.lib.grounding_md import dfh_mask_fenced_lines
 from Df.Harness.lib.markdown import FILE_URI_RE, dfh_decode_file_uri, dfh_extract_markdown_section_list
@@ -31,11 +35,20 @@ class TriggerClassifier:
 		'platforms/antigravity/hooks.json',
 	)
 	__ARCH_HEADING_RE = re.compile(r'(?im)^#{1,4}\s+[^\n]*(?:\barchitecture\b|\btarget\s+architecture\b|\bsystem\s+design\b|\b\u0430\u0440\u0445\u0438\u0442\u0435\u043a\u0442\u0443\u0440|\b\u0446\u0435\u043b\u0435\u0432\u0430\u044f\s+\u0441\u0445\u0435\u043c\u0430)')
+	# 2026-12-30
+	# "Strip comments before generic class regex in TriggerClassifier.extract_symbols":
+	# https://github.com/dmitry-ai/harness/issues/1339
+	__CLASS_KW = frozenset({'class', 'interface', 'protocol', 'trait', 'struct'})
 	__DESIGN_VERB_RE = re.compile(r'(?i)\b(?:create|implement|introduce|refactor|redesign|decompose|build|architect|\u0441\u043e\u0437\u0434\u0430\u0442\u044c|\u0440\u0435\u0430\u043b\u0438\u0437\u043e\u0432\u0430\u0442\u044c|\u0432\u043d\u0435\u0434\u0440\u0438\u0442\u044c|\u043f\u0435\u0440\u0435\u043f\u0440\u043e\u0435\u043a\u0442\u0438\u0440\u043e\u0432\u0430\u0442\u044c)\b')
+	__FUNC_KW = frozenset({'def', 'fn', 'func', 'function'})
 	__GENERIC_CLASS_RE = re.compile(r'\b(?:class|interface|protocol|trait|struct)\s+([A-Za-z_][A-Za-z0-9_]*)')
 	__GENERIC_FUNC_RE = re.compile(r'\b(?:function|def|func)\s+([A-Za-z_][A-Za-z0-9_]*)')
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	__GENERIC_SECTION_HEADINGS = frozenset({'background', 'context', 'description', 'details', 'goal', 'notes', 'overview', 'problem', 'problem statement', 'scope', 'summary'})
+	# 2026-12-30
+	# "Strip comments before generic class regex in TriggerClassifier.extract_symbols":
+	# https://github.com/dmitry-ai/harness/issues/1339
+	__IDENT_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
 	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
 	# 2026-12-07 "Implement HeadingNumberingSpecification with CommonMark parser fixes and consumer parity": https://github.com/dmitry-ai/harness/issues/585
 	__ATX_LINE_RE = re.compile(r'^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*$')
@@ -199,6 +212,21 @@ class TriggerClassifier:
 		arch_esc, arch_reasons = TriggerClassifier.__eval_arch_sections_genealogy(arch_sections, workspace_root, issue_cache, repo=repo)
 		m_flags, m_reasons = TriggerClassifier.__eval_m_sections_genealogy(m_sections, workspace_root, issue_cache, repo=repo)
 		return (arch_esc, m_flags, list(dict.fromkeys((*arch_reasons, *m_reasons))))
+	# 2026-12-30
+	# "Strip comments before generic class regex in TriggerClassifier.extract_symbols":
+	# https://github.com/dmitry-ai/harness/issues/1339
+	# @used-by :meth:`TriggerClassifier.extract_symbols()`
+	@staticmethod
+	def __extract_lexed_symbols(tokens: tuple[str, ...]) -> tuple[set[str], set[str]]:
+		classes, funcs, n = (set(), set(), len(tokens))
+		for i, tok in enumerate(tokens):
+			is_cls = tok in TriggerClassifier.__CLASS_KW
+			if (is_cls or tok in TriggerClassifier.__FUNC_KW) and (not TriggerClassifier.__is_member_access(tokens, i)):
+				skip = ('\n',) if is_cls else ('\n', '*', '&')
+				nxt = next((tokens[j] for j in range(i + 1, n) if tokens[j] not in skip), '')
+				if TriggerClassifier.__IDENT_RE.fullmatch(nxt) and nxt not in ('extends', 'implements'):
+					(classes if is_cls else funcs).add(nxt)
+		return (classes, funcs)
 	# @used-by :meth:`TriggerClassifier.extract_symbols()`
 	# @uses :meth:`Df.Harness.Arch.StructureVisitor.StructureVisitor.visit_AsyncFunctionDef()`
 	# @uses :meth:`Df.Harness.Arch.StructureVisitor.StructureVisitor.visit_ClassDef()`
@@ -232,6 +260,21 @@ class TriggerClassifier:
 				lead = cand
 				break
 		return 'defect' == RegressionGenealogySpecification.classify_issue_kind(f'{lead}\n{prose}' if lead else prose)
+	# 2026-12-30
+	# "Strip comments before generic class regex in TriggerClassifier.extract_symbols":
+	# https://github.com/dmitry-ai/harness/issues/1339
+	# @used-by :meth:`TriggerClassifier.__extract_lexed_symbols()`
+	@staticmethod
+	def __is_member_access(tokens: tuple[str, ...], i: int) -> bool:
+		j = next((idx for idx in range(i - 1, -1, -1) if '\n' != tokens[idx]), -1)
+		if 0 > j:
+			r = False
+		elif '.' == tokens[j]:
+			r = True
+		else:
+			k = next((idx for idx in range(j - 1, -1, -1) if '\n' != tokens[idx]), -1)
+			r = 0 <= k and ((':' == tokens[k] and ':' == tokens[j]) or ('-' == tokens[k] and '>' == tokens[j]))
+		return r
 	# @used-by :meth:`TriggerClassifier.__collect_code_trigger_reasons()`
 	@staticmethod
 	def __is_new_structural_module(old_text: str | None, new_sym: dict) -> bool:
@@ -339,17 +382,29 @@ class TriggerClassifier:
 	# @used-by :meth:`Df.Harness.Arch.ImpactManifestBuilder.ImpactManifestBuilder.derive_allowed_cross_imports()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.__collect_modules()`
 	# @used-by :meth:`TriggerClassifier.classify_code_change()`
+	# @used-by tests/121–140/131.py::T131::t13
+	# @used-by tests/121–140/131.py::T131::t14
 	@staticmethod
 	def extract_symbols(source: str, *, rel_path: str='') -> dict:
+		src = source or ''
 		low = rel_path.replace('\\', '/').lower()
 		if low.endswith('.py') or '.py' == Path(low).name:
-			r = TriggerClassifier.__extract_python_symbols(source or '')
+			r = TriggerClassifier.__extract_python_symbols(src)
 		else:
 			# 2026-12-27
 			# "Allow declared single-class path modules in DesignProxyEvaluator":
 			# https://github.com/dmitry-ai/harness/issues/1113
-			txt = source or ''
-			r = {'classes': set(TriggerClassifier.__GENERIC_CLASS_RE.findall(txt)), 'top_classes': set(TriggerClassifier.__GENERIC_CLASS_RE.findall(txt)), 'interfaces': set(), 'functions': set(TriggerClassifier.__GENERIC_FUNC_RE.findall(txt)), 'imports': set(), 'cross_imports': set(), 'sloc': TriggerClassifier.__count_sloc(txt)}
+			# 2026-12-30
+			# "Strip comments before generic class regex in TriggerClassifier.extract_symbols":
+			# https://github.com/dmitry-ai/harness/issues/1339
+			lang = CommentDiff.detect_language(rel_path, content=src) if rel_path else None
+			lexed = CommentDiff.lex_language(lang, src) if None is not lang else None
+			if None is not lexed:
+				classes, funcs = TriggerClassifier.__extract_lexed_symbols(lexed[0])
+			else:
+				classes = set(TriggerClassifier.__GENERIC_CLASS_RE.findall(src))
+				funcs = set(TriggerClassifier.__GENERIC_FUNC_RE.findall(src))
+			r = {'classes': classes, 'top_classes': set(classes), 'interfaces': set(), 'functions': funcs, 'imports': set(), 'cross_imports': set(), 'sloc': TriggerClassifier.__count_sloc(src)}
 		return r
 	# 2026-12-02 "Tighten TriggerClassifier significance for non-architectural read-only responses": https://github.com/dmitry-ai/harness/issues/522
 	# 2026-12-10 "Fix pure-triage boundary regressions F-5 and F-6 blocking #657 at HARD_MAX_ROUNDS": https://github.com/dmitry-ai/harness/issues/659
