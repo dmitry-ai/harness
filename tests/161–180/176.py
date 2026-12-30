@@ -13,6 +13,10 @@ from Df.Harness.Text.Browser.ChromePipeRunner import ChromePipeRunner
 # "Extract ChromeSettingsPipeRunner inline Node.js blob into chrome_settings_pipe.mjs":
 # https://github.com/dmitry-ai/harness/issues/1375
 from Df.Harness.Text.Browser.ChromeSettingsPipeRunner import ChromeSettingsPipeRunner
+# 2026-12-30
+# "Extract codex_control inline Node.js blob into codex_shared_control.mjs":
+# https://github.com/dmitry-ai/harness/issues/1376
+from Df.Harness.lib.codex_control import dfh_shared_control
 import json
 import unittest
 # 2026-12-30
@@ -82,3 +86,20 @@ class T176(unittest.TestCase):
 		self.assertTrue('-e' not in seen[0][0] and '--input-type=module' not in seen[0][0])
 		cfg = json.loads(seen[0][1]['HARNESS_SETTINGS_SYNC_CFG'])
 		self.assertEqual(('apply', {'a.b': True}, ['ext1']), (cfg['mode'], cfg['updates'], cfg['uninstallExts']))
+	# 2026-12-30
+	# "Extract codex_control inline Node.js blob into codex_shared_control.mjs":
+	# https://github.com/dmitry-ai/harness/issues/1376
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		seen: list[tuple[list[str], str]] = []
+		ui_path = Path(__file__).resolve()
+		# @used-by :meth:`T176.t5()`
+		def _run(cmd: list[str], **kw: object) -> SimpleNamespace:
+			seen.append((list(cmd), str(kw.get('input') or '')))
+			return SimpleNamespace(returncode=0, stderr='', stdout='{"ok": true}')
+		res = dfh_shared_control({'command': 'ping'}, platform_settings_fn=lambda _n: {'node': 'node', 'ui_manage': str(ui_path)}, run_fn=_run)
+		expected = (Path(__file__).resolve().parents[2] / 'scripts/Df/Harness/Platform/Codex/codex_shared_control.mjs').resolve()
+		self.assertTrue(expected.is_file() and True is res['ok'])
+		self.assertEqual(['node', str(expected), ui_path.as_uri()], seen[0][0])
+		self.assertTrue('-e' not in seen[0][0] and '--input-type=module' not in seen[0][0])
+		self.assertEqual({'command': 'ping'}, json.loads(seen[0][1]))
