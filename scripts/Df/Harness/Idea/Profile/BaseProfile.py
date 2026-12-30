@@ -8,6 +8,10 @@ from Df.Harness.Idea.ProjectContext import ProjectContext
 import xml.etree.ElementTree as ET
 # 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 class BaseProfile(ABC):
+	# 2026-12-31
+	# "Exclude journal and manual directories from V2 root IDEA IML":
+	# https://github.com/dmitry-ai/harness/issues/1441
+	DEFAULT_ROOT_EXCLUDES: tuple[str, ...] = ('ꙮ', '🕮')
 	display_name: str = ''
 	doc_ref: str = ''
 	priority: int = 100

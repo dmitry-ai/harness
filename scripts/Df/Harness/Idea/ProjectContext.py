@@ -206,6 +206,7 @@ class ProjectContext:
 		return cands
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
 	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.detect_context()`
+	# @used-by tests/41–60/48.py::T48::t10
 	# @used-by tests/41–60/48.py::T48::t3
 	# @used-by tests/41–60/48.py::T48::t4
 	# @used-by tests/41–60/48.py::T48::t5

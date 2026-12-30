@@ -93,14 +93,18 @@ class ProjectDetector:
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceAuditor.WorkspaceAuditor.audit()`
 	# @used-by :meth:`Df.Harness.Idea.WorkspaceGenerator.WorkspaceGenerator.__collect_plan()`
 	# @used-by :meth:`ProjectDetector.detect()`
+	# @used-by tests/41–60/48.py::T48::t10
 	# @uses :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.root_excludes()`
 	# @uses :meth:`Df.Harness.Idea.Profile.GenericProfile.GenericProfile.root_excludes()`
 	# @uses :meth:`Df.Harness.Idea.Profile.MagentoProfile.MagentoProfile.root_excludes()`
 	# @uses :meth:`Df.Harness.Idea.Profile.ServerProfile.ServerProfile.root_excludes()`
 	@staticmethod
 	def collect_root_excludes(ctx: ProjectContext, profiles: Sequence[BaseProfile]) -> list[str]:
-		seen: set[str] = set()
-		r: list[str] = []
+		# 2026-12-31
+		# "Exclude journal and manual directories from V2 root IDEA IML":
+		# https://github.com/dmitry-ai/harness/issues/1441
+		seen: set[str] = set(BaseProfile.DEFAULT_ROOT_EXCLUDES)
+		r: list[str] = list(BaseProfile.DEFAULT_ROOT_EXCLUDES)
 		for prof in profiles:
 			for ex in prof.root_excludes(ctx):
 				if ex not in seen:

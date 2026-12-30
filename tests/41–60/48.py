@@ -168,7 +168,20 @@ class T48(unittest.TestCase):
 			self.assertEqual('node1', ServerProfile().module_specs(ctx)[0]['name'])
 			self.assertEqual(['\u2c0f/\u227b/\u2655/\u26ef/\U0001d412'], ServerProfile().root_excludes(ctx))
 			self.assertTrue(ProfileRegistry.default().describe())
+	# 2026-12-31
+	# "Exclude journal and manual directories from V2 root IDEA IML":
+	# https://github.com/dmitry-ai/harness/issues/1441
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		from Df.Harness.Idea.ProjectDetector import ProjectDetector
+		with tempfile.TemporaryDirectory() as td:
+			ctx = ProjectContext.scan(self._seed_v2(Path(td).resolve() / 'ex'))
+			ex = ProjectDetector.collect_root_excludes(ctx, (GenericProfile(),))
+			self.assertEqual(('ꙮ', '🕮'), BaseProfile.DEFAULT_ROOT_EXCLUDES)
+			self.assertIn('ꙮ', ex)
+			self.assertIn('🕮', ex)
 	# 2026-12-27 "Implement core Df.Harness.Idea profile kernel foundation": https://github.com/dmitry-ai/harness/issues/1005
+	# @used-by :meth:`T48.t10()`
 	# @used-by :meth:`T48.t3()`
 	# @used-by :meth:`T48.t4()`
 	# @used-by :meth:`T48.t5()`
