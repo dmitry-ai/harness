@@ -261,6 +261,7 @@ class PhpLexer:
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__check_param_tokens()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpAstAbiExtractor.PhpAstAbiExtractor.__parse_one_param()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PluginSignaturePolicy.PluginSignaturePolicy.__extract_param()`
 	@classmethod
 	def peel_param_prefix(cls, pre_raw: Sequence[tuple[str, str]]) -> tuple[str, bool, bool]:
 		pre = cls.strip_attrs(pre_raw)
@@ -305,6 +306,7 @@ class PhpLexer:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__check_param_tokens()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__parse_group_use()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpAstAbiExtractor.PhpAstAbiExtractor.__parse_method()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PluginSignaturePolicy.PluginSignaturePolicy.check_method()`
 	# @used-by :meth:`PhpLexer.parse_typed_property()`
 	@staticmethod
 	def split_comma_groups(toks: Sequence[tuple[str, str]]) -> list[list[tuple[str, str]]]:
@@ -328,6 +330,7 @@ class PhpLexer:
 		return parts
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__check_param_tokens()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PluginSignaturePolicy.PluginSignaturePolicy.__extract_param()`
 	# @used-by :meth:`PhpLexer.peel_param_prefix()`
 	@classmethod
 	def strip_attrs(cls, toks: Sequence[tuple[str, str]]) -> list[tuple[str, str]]:

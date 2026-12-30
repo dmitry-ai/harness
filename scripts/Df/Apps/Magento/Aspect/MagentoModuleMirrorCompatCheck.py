@@ -5,6 +5,10 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 from Df.Apps.Magento.Common.ComposerModuleLocator import ComposerModuleLocator
 from Df.Apps.Magento.Common.PhpLexer import PhpLexer
+# 2026-12-30
+# "Require typed Sb plugin parameters and constructor-only optional-module guards":
+# https://github.com/dmitry-ai/harness/issues/1385
+from Df.Apps.Magento.Common.PluginSignaturePolicy import PluginSignaturePolicy
 from Df.Harness.Aspect.Stage import Stage
 from Df.Harness.Aspect.StageContext import StageContext
 from Df.Harness.Aspect.Violation import Violation
@@ -93,7 +97,10 @@ class MagentoModuleMirrorCompatCheck:
 				raw_type, _, _ = PhpLexer.peel_param_prefix(pre)
 				hit = cls.__optional_type_hit(raw_type, ns_ctx)
 				if None is not hit:
-					out.append((f'type:{hit.lower()}', f"MAGENTO-4 ({rel}): hard parameter typehint '{hit}' breaks setup:di:compile on older Magento lacking optional modules; keep parameter untyped or guard via class_exists(::class)"))
+					# 2026-12-30
+					# "Require typed Sb plugin parameters and constructor-only optional-module guards":
+					# https://github.com/dmitry-ai/harness/issues/1385
+					out.append((f'type:{hit.lower()}', f"MAGENTO-4 ({rel}): hard __construct() parameter typehint '{hit}' breaks setup:di:compile on older Magento lacking optional modules; keep constructor parameter untyped and guard via class_exists(::class)"))
 		return out
 	# 2026-12-30
 	# "Enforce Magento module mirroring and optional-module compatibility":
@@ -320,9 +327,19 @@ class MagentoModuleMirrorCompatCheck:
 	def __scan_func_params(cls, rel: str, toks: Sequence[tuple[str, str]], fn_idx: int, ns_ctx: tuple[str, dict[str, str]]) -> list[tuple[str, str]]:
 		out: list[tuple[str, str]] = []
 		i = fn_idx + 1
+		# 2026-12-30
+		# "Require typed Sb plugin parameters and constructor-only optional-module guards":
+		# https://github.com/dmitry-ai/harness/issues/1385
+		if i < len(toks) and '&' == toks[i][1]:
+			i += 1
+		m_name = toks[i][1] if i < len(toks) and 'ID' == toks[i][0] else ''
 		while i < len(toks) and '(' != toks[i][1] and '{' != toks[i][1] and ';' != toks[i][1]:
 			i += 1
 		if i < len(toks) and '(' == toks[i][1]:
 			end = PhpLexer.skip_balanced(toks, i + 1, '(', ')')
-			out.extend(cls.__check_param_tokens(rel, toks[i + 1:max(i + 1, end - 1)], ns_ctx))
+			ptoks = toks[i + 1:max(i + 1, end - 1)]
+			if '__construct' == m_name.lower():
+				out.extend(cls.__check_param_tokens(rel, ptoks, ns_ctx))
+			elif PluginSignaturePolicy.is_plugin_hook(rel, m_name, toks, fn_idx):
+				out.extend(PluginSignaturePolicy.check_method(rel, m_name, ptoks, ns_ctx))
 		return out
