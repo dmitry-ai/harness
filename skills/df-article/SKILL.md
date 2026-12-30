@@ -4,9 +4,9 @@ description: "Writes and edits standalone technical articles in the df.tips/t/27
 ---
 # Article in the df.tips/t/2725 Format
 
-Apply the [shared client text procedure](../../references/client-text/workflow.md) and [shared review contract](../../references/client-text/review.md).  
+Apply the [shared client text procedure](../../references/client-text/workflow.md), [shared review contract](../../references/client-text/review.md), and [Article Writing rules](../../rules/13-article-writing.md) (`ARTICLE-1`..`ARTICLE-3`).  
 Shared contracts for evidence, permitted edits, file writing, and user responses reside exclusively there.  
-Before drafting, read the [gold sample](references/2725.md) and [article format grammar](references/format.md) in full.  
+Before drafting long-form analytical articles, read the [gold sample](references/2725.md) and [article format grammar](references/format.md) in full; for `mage2.pro/c/issues` bug reports, patches, and Q&A topics, follow [mage2pro-issues.md](../../references/article-writing/mage2pro-issues.md) and `Ⰿ/≻/♙/Writing Standards/mage2pro/readme.md` instead of the two-part analytical layout.  
 The sample defines structural mechanics; never copy its facts or domain vocabulary into another project.  
 
 Establish the goal: what the reader must understand or execute.  
