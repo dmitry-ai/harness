@@ -79,6 +79,7 @@ class ReviewIndexRepository:
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__apply_pivot_commit()`
 	# @used-by tests/141–160/158.py::T158::t2
 	# @used-by tests/141–160/158.py::T158::t4
+	# @used-by tests/181–200/189.py::T189::__seed_env
 	# @used-by tests/21–40/24.py::T24::t4
 	# @used-by tests/61–80/70.py::T70::_seed_store_round1
 	# @used-by tests/61–80/70.py::T70::t14

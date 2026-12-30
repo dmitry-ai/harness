@@ -171,6 +171,7 @@ class JsonlLineCodec:
 	# @used-by :func:`Df.Harness.lib.hook_crash_ops.dfh_load_turn_rows()`
 	# @used-by :func:`Df.Harness.lib.hook_subagent_ops._read_turn_segment()`
 	# @used-by :func:`Df.Harness.lib.trace.dfh_read_ag_rows()`
+	# @used-by :func:`Df.Harness.lib.trace_common.dfh_read_crashed_jsonl_objects()`
 	# @used-by :meth:`Df.Harness.Gate.ScheduleGate.ScheduleGate.__read_transcript_rows()`
 	# @used-by :meth:`Df.Harness.Git.LandAttemptLedger.LandAttemptLedger.__load_lines()`
 	# @used-by :meth:`Df.Harness.Grounding.CommandHygieneAuditSpecification.CommandHygieneAuditSpecification.__load_jsonl_incidents()`

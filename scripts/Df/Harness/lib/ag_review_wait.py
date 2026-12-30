@@ -215,9 +215,12 @@ def dfh_reviewer_incoming_prompts(rows: list, *, parent_id: str | None=None, par
 	out: list[str] = []
 	_extend_unique_prompts(out, (row.get('content') for idx, row in enumerate(rows or ()) if isinstance(row, dict) and dfh_is_incoming_assignment_row(idx, row, parent_id)))
 	if None is not parent_log and Path(parent_log).is_file() and reviewer_id:
-		from Df.Harness.lib.ag_inputs import dfh_find_subagent_invocations
+		from Df.Harness.lib.ag_inputs import dfh_find_crashed_subagent_invocations, dfh_find_subagent_invocations
 		p_rows = [r for r in dfh_read_jsonl_objects(Path(parent_log)) if isinstance(r, dict)]
-		matches, extra = dfh_find_subagent_invocations(p_rows, reviewer_id, agent_name, out[0] if out else '')
+		# 2026-12-30
+		# "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
+		# https://github.com/dmitry-ai/harness/issues/1419
+		matches, extra = dfh_find_subagent_invocations(p_rows, reviewer_id, agent_name, out[0]) if out else dfh_find_crashed_subagent_invocations(p_rows, reviewer_id, agent_name)
 		_extend_unique_prompts(out, (*(m[1].get('Prompt') for m in matches if isinstance(m[1], dict)), *extra))
 	return out
 # 2026-12-22 "Implement round-sliced platform ReviewProver and ProofVerifier contracts": https://github.com/dmitry-ai/harness/issues/818

@@ -134,8 +134,8 @@ def dfh_open_readonly_sqlite(db_path, *, guard=None, query_only: bool=False, row
 		yield conn
 	finally:
 		conn.close()
+# @used-by :func:`Df.Harness.lib.ag_inputs._collect_extra_messages()`
 # @used-by :func:`Df.Harness.lib.ag_inputs._extract_event_direct_uuids()`
-# @used-by :func:`Df.Harness.lib.ag_inputs._match_event_subagents()`
 # @used-by :func:`Df.Harness.lib.ag_review_wait._ag_review_input_cmds()`
 # @used-by :func:`Df.Harness.lib.clarifications_ops._extract_question_texts()`
 # @used-by :func:`Df.Harness.lib.codex_metadata.dfh_codex_spawn()`
@@ -168,6 +168,19 @@ def dfh_parse_tool_args(raw) -> dict:
 		except ValueError:
 			parsed = {}
 	return parsed if isinstance(parsed, dict) else {}
+# 2026-12-30
+# "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
+# https://github.com/dmitry-ai/harness/issues/1419
+# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
+# @used-by tests/181–200/189.py::T189::t3
+def dfh_read_crashed_jsonl_objects(source: Path) -> tuple[list[Any], bool]:
+	r: tuple[list[Any], bool] = ([], False)
+	if source.is_file():
+		try:
+			r = (dfh_read_jsonl_objects(source), False)
+		except ValueError:
+			r = (JsonlLineCodec.read_file_dicts(source), True)
+	return r
 # @used-by :func:`Df.Harness.lib.ag_inputs.dfh_load_transcript_inputs()`
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_native_invocation()`
 # @used-by :func:`Df.Harness.lib.ag_review_wait._probe_reviewer_final()`
@@ -176,9 +189,9 @@ def dfh_parse_tool_args(raw) -> dict:
 # @used-by :func:`Df.Harness.lib.completion_child_trace.dfh_scan_child_trace_turn()`
 # @used-by :func:`Df.Harness.lib.hook_pre_invocation_ops.dfh_pre_flush_begin_context()`
 # @used-by :func:`agent_tools.platforms.antigravity._ag_ops()`
+# @used-by :func:`dfh_read_crashed_jsonl_objects()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__codex_proof_spawn_args()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__trace_response_texts()`
-# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`Df.Harness.Journal.ArtifactBackfillReconciler.ArtifactBackfillReconciler.__load_ag_rows()`
 # @used-by :meth:`Df.Harness.Meta.TranscriptReader.TranscriptReader.read_ag_rows()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ParentBindingSpecification.ParentBindingSpecification.__ancestor_inputs()`

@@ -23,7 +23,7 @@ from Df.Harness.lib.ag_review_wait import _is_reviewer_in_flight, dfh_ag_review_
 from Df.Harness.lib.codex_metadata import dfh_codex_assigned_package, dfh_codex_spawn
 from Df.Harness.lib.codex_trace import dfh_extract_codex_target_subagents
 from Df.Harness.lib.runtime_context import dfh_platform_settings
-from Df.Harness.lib.trace_common import dfh_open_readonly_sqlite, dfh_parse_tool_args, dfh_read_jsonl_objects
+from Df.Harness.lib.trace_common import dfh_open_readonly_sqlite, dfh_parse_tool_args, dfh_read_crashed_jsonl_objects, dfh_read_jsonl_objects
 from Df.Harness.lib.trace_review import dfh_review_trace_defects
 import json
 import re
@@ -34,6 +34,9 @@ class DispatchAborter:
 	__SURFACE_PLATFORMS = {'antigravity-ui': 'antigravity', 'codex-ui': 'codex', 'opencode-ui': 'opencode'}
 	__UUID_RE = re.compile(r'(?:[a-f0-9-]{36}|ses_[A-Za-z0-9_-]+)')
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
+	# @used-by tests/181–200/189.py::T189::t1
+	# @used-by tests/181–200/189.py::T189::t2
+	# @used-by tests/181–200/189.py::T189::t3
 	def __init__(self, root: Path, *, proof_fn: Callable[..., dict[str, Any]] | None=None, assign_fn: Callable[..., bool] | None=None, repo: Path | None=None) -> None:
 		self.__root, self.__repo, self.__proof_fn, self.__assign_fn = (Path(root), repo, proof_fn, assign_fn)
 		self.__session_root = self.__storage_root = self.__root.resolve()
@@ -119,10 +122,13 @@ class DispatchAborter:
 			raise ValueError('Antigravity trace does not establish an independent ARCH child of this parent')
 		if _is_reviewer_in_flight(conv_db, reviewer_id):
 			raise RetryableProofError('Antigravity arch-auditor is still running; wait before aborting')
-		log = dfh_transcript_path(paths['brain_dir'], reviewer_id)
-		rows = RoundProofSliceSpecification.slice_ag_rows(dfh_read_jsonl_objects(log) if log.is_file() else [], round_start_step=round_start_step)
+		# 2026-12-30
+		# "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
+		# https://github.com/dmitry-ai/harness/issues/1419
+		raw_rows, corrupt = dfh_read_crashed_jsonl_objects(dfh_transcript_path(paths['brain_dir'], reviewer_id))
+		rows = RoundProofSliceSpecification.slice_ag_rows(raw_rows, round_start_step=round_start_step)
 		prompts = dfh_reviewer_incoming_prompts(rows, parent_id=parent_id, parent_log=dfh_transcript_path(paths['brain_dir'], parent_id), reviewer_id=reviewer_id, agent_name=exp_agent)
-		if not rows or (not any((Path(pkg_rel).name in txt or pkg_sha in txt for txt in prompts))):
+		if ((not rows) and (not corrupt)) or (not any((Path(pkg_rel).name in txt or pkg_sha in txt for txt in prompts))):
 			raise ValueError('Crashed Antigravity reviewer was not assigned this frozen package')
 		# 2026-12-14 "Route arch CLI and convergence gate workflows through ReviewStorageRouter": https://github.com/dmitry-ai/harness/issues/723
 		# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
@@ -196,6 +202,9 @@ class DispatchAborter:
 		DispatchAborter.__verify_evidence_arch_role(proof)
 		DispatchAborter.__reject_any_valid_verdict([proof.get('final_response'), *DispatchAborter.__trace_response_texts(proof.get('surface'), proof.get('native_log'), reviewer_id=reviewer_id)], pkg, pkg_rel, pkg_sha)
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.abort_dispatch()`
+	# @used-by tests/181–200/189.py::T189::t1
+	# @used-by tests/181–200/189.py::T189::t2
+	# @used-by tests/181–200/189.py::T189::t3
 	def abort(self, package_ref: str, *, parent_id: str, reviewer_id: str, reason: str, native_evidence: Path | None=None, wait_timeout: float=0.0, platform: str | None=None, instance: str | None=None) -> dict[str, Any]:
 		n_ref, n_par, n_rev, n_rsn = DispatchAborter.__validate_inputs(package_ref, parent_id, reviewer_id, reason)
 		pkg_rel, pkg_sha, pkg = self.__load_dispatched_target(n_ref, n_par)

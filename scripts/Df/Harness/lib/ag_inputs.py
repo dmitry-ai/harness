@@ -24,6 +24,16 @@ def _antigravity_platform_cfg(settings_fn=None) -> dict:
 	plats = cfg.get('platforms') if isinstance(cfg, dict) else None
 	ag = plats.get('antigravity') if isinstance(plats, dict) else None
 	return ag if isinstance(ag, dict) else {}
+# 2026-12-30
+# "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
+# https://github.com/dmitry-ai/harness/issues/1419
+# @used-by :func:`_match_event_subagents()`
+def _collect_extra_messages(calls: list[dict], child_id: str, extra_messages: list) -> None:
+	for call in calls:
+		if 'send_message' == call.get('name'):
+			args = dfh_parse_tool_args(call.get('args', {}))
+			if args.get('Recipient') == child_id and isinstance(args.get('Message'), str):
+				extra_messages.append(args['Message'])
 # @used-by :func:`dfh_extract_subagent_step_anchors()`
 def _extract_event_direct_uuids(ev: dict, out: list[str]) -> bool:
 	content = str(ev.get('content') or '')
@@ -50,6 +60,21 @@ def _extract_invoke_output_uuids(rows_list: list, pos: int, uuid_re, out: list[s
 			for m_u in _uuids_from_generic_text(str(cand.get('content')), uuid_re):
 				if m_u.lower() not in out:
 					out.append(m_u.lower())
+# 2026-12-30
+# "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
+# https://github.com/dmitry-ai/harness/issues/1419
+# @used-by :func:`_match_event_subagents()`
+def _invocation_returns_child(parent_rows: list, pos: int, child_id: str) -> bool:
+	target = child_id.lower()
+	uuid_re = re.compile(f'\\b({UUID_PATTERN})\\b', re.I)
+	r = False
+	for cand in parent_rows[pos + 1:]:
+		if not isinstance(cand, dict) or cand.get('type') in ('PLANNER_RESPONSE', 'USER_INPUT', 'CHECKPOINT'):
+			break
+		if 'GENERIC' == cand.get('type') and any((target == uid.lower() for uid in _uuids_from_generic_text(str(cand.get('content') or ''), uuid_re))):
+			r = True
+			break
+	return r
 # 2026-12-29
 # "Implement structural ModelFamilyClassifier across ag_wire, QuotaCachePolicy, and ag_inputs":
 # https://github.com/dmitry-ai/harness/issues/1289
@@ -62,20 +87,19 @@ def _load_runtime_cfg(settings_fn=None) -> dict:
 	except (OSError, ValueError):
 		cfg = None
 	return cfg if isinstance(cfg, dict) else {}
+# @used-by :func:`dfh_find_crashed_subagent_invocations()`
 # @used-by :func:`dfh_find_subagent_invocations()`
-def _match_event_subagents(parent_rows: list, i: int, event: dict, child_id: str, agent_name: str, initial_prompt: str, require_inherit_error: str | None, matches: list, extra_messages: list) -> None:
-	for call in event.get('tool_calls', []):
-		if 'send_message' == call.get('name'):
-			args = dfh_parse_tool_args(call.get('args', {}))
-			if args.get('Recipient') == child_id and isinstance(args.get('Message'), str):
-				extra_messages.append(args['Message'])
-		for sub in dfh_iter_antigravity_subagents(call):
-			if sub.get('TypeName') == agent_name and sub.get('Prompt') and (sub['Prompt'] in initial_prompt):
-				raw_model = sub.get('Model')
-				eff = raw_model.strip().lower() if isinstance(raw_model, str) and raw_model.strip() else 'inherit'
-				if None is not require_inherit_error and 'inherit' != eff:
-					raise ValueError(require_inherit_error)
-				matches.append((event.get('step_index'), sub, i + 1 < len(parent_rows) and child_id in parent_rows[i + 1].get('content', '')))
+def _match_event_subagents(parent_rows: list, i: int, spec: dict, acc: tuple[list, list]) -> None:
+	event, matches, extra_messages = (parent_rows[i], acc[0], acc[1])
+	calls = [c for c in event.get('tool_calls', []) if isinstance(c, dict)]
+	_collect_extra_messages(calls, spec['child_id'], extra_messages)
+	subs = [sub for call in calls for sub in dfh_iter_antigravity_subagents(call) if sub.get('TypeName') == spec['agent_name']]
+	if subs:
+		linked = _invocation_returns_child(parent_rows, i, spec['child_id'])
+		single_ok = spec['allow_empty'] and 1 == len(subs) and linked
+		for sub in subs:
+			if _subagent_matches_target(sub, spec['initial_prompt'], single_ok):
+				_record_matched_subagent(event.get('step_index'), sub, (spec['require_inherit_error'], linked), matches)
 # 2026-12-26 "Anchor subagent trace events to per-child interaction steps across TurnScanners": https://github.com/dmitry-ai/harness/issues/981
 # @used-by :func:`dfh_extract_subagent_step_anchors()`
 def _merge_subagent_anchor(anchors: dict[str, int | None], found: list[str], raw_step) -> None:
@@ -84,6 +108,16 @@ def _merge_subagent_anchor(anchors: dict[str, int | None], found: list[str], raw
 		prev = anchors.get(uid)
 		if uid not in anchors or (None is not ev_step and (None is prev or ev_step > prev)):
 			anchors[uid] = ev_step
+# 2026-12-30
+# "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
+# https://github.com/dmitry-ai/harness/issues/1419
+# @used-by :func:`_match_event_subagents()`
+def _record_matched_subagent(step_idx, sub: dict, ctx: tuple[str | None, bool], matches: list) -> None:
+	raw_model = sub.get('Model')
+	eff = raw_model.strip().lower() if isinstance(raw_model, str) and raw_model.strip() else 'inherit'
+	if None is not ctx[0] and 'inherit' != eff:
+		raise ValueError(ctx[0])
+	matches.append((step_idx, sub, ctx[1]))
 # @used-by :func:`dfh_workspace_context()`
 def _resolve_ws_context_entry(roots: list, p_roots: list[Path]) -> list:
 	if not roots:
@@ -95,7 +129,15 @@ def _resolve_ws_context_entry(roots: list, p_roots: list[Path]) -> list:
 		target = p_roots[0] if (not w_path.exists()) and 1 == len(p_roots) and p_roots[0].exists() else w_path
 		r = [(-1, str(target), 'antigravity-project-id' if target != w_path else 'antigravity-workspace-uris')]
 	return r
+# 2026-12-30
+# "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
+# https://github.com/dmitry-ai/harness/issues/1419
+# @used-by :func:`_match_event_subagents()`
+def _subagent_matches_target(sub: dict, initial_prompt: str, single_empty_ok: bool) -> bool:
+	prompt = sub.get('Prompt')
+	return bool(prompt) and (prompt in initial_prompt if initial_prompt else single_empty_ok)
 # @used-by :func:`_extract_invoke_output_uuids()`
+# @used-by :func:`_invocation_returns_child()`
 def _uuids_from_generic_text(cand_text: str, uuid_re) -> list[str]:
 	r: list[str] = []
 	if not re.search('(?:^|\\n)(?:File Path:\\s*`?file://|Showing lines \\d+-\\d+ of \\d+|Partial read \\(lines \\d+-\\d+ of \\d+\\)|Command exited with code \\d+\\.|Tool is running as a background task)', cand_text):
@@ -183,13 +225,26 @@ def dfh_extract_subagent_uuids(rows_slice: list) -> list[str]:
 def dfh_fail_closed_tier_roles(settings_fn=None) -> tuple[str, ...]:
 	raw = _antigravity_platform_cfg(settings_fn).get('fail_closed_tier_roles')
 	return tuple(dict.fromkeys((item.strip().upper() for item in raw if isinstance(item, str) and item.strip()))) if isinstance(raw, (list, tuple)) else DEFAULT_FAIL_CLOSED_TIER_ROLES
+# 2026-12-30
+# "Allow DispatchAborter to abort crashed Antigravity reviewers with NUL-corrupted transcripts":
+# https://github.com/dmitry-ai/harness/issues/1419
+# @used-by :func:`Df.Harness.lib.ag_review_wait.dfh_reviewer_incoming_prompts()`
+# @used-by tests/181–200/189.py::T189::t4
+def dfh_find_crashed_subagent_invocations(parent_rows: list, child_id: str, agent_name: str) -> tuple[list, list]:
+	matches, extra_messages = ([], [])
+	spec = {'agent_name': agent_name, 'allow_empty': True, 'child_id': child_id, 'initial_prompt': '', 'require_inherit_error': None}
+	for i in range(len(parent_rows)):
+		_match_event_subagents(parent_rows, i, spec, (matches, extra_messages))
+	return (matches, extra_messages)
 # @used-by :func:`Df.Harness.lib.ag_metadata.dfh_native_invocation()`
 # @used-by :func:`Df.Harness.lib.ag_review_wait.dfh_reviewer_incoming_prompts()`
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__select_invocation()`
+# @used-by tests/181–200/189.py::T189::t4
 def dfh_find_subagent_invocations(parent_rows: list, child_id: str, agent_name: str, initial_prompt: str, *, require_inherit_error: str | None=None) -> tuple[list, list]:
 	matches, extra_messages = ([], [])
-	for i, event in enumerate(parent_rows):
-		_match_event_subagents(parent_rows, i, event, child_id, agent_name, initial_prompt, require_inherit_error, matches, extra_messages)
+	spec = {'agent_name': agent_name, 'allow_empty': False, 'child_id': child_id, 'initial_prompt': initial_prompt, 'require_inherit_error': require_inherit_error}
+	for i in range(len(parent_rows)):
+		_match_event_subagents(parent_rows, i, spec, (matches, extra_messages))
 	return (matches, extra_messages)
 # @used-by :func:`dfh_native_inputs()`
 def dfh_load_transcript_inputs(backend, conversation_id: str, *, paths=None) -> dict:
