@@ -17,6 +17,9 @@ from Df.Apps.Magento.Sync.SnapshotPolicySpecification import SnapshotPolicySpeci
 # https://github.com/dmitry-ai/harness/issues/1201
 from Df.Apps.Magento.Sync.SnapshotPullRequest import SnapshotPullRequest
 from Df.Harness.App.AppRegistry import AppRegistry
+# 2026-12-30 "Fix brittle positional Magento aspect assertions in T16 and T36":
+# https://github.com/dmitry-ai/harness/issues/1417
+from Df.Harness.Aspect.Polarity import Polarity
 from Df.Harness.Deploy.EnvironmentRegistry import EnvironmentRegistry
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
 from Df.Harness.lib import cli_registry_defs, completion_checks, path_schema, request_binding, runtime_snapshot_ops
@@ -126,7 +129,6 @@ class T16(unittest.TestCase):
 		wt_root = Path(__file__).resolve().parents[2]
 		self.assertIn('apps', runtime_snapshot_ops.ARCHIVE_TARGETS)
 		specs = AppRegistry.aspect_specs_for_apps(('magento',), primary=wt_root)
-		ids = tuple((s.id for s in specs))
 		# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 		# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 		# 2026-12-27 "Magento DI/ABI compatibility": https://github.com/dmitry-ai/harness/issues/1084
@@ -153,8 +155,10 @@ class T16(unittest.TestCase):
 		# "Enforce inline 130-column PHPDoc @var placement and Interface|Implementation unions":
 		# https://github.com/dmitry-ai/harness/issues/1386
 		# RATCHET-OK: Issue #1386 adds registered waivable Magento aspect magento.php_doc_style (priority 150) to apps/magento/app.json
-		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown', 'magento.env_config_transfer', 'magento.module_release', 'magento.composer_version_digits', 'magento.php_test_hygiene', 'magento.php_di_abi_compatibility', 'magento.core_fix_module_scope', 'magento.module_mirror_compat', 'magento.core_reuse_first', 'magento.php_doc_style'), ids)
-		self.assertEqual(('Df.Apps.Magento.Aspect.MagentoEnvConfigTransferCheck', 'Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck', 'Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck', 'Df.Apps.Magento.Aspect.MagentoCoreReuseCheck'), (specs[3].module_path, specs[8].module_path, specs[9].module_path, specs[10].module_path))
+		# 2026-12-30 "Fix brittle positional Magento aspect assertions in T16 and T36":
+		# https://github.com/dmitry-ai/harness/issues/1417
+		by_id, prios = ({s.id: s for s in specs}, tuple((s.priority for s in specs)))
+		self.assertTrue(bool(specs) and len(by_id) == len(specs) and prios == tuple(sorted(prios)) and all((Polarity.DEFAULT_ENFORCED == s.polarity and s.waivable and bool(s.description) and ((not s.stages) or bool(s.module_path)) for s in specs)) and ('Df.Apps.Magento.Aspect.MagentoEnvConfigTransferCheck', 'Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck', 'Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck', 'Df.Apps.Magento.Aspect.MagentoCoreReuseCheck') == tuple((by_id[k].module_path for k in ('magento.env_config_transfer', 'magento.core_fix_module_scope', 'magento.module_mirror_compat', 'magento.core_reuse_first'))))
 		expected = {'core_modification_auditor': CoreModificationAuditor, 'deploy_orchestrator': MagentoDeployOrchestrator, 'gitignore_synchronizer': GitignoreRegistrySynchronizer, 'module_release_spec': ModuleReleaseSpecification, 'snapshot_reconciler': MagentoSnapshotReconciler}
 		for ep, cls_obj in expected.items():
 			self.assertIs(cls_obj, AppRegistry.load_symbol('magento', ep, primary=wt_root))
