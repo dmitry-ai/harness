@@ -264,6 +264,7 @@ class PhpLexer:
 			pre.pop()
 		return (''.join((v for tk, v in pre if tk in ('ID', 'NS', 'OP'))), by_ref, variadic)
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCoreReuseCheck.MagentoCoreReuseCheck.__call_end()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__parse_group_use()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__scan_func_params()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__scope_has_source_grep()`
@@ -334,6 +335,7 @@ class PhpLexer:
 				i += 1
 		return out
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
+	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCoreReuseCheck.MagentoCoreReuseCheck.__collect_issues()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__check_php_optional_types()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__collect_mage2pro_strict()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.evaluate()`

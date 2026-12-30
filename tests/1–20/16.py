@@ -145,8 +145,12 @@ class T16(unittest.TestCase):
 		# "Enforce Magento module mirroring and optional-module compatibility":
 		# https://github.com/dmitry-ai/harness/issues/1333
 		# RATCHET-OK: Issue #1333 adds registered waivable Magento aspect magento.module_mirror_compat (priority 148) to apps/magento/app.json
-		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown', 'magento.env_config_transfer', 'magento.module_release', 'magento.composer_version_digits', 'magento.php_test_hygiene', 'magento.php_di_abi_compatibility', 'magento.core_fix_module_scope', 'magento.module_mirror_compat'), ids)
-		self.assertEqual(('Df.Apps.Magento.Aspect.MagentoEnvConfigTransferCheck', 'Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck', 'Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck'), (specs[3].module_path, specs[8].module_path, specs[9].module_path))
+		# 2026-12-30
+		# "Enforce mage2pro/core reuse-first policy and 3x-in-5-years helper uniqueness gate":
+		# https://github.com/dmitry-ai/harness/issues/1336
+		# RATCHET-OK: Issue #1336 adds registered waivable Magento aspect magento.core_reuse_first (priority 149) to apps/magento/app.json
+		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown', 'magento.env_config_transfer', 'magento.module_release', 'magento.composer_version_digits', 'magento.php_test_hygiene', 'magento.php_di_abi_compatibility', 'magento.core_fix_module_scope', 'magento.module_mirror_compat', 'magento.core_reuse_first'), ids)
+		self.assertEqual(('Df.Apps.Magento.Aspect.MagentoEnvConfigTransferCheck', 'Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck', 'Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck', 'Df.Apps.Magento.Aspect.MagentoCoreReuseCheck'), (specs[3].module_path, specs[8].module_path, specs[9].module_path, specs[10].module_path))
 		expected = {'core_modification_auditor': CoreModificationAuditor, 'deploy_orchestrator': MagentoDeployOrchestrator, 'gitignore_synchronizer': GitignoreRegistrySynchronizer, 'module_release_spec': ModuleReleaseSpecification, 'snapshot_reconciler': MagentoSnapshotReconciler}
 		for ep, cls_obj in expected.items():
 			self.assertIs(cls_obj, AppRegistry.load_symbol('magento', ep, primary=wt_root))

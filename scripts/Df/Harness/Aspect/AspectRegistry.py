@@ -19,6 +19,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__merged_registry()`
 	# @used-by tests/141–160/150.py::T150::t3
 	# @used-by tests/161–180/169.py::T169::_seed
+	# @used-by tests/161–180/170.py::T170::_seed
 	# @used-by tests/1–20/14.py::T14::t7
 	# @used-by tests/81–100/91.py::T91::t1
 	# @used-by tests/81–100/97.py::T97::_fast_ops
@@ -81,6 +82,7 @@ class AspectRegistry:
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__merged_registry()`
 	# @used-by tests/141–160/150.py::T150::t3
 	# @used-by tests/161–180/169.py::T169::_seed
+	# @used-by tests/161–180/170.py::T170::_seed
 	# @used-by tests/1–20/14.py::T14::t7
 	# @used-by tests/81–100/91.py::T91::t1
 	def register(self, spec: AspectSpec) -> None:

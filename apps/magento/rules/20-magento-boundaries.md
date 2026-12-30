@@ -1,6 +1,6 @@
 ---
 trigger: model_decision
-description: "Read before editing Magento store code, owned Composer modules, Windows adaptations, or root .gitignore (MAGENTO-1..MAGENTO-2)"
+description: "Read before editing Magento store code, owned Composer modules, Windows adaptations, or root .gitignore (MAGENTO-1..MAGENTO-5)"
 ---
 # Magento Code Boundaries
 
@@ -20,3 +20,6 @@ For new releases of owned Composer packages (`type != "project"`), both minor `Y
 ## MAGENTO-4
 In `mage2pro/core`, mirror every Magento core module `Magento_<X>` as its own top-level `Df_<X>` module using canonical term casing (for example, `Df_GraphQL` in `GraphQL/` mirroring `Magento_GraphQl`, never dumping core-module functionality into `Df_Framework`; enforced by `magento.module_mirror_compat`, `DEFAULT_ENFORCED`, waivable under `SCOPE-1`).  
 Preserve backward compatibility with older Magento 2.x installations where optional or newer core modules (such as `Magento_GraphQl`, `Magento_GraphQlCache`, `Magento_DirectoryGraphQl`, `Magento_StoreGraphQl`, or `Magento_InventoryCatalog`) may be absent: omit them from `etc/module.xml` `<sequence>`, keep plugin/constructor parameters untyped for classes absent in older releases so `setup:di:compile` never fails, and guard optional classes via compile-time `::class` constants with native `class_exists()` / `interface_exists(..., false)`.  
+
+## MAGENTO-5
+Before writing any custom helper or utility function in a `mage2pro/*` or `mage2pro/core`-dependent Magento module, the agent MUST first inspect `mage2pro/core` (`Core/lib` and relevant `*/lib` modules) and prove no equivalent helper already exists (`dfa()`, `df_clean()`, `df_csv_parse()`, `df_map()`, `df_try()`, `df_first()`, `df_trim_left()`, `df_no_rec()`, `df_contains()`, `df_strings_are_equal_ci()`, `df_int_simple()`, `df_nes()`, `df_sort()`), and then prove the new helper is too specialized to be reused at least `3` times over the next `5` years across different clients and modules (otherwise extract it into `mage2pro/core` instead of duplicating it in a local module; enforced by `magento.core_reuse_first`, `DEFAULT_ENFORCED`, waivable under `SCOPE-1`).  

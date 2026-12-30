@@ -31,6 +31,7 @@ class GateEngine:
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.lint_issue_scope()`
 	# @used-by tests/141–160/142.py::T142::t2
 	# @used-by tests/161–180/169.py::T169::_seed
+	# @used-by tests/161–180/170.py::T170::_seed
 	# @used-by tests/1–20/14.py::T14::t18
 	# @used-by tests/1–20/14.py::T14::t19
 	# @used-by tests/1–20/14.py::T14::t20
@@ -113,6 +114,7 @@ class GateEngine:
 	# @used-by :meth:`Df.Harness.Issue.Linter.Linter.lint_issue_scope()`
 	# @used-by tests/141–160/142.py::T142::t2
 	# @used-by tests/161–180/169.py::T169::_eval
+	# @used-by tests/161–180/170.py::T170::_eval
 	# @used-by tests/1–20/14.py::T14::t18
 	# @used-by tests/1–20/14.py::T14::t19
 	# @used-by tests/1–20/14.py::T14::t20
