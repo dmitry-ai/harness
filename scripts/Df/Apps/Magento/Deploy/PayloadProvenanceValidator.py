@@ -24,6 +24,7 @@ class PayloadProvenanceValidator:
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__init__()`
 	# @used-by tests/121–140/125.py::T125::t6
+	# @used-by tests/1–20/15.py::T15::_warm_deploy
 	# @used-by tests/1–20/15.py::T15::t11
 	# @used-by tests/1–20/15.py::T15::t13
 	# @used-by tests/1–20/15.py::T15::t2
@@ -178,6 +179,7 @@ class PayloadProvenanceValidator:
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._validate_payload()`
 	# @used-by tests/121–140/125.py::T125::t6
+	# @used-by tests/1–20/15.py::T15::_warm_deploy
 	# @used-by tests/1–20/15.py::T15::t11
 	# @used-by tests/1–20/15.py::T15::t2
 	# @used-by tests/1–20/15.py::T15::t3

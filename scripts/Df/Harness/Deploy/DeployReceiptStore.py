@@ -33,9 +33,7 @@ class DeployReceiptStore:
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.__verify_and_finalize()`
 	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/101–120/118.py::T118::t7
-	# @used-by tests/1–20/15.py::T15::t10
-	# @used-by tests/1–20/15.py::T15::t14
-	# @used-by tests/1–20/15.py::T15::t15
+	# @used-by tests/1–20/15.py::T15::_preseed
 	# @used-by tests/1–20/17.py::T17::t17
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13

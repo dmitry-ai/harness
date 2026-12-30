@@ -203,6 +203,7 @@ class DeployGoalResolver:
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._build_execution_plan()`
 	# @used-by tests/101–120/118.py::T118::t4
+	# @used-by tests/1–20/15.py::T15::_warm_deploy
 	# @used-by tests/1–20/15.py::T15::t11
 	# @used-by tests/1–20/15.py::T15::t6
 	# @used-by tests/21–40/39.py::T39::t5

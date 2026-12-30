@@ -94,11 +94,8 @@ class PayloadWorkspace:
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator.deploy()`
 	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/101–120/118.py::T118::t7
-	# @used-by tests/1–20/15.py::T15::t10
-	# @used-by tests/1–20/15.py::T15::t12
-	# @used-by tests/1–20/15.py::T15::t14
-	# @used-by tests/1–20/15.py::T15::t15
-	# @used-by tests/1–20/15.py::T15::t16
+	# @used-by tests/1–20/15.py::T15::_preseed
+	# @used-by tests/1–20/15.py::T15::_warm_deploy
 	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/7.py::T7::t10
 	# @used-by tests/1–20/7.py::T7::t13
@@ -221,12 +218,9 @@ class PayloadWorkspace:
 	# @used-by tests/101–120/118.py::T118::t5
 	# @used-by tests/101–120/118.py::T118::t7
 	# @used-by tests/121–140/129.py::T129::t4
-	# @used-by tests/1–20/15.py::T15::t10
+	# @used-by tests/1–20/15.py::T15::_preseed
+	# @used-by tests/1–20/15.py::T15::_warm_deploy
 	# @used-by tests/1–20/15.py::T15::t11
-	# @used-by tests/1–20/15.py::T15::t12
-	# @used-by tests/1–20/15.py::T15::t14
-	# @used-by tests/1–20/15.py::T15::t15
-	# @used-by tests/1–20/15.py::T15::t16
 	# @used-by tests/1–20/15.py::T15::t2
 	# @used-by tests/1–20/15.py::T15::t3
 	# @used-by tests/1–20/15.py::T15::t9
@@ -309,15 +303,9 @@ class PayloadWorkspace:
 	# @used-by tests/101–120/118.py::T118::t5
 	# @used-by tests/101–120/118.py::T118::t7
 	# @used-by tests/121–140/129.py::T129::t4
-	# @used-by tests/1–20/15.py::T15::t10
-	# @used-by tests/1–20/15.py::T15::t11
-	# @used-by tests/1–20/15.py::T15::t13
-	# @used-by tests/1–20/15.py::T15::t14
-	# @used-by tests/1–20/15.py::T15::t15
-	# @used-by tests/1–20/15.py::T15::t16
-	# @used-by tests/1–20/15.py::T15::t2
-	# @used-by tests/1–20/15.py::T15::t3
-	# @used-by tests/1–20/15.py::T15::t9
+	# @used-by tests/1–20/15.py::T15::_preseed
+	# @used-by tests/1–20/15.py::T15::_stage
+	# @used-by tests/1–20/15.py::T15::_warm_deploy
 	# @used-by tests/1–20/7.py::T7::t14
 	# @used-by tests/21–40/30.py::T30::_seed_magento
 	# @used-by tests/21–40/30.py::T30::_seed_simple

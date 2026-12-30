@@ -55,6 +55,8 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/101–120/118.py::T118::t7
 	# @used-by tests/161–180/163.py::T163::t5
 	# @used-by tests/161–180/163.py::T163::t6
+	# @used-by tests/1–20/15.py::T15::_preseed
+	# @used-by tests/1–20/15.py::T15::_warm_deploy
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
@@ -62,6 +64,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/1–20/15.py::T15::t15
 	# @used-by tests/1–20/15.py::T15::t16
 	# @used-by tests/1–20/15.py::T15::t17
+	# @used-by tests/1–20/15.py::T15::t18
 	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/1–20/17.py::T17::t11
 	# @used-by tests/1–20/17.py::T17::t13
@@ -370,6 +373,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_run()`
 	# @used-by tests/101–120/118.py::T118::t3
 	# @used-by tests/101–120/118.py::T118::t7
+	# @used-by tests/1–20/15.py::T15::_warm_deploy
 	# @used-by tests/1–20/15.py::T15::t10
 	# @used-by tests/1–20/15.py::T15::t12
 	# @used-by tests/1–20/15.py::T15::t13
@@ -418,7 +422,9 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		return self.__attach_post_failure_probe(env_name, res, options)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_deploy_lease()`
+	# @used-by tests/1–20/15.py::T15::_warm_deploy
 	# @used-by tests/1–20/15.py::T15::t10
+	# @used-by tests/1–20/15.py::T15::t18
 	def lease_action(self, action: str, env_name: str, *, owner: str='', force: bool=False, reason: str='') -> dict[str, Any]:
 		env_cfg = self.registry.get(env_name)
 		act, kind = (str(action or '').strip().lower(), env_cfg['kind'])
@@ -433,7 +439,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		return r
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.__exec_deploy_stage()`
-	# @used-by tests/1–20/15.py::T15::t12
+	# @used-by tests/1–20/15.py::T15::_warm_deploy
 	# @used-by tests/1–20/15.py::T15::t17
 	# @used-by tests/21–40/40.py::T40::t3
 	# @used-by tests/21–40/40.py::T40::t6
@@ -449,8 +455,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			raise ValueError(f'Unsafe run_id: {run_id!r}')
 		return PayloadWorkspace.stage_files(target, dict(files), delete_paths=delete_paths)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
-	# @used-by tests/1–20/15.py::T15::t12
-	# @used-by tests/1–20/15.py::T15::t16
+	# @used-by tests/1–20/15.py::T15::_warm_deploy
 	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/21–40/32.py::T32::t12
 	def verify_local(self, *, env_name: str='local', repo_heads: Mapping[str, str], non_git_digests: Mapping[str, str] | None=None, payload_sha256: str='', owner: str | None=None, conversation_id: str='') -> dict[str, Any]:

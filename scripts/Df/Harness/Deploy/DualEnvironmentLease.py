@@ -145,7 +145,8 @@ class DualEnvironmentLease:
 	# @used-by tests/101–120/117.py::T117::t3
 	# @used-by tests/101–120/118.py::T118::t8
 	# @used-by tests/101–120/118.py::T118::t9
-	# @used-by tests/1–20/15.py::T15::t10
+	# @used-by tests/1–20/15.py::T15::_warm_deploy
+	# @used-by tests/1–20/15.py::T15::t18
 	# @used-by tests/1–20/17.py::T17::t4
 	# @used-by tests/1–20/7.py::T7::t16
 	# @used-by tests/1–20/7.py::T7::t3
