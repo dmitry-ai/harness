@@ -21,6 +21,7 @@ class PromptBiasSpecification:
 	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.__check_schema_help_result()`
 	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.__check_arch_text()`
 	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.__check_invoke_subagent()`
+	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.__check_upwork_text()`
 	def __init__(self, review_kind: Literal['upwork', 'arch']='upwork') -> None:
 		if review_kind not in PromptBiasSpecification.__VALID_KINDS:
 			raise ValueError(f'Unsupported review_kind: {review_kind!r}')
@@ -68,6 +69,7 @@ class PromptBiasSpecification:
 	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.__check_schema_help_result()`
 	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.__check_arch_text()`
 	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.__check_invoke_subagent()`
+	# @used-by :meth:`Df.Harness.Gate.ReviewPromptPreToolGate.ReviewPromptPreToolGate.__check_upwork_text()`
 	# @used-by :meth:`PromptBiasSpecification.collect_issues()`
 	def issues(self, prompt_text: str) -> list[str]:
 		r: list[str] = []

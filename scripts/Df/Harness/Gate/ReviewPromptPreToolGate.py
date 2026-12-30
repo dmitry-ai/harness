@@ -14,7 +14,9 @@ class ReviewPromptPreToolGate:
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	TOOLS = frozenset({'invoke_subagent', 'send_message', 'subagent'})
 	__ARCH_PKG_RE = re.compile(r'arch-reviews/packages/', re.I)
-	__IGNORED_TYPES = frozenset({'af-worker', 'browser', 'research'})
+	# 2026-12-30 "Route upwork-aa prompt checks and retire af-worker in ReviewPromptPreToolGate":
+	# https://github.com/dmitry-ai/harness/issues/1341
+	__IGNORED_TYPES = frozenset({'browser', 'research'})
 	__UPWORK_RE = re.compile(r'(?<![a-z0-9-])review-input\b|-inputs\.json', re.I)
 	# 2026-12-22 "Implement bounded warm delta continuation for arch-auditor": https://github.com/dmitry-ai/harness/issues/819
 	# @used-by :func:`agent_tools.gates.review_prompt.check()`
@@ -79,14 +81,25 @@ class ReviewPromptPreToolGate:
 		agent = ReviewPromptPreToolGate.__first_str(args, 'subagent_type', 'agent', 'TypeName').strip()
 		sid = ReviewPromptPreToolGate.__first_str(args, 'sessionID', 'session_id').strip()
 		kind = ReviewPromptPreToolGate.__classify_subagent_kind(agent, prompt.replace('\\', '/'), sid)
-		checkers = {'arch': ReviewPromptPreToolGate.__check_arch_text, 'strategist': ReviewPromptPreToolGate.__check_strategist_text}
+		# 2026-12-30 "Route upwork-aa prompt checks and retire af-worker in ReviewPromptPreToolGate":
+		# https://github.com/dmitry-ai/harness/issues/1341
+		checkers = {'arch': ReviewPromptPreToolGate.__check_arch_text, 'strategist': ReviewPromptPreToolGate.__check_strategist_text, 'upwork': ReviewPromptPreToolGate.__check_upwork_text}
 		fn = checkers.get(kind) if None is not kind else None
 		return fn(prompt) if None is not fn else None
+	# 2026-12-30 "Route upwork-aa prompt checks and retire af-worker in ReviewPromptPreToolGate":
+	# https://github.com/dmitry-ai/harness/issues/1341
+	# @used-by :meth:`ReviewPromptPreToolGate.__check_subagent()`
+	@staticmethod
+	def __check_upwork_text(text: str) -> str | None:
+		errs = PromptBiasSpecification(review_kind='upwork').issues(text)
+		return f"Reviewer prompt (upwork) biases verdict or omits negative schema outcomes: {'; '.join(errs)}. Remove biased outcome literals or include all negative options and required finding fields." if errs else None
 	# 2026-12-23 "Retire policy-verifier role manifests and pre-tool filters": https://github.com/dmitry-ai/harness/issues/857
 	# @used-by :meth:`ReviewPromptPreToolGate.__check_subagent()`
 	@staticmethod
 	def __classify_subagent_kind(agent: str, norm: str, sid: str) -> str | None:
-		by_agent = {'arch-auditor': 'arch', 'arch-strategist': 'strategist'}.get(agent)
+		# 2026-12-30 "Route upwork-aa prompt checks and retire af-worker in ReviewPromptPreToolGate":
+		# https://github.com/dmitry-ai/harness/issues/1341
+		by_agent = {'arch-auditor': 'arch', 'arch-strategist': 'strategist', 'upwork-aa': 'upwork'}.get(agent)
 		if None is not by_agent:
 			r: str | None = by_agent
 		elif not sid:
@@ -159,6 +172,7 @@ class ReviewPromptPreToolGate:
 	# 2026-12-23 "Retire policy-verifier role manifests and pre-tool filters": https://github.com/dmitry-ai/harness/issues/857
 	# @used-by :meth:`Df.Harness.Gate.SubagentConcurrencyPreToolGate.SubagentConcurrencyPreToolGate.__is_exempt_reviewer()`
 	# @used-by :meth:`ReviewPromptPreToolGate.__check_invoke_subagent()`
+	# @used-by tests/161–180/164.py::T164::t6
 	@staticmethod
 	def classify_review_kind(args: dict) -> Literal['arch', 'strategist', 'upwork'] | None:
 		type_name = str(args.get('TypeName') or '').strip()
@@ -169,7 +183,9 @@ class ReviewPromptPreToolGate:
 			r = 'arch'
 		elif 'arch-strategist' == type_name:
 			r = 'strategist'
-		elif 'self' == type_name and None is not ReviewPromptPreToolGate.__UPWORK_RE.search(norm_prompt):
+		# 2026-12-30 "Route upwork-aa prompt checks and retire af-worker in ReviewPromptPreToolGate":
+		# https://github.com/dmitry-ai/harness/issues/1341
+		elif 'upwork-aa' == type_name or ('self' == type_name and None is not ReviewPromptPreToolGate.__UPWORK_RE.search(norm_prompt)):
 			r = 'upwork'
 		else:
 			r = None

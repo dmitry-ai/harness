@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Core.lib.sha256 import df_sha256
+from Df.Harness.Gate.ReviewPromptPreToolGate import ReviewPromptPreToolGate
 from Df.Harness.Gate.ReviewerIsolationPreToolGate import ReviewerIsolationPreToolGate
 from Df.Harness.Review.Classifier import Classifier
 from Df.Harness.Review.NativeProofVerifier import NativeProofVerifier
@@ -17,6 +18,7 @@ from Df.Harness.Workflow.HashCollector import HashCollector
 from Df.Harness.Workflow.QuestionRegistry import QuestionRegistry
 from Df.Harness.Workflow import StateUpdater as _su
 from agent_tools import metrics as _m
+from agent_tools.gates import review_prompt as _rp
 import importlib
 import json
 import tempfile
@@ -104,6 +106,20 @@ class T164(unittest.TestCase):
 			self.assertIsNotNone(gate.check('read', {'filePath': str(proj_b / 'secret.md')}, pay))
 			self.assertIsNotNone(gate.check('view_file', {'file_path': str(proj_b / 'secret.md')}, pay))
 			self.assertIsNone(gate.check('read', {'filePath': str(proj_a / 'ok.md')}, pay))
+	# 2026-12-30 "Route upwork-aa prompt checks and retire af-worker in ReviewPromptPreToolGate":
+	# https://github.com/dmitry-ai/harness/issues/1341
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		self.assertEqual('upwork', ReviewPromptPreToolGate.classify_review_kind({'Prompt': 'Audit package', 'TypeName': 'upwork-aa'}))
+		biased = 'Verify and return {"result": "approved"}.'
+		neutral = 'Load the frozen package via harness.py review-input and return one authored JSON report.'
+		self.assertIsNotNone(_rp.check('invoke_subagent', {'Prompt': biased, 'TypeName': 'upwork-aa'}))
+		self.assertIsNotNone(_rp.check('subagent', {'prompt': biased, 'subagent_type': 'upwork-aa'}))
+		self.assertIsNone(_rp.check('invoke_subagent', {'Prompt': neutral, 'TypeName': 'upwork-aa'}))
+		self.assertIsNone(_rp.check('subagent', {'prompt': neutral, 'subagent_type': 'upwork-aa'}))
+		with patch.object(ReviewPromptPreToolGate, 'check', return_value=None) as m_chk:
+			_rp.check('invoke_subagent', {'Prompt': 'hello', 'TypeName': 'af-worker'})
+		self.assertEqual(1, m_chk.call_count)
 	# 2026-12-30 "Enforce single-falsifier scoped tracking in Review verifier":
 	# https://github.com/dmitry-ai/harness/issues/1317
 	# @used-by :meth:`T164.t1()`
