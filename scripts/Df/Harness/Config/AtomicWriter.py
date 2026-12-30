@@ -10,6 +10,7 @@ class AtomicWriter:
 	# @used-by :func:`Df.Harness.lib.storage.dfh_create_bytes()`
 	# @used-by :func:`Df.Harness.lib.storage.dfh_replace_bytes()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__atomic_write_json()`
+	# @used-by :meth:`Df.Harness.Receipt.PerTestDurationPlugin.PerTestDurationPlugin.write_records_shard()`
 	def __init__(self, path: str | Path, data: bytes, *, mode: str='replace') -> None:
 		self.__path = Path(path)
 		self.__data = data
@@ -39,6 +40,7 @@ class AtomicWriter:
 	# @used-by :func:`Df.Harness.lib.storage.dfh_create_bytes()`
 	# @used-by :func:`Df.Harness.lib.storage.dfh_replace_bytes()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__atomic_write_json()`
+	# @used-by :meth:`Df.Harness.Receipt.PerTestDurationPlugin.PerTestDurationPlugin.write_records_shard()`
 	def run(self) -> None:
 		self.__path.parent.mkdir(parents=True, exist_ok=True)
 		if 'create' == self.__mode or (not self.__path.is_file()) or self.__path.read_bytes() != self.__data:

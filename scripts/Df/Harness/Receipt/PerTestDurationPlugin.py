@@ -167,16 +167,17 @@ class PerTestDurationPlugin:
 	# 2026-12-26 "Enforce zero-pytest duration shards for unittest and fix conftest path order": https://github.com/dmitry-ai/harness/issues/957
 	# @used-by :meth:`Df.Harness.TestRunner.UnittestDurationRunner.UnittestDurationRunner.__execute_suite()`
 	# @used-by :meth:`PerTestDurationPlugin.flush()`
+	# @used-by tests/181–200/197.py::T197::t8
 	# @used-by tests/1–20/4.py::T4::t7
 	@staticmethod
 	def write_records_shard(shards_dir: Path | None, records: dict[str, dict[str, Any]], *, worker: str='main') -> Path | None:
 		r: Path | None = None
 		if None is not shards_dir and records:
-			target_dir = Path(shards_dir).resolve()
-			target_dir.mkdir(parents=True, exist_ok=True)
-			dest = target_dir / f'dur-{worker}-{os.getpid()}-{uuid.uuid4().hex[:8]}.json'
-			tmp = dest.with_suffix('.tmp')
-			tmp.write_text(json.dumps(records, sort_keys=True), encoding='utf-8')
-			os.replace(tmp, dest)
+			# 2026-12-31
+			# "Route PerTestDurationPlugin shards through AtomicWriter":
+			# https://github.com/dmitry-ai/harness/issues/1443
+			from Df.Harness.Config.AtomicWriter import AtomicWriter
+			dest = Path(shards_dir).resolve() / f'dur-{worker}-{os.getpid()}-{uuid.uuid4().hex[:8]}.json'
+			AtomicWriter(dest, json.dumps(records, sort_keys=True).encode('utf-8')).run()
 			r = dest
 		return r

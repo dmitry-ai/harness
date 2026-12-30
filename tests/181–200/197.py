@@ -148,3 +148,30 @@ class T197(unittest.TestCase):
 			with mock.patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}, clear=False), mock.patch('os.replace', side_effect=OSError('disk full')):
 				self.assertIsNone(ActiveTurnPointer.write(tdir, '22222222-2222-4222-8222-222222222222', {'role': 'primary', 'turn_key': 'tk2'}))
 			self.assertEqual([], [p for p in tdir.iterdir() if p.name.startswith('.')])
+	# 2026-12-31
+	# "Route PerTestDurationPlugin shards through AtomicWriter":
+	# https://github.com/dmitry-ai/harness/issues/1443
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t8(self) -> None:
+		from Df.Harness.Receipt.PerTestDurationPlugin import PerTestDurationPlugin
+		with tempfile.TemporaryDirectory() as td:
+			sdir, orig_rep, tries, synced = (Path(td), os.replace, [0], [])
+			# 2026-12-31
+			# "Route PerTestDurationPlugin shards through AtomicWriter":
+			# https://github.com/dmitry-ai/harness/issues/1443
+			# @used-by :meth:`T197.t8()`
+			def _flaky(src: Path, tgt: Path) -> None:
+				tries[0] += 1
+				if 1 == tries[0]:
+					raise PermissionError('locked')
+				orig_rep(src, tgt)
+			rec = {'tests/1–20/1.py::T1::t1': {'call': 0.01, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.01}}
+			with mock.patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '0'}, clear=False), mock.patch('os.fsync', side_effect=synced.append), mock.patch('os.replace', side_effect=_flaky), mock.patch('time.sleep'):
+				written = PerTestDurationPlugin.write_records_shard(sdir, rec, worker='gw0')
+			self.assertIsNotNone(written)
+			self.assertEqual((1, 2, []), (len(synced), tries[0], [p for p in sdir.iterdir() if p.name.startswith('.') or '.tmp' == p.suffix]))
+			with mock.patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}, clear=False), mock.patch('os.replace', side_effect=OSError('disk full')):
+				with self.assertRaises(OSError):
+					PerTestDurationPlugin.write_records_shard(sdir, rec, worker='gw1')
+			self.assertEqual([], [p for p in sdir.iterdir() if p.name.startswith('.') or '.tmp' == p.suffix])
