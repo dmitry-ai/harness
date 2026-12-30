@@ -273,6 +273,7 @@ def dfh_scoped_inputs(root, job_id: str, inputs, contexts=(), *, until=None):
 # @used-by :func:`_validate_text_project_marker()`
 # @used-by :func:`dfh_completion_project_id()`
 # @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__ensure_workspace_identity()`
+# @used-by tests/161–180/164.py::T164::_seed_text_env
 # @used-by tests/1–20/16.py::T16::t6
 def dfh_text_project_id(root) -> str:
 	return dfh_raw_text_project_id(dfh_canonical_path(root))

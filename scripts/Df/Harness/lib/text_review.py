@@ -32,13 +32,17 @@ def dfh_source_reviews(root, data: dict, package: dict, candidate: str) -> dict:
 	return inputs
 # @used-by :meth:`Df.Harness.Text.ReviewPreparer.ReviewPreparer.prepare()`
 # @used-by :mod:`agent_tools.text_review`
+# @used-by tests/161–180/164.py::T164::t7
 def dfh_text_report_contract() -> dict:
 	value = deepcopy(REPORT_CONTRACT)
 	value['required_scope'] = list(SCOPES)
 	value['claim_review_fields'].append('text_checks')
 	value['text_checks'] = {key: 'Authored assessment with concrete evidence and limits.' for key in TEXT_CHECKS}
 	value['source_reviews'] = {'required_when': 'The package has external source_checks', 'fields': ['url', 'receipt', 'assessment', 'outcome'], 'outcome': ['supported', 'unsupported'], 'instruction': 'Assess every cited external URL against a verified source receipt and its exact quote/anchor/edition; a reviewer may supply its own candidate-bound receipt.'}
-	value['instruction'] = 'Review the exact request, baseline, diff and candidate. Check every substantive statement, including those labelled nonfactual. Test the actual claim, quantifier and scope; give a counterexample. Distinguish product documentation from this site, historical from current measurements, purpose from motive. Read saved primary bytes and fetch primary sources when necessary. Network access is allowed. Do not edit the document, KB, package or previous verdicts. Return one authored JSON report; no default verdict.'
+	# 2026-12-30
+	# "Enforce single-falsifier review and Tier-0 pre-flight in Text review modules":
+	# https://github.com/dmitry-ai/harness/issues/1343
+	value['instruction'] = 'Act as the single independent adversarial falsifier (review_mode: "falsifier" or full claim review). Tier-0 link pre-flight is already verified; review the exact request, baseline, diff and candidate. Check every substantive statement, including those labelled nonfactual. Test the actual claim, quantifier and scope; give a counterexample. Distinguish product documentation from this site, historical from current measurements, purpose from motive. Read saved primary bytes and fetch primary sources when necessary. Network access is allowed. Do not edit the document, KB, package or previous verdicts. Return one authored JSON report; no default verdict.'
 	return value
 # @used-by :meth:`Df.Harness.Text.ApprovalIntegrityChecker.ApprovalIntegrityChecker.__check_native_proof()`
 # @used-by :meth:`Df.Harness.Text.ReviewAuthorizer.ReviewAuthorizer.__check_entry()`

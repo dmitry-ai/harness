@@ -11,6 +11,7 @@ from agent_tools.storage import locked, replace_bytes
 class ReviewRecorder:
 	# @used-by :func:`agent_tools.text_review.record()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
+	# @used-by tests/161–180/164.py::T164::t8
 	def __init__(self, root, report, *, parent_id: str, reviewer_id: str, native_evidence) -> None:
 		self.__root = root
 		self.__report = report
@@ -19,6 +20,7 @@ class ReviewRecorder:
 		self.__native_evidence = native_evidence
 	# @used-by :func:`agent_tools.text_review.record()`
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
+	# @used-by tests/161–180/164.py::T164::t8
 	def record(self) -> dict:
 		from agent_tools.workflow import hashes, now
 		root_r = Path(self.__root).resolve()
@@ -29,7 +31,10 @@ class ReviewRecorder:
 			state = dfh_text_review_state(root_r)
 			old = {item['id']: item for item in state['reviews']}
 			addressed, extra_proofs = resolve_addressed_reviews(root_r, data, package, prepared['independent'], state['reviews'])
-			entry = {'schema_version': REVIEW_SCHEMA, 'id': ident, 'package': prepared['package_path'], 'package_sha256': prepared['package_sha'], 'parent_id': self.__parent_id, 'reviewer_id': self.__reviewer_id, 'role': 'AA', 'independent': prepared['independent'], 'risk': package['risk'], 'subject_sha256': package['subject_sha256'], 'result': data['result'], 'report': prepared['report_rel'], 'authored_response': prepared['authored_rel'], 'native_evidence': self.__native_evidence, 'proof': hashes(root_r, proof_paths + extra_proofs), 'dispositions': [], 'addresses_reviews': addressed, 'model_verification': prepared['native'].get('model_verification', 'unverified'), 'time': now()}
+			# 2026-12-30
+			# "Enforce single-falsifier review and Tier-0 pre-flight in Text review modules":
+			# https://github.com/dmitry-ai/harness/issues/1343
+			entry = {'schema_version': REVIEW_SCHEMA, 'id': ident, 'package': prepared['package_path'], 'package_sha256': prepared['package_sha'], 'parent_id': self.__parent_id, 'reviewer_id': self.__reviewer_id, 'role': 'AA', 'independent': prepared['independent'], 'risk': package['risk'], 'operation': package['operation'], 'requests': package['requests'], 'subject_sha256': package['subject_sha256'], 'result': data['result'], 'report': prepared['report_rel'], 'authored_response': prepared['authored_rel'], 'native_evidence': self.__native_evidence, 'proof': hashes(root_r, proof_paths + extra_proofs), 'dispositions': [], 'addresses_reviews': addressed, 'model_verification': prepared['native'].get('model_verification', 'unverified'), 'time': now()}
 			if ident not in old:
 				state['reviews'].append(entry)
 				replace_bytes(dfh_text_folder(root_r) / 'reviews.json', dfh_json_data(state))

@@ -9,6 +9,7 @@ class ReviewPackageReader:
 	# @used-by :meth:`Df.Harness.Text.ApprovalIntegrityChecker.ApprovalIntegrityChecker.check()`
 	# @used-by :meth:`Df.Harness.Text.ReviewAuthorizer.ReviewAuthorizer.__check_entry()`
 	# @used-by :meth:`Df.Harness.Text.ReviewRecorder.ReviewRecorder.record()`
+	# @used-by tests/161–180/164.py::T164::t9
 	def __init__(self, root, reference: str, *, require_current: bool=True, applied: bool=False) -> None:
 		self.__root = root
 		self.__reference = reference
@@ -18,6 +19,7 @@ class ReviewPackageReader:
 	# @used-by :meth:`Df.Harness.Text.ApprovalIntegrityChecker.ApprovalIntegrityChecker.check()`
 	# @used-by :meth:`Df.Harness.Text.ReviewAuthorizer.ReviewAuthorizer.__check_entry()`
 	# @used-by :meth:`Df.Harness.Text.ReviewRecorder.ReviewRecorder.record()`
+	# @used-by tests/161–180/164.py::T164::t9
 	def read(self) -> dict:
 		from Df.Harness.Text.Workspace import Workspace
 		root_p, _, value, _ = read_package_envelope(self.__root, self.__reference, expected_kind='client_text', error_msg='Invalid immutable text review package')
@@ -32,6 +34,9 @@ class ReviewPackageReader:
 			op, _ = ws.operation(checked['operation'])
 			if checked['inputs'] != {**value['kb_inputs'], **value['evidence_inputs']} or checked['claims'] != value['claims'] or checked['manifest'] != value['manifest'] or (checked['diff'] != value['diff']) or (op['requests'] != value['requests']):
 				raise ValueError('Review no longer covers the exact request, diff, claim map or primary versions')
-			if 'routine' == value['risk'] and ReviewQuorumEvaluator(root_p, dfh_text_review_state(root_p)).significant_findings(value['subject_sha256']):
-				raise ValueError('Significant finding requires a new significant package and two independent reviewers')
+			# 2026-12-30
+			# "Enforce single-falsifier review and Tier-0 pre-flight in Text review modules":
+			# https://github.com/dmitry-ai/harness/issues/1343
+			if 'routine' == value['risk'] and ReviewQuorumEvaluator(root_p, dfh_text_review_state(root_p)).significant_findings(value):
+				raise ValueError('Significant finding requires a new significant package and an independent adversarial falsifier reviewer')
 		return value

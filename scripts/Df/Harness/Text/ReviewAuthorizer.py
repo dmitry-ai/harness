@@ -11,6 +11,7 @@ class ReviewAuthorizer:
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
 	# @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__gate_applied_receipt()`
 	# @used-by :meth:`Df.Harness.Text.Workspace.Workspace.apply()`
+	# @used-by tests/161–180/164.py::T164::t8
 	def __init__(self, root, check: str, *, applied: bool=False) -> None:
 		self.__root = root
 		self.__check = check
@@ -34,6 +35,7 @@ class ReviewAuthorizer:
 	# @used-by :meth:`Df.Harness.Text.CliRunner.CliRunner.__review_source_handlers()`
 	# @used-by :meth:`Df.Harness.Text.Workspace.Workspace.__gate_applied_receipt()`
 	# @used-by :meth:`Df.Harness.Text.Workspace.Workspace.apply()`
+	# @used-by tests/161–180/164.py::T164::t8
 	def authorize(self) -> dict:
 		from Df.Harness.Text.Workspace import Workspace
 		root_p, state = (Path(self.__root).resolve(), dfh_text_review_state(self.__root))
@@ -42,8 +44,11 @@ class ReviewAuthorizer:
 		groups, diagnostics = ({}, [])
 		for entry in state['reviews']:
 			self.__check_entry(root_p, entry, checked, evaluator, groups, diagnostics)
-		selected = evaluator.select_authorized_group(groups, allow_routine_self=False, allow_falsifier_or_cached=False)
+		# 2026-12-30
+		# "Enforce single-falsifier review and Tier-0 pre-flight in Text review modules":
+		# https://github.com/dmitry-ai/harness/issues/1343
+		selected = evaluator.select_authorized_group(groups, allow_routine_self=False, allow_falsifier_or_cached=True)
 		if None is selected:
-			raise ValueError('Current independent text approval is required; significant claims need two reviewers' + (': ' + '; '.join(dict.fromkeys(diagnostics)) if diagnostics else ''))
+			raise ValueError('Current independent text approval is required; significant claims require one independent adversarial falsifier reviewer' + (': ' + '; '.join(dict.fromkeys(diagnostics)) if diagnostics else ''))
 		reference, package, eligible = selected
 		return {'package': reference, 'package_sha256': digest(dfh_inside(root_p, reference).read_bytes()), 'risk': package['risk'], 'subject_sha256': package['subject_sha256'], 'review_ids': [entry['id'] for entry in eligible]}

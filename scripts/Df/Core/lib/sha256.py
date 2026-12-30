@@ -80,6 +80,7 @@ import hashlib
 # @used-by tests/141–160/160.py::T160::t4
 # @used-by tests/141–160/160.py::T160::t5
 # @used-by tests/161–180/164.py::T164::_seed_pkg_and_prior
+# @used-by tests/161–180/164.py::T164::_seed_text_env
 # @used-by tests/161–180/164.py::T164::t4
 def df_sha256(data: bytes) -> str:
 	return hashlib.sha256(data).hexdigest()

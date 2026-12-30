@@ -11,6 +11,7 @@ from agent_tools.review import digest, parse_report_object, verify_entry_native_
 class ApprovalIntegrityChecker:
 	# @used-by :func:`agent_tools.text_review.approval_integrity()`
 	# @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__collect_applied_reviews()`
+	# @used-by tests/161–180/164.py::T164::t9
 	def __init__(self, root, approval, *, versioned_inputs=(), require_live_proof: bool=True) -> None:
 		self.__root = root
 		self.__approval = approval
@@ -48,6 +49,7 @@ class ApprovalIntegrityChecker:
 					pass
 	# @used-by :func:`agent_tools.text_review.approval_integrity()`
 	# @used-by :meth:`Df.Harness.Text.IntegrityVerifier.IntegrityVerifier.__collect_applied_reviews()`
+	# @used-by tests/161–180/164.py::T164::t9
 	def check(self) -> dict:
 		root_p = Path(self.__root).resolve()
 		if not isinstance(self.__approval, dict) or not isinstance(self.__approval.get('review_ids'), list):
@@ -64,6 +66,9 @@ class ApprovalIntegrityChecker:
 			copied = self.__check_entry(root_p, entries.get(ident), package, inputs)
 			eligible.add(copied['reviewer_id'])
 			reviews.append(copied)
-		if (2 if 'significant' == package['risk'] else 1) > len(eligible):
+		# 2026-12-30
+		# "Enforce single-falsifier review and Tier-0 pre-flight in Text review modules":
+		# https://github.com/dmitry-ai/harness/issues/1343
+		if 1 > len(eligible):
 			raise ValueError('Saved publication approval lacks its required independent reviewers')
 		return {'files': inputs, 'reviews': reviews}

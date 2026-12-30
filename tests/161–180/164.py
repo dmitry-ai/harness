@@ -14,16 +14,24 @@ from Df.Harness.Review.ReportValidator import SCOPES
 from Df.Harness.Review.ReviewAuthorizer import ReviewAuthorizer
 from Df.Harness.Review.VerdictPreparer import VerdictPreparer
 from Df.Harness.Review.VerdictRecorder import VerdictRecorder
+from Df.Harness.Text.ApprovalIntegrityChecker import ApprovalIntegrityChecker
+from Df.Harness.Text.ReviewAuthorizer import ReviewAuthorizer as TextReviewAuthorizer
+from Df.Harness.Text.ReviewPackageReader import ReviewPackageReader
+from Df.Harness.Text.ReviewPreparer import ReviewPreparer
+from Df.Harness.Text.ReviewRecorder import ReviewRecorder
+from Df.Harness.Text.Workspace import Workspace
 from Df.Harness.Workflow.HashCollector import HashCollector
 from Df.Harness.Workflow.QuestionRegistry import QuestionRegistry
 from Df.Harness.Workflow import StateUpdater as _su
+from Df.Harness.lib import text_review as _tr
+from Df.Harness.lib.request_binding import dfh_text_project_id
 from agent_tools import metrics as _m
 from agent_tools.gates import review_prompt as _rp
 import importlib
 import json
 import tempfile
 import unittest
-_WARM = importlib.import_module('Df.Harness.Workflow.HealthAuditor')
+_WARM = (importlib.import_module('Df.Harness.Workflow.HealthAuditor'), importlib.import_module('Df.Harness.lib.request_binding'), importlib.import_module('agent_tools.links'))
 # 2026-12-30 "Enforce single-falsifier scoped tracking in Review verifier":
 # https://github.com/dmitry-ai/harness/issues/1317
 class T164(unittest.TestCase):
@@ -120,6 +128,62 @@ class T164(unittest.TestCase):
 		with patch.object(ReviewPromptPreToolGate, 'check', return_value=None) as m_chk:
 			_rp.check('invoke_subagent', {'Prompt': 'hello', 'TypeName': 'af-worker'})
 		self.assertEqual(1, m_chk.call_count)
+	# 2026-12-30
+	# "Enforce single-falsifier review and Tier-0 pre-flight in Text review modules":
+	# https://github.com/dmitry-ai/harness/issues/1343
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, op, checked = T164._seed_text_env(Path(td).resolve(), with_prior=True)
+			with patch.object(Workspace, 'refresh_check', return_value=(checked, '[bad](https://example.com/a%20b)')), patch.object(Workspace, 'operation', return_value=(op, {})):
+				with self.assertRaises(ValueError) as ctx_bad:
+					ReviewPreparer(root, 'chk-1', 'p1').prepare()
+			self.assertIn('%20', str(ctx_bad.exception))
+			with patch.object(Workspace, 'refresh_check', return_value=(checked, '[ok](https://example.com/clean)')), patch.object(Workspace, 'operation', return_value=(op, {})):
+				res = ReviewPreparer(root, 'chk-1', 'p1').prepare()
+			self.assertEqual(1, res['required_independent_reviewers'])
+			self.assertEqual('significant', res['risk'])
+			self.assertEqual({'links_checked': True}, res.get('tier0_preflight'))
+			self.assertIn('falsifier', _tr.dfh_text_report_contract()['instruction'].lower())
+	# 2026-12-30
+	# "Enforce single-falsifier review and Tier-0 pre-flight in Text review modules":
+	# https://github.com/dmitry-ai/harness/issues/1343
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, op, checked = T164._seed_text_env(Path(td).resolve(), with_prior=True)
+			with patch.object(Workspace, 'refresh_check', return_value=(checked, 'Clean.')), patch.object(Workspace, 'operation', return_value=(op, {})):
+				pkg = ReviewPreparer(root, 'chk-1', 'p1').prepare()
+				with self.assertRaises(ValueError) as ctx_a:
+					TextReviewAuthorizer(root, 'chk-1').authorize()
+			self.assertNotIn('need two reviewers', str(ctx_a.exception))
+			self.assertIn('falsifier', str(ctx_a.exception))
+			prep = {'authored_rel': 'a.txt', 'candidate': 'Clean.', 'data': {'result': 'approved', 'review_mode': 'falsifier'}, 'independent': True, 'native': {'model_verification': 'verified'}, 'package': pkg, 'package_path': pkg['package'], 'package_sha': pkg['package_sha256'], 'proof_paths': [], 'report_rel': 'r.json', 'review_id': 'rev-2'}
+			with patch('Df.Harness.Text.ReviewRecorder.prepare_verdict_record', return_value=prep), patch('Df.Harness.Text.ReviewRecorder.resolve_addressed_reviews', return_value=([], [])):
+				rec = ReviewRecorder(root, 'r.json', parent_id='p1', reviewer_id='rev-2', native_evidence='n.json').record()
+			self.assertEqual((op['id'], op['requests']), (rec.get('operation'), rec.get('requests')))
+	# 2026-12-30
+	# "Enforce single-falsifier review and Tier-0 pre-flight in Text review modules":
+	# https://github.com/dmitry-ai/harness/issues/1343
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, op, checked = T164._seed_text_env(Path(td).resolve(), with_prior=False)
+			with patch.object(Workspace, 'refresh_check', return_value=(checked, 'Clean.')), patch.object(Workspace, 'operation', return_value=(op, {})):
+				pkg = ReviewPreparer(root, 'chk-1', 'p1', {'risk': 'significant'}).prepare()
+				pkg_r = ReviewPreparer(root, 'chk-1', 'p1').prepare()
+			T164._seed_text_approval(root, pkg, ('rev-1', 'rev-2'))
+			ap1 = {'package': pkg['package'], 'package_sha256': pkg['package_sha256'], 'review_ids': ['id-rev-1'], 'risk': 'significant', 'subject_sha256': pkg['subject_sha256']}
+			ap2 = {**ap1, 'review_ids': ['id-rev-1', 'id-rev-2']}
+			self.assertEqual(1, len(ApprovalIntegrityChecker(root, ap1, require_live_proof=False).check()['reviews']))
+			self.assertEqual(2, len(ApprovalIntegrityChecker(root, ap2, require_live_proof=False).check()['reviews']))
+			with self.assertRaises(ValueError):
+				ApprovalIntegrityChecker(root, {**ap1, 'review_ids': []}, require_live_proof=False).check()
+			T164._write_prior_finding(root, op)
+			with patch.object(Workspace, 'refresh_check', return_value=(checked, 'Clean.')), patch.object(Workspace, 'operation', return_value=(op, {})):
+				with self.assertRaises(ValueError) as ctx_r:
+					ReviewPackageReader(root, pkg_r['package']).read()
+			self.assertIn('falsifier', str(ctx_r.exception))
 	# 2026-12-30 "Enforce single-falsifier scoped tracking in Review verifier":
 	# https://github.com/dmitry-ai/harness/issues/1317
 	# @used-by :meth:`T164.t1()`
@@ -141,5 +205,50 @@ class T164(unittest.TestCase):
 		(root / rep_rel).write_text(json.dumps({'findings': [{'id': 'F1', 'severity': 'significant', 'status': 'open'}]}), encoding='utf-8')
 		prior = {'id': 'v1', 'operation': 'op-1', 'proof': {}, 'report': rep_rel, 'requests': reqs, 'result': 'needs_changes', 'reviewer_id': 'rev-1', 'schema_version': 2, 'subject_sha256': 'old-subj'}
 		return (pkg_rel, {'job_id': 'j1', 'requests': reqs, 'reviews': [prior], 'stages': {}})
+	# 2026-12-30
+	# "Enforce single-falsifier review and Tier-0 pre-flight in Text review modules":
+	# https://github.com/dmitry-ai/harness/issues/1343
+	# @used-by :meth:`T164.t9()`
+	@staticmethod
+	def _seed_text_approval(root: Path, pkg: dict, rev_ids: tuple[str, ...]) -> None:
+		entries = []
+		for rid in rev_ids:
+			rep = root / f'ꘖ/data/texts/reviews/rep-{rid}.json'
+			rep.parent.mkdir(parents=True, exist_ok=True)
+			rep.write_text(json.dumps({'package': pkg['package'], 'result': 'approved'}), encoding='utf-8')
+			entries.append({'authored_response': '', 'id': f'id-{rid}', 'independent': True, 'native_evidence': '', 'operation': pkg['operation'], 'package': pkg['package'], 'package_sha256': pkg['package_sha256'], 'proof': {}, 'report': rep.relative_to(root).as_posix(), 'requests': pkg['requests'], 'result': 'approved', 'reviewer_id': rid, 'role': 'AA', 'schema_version': 2, 'subject_sha256': pkg['subject_sha256']})
+		(root / 'ꘖ/data/texts/reviews.json').write_text(json.dumps({'reviews': entries, 'schema_version': 1}), encoding='utf-8')
+	# 2026-12-30
+	# "Enforce single-falsifier review and Tier-0 pre-flight in Text review modules":
+	# https://github.com/dmitry-ai/harness/issues/1343
+	# @used-by :meth:`T164.t7()`
+	# @used-by :meth:`T164.t8()`
+	# @used-by :meth:`T164.t9()`
+	@staticmethod
+	def _seed_text_env(root: Path, *, with_prior: bool) -> tuple[Path, dict, dict]:
+		tdir = root / 'ꘖ/data/texts'
+		base = tdir / 'operations/op-1/base.bin'
+		cand = tdir / 'cand.md'
+		base.parent.mkdir(parents=True, exist_ok=True)
+		(root / 'ꘖ/data/text-project.json').write_text(json.dumps({'id': dfh_text_project_id(root), 'kind': 'client_text_workspace', 'project_root': root.as_posix(), 'schema_version': 1}), encoding='utf-8')
+		base.write_bytes(b'Base.')
+		cand.write_bytes(b'Clean.')
+		op = {'goal': 'Edit', 'id': 'op-1', 'requests': [{'id': 'r1', 'text': 'Fix'}], 'target': 'draft.md'}
+		checked = {'candidate': cand.relative_to(root).as_posix(), 'candidate_sha256': df_sha256(b'Clean.'), 'claim_versions': {}, 'claims': [], 'coverage': 'semantic', 'diff': 'diff', 'inputs': {}, 'manifest': {}, 'operation': 'op-1', 'source_checks': []}
+		if with_prior:
+			T164._write_prior_finding(root, op)
+		return (root, op, checked)
+	# 2026-12-30
+	# "Enforce single-falsifier review and Tier-0 pre-flight in Text review modules":
+	# https://github.com/dmitry-ai/harness/issues/1343
+	# @used-by :meth:`T164._seed_text_env()`
+	# @used-by :meth:`T164.t9()`
+	@staticmethod
+	def _write_prior_finding(root: Path, op: dict) -> None:
+		rep = root / 'ꘖ/data/texts/reviews/prior.json'
+		rep.parent.mkdir(parents=True, exist_ok=True)
+		rep.write_text(json.dumps({'findings': [{'id': 'F1', 'severity': 'significant', 'status': 'open'}]}), encoding='utf-8')
+		state = {'reviews': [{'id': 'p-1', 'operation': op['id'], 'proof': {}, 'report': rep.relative_to(root).as_posix(), 'requests': op['requests'], 'result': 'needs_changes', 'reviewer_id': 'rev-0', 'schema_version': 2, 'subject_sha256': 'other-subj'}], 'schema_version': 1}
+		(root / 'ꘖ/data/texts/reviews.json').write_text(json.dumps(state), encoding='utf-8')
 if '__main__' == __name__:
 	unittest.main()
