@@ -181,6 +181,7 @@ class ExecutionReceiptRepository:
 		return r
 	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__collect_cleanup()`
 	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__collect_removal_cleanup()`
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__issue_write_ts()`
 	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__record_ts()`
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.read_unresolved()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__receipts_require_replay()`
@@ -196,6 +197,7 @@ class ExecutionReceiptRepository:
 	# @used-by :meth:`Df.Harness.Tdd.TddCheckpointProjection.TddCheckpointProjection.__receipts_require_replay()`
 	# @used-by :meth:`ExecutionReceiptRepository.__matches_filters()`
 	# @used-by :meth:`ExecutionReceiptRepository.query()`
+	# @used-by tests/61–80/66.py::T66::t15
 	@staticmethod
 	def parse_iso_ts(raw: Any) -> float | None:
 		r: float | None = None

@@ -13,13 +13,18 @@ class LandedRepoResolutionSpecification:
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
 	WORKTREE_LANDINGS_FILENAME = 'worktree-landings.jsonl'
+	# 2026-12-30
+	# "Resolve SCOPE-2 gh issue denials via verified df_github_issue receipts in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1377
+	__EXTERNAL_WRITE_GATE = 'SCOPE-2-EXTERNAL-WRITE-GATE'
 	# 2026-12-28
 	# "Resolve landed worktree git denials in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1149
 	__GIT_MUTATION_GATE = 'EXEC-5-MAIN-CHECKOUT-GIT-GATE'
 	__HEX_CHARS = frozenset('0123456789abcdefABCDEF')
+	__ISSUE_WRITE_ACTIONS = frozenset({'close', 'comment', 'create', 'edit'})
 	__LAND_KINDS = (ExecutionReceiptRepository.WORKTREE_LAND_KIND, ExecutionReceiptRepository.WORKTREE_MERGE_KIND)
-	__QUERY_KINDS = ('worktree_cleanup', ExecutionReceiptRepository.WORKTREE_LAND_KIND, ExecutionReceiptRepository.WORKTREE_MERGE_KIND)
+	__QUERY_KINDS = ('issue_action', 'worktree_cleanup', ExecutionReceiptRepository.WORKTREE_LAND_KIND, ExecutionReceiptRepository.WORKTREE_MERGE_KIND)
 	# 2026-12-30
 	# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1344
@@ -39,8 +44,12 @@ class LandedRepoResolutionSpecification:
 	# https://github.com/dmitry-ai/harness/issues/1210
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.read_unresolved()`
 	# @used-by :meth:`LandedRepoResolutionSpecification.for_turns()`
-	def __init__(self, landed: Mapping[str, float], norm_path_fn: Callable[[Path | str], str], *, removal_cleanups: Mapping[str, float] | None=None) -> None:
+	def __init__(self, landed: Mapping[str, float], norm_path_fn: Callable[[Path | str], str], *, issue_action_ts: float | None=None, removal_cleanups: Mapping[str, float] | None=None) -> None:
 		self.__casefold = norm_path_fn('A') == norm_path_fn('a')
+		# 2026-12-30
+		# "Resolve SCOPE-2 gh issue denials via verified df_github_issue receipts in LandedRepoResolutionSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1377
+		self.__issue_action_ts = issue_action_ts
 		self.__landed = landed
 		self.__norm = norm_path_fn
 		self.__reflog_cache: dict[str, dict[str, float]] = {}
@@ -71,6 +80,12 @@ class LandedRepoResolutionSpecification:
 	def __has_workspace_wt_land(self, rr: str, d_ts: float) -> bool:
 		prefixes = (f'{rr}{self.__WT_SEG}', f'{rr}/_{self.__WT_SEG}')
 		return any((k.startswith(prefixes) and ts >= d_ts for k, ts in self.__landed.items()))
+	# 2026-12-30
+	# "Resolve SCOPE-2 gh issue denials via verified df_github_issue receipts in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1377
+	# @used-by :meth:`LandedRepoResolutionSpecification.is_entry_resolved()`
+	def __is_gh_issue_resolved(self, entry: Mapping[str, Any], d_ts: float) -> bool:
+		return None is not self.__issue_action_ts and self.__issue_action_ts >= d_ts and self.__EXTERNAL_WRITE_GATE == str(entry.get('gate_name') or '') and str(entry.get('target_key') or '').startswith('cmd:exe:gh:') and 'df_github_issue.py' in str(entry.get('reason') or '')
 	# 2026-12-30
 	# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1344
@@ -146,6 +161,7 @@ class LandedRepoResolutionSpecification:
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.read_unresolved()`
+	# @used-by tests/61–80/66.py::T66::t15
 	def is_entry_resolved(self, entry: Mapping[str, Any], d_ts: float | None, max_display_len: int=160) -> bool:
 		# 2026-12-28
 		# "Resolve landed worktree git denials in UnresolvedActionLedger":
@@ -160,7 +176,10 @@ class LandedRepoResolutionSpecification:
 			# 2026-12-30
 			# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
 			# https://github.com/dmitry-ai/harness/issues/1344
-			r = self.__is_repo_resolved(entry, str(entry.get('repo_root') or '').strip(), d_ts)
+			# 2026-12-30
+			# "Resolve SCOPE-2 gh issue denials via verified df_github_issue receipts in LandedRepoResolutionSpecification":
+			# https://github.com/dmitry-ai/harness/issues/1377
+			r = self.__is_gh_issue_resolved(entry, d_ts) or self.__is_repo_resolved(entry, str(entry.get('repo_root') or '').strip(), d_ts)
 		return r
 	# 2026-12-28
 	# "Resolve superseded worktree_cleanup denials in LandedRepoResolutionSpecification after same-repo landing":
@@ -234,6 +253,13 @@ class LandedRepoResolutionSpecification:
 	def __is_worktree_path(path_str: str) -> bool:
 		parts = [p.casefold() for p in path_str.split('/') if p]
 		return 4 <= len(parts) and ('ꘖ', 'data', 'worktrees') == (parts[-4], parts[-3], parts[-2])
+	# 2026-12-30
+	# "Resolve SCOPE-2 gh issue denials via verified df_github_issue receipts in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1377
+	# @used-by :meth:`LandedRepoResolutionSpecification.__resolve_channels()`
+	@classmethod
+	def __issue_write_ts(cls, rec: Mapping[str, Any]) -> float | None:
+		return ExecutionReceiptRepository.parse_iso_ts(rec.get('ts')) if 'issue_action' == rec.get('kind') and 0 == rec.get('exit_code') and str(rec.get('action') or '').strip().lower() in cls.__ISSUE_WRITE_ACTIONS else None
 	# 2026-12-28
 	# "Resolve landed worktree git denials in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1149
@@ -342,12 +368,17 @@ class LandedRepoResolutionSpecification:
 	# @used-by :meth:`LandedRepoResolutionSpecification.for_turns()`
 	# @used-by :meth:`LandedRepoResolutionSpecification.resolve_landed_times()`
 	@classmethod
-	def __resolve_channels(cls, turns_dirs: Sequence[Path], cid: str, norm_path_fn: Callable[[Path | str], str]) -> tuple[dict[str, float], dict[str, float]]:
-		times, removals, cleanups = ({}, {}, [])
+	def __resolve_channels(cls, turns_dirs: Sequence[Path], cid: str, norm_path_fn: Callable[[Path | str], str]) -> tuple[dict[str, float], dict[str, float], float | None]:
+		# 2026-12-30
+		# "Resolve SCOPE-2 gh issue denials via verified df_github_issue receipts in LandedRepoResolutionSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1377
+		times, removals, cleanups, issue_ts = ({}, {}, [], None)
 		for td in turns_dirs:
 			records = (*ExecutionReceiptRepository.query(turns_dir=td, kinds=cls.__QUERY_KINDS, conversation_id=cid or None), *cls.read_worktree_landings(td, conversation_id=cid or None))
 			for rec in records:
 				cls.__collect_cleanup(rec, cleanups, norm_path_fn)
+				if None is not (iw_ts := cls.__issue_write_ts(rec)):
+					issue_ts = iw_ts if None is issue_ts else max(issue_ts, iw_ts)
 				ts = cls.__record_ts(rec)
 				cls.__collect_removal_cleanup(rec, ts, removals, norm_path_fn)
 				if None is not ts:
@@ -355,7 +386,7 @@ class LandedRepoResolutionSpecification:
 						nk = norm_path_fn(raw)
 						times[nk] = max(times.get(nk, -1.0), ts)
 		cls.__apply_superseded_cleanups(times, cleanups)
-		return (times, removals)
+		return (times, removals, issue_ts)
 	# 2026-12-29
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
@@ -397,10 +428,14 @@ class LandedRepoResolutionSpecification:
 	# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1344
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.read_unresolved()`
+	# @used-by tests/61–80/66.py::T66::t15
 	@classmethod
 	def for_turns(cls, turns_dirs: Sequence[Path], cid: str, norm_path_fn: Callable[[Path | str], str]) -> LandedRepoResolutionSpecification:
-		times, removals = cls.__resolve_channels(turns_dirs, cid, norm_path_fn)
-		return cls(times, norm_path_fn, removal_cleanups=removals)
+		# 2026-12-30
+		# "Resolve SCOPE-2 gh issue denials via verified df_github_issue receipts in LandedRepoResolutionSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1377
+		times, removals, issue_ts = cls.__resolve_channels(turns_dirs, cid, norm_path_fn)
+		return cls(times, norm_path_fn, issue_action_ts=issue_ts, removal_cleanups=removals)
 	# 2026-12-29
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210

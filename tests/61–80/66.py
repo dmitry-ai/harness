@@ -12,6 +12,7 @@ from Df.Harness.Completion.AnswerPreparer import AnswerPreparer
 from Df.Harness.Completion.CompletionRefusalClassifier import CompletionRefusalClassifier
 from Df.Harness.Gate.AnswerChecksGate import AnswerChecksGate
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
+from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResolutionSpecification
 from Df.Harness.Gate.PlanDeliverableSpecification import PlanDeliverableSpecification
 from Df.Harness.Gate.RefusalBannerSpecification import RefusalBannerSpecification
 from Df.Harness.Gate.StopChecksGate import StopChecksGate
@@ -243,6 +244,25 @@ class T66(unittest.TestCase):
 		lp = UnresolvedActionLedger.ledger_path(tdir, 'tk66')
 		lp.write_text(json.dumps({'conversation_id': self._CID, 'entries': {'cmd:exe:cmd:x': {'denied_at': '2026-12-28T01:00:00+00:00', 'gate_name': 'REVIEWER-ISOLATION-GATE', 'repo_root': '', 'resolved': False, 'target_display': 'python -c "x"', 'target_key': 'cmd:exe:cmd:x'}}, 'turn_key': 'tk66'}), encoding='utf-8')
 		self.assertEqual([], UnresolvedActionLedger.read_unresolved(tdir, 'tk66'))
+	# 2026-12-30
+	# "Resolve SCOPE-2 gh issue denials via verified df_github_issue receipts in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1377
+	# @used-by :mod:`unittest`
+	def t15(self) -> None:
+		root = self._tmp_root('t15')
+		tdir = root / 'ꘖ/data/turns'
+		tdir.mkdir(parents=True, exist_ok=True)
+		entries = {'cmd:exe:curl:x': {'denied_at': '2026-12-30T11:04:10+00:00', 'gate_name': 'SCOPE-2-EXTERNAL-WRITE-GATE', 'reason': 'REJECTED (SCOPE-2-EXTERNAL-WRITE-GATE): Direct external API write prohibited', 'repo_root': str(root), 'resolved': False, 'target_display': 'curl -X POST https://api.example.test', 'target_key': 'cmd:exe:curl:x', 'tool_name': 'run_command'}, 'cmd:exe:gh:x': {'denied_at': '2026-12-30T11:04:10+00:00', 'gate_name': 'SCOPE-2-EXTERNAL-WRITE-GATE', 'reason': 'REJECTED (SCOPE-2-EXTERNAL-WRITE-GATE): EXEC-5 / SCOPE-2: Direct gh issue write commands in the shell are prohibited; use df_github_issue.py with UTF-8 file input.', 'repo_root': str(root), 'resolved': False, 'target_display': 'gh issue reopen 1337 -R dmitry-ai/harness', 'target_key': 'cmd:exe:gh:x', 'tool_name': 'run_command'}}
+		UnresolvedActionLedger.ledger_path(tdir, 'tk66').write_text(json.dumps({'conversation_id': self._CID, 'entries': entries, 'turn_key': 'tk66'}), encoding='utf-8')
+		rec_p = tdir / ExecutionReceiptRepository.RECEIPT_FILENAME
+		bad = [{'action': 'fetch', 'conversation_id': self._CID, 'exit_code': 0, 'kind': 'issue_action', 'ts': '2026-12-30T11:05:00+00:00'}, {'action': 'edit', 'conversation_id': self._CID, 'exit_code': 1, 'kind': 'issue_action', 'ts': '2026-12-30T11:05:01+00:00'}, {'action': 'edit', 'conversation_id': self._CID, 'exit_code': 0, 'kind': 'issue_action', 'ts': '2026-12-30T11:00:00+00:00'}, {'action': 'edit', 'conversation_id': '22222222-2222-4222-8222-222222222222', 'exit_code': 0, 'kind': 'issue_action', 'ts': '2026-12-30T11:05:02+00:00'}]
+		rec_p.write_text('\n'.join((json.dumps(r) for r in bad)) + '\n', encoding='utf-8')
+		with patch.object(ExecutionReceiptRepository, 'resolve_turns_dir', return_value=tdir):
+			self.assertEqual(['cmd:exe:curl:x', 'cmd:exe:gh:x'], [e['target_key'] for e in UnresolvedActionLedger.read_unresolved(tdir, 'tk66', conversation_id=self._CID)])
+			rec_p.write_text(rec_p.read_text(encoding='utf-8') + json.dumps({'action': 'edit', 'conversation_id': self._CID, 'exit_code': 0, 'kind': 'issue_action', 'ts': '2026-12-30T11:05:10+00:00'}) + '\n', encoding='utf-8')
+			spec = LandedRepoResolutionSpecification.for_turns([tdir], self._CID, lambda p: str(p).lower())
+			self.assertTrue(spec.is_entry_resolved(entries['cmd:exe:gh:x'], ExecutionReceiptRepository.parse_iso_ts('2026-12-30T11:04:10+00:00')))
+			self.assertEqual(['cmd:exe:curl:x'], [e['target_key'] for e in UnresolvedActionLedger.read_unresolved(tdir, 'tk66', conversation_id=self._CID)])
 	# 2026-12-27 "Wire unconditional unfinished-work refusal banner across completion and stop gates": https://github.com/dmitry-ai/harness/issues/1033
 	# @used-by :meth:`T66.t1()`
 	# @used-by :meth:`T66.t10()`
@@ -312,6 +332,7 @@ class T66(unittest.TestCase):
 	# @used-by :meth:`T66.t12()`
 	# @used-by :meth:`T66.t13()`
 	# @used-by :meth:`T66.t14()`
+	# @used-by :meth:`T66.t15()`
 	# @used-by :meth:`T66.t2()`
 	# @used-by :meth:`T66.t3()`
 	# @used-by :meth:`T66.t4()`

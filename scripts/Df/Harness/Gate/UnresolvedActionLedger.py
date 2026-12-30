@@ -406,6 +406,7 @@ class UnresolvedActionLedger:
 	# @used-by tests/101–120/106.py::T106::t9
 	# @used-by tests/61–80/66.py::T66::t12
 	# @used-by tests/61–80/66.py::T66::t14
+	# @used-by tests/61–80/66.py::T66::t15
 	@classmethod
 	def ledger_path(cls, turns_dir: Path, turn_key: str) -> Path:
 		return Path(turns_dir) / f'{cls.__safe_key(turn_key)}{cls.SUFFIX}'
@@ -439,6 +440,7 @@ class UnresolvedActionLedger:
 	# @used-by tests/61–80/66.py::T66::t12
 	# @used-by tests/61–80/66.py::T66::t13
 	# @used-by tests/61–80/66.py::T66::t14
+	# @used-by tests/61–80/66.py::T66::t15
 	# @used-by tests/61–80/66.py::T66::t6
 	@classmethod
 	def read_unresolved(cls, turns_dir: Path | None, turn_key: str | None, *, conversation_id: str | None=None) -> list[dict[str, Any]]:
