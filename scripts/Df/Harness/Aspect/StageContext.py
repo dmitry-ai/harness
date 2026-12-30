@@ -14,6 +14,9 @@ class StageContext:
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.for_turn_stop()`
 	# @used-by :meth:`StageContext.for_baseline()`
 	# @used-by :meth:`StageContext.with_tool_args()`
+	# @used-by tests/161–180/165.py::T165::_eval
+	# @used-by tests/161–180/165.py::T165::t5
+	# @used-by tests/161–180/165.py::T165::t8
 	# @used-by tests/1–20/14.py::T14::t10
 	# @used-by tests/1–20/14.py::T14::t14
 	# @used-by tests/1–20/14.py::T14::t18
@@ -54,6 +57,7 @@ class StageContext:
 		self.extra: dict[str, Any] = dict(extra) if isinstance(extra, dict) else {}
 		self.policy: TurnAspectPolicy | None = policy
 		self.__cache: dict[str, Any] = {}
+	# @used-by :meth:`Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck.CoreFixModuleScopeCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__evaluate_staged()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpDiAbiCompatibilityCheck.PhpDiAbiCompatibilityCheck.evaluate()`
@@ -163,6 +167,7 @@ class StageContext:
 	def py_ast(self) -> Any:
 		from Df.Harness.Aspect.Providers.PythonAstProvider import PythonAstProvider
 		return self.get_or_compute('py_ast', lambda: PythonAstProvider.parse(self.raw_text()))
+	# @used-by :meth:`Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck.CoreFixModuleScopeCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__evaluate_staged()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpDiAbiCompatibilityCheck.PhpDiAbiCompatibilityCheck.evaluate()`

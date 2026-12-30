@@ -113,8 +113,12 @@ class T36(unittest.TestCase):
 		# "Enforce SCOPE-1 gating for privileged magento-deploy flags and setup:db:status classification":
 		# https://github.com/dmitry-ai/harness/issues/1158
 		# RATCHET-OK: Issue #1158 adds registered waivable Magento aspect magento.env_config_transfer (priority 132) to apps/magento/app.json
-		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown', 'magento.env_config_transfer', 'magento.module_release', 'magento.php_test_hygiene', 'magento.php_di_abi_compatibility'), tuple((s.id for s in specs)))
-		self.assertEqual('Df.Apps.Magento.Aspect.MagentoEnvConfigTransferCheck', specs[3].module_path)
+		# 2026-12-30
+		# "Enforce shared module scope for Magento core di.xml bindings":
+		# https://github.com/dmitry-ai/harness/issues/1328
+		# RATCHET-OK: Issue #1328 adds registered waivable Magento aspect magento.core_fix_module_scope (priority 147) to apps/magento/app.json
+		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown', 'magento.env_config_transfer', 'magento.module_release', 'magento.php_test_hygiene', 'magento.php_di_abi_compatibility', 'magento.core_fix_module_scope'), tuple((s.id for s in specs)))
+		self.assertEqual(('Df.Apps.Magento.Aspect.MagentoEnvConfigTransferCheck', 'Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck'), (specs[3].module_path, specs[7].module_path))
 		self.assertTrue(all((Polarity.DEFAULT_ENFORCED == s.polarity and s.waivable and bool(s.description) for s in specs)))
 		found = AppRegistry.find_aspect_spec('magento.module_release', primary=self._WT)
 		self.assertIsNotNone(found)

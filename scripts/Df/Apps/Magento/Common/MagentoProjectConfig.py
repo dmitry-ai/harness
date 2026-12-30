@@ -41,6 +41,7 @@ class MagentoProjectConfig:
 	def is_owned_module(self, package_name: str) -> bool:
 		return None is not self.module_scope(package_name)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck.CoreFixModuleScopeCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.classify()`
 	# @used-by :meth:`Df.Apps.Magento.Common.VendorPathClassifier.VendorPathClassifier.classify_bytes()`
 	# @used-by :meth:`MagentoProjectConfig.is_owned_module()`
@@ -66,6 +67,7 @@ class MagentoProjectConfig:
 	def reference_policy(self) -> dict[str, Any]:
 		return dict(self.__reference_policy)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck.CoreFixModuleScopeCheck.evaluate()`
 	# @used-by tests/1–20/12.py::T12::t1
 	def shared_modules(self) -> tuple[str, ...]:
 		return tuple(sorted((k for k, v in self.__owned_modules.items() if 'shared' == v)))
@@ -137,6 +139,7 @@ class MagentoProjectConfig:
 			out[norm_pkg] = norm_scope
 		return out
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck.CoreFixModuleScopeCheck.__resolve_pkg_and_config()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CorePatchAnnotationSpecification.CorePatchAnnotationSpecification.classify_store_diff()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__check_store_target()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__validate_code_file()`
