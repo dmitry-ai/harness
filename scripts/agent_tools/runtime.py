@@ -247,6 +247,7 @@ def sanctioned_addon_code_roots(config=None):
 # @used-by :func:`resolve_opencode_paths()`
 # @used-by :func:`role_settings()`
 # @used-by :func:`using()`
+# @used-by :meth:`Df.Harness.Deploy.StorefrontVerifier.StorefrontVerifier.cdp_console_probe()`
 # @used-by :meth:`Df.Harness.Git.CommitTagger.CommitTagger.__configured_tz()`
 # @used-by :meth:`Df.Harness.Git.RetroTagger.RetroTagger.__configured_tz()`
 # @used-by :meth:`Df.Harness.Meta.ProjectIdentity.ProjectIdentity.resolve_ag_paths_safe()`

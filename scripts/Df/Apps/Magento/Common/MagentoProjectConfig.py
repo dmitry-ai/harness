@@ -158,6 +158,7 @@ class MagentoProjectConfig:
 	# @used-by tests/101–120/118.py::T118::t7
 	# @used-by tests/121–140/125.py::T125::_mk_store
 	# @used-by tests/121–140/127.py::T127::t4
+	# @used-by tests/161–180/167.py::T167::_seed_env
 	# @used-by tests/1–20/12.py::T12::t1
 	# @used-by tests/1–20/12.py::T12::t15
 	# @used-by tests/1–20/15.py::T15::_build_project

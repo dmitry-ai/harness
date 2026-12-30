@@ -14,6 +14,7 @@ _REAL_POPEN = subprocess.Popen
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class HeadlessShell:
 	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
+	# @used-by :meth:`Df.Harness.Deploy.StorefrontVerifier.StorefrontVerifier.cdp_console_probe()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__lazy_headless_fetch()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__run_browser_url()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__shell_ctx()`
@@ -28,6 +29,7 @@ class HeadlessShell:
 		self.browser_ws = None
 		self.version = None
 	# 2026-12-23 "Harden pytest narrowing guards and host browser slot scheduling": https://github.com/dmitry-ai/harness/issues/862
+	# @used-by :meth:`Df.Harness.Deploy.StorefrontVerifier.StorefrontVerifier.cdp_console_probe()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__lazy_headless_fetch()`
 	# @used-by :meth:`Df.Harness.Research.BatchCollector.BatchCollector.__run_browser_url()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__shell_ctx()`
@@ -54,6 +56,7 @@ class HeadlessShell:
 			self.close()
 			raise
 		return self
+	# @used-by :meth:`Df.Harness.Deploy.StorefrontVerifier.StorefrontVerifier.cdp_console_probe()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__shell_ctx()`
 	def __exit__(self, exc_type, exc, tb):
 		self.close()

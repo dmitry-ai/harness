@@ -10,9 +10,11 @@ _SCRIPT_STYLE_RE = re.compile(r'(?is)<(?:script|style)\b[^>]*>.*?</(?:script|sty
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class DomPoller:
 	# @used-by :func:`agent_tools.text_browser._poll_dom_on_session()`
+	# @used-by :meth:`Df.Harness.Deploy.StorefrontVerifier.StorefrontVerifier.__settle_and_drain()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__poll_target()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
+	# @used-by tests/161–180/167.py::T167::t2
 	# @used-by tests/21–40/27.py::T27::_poll_dom
 	# @used-by tests/21–40/27.py::T27::t5
 	def __init__(self, cdp_sess, session_id, timeout, *, single_pass=False, settle=0.0):
@@ -21,6 +23,10 @@ class DomPoller:
 		self.__timeout = timeout
 		self.__single = single_pass
 		self.__settle = settle
+		# 2026-12-30
+		# "Verify browser console errors in StorefrontVerifier":
+		# https://github.com/dmitry-ai/harness/issues/1320
+		self.__settled = False
 	# 2026-12-10 "Settle SPA content before DomPoller returns authenticated captures": https://github.com/dmitry-ai/harness/issues/673
 	# @used-by :meth:`DomPoller.__step()`
 	def __advance(self, val: dict, state: dict) -> bool:
@@ -65,13 +71,32 @@ class DomPoller:
 				raise
 		return done
 	# @used-by :func:`agent_tools.text_browser._poll_dom_on_session()`
+	# @used-by :meth:`Df.Harness.Deploy.StorefrontVerifier.StorefrontVerifier.__settle_and_drain()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__poll_target()`
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
+	# @used-by tests/161–180/167.py::T167::t2
 	# @used-by tests/21–40/27.py::T27::_poll_dom
 	# @used-by tests/21–40/27.py::T27::t5
 	def poll(self):
+		# 2026-12-30
+		# "Verify browser console errors in StorefrontVerifier":
+		# https://github.com/dmitry-ai/harness/issues/1320
+		self.__settled = False
 		deadline, state = (time.time() + max(1.0, float(self.__timeout)), {'data': None, 'seen': None, 'marker': None, 'since': time.time()})
-		while not self.__step(state) and (not self.__single) and (time.time() < deadline):
+		while True:
+			if self.__step(state):
+				self.__settled = True
+				break
+			if self.__single or time.time() >= deadline:
+				break
 			time.sleep(0.3)
 		return state['data']
+	# 2026-12-30
+	# "Verify browser console errors in StorefrontVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1320
+	# @used-by :meth:`Df.Harness.Deploy.StorefrontVerifier.StorefrontVerifier.__settle_and_drain()`
+	# @used-by tests/161–180/167.py::T167::t2
+	@property
+	def settled(self) -> bool:
+		return self.__settled

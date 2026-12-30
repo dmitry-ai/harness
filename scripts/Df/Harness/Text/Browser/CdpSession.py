@@ -9,6 +9,7 @@ from Df.Harness.lib.browser import NODE_MUX_SESSION, dfh_node_binary
 from agent_tools.runtime import settings
 # 2026-11-27 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class CdpSession:
+	# @used-by :meth:`Df.Harness.Deploy.StorefrontVerifier.StorefrontVerifier.cdp_console_probe()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__bind_anchor()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__init_sentinel()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
@@ -21,6 +22,8 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
 	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__mux()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__run_mux()`
+	# @used-by tests/161–180/167.py::T167::t1
+	# @used-by tests/161–180/167.py::T167::t8
 	# @used-by tests/1–20/5.py::T5::t14
 	def __init__(self, browser_ws, config=None, *, cdp_call=None):
 		self.browser_ws = browser_ws
@@ -29,6 +32,17 @@ class CdpSession:
 		self.__proc = None
 		self.__req_id = 0
 		self.__session_targets = {}
+		# 2026-12-30
+		# "Verify browser console errors in StorefrontVerifier":
+		# https://github.com/dmitry-ai/harness/issues/1320
+		self.__dropped_events = 0
+		self.__error_only = False
+		self.__event_cap = 512
+		self.__event_methods: frozenset[str] = frozenset()
+		self.__event_sid: str | None = None
+		self.__events: list[dict] = []
+		self.__req_urls: dict[str, str] = {}
+	# @used-by :meth:`Df.Harness.Deploy.StorefrontVerifier.StorefrontVerifier.cdp_console_probe()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__bind_anchor()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__init_sentinel()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
@@ -41,6 +55,8 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
 	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__mux()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__run_mux()`
+	# @used-by tests/161–180/167.py::T167::t1
+	# @used-by tests/161–180/167.py::T167::t8
 	# @used-by tests/1–20/5.py::T5::t14
 	def __enter__(self):
 		if None is self.__override:
@@ -63,6 +79,7 @@ class CdpSession:
 				self.close()
 				raise
 		return self
+	# @used-by :meth:`Df.Harness.Deploy.StorefrontVerifier.StorefrontVerifier.cdp_console_probe()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__bind_anchor()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__init_sentinel()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
@@ -75,9 +92,25 @@ class CdpSession:
 	# @used-by :meth:`Df.Harness.Text.Browser.HeadlessDomCollector.HeadlessDomCollector.__capture_in_shell()`
 	# @used-by :meth:`Df.Harness.Text.Browser.PreflightChecker.PreflightChecker.__mux()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.__run_mux()`
+	# @used-by tests/161–180/167.py::T167::t1
+	# @used-by tests/161–180/167.py::T167::t8
 	def __exit__(self, exc_type, exc, tb):
 		self.close()
 		return False
+	# 2026-12-30
+	# "Verify browser console errors in StorefrontVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1320
+	# @used-by :meth:`CdpSession.__read_reply()`
+	# @used-by :meth:`CdpSession.drain_events()`
+	def __buffer_event(self, msg) -> None:
+		if isinstance(msg, dict) and msg.get('event') in self.__event_methods and ((not self.__event_sid) or msg.get('sessionId') == self.__event_sid):
+			params = msg.get('params') if isinstance(msg.get('params'), dict) else {}
+			kept = CdpSession.__filter_error_event(msg['event'], params, self.__req_urls) if self.__error_only else params
+			if None is not kept:
+				if self.__event_cap > len(self.__events):
+					self.__events.append({'event': msg['event'], 'params': kept, 'sessionId': str(msg.get('sessionId') or '')})
+				else:
+					self.__dropped_events += 1
 	# @used-by :meth:`CdpSession.close()`
 	def __close_streams(self, proc) -> None:
 		for stream in (proc.stdin, proc.stdout, proc.stderr):
@@ -86,6 +119,7 @@ class CdpSession:
 					stream.close()
 				except OSError:
 					pass
+	# @used-by :meth:`CdpSession.enable_events()`
 	# @used-by :meth:`CdpSession.send()`
 	def __read_reply(self, method: str, rid: int):
 		while True:
@@ -95,12 +129,28 @@ class CdpSession:
 				tail = err_tail or 'EOF'
 				raise RuntimeError(f'CDP session closed during {method}: {tail}')
 			msg = json.loads(line)
-			if isinstance(msg, dict) and msg.get('req_id') == rid:
-				if 'error' in msg:
-					raise RuntimeError(f'CDP {method} error: ' + json.dumps(msg['error']))
-				r = msg.get('result', {})
-				break
+			# 2026-12-30
+			# "Verify browser console errors in StorefrontVerifier":
+			# https://github.com/dmitry-ai/harness/issues/1320
+			if isinstance(msg, dict):
+				if 'event' in msg:
+					self.__buffer_event(msg)
+				elif msg.get('req_id') == rid:
+					if 'error' in msg:
+						raise RuntimeError(f'CDP {method} error: ' + json.dumps(msg['error']))
+					r = msg.get('result', {})
+					break
 		return r
+	# 2026-12-30
+	# "Verify browser console errors in StorefrontVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1320
+	# @used-by :meth:`CdpSession.close()`
+	# @used-by :meth:`CdpSession.enable_events()`
+	def __reset_event_state(self, methods: frozenset[str]=frozenset(), sid: str | None=None, error_only: bool=False) -> None:
+		self.__dropped_events, self.__error_only = (0, error_only)
+		self.__event_methods, self.__event_sid = (methods, sid)
+		self.__events.clear()
+		self.__req_urls.clear()
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__set_sentinel_cookie()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.__capture_via_cdp()`
 	# @used-by :meth:`Df.Harness.Text.Browser.GuardedCdp.GuardedCdp.__poll_target()`
@@ -125,6 +175,10 @@ class CdpSession:
 	def close(self):
 		proc = self.__proc
 		self.__proc = None
+		# 2026-12-30
+		# "Verify browser console errors in StorefrontVerifier":
+		# https://github.com/dmitry-ai/harness/issues/1320
+		self.__reset_event_state()
 		if None is not proc:
 			# 2026-12-29
 			# "Enforce try-finally subprocess teardown in WatchdogRunner, PytestWorkstealRunner, and CdpSession":
@@ -154,6 +208,51 @@ class CdpSession:
 			except Exception:
 				pass
 		self.__session_targets.pop(session_id, None)
+	# 2026-12-30
+	# "Verify browser console errors in StorefrontVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1320
+	# @used-by tests/161–180/167.py::T167::t1
+	# @used-by tests/161–180/167.py::T167::t8
+	def drain_events(self) -> list[dict]:
+		if None is not self.__override:
+			target_url = self.__session_targets.get(self.__event_sid, self.browser_ws) if self.__event_sid else self.browser_ws
+			res = self.__override(target_url, '__drain_events__', {'event_methods': sorted(self.__event_methods), 'sessionId': self.__event_sid or ''})
+			for ev in (res.get('events') if isinstance(res, dict) and isinstance(res.get('events'), list) else ()):
+				self.__buffer_event(ev)
+		r = list(self.__events)
+		self.__events.clear()
+		return r
+	# 2026-12-30
+	# "Verify browser console errors in StorefrontVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1320
+	# @used-by tests/161–180/167.py::T167::t8
+	@property
+	def dropped_events(self) -> int:
+		return self.__dropped_events
+	# 2026-12-30
+	# "Verify browser console errors in StorefrontVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1320
+	# @used-by tests/161–180/167.py::T167::t1
+	# @used-by tests/161–180/167.py::T167::t8
+	def enable_events(self, methods, *, session_id=None, max_events=512, error_only=False) -> dict:
+		clean = frozenset((str(m).strip() for m in (methods or ()) if str(m or '').strip()))
+		if not clean:
+			raise ValueError('enable_events requires a non-empty methods allowlist')
+		self.__event_cap = max(1, min(int(max_events), 4096))
+		self.__reset_event_state(clean, str(session_id or '').strip() or None, bool(error_only))
+		if None is not self.__override:
+			target_url = self.__session_targets.get(self.__event_sid, self.browser_ws) if self.__event_sid else self.browser_ws
+			res = self.__override(target_url, '__subscribe_events__', {'error_only': self.__error_only, 'event_methods': sorted(clean), 'sessionId': self.__event_sid or ''})
+			r = res if isinstance(res, dict) else {'subscribed': True}
+		else:
+			if None is self.__proc or None is self.__proc.stdin or None is self.__proc.stdout:
+				raise RuntimeError('Persistent CDP session is not open')
+			self.__req_id += 1
+			wire = {'error_only': self.__error_only, 'event_methods': sorted(clean), 'req_id': self.__req_id, 'subscribe_events': True, **({'sessionId': self.__event_sid} if self.__event_sid else {})}
+			self.__proc.stdin.write(json.dumps(wire) + '\n')
+			self.__proc.stdin.flush()
+			r = self.__read_reply('__subscribe_events__', self.__req_id)
+		return r
 	# @used-by :meth:`CdpSession.attach_target()`
 	# @used-by :meth:`CdpSession.detach_target()`
 	# @used-by :meth:`Df.Harness.Text.Browser.AnchorStatusChecker.AnchorStatusChecker.__set_sentinel_cookie()`
@@ -179,6 +278,51 @@ class CdpSession:
 			self.__proc.stdin.flush()
 			r = self.__read_reply(method, self.__req_id)
 		return r
+	# 2026-12-30
+	# "Verify browser console errors in StorefrontVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1320
+	# @used-by :meth:`CdpSession.__buffer_event()`
+	@staticmethod
+	def __filter_error_event(method: str, params: dict, req_urls: dict[str, str]) -> dict | None:
+		if method.startswith('Network.'):
+			r: dict | None = CdpSession.__filter_network_event(method, params, req_urls)
+		elif 'Runtime.consoleAPICalled' == method:
+			r = params if 'error' == params.get('type') else None
+		elif 'Log.entryAdded' == method:
+			r = params if 'error' == (params.get('entry') or {}).get('level') else None
+		else:
+			r = params
+		return r
+	# 2026-12-30
+	# "Verify browser console errors in StorefrontVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1320
+	# @used-by :meth:`CdpSession.__filter_error_event()`
+	@staticmethod
+	def __filter_network_event(method: str, params: dict, req_urls: dict[str, str]) -> dict | None:
+		rid = str(params.get('requestId') or '')
+		if 'Network.requestWillBeSent' == method:
+			CdpSession.__record_req_url(rid, params, req_urls)
+			r: dict | None = None
+		elif 'Network.responseReceived' == method:
+			req_urls.pop(rid, None)
+			r = params if 400 <= int((params.get('response') or {}).get('status') or 0) else None
+		elif 'Network.loadingFailed' == method:
+			u = str(params.get('url') or '') or req_urls.pop(rid, '')
+			r = None if params.get('canceled') else ({**params, 'url': u} if u else params)
+		else:
+			r = params
+		return r
+	# 2026-12-30
+	# "Verify browser console errors in StorefrontVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1320
+	# @used-by :meth:`CdpSession.__filter_network_event()`
+	@staticmethod
+	def __record_req_url(rid: str, params: dict, req_urls: dict[str, str]) -> None:
+		u = str((params.get('request') or {}).get('url') or '')
+		if rid and u:
+			if 2048 <= len(req_urls):
+				req_urls.pop(next(iter(req_urls)), None)
+			req_urls[rid] = u
 	# 2026-12-29
 	# "Enforce try-finally subprocess teardown in WatchdogRunner, PytestWorkstealRunner, and CdpSession":
 	# https://github.com/dmitry-ai/harness/issues/1238

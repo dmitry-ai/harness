@@ -63,6 +63,7 @@ class EnvironmentRegistry:
 	# @used-by :meth:`EnvironmentRegistry.direct_upstreams()`
 	# @used-by :meth:`EnvironmentRegistry.upstream_chain()`
 	# @used-by tests/101–120/118.py::T118::t5
+	# @used-by tests/161–180/167.py::T167::t6
 	# @used-by tests/1–20/7.py::T7::t9
 	# @used-by tests/21–40/30.py::T30::t14
 	# @used-by tests/21–40/30.py::T30::t7

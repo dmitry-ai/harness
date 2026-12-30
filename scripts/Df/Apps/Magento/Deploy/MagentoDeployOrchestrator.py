@@ -55,6 +55,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 	# @used-by tests/101–120/118.py::T118::t7
 	# @used-by tests/161–180/163.py::T163::t5
 	# @used-by tests/161–180/163.py::T163::t6
+	# @used-by tests/161–180/167.py::T167::t6
 	# @used-by tests/1–20/15.py::T15::_preseed
 	# @used-by tests/1–20/15.py::T15::_warm_deploy
 	# @used-by tests/1–20/15.py::T15::t10
@@ -455,6 +456,7 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 			raise ValueError(f'Unsafe run_id: {run_id!r}')
 		return PayloadWorkspace.stage_files(target, dict(files), delete_paths=delete_paths)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
+	# @used-by tests/161–180/167.py::T167::t6
 	# @used-by tests/1–20/15.py::T15::_warm_deploy
 	# @used-by tests/1–20/15.py::T15::t9
 	# @used-by tests/21–40/32.py::T32::t12
@@ -463,7 +465,11 @@ class MagentoDeployOrchestrator(AbstractDeployOrchestrator):
 		# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 		raw_hdrs = env_cfg.get('verify_headers') or (env_cfg.get('extra') or {}).get('verify_headers')
 		hdrs = raw_hdrs if isinstance(raw_hdrs, Mapping) else None
-		ver = self.__verifier.verify(env_cfg.get('verify_urls') or (), asset_urls=env_cfg.get('critical_assets') or (), headers=hdrs)
+		# 2026-12-30
+		# "Verify browser console errors in StorefrontVerifier":
+		# https://github.com/dmitry-ai/harness/issues/1320
+		verifier = self.__verifier.with_env_options(env_cfg) if hasattr(self.__verifier, 'with_env_options') else self.__verifier
+		ver = verifier.verify(env_cfg.get('verify_urls') or (), asset_urls=env_cfg.get('critical_assets') or (), headers=hdrs)
 		receipt = self.receipts.save(env_cfg['name'], repo_heads=repo_heads, non_git_digests=non_git_digests or {}, payload_sha256=payload_sha256, valid=bool(ver['valid']), checks=ver['checks'], conversation_id=conversation_id, owner=owner or '')
 		return {'receipt': receipt, 'valid': bool(ver['valid']), 'verification': ver}
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972

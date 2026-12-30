@@ -250,7 +250,11 @@ class MagentoCliAdapter:
 		urls, assets, timeout = (tuple(getattr(args, 'url', None) or ()), tuple(getattr(args, 'asset_url', None) or ()), float(getattr(args, 'http_timeout', 30.0) or 30.0))
 		ec, env_name = (ctx['ec'], ctx['env_name'])
 		if urls or assets or 30.0 != timeout:
-			ver = ver_obj.verify(urls or ec.get('verify_urls') or (), asset_urls=assets or ec.get('critical_assets') or (), timeout=timeout, headers=cls.__env_verify_headers(ec))
+			# 2026-12-30
+			# "Verify browser console errors in StorefrontVerifier":
+			# https://github.com/dmitry-ai/harness/issues/1320
+			eff_ver = ver_obj.with_env_options(ec) if hasattr(ver_obj, 'with_env_options') else ver_obj
+			ver = eff_ver.verify(urls or ec.get('verify_urls') or (), asset_urls=assets or ec.get('critical_assets') or (), timeout=timeout, headers=cls.__env_verify_headers(ec))
 			rec = orch.receipts.save(ec['name'], repo_heads=ctx['heads'], non_git_digests=ctx['ng'], payload_sha256=ctx['p_sha'], valid=bool(ver['valid']), checks=ver['checks'], conversation_id=str(getattr(args, 'conversation', '') or ''), owner=str(getattr(args, 'owner', '') or ''))
 			# 2026-12-30
 			# "Verify local Magento sales_sequence_profile suffix against port":
@@ -374,6 +378,7 @@ class MagentoCliAdapter:
 	# @used-by :meth:`MagentoCliAdapter.exec_deploy()`
 	# @used-by tests/161–180/163.py::T163::t5
 	# @used-by tests/161–180/163.py::T163::t6
+	# @used-by tests/161–180/167.py::T167::t6
 	# @used-by tests/1–20/17.py::T17::t13
 	# @used-by tests/1–20/17.py::T17::t14
 	# @used-by tests/21–40/32.py::T32::t12

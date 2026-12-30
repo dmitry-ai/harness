@@ -169,13 +169,18 @@ class AbstractDeployOrchestrator(ABC):
 		return (rb_res, rb_bad, q)
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :meth:`AbstractDeployOrchestrator.__verify_and_finalize()`
+	# @used-by tests/161–180/167.py::T167::t6
 	def __run_verify(self, env_cfg: dict[str, Any], context: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
 		if context.get('skip_verify'):
 			r = ({'checks': [], 'errors': [], 'skipped': True, 'valid': True}, ['VERIFY_SKIPPED_NO_RECEIPT'])
 		else:
 			v_hdrs = env_cfg.get('verify_headers') or (env_cfg.get('extra') or {}).get('verify_headers')
 			v_kw: dict[str, Any] = {'headers': v_hdrs} if isinstance(v_hdrs, Mapping) and v_hdrs else {}
-			r = (self.__verifier.verify(env_cfg.get('verify_urls') or (), asset_urls=env_cfg.get('critical_assets') or (), **v_kw), [])
+			# 2026-12-30
+			# "Verify browser console errors in StorefrontVerifier":
+			# https://github.com/dmitry-ai/harness/issues/1320
+			ver = self.__verifier.with_env_options(env_cfg) if hasattr(self.__verifier, 'with_env_options') else self.__verifier
+			r = (ver.verify(env_cfg.get('verify_urls') or (), asset_urls=env_cfg.get('critical_assets') or (), **v_kw), [])
 		return r
 	# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
 	# @used-by :meth:`AbstractDeployOrchestrator.__verify_and_finalize()`
@@ -337,6 +342,7 @@ class AbstractDeployOrchestrator(ABC):
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.lease_action()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.verify_local()`
 	# @used-by tests/101–120/118.py::T118::t5
+	# @used-by tests/161–180/167.py::T167::t6
 	# @used-by tests/1–20/7.py::T7::t14
 	# @used-by tests/21–40/32.py::T32::t11
 	# @used-by tests/21–40/39.py::T39::t11
