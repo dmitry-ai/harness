@@ -4,6 +4,10 @@ from collections.abc import Sequence
 from pathlib import Path
 from Df.Harness.Git.GlobalIgnoreSyncer import GIT_IGNORE_END, GIT_IGNORE_START, HARNESS_GLOBAL_IGNORE_PATTERNS, GlobalIgnoreSyncer
 from Df.Harness.Git.WorktreeExcludeManager import WorktreeExcludeManager
+# 2026-12-30
+# "Configure global Git core.fsync durability settings during host install-global":
+# https://github.com/dmitry-ai/harness/issues/1430
+from Df.Harness.Git.WorktreeFsyncer import WorktreeFsyncer
 from Df.Harness.lib.worktree import dfh_prepare_worktrees_base_dir
 from .path_cache import resolve_code_anchor
 from .shell_audit import normalize_host_path
@@ -12,10 +16,17 @@ import subprocess
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 _MODULE_PRIMARY = Path(__file__).resolve().parents[2]
 _NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+# @used-by :func:`_sync_global_git_fsync()`
 # @used-by :func:`finalize_install_result()`
 # @used-by :func:`resolve_managed_git_ignore_target()`
 def _is_canonical_primary(primary: Path) -> bool:
 	return resolve_code_anchor(primary) == resolve_code_anchor(_MODULE_PRIMARY)
+# 2026-12-30
+# "Configure global Git core.fsync durability settings during host install-global":
+# https://github.com/dmitry-ai/harness/issues/1430
+# @used-by :func:`_sync_global_git_fsync()`
+def _skipped_git_fsync_report() -> dict:
+	return {'changed': False, 'issues': [], 'reason': 'isolated_primary', 'skipped': True, 'valid': True}
 # @used-by :func:`finalize_install_result()`
 def _skipped_git_ignore_report() -> dict:
 	return {'valid': True, 'skipped': True, 'reason': 'isolated_primary', 'path': None, 'changed': False, 'patterns': list(HARNESS_GLOBAL_IGNORE_PATTERNS), 'issues': []}
@@ -23,12 +34,24 @@ def _skipped_git_ignore_report() -> dict:
 # @used-by :func:`finalize_install_result()`
 def _skipped_meta_git_ignores_report() -> dict:
 	return {'valid': True, 'skipped': True, 'reason': 'isolated_primary', 'checked_count': 0, 'changed_count': 0, 'projects': [], 'written': [], 'issues': []}
+# 2026-12-30
+# "Configure global Git core.fsync durability settings during host install-global":
+# https://github.com/dmitry-ai/harness/issues/1430
+# @used-by :func:`finalize_install_result()`
+def _sync_global_git_fsync(result: dict, primary: Path, *, check: bool, git_ignore_path: Path | str | None) -> None:
+	gf = WorktreeFsyncer.ensure_global_git_fsync(check=check) if None is git_ignore_path and _is_canonical_primary(Path(primary)) else _skipped_git_fsync_report()
+	result['git_fsync'] = gf
+	if not gf.get('valid'):
+		result['valid'] = False
+		result.setdefault('issues', []).extend(gf.get('issues') or [])
 # @used-by :func:`agent_tools.worktree_flow._dispatch_single_with_budget()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land()`
 # @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 def ensure_worktree_dir_ignored(base_dir: Path | str) -> dict:
 	return WorktreeExcludeManager(base_dir).ensure()
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_install_native_profiles()`
+# @used-by tests/181–200/192.py::T192::t10
+# @used-by tests/181–200/192.py::T192::t9
 # @used-by tests/1–20/8.py::T8::t5
 def finalize_install_result(result: dict, all_declared: list, names: list, primary: Path, *, check: bool=False, git_ignore_path: Path | str | None=None, meta_roots: Sequence[Path | str] | None=None) -> dict:
 	result['skipped_disabled'] = [name for name in all_declared if name not in names]
@@ -48,6 +71,10 @@ def finalize_install_result(result: dict, all_declared: list, names: list, prima
 	if not mgi.get('valid'):
 		result['valid'] = False
 		result.setdefault('issues', []).extend(mgi.get('issues') or [])
+	# 2026-12-30
+	# "Configure global Git core.fsync durability settings during host install-global":
+	# https://github.com/dmitry-ai/harness/issues/1430
+	_sync_global_git_fsync(result, primary, check=check, git_ignore_path=git_ignore_path)
 	from .runtime_snapshot import finalize_native_install
 	return finalize_native_install(result, primary, check=check)
 # @used-by unused

@@ -111,3 +111,90 @@ class T192(unittest.TestCase):
 			with mock.patch('Df.Harness.Git.WorktreeFsyncer.SystemGitResolver.resolve', return_value='git'), mock.patch('Df.Harness.Git.WorktreeFsyncer.subprocess.run', return_value=ok) as m_run:
 				self.assertEqual(b'a.py\x00', WorktreeFsyncer._git_diff_names(Path(td), 'a', 'b'))
 			self.assertIn('--no-optional-locks', m_run.call_args[0][0])
+	# 2026-12-30
+	# "Configure global Git core.fsync durability settings during host install-global":
+	# https://github.com/dmitry-ai/harness/issues/1430
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t8(self) -> None:
+		from Df.Harness.Git.WorktreeFsyncer import WorktreeFsyncer
+		state: dict[str, str] = {}
+		# 2026-12-30
+		# "Configure global Git core.fsync durability settings during host install-global":
+		# https://github.com/dmitry-ai/harness/issues/1430
+		# @used-by :meth:`T192.t8()`
+		def fake_run(cmd, **_kw):
+			key = cmd[-1] if '--get' in cmd else cmd[-2]
+			if '--get' in cmd:
+				val = state.get(key)
+				r = SimpleNamespace(returncode=0 if None is not val else 1, stdout=f'{val}\n' if None is not val else '', stderr='')
+			else:
+				state[key] = cmd[-1]
+				r = SimpleNamespace(returncode=0, stdout='', stderr='')
+			return r
+		with mock.patch('Df.Harness.Git.WorktreeFsyncer.SystemGitResolver.resolve', return_value='git'), mock.patch('Df.Harness.Git.WorktreeFsyncer.subprocess.run', side_effect=fake_run):
+			self.assertFalse(WorktreeFsyncer.ensure_global_git_fsync(check=True)['valid'])
+			res = WorktreeFsyncer.ensure_global_git_fsync(check=False)
+			self.assertTrue(res['valid'])
+			self.assertEqual({'core.fsync': 'all', 'core.fsyncMethod': 'fsync'}, state)
+			self.assertTrue(WorktreeFsyncer.ensure_global_git_fsync(check=True)['valid'])
+	# 2026-12-30
+	# "Configure global Git core.fsync durability settings during host install-global":
+	# https://github.com/dmitry-ai/harness/issues/1430
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t9(self) -> None:
+		from agent_tools import git_ignore
+		with tempfile.TemporaryDirectory() as td:
+			prim = Path(td)
+			with mock.patch('agent_tools.runtime_snapshot.finalize_native_install', side_effect=lambda res, *_a, **_kw: res):
+				out = git_ignore.finalize_install_result({'valid': True, 'issues': [], 'written': []}, [], [], prim, check=True)
+			self.assertTrue(out['git_fsync']['skipped'])
+			with mock.patch.object(git_ignore, '_is_canonical_primary', return_value=True), mock.patch.object(git_ignore, 'resolve_managed_git_ignore_target', return_value=None), mock.patch.object(git_ignore, 'sync_meta_project_git_ignores', return_value={'valid': True, 'written': [], 'issues': []}), mock.patch('Df.Harness.Git.WorktreeFsyncer.WorktreeFsyncer.ensure_global_git_fsync', return_value={'valid': True, 'changed': False, 'issues': []}) as m_fsync, mock.patch('agent_tools.runtime_snapshot.finalize_native_install', side_effect=lambda res, *_a, **_kw: res):
+				out2 = git_ignore.finalize_install_result({'valid': True, 'issues': [], 'written': []}, [], [], prim, check=True)
+			self.assertTrue(out2['valid'])
+			m_fsync.assert_called_once_with(check=True)
+	# 2026-12-30
+	# "Configure global Git core.fsync durability settings during host install-global":
+	# https://github.com/dmitry-ai/harness/issues/1430
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t10(self) -> None:
+		from Df.Harness.Git.WorktreeFsyncer import WorktreeFsyncer
+		from agent_tools import git_ignore
+		seen_cmds: list[list[str]] = []
+		# 2026-12-30
+		# "Configure global Git core.fsync durability settings during host install-global":
+		# https://github.com/dmitry-ai/harness/issues/1430
+		# @used-by :meth:`T192.t10()`
+		def fake_err(cmd, **_kw):
+			seen_cmds.append(list(cmd))
+			return SimpleNamespace(returncode=128, stdout='', stderr='bad config')
+		with mock.patch('Df.Harness.Git.WorktreeFsyncer.SystemGitResolver.resolve', return_value='git'), mock.patch('Df.Harness.Git.WorktreeFsyncer.subprocess.run', side_effect=fake_err):
+			err_res = WorktreeFsyncer.ensure_global_git_fsync(check=True)
+		self.assertFalse(err_res['valid'])
+		self.assertEqual('~/.gitconfig', err_res['issues'][0]['file'])
+		self.assertIn('bad config', err_res['issues'][0]['message'])
+		with tempfile.TemporaryDirectory() as td, mock.patch.object(git_ignore, '_is_canonical_primary', return_value=True), mock.patch.object(git_ignore, 'resolve_managed_git_ignore_target', return_value=None), mock.patch.object(git_ignore, 'sync_meta_project_git_ignores', return_value={'valid': True, 'written': [], 'issues': []}), mock.patch('Df.Harness.Git.WorktreeFsyncer.WorktreeFsyncer.ensure_global_git_fsync', return_value=err_res), mock.patch('agent_tools.runtime_snapshot.finalize_native_install', side_effect=lambda res, *_a, **_kw: res):
+			out = git_ignore.finalize_install_result({'valid': True, 'issues': [], 'written': []}, [], [], Path(td), check=True)
+		self.assertFalse(out['valid'])
+		self.assertEqual('~/.gitconfig', out['issues'][0]['file'])
+	# 2026-12-30
+	# "Configure global Git core.fsync durability settings during host install-global":
+	# https://github.com/dmitry-ai/harness/issues/1430
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t11(self) -> None:
+		from Df.Harness.Git.WorktreeFsyncer import WorktreeFsyncer
+		cmds: list[list[str]] = []
+		# 2026-12-30
+		# "Configure global Git core.fsync durability settings during host install-global":
+		# https://github.com/dmitry-ai/harness/issues/1430
+		# @used-by :meth:`T192.t11()`
+		def fake_run(cmd, **_kw):
+			cmds.append(list(cmd))
+			return SimpleNamespace(returncode=1 if '--get' in cmd else 0, stdout='', stderr='')
+		with mock.patch('Df.Harness.Git.WorktreeFsyncer.SystemGitResolver.resolve', return_value='git'), mock.patch('Df.Harness.Git.WorktreeFsyncer.subprocess.run', side_effect=fake_run):
+			res = WorktreeFsyncer.ensure_global_git_fsync(check=False)
+		self.assertTrue(res['valid'])
+		self.assertTrue(all('--replace-all' in c for c in cmds if '--get' not in c))
