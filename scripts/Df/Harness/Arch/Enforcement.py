@@ -25,6 +25,7 @@ class Enforcement:
 	# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419
 	# @used-by :func:`agent_tools.arch.enforcement.verify_staged_arch_audit()`
 	# @used-by tests/121–140/131.py::T131::t7
+	# @used-by tests/61–80/75.py::T75::t14
 	# @used-by tests/61–80/75.py::T75::t5
 	def verify_staged(self, repo_root: Path, staged_paths: list[str], *, use_index: bool=True, strict: bool=False, conversation_id: str | None=None) -> list[str]:
 		repo = Path(repo_root).resolve()
@@ -145,7 +146,10 @@ class Enforcement:
 		if open_f:
 			fid, desc = (open_f[0].get('id'), open_f[0].get('description'))
 			r: str | None = f'ARCH-AUDIT-GATE: Open arch-auditor finding {fid} blocks editing "{rel}": {desc}. Resolve and record an approved arch-auditor verdict.'
-		elif not trig['triggered']:
+		# 2026-12-30
+		# "Fix AST conflict-marker baseline handling in PreToolUse architecture proxy":
+		# https://github.com/dmitry-ai/harness/issues/1409
+		elif (not trig['triggered']) or Enforcement.__is_comment_only_head_write(repo_root, rel, new_text):
 			r = None
 		else:
 			new_sha = hashlib.sha256(new_text.encode('utf-8')).hexdigest()
@@ -197,6 +201,14 @@ class Enforcement:
 		from Df.Harness.Arch.SiblingSupersessionSpecification import SiblingSupersessionSpecification
 		active = isinstance(item, dict) and 'open' == item.get('status') and item.get('severity') in ('significant', 'critical')
 		return active and (None is waive_cls or (not waive_cls.is_waived(index, item))) and (not SiblingSupersessionSpecification.is_superseded_by_same_issue_approval(index, item, owners=owners))
+	# 2026-12-30
+	# "Fix AST conflict-marker baseline handling in PreToolUse architecture proxy":
+	# https://github.com/dmitry-ai/harness/issues/1409
+	# @used-by :meth:`Enforcement.__evaluate_write_against_index()`
+	@staticmethod
+	def __is_comment_only_head_write(repo_root: Path | None, rel: str, new_text: str) -> bool:
+		head_txt = _git_head_text(repo_root, rel) if None is not repo_root and (Path(repo_root) / '.git').exists() else None
+		return None is not head_txt and CommentDiff(rel, head_txt, new_text).classify() in ('comment_only', 'unchanged', 'whitespace_only') and Enforcement.__src_parseable(rel, new_text)
 	# 2026-12-07 "Exclude comment-only staged diffs from target finding matches in Enforcement": https://github.com/dmitry-ai/harness/issues/570
 	# @used-by :meth:`Enforcement.__commit_finding_messages()`
 	# @used-by :meth:`Enforcement.__staged_code_entries()`
@@ -221,6 +233,14 @@ class Enforcement:
 			m = re.search(r'(?:^|[\\/])brain[\\/]([0-9a-fA-F-]{36})[\\/]', str(payload['transcriptPath']))
 			cid = m.group(1) if m else None
 		return cid
+	# 2026-12-30
+	# "Fix AST conflict-marker baseline handling in PreToolUse architecture proxy":
+	# https://github.com/dmitry-ai/harness/issues/1409
+	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
+	@staticmethod
+	def __pre_tool_base_text(repo: Path | None, rel: str, old_text: str | None) -> str | None:
+		head_txt = _git_head_text(repo, rel) if None is not repo and isinstance(old_text, str) and (not Enforcement.__src_parseable(rel, old_text)) and (Path(repo) / '.git').exists() else None
+		return old_text if None is head_txt else head_txt
 	# @used-by :meth:`Enforcement.evaluate_pre_tool_use()`
 	# @used-by tests/121–140/126.py::T126::t3
 	@staticmethod
@@ -255,8 +275,23 @@ class Enforcement:
 			# "Allow declared single-class path modules in DesignProxyEvaluator":
 			# https://github.com/dmitry-ai/harness/issues/1113
 			trig = clf.classify_code_change(rel, head_txt, new_txt, repo_root=repo)
-			entry = {'rel': rel, 'sha256': hashlib.sha256(new_txt.encode('utf-8')).hexdigest(), 'symbols': sym['classes'] | sym['functions'], 'top_classes': sym.get('top_classes', sym['classes']), 'head_cross_imports': head_sym['cross_imports'], 'new_cross_imports': sym['cross_imports'], 'trig': trig}
+			# 2026-12-30
+			# "Fix AST conflict-marker baseline handling in PreToolUse architecture proxy":
+			# https://github.com/dmitry-ai/harness/issues/1409
+			entry = {'rel': rel, 'sha256': hashlib.sha256(new_txt.encode('utf-8')).hexdigest(), 'symbols': sym['classes'] | sym['functions'], 'top_classes': sym.get('top_classes', sym['classes']), 'head_cross_imports': head_sym['cross_imports'] | DesignProxyEvaluator.conflict_head_imports(repo, rel), 'new_cross_imports': sym['cross_imports'], 'trig': trig}
 			r = (entry, DesignProxyEvaluator.extract_added_issue_urls(head_txt, new_txt))
+		return r
+	# 2026-12-30
+	# "Fix AST conflict-marker baseline handling in PreToolUse architecture proxy":
+	# https://github.com/dmitry-ai/harness/issues/1409
+	# @used-by :meth:`Enforcement.__is_comment_only_head_write()`
+	# @used-by :meth:`Enforcement.__pre_tool_base_text()`
+	@staticmethod
+	def __src_parseable(rel: str, src: str) -> bool:
+		try:
+			r = bool(compile(src, rel, 'exec')) if rel.lower().endswith('.py') else '<<<<<<<' not in src
+		except SyntaxError:
+			r = False
 		return r
 	# 2026-12-07 "Implement parent-child DesignProxyEvaluator for commits and completion reports": https://github.com/dmitry-ai/harness/issues/576
 	# 2026-12-07 "Skip comment-only staged files in Enforcement.__build_staged_entry": https://github.com/dmitry-ai/harness/issues/578
@@ -330,6 +365,8 @@ class Enforcement:
 				out.append(item)
 		return out
 	# @used-by :func:`agent_tools.arch.enforcement.evaluate_pre_tool_use_arch_audit()`
+	# @used-by tests/61–80/75.py::T75::t13
+	# @used-by tests/61–80/75.py::T75::t14
 	@staticmethod
 	def evaluate_pre_tool_use(name: str, args: dict, payload: dict) -> str | None:
 		r: str | None = None
@@ -343,7 +380,10 @@ class Enforcement:
 				old_text, new_text, _, _ = _compute_edited_content(name, args, target)
 				if None is not new_text:
 					# 2026-12-07 "Implement triage split and zero-subprocess regression genealogy": https://github.com/dmitry-ai/harness/issues/579
-					trig = TriggerClassifier().classify_code_change(rel, old_text, new_text, repo_root=repo, workspace_root=cwd)
+					# 2026-12-30
+					# "Fix AST conflict-marker baseline handling in PreToolUse architecture proxy":
+					# https://github.com/dmitry-ai/harness/issues/1409
+					trig = TriggerClassifier().classify_code_change(rel, Enforcement.__pre_tool_base_text(repo, rel, old_text), new_text, repo_root=repo, workspace_root=cwd)
 					# 2026-12-13 "Resolve bound workspace arch-reviews index for cross-project commits": https://github.com/dmitry-ai/harness/issues/706
 					index, roots = RepoReceiptSpecification().load_scoped_index(repo, idx_paths, extra_cross_roots=(cwd,) if None is not cwd and None is not repo else ())
 					# 2026-12-01 "Scope open arch-auditor findings to owning conversation and targets": https://github.com/dmitry-ai/harness/issues/419

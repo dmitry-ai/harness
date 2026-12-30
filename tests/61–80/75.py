@@ -244,6 +244,73 @@ class T75(unittest.TestCase):
 		self.assertIsNone(SubtaskSliceSpecification.check_membership(nested, [a, b]))
 		err = SubtaskSliceSpecification.check_membership(nested, [a, g])
 		self.assertTrue(None is not err and 'CROSS_SLICE_BUNDLING_DETECTED' in err)
+	# 2026-12-30
+	# "Fix AST conflict-marker baseline handling in PreToolUse architecture proxy":
+	# https://github.com/dmitry-ai/harness/issues/1409
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, url, rel = (Path(td).resolve(), 'https://github.com/dmitry-ai/harness/issues/100', 'scripts/Df/Harness/Arch/Alpha.py')
+			(root / '.git').mkdir()
+			(root / '.git/MERGE_HEAD').write_text('deadbeef\n', encoding='utf-8')
+			idx, _ = self._seed_design(root, url)
+			body = ('class Alpha:', '\tpass', '')
+			head_src, merge_src = ('\n'.join(('import agent_tools.mod_a', *body)), '\n'.join(('import agent_tools.mod_b', *body)))
+			conflict_src = '\n'.join(('<<<<<<< HEAD', 'import agent_tools.mod_a', '=======', 'import agent_tools.mod_b', '>>>>>>> main', *body))
+			resolved_ok = '\n'.join((f'# {url}', 'import agent_tools.mod_a', 'import agent_tools.mod_b', *body))
+			resolved_bad = '\n'.join((f'# {url}', 'import agent_tools.mod_a', 'import agent_tools.mod_b', 'import agent_tools.mod_x', *body))
+			with patch('agent_tools.tdd.enforcement._git_head_text', return_value=head_src), patch('Df.Core.Git.GitBatchBlobReader.GitBatchBlobReader.read_batch_text', return_value={f'MERGE_HEAD:{rel}': merge_src}), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch('Df.Harness.Arch.DesignProxyEvaluator.DesignIssueScopeResolver.resolve_parent_issue_url', return_value=url):
+				self.assertEqual(('matched', None), DesignProxyEvaluator.evaluate_pre_tool_write(rel, conflict_src, resolved_ok, {'triggered': True}, idx, [root], repo=root, conversation_id=None))
+				st_bad, err_bad = DesignProxyEvaluator.evaluate_pre_tool_write(rel, conflict_src, resolved_bad, {'triggered': True}, idx, [root], repo=root, conversation_id=None)
+			self.assertTrue('design_mismatch' == st_bad and None is not err_bad and 'agent_tools.mod_x' in err_bad)
+	# 2026-12-30
+	# "Fix AST conflict-marker baseline handling in PreToolUse architecture proxy":
+	# https://github.com/dmitry-ai/harness/issues/1409
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, rel = (Path(td).resolve(), 'scripts/Df/Harness/Arch/Alpha.py')
+			(root / '.git').mkdir()
+			tgt = root / rel
+			tgt.parent.mkdir(parents=True)
+			head_src = '\n'.join(('import pkg_a', 'class Alpha:', '\tpass', ''))
+			tgt.write_text('\n'.join(('<<<<<<< HEAD', '# @used-by a', '=======', '# @used-by b', '>>>>>>> main', head_src)), encoding='utf-8')
+			resolved_comment = '\n'.join(('# @used-by a', '# @used-by b', head_src))
+			empty_idx = {'approved_modules': {}, 'approved_subjects': {}, 'open_findings': [], 'review_owners': {}}
+			blocked_idx = {**empty_idx, 'open_findings': [{'description': 'fix me', 'id': 'F-1', 'severity': 'significant', 'status': 'open', 'target': rel}]}
+			args = {'Content': resolved_comment, 'Path': str(tgt)}
+			payload = {'cwd': str(root), 'enforce_arch_audit': True}
+			with patch('Df.Harness.Arch.Enforcement._git_head_text', return_value=head_src), patch('Df.Harness.Arch.Enforcement.RepoReceiptSpecification.load_scoped_index', return_value=(empty_idx, [root])):
+				self.assertIsNone(Enforcement.evaluate_pre_tool_use('write_file', args, payload))
+				reg_p = root / 'scripts/cli_registry.py'
+				reg_p.write_text(head_src, encoding='utf-8')
+				self.assertIsNone(Enforcement.evaluate_pre_tool_use('write_file', {'Content': resolved_comment, 'Path': str(reg_p)}, payload))
+			with patch('Df.Harness.Arch.Enforcement._git_head_text', return_value=head_src), patch('Df.Harness.Arch.Enforcement.RepoReceiptSpecification.load_scoped_index', return_value=(blocked_idx, [root])):
+				self.assertIsNotNone(Enforcement.evaluate_pre_tool_use('write_file', args, payload))
+	# 2026-12-30
+	# "Fix AST conflict-marker baseline handling in PreToolUse architecture proxy":
+	# https://github.com/dmitry-ai/harness/issues/1409
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, url, rel = (Path(td).resolve(), 'https://github.com/dmitry-ai/harness/issues/100', 'scripts/Df/Harness/Arch/Alpha.py')
+			(root / '.git').mkdir()
+			(root / '.git/CHERRY_PICK_HEAD').write_text('deadbeef\n', encoding='utf-8')
+			tgt = root / rel
+			tgt.parent.mkdir(parents=True)
+			head_src = '\n'.join(('import agent_tools.mod_a', 'class Alpha:', '\tv = 1', ''))
+			pick_src = '\n'.join(('import agent_tools.mod_b', 'class Alpha:', '\tv = 1', ''))
+			tgt.write_text('\n'.join(('<<<<<<< HEAD', 'import agent_tools.mod_a', '=======', 'import agent_tools.mod_b', '>>>>>>> pick', 'class Alpha:', '\tv = 1', '')), encoding='utf-8')
+			minor_edit = '\n'.join(('import agent_tools.mod_a', 'class Alpha:', '\tv = 2', ''))
+			staged_both = '\n'.join((f'# {url}', 'import agent_tools.mod_a', 'import agent_tools.mod_b', 'class Alpha:', '\tv = 2', ''))
+			idx, _ = self._seed_design(root, url)
+			empty_idx = {'approved_modules': {}, 'approved_subjects': {}, 'open_findings': [], 'review_owners': {}}
+			payload = {'cwd': str(root), 'enforce_arch_audit': True}
+			with patch('Df.Harness.Arch.Enforcement._git_head_text', return_value=head_src), patch('Df.Harness.Arch.Enforcement.RepoReceiptSpecification.load_scoped_index', return_value=(empty_idx, [root])):
+				self.assertIsNone(Enforcement.evaluate_pre_tool_use('write_file', {'Content': head_src, 'Path': str(tgt)}, payload))
+				self.assertIsNone(Enforcement.evaluate_pre_tool_use('write_file', {'Content': minor_edit, 'Path': str(tgt)}, payload))
+			with patch('Df.Harness.Arch.Enforcement._git_head_text', return_value=head_src), patch('Df.Harness.Arch.Enforcement._git_index_text', return_value=staged_both), patch('Df.Core.Git.GitBatchBlobReader.GitBatchBlobReader.read_batch_text', return_value={f'CHERRY_PICK_HEAD:{rel}': pick_src}), patch('Df.Harness.Arch.Enforcement.RepoReceiptSpecification.load_scoped_index', return_value=(idx, [root])), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()), patch('Df.Harness.Arch.DesignProxyEvaluator.DesignIssueScopeResolver.resolve_parent_issue_url', return_value=url):
+				self.assertEqual([], Enforcement().verify_staged(root, [rel], use_index=True, strict=True))
 	# 2026-12-27
 	# "Pre-warm lazy tdd enforcement imports in T75 to prevent 100ms duration spikes":
 	# https://github.com/dmitry-ai/harness/issues/1079
@@ -254,6 +321,8 @@ class T75(unittest.TestCase):
 	def _fake_pp(rt: Path) -> SimpleNamespace:
 		return SimpleNamespace(evidence_dir=Path(rt) / '\ua616/KB/Evidence')
 	# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049
+	# @used-by :meth:`T75.t12()`
+	# @used-by :meth:`T75.t14()`
 	# @used-by :meth:`T75.t4()`
 	# @used-by :meth:`T75.t5()`
 	@classmethod

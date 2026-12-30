@@ -101,6 +101,7 @@ class CommentDiff:
 	# @used-by :meth:`CommentDiff.is_whitespace_only()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCommentDiffSpecification.MagentoCommentDiffSpecification.is_comment_only()`
 	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.__active_prod_files()`
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_comment_only_head_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_comment_only_staged()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__has_comment_only_xref_edit()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__is_semantic_diff()`
@@ -117,6 +118,7 @@ class CommentDiff:
 	# @used-by :meth:`CommentDiff.is_whitespace_only()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCommentDiffSpecification.MagentoCommentDiffSpecification.is_comment_only()`
 	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.__active_prod_files()`
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_comment_only_head_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_comment_only_staged()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__has_comment_only_xref_edit()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__is_semantic_diff()`

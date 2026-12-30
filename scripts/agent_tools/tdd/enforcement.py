@@ -15,7 +15,9 @@ def _compute_edited_content(name: str, args: dict, target_path: Path) -> tuple[s
 	return Enforcement.compute_edited_content(name, args, target_path)
 # @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.evaluate_pre_tool_write()`
 # @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`
+# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_comment_only_head_write()`
 # @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__is_comment_only_staged()`
+# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__pre_tool_base_text()`
 # @used-by :mod:`agent_tools.tdd.enforcement`
 def _git_head_text(repo_root: Path, rel_posix: str) -> str | None:
 	return Enforcement.git_head_text(repo_root, rel_posix)

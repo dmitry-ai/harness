@@ -48,13 +48,16 @@ class DesignProxyEvaluator:
 	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
 	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
 	@staticmethod
-	def __build_pre_tool_entry(rel: str, old_text: str | None, new_text: str) -> dict[str, Any]:
+	def __build_pre_tool_entry(rel: str, old_text: str | None, new_text: str, repo: Path | None=None) -> dict[str, Any]:
 		new_sym = TriggerClassifier.extract_symbols(new_text, rel_path=rel)
 		old_sym = TriggerClassifier.extract_symbols(old_text, rel_path=rel) if old_text else {'cross_imports': set()}
 		# 2026-12-27
 		# "Allow declared single-class path modules in DesignProxyEvaluator":
 		# https://github.com/dmitry-ai/harness/issues/1113
-		return {'rel': rel, 'symbols': new_sym['classes'] | new_sym['functions'], 'top_classes': new_sym.get('top_classes', new_sym['classes']), 'head_cross_imports': old_sym['cross_imports'], 'new_cross_imports': new_sym['cross_imports']}
+		# 2026-12-30
+		# "Fix AST conflict-marker baseline handling in PreToolUse architecture proxy":
+		# https://github.com/dmitry-ai/harness/issues/1409
+		return {'rel': rel, 'symbols': new_sym['classes'] | new_sym['functions'], 'top_classes': new_sym.get('top_classes', new_sym['classes']), 'head_cross_imports': old_sym['cross_imports'] | (DesignProxyEvaluator.conflict_head_imports(repo, rel) if None is not repo else set()), 'new_cross_imports': new_sym['cross_imports']}
 	# 2026-12-22 "Allow explicitly declared functional lib modules in DesignProxyEvaluator": https://github.com/dmitry-ai/harness/issues/825
 	# 2026-12-27
 	# "Allow declared procedural modules in DesignProxyEvaluator":
@@ -317,6 +320,18 @@ class DesignProxyEvaluator:
 		else:
 			r = Path(t_repo).resolve().as_posix().rstrip('/').casefold() == Path(repo).resolve().as_posix().rstrip('/').casefold()
 		return r
+	# 2026-12-30
+	# "Fix AST conflict-marker baseline handling in PreToolUse architecture proxy":
+	# https://github.com/dmitry-ai/harness/issues/1409
+	# @used-by :meth:`DesignProxyEvaluator.__build_pre_tool_entry()`
+	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`
+	@staticmethod
+	def conflict_head_imports(repo: Path, rel: str) -> set[str]:
+		from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
+		from Df.Core.Git.ImmutableGitReadCache import ImmutableGitReadCache
+		gdir = ImmutableGitReadCache.resolve_git_dir(repo)
+		specs = [f'{ref}:{rel}' for ref in ('CHERRY_PICK_HEAD', 'MERGE_HEAD', 'REBASE_HEAD', 'REVERT_HEAD') if None is not gdir and (gdir / ref).is_file()]
+		return {e for txt in (GitBatchBlobReader.read_batch_text(repo, specs) if specs else {}).values() if txt for e in TriggerClassifier.extract_symbols(txt, rel_path=rel)['cross_imports']}
 	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__build_staged_entry()`
 	@staticmethod
@@ -388,6 +403,7 @@ class DesignProxyEvaluator:
 	# @used-by :meth:`DesignProxyEvaluator.verify_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__evaluate_write_with_design_or_worktree()`
 	# @used-by tests/61–80/75.py::T75::t10
+	# @used-by tests/61–80/75.py::T75::t12
 	# @used-by tests/61–80/75.py::T75::t4
 	# @used-by tests/61–80/75.py::T75::t6
 	# @used-by tests/61–80/75.py::T75::t7
@@ -398,11 +414,14 @@ class DesignProxyEvaluator:
 		from agent_tools.tdd.enforcement import _git_head_text
 		has_gh = 'github.com/' in new_text
 		is_git_repo = None is not repo and (Path(repo) / '.git').exists()
-		head_txt = _git_head_text(repo, rel) if has_gh and is_git_repo else None
+		# 2026-12-30
+		# "Fix AST conflict-marker baseline handling in PreToolUse architecture proxy":
+		# https://github.com/dmitry-ai/harness/issues/1409
+		head_txt = _git_head_text(repo, rel) if is_git_repo else None
 		base_txt = head_txt if is_git_repo else old_text
 		diff_urls = DesignIssueScopeResolver.extract_added_issue_urls(base_txt, new_text) if has_gh else []
 		turn_urls = [] if diff_urls else DesignIssueScopeResolver.active_turn_issue_urls(roots, repo, conversation_id)
-		entry = DesignProxyEvaluator.__build_pre_tool_entry(rel, old_text, new_text)
+		entry = DesignProxyEvaluator.__build_pre_tool_entry(rel, base_txt, new_text, Path(repo) if is_git_repo else None)
 		errs = DesignProxyEvaluator.verify_code_entries([entry], index, roots, repo=repo, diff_urls=diff_urls, turn_urls=turn_urls, allow_code_diff_fallback=True, require_symbol_on_unscoped=False)
 		if not errs:
 			# 2026-12-27 "Enforce parent design subtask slice boundaries in DesignProxyEvaluator and Enforcement": https://github.com/dmitry-ai/harness/issues/1049

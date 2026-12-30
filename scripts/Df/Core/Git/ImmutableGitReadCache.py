@@ -303,6 +303,7 @@ class ImmutableGitReadCache:
 				r = gdir
 		return r
 	# @used-by :meth:`Df.Core.Git.GitBatchBlobReader.GitBatchBlobReader.__git_index_sig()`
+	# @used-by :meth:`Df.Harness.Arch.DesignProxyEvaluator.DesignProxyEvaluator.conflict_head_imports()`
 	# @used-by :meth:`Df.Harness.Arch.PrePrepareStaticGate.PrePrepareStaticGate.__diff_base_ref()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.has_worktree_xref_diff()`
 	# @used-by :meth:`Df.Harness.Git.LocalTagRefReader.LocalTagRefReader.__resolve_any_git_dir()`
