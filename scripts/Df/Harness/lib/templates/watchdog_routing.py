@@ -3,7 +3,9 @@
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
 from __future__ import annotations
-from Df.Harness.lib.templates.watchdog_analytical import _WATCHDOG_PY_EXES, _is_analytical_safe_cmd, _is_analytical_turn_active, _is_analytical_write_safe, _skip_py_flags, _split_safe_cmd, _wt_path_parts
+# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+# https://github.com/dmitry-ai/harness/issues/1410
+from Df.Harness.lib.templates.watchdog_analytical import _WATCHDOG_PY_EXES, _is_analytical_safe_cmd, _is_analytical_turn_active, _is_analytical_write_safe, _skip_py_flags, _split_compound_safe_cmds, _wt_path_parts
 import json
 import os
 # __HARNESS_TEMPLATE_BODY__
@@ -12,11 +14,13 @@ _WATCHDOG_DENY_REASON = 'REJECTED (HOOK-WATCHDOG-TIMEOUT): PreToolUse exceeded w
 _WATCHDOG_READONLY_TOOLS = frozenset({'find_by_name', 'grep_search', 'list_dir', 'read_file', 'view_file'})
 _WATCHDOG_RECOVERY_SUBCMDS = frozenset({'answer-check', 'answer-prepare', 'install-global', 'journal-sync', 'recover-checkpoint', 'recover-turn-violation', 'runtime-promote', 'runtime-status', 'turn-begin'})
 _WATCHDOG_SELF_REPAIR_GIT = frozenset({'add', 'apply', 'commit', 'diff', 'rev-parse', 'status'})
-_WATCHDOG_SELF_REPAIR_HARNESS = frozenset({'arch-prepare', 'arch-record-review', 'xref-check', 'xref-sync'})
+# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+# https://github.com/dmitry-ai/harness/issues/1410
+_WATCHDOG_SELF_REPAIR_HARNESS = frozenset({'arch-prepare', 'arch-record-review', 'worktree-land', 'xref-check', 'xref-sync'})
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`_is_self_repair_worktree_command()`
+# @used-by :func:`_is_self_repair_worktree_toks()`
 def _all_pytest_targets_in_wt(args: list[str]) -> bool:
 	bad_pfx = ('-o', '-c', '-p', '--override-ini', '--rootdir', '--confcutdir', '--basetemp', '--junitxml', '--cache-dir', '--log-file')
 	val_flags = frozenset({'-k', '-m', '--maxfail', '-W', '--tb'})
@@ -39,7 +43,15 @@ def _all_pytest_targets_in_wt(args: list[str]) -> bool:
 # https://github.com/dmitry-ai/harness/issues/1384
 # @used-by :func:`_watchdog_tool_decision()`
 def _is_recovery_command(cmd: str) -> bool:
-	toks = _split_safe_cmd(cmd)
+	# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+	# https://github.com/dmitry-ai/harness/issues/1410
+	segs = _split_compound_safe_cmds(cmd)
+	return bool(segs) and all((_is_recovery_toks(toks) for toks in segs))
+# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+# https://github.com/dmitry-ai/harness/issues/1410
+# @used-by :func:`_is_recovery_command()`
+# @used-by :func:`_is_self_repair_worktree_command()`
+def _is_recovery_toks(toks: list[str]) -> bool:
 	r = False
 	if 3 <= len(toks) and toks[0].replace('\\', '/').rsplit('/', 1)[-1].lower() in _WATCHDOG_PY_EXES:
 		i = _skip_py_flags(toks)
@@ -75,10 +87,21 @@ def _is_safe_arch_prepare_args(args: list[str]) -> bool:
 		elif a.startswith('--file=') and (not _is_self_repair_worktree_path(a.split('=', 1)[1])):
 			file_ok = False
 	return file_ok and _is_self_repair_worktree_dir(repo_v)
+# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+# https://github.com/dmitry-ai/harness/issues/1410
+# @used-by :func:`_is_safe_harness_wt_cmd()`
+def _is_safe_arch_record_args(args: list[str]) -> bool:
+	rep_v = ''
+	for k, a in enumerate(args):
+		if '--report' == a and k + 1 < len(args):
+			rep_v = args[k + 1]
+		elif a.startswith('--report='):
+			rep_v = a.split('=', 1)[1]
+	return _is_scratch_file(rep_v)
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`_is_self_repair_worktree_command()`
+# @used-by :func:`_is_self_repair_worktree_toks()`
 def _is_safe_git_wt_cmd(toks: list[str]) -> bool:
 	bad_eq = ('--no-verify=', '--output=', '--directory=', '--git-dir=', '--work-tree=', '--exec-path=', '-c')
 	bad_ex = frozenset({'--no-verify', '--unsafe-paths', '--directory', '--output', '--git-dir', '--work-tree', '--exec-path', '-c'})
@@ -92,7 +115,7 @@ def _is_safe_git_wt_cmd(toks: list[str]) -> bool:
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`_is_self_repair_worktree_command()`
+# @used-by :func:`_is_self_repair_worktree_toks()`
 def _is_safe_harness_wt_cmd(sub: str, args: list[str]) -> bool:
 	r = False
 	if sub in ('xref-check', 'xref-sync'):
@@ -100,19 +123,44 @@ def _is_safe_harness_wt_cmd(sub: str, args: list[str]) -> bool:
 		r = 1 == len(pos) and _is_self_repair_worktree_dir(pos[0]) and (not any((a.startswith('--file') for a in args)))
 	elif 'arch-prepare' == sub:
 		r = _is_safe_arch_prepare_args(args)
+	# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+	# https://github.com/dmitry-ai/harness/issues/1410
+	elif 'worktree-land' == sub:
+		r = _is_safe_worktree_land_args(args)
 	elif 'arch-record-review' == sub:
-		rep_v = ''
-		for k, a in enumerate(args):
-			if '--report' == a and k + 1 < len(args):
-				rep_v = args[k + 1]
-			elif a.startswith('--report='):
-				rep_v = a.split('=', 1)[1]
-		r = _is_scratch_file(rep_v)
+		r = _is_safe_arch_record_args(args)
 	return r
+# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+# https://github.com/dmitry-ai/harness/issues/1410
+# @used-by :func:`_is_safe_worktree_land_args()`
+def _is_safe_ticket_id(val: str) -> bool:
+	return bool(val) and '..' not in val and all((c.isalnum() or c in '-_.' for c in val))
+# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+# https://github.com/dmitry-ai/harness/issues/1410
+# @used-by :func:`_is_safe_harness_wt_cmd()`
+def _is_safe_worktree_land_args(args: list[str]) -> bool:
+	val_f = frozenset({'--owner', '--repo', '--shell-wait-budget', '--suite-timeout', '--target', '--timeout', '--wait-ticket', '--workers'})
+	ok_f = frozenset({'--keep', '--push', '--record-impact', '--remove', '--tag'})
+	pos, tickets, j, ok = ([], [], 0, True)
+	while j < len(args) and ok:
+		a = args[j]
+		k, eq, v = a.partition('=')
+		if a in val_f and j + 1 < len(args):
+			tickets.extend([args[j + 1]] if '--wait-ticket' == a else [])
+			j += 2
+		elif (eq and k in val_f) or a in ok_f:
+			tickets.extend([v] if '--wait-ticket' == k else [])
+			j += 1
+		elif a.startswith('-'):
+			ok = False
+		else:
+			pos.append(a)
+			j += 1
+	return ok and (bool(pos) or bool(tickets)) and all((_is_self_repair_worktree_dir(p) for p in pos)) and all((_is_safe_ticket_id(t) for t in tickets))
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`_is_safe_harness_wt_cmd()`
+# @used-by :func:`_is_safe_arch_record_args()`
 def _is_scratch_file(raw_path: str) -> bool:
 	parts = _wt_path_parts(raw_path)
 	return None is not parts and 4 <= len(parts) and ('ꘖ', 'data', 'scratch') == tuple(parts[-4:-1]) and bool(parts[-1])
@@ -121,21 +169,10 @@ def _is_scratch_file(raw_path: str) -> bool:
 # https://github.com/dmitry-ai/harness/issues/1384
 # @used-by :func:`_watchdog_tool_decision()`
 def _is_self_repair_worktree_command(cmd: str) -> bool:
-	toks = _split_safe_cmd(cmd)
-	r = False
-	if 2 <= len(toks):
-		exe = toks[0].replace('\\', '/').rsplit('/', 1)[-1].lower()
-		if exe in ('git', 'git.exe') and _is_safe_git_wt_cmd(toks):
-			r = True
-		elif exe in ('pytest', 'pytest.exe') and _all_pytest_targets_in_wt(toks[1:]):
-			r = True
-		elif exe in _WATCHDOG_PY_EXES:
-			i = _skip_py_flags(toks)
-			if i + 1 < len(toks) and '-m' == toks[i] and 'pytest' == toks[i + 1] and _all_pytest_targets_in_wt(toks[i + 2:]):
-				r = True
-			elif i + 2 < len(toks) and 'harness.py' == toks[i].replace('\\', '/').rsplit('/', 1)[-1].lower() and toks[i + 1] in _WATCHDOG_SELF_REPAIR_HARNESS and _is_safe_harness_wt_cmd(toks[i + 1], toks[i + 2:]):
-				r = True
-	return r
+	# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+	# https://github.com/dmitry-ai/harness/issues/1410
+	segs = _split_compound_safe_cmds(cmd)
+	return bool(segs) and all((_is_self_repair_worktree_toks(toks) or _is_recovery_toks(toks) for toks in segs))
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
@@ -143,6 +180,7 @@ def _is_self_repair_worktree_command(cmd: str) -> bool:
 # @used-by :func:`_is_safe_arch_prepare_args()`
 # @used-by :func:`_is_safe_git_wt_cmd()`
 # @used-by :func:`_is_safe_harness_wt_cmd()`
+# @used-by :func:`_is_safe_worktree_land_args()`
 def _is_self_repair_worktree_dir(raw_path: str) -> bool:
 	parts = _wt_path_parts(raw_path)
 	return None is not parts and 4 <= len(parts) and ('ꘖ', 'data', 'worktrees') == tuple(parts[-4:-1]) and bool(parts[-1]) and (not any((c.isspace() for c in parts[-1]))) and 'turns' != parts[-1].lower()
@@ -160,6 +198,24 @@ def _is_self_repair_worktree_path(raw_path: str) -> bool:
 			if ('ꘖ', 'data', 'worktrees') == tuple(parts[i:i + 3]) and bool(parts[i + 3]) and (not any((c.isspace() for c in parts[i + 3]))):
 				r = True
 				break
+	return r
+# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+# https://github.com/dmitry-ai/harness/issues/1410
+# @used-by :func:`_is_self_repair_worktree_command()`
+def _is_self_repair_worktree_toks(toks: list[str]) -> bool:
+	r = False
+	if 2 <= len(toks):
+		exe = toks[0].replace('\\', '/').rsplit('/', 1)[-1].lower()
+		if exe in ('git', 'git.exe') and _is_safe_git_wt_cmd(toks):
+			r = True
+		elif exe in ('pytest', 'pytest.exe') and _all_pytest_targets_in_wt(toks[1:]):
+			r = True
+		elif exe in _WATCHDOG_PY_EXES:
+			i = _skip_py_flags(toks)
+			if i + 1 < len(toks) and '-m' == toks[i] and 'pytest' == toks[i + 1] and _all_pytest_targets_in_wt(toks[i + 2:]):
+				r = True
+			elif i + 2 < len(toks) and 'harness.py' == toks[i].replace('\\', '/').rsplit('/', 1)[-1].lower() and toks[i + 1] in _WATCHDOG_SELF_REPAIR_HARNESS and _is_safe_harness_wt_cmd(toks[i + 1], toks[i + 2:]):
+				r = True
 	return r
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
@@ -193,6 +249,7 @@ def _watchdog_seconds(script_name: str) -> float | None:
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
 # @used-by :func:`Df.Harness.lib.templates.runner_common._timeout_fallback_exit()`
+# @used-by tests/161–180/179.py::T179::t13
 # @used-by tests/161–180/179.py::T179::t5
 def _watchdog_timeout_response(script_name: str, raw_stdin: str) -> tuple[str, int, str]:
 	if script_name in ('check_post_tool_delta.py', 'check_pre_invocation.py'):

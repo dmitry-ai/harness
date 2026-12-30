@@ -22,11 +22,19 @@ _WATCHDOG_NON_PRIMARY_ROLES = frozenset({'arch', 'arch-auditor', 'child', 'upwor
 _WATCHDOG_PROTECTED_TOKENS = ('ꘖ/data/turns', 'ꘖ\\data\\turns', '\\ua616/data/turns', '\\ua616\\data\\turns', 'record_step.py', 'freestyle-enable', 'freestyle-disable', 'emergency-enable', 'emergency-disable')
 _WATCHDOG_PY_EXES = frozenset({'py', 'py.exe', 'python', 'python.exe', 'python3', 'python3.exe'})
 _WATCHDOG_PY_FLAGS = frozenset({'-B', '-E', '-I', '-S', '-s', '-u'})
-_WATCHDOG_SHELL_META = (';', '|', '&', '>', '<', '`', '\n', '\r', '\x00', '$(', '${', '@(', '\\"', "\\'")
+# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+# https://github.com/dmitry-ai/harness/issues/1410
+_WATCHDOG_SHELL_META = ('|', '>', '<', '`', '\n', '\r', '\x00', '$(', '${', '@(', '\\"', "\\'", '‘', '’', '‚', '‛', '“', '”', '„')
+# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+# https://github.com/dmitry-ai/harness/issues/1410
+# @used-by :func:`_split_compound_segments()`
+def _compound_sep_step(cmd: str, i: int) -> int:
+	ch = cmd[i]
+	return 2 if '&' == ch and '&&' == cmd[i:i + 2] else (1 if ';' == ch else 0)
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`_split_safe_cmd()`
+# @used-by :func:`_split_compound_safe_cmds()`
 def _has_unquoted_parens(cmd: str) -> bool:
 	quote, r = ('', False)
 	for ch in cmd:
@@ -42,7 +50,7 @@ def _has_unquoted_parens(cmd: str) -> bool:
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`_is_analytical_safe_cmd()`
+# @used-by :func:`_is_analytical_safe_toks()`
 def _is_analytical_harness_cmd(toks: list[str], idx: int) -> bool:
 	r = False
 	if idx + 1 < len(toks) and toks[idx + 1] in _WATCHDOG_ANA_HARNESS_RO:
@@ -55,10 +63,18 @@ def _is_analytical_harness_cmd(toks: list[str], idx: int) -> bool:
 # https://github.com/dmitry-ai/harness/issues/1384
 # @used-by :func:`Df.Harness.lib.templates.watchdog_routing._watchdog_analytical_allow()`
 # @used-by tests/161–180/179.py::T179::t11
+# @used-by tests/161–180/179.py::T179::t12
 # @used-by tests/161–180/179.py::T179::t4
 def _is_analytical_safe_cmd(cmd: str) -> bool:
+	# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+	# https://github.com/dmitry-ai/harness/issues/1410
 	low = str(cmd or '').lower()
-	toks = [] if (not low.strip()) or any((h in low for h in _WATCHDOG_CDP_HINTS)) or any((t in low for t in _WATCHDOG_PROTECTED_TOKENS)) else _split_safe_cmd(cmd)
+	segs = [] if (not low.strip()) or any((h in low for h in _WATCHDOG_CDP_HINTS)) or any((t in low for t in _WATCHDOG_PROTECTED_TOKENS)) else _split_compound_safe_cmds(cmd)
+	return bool(segs) and all((_is_analytical_safe_toks(toks) for toks in segs))
+# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+# https://github.com/dmitry-ai/harness/issues/1410
+# @used-by :func:`_is_analytical_safe_cmd()`
+def _is_analytical_safe_toks(toks: list[str]) -> bool:
 	exe = toks[0].replace('\\', '/').rsplit('/', 1)[-1].lower() if toks else ''
 	stem = exe[:-4] if exe.endswith('.exe') else exe
 	if stem in _WATCHDOG_ANA_RO_EXES:
@@ -103,7 +119,7 @@ def _is_analytical_write_safe(targs: dict, raw_p: str, data: dict, extra_roots: 
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`_is_analytical_safe_cmd()`
+# @used-by :func:`_is_analytical_safe_toks()`
 def _is_safe_ana_git(args: list[str]) -> bool:
 	bad, i, ok = (('--config-env', '--exec-path', '--output', '--upload-pack', '-c'), 0, True)
 	while i < len(args) and args[i].startswith('-'):
@@ -116,9 +132,9 @@ def _is_safe_ana_git(args: list[str]) -> bool:
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`Df.Harness.lib.templates.watchdog_routing._is_recovery_command()`
-# @used-by :func:`Df.Harness.lib.templates.watchdog_routing._is_self_repair_worktree_command()`
-# @used-by :func:`_is_analytical_safe_cmd()`
+# @used-by :func:`Df.Harness.lib.templates.watchdog_routing._is_recovery_toks()`
+# @used-by :func:`Df.Harness.lib.templates.watchdog_routing._is_self_repair_worktree_toks()`
+# @used-by :func:`_is_analytical_safe_toks()`
 def _skip_py_flags(toks: list[str]) -> int:
 	i, r = (1, -1)
 	while i < len(toks) and toks[i].startswith('-'):
@@ -132,18 +148,55 @@ def _skip_py_flags(toks: list[str]) -> int:
 			r = len(toks)
 			break
 	return i if -1 == r else r
-# 2026-12-30
-# "Extract runtime watchdog and launcher templates into native modules":
-# https://github.com/dmitry-ai/harness/issues/1384
+# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+# https://github.com/dmitry-ai/harness/issues/1410
 # @used-by :func:`Df.Harness.lib.templates.watchdog_routing._is_recovery_command()`
 # @used-by :func:`Df.Harness.lib.templates.watchdog_routing._is_self_repair_worktree_command()`
 # @used-by :func:`_is_analytical_safe_cmd()`
-def _split_safe_cmd(cmd: str) -> list[str]:
-	return _tokenize_plain_cmd(cmd) if isinstance(cmd, str) and cmd.strip() and (not any((m in cmd for m in _WATCHDOG_SHELL_META))) and (not _has_unquoted_parens(cmd)) else []
+# @used-by :func:`_split_safe_cmd()`
+# @used-by tests/161–180/179.py::T179::t12
+def _split_compound_safe_cmds(cmd: str) -> list[list[str]]:
+	r: list[list[str]] = []
+	if isinstance(cmd, str) and cmd.strip() and (not any((m in cmd for m in _WATCHDOG_SHELL_META))) and (not _has_unquoted_parens(cmd)):
+		toks_list = [_tokenize_plain_cmd(s) for s in _split_compound_segments(cmd)]
+		r = toks_list if toks_list and all(toks_list) else []
+	return r
+# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+# https://github.com/dmitry-ai/harness/issues/1410
+# @used-by :func:`_split_compound_safe_cmds()`
+def _split_compound_segments(cmd: str) -> list[str]:
+	segs, cur, quote, i = ([], [], '', 0)
+	while i < len(cmd):
+		ch = cmd[i]
+		if quote or ch in ("'", '"'):
+			quote = '' if ch == quote else (ch if not quote else quote)
+			cur.append(ch)
+			i += 1
+		elif ch in (';', '&'):
+			step, seg = (_compound_sep_step(cmd, i), ''.join(cur).strip())
+			if not (step and seg):
+				segs, cur = ([], [])
+				break
+			segs.append(seg)
+			cur, i = ([], i + step)
+		else:
+			cur.append(ch)
+			i += 1
+	tail = ''.join(cur).strip()
+	return [*segs, tail] if tail and (not quote) else []
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`_split_safe_cmd()`
+# @used-by unused
+def _split_safe_cmd(cmd: str) -> list[str]:
+	# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+	# https://github.com/dmitry-ai/harness/issues/1410
+	segs = _split_compound_safe_cmds(cmd)
+	return segs[0] if 1 == len(segs) else []
+# 2026-12-30
+# "Extract runtime watchdog and launcher templates into native modules":
+# https://github.com/dmitry-ai/harness/issues/1384
+# @used-by :func:`_split_compound_safe_cmds()`
 def _tokenize_plain_cmd(cmd: str) -> list[str]:
 	toks, cur, quote, has = ([], [], '', False)
 	for ch in cmd:

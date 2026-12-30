@@ -67,6 +67,31 @@ class T179(unittest.TestCase):
 				self.assertTrue(watchdog_analytical._is_analytical_safe_cmd(ok), ok)
 			for bad in ('cat ꘖ/data/turns/a.json', 'python record_step.py', 'cat ꙮ/≺/1.md > out.txt', 'cat ꙮ/≺/1.md; rm x'):
 				self.assertFalse(watchdog_analytical._is_analytical_safe_cmd(bad), bad)
+	# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+	# https://github.com/dmitry-ai/harness/issues/1410
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		self.assertEqual([['git', 'status']], watchdog_analytical._split_compound_safe_cmds('git status'))
+		self.assertEqual([['git', 'status'], ['git', 'diff', '--stat'], ['echo', 'a && b; c']], watchdog_analytical._split_compound_safe_cmds('git status && git diff --stat; echo "a && b; c"'))
+		bad_cmds = ('git status | cat', 'git status &', 'git status || true', 'git status > x', 'git status < x', 'echo `id`', 'echo $(id)', 'echo ${HOME}', 'echo @(a)', 'git status\nid', 'git status &&', '&& git status', 'git status; ; echo ok', 'echo (a)', 'echo "unclosed', 'echo \\"x\\"', 'echo "a” ; echo x ; echo “b"', "echo 'a’ && echo x && echo ‘b'", 'echo ‚x„', 'echo ‛x')
+		for bad in bad_cmds:
+			self.assertEqual([], watchdog_analytical._split_compound_safe_cmds(bad), bad)
+		self.assertTrue(watchdog_analytical._is_analytical_safe_cmd('git status && git diff --stat; echo "a && b"'))
+		self.assertFalse(watchdog_analytical._is_analytical_safe_cmd('git status && rm -rf x'))
+		self.assertFalse(watchdog_analytical._is_analytical_safe_cmd('git status | cat'))
+	# 2026-12-30 "Fix watchdog rejection of compound safe shell command chains":
+	# https://github.com/dmitry-ai/harness/issues/1410
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		wt = 'C:/p/ꘖ/data/worktrees/w1'
+		mk = lambda c: watchdog_routing._watchdog_timeout_response('check_rules_and_server_gate.py', json.dumps({'toolCall': {'args': {'CommandLine': c}, 'name': 'run_command'}}))[2]
+		wt_ok = (f'git -C {wt} add -A && git -C {wt} commit -m "https://github.com/dmitry-ai/harness/issues/1410"', f'python harness.py xref-sync {wt} && python harness.py xref-check {wt} && git -C {wt} status', f'python harness.py worktree-land {wt} --push --tag --remove', 'python harness.py worktree-land --wait-ticket 0000123-abc --shell-wait-budget 60', f'git -C {wt} status; python harness.py worktree-land {wt} --push')
+		for cmd in wt_ok:
+			self.assertEqual('timeout_self_repair_allow', mk(cmd), cmd)
+		self.assertEqual('timeout_recovery_allow', mk('python harness.py recover-checkpoint . && python harness.py answer-prepare .'))
+		denied = (f'git -C {wt} add -A && rm -rf /', f'git -C {wt} status | cat', 'python harness.py worktree-land C:/main/repo --push', 'python harness.py worktree-land --wait-ticket ../bad', f'git -C {wt} commit --no-verify -m x && git -C {wt} status', 'python harness.py worktree-land --push')
+		for cmd in denied:
+			self.assertEqual('timeout_deny', mk(cmd), cmd)
 	# 2026-12-30
 	# "Extract runtime watchdog and launcher templates into native modules":
 	# https://github.com/dmitry-ai/harness/issues/1384
