@@ -35,7 +35,7 @@ class T134(unittest.TestCase):
 		with patch.object(PhpStanRunner, 'DEFAULT_RUNNER', staticmethod(lambda *_a, **_k: SimpleNamespace(returncode=0, stderr='', stdout=ok_out))):
 			res = cli_registry_handlers.dfh_exec_magento_phpstan_check(ns)
 		txt = cli_registry_handlers.dfh_format_magento_phpstan_check(res, ns)
-		self.assertTrue(res['valid'] and 0 == res['problem_count'] and None is not txt and 'PASS' in txt)
+		self.assertTrue(res['valid'] and '5' == res['level'] and 0 == res['problem_count'] and None is not txt and 'PASS' in txt)
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
@@ -133,6 +133,28 @@ class T134(unittest.TestCase):
 		bad_f = json.dumps({'errors': [], 'files': ['bad'], 'totals': {'errors': 0, 'file_errors': 0}})
 		r_bad = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda *_a, **_k: SimpleNamespace(returncode=0, stderr='', stdout=bad_f)).run_targets((f_php,))
 		self.assertTrue((not r_bad['valid']) and any(('Unexpected PHPStan JSON' in e for e in r_bad['errors'])))
+	# 2026-12-31
+	# "Adapt PhpStanRunner for isolated mage2pro worktree analysis":
+	# https://github.com/dmitry-ai/harness/issues/1451
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		from Df.Apps.Magento.Verify.MagentoWorktreeAnalysisSandbox import MagentoWorktreeAnalysisSandbox
+		self.assertEqual('5', PhpStanRunner.DEFAULT_LEVEL)
+		env = self._seed_store(self._base() / 't8', full_static=True)
+		neon_txt = PhpStanRunner.write_neon_config(env['ml'] / 'ꘖ/data/phpstan-cache/t8', env['m_dir']).read_text(encoding='utf-8')
+		self.assertTrue('phpstan_mage2pro_bootstrap.php' in neon_txt and 'Mage2ProPhpDocNodeVisitor' in neon_txt and 'phpstan.parser.richParserNodeVisitor' in neon_txt)
+		wt, empty_d = (env['root'] / 'wt-core', env['root'] / 'wt-core/docs')
+		empty_d.mkdir(parents=True)
+		(wt / 'composer.json').write_text('{"name":"mage2pro/core","type":"magento2-module"}', encoding='utf-8')
+		(wt / 'Info.php').write_text('<?php // edited\n', encoding='utf-8')
+		(empty_d / 'README.md').write_text('# doc\n', encoding='utf-8')
+		seen_cmd, ok_out = ([], json.dumps({'errors': [], 'files': [], 'totals': {'errors': 0, 'file_errors': 0}}))
+		runner = PhpStanRunner(opts={'m_latest_root': env['ml'], 'php_exe': 'php'}, runner_fn=lambda c, **_kw: (seen_cmd.append(list(c)) or SimpleNamespace(returncode=0, stderr='', stdout=ok_out)))
+		r_empty, r_host, r_wt = (runner.run_targets((empty_d,)), runner.run_targets((env['core'],)), runner.run_targets((wt,)))
+		wt_neon = Path(r_wt['config_neon']).read_text(encoding='utf-8')
+		self.assertTrue((not r_empty['valid']) and r_host['valid'] and r_wt['valid'] and r_host['cache_dir'] != r_wt['cache_dir'] and '--autoload-file' in seen_cmd[1])
+		self.assertTrue(wt.resolve().as_posix() in wt_neon and wt_neon.index(wt.resolve().as_posix()) < wt_neon.index('generated/code'))
+		self.assertTrue(MagentoWorktreeAnalysisSandbox.is_receipt_fresh(env['ml'], 'magento_phpstan', wt))
 	# 2026-12-29
 	# "Implement fast cached magento-phpstan-check CLI adapter":
 	# https://github.com/dmitry-ai/harness/issues/1262
@@ -143,6 +165,7 @@ class T134(unittest.TestCase):
 	# @used-by :meth:`T134.t5()`
 	# @used-by :meth:`T134.t6()`
 	# @used-by :meth:`T134.t7()`
+	# @used-by :meth:`T134.t8()`
 	@classmethod
 	def _base(cls) -> Path:
 		if None is cls._TMP:
@@ -159,6 +182,7 @@ class T134(unittest.TestCase):
 	# @used-by :meth:`T134.t4()`
 	# @used-by :meth:`T134.t5()`
 	# @used-by :meth:`T134.t7()`
+	# @used-by :meth:`T134.t8()`
 	@staticmethod
 	def _seed_store(root: Path, *, full_static: bool=False) -> dict[str, Path]:
 		ml, m_dir = (root / 'ml', root / 'ml/m')
