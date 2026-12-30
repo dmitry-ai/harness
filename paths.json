@@ -67,6 +67,7 @@
     "NODE_DIR": "${TOOLS_ROOT}/nodejs",
     "NODE_EXE": "${NODE_DIR}/node.exe",
     "GIT_EXE": "${TOOLS_ROOT}/git/cmd/git.exe",
+    "RG_EXE": "${TOOLS_ROOT}/rg.exe",
     "PWSH_EXE": "${PROGRAM_FILES}/PowerShell/7/pwsh.exe",
     "CHROME_HEADLESS_ROOT": "${TOOLS_ROOT}/chrome-headless-shell",
     "CHROME_HEADLESS_VERSION": "159.0.8154.59",
@@ -102,6 +103,7 @@
     "composer": "${COMPOSER_PHAR}",
     "node": "${NODE_EXE}",
     "php": "${PHP_EXE}",
+    "rg": "${RG_EXE}",
     "bash": "${CYGWIN_BASH}",
     "bash_candidates": [
       "${CYGWIN_BASH}",
