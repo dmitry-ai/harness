@@ -69,6 +69,11 @@ def _format_turn_begin_tail(canon_root: Path, res: Mapping, ctx: tuple[str, str,
 	ap_part = _format_aspect_policy_part(res)
 	if AspectPolicyPresenter.is_freestyle_res(res):
 		r = f'{loc_part}{ap_part}). {AspectPolicyPresenter.FREESTYLE_CHARTER}'
+	# 2026-12-30
+	# "Inject ANALYTICAL_CHARTER in PreInvocation turn-begin formatting":
+	# https://github.com/dmitry-ai/harness/issues/1349
+	elif AspectPolicyPresenter.is_analytical_res(res):
+		r = f'{loc_part}{ap_part}). {AspectPolicyPresenter.ANALYTICAL_CHARTER}'
 	else:
 		from Df.Harness.lib.hook_addon_ops import dfh_format_pre_invocation_companion_warning
 		turn_key, cid, platform = ctx
@@ -123,6 +128,7 @@ def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int, 
 # @used-by :func:`check_pre_invocation._format_turn_begin_message()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
 # @used-by tests/21–40/22.py::T22::t10
+# @used-by tests/21–40/22.py::T22::t11
 # @used-by tests/21–40/22.py::T22::t7
 # @used-by tests/21–40/22.py::T22::t9
 def dfh_format_turn_begin_message(canon_root: Path, res: dict, *, conversation_id: str | None=None, platform: str='antigravity') -> dict:

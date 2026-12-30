@@ -245,8 +245,24 @@ class T22(unittest.TestCase):
 		self.assertNotIn(AspectPolicyPresenter.FREESTYLE_CHARTER, em_msg)
 		for tok in ('DOC-*', 'FILE-3', 'first principles', 'Markdown tables', 'brevity', 'checklists', 'CHECKPOINT', '$TEMP or /tmp'):
 			self.assertIn(tok, AspectPolicyPresenter.FREESTYLE_CHARTER)
+	# 2026-12-30
+	# "Inject ANALYTICAL_CHARTER in PreInvocation turn-begin formatting":
+	# https://github.com/dmitry-ai/harness/issues/1349
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		repo, cid, tk = (self._tmp_root('t11'), '11111111-2222-4333-8444-555555555556', 'e' * 40)
+		an_res = {'turn_key': tk, 'conversation_id': cid, 'similar_projects': ['peer/a'], 'aspect_policy_digest': {'presets': ['analytical'], 'policy_sha256': 'b' * 64}}
+		self.assertTrue(AspectPolicyPresenter.is_analytical_res(an_res))
+		self.assertFalse(AspectPolicyPresenter.is_analytical_res({'aspect_policy_digest': {'presets': ['analytical', 'emergency']}}))
+		self.assertFalse(AspectPolicyPresenter.is_analytical_res({'aspect_policy_digest': {'presets': ['analytical', 'freestyle']}}))
+		an_msg = hook_pre_invocation_ops.dfh_format_turn_begin_message(repo, an_res)['injectSteps'][0]['systemMessage']['systemMessage']
+		self.assertIn(AspectPolicyPresenter.ANALYTICAL_CHARTER, an_msg)
+		self.assertIn('aspect_policy=presets=analytical', an_msg)
+		for omitted in ('active_worktrees=', 'similar_peers=', 'scratch_answer=', 'answer_prepare_cmd='):
+			self.assertNotIn(omitted, an_msg)
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
 	# @used-by :meth:`T22.t10()`
+	# @used-by :meth:`T22.t11()`
 	# @used-by :meth:`T22.t3()`
 	# @used-by :meth:`T22.t5()`
 	# @used-by :meth:`T22.t6()`
