@@ -86,7 +86,11 @@ class T111(unittest.TestCase):
 		cid, _, t_dir, _ = self._seed_ana('ana_t11', 'freestyle', handoff=False)
 		mk = lambda c, r_cid=cid, d=t_dir: fn('check_rules_and_server_gate.py', json.dumps({'conversationId': r_cid, 'cwd': str(d), 'toolCall': {'args': {'CommandLine': c}, 'name': 'run_command'}}))[2]
 		self.assertEqual('timeout_analytical_allow', mk('git status'))
-		for bad in ('git status && rm -rf x', 'cat a | bash', 'python record_step.py', 'python harness.py freestyle-enable .', 'python harness.py magento-deploy run .', 'ssh u@h ls', 'scp a u@h:b', 'rm -rf src', 'git checkout -- a', 'rg --pre sh x', 'find . -delete', 'cat ꙮ/≺/1.md', 'cat ꘖ/data/turns/x.json', 'curl http://127.0.0.1:9222/json'):
+		# 2026-12-30
+		# "Admit read-only journal commands in analytical watchdog template":
+		# https://github.com/dmitry-ai/harness/issues/1411
+		self.assertEqual('timeout_analytical_allow', mk('cat ꙮ/≺/1.md'))
+		for bad in ('git status && rm -rf x', 'cat a | bash', 'python record_step.py', 'python harness.py freestyle-enable .', 'python harness.py magento-deploy run .', 'ssh u@h ls', 'scp a u@h:b', 'rm -rf src', 'git checkout -- a', 'rg --pre sh x', 'find . -delete', 'rm ꙮ/≺/1.md', 'cat ꘖ/data/turns/x.json', 'curl http://127.0.0.1:9222/json'):
 			self.assertEqual('timeout_deny', mk(bad), bad)
 		cid_rev, _, r_dir, _ = self._seed_ana('ana_t11_rev', 'freestyle', handoff=False, role='arch-auditor')
 		self.assertEqual('timeout_deny', mk('git status', r_cid=cid_rev, d=r_dir))

@@ -8,12 +8,18 @@ import json
 import os
 # __HARNESS_TEMPLATE_BODY__
 _WATCHDOG_ANA_GIT_RO = frozenset({'branch', 'cat-file', 'describe', 'diff', 'log', 'ls-files', 'ls-tree', 'rev-list', 'rev-parse', 'show', 'status', 'tag'})
-_WATCHDOG_ANA_HARNESS_RO = frozenset({'code-outline', 'control-plane-status', 'doctor', 'emergency-status', 'evidence-excerpt', 'evidence-query', 'freestyle-status', 'git-read', 'instances', 'land-status', 'lite-status', 'paths', 'rules-audit', 'runtime-status', 'status', 'worktree-status', 'xref-check'})
+# 2026-12-30
+# "Admit read-only journal commands in analytical watchdog template":
+# https://github.com/dmitry-ai/harness/issues/1411
+_WATCHDOG_ANA_HARNESS_RO = frozenset({'code-outline', 'control-plane-status', 'doctor', 'emergency-status', 'evidence-excerpt', 'evidence-query', 'freestyle-status', 'git-read', 'instances', 'journal-read', 'journal-resolve', 'land-status', 'lite-status', 'paths', 'rules-audit', 'runtime-status', 'status', 'worktree-status', 'xref-check'})
 _WATCHDOG_ANA_RO_EXES = frozenset({'cat', 'cut', 'df', 'dirname', 'du', 'echo', 'file', 'free', 'get-childitem', 'get-content', 'get-item', 'grep', 'head', 'id', 'jq', 'ls', 'md5sum', 'ps', 'pwd', 'readlink', 'realpath', 'rg', 'select-string', 'sha256sum', 'stat', 'tail', 'test-path', 'tr', 'uname', 'uptime', 'wc', 'which', 'whoami', 'zcat', 'zgrep'})
 _WATCHDOG_CDP_HINTS = ('127.0.0.1', 'localhost', '[::1]', '/json/', '/devtools/', 'devtoolsactiveport', 'chrome-remote-interface', 'chrome-devtools-mcp', 'local state', 'cookies', 'login data', 'web data', '.lnk', 'createshortcut', 'setarguments(')
 _WATCHDOG_INTRINSIC_ROLES = frozenset({'arch-strategist', 'freestyle-oracle', 'strategist'})
 _WATCHDOG_NON_PRIMARY_ROLES = frozenset({'arch', 'arch-auditor', 'child', 'upwork-aa'})
-_WATCHDOG_PROTECTED_TOKENS = ('ꘖ/data/turns', 'ꘖ\\data\\turns', '\\ua616/data/turns', '\\ua616\\data\\turns', 'ꙮ', '\\ua66e', 'record_step.py', 'freestyle-enable', 'freestyle-disable', 'emergency-enable', 'emergency-disable')
+# 2026-12-30
+# "Admit read-only journal commands in analytical watchdog template":
+# https://github.com/dmitry-ai/harness/issues/1411
+_WATCHDOG_PROTECTED_TOKENS = ('ꘖ/data/turns', 'ꘖ\\data\\turns', '\\ua616/data/turns', '\\ua616\\data\\turns', 'record_step.py', 'freestyle-enable', 'freestyle-disable', 'emergency-enable', 'emergency-disable')
 _WATCHDOG_PY_EXES = frozenset({'py', 'py.exe', 'python', 'python.exe', 'python3', 'python3.exe'})
 _WATCHDOG_PY_FLAGS = frozenset({'-B', '-E', '-I', '-S', '-s', '-u'})
 _WATCHDOG_SHELL_META = (';', '|', '&', '>', '<', '`', '\n', '\r', '\x00', '$(', '${', '@(', '\\"', "\\'")
@@ -48,6 +54,7 @@ def _is_analytical_harness_cmd(toks: list[str], idx: int) -> bool:
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
 # @used-by :func:`Df.Harness.lib.templates.watchdog_routing._watchdog_analytical_allow()`
+# @used-by tests/161–180/179.py::T179::t11
 # @used-by tests/161–180/179.py::T179::t4
 def _is_analytical_safe_cmd(cmd: str) -> bool:
 	low = str(cmd or '').lower()

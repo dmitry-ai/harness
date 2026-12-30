@@ -57,6 +57,17 @@ class T179(unittest.TestCase):
 			git_main.main()
 		self.assertEqual(0, se.exception.code)
 	# 2026-12-30
+	# "Admit read-only journal commands in analytical watchdog template":
+	# https://github.com/dmitry-ai/harness/issues/1411
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		h_py = self._WT / 'scripts/harness.py'
+		with mock.patch.dict(watchdog_analytical.__dict__, {'FALLBACK_PRIMARY': str(self._WT)}):
+			for ok in ('cat ꙮ/≺/1.md', 'Get-Content 🕮/ꙮM/≺/1.md', f'python "{h_py}" journal-read ꙮ.1', f'python "{h_py}" journal-resolve ꙮM.1'):
+				self.assertTrue(watchdog_analytical._is_analytical_safe_cmd(ok), ok)
+			for bad in ('cat ꘖ/data/turns/a.json', 'python record_step.py', 'cat ꙮ/≺/1.md > out.txt', 'cat ꙮ/≺/1.md; rm x'):
+				self.assertFalse(watchdog_analytical._is_analytical_safe_cmd(bad), bad)
+	# 2026-12-30
 	# "Extract runtime watchdog and launcher templates into native modules":
 	# https://github.com/dmitry-ai/harness/issues/1384
 	# @used-by :mod:`unittest`
