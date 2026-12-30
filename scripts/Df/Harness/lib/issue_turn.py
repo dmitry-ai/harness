@@ -276,7 +276,10 @@ def _is_closed_standalone_issue(root: Path, workspace: Any, candidate_repos: lis
 # @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.unparented_multi_commit_urls()`
 def dfh_is_external_standalone_defects(root: Path, workspace: Any, workspace_code_repos: set[Path], candidate_repos: list[Path], turn_issues: dict[str, dict], resolve_parent_fn: Any, code_repo: Path, slug: str, committed_urls: set[str], parent_nums: set[int]) -> bool:
 	cr_res, rt_res, slug_low = (code_repo.resolve(), root.resolve(), slug.lower())
-	in_ws = cr_res == rt_res or cr_res.is_relative_to(rt_res) or any((cr_res == Path(w).resolve() or cr_res.is_relative_to(Path(w).resolve()) for w in workspace_code_repos)) or slug_low in dfh_workspace_repo_slugs(root)
+	# 2026-12-30
+	# "Treat nested vendor repositories as external in dfh_is_external_standalone_defects":
+	# https://github.com/dmitry-ai/harness/issues/1389
+	in_ws = slug_low in dfh_workspace_repo_slugs(root) or any((cr_res == b or (cr_res.is_relative_to(b) and 'vendor' not in (p.lower() for p in cr_res.relative_to(b).parts)) for b in (rt_res, *(Path(w).resolve() for w in workspace_code_repos))))
 	if parent_nums or in_ws:
 		r = False
 	else:

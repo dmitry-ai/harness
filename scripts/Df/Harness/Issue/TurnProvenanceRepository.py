@@ -18,6 +18,7 @@ class TurnProvenanceRepository:
 	# @used-by tests/121–140/123.py::T123::t2
 	# @used-by tests/121–140/123.py::T123::t3
 	# @used-by tests/121–140/123.py::T123::t4
+	# @used-by tests/121–140/123.py::T123::t6
 	# @used-by tests/21–40/29.py::T29::t12
 	# @used-by tests/21–40/29.py::T29::t13
 	# @used-by tests/21–40/29.py::T29::t14
@@ -290,6 +291,7 @@ class TurnProvenanceRepository:
 	# @used-by tests/121–140/123.py::T123::t2
 	# @used-by tests/121–140/123.py::T123::t3
 	# @used-by tests/121–140/123.py::T123::t4
+	# @used-by tests/121–140/123.py::T123::t6
 	# @used-by tests/21–40/29.py::T29::t14
 	# @used-by tests/21–40/29.py::T29::t7
 	def unparented_multi_commit_urls(self, code_repo: Path, slug: str, committed_urls: set[str], turn_issues: Mapping[str, dict[str, Any]], workspace_code_repos: set[Path], resolve_parent_fn: Any, *, impl_m_roots: Sequence[str]=()) -> list[str]:

@@ -96,6 +96,22 @@ class T123(unittest.TestCase):
 		with patch.object(ImmutableGitReadCache, 'read_head_oid', return_value='2' * 40), patch.object(ImmutableGitReadCache, 'read_text', return_value=short_log), patch.object(ReadCache, '_ReadCache__git_read') as mock_git2:
 			self.assertEqual(set(), rc2.files_for_issue(self._EXT_REPO, u_old, dfh_extract_issue_urls))
 			self.assertEqual(0, mock_git2.call_count)
+	# 2026-12-30
+	# "Treat nested vendor repositories as external in dfh_is_external_standalone_defects":
+	# https://github.com/dmitry-ai/harness/issues/1389
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		u102, u103, u105 = (self._URLS[n] for n in (102, 103, 105))
+		vendor_repo, sub_repo = (self._WS_ROOT / 'site/vendor/dmitry-ai/harness', self._WS_ROOT / 'site/sub')
+		ti = {u: {'actions': ['create', 'close'] if 105 != n else ['create'], 'number': n, 'repo': self._SLUG, 'state': 'closed' if 105 != n else 'open', 'url': u} for n, u in ((102, u102), (103, u103), (105, u105))}
+		p_fn = lambda _s, _n, **_k: None
+		prov = TurnProvenanceRepository(EvidenceWorkspace(), self._WS_ROOT, [], self._fake_cache({u102: {'a.php'}, u103: {'a.php'}, u105: {'b.php'}}))
+		with self._temp_ws():
+			self.assertEqual([], prov.unparented_multi_commit_urls(vendor_repo, self._SLUG, {u102, u103}, {u102: ti[u102], u103: ti[u103]}, {self._WS_ROOT, self._WS_ROOT / 'site'}, p_fn))
+			self.assertEqual([u102, u103], prov.unparented_multi_commit_urls(vendor_repo, self._SLUG, {u102, u103}, {u102: ti[u102], u103: ti[u103]}, {self._WS_ROOT, self._WS_ROOT / 'site'}, p_fn, impl_m_roots=('M-1', 'M-2')))
+			self.assertEqual([u102, u105], prov.unparented_multi_commit_urls(vendor_repo, self._SLUG, {u102, u105}, {u102: ti[u102], u105: ti[u105]}, {self._WS_ROOT, self._WS_ROOT / 'site'}, p_fn))
+			self.assertEqual([u102, u103], prov.unparented_multi_commit_urls(sub_repo, self._SLUG, {u102, u103}, {u102: ti[u102], u103: ti[u103]}, {self._WS_ROOT, self._WS_ROOT / 'site'}, p_fn))
+			self.assertEqual([u102, u103], prov.unparented_multi_commit_urls(vendor_repo, self._SLUG, {u102, u103}, {u102: ti[u102], u103: ti[u103]}, {self._WS_ROOT, vendor_repo}, p_fn))
 	# 2026-12-29
 	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
 	# https://github.com/dmitry-ai/harness/issues/1208
@@ -103,6 +119,7 @@ class T123(unittest.TestCase):
 	# @used-by :meth:`T123.t2()`
 	# @used-by :meth:`T123.t3()`
 	# @used-by :meth:`T123.t4()`
+	# @used-by :meth:`T123.t6()`
 	@staticmethod
 	def _fake_cache(files_map: dict[str, set[str]]) -> SimpleNamespace:
 		return SimpleNamespace(files_for_issue=lambda _r, u, _fn: set(files_map.get(u, ())), staged_paths=lambda _r: set())
@@ -153,6 +170,7 @@ class T123(unittest.TestCase):
 	# @used-by :meth:`T123.t2()`
 	# @used-by :meth:`T123.t3()`
 	# @used-by :meth:`T123.t4()`
+	# @used-by :meth:`T123.t6()`
 	@classmethod
 	@contextmanager
 	def _temp_ws(cls):
