@@ -29,6 +29,7 @@ class VerdictDecoder:
 		return json.loads(text)
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__reject_if_valid_verdict()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__decode_report_object()`
+	# @used-by :meth:`Df.Harness.Review.NativeProofVerifier.NativeProofVerifier.__canonical_json_matches()`
 	@staticmethod
 	def strip_fence_if_present(text: str) -> str:
 		cleaned = text.strip()

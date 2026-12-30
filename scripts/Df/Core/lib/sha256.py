@@ -58,6 +58,7 @@ import hashlib
 # @used-by :meth:`Df.Harness.Review.ClaimMerkleHasher.ClaimMerkleHasher.compute_hash()`
 # @used-by :meth:`Df.Harness.Review.Classifier.Classifier.__resolve_claim()`
 # @used-by :meth:`Df.Harness.Review.DispositionRecorder.DispositionRecorder.record()`
+# @used-by :meth:`Df.Harness.Review.NativeProofVerifier.NativeProofVerifier.__canonical_json_matches()`
 # @used-by :meth:`Df.Harness.Review.NativeProofVerifier.NativeProofVerifier.verify()`
 # @used-by :meth:`Df.Harness.Review.PackageEnvelopeReader.PackageEnvelopeReader.read_envelope()`
 # @used-by :meth:`Df.Harness.Review.PackageEnvelopeReader.PackageEnvelopeReader.subject_digest()`
@@ -79,6 +80,7 @@ import hashlib
 # @used-by tests/141–160/160.py::T160::t4
 # @used-by tests/141–160/160.py::T160::t5
 # @used-by tests/161–180/164.py::T164::_seed_pkg_and_prior
+# @used-by tests/161–180/164.py::T164::t4
 def df_sha256(data: bytes) -> str:
 	return hashlib.sha256(data).hexdigest()
 # Return lowercase hex SHA-256 digest of a file's raw bytes.

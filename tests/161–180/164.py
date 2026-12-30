@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Core.lib.sha256 import df_sha256
 from Df.Harness.Review.Classifier import Classifier
+from Df.Harness.Review.NativeProofVerifier import NativeProofVerifier
 from Df.Harness.Review.PackageEnvelopeReader import PackageEnvelopeReader
 from Df.Harness.Review.PackageReader import PackageReader
 from Df.Harness.Review.ReportValidator import SCOPES
@@ -14,6 +15,7 @@ from Df.Harness.Review.VerdictRecorder import VerdictRecorder
 from Df.Harness.Workflow.HashCollector import HashCollector
 from Df.Harness.Workflow.QuestionRegistry import QuestionRegistry
 from Df.Harness.Workflow import StateUpdater as _su
+from agent_tools import metrics as _m
 import importlib
 import json
 import tempfile
@@ -60,6 +62,26 @@ class T164(unittest.TestCase):
 				VerdictRecorder(root, 'r.json', parent_id='p1', reviewer_id='rev-1', package_reader=lambda *_a, **_k: pkg).record()
 			self.assertEqual('op-42', captured['reviews'][0].get('operation'))
 			self.assertEqual(reqs, captured['reviews'][0].get('requests'))
+	# 2026-12-30 "Accept fenced canonical JSON equivalence in NativeProofVerifier":
+	# https://github.com/dmitry-ai/harness/issues/1335
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			(root / 'n.json').write_text(json.dumps({'ok': True}), encoding='utf-8')
+			(root / 'a.json').write_text('{"result": "approved", "summary": "ok"}', encoding='utf-8')
+			fenced = '```json\n{"summary":"ok","result":"approved"}\n```'
+			tampered = '```json\n{"summary":"changed","result":"approved"}\n```'
+			entry = {'authored_response': 'a.json', 'native_evidence': 'n.json', 'package': 'p-inputs.json'}
+			with patch.object(_m, 'verify_native_proof', return_value={'final_response': fenced, 'final_response_sha256': df_sha256(fenced.encode('utf-8'))}):
+				obs = NativeProofVerifier(root, entry).verify()
+			self.assertEqual(fenced, obs['final_response'])
+			with patch.object(_m, 'verify_native_proof', return_value={'final_response': tampered, 'final_response_sha256': df_sha256(tampered.encode('utf-8'))}):
+				with self.assertRaises(ValueError):
+					NativeProofVerifier(root, entry).verify()
+			with patch.object(_m, 'verify_native_proof', return_value={'final_response': fenced, 'final_response_sha256': '0' * 64}):
+				with self.assertRaises(ValueError):
+					NativeProofVerifier(root, entry).verify()
 	# 2026-12-30 "Enforce single-falsifier scoped tracking in Review verifier":
 	# https://github.com/dmitry-ai/harness/issues/1317
 	# @used-by :meth:`T164.t1()`
