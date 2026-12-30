@@ -431,6 +431,7 @@ class FreestyleReadOnlyGuard:
 	# @used-by tests/141–160/154.py::T154::t11
 	# @used-by tests/141–160/154.py::T154::t16
 	# @used-by tests/141–160/154.py::T154::t18
+	# @used-by tests/41–60/55.py
 	@classmethod
 	def fast_path_decision(cls, name: str, args: dict, payload: dict, *, loader: Callable[[str], dict | None]) -> dict[str, str] | None:
 		if None is not (en_err := cls.check_agent_freestyle_enable(name, args)):

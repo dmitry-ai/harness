@@ -10,6 +10,10 @@ from Df.Harness.Aspect.HarnessGateSpecs import HarnessGateSpecs
 from Df.Harness.Aspect.Polarity import Polarity
 from Df.Harness.Aspect.StageAdapter import StageAdapter
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
+# 2026-12-30
+# "Pre-warm lazy PreToolRegistry collaborators in T55 to prevent PER-TEST-DURATION-GATE breach":
+# https://github.com/dmitry-ai/harness/issues/1357
+from Df.Harness.Gate import EmergencyOverrideStore, FreestyleReadOnlyGuard, UnresolvedActionLedger
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.CommandRegexBanSpecification import CommandRegexBanSpecification
 from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
@@ -36,7 +40,10 @@ class T55(unittest.TestCase):
 	# 2026-12-27
 	# "Isolate per-actor rule-read windows in OnDemandRuleReadGate via RuleReadWindowStore":
 	# https://github.com/dmitry-ai/harness/issues/1112
-	_WARM = (AspectCatalog.build_registry(), StageAdapter.for_pre_tool({'toolCall': {'args': {'Path': 'a.py'}, 'name': 'write_file'}}), tuple((importlib.import_module(m) for m in ('Df.Core.Codec.FileUriCodec', 'Df.Harness.App.AppManifestCatalog', 'Df.Harness.App.AppRegistry', 'Df.Harness.Arch.WorktreeAuditPolicy', 'Df.Harness.Command.CommandParser', 'Df.Harness.Command.ShellWriteTargetInspector', 'Df.Harness.Completion.CompactionHashVerifier', 'Df.Harness.Gate.HookWorkspaceLocator', 'Df.Harness.Gate.RepoTouchLedger', 'Df.Harness.Gate.RuleReadWindowStore', 'Df.Harness.Hook.TraceEventCache', 'Df.Harness.Hook.TranscriptSpanReader', 'Df.Harness.Platform.OpenCode.PreToolSnapshotCache', 'Df.Harness.Receipt.ExecutionReceiptRepository', 'Df.Harness.Tdd.CodeClassifier', 'Df.Harness.Tdd.CommandInspector', 'Df.Harness.Tdd.Enforcement', 'Df.Harness.Tdd.WriteClassificationReceipt', 'Df.Harness.lib.storage', 'agent_tools.gates.on_demand_rule_read'))), importlib.import_module('Df.Core.Codec.FileUriCodec').FileUriCodec.decode_file_uri('file:///C:/a'), importlib.import_module('Df.Harness.Command.CommandParser').CommandParser.parse_all('python harness.py magento-deploy'), importlib.import_module('Df.Harness.Tdd.CommandInspector').CommandInspector.shell_write_targets('echo a'), importlib.import_module('Df.Harness.Tdd.CodeClassifier').CodeClassifier.is_software_code_file(Path('a.py')), AppBoundarySpecification.evaluate_source('x = 1\n', rel_path='scripts/a.py'), CommandRegexBanSpecification.evaluate_source('x = 1\n', rel_path='scripts/a.py'), NlParserBanSpecification.evaluate_source('x = 1\n', rel_path='scripts/a.py'))
+	# 2026-12-30
+	# "Pre-warm lazy PreToolRegistry collaborators in T55 to prevent PER-TEST-DURATION-GATE breach":
+	# https://github.com/dmitry-ai/harness/issues/1357
+	_WARM = (AspectCatalog.build_registry(), EmergencyOverrideStore, FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.fast_path_decision('write_file', {'Path': 'a.py'}, {}, loader=lambda _n: None), UnresolvedActionLedger, StageAdapter.for_pre_tool({'toolCall': {'args': {'Path': 'a.py'}, 'name': 'write_file'}}), tuple((importlib.import_module(m) for m in ('Df.Core.Codec.FileUriCodec', 'Df.Harness.App.AppManifestCatalog', 'Df.Harness.App.AppRegistry', 'Df.Harness.Arch.WorktreeAuditPolicy', 'Df.Harness.Command.CommandParser', 'Df.Harness.Command.ShellWriteTargetInspector', 'Df.Harness.Completion.CompactionHashVerifier', 'Df.Harness.Gate.HookWorkspaceLocator', 'Df.Harness.Gate.RepoTouchLedger', 'Df.Harness.Gate.RuleReadWindowStore', 'Df.Harness.Hook.TraceEventCache', 'Df.Harness.Hook.TranscriptSpanReader', 'Df.Harness.Platform.OpenCode.PreToolSnapshotCache', 'Df.Harness.Receipt.ExecutionReceiptRepository', 'Df.Harness.Tdd.CodeClassifier', 'Df.Harness.Tdd.CommandInspector', 'Df.Harness.Tdd.Enforcement', 'Df.Harness.Tdd.WriteClassificationReceipt', 'Df.Harness.lib.storage', 'agent_tools.gates.on_demand_rule_read'))), importlib.import_module('Df.Core.Codec.FileUriCodec').FileUriCodec.decode_file_uri('file:///C:/a'), importlib.import_module('Df.Harness.Command.CommandParser').CommandParser.parse_all('python harness.py magento-deploy'), importlib.import_module('Df.Harness.Tdd.CommandInspector').CommandInspector.shell_write_targets('echo a'), importlib.import_module('Df.Harness.Tdd.CodeClassifier').CodeClassifier.is_software_code_file(Path('a.py')), AppBoundarySpecification.evaluate_source('x = 1\n', rel_path='scripts/a.py'), CommandRegexBanSpecification.evaluate_source('x = 1\n', rel_path='scripts/a.py'), NlParserBanSpecification.evaluate_source('x = 1\n', rel_path='scripts/a.py'))
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :mod:`unittest`
 	def t1(self) -> None:
@@ -181,18 +188,22 @@ class T55(unittest.TestCase):
 		with tempfile.TemporaryDirectory() as td:
 			proj, prim, binding = self._seed_workspace(Path(td).resolve())
 			pay, reg = ({'conversationId': self._CID, 'cwd': str(proj)}, PreToolRegistry())
-			with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=binding), patch.object(PreToolRegistry, 'discover', return_value=self._ONLY_GATE), patch.object(GateEnforcementPolicy, 'resolve_pre_tool_lease', return_value=None):
-				with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
-					d_blk = reg.run('write_file', {'Path': str(proj / 'scripts/a.py'), 'Content': 'x = 1\n'}, pay, record_stall=False)
-					self.assertEqual('deny', d_blk['decision'])
-					self.assertIn('ON-DEMAND-RULE-READ-GATE', d_blk['reason'])
-				grant = TurnAspectPolicy(grants={'gate.on_demand_rule_read': frozenset({'code_file'})}, policy_sha256='g-odr')
-				with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=grant):
+			# 2026-12-30
+			# "Pre-warm lazy PreToolRegistry collaborators in T55 to prevent PER-TEST-DURATION-GATE breach":
+			# https://github.com/dmitry-ai/harness/issues/1357
+			with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=binding), patch.object(StageAdapter, 'refresh_on_pre_tool_denial', return_value=None):
+				with patch.object(PreToolRegistry, 'discover', return_value=self._ONLY_GATE), patch.object(GateEnforcementPolicy, 'resolve_pre_tool_lease', return_value=None):
+					with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
+						d_blk = reg.run('write_file', {'Path': str(proj / 'scripts/a.py'), 'Content': 'x = 1\n'}, pay, record_stall=False)
+						self.assertEqual('deny', d_blk['decision'])
+						self.assertIn('ON-DEMAND-RULE-READ-GATE', d_blk['reason'])
+					grant = TurnAspectPolicy(grants={'gate.on_demand_rule_read': frozenset({'code_file'})}, policy_sha256='g-odr')
+					with patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=grant):
+						self.assertEqual('allow', reg.run('write_file', {'Path': str(proj / 'scripts/a.py'), 'Content': 'x = 1\n'}, pay, record_stall=False)['decision'])
+				with patch.object(PreToolRegistry, 'discover', return_value=[]):
+					self.assertEqual('allow', reg.run('read_file', {'Path': str(prim / 'rules/11-code-formatting.md')}, pay, record_stall=False)['decision'])
+				with patch.object(PreToolRegistry, 'discover', return_value=self._ONLY_GATE), patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
 					self.assertEqual('allow', reg.run('write_file', {'Path': str(proj / 'scripts/a.py'), 'Content': 'x = 1\n'}, pay, record_stall=False)['decision'])
-			with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=binding), patch.object(PreToolRegistry, 'discover', return_value=[]):
-				self.assertEqual('allow', reg.run('read_file', {'Path': str(prim / 'rules/11-code-formatting.md')}, pay, record_stall=False)['decision'])
-			with patch.object(ActiveTurnPointer, 'resolve_turn_context', return_value=binding), patch.object(PreToolRegistry, 'discover', return_value=self._ONLY_GATE), patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()):
-				self.assertEqual('allow', reg.run('write_file', {'Path': str(proj / 'scripts/a.py'), 'Content': 'x = 1\n'}, pay, record_stall=False)['decision'])
 	# 2026-12-27 "Implement OnDemandRuleReadGate and worktree-begin code rule pre-credit": https://github.com/dmitry-ai/harness/issues/1015
 	# @used-by :mod:`unittest`
 	def t5(self) -> None:
