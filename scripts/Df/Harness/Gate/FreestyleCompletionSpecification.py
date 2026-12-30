@@ -10,6 +10,16 @@ from Df.Harness.Gate.FreestyleOverrideStore import FreestyleOverrideStore
 # "Implement FreestyleOverrideStore policy preset and CLI":
 # https://github.com/dmitry-ai/harness/issues/1283
 class FreestyleCompletionSpecification:
+	# 2026-12-30
+	# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+	# https://github.com/dmitry-ai/harness/issues/1342
+	# @used-by :meth:`FreestyleCompletionSpecification.is_analytical_state()`
+	@staticmethod
+	def __has_analytical_preset(turn_state: Mapping[str, Any] | None) -> bool:
+		ap = turn_state.get('aspect_policy') if isinstance(turn_state, Mapping) else None
+		raw = ap.get('presets') if isinstance(ap, Mapping) else ()
+		presets = {str(p).strip().lower() for p in raw if isinstance(p, str) and p.strip()} if isinstance(raw, (list, tuple, set, frozenset)) else set()
+		return 'analytical' in presets and 'emergency' not in presets and 'freestyle' not in presets
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
@@ -21,6 +31,35 @@ class FreestyleCompletionSpecification:
 			r = FreestyleOverrideStore.store_path(turns_dir, cid).is_file()
 		except ValueError:
 			r = False
+		return r
+	# 2026-12-30
+	# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+	# https://github.com/dmitry-ai/harness/issues/1342
+	# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__resolve_provenance()`
+	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__is_freestyle_state()`
+	# @used-by tests/141–160/145.py::T145::t13
+	@classmethod
+	def completion_provenance_for(cls, turns_dir: Path | str | None, conversation_id: str | None, turn_step: int | None, turn_state: Mapping[str, Any] | None=None) -> str | None:
+		if None is not cls.matching_record(turns_dir, conversation_id, turn_step):
+			r: str | None = 'freestyle_mode'
+		elif cls.is_analytical_state(turn_state, turns_dir=turns_dir, conversation_id=conversation_id, turn_step=turn_step):
+			r = 'analytical_mode'
+		else:
+			r = None
+		return r
+	# 2026-12-30
+	# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+	# https://github.com/dmitry-ai/harness/issues/1342
+	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__evaluate_freestyle_mode()`
+	# @used-by :meth:`FreestyleCompletionSpecification.completion_provenance_for()`
+	@classmethod
+	def is_analytical_state(cls, turn_state: Mapping[str, Any] | None, *, turns_dir: Path | str | None=None, conversation_id: str | None=None, turn_step: int | None=None) -> bool:
+		r = cls.__has_analytical_preset(turn_state)
+		cid = str(conversation_id or (turn_state.get('conversation_id') if isinstance(turn_state, Mapping) else '') or '').strip().lower()
+		if r and None is not turns_dir and cid:
+			from Df.Harness.Gate.EmergencyCompletionSpecification import EmergencyCompletionSpecification
+			eff_step = turn_step if int is type(turn_step) else cls.resolve_turn_step(None, turn_state)
+			r = (not FreestyleOverrideStore.is_releasing_reviewer(ActiveTurnPointer.read(turns_dir, cid))) and None is EmergencyCompletionSpecification.matching_record(turns_dir, cid, eff_step)
 		return r
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
@@ -51,8 +90,7 @@ class FreestyleCompletionSpecification:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
-	# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__is_active()`
-	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__is_freestyle_state()`
+	# @used-by :meth:`FreestyleCompletionSpecification.completion_provenance_for()`
 	# @used-by :meth:`FreestyleCompletionSpecification.matching_record_for_steps()`
 	# @used-by :meth:`FreestyleCompletionSpecification.overlay_policy()`
 	# @used-by tests/141–160/145.py::T145::t4
@@ -94,8 +132,9 @@ class FreestyleCompletionSpecification:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
-	# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__is_active()`
+	# @used-by :meth:`Df.Harness.Completion.FreestyleCompletionFastPath.FreestyleCompletionFastPath.__resolve_provenance()`
 	# @used-by :meth:`Df.Harness.Perf.TelemetryDigestWriter.TelemetryDigestWriter.__is_freestyle_state()`
+	# @used-by :meth:`FreestyleCompletionSpecification.is_analytical_state()`
 	# @used-by :meth:`FreestyleCompletionSpecification.stop_candidate_steps()`
 	# @used-by tests/141–160/145.py::T145::t12
 	@staticmethod

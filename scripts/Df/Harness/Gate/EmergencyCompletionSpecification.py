@@ -39,6 +39,7 @@ class EmergencyCompletionSpecification:
 	# 2026-12-29
 	# "Preserve same-turn Emergency Mode waiver on StopGate after emergency-disable":
 	# https://github.com/dmitry-ai/harness/issues/1241
+	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.is_analytical_state()`
 	# @used-by :meth:`EmergencyCompletionSpecification.matching_record_for_steps()`
 	# @used-by :meth:`EmergencyCompletionSpecification.overlay_policy()`
 	# @used-by tests/101–120/103.py::T103::t12

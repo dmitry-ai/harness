@@ -26,11 +26,17 @@ class FreestyleCapturer:
 	# https://github.com/dmitry-ai/harness/issues/1307
 	# @used-by :meth:`Df.Harness.Hook.StopGate.StopGate.__capture_unprepared_freestyle()`
 	# @used-by tests/141–160/155.py::T155::_run_capturer
+	# @used-by tests/141–160/156.py::T156::t10
 	def __init__(self, root: Path, session_id: str, last_user_step: int, ctx: Mapping[str, Any]) -> None:
 		self.__root = Path(root).resolve()
 		self.__session_id = str(session_id or '').strip()
 		self.__last_user_step = last_user_step
 		self.__ctx = dict(ctx)
+		# 2026-12-30
+		# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+		# https://github.com/dmitry-ai/harness/issues/1342
+		raw_prov = str(self.__ctx.get('completion_provenance') or '').strip()
+		self.__provenance = raw_prov if raw_prov in ('analytical_mode', 'freestyle_mode') else 'freestyle_mode'
 	# 2026-12-30
 	# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":
 	# https://github.com/dmitry-ai/harness/issues/1307
@@ -40,7 +46,10 @@ class FreestyleCapturer:
 		eff_turn = {**turn, 'embedded_artifacts': embedded} if embedded else turn
 		meta = Builders.build_journal(self.__root, native, eff_turn, journal_dir=meta_ctx['jdir'], steps=meta_ctx['steps'], turn_key=meta_ctx['turn_key'], turn_state_path=meta_ctx['state_path'], group_file=meta_ctx['group_file'], conversation_steps=meta_ctx['conv_steps'])
 		j_sec = meta.setdefault('Journal', {})
-		j_sec['Provenance'] = 'freestyle_mode'
+		# 2026-12-30
+		# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+		# https://github.com/dmitry-ai/harness/issues/1342
+		j_sec['Provenance'] = self.__provenance
 		j_sec['Preparation Verified'] = True
 		return HeaderRenderer.prepend(body_text, meta)
 	# 2026-12-30
@@ -65,7 +74,10 @@ class FreestyleCapturer:
 		path, value, native, turn = (bundle['path'], bundle['value'], bundle['native'], bundle['turn'])
 		recorded, req_ids, raw_text, jdir = (bundle['recorded'], bundle['request_ids'], bundle['raw_text'], bundle['jdir'])
 		value['prepared'] = dict(recorded)
-		value['completion_provenance'] = 'freestyle_mode'
+		# 2026-12-30
+		# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+		# https://github.com/dmitry-ai/harness/issues/1342
+		value['completion_provenance'] = self.__provenance
 		provenance = dfh_resolve_sync_provenance(value, adopt_conflict=False)
 		value['journal_record'] = recorded
 		value['delivery'] = {**recorded, 'completion_provenance': provenance, 'completion_step': turn.get('completion_step'), 'exec5_check': value.get('exec5_check'), 'final_step': turn.get('final_step'), 'native_response_sha256': df_sha256_text(raw_text), 'preparation_verified': True, 'source_file': native.get('source_file'), 'verified': True, 'verified_at': completion_core.dfh_now()}
@@ -100,6 +112,13 @@ class FreestyleCapturer:
 				raise
 			r = (rec, list(req_ids or ()))
 		return r
+	# 2026-12-30
+	# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+	# https://github.com/dmitry-ai/harness/issues/1342
+	# @used-by tests/141–160/156.py::T156::t10
+	@property
+	def provenance(self) -> str:
+		return self.__provenance
 	# 2026-12-30
 	# "Implement FreestyleCapturer StopGate auto-publish for freestyle turns":
 	# https://github.com/dmitry-ai/harness/issues/1307

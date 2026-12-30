@@ -119,6 +119,7 @@ class AnswerPrepareReceipt:
 	# @used-by :meth:`Df.Harness.Gate.StopChecksGate.StopChecksGate.__verify_receipt()`
 	# @used-by tests/141–160/156.py::T156::t1
 	# @used-by tests/141–160/156.py::T156::t8
+	# @used-by tests/141–160/156.py::T156::t9
 	# @used-by tests/61–80/64.py::T64::t10
 	@classmethod
 	def verify(cls, state: Mapping[str, Any]) -> dict[str, Any]:

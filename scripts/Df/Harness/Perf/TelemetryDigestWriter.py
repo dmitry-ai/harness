@@ -91,14 +91,17 @@ class TelemetryDigestWriter:
 	@staticmethod
 	def __is_freestyle_state(turns_dir: Path, cid: str, turn: Mapping[str, Any], value: Mapping[str, Any]) -> bool:
 		deliv = value.get('delivery') if isinstance(value.get('delivery'), Mapping) else {}
-		ap = value.get('aspect_policy') if isinstance(value.get('aspect_policy'), Mapping) else {}
-		presets = ap.get('presets') if isinstance(ap.get('presets'), Sequence) else ()
-		if 'freestyle_mode' in (value.get('completion_provenance'), deliv.get('completion_provenance')) or 'freestyle' in presets:
+		# 2026-12-30
+		# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+		# https://github.com/dmitry-ai/harness/issues/1342
+		provs = (value.get('completion_provenance'), deliv.get('completion_provenance'))
+		if any((p in ('emergency_mode', 'stop_gate_emergency_capture') for p in provs)):
+			r = False
+		elif any((p in ('analytical_mode', 'freestyle_mode') for p in provs)) or (isinstance(ap := value.get('aspect_policy'), Mapping) and isinstance(ps := ap.get('presets'), (list, tuple, set, frozenset)) and 'freestyle' in ps):
 			r = True
 		else:
 			from Df.Harness.Gate.FreestyleCompletionSpecification import FreestyleCompletionSpecification
-			step = FreestyleCompletionSpecification.resolve_turn_step(turn, value)
-			r = None is not FreestyleCompletionSpecification.matching_record(turns_dir, cid, step)
+			r = None is not FreestyleCompletionSpecification.completion_provenance_for(turns_dir, cid, FreestyleCompletionSpecification.resolve_turn_step(turn, value), value)
 		return r
 	# @used-by :meth:`TelemetryDigestWriter.__scan_planner_calls()`
 	@classmethod
@@ -357,6 +360,7 @@ class TelemetryDigestWriter:
 	# @used-by :meth:`Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer.__complete_delivered()`
 	# @used-by tests/121–140/124.py::T124::t7
 	# @used-by tests/141–160/155.py::T155::t7
+	# @used-by tests/141–160/156.py::T156::t9
 	@classmethod
 	def record_delivered(cls, root: Path, native: Mapping[str, Any], turn: Mapping[str, Any], value: Mapping[str, Any], *, ops: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		return cls.__record_phase(root, native, turn, value, phase='delivered', ops=ops)

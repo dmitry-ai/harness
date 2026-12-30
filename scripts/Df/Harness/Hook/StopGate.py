@@ -27,6 +27,7 @@ class StopGate:
 	# @used-by tests/141–160/155.py::T155::t2
 	# @used-by tests/141–160/155.py::T155::t3
 	# @used-by tests/141–160/155.py::T155::t4
+	# @used-by tests/141–160/156.py::T156::t10
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/41–60/51.py::T51::t15
 	# @used-by tests/41–60/51.py::T51::t2
@@ -89,11 +90,13 @@ class StopGate:
 		r: dict | None = None
 		if None is not capture_ctx:
 			from Df.Harness.Gate.FreestyleCompletionSpecification import FreestyleCompletionSpecification
-			fs_tdir = state_ctx.get('freestyle_turns_dir') or state_ctx['t_dir']
-			steps = FreestyleCompletionSpecification.stop_candidate_steps(state_ctx['last_user_step'], state_ctx.get('matched_state'), state_ctx.get('handoff_launcher_state'))
-			fs_rec, _ = FreestyleCompletionSpecification.matching_record_for_steps(fs_tdir, ctx['session_id'], steps)
-			if None is not fs_rec:
-				self.__capture_unprepared_freestyle(ctx, state_ctx, capture_ctx)
+			# 2026-12-30
+			# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+			# https://github.com/dmitry-ai/harness/issues/1342
+			fs_tdir, steps = (state_ctx.get('freestyle_turns_dir') or state_ctx['t_dir'], FreestyleCompletionSpecification.stop_candidate_steps(state_ctx['last_user_step'], state_ctx.get('matched_state'), state_ctx.get('handoff_launcher_state')))
+			prov = 'freestyle_mode' if None is not FreestyleCompletionSpecification.matching_record_for_steps(fs_tdir, ctx['session_id'], steps)[0] else ('analytical_mode' if FreestyleCompletionSpecification.is_analytical_state(state_ctx.get('matched_state'), turns_dir=state_ctx['t_dir'], conversation_id=ctx['session_id']) else None)
+			if None is not prov:
+				self.__capture_unprepared_freestyle(ctx, state_ctx, {**capture_ctx, 'completion_provenance': prov})
 				r = {'decision': 'allow'}
 		return r
 	# @used-by :meth:`StopGate.run()`
@@ -248,6 +251,7 @@ class StopGate:
 	# @used-by tests/141–160/155.py::T155::t2
 	# @used-by tests/141–160/155.py::T155::t3
 	# @used-by tests/141–160/155.py::T155::t4
+	# @used-by tests/141–160/156.py::T156::t10
 	# @used-by tests/21–40/26.py::T26::t2
 	# @used-by tests/41–60/51.py::T51::t15
 	# @used-by tests/41–60/51.py::T51::t2

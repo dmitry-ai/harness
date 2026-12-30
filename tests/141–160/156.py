@@ -7,8 +7,12 @@ from Df.Harness.Completion.AnswerPreparer import AnswerPreparer
 from Df.Harness.Completion.FreestyleCompletionFastPath import FreestyleCompletionFastPath
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
 from Df.Harness.Gate.FreestyleOverrideStore import FreestyleOverrideStore
+# 2026-12-30
+# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+# https://github.com/dmitry-ai/harness/issues/1342
+from Df.Harness.Hook import FreestyleCapturer as _warm_fc, StopGate as _warm_sg
 from Df.Harness.Perf.TelemetryDigestWriter import TelemetryDigestWriter
-from Df.Harness.lib import completion_checks, completion_core, completion_state, path_resolve, trace_effects
+from Df.Harness.lib import completion_checks, completion_core, completion_state, journal_sync_ops as _warm_jso, path_resolve, trace_effects
 from agent_tools import issue_lifecycle as _warm_il
 import atexit
 import json
@@ -161,6 +165,50 @@ class T156(unittest.TestCase):
 		with self.assertRaisesRegex(ValueError, 'requests changed during preparation'):
 			r_drift.run()
 	# 2026-12-30
+	# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+	# https://github.com/dmitry-ai/harness/issues/1342
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		from Df.Harness.lib.journal_sync_ops import dfh_resolve_sync_provenance
+		root, tdir, cid = self._seed_proj('fp_active', '66666666-6666-4666-8666-666666666666')
+		an_st = {'aspect_policy': {'presets': ['analytical']}}
+		runner, state, _, telem = self._make_preparer(root, cid, '# Report\n| A | B |\n|---|---|\n| 1 | 2 |\n', {'extra_state': an_st, 'start_step': 1})
+		with patch.object(TelemetryDigestWriter, 'record_prepared', side_effect=lambda *a, **k: telem.append(a[3].get('completion_provenance'))):
+			out = runner.run()
+		self.assertEqual(('prepared', True, 'analytical_mode'), (out['status'], out['ready'], out['completion_provenance']))
+		self.assertEqual(('analytical_mode', ['analytical_mode']), (state['completion_provenance'], telem))
+		self.assertTrue(AnswerPrepareReceipt.verify(state)['valid'])
+		self.assertEqual('analytical_mode', dfh_resolve_sync_provenance({'completion_provenance': 'analytical_mode', 'prepared': {'journal_steps': [1]}}, adopt_conflict=False))
+		log_p = root / 'an_tx.jsonl'
+		log_p.write_text(json.dumps({'created_at': '2026-12-30T00:00:00+00:00', 'step_index': 1, 'type': 'USER_INPUT'}) + '\n', encoding='utf-8')
+		m_an = TelemetryDigestWriter.record_delivered(root, {'conversation_id': cid, 'platform': 'antigravity', 'source_file': str(log_p)}, {'completion_step': 1, 'start_step': 1, 'turn_id': 't9'}, {'aspect_policy': {'presets': ['analytical']}, 'completion_provenance': 'analytical_mode', 'key': 'tk_an9'}, ops={'model_pricing': {}, 'quota_query': lambda: None})
+		self.assertTrue(m_an['freestyle'])
+		m_mix = TelemetryDigestWriter.record_delivered(root, {'conversation_id': cid, 'platform': 'antigravity', 'source_file': str(log_p)}, {'completion_step': 1, 'start_step': 1, 'turn_id': 't9b'}, {'aspect_policy': {'presets': ['Analytical']}, 'key': 'tk_an9b'}, ops={'model_pricing': {}, 'quota_query': lambda: None})
+		m_str = TelemetryDigestWriter.record_delivered(root, {'conversation_id': cid, 'platform': 'antigravity', 'source_file': str(log_p)}, {'completion_step': 1, 'start_step': 1, 'turn_id': 't9c'}, {'aspect_policy': {'presets': 'not_analytical'}, 'key': 'tk_an9c'}, ops={'model_pricing': {}, 'quota_query': lambda: None})
+		m_em = TelemetryDigestWriter.record_delivered(root, {'conversation_id': cid, 'platform': 'antigravity', 'source_file': str(log_p)}, {'completion_step': 1, 'start_step': 1, 'turn_id': 't9d'}, {'aspect_policy': {'presets': ['analytical']}, 'completion_provenance': 'emergency_mode', 'key': 'tk_an9d'}, ops={'model_pricing': {}, 'quota_query': lambda: None})
+		self.assertEqual((True, False, False), (m_mix['freestyle'], m_str['freestyle'], m_em['freestyle']))
+	# 2026-12-30
+	# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+	# https://github.com/dmitry-ai/harness/issues/1342
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		from Df.Harness.Hook.FreestyleCapturer import FreestyleCapturer
+		from Df.Harness.Hook.StopGate import StopGate
+		root, tdir, cid = self._seed_proj('fp_strict', '77777777-7777-4777-8777-777777777777')
+		be = root / 'ag_be'
+		log_p = be / 'brain' / cid / '.system_generated/logs/transcript_full.jsonl'
+		log_p.parent.mkdir(parents=True, exist_ok=True)
+		log_p.write_text('\n'.join((json.dumps(r) for r in ({'content': 'Investigate orders', 'step_index': 1, 'type': 'USER_INPUT'}, {'content': 'Diagnostic findings.', 'step_index': 2, 'type': 'PLANNER_RESPONSE'}))) + '\n', encoding='utf-8')
+		(tdir / 'tk_an10.json').write_text(json.dumps({'aspect_policy': {'presets': ['analytical']}, 'conversation_id': cid, 'key': 'tk_an10', 'native_start_step': 1, 'status': 'open'}), encoding='utf-8')
+		pay = {'conversationId': cid, 'cwd': str(root), 'fullyIdle': True, 'terminationReason': 'NO_TOOL_CALL', 'transcriptPath': str(log_p)}
+		seen: list[str] = []
+		with patch('Df.Harness.Hook.FreestyleCapturer.FreestyleCapturer', side_effect=lambda r, s, st, c: (seen.append(c.get('completion_provenance')) or type('_C', (), {'run': lambda _self: {'captured': True}})())):
+			dec = StopGate(pay, backend_override=be, settings_fn=lambda: {'platforms': {}}).run()
+		self.assertEqual(('allow', ['analytical_mode']), (dec['decision'], seen))
+		cap = FreestyleCapturer(root, cid, 1, {'completion_provenance': 'analytical_mode', 'last_planner_text': 'Diagnostic findings.', 'platform': 'antigravity', 'root': root})
+		self.assertEqual('analytical_mode', cap.provenance)
+		self.assertEqual('freestyle_mode', FreestyleCapturer(root, cid, 1, {'last_planner_text': 'x', 'platform': 'antigravity', 'root': root}).provenance)
+	# 2026-12-30
 	# "Implement FreestyleCompletionFastPath and revoked-step immunity":
 	# https://github.com/dmitry-ai/harness/issues/1309
 	# @used-by :meth:`T156._make_preparer()`
@@ -185,6 +233,7 @@ class T156(unittest.TestCase):
 	# @used-by :meth:`T156.t2()`
 	# @used-by :meth:`T156.t3()`
 	# @used-by :meth:`T156.t8()`
+	# @used-by :meth:`T156.t9()`
 	@classmethod
 	def _make_preparer(cls, root: Path, cid: str, response: str, cfg: dict) -> tuple[AnswerPreparer, dict, list[dict], list]:
 		saved, telem = ([], [])
@@ -198,10 +247,12 @@ class T156(unittest.TestCase):
 	# "Implement FreestyleCompletionFastPath and revoked-step immunity":
 	# https://github.com/dmitry-ai/harness/issues/1309
 	# @used-by :meth:`T156.t1()`
+	# @used-by :meth:`T156.t10()`
 	# @used-by :meth:`T156.t2()`
 	# @used-by :meth:`T156.t3()`
 	# @used-by :meth:`T156.t6()`
 	# @used-by :meth:`T156.t8()`
+	# @used-by :meth:`T156.t9()`
 	@staticmethod
 	def _seed_proj(name: str, cid: str) -> tuple[Path, Path, str]:
 		root = _TD_ROOT / name

@@ -18,8 +18,11 @@ class FreestyleCompletionFastPath:
 	# https://github.com/dmitry-ai/harness/issues/1309
 	# @used-by :meth:`FreestyleCompletionFastPath.__finalize()`
 	@staticmethod
-	def __build_result(preparer: Any, title_sync: Any) -> dict[str, Any]:
-		r: dict[str, Any] = {**preparer.result, **(preparer.value.get('prepared') or {}), 'admission_verification': preparer.admission_check, 'completion_provenance': 'freestyle_mode', 'delivery_verified': False, 'ready': True, 'status': 'prepared'}
+	def __build_result(preparer: Any, title_sync: Any, provenance: str) -> dict[str, Any]:
+		# 2026-12-30
+		# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+		# https://github.com/dmitry-ai/harness/issues/1342
+		r: dict[str, Any] = {**preparer.result, **(preparer.value.get('prepared') or {}), 'admission_verification': preparer.admission_check, 'completion_provenance': provenance, 'delivery_verified': False, 'ready': True, 'status': 'prepared'}
 		if isinstance(preparer.value.get('compaction_check'), dict):
 			r['compaction_check'] = dfh_compact_compaction_check(preparer.value['compaction_check'])
 		if None is not title_sync:
@@ -30,29 +33,22 @@ class FreestyleCompletionFastPath:
 	# https://github.com/dmitry-ai/harness/issues/1309
 	# @used-by :meth:`FreestyleCompletionFastPath.try_run()`
 	@classmethod
-	def __finalize(cls, preparer: Any, eff_ops: Mapping[str, Any]) -> dict[str, Any]:
+	def __finalize(cls, preparer: Any, eff_ops: Mapping[str, Any], provenance: str) -> dict[str, Any]:
 		now_fn = eff_ops.get('now') or dfh_now
 		persist_fn = eff_ops.get('persist') or (lambda p, v: dfh_persist(p, v, ops=dict(eff_ops)))
-		preparer.value['completion_provenance'] = 'freestyle_mode'
+		# 2026-12-30
+		# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+		# https://github.com/dmitry-ai/harness/issues/1342
+		preparer.value['completion_provenance'] = provenance
 		preparer.value['status'] = 'prepared'
 		preparer.value.pop('reserved_journal_steps', None)
 		preparer.value.pop('admission_failure', None)
-		preparer.value['readiness_check'] = {'checked_at': now_fn(), 'mode': 'freestyle_mode', 'verified': True}
+		preparer.value['readiness_check'] = {'checked_at': now_fn(), 'mode': provenance, 'verified': True}
 		AnswerPrepareReceipt.stamp_prepared(preparer.value)
 		persist_fn(preparer.path, preparer.value)
 		title_sync = dfh_sync_antigravity_conversation_title(preparer.root, preparer.native, preparer.value['journal'], ops=dict(eff_ops))
 		TelemetryDigestWriter.record_prepared(preparer.root, preparer.native, preparer.turn, preparer.value, ops=dict(eff_ops))
-		return cls.__build_result(preparer, title_sync)
-	# 2026-12-30
-	# "Implement FreestyleCompletionFastPath and revoked-step immunity":
-	# https://github.com/dmitry-ai/harness/issues/1309
-	# @used-by :meth:`FreestyleCompletionFastPath.try_run()`
-	@staticmethod
-	def __is_active(preparer: Any, eff_ops: Mapping[str, Any]) -> bool:
-		turns_dir = (eff_ops.get('folder') or dfh_turns_folder)(preparer.root)
-		cid = str(preparer.native.get('conversation_id') or preparer.value.get('conversation_id') or '').strip()
-		turn_step = FreestyleCompletionSpecification.resolve_turn_step(preparer.turn, preparer.value)
-		return None is not FreestyleCompletionSpecification.matching_record(turns_dir, cid, turn_step)
+		return cls.__build_result(preparer, title_sync, provenance)
 	# 2026-12-30
 	# "Implement FreestyleCompletionFastPath and revoked-step immunity":
 	# https://github.com/dmitry-ai/harness/issues/1309
@@ -79,6 +75,16 @@ class FreestyleCompletionFastPath:
 			rec_ops = {**eff_ops, 'lang_issues': lambda _reqs, _resp: []}
 			preparer.value['prepared'], preparer.admission_check = dfh_record(preparer.root, preparer.native, preparer.turn, preparer.response, preparer.value['journal'], existing=existing, allow_reprepare=preparer.allow_reprepare, ops=rec_ops)
 	# 2026-12-30
+	# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+	# https://github.com/dmitry-ai/harness/issues/1342
+	# @used-by :meth:`FreestyleCompletionFastPath.try_run()`
+	@staticmethod
+	def __resolve_provenance(preparer: Any, eff_ops: Mapping[str, Any]) -> str | None:
+		turns_dir = (eff_ops.get('folder') or dfh_turns_folder)(preparer.root)
+		cid = str(preparer.native.get('conversation_id') or preparer.value.get('conversation_id') or '').strip()
+		turn_step = FreestyleCompletionSpecification.resolve_turn_step(preparer.turn, preparer.value)
+		return FreestyleCompletionSpecification.completion_provenance_for(turns_dir, cid, turn_step, preparer.value)
+	# 2026-12-30
 	# "Implement FreestyleCompletionFastPath and revoked-step immunity":
 	# https://github.com/dmitry-ai/harness/issues/1309
 	# @used-by :meth:`Df.Harness.Completion.AnswerPreparer.AnswerPreparer.run()`
@@ -87,11 +93,15 @@ class FreestyleCompletionFastPath:
 	@classmethod
 	def try_run(cls, preparer: Any, *, ops: Mapping[str, Any] | None=None) -> dict[str, Any] | None:
 		eff_ops = dict(ops) if isinstance(ops, Mapping) else {}
-		if not cls.__is_active(preparer, eff_ops):
+		# 2026-12-30
+		# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+		# https://github.com/dmitry-ai/harness/issues/1342
+		prov = cls.__resolve_provenance(preparer, eff_ops)
+		if None is prov:
 			r: dict[str, Any] | None = None
 		else:
 			cls.__prepare_conflict_and_reprepare(preparer, eff_ops)
 			dfh_unchanged(preparer.root, preparer.native, preparer.turn, ops=eff_ops)
 			cls.__record_entry(preparer, eff_ops)
-			r = cls.__finalize(preparer, eff_ops)
+			r = cls.__finalize(preparer, eff_ops, prov)
 		return r

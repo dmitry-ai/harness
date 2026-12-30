@@ -144,6 +144,7 @@ class FreestyleOverrideStore:
 	# @used-by tests/141–160/145.py::T145::t1
 	# @used-by tests/141–160/145.py::T145::t10
 	# @used-by tests/141–160/145.py::T145::t12
+	# @used-by tests/141–160/145.py::T145::t13
 	# @used-by tests/141–160/145.py::T145::t3
 	# @used-by tests/141–160/145.py::T145::t4
 	# @used-by tests/141–160/151.py
@@ -260,6 +261,7 @@ class FreestyleOverrideStore:
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
+	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.is_analytical_state()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.matching_record()`
 	@classmethod
 	def is_releasing_reviewer(cls, ptr: Mapping[str, Any] | None) -> bool:

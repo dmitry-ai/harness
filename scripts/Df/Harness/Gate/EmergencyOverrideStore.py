@@ -239,6 +239,7 @@ class EmergencyOverrideStore:
 	# @used-by tests/121–140/132.py::T132::t3
 	# @used-by tests/121–140/132.py::T132::t4
 	# @used-by tests/121–140/132.py::T132::t5
+	# @used-by tests/141–160/145.py::T145::t13
 	# @used-by tests/141–160/151.py
 	# @used-by tests/141–160/151.py::T151::t2
 	# @used-by tests/141–160/151.py::T151::t3
@@ -485,6 +486,7 @@ class EmergencyOverrideStore:
 	# @used-by tests/121–140/132.py::T132::t3
 	# @used-by tests/121–140/132.py::T132::t4
 	# @used-by tests/121–140/132.py::T132::t5
+	# @used-by tests/141–160/145.py::T145::t13
 	@classmethod
 	def revoke(cls, turns_dir: Path | str, conversation_id: str, *, reason: str='', revoked_step: int | None=None) -> dict[str, Any] | None:
 		cid, r = (str(conversation_id or '').strip().lower(), None)

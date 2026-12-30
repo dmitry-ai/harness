@@ -428,6 +428,7 @@ class AnswerPreparer:
 	# @used-by tests/141–160/156.py::T156::t2
 	# @used-by tests/141–160/156.py::T156::t3
 	# @used-by tests/141–160/156.py::T156::t8
+	# @used-by tests/141–160/156.py::T156::t9
 	# @used-by tests/21–40/26.py::T26::t11
 	# @used-by tests/21–40/33.py::T33::t8
 	# @used-by tests/61–80/66.py::T66::t5

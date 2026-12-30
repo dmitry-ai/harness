@@ -322,6 +322,7 @@ class ActiveTurnPointer:
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.__latest_step_from_pointer()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.__handoff_turns_dir()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.is_child_or_reviewer_payload()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.is_analytical_state()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleCompletionSpecification.FreestyleCompletionSpecification.matching_record()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__is_active_open_turn()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__is_non_primary()`
@@ -439,6 +440,7 @@ class ActiveTurnPointer:
 	# @used-by tests/141–160/145.py::T145::t10
 	# @used-by tests/141–160/145.py::T145::t11
 	# @used-by tests/141–160/145.py::T145::t12
+	# @used-by tests/141–160/145.py::T145::t13
 	# @used-by tests/141–160/145.py::T145::t3
 	# @used-by tests/141–160/145.py::T145::t4
 	# @used-by tests/141–160/145.py::T145::t5

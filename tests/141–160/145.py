@@ -10,6 +10,10 @@ from Df.Harness.Aspect.Stage import Stage
 from Df.Harness.Aspect.TargetDescriptor import TargetDescriptor
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+# 2026-12-30
+# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+# https://github.com/dmitry-ai/harness/issues/1342
+from Df.Harness.Gate import EmergencyOverrideStore as _warm_eos
 from Df.Harness.Gate.FreestyleCompletionSpecification import FreestyleCompletionSpecification
 from Df.Harness.Gate.FreestyleOverrideCli import FreestyleOverrideCli
 from Df.Harness.Gate.FreestyleOverrideStore import FreestyleOverrideStore
@@ -226,6 +230,26 @@ class T145(unittest.TestCase):
 		self.assertTrue(None is not rec and 10 == hit_step)
 		self.assertEqual(8, FreestyleCompletionSpecification.resolve_turn_step({'start_step': 8}, None))
 		self.assertIsInstance(FreestyleOverrideCli._is_user_tty(), bool)
+	# 2026-12-30
+	# "Wire analytical_mode charter and journal provenance into turn lifecycle":
+	# https://github.com/dmitry-ai/harness/issues/1342
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
+		root, tdir = self._tmp_project('an_spec')
+		cid, rev_cid = ('77777777-8888-4777-8777-777777777771', '77777777-8888-4777-8777-777777777772')
+		ActiveTurnPointer.write(tdir, cid, {'canon_root': str(root), 'conversation_id': cid, 'role': 'primary', 'turn_key': 'tk-an', 'turns_dir': str(tdir)})
+		ActiveTurnPointer.write(tdir, rev_cid, {'agent': 'arch-auditor', 'canon_root': str(root), 'conversation_id': rev_cid, 'role': 'child', 'turns_dir': str(tdir)})
+		an_st = {'aspect_policy': {'presets': ['analytical']}, 'conversation_id': cid}
+		self.assertEqual('analytical_mode', FreestyleCompletionSpecification.completion_provenance_for(tdir, cid, 1, an_st))
+		self.assertIsNone(FreestyleCompletionSpecification.completion_provenance_for(tdir, rev_cid, 1, {'aspect_policy': {'presets': ['analytical']}, 'conversation_id': rev_cid}))
+		EmergencyOverrideStore.enable(tdir, cid, reason='outage', options={'trigger_source': 'agent_cli'})
+		self.assertIsNone(FreestyleCompletionSpecification.completion_provenance_for(tdir, cid, 1, an_st))
+		EmergencyOverrideStore.revoke(tdir, cid, reason='done', revoked_step=1)
+		self.assertIsNone(FreestyleCompletionSpecification.completion_provenance_for(tdir, cid, 1, an_st))
+		self.assertEqual('analytical_mode', FreestyleCompletionSpecification.completion_provenance_for(tdir, cid, 2, an_st))
+		FreestyleOverrideStore.enable(tdir, cid, reason='fs', options={'activated_step': 1, 'trigger_source': 'slash_command'})
+		self.assertEqual('freestyle_mode', FreestyleCompletionSpecification.completion_provenance_for(tdir, cid, 1, an_st))
 	# 2026-12-29
 	# "Implement FreestyleOverrideStore policy preset and CLI":
 	# https://github.com/dmitry-ai/harness/issues/1283
@@ -233,6 +257,7 @@ class T145(unittest.TestCase):
 	# @used-by :meth:`T145.t10()`
 	# @used-by :meth:`T145.t11()`
 	# @used-by :meth:`T145.t12()`
+	# @used-by :meth:`T145.t13()`
 	# @used-by :meth:`T145.t3()`
 	# @used-by :meth:`T145.t4()`
 	# @used-by :meth:`T145.t5()`
