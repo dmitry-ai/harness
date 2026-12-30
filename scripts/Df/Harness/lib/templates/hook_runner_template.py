@@ -104,11 +104,6 @@ def _append_hook_timing(store: Path, script_name: str, payload: dict, overrides:
 	try:
 		store.mkdir(parents=True, exist_ok=True)
 		lp = store / TIMING_LOG_FILENAME
-		if lp.is_file() and TIMING_MAX_BYTES <= lp.stat().st_size:
-			try:
-				os.replace(lp, store / TIMING_BACKUP_FILENAME)
-			except OSError:
-				pass
 		ov = overrides if isinstance(overrides, dict) else {}
 		ts = datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 		decision = ov.get('decision') or _extract_timing_decision(str(payload.get('out') or ''), int(payload.get('rc') or 0))
@@ -116,7 +111,11 @@ def _append_hook_timing(store: Path, script_name: str, payload: dict, overrides:
 		rec = dict(zip(TIMING_SCHEMA_FIELDS, vals))
 		if decision in TIMING_DIAGNOSTIC_DECISIONS:
 			_attach_timing_diag(rec, payload, ov.get('detail'))
-		_write_timing_bytes(lp, (json.dumps(rec, ensure_ascii=True, separators=(',', ':')) + '\n').encode('utf-8'))
+		# 2026-12-31
+		# "Enforce sidecar-locked crash-durable timing writes in hook_runner_template":
+		# https://github.com/dmitry-ai/harness/issues/1438
+		bak = (store / TIMING_BACKUP_FILENAME) if TIMING_BACKUP_FILENAME else None
+		_write_timing_bytes(lp, (json.dumps(rec, ensure_ascii=True, separators=(',', ':')) + '\n').encode('utf-8'), bak)
 	except Exception:
 		pass
 # 2026-12-30
@@ -208,40 +207,123 @@ def _extract_timing_detail(out: str, rc: int, detail_override: str | None) -> st
 		if not r:
 			r = f'rc={rc}'
 	return r
-# 2026-12-30
-# "Extract runtime watchdog and launcher templates into native modules":
-# https://github.com/dmitry-ai/harness/issues/1384
-# @used-by :func:`_write_timing_bytes()`
-def _lock_write_nt(fd: int, line: bytes) -> None:
-	import msvcrt
-	locked = False
-	for _ in range(25):
+# 2026-12-31
+# "Enforce sidecar-locked crash-durable timing writes in hook_runner_template":
+# https://github.com/dmitry-ai/harness/issues/1438
+# @used-by :func:`_write_timing_locked()`
+def _fsync_if_durable(fd: int, path: Path) -> None:
+	skip = False
+	if '1' == os.environ.get('HARNESS_TEST_NO_FSYNC'):
+		import tempfile
 		try:
-			os.lseek(fd, 0, os.SEEK_SET)
-			msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
-			locked = True
+			skip = path.resolve().is_relative_to(Path(tempfile.gettempdir()).resolve())
+		except OSError:
+			skip = False
+	if not skip:
+		os.fsync(fd)
+# 2026-12-31
+# "Enforce sidecar-locked crash-durable timing writes in hook_runner_template":
+# https://github.com/dmitry-ai/harness/issues/1438
+# @used-by :func:`_write_timing_bytes()`
+def _lock_timing_fd(fd: int) -> bool:
+	r, deadline, delay = (False, time.monotonic() + 2.0, 0.002)
+	while True:
+		try:
+			if 'nt' == os.name:
+				import msvcrt
+				os.lseek(fd, 0, os.SEEK_SET)
+				msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+			else:
+				import fcntl
+				fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+			r = True
 			break
 		except OSError:
-			time.sleep(0.002)
-	if locked:
-		try:
-			os.lseek(fd, 0, os.SEEK_END)
-			os.write(fd, line)
-		finally:
-			os.lseek(fd, 0, os.SEEK_SET)
-			msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+			if deadline <= time.monotonic():
+				break
+			time.sleep(delay)
+			delay = min(0.05, delay * 1.5)
+	return r
+# 2026-12-31
+# "Enforce sidecar-locked crash-durable timing writes in hook_runner_template":
+# https://github.com/dmitry-ai/harness/issues/1438
+# @used-by :func:`_write_timing_bytes()`
+def _rotate_timing_locked(lp: Path, backup_path: Path | None) -> None:
+	if None is not backup_path and lp.is_file() and 0 < TIMING_MAX_BYTES <= lp.stat().st_size:
+		for idx in range(6):
+			try:
+				os.replace(lp, backup_path)
+				break
+			except PermissionError:
+				if 5 > idx:
+					time.sleep(0.005 * (idx + 1))
+			except OSError:
+				break
+# 2026-12-31
+# "Enforce sidecar-locked crash-durable timing writes in hook_runner_template":
+# https://github.com/dmitry-ai/harness/issues/1438
+# @used-by :func:`_write_timing_locked()`
+def _truncate_nul_tail(fd: int) -> bool:
+	size = os.fstat(fd).st_size
+	end, tail_nl = (size, True)
+	while 0 < end:
+		start = max(0, end - 8192)
+		os.lseek(fd, start, os.SEEK_SET)
+		trimmed = os.read(fd, end - start).rstrip(b'\x00')
+		if trimmed:
+			end, tail_nl = (start + len(trimmed), b'\n' == trimmed[-1:])
+			break
+		end = start
+	if end < size:
+		os.ftruncate(fd, end)
+	return True if 0 == end else tail_nl
+# 2026-12-31
+# "Enforce sidecar-locked crash-durable timing writes in hook_runner_template":
+# https://github.com/dmitry-ai/harness/issues/1438
+# @used-by :func:`_write_timing_bytes()`
+def _unlock_timing_fd(fd: int) -> None:
+	if 'nt' == os.name:
+		import msvcrt
+		os.lseek(fd, 0, os.SEEK_SET)
+		msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+	else:
+		import fcntl
+		fcntl.flock(fd, fcntl.LOCK_UN)
 # 2026-12-30
 # "Extract runtime watchdog and launcher templates into native modules":
 # https://github.com/dmitry-ai/harness/issues/1384
 # @used-by :func:`_append_hook_timing()`
-def _write_timing_bytes(lp: Path, line: bytes) -> None:
-	flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, 'O_BINARY', 0)
+# @used-by tests/161–180/179.py::T179::t14
+# @used-by tests/161–180/179.py::T179::t15
+def _write_timing_bytes(lp: Path, line: bytes, backup_path: Path | None=None) -> None:
+	# 2026-12-31
+	# "Enforce sidecar-locked crash-durable timing writes in hook_runner_template":
+	# https://github.com/dmitry-ai/harness/issues/1438
+	flags = os.O_RDWR | os.O_CREAT | getattr(os, 'O_BINARY', 0)
+	lfd = os.open(f'{lp}.lock', flags, 0o666)
+	try:
+		if _lock_timing_fd(lfd):
+			try:
+				_rotate_timing_locked(lp, backup_path)
+				_write_timing_locked(lp, line)
+			finally:
+				_unlock_timing_fd(lfd)
+	finally:
+		os.close(lfd)
+# 2026-12-31
+# "Enforce sidecar-locked crash-durable timing writes in hook_runner_template":
+# https://github.com/dmitry-ai/harness/issues/1438
+# @used-by :func:`_write_timing_bytes()`
+def _write_timing_locked(lp: Path, line: bytes) -> None:
+	flags = os.O_RDWR | os.O_CREAT | getattr(os, 'O_BINARY', 0)
 	fd = os.open(str(lp), flags, 0o666)
 	try:
-		if 'nt' == os.name:
-			_lock_write_nt(fd, line)
-		else:
-			os.write(fd, line)
+		payload = line if _truncate_nul_tail(fd) else (b'\n' + line)
+		os.lseek(fd, 0, os.SEEK_END)
+		view = memoryview(payload)
+		while view:
+			view = view[os.write(fd, view):]
+		_fsync_if_durable(fd, lp)
 	finally:
 		os.close(fd)
 # __HARNESS_SECTION_MAIN__

@@ -92,6 +92,43 @@ class T179(unittest.TestCase):
 		denied = (f'git -C {wt} add -A && rm -rf /', f'git -C {wt} status | cat', 'python harness.py worktree-land C:/main/repo --push', 'python harness.py worktree-land --wait-ticket ../bad', f'git -C {wt} commit --no-verify -m x && git -C {wt} status', 'python harness.py worktree-land --push')
 		for cmd in denied:
 			self.assertEqual('timeout_deny', mk(cmd), cmd)
+	# 2026-12-31
+	# "Enforce sidecar-locked crash-durable timing writes in hook_runner_template":
+	# https://github.com/dmitry-ai/harness/issues/1438
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t14(self) -> None:
+		lp = self._TMP / 't14-timings.jsonl'
+		lp.write_bytes(b'{"id":1}' + b'\x00' * 8192)
+		seen, calls = ([], [])
+		with mock.patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '0'}, clear=False), mock.patch('os.fsync', side_effect=lambda fd: (calls.append(fd), seen.append(lp.read_bytes()))):
+			hook_runner_template._write_timing_bytes(lp, b'{"id":2}\n')
+		self.assertEqual(1, len(calls))
+		self.assertTrue(Path(f'{lp}.lock').is_file())
+		self.assertEqual(b'{"id":1}\n{"id":2}\n', lp.read_bytes())
+		self.assertEqual([b'{"id":1}\n{"id":2}\n'], seen)
+	# 2026-12-31
+	# "Enforce sidecar-locked crash-durable timing writes in hook_runner_template":
+	# https://github.com/dmitry-ai/harness/issues/1438
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t15(self) -> None:
+		store, orig_rep, attempts = (self._TMP / 't15', os.replace, [0])
+		store.mkdir(parents=True, exist_ok=True)
+		lp, bak = (store / 't.jsonl', store / 't.bak')
+		lp.write_bytes(b'{"old":1234567890}\n')
+		# 2026-12-31
+		# "Enforce sidecar-locked crash-durable timing writes in hook_runner_template":
+		# https://github.com/dmitry-ai/harness/issues/1438
+		# @used-by :meth:`T179.t15()`
+		def _flaky_replace(src: Path, dst: Path) -> None:
+			attempts[0] += 1
+			if 1 == attempts[0]:
+				raise PermissionError('busy')
+			orig_rep(src, dst)
+		with mock.patch.dict(hook_runner_template.__dict__, {'TIMING_MAX_BYTES': 10}), mock.patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}, clear=False), mock.patch('os.replace', side_effect=_flaky_replace), mock.patch('os.fsync') as m_fsync, mock.patch('time.sleep'):
+			hook_runner_template._write_timing_bytes(lp, b'{"new":2}\n', bak)
+		self.assertEqual((2, 0, b'{"old":1234567890}\n', b'{"new":2}\n'), (attempts[0], m_fsync.call_count, bak.read_bytes(), lp.read_bytes()))
 	# 2026-12-30
 	# "Extract runtime watchdog and launcher templates into native modules":
 	# https://github.com/dmitry-ai/harness/issues/1384
