@@ -30,6 +30,7 @@ def df_path_posix(path: str | Path) -> str:
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedCodeBlobCheck.Code1StringifiedCodeBlobCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedCodeBlobCheck.Code1StringifiedCodeBlobCheck.findings()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck.Code2JsPrivateJsdocCheck.evaluate()`
+# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpDirectorySeparatorCheck.Code2PhpDirectorySeparatorCheck.__is_candidate()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpPrivatePropNamingCheck.Code2PhpPrivatePropNamingCheck.__is_candidate()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck.Code2PhpUseAliasCheck.evaluate()`
 # @used-by :meth:`Df.Harness.Aspect.Checks.Code3BlockCommentContinuityCheck.Code3BlockCommentContinuityCheck.evaluate()`

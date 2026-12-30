@@ -150,10 +150,12 @@ class T20(unittest.TestCase):
 		# "Extend code1.yoda to polyglot code and SQL predicates":
 		# https://github.com/dmitry-ai/harness/issues/1387
 		# 2026-12-30
+		# "Ban DIRECTORY_SEPARATOR in owned Magento PHP code via Code2PhpDirectorySeparatorCheck":
+		# https://github.com/dmitry-ai/harness/issues/1431
 		# "Enforce mage2pro PHP private property naming via Code2PhpPrivatePropNamingCheck":
 		# https://github.com/dmitry-ai/harness/issues/1432
-		# RATCHET-OK: Issue #1432 adds code2.php_private_prop_naming to AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS
-		expected = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code4.func_params'})
+		# RATCHET-OK: Issues #1431 and #1432 add PHP checks to AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS
+		expected = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_directory_separator', 'code2.php_private_prop_naming', 'code2.php_use_alias', 'code4.func_params'})
 		self.assertEqual(expected, AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS)
 		lazy_mods = (
 			'Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck',
@@ -163,6 +165,7 @@ class T20(unittest.TestCase):
 			'Df.Harness.Aspect.Checks.Code1StringifiedCodeBlobCheck',
 			'Df.Harness.Aspect.Checks.Code1YodaCheck',
 			'Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck',
+			'Df.Harness.Aspect.Checks.Code2PhpDirectorySeparatorCheck',
 			'Df.Harness.Aspect.Checks.Code2PhpPrivatePropNamingCheck',
 			'Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck',
 			'Df.Harness.Aspect.Checks.Code4FuncParamsCheck',

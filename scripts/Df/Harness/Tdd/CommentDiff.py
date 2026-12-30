@@ -200,6 +200,7 @@ class CommentDiff:
 	# @used-by :meth:`Df.Harness.Arch.TriggerClassifier.TriggerClassifier.extract_symbols()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck.Code1StringifiedClassNameCheck.__extract_lexed_strings()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code1StringifiedCodeBlobCheck.Code1StringifiedCodeBlobCheck.__scan_lexed()`
+	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpDirectorySeparatorCheck.Code2PhpDirectorySeparatorCheck.__eval_raw()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.Code2PhpPrivatePropNamingCheck.Code2PhpPrivatePropNamingCheck.__lex_php()`
 	# @used-by :meth:`Df.Harness.Gate.CanonicalTermCasingSpecification.CanonicalTermCasingSpecification.__code_text()`
 	@staticmethod
