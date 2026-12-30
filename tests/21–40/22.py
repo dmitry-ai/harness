@@ -260,9 +260,54 @@ class T22(unittest.TestCase):
 		self.assertIn('aspect_policy=presets=analytical', an_msg)
 		for omitted in ('active_worktrees=', 'similar_peers=', 'scratch_answer=', 'answer_prepare_cmd='):
 			self.assertNotIn(omitted, an_msg)
+	# 2026-12-30
+	# "Inject resolved_journals telemetry into PreInvocation turn-begin messages":
+	# https://github.com/dmitry-ai/harness/issues/1420
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		repo, cid, tk = (self._tmp_root('t12'), '11111111-2222-4333-8444-555555555557', 'f' * 40)
+		for rel in ('ꙮ/≺/621–640', '🕮/ꙮM/≺/201–220', 'ꘖ/data/turns'):
+			(repo / rel).mkdir(parents=True, exist_ok=True)
+		(repo / 'ꙮ/≺/621–640/635.md').write_text('Plan 635', encoding='utf-8')
+		(repo / '🕮/ꙮM/≺/201–220/217.md').write_text('Manual 217', encoding='utf-8')
+		reqs = [{'text': 'Делай ꙮ.635, сверься с ꙮM.217 и NGP.ꙮM.49'}]
+		pay = hook_pre_invocation_ops.dfh_format_turn_begin_message(repo, {'conversation_id': cid, 'requests': reqs, 'turn_key': tk})
+		msg = pay['injectSteps'][0]['systemMessage']['systemMessage']
+		self.assertIn('resolved_journals=ꙮ.635=', msg)
+		self.assertIn('ꙮM.217=', msg)
+		self.assertNotIn('NGP.ꙮM.49', msg)
+		self.assertLess(msg.index('resolved_journals='), msg.index('scratch_answer='))
+		self.assertEqual([], TurnBeginCommandSpecification.evaluate_message(pay, expected_turn_key=tk, expected_conversation_id=cid))
+		(repo / f'ꘖ/data/turns/{tk}.json').write_text('{"requests":[{"text":"Смотри ꙮ.635"}]}', encoding='utf-8')
+		fs_msg = hook_pre_invocation_ops.dfh_format_turn_begin_message(repo, {'aspect_policy_digest': {'presets': ['freestyle']}, 'conversation_id': cid, 'turn_key': tk})['injectSteps'][0]['systemMessage']['systemMessage']
+		an_msg = hook_pre_invocation_ops.dfh_format_turn_begin_message(repo, {'aspect_policy_digest': {'presets': ['analytical']}, 'conversation_id': cid, 'turn_key': tk})['injectSteps'][0]['systemMessage']['systemMessage']
+		self.assertIn('resolved_journals=ꙮ.635=', fs_msg.split(').')[0])
+		self.assertIn('resolved_journals=ꙮ.635=', an_msg.split(').')[0])
+	# 2026-12-30
+	# "Inject resolved_journals telemetry into PreInvocation turn-begin messages":
+	# https://github.com/dmitry-ai/harness/issues/1420
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		repo, cid, tk = (self._tmp_root('t13'), '11111111-2222-4333-8444-555555555558', 'a' * 40)
+		for rel in ('custom_j/≺/1–20', 'ꘖ/data/turns'):
+			(repo / rel).mkdir(parents=True, exist_ok=True)
+		(repo / 'custom_j/≺/1–20/7.md').write_text('Custom 7', encoding='utf-8')
+		st_rel = f'ꘖ/data/turns/{tk}.json'
+		(repo / st_rel).write_text('{"journal":"custom_j","requests":[{"text":"Открой ꙮ.7"}]}', encoding='utf-8')
+		msg = hook_pre_invocation_ops.dfh_format_turn_begin_message(repo, {'conversation_id': cid, 'state': st_rel, 'turn_key': tk})['injectSteps'][0]['systemMessage']['systemMessage']
+		self.assertIn('resolved_journals=ꙮ.7=', msg)
+		self.assertIn('custom_j/≺/1–20/7.md', msg)
+		with patch.object(Path, 'is_symlink', return_value=True):
+			sym_msg = hook_pre_invocation_ops.dfh_format_turn_begin_message(repo, {'conversation_id': cid, 'state': st_rel, 'turn_key': tk})['injectSteps'][0]['systemMessage']['systemMessage']
+		self.assertNotIn('resolved_journals=', sym_msg)
+		with patch.object(hook_pre_invocation_ops, 'dfh_project_paths', side_effect=RuntimeError('boom')):
+			fb_msg = hook_pre_invocation_ops.dfh_format_turn_begin_message(repo, {'conversation_id': cid, 'turn_key': tk})['injectSteps'][0]['systemMessage']['systemMessage']
+		self.assertIn('resolved_journals=ꙮ.7=', fb_msg)
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in duration-gate tests": https://github.com/dmitry-ai/harness/issues/1021
 	# @used-by :meth:`T22.t10()`
 	# @used-by :meth:`T22.t11()`
+	# @used-by :meth:`T22.t12()`
+	# @used-by :meth:`T22.t13()`
 	# @used-by :meth:`T22.t3()`
 	# @used-by :meth:`T22.t5()`
 	# @used-by :meth:`T22.t6()`

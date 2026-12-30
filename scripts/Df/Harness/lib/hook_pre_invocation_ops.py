@@ -59,6 +59,27 @@ def _format_aspect_policy_part(res: Mapping) -> str:
 		r = AspectPolicyPresenter.turn_begin_segment(res)
 	return r
 # 2026-12-30
+# "Inject resolved_journals telemetry into PreInvocation turn-begin messages":
+# https://github.com/dmitry-ai/harness/issues/1420
+# @used-by :func:`_format_turn_begin_tail()`
+def _format_resolved_journals_part(canon_root: Path, res: Mapping) -> str:
+	r = ''
+	joined, jdir = _load_turn_journal_scope(canon_root, res)
+	if 'ꙮ' in joined:
+		try:
+			from Df.Harness.Journal.JournalCoordinate import JournalCoordinate
+			from Df.Harness.Journal.JournalCoordinateResolver import JournalCoordinateResolver
+			items: list[str] = []
+			for coord in JournalCoordinate.extract_from_text(joined, require_step=True, max_items=8, local_only=True):
+				hit = JournalCoordinateResolver.resolve(coord, canon_root, journal_dir=jdir)
+				if hit.get('ok') and hit.get('path'):
+					items.append(f"{coord.raw or coord.canonical_label}={hit['path']}")
+			if items:
+				r = f", resolved_journals={';'.join(items)}"
+		except (OSError, ValueError):
+			r = ''
+	return r
+# 2026-12-30
 # "Inject freestyle Expert Charter in PreInvocation turn-begin formatting":
 # https://github.com/dmitry-ai/harness/issues/1303
 # @used-by :func:`dfh_format_turn_begin_message()`
@@ -66,7 +87,10 @@ def _format_turn_begin_tail(canon_root: Path, res: Mapping, ctx: tuple[str, str,
 	from Df.Harness.Aspect.AspectPolicyPresenter import AspectPolicyPresenter
 	def_loc = dfh_default_user_locale()
 	loc_part = f', user_default_locale={def_loc}' if def_loc else ''
-	ap_part = _format_aspect_policy_part(res)
+	# 2026-12-30
+	# "Inject resolved_journals telemetry into PreInvocation turn-begin messages":
+	# https://github.com/dmitry-ai/harness/issues/1420
+	ap_part = _format_aspect_policy_part(res) + _format_resolved_journals_part(canon_root, res)
 	if AspectPolicyPresenter.is_freestyle_res(res):
 		r = f'{loc_part}{ap_part}). {AspectPolicyPresenter.FREESTYLE_CHARTER}'
 	# 2026-12-30
@@ -97,6 +121,41 @@ def _has_planner_steps(conversations_dir: Path, conversation_id: str) -> bool:
 			r = False
 		finally:
 			conn.close()
+	return r
+# 2026-12-30
+# "Inject resolved_journals telemetry into PreInvocation turn-begin messages":
+# https://github.com/dmitry-ai/harness/issues/1420
+# @used-by :func:`_format_resolved_journals_part()`
+def _load_turn_journal_scope(canon_root: Path, res: Mapping) -> tuple[str, str | None]:
+	reqs = res.get('requests') if isinstance(res.get('requests'), list) else None
+	jdir = str(res.get('journal') or '').strip() or None
+	if None is reqs or None is jdir:
+		data = _read_turn_state_json(canon_root, res)
+		if None is reqs and isinstance(data.get('requests'), list):
+			reqs = data['requests']
+		if None is jdir and isinstance(data.get('journal'), str):
+			jdir = data['journal'].strip() or None
+	return ('\n'.join((str(it.get('text') or '') for it in (reqs or ()) if isinstance(it, Mapping) and it.get('text'))), jdir)
+# 2026-12-30
+# "Inject resolved_journals telemetry into PreInvocation turn-begin messages":
+# https://github.com/dmitry-ai/harness/issues/1420
+# @used-by :func:`_load_turn_journal_scope()`
+def _read_turn_state_json(canon_root: Path, res: Mapping) -> dict:
+	r: dict = {}
+	tk = str(res.get('turn_key') or '').strip()
+	if tk:
+		st_rel = str(res.get('state') or '').strip()
+		try:
+			cand = (canon_root / st_rel) if st_rel else (dfh_project_paths(canon_root, exact_root=True).turns_dir / f'{tk}.json')
+		except Exception:
+			cand = canon_root / 'ꘖ/data/turns' / f'{tk}.json'
+		try:
+			if not (cand.is_symlink() or cand.is_junction()) and cand.is_file():
+				data = json.loads(cand.read_text(encoding='utf-8'))
+				if isinstance(data, dict):
+					r = data
+		except (OSError, ValueError):
+			r = {}
 	return r
 # @used-by :func:`check_pre_invocation._binding_violation_message()`
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
@@ -129,6 +188,8 @@ def dfh_expected_turn_key(backend: Path, conversation_id: str, start_step: int, 
 # @used-by :meth:`Df.Harness.Hook.PreInvocationGate.PreInvocationGate.__run_begin()`
 # @used-by tests/21–40/22.py::T22::t10
 # @used-by tests/21–40/22.py::T22::t11
+# @used-by tests/21–40/22.py::T22::t12
+# @used-by tests/21–40/22.py::T22::t13
 # @used-by tests/21–40/22.py::T22::t7
 # @used-by tests/21–40/22.py::T22::t9
 def dfh_format_turn_begin_message(canon_root: Path, res: dict, *, conversation_id: str | None=None, platform: str='antigravity') -> dict:
