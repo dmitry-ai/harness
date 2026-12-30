@@ -8,6 +8,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Apps.Magento.Aspect.MagentoCommentDiffSpecification import MagentoCommentDiffSpecification
+# 2026-12-30
+# "Extract Doc5ReplayAuditor inline Python blob into doc5_worktree_corpus_runner.py":
+# https://github.com/dmitry-ai/harness/issues/1381
+from Df.Harness.Grounding.Doc5ReplayAuditor import Doc5ReplayAuditor
 from Df.Harness.Text.Browser.ChromePipeRunner import ChromePipeRunner
 # 2026-12-30
 # "Extract ChromeSettingsPipeRunner inline Node.js blob into chrome_settings_pipe.mjs":
@@ -16,12 +20,15 @@ from Df.Harness.Text.Browser.ChromeSettingsPipeRunner import ChromeSettingsPipeR
 # 2026-12-30
 # "Extract codex_control inline Node.js blob into codex_shared_control.mjs":
 # https://github.com/dmitry-ai/harness/issues/1376
+from Df.Harness.lib import doc5_worktree_corpus_runner
 from Df.Harness.lib.codex_control import dfh_shared_control
 # 2026-12-30
 # "Extract native_links inline Node.js junction blob into create_junction.mjs":
 # https://github.com/dmitry-ai/harness/issues/1378
 from Df.Harness.lib.native_links import dfh_directory_link
+import io
 import json
+import sys
 import tempfile
 import unittest
 # 2026-12-30
@@ -128,3 +135,37 @@ class T176(unittest.TestCase):
 		self.assertTrue(expected.is_file())
 		self.assertEqual(['node', str(expected), str(tgt), str(dst)], seen[0])
 		self.assertNotIn('-e', seen[0])
+	# 2026-12-30
+	# "Extract Doc5ReplayAuditor inline Python blob into doc5_worktree_corpus_runner.py":
+	# https://github.com/dmitry-ai/harness/issues/1381
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		seen: list[list[str]] = []
+		# @used-by :meth:`T176.t7()`
+		def _run(cmd: list[str], **_kw: object) -> SimpleNamespace:
+			seen.append(list(cmd))
+			return SimpleNamespace(returncode=0, stderr='', stdout='{"checked": 3, "false_negatives": [], "false_positives": [], "valid": true}\n')
+		with tempfile.TemporaryDirectory() as td:
+			wt = Path(td).resolve()
+			fx = wt / 'tests/fixtures/feature_turns'
+			with patch('Df.Harness.Grounding.Doc5ReplayAuditor.subprocess.run', side_effect=_run):
+				res = Doc5ReplayAuditor.run_worktree_corpus_subprocess(wt, fx)
+		expected = (Path(__file__).resolve().parents[2] / 'scripts/Df/Harness/lib/doc5_worktree_corpus_runner.py').resolve()
+		self.assertTrue(expected.is_file() and res['valid'] and 3 == res['checked'])
+		self.assertEqual([sys.executable, '-P', '-X', 'utf8', str(expected), str(wt / 'scripts'), str(fx), str(wt)], seen[0])
+		self.assertTrue('-c' not in seen[0] and '-I' not in seen[0] and '-P' in seen[0])
+	# 2026-12-30
+	# "Extract Doc5ReplayAuditor inline Python blob into doc5_worktree_corpus_runner.py":
+	# https://github.com/dmitry-ai/harness/issues/1381
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		sdir = (Path(__file__).resolve().parents[2] / 'scripts').resolve()
+		lib_dir = str(Path(doc5_worktree_corpus_runner.__file__).resolve().parent)
+		buf = io.StringIO()
+		with patch.object(sys, 'stdout', buf), patch.object(sys, 'path', [lib_dir, *sys.path]), patch.object(Doc5ReplayAuditor, 'audit_worktree_corpora', return_value={'checked': 2, 'valid': True}) as m_aud:
+			doc5_worktree_corpus_runner.main([str(sdir), str(sdir / 'fx'), str(sdir.parent)])
+			stripped = lib_dir.casefold() not in [str(Path(e).resolve()).casefold() for e in sys.path if e]
+			first_path = sys.path[0]
+		self.assertTrue(stripped and str(sdir) == first_path)
+		m_aud.assert_called_once_with(sdir.parent, sdir / 'fx')
+		self.assertEqual({'checked': 2, 'valid': True}, json.loads(buf.getvalue()))

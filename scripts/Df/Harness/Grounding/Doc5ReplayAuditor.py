@@ -74,6 +74,10 @@ class Doc5ReplayAuditor:
 		'scripts/agent_tools/statements.py',
 		'scripts/agent_tools/verification_observability.py',
 	})
+	# 2026-12-30
+	# "Extract Doc5ReplayAuditor inline Python blob into doc5_worktree_corpus_runner.py":
+	# https://github.com/dmitry-ai/harness/issues/1381
+	__CORPUS_RUNNER = (Path(__file__).resolve().parents[1] / 'lib/doc5_worktree_corpus_runner.py').resolve()
 	# @used-by :func:`agent_tools.doc5_replay_audit.verify_worktree_answer_gate_corpus()`
 	# @used-by tests/1–20/19.py::T19::t3
 	def __init__(self, wt_path: Path, target_branch: str, *, subprocess_runner=None) -> None:
@@ -239,6 +243,7 @@ class Doc5ReplayAuditor:
 		fps = [x['turn_key'] for x in results if x['requires_doc5']]
 		return {'valid': not fps, 'checked': len(results), 'false_positives': fps, 'results': results}
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
+	# @used-by :func:`Df.Harness.lib.doc5_worktree_corpus_runner.main()`
 	# @used-by :meth:`Doc5ReplayAuditor.run_worktree_corpus_subprocess()`
 	@staticmethod
 	def audit_worktree_corpora(wt_path: Path | str, fixtures_dir: Path | str) -> dict[str, Any]:
@@ -255,12 +260,16 @@ class Doc5ReplayAuditor:
 	# 2026-12-14 "Implement acyclic Arch proxy enforcement for read-only paradigm invariants and contrast replay": https://github.com/dmitry-ai/harness/issues/724
 	# @used-by :func:`agent_tools.doc5_replay_audit._run_worktree_corpus_subprocess()`
 	# @used-by :meth:`Doc5ReplayAuditor.verify_worktree()`
+	# @used-by tests/161–180/176.py::T176::t7
 	# @uses :meth:`Doc5ReplayAuditor.audit_worktree_corpora()`
+	# @uses :mod:`Df.Harness.lib.doc5_worktree_corpus_runner`
 	@staticmethod
 	def run_worktree_corpus_subprocess(wt_path: Path, fixtures_dir: Path, *, timeout: float=120.0) -> dict[str, Any]:
-		code = 'import json, sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from Df.Harness.Grounding.Doc5ReplayAuditor import Doc5ReplayAuditor; print(json.dumps(Doc5ReplayAuditor.audit_worktree_corpora(Path(sys.argv[3]), Path(sys.argv[2]))))'
 		env = {**os.environ, 'GIT_OPTIONAL_LOCKS': '0', 'PYTHONDONTWRITEBYTECODE': '1'}
-		proc = subprocess.run([sys.executable, '-c', code, str(wt_path / 'scripts'), str(fixtures_dir), str(wt_path)], cwd=str(wt_path), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, creationflags=_NO_WINDOW, check=False)
+		# 2026-12-30
+		# "Extract Doc5ReplayAuditor inline Python blob into doc5_worktree_corpus_runner.py":
+		# https://github.com/dmitry-ai/harness/issues/1381
+		proc = subprocess.run([sys.executable, '-P', '-X', 'utf8', str(Doc5ReplayAuditor.__CORPUS_RUNNER), str(wt_path / 'scripts'), str(fixtures_dir), str(wt_path)], cwd=str(wt_path), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, creationflags=_NO_WINDOW, check=False)
 		lines = [ln.strip() for ln in (proc.stdout or '').splitlines() if ln.strip()]
 		r: dict[str, Any] = {'valid': False, 'skipped': False, 'checked': 0, 'false_positives': [], 'false_negatives': [], 'error': (proc.stderr or proc.stdout or f'exit {proc.returncode}').strip()}
 		if 0 == proc.returncode and lines:
