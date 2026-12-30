@@ -20,7 +20,7 @@ os.environ.setdefault('GIT_OPTIONAL_LOCKS', '0')
 # @used-by unused
 def _resolve_platform_cfg(platform, *, config=None):
 	return dfh_resolve_platform_cfg(platform, config=config, settings_fn=settings)
-# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
+# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__audit_body()`
 # @used-by :meth:`Df.Harness.Upwork.InstancesReporter.InstancesReporter.report()`
 # @used-by :mod:`agent_tools.upwork_project`
 def all_instances(*, config=None, platform=None, include_disabled=True, check_exists=False):
@@ -170,7 +170,7 @@ def resolve_codex_paths(backend=None, *, instance=None, conversation_id=None, co
 # @used-by unused
 def resolve_opencode_paths(backend=None, *, instance=None, conversation_id=None, config=None):
 	return dfh_resolve_opencode_paths(backend=backend, instance=instance, conversation_id=conversation_id, config=config, settings_fn=settings, find_conv_fn=find_conversation_instance, instances_fn=platform_instances)
-# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
+# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__audit_body()`
 # @used-by :mod:`agent_tools.upwork_project`
 def role_settings(platform, role, seen=()):
 	return dfh_role_settings(platform, role, seen=seen, settings_fn=settings)

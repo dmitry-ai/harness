@@ -86,11 +86,15 @@ def configure_project(project_root, primary_agents_dir=PRIMARY_AGENTS_DIR, job_u
 def default_context_config(root: Path | None=None):
 	from Df.Harness.Upwork.ProjectConfigurator import ProjectConfigurator
 	return ProjectConfigurator.default_context_config(root)
+# 2026-12-31
+# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+# https://github.com/dmitry-ai/harness/issues/1448
 # @used-by :func:`run()`
 # @used-by :mod:`agent_tools.upwork_project`
-def doctor(primary=None, *, git_ignore_path=None):
+# @used-by tests/181–200/198.py::T198::t9
+def doctor(primary=None, *, git_ignore_path=None, repair: bool=False):
 	from Df.Harness.Upwork.DoctorAuditor import DoctorAuditor
-	return DoctorAuditor(primary, git_ignore_path=git_ignore_path, settings_fn=settings, platform_settings_fn=platform_settings, check_global_fn=check_global_customizations).audit()
+	return DoctorAuditor(primary, git_ignore_path=git_ignore_path, settings_fn=settings, platform_settings_fn=platform_settings, check_global_fn=check_global_customizations).audit(repair=repair)
 # @used-by :mod:`agent_tools.upwork_project`
 def harness_hook_runner_source(primary=PRIMARY_AGENTS_DIR, *, store_dir=None) -> str:
 	from Df.Harness.Upwork.GlobalCustomizationManager import GlobalCustomizationManager

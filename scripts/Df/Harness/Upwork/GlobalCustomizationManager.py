@@ -73,7 +73,7 @@ class GlobalCustomizationManager:
 		from Df.Harness.lib.runtime_launcher_templates import dfh_python_cmd_prefix
 		return GlobalCustomizationManager.__build_runner_hooks(dfh_python_cmd_prefix())
 	# @used-by :func:`agent_tools.upwork_project.check_global_customizations()`
-	# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
+	# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__audit_body()`
 	# @used-by :meth:`GlobalCustomizationManager.install_global()`
 	@classmethod
 	def check_global(cls, config_dirs=None, primary=PRIMARY_AGENTS_DIR, *, git_ignore_path=None, dirs_fn=None) -> dict:

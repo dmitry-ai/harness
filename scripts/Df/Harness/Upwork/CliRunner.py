@@ -12,6 +12,7 @@ class CliRunner:
 	__BUILTIN_COMMANDS = frozenset({'browser-anchor', 'build-native', 'cleanup', 'cleanup-report', 'configure', 'doctor', 'init', 'inspect', 'install-global', 'instances', 'intake-drain', 'journal-upgrade', 'paths', 'policy-instructions', 'register'})
 	# @used-by :func:`agent_tools.upwork_project.run()`
 	# @used-by :meth:`CliRunner.main()`
+	# @used-by tests/181–200/198.py::T198::t9
 	def __init__(self, args, *, doctor_fn=None, configure_fn=None, check_cfg_fn=None, init_fn=None, extract_fn=None, instances_fn=None, register_fn=None, platform_settings_fn=None, incoming_fn=None, commit_capture_fn=None, drain_incoming_fn=None) -> None:
 		self.__args = args
 		self.__doctor_fn = doctor_fn
@@ -157,11 +158,15 @@ class CliRunner:
 		return r
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __run_doctor(self) -> dict:
+		# 2026-12-31
+		# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+		# https://github.com/dmitry-ai/harness/issues/1448
+		repair = bool(getattr(self.__args, 'repair', False))
 		if None is not self.__doctor_fn:
-			r = self.__doctor_fn()
+			r = self.__doctor_fn(repair=True) if repair else self.__doctor_fn()
 		else:
 			from Df.Harness.Upwork.DoctorAuditor import DoctorAuditor
-			r = DoctorAuditor().audit()
+			r = DoctorAuditor().audit(repair=repair)
 		return r
 	# @used-by :meth:`CliRunner.__dispatch_builtin()`
 	def __run_install_global(self) -> dict:
@@ -199,6 +204,7 @@ class CliRunner:
 		return global_codex_instructions()
 	# @used-by :func:`agent_tools.upwork_project.run()`
 	# @used-by :meth:`CliRunner.main()`
+	# @used-by tests/181–200/198.py::T198::t9
 	def run(self) -> int:
 		from agent_tools.cli_common import dump_json, operation_error_payload, result_exit_code
 		from agent_tools.operations import COMMANDS, execute
@@ -306,7 +312,10 @@ class CliRunner:
 			'configure': ('Create missing native manifests; preserve existing configuration', (('project', {'type': Path}), ('--check', {'action': 'store_true', 'help': 'Check the project Codex projection without writing'}))),
 			'register': ('Ensure the same project and folder in configured active platforms', (('project', {'type': Path}), ('--domain', {}), ('--target', {'choices': tuple(platforms_map), 'help': 'Repair one platform only; default: active targets'}))),
 			'validate-analysis': ('Check all five analysis stages and their evidence graph', (('input', {'type': Path}), ('--render', {'type': Path}), ('--format', {'choices': ('text', 'json'), 'default': 'text'}), ('--evidence', {'action': 'store_true', 'help': 'Verify saved sources and quotes without network requests'}))),
-			'doctor': ('Check discovery inputs, always_on rules, size and model settings', ()),
+			# 2026-12-31
+			# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+			# https://github.com/dmitry-ai/harness/issues/1448
+			'doctor': ('Check discovery inputs, always_on rules, size and model settings', (('--repair', {'action': 'store_true', 'help': 'Restore NUL-corrupted tracked files from Git HEAD and fsync them'}),)),
 			'paths': ('Inspect global path registry R, project overlay R+, and template variable expansion', (('project', {'nargs': '?', 'type': Path, 'help': 'Optional project root or child path'}), ('--expand', {'help': 'Optional path template string to expand'}), ('--check', {'action': 'store_true', 'help': 'Validate registry R and discovered project overlays R+'}))),
 			# 2026-12-30 "Add link-safe --init option to harness.py journal-upgrade":
 			# https://github.com/dmitry-ai/harness/issues/1434
@@ -319,6 +328,7 @@ class CliRunner:
 	# @used-by :func:`agent_tools.upwork_project.main()`
 	# @used-by tests/141–160/149.py::T149::t6
 	# @used-by tests/181–200/194.py::T194::t2
+	# @used-by tests/181–200/198.py::T198::t9
 	@classmethod
 	def main(cls, argv=None, *, settings_fn=None, daily_root: Path | None=None, run_fn=None, description=None) -> int:
 		cfg = (settings if None is settings_fn else settings_fn)()

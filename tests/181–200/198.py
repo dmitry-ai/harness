@@ -147,6 +147,59 @@ class T198(unittest.TestCase):
 				cached_rt = next(iter(_SETTINGS_CACHE))[0]
 			self.assertEqual(((True, True, True), p_raw, 2, _file_stat_key(rt_file)), (evicted, p_file.read_bytes(), cfg['version'], cached_rt))
 	# 2026-12-31
+	# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+	# https://github.com/dmitry-ai/harness/issues/1448
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t7(self) -> None:
+		from Df.Harness.Config.LkgConfigHealer import LkgConfigHealer
+		with tempfile.TemporaryDirectory() as td:
+			code, _, _ = T198._seed_primary(Path(td), 'paths.json', {'version': 1})
+			dot_p, gi_p, cfg_p, lnk_p = (code / 'sub' / '.py', code / '.gitignore', code / 'cfg.toml', code / 'link.toml')
+			dot_p.parent.mkdir(parents=True, exist_ok=True)
+			for p, raw in ((cfg_p, b'k = 1\x00\n'), (dot_p, b'x = 1\x00\n'), (gi_p, b'*\x00\n'), (code / 'empty.txt', b''), (code / 'logo.png', b'\x89PNG\x00'), (lnk_p, b'\x00' * 4)):
+				p.write_bytes(raw)
+			ls_out = b'paths.json\x00cfg.toml\x00sub/.py\x00.gitignore\x00empty.txt\x00logo.png\x00link.toml\x00'
+			head_map = {'HEAD:.gitignore': b'*.tmp\n', 'HEAD:cfg.toml': b'k = 1\n', 'HEAD:sub/.py': b'x = 1\n'}
+			with mock.patch('Df.Harness.Config.LkgConfigHealer.subprocess.run', side_effect=lambda cmd, **_k: SimpleNamespace(returncode=0, stdout=ls_out if 'ls-files' in cmd else head_map.get(cmd[-1], b''))), mock.patch.object(Path, 'is_symlink', new=lambda self_p: 'link.toml' == self_p.name):
+				chk = LkgConfigHealer.repair_nul_tracked_files(code, repair=False)
+				rep = LkgConfigHealer.repair_nul_tracked_files(code, repair=True)
+			self.assertEqual((['.gitignore', 'cfg.toml', 'sub/.py'], False, ['.gitignore', 'cfg.toml', 'sub/.py'], True, b'k = 1\n', b'x = 1\n', b'*.tmp\n', b'\x00' * 4), (chk['corrupted'], chk['valid'], rep['repaired'], rep['valid'], cfg_p.read_bytes(), dot_p.read_bytes(), gi_p.read_bytes(), lnk_p.read_bytes()))
+	# 2026-12-31
+	# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+	# https://github.com/dmitry-ai/harness/issues/1448
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t8(self) -> None:
+		from Df.Harness.Config.LkgConfigHealer import LkgConfigHealer
+		with tempfile.TemporaryDirectory() as td:
+			code, _, _ = T198._seed_primary(Path(td), 'paths.json', {'version': 1})
+			target = code / 'cfg.toml'
+			target.write_bytes(b'\x00' * 8)
+			with mock.patch('Df.Harness.Config.LkgConfigHealer.subprocess.run', return_value=SimpleNamespace(returncode=128, stdout=b'')):
+				ls_fail = LkgConfigHealer.repair_nul_tracked_files(code, repair=False)
+			with mock.patch('Df.Harness.Config.LkgConfigHealer.subprocess.run', side_effect=lambda cmd, **_k: SimpleNamespace(returncode=0 if 'ls-files' in cmd else 1, stdout=b'cfg.toml\x00' if 'ls-files' in cmd else b'')):
+				fail_rep = LkgConfigHealer.repair_nul_tracked_files(code, repair=True)
+			self.assertEqual((False, ['<git ls-files>'], ['cfg.toml'], False, b'\x00' * 8), (ls_fail['valid'], ls_fail['failed'], fail_rep['failed'], fail_rep['valid'], target.read_bytes()))
+	# 2026-12-31
+	# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+	# https://github.com/dmitry-ai/harness/issues/1448
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t9(self) -> None:
+		from Df.Harness.Upwork.CliRunner import CliRunner
+		from Df.Harness.Upwork.DoctorAuditor import DoctorAuditor
+		from agent_tools import upwork_project as up
+		seen: list[object] = []
+		args = SimpleNamespace(command='doctor', repair=True)
+		cfg = {'daily_root': 'd', 'platforms': {'antigravity': {'adapter': 'antigravity', 'enabled': True, 'instances': {}}}, 'workspace_root': '.'}
+		with mock.patch('agent_tools.cli_common.dump_json'):
+			rc1 = CliRunner(args, doctor_fn=lambda repair=False: (seen.append(('di', repair)) or {'valid': True})).run()
+			with mock.patch.object(DoctorAuditor, 'audit', side_effect=lambda repair=False: (seen.append(('aud', repair)) or {'valid': True})):
+				rc2 = CliRunner(args, doctor_fn=up.doctor).run()
+				rc3 = CliRunner.main(['doctor', '--repair'], settings_fn=lambda: cfg)
+		self.assertEqual((0, 0, 0, [('di', True), ('aud', True), ('aud', True)]), (rc1, rc2, rc3, seen))
+	# 2026-12-31
 	# "Auto-heal NUL-corrupted boot configs via LkgConfigHealer":
 	# https://github.com/dmitry-ai/harness/issues/1446
 	# @used-by :meth:`T198.t6()`
@@ -185,6 +238,8 @@ class T198(unittest.TestCase):
 	# @used-by :meth:`T198.t3()`
 	# @used-by :meth:`T198.t4()`
 	# @used-by :meth:`T198.t5()`
+	# @used-by :meth:`T198.t7()`
+	# @used-by :meth:`T198.t8()`
 	@staticmethod
 	def _seed_primary(base: Path, filename: str, doc: dict) -> tuple[Path, Path, bytes]:
 		code = base / 'Ⰿ/≻/♕/⛯'

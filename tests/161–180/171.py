@@ -169,6 +169,41 @@ class T171(unittest.TestCase):
 		(prim / 'platforms/codex/agents/freestyle-oracle.toml').write_text('name = "freestyle-oracle"\ndeveloper_instructions = "Read platforms/codex/AGENTS.md"\n', encoding='utf-8')
 		rep_cx = T171._run_doctor(prim, rt, 'codex')
 		self.assertFalse(rep_cx['valid'] or rep_cx['freestyle_oracle']['valid'])
+	# 2026-12-31
+	# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+	# https://github.com/dmitry-ai/harness/issues/1448
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		prim, rt = T171._seed_doctor_primary(T171._tmp_root('t10'))
+		p_ok = {'discovered_overlays': [], 'issues': [], 'registry_file': 'paths.json', 'valid': True}
+		manifest = prim / 'agents/upwork-aa.md'
+		good_raw = manifest.read_bytes()
+		manifest.write_bytes(b'\x00' * 32)
+		order: list[str] = []
+		# @used-by :meth:`T171.t10()`
+		def _fake_repair(_p: Path, *, repair: bool=False) -> dict:
+			order.append(f'repair:{repair}')
+			if repair:
+				manifest.write_bytes(good_raw)
+			return {'checked': True, 'corrupted': ['agents/upwork-aa.md'], 'failed': [], 'repaired': ['agents/upwork-aa.md'] if repair else [], 'valid': repair}
+		with patch('Df.Harness.Upwork.DoctorAuditor.platform_name', return_value='antigravity'), patch('Df.Harness.Upwork.DoctorAuditor.role_settings', return_value={'selection': 'parent'}), patch('agent_tools.path_registry.load_registry', return_value={}), patch('agent_tools.path_registry.paths_report', return_value=p_ok), patch('agent_tools.rules_manifest.validate_shared_rules_for_doctor', side_effect=lambda _p: (order.append('rules') or ([], {}, {}))), patch('Df.Harness.Upwork.DoctorAuditor.LkgConfigHealer.repair_nul_tracked_files', side_effect=_fake_repair):
+			aud = DoctorAuditor(prim, settings_fn=lambda _p=None: rt, check_global_fn=lambda **_k: {'valid': True})
+			r_chk, r_rep = (aud.audit(repair=False), aud.audit(repair=True))
+		self.assertEqual((False, False, True, True, ['repair:False', 'rules', 'repair:True', 'rules']), (r_chk['valid'], r_chk['upwork_aa']['valid'], r_rep['valid'], r_rep['upwork_aa']['valid'], order))
+	# 2026-12-31
+	# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+	# https://github.com/dmitry-ai/harness/issues/1448
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		prim, rt = T171._seed_doctor_primary(T171._tmp_root('t11'))
+		bad_nul = {'checked': True, 'corrupted': ['rules/00-scope.md'], 'failed': [], 'repaired': [], 'valid': False}
+		ok_nul = {'checked': True, 'corrupted': [], 'failed': [], 'repaired': [], 'valid': True}
+		with patch('agent_tools.rules_manifest.validate_shared_rules_for_doctor', side_effect=ValueError('missing trigger')):
+			with patch('Df.Harness.Upwork.DoctorAuditor.LkgConfigHealer.repair_nul_tracked_files', return_value=bad_nul):
+				rep = DoctorAuditor(prim, settings_fn=lambda _p=None: rt, check_global_fn=lambda **_k: {'valid': True}).audit(repair=False)
+			with patch('Df.Harness.Upwork.DoctorAuditor.LkgConfigHealer.repair_nul_tracked_files', return_value=ok_nul), self.assertRaises(ValueError):
+				DoctorAuditor(prim, settings_fn=lambda _p=None: rt, check_global_fn=lambda **_k: {'valid': True}).audit(repair=False)
+		self.assertEqual((False, ['rules/00-scope.md'], True), (rep['valid'], rep['nul_tracked_files']['corrupted'], 'missing trigger' in rep['error']))
 	# 2026-12-30
 	# "Validate isolated role manifests and retired AF cleanup in DoctorAuditor":
 	# https://github.com/dmitry-ai/harness/issues/1354
@@ -182,6 +217,8 @@ class T171(unittest.TestCase):
 	# 2026-12-30
 	# "Validate isolated role manifests and retired AF cleanup in DoctorAuditor":
 	# https://github.com/dmitry-ai/harness/issues/1354
+	# @used-by :meth:`T171.t10()`
+	# @used-by :meth:`T171.t11()`
 	# @used-by :meth:`T171.t8()`
 	# @used-by :meth:`T171.t9()`
 	@staticmethod
@@ -214,6 +251,8 @@ class T171(unittest.TestCase):
 	# 2026-12-30
 	# "Project isolated read-only ORACLE and upwork-aa manifests across platforms":
 	# https://github.com/dmitry-ai/harness/issues/1350
+	# @used-by :meth:`T171.t10()`
+	# @used-by :meth:`T171.t11()`
 	# @used-by :meth:`T171.t8()`
 	# @used-by :meth:`T171.t9()`
 	# @used-by tests/161–180/171.py

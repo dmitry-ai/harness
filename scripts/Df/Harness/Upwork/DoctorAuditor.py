@@ -2,6 +2,10 @@
 from __future__ import annotations
 from agent_tools.runtime import PRIMARY as PRIMARY_AGENTS_DIR, all_instances, platform_name, platform_settings, role_settings, settings
 from copy import deepcopy
+# 2026-12-31
+# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+# https://github.com/dmitry-ai/harness/issues/1448
+from Df.Harness.Config.LkgConfigHealer import LkgConfigHealer
 from Df.Harness.Upwork.GlobalCustomizationManager import GlobalCustomizationManager
 import fnmatch
 import hashlib
@@ -11,26 +15,21 @@ class DoctorAuditor:
 	# @used-by :func:`agent_tools.upwork_project.doctor()`
 	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_doctor()`
 	# @used-by tests/161–180/171.py::T171::_run_doctor
+	# @used-by tests/161–180/171.py::T171::t10
+	# @used-by tests/161–180/171.py::T171::t11
 	def __init__(self, primary=None, *, git_ignore_path=None, settings_fn=None, platform_settings_fn=None, check_global_fn=None) -> None:
 		self.__primary, self.__git_ignore_path = (primary, git_ignore_path)
 		self.__settings_fn = settings if None is settings_fn else settings_fn
 		self.__platform_settings_fn = platform_settings if None is platform_settings_fn else platform_settings_fn
 		self.__check_global_fn = check_global_fn
+	# 2026-12-31
+	# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+	# https://github.com/dmitry-ai/harness/issues/1448
 	# @used-by :meth:`DoctorAuditor.audit()`
-	def __resolve_platform_cfg(self, primary: Path) -> tuple[dict, str, dict]:
-		cfg_file = primary / 'runtime.json'
-		doc_cfg = self.__settings_fn(cfg_file) if cfg_file.is_file() else ({} if primary.resolve() != PRIMARY_AGENTS_DIR.resolve() else self.__settings_fn())
-		active = platform_name(config=doc_cfg) if doc_cfg else platform_name()
-		plat_cfg = deepcopy(doc_cfg['platforms'][active]) if doc_cfg else self.__platform_settings_fn(active)
-		return (doc_cfg, active, plat_cfg)
-	# @used-by :func:`agent_tools.upwork_project.doctor()`
-	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_doctor()`
-	# @used-by tests/161–180/171.py::T171::_run_doctor
-	def audit(self) -> dict:
+	def __audit_body(self, primary: Path, nul_rep: dict) -> dict:
 		from agent_tools.operations import COMMANDS
 		from agent_tools.path_registry import load_registry, paths_report
-		from agent_tools.rules_manifest import resolve_rules_primary, validate_shared_rules_for_doctor
-		primary = resolve_rules_primary(self.__primary, PRIMARY_AGENTS_DIR)
+		from agent_tools.rules_manifest import validate_shared_rules_for_doctor
 		files, sizes, rule_meta = validate_shared_rules_for_doctor(primary)
 		doc_cfg, active, plat_cfg = self.__resolve_platform_cfg(primary)
 		roles_cfg, env_inv = (plat_cfg.get('roles') or {}, all_instances(config=doc_cfg or None, check_exists=True))
@@ -47,13 +46,38 @@ class DoctorAuditor:
 		oracle_rep = DoctorAuditor.__check_arch_auditor_role(primary, active, roles_cfg, plat_cfg, doc_cfg, role_key='ORACLE', default_agent='freestyle-oracle')
 		aa_rep = DoctorAuditor.__check_arch_auditor_role(primary, active, roles_cfg, plat_cfg, doc_cfg, role_key='AA', default_agent='upwork-aa')
 		retired_rep = DoctorAuditor.__check_retired_roles(primary)
-		r = {'tool_version': self.__tool_version(primary), 'rules': len(files), 'rule_bytes': sum(sizes.values()), 'per_file_bytes': sizes, **rule_meta, 'skills': sorted((p.parent.name for p in (primary / 'skills').glob('*/SKILL.md'))), 'resolved_role_defaults': {role: role_settings(active, role) for role in ('AA', 'AF', 'ORACLE') if role in roles_cfg}, 'subagent_policy': plat_cfg.get('subagents', {'selection': 'configured_roles'}), 'surface': plat_cfg.get('surface'), 'delegation': plat_cfg.get('delegation'), 'actual_session_models_verified': False, 'environments': env_inv['environments'], 'enabled_environments': env_inv['enabled_environments'], 'instances': env_inv['instances'], 'available_handoff_targets': env_inv['available_handoff_targets'], 'paths': self.__paths_map(primary, files), 'workflow_commands': list(COMMANDS), 'internal_knowledge': 'ꘖ/KB', 'context_purpose': 'complete external export for Gemini DeepThink or another external agent', 'global_customizations': glob, 'git_ignore': glob.get('git_ignore'), 'paths_registry': {'file': p_rep['registry_file'], 'valid': p_rep['valid'], 'overlays': len(p_rep['discovered_overlays']), 'issues': p_rep['issues']}, 'arch_auditor': arch_rep, 'arch_strategist': strat_rep, 'freestyle_oracle': oracle_rep, 'upwork_aa': aa_rep, 'retired_roles': retired_rep, 'valid': glob['valid'] and p_rep['valid'] and all((rep['valid'] for rep in (arch_rep, strat_rep, oracle_rep, aa_rep, retired_rep)))}
+		return {'tool_version': self.__tool_version(primary), 'rules': len(files), 'rule_bytes': sum(sizes.values()), 'per_file_bytes': sizes, **rule_meta, 'skills': sorted((p.parent.name for p in (primary / 'skills').glob('*/SKILL.md'))), 'resolved_role_defaults': {role: role_settings(active, role) for role in ('AA', 'AF', 'ORACLE') if role in roles_cfg}, 'subagent_policy': plat_cfg.get('subagents', {'selection': 'configured_roles'}), 'surface': plat_cfg.get('surface'), 'delegation': plat_cfg.get('delegation'), 'actual_session_models_verified': False, 'environments': env_inv['environments'], 'enabled_environments': env_inv['enabled_environments'], 'instances': env_inv['instances'], 'available_handoff_targets': env_inv['available_handoff_targets'], 'paths': self.__paths_map(primary, files), 'workflow_commands': list(COMMANDS), 'internal_knowledge': 'ꘖ/KB', 'context_purpose': 'complete external export for Gemini DeepThink or another external agent', 'global_customizations': glob, 'git_ignore': glob.get('git_ignore'), 'paths_registry': {'file': p_rep['registry_file'], 'valid': p_rep['valid'], 'overlays': len(p_rep['discovered_overlays']), 'issues': p_rep['issues']}, 'arch_auditor': arch_rep, 'arch_strategist': strat_rep, 'freestyle_oracle': oracle_rep, 'upwork_aa': aa_rep, 'retired_roles': retired_rep, 'nul_tracked_files': nul_rep, 'valid': glob['valid'] and p_rep['valid'] and all((rep['valid'] for rep in (arch_rep, strat_rep, oracle_rep, aa_rep, retired_rep, nul_rep)))}
+	# @used-by :meth:`DoctorAuditor.__audit_body()`
+	def __resolve_platform_cfg(self, primary: Path) -> tuple[dict, str, dict]:
+		cfg_file = primary / 'runtime.json'
+		doc_cfg = self.__settings_fn(cfg_file) if cfg_file.is_file() else ({} if primary.resolve() != PRIMARY_AGENTS_DIR.resolve() else self.__settings_fn())
+		active = platform_name(config=doc_cfg) if doc_cfg else platform_name()
+		plat_cfg = deepcopy(doc_cfg['platforms'][active]) if doc_cfg else self.__platform_settings_fn(active)
+		return (doc_cfg, active, plat_cfg)
+	# @used-by :func:`agent_tools.upwork_project.doctor()`
+	# @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_doctor()`
+	# @used-by tests/161–180/171.py::T171::_run_doctor
+	# @used-by tests/161–180/171.py::T171::t10
+	# @used-by tests/161–180/171.py::T171::t11
+	def audit(self, *, repair: bool=False) -> dict:
+		from agent_tools.rules_manifest import resolve_rules_primary
+		primary = resolve_rules_primary(self.__primary, PRIMARY_AGENTS_DIR)
+		# 2026-12-31
+		# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+		# https://github.com/dmitry-ai/harness/issues/1448
+		nul_rep = LkgConfigHealer.repair_nul_tracked_files(primary, repair=repair)
+		try:
+			r = self.__audit_body(primary, nul_rep)
+		except (KeyError, OSError, ValueError) as exc:
+			if nul_rep['valid']:
+				raise
+			r = {'error': f'{type(exc).__name__}: {exc}', 'nul_tracked_files': nul_rep, 'valid': False}
 		return r
 	# 2026-12-05 "Declare Antigravity arch-auditor tools frontmatter and validate in DoctorAuditor": https://github.com/dmitry-ai/harness/issues/541
 	# 2026-12-12 "Generate OpenCode native profile agents and global hook runner installation": https://github.com/dmitry-ai/harness/issues/693
 	# 2026-12-22 "Register cross-platform arch-strategist role and PivotPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/823
 	# 2026-12-23 "Register cross-platform POLICY role and PolicyPromptEnvelopeSpecification": https://github.com/dmitry-ai/harness/issues/848
-	# @used-by :meth:`DoctorAuditor.audit()`
+	# @used-by :meth:`DoctorAuditor.__audit_body()`
 	@staticmethod
 	def __check_arch_auditor_role(primary: Path, active: str, roles_cfg: dict, plat_cfg: dict | None=None, doc_cfg: dict | None=None, *, role_key: str='ARCH', default_agent: str='arch-auditor') -> dict:
 		from Df.Harness.lib.runtime_instances import dfh_platform_adapter_name
@@ -136,7 +160,7 @@ class DoctorAuditor:
 	# 2026-12-30
 	# "Validate isolated role manifests and retired AF cleanup in DoctorAuditor":
 	# https://github.com/dmitry-ai/harness/issues/1354
-	# @used-by :meth:`DoctorAuditor.audit()`
+	# @used-by :meth:`DoctorAuditor.__audit_body()`
 	@staticmethod
 	def __check_retired_roles(primary: Path) -> dict:
 		from Df.Harness.lib.native_links import RETIRED_GENERATED_ROLE_FILES
@@ -223,11 +247,11 @@ class DoctorAuditor:
 					r = [tok.strip().strip('\'"') for tok in raw.split(',') if tok.strip().strip('\'"')]
 					break
 		return r
-	# @used-by :meth:`DoctorAuditor.audit()`
+	# @used-by :meth:`DoctorAuditor.__audit_body()`
 	@staticmethod
 	def __paths_map(primary: Path, files: list[Path]) -> dict:
 		return {'rules': [str(p.resolve()) for p in files], 'reference': str((primary / 'scripts/README-agent-tools.md').resolve()), 'analysis_contract': str((primary / 'scripts/agent_tools/analysis.py').resolve()), 'workflow_reference': str((primary / 'skills/upwork-init/references/workflow.md').resolve()), 'examples': str((primary / 'skills/upwork-init/references').resolve()), 'example_files': [str(p.resolve()) for p in sorted((primary / 'skills/upwork-init/references').glob('*.json'))]}
-	# @used-by :meth:`DoctorAuditor.audit()`
+	# @used-by :meth:`DoctorAuditor.__audit_body()`
 	@staticmethod
 	def __tool_version(primary: Path) -> str:
 		version_files = sorted((p for p in primary.rglob('*') if p.is_file() and (p.suffix in ('.py', '.md', '.json') or p.name in ('.py', '.md')) and ('__pycache__' not in p.parts)))

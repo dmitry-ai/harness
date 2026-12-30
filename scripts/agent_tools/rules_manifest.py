@@ -26,7 +26,7 @@ def resolve_rules_primary(primary: str | Path | None, fallback: Path) -> Path:
 def scan_shared_rules(primary: Path) -> list[dict]:
 	return RulesManifest.scan_rules(primary)
 # 2026-12-27 "Implement trigger-aware RulesBudgetPolicy for always_on and model_decision rules": https://github.com/dmitry-ai/harness/issues/1002
-# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
+# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__audit_body()`
 # @used-by :mod:`agent_tools.rules_manifest`
 # @used-by tests/41–60/47.py::T47::t6
 def validate_shared_rules_for_doctor(primary: Path, *, max_file_bytes: int | None=None, max_always_on_bytes: int | None=RulesManifest.DEFAULT_POLICY.max_always_on_bytes, max_always_on_tokens: int | None=RulesManifest.DEFAULT_POLICY.max_always_on_tokens) -> tuple[list[Path], dict[str, int], dict]:

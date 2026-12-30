@@ -88,7 +88,7 @@ def is_tracked_workspace(root: str | Path, *, registry: PathRegistry | None=None
 # @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__is_primary_udd()`
 # @used-by :meth:`Df.Harness.Text.Browser.ChromeWorkspaceRestarter.ChromeWorkspaceRestarter.__init__()`
 # @used-by :meth:`Df.Harness.Text.Browser.Win32ChromeAdapter.Win32ChromeAdapter.__resolve_pwsh()`
-# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
+# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__audit_body()`
 # @used-by :meth:`Df.Harness.Upwork.ProjectDirResolver.ProjectDirResolver.__resolve_indexed()`
 # @used-by tests/21–40/34.py::T34::t1
 # @used-by tests/21–40/34.py::T34::t2
@@ -102,7 +102,7 @@ def load_registry(registry_path: str | Path | None=None, *, primary: str | Path 
 def normalize_path_str(raw: str, *, preserve_trailing_slash: bool=False) -> str:
 	return dfh_normalize_path_str(raw, preserve_trailing_slash=preserve_trailing_slash)
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__run_paths()`
-# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
+# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.__audit_body()`
 def paths_report(project: str | Path | None=None, *, expand: str | None=None, check: bool=False, registry: PathRegistry | None=None) -> dict[str, Any]:
 	return PathReporter(project, expand=expand, check=check, registry=registry).run()
 # @used-by :func:`Df.Harness.lib.browser.dfh_endpoint_lock()`

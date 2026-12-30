@@ -11,6 +11,8 @@ import tempfile
 # https://github.com/dmitry-ai/harness/issues/1446
 class LkgConfigHealer:
 	CANONICAL_NAMES: frozenset[str] = frozenset({'paths.json', 'runtime.json'})
+	TEXT_TRACKED_NAMES: frozenset[str] = frozenset({'.editorconfig', '.gitattributes', '.gitignore'})
+	TEXT_TRACKED_SUFFIXES: frozenset[str] = frozenset({'.cfg', '.cjs', '.cs', '.css', '.html', '.ini', '.java', '.js', '.json', '.jsonl', '.less', '.md', '.mjs', '.php', '.phtml', '.ps1', '.py', '.sh', '.toml', '.ts', '.tsx', '.txt', '.xml', '.yaml', '.yml'})
 	__NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 	__V2_CODE_TAIL = ('Ⰿ', '≻', '♕', '⛯')
 	# 2026-12-31
@@ -30,6 +32,60 @@ class LkgConfigHealer:
 			others = sorted((d for d in rel_root.iterdir() if d.is_dir() and d.name not in seen), key=cls.__safe_mtime_ns, reverse=True)
 			out.extend((d / filename for d in others if (d / filename).is_file()))
 		return out
+	# 2026-12-31
+	# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+	# https://github.com/dmitry-ai/harness/issues/1448
+	# @used-by :meth:`LkgConfigHealer.find_nul_tracked_files()`
+	@classmethod
+	def __git_ls_tracked(cls, repo: Path) -> list[str] | None:
+		from Df.Core.Git.SystemGitResolver import SystemGitResolver
+		env = {**os.environ, 'GIT_OPTIONAL_LOCKS': '0'}
+		git_bin = SystemGitResolver.resolve() or 'git'
+		r: list[str] | None = None
+		try:
+			proc = subprocess.run([git_bin, '--no-optional-locks', '-C', str(repo), 'ls-files', '-z'], stdin=subprocess.DEVNULL, capture_output=True, env=env, timeout=15, check=False, creationflags=cls.__NO_WINDOW)
+			if 0 == proc.returncode:
+				r = [t.decode('utf-8', errors='surrogateescape').replace('\\', '/') for t in proc.stdout.split(b'\x00') if t]
+		except (OSError, subprocess.SubprocessError):
+			r = None
+		return r
+	# 2026-12-31
+	# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+	# https://github.com/dmitry-ai/harness/issues/1448
+	# @used-by :meth:`LkgConfigHealer.__resolve_confined_file()`
+	@staticmethod
+	def __has_link_component(base: Path, parts: tuple[str, ...]) -> bool:
+		cur, r = (base, False)
+		for part in parts:
+			cur = cur / part
+			if cur.is_symlink() or cur.is_junction():
+				r = True
+				break
+		return r
+	# 2026-12-31
+	# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+	# https://github.com/dmitry-ai/harness/issues/1448
+	# @used-by :meth:`LkgConfigHealer.find_nul_tracked_files()`
+	@classmethod
+	def __is_corrupt_tracked_file(cls, base: Path, rel: str) -> bool:
+		cand = cls.__resolve_confined_file(base, rel) if cls.__is_text_tracked_rel(rel) else None
+		r = False
+		if None is not cand:
+			try:
+				raw = cand.read_bytes()
+				r = cls.is_power_loss_corrupt(raw) if rel in cls.CANONICAL_NAMES else b'\x00' in raw
+			except OSError:
+				r = False
+		return r
+	# 2026-12-31
+	# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+	# https://github.com/dmitry-ai/harness/issues/1448
+	# @used-by :meth:`LkgConfigHealer.__is_corrupt_tracked_file()`
+	@classmethod
+	def __is_text_tracked_rel(cls, rel: str) -> bool:
+		p = Path(rel)
+		name = p.name.lower()
+		return p.suffix.lower() in cls.TEXT_TRACKED_SUFFIXES or name in cls.TEXT_TRACKED_SUFFIXES or name in cls.TEXT_TRACKED_NAMES or rel.startswith('scripts/git_hooks/')
 	# 2026-12-31
 	# "Auto-heal NUL-corrupted boot configs via LkgConfigHealer":
 	# https://github.com/dmitry-ai/harness/issues/1446
@@ -84,6 +140,37 @@ class LkgConfigHealer:
 						names.append(val)
 		return names
 	# 2026-12-31
+	# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+	# https://github.com/dmitry-ai/harness/issues/1448
+	# @used-by :meth:`LkgConfigHealer.repair_nul_tracked_files()`
+	@classmethod
+	def __repair_one_tracked(cls, base: Path, rel: str) -> bool:
+		fp = cls.__resolve_confined_file(base, rel)
+		head = cls._git_head_bytes(base, rel) if None is not fp else None
+		r = False
+		if None is not fp and None is not head and (not cls.is_power_loss_corrupt(head) if rel in cls.CANONICAL_NAMES else b'\x00' not in head):
+			from Df.Harness.Config.AtomicWriter import AtomicWriter
+			try:
+				AtomicWriter(fp, head).run()
+				r = True
+			except OSError:
+				r = False
+		return r
+	# 2026-12-31
+	# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+	# https://github.com/dmitry-ai/harness/issues/1448
+	# @used-by :meth:`LkgConfigHealer.__is_corrupt_tracked_file()`
+	# @used-by :meth:`LkgConfigHealer.__repair_one_tracked()`
+	@classmethod
+	def __resolve_confined_file(cls, base: Path, rel: str) -> Path | None:
+		p = Path(rel)
+		r: Path | None = None
+		if p.parts and (not p.is_absolute()) and ('..' not in p.parts) and (not cls.__has_link_component(base, p.parts)):
+			cand = (base / p).resolve()
+			if cand.is_relative_to(base) and cand.is_file():
+				r = cand
+		return r
+	# 2026-12-31
 	# "Auto-heal NUL-corrupted boot configs via LkgConfigHealer":
 	# https://github.com/dmitry-ai/harness/issues/1446
 	# @used-by :meth:`LkgConfigHealer.__candidate_release_files()`
@@ -97,6 +184,7 @@ class LkgConfigHealer:
 	# 2026-12-31
 	# "Auto-heal NUL-corrupted boot configs via LkgConfigHealer":
 	# https://github.com/dmitry-ai/harness/issues/1446
+	# @used-by :meth:`LkgConfigHealer.__repair_one_tracked()`
 	# @used-by :meth:`LkgConfigHealer.resolve_lkg_bytes()`
 	@classmethod
 	def _git_head_bytes(cls, repo: Path, rel: str) -> bytes | None:
@@ -112,6 +200,15 @@ class LkgConfigHealer:
 			except (OSError, subprocess.SubprocessError):
 				r = None
 		return r
+	# 2026-12-31
+	# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+	# https://github.com/dmitry-ai/harness/issues/1448
+	# @used-by :meth:`LkgConfigHealer.repair_nul_tracked_files()`
+	@classmethod
+	def find_nul_tracked_files(cls, repo: Path) -> list[str] | None:
+		base = Path(repo).resolve()
+		tracked = cls.__git_ls_tracked(base) if (base / '.git').exists() else []
+		return None if None is tracked else sorted((rel for rel in tracked if cls.__is_corrupt_tracked_file(base, rel)))
 	# 2026-12-31
 	# "Auto-heal NUL-corrupted boot configs via LkgConfigHealer":
 	# https://github.com/dmitry-ai/harness/issues/1446
@@ -143,7 +240,9 @@ class LkgConfigHealer:
 	# 2026-12-31
 	# "Auto-heal NUL-corrupted boot configs via LkgConfigHealer":
 	# https://github.com/dmitry-ai/harness/issues/1446
+	# @used-by :meth:`LkgConfigHealer.__is_corrupt_tracked_file()`
 	# @used-by :meth:`LkgConfigHealer.__parse_valid_json_dict()`
+	# @used-by :meth:`LkgConfigHealer.__repair_one_tracked()`
 	# @used-by :meth:`LkgConfigHealer.has_corrupt_bytes()`
 	# @used-by :meth:`LkgConfigHealer.load_json_with_heal()`
 	@staticmethod
@@ -171,6 +270,29 @@ class LkgConfigHealer:
 			from Df.Harness.Config.AtomicWriter import AtomicWriter
 			AtomicWriter(p, lkg_bytes).run()
 			r = (parsed, True)
+		return r
+	# 2026-12-31
+	# "Detect and repair NUL-corrupted tracked files in doctor --repair":
+	# https://github.com/dmitry-ai/harness/issues/1448
+	# @used-by :meth:`Df.Harness.Upwork.DoctorAuditor.DoctorAuditor.audit()`
+	# @used-by tests/181–200/198.py::T198::t7
+	# @used-by tests/181–200/198.py::T198::t8
+	@classmethod
+	def repair_nul_tracked_files(cls, repo: Path, *, repair: bool=False) -> dict[str, Any]:
+		base = Path(repo).resolve()
+		if not (base / '.git').exists():
+			r: dict[str, Any] = {'checked': False, 'corrupted': [], 'failed': [], 'repaired': [], 'valid': True}
+		else:
+			corrupted = cls.find_nul_tracked_files(base)
+			if None is corrupted:
+				r = {'checked': True, 'corrupted': [], 'error': 'git ls-files failed', 'failed': ['<git ls-files>'], 'repaired': [], 'valid': False}
+			else:
+				repaired, failed = ([], [])
+				if repair and corrupted:
+					for rel in corrupted:
+						(repaired if cls.__repair_one_tracked(base, rel) else failed).append(rel)
+				remaining = [rel for rel in corrupted if rel not in repaired]
+				r = {'checked': True, 'corrupted': corrupted, 'failed': failed, 'repaired': repaired, 'valid': (not remaining) and (not failed)}
 		return r
 	# 2026-12-31
 	# "Auto-heal NUL-corrupted boot configs via LkgConfigHealer":
