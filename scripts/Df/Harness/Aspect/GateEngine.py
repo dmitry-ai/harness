@@ -36,6 +36,8 @@ class GateEngine:
 	# @used-by tests/161–180/173.py::T173::t4
 	# @used-by tests/161–180/174.py::T174::t4
 	# @used-by tests/181–200/185.py::T185::_seed
+	# @used-by tests/181–200/187.py
+	# @used-by tests/181–200/187.py::T187::t4
 	# @used-by tests/1–20/14.py::T14::t18
 	# @used-by tests/1–20/14.py::T14::t19
 	# @used-by tests/1–20/14.py::T14::t20
@@ -123,6 +125,8 @@ class GateEngine:
 	# @used-by tests/161–180/173.py::T173::t4
 	# @used-by tests/161–180/174.py::T174::t4
 	# @used-by tests/181–200/185.py::T185::_eval
+	# @used-by tests/181–200/187.py
+	# @used-by tests/181–200/187.py::T187::t4
 	# @used-by tests/1–20/14.py::T14::t18
 	# @used-by tests/1–20/14.py::T14::t19
 	# @used-by tests/1–20/14.py::T14::t20

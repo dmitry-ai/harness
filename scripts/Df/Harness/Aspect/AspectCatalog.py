@@ -53,7 +53,9 @@ class AspectCatalog:
 	# https://github.com/dmitry-ai/harness/issues/1346
 	# "Enforce universal polyglot Stringified Code Blob ban":
 	# https://github.com/dmitry-ai/harness/issues/1347
-	NON_PY_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code4.func_params'})
+	# "Extend code1.yoda check to polyglot code and SQL predicates":
+	# https://github.com/dmitry-ai/harness/issues/1387
+	NON_PY_CODE_STYLE_ASPECT_IDS: frozenset[str] = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code1.yoda', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code4.func_params'})
 	# 2026-12-24 "Implement Python CODE-1 and test-sleep budget checks in AspectCatalog": https://github.com/dmitry-ai/harness/issues/888
 	# 2026-12-25 "Enforce non-waivable static AST guards for numbered tests": https://github.com/dmitry-ai/harness/issues/943
 	# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
@@ -230,7 +232,7 @@ class AspectCatalog:
 			# 2026-12-26 "Enforce static AST test hygiene and zero-sleep budget": https://github.com/dmitry-ai/harness/issues/967
 			AspectSpec(id='code4.test_quality_hygiene', rule_ref='CODE-4', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', ratchet_legacy=False, priority=219, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.TestQualityHygieneCheck', class_name='TestQualityHygieneCheck', description='Forbid source-grep assertions, stub tests, and live rules/skills prose reads in unit tests / Запрет source-grep, пустых заглушек и чтения прозы правил в тестах CODE-4'),
 			AspectSpec(id='code1.no_blank_lines', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=220, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1NoBlankLinesCheck', class_name='Code1NoBlankLinesCheck', description='Forbid completely blank lines in Python source code / Запрет пустых строк в коде Python CODE-1'),
-			AspectSpec(id='code1.yoda', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=225, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1YodaCheck', class_name='Code1YodaCheck', description='Require Yoda comparisons placing constants on the left side in Python / Обязательные Йода-сравнения с константой слева в Python CODE-1'),
+			AspectSpec(id='code1.yoda', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=225, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1YodaCheck', class_name='Code1YodaCheck', description='Require Yoda comparisons placing constants on the left side across Python, PHP, JS/TS, Java, and SQL predicates / Обязательные Йода-сравнения с константой слева в Python, PHP, JS/TS, Java и SQL CODE-1'),
 			AspectSpec(id='code1.single_quotes', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=230, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1SingleQuotesCheck', class_name='Code1SingleQuotesCheck', description='Require single-quoted string literals by default in Python / Одинарные кавычки для строковых литералов в Python по умолчанию CODE-1'),
 			AspectSpec(id='code1.tab_indent', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=235, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1TabIndentCheck', class_name='Code1TabIndentCheck', description='Require tab indentation instead of spaces in Python source code / Обязательная табуляция вместо пробелов в коде Python CODE-1'),
 			AspectSpec(id='code1.single_return', rule_ref='CODE-1', polarity=Polarity.DEFAULT_ENFORCED, waivable=True, stages=stages, allowed_surfaces=surfs, default_lifetime='turn', priority=240, tool_selector=tools, module_path='Df.Harness.Aspect.Checks.Code1SingleReturnCheck', class_name='Code1SingleReturnCheck', description='Require at most one return statement per Python function or method / Единая точка возврата return в функциях и методах Python CODE-1'),
@@ -413,6 +415,8 @@ class AspectCatalog:
 	# @used-by tests/161–180/173.py::T173::t4
 	# @used-by tests/161–180/174.py::T174::t4
 	# @used-by tests/161–180/175.py
+	# @used-by tests/181–200/187.py
+	# @used-by tests/181–200/187.py::T187::t4
 	# @used-by tests/1–20/2.py::T2::t4
 	# @used-by tests/1–20/20.py::T20::t8
 	# @used-by tests/1–20/3.py::T3::t5

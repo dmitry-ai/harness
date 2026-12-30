@@ -37,7 +37,7 @@ Derived from `mage2pro/core` (`765` `.php` files).
 1. Surround `=>` and string concatenation `.` with single spaces (`'key' => $value`, `$a . $b`).  
 1. In multi-line arrays and argument lists, use a leading comma `,` at the start of each continuation line instead of trailing commas.  
 1. Use single quotes (`'...'`) by default; use double quotes (`"..."`) only for variable interpolation (`"{$libDir}/{$c}"`, `"$s1 ($s2)"`) or escape sequences (`"\n"`).  
-1. Use strict comparisons (`===`, `!==`) with constants on the left (`null === $r`, `false === $pos`, `0 === count($a)`), concise ternary (`? :`) and Elvis (`?:`) expressions, single return point with `$r`, and `}\nelse {` with the shorter branch first.  
+1. Use strict comparisons (`===`, `!==`) with constants on the left (`null === $r`, `false === $pos`, `0 === count($a)`), including Yoda comparisons inside SQL predicates and query-builder calls (`->where('0 = images.disabled')`, `->where('? = images.value', $filepath)`, `join*`, `df_db_quote_into`, `delete`, `update`; enforced by `code1.yoda`), concise ternary (`? :`) and Elvis (`?:`) expressions, single return point with `$r`, and `}\nelse {` with the shorter branch first.  
 1. Keep single-statement `try`, `catch`, and `finally` blocks compact on single lines when clear (`try {$r = run();}\ncatch (Th $th) {$r = $fallback;}`).  
 1. When a single-line comment is explicitly required (such as an [EXEC-5](../../../rules/08-execution-and-tools.md#exec-5) GitHub Issue URL) or already present, use `#` rather than `//`.  
 
