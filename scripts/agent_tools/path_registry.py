@@ -381,6 +381,7 @@ def tool_path(name: str, *, project_root: str | Path | None=None, registry: Path
 # @used-by unused
 def tool_value(name: str, *, project_root: str | Path | None=None, registry: PathRegistry | None=None) -> Any:
 	return dfh_tool_value(name, project_root=project_root, registry=registry)
+# @used-by :meth:`Df.Harness.Deploy.SshPosixTransport.SshPosixTransport.__build_subprocess_env()`
 # @used-by :mod:`agent_tools.runtime`
 # @used-by tests/21–40/34.py::T34::t1
 def var_value(name: str, *, registry: PathRegistry | None=None) -> str:

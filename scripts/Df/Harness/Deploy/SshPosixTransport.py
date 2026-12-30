@@ -5,11 +5,16 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 from Df.Harness.Deploy.PayloadWorkspace import PayloadWorkspace
-from agent_tools.path_registry import tool_path
+# 2026-12-30 "Default Cygwin SSH subprocess HOME from SHELL_HOME in SshPosixTransport":
+# https://github.com/dmitry-ai/harness/issues/1370
+from agent_tools.path_registry import tool_path, var_value
 import base64
 # 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 import hashlib
 import io
+# 2026-12-30 "Default Cygwin SSH subprocess HOME from SHELL_HOME in SshPosixTransport":
+# https://github.com/dmitry-ai/harness/issues/1370
+import os
 import posixpath
 import subprocess
 import tarfile
@@ -43,6 +48,7 @@ class SshPosixTransport:
 	# @used-by tests/1–20/17.py::T17::t5
 	# @used-by tests/1–20/7.py::T7::_make_orchestrator
 	# @used-by tests/1–20/7.py::T7::t15
+	# @used-by tests/1–20/7.py::T7::t17
 	# @used-by tests/1–20/7.py::T7::t5
 	# @used-by tests/21–40/30.py::T30::_make_stub_orch
 	# @used-by tests/21–40/30.py::T30::t10
@@ -96,6 +102,7 @@ class SshPosixTransport:
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.inspect_remote()`
 	# @used-by :meth:`Df.Harness.Deploy.AbstractDeployOrchestrator.AbstractDeployOrchestrator._run_post_deploy_command()`
 	# @used-by tests/1–20/7.py::T7::t15
+	# @used-by tests/1–20/7.py::T7::t17
 	# @used-by tests/1–20/7.py::T7::t5
 	def run_script(self, ssh_target: str, script: str, *, confinement_prefix: str='', deploy_key: str='', env_vars: Mapping[str, str] | None=None, unset_vars: Sequence[str]=(), ssh_options: Sequence[str]=(), timeout: float=600.0) -> dict[str, Any]:
 		if confinement_prefix:
@@ -112,6 +119,7 @@ class SshPosixTransport:
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by :meth:`Df.Apps.Magento.Sync.MagentoSnapshotReconciler.MagentoSnapshotReconciler.__stream_and_finalize()`
 	# @used-by tests/121–140/129.py::T129::t3
+	# @used-by tests/1–20/7.py::T7::t17
 	# @used-by tests/21–40/32.py::T32::t2
 	def stream_script_to_file(self, ssh_target: str, script: str, output_path: Path | str, *, confinement_prefix: str='', deploy_key: str='', env_vars: Mapping[str, str] | None=None, unset_vars: Sequence[str]=(), ssh_options: Sequence[str]=(), timeout: float=600.0, max_bytes: int=536870912, chunk_size: int=65536) -> dict[str, Any]:
 		if confinement_prefix:
@@ -143,6 +151,19 @@ class SshPosixTransport:
 			if not ok:
 				out.unlink(missing_ok=True)
 		return {'argv': argv, 'bytes_written': written, 'duration_seconds': round(time.monotonic() - t0, 3), 'error': err_msg or (err_t if not ok else ''), 'exit_code': rc, 'limit_exceeded': limit_hit, 'ok': ok, 'output_path': out.as_posix(), 'stderr': err_t, 'timed_out': timed_out}
+	# 2026-12-30 "Default Cygwin SSH subprocess HOME from SHELL_HOME in SshPosixTransport":
+	# https://github.com/dmitry-ai/harness/issues/1370
+	# @used-by :meth:`SshPosixTransport.__default_runner()`
+	# @used-by :meth:`SshPosixTransport.__default_stream_runner()`
+	@staticmethod
+	def __build_subprocess_env() -> dict[str, str]:
+		env = dict(os.environ)
+		if not env.get('HOME', '').strip():
+			with suppress(KeyError, OSError, ValueError):
+				shell_home = str(var_value('SHELL_HOME') or '').strip()
+				if shell_home:
+					env['HOME'] = shell_home
+		return env
 	# 2026-12-26 "Harden streaming SSH transport and end-to-end deploy provenance verification": https://github.com/dmitry-ai/harness/issues/977
 	# @used-by :meth:`SshPosixTransport.__finish_stream_proc()`
 	@staticmethod
@@ -155,7 +176,9 @@ class SshPosixTransport:
 	# @used-by :meth:`SshPosixTransport.__init__()`
 	@staticmethod
 	def __default_runner(argv: list[str], *, input_text: str | None=None, timeout: float=600.0) -> subprocess.CompletedProcess[str]:
-		kw: dict[str, Any] = {'capture_output': True, 'check': False, 'creationflags': _NO_WINDOW, 'encoding': 'utf-8', 'errors': 'replace', 'text': True, 'timeout': timeout}
+		# 2026-12-30 "Default Cygwin SSH subprocess HOME from SHELL_HOME in SshPosixTransport":
+		# https://github.com/dmitry-ai/harness/issues/1370
+		kw: dict[str, Any] = {'capture_output': True, 'check': False, 'creationflags': _NO_WINDOW, 'encoding': 'utf-8', 'env': SshPosixTransport.__build_subprocess_env(), 'errors': 'replace', 'text': True, 'timeout': timeout}
 		if None is not input_text:
 			r = subprocess.run(argv, input=input_text, **kw)
 		else:
@@ -171,7 +194,9 @@ class SshPosixTransport:
 	# @used-by tests/21–40/32.py::T32::t10
 	@classmethod
 	def __default_stream_runner(cls, argv: list[str], *, input_bytes: bytes, on_chunk: Callable[[bytes], None], timeout: float=600.0, chunk_size: int=65536) -> tuple[int, str, bool]:
-		proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=_NO_WINDOW)
+		# 2026-12-30 "Default Cygwin SSH subprocess HOME from SHELL_HOME in SshPosixTransport":
+		# https://github.com/dmitry-ai/harness/issues/1370
+		proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=_NO_WINDOW, env=cls.__build_subprocess_env())
 		err_buf, state, io_res = ([], {'timed_out': False}, (None, None, None))
 		try:
 			io_res = cls.__start_stream_io(proc, input_bytes, err_buf, max(1.0, float(timeout)), state)

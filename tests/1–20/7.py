@@ -326,6 +326,21 @@ class T7(unittest.TestCase):
 		orch.leases.clear_quarantine('staging', reason='verified', force=True, env_kind='remote')
 		self.assertTrue(orch.leases.acquire('staging', owner='other', env_kind='remote', wait=False)['acquired'])
 		self.assertNotEqual('other', orch.deploy('staging', payload_dir=pdir, repo_heads=heads)['lease']['owner'])
+	# 2026-12-30 "Default Cygwin SSH subprocess HOME from SHELL_HOME in SshPosixTransport":
+	# https://github.com/dmitry-ai/harness/issues/1370
+	# @used-by :mod:`unittest`
+	def t17(self) -> None:
+		seen_run, seen_pop, root = ([], [], T7._dir('t17'))
+		fake_proc = MagicMock(stdin=MagicMock(), stdout=MagicMock(read=MagicMock(side_effect=[b'ok', b''])), stderr=MagicMock(read=MagicMock(return_value=b'')), wait=MagicMock(return_value=0))
+		tr = SshPosixTransport(ssh_exe=Path('C:/tools/cygwin/bin/ssh.exe'))
+		with patch.dict('os.environ', {}, clear=True), patch('Df.Harness.Deploy.SshPosixTransport.var_value', return_value='C:/tools/shell/home'), patch('subprocess.run', side_effect=lambda *_a, **kw: (seen_run.append(kw.get('env')) or SimpleNamespace(returncode=0, stdout='ok', stderr=''))), patch('subprocess.Popen', side_effect=lambda *_a, **kw: (seen_pop.append(kw.get('env')) or fake_proc)):
+			self.assertTrue(tr.run_script('u@h', 'echo ok')['ok'])
+			self.assertTrue(tr.stream_script_to_file('u@h', 'echo ok', root / 'o.bin', confinement_prefix='/srv')['ok'])
+		self.assertEqual('C:/tools/shell/home', (seen_run[0] or {}).get('HOME'))
+		self.assertEqual('C:/tools/shell/home', (seen_pop[0] or {}).get('HOME'))
+		with patch.dict('os.environ', {'HOME': 'C:/custom'}, clear=True), patch('subprocess.run', side_effect=lambda *_a, **kw: (seen_run.append(kw.get('env')) or SimpleNamespace(returncode=0, stdout='ok', stderr=''))):
+			self.assertTrue(tr.run_script('u@h', 'echo ok')['ok'])
+		self.assertEqual('C:/custom', (seen_run[1] or {}).get('HOME'))
 	# 2026-12-30 "Pre-warm CodeSizeChecker with shared temp root in T21":
 	# https://github.com/dmitry-ai/harness/issues/1294
 	# @used-by :meth:`T7.t1()`
@@ -334,6 +349,7 @@ class T7(unittest.TestCase):
 	# @used-by :meth:`T7.t13()`
 	# @used-by :meth:`T7.t14()`
 	# @used-by :meth:`T7.t16()`
+	# @used-by :meth:`T7.t17()`
 	# @used-by :meth:`T7.t2()`
 	# @used-by :meth:`T7.t3()`
 	# @used-by :meth:`T7.t4()`
