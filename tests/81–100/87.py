@@ -1,9 +1,21 @@
 # 2026-12-27 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+# 2026-12-30
+# "Extract XrefChecker self-hosted Python blob into xref_self_host_runner.py":
+# https://github.com/dmitry-ai/harness/issues/1380
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 from Df.Harness.Gate.XrefChecker import XrefChecker
 from Df.Harness.Xref.Java.Syncer import Syncer as JavaSyncer
 from Df.Harness.Xref.Js.Syncer import Syncer as JsSyncer
 from Df.Harness.Xref.Python.Syncer import Syncer as PythonSyncer
+from Df.Harness.lib import xref_self_host_runner
+import Df
+import io
+import json
+import sys
+import tempfile
 import unittest
 # 2026-12-27 "Enforce override @used-by triad": https://github.com/dmitry-ai/harness/issues/1070
 class T87(unittest.TestCase):
@@ -71,3 +83,37 @@ class T87(unittest.TestCase):
 		jv_anon = "public class Sub {\n\tpublic void helper() {int x = 1;}\n\tpublic void legacy() {\n\t\tRunnable r = new Runnable() {\n\t\t\t/**\n\t\t\t * @see Runnable#run()\n\t\t\t */\n\t\t\t@Override\n\t\t\tpublic void run() {}\n\t\t};\n\t}\n}\n"
 		jv_shift = jv_anon.replace('int x = 1;', 'Runnable a = new Runnable() { public void run() {} };')
 		self.assertEqual([], JavaSyncer.check_file_local('src/Sub.java', jv_shift, baseline_source=jv_anon, strict_existing=False))
+	# 2026-12-30
+	# "Extract XrefChecker self-hosted Python blob into xref_self_host_runner.py":
+	# https://github.com/dmitry-ai/harness/issues/1380
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		seen: list[tuple[list[str], str]] = []
+		# @used-by :meth:`T87.t5()`
+		def _run(cmd: list[str], **kw: object) -> SimpleNamespace:
+			seen.append((list(cmd), str(kw.get('input') or '')))
+			return SimpleNamespace(returncode=0, stderr='', stdout='{"file_count": 1, "issue_count": 0, "issues": [], "lang": "python", "valid": true}')
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			with patch('Df.Harness.Gate.XrefChecker.subprocess.run', side_effect=_run):
+				res = XrefChecker.run_repo_check(root, lang='python', self_hosted=True, engine_overrides={'scripts/Df/Harness/Xref/Engine.py': '# ov'})
+		expected = (Path(__file__).resolve().parents[2] / 'scripts/Df/Harness/lib/xref_self_host_runner.py').resolve()
+		self.assertTrue(expected.is_file() and res['valid'] and (not hasattr(XrefChecker, '_XrefChecker__SELF_HOST_CODE')))
+		self.assertEqual([sys.executable, '-P', '-X', 'utf8', str(expected)], seen[0][0])
+		self.assertTrue('-c' not in seen[0][0] and '-I' not in seen[0][0] and '-P' in seen[0][0])
+		pay = json.loads(seen[0][1])
+		self.assertEqual(('python', str(root), True), (pay['lang'], pay['repo'], bool(pay['overlay_scripts'])))
+	# 2026-12-30
+	# "Extract XrefChecker self-hosted Python blob into xref_self_host_runner.py":
+	# https://github.com/dmitry-ai/harness/issues/1380
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		sdir = (Path(__file__).resolve().parents[2] / 'scripts').resolve()
+		lib_dir = str(Path(xref_self_host_runner.__file__).resolve().parent)
+		pay = json.dumps({'files': ['a.py'], 'host_scripts': str(sdir), 'lang': 'python', 'overlay_scripts': '', 'overrides': None, 'repo': str(sdir.parent), 'repo_scripts': ''})
+		buf = io.StringIO()
+		with patch.object(sys, 'stdin', io.StringIO(pay)), patch.object(sys, 'stdout', buf), patch.object(sys, 'path', [lib_dir, *sys.path]), patch.object(sys, 'meta_path', list(sys.meta_path)), patch.object(Df, '__path__', list(Df.__path__)), patch('Df.Harness.Xref.Engine.Engine.check', return_value={'issue_count': 0, 'valid': True}):
+			xref_self_host_runner.main()
+			stripped = lib_dir.casefold() not in [str(Path(e).resolve()).casefold() for e in sys.path if e]
+		self.assertTrue(stripped)
+		self.assertEqual({'issue_count': 0, 'valid': True}, json.loads(buf.getvalue()))

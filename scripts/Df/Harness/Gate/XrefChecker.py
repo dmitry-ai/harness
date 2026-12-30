@@ -52,7 +52,10 @@ class XrefChecker:
 	SKIP_PARTS = frozenset({'.git', '.venv', '__pycache__', 'build', 'dist', 'generated', 'node_modules', 'out', 'pub', 'target', 'var', 'vendor', 'venv', '\ua616', '\ua66e'})
 	# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
 	XREF_ENGINE_PREFIX = 'scripts/Df/Harness/Xref/'
-	__SELF_HOST_CODE = 'import json, pathlib, sys\np = json.load(sys.stdin)\nroots = [s for s in (p["overlay_scripts"], p["repo_scripts"], p["host_scripts"]) if s]\nfor s in reversed(roots):\n\tif s in sys.path:\n\t\tsys.path.remove(s)\n\tsys.path.insert(0, s)\nimport Df\ndf_dirs = [str(pathlib.Path(s) / "Df") for s in roots if (pathlib.Path(s) / "Df").is_dir()]\nDf.__path__ = df_dirs\nif hasattr(Df, "DotPyFinder"):\n\tsys.meta_path[:] = [*(Df.DotPyFinder("Df", pathlib.Path(d)) for d in df_dirs), *(f for f in sys.meta_path if not isinstance(f, Df.DotPyFinder))]\nfrom Df.Harness.Xref.Engine import Engine\nsys.stdout.write(json.dumps(Engine(pathlib.Path(p["repo"])).check(lang=p["lang"], files=p["files"], overrides_map=p["overrides"])))\n'
+	# 2026-12-30
+	# "Extract XrefChecker self-hosted Python blob into xref_self_host_runner.py":
+	# https://github.com/dmitry-ai/harness/issues/1380
+	__SELF_HOST_RUNNER = (Path(__file__).resolve().parents[1] / 'lib/xref_self_host_runner.py').resolve()
 	# @used-by :func:`agent_tools.xref_gate.check_file_xref_violations()`
 	# @used-by :meth:`Df.Harness.Gate.XrefPreToolGate.XrefPreToolGate.check()`
 	# @used-by :meth:`XrefChecker.verify_legacy_changed_files()`
@@ -115,6 +118,7 @@ class XrefChecker:
 		return out
 	# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
 	# @used-by :meth:`XrefChecker.run_repo_check()`
+	# @uses :mod:`Df.Harness.lib.xref_self_host_runner`
 	@staticmethod
 	def __run_self_hosted_subprocess(repo: Path, lang: str, files: list[str] | None, overrides_map: dict[str, str | None] | None, engine_overrides: dict[str, str] | None) -> dict:
 		host_scripts = str(Path(__file__).resolve().parents[3])
@@ -123,7 +127,10 @@ class XrefChecker:
 		with tempfile.TemporaryDirectory() as td:
 			ov_dir = XrefChecker.__stage_engine_overlay(td, merged_ov)
 			payload = json.dumps({'files': files, 'host_scripts': host_scripts, 'lang': lang, 'overlay_scripts': ov_dir, 'overrides': overrides_map, 'repo': str(repo), 'repo_scripts': repo_scripts})
-			cp = subprocess.run([sys.executable, '-c', XrefChecker.__SELF_HOST_CODE], input=payload, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=120, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+			# 2026-12-30
+			# "Extract XrefChecker self-hosted Python blob into xref_self_host_runner.py":
+			# https://github.com/dmitry-ai/harness/issues/1380
+			cp = subprocess.run([sys.executable, '-P', '-X', 'utf8', str(XrefChecker.__SELF_HOST_RUNNER)], input=payload, capture_output=True, text=True, encoding='utf-8', errors='replace', check=False, timeout=120, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 		if 0 == cp.returncode and cp.stdout.strip():
 			r = json.loads(cp.stdout)
 		else:
@@ -258,6 +265,7 @@ class XrefChecker:
 	# 2026-12-25 "Remove XREF_METHOD_COLLISION from Tier-0 and route self-hosted Xref worktree gates": https://github.com/dmitry-ai/harness/issues/916
 	# @used-by :meth:`Df.Harness.Gate.XrefStagedGate.XrefStagedGate.verify()`
 	# @used-by :meth:`Df.Harness.Gate.XrefWorktreeGate.XrefWorktreeGate.verify()`
+	# @used-by tests/81–100/87.py::T87::t5
 	@staticmethod
 	def run_repo_check(repo: Path, *, lang: str, files: list[str] | None=None, overrides_map: dict[str, str | None] | None=None, self_hosted: bool=False, engine_overrides: dict[str, str] | None=None) -> dict:
 		root = Path(repo).resolve()

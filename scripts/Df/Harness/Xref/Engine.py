@@ -8,11 +8,13 @@ from Df.Harness.Xref.Php.Syncer import Syncer as PhpSyncer
 from Df.Harness.Xref.Python.Syncer import Syncer as PythonSyncer
 # 2026-11-26 "Move verification gate subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/381
 class Engine:
+	# @used-by :func:`Df.Harness.lib.xref_self_host_runner.main()`
 	# @used-by :func:`agent_tools.xref.run_xref_check()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.run_repo_check()`
 	# @used-by tests/81–100/85.py::T85::t5
 	def __init__(self, repo_root: Path | str) -> None:
 		self.__repo_root = Path(repo_root).resolve()
+	# @used-by :func:`Df.Harness.lib.xref_self_host_runner.main()`
 	# @used-by :func:`agent_tools.xref.run_xref_check()`
 	# @used-by :meth:`Df.Harness.Gate.XrefChecker.XrefChecker.run_repo_check()`
 	# @used-by tests/81–100/85.py::T85::t5
