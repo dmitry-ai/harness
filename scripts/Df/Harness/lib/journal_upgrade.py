@@ -114,6 +114,22 @@ def _finalize_upgraded_units(units: list[tuple[Path, Path]], data_root: Path) ->
 		if _rewrite_journal_readme(dst_u / 'README.md'):
 			readme_upd = True
 	return (readme_upd, state_mig)
+# 2026-12-30 "Add link-safe --init option to harness.py journal-upgrade":
+# https://github.com/dmitry-ai/harness/issues/1434
+# @used-by :func:`dfh_upgrade_journal()`
+def _init_empty_journal_dirs(j_root: Path, proj_root: Path | None, dry_run: bool, init: bool) -> dict:
+	base = {'buckets': [], 'exists': False, 'from_version': 3, 'journal_dir': str(j_root), 'moved_files': 0, 'to_version': 3, 'upgraded': False, 'valid': True, 'verified_steps': 0}
+	if not init:
+		r = base
+	elif dry_run:
+		r = {**base, 'dry_run': True, 'initialized': False, 'would_initialize': True}
+	else:
+		data_root = dfh_project_paths(proj_root, exact_root=True).data_dir if None is not proj_root else dfh_data_dir_for(j_root)
+		with dfh_locked(data_root / 'journal-upgrade.lock'):
+			(j_root / '≻').mkdir(parents=True, exist_ok=True)
+			(j_root / '≺').mkdir(parents=True, exist_ok=True)
+		r = {**base, 'exists': True, 'initialized': True, 'upgraded': True}
+	return r
 # @used-by :func:`_merge_state_subdirs()`
 def _merge_one_state_dir(src_sub: Path, dst_sub: Path, *, prune_empty: bool) -> bool:
 	moved = False
@@ -223,30 +239,37 @@ def _unit_needs_upgrade(src_jdir: Path, dst_jdir: Path) -> bool:
 # @used-by :meth:`Df.Harness.Workflow.RequestAdopter.RequestAdopter.adopt()`
 # @used-by :meth:`Df.Harness.Workflow.WorkflowResumer.WorkflowResumer.resume()`
 # @used-by tests/141–160/155.py
-def dfh_ensure_project_journal_upgraded(root: str | Path, *, selected: str | Path | None=None) -> dict:
+def dfh_ensure_project_journal_upgraded(root: str | Path, *, selected: str | Path | None=None, init: bool=False) -> dict:
 	pp = dfh_project_paths(Path(root).resolve(), exact_root=True)
 	if None is not selected:
 		sel_str = pp.expand(str(selected)) if '${' in str(selected) else str(selected)
-		sel_p = (pp.root / sel_str).resolve()
+		sel_raw = pp.root / sel_str
+		sel_p = sel_raw.resolve()
 		if '\ua66e' == sel_p.name and sel_p.exists():
-			r = dfh_upgrade_journal(sel_p, project_root=pp.root)
+			r = dfh_upgrade_journal(sel_raw, project_root=pp.root)
 		elif '\ua66e' == sel_p.parent.name and sel_p.name in _LEGACY_ANALYSIS_NAMES and sel_p.parent.exists():
-			r = dfh_upgrade_journal(sel_p.parent, project_root=pp.root)
+			r = dfh_upgrade_journal(sel_raw.parent, project_root=pp.root)
 		else:
 			ver = dfh_detect_journal_version(sel_p)
 			r = {'exists': sel_p.exists(), 'from_version': ver, 'journal_dir': str(sel_p), 'moved_files': 0, 'to_version': ver, 'upgraded': False, 'valid': True}
 	else:
-		r = dfh_upgrade_journal(pp.journal_dir if pp.journal_glob else pp.journal_root_dir, project_root=pp.root)
+		# 2026-12-30 "Add link-safe --init option to harness.py journal-upgrade":
+		# https://github.com/dmitry-ai/harness/issues/1434
+		r = dfh_upgrade_journal(pp.journal_dir if pp.journal_glob else pp.journal_root_dir, project_root=pp.root, init=init)
 	return r
 # @used-by :func:`dfh_ensure_project_journal_upgraded()`
 # @used-by :meth:`Df.Harness.Upwork.CliRunner.CliRunner.__cmd_journal_upgrade()`
-def dfh_upgrade_journal(journal_root: str | Path, *, project_root: str | Path | None=None, dry_run: bool=False) -> dict:
+# @used-by tests/181–200/194.py::T194::t1
+# @used-by tests/181–200/194.py::T194::t3
+def dfh_upgrade_journal(journal_root: str | Path, *, project_root: str | Path | None=None, dry_run: bool=False, init: bool=False) -> dict:
+	# 2026-12-30 "Add link-safe --init option to harness.py journal-upgrade":
+	# https://github.com/dmitry-ai/harness/issues/1434
+	_assert_not_linked_tree(Path(os.path.abspath(journal_root)))
 	j_root = Path(journal_root).resolve()
 	proj_root = Path(project_root).resolve() if None is not project_root else None
 	if not j_root.exists():
-		r = {'buckets': [], 'exists': False, 'from_version': 3, 'journal_dir': str(j_root), 'moved_files': 0, 'to_version': 3, 'upgraded': False, 'valid': True, 'verified_steps': 0}
+		r = _init_empty_journal_dirs(j_root, proj_root, dry_run, init)
 	else:
-		_assert_not_linked_tree(j_root)
 		units_preview = _discover_upgrade_units(j_root)
 		if not _overlay_needs_sync(proj_root) and (not any((_unit_needs_upgrade(s, d) for s, d in units_preview))):
 			primary_dst = units_preview[0][1]

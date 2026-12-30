@@ -152,6 +152,7 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by :meth:`Df.Harness.Platform.OpenCode.ReviewProver.ReviewProver.collect_verified_inputs()`
 # @used-by tests/141–160/155.py
 # @used-by tests/141–160/156.py
+# @used-by tests/181–200/194.py
 # @used-by tests/1–20/16.py
 # @used-by tests/1–20/16.py::T16::t6
 # @used-by tests/1–20/17.py
@@ -206,6 +207,7 @@ def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | P
 # @used-by :func:`Df.Harness.lib.journal_core.dfh_canonicalize_journal_dir_identity()`
 # @used-by :func:`Df.Harness.lib.journal_core.dfh_journal_pair_names()`
 # @used-by :func:`Df.Harness.lib.journal_core.dfh_resolve_journal_dir()`
+# @used-by :func:`Df.Harness.lib.journal_upgrade._init_empty_journal_dirs()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade._sync_overlay_journal_slot()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_ensure_project_journal_upgraded()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_upgrade_journal()`

@@ -80,6 +80,7 @@ def dfh_create_bytes(path: Path, data: bytes) -> None:
 # @used-by :func:`Df.Harness.lib.cli_input._check_parallel_answer_md_guard()`
 # @used-by :func:`Df.Harness.lib.cli_input.dfh_verify_scratch_input_path()`
 # @used-by :func:`Df.Harness.lib.config_blocks.dfh_load_project_receipt()`
+# @used-by :func:`Df.Harness.lib.journal_upgrade._init_empty_journal_dirs()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_upgrade_journal()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_build_shared_native()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_install_native_profiles()`
@@ -140,6 +141,7 @@ def dfh_journal_data_dir_for(eff: Path) -> Path:
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_release_turn_steps()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_reserve_turn_steps()`
 # @used-by :func:`Df.Harness.lib.journal_reservations.dfh_trim_turn_reservation()`
+# @used-by :func:`Df.Harness.lib.journal_upgrade._init_empty_journal_dirs()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_upgrade_journal()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_build_shared_native()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_install_native_profiles()`

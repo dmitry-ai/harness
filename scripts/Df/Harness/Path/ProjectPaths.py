@@ -269,6 +269,7 @@ class ProjectPaths:
 	# @used-by :func:`Df.Harness.lib.browser.dfh_endpoint_lock()`
 	# @used-by :func:`Df.Harness.lib.completion_core.dfh_turns_folder()`
 	# @used-by :func:`Df.Harness.lib.journal.dfh_turns_dir()`
+	# @used-by :func:`Df.Harness.lib.journal_upgrade._init_empty_journal_dirs()`
 	# @used-by :func:`Df.Harness.lib.journal_upgrade.dfh_upgrade_journal()`
 	# @used-by :func:`Df.Harness.lib.path_resolve.dfh_resolve_journal_data_dir()`
 	# @used-by :func:`Df.Harness.lib.research.dfh_observed_use()`
