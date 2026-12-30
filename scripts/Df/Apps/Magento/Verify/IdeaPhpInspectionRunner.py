@@ -50,6 +50,7 @@ class IdeaPhpInspectionRunner:
 	# @used-by tests/121–140/136.py::T136::t4
 	# @used-by tests/181–200/200.py::T200::t4
 	# @used-by tests/181–200/200.py::T200::t5
+	# @used-by tests/181–200/200.py::T200::t6
 	# @used-by tests/81–100/94.py::T94::t11
 	# @used-by tests/81–100/94.py::T94::t12
 	# @used-by tests/81–100/94.py::T94::t13
@@ -157,6 +158,7 @@ class IdeaPhpInspectionRunner:
 	# @used-by tests/121–140/136.py::T136::t4
 	# @used-by tests/181–200/200.py::T200::t4
 	# @used-by tests/181–200/200.py::T200::t5
+	# @used-by tests/181–200/200.py::T200::t6
 	# @used-by tests/81–100/94.py::T94::t11
 	# @used-by tests/81–100/94.py::T94::t12
 	# @used-by tests/81–100/94.py::T94::t13
@@ -169,6 +171,11 @@ class IdeaPhpInspectionRunner:
 		ctx, errs = self.resolve_context(target, project_root=self.__opts.get('project_root'), m_latest_root=self.__opts.get('m_latest_root'), file_filters=file_filters) if sev in self.SEVERITY_RANK else (None, [f'Unsupported min_severity: {min_severity}'])
 		if errs or None is ctx:
 			r = self.__empty_result(errs, min_severity=sev)
+		# 2026-12-31
+		# "Reject empty PHP file scopes in IdeaPhpInspectionRunner":
+		# https://github.com/dmitry-ai/harness/issues/1450
+		elif not self.__has_target_php_files(ctx):
+			r = self.__empty_result([f"No target PHP files (.php/.phtml) found in inspection scope: {Path(ctx['scope_dir']).as_posix()}"], min_severity=sev)
 		else:
 			paths, perrs = self.__resolve_tool_paths(bool(ctx['idea_macros']))
 			r = self.__empty_result(perrs, min_severity=sev) if perrs else self.__run_locked(ctx['workspace_root'] / '\ua616/data/idea-inspect' / ctx['workspace_root'].name, paths, ctx, (sev, timeout))
@@ -210,6 +217,24 @@ class IdeaPhpInspectionRunner:
 				el.attrib['enabled_by_default'] = 'false'
 			cnt += int(keep)
 		return cnt
+	# 2026-12-31
+	# "Reject empty PHP file scopes in IdeaPhpInspectionRunner":
+	# https://github.com/dmitry-ai/harness/issues/1450
+	# @used-by :meth:`IdeaPhpInspectionRunner.run_target()`
+	@staticmethod
+	def __has_target_php_files(ctx: dict[str, Any]) -> bool:
+		exts, skip = (frozenset({'.php', '.phtml'}), frozenset({'.git', 'generated', 'node_modules', 'var', 'vendor'}))
+		roots = tuple(ctx.get('target_files') or ()) or (Path(ctx['scope_dir']).resolve(),)
+		# @used-by :meth:`IdeaPhpInspectionRunner.__has_target_php_files()`
+		def _dir_has_php(d: Path) -> bool:
+			hit = False
+			for _, dirs, files in os.walk(d):
+				dirs[:] = [x for x in dirs if x not in skip]
+				if any((Path(fn).suffix.lower() in exts for fn in files)):
+					hit = True
+					break
+			return hit
+		return any(((rt.is_file() and rt.suffix.lower() in exts) or (rt.is_dir() and _dir_has_php(rt)) for rt in roots))
 	# 2026-12-27
 	# "Implement IdeaPhpInspectionRunner CLI verifier":
 	# https://github.com/dmitry-ai/harness/issues/1094

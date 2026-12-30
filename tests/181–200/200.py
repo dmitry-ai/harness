@@ -108,10 +108,29 @@ class T200(unittest.TestCase):
 			probs, errs, _ = IdeaInspectionReportParser.collect_outputs(self._seed_prob_dir(base), {**ctx, 'scope_dir': m_root}, IdeaInspectionReportParser.SEVERITY_RANK['WARNING'])
 			self.assertEqual(([], (m_root / 'app/Foo.php').resolve().as_posix()), (errs, probs[0]['file']))
 	# 2026-12-31
+	# "Reject empty PHP file scopes in IdeaPhpInspectionRunner":
+	# https://github.com/dmitry-ai/harness/issues/1450
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			base = Path(td).resolve()
+			ws, _, wt, _ = self._seed_env(base)
+			empty_dir = wt / 'docs'
+			empty_dir.mkdir(parents=True)
+			(empty_dir / 'README.md').write_text('# docs\n', encoding='utf-8')
+			opts, called = (self._seed_fake_idea_tools(base), [])
+			runner = IdeaPhpInspectionRunner(opts={**opts, 'm_latest_root': ws}, runner_fn=lambda cmd, **kw: called.append(cmd) or self._fake_idea_run(cmd, kw, []), slot_ctx_fn=lambda _: nullcontext())
+			res_dir = runner.run_target(empty_dir)
+			res_file = runner.run_target(wt, file_filters=('docs/README.md',))
+			self.assertTrue((not res_dir['valid']) and 2 == res_dir['exit_code'] and any(('No target PHP' in e for e in res_dir['errors'])))
+			self.assertTrue((not res_file['valid']) and 2 == res_file['exit_code'] and any(('No target PHP' in e for e in res_file['errors'])))
+			self.assertEqual([], called)
+	# 2026-12-31
 	# "Add MagentoWorktreeAnalysisSandbox for isolated IDEA worktree inspections":
 	# https://github.com/dmitry-ai/harness/issues/1442
 	# @used-by :meth:`T200.t4()`
 	# @used-by :meth:`T200.t5()`
+	# @used-by :meth:`T200.t6()`
 	@staticmethod
 	def _fake_idea_run(cmd: list[str], kw: dict, seen_cmd: list[str]) -> SimpleNamespace:
 		seen_cmd.extend(cmd)
@@ -128,6 +147,7 @@ class T200(unittest.TestCase):
 	# @used-by :meth:`T200.t3()`
 	# @used-by :meth:`T200.t4()`
 	# @used-by :meth:`T200.t5()`
+	# @used-by :meth:`T200.t6()`
 	@classmethod
 	def _seed_env(cls, base: Path) -> tuple[Path, Path, Path, Path]:
 		ws = base / 'm'
@@ -150,6 +170,7 @@ class T200(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1442
 	# @used-by :meth:`T200.t4()`
 	# @used-by :meth:`T200.t5()`
+	# @used-by :meth:`T200.t6()`
 	@staticmethod
 	def _seed_fake_idea_tools(base: Path) -> dict[str, Path]:
 		jb = base / 'jb'
