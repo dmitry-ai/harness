@@ -346,6 +346,27 @@ class T106(unittest.TestCase):
 			self.assertEqual(1, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk18', conversation_id=cid)))
 			add_land(code, wt2, '2099-01-01T00:00:03+00:00')
 			self.assertEqual(0, len(UnresolvedActionLedger.read_unresolved(tdir, 'tk18', conversation_id=cid)))
+	# 2026-12-30
+	# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1344
+	# @used-by :mod:`unittest`
+	def t19(self) -> None:
+		root, tdir = self._tmp_turns('cleanup_ts_after_ff_merge')
+		cid, merged, aban = ('11111111-1111-4111-8111-111111111119', root / 'merged', root / 'aban')
+		for d in (merged / '.git/logs', aban / '.git/logs'):
+			d.mkdir(parents=True, exist_ok=True)
+		(merged / '.git/logs/HEAD').write_text(f"{'1' * 40} {'2' * 40} Dev <d@e> 1798615905 +0300\tmerge task/wt-ok: Fast-forward\n", encoding='utf-8')
+		recs = [{'branch': 'task/wt-ok', 'conversation_id': cid, 'kind': 'worktree_cleanup', 'main_repo': str(merged), 'ok': True, 'ts': '2026-12-30T07:33:45+00:00', 'worktree_path': str(root / 'ꘖ/data/worktrees/wt-ok')}, {'branch': 'task/wt-no', 'conversation_id': cid, 'kind': 'worktree_cleanup', 'main_repo': str(aban), 'ok': True, 'ts': '2026-12-30T07:33:45+00:00', 'worktree_path': str(root / 'ꘖ/data/worktrees/wt-no')}]
+		(tdir / ExecutionReceiptRepository.RECEIPT_FILENAME).write_text('\n'.join((json.dumps(r) for r in recs)) + '\n', encoding='utf-8')
+		mk = lambda rp, k: {'denied_at': '2026-12-30T07:33:10+00:00', 'gate_name': 'EXEC-5-GIT-GATE', 'repo_root': rp.as_posix().lower(), 'resolved': False, 'target_display': 'git worktree remove', 'target_key': k, 'tool_name': 'run_command'}
+		UnresolvedActionLedger.ledger_path(tdir, 'tk19').write_text(json.dumps({'conversation_id': cid, 'entries': {'ok_rm': mk(merged, 'ok_rm'), 'no_rm': mk(aban, 'no_rm')}, 'turn_key': 'tk19'}), encoding='utf-8')
+		with patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir):
+			self.assertEqual(['no_rm'], [e['target_key'] for e in UnresolvedActionLedger.read_unresolved(tdir, 'tk19', conversation_id=cid)])
+		(aban / '.git/logs/HEAD').write_text(f"{'2' * 40} {'3' * 40} Dev <d@e> 1700000000 +0300\tmerge task/wt-old: Fast-forward\n", encoding='utf-8')
+		(tdir / ExecutionReceiptRepository.RECEIPT_FILENAME).write_text('\n'.join((json.dumps(r) for r in (*recs, {'branch': 'task/wt-sib', 'conversation_id': cid, 'kind': 'worktree_cleanup', 'main_repo': str(merged), 'ok': True, 'ts': '2026-12-30T07:33:30+00:00', 'worktree_path': str(root / 'ꘖ/data/worktrees/wt-sib')}, {'branch': 'task/wt-old', 'conversation_id': cid, 'kind': 'worktree_cleanup', 'main_repo': str(aban), 'ok': True, 'ts': '2026-12-30T07:33:45+00:00', 'worktree_path': str(root / 'ꘖ/data/worktrees/wt-old')}))) + '\n', encoding='utf-8')
+		UnresolvedActionLedger.ledger_path(tdir, 'tk19b').write_text(json.dumps({'conversation_id': cid, 'entries': {'ok_rm': {**mk(merged, 'cmd:git:m:branch'), 'reason': 'REJECTED (EXEC-5-GIT-GATE): Direct `git worktree remove` is prohibited'}, 'bad_push': {**mk(merged, 'bad_push'), 'reason': 'REJECTED (EXEC-5-GIT-GATE): git push --force is prohibited'}, 'post_tdd': {**mk(merged, 'post_tdd'), 'gate_name': 'EXEC-2-TDD-GATE'}, 'post_wt': {**mk(root / 'ꘖ/data/worktrees/wt-ok', 'post_wt'), 'gate_name': 'EXEC-2-TDD-GATE'}, 'sib_wt': {**mk(root / 'ꘖ/data/worktrees/wt-sib', 'sib_wt'), 'gate_name': 'EXEC-2-TDD-GATE'}, 'old_rm': mk(aban, 'old_rm'), 'old_wt': {**mk(root / 'ꘖ/data/worktrees/wt-old', 'old_wt'), 'gate_name': 'EXEC-2-TDD-GATE'}}, 'turn_key': 'tk19b'}), encoding='utf-8')
+		with patch('Df.Harness.Receipt.ExecutionReceiptRepository.ExecutionReceiptRepository.resolve_turns_dir', return_value=tdir):
+			self.assertEqual((['bad_push', 'old_rm', 'old_wt', 'post_tdd', 'post_wt', 'sib_wt'], 1798615905.0), ([e['target_key'] for e in UnresolvedActionLedger.read_unresolved(tdir, 'tk19b', conversation_id=cid)], LandedRepoResolutionSpecification.resolve_landed_times([tdir], cid, lambda p: Path(p).resolve().as_posix().lower())[merged.resolve().as_posix().lower()]))
 	# 2026-12-28
 	# "Implement Emergency Mode policy compiler and recent gate denials":
 	# https://github.com/dmitry-ai/harness/issues/1146
@@ -368,6 +389,7 @@ class T106(unittest.TestCase):
 	# @used-by :meth:`T106.t16()`
 	# @used-by :meth:`T106.t17()`
 	# @used-by :meth:`T106.t18()`
+	# @used-by :meth:`T106.t19()`
 	# @used-by :meth:`T106.t3()`
 	# @used-by :meth:`T106.t4()`
 	# @used-by :meth:`T106.t5()`

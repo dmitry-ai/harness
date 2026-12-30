@@ -180,6 +180,7 @@ class ExecutionReceiptRepository:
 			r = bool(cls.__SUPPRESS.get() or '1' == str(eff_env.get('HARNESS_RECEIPT_SUPPRESS') or '').strip() or '1' == str(eff_env.get('HARNESS_TEST_IN_WORKER') or '').strip() or str(eff_env.get('PYTEST_CURRENT_TEST') or '').strip() or str(eff_env.get('PYTEST_XDIST_WORKER') or '').strip() or in_test_mod)
 		return r
 	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__collect_cleanup()`
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__collect_removal_cleanup()`
 	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__record_ts()`
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.read_unresolved()`
 	# @used-by :meth:`Df.Harness.Issue.IssueFirstCheckpointStore.IssueFirstCheckpointStore.__receipts_require_replay()`
@@ -220,7 +221,7 @@ class ExecutionReceiptRepository:
 	def collect_target_paths(cwd: str | Path | None, events: Sequence[Mapping[str, Any]]=(), *, payload: Mapping[str, Any] | None=None) -> tuple[Path, ...]:
 		from Df.Harness.Receipt.CrossRepoReceiptLocator import CrossRepoReceiptLocator
 		return CrossRepoReceiptLocator.collect_target_paths(cwd, events, payload=payload)
-	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.resolve_landed_times()`
+	# @used-by :meth:`Df.Harness.Gate.LandedRepoResolutionSpecification.LandedRepoResolutionSpecification.__resolve_channels()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__has_open_owned_receipt()`
 	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__has_open_harness_issue()`
 	# @used-by :meth:`Df.Harness.Git.WorktreePathResolver.WorktreePathResolver.__receipt_main_repo()`

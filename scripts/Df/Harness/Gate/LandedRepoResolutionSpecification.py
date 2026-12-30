@@ -20,6 +20,11 @@ class LandedRepoResolutionSpecification:
 	__HEX_CHARS = frozenset('0123456789abcdefABCDEF')
 	__LAND_KINDS = (ExecutionReceiptRepository.WORKTREE_LAND_KIND, ExecutionReceiptRepository.WORKTREE_MERGE_KIND)
 	__QUERY_KINDS = ('worktree_cleanup', ExecutionReceiptRepository.WORKTREE_LAND_KIND, ExecutionReceiptRepository.WORKTREE_MERGE_KIND)
+	# 2026-12-30
+	# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1344
+	__REMOVAL_GATE = 'EXEC-5-GIT-GATE'
+	__REMOVAL_MAX_LAG_SECONDS = 3600.0
 	# 2026-12-28
 	# "Resolve landed worktree git denials in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1149
@@ -33,16 +38,21 @@ class LandedRepoResolutionSpecification:
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.read_unresolved()`
-	def __init__(self, landed: Mapping[str, float], norm_path_fn: Callable[[Path | str], str]) -> None:
+	# @used-by :meth:`LandedRepoResolutionSpecification.for_turns()`
+	def __init__(self, landed: Mapping[str, float], norm_path_fn: Callable[[Path | str], str], *, removal_cleanups: Mapping[str, float] | None=None) -> None:
 		self.__casefold = norm_path_fn('A') == norm_path_fn('a')
 		self.__landed = landed
 		self.__norm = norm_path_fn
 		self.__reflog_cache: dict[str, dict[str, float]] = {}
+		# 2026-12-30
+		# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1344
+		self.__removal_cleanups = removal_cleanups or {}
 	# 2026-12-29
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
+	# @used-by :meth:`LandedRepoResolutionSpecification.__is_repo_resolved()`
 	# @used-by :meth:`LandedRepoResolutionSpecification.__matches_landed_path()`
-	# @used-by :meth:`LandedRepoResolutionSpecification.is_entry_resolved()`
 	def __has_rotated_reflog_land(self, raw_rr: str, d_ts: float) -> bool:
 		ws_root, wt_name = self.__workspace_removed_worktree(raw_rr)
 		r = False
@@ -57,10 +67,24 @@ class LandedRepoResolutionSpecification:
 	# 2026-12-29
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
-	# @used-by :meth:`LandedRepoResolutionSpecification.is_entry_resolved()`
+	# @used-by :meth:`LandedRepoResolutionSpecification.__is_repo_resolved()`
 	def __has_workspace_wt_land(self, rr: str, d_ts: float) -> bool:
 		prefixes = (f'{rr}{self.__WT_SEG}', f'{rr}/_{self.__WT_SEG}')
 		return any((k.startswith(prefixes) and ts >= d_ts for k, ts in self.__landed.items()))
+	# 2026-12-30
+	# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1344
+	# @used-by :meth:`LandedRepoResolutionSpecification.__is_repo_resolved()`
+	def __is_removal_resolved(self, entry: Mapping[str, Any], rr: str, d_ts: float) -> bool:
+		txt = str(entry.get('reason') or entry.get('target_display') or '').lower()
+		return self.__REMOVAL_GATE == str(entry.get('gate_name') or '') and 'git worktree remove' in txt and rr in self.__removal_cleanups and self.__removal_cleanups[rr] >= d_ts
+	# 2026-12-30
+	# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1344
+	# @used-by :meth:`LandedRepoResolutionSpecification.is_entry_resolved()`
+	def __is_repo_resolved(self, entry: Mapping[str, Any], raw_rr: str, d_ts: float) -> bool:
+		rr = self.__norm(raw_rr) if raw_rr else ''
+		return bool(rr) and ((rr in self.__landed and self.__landed[rr] >= d_ts) or ('cmd:harness:worktree-cleanup' == entry.get('target_key') and self.__has_workspace_wt_land(rr, d_ts)) or self.__has_rotated_reflog_land(raw_rr, d_ts) or self.__is_removal_resolved(entry, rr, d_ts))
 	# 2026-12-28
 	# "Resolve landed worktree git denials in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1149
@@ -133,14 +157,15 @@ class LandedRepoResolutionSpecification:
 		elif self.__GIT_MUTATION_GATE == str(entry.get('gate_name') or ''):
 			r = self.__legacy_v0_landed(entry, d_ts, max_display_len)
 		else:
-			raw_rr = str(entry.get('repo_root') or '').strip()
-			rr = self.__norm(raw_rr) if raw_rr else ''
-			r = bool(rr) and ((rr in self.__landed and self.__landed[rr] >= d_ts) or ('cmd:harness:worktree-cleanup' == entry.get('target_key') and self.__has_workspace_wt_land(rr, d_ts)) or self.__has_rotated_reflog_land(raw_rr, d_ts))
+			# 2026-12-30
+			# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
+			# https://github.com/dmitry-ai/harness/issues/1344
+			r = self.__is_repo_resolved(entry, str(entry.get('repo_root') or '').strip(), d_ts)
 		return r
 	# 2026-12-28
 	# "Resolve superseded worktree_cleanup denials in LandedRepoResolutionSpecification after same-repo landing":
 	# https://github.com/dmitry-ai/harness/issues/1176
-	# @used-by :meth:`LandedRepoResolutionSpecification.resolve_landed_times()`
+	# @used-by :meth:`LandedRepoResolutionSpecification.__resolve_channels()`
 	@staticmethod
 	def __apply_superseded_cleanups(times: dict[str, float], cleanups: Sequence[tuple[str, str, float]]) -> None:
 		for m_key, w_key, c_ts in cleanups:
@@ -150,13 +175,24 @@ class LandedRepoResolutionSpecification:
 	# 2026-12-28
 	# "Resolve superseded worktree_cleanup denials in LandedRepoResolutionSpecification after same-repo landing":
 	# https://github.com/dmitry-ai/harness/issues/1176
-	# @used-by :meth:`LandedRepoResolutionSpecification.resolve_landed_times()`
+	# @used-by :meth:`LandedRepoResolutionSpecification.__resolve_channels()`
 	@staticmethod
 	def __collect_cleanup(rec: Mapping[str, Any], cleanups: list[tuple[str, str, float]], norm_path_fn: Callable[[Path | str], str]) -> None:
 		if True is rec.get('ok') and 'worktree_cleanup' == rec.get('kind'):
 			m_raw, w_raw, c_ts = (str(rec.get('main_repo') or '').strip(), str(rec.get('worktree_path') or '').strip(), ExecutionReceiptRepository.parse_iso_ts(rec.get('ts')))
 			if m_raw and w_raw and None is not c_ts:
 				cleanups.append((norm_path_fn(m_raw), norm_path_fn(w_raw), c_ts))
+	# 2026-12-30
+	# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1344
+	# @used-by :meth:`LandedRepoResolutionSpecification.__resolve_channels()`
+	@classmethod
+	def __collect_removal_cleanup(cls, rec: Mapping[str, Any], ff_ts: float | None, removals: dict[str, float], norm_path_fn: Callable[[Path | str], str]) -> None:
+		if None is not ff_ts and True is rec.get('ok') and 'worktree_cleanup' == rec.get('kind'):
+			m_raw, c_ts = (str(rec.get('main_repo') or '').strip(), ExecutionReceiptRepository.parse_iso_ts(rec.get('ts')))
+			if m_raw and None is not c_ts and cls.__REMOVAL_MAX_LAG_SECONDS >= c_ts - ff_ts:
+				nk = norm_path_fn(m_raw)
+				removals[nk] = max(removals.get(nk, -1.0), c_ts)
 	# 2026-12-28
 	# "Resolve clean non-tested worktree landings in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1135
@@ -279,7 +315,7 @@ class LandedRepoResolutionSpecification:
 	# 2026-12-28
 	# "Resolve clean non-tested worktree landings in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1135
-	# @used-by :meth:`LandedRepoResolutionSpecification.resolve_landed_times()`
+	# @used-by :meth:`LandedRepoResolutionSpecification.__resolve_channels()`
 	@classmethod
 	def __record_ts(cls, rec: Mapping[str, Any]) -> float | None:
 		if True is not rec.get('ok'):
@@ -300,6 +336,26 @@ class LandedRepoResolutionSpecification:
 			hits = [ts for ln in cls.__read_head_log(main_repo) if None is not (ts := cls.__parse_ff_merge_ts(ln, branch)) and (None is cleanup_ts or ts <= cleanup_ts + 2.0)]
 			r = max(hits) if hits else None
 		return r
+	# 2026-12-30
+	# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1344
+	# @used-by :meth:`LandedRepoResolutionSpecification.for_turns()`
+	# @used-by :meth:`LandedRepoResolutionSpecification.resolve_landed_times()`
+	@classmethod
+	def __resolve_channels(cls, turns_dirs: Sequence[Path], cid: str, norm_path_fn: Callable[[Path | str], str]) -> tuple[dict[str, float], dict[str, float]]:
+		times, removals, cleanups = ({}, {}, [])
+		for td in turns_dirs:
+			records = (*ExecutionReceiptRepository.query(turns_dir=td, kinds=cls.__QUERY_KINDS, conversation_id=cid or None), *cls.read_worktree_landings(td, conversation_id=cid or None))
+			for rec in records:
+				cls.__collect_cleanup(rec, cleanups, norm_path_fn)
+				ts = cls.__record_ts(rec)
+				cls.__collect_removal_cleanup(rec, ts, removals, norm_path_fn)
+				if None is not ts:
+					for raw in (str(rec.get(k) or '').strip() for k in ('main_repo', 'worktree_path') if str(rec.get(k) or '').strip()):
+						nk = norm_path_fn(raw)
+						times[nk] = max(times.get(nk, -1.0), ts)
+		cls.__apply_superseded_cleanups(times, cleanups)
+		return (times, removals)
 	# 2026-12-29
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
@@ -337,6 +393,14 @@ class LandedRepoResolutionSpecification:
 		elif isinstance(prev, Mapping) and bool(prev) and (not prev.get('resolved')) and ('target_repos' in prev or cls.__GIT_MUTATION_GATE == str(prev.get('gate_name') or '')):
 			r['target_repos'] = []
 		return r
+	# 2026-12-30
+	# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1344
+	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.read_unresolved()`
+	@classmethod
+	def for_turns(cls, turns_dirs: Sequence[Path], cid: str, norm_path_fn: Callable[[Path | str], str]) -> LandedRepoResolutionSpecification:
+		times, removals = cls.__resolve_channels(turns_dirs, cid, norm_path_fn)
+		return cls(times, norm_path_fn, removal_cleanups=removals)
 	# 2026-12-29
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
@@ -351,7 +415,7 @@ class LandedRepoResolutionSpecification:
 	# 2026-12-29
 	# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1210
-	# @used-by :meth:`LandedRepoResolutionSpecification.resolve_landed_times()`
+	# @used-by :meth:`LandedRepoResolutionSpecification.__resolve_channels()`
 	# @used-by tests/121–140/139.py::T139::t5
 	@classmethod
 	def read_worktree_landings(cls, turns_dir: str | Path, *, conversation_id: str | None=None) -> list[dict[str, Any]]:
@@ -360,25 +424,10 @@ class LandedRepoResolutionSpecification:
 	# 2026-12-28
 	# "Resolve clean non-tested worktree landings in UnresolvedActionLedger":
 	# https://github.com/dmitry-ai/harness/issues/1135
-	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.read_unresolved()`
+	# @used-by tests/101–120/106.py::T106::t19
 	@classmethod
 	def resolve_landed_times(cls, turns_dirs: Sequence[Path], cid: str, norm_path_fn: Callable[[Path | str], str]) -> dict[str, float]:
-		times: dict[str, float] = {}
-		# 2026-12-28
-		# "Resolve superseded worktree_cleanup denials in LandedRepoResolutionSpecification after same-repo landing":
-		# https://github.com/dmitry-ai/harness/issues/1176
-		cleanups: list[tuple[str, str, float]] = []
-		for td in turns_dirs:
-			# 2026-12-29
-			# "Fix rotated worktree landing deadlock in LandedRepoResolutionSpecification":
-			# https://github.com/dmitry-ai/harness/issues/1210
-			records = (*ExecutionReceiptRepository.query(turns_dir=td, kinds=cls.__QUERY_KINDS, conversation_id=cid or None), *cls.read_worktree_landings(td, conversation_id=cid or None))
-			for rec in records:
-				cls.__collect_cleanup(rec, cleanups, norm_path_fn)
-				ts = cls.__record_ts(rec)
-				if None is not ts:
-					for raw in (str(rec.get(k) or '').strip() for k in ('main_repo', 'worktree_path') if str(rec.get(k) or '').strip()):
-						nk = norm_path_fn(raw)
-						times[nk] = max(times.get(nk, -1.0), ts)
-		cls.__apply_superseded_cleanups(times, cleanups)
-		return times
+		# 2026-12-30
+		# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
+		# https://github.com/dmitry-ai/harness/issues/1344
+		return cls.__resolve_channels(turns_dirs, cid, norm_path_fn)[0]

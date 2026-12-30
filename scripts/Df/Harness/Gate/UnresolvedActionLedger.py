@@ -399,6 +399,7 @@ class UnresolvedActionLedger:
 	# @used-by tests/101–120/106.py::T106::t13
 	# @used-by tests/101–120/106.py::T106::t14
 	# @used-by tests/101–120/106.py::T106::t17
+	# @used-by tests/101–120/106.py::T106::t19
 	# @used-by tests/101–120/106.py::T106::t3
 	# @used-by tests/101–120/106.py::T106::t5
 	# @used-by tests/101–120/106.py::T106::t8
@@ -421,6 +422,7 @@ class UnresolvedActionLedger:
 	# @used-by tests/101–120/106.py::T106::t15
 	# @used-by tests/101–120/106.py::T106::t17
 	# @used-by tests/101–120/106.py::T106::t18
+	# @used-by tests/101–120/106.py::T106::t19
 	# @used-by tests/101–120/106.py::T106::t8
 	# @used-by tests/101–120/106.py::T106::t9
 	# @used-by tests/61–80/63.py::T63::t1
@@ -450,8 +452,10 @@ class UnresolvedActionLedger:
 			# "Resolve rotated worktree landings in LandedRepoResolutionSpecification":
 			# https://github.com/dmitry-ai/harness/issues/1210
 			from Df.Harness.Gate.LandedRepoResolutionSpecification import LandedRepoResolutionSpecification
-			landed = LandedRepoResolutionSpecification.resolve_landed_times(cls.__receipt_turns_dirs(Path(turns_dir), raw), eff_cid, cls.__norm_path) if raw else {}
-			spec = LandedRepoResolutionSpecification(landed, cls.__norm_path)
+			# 2026-12-30
+			# "Use cleanup timestamp after verified fast-forward merge in LandedRepoResolutionSpecification":
+			# https://github.com/dmitry-ai/harness/issues/1344
+			spec = LandedRepoResolutionSpecification.for_turns(cls.__receipt_turns_dirs(Path(turns_dir), raw), eff_cid, cls.__norm_path) if raw else LandedRepoResolutionSpecification({}, cls.__norm_path)
 			for _, it in sorted(raw.items()):
 				# 2026-12-27 "Resolve rebuilt generated artifacts and non-retryable FILE-3 denials in UnresolvedActionLedger": https://github.com/dmitry-ai/harness/issues/1046
 				if not isinstance(it, dict) or it.get('resolved') or it.get('gate_name') in cls.__SKIP_DENY_GATES:
