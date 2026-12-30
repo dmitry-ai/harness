@@ -1,6 +1,8 @@
 # 2026-12-30 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Harness.Arch.ConvergenceLedger import ConvergenceLedger
 from Df.Harness.Arch.ModuleBlobStore import ModuleBlobStore
@@ -10,14 +12,22 @@ from Df.Harness.Arch.ReviewIndexRepository import ReviewIndexRepository
 from Df.Harness.Arch.StrategicPivotPackager import StrategicPivotPackager
 from Df.Harness.Arch.StrategicPivotStore import StrategicPivotStore
 from Df.Harness.Arch.WorktreePivotResetter import WorktreePivotResetter
+import atexit
 import hashlib
+import importlib
 import json
+import shutil
 import tempfile
 import unittest
 # 2026-12-30
 # "Extend strategic pivot workflow with advisory consultations and canonical authentication":
 # https://github.com/dmitry-ai/harness/issues/1311
 class T158(unittest.TestCase):
+	# 2026-12-30 "Pre-warm StrategicPivotStore validation imports in T158":
+	# https://github.com/dmitry-ai/harness/issues/1318
+	_TMP = Path(tempfile.mkdtemp(prefix='df_t158_')).resolve()
+	_WARM = (tuple((importlib.import_module(m) for m in ('Df.Harness.Arch.AdrPrecedentStore', 'Df.Harness.Arch.Catalog', 'Df.Harness.Arch.ParadigmInvariantSpecification', 'Df.Harness.Arch.PivotSupersessionSpecification', 'Df.Harness.Arch.ReviewValidator', 'Df.Harness.Arch.ScopedBoundaryRulingSpecification', 'Df.Harness.Arch.SpecValidator', 'Df.Harness.Arch.StrategicPivotValidator', 'Df.Harness.lib.storage'))), importlib.import_module('Df.Harness.Arch.SpecValidator').SpecValidator().validate(''))
+	atexit.register(shutil.rmtree, _TMP, True)
 	# 2026-12-30
 	# "Extend strategic pivot workflow with advisory consultations and canonical authentication":
 	# https://github.com/dmitry-ai/harness/issues/1311
@@ -36,8 +46,10 @@ class T158(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1311
 	# @used-by :mod:`unittest`
 	def t2(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root, key = (Path(td).resolve(), ConvergenceLedger.artifact_key(None, 'code_diff'))
+		# 2026-12-30 "Pre-warm StrategicPivotStore validation imports in T158":
+		# https://github.com/dmitry-ai/harness/issues/1318
+		with self._fast_io() as root:
+			key = ConvergenceLedger.artifact_key(None, 'code_diff')
 			h1 = ModuleBlobStore.store_blob(root, '\n'.join((f'old_{i}' for i in range(250))).encode('utf-8')).stem
 			h2 = ModuleBlobStore.store_blob(root, '\n'.join((f'new_{i}' for i in range(250))).encode('utf-8')).stem
 			ReviewIndexRepository.locked_update(root, lambda idx: (idx.update({'convergence_ledgers': {key: {'initial_base_commit_sha': 'abc123', 'last_module_hashes': {'a.py': h2}, 'round1_module_hashes': {'a.py': h1}}}, 'open_findings': [{'description': 'D' * 1100, 'id': 'F1', 'rule_id': 'arch-2:data_flow_defect', 'severity': 'significant', 'status': 'open', 'subject_kind': 'code_diff', 'symbol': 'fn', 'target': 'a.py', 'violation_class': 'other'}]}), True))
@@ -73,8 +85,10 @@ class T158(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1311
 	# @used-by :mod:`unittest`
 	def t4(self) -> None:
-		with tempfile.TemporaryDirectory() as td:
-			root, key = (Path(td).resolve(), 'local:code_diff')
+		# 2026-12-30 "Pre-warm StrategicPivotStore validation imports in T158":
+		# https://github.com/dmitry-ai/harness/issues/1318
+		with self._fast_io() as root:
+			key = 'local:code_diff'
 			ReviewIndexRepository.locked_update(root, lambda idx: (idx.update({'convergence_ledgers': {key: {'initial_base_commit_sha': 'abc123', 'pivot_count': 1, 'state': 'CONVERGING'}}}), True))
 			prep = StrategicPivotStore.prepare_with_options(root, 'p1', {'advisory': True, 'artifact_key': key})
 			rep_bytes = json.dumps(T158._sample_report(prep['package'], prep['package_sha256'])).encode('utf-8')
@@ -97,13 +111,27 @@ class T158(unittest.TestCase):
 		ReviewCli().register(lambda *a, **_k: cmds.__setitem__(a[0], tuple((o[0] for o in a[2]))))
 		self.assertTrue({'--advisory', '--consume-input', '--technical-context', '--technical-context-file'}.issubset(set(cmds['arch-prepare-pivot'])))
 		self.assertIn('--advisory', cmds['arch-record-pivot'])
-		with tempfile.TemporaryDirectory() as td:
-			root = Path(td).resolve()
+		# 2026-12-30 "Pre-warm StrategicPivotStore validation imports in T158":
+		# https://github.com/dmitry-ai/harness/issues/1318
+		with self._fast_io() as root:
 			prep = StrategicPivotStore.prepare_pivot(root, 'p1', kind='design')
 			rep = T158._sample_report(prep['package'], prep['package_sha256'])
 			rep['rollback_required'] = False
 			rec = StrategicPivotStore.record_pivot(root, json.dumps(rep).encode('utf-8'), parent_id='p1', reviewer_id='s1', auth_fn=lambda *_a, **_kw: {'proof': 'ok.json'})
 			self.assertTrue(rec['valid'] and (not rec['advisory']) and StrategicPivotStore.PIVOT_BUILDER_REQUIRED == rec['state'])
+	# 2026-12-30 "Pre-warm StrategicPivotStore validation imports in T158":
+	# https://github.com/dmitry-ai/harness/issues/1318
+	# @used-by :meth:`T158.t2()`
+	# @used-by :meth:`T158.t4()`
+	# @used-by :meth:`T158.t5()`
+	@classmethod
+	@contextmanager
+	def _fast_io(cls):
+		root = Path(tempfile.mkdtemp(dir=cls._TMP)).resolve()
+		w_fn = lambda p, data: (Path(p).parent.mkdir(parents=True, exist_ok=True), Path(p).write_bytes(data))
+		pp_fn = lambda r, **_k: SimpleNamespace(data_dir=Path(r) / 'ꘖ/data', root=Path(r))
+		with patch('Df.Harness.Arch.ReviewIndexRepository.locked', lambda _p, **_k: nullcontext()), patch('Df.Harness.Arch.ReviewIndexRepository.replace_bytes', side_effect=w_fn), patch('Df.Harness.Arch.ReviewIndexRepository.project_paths', side_effect=pp_fn), patch('Df.Harness.Arch.StrategicPivotPackager.project_paths', side_effect=pp_fn), patch('Df.Harness.Arch.StrategicPivotStore.write_immutable_bytes', side_effect=lambda p, d, **_k: (w_fn(p, d), Path(p))[1]), patch('Df.Harness.Arch.StrategicPivotPackager.write_immutable_bytes', side_effect=lambda p, d, **_k: (w_fn(p, d), Path(p))[1]), patch('Df.Harness.Arch.ReviewStorageRouter.project_paths', side_effect=pp_fn), patch('Df.Harness.Arch.ReviewStorageRouter.dfh_antigravity_paths', side_effect=ValueError('hermetic')):
+			yield root
 	# 2026-12-30
 	# "Extend strategic pivot workflow with advisory consultations and canonical authentication":
 	# https://github.com/dmitry-ai/harness/issues/1311
