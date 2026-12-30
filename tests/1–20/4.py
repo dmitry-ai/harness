@@ -263,9 +263,32 @@ class T4(unittest.TestCase):
 		self.assertTrue(ok_jit and (not v_jit) and [[n1, n2], [n1]] == jit_seen)
 		self.assertTrue((not ok_slow) and 3 == len(slow_seen) and (not ok_fail) and 1 == len(fail_seen))
 		self.assertTrue(LandTimeoutEscalationSpecification._LandTimeoutEscalationSpecification__is_repair_worktree(['scripts/Df/Harness/Tdd/PerTestDurationGate.py'], {'46'}))
+	# 2026-12-30
+	# "Prevent PerTestDurationGate overflow canary false attribution under isolated slowdown":
+	# https://github.com/dmitry-ai/harness/issues/1326
+	# @used-by :mod:`unittest`
+	def t14(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root, sdir = (Path(td).resolve(), Path(td).resolve() / 'shards')
+			sdir.mkdir()
+			payload = {f'tests/1–20/4.py::T4::t{i}': {'call': 0.15, 'setup': 0.0, 'teardown': 0.0, 'total': 0.15} for i in range(1, 27)}
+			T4._write_shard(sdir, 'w0.json', payload)
+			slow_id = 'tests/1–20/4.py::T4::t1'
+			seen: list[list[str]] = []
+			fn = lambda _t, nids: (seen.append(list(nids)) or {n: {'call': 0.15 if slow_id == n else 0.02, 'passed': True, 'setup': 0.0, 'teardown': 0.0, 'total': 0.15 if slow_id == n else 0.02} for n in nids})
+			ok, viol, _ = PerTestDurationGate.evaluate(root, root / 'tests', sdir, total_tests=26, diff_files=('scripts/Df/Core/x.py',), confirm_fn=fn)
+			waits: list[float] = []
+			with patch('subprocess.Popen', return_value=SimpleNamespace(wait=lambda timeout=0.0: (waits.append(float(timeout)) or 1))):
+				PerTestDurationGate._PerTestDurationGate__confirm_batch(root / 'tests', list(payload)[:10])
+		self.assertFalse(ok)
+		self.assertEqual(1, len(viol))
+		self.assertIn(slow_id, viol[0])
+		self.assertIn(16, [len(b) for b in seen])
+		self.assertGreaterEqual(waits[0], 45.0)
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`T4.t1()`
 	# @used-by :meth:`T4.t13()`
+	# @used-by :meth:`T4.t14()`
 	# @used-by :meth:`T4.t3()`
 	# @used-by :meth:`T4.t4()`
 	# @used-by :meth:`T4.t5()`

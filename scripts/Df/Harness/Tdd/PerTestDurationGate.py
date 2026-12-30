@@ -101,6 +101,7 @@ class PerTestDurationGate:
 		return r
 	# 2026-12-26 "Enforce sub-100ms per-test duration gate and re-enable full suite": https://github.com/dmitry-ai/harness/issues/946
 	# @used-by :meth:`PerTestDurationGate.__confirm_candidates()`
+	# @used-by tests/1–20/4.py::T4::t14
 	# @used-by tests/1–20/4.py::T4::t6
 	# @used-by tests/1–20/4.py::T4::t7
 	@staticmethod
@@ -116,7 +117,10 @@ class PerTestDurationGate:
 				env['PYTHONPATH'] = UnittestDurationRunner.worker_pythonpath(tests_dir, str(env.get('PYTHONPATH') or ''))
 			proc = subprocess.Popen(cmd, cwd=str(run_cwd), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, **ProcessTree.normal_popen_kwargs())
 			try:
-				rc = proc.wait(timeout=max(15.0, float(len(nodeids)) * 2.0))
+				# 2026-12-30
+				# "Prevent PerTestDurationGate overflow canary false attribution under isolated slowdown":
+				# https://github.com/dmitry-ai/harness/issues/1326
+				rc = proc.wait(timeout=max(45.0, float(len(nodeids)) * 4.0))
 			except subprocess.TimeoutExpired:
 				ProcessTree(proc).kill()
 				rc = -1
@@ -156,7 +160,10 @@ class PerTestDurationGate:
 	def __confirm_overflow(tests_dir: Path, cands: list[tuple[str, dict[str, float]]], records: dict[str, dict[str, float]], eff_fn: Callable) -> dict[str, dict[str, float]]:
 		canary, rest = (cands[:PerTestDurationGate.CANARY_PROBE_SIZE], cands[PerTestDurationGate.CANARY_PROBE_SIZE:])
 		breaches = PerTestDurationGate.__run_confirmed_batch(tests_dir, canary, records, eff_fn)
-		if breaches:
+		# 2026-12-30
+		# "Prevent PerTestDurationGate overflow canary false attribution under isolated slowdown":
+		# https://github.com/dmitry-ai/harness/issues/1326
+		if (len(canary) + 1) // 2 <= len(breaches):
 			for nid, init_rec in rest:
 				breaches[nid] = init_rec
 		else:
@@ -209,6 +216,7 @@ class PerTestDurationGate:
 	# @used-by tests/121–140/135.py::T135::t10
 	# @used-by tests/121–140/135.py::T135::t6
 	# @used-by tests/1–20/4.py::T4::t13
+	# @used-by tests/1–20/4.py::T4::t14
 	# @used-by tests/1–20/4.py::T4::t3
 	# @used-by tests/1–20/4.py::T4::t4
 	# @used-by tests/1–20/4.py::T4::t5
