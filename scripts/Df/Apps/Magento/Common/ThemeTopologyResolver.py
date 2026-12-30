@@ -190,6 +190,7 @@ class ThemeTopologyResolver:
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDbPrivilegePreflight.MagentoDbPrivilegePreflight.parse_preflight_json()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator._capture_preflight()`
+	# @used-by tests/101–120/118.py::T118::t12
 	# @used-by tests/101–120/118.py::T118::t4
 	# @used-by tests/101–120/118.py::T118::t5
 	# @used-by tests/101–120/118.py::T118::t6

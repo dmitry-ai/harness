@@ -232,6 +232,25 @@ class T118(unittest.TestCase):
 		self.assertIsNotNone(m)
 		dec = base64.b64decode(m.group(1)).decode('utf-8')
 		self.assertTrue(dec.startswith('<?php') and 'SHOW GRANTS FOR CURRENT_USER()' in dec and MagentoDbPrivilegePreflight.DB_VALIDATOR_REL in dec)
+	# 2026-12-30
+	# "Extract MagentoDeployPlanBuilder remote PHP blobs into native PHP files":
+	# https://github.com/dmitry-ai/harness/issues/1369
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		topo = ThemeTopologyResolver.resolve()
+		env = {'confinement_prefix': '/srv/app', 'critical_assets': [], 'extra': {}, 'lock_wait_seconds': 300, 'name': 'production', 'opcache_reset_cmd': 'cachetool opcache:reset', 'root_dir': '/srv/app/html'}
+		g = DeployGoalVector(composer=True, composer_packages=('ngp/core',), maintenance=True, upgrade=True)
+		sc = MagentoDeployPlanBuilder.build(env, g, uploads={'composer.json': b'{"require":{"ngp/core":"*"}}'}, deletes=(), overlay_bytes={}, run_id='b2', topology=topo)['script']
+		php_dir = (Path(__file__).resolve().parents[2] / 'scripts/Df/Apps/Magento/Php').resolve()
+		self.assertTrue((php_dir / 'db_fingerprint.php').is_file() and (php_dir / 'composer_extra_map.php').is_file())
+		# RATCHET-OK: Narrow T118::t12 check from substring ' -r ' (falsely matching bash read -r) to php flag regex for #1348
+		self.assertTrue('-r' not in re.findall(r'php\s+(-\w)', sc) and '$((' not in sc and 'trap _df_on_exit EXIT' in sc)
+		self.assertTrue('_df_db_pre=$( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT;' in sc and '_df_db_post=$( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT;' in sc and '_df_extra_map=$( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT;' in sc)
+		b64s = re.findall(r"printf '%s' '([A-Za-z0-9+/=]+)' \| base64 -d > \"\$_df_php\"; php -f \"\$_df_php\" --", sc)
+		decs = [base64.b64decode(b).decode('utf-8') for b in b64s]
+		self.assertEqual(3, len(decs))
+		self.assertTrue(all((d.startswith('<?php') for d in decs)))
+		self.assertTrue(any(('setup_module' in d and 'patch_list' in d for d in decs)) and any(('composer.lock' in d and 'extra' in d for d in decs)))
 	# 2026-12-28
 	# "Extract Magento DB privilege preflight and gate setup:upgrade before maintenance":
 	# https://github.com/dmitry-ai/harness/issues/1182

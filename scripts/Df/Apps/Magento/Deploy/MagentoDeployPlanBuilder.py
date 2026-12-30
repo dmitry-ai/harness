@@ -1,6 +1,7 @@
 # 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 from Df.Apps.Magento.Deploy.DeployGoalVector import DeployGoalVector
@@ -13,6 +14,11 @@ import base64
 import re
 # 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 class MagentoDeployPlanBuilder:
+	# 2026-12-30
+	# "Extract MagentoDeployPlanBuilder remote PHP blobs into native PHP files":
+	# https://github.com/dmitry-ai/harness/issues/1369
+	__COMPOSER_EXTRA_MAP_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/composer_extra_map.php').resolve()
+	__DB_FINGERPRINT_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/db_fingerprint.php').resolve()
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__pre_open_gate_lines()`
 	@staticmethod
@@ -83,22 +89,18 @@ class MagentoDeployPlanBuilder:
 	def __compile_and_scd_lines(cls, goal: DeployGoalVector, q_snap: str) -> list[str]:
 		lines: list[str] = []
 		# 2026-12-26 "Harden detached maintenance deployment and non-blocking cache warming": https://github.com/dmitry-ai/harness/issues/972
+		# 2026-12-30
+		# "Extract MagentoDeployPlanBuilder remote PHP blobs into native PHP files":
+		# https://github.com/dmitry-ai/harness/issues/1369
 		if goal.upgrade:
-			q_fp = SshPosixTransport.posix_quote(cls.__db_fingerprint_php())
-			lines.extend(['_df_phase setup_upgrade 1 0', f'_df_db_pre=$(php -r {q_fp} 2>/dev/null || echo ERR)', f'if ! php -d memory_limit=-1 bin/magento setup:upgrade --keep-generated --no-interaction; then _df_db_post=$(php -r {q_fp} 2>/dev/null || echo ERR); if [ -z "$_df_db_pre" ] || [ "ERR" = "$_df_db_pre" ] || [ "$_df_db_pre" != "$_df_db_post" ]; then _DF_IRREV=1; fi; exit 1; fi', '_DF_IRREV=1'])
+			fp_sub = cls.__php_subst(cls.__DB_FINGERPRINT_SCRIPT, '2>/dev/null || echo ERR')
+			lines.extend(['_df_phase setup_upgrade 1 0', f'_df_db_pre={fp_sub}', f'if ! php -d memory_limit=-1 bin/magento setup:upgrade --keep-generated --no-interaction; then _df_db_post={fp_sub}; if [ -z "$_df_db_pre" ] || [ "ERR" = "$_df_db_pre" ] || [ "$_df_db_pre" != "$_df_db_post" ]; then _DF_IRREV=1; fi; exit 1; fi', '_DF_IRREV=1'])
 		if goal.di:
 			lines.extend(['_df_phase di_compile 1 0', f'rm -rf {q_snap}/gen_bak && mkdir -p {q_snap}/gen_bak && if [ -d generated/code ]; then mv -f generated/code {q_snap}/gen_bak/code; fi && if [ -d generated/metadata ]; then mv -f generated/metadata {q_snap}/gen_bak/metadata; fi && mkdir -p generated/code generated/metadata && _DF_HAS_GEN_SNAP=1', 'php -d memory_limit=-1 bin/magento setup:di:compile --no-interaction'])
 		# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 		if goal.static:
 			lines.extend(['_df_phase static_deploy 1 0', *cls.__scd_commands(goal)])
 		return lines
-	# 2026-12-29
-	# "Make MagentoDeployPlanBuilder rollback-safe for generated/ and pre-DB-mutation setup:upgrade failures":
-	# https://github.com/dmitry-ai/harness/issues/1230
-	# @used-by :meth:`MagentoDeployPlanBuilder.__compile_and_scd_lines()`
-	@staticmethod
-	def __db_fingerprint_php() -> str:
-		return r"""$e=@include "app/etc/env.php";$d=is_array($e)?($e["db"]["connection"]["default"]??null):null;if(!is_array($d)){echo "ERR";exit(0);}try{$pfx=$e["db"]["table_prefix"]??"";$h=trim((string)($d["host"]??"127.0.0.1"));$dn=(string)($d["dbname"]??"");$dsn=!empty($d["unix_socket"])?"mysql:unix_socket=".$d["unix_socket"].";dbname=".$dn:(0===strpos($h,"/")?"mysql:unix_socket=".$h.";dbname=".$dn:"mysql:host=".$h.";dbname=".$dn);$p=new PDO($dsn,(string)($d["username"]??""),(string)($d["password"]??""),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$m=$p->query("SELECT module,schema_version,data_version FROM {$pfx}setup_module ORDER BY module")->fetchAll(PDO::FETCH_NUM);$pl=$p->query("SELECT patch_id,patch_name FROM {$pfx}patch_list ORDER BY patch_id")->fetchAll(PDO::FETCH_NUM);echo hash("sha256",json_encode([$m,$pl]));}catch(\Throwable $x){echo "ERR";}"""
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@classmethod
@@ -201,13 +203,16 @@ class MagentoDeployPlanBuilder:
 	# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
 	# https://github.com/dmitry-ai/harness/issues/1185
 	# @used-by :meth:`MagentoDeployPlanBuilder.__composer_preflight_lines()`
-	@staticmethod
-	def __composer_snapshot_lines(env_cfg: Mapping[str, Any], safe_id: str) -> list[str]:
+	@classmethod
+	def __composer_snapshot_lines(cls, env_cfg: Mapping[str, Any], safe_id: str) -> list[str]:
 		conf = str(env_cfg.get('confinement_prefix') or env_cfg.get('root_dir') or '')
 		root_dir = SshPosixTransport.assert_confined(str(env_cfg.get('root_dir') or ''), conf)
 		q_snap = SshPosixTransport.posix_quote(SshPosixTransport.assert_confined(f'{root_dir}/var/.df_deploy_snap_{safe_id}', conf))
-		extra_php = r"""$ps=array_filter(array_map("trim",explode("\n",$argv[1])));$lk=@json_decode(@file_get_contents("composer.lock"),true)?:[];$by=[];foreach($lk["packages"]??[] as $p){$by[strtolower($p["name"]??"")]=$p;}foreach($ps as $n){$ln=strtolower($n);$c=@json_decode(@file_get_contents("vendor/$ln/composer.json"),true)?:[];if(!empty($c["extra"]["map"])||!empty($by[$ln]["extra"]["map"])){echo "1";exit(0);}}echo "0";"""
-		return ["_df_touched=$(printf '%s\\n' \"$_df_pf_out\" | sed -nE 's/^[[:space:]]*-[[:space:]]+(Installing|Upgrading|Downgrading|Removing)[[:space:]]+([a-z0-9._-]+\\/[a-z0-9._-]+).*/\\2/ip' | sort -u)", f'_df_extra_map=$(php -r {SshPosixTransport.posix_quote(extra_php)} "$_df_touched")', f'if [ "0" = "$_df_extra_map" ]; then rm -rf {q_snap} && mkdir -p {q_snap}/pkgs {q_snap}/vendor && : > {q_snap}/existed_pkgs.list && : > {q_snap}/new_pkgs.list; if [ -f composer.json ]; then cp -pf composer.json {q_snap}/composer.json; fi; if [ -f composer.lock ]; then cp -pf composer.lock {q_snap}/composer.lock; fi; if [ -f vendor/autoload.php ]; then cp -pf vendor/autoload.php {q_snap}/vendor/autoload.php; fi; if [ -d vendor/composer ]; then cp -a vendor/composer {q_snap}/vendor/composer; fi; if [ -d vendor/bin ]; then cp -a vendor/bin {q_snap}/vendor/bin; fi; while IFS= read -r _p; do [ -n "$_p" ] || continue; if [ -d "vendor/$_p" ]; then mkdir -p {q_snap}/pkgs/"$(dirname "$_p")" && cp -a "vendor/$_p" {q_snap}/pkgs/"$_p" && printf \'%s\\n\' "$_p" >> {q_snap}/existed_pkgs.list; else printf \'%s\\n\' "$_p" >> {q_snap}/new_pkgs.list; fi; done <<< "$_df_touched"; _DF_HAS_COMP_SNAP=1; fi']
+		# 2026-12-30
+		# "Extract MagentoDeployPlanBuilder remote PHP blobs into native PHP files":
+		# https://github.com/dmitry-ai/harness/issues/1369
+		extra_sub = cls.__php_subst(cls.__COMPOSER_EXTRA_MAP_SCRIPT, '"$_df_touched"')
+		return ["_df_touched=$(printf '%s\\n' \"$_df_pf_out\" | sed -nE 's/^[[:space:]]*-[[:space:]]+(Installing|Upgrading|Downgrading|Removing)[[:space:]]+([a-z0-9._-]+\\/[a-z0-9._-]+).*/\\2/ip' | sort -u)", f'_df_extra_map={extra_sub}', f'if [ "0" = "$_df_extra_map" ]; then rm -rf {q_snap} && mkdir -p {q_snap}/pkgs {q_snap}/vendor && : > {q_snap}/existed_pkgs.list && : > {q_snap}/new_pkgs.list; if [ -f composer.json ]; then cp -pf composer.json {q_snap}/composer.json; fi; if [ -f composer.lock ]; then cp -pf composer.lock {q_snap}/composer.lock; fi; if [ -f vendor/autoload.php ]; then cp -pf vendor/autoload.php {q_snap}/vendor/autoload.php; fi; if [ -d vendor/composer ]; then cp -a vendor/composer {q_snap}/vendor/composer; fi; if [ -d vendor/bin ]; then cp -a vendor/bin {q_snap}/vendor/bin; fi; while IFS= read -r _p; do [ -n "$_p" ] || continue; if [ -d "vendor/$_p" ]; then mkdir -p {q_snap}/pkgs/"$(dirname "$_p")" && cp -a "vendor/$_p" {q_snap}/pkgs/"$_p" && printf \'%s\\n\' "$_p" >> {q_snap}/existed_pkgs.list; else printf \'%s\\n\' "$_p" >> {q_snap}/new_pkgs.list; fi; done <<< "$_df_touched"; _DF_HAS_COMP_SNAP=1; fi']
 	# 2026-12-26 "Implement local Hyva Tailwind build and opt-in Magento deploy bypass flags": https://github.com/dmitry-ai/harness/issues/988
 	# @used-by :meth:`MagentoDeployPlanBuilder.__composer_invocation()`
 	@staticmethod
@@ -265,6 +270,16 @@ class MagentoDeployPlanBuilder:
 		# "Add reversible Composer snapshot rollback and post-failure HTTP 503 probe":
 		# https://github.com/dmitry-ai/harness/issues/1185
 		return [f'cd {SshPosixTransport.posix_quote(root_dir)}', "trap '' HUP", 'unset DF_DEVELOPER', 'mkdir -p var/log "$(dirname ' + q_lock + ')"', "_DF_PHASE='init'", '_DF_MUTATED=0', '_DF_IRREV=0', '_DF_ROLLED_BACK=0', '_DF_HAS_COMP_SNAP=0', '_DF_HAS_GEN_SNAP=0', '_df_bool() { [ 1 -eq "$1" ] && echo true || echo false; }', f'_df_write_state() {{ printf \'{{"done":%s,"exit_code":%s,"irreversible":%s,"mutated":%s,"ok":%s,"phase":"%s","pid":%s,"rolled_back":%s,"run_id":"%s"}}\\n\' "$1" "$2" "$(_df_bool "$_DF_IRREV")" "$(_df_bool "$_DF_MUTATED")" "$3" "$_DF_PHASE" "$$" "$(_df_bool "$_DF_ROLLED_BACK")" {q_id} > {q_tmp} && mv -f {q_tmp} {q_st}; }}', '_df_phase() { _DF_PHASE="$1"; if [ "1" = "${2:-0}" ]; then _DF_MUTATED=1; fi; if [ "1" = "${3:-0}" ]; then _DF_IRREV=1; fi; _df_write_state false 0 false; }', f'exec 9>{q_lock}', f"flock -w {max(1, int(wait_seconds))} 9 || {{ _DF_PHASE='flock_wait'; _df_write_state true 75 false; exit 75; }}"]
+	# 2026-12-30
+	# "Extract MagentoDeployPlanBuilder remote PHP blobs into native PHP files":
+	# https://github.com/dmitry-ai/harness/issues/1369
+	# @used-by :meth:`MagentoDeployPlanBuilder.__compile_and_scd_lines()`
+	# @used-by :meth:`MagentoDeployPlanBuilder.__composer_snapshot_lines()`
+	@staticmethod
+	def __php_subst(script_path: Path, args_suffix: str='') -> str:
+		b64 = base64.b64encode(script_path.read_bytes()).decode('ascii')
+		tail = f' {args_suffix}' if args_suffix else ''
+		return f'$( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT; printf \'%s\' {SshPosixTransport.posix_quote(b64)} | base64 -d > "$_df_php"; php -f "$_df_php" --{tail} )'
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`MagentoDeployPlanBuilder.__build_maintenance_plan()`
 	@classmethod
@@ -305,6 +320,7 @@ class MagentoDeployPlanBuilder:
 		return (launcher, w_log)
 	# 2026-12-26 "Implement Magento deploy goal resolver and zero-downtime orchestrator": https://github.com/dmitry-ai/harness/issues/963
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_remote_plan()`
+	# @used-by tests/101–120/118.py::T118::t12
 	# @used-by tests/101–120/118.py::T118::t6
 	# @used-by tests/121–140/129.py::T129::t1
 	# @used-by tests/121–140/129.py::T129::t2
