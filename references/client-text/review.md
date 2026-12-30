@@ -1,8 +1,9 @@
 # Independent Review of a Specific Text Version
 
-`review-prepare` freezes the verbatim requests, goal, baseline, candidate, diff, full block map, KB claims, primary artifacts, and their SHA256 digests.  
+<!-- 2026-12-30 "Synchronize normative rules, skills, and protocols for freestyle mode, isolated ORACLE/AA, and AF retirement": https://github.com/dmitry-ai/harness/issues/1355 -->  
+`review-prepare` executes deterministic `Tier-0` link pre-flight (`readable_link_issues`, stamping `tier0_preflight`) and freezes the verbatim requests, goal, baseline, candidate, diff, full block map, KB claims, primary artifacts, and their SHA256 digests.  
 The package does not require five-stage initial analysis state.  
-The A.A reviewer runs with a fresh context and receives this package and the text profile; the prompt must not suggest a desired outcome.  
+The isolated read-only `upwork-aa` (`AA`) falsifier reviewer runs with a fresh context and receives this package and the text profile; the prompt must not suggest a desired outcome.  
 The reviewer loads the package via `review-input` and then reads the exact source bytes.  
 Being read-only on project files does not restrict independent search, HTTP checks, or inspection of a permitted browser session.  
 The reviewer never modifies the draft, KB, package, or other reviewers' verdicts.  
@@ -37,8 +38,8 @@ Do not fill fields with generic placeholders like `"verified"`.
 A `needs_changes` verdict, including a prior unresolved verdict, cannot be overridden by author approval or by re-packaging the same bytes under a new name.  
 Resolving a material finding requires a new independent verdict backed by a substantive basis and evidence; the revised candidate goes through a new `check` and review.  
 
-Native provenance is verified by the shared infrastructure: `upwork_project.py native-review-proof` records the actual parent, child chat, read package, and final message, while `review-record` matches that proof against the submitted report.  
+Native provenance is verified by the shared infrastructure: `harness.py native-review-proof` records the actual parent, child chat, read package, and final message (canonicalizing fenced or bare JSON via `VerdictDecoder`), while `review-record` persists `(operation, requests)` on each verdict and matches that proof against the submitted report.  
 The parent never writes a verdict on behalf of the reviewer.  
-An ordinary substantive text requires one independent A.A reviewer; material causal, architectural, financial, or administrative claims—or any significant finding—require two.  
+Every substantive text revision (both routine and significant) requires one isolated read-only `upwork-aa` (`AA`) adversarial falsifier reviewer across all rounds (`required_independent_reviewers: 1`), tracking open significant findings across revisions by `(requests, operation)` while preserving archival two-reviewer receipts in `ApprovalIntegrityChecker`.  
 Any change to the request, candidate, map, evidence, or KB invalidates the corresponding clearance.  
 A mechanical edit does not certify semantic readiness for delivery.  

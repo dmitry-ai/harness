@@ -6,6 +6,7 @@ description: "Priority, scope, progressive-disclosure rule classes, and single s
 ## SCOPE-0
 On live client outages (`HTTP 5xx`/`503`, stuck maintenance, broken checkout, fatal PHP/DB error) or acute Harness gate deadlocks, priority 0 is recovery via Emergency Mode (`𝗘`, [df--emergency](../skills/df--emergency/SKILL.md)) before reading rules, filing issues, or stopping.  
 Activate `𝗘` via `/df--emergency`, user NL directive, or autonomous `harness.py emergency-enable <project> --reason "<why>"` (disclose `𝗘` + reason); `𝗘` bypasses all five gate planes except reviewer isolation.  
+User-only Analytical Freestyle Mode (`𝗙`, [df--freestyle](../skills/df--freestyle/SKILL.md)) activates via `/df--freestyle` (exits via `/df--strict`), forbids agent self-enable (`FREESTYLE-AGENT-ENABLE-GATE`), and auto-journals `ꙮ` at `StopGate`.  
 ## SCOPE-1
 These are user instructions; respect environment constraints.  
 The current explicit instruction overrides a saved rule within its applicable scope.  

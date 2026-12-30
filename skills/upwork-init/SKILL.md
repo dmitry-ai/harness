@@ -32,8 +32,9 @@ Canonical texts are read from their single source without creating `CODEX.md`.
 <!-- 2026-11-20 "Replace V2 verbal directory names with Ⰿ/♕/♙ symbols and add Antigravity hook runner": https://github.com/dmitry-ai/harness/issues/103 -->  
 Tool: `C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/scripts/harness.py` (`upwork_project.py` remains a compatibility alias).  
 <!-- 2026-11-23 "Delegate subagent model selection to parent agents and remove hardcoded outdated models": https://github.com/dmitry-ai/harness/issues/133 -->  
-`doctor` reports version digests, existing paths, role configuration, and subagent selection policy; it does not prove the active session model.  
-Roles A.A/A.F and the parent-driven subagent selection policy are defined in `runtime.json`; the parent selects subagent models from those currently available in the active environment and never substitutes memorized or hardcoded model names.  
+<!-- 2026-12-30 "Synchronize normative rules, skills, and protocols for freestyle mode, isolated ORACLE/AA, and AF retirement": https://github.com/dmitry-ai/harness/issues/1355 -->  
+`doctor` reports version digests, existing paths, role configuration, isolated role manifests (`ARCH`, `STRATEGIST`, `ORACLE`, `AA`), retired `AF` checks, and subagent selection policy; it does not prove the active session model.  
+Roles `AA` (`upwork-aa`), `ORACLE` (`freestyle-oracle`), `ARCH`, `STRATEGIST`, and `BUILDER` and the parent-driven subagent selection policy are defined in `runtime.json` (legacy `af-worker` / `upwork-af` is retired in favor of direct CLI extraction and quota-gated `freestyle-oracle`); the parent selects subagent models from those currently available in the active environment and never substitutes memorized or hardcoded model names.  
 Verify available actual metadata and mark anything unknown explicitly.  
 Models are invoked via native UI conversation tools; Python scripts never launch models.  
 All commands below are executed internally by the agent; the user only enters chat requests.  
@@ -154,7 +155,7 @@ Update both placements whenever new data arrives; remove a cleared flag from act
 Before starting an investigation, define the question, its impact on conclusions, and the completion criterion.  
 Assign a single owner per question; justify any repeat independent extraction by pointing to a specific disputed claim.  
 Extract additional fields or quotes from the already saved capture; changed conditions or freshness checks require a new observation with `refresh_reason`.  
-Deterministic checks are run by tools; reserve A.F for extraction or evaluation tasks that require model judgment.  
+Deterministic checks and extraction (`extract`, `evidence-query`) are run directly by tools; reserve isolated read-only `freestyle-oracle` (`ORACLE`) for deep analytical synthesis that benefits from parallel research.  
 Do not guess missing file paths or probe infrastructure without a specific diagnostic question.  
 After three empty searches on the same question, record the gap or justify a method change; hitting the limit does not confirm a hypothesis.  
 
@@ -173,7 +174,8 @@ In a justified routine case, the primary A.A performs the substantive check and 
 <!-- 2026-10-15 "Unify Antigravity and OpenAI Codex adapters with build-native projections, parent-driven model selection, and cross-system continuation": https://github.com/dmitry-ai/harness/issues/6 -->  
 Delegate independent evaluation of disputed conclusions to A.A via the active platform's native UI subagent tool.  
 <!-- 2026-11-24 "Default upwork-init review to single falsifier and block subagent schedule timers": https://github.com/dmitry-ai/harness/issues/215 -->  
-For significant or disputed conclusions and architectural changes, default to one adversarial A.A auditor in `review_mode: "falsifier"` after deterministic Stage 1 pre-flight checks per REVIEW-3, and escalate to two independent A.A auditors whenever `disproved_claims`, `needs_changes`, or prior significant findings arise.  
+<!-- 2026-12-30 "Synchronize normative rules, skills, and protocols for freestyle mode, isolated ORACLE/AA, and AF retirement": https://github.com/dmitry-ai/harness/issues/1355 -->  
+For significant or disputed conclusions and architectural changes, use one isolated read-only `upwork-aa` (`AA`) adversarial falsifier in `review_mode: "falsifier"` across all rounds after deterministic `Tier-0` pre-flight checks in `prepare-review` per REVIEW-3, tracking open findings across candidate revisions by `(requests, operation)` without reverting to two-auditor escalation.  
 <!-- 2026-10-19 "Prevent reviewer prompt poisoning, enforce read-only reviewer isolation, verify numerical claims, and require multi-template SEO/DNS checks": https://github.com/dmitry-ai/harness/issues/12 -->  
 Prepare an immutable KB review package and pass it along with primary sources to the reviewer; never pass another auditor's conclusions or a one-sided JSON verdict template in the prompt—the auditor runs `review-input <project> --package <path> --platform <platform>` to obtain the neutral `report_contract` listing all valid outcomes.  
 <!-- 2026-10-18 "Enforce pre-registered experiment plans, claim-to-test alignment, native reviewer provenance, and executor metadata verification": https://github.com/dmitry-ai/harness/issues/10 -->  
