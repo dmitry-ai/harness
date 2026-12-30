@@ -2,11 +2,16 @@
 from __future__ import annotations
 from Df.Harness.Git.AgentContextDetector import AgentContextDetector
 from Df.Harness.Git.HostPathNormalizer import HostPathNormalizer
+# 2026-12-30
+# "Flush Git working-tree files after merges and checkouts via WorktreeFsyncer":
+# https://github.com/dmitry-ai/harness/issues/1427
+from Df.Harness.Git.WorktreeFsyncer import WorktreeFsyncer
 import sys
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class HookRunner:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.run_hook()`
 	# @used-by tests/101–120/117.py::T117::t1
+	# @used-by tests/181–200/192.py::T192::t4
 	# @used-by tests/21–40/37.py::T37::t15
 	# @used-by tests/21–40/37.py::T37::t18
 	def __init__(self, gate) -> None:
@@ -34,6 +39,12 @@ class HookRunner:
 		unw = self.__gate.filter_unwaived_paths(pol, 'issue_first', staged, extra_surfaces=('shell',))
 		if unw or ((not staged) and (not self.__gate.hook_policy_allows(pol, 'issue_first', extra_surfaces=('shell',)))):
 			self.__gate.verify_issue_workflow(unw, message=raw_msg, agent_context=True)
+	# 2026-12-30
+	# "Flush Git working-tree files after merges and checkouts via WorktreeFsyncer":
+	# https://github.com/dmitry-ai/harness/issues/1427
+	# @used-by :meth:`HookRunner.run()`
+	def __run_post_sync(self, hook_name: str, argv: list[str] | tuple[str, ...]) -> None:
+		WorktreeFsyncer.fsync_post_hook(self.__gate.root, hook_name, argv)
 	# @used-by :meth:`HookRunner.run()`
 	def __run_pre_commit(self, is_agent: bool) -> None:
 		# 2026-12-28
@@ -55,6 +66,7 @@ class HookRunner:
 			self.__gate.verify_push_blob_sizes(stdin_lines=lines)
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.run_hook()`
 	# @used-by tests/101–120/117.py::T117::t1
+	# @used-by tests/181–200/192.py::T192::t4
 	# @used-by tests/21–40/37.py::T37::t15
 	# @used-by tests/21–40/37.py::T37::t18
 	def run(self, hook_name: str, argv: list[str] | tuple[str, ...]=(), *, stdin_text: str | None=None, agent_context: bool | None=None) -> int:
@@ -67,6 +79,11 @@ class HookRunner:
 				self.__run_commit_msg(argv)
 			elif 'pre-push' == hook_name:
 				self.__run_pre_push(stdin_text)
+			# 2026-12-30
+			# "Flush Git working-tree files after merges and checkouts via WorktreeFsyncer":
+			# https://github.com/dmitry-ai/harness/issues/1427
+			elif hook_name in ('post-merge', 'post-checkout'):
+				self.__run_post_sync(hook_name, argv)
 		except (OSError, ValueError, RuntimeError) as exc:
 			print(f'ERROR (Git hook {hook_name}): {exc}', file=sys.stderr)
 			r = 2

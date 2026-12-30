@@ -24,7 +24,10 @@ ARCHIVE_TARGETS = ('apps', 'scripts', 'paths.json', 'runtime.json')
 CANARY_RELEASE_RUNNER = Path(__file__).resolve().parent / 'canary_release_runner.py'
 # 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
 DEFAULT_KEEP_RELEASES = 2
-GIT_HOOK_NAMES = ('pre-commit', 'commit-msg', 'pre-push')
+# 2026-12-30
+# "Flush Git working-tree files after merges and checkouts via WorktreeFsyncer":
+# https://github.com/dmitry-ai/harness/issues/1427
+GIT_HOOK_NAMES = ('pre-commit', 'commit-msg', 'pre-push', 'post-merge', 'post-checkout')
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 REQUIRED_ENTRYPOINTS = ('check_markdown_slop.py', 'check_rules_and_server_gate.py', 'check_pre_invocation.py', 'check_stop_gate.py', 'git_shim.py')
 # 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
@@ -44,6 +47,7 @@ def dfh_check_runtime_snapshot(primary: str | Path, *, store_dir: str | Path | N
 	head = dfh_git_read(prim_p, 'rev-parse', 'HEAD').stdout.decode('utf-8', errors='replace').strip() if dfh_has_git_head(prim_p) else None
 	return {'active': cur_ok, 'current': cur, 'head': head, 'previous': prev, 'stale': bool(cur and head and cur != head), 'store_dir': store.as_posix(), 'valid': (not ptr) or cur_ok}
 # @used-by :meth:`Df.Harness.Runtime.SnapshotPromoter.SnapshotPromoter.__activate_release()`
+# @used-by tests/181–200/192.py::T192::t6
 def dfh_deploy_git_hooks(store: Path, primary: Path) -> Path:
 	gh_dir = store / 'git_hooks'
 	gh_dir.mkdir(parents=True, exist_ok=True)

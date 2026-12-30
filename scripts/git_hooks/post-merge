@@ -1,0 +1,12 @@
+#!/bin/sh
+# 2026-12-30 Dmitrii Fediuk https://github.com/dmitrii-fediuk
+PATH="$PATH:/usr/bin:/bin"
+HOOK_DIR="$(CDPATH= cd -- "${0%/*}" && pwd)"
+SHIM="$HOOK_DIR/../git_shim.py"
+if command -v cygpath >/dev/null 2>&1; then
+	SHIM="$(cygpath -w "$SHIM")"
+fi
+# 2026-12-30
+# "Flush Git working-tree files after merges and checkouts via WorktreeFsyncer":
+# https://github.com/dmitry-ai/harness/issues/1427
+python "$SHIM" --hook post-merge "$@"

@@ -8,6 +8,10 @@ from Df.Harness.Git.MainCheckoutMutationSpecification import MainCheckoutMutatio
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Git.RepoHealthChecker import RepoHealthChecker
 from Df.Harness.Git.WorktreeCleaner import WorktreeCleaner
+# 2026-12-30
+# "Flush Git working-tree files after merges and checkouts via WorktreeFsyncer":
+# https://github.com/dmitry-ai/harness/issues/1427
+from Df.Harness.Git.WorktreeFsyncer import WorktreeFsyncer
 from Df.Harness.lib.worktree import dfh_attach_land_telemetry, dfh_fail_land, dfh_git_exec
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 # 2026-12-21 "Stage runtime snapshot before ff-merge and unify launcher watchdog": https://github.com/dmitry-ai/harness/issues/801
@@ -16,6 +20,7 @@ class WorktreeMerger:
 	# @used-by :func:`agent_tools.worktree_flow._merge_and_finalize()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
+	# @used-by tests/181–200/192.py::T192::t5
 	# @used-by tests/1–20/5.py::T5::t5
 	# @used-by tests/1–20/6.py::T6::t4
 	def __init__(self, main_repo: Path, wt_path: Path, branch: str, target_branch: str, *, run_tests: bool=True, push: bool, remove: bool, test_runs: int, test_res: dict | None, post_merge_fn, promote_snapshot: bool | None=None, snapshot_store: Path | None=None, tag: bool=False, plan: dict | None=None, git_exec_fn=None, cleanup_fn=None, health_fn=None, extra_tag_commits: Sequence[str]=()) -> None:
@@ -84,6 +89,10 @@ class WorktreeMerger:
 			if 0 != ff.returncode:
 				r = dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, 'ff_merge', ff.stderr.strip() or ff.stdout.strip(), test_runs=self.__test_runs, test_result=self.__test_res, plan=self.__plan)
 			else:
+				# 2026-12-30
+				# "Flush Git working-tree files after merges and checkouts via WorktreeFsyncer":
+				# https://github.com/dmitry-ai/harness/issues/1427
+				WorktreeFsyncer.fsync_diff_range(self.__main_repo, prev_head, 'HEAD')
 				if self.__post_merge_fn:
 					self.__post_merge_fn(self.__main_repo)
 				snap, err_stage, err_msg = self.__post_merge_checks(staged, prev_head)
@@ -132,6 +141,7 @@ class WorktreeMerger:
 	# @used-by :func:`agent_tools.worktree_flow._merge_and_finalize()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__merge_under_lease()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
+	# @used-by tests/181–200/192.py::T192::t5
 	def merge(self) -> dict:
 		from Df.Harness.Runtime.SnapshotPromoter import SnapshotPromoter
 		prev_head = RepoGate(self.__main_repo).git('rev-parse', 'HEAD').decode('utf-8', errors='replace').strip()
