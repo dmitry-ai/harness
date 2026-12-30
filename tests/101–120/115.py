@@ -10,6 +10,7 @@ import unittest
 _SCRIPTS = str(Path(__file__).resolve().parents[2] / 'scripts')
 if _SCRIPTS not in sys.path:
 	sys.path.insert(0, _SCRIPTS)
+from Df.Harness.Arch.DesignProxyEvaluator import DesignProxyEvaluator
 from Df.Harness.Arch.DesignlessCodeDiffCapSpecification import DesignlessCodeDiffCapSpecification
 from Df.Harness.Arch.PrePrepareStaticGate import PrePrepareStaticGate
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
@@ -84,6 +85,22 @@ class T115(unittest.TestCase):
 				self._seed_design_approval(root, self._CHILD_URL)
 				art = PrePrepareStaticGate.prepare_artifacts('code_diff', spec_text=None, response_text=None, repo=root, modules=mods, root=root, ledger_entry={'issue_url': self._CHILD_URL})
 				self.assertEqual(sorted(mods), sorted(art['ast_manifest']))
+	# 2026-12-30
+	# "Strip trailing empty parentheses in DesignProxyEvaluator.__symbol_matches":
+	# https://github.com/dmitry-ai/harness/issues/1334
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		self.assertTrue(DesignProxyEvaluator._DesignProxyEvaluator__symbol_matches('CdpSession.enable_events()', {'CdpSession', 'enable_events'}))
+		self.assertTrue(DesignProxyEvaluator._DesignProxyEvaluator__symbol_matches('helper()', {'helper'}))
+		self.assertFalse(DesignProxyEvaluator._DesignProxyEvaluator__symbol_matches('CdpSession.missing()', {'CdpSession', 'enable_events'}))
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			pkg_dir = root / '\ua616/data/arch-reviews/packages'
+			pkg_dir.mkdir(parents=True)
+			(pkg_dir / 'd.json').write_text(json.dumps({'declared_participants': ['scripts/a/CdpSession.py', 'CdpSession.enable_events()'], 'spec_text': '- Participants: `CdpSession.enable_events()` in `scripts/a/CdpSession.py`'}), encoding='utf-8')
+			idx = {'approved_subjects': {'s1': {'issue_url': self._CHILD_URL, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/d.json'}}}
+			errs = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/CdpSession.py', 'symbols': {'CdpSession', 'enable_events'}, 'top_classes': {'CdpSession'}}], idx, [root], repo=root, diff_urls=[self._CHILD_URL])
+		self.assertEqual([], errs)
 	# 2026-12-28
 	# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
 	# https://github.com/dmitry-ai/harness/issues/1171

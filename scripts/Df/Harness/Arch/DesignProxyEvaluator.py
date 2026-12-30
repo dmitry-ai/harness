@@ -277,9 +277,13 @@ class DesignProxyEvaluator:
 		return r
 	# @used-by :meth:`DesignProxyEvaluator.__declared_module_error()`
 	# @used-by :meth:`DesignProxyEvaluator.__single_entry_mismatch()`
+	# @used-by tests/101–120/115.py::T115::t5
 	@staticmethod
 	def __symbol_matches(tok: str, syms: set[str]) -> bool:
-		return tok in syms or ('.' in tok and tok.rsplit('.', 1)[-1] in syms)
+		# 2026-12-30
+		# "Strip trailing empty parentheses in DesignProxyEvaluator.__symbol_matches":
+		# https://github.com/dmitry-ai/harness/issues/1334
+		return (n := tok.removesuffix('()')) in syms or ('.' in n and n.rsplit('.', 1)[-1] in syms)
 	# @used-by :meth:`DesignProxyEvaluator.__single_entry_mismatch()`
 	@staticmethod
 	def __unauthorized_edges(ce: Mapping[str, Any], allowed: set[str]) -> list[str]:
@@ -351,6 +355,7 @@ class DesignProxyEvaluator:
 	# 2026-12-08 "Decompose DesignProxyEvaluator and ConvergenceLedger for CODE-4 headroom": https://github.com/dmitry-ai/harness/issues/615
 	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__check_uncached_staged()`
+	# @used-by tests/101–120/115.py::T115::t5
 	@staticmethod
 	def verify_code_entries(code_entries: Sequence[Mapping[str, Any]], index: Mapping[str, Any], roots: Sequence[Path], *, repo: Path | None, diff_urls: Sequence[str]=(), turn_urls: Sequence[str]=(), allow_code_diff_fallback: bool=False, require_symbol_on_unscoped: bool=True) -> list[str]:
 		designs = DesignProxyEvaluator.__select_designs(index, roots, repo, diff_urls, turn_urls)
