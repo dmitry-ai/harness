@@ -8,13 +8,17 @@ from typing import Any
 import json
 import sqlite3
 class ReviewerIsolationPreToolGate:
-	MUTATING_TOOLS = frozenset({'edit_file', 'write_file'})
-	PATH_KEYS = ('AbsolutePath', 'Cwd', 'DirectoryPath', 'Path', 'SearchPath', 'TargetFile', 'path', 'workdir')
-	READ_TOOLS = frozenset({'read_file'})
+	# 2026-12-30
+	# "Enforce upwork-aa cross-platform read-only isolation in ReviewerIsolationPreToolGate":
+	# https://github.com/dmitry-ai/harness/issues/1340
+	MUTATING_TOOLS = frozenset({'apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
+	PATH_KEYS = ('AbsolutePath', 'Cwd', 'DirectoryPath', 'Path', 'SearchPath', 'TargetFile', 'filePath', 'file_path', 'path', 'workdir')
+	READ_TOOLS = frozenset({'find_by_name', 'glob', 'grep', 'grep_search', 'list_dir', 'read', 'read_file', 'view_file'})
 	# 2026-12-23 "Retire policy-verifier role manifests and pre-tool filters": https://github.com/dmitry-ai/harness/issues/857
-	REVIEWER_ROLES = frozenset({'arch', 'arch-auditor', 'arch-strategist', 'strategist'})
-	SHELL_TOOLS = frozenset({'run_command'})
+	REVIEWER_ROLES = frozenset({'aa', 'arch', 'arch-auditor', 'arch-strategist', 'strategist', 'upwork-aa'})
+	SHELL_TOOLS = frozenset({'bash', 'exec', 'exec_command', 'run_command', 'shell', 'shell_command'})
 	# @used-by :func:`agent_tools.gates.reviewer_isolation.check()`
+	# @used-by tests/161–180/164.py::T164::t5
 	def check(self, name: str, args: dict, payload: dict | None=None) -> str | None:
 		r: str | None = None
 		if isinstance(payload, Mapping):

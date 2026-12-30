@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from Df.Core.lib.sha256 import df_sha256
+from Df.Harness.Gate.ReviewerIsolationPreToolGate import ReviewerIsolationPreToolGate
 from Df.Harness.Review.Classifier import Classifier
 from Df.Harness.Review.NativeProofVerifier import NativeProofVerifier
 from Df.Harness.Review.PackageEnvelopeReader import PackageEnvelopeReader
@@ -82,6 +83,27 @@ class T164(unittest.TestCase):
 			with patch.object(_m, 'verify_native_proof', return_value={'final_response': fenced, 'final_response_sha256': '0' * 64}):
 				with self.assertRaises(ValueError):
 					NativeProofVerifier(root, entry).verify()
+	# 2026-12-30
+	# "Enforce upwork-aa cross-platform read-only isolation in ReviewerIsolationPreToolGate":
+	# https://github.com/dmitry-ai/harness/issues/1340
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			daily = Path(td).resolve() / 'daily'
+			proj_a, proj_b = (daily / 'proj_a', daily / 'proj_b')
+			tdir = proj_a / 'ꘖ/data/turns'
+			tdir.mkdir(parents=True)
+			(proj_b / 'ꘖ').mkdir(parents=True)
+			(proj_a / 'ok.md').write_text('ok', encoding='utf-8')
+			(proj_b / 'secret.md').write_text('sib', encoding='utf-8')
+			cid = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+			(tdir / f'{cid}-active-context.json').write_text(json.dumps({'agent': 'upwork-aa', 'canon_root': str(proj_a), 'conversation_id': cid, 'role': 'child'}), encoding='utf-8')
+			gate, pay = (ReviewerIsolationPreToolGate(), {'conversationId': cid, 'cwd': str(proj_a)})
+			self.assertTrue(all((None is not gate.check(t, {}, pay) for t in ('apply_patch', 'edit', 'patch', 'write'))))
+			self.assertTrue(all((None is not gate.check(t, {'command': 'echo hi > out.txt'}, pay) for t in ('bash', 'exec_command', 'shell_command'))))
+			self.assertIsNotNone(gate.check('read', {'filePath': str(proj_b / 'secret.md')}, pay))
+			self.assertIsNotNone(gate.check('view_file', {'file_path': str(proj_b / 'secret.md')}, pay))
+			self.assertIsNone(gate.check('read', {'filePath': str(proj_a / 'ok.md')}, pay))
 	# 2026-12-30 "Enforce single-falsifier scoped tracking in Review verifier":
 	# https://github.com/dmitry-ai/harness/issues/1317
 	# @used-by :meth:`T164.t1()`
