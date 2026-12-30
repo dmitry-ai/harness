@@ -65,8 +65,11 @@ def dfh_clear_path_cache() -> None:
 			pass
 # @used-by :func:`Df.Harness.lib.journal_upgrade._execute_upgrade()`
 # @used-by :func:`Df.Harness.lib.journal_upgrade._sync_overlay_journal_slot()`
+# @used-by :func:`Df.Harness.lib.path_resolve._load_uncached_registry()`
 # @used-by :func:`Df.Harness.lib.shadow_clone.dfh_shadow_isolation_context()`
 # @used-by :func:`agent_tools.path_registry.clear_registry_cache()`
+# @used-by tests/181–200/198.py::T198::t1
+# @used-by tests/181–200/198.py::T198::t6
 def dfh_clear_registry_cache() -> None:
 	REGISTRY_CACHE.clear()
 	PROJECT_PATHS_CACHE.clear()

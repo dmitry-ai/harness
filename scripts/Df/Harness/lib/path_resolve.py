@@ -8,9 +8,8 @@ from Df.Harness.Path.Registry import Registry
 from Df.Harness.Path.TrackedWorkspaceSpecification import TrackedWorkspaceSpecification
 from Df.Harness.lib.path_discovery import dfh_find_local_marker_root, dfh_refresh_known_overlay_links
 from Df.Harness.lib.path_schema import dfh_canonicalize_root_dir, dfh_discover_overlay_file, dfh_infer_default_profile, dfh_journal_cache_sig
-from Df.Harness.lib.path_state import DEFAULT_REGISTRY_FILE, DISCOVERY_STATE, OVERLAY_REVERSE_MAP, PROJECT_PATHS_CACHE, REGISTRY_CACHE, SHADOW_LOAD_HOOK, dfh_lookup_fast_project_paths, dfh_lru_get, dfh_lru_put, dfh_resolve_reverse_map, dfh_store_fast_project_paths
+from Df.Harness.lib.path_state import DEFAULT_REGISTRY_FILE, DISCOVERY_STATE, OVERLAY_REVERSE_MAP, PROJECT_PATHS_CACHE, REGISTRY_CACHE, SHADOW_LOAD_HOOK, dfh_clear_registry_cache, dfh_lookup_fast_project_paths, dfh_lru_get, dfh_lru_put, dfh_resolve_reverse_map, dfh_store_fast_project_paths
 from Df.Harness.lib.path_template import dfh_env_fingerprint, dfh_is_linked, dfh_path_key
-import json
 import os
 import stat
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
@@ -50,6 +49,29 @@ def _find_overlay_ancestor(start: Path, ancestors: tuple[Path, ...], reg: Any) -
 			r = dfh_canonicalize_root_dir(anc, reg)
 			break
 	return r
+# 2026-12-31
+# "Auto-heal NUL-corrupted boot configs via LkgConfigHealer":
+# https://github.com/dmitry-ai/harness/issues/1446
+# @used-by :func:`dfh_load_registry()`
+def _load_uncached_registry(target: Path, target_abs: Path, primary: str | Path | None, env: dict[str, str] | None) -> tuple[tuple, Registry]:
+	from Df.Harness.Config.LkgConfigHealer import LkgConfigHealer
+	if dfh_is_linked(target):
+		raise ValueError(f'Linked paths.json registry refused: {target}')
+	resolved = target.resolve()
+	raw_obj, healed = LkgConfigHealer.load_json_with_heal(resolved)
+	if healed:
+		dfh_clear_registry_cache()
+	elif 64 < len(REGISTRY_CACHE):
+		REGISTRY_CACHE.clear()
+	fk = _registry_fast_key(target_abs, os.lstat(target_abs), primary, env)
+	return (fk, Registry(resolved, raw_obj, primary=Path(primary) if None is not primary else None, env=env))
+# 2026-12-31
+# "Auto-heal NUL-corrupted boot configs via LkgConfigHealer":
+# https://github.com/dmitry-ai/harness/issues/1446
+# @used-by :func:`_load_uncached_registry()`
+# @used-by :func:`dfh_load_registry()`
+def _registry_fast_key(target_abs: Path, lst: os.stat_result, primary: str | Path | None, env: dict[str, str] | None) -> tuple:
+	return (os.path.normcase(str(target_abs)), lst.st_mtime_ns, lst.st_size, os.path.normcase(os.path.abspath(primary)) if None is not primary else '', dfh_env_fingerprint(env))
 # @used-by :func:`dfh_resolve_project_root()`
 def _resolve_from_markers_or_reverse(start: Path, ancestors: tuple[Path, ...], reg: Any, default_registry_file: Path) -> Path:
 	local_idx, local_root = dfh_find_local_marker_root(start, reg)
@@ -153,6 +175,8 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 # @used-by tests/141–160/155.py
 # @used-by tests/141–160/156.py
 # @used-by tests/181–200/194.py
+# @used-by tests/181–200/198.py::T198::t1
+# @used-by tests/181–200/198.py::T198::t6
 # @used-by tests/1–20/16.py
 # @used-by tests/1–20/16.py::T16::t6
 # @used-by tests/1–20/17.py
@@ -167,17 +191,16 @@ def dfh_is_tracked_workspace(root: str | Path, *, registry: Any=None, projects_d
 def dfh_load_registry(registry_path: str | Path | None=None, *, primary: str | Path | None=None, env: dict[str, str] | None=None, default_registry_file: Path=DEFAULT_REGISTRY_FILE) -> Registry:
 	target = _resolve_registry_target(registry_path, primary, env, default_registry_file)
 	target_abs, lst = _stat_unlinked_registry(target)
-	fast_key = (os.path.normcase(str(target_abs)), lst.st_mtime_ns, lst.st_size, os.path.normcase(os.path.abspath(primary)) if None is not primary else '', dfh_env_fingerprint(env))
-	cached = REGISTRY_CACHE.get(fast_key)
+	# 2026-12-31
+	# "Auto-heal NUL-corrupted boot configs via LkgConfigHealer":
+	# https://github.com/dmitry-ai/harness/issues/1446
+	fast_key = _registry_fast_key(target_abs, lst, primary, env)
+	from Df.Harness.Config.LkgConfigHealer import LkgConfigHealer
+	cached = None if LkgConfigHealer.has_corrupt_bytes(target_abs) else REGISTRY_CACHE.get(fast_key)
 	if None is not cached:
 		r = cached
 	else:
-		if dfh_is_linked(target):
-			raise ValueError(f'Linked paths.json registry refused: {target}')
-		resolved = target.resolve()
-		r = Registry(resolved, json.loads(resolved.read_text(encoding='utf-8-sig')), primary=Path(primary) if None is not primary else None, env=env)
-		if 64 < len(REGISTRY_CACHE):
-			REGISTRY_CACHE.clear()
+		fast_key, r = _load_uncached_registry(target, target_abs, primary, env)
 		REGISTRY_CACHE[fast_key] = r
 	if None is not SHADOW_LOAD_HOOK[0]:
 		r = SHADOW_LOAD_HOOK[0](r)

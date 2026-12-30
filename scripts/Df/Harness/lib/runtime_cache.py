@@ -7,7 +7,6 @@ from typing import Any
 from urllib.parse import urlsplit
 from Df.Harness.Runtime.AddonsProfileAdapter import AddonsProfileAdapter
 from Df.Harness.lib.path_resolve import dfh_load_registry
-import json
 import os
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 # 2026-11-28 "Implement AddonsProfileAdapter with stat-keyed runtime cache invalidation": https://github.com/dmitry-ai/harness/issues/465
@@ -78,6 +77,7 @@ def _extract_platform_addon_roots(plat_cfg: dict, expand_fn, roots: list[Path]) 
 				break
 # @used-by :func:`_load_uncached_settings()`
 # @used-by :func:`dfh_load_cached_settings_readonly()`
+# @used-by tests/181–200/198.py::T198::t6
 def _file_stat_key(path: Path | None) -> tuple | None:
 	r = None
 	if None is not path:
@@ -87,6 +87,13 @@ def _file_stat_key(path: Path | None) -> tuple | None:
 		except OSError:
 			r = None
 	return r
+# 2026-12-31
+# "Auto-heal NUL-corrupted boot configs via LkgConfigHealer":
+# https://github.com/dmitry-ai/harness/issues/1446
+# @used-by :func:`dfh_load_cached_settings_readonly()`
+def _has_corrupt_config(runtime_file: Path) -> bool:
+	from Df.Harness.Config.LkgConfigHealer import LkgConfigHealer
+	return LkgConfigHealer.has_corrupt_bytes(runtime_file) or LkgConfigHealer.has_corrupt_bytes(runtime_file.parent / 'paths.json')
 # @used-by :func:`_safe_default_readonly()`
 def _load_default_readonly(runtime_mod) -> tuple[tuple | None, dict]:
 	if runtime_mod.settings is not runtime_mod._UNPATCHED_SETTINGS:
@@ -98,7 +105,13 @@ def _load_default_readonly(runtime_mod) -> tuple[tuple | None, dict]:
 # 2026-11-28 "Implement AddonsProfileAdapter with stat-keyed runtime cache invalidation": https://github.com/dmitry-ai/harness/issues/465
 # @used-by :func:`dfh_load_cached_settings_readonly()`
 def _load_uncached_settings(runtime_file: Path, validate_fn) -> tuple[dict, tuple[tuple[Path, tuple | None], ...]]:
-	raw = json.loads(runtime_file.read_text(encoding='utf-8-sig'))
+	# 2026-12-31
+	# "Auto-heal NUL-corrupted boot configs via LkgConfigHealer":
+	# https://github.com/dmitry-ai/harness/issues/1446
+	from Df.Harness.Config.LkgConfigHealer import LkgConfigHealer
+	raw, healed = LkgConfigHealer.load_json_with_heal(runtime_file)
+	if healed:
+		dfh_clear_runtime_cache()
 	reg_rel = raw.get('paths_registry') if isinstance(raw, dict) else None
 	has_custom = isinstance(reg_rel, str) and bool(reg_rel.strip())
 	reg_cand = runtime_file.parent / reg_rel if has_custom else runtime_file.parent / 'paths.json'
@@ -157,7 +170,9 @@ def dfh_cached_browser_perimeter(config, runtime_mod) -> dict:
 			r = {'active_port_files': list(cached['active_port_files']), 'ports': list(cached['ports']), 'profile_dirs': list(cached['profile_dirs'])}
 	return r
 # @used-by :func:`Df.Harness.lib.path_state.dfh_clear_path_cache()`
+# @used-by :func:`_load_uncached_settings()`
 # @used-by :mod:`agent_tools.runtime_cache`
+# @used-by tests/181–200/198.py::T198::t4
 def dfh_clear_runtime_cache() -> None:
 	_SETTINGS_CACHE.clear()
 	_DERIVED_CACHE.clear()
@@ -168,6 +183,8 @@ def dfh_clear_runtime_cache() -> None:
 		pass
 # @used-by :meth:`Df.Harness.Runtime.SettingsLoader.SettingsLoader.run()`
 # @used-by :mod:`agent_tools.runtime_cache`
+# @used-by tests/181–200/198.py::T198::t4
+# @used-by tests/181–200/198.py::T198::t6
 def dfh_load_cached_settings(runtime_file: Path, validate_fn) -> dict:
 	_, value = dfh_load_cached_settings_readonly(runtime_file, validate_fn)
 	return _copy_json(value)
@@ -181,12 +198,17 @@ def dfh_load_cached_settings_readonly(runtime_file: Path, validate_fn) -> tuple[
 		value, _ = _load_uncached_settings(runtime_file, validate_fn)
 		r = (None, value)
 	else:
+		# 2026-12-31
+		# "Auto-heal NUL-corrupted boot configs via LkgConfigHealer":
+		# https://github.com/dmitry-ai/harness/issues/1446
+		corrupt = _has_corrupt_config(runtime_file)
 		key = (rt_stat, _file_stat_key(runtime_file.parent / 'paths.json'), _env_digest())
-		hit = _SETTINGS_CACHE.get(key)
+		hit = None if corrupt else _SETTINGS_CACHE.get(key)
 		if None is not hit and all((_file_stat_key(p) == st for p, st in hit[1])):
 			r = ((*key, hit[1]), hit[0])
 		else:
 			value, extra_stats = _load_uncached_settings(runtime_file, validate_fn)
+			key = (_file_stat_key(runtime_file), _file_stat_key(runtime_file.parent / 'paths.json'), _env_digest())
 			if 32 < len(_SETTINGS_CACHE):
 				_SETTINGS_CACHE.clear()
 			_SETTINGS_CACHE[key] = (value, extra_stats)

@@ -10,7 +10,7 @@ from Df.Harness.lib.path_template import dfh_escape_template_literal, dfh_expand
 import os
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
 class Registry:
-	# @used-by :func:`Df.Harness.lib.path_resolve.dfh_load_registry()`
+	# @used-by :func:`Df.Harness.lib.path_resolve._load_uncached_registry()`
 	def __init__(self, source_path: Path, raw: dict[str, Any], *, primary: Path | None=None, env: dict[str, str] | None=None) -> None:
 		self.source_path = Path(source_path).resolve()
 		self.env = dict(env) if None is not env else None

@@ -105,7 +105,7 @@ def _substitute_template(template: str, variables: dict[str, str], env: dict[str
 def dfh_canonical_journal_bucket(step: int, bucket_size: int=20) -> str:
 	start = ((step - 1) // bucket_size) * bucket_size + 1
 	return f'{start}\u2013{start + bucket_size - 1}'
-# @used-by :func:`Df.Harness.lib.path_resolve.dfh_load_registry()`
+# @used-by :func:`Df.Harness.lib.path_resolve._registry_fast_key()`
 def dfh_env_fingerprint(env: dict[str, str] | None) -> tuple:
 	if None is env:
 		keys = ('OS_USER_HOME', 'USERPROFILE', 'HOME', 'APPDATA', 'LOCALAPPDATA', 'PROGRAMFILES', 'SYSTEMROOT', 'HARNESS_PATHS_FILE')
@@ -188,8 +188,8 @@ def dfh_infer_harness_anchor(anchor_code: Path) -> tuple[Path, Path, int]:
 		root = anchor_code.parent.resolve()
 		r = (root, (root / '_').resolve() if (root / '_').is_dir() else root, 1)
 	return r
+# @used-by :func:`Df.Harness.lib.path_resolve._load_uncached_registry()`
 # @used-by :func:`Df.Harness.lib.path_resolve._stat_unlinked_registry()`
-# @used-by :func:`Df.Harness.lib.path_resolve.dfh_load_registry()`
 # @used-by :func:`Df.Harness.lib.path_schema._collect_overlay_files()`
 # @used-by :func:`Df.Harness.lib.trace_review._arch_index_packages()`
 # @used-by :func:`Df.Harness.lib.trace_review._arch_target_repo_roots()`
