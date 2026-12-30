@@ -71,6 +71,7 @@ class MagentoProfile(BaseProfile):
 		return {'df.m': f'../{ctx.rel_posix(roots[0])}'} if roots else {}
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`Df.Harness.Idea.ProjectDetector.ProjectDetector.collect_module_specs()`
+	# @used-by tests/41–60/49.py::T49::t11
 	# @used-by tests/41–60/49.py::T49::t6
 	# @used-by tests/41–60/49.py::T49::t8
 	# @see :meth:`Df.Harness.Idea.Profile.BaseProfile.BaseProfile.module_specs()`

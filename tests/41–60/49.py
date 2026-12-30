@@ -204,6 +204,17 @@ class T49(unittest.TestCase):
 		self.assertTrue(any(('ꙮ - Manual' in e for e in errs)) and any(('🕮/Legacy/ꙮ' in e for e in errs)))
 		(root / '.agents/rules/90-project.md').write_text('ручной `🕮/ꙮGhost`\n', encoding='utf-8')
 		self.assertTrue(any(('🕮/ꙮGhost' in e for e in V2LayoutAuditor.audit(ProjectContext.scan(root), [])[0])))
+	# 2026-12-31
+	# "Remove contradictory Magento var sourceFolder from IDEA module IML":
+	# https://github.com/dmitry-ai/harness/issues/1440
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		root = self._tmp_root('t11-var')
+		self._seed_magento(root)
+		self.assertEqual((), MagentoHelper.DEFAULT_SOURCES)
+		specs = MagentoProfile().module_specs(ProjectContext.scan(root))
+		self.assertEqual([], specs[0]['sources'])
+		self.assertIn('var', specs[0]['excludes'])
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`T49.t10()`
 	# @used-by :meth:`T49.t7()`
@@ -225,6 +236,7 @@ class T49(unittest.TestCase):
 	# 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 	# @used-by :meth:`T49.t1()`
 	# @used-by :meth:`T49.t10()`
+	# @used-by :meth:`T49.t11()`
 	# @used-by :meth:`T49.t2()`
 	# @used-by :meth:`T49.t3()`
 	# @used-by :meth:`T49.t6()`
@@ -247,6 +259,7 @@ class T49(unittest.TestCase):
 	# 2026-12-27 "Eliminate per-test TemporaryDirectory cleanup spikes in T40 and T49": https://github.com/dmitry-ai/harness/issues/1021
 	# @used-by :meth:`T49.t1()`
 	# @used-by :meth:`T49.t10()`
+	# @used-by :meth:`T49.t11()`
 	# @used-by :meth:`T49.t2()`
 	# @used-by :meth:`T49.t3()`
 	# @used-by :meth:`T49.t4()`

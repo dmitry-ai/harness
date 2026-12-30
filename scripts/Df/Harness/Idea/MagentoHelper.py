@@ -13,7 +13,10 @@ import xml.etree.ElementTree as ET
 # 2026-12-27 "Implement Magento profile and XML builders for V2 IDEA workspaces": https://github.com/dmitry-ai/harness/issues/1008
 class MagentoHelper:
 	DEFAULT_EXCLUDES = ('pub/media', 'pub/opt', 'pub/static', 'var', 'vendor/magento/magento2-base')
-	DEFAULT_SOURCES = (('var', False),)
+	# 2026-12-31
+	# "Remove contradictory Magento var sourceFolder from IDEA module IML":
+	# https://github.com/dmitry-ai/harness/issues/1440
+	DEFAULT_SOURCES: tuple[tuple[str, bool], ...] = ()
 	SLOT1_SUFFIX = '\u26ef \U0001d40c'
 	__APACHE_DOCROOT_RE = re.compile(r'''(?im)^\s*DocumentRoot\s+(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^\s;#\r\n]+))''')
 	__NGINX_MAGE_RE = re.compile(r'''(?im)^\s*set\s+\$MAGE_ROOT\s+(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^;\s\r\n]+))\s*;''')

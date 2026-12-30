@@ -215,6 +215,7 @@ class ProjectContext:
 	# @used-by tests/41–60/48.py::T48::t9
 	# @used-by tests/41–60/49.py::T49::t1
 	# @used-by tests/41–60/49.py::T49::t10
+	# @used-by tests/41–60/49.py::T49::t11
 	# @used-by tests/41–60/49.py::T49::t2
 	# @used-by tests/41–60/49.py::T49::t3
 	# @used-by tests/41–60/49.py::T49::t6
