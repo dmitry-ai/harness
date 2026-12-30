@@ -54,10 +54,14 @@ def dfh_exec_chrome_sync_settings(args: Any) -> dict:
 	from Df.Harness.Text.Browser.ChromeSettingsSyncer import ChromeSettingsSyncer
 	return ChromeSettingsSyncer(user_data_dir=getattr(args, 'user_data_dir', None), chrome_exe=getattr(args, 'chrome', None)).sync(source=str(getattr(args, 'source', 'Default') or 'Default'), target=str(getattr(args, 'target', '') or ''), check=bool(getattr(args, 'check', False)), exclude_prefixes=tuple(getattr(args, 'exclude_prefix', None) or ()), uninstall_exts=tuple(getattr(args, 'uninstall_ext', None) or ()), include_extensions=bool(getattr(args, 'include_extensions', True)))
 # 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
-# @used-by unused
+# @used-by tests/181–200/186.py::T186::t2
 def dfh_exec_code_outline(args: Any) -> dict:
 	from Df.Harness.Analysis.CodeOutlineCli import CodeOutlineCli
-	return CodeOutlineCli.code_outline(args.target, repo_root=getattr(args, 'repo', None))
+	# 2026-12-30 "Fix single-target limitation in code-outline CLI":
+	# https://github.com/dmitry-ai/harness/issues/1413
+	raw = args.target
+	targets = list(raw) if isinstance(raw, (list, tuple)) else [raw]
+	return CodeOutlineCli.code_outline_batch(targets, repo_root=getattr(args, 'repo', None))
 # 2026-12-29
 # "Add control-plane-status health auditor with bilingual SCOPE-1 canary scoring":
 # https://github.com/dmitry-ai/harness/issues/1291
@@ -294,7 +298,7 @@ def dfh_exec_xref_sync(args: Any) -> dict:
 	return run_xref_sync(args.repo, lang=args.lang, apply=not bool(args.dry_run), files=args.file or None)
 # 2026-12-17 "Add serialized Magento build and deploy CLI orchestrator": https://github.com/dmitry-ai/harness/issues/781
 # 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
-# @used-by unused
+# @used-by tests/181–200/186.py::T186::t2
 def dfh_format_code_outline(res: dict, args: Any) -> str | None:
 	if 'json' == args.format:
 		r: str | None = None

@@ -72,7 +72,9 @@ def _register_analysis_builtins() -> None:
 	dfh_register_command('analysis-check', 'Validate multi-hypothesis /df-analysis structure and Markdown table ban', (('project', {'type': Path}), ('--response-file', {'type': Path, 'required': True, 'help': 'UTF-8 candidate Markdown file, or - for stdin'}), ('--mode', {'choices': ('auto', 'general', 'problem'), 'default': 'auto', 'help': 'Validation mode (default: auto)'})), _handler('dfh_exec_analysis_check'), exit_code_fn=lambda res: 0 if res.get('valid') else 2)
 	dfh_register_command('cli-docs', 'Render Markdown command index directly from registered CLI commands', (), _exec_cli_docs)
 	# 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
-	dfh_register_command('code-outline', 'Print AST public signatures, dict keys, and CODE-4 budgets for a Python module or class', (('target', {'help': 'Python file path or dotted module (optional :ClassName suffix)'}), ('--repo', {'type': Path, 'help': 'Optional repository root for dotted module resolution'}), ('--format', {'choices': ('json', 'text'), 'default': 'json', 'help': 'Output format (default: json)'})), _handler('dfh_exec_code_outline'), exit_code_fn=_exit_if_valid, text_fn=_handler('dfh_format_code_outline'))
+	# 2026-12-30 "Fix single-target limitation in code-outline CLI":
+	# https://github.com/dmitry-ai/harness/issues/1413
+	dfh_register_command('code-outline', 'Print AST public signatures, dict keys, and CODE-4 budgets for one or more Python modules or classes', (('target', {'nargs': '+', 'help': 'One or more Python file paths or dotted modules (optional :ClassName suffix)'}), ('--repo', {'type': Path, 'help': 'Optional repository root for dotted module resolution'}), ('--format', {'choices': ('json', 'text'), 'default': 'json', 'help': 'Output format (default: json)'})), _handler('dfh_exec_code_outline'), exit_code_fn=_exit_if_valid, text_fn=_handler('dfh_format_code_outline'))
 	dfh_register_command('evidence-excerpt', 'Extract title, verified #anchors, and a bounded text slice from a saved KB/Evidence capture', (('target', {'help': 'Path to extracted-document.json/file or saved evidence URL'}), ('--project', {'type': Path, 'help': 'Optional project root for URL lookup in KB/Evidence'}), ('--query', {'default': '', 'help': 'Optional substring query to center the excerpt'}), ('--max-chars', {'type': int, 'default': 1200, 'help': 'Maximum excerpt characters (default: 1200)'}), ('--format', {'choices': ('json', 'text'), 'default': 'json', 'help': 'Output format (default: json)'})), _handler('dfh_exec_evidence_excerpt'), exit_code_fn=_exit_if_valid, text_fn=_handler('dfh_format_evidence_excerpt'))
 	# 2026-12-17 "Encapsulate GitHub release publishing and block unsafe PowerShell 5.1 release calls": https://github.com/dmitry-ai/harness/issues/777
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
@@ -287,6 +289,7 @@ def _register_runtime_builtins() -> None:
 # @used-by tests/141–160/145.py::T145::t6
 # @used-by tests/141–160/149.py::T149::t4
 # @used-by tests/161–180/168.py::T168::t8
+# @used-by tests/181–200/186.py::T186::t2
 # @used-by tests/1–20/16.py::T16::t14
 # @used-by tests/1–20/17.py::T17::_build_parser
 # @used-by tests/21–40/40.py::T40::t12

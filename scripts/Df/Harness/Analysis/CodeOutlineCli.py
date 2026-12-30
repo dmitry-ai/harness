@@ -1,6 +1,9 @@
 # 2026-12-21 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 # 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
 from __future__ import annotations
+# 2026-12-30 "Fix single-target limitation in code-outline CLI":
+# https://github.com/dmitry-ai/harness/issues/1413
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 from Df.Harness.lib.code_size_ops import dfh_analyze_python_source
@@ -70,6 +73,26 @@ class CodeOutlineCli:
 		ret_s = f' -> {ast.unparse(node.returns)}' if None is not node.returns else ''
 		prefix = 'async def ' if isinstance(node, ast.AsyncFunctionDef) else 'def '
 		return {'end_line': int(getattr(node, 'end_lineno', node.lineno) or node.lineno), 'line': int(node.lineno), 'name': node.name, 'signature': f'{prefix}{node.name}({args_s}){ret_s}'}
+	# 2026-12-30 "Fix single-target limitation in code-outline CLI":
+	# https://github.com/dmitry-ai/harness/issues/1413
+	# @used-by :meth:`CodeOutlineCli.format_outline()`
+	@staticmethod
+	def __format_single_outline(res: dict[str, Any]) -> str:
+		if not res.get('valid'):
+			r = str(res.get('error') or 'Invalid code target') + '\n'
+		else:
+			c4 = res.get('code4') or {}
+			lines = [f"File: {res.get('path')} | CODE-4: sloc={c4.get('file_sloc', 0)}/300 max_fn={c4.get('max_func_sloc', 0)}/20 max_cc={c4.get('max_mccabe', 0)}/8"]
+			for k, v in (res.get('dict_keys') or {}).items():
+				lines.append(f"Dict {k}: {', '.join(v)}")
+			for f in res.get('functions') or ():
+				lines.append(f"L{f['line']}: {f['signature']}")
+			for c in res.get('classes') or ():
+				lines.append(f"L{c['line']}: class {c['name']}")
+				for m in c.get('methods') or ():
+					lines.append(f"  L{m['line']}: {c['name']}.{m['name']} -> {m['signature']}")
+			r = '\n'.join(lines) + '\n'
+		return r
 	# @used-by :meth:`CodeOutlineCli.__collect_outline_body()`
 	@staticmethod
 	def __matches_public_sym(name: str, sym: str) -> bool:
@@ -159,7 +182,7 @@ class CodeOutlineCli:
 		max_fn = max((int(f.get('sloc', 0)) for f in fn_m.values()), default=0)
 		max_cc = max((int(f.get('mccabe', 0)) for f in fn_m.values()), default=0)
 		return {'file_sloc': int(metrics.get('file_sloc', 0)), 'max_func_sloc': max_fn, 'max_mccabe': max_cc}
-	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_code_outline()`
+	# @used-by :meth:`CodeOutlineCli.code_outline_batch()`
 	@classmethod
 	def code_outline(cls, target: str, *, repo_root: Path | None=None) -> dict[str, Any]:
 		path, sym = cls.__resolve_python_target(target, repo_root)
@@ -174,6 +197,21 @@ class CodeOutlineCli:
 			else:
 				classes, funcs = cls.__collect_outline_body(tree, sym)
 				r = {'classes': classes, 'code4': cls.__summarize_code4(dfh_analyze_python_source(src)), 'dict_keys': cls.__extract_dict_keys(tree), 'functions': funcs, 'path': path.as_posix(), 'symbol': sym or None, 'valid': True}
+		return r
+	# 2026-12-30 "Fix single-target limitation in code-outline CLI":
+	# https://github.com/dmitry-ai/harness/issues/1413
+	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_code_outline()`
+	# @used-by tests/181–200/186.py::T186::t1
+	@classmethod
+	def code_outline_batch(cls, targets: Sequence[str], *, repo_root: Path | None=None) -> dict[str, Any]:
+		items = [str(t) for t in targets if str(t or '').strip()]
+		if not items:
+			r: dict[str, Any] = {'count': 0, 'error': 'No targets provided', 'results': [], 'valid': False}
+		elif 1 == len(items):
+			r = cls.code_outline(items[0], repo_root=repo_root)
+		else:
+			results = [cls.code_outline(t, repo_root=repo_root) for t in items]
+			r = {'count': len(results), 'results': results, 'valid': all((bool(it.get('valid')) for it in results))}
 		return r
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_evidence_excerpt()`
 	@classmethod
@@ -198,20 +236,14 @@ class CodeOutlineCli:
 			r = '\n'.join(lines) + '\n'
 		return r
 	# @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_format_code_outline()`
+	# @used-by tests/181–200/186.py::T186::t1
 	@staticmethod
 	def format_outline(res: dict[str, Any]) -> str:
-		if not res.get('valid'):
-			r = str(res.get('error') or 'Invalid code target') + '\n'
+		# 2026-12-30 "Fix single-target limitation in code-outline CLI":
+		# https://github.com/dmitry-ai/harness/issues/1413
+		if not isinstance(res.get('results'), list):
+			r = CodeOutlineCli.__format_single_outline(res)
 		else:
-			c4 = res.get('code4') or {}
-			lines = [f"File: {res.get('path')} | CODE-4: sloc={c4.get('file_sloc', 0)}/300 max_fn={c4.get('max_func_sloc', 0)}/20 max_cc={c4.get('max_mccabe', 0)}/8"]
-			for k, v in (res.get('dict_keys') or {}).items():
-				lines.append(f"Dict {k}: {', '.join(v)}")
-			for f in res.get('functions') or ():
-				lines.append(f"L{f['line']}: {f['signature']}")
-			for c in res.get('classes') or ():
-				lines.append(f"L{c['line']}: class {c['name']}")
-				for m in c.get('methods') or ():
-					lines.append(f"  L{m['line']}: {c['name']}.{m['name']} -> {m['signature']}")
-			r = '\n'.join(lines) + '\n'
+			items = res['results']
+			r = '\n'.join((CodeOutlineCli.__format_single_outline(it).rstrip('\n') for it in items)) + '\n' if items else str(res.get('error') or 'No targets provided') + '\n'
 		return r
