@@ -17,7 +17,10 @@ from Df.Harness.Arch.WorktreeAuditPolicy import WorktreeAuditPolicy
 # 2026-12-07 "Scope regression genealogy triggers and test paths in response proxy": https://github.com/dmitry-ai/harness/issues/582
 from agent_tools.tdd.classifier import classify_code_path
 class DesignProxyEvaluator:
-	__PATH_SUFFIXES = ('.go', '.java', '.js', '.json', '.php', '.py', '.rs', '.ts')
+	# 2026-12-30
+	# "Allow explicitly declared lowercase procedural script modules in DesignProxyEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1362
+	__PATH_SUFFIXES = ('.go', '.java', '.js', '.json', '.mjs', '.php', '.ps1', '.py', '.rs', '.sh', '.ts')
 	__SHARED_UTIL_ROOTS = ('Df.Core', 'Df.Harness.lib', 'agent_tools')
 	# @used-by :meth:`DesignProxyEvaluator.__design_mismatch_reason()`
 	@staticmethod
@@ -64,7 +67,10 @@ class DesignProxyEvaluator:
 	def __check_declared_functional_lib(rel: str, ce: Mapping[str, Any], ctx: Mapping[str, Any]) -> tuple[bool, str | None]:
 		norm = rel.strip().replace('\\', '/').lstrip('./')
 		stem, path_toks = (Path(norm).stem, ctx['path_toks'])
-		is_proc = bool(path_toks) and ('/lib/' in f'/{norm}' or '/agent_tools/' in f'/{norm}') and stem[:1].islower()
+		# 2026-12-30
+		# "Allow explicitly declared lowercase procedural script modules in DesignProxyEvaluator":
+		# https://github.com/dmitry-ai/harness/issues/1362
+		is_proc = bool(path_toks) and stem[:1].islower() and (('/lib/' in f'/{norm}' or '/agent_tools/' in f'/{norm}') or (1 < len(path_toks) and any((norm == p.strip().replace('\\', '/').lstrip('./') for p in path_toks))))
 		is_cls = 1 < len(path_toks) and stem[:1].isupper()
 		if not (is_proc or is_cls):
 			r: tuple[bool, str | None] = (False, None)
@@ -189,7 +195,10 @@ class DesignProxyEvaluator:
 	# @used-by :meth:`DesignProxyEvaluator.__unit_matches_design_entry()`
 	@staticmethod
 	def __is_path_token(tok: str) -> bool:
-		return '/' in tok or tok.endswith(DesignProxyEvaluator.__PATH_SUFFIXES)
+		# 2026-12-30
+		# "Allow explicitly declared lowercase procedural script modules in DesignProxyEvaluator":
+		# https://github.com/dmitry-ai/harness/issues/1362
+		return '/' in tok or '\\' in tok or tok.endswith(DesignProxyEvaluator.__PATH_SUFFIXES)
 	# @used-by :meth:`DesignProxyEvaluator.__design_mismatch_reason()`
 	# @used-by :meth:`DesignProxyEvaluator.__first_slice_error()`
 	# @used-by :meth:`DesignProxyEvaluator.__unit_matches_design_entry()`
@@ -214,7 +223,11 @@ class DesignProxyEvaluator:
 	@staticmethod
 	def __path_covered(rel: str, path_toks: Sequence[str]) -> bool:
 		norm = rel.strip().replace('\\', '/').lstrip('./')
-		return any((norm == tok or norm.endswith('/' + tok) or tok.endswith('/' + norm) for tok in path_toks))
+		# 2026-12-30
+		# "Allow explicitly declared lowercase procedural script modules in DesignProxyEvaluator":
+		# https://github.com/dmitry-ai/harness/issues/1362
+		ntoks = (tok.strip().replace('\\', '/').lstrip('./') for tok in path_toks)
+		return any((norm == nt or norm.endswith('/' + nt) or nt.endswith('/' + norm) for nt in ntoks))
 	# 2026-12-27
 	# "Allow declared single-class path modules in DesignProxyEvaluator":
 	# https://github.com/dmitry-ai/harness/issues/1113
@@ -356,6 +369,8 @@ class DesignProxyEvaluator:
 	# @used-by :meth:`DesignProxyEvaluator.evaluate_pre_tool_write()`
 	# @used-by :meth:`Df.Harness.Arch.Enforcement.Enforcement.__check_uncached_staged()`
 	# @used-by tests/101–120/115.py::T115::t5
+	# @used-by tests/101–120/115.py::T115::t6
+	# @used-by tests/101–120/115.py::T115::t7
 	@staticmethod
 	def verify_code_entries(code_entries: Sequence[Mapping[str, Any]], index: Mapping[str, Any], roots: Sequence[Path], *, repo: Path | None, diff_urls: Sequence[str]=(), turn_urls: Sequence[str]=(), allow_code_diff_fallback: bool=False, require_symbol_on_unscoped: bool=True) -> list[str]:
 		designs = DesignProxyEvaluator.__select_designs(index, roots, repo, diff_urls, turn_urls)

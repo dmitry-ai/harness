@@ -101,6 +101,43 @@ class T115(unittest.TestCase):
 			idx = {'approved_subjects': {'s1': {'issue_url': self._CHILD_URL, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/d.json'}}}
 			errs = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/CdpSession.py', 'symbols': {'CdpSession', 'enable_events'}, 'top_classes': {'CdpSession'}}], idx, [root], repo=root, diff_urls=[self._CHILD_URL])
 		self.assertEqual([], errs)
+	# 2026-12-30
+	# "Allow explicitly declared lowercase procedural script modules in DesignProxyEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1362
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			pkg_dir = root / '\ua616/data/arch-reviews/packages'
+			pkg_dir.mkdir(parents=True)
+			decl = ['scripts/a/Php/prune_logs.php', 'scripts/a/xref_runner.py', 'scripts/a/MissingClass.py', 'MagentoDbPrivilegePreflight.PREFLIGHT_PHP']
+			(pkg_dir / 'p.json').write_text(json.dumps({'declared_participants': decl, 'spec_text': '- Participants: `scripts/a/Php/prune_logs.php`, `scripts/a/xref_runner.py`, `scripts/a/MissingClass.py`'}), encoding='utf-8')
+			idx = {'approved_subjects': {'s1': {'issue_url': self._CHILD_URL, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/p.json'}}}
+			ok_php = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/Php/prune_logs.php', 'symbols': set(), 'top_classes': set()}], idx, [root], repo=root, diff_urls=[self._CHILD_URL])
+			ok_py = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/xref_runner.py', 'symbols': {'main'}, 'top_classes': set()}], idx, [root], repo=root, diff_urls=[self._CHILD_URL])
+			bad_und = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/Php/rogue.php', 'symbols': set(), 'top_classes': set()}], idx, [root], repo=root, diff_urls=[self._CHILD_URL])
+			bad_cls = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/MissingClass.py', 'symbols': {'Other'}, 'top_classes': {'Other'}}], idx, [root], repo=root, diff_urls=[self._CHILD_URL])
+		self.assertEqual(([], []), (ok_php, ok_py))
+		self.assertTrue(bool(bad_und) and bool(bad_cls))
+	# 2026-12-30
+	# "Allow explicitly declared lowercase procedural script modules in DesignProxyEvaluator":
+	# https://github.com/dmitry-ai/harness/issues/1362
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			pkg_dir = root / '\ua616/data/arch-reviews/packages'
+			pkg_dir.mkdir(parents=True)
+			decl = ['scripts\\a\\Php\\prune_logs.php', 'root_helper.mjs', 'MagentoDbPrivilegePreflight.PREFLIGHT_PHP']
+			(pkg_dir / 'w.json').write_text(json.dumps({'declared_participants': decl, 'spec_text': '- Participants: `scripts\\a\\Php\\prune_logs.php`, `root_helper.mjs`'}), encoding='utf-8')
+			(pkg_dir / 's.json').write_text(json.dumps({'declared_participants': ['scripts/a/my_service.py', 'MyService'], 'spec_text': '- Participants: `scripts/a/my_service.py`, `MyService`'}), encoding='utf-8')
+			idx_w = {'approved_subjects': {'s1': {'issue_url': self._CHILD_URL, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/w.json'}}}
+			idx_s = {'approved_subjects': {'s1': {'issue_url': self._CHILD_URL, 'kind': 'design', 'package': '\ua616/data/arch-reviews/packages/s.json'}}}
+			ok_win = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/Php/prune_logs.php', 'symbols': set(), 'top_classes': set()}], idx_w, [root], repo=root, diff_urls=[self._CHILD_URL])
+			ok_mjs = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'root_helper.mjs', 'symbols': set(), 'top_classes': set()}], idx_w, [root], repo=root, diff_urls=[self._CHILD_URL])
+			bad_single = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/my_service.py', 'symbols': set(), 'top_classes': set()}], idx_s, [root], repo=root, diff_urls=[self._CHILD_URL])
+		self.assertEqual(([], []), (ok_win, ok_mjs))
+		self.assertTrue(bool(bad_single))
 	# 2026-12-28
 	# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
 	# https://github.com/dmitry-ai/harness/issues/1171
