@@ -97,6 +97,14 @@ class T76(unittest.TestCase):
 		valid = 'Scope Kind: `executable_code`\nTarget Slice: `scripts/Df/Harness/Issue/A.py`\nAcceptance Invariant: `A` strips Emergency Mode metadata headers cleanly.'
 		prefixed = '```json\n{\n\t"Time": "2026-12-28T06:00:00+03:00",\n\t"Issue": "https://github.com/dmitry-ai/harness/issues/1175",\n\t"Project": {\n\t\t"Path": "C:/work/demo"\n\t},\n\t"Emergency Mode": {\n\t\t"Status": "active"\n\t}\n}\n```\n\n' + valid
 		self.assertEqual(valid, AtomicIssueContractSpecification.strip_leading_metadata(prefixed))
+	# 2026-12-30
+	# "Allow Freestyle Mode metadata key in AtomicIssueContractSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1308
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		valid = 'Scope Kind: `executable_code`\nTarget Slice: `scripts/Df/Harness/Issue/A.py`\nAcceptance Invariant: `A` strips Freestyle Mode metadata headers cleanly.'
+		prefixed = '```json\n{\n\t"Time": "2026-12-30T04:40:00+03:00",\n\t"Issue": "https://github.com/dmitry-ai/harness/issues/1308",\n\t"Project": {\n\t\t"Path": "C:/work/demo"\n\t},\n\t"Freestyle Mode": {\n\t\t"Status": "active"\n\t}\n}\n```\n\n' + valid
+		self.assertEqual(valid, AtomicIssueContractSpecification.strip_leading_metadata(prefixed))
 	# 2026-12-27 "Implement AtomicIssueContractSpecification and decomposition_required parent commit lock": https://github.com/dmitry-ai/harness/issues/1050
 	# @used-by :meth:`T76.t5()`
 	# @used-by :meth:`T76.t6()`

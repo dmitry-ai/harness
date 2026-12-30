@@ -22,7 +22,10 @@ class AtomicIssueContractSpecification:
 	# 2026-12-28
 	# "Allow Emergency Mode metadata key in AtomicIssueContractSpecification":
 	# https://github.com/dmitry-ai/harness/issues/1175
-	__HARNESS_META_KEYS = frozenset({'Agent', 'Artifacts', 'Aspect Policy', 'Clarifications', 'Emergency Mode', 'Issue', 'Issues', 'Journal', 'Lite Override', 'Project', 'Time', 'Trace'})
+	# 2026-12-30
+	# "Allow Freestyle Mode metadata key in AtomicIssueContractSpecification":
+	# https://github.com/dmitry-ai/harness/issues/1308
+	__HARNESS_META_KEYS = frozenset({'Agent', 'Artifacts', 'Aspect Policy', 'Clarifications', 'Emergency Mode', 'Freestyle Mode', 'Issue', 'Issues', 'Journal', 'Lite Override', 'Project', 'Time', 'Trace'})
 	__INVARIANT_RE = re.compile(r'^\s*(?:[-*+]\s+)?(?:\*\*|__)?acceptance\s+invariant(?:\*\*|__)?\s*:\s*(.*)$', re.I)
 	__LEADING_META_RE = re.compile(r'^```json[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*(?:\r?\n\r?\n|\r?\n|$)')
 	__LINK_PATH_RE = re.compile(r'\[[^\]\r\n]+\]\(<?https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/blob/[^/\s#)]+/([^#\s)>]+)(?:#[^)\s>]*)?>?\)', re.I)
@@ -229,6 +232,7 @@ class AtomicIssueContractSpecification:
 	# @used-by :meth:`Df.Harness.Issue.IssueAtomicityVerifier.IssueAtomicityVerifier.build_prompt()`
 	# @used-by tests/61–80/76.py::T76::t1
 	# @used-by tests/61–80/76.py::T76::t7
+	# @used-by tests/61–80/76.py::T76::t8
 	@classmethod
 	def strip_leading_metadata(cls, body: str | None) -> str:
 		raw = body or ''
