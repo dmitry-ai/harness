@@ -51,6 +51,7 @@ def dfh_add_arg_specs(parser: Any, specs: tuple | list) -> None:
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare_pivot()`
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_pivot()`
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
+# @used-by :meth:`Df.Harness.Text.Browser.DiscourseArticleClient.DiscourseArticleClient.execute_cli()`
 def dfh_consume_scratch_input(args: Any, path: Any, payload: bytes, result: dict) -> dict:
 	if not getattr(args, 'consume_input', False) or '-' == str(path):
 		r = result
@@ -111,6 +112,7 @@ def dfh_dump_json(payload: Any, *, stream: Any=None) -> None:
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare_pivot()`
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_pivot()`
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
+# @used-by :meth:`Df.Harness.Text.Browser.DiscourseArticleClient.DiscourseArticleClient.execute_cli()`
 def dfh_load_operation_input(args: Any, path: Any) -> bytes:
 	if getattr(args, 'consume_input', False) and '-' != str(path):
 		dfh_verify_scratch_input_path(args.project, path)

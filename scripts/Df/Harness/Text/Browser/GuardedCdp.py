@@ -32,6 +32,7 @@ class GuardedCdp:
 	# @used-by :meth:`Df.Harness.Text.Browser.BrowserInteractor.BrowserInteractor.exec_cli()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.authenticated_batch()`
 	# @used-by :meth:`Df.Harness.Text.Browser.CdpDomCollector.CdpDomCollector.collect()`
+	# @used-by :meth:`Df.Harness.Text.Browser.DiscourseArticleClient.DiscourseArticleClient.__build_guard()`
 	# @used-by :meth:`Df.Harness.Upwork.JobExtractor.JobExtractor.extract()`
 	# @used-by tests/81–100/88.py::T88::_build_guard
 	# @used-by tests/81–100/88.py::T88::_build_interact_guard
@@ -305,6 +306,7 @@ class GuardedCdp:
 	# "Add GuardedCdp browser-interact CLI for declarative authenticated actions":
 	# https://github.com/dmitry-ai/harness/issues/1325
 	# @used-by :meth:`Df.Harness.Text.Browser.BrowserInteractor.BrowserInteractor.run()`
+	# @used-by :meth:`Df.Harness.Text.Browser.DiscourseArticleClient.DiscourseArticleClient.__request()`
 	@contextmanager
 	def authenticated_session(self, url: str):
 		self.__validate_auth_url(url)
@@ -320,7 +322,10 @@ class GuardedCdp:
 				try:
 					self.__verify_created_auth_context(mux, report['endpoint'], target_id, eff_ctx)
 					page_sid = mux.attach_target(target_id, fallback_ws=self.__fallback_ws(report['endpoint'], target_id) if None is not cdp_call else None)
-					yield {'eval': lambda expr, timeout_ms=5000: mux.send('Runtime.evaluate', {'expression': expr, 'returnByValue': True}, session_id=page_sid, timeout_ms=timeout_ms), 'target_id': target_id}
+					# 2026-12-30
+					# "Add deterministic mage2.pro article linter and guarded Discourse CLI":
+					# https://github.com/dmitry-ai/harness/issues/1332
+					yield {'eval': lambda expr, timeout_ms=5000, await_promise=False: mux.send('Runtime.evaluate', {'awaitPromise': bool(await_promise), 'expression': expr, 'returnByValue': True}, session_id=page_sid, timeout_ms=timeout_ms), 'target_id': target_id}
 				finally:
 					if page_sid:
 						mux.detach_target(page_sid)

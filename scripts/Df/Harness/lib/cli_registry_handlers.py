@@ -66,6 +66,13 @@ def dfh_exec_code_outline(args: Any) -> dict:
 def dfh_exec_control_plane_status(args: Any) -> dict:
 	from Df.Harness.Model.ControlPlaneHealthAuditor import ControlPlaneHealthAuditor
 	return ControlPlaneHealthAuditor.audit(project=getattr(args, 'project', None), run_canary=bool(getattr(args, 'run_canary', False)), opts={'platform': getattr(args, 'platform', None)})
+# 2026-12-30
+# "Add deterministic mage2.pro article linter and guarded Discourse CLI":
+# https://github.com/dmitry-ai/harness/issues/1332
+# @used-by tests/161–180/168.py::T168::t8
+def dfh_exec_discourse_article(args: Any) -> dict:
+	from Df.Harness.Text.Browser.DiscourseArticleClient import DiscourseArticleClient
+	return DiscourseArticleClient.execute_cli(args)
 # 2026-12-21 "Implement standalone code-outline and evidence-excerpt inspection CLI": https://github.com/dmitry-ai/harness/issues/811
 # @used-by unused
 def dfh_exec_evidence_excerpt(args: Any) -> dict:
