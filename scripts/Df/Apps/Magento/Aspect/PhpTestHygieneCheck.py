@@ -6,12 +6,16 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 from Df.Apps.Magento.Common.ComposerModuleLocator import ComposerModuleLocator
+# 2026-12-30
+# "Extract PhpTestStrictRules and ban manual autoloaders, require/eval, and setUpBeforeClass class_exists in PHP tests":
+# https://github.com/dmitry-ai/harness/issues/1426
+from Df.Apps.Magento.Common.MagentoProjectConfig import MagentoProjectConfig
 from Df.Apps.Magento.Common.PhpLexer import PhpLexer
 from Df.Apps.Magento.Common.PhpTestAnalyzer import PhpTestAnalyzer
+from Df.Apps.Magento.Common.PhpTestStrictRules import PhpTestStrictRules
 from Df.Harness.Aspect.Stage import Stage
 from Df.Harness.Aspect.StageContext import StageContext
 from Df.Harness.Aspect.Violation import Violation
-import re
 import tempfile
 # 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 class PhpTestHygieneCheck:
@@ -22,16 +26,8 @@ class PhpTestHygieneCheck:
 	__OM_TARGETS = frozenset({'magento\\framework\\app\\objectmanager', 'objectmanager'})
 	__PHP_STDLIB_VERSIONS: dict[str, tuple[int, int]] = {'array_all': (8, 4), 'array_any': (8, 4), 'array_find': (8, 4), 'array_find_key': (8, 4), 'array_is_list': (8, 1), 'array_key_first': (7, 3), 'array_key_last': (7, 3), 'enum_exists': (8, 1), 'fdatasync': (8, 1), 'fdiv': (8, 0), 'fsync': (8, 1), 'get_debug_type': (8, 0), 'get_resource_id': (8, 0), 'hrtime': (7, 3), 'is_countable': (7, 3), 'json_validate': (8, 3), 'mb_str_split': (7, 4), 'preg_last_error_msg': (8, 0), 'spl_object_id': (7, 2), 'str_contains': (8, 0), 'str_ends_with': (8, 0), 'str_starts_with': (8, 0), 'stream_isatty': (7, 2)}
 	__PHPUNIT_75_ASSERTS = frozenset({'assertdirectorydoesnotexist', 'assertdoesnotmatchregularexpression', 'assertequalscanonicalizing', 'assertequalsignoringcase', 'assertequalswithdelta', 'assertfiledoesnotexist', 'assertisarray', 'assertisbool', 'assertiscallable', 'assertisfloat', 'assertisint', 'assertisiterable', 'assertisnotarray', 'assertisnotbool', 'assertisnotcallable', 'assertisnotfloat', 'assertisnotint', 'assertisnotiterable', 'assertisnotnumeric', 'assertisnotobject', 'assertisnotresource', 'assertisnotscalar', 'assertisnotstring', 'assertisnumeric', 'assertisobject', 'assertisresource', 'assertisscalar', 'assertisstring', 'assertmatchesregularexpression', 'assertstringcontainsstring', 'assertstringcontainsstringignoringcase', 'assertstringnotcontainsstring', 'assertstringnotcontainsstringignoringcase'})
-	__PHPUNIT_BASES = frozenset({'phpunit\\framework\\testcase', 'phpunit_framework_testcase', 'testcase'})
-	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	__PHPUNIT_STATIC_EXACT = frozenset({'any', 'atleastonce', 'createconfiguredstub', 'createstub', 'exactly', 'fail', 'marktestincomplete', 'marktestskipped', 'never', 'once'})
-	__RUNTIME_GLOBALS = frozenset({'df_app', 'df_cfg', 'df_conn', 'df_customer', 'df_db', 'df_module_dir', 'df_om', 'df_order', 'df_product', 'df_quote', 'df_store'})
 	__SOURCE_GREP_ASSERTS = frozenset({'assertcontains', 'assertdoesnotmatchregularexpression', 'assertmatchesregularexpression', 'assertnotcontains', 'assertnotregexp', 'assertregexp', 'assertstringcontainsstring', 'assertstringcontainsstringignoringcase', 'assertstringmatchesformat', 'assertstringnotcontainsstring', 'assertstringnotcontainsstringignoringcase'})
 	__SOURCE_GREP_MATCHERS = frozenset({'preg_match', 'preg_match_all', 'str_contains', 'str_ends_with', 'str_starts_with', 'stripos', 'strpos', 'substr_count'})
-	__STRICT_T_RE = re.compile(r'^t\d{2,}$')
-	__STUB_CREATORS = frozenset({'createconfiguredstub', 'createmock', 'createstub', 'getmockbuilder'})
-	__TEST_METHOD_RE = re.compile(r'^(?:test\w*|t\d+)$')
-	__VERBOSE_TEST_RE = re.compile(r'^(?:test\w*|t\d)$', re.I)
 	__WRITE_TOOLS = frozenset({'apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
 	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 	# @used-by tests/41–60/57.py::T57::_eval
@@ -40,7 +36,7 @@ class PhpTestHygieneCheck:
 		target, bound = self.__resolve_target(ctx)
 		out: list[Violation] = []
 		if None is not target:
-			pkg_root, pkg_name, min_php = self.__locate_package(target, bound)
+			pkg_root, pkg_name, min_php, is_strict = self.__locate_package(target, bound)
 			if self.__is_php_test_path(target, pkg_root):
 				raw = ctx.raw_text() or ''
 				toks, _ = PhpLexer.tokenize(raw)
@@ -53,7 +49,10 @@ class PhpTestHygieneCheck:
 					# 2026-12-27
 					# "Strict mage2pro PHPUnit hygiene":
 					# https://github.com/dmitry-ai/harness/issues/1076
-					out.extend(self.__check_mage2pro_strict((raw, toks, classes), ctx.baseline_text(), pkg_name, rel))
+					# 2026-12-30
+					# "Extract PhpTestStrictRules and ban manual autoloaders, require/eval, and setUpBeforeClass class_exists in PHP tests":
+					# https://github.com/dmitry-ai/harness/issues/1426
+					out.extend(self.__check_mage2pro_strict((raw, toks, classes), ctx.baseline_text(), is_strict, rel))
 					out.extend(self.__check_object_manager(toks, classes, aliases, rel))
 					out.extend(self.__check_php_version(toks, global_calls, min_php, rel))
 		return tuple(out)
@@ -74,7 +73,7 @@ class PhpTestHygieneCheck:
 			defined: set[str] = set()
 			for info in classes:
 				defined.update(info['methods'])
-				if cls.__is_test_class(info):
+				if PhpTestStrictRules.is_test_class(info):
 					ext = info['extends']
 					ok_base = 'df\\core\\testcase' == ext or (ext.startswith(('df\\', 'dfe\\')) and ext.endswith(('\\testcase', '\\caset')))
 					if not ok_base:
@@ -84,13 +83,16 @@ class PhpTestHygieneCheck:
 				out.append(Violation(aspect_id=cls.ASPECT_ID, rule_ref=cls.RULE_REF, message=f"MAGENTO-2 ({rel}): PHPUnit 7.5+ assertion(s) {', '.join(bad_pu[:4])} prohibited in mage2pro/* tests without local polyfill"))
 		return out
 	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
+	# 2026-12-30
+	# "Extract PhpTestStrictRules and ban manual autoloaders, require/eval, and setUpBeforeClass class_exists in PHP tests":
+	# https://github.com/dmitry-ai/harness/issues/1426
 	# @used-by :meth:`PhpTestHygieneCheck.evaluate()`
 	@classmethod
-	def __check_mage2pro_strict(cls, cur_ctx: tuple[str, Sequence[tuple[str, str]], list[dict[str, Any]]], base_raw: str | None, pkg_name: str, rel: str) -> list[Violation]:
+	def __check_mage2pro_strict(cls, cur_ctx: tuple[str, Sequence[tuple[str, str]], list[dict[str, Any]]], base_raw: str | None, is_strict: bool, rel: str) -> list[Violation]:
 		r: list[Violation] = []
-		if pkg_name.startswith('mage2pro/'):
-			cur = cls.__collect_strict_parsed(*cur_ctx, rel)
-			credits = Counter((k for k, _ in cls.__collect_mage2pro_strict(base_raw, rel))) if None is not base_raw else Counter()
+		if is_strict:
+			cur = PhpTestStrictRules.collect_strict_parsed(*cur_ctx, rel)
+			credits = Counter((k for k, _ in PhpTestStrictRules.collect_strict_raw(base_raw, rel))) if None is not base_raw else Counter()
 			for k, m in cur:
 				if 0 < credits[k]:
 					credits[k] -= 1
@@ -129,22 +131,6 @@ class PhpTestHygieneCheck:
 	def __class_restores_om(cls, toks: Sequence[tuple[str, str]], c: dict[str, Any]) -> bool:
 		cls_toks = toks[c['span'][0]:c['span'][1]]
 		return any((cls.__has_om_restore(toks[s:e], cls_toks, c['aliases']) for nm, (s, e) in c['methods'].items() if nm in ('teardown', 'teardownafterclass')))
-	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`PhpTestHygieneCheck.__check_mage2pro_strict()`
-	@classmethod
-	def __collect_mage2pro_strict(cls, raw: str, rel: str) -> list[tuple[tuple[str, str], str]]:
-		toks, _ = PhpLexer.tokenize(raw or '')
-		return cls.__collect_strict_parsed(raw, toks, PhpTestAnalyzer.parse_structure(toks)[0], rel) if toks else []
-	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`PhpTestHygieneCheck.__check_mage2pro_strict()`
-	# @used-by :meth:`PhpTestHygieneCheck.__collect_mage2pro_strict()`
-	@classmethod
-	def __collect_strict_parsed(cls, raw: str, toks: Sequence[tuple[str, str]], classes: list[dict[str, Any]], rel: str) -> list[tuple[tuple[str, str], str]]:
-		r: list[tuple[tuple[str, str], str]] = []
-		r.extend(cls.__strict_class_items(toks, classes, rel))
-		r.extend(cls.__strict_call_items(toks, classes, rel))
-		r.extend(cls.__strict_spacing_items(raw, classes, rel))
-		return r
 	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 	# @used-by :meth:`PhpTestHygieneCheck.__scope_has_source_grep()`
 	@classmethod
@@ -191,16 +177,25 @@ class PhpTestHygieneCheck:
 					r = True
 					break
 		return r
-	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`PhpTestHygieneCheck.__strict_methods_and_setup()`
-	@classmethod
-	def __has_runtime_ref(cls, c_toks: Sequence[tuple[str, str]], info: dict[str, Any]) -> bool:
-		c_glob, _ = PhpTestAnalyzer.collect_calls(c_toks)
-		if bool(c_glob & cls.__RUNTIME_GLOBALS):
-			r = True
-		else:
-			ns, aliases = (info['ns'], info['aliases'])
-			r = any(('ID' == k and ('objectmanager' == v.lower() or PhpTestAnalyzer.resolve_name(v, ns, aliases) in cls.__OM_TARGETS or PhpTestAnalyzer.resolve_name(v, ns, aliases).endswith('\\objectmanager')) for k, v in c_toks))
+	# 2026-12-30
+	# "Extract PhpTestStrictRules and ban manual autoloaders, require/eval, and setUpBeforeClass class_exists in PHP tests":
+	# https://github.com/dmitry-ai/harness/issues/1426
+	# @used-by :meth:`PhpTestHygieneCheck.__is_strict_pkg()`
+	@staticmethod
+	def __find_magento_project(pkg_root: Path, bound: Path | None, tmp_root: Path) -> Path | None:
+		from Df.Harness.Arch.RepoOwnerResolver import RepoOwnerResolver
+		r: Path | None = None
+		for base in (bound, pkg_root):
+			if None is base:
+				continue
+			in_tmp = base.is_relative_to(tmp_root)
+			hit = next((a for a in (base, *base.parents) if (not (in_tmp and (a == tmp_root or (not a.is_relative_to(tmp_root))))) and ((a / 'ꘖ/apps/magento/config.json').is_file() or (a / '_/ꘖ/apps/magento/config.json').is_file())), None)
+			if None is hit:
+				own = RepoOwnerResolver.resolve_repo_owner(base, allow_registry_scan=False, standalone_fallback=False)
+				hit = own if None is not own and ((own / 'ꘖ/apps/magento/config.json').is_file() or (own / '_/ꘖ/apps/magento/config.json').is_file()) else None
+			if None is not hit:
+				r = hit
+				break
 		return r
 	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 	# @used-by :meth:`PhpTestHygieneCheck.evaluate()`
@@ -213,25 +208,29 @@ class PhpTestHygieneCheck:
 			rel_parts = target.relative_to(base).parts if target.is_relative_to(base) else (target.parent.name, target.name)
 			r = name_low.endswith('test.php') or any((seg.lower() in ('test', 'tests') for seg in rel_parts[:-1]))
 		return r
-	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
-	# @used-by :meth:`PhpTestHygieneCheck.__check_mage2pro_phpunit()`
-	# @used-by :meth:`PhpTestHygieneCheck.__strict_call_items()`
-	# @used-by :meth:`PhpTestHygieneCheck.__strict_class_items()`
-	# @used-by :meth:`PhpTestHygieneCheck.__strict_spacing_items()`
+	# 2026-12-30
+	# "Extract PhpTestStrictRules and ban manual autoloaders, require/eval, and setUpBeforeClass class_exists in PHP tests":
+	# https://github.com/dmitry-ai/harness/issues/1426
+	# @used-by :meth:`PhpTestHygieneCheck.__locate_package()`
 	@classmethod
-	def __is_test_class(cls, info: dict[str, Any]) -> bool:
-		ext = info['extends']
-		# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-		is_pu = ext in cls.__PHPUNIT_BASES or ext.endswith(('\\testcase', '\\caset'))
-		has_tm = any((bool(cls.__TEST_METHOD_RE.match(m)) for m in info['methods']))
-		return is_pu or info['name'].lower().endswith('test') or has_tm
+	def __is_strict_pkg(cls, pkg_root: Path, pkg_name: str, req: Any, bound: Path | None) -> bool:
+		req_keys = {str(k).strip().lower() for k in req} if isinstance(req, dict) else set()
+		r = pkg_name.startswith('mage2pro/') or 'mage2pro/core' in req_keys
+		if (not r) and pkg_name:
+			proj = cls.__find_magento_project(pkg_root, bound, Path(tempfile.gettempdir()).resolve())
+			if None is not proj:
+				try:
+					r = MagentoProjectConfig.load(proj).is_owned_module(pkg_name)
+				except (FileNotFoundError, OSError, ValueError):
+					r = False
+		return r
 	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 	# @used-by :meth:`PhpTestHygieneCheck.evaluate()`
 	@classmethod
-	def __locate_package(cls, target: Path, bound: Path | None) -> tuple[Path, str, tuple[int, int] | None]:
+	def __locate_package(cls, target: Path, bound: Path | None) -> tuple[Path, str, tuple[int, int] | None, bool]:
 		tmp_root = Path(tempfile.gettempdir()).resolve()
 		in_tmp = target.is_relative_to(tmp_root)
-		pkg_root, pkg_name, php_req = (bound if None is not bound else target.parent, '', '')
+		pkg_root, pkg_name, php_req, req = (bound if None is not bound else target.parent, '', '', None)
 		for anc in target.parents:
 			if in_tmp and (anc == tmp_root or (not anc.is_relative_to(tmp_root))):
 				break
@@ -244,7 +243,7 @@ class PhpTestHygieneCheck:
 				break
 			if None is not bound and anc == bound:
 				break
-		return (pkg_root, pkg_name, PhpTestAnalyzer.parse_min_php(php_req, pkg_name))
+		return (pkg_root, pkg_name, PhpTestAnalyzer.parse_min_php(php_req, pkg_name), cls.__is_strict_pkg(pkg_root, pkg_name, req, bound))
 	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 	# @used-by :meth:`PhpTestHygieneCheck.evaluate()`
 	@classmethod
@@ -275,68 +274,3 @@ class PhpTestHygieneCheck:
 						r = True
 						break
 		return r
-	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`PhpTestHygieneCheck.__collect_strict_parsed()`
-	@classmethod
-	def __strict_call_items(cls, toks: Sequence[tuple[str, str]], classes: list[dict[str, Any]], rel: str) -> list[tuple[tuple[str, str], str]]:
-		out: list[tuple[tuple[str, str], str]] = []
-		for c in classes:
-			if cls.__is_test_class(c):
-				cls.__strict_method_calls(toks, c, rel, out)
-		return out
-	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`PhpTestHygieneCheck.__collect_strict_parsed()`
-	@classmethod
-	def __strict_class_items(cls, toks: Sequence[tuple[str, str]], classes: list[dict[str, Any]], rel: str) -> list[tuple[tuple[str, str], str]]:
-		out: list[tuple[tuple[str, str], str]] = []
-		for info in classes:
-			if not cls.__is_test_class(info):
-				continue
-			cname = info['name']
-			if cname.lower().endswith('test'):
-				out.append((('class_suffix', cname), f"MAGENTO-2 ({rel}): mage2pro/* test class '{cname}' must omit redundant 'Test' suffix"))
-			cls.__strict_methods_and_setup(toks, info, rel, out)
-		return out
-	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`PhpTestHygieneCheck.__strict_call_items()`
-	@classmethod
-	def __strict_method_calls(cls, toks: Sequence[tuple[str, str]], info: dict[str, Any], rel: str, out: list[tuple[tuple[str, str], str]]) -> None:
-		cname, defined = (info['name'], set(info['methods']))
-		for mname, (ms, me) in sorted(info['methods'].items()):
-			mtoks = PhpTestAnalyzer.strip_anon_classes(toks[ms:me])
-			for fn in PhpTestAnalyzer.collect_this_calls(mtoks):
-				if fn not in defined and (fn in cls.__PHPUNIT_STATIC_EXACT or fn.startswith('assert')):
-					out.append((('dynamic_static_call', f'{cname}.{mname}:{fn}'), f"MAGENTO-2 ({rel}): call PHPUnit static method '{fn}()' via self:: instead of $this->"))
-			for _ in range(PhpTestAnalyzer.count_set_accessible_calls(mtoks)):
-				out.append((('deprecated_set_accessible', f'{cname}.{mname}'), f'MAGENTO-2 ({rel}): deprecated ReflectionProperty::setAccessible() prohibited in mage2pro/* tests'))
-			for var_name, need in PhpTestAnalyzer.find_stub_var_overwrites(mtoks, info['ns'], info['aliases']):
-				iface = '&MockObject' if 'mockobject' == need else '&Stub'
-				out.append((('stub_var_overwrite', f'{cname}.{mname}:{var_name}:{need}'), f"MAGENTO-2 ({rel}): @var on {var_name} must use intersection type '{iface}' to preserve PHPUnit mock/stub methods"))
-	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`PhpTestHygieneCheck.__strict_class_items()`
-	@classmethod
-	def __strict_methods_and_setup(cls, toks: Sequence[tuple[str, str]], info: dict[str, Any], rel: str, out: list[tuple[tuple[str, str], str]]) -> None:
-		cname = info['name']
-		for m in info.get('method_meta') or ():
-			mn = m['name']
-			if 'public' != m['visibility'] or mn.startswith('__'):
-				continue
-			if cls.__VERBOSE_TEST_RE.match(mn) or (m['has_test_tag'] and (not cls.__STRICT_T_RE.match(mn))):
-				out.append((('method_name', f'{cname}.{mn}'), f"MAGENTO-2 ({rel}): mage2pro/* test method '{mn}' must use short zero-padded t00/t01.. naming"))
-			elif cls.__STRICT_T_RE.match(mn) and (not m['has_test_tag']):
-				out.append((('missing_test_tag', f'{cname}.{mn}'), f"MAGENTO-2 ({rel}): mage2pro/* test method '{mn}' requires @test PHPDoc tag"))
-		c_toks = toks[info['span'][0]:info['span'][1]]
-		_, c_mem = PhpTestAnalyzer.collect_calls(c_toks)
-		if bool(c_mem & cls.__STUB_CREATORS) and (not cls.__has_runtime_ref(c_toks, info)) and 'setup' not in info['methods']:
-			out.append((('missing_empty_setup', cname), f"MAGENTO-2 ({rel}): stub/mock mage2pro/* test '{cname}' must override protected function setUp():void {{}} to skip Magento HTTP bootstrap"))
-	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`PhpTestHygieneCheck.__collect_strict_parsed()`
-	@classmethod
-	def __strict_spacing_items(cls, raw: str, classes: list[dict[str, Any]], rel: str) -> list[tuple[tuple[str, str], str]]:
-		t_names = {c['name'].lower() for c in classes if cls.__is_test_class(c)}
-		out: list[tuple[tuple[str, str], str]] = []
-		if t_names:
-			for cname, pair_id, ln, gap in PhpTestAnalyzer.find_member_spacing_issues(raw, t_names):
-				kind = 'missing' if 0 == gap else f'{gap}'
-				out.append((('member_spacing', f'{cname}:{pair_id}'), f"MAGENTO-2 ({rel}:{ln}): class '{cname}' has {kind} blank line(s) between members (II/A.1.3 requires exactly 1)"))
-		return out

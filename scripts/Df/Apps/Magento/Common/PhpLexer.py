@@ -345,9 +345,9 @@ class PhpLexer:
 	# 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoCoreReuseCheck.MagentoCoreReuseCheck.__collect_issues()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.MagentoModuleMirrorCompatCheck.MagentoModuleMirrorCompatCheck.__check_php_optional_types()`
-	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__collect_mage2pro_strict()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Common.PhpAstAbiExtractor.PhpAstAbiExtractor.__tokenize()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestStrictRules.PhpTestStrictRules.collect_strict_raw()`
 	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationRecipes.WinAdaptationRecipes.__find_php_close()`
 	# @used-by :meth:`Df.Apps.Magento.Common.WinAdaptationRecipes.WinAdaptationRecipes.__lex_php_code()`
 	@classmethod

@@ -207,6 +207,8 @@ class PhpTestAnalyzer:
 				act['ends'].append(ln)
 	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__scope_has_source_grep()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestStrictRules.PhpTestStrictRules.__collect_preload_items()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestStrictRules.PhpTestStrictRules.__strict_bootstrap_items()`
 	# @used-by :meth:`PhpTestAnalyzer.collect_calls()`
 	@classmethod
 	def classify_call(cls, toks: Sequence[tuple[str, str]], i: int) -> str:
@@ -223,10 +225,10 @@ class PhpTestAnalyzer:
 	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__arg_reads_php()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__has_om_restore()`
-	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__has_runtime_ref()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__scope_has_source_grep()`
-	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__strict_methods_and_setup()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.evaluate()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestStrictRules.PhpTestStrictRules.__has_runtime_ref()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestStrictRules.PhpTestStrictRules.__strict_methods_and_setup()`
 	@classmethod
 	def collect_calls(cls, toks: Sequence[tuple[str, str]]) -> tuple[set[str], set[str]]:
 		global_calls, member_calls = (set(), set())
@@ -248,17 +250,17 @@ class PhpTestAnalyzer:
 				guarded.add(toks[i + 2][1].strip('\'"').lstrip('\\').lower())
 		return guarded
 	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__strict_method_calls()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestStrictRules.PhpTestStrictRules.__strict_method_body()`
 	@staticmethod
 	def collect_this_calls(toks: Sequence[tuple[str, str]]) -> list[str]:
 		return [toks[i + 2][1].lower() for i in range(len(toks) - 3) if ('VAR', '$this') == toks[i] and ('OP', '->') == toks[i + 1] and 'ID' == toks[i + 2][0] and ('OP', '(') == toks[i + 3]]
 	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__strict_method_calls()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestStrictRules.PhpTestStrictRules.__strict_method_body()`
 	@staticmethod
 	def count_set_accessible_calls(toks: Sequence[tuple[str, str]]) -> int:
 		return sum((1 for i in range(len(toks) - 2) if ('OP', '->') == toks[i] and 'ID' == toks[i + 1][0] and 'setaccessible' == toks[i + 1][1].lower() and ('OP', '(') == toks[i + 2]))
 	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__strict_spacing_items()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestStrictRules.PhpTestStrictRules.__strict_spacing_items()`
 	@classmethod
 	def find_member_spacing_issues(cls, raw_text: str, target_classes: set[str]) -> list[tuple[str, str, int, int]]:
 		norm = str(raw_text or '').replace('\r\n', '\n').replace('\r', '\n')
@@ -274,7 +276,7 @@ class PhpTestAnalyzer:
 			cls.__step_spacing_chars(code, ln, st, (raw_lines, code_lines, out))
 		return out
 	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__strict_method_calls()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestStrictRules.PhpTestStrictRules.__strict_method_body()`
 	@classmethod
 	def find_stub_var_overwrites(cls, toks: Sequence[tuple[str, str]], ns: str, aliases: dict[str, str]) -> list[tuple[str, str]]:
 		out, n = ([], len(toks))
@@ -296,8 +298,8 @@ class PhpTestAnalyzer:
 		lows = [b for br in re.split(r'\|\|?', constraint or '') if None is not (b := cls.__parse_branch_min(br))]
 		return min(lows) if lows else ((7, 1) if pkg_name.startswith('mage2pro/') else None)
 	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
-	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__collect_mage2pro_strict()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.evaluate()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestStrictRules.PhpTestStrictRules.collect_strict_raw()`
 	@classmethod
 	def parse_structure(cls, toks: Sequence[tuple[str, str]]) -> tuple[list[dict[str, Any]], dict[str, str]]:
 		ns, aliases, classes, i, n = ('', {}, [], 0, len(toks))
@@ -332,7 +334,7 @@ class PhpTestAnalyzer:
 	# 2026-12-27 "Implement PhpTestHygieneCheck Magento app aspect": https://github.com/dmitry-ai/harness/issues/1020
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__has_om_restore()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__has_om_set_instance()`
-	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__has_runtime_ref()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestStrictRules.PhpTestStrictRules.__has_runtime_ref()`
 	# @used-by :meth:`PhpTestAnalyzer.__check_stub_doc()`
 	# @used-by :meth:`PhpTestAnalyzer.__parse_class()`
 	@staticmethod
@@ -351,7 +353,7 @@ class PhpTestAnalyzer:
 				r = f"{ns.strip('\\').lower()}\\{s.lower()}" if ns else s.lower()
 		return r
 	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
-	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__strict_method_calls()`
+	# @used-by :meth:`Df.Apps.Magento.Common.PhpTestStrictRules.PhpTestStrictRules.__strict_method_calls()`
 	@staticmethod
 	def strip_anon_classes(toks: Sequence[tuple[str, str]]) -> list[tuple[str, str]]:
 		out, i, n = ([], 0, len(toks))

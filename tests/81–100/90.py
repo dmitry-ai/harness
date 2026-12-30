@@ -132,8 +132,61 @@ class T90(unittest.TestCase):
 		stub = "<?php\nnamespace Df\\Framework\\Test;\nfinal class EmptyStub extends \\Df\\Core\\TestCase {\n\t/** @test */\n\tfunction t01():void {$x = 1;}\n}"
 		ok_stub, _ = SubstantiveTestChecker('Framework/Test/EmptyStub.php', stub).check_content()
 		self.assertFalse(ok_stub)
+	# 2026-12-30
+	# "Extract PhpTestStrictRules and ban manual autoloaders, require/eval, and setUpBeforeClass class_exists in PHP tests":
+	# https://github.com/dmitry-ai/harness/issues/1426
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			m2p = self._seed(Path(td).resolve())
+			bad_al = '\n'.join(('<?php', 'namespace Df\\Catalog\\Test;', 'final class Img extends \\Df\\Core\\TestCase {', '\tstatic function setUpBeforeClass():void {', '\t\tspl_autoload_register(static function():void {});', '\t\tclass_exists(\\stdClass::class);', '\t\tinterface_exists(\\Countable::class);', '\t}', '', '\t/** @test */', '\tfunction t01():void {self::assertTrue(true);}', '}'))
+			bad_req = '\n'.join(('<?php', 'namespace Df\\Catalog\\Test;', 'final class Req extends \\Df\\Core\\TestCase {', '\t/** @test */', '\tfunction t01():void {', '\t\trequire_once "a.php";', '\t\teval("1;");', '\t\tself::assertTrue(true);', '\t}', '}'))
+			ok_m = '\n'.join(('<?php', 'namespace Df\\Catalog\\Test;', 'final class Ok extends \\Df\\Core\\TestCase {', '\t/** @test */', '\tfunction t01():void {', '\t\t$m = $this->createMock(\\stdClass::class);', '\t\t$m->require("x");', '\t\tself::assertNotNull($m);', '\t}', '', '\tprotected function setUp():void {}', '}'))
+			v_al = [v.message.lower() for v in self._eval(m2p, 'Catalog/Test/Img.php', bad_al)]
+			v_rq = [v.message.lower() for v in self._eval(m2p, 'Catalog/Test/Req.php', bad_req)]
+			self.assertTrue(any(('spl_autoload_register' in m for m in v_al)) and any(('class_exists' in m for m in v_al)) and any(('interface_exists' in m for m in v_al)), v_al)
+			self.assertTrue(any(('require_once' in m for m in v_rq)) and any(('eval' in m for m in v_rq)), v_rq)
+			self.assertEqual((), self._eval(m2p, 'Catalog/Test/Ok.php', ok_m))
+	# 2026-12-30
+	# "Extract PhpTestStrictRules and ban manual autoloaders, require/eval, and setUpBeforeClass class_exists in PHP tests":
+	# https://github.com/dmitry-ai/harness/issues/1426
+	# @used-by :mod:`unittest`
+	def t12(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			ngp = self._seed(root, 'ngp/core', req={'mage2pro/core': '*', 'php': '>=7.4.0'})
+			owned = self._seed(root, 'acme/owned', req={'php': '>=7.4.0'})
+			ext = self._seed(root, 'third/pkg', req={'php': '>=7.4.0'})
+			cfg = root / 'ꘖ/apps/magento/config.json'
+			cfg.parent.mkdir(parents=True, exist_ok=True)
+			cfg.write_text(json.dumps({'owned_modules': {'acme/owned': {'scope': 'dedicated'}}}), encoding='utf-8')
+			bad = '\n'.join(('<?php', 'namespace Ngp\\Core\\Test;', 'final class Sample extends \\PHPUnit\\Framework\\TestCase {', '\t/** @test */', '\tfunction t01():void {', '\t\tspl_autoload_unregister(static function():void {});', '\t\tinclude "b.php";', '\t\t$s = $this->createStub(\\stdClass::class);', '\t\tself::assertNotNull($s);', '\t}', '', '\tprotected function setUp():void {}', '}'))
+			v_ngp = [v.message.lower() for v in self._eval(ngp, 'Test/Sample.php', bad)]
+			v_own = [v.message.lower() for v in self._eval(owned, 'Test/Sample.php', bad)]
+			self.assertTrue(any(('spl_autoload_unregister' in m for m in v_ngp)) and any(('include' in m for m in v_ngp)) and any(('createstub' in m for m in v_ngp)), v_ngp)
+			self.assertTrue(any(('spl_autoload_unregister' in m for m in v_own)) and any(('createstub' in m for m in v_own)), v_own)
+			self.assertEqual((), self._eval(ext, 'Test/Unit/ExtTest.php', '\n'.join(('<?php', 'namespace Third\\Pkg\\Test;', 'final class ExtTest extends \\PHPUnit\\Framework\\TestCase {', '\tfunction testBar():void {self::assertTrue(true);}', '}'))))
+	# 2026-12-30
+	# "Extract PhpTestStrictRules and ban manual autoloaders, require/eval, and setUpBeforeClass class_exists in PHP tests":
+	# https://github.com/dmitry-ai/harness/issues/1426
+	# @used-by :mod:`unittest`
+	def t13(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			m2p = self._seed(root)
+			ngp = self._seed(root, 'ngp/core', req={'mage2pro/core': '*', 'php': '>=7.4.0'})
+			php8_ok = '\n'.join(('<?php', 'namespace Df\\Require\\Test;', 'use Foo\\Include\\Bar;', 'final class Ok extends \\Df\\Core\\TestCase {', '\tpublic const int REQUIRE = 1;', '', '\t/** @test */', '\tfunction t01():void {', '\t\t$m = $this->createMock(\\stdClass::class);', '\t\t$m->go(include: true, require: 1);', '\t\tself::assertNotNull($m);', '\t}', '', '\tprotected function setUp():void {}', '}'))
+			self.assertEqual((), self._eval(m2p, 'Catalog/Test/Ok.php', php8_ok))
+			base_p = '\n'.join(('<?php', 'namespace Df\\Catalog\\Test;', 'final class R extends \\Df\\Core\\TestCase {', '\tstatic function setUpBeforeClass():void {class_exists(\\stdClass::class);}', '}'))
+			more_p = base_p.replace('class_exists(\\stdClass::class);', 'class_exists(\\stdClass::class); class_exists(\\Countable::class);')
+			self.assertEqual(1, len(self._eval(m2p, 'Catalog/Test/R.php', more_p, base=base_p)))
+			direct = '\n'.join(('<?php', 'namespace Ngp\\Core\\Test;', 'final class Clean extends \\PHPUnit\\Framework\\TestCase {', '\t/** @test */', '\tfunction t01():void {self::assertNotNull(self::createStub(\\stdClass::class));}', '}'))
+			self.assertEqual((), self._eval(ngp, 'Test/Clean.php', direct))
 	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
 	# @used-by :meth:`T90.t1()`
+	# @used-by :meth:`T90.t11()`
+	# @used-by :meth:`T90.t12()`
+	# @used-by :meth:`T90.t13()`
 	# @used-by :meth:`T90.t2()`
 	# @used-by :meth:`T90.t3()`
 	# @used-by :meth:`T90.t4()`
@@ -149,6 +202,9 @@ class T90(unittest.TestCase):
 		return PhpTestHygieneCheck().evaluate(StageContext(stage=Stage.PRE_TOOL, target=tgt, raw_text=php, baseline_text=base))
 	# 2026-12-27 "Strict mage2pro PHPUnit hygiene": https://github.com/dmitry-ai/harness/issues/1076
 	# @used-by :meth:`T90.t1()`
+	# @used-by :meth:`T90.t11()`
+	# @used-by :meth:`T90.t12()`
+	# @used-by :meth:`T90.t13()`
 	# @used-by :meth:`T90.t2()`
 	# @used-by :meth:`T90.t3()`
 	# @used-by :meth:`T90.t4()`
@@ -158,8 +214,8 @@ class T90(unittest.TestCase):
 	# @used-by :meth:`T90.t8()`
 	# @used-by :meth:`T90.t9()`
 	@staticmethod
-	def _seed(root: Path, name: str='mage2pro/core') -> Path:
+	def _seed(root: Path, name: str='mage2pro/core', *, req: dict[str, str] | None=None) -> Path:
 		pkg = root / 'vendor' / name
 		pkg.mkdir(parents=True, exist_ok=True)
-		(pkg / 'composer.json').write_text(json.dumps({'name': name, 'require': {'php': '>=7.1.0'}, 'type': 'magento2-module'}), encoding='utf-8')
+		(pkg / 'composer.json').write_text(json.dumps({'name': name, 'require': req or {'php': '>=7.1.0'}, 'type': 'magento2-module'}), encoding='utf-8')
 		return pkg
