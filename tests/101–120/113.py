@@ -158,6 +158,24 @@ class T113(unittest.TestCase):
 		self.assertEqual(body, HeaderRenderer.strip_leading(rendered))
 		rf.write_text(rendered, encoding='utf-8', newline='\n')
 		self.assertEqual({'decision': 'allow'}, dfh_evaluate_prepared_match({'prepared': {'response_file': str(rf)}}, body.rstrip('\n')))
+	# 2026-12-30
+	# "Register Freestyle Mode metadata key in HeaderRenderer.HARNESS_TOP_KEYS":
+	# https://github.com/dmitry-ai/harness/issues/1306
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		d = self._TMP_ROOT / 't8'
+		d.mkdir(parents=True, exist_ok=True)
+		rf = d / '630.md'
+		body = '# 1. Analysis\n\nFreestyle turn output.  \n'
+		meta = {'Freestyle Mode': {'Epoch': 1, 'Reason': 'User /df--freestyle', 'Status': 'active', 'Trigger': 'slash_command'}, 'Journal': {'Step': [630]}, 'Project': {'Name': 'Demo', 'Path': 'C:/work/demo'}, 'Time': {'Response': '2026-12-30 03:30:00 UTC+3'}}
+		rendered = HeaderRenderer(meta).render() + body
+		parsed, clean = HeaderRenderer.extract_leading(rendered)
+		self.assertIsNotNone(parsed)
+		self.assertEqual('active', parsed['Freestyle Mode']['Status'])
+		self.assertEqual(body, clean)
+		self.assertEqual(body, HeaderRenderer.strip_leading(rendered))
+		rf.write_text(rendered, encoding='utf-8', newline='\n')
+		self.assertEqual({'decision': 'allow'}, dfh_evaluate_prepared_match({'prepared': {'response_file': str(rf)}}, body.rstrip('\n')))
 	# 2026-12-28
 	# "Decouple verified terminal blocked-report escalations from ask_question refusal banner":
 	# https://github.com/dmitry-ai/harness/issues/1165
