@@ -112,6 +112,28 @@ class T123(unittest.TestCase):
 			self.assertEqual([u102, u105], prov.unparented_multi_commit_urls(vendor_repo, self._SLUG, {u102, u105}, {u102: ti[u102], u105: ti[u105]}, {self._WS_ROOT, self._WS_ROOT / 'site'}, p_fn))
 			self.assertEqual([u102, u103], prov.unparented_multi_commit_urls(sub_repo, self._SLUG, {u102, u103}, {u102: ti[u102], u103: ti[u103]}, {self._WS_ROOT, self._WS_ROOT / 'site'}, p_fn))
 			self.assertEqual([u102, u103], prov.unparented_multi_commit_urls(vendor_repo, self._SLUG, {u102, u103}, {u102: ti[u102], u103: ti[u103]}, {self._WS_ROOT, vendor_repo}, p_fn))
+	# 2026-12-30
+	# "Allow distinct pushed semver release batches in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1390
+	# @used-by :mod:`unittest`
+	def t7(self) -> None:
+		u102, u103, u105 = (self._URLS[n] for n in (102, 103, 105))
+		rc = ReadCache()
+		with patch.object(ImmutableGitReadCache, 'read_text', return_value='11.7.2\n2026-12-30\n') as m_rt:
+			self.assertEqual(('11.7.2', '2026-12-30'), rc.tags_for_commit(self._EXT_REPO, 'a' * 40))
+			self.assertEqual(('11.7.2', '2026-12-30'), rc.tags_for_commit(self._EXT_REPO, 'a' * 40))
+			self.assertEqual(1, m_rt.call_count)
+		ti = {u: {'actions': ['create', 'close'] if 105 != n else ['create'], 'number': n, 'repo': self._SLUG, 'state': 'closed' if 105 != n else 'open', 'url': u} for n, u in ((102, u102), (103, u103), (105, u105))}
+		shas = {u102: 'a' * 40, u103: 'b' * 40, u105: 'c' * 40}
+		mk = lambda tmap, up=True: TurnProvenanceRepository(EvidenceWorkspace(), self._WS_ROOT, [], SimpleNamespace(files_for_issue=lambda *_a: {'same.php'}, find_commit_for_issue=lambda _r, u, _f: shas.get(u, ''), is_commit_on_upstream=lambda _r, _s: up, staged_paths=lambda _r: set(), tags_for_commit=lambda _r, s: tmap.get(s, ())))
+		p_fn = lambda _s, _n, **_k: None
+		with self._temp_ws():
+			self.assertEqual([], mk({'a' * 40: ('11.7.2',), 'b' * 40: ('11.7.3',)}).unparented_multi_commit_urls(self._EXT_REPO, self._SLUG, {u102, u103}, {u102: ti[u102], u103: ti[u103]}, {self._WS_ROOT, self._EXT_REPO}, p_fn))
+			self.assertEqual([u102, u103], mk({'a' * 40: ('11.7.2',), 'b' * 40: ('11.7.3',)}).unparented_multi_commit_urls(self._EXT_REPO, self._SLUG, {u102, u103}, {u102: ti[u102], u103: ti[u103]}, {self._WS_ROOT, self._EXT_REPO}, p_fn, impl_m_roots=('M-1', 'M-2')))
+			self.assertEqual([u102, u103], mk({'a' * 40: ('2026-12-30',), 'b' * 40: ('11.7.3',)}).unparented_multi_commit_urls(self._EXT_REPO, self._SLUG, {u102, u103}, {u102: ti[u102], u103: ti[u103]}, {self._WS_ROOT, self._EXT_REPO}, p_fn))
+			self.assertEqual([u102, u103], mk({'a' * 40: ('11.7.2',), 'b' * 40: ('11.7.2',)}).unparented_multi_commit_urls(self._EXT_REPO, self._SLUG, {u102, u103}, {u102: ti[u102], u103: ti[u103]}, {self._WS_ROOT, self._EXT_REPO}, p_fn))
+			self.assertEqual([u102, u103], mk({'a' * 40: ('11.7.2',), 'b' * 40: ('11.7.3',)}, up=False).unparented_multi_commit_urls(self._EXT_REPO, self._SLUG, {u102, u103}, {u102: ti[u102], u103: ti[u103]}, {self._WS_ROOT, self._EXT_REPO}, p_fn))
+			self.assertEqual([u102, u105], mk({'a' * 40: ('11.7.2',), 'c' * 40: ('11.7.4',)}).unparented_multi_commit_urls(self._EXT_REPO, self._SLUG, {u102, u105}, {u102: ti[u102], u105: ti[u105]}, {self._WS_ROOT, self._EXT_REPO}, p_fn))
 	# 2026-12-29
 	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
 	# https://github.com/dmitry-ai/harness/issues/1208
@@ -171,6 +193,7 @@ class T123(unittest.TestCase):
 	# @used-by :meth:`T123.t3()`
 	# @used-by :meth:`T123.t4()`
 	# @used-by :meth:`T123.t6()`
+	# @used-by :meth:`T123.t7()`
 	@classmethod
 	@contextmanager
 	def _temp_ws(cls):

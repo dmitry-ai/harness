@@ -18,6 +18,7 @@ class ReadCache:
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__init__()`
 	# @used-by :meth:`Df.Harness.Issue.TurnProvenanceRepository.TurnProvenanceRepository.__init__()`
 	# @used-by tests/121–140/123.py::T123::t5
+	# @used-by tests/121–140/123.py::T123::t7
 	# @used-by tests/21–40/29.py::T29::t1
 	# @used-by tests/21–40/29.py::T29::t12
 	# @used-by tests/21–40/29.py::T29::t5
@@ -26,6 +27,10 @@ class ReadCache:
 		# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 		self.__log_cache: dict[tuple[Path, str], tuple[dict[str, str], dict[str, list[str]], dict[str, set[str]], dict[str, list[str]], bool]] = {}
 		self.__status_cache: dict[tuple[Path, str], list[tuple[str, str, str]]] = {}
+		# 2026-12-30
+		# "Allow distinct pushed semver release batches in TurnProvenanceRepository":
+		# https://github.com/dmitry-ai/harness/issues/1390
+		self.__tag_cache: dict[tuple[Path, str], tuple[str, ...]] = {}
 		# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
 		self.__upstream_ancestor_cache: dict[tuple[Path, str, str], bool] = {}
 		self.__upstream_cache: dict[tuple[Path, str], tuple[bool, int]] = {}
@@ -194,6 +199,23 @@ class ReadCache:
 	# @used-by tests/21–40/29.py::T29::t1
 	def staged_paths(self, repo: Path) -> set[str]:
 		return {p for code, rel_path, orig_path in self.__status_records(repo) if code and code[0] not in (' ', '?', '!') for p in (rel_path, orig_path) if p}
+	# 2026-12-30
+	# "Allow distinct pushed semver release batches in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1390
+	# @used-by tests/121–140/123.py::T123::t7
+	def tags_for_commit(self, repo: Path, commit_sha: str) -> tuple[str, ...]:
+		sha = str(commit_sha or '').strip()
+		if not sha:
+			r: tuple[str, ...] = ()
+		else:
+			key = (Path(repo).resolve(), sha)
+			cached = self.__tag_cache.get(key)
+			if None is cached:
+				raw = ImmutableGitReadCache.read_text(key[0], ('tag', '--points-at', sha), timeout=30) or ''
+				cached = tuple((t.strip() for t in raw.splitlines() if t.strip()))
+				self.__tag_cache[key] = cached
+			r = cached
+		return r
 	# @used-by :meth:`ReadCache.is_commit_on_upstream()`
 	# @used-by :meth:`ReadCache.verify_commit_pushed()`
 	def upstream_unpushed(self, repo: Path) -> tuple[bool, int]:

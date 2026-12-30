@@ -270,6 +270,7 @@ class ImmutableGitReadCache:
 		return r
 	# @used-by :func:`Df.Core.lib.git.df_git_read_text()`
 	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.__load_log()`
+	# @used-by :meth:`Df.Harness.Issue.ReadCache.ReadCache.tags_for_commit()`
 	@classmethod
 	def read_text(cls, repo: str | Path, args: Sequence[str], *, timeout: int=30) -> str | None:
 		tup = tuple(map(str, args))

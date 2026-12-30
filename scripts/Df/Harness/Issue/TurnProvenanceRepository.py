@@ -8,8 +8,13 @@ from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.Issue.ReadCache import ReadCache
 from Df.Harness.lib.issue_turn import dfh_is_external_standalone_defects, dfh_issue_parent_num, dfh_issue_trace_meta, dfh_load_issue_record
 from Df.Harness.lib.shell import dfh_extract_issue_urls, dfh_parse_issue_url
+import re
 # 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 class TurnProvenanceRepository:
+	# 2026-12-30
+	# "Allow distinct pushed semver release batches in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1390
+	__SEMVER_TAG_RE = re.compile(r'^v?\d+\.\d+\.\d+$')
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.check_commit_requires_parent()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__inspect_latest_commits()`
@@ -19,6 +24,7 @@ class TurnProvenanceRepository:
 	# @used-by tests/121–140/123.py::T123::t3
 	# @used-by tests/121–140/123.py::T123::t4
 	# @used-by tests/121–140/123.py::T123::t6
+	# @used-by tests/121–140/123.py::T123::t7
 	# @used-by tests/21–40/29.py::T29::t12
 	# @used-by tests/21–40/29.py::T29::t13
 	# @used-by tests/21–40/29.py::T29::t14
@@ -93,6 +99,22 @@ class TurnProvenanceRepository:
 			max_end = max(max_end, cp[0])
 			files.update(cp[1])
 		return (max_end, ok)
+	# 2026-12-30
+	# "Allow distinct pushed semver release batches in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1390
+	# @used-by :meth:`TurnProvenanceRepository.unparented_multi_commit_urls()`
+	def __is_closed_semver_release_batch(self, code_repo: Path, slug: str, ctx: tuple[Mapping[str, dict[str, Any]], set[str], Any]) -> bool:
+		turn_by_low, turn_repo_urls, resolve_parent_fn = ctx
+		find_fn, up_fn, tags_fn = (getattr(self.__git_cache, 'find_commit_for_issue', None), getattr(self.__git_cache, 'is_commit_on_upstream', None), getattr(self.__git_cache, 'tags_for_commit', None))
+		shas, tags, ok = (set(), set(), None is not find_fn and None is not up_fn and None is not tags_fn and bool(turn_repo_urls))
+		for url in sorted(turn_repo_urls) if ok else ():
+			hit = self.__semver_release_for_url(code_repo, slug, url, (turn_by_low[url.lower()], resolve_parent_fn, find_fn, up_fn, tags_fn))
+			if None is hit or hit[0] in shas or hit[1] in tags:
+				ok = False
+				break
+			shas.add(hit[0])
+			tags.add(hit[1])
+		return ok
 	# 2026-12-29
 	# "Exempt external closed standalone repairs alongside closed epics in TurnProvenanceRepository":
 	# https://github.com/dmitry-ai/harness/issues/1208
@@ -135,6 +157,7 @@ class TurnProvenanceRepository:
 	# @used-by :meth:`TurnProvenanceRepository.__project_open_tail()`
 	# @used-by :meth:`TurnProvenanceRepository.__resolve_current_candidate()`
 	# @used-by :meth:`TurnProvenanceRepository.__resolve_epic_parent()`
+	# @used-by :meth:`TurnProvenanceRepository.__semver_release_for_url()`
 	def __load_issue_record(self, slug: str, num: int, code_repo: Path) -> dict[str, Any] | None:
 		resolved = Path(code_repo).resolve()
 		key = (slug.lower(), int(num), resolved)
@@ -245,6 +268,20 @@ class TurnProvenanceRepository:
 		raw_p = slot.get('parent_number') if isinstance(slot, Mapping) else None
 		pnum = raw_p if int is type(raw_p) and raw_p != num else dfh_issue_parent_num(self.__load_issue_record(slug, num, code_repo), slug, num)
 		return pnum if None is not pnum and pnum != num else None
+	# 2026-12-30
+	# "Allow distinct pushed semver release batches in TurnProvenanceRepository":
+	# https://github.com/dmitry-ai/harness/issues/1390
+	# @used-by :meth:`TurnProvenanceRepository.__is_closed_semver_release_batch()`
+	def __semver_release_for_url(self, code_repo: Path, slug: str, url: str, ctx: tuple[Mapping[str, Any], Any, Any, Any, Any]) -> tuple[str, str] | None:
+		info, resolve_parent_fn, find_fn, up_fn, tags_fn = ctx
+		num, r = (int(info['number']), None)
+		if None is resolve_parent_fn(slug, num, require_parent_evidence=False) and None is not self.__closed_interval(self.__load_issue_record(slug, num, code_repo)):
+			sha = str(find_fn(code_repo, url, dfh_extract_issue_urls) or '').strip()
+			if sha and up_fn(code_repo, sha):
+				sem = next((t for t in (tags_fn(code_repo, sha) or ()) if self.__SEMVER_TAG_RE.match(str(t))), '')
+				if sem:
+					r = (sha, sem)
+		return r
 	# 2026-12-26 "Fix TurnAuditor foreign commit attribution and cross-repo genealogy leakage": https://github.com/dmitry-ai/harness/issues/960
 	# @used-by :meth:`Df.Harness.Issue.ParentRequirementSpecification.ParentRequirementSpecification.check_commit_requires_parent()`
 	# @used-by tests/21–40/29.py::T29::t12
@@ -314,7 +351,11 @@ class TurnProvenanceRepository:
 			r = []
 		else:
 			preds = self.__project_closed_predecessors(code_repo, slug, [int(turn_by_low[u.lower()]['number']) for u in sorted(turn_repo_urls)])
-			r = [] if None is not preds and self.__is_valid_disjoint_chain(preds, None) else unparented
+			# 2026-12-30
+			# "Allow distinct pushed semver release batches in TurnProvenanceRepository":
+			# https://github.com/dmitry-ai/harness/issues/1390
+			ok = (None is not preds and self.__is_valid_disjoint_chain(preds, None)) or self.__is_closed_semver_release_batch(code_repo, slug, (turn_by_low, turn_repo_urls, resolve_parent_fn))
+			r = [] if ok else unparented
 		return r
 	# 2026-12-28
 	# "Allow post-closure disjoint defect repairs after closed parent-child epics in TurnProvenanceRepository":
@@ -323,6 +364,7 @@ class TurnProvenanceRepository:
 	# @used-by :meth:`TurnProvenanceRepository.__project_closed_epic()`
 	# @used-by :meth:`TurnProvenanceRepository.__project_closed_epic_child()`
 	# @used-by :meth:`TurnProvenanceRepository.__project_closed_predecessor()`
+	# @used-by :meth:`TurnProvenanceRepository.__semver_release_for_url()`
 	@staticmethod
 	def __closed_interval(iss: Mapping[str, Any] | None) -> tuple[datetime, datetime] | None:
 		from Df.Harness.Meta.TimestampFormatter import TimestampFormatter
