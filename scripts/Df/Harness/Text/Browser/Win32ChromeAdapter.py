@@ -11,78 +11,47 @@ import json
 import os
 import shutil
 import subprocess
+# 2026-12-30
+# "Extract Win32ChromeAdapter inline PowerShell scripts into native .ps1 files":
+# https://github.com/dmitry-ai/harness/issues/1383
+_PS_DIR = (Path(__file__).resolve().parent / 'Ps').resolve()
 class Win32ChromeAdapter:
 	class __WindowPlacement(ctypes.Structure):
 		_fields_ = [('length', wintypes.UINT), ('flags', wintypes.UINT), ('showCmd', wintypes.UINT), ('ptMinPosition', wintypes.POINT), ('ptMaxPosition', wintypes.POINT), ('rcNormalPosition', wintypes.RECT)]
 	GW_OWNER = 4
 	SW_MAXIMIZE = 3
 	SW_SHOWNORMAL = 1
-	_PIDS_SCRIPT = (
-		"$rows = @(Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" -ErrorAction SilentlyContinue | "
-		"ForEach-Object { @{ cmd = [string]$_.CommandLine; pid = [int]$_.ProcessId; ppid = [int]$_.ParentProcessId } })\n"
-		'@($rows) | ConvertTo-Json -Compress\n'
-	)
-	_SHORTCUT_READ_SCRIPT = (
-		'$ws = New-Object -ComObject WScript.Shell\n'
-		'$dir = $env:HARNESS_SHORTCUT_DIR\n'
-		'$out = @()\n'
-		'if ($dir -and (Test-Path $dir)) {\n'
-		"  foreach ($f in Get-ChildItem -Path $dir -Filter '*.lnk' -File -ErrorAction SilentlyContinue) {\n"
-		'    try {\n'
-		'      $sc = $ws.CreateShortcut($f.FullName)\n'
-		"      if ($sc.TargetPath -match 'chrome\\.exe$') { $out += @{ args = [string]$sc.Arguments; path = $f.FullName; target = [string]$sc.TargetPath } }\n"
-		'    } catch {}\n'
-		'  }\n'
-		'}\n'
-		'@($out) | ConvertTo-Json -Compress\n'
-	)
-	_UIA_EXIT_SCRIPT = (
-		'Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes\n'
-		'$root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]$env:HARNESS_CHROME_HWND)\n'
-		'if (-not $root) { exit 2 }\n'
-		'$pidCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $root.Current.ProcessId)\n'
-		'$bt = [System.Windows.Automation.ControlType]::Button\n'
-		'$btn = $null\n'
-		"foreach ($nm in @('Chrome', 'Customize and control Google Chrome')) {\n"
-		'  $cond = New-Object System.Windows.Automation.AndCondition(\n'
-		'    (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, $bt)),\n'
-		'    (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $nm)))\n'
-		'  $btn = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)\n'
-		'  if ($btn) { break }\n'
-		'}\n'
-		'if (-not $btn) { exit 3 }\n'
-		'$btn.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()\n'
-		'Start-Sleep -Milliseconds 500\n'
-		'$mt = [System.Windows.Automation.ControlType]::MenuItem\n'
-		'$exitCond = New-Object System.Windows.Automation.AndCondition(\n'
-		'  $pidCond,\n'
-		'  (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, $mt)),\n'
-		"  (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'Exit')))\n"
-		'$item = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $exitCond)\n'
-		'if (-not $item) { exit 4 }\n'
-		'$item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()\n'
-	)
-	_WMI_LAUNCH_SCRIPT = (
-		'$res = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $env:HARNESS_CHROME_CMD }\n'
-		'@{ launched = (0 -eq $res.ReturnValue); pid = [int]$res.ProcessId; return_value = [int]$res.ReturnValue } | ConvertTo-Json -Compress\n'
-	)
+	# 2026-12-30
+	# "Extract Win32ChromeAdapter inline PowerShell scripts into native .ps1 files":
+	# https://github.com/dmitry-ai/harness/issues/1383
+	_PIDS_SCRIPT = _PS_DIR / 'list_chrome_pids.ps1'
+	_SHORTCUT_READ_SCRIPT = _PS_DIR / 'read_chrome_shortcuts.ps1'
+	_UIA_EXIT_SCRIPT = _PS_DIR / 'uia_exit_chrome.ps1'
+	_WMI_LAUNCH_SCRIPT = _PS_DIR / 'wmi_launch_chrome.ps1'
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__init__()`
+	# @used-by tests/161–180/176.py::T176::t10
 	def __init__(self, *, pwsh_exe: Path | str | None=None) -> None:
 		self.__pwsh = str(pwsh_exe) if None is not pwsh_exe else self.__resolve_pwsh()
+	# 2026-12-30
+	# "Extract Win32ChromeAdapter inline PowerShell scripts into native .ps1 files":
+	# https://github.com/dmitry-ai/harness/issues/1383
 	# @used-by :meth:`Win32ChromeAdapter.__run_pwsh_json()`
 	# @used-by :meth:`Win32ChromeAdapter.close_via_uia()`
-	def __run_pwsh(self, script: str, extra_env: dict[str, str], timeout: float) -> subprocess.CompletedProcess | None:
+	def __run_pwsh(self, script_path: Path, extra_env: dict[str, str], timeout: float) -> subprocess.CompletedProcess | None:
 		env = {**os.environ, **extra_env}
 		try:
-			r: subprocess.CompletedProcess | None = subprocess.run([str(self.__pwsh), '-NoProfile', '-NonInteractive', '-Command', script], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=timeout, env=env, **ProcessTree.normal_popen_kwargs())
+			r: subprocess.CompletedProcess | None = subprocess.run([str(self.__pwsh), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(script_path)], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=timeout, env=env, **ProcessTree.normal_popen_kwargs())
 		except (OSError, subprocess.TimeoutExpired):
 			r = None
 		return r
+	# 2026-12-30
+	# "Extract Win32ChromeAdapter inline PowerShell scripts into native .ps1 files":
+	# https://github.com/dmitry-ai/harness/issues/1383
 	# @used-by :meth:`Win32ChromeAdapter.launch_detached()`
 	# @used-by :meth:`Win32ChromeAdapter.list_chrome_processes()`
 	# @used-by :meth:`Win32ChromeAdapter.read_shortcut_rows()`
-	def __run_pwsh_json(self, script: str, extra_env: dict[str, str], timeout: float) -> Any:
-		proc = self.__run_pwsh(script, extra_env, timeout)
+	def __run_pwsh_json(self, script_path: Path, extra_env: dict[str, str], timeout: float) -> Any:
+		proc = self.__run_pwsh(script_path, extra_env, timeout)
 		r: Any = None
 		if None is not proc and 0 == proc.returncode and proc.stdout.strip():
 			try:
@@ -91,6 +60,7 @@ class Win32ChromeAdapter:
 				r = None
 		return r
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.graceful_exit()`
+	# @used-by tests/161–180/176.py::T176::t10
 	def close_via_uia(self, hwnd: int) -> bool:
 		r = False
 		if 'nt' == os.name and self.__pwsh and 0 < hwnd:
@@ -98,6 +68,7 @@ class Win32ChromeAdapter:
 			r = None is not proc and 0 == proc.returncode
 		return r
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.launch_detached()`
+	# @used-by tests/161–180/176.py::T176::t10
 	def launch_detached(self, chrome_exe: Path, launch_args: list[str]) -> dict:
 		r: dict = {'launched': False, 'method': 'wmi_win32_process', 'pid': 0}
 		if 'nt' == os.name and self.__pwsh:
@@ -107,6 +78,7 @@ class Win32ChromeAdapter:
 				r = {'launched': bool(data.get('launched')), 'method': 'wmi_win32_process', 'pid': int(data.get('pid') or 0)}
 		return r
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__chrome_pids()`
+	# @used-by tests/161–180/176.py::T176::t10
 	def list_chrome_processes(self) -> list[dict]:
 		r: list[dict] = []
 		if 'nt' == os.name and self.__pwsh:
@@ -114,6 +86,7 @@ class Win32ChromeAdapter:
 			r = [parsed] if isinstance(parsed, dict) else (list(parsed) if isinstance(parsed, list) else [])
 		return r
 	# @used-by :meth:`Df.Harness.Text.Browser.ChromeWindowSnapshot.ChromeWindowSnapshot.__read_shortcut_args()`
+	# @used-by tests/161–180/176.py::T176::t10
 	def read_shortcut_rows(self, shortcut_dir: Path) -> list[dict]:
 		r: list[dict] = []
 		if 'nt' == os.name and self.__pwsh and shortcut_dir.is_dir():
