@@ -118,6 +118,7 @@ def dfh_frontmatter(path: Path) -> dict[str, Any]:
 # @used-by :func:`Df.Harness.lib.native_ag_plan._plan_ag_runner()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_legacy_project_projection_paths()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_shared_plan()`
+# @used-by :func:`Df.Harness.lib.native_codex_roles._retire_generated_role_files()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_obsolete_skill_entry()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_one_profile_role()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_one_shared_role()`

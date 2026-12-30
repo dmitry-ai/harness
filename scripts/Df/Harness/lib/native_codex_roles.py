@@ -6,7 +6,7 @@ from Df.Harness.Config.NativeProfile.ManagedLink import ManagedLink
 from Df.Harness.lib.config_blocks import dfh_frontmatter, dfh_has_linked_ancestor, dfh_is_linked_path, dfh_replace_managed_block
 from Df.Harness.lib.config_codex import dfh_loader
 from Df.Harness.lib.native_ag_plan import dfh_model_fields, dfh_role_values
-from Df.Harness.lib.native_links import END, ISSUE, START, dfh_absolute, dfh_directory_link_identity, dfh_exists, dfh_hash, dfh_link_matches_target, dfh_link_target_path, dfh_normalized_text, dfh_relocated_primaries
+from Df.Harness.lib.native_links import END, ISSUE, RETIRED_GENERATED_ROLE_FILES, START, dfh_absolute, dfh_directory_link_identity, dfh_exists, dfh_hash, dfh_link_matches_target, dfh_link_target_path, dfh_normalized_text, dfh_relocated_primaries
 from Df.Harness.lib.storage import dfh_data_dir_for
 import json
 import re
@@ -33,6 +33,17 @@ def _collect_role_backup_originals(text: str, index: int, path: Path, state: dic
 				if dfh_hash(payload) == key.rsplit(':', 1)[-1]:
 					originals.append(payload.decode('utf-8-sig'))
 	return originals
+# 2026-12-30
+# "Retire AF role from runtime.json and auto-clean generated AF manifests":
+# https://github.com/dmitry-ai/harness/issues/1352
+# @used-by :func:`_retire_generated_role_files()`
+def _find_shared_owned(shared: dict, path: Path) -> tuple[str | None, Any]:
+	r: tuple[str | None, Any] = (None, None)
+	for k, val in shared.items():
+		if dfh_absolute(k) == path:
+			r = (k, val)
+			break
+	return r
 # @used-by :func:`dfh_plan_codex_link()`
 def _handle_existing_codex_link(plan: Any, link: ManagedLink, active_valid: Any, active_error: str, relocated_valid: Any, ops: dict | None) -> None:
 	path = link.path
@@ -43,6 +54,13 @@ def _handle_existing_codex_link(plan: Any, link: ManagedLink, active_valid: Any,
 			plan.managed_links[path] = link
 		else:
 			plan.issue(path, active_error)
+# 2026-12-30
+# "Retire AF role from runtime.json and auto-clean generated AF manifests":
+# https://github.com/dmitry-ai/harness/issues/1352
+# @used-by :func:`_retire_generated_role_files()`
+def _is_generated_role_payload(raw: bytes) -> bool:
+	txt = raw.decode('utf-8-sig', errors='replace')
+	return '# Generated from runtime.json' in txt or '<!-- https://github.com/dmitry-ai/harness/issues/' in txt
 # @used-by :func:`_strip_owned_role_block()`
 def _match_owned_role_block(text: str, index: int, marker: str, definitions: dict, owned: str, originals: list[str]) -> str:
 	blocks: set[str] = set()
@@ -58,6 +76,29 @@ def _match_owned_role_block(text: str, index: int, marker: str, definitions: dic
 	if 1 != len(matching):
 		raise ValueError('Former role configuration differs from its exact owned generated block; preserved')
 	return matching[0]
+# 2026-12-30
+# "Retire AF role from runtime.json and auto-clean generated AF manifests":
+# https://github.com/dmitry-ai/harness/issues/1352
+# @used-by :func:`dfh_retire_shared_roles()`
+def _retire_generated_role_files(plan: Any, primary: Path, state: dict, referenced: set[Path]) -> None:
+	shared, active = (state.get('shared') or {}, {dfh_absolute(k) for k in plan.shared})
+	for rel in RETIRED_GENERATED_ROLE_FILES:
+		path = dfh_absolute(primary / rel)
+		if path in active or path in plan.files or path in referenced or (not dfh_exists(path)):
+			continue
+		if dfh_has_linked_ancestor(path) or path.is_symlink() or (not path.is_file()):
+			plan.issue(path, 'Retired role manifest is linked or not a regular file; preserved')
+		else:
+			raw = path.read_bytes()
+			raw_key, owned = _find_shared_owned(shared, path)
+			is_gen = owned == dfh_hash(raw) if None is not owned else _is_generated_role_payload(raw)
+			if not is_gen:
+				plan.issue(path, 'Retired role manifest was modified without ownership; preserved')
+			else:
+				plan.file(path, None)
+				plan.removed_shared.add(str(path))
+				if None is not raw_key:
+					plan.removed_shared.add(raw_key)
 # @used-by :func:`_retire_one_profile_skill()`
 def _retire_obsolete_skill_entry(plan: Any, profile: dict, path: Path, target: Path, primary: Path, ops: dict | None) -> None:
 	valid_targets = {dfh_absolute(cand) / 'skills' / path.name for cand in (primary, *dfh_relocated_primaries(primary))}
@@ -244,13 +285,21 @@ def dfh_retire_profile_skills(plan: Any, profile: dict, previous: dict, home: Pa
 			_retire_one_profile_skill(plan, profile, previous, raw_path, raw_target, home, primary, wanted, ops)
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_build_shared_native()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_install_native_profiles()`
+# @used-by tests/161–180/171.py::T171::t4
 def dfh_retire_shared_roles(plan: Any, primary: Path, state: dict) -> None:
 	profiles = {**state.get('profiles', {}), **plan.profiles}
-	if not any(('codex' == profile.get('platform') and 'file-links' != profile.get('role_registration') for profile in profiles.values())):
-		referenced = {dfh_absolute(target) for profile in profiles.values() for target in profile.get('role_targets', {}).values() if isinstance(target, str)}
+	# 2026-12-30
+	# "Retire AF role from runtime.json and auto-clean generated AF manifests":
+	# https://github.com/dmitry-ai/harness/issues/1352
+	legacy_codex = any(('codex' == profile.get('platform') and 'file-links' != profile.get('role_registration') for profile in profiles.values()))
+	referenced = {dfh_absolute(target) for profile in profiles.values() for target in profile.get('role_targets', {}).values() if isinstance(target, str)}
+	if not legacy_codex:
 		valid_dirs = {dfh_absolute(cand) / 'platforms/codex/agents' for cand in (primary, *dfh_relocated_primaries(primary))}
 		for raw_path, owned in state.get('shared', {}).items():
 			_retire_one_shared_role(plan, raw_path, owned, primary, referenced, valid_dirs)
+	else:
+		referenced = referenced | {dfh_absolute(primary / rel) for rel in RETIRED_GENERATED_ROLE_FILES if rel.endswith('.toml')}
+	_retire_generated_role_files(plan, primary, state, referenced)
 # @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_config_toml()`
 def dfh_role_config(text: str, definitions: dict, previous: dict, state: dict, path: Path, primary: Path) -> str:
 	data = tomllib.loads(text) if text.strip() else {}

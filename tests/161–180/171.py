@@ -3,7 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 from Df.Harness.Arch.NativeRole import NativeRole
+from Df.Harness.Config.NativeProfile.Plan import Plan
 from Df.Harness.lib.native_ag_plan import dfh_shared_native_outputs
+from Df.Harness.lib.native_codex_roles import dfh_retire_shared_roles
+from Df.Harness.lib import native_links as _nl
 import atexit
 import importlib
 import tempfile
@@ -66,6 +69,27 @@ class T171(unittest.TestCase):
 		self.assertIn('agents/freestyle-oracle-protocol.md', out[prim / 'platforms/codex/agents/freestyle-oracle.toml'])
 		self.assertIn('platforms/codex/AGENTS.md', out[prim / 'platforms/codex/agents/code-worker.toml'])
 	# 2026-12-30
+	# "Retire AF role from runtime.json and auto-clean generated AF manifests":
+	# https://github.com/dmitry-ai/harness/issues/1352
+	# @used-by :mod:`unittest`
+	def t4(self) -> None:
+		self.assertEqual(('agents/af-worker.md', 'platforms/opencode/agents/af-worker.md', 'platforms/codex/agents/upwork-af.toml'), _nl.RETIRED_GENERATED_ROLE_FILES)
+		prim, _ = T171._SEEDS['t4']
+		ag_p, oc_p, cx_p = (prim / 'agents/af-worker.md', prim / 'platforms/opencode/agents/af-worker.md', prim / 'platforms/codex/agents/upwork-af.toml')
+		for p, txt in ((ag_p, '---\nname: af-worker\n---\n<!-- https://github.com/dmitry-ai/harness/issues/217 -->\n'), (oc_p, '---\nname: af-worker\n---\n<!-- https://github.com/dmitry-ai/harness/issues/693 -->\n'), (cx_p, 'custom manual text\n')):
+			p.parent.mkdir(parents=True, exist_ok=True)
+			p.write_text(txt, encoding='utf-8')
+		plan = Plan()
+		dfh_retire_shared_roles(plan, prim, {'profiles': {}, 'shared': {}})
+		self.assertIsNone(plan.files[_nl.dfh_absolute(ag_p)][1])
+		self.assertIsNone(plan.files[_nl.dfh_absolute(oc_p)][1])
+		self.assertNotIn(_nl.dfh_absolute(cx_p), plan.files)
+		self.assertTrue(any(('upwork-af.toml' in msg['file'] for msg in plan.issues)))
+		plan_act = Plan()
+		plan_act.shared[str(_nl.dfh_absolute(ag_p))] = 'h'
+		dfh_retire_shared_roles(plan_act, prim, {'profiles': {}, 'shared': {}})
+		self.assertNotIn(_nl.dfh_absolute(ag_p), plan_act.files)
+	# 2026-12-30
 	# "Project isolated read-only ORACLE and upwork-aa manifests across platforms":
 	# https://github.com/dmitry-ai/harness/issues/1350
 	# @used-by tests/161–180/171.py
@@ -91,6 +115,6 @@ class T171(unittest.TestCase):
 		root = Path(cls._td.name).resolve() / name
 		root.mkdir(parents=True, exist_ok=True)
 		return root
-T171._SEEDS = {k: T171._seed_primary(T171._tmp_root(k)) for k in ('t1', 't2', 't3')}
+T171._SEEDS = {k: T171._seed_primary(T171._tmp_root(k)) for k in ('t1', 't2', 't3', 't4')}
 if '__main__' == __name__:
 	unittest.main()

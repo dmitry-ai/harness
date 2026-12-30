@@ -127,8 +127,7 @@
 				"ARCH",
 				"STRATEGIST",
 				"ORACLE",
-				"AA",
-				"AF"
+				"AA"
 			],
 			"subagents": {
 				"selection": "parent",
@@ -139,10 +138,6 @@
 				"AA": {
 					"selection": "parent",
 					"agent": "upwork-aa"
-				},
-				"AF": {
-					"selection": "parent",
-					"agent": "af-worker"
 				},
 				"ARCH": {
 					"selection": "parent",
@@ -164,7 +159,7 @@
 			"delegation": {
 				"tool": "invoke_subagent",
 				"complex_agent": "upwork-aa",
-				"simple_agent": "af-worker"
+				"simple_agent": "freestyle-oracle"
 			},
 			"folders_json": "${ANTIGRAVITY_ADDONS_CODE}/Folders/folders.json",
 			"addons_profiles_json": "${ANTIGRAVITY_ADDONS_CODE}/Multi-Account/profiles.json",
@@ -209,10 +204,6 @@
 					"selection": "parent",
 					"agent": "upwork-aa"
 				},
-				"AF": {
-					"selection": "parent",
-					"agent": "upwork-af"
-				},
 				"ARCH": {
 					"selection": "parent",
 					"agent": "arch-auditor"
@@ -233,7 +224,7 @@
 			"delegation": {
 				"tool": "collaboration.spawn_agent",
 				"complex_agent": "upwork-aa",
-				"simple_agent": "upwork-af"
+				"simple_agent": "freestyle-oracle"
 			},
 			"instances": {
 				"C1": {
@@ -292,10 +283,6 @@
 					"selection": "parent",
 					"agent": "upwork-aa"
 				},
-				"AF": {
-					"selection": "parent",
-					"agent": "af-worker"
-				},
 				"ARCH": {
 					"selection": "parent",
 					"agent": "arch-auditor"
@@ -316,7 +303,7 @@
 			"delegation": {
 				"tool": "subagent",
 				"complex_agent": "upwork-aa",
-				"simple_agent": "af-worker"
+				"simple_agent": "freestyle-oracle"
 			},
 			"browser": {
 				"cdp_port": 9222,
@@ -380,13 +367,11 @@
 		"quota_cache_ttl_seconds": 60,
 		"ramp_window_seconds": 15,
 		"exempt_agent_types": [
-			"af-worker",
 			"arch-auditor",
 			"arch-strategist",
 			"browser",
 			"research",
-			"upwork-aa",
-			"upwork-af"
+			"upwork-aa"
 		]
 	}
 }

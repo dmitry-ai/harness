@@ -23,6 +23,10 @@ ISSUE = 'https://github.com/dmitry-ai/harness/issues/35'
 # "Project isolated read-only ORACLE and upwork-aa manifests across platforms":
 # https://github.com/dmitry-ai/harness/issues/1350
 PURPOSES = {'AA': 'Independent substantive review of the five stages and KB consistency.', 'AF': 'Collection and extraction of evidence for an assigned question.', 'ARCH': 'Independent falsifier audit of software design patterns and architecture specifications.', 'BUILDER': 'Isolated linked-worktree code and test implementation worker without nested subagents.', 'ORACLE': 'Read-only analytical research and codebase inspection oracle without default coding rules.', 'STRATEGIST': 'Sterile read-only strategic pivot arbitration over divergent architecture audits.'}
+# 2026-12-30
+# "Retire AF role from runtime.json and auto-clean generated AF manifests":
+# https://github.com/dmitry-ai/harness/issues/1352
+RETIRED_GENERATED_ROLE_FILES = ('agents/af-worker.md', 'platforms/opencode/agents/af-worker.md', 'platforms/codex/agents/upwork-af.toml')
 START = '<!-- harness:native-loader:start -->'
 # @used-by :func:`Df.Harness.lib.native_ag_plan._resolve_shared_owned_hash()`
 # @used-by :func:`Df.Harness.lib.native_ag_plan.dfh_antigravity_plan()`
@@ -32,6 +36,8 @@ START = '<!-- harness:native-loader:start -->'
 # @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_skills()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan._resolve_target_names()`
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_codex_plan()`
+# @used-by :func:`Df.Harness.lib.native_codex_roles._find_shared_owned()`
+# @used-by :func:`Df.Harness.lib.native_codex_roles._retire_generated_role_files()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_obsolete_skill_entry()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_one_profile_role()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_one_profile_skill()`
@@ -52,6 +58,7 @@ START = '<!-- harness:native-loader:start -->'
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Applier.Applier.__attach_profile_views()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.ManagedLink.ManagedLink.__init__()`
 # @used-by :meth:`Df.Harness.Config.NativeProfile.Plan.Plan.file()`
+# @used-by tests/161–180/171.py::T171::t4
 def dfh_absolute(path: str | Path) -> Path:
 	return Path(os.path.abspath(path))
 # @used-by :func:`agent_tools.native_profiles._facade_ops()`
@@ -96,6 +103,7 @@ def dfh_directory_link_identity(path: str | Path) -> dict[str, str]:
 # @used-by :func:`Df.Harness.lib.native_codex_plan._plan_codex_skills()`
 def dfh_direct_link_matches_target(path: str | Path, target: str | Path) -> bool:
 	return dfh_is_linked_path(path) and os.path.normcase(str(dfh_link_target_path(path))) == os.path.normcase(str(dfh_absolute(target)))
+# @used-by :func:`Df.Harness.lib.native_codex_roles._retire_generated_role_files()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_obsolete_skill_entry()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_one_profile_role()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles.dfh_plan_codex_link()`
@@ -123,6 +131,7 @@ def dfh_file_link(target: str | Path, path: str | Path, primary: str | Path) -> 
 # @used-by :func:`Df.Harness.lib.native_codex_plan.dfh_retire_owned_project_projections()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._collect_role_backup_originals()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._match_owned_role_block()`
+# @used-by :func:`Df.Harness.lib.native_codex_roles._retire_generated_role_files()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_one_profile_role()`
 # @used-by :func:`Df.Harness.lib.native_codex_roles._retire_one_shared_role()`
 # @used-by :func:`Df.Harness.lib.native_opencode_plan._plan_owned_file()`
