@@ -2,8 +2,12 @@
 from __future__ import annotations
 from pathlib import Path
 import json
+# 2026-12-30 "Tolerate post-compaction inherited requested degradation in proof_metadata":
+# https://github.com/dmitry-ai/harness/issues/1414
+INHERITED_REQUESTED_KEYS = frozenset({'effort', 'executor_model', 'generation_model', 'model'})
+OPTIONAL_INHERITED_KEYS = frozenset({'dual_model', 'orchestrator_family', 'orchestrator_families'})
 # 2026-11-26 "Move turn lifecycle subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/383
-VOLATILE_META_KEYS = frozenset({'metadata_sources', 'observation_history', 'observed', 'requested'})
+VOLATILE_META_KEYS = frozenset({'metadata_sources', 'observation_history', 'observed', 'requested', 'verification'})
 # @used-by :func:`_history_equivalent()`
 # @used-by :func:`dfh_executor_metadata_equivalent()`
 def _dict_prefix_match(saved: object, live: object, *, same_values: bool) -> bool:
@@ -25,6 +29,7 @@ def _history_equivalent(saved_h: object, live_h: object) -> bool:
 	else:
 		r = False
 	return r
+# @used-by :func:`_requested_equivalent()`
 # @used-by :func:`dfh_executor_metadata_equivalent()`
 def _project_section(saved_sec: object, live_sec: object, *, project_keys: bool) -> bool:
 	if not project_keys:
@@ -34,8 +39,66 @@ def _project_section(saved_sec: object, live_sec: object, *, project_keys: bool)
 	else:
 		r = saved_sec == live_sec
 	return r
+# 2026-12-30 "Tolerate post-compaction inherited requested degradation in proof_metadata":
+# https://github.com/dmitry-ai/harness/issues/1414
+# @used-by :func:`_requested_equivalent()`
+def _classify_inherited_diff(saved_req: dict, live_view: dict) -> tuple[bool, frozenset[str], str]:
+	buckets: dict[str, set[str]] = {'bad': set(), 'live': set(), 'same': set(), 'saved': set()}
+	for k in set(saved_req) | set(live_view):
+		buckets[_classify_key_delta(k, saved_req, live_view)].add(k)
+	deg_live, deg_saved = (buckets['live'], buckets['saved'])
+	ok = (not buckets['bad']) and (not (deg_live and deg_saved))
+	side = 'live' if deg_live else ('saved' if deg_saved else '')
+	return (ok, frozenset(deg_live or deg_saved) if ok else frozenset(), side if ok else '')
+# 2026-12-30 "Tolerate post-compaction inherited requested degradation in proof_metadata":
+# https://github.com/dmitry-ai/harness/issues/1414
+# @used-by :func:`_classify_inherited_diff()`
+def _classify_key_delta(k: str, saved_req: dict, live_view: dict) -> str:
+	in_s, in_l = (k in saved_req, k in live_view)
+	sv, lv = (saved_req.get(k), live_view.get(k))
+	if in_s and in_l and sv == lv:
+		r = 'same'
+	elif k in OPTIONAL_INHERITED_KEYS:
+		r = 'live' if (not in_l or None is lv) and None is not sv else ('saved' if (not in_s or None is sv) and None is not lv else 'bad')
+	elif k in INHERITED_REQUESTED_KEYS and in_s and in_l:
+		r = 'live' if None is lv and None is not sv else ('saved' if None is sv and None is not lv else 'bad')
+	else:
+		r = 'bad'
+	return r
+# 2026-12-30 "Tolerate post-compaction inherited requested degradation in proof_metadata":
+# https://github.com/dmitry-ai/harness/issues/1414
+# @used-by :func:`dfh_executor_metadata_equivalent()`
+def _requested_equivalent(saved_req: object, live_req: object, *, project_keys: bool) -> tuple[bool, frozenset[str], str]:
+	if _project_section(saved_req, live_req, project_keys=project_keys):
+		r: tuple[bool, frozenset[str], str] = (True, frozenset(), '')
+	elif isinstance(saved_req, dict) and isinstance(live_req, dict) and 'inherit' == saved_req.get('selection') == live_req.get('selection') and saved_req.get('source') == live_req.get('source'):
+		live_view = {k: v for k, v in live_req.items() if k in saved_req or k in OPTIONAL_INHERITED_KEYS} if project_keys else live_req
+		r = _classify_inherited_diff(saved_req, live_view)
+	else:
+		r = (False, frozenset(), '')
+	return r
+# 2026-12-30 "Tolerate post-compaction inherited requested degradation in proof_metadata":
+# https://github.com/dmitry-ai/harness/issues/1414
+# @used-by :func:`dfh_executor_metadata_equivalent()`
+def _verification_equivalent(saved_v: object, live_v: object, degraded: frozenset[str], side: str) -> bool:
+	if saved_v == live_v:
+		r = True
+	elif degraded and side and isinstance(saved_v, dict) and isinstance(live_v, dict) and set(saved_v) == set(live_v):
+		allowed = frozenset({'unverified', 'verified'})
+		deg_v = live_v if 'live' == side else saved_v
+		ok_extra = all((saved_v[k] == live_v[k] for k in set(saved_v) - {'effort', 'model', 'status'}))
+		ok_vals = all((d.get(k) in allowed for d in (saved_v, live_v) for k in ('effort', 'model', 'status')))
+		ok_keys = all((saved_v.get(k) == live_v.get(k) or (k in degraded and 'unverified' == deg_v.get(k)) for k in ('effort', 'model')))
+		ok_st = all((d.get('status') == ('verified' if 'verified' == d.get('effort') == d.get('model') else 'unverified') for d in (saved_v, live_v)))
+		r = ok_extra and ok_vals and ok_keys and ok_st
+	else:
+		r = False
+	return r
 # @used-by :func:`Df.Harness.lib.trace_review.dfh_verify_review_proof_core()`
 # @used-by :func:`dfh_proof_semantically_equivalent()`
+# @used-by tests/181–200/191.py::T191::t1
+# @used-by tests/181–200/191.py::T191::t2
+# @used-by tests/181–200/191.py::T191::t4
 def dfh_executor_metadata_equivalent(saved: object, live: object, *, allow_legacy_generation_model: bool=False) -> bool:
 	if saved == live:
 		r = True
@@ -46,12 +109,16 @@ def dfh_executor_metadata_equivalent(saved: object, live: object, *, allow_legac
 		stable_keys = (set(saved) | set(live)) - VOLATILE_META_KEYS
 		stable_ok = all((saved.get(k) == live.get(k) for k in stable_keys))
 		obs_ok = _project_section(saved.get('observed'), live.get('observed'), project_keys=legacy)
-		req_ok = _project_section(saved.get('requested'), live.get('requested'), project_keys=legacy)
+		# 2026-12-30 "Tolerate post-compaction inherited requested degradation in proof_metadata":
+		# https://github.com/dmitry-ai/harness/issues/1414
+		req_ok, degraded, deg_side = _requested_equivalent(saved.get('requested'), live.get('requested'), project_keys=legacy)
+		ver_ok = _verification_equivalent(saved.get('verification'), live.get('verification'), degraded, deg_side)
 		src_ok = saved.get('metadata_sources') == live.get('metadata_sources') or _dict_prefix_match(saved.get('metadata_sources'), live.get('metadata_sources'), same_values=False)
 		hist_ok = _history_equivalent(saved.get('observation_history'), live.get('observation_history'))
-		r = stable_ok and obs_ok and req_ok and src_ok and hist_ok
+		r = stable_ok and obs_ok and req_ok and ver_ok and src_ok and hist_ok
 	return r
 # @used-by :func:`dfh_reuse_equivalent_proof()`
+# @used-by tests/181–200/191.py::T191::t3
 def dfh_proof_semantically_equivalent(saved: object, live: object) -> bool:
 	r = False
 	if isinstance(saved, dict) and isinstance(live, dict):
@@ -60,6 +127,7 @@ def dfh_proof_semantically_equivalent(saved: object, live: object) -> bool:
 		r = saved_rest == live_rest and dfh_executor_metadata_equivalent(saved.get('executor_metadata'), live.get('executor_metadata'), allow_legacy_generation_model=True)
 	return r
 # @used-by :func:`Df.Harness.lib.trace_review.dfh_persist_review_proof()`
+# @used-by tests/181–200/191.py::T191::t3
 def dfh_reuse_equivalent_proof(target: Path, proof: dict) -> dict | None:
 	r = None
 	if target.is_file():
