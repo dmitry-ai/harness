@@ -156,7 +156,11 @@ class T39(unittest.TestCase):
 			seen.append((argv, kw))
 			return SimpleNamespace(returncode=0, stdout='{"parse_error":true}', stderr='')
 		self.assertEqual(([], True), PhpLexer.tokenize_via_php_bin('<?php /* bad', runner_fn=_cap))
-		self.assertTrue('utf-8' == seen[0][1].get('encoding') and 'TOKEN_PARSE' in seen[0][0][-1] and 'JSON_THROW_ON_ERROR' in seen[0][0][-1])
+		# 2026-12-30
+		# "Extract PhpLexer tokenizer PHP blob into lexer_tokenize.php":
+		# https://github.com/dmitry-ai/harness/issues/1365
+		expected_php = (Path(__file__).resolve().parents[2] / 'scripts/Df/Apps/Magento/Php/lexer_tokenize.php').resolve()
+		self.assertTrue('utf-8' == seen[0][1].get('encoding') and expected_php.is_file() and ['php', str(expected_php)] == seen[0][0])
 		with self.assertRaises(ValueError):
 			PhpLexer.tokenize_via_php_bin('<?php class A {}', runner_fn=lambda a, **k: SimpleNamespace(returncode=0, stdout='', stderr=''))
 		self.assertEqual(([], True), PhpLexer.tokenize_via_php_bin('<?php', runner_fn=lambda a, **k: SimpleNamespace(returncode=0, stdout=json.dumps([['T_BAD_CHARACTER', '@']]), stderr='')))

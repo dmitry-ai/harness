@@ -1,11 +1,19 @@
 # 2026-12-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
 from collections.abc import Callable, Sequence
+# 2026-12-30
+# "Extract PhpLexer tokenizer PHP blob into lexer_tokenize.php":
+# https://github.com/dmitry-ai/harness/issues/1365
+from pathlib import Path
 from typing import Any
 import json
 import subprocess
 # 2026-12-26 "Implement Magento structural analyzers and AspectCore boundary checks": https://github.com/dmitry-ai/harness/issues/958
 class PhpLexer:
+	# 2026-12-30
+	# "Extract PhpLexer tokenizer PHP blob into lexer_tokenize.php":
+	# https://github.com/dmitry-ai/harness/issues/1365
+	__LEXER_SCRIPT = (Path(__file__).resolve().parents[1] / 'Php/lexer_tokenize.php').resolve()
 	# 2026-12-26 "Harden Magento WinAdaptationCatalog recipes and PHP 8/Composer/theme analyzers": https://github.com/dmitry-ai/harness/issues/987
 	# @used-by :meth:`PhpLexer.from_php_tokens()`
 	@staticmethod
@@ -365,8 +373,10 @@ class PhpLexer:
 	# @used-by tests/21–40/39.py::T39::t9
 	@classmethod
 	def tokenize_via_php_bin(cls, source: str, *, php_bin: str='php', runner_fn: Callable[..., Any] | None=None) -> tuple[list[tuple[str, str]], bool]:
-		code = 'set_error_handler(fn()=>throw new \\ParseError());try{$t=PhpToken::tokenize(stream_get_contents(STDIN),TOKEN_PARSE);echo json_encode(array_map(fn($x)=>[$x->getTokenName(),$x->text],$t),JSON_THROW_ON_ERROR);}catch(\\ParseError){echo \'{"parse_error":true}\';}'
-		proc = (runner_fn or subprocess.run)([php_bin, '-r', code], capture_output=True, encoding='utf-8', input=str(source or ''), text=True, timeout=15)
+		# 2026-12-30
+		# "Extract PhpLexer tokenizer PHP blob into lexer_tokenize.php":
+		# https://github.com/dmitry-ai/harness/issues/1365
+		proc = (runner_fn or subprocess.run)([php_bin, str(cls.__LEXER_SCRIPT)], capture_output=True, encoding='utf-8', input=str(source or ''), text=True, timeout=15)
 		out_s = str(getattr(proc, 'stdout', '') or '').strip()
 		if 0 != int(getattr(proc, 'returncode', 1)) or (not out_s):
 			raise ValueError(f"php_tokenize_failed:{getattr(proc, 'stderr', '')}")
