@@ -31,6 +31,7 @@ class KbAuditor:
 	# @used-by :meth:`Df.Harness.Review.PackagePreparer.PackagePreparer.__validate_response()`
 	# @used-by :meth:`Df.Harness.Workflow.QuestionRefresher.QuestionRefresher.__is_doc4_clean()`
 	# @used-by :meth:`KbAuditor.issues()`
+	# @used-by tests/161–180/162.py
 	@staticmethod
 	def doc4_sentence_issues(text: str) -> list[str]:
 		from agent_tools.hook_runtime import scan_doc4_sentence_issues

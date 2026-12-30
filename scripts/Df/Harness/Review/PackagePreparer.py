@@ -28,6 +28,8 @@ class PackagePreparer:
 	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 	__CLAIM_SECTIONS = ('facts', 'claims', 'identity', 'concerns', 'misconceptions', 'causes', 'methods')
 	# @used-by :func:`agent_tools.review.prepare()`
+	# @used-by tests/161–180/162.py::T162::t1
+	# @used-by tests/161–180/162.py::T162::t2
 	def __init__(self, root, parent_id: str, spec: dict, response: str, *, analysis_fn=None, approved_fn=None) -> None:
 		self.__root = Path(root).resolve()
 		self.__parent_id = parent_id
@@ -41,14 +43,17 @@ class PackagePreparer:
 		from Df.Harness.Workflow.HashCollector import HashCollector
 		from agent_tools.source_grounding import discover_entity_tier0_sources
 		ev_inputs = HashCollector(self.__root, HashCollector.evidence_paths(self.__root)).collect()
-		extra = {'auto_tier0_evidence': discover_entity_tier0_sources(self.__root, self.__response), 'evidence_memento': self.__hydrate_evidence_memento(value), 'merkle_delta': MerkleDeltaCalculator(self.__root, classified['claims'], value, ev_inputs).compute(), 'blind_verification_predicates': BlindPredicateBuilder(classified['claims'], value).build()}
+		# 2026-12-30
+		# "Enforce Tier-0 link preflight and scoped findings in PackagePreparer":
+		# https://github.com/dmitry-ai/harness/issues/1315
+		extra = {'auto_tier0_evidence': discover_entity_tier0_sources(self.__root, self.__response), 'evidence_memento': self.__hydrate_evidence_memento(value), 'merkle_delta': MerkleDeltaCalculator(self.__root, classified['claims'], value, ev_inputs).compute(), 'blind_verification_predicates': BlindPredicateBuilder(classified['claims'], value).build(), 'tier0_preflight': {'doc4_checked': True, 'grounding_checked': True, 'links_checked': True}}
 		data = {'schema_version': REVIEW_SCHEMA, 'project_root': str(self.__root), 'job_id': state['job_id'], 'parent_id': self.__parent_id, **classified, 'requests': requests, 'response': {'file': candidate.relative_to(self.__root).as_posix(), 'sha256': resp_sha, 'bytes': len(payload)}, 'kb_inputs': HashCollector(self.__root, HashCollector.kb_paths(self.__root)).collect(), 'evidence_inputs': ev_inputs, 'scope': list(SCOPES), 'knowledge_source': 'agent KB, primary evidence, current requests and exact response; no Context.md', **extra}
 		data['subject_sha256'] = PackageEnvelopeReader.subject_digest(data)
 		evaluator = QuorumEvaluator(self.__root, state)
 		if (mode := ReviewModeResolver(self.__spec, data, evaluator).resolve()):
 			data['review_mode'] = mode
-		if 'routine' == data['risk'] and evaluator.significant_findings(data['subject_sha256']):
-			raise ValueError('A significant/critical finding on this exact answer requires a significant package and two independent A.A')
+		if 'routine' == data['risk'] and evaluator.significant_findings(data):
+			raise ValueError('A significant/critical finding in this request scope requires a significant package and an independent A.A falsifier')
 		return data
 	# 2026-12-08 "Implement layer-neutral EvidenceExcerptHydrator and multi-anchor quote Memento": https://github.com/dmitry-ai/harness/issues/636
 	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
@@ -77,6 +82,10 @@ class PackagePreparer:
 	def __validate_response(self, value: dict) -> None:
 		from Df.Harness.Grounding.HeadingNumberingSpecification import HeadingNumberingSpecification
 		from Df.Harness.Workflow.KbAuditor import KbAuditor
+		# 2026-12-30
+		# "Enforce Tier-0 link preflight and scoped findings in PackagePreparer":
+		# https://github.com/dmitry-ai/harness/issues/1315
+		from agent_tools.links import readable_link_issues
 		from agent_tools.source_grounding import local_source_grounding_issues, sync_fact_ledger
 		if isinstance(value, dict) and [] == value.get('red_flags') and HeadingNumberingSpecification.has_heading_title(self.__response, r'Red\s+Flags\b'):
 			raise ValueError('Do not include a Red Flags heading in the response when Analysis.json red_flags is empty (INIT-5)')
@@ -86,9 +95,12 @@ class PackagePreparer:
 		if doc4_issues:
 			raise ValueError('\n'.join(doc4_issues))
 		sync_fact_ledger(self.__root)
-		grounding_issues = local_source_grounding_issues(self.__root, self.__response)
-		if grounding_issues:
-			raise ValueError('\n'.join(grounding_issues))
+		# 2026-12-30
+		# "Enforce Tier-0 link preflight and scoped findings in PackagePreparer":
+		# https://github.com/dmitry-ai/harness/issues/1315
+		issues = local_source_grounding_issues(self.__root, self.__response) + readable_link_issues(self.__response, allow_unencoded_file_uri=True)
+		if issues:
+			raise ValueError('\n'.join(issues))
 	# @used-by :meth:`PackagePreparer.prepare()`
 	def __write_candidate(self, pp) -> tuple[Path, str, bytes]:
 		payload = self.__response.encode('utf-8')
@@ -105,6 +117,8 @@ class PackagePreparer:
 		return prompt_path.relative_to(self.__root).as_posix()
 	# 2026-12-09 "Implement ReviewerPromptBuilder and verified probe_error evidence_memento hydration in PackagePreparer": https://github.com/dmitry-ai/harness/issues/643
 	# @used-by :func:`agent_tools.review.prepare()`
+	# @used-by tests/161–180/162.py::T162::t1
+	# @used-by tests/161–180/162.py::T162::t2
 	def prepare(self) -> dict:
 		from Df.Harness.Workflow.StateLoader import StateLoader
 		from agent_tools.path_registry import project_paths
