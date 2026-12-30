@@ -130,14 +130,17 @@ def _check_candidate_read_coverage(info: dict) -> str | None:
 			r = f'reviewer performed a partial/truncated read of candidate response {name} ({detail})'
 	return r
 # @used-by :func:`dfh_reviewer_isolation_issues()`
-def _check_isolation_call(project_root: Path, daily_root: Path, name: str, args: dict, raw_cmd: str, extra_allowed_roots: tuple[Path, ...]=()) -> list[str]:
+def _check_isolation_call(roots: tuple[Path, Path, tuple[Path, ...]], name: str, args: dict, raw_cmd: str, *, role: str='AA') -> list[str]:
+	project_root, daily_root, extra_allowed_roots = roots
 	r: list[str] = []
 	# 2026-12-12 "Implement OpenCode review provenance and platform adapter modules": https://github.com/dmitry-ai/harness/issues/689
 	if name in ('edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file') or name.endswith(('write_file', 'edit_file', 'write_to_file', 'apply_patch')) or 'apply_patch' in name:
 		r.append(f'reviewer called mutating tool {name}')
-	if name in ('exec', 'shell') or name.endswith(('run_command', 'exec_command')):
-		cmd_text = raw_cmd or str(args.get('CommandLine') or args.get('cmd') or args.get('command') or '')
-		if _is_file_writing_isolation_cmd(cmd_text):
+	if name in ('bash', 'exec', 'shell') or name.endswith(('run_command', 'exec_command', 'shell_command')):
+		# 2026-12-30
+		# "Delegate STRATEGIST read-only trace shell checks to FreestyleReadOnlyGuard":
+		# https://github.com/dmitry-ai/harness/issues/1310
+		if _is_file_writing_isolation_cmd(_extract_shell_cmd(args, raw_cmd), role=role, project_root=project_root):
 			r.append('reviewer executed a file-writing command or ad-hoc generator script')
 	for key in ('AbsolutePath', 'Path', 'TargetFile', 'DirectoryPath', 'SearchPath', 'Cwd', 'path', 'workdir'):
 		val = args.get(key)
@@ -169,11 +172,29 @@ def _collect_candidate_read(root_resolved: Path, args: dict, nxt_texts: list[str
 			rp = Path(raw_path)
 		entry = candidate_reads.setdefault(rp.as_posix().lower(), {'path': rp, 'intervals': [], 'full_read': False, 'total_lines': 0})
 		_update_candidate_read_entry(entry, rp, args, nxt_texts)
+# 2026-12-30
+# "Delegate STRATEGIST read-only trace shell checks to FreestyleReadOnlyGuard":
+# https://github.com/dmitry-ai/harness/issues/1310
+# @used-by :func:`_check_isolation_call()`
+def _extract_shell_cmd(args: dict, raw_cmd: str) -> str:
+	val = args.get('CommandLine') or args.get('cmd') or args.get('command')
+	if isinstance(val, list) and val:
+		exe = Path(str(val[0]).replace('\\', '/')).stem.lower()
+		inner = next((str(val[i + 1]) for i in range(1, len(val) - 1) if str(val[i]).lower() in ('-c', '-cl', '-command', '-lc', '/c')), '') if exe in ('bash', 'cmd', 'dash', 'powershell', 'pwsh', 'sh', 'zsh') else ''
+		r = inner or ' '.join((("'" + str(x).replace("'", "'\"'\"'") + "'") if any((ch in str(x) for ch in ' \t\n\r"\'\\;&|<>()$`')) else str(x) for x in val))
+	elif val:
+		r = str(val)
+	else:
+		r = raw_cmd
+	return r
 # 2026-12-07 "Implement PytestReceiptPlugin and migrate remaining command consumers to CommandParser": https://github.com/dmitry-ai/harness/issues/566
 # 2026-12-22 "Implement ReviewerIsolationPreToolGate and Tier-0 anti-strawman enforcement": https://github.com/dmitry-ai/harness/issues/816
+# 2026-12-30
+# "Delegate STRATEGIST read-only trace shell checks to FreestyleReadOnlyGuard":
+# https://github.com/dmitry-ai/harness/issues/1310
 # @used-by :func:`_check_isolation_call()`
-def _is_file_writing_isolation_cmd(cmd_text: str) -> bool:
-	return ReviewerCallFilter.is_unsafe_reviewer_command(cmd_text)
+def _is_file_writing_isolation_cmd(cmd_text: str, *, role: str='AA', project_root: Path | None=None) -> bool:
+	return StrategistTracePolicy.is_unsafe_shell_command(cmd_text, role, project_root=project_root)
 # @used-by :func:`dfh_partial_candidate_read_issues()`
 # @used-by :func:`dfh_reviewer_isolation_issues()`
 def _iter_normalized_tool_calls(rows):
@@ -315,17 +336,26 @@ def dfh_require_turn_binding(selected, active, r, error_msg: str):
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_antigravity()`
 # @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__verify_crashed_codex()`
 # @used-by :meth:`Df.Harness.Arch.OpenCodeCrashVerifier.OpenCodeCrashVerifier.verify_crashed()`
+# @used-by tests/141–160/157.py::T157::t3
 def dfh_review_trace_defects(root, prompts, rows, *, role: str='AA', storage_root=None) -> tuple[list[str], list[str]]:
 	extra_roots = _arch_target_repo_roots(root, prompts, storage_root=storage_root) if StrategistTracePolicy.allows_target_repo_roots(role) else ()
-	return (StrategistTracePolicy.prompt_defects(prompts, role=role), dfh_reviewer_isolation_issues(root, rows, extra_allowed_roots=extra_roots))
+	# 2026-12-30
+	# "Delegate STRATEGIST read-only trace shell checks to FreestyleReadOnlyGuard":
+	# https://github.com/dmitry-ai/harness/issues/1310
+	return (StrategistTracePolicy.prompt_defects(prompts, role=role), dfh_reviewer_isolation_issues(root, rows, extra_allowed_roots=extra_roots, role=role))
 # @used-by :func:`dfh_review_trace_defects()`
 # @used-by :meth:`Df.Harness.Platform.TraceAnalyzer.TraceAnalyzer.run()`
-def dfh_reviewer_isolation_issues(root, rows, *, extra_allowed_roots: tuple[Path, ...]=()) -> list[str]:
+# @used-by tests/141–160/157.py::T157::t3
+def dfh_reviewer_isolation_issues(root, rows, *, extra_allowed_roots: tuple[Path, ...]=(), role: str='AA') -> list[str]:
 	project_root = Path(root).resolve()
 	daily_root = next((p for p in project_root.parents if 'daily' == p.name), project_root.parent)
 	r: list[str] = []
+	# 2026-12-30
+	# "Delegate STRATEGIST read-only trace shell checks to FreestyleReadOnlyGuard":
+	# https://github.com/dmitry-ai/harness/issues/1310
+	roots = (project_root, daily_root, extra_allowed_roots)
 	for name, args, raw_cmd, _ in _iter_normalized_tool_calls(rows):
-		r.extend(_check_isolation_call(project_root, daily_root, name, args, raw_cmd, extra_allowed_roots))
+		r.extend(_check_isolation_call(roots, name, args, raw_cmd, role=role))
 	r.extend(dfh_partial_candidate_read_issues(project_root, rows))
 	return r
 # @used-by :meth:`Df.Harness.Platform.Antigravity.ProofVerifier.ProofVerifier.run()`

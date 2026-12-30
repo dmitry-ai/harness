@@ -2,6 +2,7 @@
 # 2026-12-22 "Implement StrategistTracePolicy and cross-platform arch-pivot-input provenance": https://github.com/dmitry-ai/harness/issues/824
 from __future__ import annotations
 from collections.abc import Iterable, Mapping
+from pathlib import Path
 from typing import Any
 import re
 from Df.Harness.Arch.PivotPromptEnvelopeSpecification import PivotPromptEnvelopeSpecification
@@ -114,10 +115,28 @@ class StrategistTracePolicy:
 	# @used-by :meth:`Df.Harness.Platform.Antigravity.ReviewProver.ReviewProver.__slice_round()`
 	# @used-by :meth:`StrategistTracePolicy.extract_anchored_receipt_headers()`
 	# @used-by :meth:`StrategistTracePolicy.is_input_command()`
+	# @used-by :meth:`StrategistTracePolicy.is_unsafe_shell_command()`
 	# @used-by :meth:`StrategistTracePolicy.prompt_defects()`
 	@classmethod
 	def is_strategist(cls, role: str | None) -> bool:
 		return cls.ROLE_STRATEGIST == str(role or '').strip().upper()
+	# 2026-12-30
+	# "Delegate STRATEGIST read-only trace shell checks to FreestyleReadOnlyGuard":
+	# https://github.com/dmitry-ai/harness/issues/1310
+	# @used-by :func:`Df.Harness.lib.trace_review._is_file_writing_isolation_cmd()`
+	# @used-by tests/141–160/157.py::T157::t1
+	# @used-by tests/141–160/157.py::T157::t2
+	@classmethod
+	def is_unsafe_shell_command(cls, cmd_text: str, role: str | None, *, project_root: Path | None=None) -> bool:
+		if cls.is_strategist(role):
+			from Df.Harness.Gate.FreestyleReadOnlyGuard import FreestyleReadOnlyGuard
+			call_args = {'CommandLine': cmd_text}
+			pay = {'cwd': str(project_root)} if None is not project_root else {}
+			r = (None is not FreestyleReadOnlyGuard.check_agent_freestyle_enable('run_command', call_args)) or (None is not FreestyleReadOnlyGuard.check_intrinsic('run_command', call_args, pay))
+		else:
+			from Df.Harness.Arch.ReviewerCallFilter import ReviewerCallFilter
+			r = ReviewerCallFilter.is_unsafe_reviewer_command(cmd_text)
+		return r
 	# 2026-12-23 "Remove POLICY subagent role from pre-tool gates and provenance provers": https://github.com/dmitry-ai/harness/issues/856
 	# @used-by :func:`Df.Harness.lib.trace_review._read_verified_package_repo()`
 	# @used-by tests/21–40/25.py::T25::t5

@@ -73,7 +73,7 @@ class ReviewerCallFilter:
 			has_exit = isinstance(meta, Mapping) and None is not meta.get('exit')
 			r = (not has_exit) and isinstance(err, str) and bool(ReviewerCallFilter.__OC_HOOK_DENY_RE.match(err)) and (not ReviewerCallFilter.__EXEC_EXIT_RE.search(err))
 		return r
-	# @used-by :func:`Df.Harness.lib.trace_review._is_file_writing_isolation_cmd()`
+	# @used-by :meth:`Df.Harness.Arch.StrategistTracePolicy.StrategistTracePolicy.is_unsafe_shell_command()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__shell_targets_blocked()`
 	# @used-by :meth:`Df.Harness.Gate.ReviewerIsolationPreToolGate.ReviewerIsolationPreToolGate.check()`
 	# @used-by tests/21–40/28.py::T28::t7

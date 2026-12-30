@@ -366,6 +366,7 @@ class FreestyleReadOnlyGuard:
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
+	# @used-by :meth:`Df.Harness.Arch.StrategistTracePolicy.StrategistTracePolicy.is_unsafe_shell_command()`
 	# @used-by :meth:`FreestyleReadOnlyGuard.fast_path_decision()`
 	# @used-by tests/141–160/154.py::T154::t1
 	# @used-by tests/141–160/154.py::T154::t12
@@ -385,6 +386,7 @@ class FreestyleReadOnlyGuard:
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
+	# @used-by :meth:`Df.Harness.Arch.StrategistTracePolicy.StrategistTracePolicy.is_unsafe_shell_command()`
 	# @used-by tests/141–160/154.py::T154::t10
 	# @used-by tests/141–160/154.py::T154::t15
 	# @used-by tests/141–160/154.py::T154::t17
