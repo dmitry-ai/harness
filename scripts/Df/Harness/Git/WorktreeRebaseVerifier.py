@@ -3,6 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 # 2026-12-27 "Enforce AST and Xref diff cohesion in PrePrepareStaticGate and WorktreeRebaseVerifier": https://github.com/dmitry-ai/harness/issues/1052
 from Df.Harness.Arch.DiffCohesionSpecification import DiffCohesionSpecification
+# 2026-12-30
+# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
+# https://github.com/dmitry-ai/harness/issues/1393
+from Df.Harness.Config.SharedNativeWorktreeSyncer import SharedNativeWorktreeSyncer
 from Df.Harness.Git.PolyglotTestRunner import PolyglotTestRunner
 # 2026-12-27
 # "Resolve upstream origin diff base in WorktreeRebaseVerifier":
@@ -30,6 +34,7 @@ class WorktreeRebaseVerifier:
 	# @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
+	# @used-by tests/161–180/180.py::T180::t4
 	# @used-by tests/1–20/1.py::T1::t7
 	# @used-by tests/1–20/1.py::T1::t8
 	# @used-by tests/1–20/5.py::T5::t11
@@ -70,7 +75,7 @@ class WorktreeRebaseVerifier:
 			r = None if corpus.get('valid') else self.__fail_land('answer_gate_corpus', f'Answer-gate feature-turn corpus regression: {bad}', test_runs=test_runs, test_result=test_res, plan=plan)
 		return r
 	# 2026-12-14 "Enforce fail-fast parent requirement in Service and Git gates": https://github.com/dmitry-ai/harness/issues/750
-	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
+	# @used-by :meth:`WorktreeRebaseVerifier.__verify_rebased()`
 	def __check_parent_requirement(self) -> str | None:
 		from Df.Harness.Git.RepoGate import RepoGate
 		r: str | None = None
@@ -91,6 +96,7 @@ class WorktreeRebaseVerifier:
 	# @used-by :meth:`WorktreeRebaseVerifier.__check_diff_coverage()`
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_land_checks()`
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_uncached_land_checks()`
+	# @used-by :meth:`WorktreeRebaseVerifier.__verify_rebased()`
 	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
 	def __fail_land(self, stage: str, error: str, *, test_runs: int=0, test_result: dict | None=None, plan: dict | None=None) -> dict:
 		return dfh_fail_land(self.__main_repo, self.__wt_path, self.__branch, stage, error, test_runs=test_runs, test_result=test_result, plan=plan)
@@ -149,7 +155,7 @@ class WorktreeRebaseVerifier:
 		return r
 	# 2026-12-23 "Implement tree-addressed Phase1VerificationCache preserving TDD-FULL-GATE receipts (WT-5)": https://github.com/dmitry-ai/harness/issues/841
 	# 2026-12-23 "Implement AstDiffImpactSelector and LandSuiteRunner for selective worktree landings": https://github.com/dmitry-ai/harness/issues/865
-	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
+	# @used-by :meth:`WorktreeRebaseVerifier.__verify_rebased()`
 	# @used-by tests/61–80/70.py::T70::t8
 	# @used-by tests/61–80/78.py::T78::t4
 	def __run_land_checks(self) -> tuple[dict | None, int, dict | None, dict]:
@@ -281,14 +287,31 @@ class WorktreeRebaseVerifier:
 		# "Optimize worktree-land verification with single-pass PEP 669 coverage and merge-tree probing":
 		# https://github.com/dmitry-ai/harness/issues/1270
 		return XrefCallerSelector(self.__wt_path).select_preflight_tests(tests_dir, added, self.__diff_base, total_tests)
+	# 2026-12-30
+	# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
+	# https://github.com/dmitry-ai/harness/issues/1393
+	# @used-by :meth:`WorktreeRebaseVerifier.verify()`
+	def __verify_rebased(self) -> tuple[dict | None, int, dict | None, dict | None]:
+		from agent_tools.python_integrity import verify_worktree_python_changes
+		from agent_tools.xref_gate import verify_worktree_xref_changes
+		proj_err = SharedNativeWorktreeSyncer.sync_if_relevant(self.__wt_path, self.__diff_base, git_exec_fn=self.__git_exec)
+		if None is not proj_err:
+			r: tuple[dict | None, int, dict | None, dict | None] = (self.__fail_land('shared_native_sync', proj_err), 0, None, None)
+		elif (py_errs := verify_worktree_python_changes(self.__wt_path, self.__diff_base)):
+			r = (self.__fail_land('python_integrity', '; '.join(py_errs[:5])), 0, None, None)
+		elif (xref_errs := verify_worktree_xref_changes(self.__wt_path, self.__diff_base)):
+			r = (self.__fail_land('xref_integrity', '; '.join(xref_errs[:5])), 0, None, None)
+		else:
+			parent_err = self.__check_parent_requirement()
+			r = (self.__fail_land('parent_required', parent_err), 0, None, None) if None is not parent_err else self.__run_land_checks()
+		return r
 	# @used-by :func:`agent_tools.worktree_flow._rebase_and_test()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__stage_and_verify()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeLander.WorktreeLander.__land_under_lease()`
+	# @used-by tests/161–180/180.py::T180::t4
 	# @used-by tests/61–80/78.py::T78::t5
 	# @used-by tests/61–80/78.py::T78::t6
 	def verify(self) -> tuple[dict | None, int, dict | None, dict | None]:
-		from agent_tools.python_integrity import verify_worktree_python_changes
-		from agent_tools.xref_gate import verify_worktree_xref_changes
 		# 2026-12-27
 		# "Resolve upstream origin diff base in WorktreeRebaseVerifier":
 		# https://github.com/dmitry-ai/harness/issues/1129
@@ -298,17 +321,10 @@ class WorktreeRebaseVerifier:
 			self.__git_exec(self.__wt_path, 'rebase', '--abort')
 			r: tuple[dict | None, int, dict | None, dict | None] = (self.__fail_land('rebase', reb.stderr.strip() or reb.stdout.strip()), 0, None, None)
 		else:
-			py_errs = verify_worktree_python_changes(self.__wt_path, self.__diff_base)
-			if py_errs:
-				r = (self.__fail_land('python_integrity', '; '.join(py_errs[:5])), 0, None, None)
-			else:
-				xref_errs = verify_worktree_xref_changes(self.__wt_path, self.__diff_base)
-				if xref_errs:
-					r = (self.__fail_land('xref_integrity', '; '.join(xref_errs[:5])), 0, None, None)
-				else:
-					# 2026-12-14 "Enforce fail-fast parent requirement in Service and Git gates": https://github.com/dmitry-ai/harness/issues/750
-					parent_err = self.__check_parent_requirement()
-					r = (self.__fail_land('parent_required', parent_err), 0, None, None) if None is not parent_err else self.__run_land_checks()
+			# 2026-12-30
+			# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
+			# https://github.com/dmitry-ai/harness/issues/1393
+			r = self.__verify_rebased()
 		return r
 	# 2026-12-21 "Lower xdist worker priority and pre-flight Xref diff coverage": https://github.com/dmitry-ai/harness/issues/802
 	# @used-by :meth:`WorktreeRebaseVerifier.__run_added_cov_suite()`

@@ -24,7 +24,7 @@ def verify_touched_python_files(repo_root: Path, rel_paths: list[str] | set[str]
 	# "Forward TurnAspectPolicy in agent_tools python_integrity":
 	# https://github.com/dmitry-ai/harness/issues/1219
 	return PythonIntegrity.verify_touched(repo_root, rel_paths, policy=policy)
-# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.verify()`
+# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__verify_rebased()`
 # @used-by :mod:`agent_tools.python_integrity`
 # @used-by tests/81–100/89.py::T89::t11
 def verify_worktree_python_changes(wt_path: Path, target_branch: str, *, policy=None) -> list[str]:

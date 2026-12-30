@@ -59,6 +59,7 @@ def dfh_git_config_file(code_repo: Path) -> Path:
 	dot_git = resolved / '.git'
 	return (RepoGate(resolved).main_repo() / '.git/config') if dot_git.is_file() else (dot_git / 'config')
 # @used-by :func:`agent_tools.worktree_flow._git_exec()`
+# @used-by :meth:`Df.Harness.Config.SharedNativeWorktreeSyncer.SharedNativeWorktreeSyncer.sync_and_amend()`
 # @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__init__()`
 # @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__init__()`
 # @used-by :meth:`Df.Harness.Git.WorktreeCleaner.WorktreeCleaner.__init__()`

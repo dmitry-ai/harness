@@ -2,6 +2,10 @@
 from __future__ import annotations
 from pathlib import Path
 from Df.Core.Git.GitBatchBlobReader import GitBatchBlobReader
+# 2026-12-30
+# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
+# https://github.com/dmitry-ai/harness/issues/1393
+from Df.Harness.Config.SharedNativeWorktreeSyncer import SharedNativeWorktreeSyncer
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Tdd.CommentDiff import CommentDiff
 from Df.Harness.Xref.Engine import Engine
@@ -23,6 +27,7 @@ class BatchReplayEngine:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__replay_worktrees()`
 	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.__default_semantic_files()`
 	# @used-by tests/121–140/139.py::T139::t1
+	# @used-by tests/161–180/180.py::T180::t3
 	def __init__(self, main_repo: Path, *, git_exec_fn=None) -> None:
 		self.__main_repo = Path(main_repo).resolve()
 		self.__git_exec = git_exec_fn if None is not git_exec_fn else dfh_git_exec
@@ -39,7 +44,11 @@ class BatchReplayEngine:
 			r: str | None = cp.stderr.strip() or cp.stdout.strip() or f'3-way cherry-pick conflict on {sha[:12]}'
 		else:
 			for rel in sorted((skip_paths & touched) | unmerged):
-				self.__git_exec(staging, 'checkout', 'HEAD', '--', rel)
+				# 2026-12-30
+				# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
+				# https://github.com/dmitry-ai/harness/issues/1393
+				if 0 != self.__git_exec(staging, 'checkout', 'HEAD', '--', rel).returncode:
+					self.__git_exec(staging, 'rm', '-f', '--ignore-unmatch', '--', rel)
 			r = None
 		return r
 	# 2026-12-29
@@ -63,7 +72,10 @@ class BatchReplayEngine:
 	def __replay_single_commit(self, staging: Path, sha: str, skip_paths: set[str]) -> tuple[str | None, bool]:
 		entries = BatchReplayEngine.diff_entries(self.__main_repo, f'{sha}^..{sha}')
 		msg = RepoGate(self.__main_repo).git('show', '-s', '--format=%B', sha).decode('utf-8', errors='replace').rstrip('\r\n')
-		has_kept = any((p not in skip_paths or 'M' != st[:1].upper() for st, p, _ in entries))
+		# 2026-12-30
+		# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
+		# https://github.com/dmitry-ai/harness/issues/1393
+		has_kept = any((p not in skip_paths or ('M' != st[:1].upper() and (not SharedNativeWorktreeSyncer.is_managed_projection_rel(p, self.__main_repo))) for st, p, _ in entries))
 		if not has_kept:
 			r: tuple[str | None, bool] = (f'Cannot drop xref-only issue commit {sha[:12]}', False) if dfh_extract_issue_urls(msg) else (None, False)
 		else:
@@ -100,18 +112,24 @@ class BatchReplayEngine:
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__classify_files()`
 	# @used-by :meth:`Df.Harness.Git.CooperativeBatchCoordinator.CooperativeBatchCoordinator.__default_semantic_files()`
 	# @used-by tests/121–140/139.py::T139::t1
+	# @used-by tests/161–180/180.py::T180::t3
 	def classify_files(self, mb: str, branch: str, *, diff_entries_fn=None) -> tuple[set[str], set[str]]:
 		eff_fn = diff_entries_fn if None is not diff_entries_fn else BatchReplayEngine.diff_entries
 		entries = eff_fn(self.__main_repo, f'{mb}..{branch}')
 		specs = [s for st, p, _ in entries if 'M' == st[:1].upper() for s in (f'{mb}:{p}', f'{branch}:{p}')]
 		blobs = GitBatchBlobReader.read_batch_text(self.__main_repo, specs) if specs else {}
-		xref_only = {p for st, p, _ in entries if 'M' == st[:1].upper() and BatchReplayEngine.is_xref_comment_only(self.__main_repo, (mb, branch), p, blobs=blobs)}
+		# 2026-12-30
+		# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
+		# https://github.com/dmitry-ai/harness/issues/1393
+		proj_only = {p for _, p, _ in entries if SharedNativeWorktreeSyncer.is_managed_projection_rel(p, self.__main_repo)}
+		xref_only = proj_only | {p for st, p, _ in entries if 'M' == st[:1].upper() and p not in proj_only and BatchReplayEngine.is_xref_comment_only(self.__main_repo, (mb, branch), p, blobs=blobs)}
 		return ({p for _, path, old_p in entries for p in (path, old_p) if None is not p and path not in xref_only}, xref_only)
 	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":
 	# https://github.com/dmitry-ai/harness/issues/1272
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.__replay_worktrees()`
 	# @used-by tests/121–140/139.py::T139::t1
+	# @used-by tests/161–180/180.py::T180::t3
 	def replay_worktrees(self, staging: Path, items: list[dict], base: str) -> tuple[str | None, list[int]]:
 		err, counts = (None, [])
 		for it in items:
@@ -121,6 +139,11 @@ class BatchReplayEngine:
 			counts.append(n_commits)
 		if None is err:
 			err = self.__sync_combined_xref(staging, base)
+		# 2026-12-30
+		# "Add stateless SharedNativeWorktreeSyncer to worktree landing reconciliation":
+		# https://github.com/dmitry-ai/harness/issues/1393
+		if None is err:
+			err = SharedNativeWorktreeSyncer.sync_if_relevant(staging, base, git_exec_fn=self.__git_exec)
 		return (err, counts)
 	# 2026-12-29
 	# "Replace optimistic worktree-land loops with CooperativeBatchCoordinator flat combining":

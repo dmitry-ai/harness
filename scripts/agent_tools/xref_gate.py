@@ -22,7 +22,7 @@ def is_xref_governed_repo(repo_root: Path, staged_paths: list[str] | tuple[str, 
 # @used-by :mod:`agent_tools.xref_gate`
 def verify_staged_xref(repo_root: Path, staged_paths: list[str], *, use_index: bool=True, strict: bool=False) -> list[str]:
 	return XrefStagedGate(repo_root, staged_paths, use_index=use_index, strict=strict).verify()
-# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.verify()`
+# @used-by :meth:`Df.Harness.Git.WorktreeRebaseVerifier.WorktreeRebaseVerifier.__verify_rebased()`
 # @used-by :mod:`agent_tools.xref_gate`
 def verify_worktree_xref_changes(wt_path: Path, target_branch: str, *, strict: bool=False) -> list[str]:
 	return XrefWorktreeGate(wt_path, target_branch, strict=strict).verify()

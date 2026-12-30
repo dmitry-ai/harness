@@ -45,6 +45,8 @@ class RepoGate:
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land()`
 	# @used-by :func:`agent_tools.worktree_flow.worktree_land_batch()`
 	# @used-by :meth:`Df.Harness.Aspect.Checks.StagedIssueCommentCheck.StagedIssueCommentCheck.evaluate()`
+	# @used-by :meth:`Df.Harness.Config.SharedNativeWorktreeSyncer.SharedNativeWorktreeSyncer.__amend_changes()`
+	# @used-by :meth:`Df.Harness.Config.SharedNativeWorktreeSyncer.SharedNativeWorktreeSyncer.__changed_files()`
 	# @used-by :meth:`Df.Harness.Gate.CdpBypassGate.CdpBypassGate.is_inside_harness_code()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentPreToolGate.IssueCommentPreToolGate.__eval_resolved()`
 	# @used-by :meth:`Df.Harness.Gate.IssueCommentStagedGate.IssueCommentStagedGate.verify()`
@@ -175,6 +177,7 @@ class RepoGate:
 					head_urls.update(dfh_extract_comment_issue_urls(show_proc.stdout.decode('utf-8', errors='replace')))
 		return (added_urls, head_urls)
 	# @used-by :func:`agent_tools.git_gate.git()`
+	# @used-by :meth:`Df.Harness.Config.SharedNativeWorktreeSyncer.SharedNativeWorktreeSyncer.__amend_changes()`
 	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__cherry_pick_three_way()`
 	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__replay_single_commit()`
 	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.__sync_combined_xref()`
@@ -301,6 +304,7 @@ class RepoGate:
 		return HookRunner(self).run(hook_name, argv, stdin_text=stdin_text, agent_context=agent_context)
 	# @used-by :func:`Df.Harness.lib.worktree.dfh_has_origin_remote()`
 	# @used-by :func:`agent_tools.worktree_flow._current_branch()`
+	# @used-by :meth:`Df.Harness.Config.SharedNativeWorktreeSyncer.SharedNativeWorktreeSyncer.__changed_files()`
 	# @used-by :meth:`Df.Harness.Git.BatchReplayEngine.BatchReplayEngine.diff_entries()`
 	# @used-by :meth:`Df.Harness.Git.BatchWorktreeLander.BatchWorktreeLander.land()`
 	# @used-by :meth:`Df.Harness.Git.BlobUrlBuilder.BlobUrlBuilder.__validate_blob_fragment()`
