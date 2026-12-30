@@ -22,17 +22,25 @@ class JournalWriteGate:
 	__DYN_REDIR_CHARS = '$%`*?[{'
 	__HARNESS_SCRIPTS_DIR = Path(__file__).resolve().parents[3]
 	__JOURNAL_ROOTS = frozenset({'\ua66e', '\ua66em'})
+	# 2026-12-30
+	# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
+	# https://github.com/dmitry-ai/harness/issues/1429
+	__PLAIN_PATH_EXES = frozenset({'cp', 'git', 'ls', 'mkdir', 'move-item', 'mv', 'rename-item', 'stat'})
 	__SANCTIONED_SCRIPTS = frozenset({'df_github_issue.py', 'harness.py', 'upwork_project.py', 'validate_links.py'})
+	__SHELL_WRAPPER_EXES = frozenset({'bash', 'dash', 'sh', 'zsh'})
 	# @used-by :func:`agent_tools.gates.journal_write.check()`
 	# @used-by tests/161–180/177.py::T177::t1
 	# @used-by tests/161–180/177.py::T177::t4
 	# @used-by tests/161–180/177.py::T177::t6
 	# @used-by tests/161–180/177.py::T177::t7
 	# @used-by tests/181–200/183.py::T183::t1
+	# @used-by tests/181–200/183.py::T183::t10
+	# @used-by tests/181–200/183.py::T183::t11
 	# @used-by tests/181–200/183.py::T183::t3
 	# @used-by tests/181–200/183.py::T183::t6
 	# @used-by tests/181–200/183.py::T183::t7
 	# @used-by tests/181–200/183.py::T183::t8
+	# @used-by tests/181–200/183.py::T183::t9
 	# @used-by tests/21–40/36.py::T36::t14
 	# @used-by tests/21–40/36.py::T36::t16
 	# @used-by tests/41–60/42.py::T42::t15
@@ -59,6 +67,7 @@ class JournalWriteGate:
 		return r
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__pipelines_mutate_journal()`
+	# @used-by :meth:`JournalWriteGate.__wrapper_mentions_journal()`
 	@staticmethod
 	def __advance_cwd(inv, cur_cwd: str) -> str:
 		exe = str(getattr(inv, 'executable', '') or '').lower()
@@ -138,11 +147,15 @@ class JournalWriteGate:
 	# https://github.com/dmitry-ai/harness/issues/1407
 	# @used-by :meth:`JournalWriteGate.__pipelines_mutate_journal()`
 	# @used-by :meth:`JournalWriteGate.__seg_has_unsafe_redir()`
+	# @used-by :meth:`JournalWriteGate.__wrapper_mentions_journal()`
 	@staticmethod
 	def __has_raw_journal_redirect(exp: str, cwd_raw: str, depth: int = 0) -> bool:
 		from Df.Harness.Command.ShellLexer import ShellLexer
-		eff_cwd, r = (cwd_raw, False)
-		for seg in ([] if 4 <= depth else ShellLexer(exp).split_token_segments()):
+		# 2026-12-30
+		# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
+		# https://github.com/dmitry-ai/harness/issues/1429
+		eff_cwd, r = (cwd_raw, 4 <= depth)
+		for seg in ([] if r else ShellLexer(exp).split_token_segments()):
 			if JournalWriteGate.__seg_has_unsafe_redir(seg, eff_cwd, depth):
 				r = True
 				break
@@ -152,10 +165,23 @@ class JournalWriteGate:
 		return r
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__pipelines_mutate_journal()`
+	# @used-by :meth:`JournalWriteGate.__wrapper_mentions_journal()`
 	@staticmethod
-	def __inv_mentions_journal(inv, eff_cwd: str) -> bool:
-		vals = [str(getattr(inv, 'raw_segment', '') or ''), str(getattr(inv, 'raw_executable', '') or ''), str(getattr(inv, 'python_target', '') or ''), *(str(a) for a in (getattr(inv, 'args', ()) or ())), *(str(t.value) for t in (getattr(inv, 'tokens', ()) or ()))]
-		return JournalWriteGate.__text_mentions_journal(eff_cwd) or any((JournalWriteGate.__path_targets_journal(v, eff_cwd) for v in vals))
+	def __inv_mentions_journal(inv, eff_cwd: str, depth: int=0) -> bool:
+		# 2026-12-30
+		# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
+		# https://github.com/dmitry-ai/harness/issues/1429
+		if JournalWriteGate.__text_mentions_journal(eff_cwd):
+			r = True
+		elif JournalWriteGate.__is_plain_path_inv(inv):
+			vals = [str(getattr(inv, 'raw_executable', '') or ''), *(str(a) for a in (getattr(inv, 'args', ()) or ()))]
+			r = any((JournalWriteGate.__path_targets_journal(v, eff_cwd, split_spaces=False) for v in vals))
+		elif 3 > depth and None is not (inner := JournalWriteGate.__unwrap_plain_wrapper(inv)):
+			r = JournalWriteGate.__wrapper_mentions_journal(inner, eff_cwd, depth)
+		else:
+			vals = [str(getattr(inv, 'raw_segment', '') or ''), str(getattr(inv, 'raw_executable', '') or ''), str(getattr(inv, 'python_target', '') or ''), *(str(a) for a in (getattr(inv, 'args', ()) or ())), *(str(t.value) for t in (getattr(inv, 'tokens', ()) or ()))]
+			r = any((JournalWriteGate.__path_targets_journal(v, eff_cwd) for v in vals))
+		return r
 	# @used-by :meth:`JournalWriteGate.__is_journal_path()`
 	@staticmethod
 	def __is_bucket(seg: str) -> bool:
@@ -190,6 +216,25 @@ class JournalWriteGate:
 			parts = [p for p in norm.split('/') if p]
 			r = bool(parts) and (parts[-1] in JournalWriteGate.__JOURNAL_ROOTS or any((parts[i] in JournalWriteGate.__JOURNAL_ROOTS and any((p in JournalWriteGate.__DIR_KINDS for p in parts[i + 1:i + 3])) for i in range(len(parts) - 1))))
 		return r
+	# 2026-12-30
+	# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
+	# https://github.com/dmitry-ai/harness/issues/1429
+	# @used-by :meth:`JournalWriteGate.__is_plain_path_inv()`
+	@staticmethod
+	def __is_plain_git_mv(args: tuple[str, ...]) -> bool:
+		i = 0
+		while i < len(args) and ('--no-optional-locks' == args[i] or ('-C' == args[i] and i + 1 < len(args))):
+			i += 1 if '--no-optional-locks' == args[i] else 2
+		return i < len(args) and 'mv' == args[i]
+	# 2026-12-30
+	# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
+	# https://github.com/dmitry-ai/harness/issues/1429
+	# @used-by :meth:`JournalWriteGate.__inv_mentions_journal()`
+	@staticmethod
+	def __is_plain_path_inv(inv) -> bool:
+		exe, args, raw_seg = (str(getattr(inv, 'executable', '') or '').lower(), tuple((str(a) for a in (getattr(inv, 'args', ()) or ()))), str(getattr(inv, 'raw_segment', '') or ''))
+		has_blk = any((t.kind in ('here_string', 'heredoc', 'scriptblock', 'subshell') for t in (getattr(inv, 'tokens', ()) or ())))
+		return exe in JournalWriteGate.__PLAIN_PATH_EXES and ('git' != exe or JournalWriteGate.__is_plain_git_mv(args)) and (not getattr(inv, 'has_heredoc', False)) and (not getattr(inv, 'env_overrides', ())) and (not getattr(inv, 'wrappers', ())) and (not getattr(inv, 'redirects', ())) and (not has_blk) and ('$' not in raw_seg) and ('`' not in raw_seg)
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__pipelines_mutate_journal()`
 	@staticmethod
@@ -271,8 +316,11 @@ class JournalWriteGate:
 	# @used-by :meth:`JournalWriteGate.__is_safe_non_journal_redir()`
 	# @used-by :meth:`JournalWriteGate.__pipelines_mutate_journal()`
 	@staticmethod
-	def __path_targets_journal(raw: str, eff_cwd: str) -> bool:
-		return JournalWriteGate.__text_mentions_journal(raw) or JournalWriteGate.__text_mentions_journal(JournalWriteGate.__join_norm(eff_cwd, raw))
+	def __path_targets_journal(raw: str, eff_cwd: str, *, split_spaces: bool=True) -> bool:
+		# 2026-12-30
+		# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
+		# https://github.com/dmitry-ai/harness/issues/1429
+		return JournalWriteGate.__text_mentions_journal(raw, split_spaces=split_spaces) or JournalWriteGate.__text_mentions_journal(JournalWriteGate.__join_norm(eff_cwd, raw), split_spaces=split_spaces)
 	# 2026-12-30
 	# "Harden read-only journal and turn-state shell and Python AST inspection":
 	# https://github.com/dmitry-ai/harness/issues/1407
@@ -344,9 +392,12 @@ class JournalWriteGate:
 	# 2026-12-27 "Resolve user-referenced journal sections in PolicyCompilerService": https://github.com/dmitry-ai/harness/issues/997
 	# @used-by :meth:`JournalWriteGate.__text_mentions_journal()`
 	@staticmethod
-	def __split_candidates(decoded: str) -> list[str]:
+	def __split_candidates(decoded: str, *, split_spaces: bool=True) -> list[str]:
 		cands = [decoded]
-		for sep in ('"', "'", '`', ' ', '\t', '\n', '(', ')', ',', ';', '='):
+		# 2026-12-30
+		# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
+		# https://github.com/dmitry-ai/harness/issues/1429
+		for sep in ('"', "'", '`', ' ', '\t', '\n', '(', ')', ',', ';', '=') if split_spaces else ('"', "'", '`', '\t', '\n', '(', ')', ',', ';', '='):
 			if sep in decoded:
 				cands.extend(decoded.split(sep))
 		extra = [c.split(':', 1)[1] for c in cands if c.startswith('-') and ':' in c]
@@ -368,6 +419,31 @@ class JournalWriteGate:
 	# @used-by :meth:`JournalWriteGate.__path_targets_journal()`
 	# @used-by :meth:`JournalWriteGate.__pipelines_mutate_journal()`
 	@staticmethod
-	def __text_mentions_journal(raw: str) -> bool:
+	def __text_mentions_journal(raw: str, *, split_spaces: bool=True) -> bool:
 		decoded = str(raw or '').replace('\\ua66e', '\ua66e').replace('\\uA66E', '\ua66e').replace('\\u227a', '\u227a').replace('\\u227A', '\u227a').replace('\\u227b', '\u227b').replace('\\u227B', '\u227b')
-		return '\ua66e' in decoded and any((JournalWriteGate.__is_journal_target(c) for c in JournalWriteGate.__split_candidates(decoded)))
+		# 2026-12-30
+		# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
+		# https://github.com/dmitry-ai/harness/issues/1429
+		return '\ua66e' in decoded and any((JournalWriteGate.__is_journal_target(c) for c in JournalWriteGate.__split_candidates(decoded, split_spaces=split_spaces)))
+	# 2026-12-30
+	# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
+	# https://github.com/dmitry-ai/harness/issues/1429
+	# @used-by :meth:`JournalWriteGate.__inv_mentions_journal()`
+	@staticmethod
+	def __unwrap_plain_wrapper(inv) -> str | None:
+		stem, args = (Path(str(getattr(inv, 'raw_executable', '') or '').replace('\\', '/')).stem.lower(), tuple((str(a) for a in (getattr(inv, 'args', ()) or ()))))
+		return args[1] if stem in JournalWriteGate.__SHELL_WRAPPER_EXES and 2 == len(args) and args[0].lower() in ('-c', '-lc') and (not getattr(inv, 'has_heredoc', False)) and (not getattr(inv, 'env_overrides', ())) and (not getattr(inv, 'wrappers', ())) and (not getattr(inv, 'redirects', ())) and (not any((t.kind in ('here_string', 'heredoc', 'scriptblock', 'subshell') for t in (getattr(inv, 'tokens', ()) or ())))) else None
+	# 2026-12-30
+	# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
+	# https://github.com/dmitry-ai/harness/issues/1429
+	# @used-by :meth:`JournalWriteGate.__inv_mentions_journal()`
+	@staticmethod
+	def __wrapper_mentions_journal(inner: str, eff_cwd: str, depth: int) -> bool:
+		sub_invs, sub_cwd = (CommandParser.parse_all(inner), eff_cwd)
+		r = (not sub_invs) or JournalWriteGate.__has_raw_journal_redirect(inner, eff_cwd, depth + 1)
+		for si in ([] if r else sub_invs):
+			if JournalWriteGate.__inv_mentions_journal(si, sub_cwd, depth + 1):
+				r = True
+				break
+			sub_cwd = JournalWriteGate.__advance_cwd(si, sub_cwd)
+		return r

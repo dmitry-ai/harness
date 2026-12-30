@@ -103,9 +103,45 @@ class T183(unittest.TestCase):
 		for bad_j in ('p=$(ls ꙮ/≺/1.md); > "$p"', '$p = Get-ChildItem ꙮ/≺; > $p', 'cat ꙮ/≺/1.md; > "$f"', 'echo x > ꙮ/?/1.md', 'echo x > ꙮ/[≺]/1.md', 'echo x > ꙮ/{≺,res}/1.md'):
 			self.assertIsNotNone(jg.check('run_command', {'CommandLine': bad_j}, {'cwd': self._CWD}), bad_j)
 	# 2026-12-30
+	# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
+	# https://github.com/dmitry-ai/harness/issues/1429
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		jg = JournalWriteGate()
+		for ok in ('git mv "🕮/ꙮ - Manual" "🕮/ꙮL"', 'git -C "C:/work/proj" mv "🕮/ꙮ - Manual" "🕮/ꙮL"', 'bash -lc \'git mv "🕮/ꙮ - Manual" "🕮/ꙮL"\''):
+			self.assertIsNone(jg.check('run_command', {'CommandLine': ok}, {'cwd': self._CWD}), ok)
+		py_w = self._sh('python', '-c', "open('ꙮ/≻/1.md','w').write('x')", '"')
+		py_sys = self._sh('python', '-c', "import os; os.system('rm ꙮ/≻/1.md')", '"')
+		py_sub = self._sh('python', '-c', "import subprocess; subprocess.run('rm ꙮ/≻/1.md', shell=True)", '"')
+		hdoc = self._py("python - << 'EOF'", 'import os', "os.system('rm ꙮ/≻/1.md')", 'EOF')
+		for bad in (py_w, py_sys, py_sub, hdoc, "[IO.File]::WriteAllText('ꙮ/≻/1.md','x')", 'eval "rm ꙮ/≻/1.md"', 'eval "rm -rf ꙮ"', 'iex "Remove-Item ꙮ/≻/1.md"', 'git mv ꙮ/≺/1.md x.md', 'rm 🕮/ꙮM/≺/1.md'):
+			self.assertIsNotNone(jg.check('run_command', {'CommandLine': bad}, {'cwd': self._CWD}), bad)
+	# 2026-12-30
+	# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
+	# https://github.com/dmitry-ai/harness/issues/1429
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		jg = JournalWriteGate()
+		pw_com = 'pwsh ' + '-Com ' + '"Remove-Item ꙮ/≻/1.md"'
+		pw_col = 'pwsh ' + '-Command:' + '"Remove-Item ꙮ/≻/1.md"'
+		deep = 'bash -c "bash -c \'bash -c \\"bash -c \\\\\\"rm ꙮ/≻/1.md\\\\\\"\\"\'"'
+		for bad in ('bash -c "rm ꙮ/≻/1.md"', 'bash -ec "rm ꙮ/≻/1.md"', 'bash -euc "rm ꙮ/≻/1.md"', 'sh -xc "rm ꙮ/≻/1.md"', 'bash -ec "rm -rf ꙮ"', 'bash -c -- "rm ꙮ/≻/1.md"', self._pwsh('Remove-Item ꙮ/≻/1.md'), pw_com, pw_col, 'cmd /c "del ꙮ\\≻\\1.md"', 'cmd /k "del ꙮ\\≻\\1.md"', 'cmd /c"del ꙮ\\≻\\1.md"', 'bash -c "(bash -c \'(rm ꙮ/≻/1.md)\')"', deep, 'git -c alias.mv="!rm ꙮ/≻/1.md" mv a b', 'BASH_ENV=e.sh bash -lc \'git mv "🕮/ꙮ - Manual" "🕮/ꙮL"\''):
+			self.assertIsNotNone(jg.check('run_command', {'CommandLine': bad}, {'cwd': self._CWD}), bad)
+	# 2026-12-30
+	# "Preserve quoted-space legacy paths and nested wrapper blocking in JournalWriteGate":
+	# https://github.com/dmitry-ai/harness/issues/1429
+	# @used-by :mod:`unittest`
+	def t11(self) -> None:
+		jg = JournalWriteGate()
+		w4_ls = "bash -c 'bash -c ''bash -c ''''bash -c ''''''''ls x > ꙮ/≻/1.md'''''''''''''''"
+		w4_git = "bash -c 'bash -c ''bash -c ''''bash -c ''''''''git status > ꙮ/≻/1.md'''''''''''''''"
+		for bad in ('git rebase -x "rm ꙮ/≻/1.md" HEAD~1', 'git rebase --exec="rm ꙮ/≻/1.md" HEAD~1', 'git submodule foreach "rm ꙮ/≻/1.md"', 'git filter-branch --tree-filter "rm ꙮ/≻/1.md" HEAD', 'git difftool -x "rm ꙮ/≻/1.md"', 'git fetch --upload-pack="rm ꙮ/≻/1.md" origin', 'git clone -u "rm ꙮ/≻/1.md" repo dst', w4_ls, w4_git):
+			self.assertIsNotNone(jg.check('run_command', {'CommandLine': bad}, {'cwd': self._CWD}), bad)
+	# 2026-12-30
 	# "Harden read-only journal and turn-state shell and Python AST inspection":
 	# https://github.com/dmitry-ai/harness/issues/1407
 	# @used-by :meth:`T183.t1()`
+	# @used-by :meth:`T183.t10()`
 	# @used-by :meth:`T183.t3()`
 	# @used-by :meth:`T183.t4()`
 	# @used-by :meth:`T183.t6()`
@@ -123,6 +159,7 @@ class T183(unittest.TestCase):
 	# @used-by :meth:`T183.t6()`
 	# @used-by :meth:`T183.t7()`
 	# @used-by :meth:`T183.t8()`
+	# @used-by :meth:`T183.t9()`
 	@staticmethod
 	def _py(*lines: str) -> str:
 		return '\n'.join(lines)
@@ -131,6 +168,7 @@ class T183(unittest.TestCase):
 	# https://github.com/dmitry-ai/harness/issues/1407
 	# @used-by :meth:`T183.t1()`
 	# @used-by :meth:`T183.t3()`
+	# @used-by :meth:`T183.t9()`
 	@staticmethod
 	def _sh(exe: str, flag: str, body: str, q: str="'") -> str:
 		return f'{exe} {flag} {q}{body}{q}'
