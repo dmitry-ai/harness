@@ -122,12 +122,16 @@ class T20(unittest.TestCase):
 		# https://github.com/dmitry-ai/harness/issues/1128
 		repo = self._T6_REPO
 		fp = repo / 'view/frontend/web/js/widget.js'
-		for bad in bad_cases:
-			self.assertIsNotNone(gate.check('write_file', {'Path': str(fp), 'Content': bad}, {'cwd': str(repo)}), bad)
-		self.assertIsNone(gate.check('write_file', {'Path': str(fp), 'Content': good_js}, {'cwd': str(repo)}))
-		fp.parent.mkdir(parents=True, exist_ok=True)
-		fp.write_text(bad_cases[2] + '\n', encoding='utf-8')
-		self.assertGreaterEqual(len(CodeStyleStagedGate(repo, ['view/frontend/web/js/widget.js'], use_index=False).verify()), 2)
+		# 2026-12-30
+		# "Enforce universal polyglot Stringified Code Blob ban":
+		# https://github.com/dmitry-ai/harness/issues/1347
+		with patch.object(Enforcement, 'git_head_text', return_value=None), patch.object(StageAdapter, 'resolve_policy_for_pre_tool', return_value=TurnAspectPolicy.empty()), patch.object(StageAdapter, 'resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+			for bad in bad_cases:
+				self.assertIsNotNone(gate.check('write_file', {'Path': str(fp), 'Content': bad}, {'cwd': str(repo)}), bad)
+			self.assertIsNone(gate.check('write_file', {'Path': str(fp), 'Content': good_js}, {'cwd': str(repo)}))
+			fp.parent.mkdir(parents=True, exist_ok=True)
+			fp.write_text(bad_cases[2] + '\n', encoding='utf-8')
+			self.assertGreaterEqual(len(CodeStyleStagedGate(repo, ['view/frontend/web/js/widget.js'], use_index=False).verify()), 2)
 	# 2026-12-26 "Restore omitted code-rule gate and return-port tests": https://github.com/dmitry-ai/harness/issues/969
 	# @used-by :mod:`unittest`
 	def t7(self) -> None:
@@ -140,13 +144,16 @@ class T20(unittest.TestCase):
 		# https://github.com/dmitry-ai/harness/issues/1345
 		# "Forbid stringified class names across all languages":
 		# https://github.com/dmitry-ai/harness/issues/1346
-		expected = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code4.func_params'})
+		# "Enforce universal polyglot Stringified Code Blob ban":
+		# https://github.com/dmitry-ai/harness/issues/1347
+		expected = frozenset({'code1.canonical_term_casing', 'code1.magento_eof_newline', 'code1.member_static_order', 'code1.stringified_class_name', 'code1.stringified_code_blob', 'code2.js_private_jsdoc', 'code2.php_use_alias', 'code4.func_params'})
 		self.assertEqual(expected, AspectCatalog.NON_PY_CODE_STYLE_ASPECT_IDS)
 		lazy_mods = (
 			'Df.Harness.Aspect.Checks.Code1CanonicalTermCasingCheck',
 			'Df.Harness.Aspect.Checks.Code1MagentoEofNewlineCheck',
 			'Df.Harness.Aspect.Checks.Code1MemberStaticOrderCheck',
 			'Df.Harness.Aspect.Checks.Code1StringifiedClassNameCheck',
+			'Df.Harness.Aspect.Checks.Code1StringifiedCodeBlobCheck',
 			'Df.Harness.Aspect.Checks.Code2JsPrivateJsdocCheck',
 			'Df.Harness.Aspect.Checks.Code2PhpUseAliasCheck',
 			'Df.Harness.Aspect.Checks.Code4FuncParamsCheck',
