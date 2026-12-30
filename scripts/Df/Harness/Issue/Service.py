@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 # 2026-12-14 "Enforce artifact-hash anti-ping-pong and guarded sibling supersession lifecycle": https://github.com/dmitry-ai/harness/issues/733
 from Df.Harness.Arch.NotPlannedArchiver import NotPlannedArchiver
+from Df.Harness.Git.IssueCloseVerifier import IssueCloseVerifier
 from Df.Harness.Git.RepoGate import RepoGate
 from Df.Harness.Issue.AcceptanceGate import AcceptanceGate
 # 2026-12-28
@@ -12,6 +13,11 @@ from Df.Harness.Issue.AcceptanceGate import AcceptanceGate
 from Df.Harness.Issue.ChildCreatePolicySpecification import ChildCreatePolicySpecification
 from Df.Harness.Issue.CloseCommentValidator import CloseCommentValidator
 from Df.Harness.Issue.CommentGrounder import CommentGrounder
+# 2026-12-30
+# "Add bidirectional --related cross-repo issue linking and closure verification":
+# https://github.com/dmitry-ai/harness/issues/1403
+from Df.Harness.Issue.CrossRepoIssueLinkageSpecification import CrossRepoIssueLinkageSpecification
+from Df.Harness.Issue.CrossRepoLinkSynchronizer import CrossRepoLinkSynchronizer
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 # 2026-12-29
 # "Unify pre-flight and post-flight issue body grounding in IssueEvidenceGrounder":
@@ -42,6 +48,7 @@ class Service:
 	# @used-by tests/101–120/114.py::T114::t6
 	# @used-by tests/141–160/143.py::T143::t1
 	# @used-by tests/141–160/143.py::T143::t2
+	# @used-by tests/181–200/193.py::T193::_make_service
 	# @used-by tests/61–80/80.py::T80::t3
 	# @used-by tests/81–100/82.py::T82::t1
 	# @used-by tests/81–100/82.py::T82::t2
@@ -49,18 +56,18 @@ class Service:
 	# @used-by tests/81–100/82.py::T82::t7
 	# @used-by tests/81–100/82.py::T82::t8
 	def __init__(self, *, api_fn=None, linter: Linter | None=None, workspace: EvidenceWorkspace | None=None, conversation_id: str | None=None) -> None:
-		self.__api = api_fn if None is not api_fn else dfh_gh_api_call
-		self.linter = linter if None is not linter else Linter()
-		self.workspace = workspace if None is not workspace else EvidenceWorkspace()
+		self.__api, self.linter, self.workspace = (api_fn if None is not api_fn else dfh_gh_api_call, linter if None is not linter else Linter(), workspace if None is not workspace else EvidenceWorkspace())
 		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
 		self.__conversation_id, self.__repo_root = (conversation_id, None)
 	# @used-by :meth:`Service.__execute_create()`
 	def __after_create(self, repo: str, eff_parent: int | None, state: dict[str, Any], fetched: dict[str, Any]) -> dict[str, Any] | None:
-		extra: dict[str, Any] = {}
-		if state['prepended']:
-			extra['metadata_prepended'] = True
+		extra: dict[str, Any] = {'metadata_prepended': True} if state['prepended'] else {}
 		if None is not eff_parent:
 			extra['sub_issue_linked'] = self.try_link_sub_issue(repo, eff_parent, fetched.get('id'))
+		# 2026-12-30
+		# "Add bidirectional --related cross-repo issue linking and closure verification":
+		# https://github.com/dmitry-ai/harness/issues/1403
+		extra.update(CrossRepoLinkSynchronizer.after_mutation(self, fetched, state))
 		return extra or None
 	# @used-by :meth:`Service.__verify_mutation_readback()`
 	def __build_mutation_success_payload(self, action: str, repo: str, id_key: str, ident: Any, kind: str, fetched: dict[str, Any], remote_body: str, removed: list[str], parent_number: int | None, extra_out: Any) -> dict[str, Any]:
@@ -84,6 +91,7 @@ class Service:
 	# @used-by :meth:`Service.__verify_close_prereqs()`
 	# @used-by :meth:`Service.__verify_mutation_readback()`
 	# @used-by :meth:`Service.cmd_create()`
+	# @used-by :meth:`Service.cmd_edit()`
 	# @used-by :meth:`Service.run_verified_mutation()`
 	def __dump(self, data: dict[str, Any]) -> None:
 		fn = type(self).__dump_fn
@@ -117,10 +125,13 @@ class Service:
 		return r
 	# @used-by :meth:`Service.cmd_create()`
 	def __execute_create(self, args: argparse.Namespace, repo: str, title: str, body: str, eff_parent: int | None, consumable: list[tuple[Path, bytes]], target_locale: str, project_root: str | Path | None) -> int:
-		payload = dfh_build_create_payload(args, title, body)
-		state: dict[str, Any] = {'body': body, 'prepended': False}
-		no_meta = bool(getattr(args, 'no_metadata', False))
-		return self.run_verified_mutation(action='create', repo=repo, consumable=consumable, target_locale=target_locale, container_text=None, expected_title=title, expected_body=body, expected_body_fn=lambda _i: state['body'], write_fn=lambda: self.__write_created_issue(repo, payload, body, eff_parent, no_meta, consumable, project_root, state), read_fn=lambda num: self.__api(f'repos/{repo}/issues/{num}', method='GET'), kind='issue', id_key='number', consume_input=args.consume_input, project_root=project_root, parent_number=eff_parent, post_write_fn=lambda _i, fetched: self.__after_create(repo, eff_parent, state, fetched))
+		# 2026-12-30
+		# "Add bidirectional --related cross-repo issue linking and closure verification":
+		# https://github.com/dmitry-ai/harness/issues/1403
+		body, rels = CrossRepoIssueLinkageSpecification.prepare_body(getattr(args, 'related', None), body)
+		payload, no_meta = (dfh_build_create_payload(args, title, body or ''), bool(getattr(args, 'no_metadata', False)))
+		state: dict[str, Any] = {'body': body, 'consumable': consumable, 'conversation_id': self.__conversation_id, 'prepended': False, 'project_root': project_root, 'related': rels}
+		return self.run_verified_mutation(action='create', repo=repo, consumable=consumable, target_locale=target_locale, container_text=None, expected_title=title, expected_body=body, expected_body_fn=lambda _i: state['body'], write_fn=lambda: self.__write_created_issue(repo, payload, body or '', eff_parent, no_meta, consumable, project_root, state), read_fn=lambda num: self.__api(f'repos/{repo}/issues/{num}', method='GET'), kind='issue', id_key='number', consume_input=args.consume_input, project_root=project_root, parent_number=eff_parent, post_write_fn=lambda _i, fetched: self.__after_create(repo, eff_parent, state, fetched))
 	# 2026-12-16 "Add --label support to df_github_issue.py edit": https://github.com/dmitry-ai/harness/issues/762
 	# 2026-12-27
 	# "Preserve leading JSON metadata header during df_github_issue edit":
@@ -131,6 +142,10 @@ class Service:
 		# 2026-12-28
 		# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
 		# https://github.com/dmitry-ai/harness/issues/1168
+		# 2026-12-30
+		# "Add bidirectional --related cross-repo issue linking and closure verification":
+		# https://github.com/dmitry-ai/harness/issues/1403
+		ctx = CrossRepoLinkSynchronizer.prepare_edit_related(self, ctx)
 		b_errs, remote_body = self.__lint_remote_body_for_parent(ctx['repo'], ctx['number'], ctx['parent_num'], ctx['target_locale'], project_root=ctx['project_root']) if None is not ctx['parent_num'] and None is ctx['body'] else ([], None)
 		if b_errs:
 			self.__dump({'ok': False, 'action': 'edit', 'stage': 'pre_flight_lint', 'repo': ctx['repo'], 'number': ctx['number'], 'body_errors': b_errs})
@@ -138,7 +153,10 @@ class Service:
 		else:
 			container_text, state = (self.workspace.load_saved_issue_container_text(ctx['consumable'], ctx['repo'], ctx['number'], project_root=ctx['project_root']), {'body': ctx['body']})
 			ctx = {**ctx, 'payload': dfh_build_edit_payload(ctx['title'], ctx['body'], ctx['args'].state, ctx['labels']), 'remote_body': remote_body}
-			after = (lambda _i, fetched: {'sub_issue_linked': self.try_link_sub_issue(ctx['repo'], ctx['active_parent'], fetched.get('id'))}) if None is not ctx['active_parent'] else None
+			# 2026-12-30
+			# "Add bidirectional --related cross-repo issue linking and closure verification":
+			# https://github.com/dmitry-ai/harness/issues/1403
+			after = lambda _i, fetched: {**({'sub_issue_linked': self.try_link_sub_issue(ctx['repo'], ctx['active_parent'], fetched.get('id'))} if None is not ctx['active_parent'] else {}), **CrossRepoLinkSynchronizer.after_mutation(self, fetched, {**ctx, 'edit_payload_keys': tuple(ctx['payload'].keys()), 'primary_snap': state.get('primary_snap'), 'snaps': state.get('snaps')})}
 			r = self.run_verified_mutation(action='edit', repo=ctx['repo'], consumable=ctx['consumable'], target_locale=ctx['target_locale'], container_text=container_text, expected_title=ctx['title'], expected_body=ctx['body'], expected_body_fn=lambda _i: state['body'], write_fn=lambda: self.__write_edited_issue(ctx, state), read_fn=lambda num: self.__api(f"repos/{ctx['repo']}/issues/{num}", method='GET'), kind='issue', id_key='number', consume_input=ctx['args'].consume_input, project_root=ctx['project_root'], parent_number=ctx['eff_parent'], self_number=ctx['number'], post_write_fn=after, expected_labels=ctx['labels'] if ctx['labels'] else None)
 		return r
 	# @used-by :meth:`Service.cmd_close()`
@@ -189,8 +207,8 @@ class Service:
 		if args.body_file:
 			b_path, b_raw, body = self.linter.read_utf8_no_bom_file(args.body_file)
 			consumable.append((b_path, b_raw))
-		if None is title and None is body and (None is args.state) and (None is parent_num) and (not labels):
-			raise ValueError('At least one of --title/--title-file, --body-file, --state, --label, or --parent must be provided')
+		if None is title and None is body and (None is args.state) and (None is parent_num) and (not labels) and (not getattr(args, 'related', None)):
+			raise ValueError('At least one of --title/--title-file, --body-file, --state, --label, --related, or --parent must be provided')
 		return (title, body, labels)
 	# @used-by :meth:`Service.cmd_close()`
 	def __post_close_comment(self, repo: str, number: int, comment_body: str, target_locale: str, container_text: str | None, consumable: list[tuple[Path, bytes]], project_root: str | Path | None) -> tuple[bool, int | None]:
@@ -270,6 +288,8 @@ class Service:
 			# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
 			# https://github.com/dmitry-ai/harness/issues/1168
 			self.__verify_parent({'child_body': body, 'parent_number': eff_parent, 'project_root': project_root, 'repo': repo, 'require_design_ready': True, 'require_open': True, 'source_files': consumable})
+		if state.get('related'):
+			state['snaps'] = CrossRepoLinkSynchronizer.preflight_targets(self, state['related'])
 		created = self.__api(f'repos/{repo}/issues', method='POST', payload=payload)
 		num = created['number']
 		if not no_meta:
@@ -286,7 +306,12 @@ class Service:
 			# "Enforce Parent-Design-First and Sequential Sibling Cap in ChildCreatePolicySpecification":
 			# https://github.com/dmitry-ai/harness/issues/1168
 			self.__verify_parent({'child_body': ctx['body'] if None is not ctx['body'] else ctx.get('remote_body'), 'parent_number': ctx['active_parent'], 'project_root': ctx['project_root'], 'repo': ctx['repo'], 'require_design_ready': True, 'self_number': ctx['number'], 'source_files': ctx['consumable']})
-		payload, state['body'] = IssueMetadataPrepender(self.workspace, self.__api).prepare_edit_payload(IssueMetadataPrepender.EditMetadataRequest(body=ctx['body'], consumable=tuple(ctx['consumable']), no_metadata=bool(getattr(ctx['args'], 'no_metadata', False)), number=ctx['number'], project_root=ctx['project_root'], repo=ctx['repo']), ctx['payload']) if None is not ctx['body'] else (ctx['payload'], None)
+		if ctx.get('related'):
+			src_url = f"https://github.com/{ctx['repo']}/issues/{ctx['number']}"
+			state['primary_snap'] = ctx['primary_snap'] if None is not ctx.get('primary_snap') else CrossRepoLinkSynchronizer.preflight_targets(self, [src_url])[0]
+			state['snaps'] = CrossRepoLinkSynchronizer.preflight_targets(self, ctx['related'])
+		no_meta = bool(getattr(ctx['args'], 'no_metadata', False)) or bool(ctx.get('related_remote_body'))
+		payload, state['body'] = IssueMetadataPrepender(self.workspace, self.__api).prepare_edit_payload(IssueMetadataPrepender.EditMetadataRequest(body=ctx['body'], consumable=tuple(ctx['consumable']), no_metadata=no_meta, number=ctx['number'], project_root=ctx['project_root'], repo=ctx['repo']), ctx['payload']) if None is not ctx['body'] else (ctx['payload'], None)
 		self.__api(f"repos/{ctx['repo']}/issues/{ctx['number']}", method='PATCH', payload=payload)
 		return ctx['number']
 	# @used-by :meth:`Df.Harness.Issue.IssueFetcher.IssueFetcher.fetch()`
@@ -300,11 +325,17 @@ class Service:
 	def cmd_close(self, args: argparse.Namespace) -> int:
 		repo, number, consumable = (self.linter.validate_repo(args.repo), args.issue, [])
 		target_locale, project_root = (getattr(args, 'target_locale', 'en-US') or 'en-US', getattr(args, 'project_root', None))
+		rel_raw = getattr(args, 'related', None)
+		rel_urls = CrossRepoIssueLinkageSpecification.parse_related_args(rel_raw, self_url=f'https://github.com/{repo}/issues/{number}') if rel_raw else []
+		snaps = CrossRepoLinkSynchronizer.preflight_targets(self, [f'https://github.com/{repo}/issues/{number}', *rel_urls]) if rel_urls else []
 		container_text = self.workspace.load_saved_issue_container_text(consumable, repo, number, project_root=project_root)
-		comment_body, code_repo, err_rc = self.__verify_close_prereqs(args, repo, number, consumable, target_locale, container_text, project_root)
+		with IssueCloseVerifier.scoped_linkage(getattr(args, 'conversation', None) or self.__conversation_id, rel_urls):
+			comment_body, code_repo, err_rc = self.__verify_close_prereqs(args, repo, number, consumable, target_locale, container_text, project_root)
 		if None is not err_rc:
 			r = err_rc
 		else:
+			if rel_urls:
+				CrossRepoLinkSynchronizer.apply_related_only(self, (repo, number), {'project_root': project_root, 'related': rel_urls, 'snaps': snaps})
 			comment_ok, comment_id = self.__post_close_comment(repo, number, comment_body, target_locale, container_text, consumable, project_root) if None is not comment_body else (True, None)
 			r = 2 if not comment_ok else self.__finalize_close(args, repo, number, comment_id, code_repo, consumable, project_root)
 		return r
@@ -325,6 +356,8 @@ class Service:
 	# @used-by tests/101–120/114.py::T114::t1
 	# @used-by tests/101–120/114.py::T114::t2
 	# @used-by tests/101–120/114.py::T114::t4
+	# @used-by tests/181–200/193.py::T193::_warm_create
+	# @used-by tests/181–200/193.py::T193::t2
 	def cmd_create(self, args: argparse.Namespace) -> int:
 		repo, consumable = (self.linter.validate_repo(args.repo), [])
 		# 2026-12-27 "Wire live CLI context into issue atomicity verification": https://github.com/dmitry-ai/harness/issues/1058
@@ -348,6 +381,8 @@ class Service:
 	# @used-by :func:`agent_tools.github_issue.cmd_edit()`
 	# @used-by tests/101–120/114.py::T114::t3
 	# @used-by tests/141–160/143.py::T143::t2
+	# @used-by tests/181–200/193.py::T193::t3
+	# @used-by tests/181–200/193.py::T193::t7
 	# @used-by tests/81–100/82.py::T82::t6
 	# @used-by tests/81–100/82.py::T82::t7
 	# @used-by tests/81–100/82.py::T82::t8
@@ -357,18 +392,25 @@ class Service:
 		target_locale, project_root, self.__repo_root = (getattr(args, 'target_locale', 'en-US') or 'en-US', getattr(args, 'project_root', None), getattr(args, 'repo_root', None))
 		parent_num = self.linter.parse_parent_arg(getattr(args, 'parent', None), repo)
 		title, body, labels = self.__parse_edit_inputs(args, repo, number, parent_num, consumable)
+		# 2026-12-30
+		# "Add bidirectional --related cross-repo issue linking and closure verification":
+		# https://github.com/dmitry-ai/harness/issues/1403
+		body, rels = CrossRepoIssueLinkageSpecification.prepare_body(getattr(args, 'related', None), body, self_url=f'https://github.com/{repo}/issues/{number}')
 		body_parent = self.linter.extract_parent_number(body, repo) if None is not body else None
 		if None is not body_parent and int(body_parent) == int(number):
 			raise ValueError(f'Issue #{number} cannot reference itself as --parent')
 		active_parent = parent_num if None is not parent_num else body_parent
 		eff_parent = active_parent if None is not active_parent else self.workspace.saved_issue_parent_number(consumable, repo, number, project_root=project_root)
-		if None is title and None is body and (None is args.state) and (None is not parent_num) and (not labels):
+		if None is title and None is body and (None is args.state) and (None is parent_num) and (not labels) and rels:
+			self.__dump(CrossRepoLinkSynchronizer.apply_related_only(self, (repo, number), {'project_root': project_root, 'related': rels}))
+			r = 0
+		elif None is title and None is body and (None is args.state) and (None is not parent_num) and (not labels) and (not rels):
 			r = self.__edit_parent_only(repo, number, parent_num, target_locale, consumable, project_root)
 		else:
 			# 2026-12-27
 			# "Preserve leading JSON metadata header during df_github_issue edit":
 			# https://github.com/dmitry-ai/harness/issues/1068
-			r = self.__execute_edit({'active_parent': active_parent, 'args': args, 'body': body, 'consumable': consumable, 'eff_parent': eff_parent, 'labels': labels, 'number': number, 'parent_num': parent_num, 'project_root': project_root, 'repo': repo, 'target_locale': target_locale, 'title': title})
+			r = self.__execute_edit({'active_parent': active_parent, 'args': args, 'body': body, 'consumable': consumable, 'eff_parent': eff_parent, 'labels': labels, 'number': number, 'parent_num': parent_num, 'project_root': project_root, 'related': rels, 'repo': repo, 'target_locale': target_locale, 'title': title})
 		return r
 	# @used-by :func:`agent_tools.github_issue.cmd_fetch()`
 	def cmd_fetch(self, args: argparse.Namespace) -> int:
@@ -431,6 +473,7 @@ class Service:
 	# @used-by :mod:`agent_tools.issues.service`
 	# @used-by tests/141–160/143.py::T143::t1
 	# @used-by tests/141–160/143.py::T143::t2
+	# @used-by tests/181–200/193.py::T193::_make_service
 	@classmethod
 	def bind_runtime_hooks(cls, *, verify_fn=None, dump_fn=None) -> None:
 		cls.__verify_fn = verify_fn

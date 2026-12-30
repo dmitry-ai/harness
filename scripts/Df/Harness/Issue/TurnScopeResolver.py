@@ -15,6 +15,7 @@ class TurnScopeResolver:
 	# @used-by :func:`agent_tools.issues.turn_scope.select_target_open_turns()`
 	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.is_zero_code_writes_for_workspace()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_fatigued_for_workspace()`
+	# @used-by :meth:`Df.Harness.Issue.CrossRepoIssueLinkageSpecification.CrossRepoIssueLinkageSpecification.__load_scoped_turn_issues()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.record_issue_in_open_turns()`
 	# @used-by :meth:`Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.__load_open_turn()`
 	def __init__(self, open_files: list[tuple[Path, str, str]], active_plat: str, active_cid: str, *, env: dict[str, str] | None=None) -> None:
@@ -37,6 +38,7 @@ class TurnScopeResolver:
 	# @used-by :func:`agent_tools.issues.turn_scope.select_target_open_turns()`
 	# @used-by :meth:`Df.Harness.Arch.ReadOnlyTurnSpecification.ReadOnlyTurnSpecification.is_zero_code_writes_for_workspace()`
 	# @used-by :meth:`Df.Harness.Arch.TriageIssuePolicy.TriageIssuePolicy.is_fatigued_for_workspace()`
+	# @used-by :meth:`Df.Harness.Issue.CrossRepoIssueLinkageSpecification.CrossRepoIssueLinkageSpecification.__load_scoped_turn_issues()`
 	# @used-by :meth:`Df.Harness.Issue.EvidenceWorkspace.EvidenceWorkspace.record_issue_in_open_turns()`
 	# @used-by :meth:`Df.Harness.Issue.IssueScopeContextResolver.IssueScopeContextResolver.__load_open_turn()`
 	def select(self) -> tuple[list[Path], str, str]:

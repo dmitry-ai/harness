@@ -224,6 +224,7 @@ class IssueEvidenceGrounder:
 	# https://github.com/dmitry-ai/harness/issues/1279
 	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.__preflight_issue_grounding()`
+	# @used-by tests/181–200/193.py
 	@classmethod
 	def lint_errors(cls, text: str | None, repo: str | None, ctx: Mapping[str, Any] | None=None) -> list[dict[str, str]]:
 		return [{'code': 'LOCAL_SOURCE_GROUNDING_FAILED', 'message': f'Issue body grounding error: {err}'} for err in cls.ground_text(text, repo, ctx)]

@@ -60,14 +60,14 @@ Multi-subtask parent epics declare `Scope Kind: parent_epic` / `Status: decompos
      `python "C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/scripts/df_github_issue.py" fetch --repo <owner/repo> --issue <N> [--project-root "<path>"]`  
 <!-- 2026-11-23 "Codify mandatory pre-TDD Issue-First workflow in Harness rules and documentation": https://github.com/dmitry-ai/harness/issues/147 -->  
 <!-- 2026-11-23 "Document JSON metadata header contract in rules and references": https://github.com/dmitry-ai/harness/issues/152 -->  
-   - Create an issue with `pre_flight_issue_first` dirty-repo guard (for unparented issues), pre-flight syntax checking, UTF-8 stdin JSON transport to `gh api`, automatic prepending of a tab-indented JSON metadata header (`Time` in the computer's local timezone, `Issue`, `Project`, `Journal`, `Agent` with `System`/`Instance`/`Model`/`Effort`, and `Trace`; opt out via `--no-metadata`), and byte-exact read-back verification from GitHub:  
-     `python "C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/scripts/df_github_issue.py" create --repo <owner/repo> [--parent <N>] --title "<title>" --body-file "<path/to/body.md>" [--label "<labels>"] [--no-metadata] --consume-input`  
-   - Edit an existing issue with full read-back verification:  
-     `python "C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/scripts/df_github_issue.py" edit --repo <owner/repo> --issue <N> [--parent <P>] [--body-file "<path/to/body.md>"] [--title "<new-title>"] --consume-input`  
+   - Create an issue with `pre_flight_issue_first` dirty-repo guard (for unparented issues), pre-flight syntax checking, UTF-8 stdin JSON transport to `gh api`, automatic prepending of a tab-indented JSON metadata header (`Time` in the computer's local timezone, `Issue`, `Project`, `Journal`, `Agent` with `System`/`Instance`/`Model`/`Effort`, and `Trace`; opt out via `--no-metadata`), optional bidirectional cross-repo `--related <url[,url...]>` linking, and byte-exact read-back verification from GitHub:  
+     `python "C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/scripts/df_github_issue.py" create --repo <owner/repo> [--parent <N>] --title "<title>" --body-file "<path/to/body.md>" [--label "<labels>"] [--related "<url[,url...]>"] [--no-metadata] --consume-input`  
+   - Edit an existing issue with full read-back verification (supports `--related` alone or combined with body/title/label updates to maintain reciprocal cross-repo `Related:` blocks and Evidence JSON on both sides):  
+     `python "C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/scripts/df_github_issue.py" edit --repo <owner/repo> --issue <N> [--parent <P>] [--body-file "<path/to/body.md>"] [--title "<new-title>"] [--related "<url[,url...]>"] --consume-input`  
    - Add or update an issue comment:  
      `python "C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/scripts/df_github_issue.py" comment --repo <owner/repo> (--issue <N> | --comment-id <ID>) --body-file "<path/to/comment.md>" --consume-input`  
-   - Close an issue with a verified closing comment:  
-     `python "C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/scripts/df_github_issue.py" close --repo <owner/repo> --issue <N> [--reason completed|not_planned] [--comment-file "<path/to/comment.md>"] --consume-input`  
+   - Close an issue with a verified closing comment (passing `--related` links reciprocal cross-repo issues before closure verification):  
+     `python "C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/scripts/df_github_issue.py" close --repo <owner/repo> --issue <N> [--reason completed|not_planned] [--comment-file "<path/to/comment.md>"] [--related "<url[,url...]>"] --consume-input`  
    - Audit all open and closed issues and comments in a repository for syntax or encoding corruption:  
      `python "C:/work/research/provision/code/AI/harness/Ⰿ/≻/♕/⛯/scripts/df_github_issue.py" audit-repo --repo <owner/repo> --include-comments`  
 3. If the title contains double quotes `"`, `$`, or backticks `` ` ``, write the title to a separate UTF-8 file and pass `--title-file "<path/to/title.txt>"`.  

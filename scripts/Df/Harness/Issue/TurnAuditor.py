@@ -6,6 +6,10 @@ from Df.Harness.Git.WorktreePathResolver import WorktreePathResolver
 from Df.Harness.Grounding.LocalSourceAuditor import LocalSourceAuditor
 from Df.Harness.Grounding.ProblemIssueSpecification import ProblemIssueSpecification
 from Df.Harness.Issue.CompetingTurnChecker import CompetingTurnChecker
+# 2026-12-30
+# "Add bidirectional --related cross-repo issue linking and closure verification":
+# https://github.com/dmitry-ai/harness/issues/1403
+from Df.Harness.Issue.CrossRepoIssueLinkageSpecification import CrossRepoIssueLinkageSpecification
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 # 2026-12-29
 # "Unify pre-flight and post-flight issue body grounding in IssueEvidenceGrounder":
@@ -234,7 +238,10 @@ class TurnAuditor:
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 		from Df.Harness.Git.IssueCloseVerifier import IssueCloseVerifier
 		vfn = type(self).__verify_fn
-		with IssueCloseVerifier.scoped_policy(self.__resolve_policy()):
+		# 2026-12-30
+		# "Add bidirectional --related cross-repo issue linking and closure verification":
+		# https://github.com/dmitry-ai/harness/issues/1403
+		with IssueCloseVerifier.scoped_policy(self.__resolve_policy()), IssueCloseVerifier.scoped_linkage(skip=True):
 			r = vfn(code_repo, slug, num, project_root=self.root, git_cache=self.git_cache) if None is not vfn else RepoGate(code_repo, strict=True).verify_issue_ready_for_close(slug, num, project_root=self.root, git_cache=self.git_cache)
 		return r
 	# @used-by :meth:`TurnAuditor.audit()`
@@ -277,7 +284,10 @@ class TurnAuditor:
 		sim_status = ParityAuditor(self.root, self.repo_touched, self.turn_issues, self.turn_state, self.candidate_repos, self.violations).audit()
 		self.__check_turn_issue_evidence(repo_by_url)
 		# 2026-12-02 "Implement TurnIssueDisclosureSpecification and bidirectional DOC-5 issue completeness": https://github.com/dmitry-ai/harness/issues/515
-		self.violations.extend(TurnIssueDisclosureSpecification(self.turn_issues, self.response, root=self.root, candidate_repos=self.candidate_repos).validate())
+		# 2026-12-30
+		# "Add bidirectional --related cross-repo issue linking and closure verification":
+		# https://github.com/dmitry-ai/harness/issues/1403
+		self.violations.extend([*TurnIssueDisclosureSpecification(self.turn_issues, self.response, root=self.root, candidate_repos=self.candidate_repos).validate(), *CrossRepoIssueLinkageSpecification.audit_turn(self.root, self.turn_issues, self.candidate_repos, self.workspace)])
 		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 		# 2026-12-27
 		# "Close orphan open issue blind spot in touched repositories":

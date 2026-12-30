@@ -205,6 +205,7 @@ class ReadOnlyTurnSpecification:
 		return {'allow_triage_only': TriageIssuePolicy.is_fatigued_turn(root, turn_state, turn_key=turn_key, turn=turn), 'allow_design_draft': cls.is_zero_code_writes_turn(root, turn, turn_state, turn_key=turn_key)}
 	# @used-by :meth:`Df.Harness.Issue.IssueLintRunner.IssueLintRunner.run()`
 	# @used-by :meth:`Df.Harness.Issue.Service.Service.run_verified_mutation()`
+	# @used-by tests/181–200/193.py
 	# @used-by tests/81–100/82.py
 	@classmethod
 	def workspace_issue_allowances(cls, root: Path | str | None, *, conversation_id: str | None=None, env: Mapping[str, str] | None=None) -> dict[str, bool]:

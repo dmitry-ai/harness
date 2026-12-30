@@ -1,6 +1,6 @@
 # 2026-11-26 Dmitrii Fediuk https://github.com/dmitrii-fediuk
 from __future__ import annotations
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -75,6 +75,15 @@ class IssueCloseVerifier:
 			d_err = spec.audit_composer_version_digits(self.__gate.root, commit_sha=commit_sha)
 			if isinstance(d_err, str) and d_err:
 				raise ValueError(d_err)
+	# 2026-12-30
+	# "Add bidirectional --related cross-repo issue linking and closure verification":
+	# https://github.com/dmitry-ai/harness/issues/1403
+	# @used-by :meth:`IssueCloseVerifier.verify()`
+	def __verify_cross_repo_linkage(self, repo: str, number: int, project_root: str | Path | None) -> None:
+		from Df.Harness.Issue.CrossRepoIssueLinkageSpecification import CrossRepoIssueLinkageSpecification
+		link_err = CrossRepoIssueLinkageSpecification.verify_close_linkage(repo, number, project_root, (self.__gate.root,))
+		if None is not link_err:
+			raise ValueError(link_err)
 	# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
 	# 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
 	# @used-by :meth:`IssueCloseVerifier.verify()`
@@ -163,6 +172,10 @@ class IssueCloseVerifier:
 			r = finalize_commit_close_check(self.__gate.root, commit_sha, issue_url, cache)
 		# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 		self.__verify_magento_module_release(r.get('commit_sha') or commit_sha, project_root=project_root)
+		# 2026-12-30
+		# "Add bidirectional --related cross-repo issue linking and closure verification":
+		# https://github.com/dmitry-ai/harness/issues/1403
+		self.__verify_cross_repo_linkage(repo, number, project_root)
 		return r
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`IssueCloseVerifier.__release_evidence_files()`
@@ -198,6 +211,18 @@ class IssueCloseVerifier:
 		except (OSError, ValueError):
 			r = None
 		return r
+	# 2026-12-30
+	# "Add bidirectional --related cross-repo issue linking and closure verification":
+	# https://github.com/dmitry-ai/harness/issues/1403
+	# @used-by :meth:`Df.Harness.Issue.Service.Service.cmd_close()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_close_ready()`
+	# @used-by tests/181–200/193.py::T193::t8
+	@staticmethod
+	@contextmanager
+	def scoped_linkage(conversation_id: str | None=None, pending_related: Sequence[str]=(), *, skip: bool=False) -> Iterator[None]:
+		from Df.Harness.Issue.CrossRepoIssueLinkageSpecification import CrossRepoIssueLinkageSpecification
+		with CrossRepoIssueLinkageSpecification.scoped_linkage(conversation_id, pending_related, skip=skip):
+			yield
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_close_ready()`
 	# @used-by tests/161–180/166.py::T166::_run_close_verify

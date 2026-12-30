@@ -172,6 +172,7 @@ def dfh_labels_match(expected: list[str] | None, fetched: dict[str, Any]) -> boo
 		r = exp_set == got_set
 	return r
 # @used-by :func:`dfh_build_create_payload()`
+# @used-by :meth:`Df.Harness.Issue.CrossRepoIssueLinkageSpecification.CrossRepoIssueLinkageSpecification.parse_related_args()`
 # @used-by :meth:`Df.Harness.Issue.Service.Service.__parse_edit_inputs()`
 def dfh_parse_csv_args(raw: Any) -> list[str]:
 	items = [raw] if isinstance(raw, str) else (raw or ())
