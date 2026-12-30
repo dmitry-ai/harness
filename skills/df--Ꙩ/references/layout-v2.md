@@ -19,7 +19,7 @@ Every `Ꙩ` project root organizes files into six distinct top-level zones:
   - `ꘖ/KB/`: agent knowledge base and primary `Evidence/` captures.  
   - `ꘖ/data/`: ephemeral turns, locks, worktrees, receipts, and `scratch/` (always gitignored in root Git repositories).  
 - `ꙮ/` (`U+A66E`, Journal): verbatim request/response log in `O-ꙮ` (`journal_version: 3`) 20-entry buckets `ꙮ/≻/1–20/<N>.md` (requests) and `ꙮ/≺/1–20/<N>.md` (responses).  
-- `🕮/` (`U+1F56E`, documentation): human-authored documentation, plans, and `Project.md`.  
+- `🕮/` (`U+1F56E`, documentation): human-authored documentation, plans, `Project.md`, optional read-only manual journal `🕮/ꙮM/{≻,≺}` (20-entry buckets `1–20`, `21–40`, … with strict `≻` request / `≺` response polarity; `MANUAL_JOURNAL_DIR_NAME` in `paths.json`), and optional frozen legacy archive `🕮/ꙮL` (deprecated names `ꙮ - Manual`, `ꙮ - Legacy`, `🕮/ꙮ - Manual`, `🕮/ꙮ - Legacy`, and `🕮/Legacy/ꙮ` are forbidden).  
 - `.agents/`: local agent rules and context configuration (`.agents/context.json`, `.agents/rules/90-project.md` project passport, and optional `.agents/rules.json`).  
 - `.idea/`: shared `.idea/.properties`, shared root module `.idea/_.iml`, and parallel multi-instance directories `.idea/<slug>--1` through `.idea/<slug>--12`.  
 
@@ -29,6 +29,8 @@ Every `Ꙩ` project root organizes files into six distinct top-level zones:
 1. Validates `ꘖ/paths.json` (`fs_version == 2` and `journal_version == 3` when present; warns if missing).  
 1. Enforces required `Ꙩ` directories (`ꙮ/≻`, `ꙮ/≺`, `🕮`, `Ⰿ`) as errors on V2 projects and warnings on partially migrated workspaces.  
 1. Checks `.agents/context.json`, `.agents/rules/90-project.md`, and (when `.git` exists at root) `.gitignore` covering `ꘖ/data`.  
+<!-- 2026-12-30 "Document unified manual journal topology, coordinate grammar, and journal-read CLI": https://github.com/dmitry-ai/harness/issues/1422 -->  
+1. Validates manual journal topology against `paths.json` (`MANUAL_JOURNAL_DIR_NAME = "ꙮM"`): flags forbidden legacy directories (`ꙮ - Manual`, `ꙮ - Legacy`, `🕮/ꙮ - Manual`, `🕮/ꙮ - Legacy`, `🕮/Legacy/ꙮ`) and deprecated or nonexistent `🕮/ꙮ*` references in `.agents/rules/*.md` (errors on V2 projects, warnings on non-V2 workspaces).  
 1. Delegates stack-specific V2 layout checks to every active profile's `audit_v2_layout(ctx)` hook (such as `MagentoProfile` verifying `apps`, `owned_modules`, `environments.local.url`, and Apache/Nginx vhosts).  
 
 ## Reference Migrated Projects from `BP.md`

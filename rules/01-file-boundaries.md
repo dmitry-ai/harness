@@ -9,7 +9,8 @@ Re-read current on-disk files before writing; reconcile concurrent edits rather 
 ## FILE-2
 Before the first edit to an existing client `draft.md` in a turn, snapshot its exact bytes via `snapshot_draft.py` per [upwork-init](../skills/upwork-init/SKILL.md#post-analysis-proposal-work) and [workflow.md](../references/client-text/workflow.md#scope-of-the-current-instruction).  
 ## FILE-3
-Journal: user-specified dir, else `ꙮ/{≻,≺}` in 20-entry folders `1–20`, `21–40`, … (`≻/<range>/<N>.md` verbatim request; `≺/<range>/<N>.md` final response).  
+Journal: user-specified dir, else `ꙮ/{≻,≺}` (manual `🕮/ꙮM/{≻,≺}`, archive `🕮/ꙮL`) in 20-entry folders `1–20`, `21–40`, … (`≻/<range>/<N>.md` request; `≺/<range>/<N>.md` response, default).  
+Resolve `[<PROJ>.]ꙮ[M][.<side>][.<N>[.<sec>]]` via `journal-read`/`journal-resolve` (`--map <PROJ>=<PATH>`); never add static aliases.  
 Primary-agent replies run `answer-prepare` per [turn-completion.md](../references/turn-completion.md#answer-preparation) (read for answers and UTF-8 scratch files).  
 New journal responses prepend a tab-indented JSON metadata header on disk while chat stays clean; `body_sha256` matches chat bytes, published without post-editing.  
 Reconcile native delivery synchronously on the next foreground call; never start background verifiers, polling loops, or timers.  

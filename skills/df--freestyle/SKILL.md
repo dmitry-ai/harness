@@ -19,6 +19,8 @@ Analytical Freestyle Mode (`𝗙`) provides a single, user-controlled analytical
 1. **`O(1)` tool fast path and safety preservation:** `FreestyleReadOnlyGuard` short-circuits strict coding/review gates in `PreToolUse` and `PostToolUse` while preserving destructive-safety boundaries (`FREESTYLE-AGENT-ENABLE-GATE`, `REVIEWER-ISOLATION-GATE`, lock-free `git --no-optional-locks`, and `EXEC-3` browser isolation).  
 1. **Batched Python inspection against context compaction:** prefer compact read-only Python scripts (AST, JSON, and SQLite `?mode=ro` queries, using system `$TEMP`/`/tmp` if scratch space is needed) over long chains of single-file reads to avoid `CHECKPOINT` context compaction.  
 1. **Clean chat output and automatic `ꙮ` journaling:** respond directly in chat using whatever structure fits the question (prose, lists, Markdown tables, clickable links) without `scratch/answer-*`, `answer-prepare`, or status footers; `StopGate` automatically records the verbatim request/response pair in `ꙮ/{≻,≺}` with `"status": "delivered"` and `"Provenance": "freestyle_mode"` and synchronizes the conversation title.  
+<!-- 2026-12-30 "Document unified manual journal topology, coordinate grammar, and journal-read CLI": https://github.com/dmitry-ai/harness/issues/1422 -->  
+1. **Read-only automated and manual journal inspection:** use `harness.py journal-read` / `journal-resolve` (with repeatable `--map <PROJ>=<PATH>` for cross-project coordinates; no static aliases) to read `ꙮ/{≻,≺}`, `🕮/ꙮM/{≻,≺}`, and `🕮/ꙮL` directly; sibling-project isolation in `FreestyleReadOnlyGuard` is scoped to `proposals/daily/` while permitting read-only journal access across non-daily projects.  
 
 ## 3. Analytical Subagents (`ORACLE` and Advisory `STRATEGIST`)
 
