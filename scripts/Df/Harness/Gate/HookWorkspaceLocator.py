@@ -177,11 +177,13 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__turns_dir_for_root()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__follow_fast_handoff()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fast()`
+	# @used-by :meth:`Df.Harness.Gate.AnalyticalToolCallSpecification.AnalyticalToolCallSpecification.extract_payload_workspace()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.__resolve_turns_dir()`
 	# @used-by :meth:`Df.Harness.Gate.SelfRepairContextSpecification.SelfRepairContextSpecification.__resolve_pointer_turn()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__scan_parent_open_turn()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__find_active_pointer()`
 	# @used-by :meth:`Df.Harness.Git.WorktreeCreator.WorktreeCreator.__follow_handoff_ptr()`
+	# @used-by :meth:`Df.Harness.Policy.ActivePolicyProjection.ActivePolicyProjection.resolve_handoff_turns_dir()`
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__turns_dir_for_root()`
 	# @used-by :meth:`HookWorkspaceLocator.resolve_payload_workspace()`
 	@classmethod
@@ -204,6 +206,7 @@ class HookWorkspaceLocator:
 	# @used-by :meth:`Df.Harness.Completion.TurnTelemetryRepository.TurnTelemetryRepository.__state_platform()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__atomic_write_json()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.read()`
+	# @used-by :meth:`Df.Harness.Gate.AnalyticalToolCallSpecification.AnalyticalToolCallSpecification.is_scratch_or_temp_path()`
 	# @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.__can_have_parent()`
 	# @used-by :meth:`Df.Harness.Gate.TurnTelemetryRecorder.TurnTelemetryRecorder.__collect_cid_turns()`
 	# @used-by :meth:`Df.Harness.Gate.UnresolvedActionLedger.UnresolvedActionLedger.__can_have_parent_binding()`
@@ -244,10 +247,9 @@ class HookWorkspaceLocator:
 						u_row = conn.execute("SELECT MAX(seq) FROM session_message WHERE session_id=? AND type='user'", (real_id,)).fetchone()
 						r = ('primary', real_id, int(u_row[0]) if u_row and None is not u_row[0] else None)
 		return r
-	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.__resolve_turns_and_cid()`
+	# @used-by :meth:`Df.Harness.Gate.AnalyticalToolCallSpecification.AnalyticalToolCallSpecification.__resolve_ws_fallback()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideStore.EmergencyOverrideStore.__extract_payload_turns()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.__extract_payload_turns()`
-	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__extract_workspace()`
 	# @used-by :meth:`Df.Harness.Gate.RefusalBannerSpecification.RefusalBannerSpecification.is_payload_refusal_context()`
 	# @used-by :meth:`Df.Harness.Gate.RepoTouchLedger.RepoTouchLedger.__parent_binding()`
 	# @used-by :meth:`Df.Harness.Gate.RuleReadWindowStore.RuleReadWindowStore.__resolve_child_binding()`
@@ -292,9 +294,9 @@ class HookWorkspaceLocator:
 		return r
 	# @used-by :func:`Df.Harness.lib.hook_opencode_pretool_ops._resolve_scanner_root()`
 	# @used-by :meth:`Df.Harness.Gate.ActiveTurnPointer.ActiveTurnPointer.__resolve_fallback()`
+	# @used-by :meth:`Df.Harness.Gate.AnalyticalToolCallSpecification.AnalyticalToolCallSpecification.__resolve_ws_fallback()`
 	# @used-by :meth:`Df.Harness.Gate.EmergencyOverrideCli.EmergencyOverrideCli.__resolve_context()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideCli.FreestyleOverrideCli.__resolve_context()`
-	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__extract_workspace()`
 	# @used-by :meth:`Df.Harness.Tdd.WorktreeLandParityChecker.WorktreeLandParityChecker.__resolve_project_root()`
 	# @used-by :meth:`HookWorkspaceLocator.fast_turns_dir()`
 	@classmethod

@@ -21,6 +21,19 @@ class ActivePolicyProjection:
 	INTRINSIC_FREESTYLE_ROLES = INTRINSIC_FREESTYLE_AGENTS | frozenset({'strategist'})
 	NON_PRIMARY_ROLES = INTRINSIC_FREESTYLE_ROLES | frozenset({'arch', 'arch-auditor', 'child', 'upwork-aa'})
 	RELEASING_REVIEWER_ROLES = frozenset({'arch', 'arch-auditor', 'upwork-aa'})
+	# 2026-12-30
+	# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+	# https://github.com/dmitry-ai/harness/issues/1351
+	# @used-by :meth:`ActivePolicyProjection.resolve_analytical_owner()`
+	@classmethod
+	def __has_fresh_analytical_digest(cls, eff_tdir: Path, ptr: Mapping[str, Any] | None) -> bool:
+		r = False
+		if isinstance(ptr, Mapping) and (tk := str(ptr.get('turn_key') or '').strip()) and isinstance((dig := ptr.get(cls.DIGEST_KEY)), Mapping):
+			sig = cls.__state_sig(eff_tdir / f'{tk}.json')
+			if None is not sig and sig == ptr.get('state_sig') and sig == dig.get('policy_state_sig'):
+				presets = {str(p).strip().lower() for p in (dig.get('presets') or ()) if str(p).strip()}
+				r = 'analytical' in presets and 'emergency' not in presets and 'freestyle' not in presets
+		return r
 	# 2026-12-29
 	# "Inherit parent policy and overrides from child active-context pointers":
 	# https://github.com/dmitry-ai/harness/issues/1288
@@ -145,6 +158,7 @@ class ActivePolicyProjection:
 					if clean:
 						out[aid] = clean
 		return out
+	# @used-by :meth:`ActivePolicyProjection.__has_fresh_analytical_digest()`
 	# @used-by :meth:`ActivePolicyProjection.__sync_preset_single()`
 	# @used-by :meth:`ActivePolicyProjection.read_digest()`
 	# @used-by :meth:`ActivePolicyProjection.sync()`
@@ -214,13 +228,14 @@ class ActivePolicyProjection:
 	# 2026-12-29
 	# "Inherit parent policy and overrides from child active-context pointers":
 	# https://github.com/dmitry-ai/harness/issues/1288
+	# @used-by :meth:`ActivePolicyProjection.resolve_analytical_owner()`
 	# @used-by :meth:`ActivePolicyProjection.resolve_emergency_owner()`
 	# @used-by :meth:`ActivePolicyProjection.resolve_freestyle_owner()`
 	# @used-by :meth:`ActivePolicyProjection.resolve_issue_parent_cid()`
 	# @used-by :meth:`ActivePolicyProjection.resolve_turn_pointer()`
 	@classmethod
-	def __walk_lineage(cls, turns_dir: Path | str, cid: str, *, require_builder: bool=False) -> tuple[str, Mapping[str, Any] | None, bool]:
-		cur, cur_ptr, seen, blocked = (cid, ActiveTurnPointer.read(turns_dir, cid), {cid}, False)
+	def __walk_lineage(cls, turns_dir: Path | str, cid: str, *, first_ptr: Mapping[str, Any] | None=None, require_builder: bool=False) -> tuple[str, Mapping[str, Any] | None, bool]:
+		cur, cur_ptr, seen, blocked = (cid, first_ptr if None is not first_ptr else ActiveTurnPointer.read(turns_dir, cid), {cid}, False)
 		for hop in range(4):
 			if cls.__is_disallowed_hop(cur_ptr, require_builder or 0 < hop):
 				cur, cur_ptr, blocked = ('', None, True)
@@ -242,6 +257,7 @@ class ActivePolicyProjection:
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.compile_in_begin()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.sync_begin_projection()`
 	# @used-by tests/141–160/151.py::T151::_seed_parent
+	# @used-by tests/161–180/175.py::T175::_seed
 	@staticmethod
 	def project_digest(policy_doc: Mapping[str, Any] | None) -> dict[str, Any]:
 		doc = policy_doc if isinstance(policy_doc, Mapping) else {}
@@ -282,6 +298,22 @@ class ActivePolicyProjection:
 			if None is not cur_sig and cur_sig == ptr.get('state_sig') and cur_sig == dig.get('policy_state_sig'):
 				r = dict(dig)
 		return r
+	# 2026-12-30
+	# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+	# https://github.com/dmitry-ai/harness/issues/1351
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__classify_store_mode()`
+	# @used-by tests/141–160/151.py::T151::t10
+	@classmethod
+	def resolve_analytical_owner(cls, turns_dir: Path | str, conversation_id: str, *, first_ptr: Mapping[str, Any] | None=None) -> str:
+		cid, r = (str(conversation_id or '').strip().lower(), '')
+		owner, ptr, blocked = cls.__walk_lineage(turns_dir, cid, first_ptr=first_ptr, require_builder=False) if cid else ('', None, True)
+		if (not blocked) and owner and isinstance(ptr, Mapping):
+			base_tdir = Path(str(ptr.get('turns_dir') or turns_dir)).resolve()
+			eff_tdir = cls.resolve_handoff_turns_dir(base_tdir, owner) if str(ptr.get('handoff_target_root') or '').strip() else base_tdir
+			eff_ptr = ActiveTurnPointer.read(eff_tdir, owner) if eff_tdir != base_tdir else ptr
+			if cls.__has_fresh_analytical_digest(eff_tdir, eff_ptr):
+				r = owner
+		return r
 	# 2026-12-29
 	# "Inherit parent policy and overrides from child active-context pointers":
 	# https://github.com/dmitry-ai/harness/issues/1288
@@ -303,17 +335,44 @@ class ActivePolicyProjection:
 	# @used-by :meth:`Df.Harness.Gate.FreestyleOverrideStore.FreestyleOverrideStore.__is_active_for_cid()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__classify_store_mode()`
 	@classmethod
-	def resolve_freestyle_owner(cls, turns_dir: Path | str, conversation_id: str) -> tuple[str, bool, bool]:
+	def resolve_freestyle_owner(cls, turns_dir: Path | str, conversation_id: str, *, first_ptr: Mapping[str, Any] | None=None) -> tuple[str, bool, bool]:
 		cid = str(conversation_id or '').strip().lower()
-		ptr = ActiveTurnPointer.read(turns_dir, cid) if cid else None
+		ptr = first_ptr if None is not first_ptr else (ActiveTurnPointer.read(turns_dir, cid) if cid else None)
 		if (not cid) or cls.__is_releasing_reviewer_ptr(ptr):
 			r: tuple[str, bool, bool] = ('', False, True)
 		elif cls.__is_intrinsic_ptr(ptr):
 			r = ('', True, False)
 		else:
-			root_cid, _, blocked = cls.__walk_lineage(turns_dir, cid, require_builder=False)
+			root_cid, _, blocked = cls.__walk_lineage(turns_dir, cid, first_ptr=ptr, require_builder=False)
 			r = (root_cid, False, False) if (not blocked) and root_cid else ('', False, True)
 		return r
+	# 2026-12-30
+	# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+	# https://github.com/dmitry-ai/harness/issues/1351
+	# @used-by :meth:`ActivePolicyProjection.resolve_analytical_owner()`
+	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.__classify_store_mode()`
+	# @used-by tests/161–180/175.py::T175::t7
+	@staticmethod
+	def resolve_handoff_turns_dir(turns_dir: Path | str, owner_cid: str) -> Path:
+		from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
+		from Df.Harness.lib import journal as dfh_journal
+		cur, seen = (Path(turns_dir).resolve(), set())
+		for _ in range(4):
+			key = cur.as_posix().lower()
+			if key in seen:
+				break
+			seen.add(key)
+			ptr = ActiveTurnPointer.read(cur, owner_cid)
+			h_raw = str(ptr.get('handoff_target_root') or '').strip() if isinstance(ptr, Mapping) else ''
+			if not h_raw:
+				break
+			h_p = Path(h_raw).resolve()
+			found = HookWorkspaceLocator.fast_turns_dir(h_p)
+			h_td = found[1] if None is not found else dfh_journal.dfh_turns_dir(h_p, explicit_only=True)
+			if None is h_td or (not h_td.is_dir()) or h_td.resolve() == cur:
+				break
+			cur = h_td.resolve()
+		return cur
 	# 2026-12-29
 	# "Inherit parent policy and overrides from child active-context pointers":
 	# https://github.com/dmitry-ai/harness/issues/1288
@@ -344,6 +403,7 @@ class ActivePolicyProjection:
 	# @used-by :meth:`Df.Harness.Policy.DenialPolicyRefresher.DenialPolicyRefresher.__commit_atomic()`
 	# @used-by :meth:`Df.Harness.Policy.PolicyCompilerService.PolicyCompilerService.sync_begin_projection()`
 	# @used-by :meth:`Df.Harness.Policy.TurnPolicyRepository.TurnPolicyRepository.write_policy()`
+	# @used-by tests/141–160/151.py::T151::t10
 	# @used-by tests/141–160/151.py::T151::t7
 	@staticmethod
 	def sync(turns_dir: Path | str, conversation_id: str, turn_key: str, policy_doc: Mapping[str, Any] | None) -> Path | None:

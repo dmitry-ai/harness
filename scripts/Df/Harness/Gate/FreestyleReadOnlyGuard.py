@@ -8,7 +8,10 @@ import os
 # "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 # https://github.com/dmitry-ai/harness/issues/1304
 class FreestyleReadOnlyGuard:
-	FAST_PATH_MODES = frozenset({'intrinsic_freestyle', 'releasing_reviewer', 'user_freestyle'})
+	# 2026-12-30
+	# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+	# https://github.com/dmitry-ai/harness/issues/1351
+	FAST_PATH_MODES = frozenset({'analytical', 'intrinsic_freestyle', 'releasing_reviewer', 'user_freestyle'})
 	MUTATING_TOOLS = frozenset({'apply_patch', 'edit', 'edit_file', 'multi_replace_file_content', 'patch', 'replace_file_content', 'write', 'write_file', 'write_to_file'})
 	PATH_KEYS = ('AbsolutePath', 'Cwd', 'DirectoryPath', 'Path', 'SearchPath', 'TargetFile', 'filePath', 'file_path', 'path', 'workdir')
 	READ_TOOLS = frozenset({'find_by_name', 'glob', 'grep', 'grep_search', 'list_dir', 'read', 'read_file', 'view_file'})
@@ -108,14 +111,19 @@ class FreestyleReadOnlyGuard:
 	# https://github.com/dmitry-ai/harness/issues/1304
 	# @used-by :meth:`FreestyleReadOnlyGuard.classify_payload()`
 	@staticmethod
-	def __classify_store_mode(tdir: Path | None, cid: str) -> str:
+	def __classify_store_mode(tdir: Path | None, cid: str, ptr: Mapping[str, Any] | None=None) -> str:
 		r = 'strict'
 		if None is not tdir and cid:
 			from Df.Harness.Gate.EmergencyOverrideStore import EmergencyOverrideStore
 			from Df.Harness.Gate.FreestyleOverrideStore import FreestyleOverrideStore
 			from Df.Harness.Policy.ActivePolicyProjection import ActivePolicyProjection
-			owner, intrinsic, blocked = ActivePolicyProjection.resolve_freestyle_owner(tdir, cid)
-			r = 'intrinsic_freestyle' if intrinsic else ('user_freestyle' if (not blocked) and owner and None is not FreestyleOverrideStore.load_active(tdir, owner) and None is EmergencyOverrideStore.load_active(tdir, owner) else 'strict')
+			owner, intrinsic, blocked = ActivePolicyProjection.resolve_freestyle_owner(tdir, cid, first_ptr=ptr)
+			# 2026-12-30
+			# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+			# https://github.com/dmitry-ai/harness/issues/1351
+			eff = ActivePolicyProjection.resolve_handoff_turns_dir(tdir, owner) if owner and (not blocked) and (owner != cid or not isinstance(ptr, Mapping) or bool(str(ptr.get('handoff_target_root') or '').strip())) else tdir
+			no_em = (not blocked) and bool(owner) and None is EmergencyOverrideStore.load_active(tdir, owner) and (eff == tdir or None is EmergencyOverrideStore.load_active(eff, owner))
+			r = 'intrinsic_freestyle' if intrinsic else ('user_freestyle' if no_em and (None is not FreestyleOverrideStore.load_active(tdir, owner) or (eff != tdir and None is not FreestyleOverrideStore.load_active(eff, owner))) else ('analytical' if no_em and ActivePolicyProjection.resolve_analytical_owner(tdir, cid, first_ptr=ptr) else 'strict'))
 		return r
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
@@ -184,14 +192,11 @@ class FreestyleReadOnlyGuard:
 	# @used-by :meth:`FreestyleReadOnlyGuard.classify_payload()`
 	@staticmethod
 	def __extract_workspace(payload: Mapping[str, Any] | None) -> tuple[Path | None, Path | None, str]:
-		r: tuple[Path | None, Path | None, str] = (None, None, '')
-		if isinstance(payload, Mapping):
-			norm = {**payload, **{d: v for d, srcs in (('conversationId', ('conversation_id', 'trajectory_id')), ('dbPath', ('db_path',)), ('sessionId', ('session_id',)), ('transcriptPath', ('transcript_path',))) if d not in payload and None is not (v := next((payload.get(s) for s in srcs if payload.get(s)), None))}}
-			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
-			cid, raw_r, _, found = HookWorkspaceLocator.resolve_payload_workspace(norm)
-			canon, tdir = (found[0], found[1]) if None is not found else (HookWorkspaceLocator.unwrap_project_root(raw_r) if None is not raw_r else None, raw_r / 'ꘖ/data/turns' if None is not raw_r and (raw_r / 'ꘖ/data/turns').is_dir() else None)
-			r = (canon, tdir, str(cid or norm.get('conversationId') or norm.get('sessionId') or '').strip().lower())
-		return r
+		# 2026-12-30
+		# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+		# https://github.com/dmitry-ai/harness/issues/1351
+		from Df.Harness.Gate.AnalyticalToolCallSpecification import AnalyticalToolCallSpecification
+		return AnalyticalToolCallSpecification.extract_payload_workspace(payload)
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
@@ -311,10 +316,9 @@ class FreestyleReadOnlyGuard:
 	def __query_db_agent(db_p: Path, sql: str, cid: str) -> str:
 		r = ''
 		if db_p.is_file():
-			from contextlib import closing
-			import sqlite3
+			import contextlib, sqlite3
 			try:
-				with closing(sqlite3.connect(db_p.resolve().as_uri() + '?mode=ro', uri=True, timeout=0.5)) as conn:
+				with contextlib.closing(sqlite3.connect(db_p.resolve().as_uri() + '?mode=ro', uri=True, timeout=0.5)) as conn:
 					r = str(row[1]).strip().lower() if None is not (row := conn.execute(sql, (cid,)).fetchone()) and str(row[0] or '').strip() and row[1] else ''
 			except (OSError, sqlite3.Error):
 				r = ''
@@ -413,6 +417,9 @@ class FreestyleReadOnlyGuard:
 	# @used-by tests/141–160/154.py::T154::t19
 	# @used-by tests/141–160/154.py::T154::t5
 	# @used-by tests/141–160/154.py::T154::t7
+	# @used-by tests/161–180/175.py::T175::t1
+	# @used-by tests/161–180/175.py::T175::t4
+	# @used-by tests/161–180/175.py::T175::t7
 	@classmethod
 	def classify_payload(cls, payload: Mapping[str, Any] | None) -> str:
 		r = 'strict'
@@ -422,7 +429,7 @@ class FreestyleReadOnlyGuard:
 			_, tdir, cid = cls.__extract_workspace(payload)
 			ptr = ActiveTurnPointer.read(tdir, cid) if None is not tdir and cid else None
 			tags = cls.__collect_role_tags(payload, ptr, cid, ActivePolicyProjection.RELEASING_REVIEWER_ROLES | ActivePolicyProjection.INTRINSIC_FREESTYLE_ROLES)
-			r = 'releasing_reviewer' if tags & ActivePolicyProjection.RELEASING_REVIEWER_ROLES else ('intrinsic_freestyle' if tags & ActivePolicyProjection.INTRINSIC_FREESTYLE_ROLES else cls.__classify_store_mode(tdir, cid))
+			r = 'releasing_reviewer' if tags & ActivePolicyProjection.RELEASING_REVIEWER_ROLES else ('intrinsic_freestyle' if tags & ActivePolicyProjection.INTRINSIC_FREESTYLE_ROLES else cls.__classify_store_mode(tdir, cid, ptr))
 		return r
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
@@ -431,6 +438,8 @@ class FreestyleReadOnlyGuard:
 	# @used-by tests/141–160/154.py::T154::t11
 	# @used-by tests/141–160/154.py::T154::t16
 	# @used-by tests/141–160/154.py::T154::t18
+	# @used-by tests/161–180/175.py::T175::t2
+	# @used-by tests/161–180/175.py::T175::t3
 	# @used-by tests/41–60/55.py
 	@classmethod
 	def fast_path_decision(cls, name: str, args: dict, payload: dict, *, loader: Callable[[str], dict | None]) -> dict[str, str] | None:
@@ -439,21 +448,34 @@ class FreestyleReadOnlyGuard:
 		elif (mode := cls.classify_payload(payload)) not in cls.FAST_PATH_MODES:
 			r = None
 		else:
+			# 2026-12-30
+			# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+			# https://github.com/dmitry-ai/harness/issues/1351
+			from Df.Harness.Gate.AnalyticalToolCallSpecification import AnalyticalToolCallSpecification
 			from Df.Harness.Gate.GateEnforcementPolicy import GateEnforcementPolicy
-			kept = GateEnforcementPolicy.freestyle_preserved_pre_tool_modules()
-			rel = 'releasing_reviewer' == mode
-			err = None if 'user_freestyle' == mode else cls.__check_readonly(name, args, payload, releasing=rel)
+			kept, rel = (GateEnforcementPolicy.freestyle_preserved_pre_tool_modules(), 'releasing_reviewer' == mode)
+			err = None if mode in ('analytical', 'user_freestyle') else cls.__check_readonly(name, args, payload, releasing=rel)
 			mods = tuple(sorted((kept - {'reviewer_isolation'}) if 'intrinsic_freestyle' == mode else kept))
-			r = {'decision': 'deny', 'reason': f"REJECTED ({'REVIEWER-ISOLATION-GATE' if rel else 'FREESTYLE-READONLY-GATE'}): {err}"} if None is not err else cls.__run_preserved_modules(mods, (name, args, payload), loader)
+			r = None if 'analytical' == mode and (not AnalyticalToolCallSpecification.allows_call(name, args, payload)) else ({'decision': 'deny', 'reason': f"REJECTED ({('FREESTYLE-READONLY-GATE', 'REVIEWER-ISOLATION-GATE')[rel]}): {err}"} if None is not err else cls.__run_preserved_modules(mods, (name, args, payload), loader))
 		return r
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
 	# @used-by :meth:`Df.Harness.Hook.PostToolDeltaHook.PostToolDeltaHook.evaluate()`
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.run()`
+	# @used-by tests/161–180/175.py::T175::t1
+	# @used-by tests/161–180/175.py::T175::t2
 	@classmethod
 	def is_fast_path_payload(cls, payload: Mapping[str, Any] | None) -> bool:
-		return cls.classify_payload(payload) in cls.FAST_PATH_MODES
+		# 2026-12-30
+		# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+		# https://github.com/dmitry-ai/harness/issues/1351
+		if 'analytical' == (mode := cls.classify_payload(payload)):
+			from Df.Harness.Gate.AnalyticalToolCallSpecification import AnalyticalToolCallSpecification
+			r = AnalyticalToolCallSpecification.allows_payload(payload)
+		else:
+			r = mode in cls.FAST_PATH_MODES
+		return r
 	# 2026-12-30
 	# "Add FreestyleReadOnlyGuard and O(1) freestyle tool-hook bypass":
 	# https://github.com/dmitry-ai/harness/issues/1304
@@ -462,10 +484,8 @@ class FreestyleReadOnlyGuard:
 	# @used-by :meth:`FreestyleReadOnlyGuard.__shell_targets_blocked()`
 	@classmethod
 	def is_system_temp_path(cls, path: Path, project_root: Path | None=None) -> bool:
-		import tempfile
-		try:
-			res = path.resolve()
-			r = (None is project_root or (not res.is_relative_to(project_root.resolve()))) and any((res == rt or res.is_relative_to(rt) for rt in dict.fromkeys((Path(x).resolve() for x in (tempfile.gettempdir(), *(os.environ.get(k, '') for k in ('TEMP', 'TMP', 'TMPDIR')), '/tmp', '/var/tmp') if x and str(x).strip()))))
-		except OSError:
-			r = False
-		return r
+		# 2026-12-30
+		# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+		# https://github.com/dmitry-ai/harness/issues/1351
+		from Df.Harness.Gate.AnalyticalToolCallSpecification import AnalyticalToolCallSpecification
+		return AnalyticalToolCallSpecification.is_system_temp_path(path, project_root)

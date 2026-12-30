@@ -19,6 +19,18 @@ class StageAdapter:
 	__INACTIVE_TURN_STATUSES = frozenset({'abandoned', 'delivered', 'handed_off'})
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
 	__SCRATCH_ANSWER_RE = re.compile(r'^answer-([A-Za-z0-9_-]+)\.md$', re.IGNORECASE)
+	# 2026-12-30
+	# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+	# https://github.com/dmitry-ai/harness/issues/1351
+	# @used-by :meth:`StageAdapter.__resolve_turns_and_cid()`
+	# @used-by :meth:`StageAdapter.allows_aspect_for_turn()`
+	# @used-by :meth:`StageAdapter.refresh_on_pre_tool_denial()`
+	# @used-by :meth:`StageAdapter.resolve_live_policy()`
+	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
+	@staticmethod
+	def __ana_spec() -> Any:
+		from Df.Harness.Gate.AnalyticalToolCallSpecification import AnalyticalToolCallSpecification
+		return AnalyticalToolCallSpecification
 	# @used-by :meth:`StageAdapter.for_pre_tool()`
 	# @used-by :meth:`StageAdapter.refresh_on_pre_tool_denial()`
 	@staticmethod
@@ -180,11 +192,12 @@ class StageAdapter:
 		eff_tdir = tdir if None is not tdir else (cls.__turns_dir_for_root(Path(root)) if None is not root else None)
 		eff_cid = cid
 		if isinstance(payload, Mapping) and (None is eff_tdir or (not eff_cid)) and any((payload.get(k) for k in ('conversationId', 'conversation_id', 'cwd', 'sessionId', 'session_id', 'trajectory_id', 'transcriptPath', 'workspacePaths'))):
-			from Df.Harness.Gate.HookWorkspaceLocator import HookWorkspaceLocator
-			p_cid, raw_root, _, p_found = HookWorkspaceLocator.resolve_payload_workspace(payload)
-			eff_cid = eff_cid or p_cid or str(payload.get('trajectory_id') or payload.get('conversation_id') or payload.get('session_id') or '').strip() or None
-			if None is eff_tdir:
-				eff_tdir = p_found[1] if None is not p_found else (cls.__turns_dir_for_root(raw_root) if None is not raw_root else None)
+			# 2026-12-30
+			# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+			# https://github.com/dmitry-ai/harness/issues/1351
+			canon, p_td, p_cid = cls.__ana_spec().extract_payload_workspace(payload)
+			eff_cid = eff_cid or p_cid or None
+			eff_tdir = eff_tdir if None is not eff_tdir else (p_td if None is not p_td else (cls.__turns_dir_for_root(canon) if None is not canon else None))
 		return (eff_tdir, eff_cid)
 	# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 	# @used-by :meth:`StageAdapter.resolve_policy_for_pre_tool()`
@@ -238,6 +251,7 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__audit_magento_module_release()`
 	# @used-by tests/101–120/103.py::T103::t10
+	# @used-by tests/141–160/151.py::T151::t10
 	# @used-by tests/21–40/36.py::T36::t10
 	@classmethod
 	def allows_aspect_for_turn(cls, aspect_id: str, surface: str, *, root: Path | str | None=None, turns_dir: Path | str | None=None, conversation_id: str | None=None, turn_key: str | None=None, turn_state: Mapping[str, Any] | None=None, payload: Mapping[str, Any] | None=None, policy: TurnAspectPolicy | None=None, target_path: str | None=None) -> bool:
@@ -254,7 +268,10 @@ class StageAdapter:
 			else:
 				tdir, cid, tk, pol_doc = cls.__resolve_policy_inputs(root=root, turns_dir=turns_dir, conversation_id=conversation_id, turn_key=turn_key, turn_state=turn_state, payload=payload, target_path=target_path)
 				eff_pol = cls.resolve_policy(turns_dir=tdir, conversation_id=cid, turn_key=tk, policy_doc=pol_doc)
-			r = not eff_pol.is_active(spec, TargetDescriptor(surface=surface))
+			# 2026-12-30
+			# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+			# https://github.com/dmitry-ai/harness/issues/1351
+			r = not (cls.__ana_spec().strip_analytical(eff_pol) if eff_pol.is_analytical() else eff_pol).is_active(spec, TargetDescriptor(surface=surface))
 		return r
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
 	# @used-by :func:`Df.Harness.lib.hook_markdown_ops.dfh_markdown_slop_issues()`
@@ -394,6 +411,7 @@ class StageAdapter:
 	# https://github.com/dmitry-ai/harness/issues/1285
 	# @used-by :meth:`Df.Harness.Gate.PreToolRegistry.PreToolRegistry.__try_refresh_policy()`
 	# @used-by tests/141–160/152.py::T152::t2
+	# @used-by tests/161–180/175.py::T175::t4
 	@classmethod
 	def refresh_on_pre_tool_denial(cls, payload: Mapping[str, Any] | None, mod_key: str | None, surfaces: Sequence[str], reason: str='') -> TurnAspectPolicy | None:
 		key, r = (str(mod_key or '').strip(), None)
@@ -406,7 +424,11 @@ class StageAdapter:
 				args = cls.__normalize_args(dict(tc.get('args'))) if isinstance(tc.get('args'), Mapping) else {}
 				tpath = cls.__extract_path(args, str(payload.get('cwd') or '').strip())
 				denial = {'aspect_ids': list(aids), 'gate_name': f'PRE-TOOL:{key}', 'reason': str(reason or ''), 'surfaces': list(surfaces or ()), 'target_display': tpath, 'tool_name': str(tc.get('name') or '').strip()}
-				r = DenialPolicyRefresher.recompile_for_pre_tool(payload, denial, target_path=tpath or None)
+				# 2026-12-30
+				# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+				# https://github.com/dmitry-ai/harness/issues/1351
+				ref = DenialPolicyRefresher.recompile_for_pre_tool(payload, denial, target_path=tpath or None)
+				r = cls.__ana_spec().enforce_pre_tool_policy(ref, payload) if None is not ref and ref.is_analytical() else ref
 		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__should_check_version_digits()`
@@ -432,6 +454,7 @@ class StageAdapter:
 	# @used-by tests/101–120/103.py::T103::t4
 	# @used-by tests/141–160/151.py
 	# @used-by tests/141–160/151.py::T151::t1
+	# @used-by tests/141–160/151.py::T151::t10
 	# @used-by tests/141–160/151.py::T151::t2
 	# @used-by tests/141–160/151.py::T151::t3
 	# @used-by tests/141–160/151.py::T151::t4
@@ -461,7 +484,10 @@ class StageAdapter:
 					eff_tdir, eff_cid, tk = cls.__resolve_pointer_turn(tdir, cid)
 					pol = cls.resolve_policy(turns_dir=eff_tdir, conversation_id=eff_cid, turn_key=tk)
 					if tk or pol.is_emergency() or pol.is_freestyle():
-						r = pol
+						# 2026-12-30
+						# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+						# https://github.com/dmitry-ai/harness/issues/1351
+						r = cls.__ana_spec().strip_analytical(pol) if pol.is_analytical() else pol
 						break
 		return r
 	# 2026-12-23 "Integrate PolicyCompilerService into turn-begin and O(1) GateEngine projection": https://github.com/dmitry-ai/harness/issues/853
@@ -518,6 +544,7 @@ class StageAdapter:
 	# @used-by :meth:`Df.Harness.Hook.RulesServerGate.RulesServerGate.__apply_failfast()`
 	# @used-by tests/141–160/151.py
 	# @used-by tests/141–160/151.py::T151::t1
+	# @used-by tests/141–160/151.py::T151::t10
 	# @used-by tests/141–160/151.py::T151::t7
 	# @used-by tests/61–80/68.py
 	@classmethod
@@ -531,4 +558,9 @@ class StageAdapter:
 			tdir, cid, tk, pol_doc = cls.__resolve_policy_inputs(root=None, turns_dir=None, conversation_id=None, turn_key=None, turn_state=None, payload=payload, target_path=target_path)
 			# 2026-12-24 "Raise daemon policy extraction timeout and wire PreToolUse pending retry": https://github.com/dmitry-ai/harness/issues/892
 			r = cls.__retry_pending_policy(tdir, tk, cid, cls.resolve_policy(turns_dir=tdir, conversation_id=cid, turn_key=tk, policy_doc=pol_doc))
+			# 2026-12-30
+			# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+			# https://github.com/dmitry-ai/harness/issues/1351
+			if r.is_analytical():
+				r = cls.__ana_spec().enforce_pre_tool_policy(r, payload) or TurnAspectPolicy.empty()
 		return r

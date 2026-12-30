@@ -202,10 +202,35 @@ class T151(unittest.TestCase):
 			self.assertFalse(StageAdapter.resolve_live_policy(root, conversation_id=leaf_rev).is_freestyle())
 		self.assertIs(FreestyleOverrideStore.RELEASING_REVIEWER_AGENTS, ActivePolicyProjection.RELEASING_REVIEWER_ROLES)
 		self.assertIs(FreestyleOverrideStore.INTRINSIC_FREESTYLE_AGENTS, ActivePolicyProjection.INTRINSIC_FREESTYLE_AGENTS)
+	# 2026-12-30
+	# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
+	# https://github.com/dmitry-ai/harness/issues/1351
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		root, tdir, pcid = self._seed_parent('c10')
+		ap = {'effective': {'grants': {}, 'restrictions': {}}, 'presets': ['analytical'], 'schema_version': 1}
+		(tdir / 'tk-p.json').write_text(json.dumps({'aspect_policy': ap, 'conversation_id': pcid, 'key': 'tk-p', 'platform': 'antigravity', 'status': 'open'}), encoding='utf-8')
+		ActivePolicyProjection.sync(tdir, pcid, 'tk-p', ap)
+		self._write_child(tdir, 'ses_res10', pcid, ('opencode', 'research'))
+		self._write_child(tdir, 'ses_rev10', pcid, ('opencode', 'arch-auditor'))
+		self.assertEqual((pcid, pcid, ''), (ActivePolicyProjection.resolve_analytical_owner(tdir, pcid), ActivePolicyProjection.resolve_analytical_owner(tdir, 'ses_res10'), ActivePolicyProjection.resolve_analytical_owner(tdir, 'ses_rev10')))
+		self.assertFalse(StageAdapter.resolve_live_policy(root, conversation_id=pcid).is_analytical())
+		self.assertFalse(StageAdapter.allows_aspect_for_turn('code1.yoda_comparison', 'code_file', turns_dir=tdir, conversation_id=pcid, turn_key='tk-p'))
+		diag_p = {'conversationId': pcid, 'cwd': str(root), 'toolCall': {'args': {'CommandLine': 'ssh prod php -v'}, 'name': 'run_command'}}
+		edit_p = {'conversationId': pcid, 'cwd': str(root), 'toolCall': {'args': {'Content': 'x', 'Path': str(root / 'src/app.py')}, 'name': 'write_file'}}
+		self.assertTrue(StageAdapter.resolve_policy_for_pre_tool(diag_p).is_analytical())
+		self.assertFalse(StageAdapter.resolve_policy_for_pre_tool(edit_p).is_analytical())
+		self.assertFalse(StageAdapter.resolve_policy_for_pre_tool({'conversationId': pcid, 'cwd': str(root)}).is_analytical())
+		(tdir / 'tk-p.json').write_text(json.dumps({'aspect_policy': ap, 'conversation_id': pcid, 'key': 'tk-p', 'platform': 'antigravity', 'status': 'open', 'stale': True}), encoding='utf-8')
+		self.assertEqual('', ActivePolicyProjection.resolve_analytical_owner(tdir, pcid))
+		ActivePolicyProjection.sync(tdir, pcid, 'tk-p', ap)
+		FreestyleOverrideStore.enable(tdir, pcid, reason='fs', options={'trigger_source': 'slash_command'})
+		self.assertEqual('', ActivePolicyProjection.resolve_analytical_owner(tdir, pcid))
 	# 2026-12-29
 	# "Inherit parent policy and overrides from child active-context pointers":
 	# https://github.com/dmitry-ai/harness/issues/1288
 	# @used-by :meth:`T151.t1()`
+	# @used-by :meth:`T151.t10()`
 	# @used-by :meth:`T151.t2()`
 	# @used-by :meth:`T151.t3()`
 	# @used-by :meth:`T151.t4()`
@@ -233,6 +258,7 @@ class T151(unittest.TestCase):
 	# "Inherit parent policy and overrides from child active-context pointers":
 	# https://github.com/dmitry-ai/harness/issues/1288
 	# @used-by :meth:`T151.t1()`
+	# @used-by :meth:`T151.t10()`
 	# @used-by :meth:`T151.t2()`
 	# @used-by :meth:`T151.t3()`
 	# @used-by :meth:`T151.t4()`

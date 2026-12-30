@@ -148,8 +148,16 @@ class TurnAspectPolicy:
 	# 2026-12-30
 	# "Add turn-scoped analytical preset to Control Plane policy compiler":
 	# https://github.com/dmitry-ai/harness/issues/1338
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.refresh_on_pre_tool_denial()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy()`
+	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_policy_for_pre_tool()`
+	# @used-by :meth:`Df.Harness.Gate.AnalyticalToolCallSpecification.AnalyticalToolCallSpecification.enforce_pre_tool_policy()`
+	# @used-by :meth:`Df.Harness.Gate.AnalyticalToolCallSpecification.AnalyticalToolCallSpecification.strip_analytical()`
 	# @used-by :meth:`TurnAspectPolicy.__is_free_or_analytical()`
+	# @used-by tests/141–160/151.py::T151::t10
 	# @used-by tests/141–160/153.py::T153::t7
+	# @used-by tests/161–180/175.py::T175::t4
 	def is_analytical(self) -> bool:
 		return any((self.ANALYTICAL_PRESET == str(p or '').strip().lower() for p in self.presets))
 	# 2026-12-27
