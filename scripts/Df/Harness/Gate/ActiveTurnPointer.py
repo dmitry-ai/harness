@@ -22,16 +22,13 @@ class ActiveTurnPointer:
 	def __atomic_write_json(path: Path, data: Mapping[str, Any]) -> Path | None:
 		r: Path | None = None
 		if not HookWorkspaceLocator.is_link(path):
-			tmp = path.parent / f'.{path.name}.{os.getpid()}.{os.urandom(4).hex()}.tmp'
-			try:
-				path.parent.mkdir(parents=True, exist_ok=True)
-				with os.fdopen(os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as fh:
-					fh.write((json.dumps(data, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8'))
-				os.replace(tmp, path)
+			# 2026-12-31
+			# "Route ActiveTurnPointer writes through AtomicWriter":
+			# https://github.com/dmitry-ai/harness/issues/1439
+			from Df.Harness.Config.AtomicWriter import AtomicWriter
+			with suppress(OSError):
+				AtomicWriter(path, (json.dumps(data, ensure_ascii=False, indent='\t', sort_keys=True) + '\n').encode('utf-8')).run()
 				r = path
-			except OSError:
-				with suppress(OSError):
-					tmp.unlink(missing_ok=True)
 		return r
 	# 2026-12-12 "Support OpenCode sessions in Harness lifecycle and PreToolUse hooks": https://github.com/dmitry-ai/harness/issues/692
 	# @used-by :meth:`ActiveTurnPointer.__resolve_fast()`
@@ -469,6 +466,7 @@ class ActiveTurnPointer:
 	# @used-by tests/141–160/156.py::T156::t3
 	# @used-by tests/181–200/190.py::T190::t2
 	# @used-by tests/181–200/190.py::T190::t4
+	# @used-by tests/181–200/197.py::T197::t7
 	# @used-by tests/21–40/36.py::T36::t10
 	# @used-by tests/41–60/42.py::T42::_seed_meta_ref_turn
 	# @used-by tests/41–60/42.py::T42::t4

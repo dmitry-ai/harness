@@ -123,3 +123,28 @@ class T197(unittest.TestCase):
 				self.assertTrue(app.append_line({'id': 2}))
 			self.assertEqual(b'{"id":1}\n{"id":2}\n', fp.read_bytes())
 			self.assertEqual([{'id': 1}, {'id': 2}], app.read_records())
+	# 2026-12-31
+	# "Route ActiveTurnPointer writes through AtomicWriter":
+	# https://github.com/dmitry-ai/harness/issues/1439
+	# @used-by :mod:`unittest`
+	# @used-by pytest
+	def t7(self) -> None:
+		from Df.Harness.Gate.ActiveTurnPointer import ActiveTurnPointer
+		with tempfile.TemporaryDirectory() as td:
+			tdir, orig_rep, tries, synced = (Path(td), os.replace, [0], [])
+			# 2026-12-31
+			# "Route ActiveTurnPointer writes through AtomicWriter":
+			# https://github.com/dmitry-ai/harness/issues/1439
+			# @used-by :meth:`T197.t7()`
+			def _flaky(src: Path, tgt: Path) -> None:
+				tries[0] += 1
+				if 1 == tries[0]:
+					raise PermissionError('locked')
+				orig_rep(src, tgt)
+			with mock.patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '0'}, clear=False), mock.patch('os.fsync', side_effect=synced.append), mock.patch('os.replace', side_effect=_flaky), mock.patch('time.sleep'):
+				written = ActiveTurnPointer.write(tdir, '11111111-1111-4111-8111-111111111111', {'role': 'primary', 'turn_key': 'tk1'})
+			self.assertIsNotNone(written)
+			self.assertEqual((1, 2, []), (len(synced), tries[0], [p for p in tdir.iterdir() if p.name.startswith('.')]))
+			with mock.patch.dict(os.environ, {'HARNESS_TEST_NO_FSYNC': '1'}, clear=False), mock.patch('os.replace', side_effect=OSError('disk full')):
+				self.assertIsNone(ActiveTurnPointer.write(tdir, '22222222-2222-4222-8222-222222222222', {'role': 'primary', 'turn_key': 'tk2'}))
+			self.assertEqual([], [p for p in tdir.iterdir() if p.name.startswith('.')])
