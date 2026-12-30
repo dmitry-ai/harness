@@ -155,9 +155,20 @@ class T175(unittest.TestCase):
 		self.assertTrue(AnalyticalToolCallSpecification.allows_call('run_command', {'CommandLine': 'curl -sSL https://example.com'}, pay))
 		self.assertTrue(AnalyticalToolCallSpecification.allows_call('run_command', {'CommandLine': 'echo x > $TEMP/out.txt'}, pay))
 	# 2026-12-30
+	# "Admit journal-read and journal-resolve on analytical fast path":
+	# https://github.com/dmitry-ai/harness/issues/1418
+	# @used-by :mod:`unittest`
+	def t10(self) -> None:
+		base, _, cid = self._seed('t10', 'fa222222-2222-4222-8222-222222222222')
+		pay = {'conversationId': cid, 'cwd': str(base)}
+		for ok_cmd in ('python harness.py journal-read ꙮ.634', 'python -m agent_tools.harness_cli journal-resolve ꙮM.217'):
+			self.assertTrue(AnalyticalToolCallSpecification.allows_call('run_command', {'CommandLine': ok_cmd}, pay), ok_cmd)
+		self.assertFalse(AnalyticalToolCallSpecification.allows_call('run_command', {'CommandLine': 'python harness.py answer-prepare .'}, pay))
+	# 2026-12-30
 	# "Route analytical turns through O(1) diagnostic fast-path with strict mutation fallthrough":
 	# https://github.com/dmitry-ai/harness/issues/1351
 	# @used-by :meth:`T175.t1()`
+	# @used-by :meth:`T175.t10()`
 	# @used-by :meth:`T175.t2()`
 	# @used-by :meth:`T175.t3()`
 	# @used-by :meth:`T175.t4()`

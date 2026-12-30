@@ -26,7 +26,10 @@ class AnalyticalToolCallSpecification:
 	__GH_VAL_FLAGS = frozenset({'--assignee', '--author', '--base', '--head', '--hostname', '--jq', '--label', '--limit', '--repo', '--search', '--state', '--template', '-A', '-B', '-H', '-L', '-R', '-S', '-a', '-l', '-q', '-s', '-t'})
 	__GIT_RO_SUBS = frozenset({'blame', 'cat-file', 'check-ignore', 'describe', 'diff', 'diff-files', 'diff-index', 'diff-tree', 'for-each-ref', 'grep', 'log', 'ls-files', 'ls-remote', 'ls-tree', 'merge-base', 'name-rev', 'rev-list', 'rev-parse', 'shortlog', 'show', 'show-ref', 'status', 'version'})
 	__GIT_SAFE_C_KEYS = frozenset({'color.ui', 'core.quotepath', 'diff.algorithm', 'log.date'})
-	__HARNESS_RO_SUBS = frozenset({'arch-check', 'arch-pivot-input', 'arch-review-input', 'code-outline', 'collect', 'collect-browser', 'collect-http', 'doctor', 'evidence-excerpt', 'extract', 'git-read', 'policy-instructions', 'read-rule', 'recover-checkpoint', 'rules-audit', 'test-watchdog', 'validate-links', 'xref-check'})
+	# 2026-12-30
+	# "Admit journal-read and journal-resolve on analytical fast path":
+	# https://github.com/dmitry-ai/harness/issues/1418
+	__HARNESS_RO_SUBS = frozenset({'arch-check', 'arch-pivot-input', 'arch-review-input', 'code-outline', 'collect', 'collect-browser', 'collect-http', 'doctor', 'evidence-excerpt', 'extract', 'git-read', 'journal-read', 'journal-resolve', 'policy-instructions', 'read-rule', 'recover-checkpoint', 'rules-audit', 'test-watchdog', 'validate-links', 'xref-check'})
 	__PY_MUTATE_FUNCS = frozenset({'FileIO', 'Popen', 'call', 'check_call', 'check_output', 'chmod', 'chown', 'copy', 'copy2', 'copyfile', 'copytree', 'create_subprocess_exec', 'create_subprocess_shell', 'execl', 'execle', 'execlp', 'execlpe', 'execv', 'execve', 'execvp', 'execvpe', 'hardlink_to', 'link', 'makedirs', 'mkdir', 'move', 'popen', 'remove', 'rename', 'replace', 'rmdir', 'rmtree', 'run', 'spawnl', 'spawnle', 'spawnlp', 'spawnlpe', 'spawnv', 'spawnve', 'spawnvp', 'spawnvpe', 'symlink', 'symlink_to', 'system', 'touch', 'truncate', 'unlink', 'write_bytes', 'write_text'})
 	__PY_RO_MODS = frozenset({'dis', 'inspect', 'platform', 'site', 'sysconfig'})
 	__TARGET_MUTATE_BINS = frozenset({'chmod', 'chown', 'clear-content', 'del', 'erase', 'mkdir', 'new-item', 'ni', 'rd', 'remove-item', 'ri', 'rm', 'rmdir', 'touch', 'unlink'})
@@ -343,6 +346,7 @@ class AnalyticalToolCallSpecification:
 	# https://github.com/dmitry-ai/harness/issues/1351
 	# @used-by :meth:`AnalyticalToolCallSpecification.allows_payload()`
 	# @used-by :meth:`Df.Harness.Gate.FreestyleReadOnlyGuard.FreestyleReadOnlyGuard.fast_path_decision()`
+	# @used-by tests/161–180/175.py::T175::t10
 	# @used-by tests/161–180/175.py::T175::t3
 	# @used-by tests/161–180/175.py::T175::t6
 	# @used-by tests/161–180/175.py::T175::t7
