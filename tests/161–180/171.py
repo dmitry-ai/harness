@@ -7,6 +7,7 @@ from Df.Harness.Config.NativeProfile.Plan import Plan
 from Df.Harness.Gate.FreestyleReadOnlyGuard import FreestyleReadOnlyGuard
 from Df.Harness.Gate.SubagentConcurrencyPreToolGate import SubagentConcurrencyPreToolGate
 from Df.Harness.Receipt.WorkerRoleClassifier import WorkerRoleClassifier
+from Df.Harness.Upwork.DoctorAuditor import DoctorAuditor
 from Df.Harness.lib.native_ag_plan import dfh_shared_native_outputs
 from Df.Harness.lib.native_codex_roles import dfh_retire_shared_roles
 from Df.Harness.lib import native_links as _nl
@@ -140,8 +141,65 @@ class T171(unittest.TestCase):
 		self.assertIsNotNone(SubagentConcurrencyPreToolGate(now_fn=lambda: 1798330050.0, quota_fn=lambda: {'quota_summary': {'response': {'groups': []}}}, running_fn=lambda _p, _c: 1).check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'freestyle-oracle'}, ag_pay))
 		self.assertIsNotNone(SubagentConcurrencyPreToolGate(now_fn=lambda: 1798330100.0, running_fn=lambda _p, _c: 1).check('invoke_subagent', {'Model': 'inherit', 'TypeName': 'freestyle-oracle'}, {}))
 	# 2026-12-30
+	# "Validate isolated role manifests and retired AF cleanup in DoctorAuditor":
+	# https://github.com/dmitry-ai/harness/issues/1354
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		prim, rt = T171._seed_doctor_primary(T171._tmp_root('t8'))
+		for plat in ('antigravity', 'codex', 'opencode'):
+			rep = T171._run_doctor(prim, rt, plat)
+			self.assertTrue(rep['valid'] and rep['arch_auditor']['valid'] and rep['arch_strategist']['valid'] and rep['freestyle_oracle']['valid'] and rep['upwork_aa']['valid'] and rep['retired_roles']['valid'], (plat, rep))
+		af_p = prim / 'agents/af-worker.md'
+		af_p.write_text('---\nname: af-worker\n---\n', encoding='utf-8')
+		rep_af = T171._run_doctor(prim, rt, 'antigravity')
+		self.assertFalse(rep_af['valid'] or rep_af['retired_roles']['valid'])
+		self.assertIn('agents/af-worker.md', rep_af['retired_roles']['present'])
+	# 2026-12-30
+	# "Validate isolated role manifests and retired AF cleanup in DoctorAuditor":
+	# https://github.com/dmitry-ai/harness/issues/1354
+	# @used-by :mod:`unittest`
+	def t9(self) -> None:
+		prim, rt = T171._seed_doctor_primary(T171._tmp_root('t9'))
+		(prim / 'agents/upwork-aa.md').write_text('---\nname: upwork-aa\ntools: [read_file, run_command]\n---\n', encoding='utf-8')
+		rep_ag = T171._run_doctor(prim, rt, 'antigravity')
+		self.assertFalse(rep_ag['valid'] or rep_ag['upwork_aa']['valid'])
+		(prim / 'platforms/opencode/agents/freestyle-oracle.md').write_text('---\nname: freestyle-oracle\nmode: primary\npermissions:\n  - action: edit\n    resource: "*"\n    effect: deny\n---\n', encoding='utf-8')
+		rep_oc = T171._run_doctor(prim, rt, 'opencode')
+		self.assertFalse(rep_oc['valid'] or rep_oc['freestyle_oracle']['valid'])
+		(prim / 'platforms/codex/agents/freestyle-oracle.toml').write_text('name = "freestyle-oracle"\ndeveloper_instructions = "Read platforms/codex/AGENTS.md"\n', encoding='utf-8')
+		rep_cx = T171._run_doctor(prim, rt, 'codex')
+		self.assertFalse(rep_cx['valid'] or rep_cx['freestyle_oracle']['valid'])
+	# 2026-12-30
+	# "Validate isolated role manifests and retired AF cleanup in DoctorAuditor":
+	# https://github.com/dmitry-ai/harness/issues/1354
+	# @used-by :meth:`T171.t8()`
+	# @used-by :meth:`T171.t9()`
+	@staticmethod
+	def _run_doctor(prim: Path, rt: dict, plat: str) -> dict:
+		p_ok = {'discovered_overlays': [], 'issues': [], 'registry_file': 'paths.json', 'valid': True}
+		with patch('Df.Harness.Upwork.DoctorAuditor.platform_name', return_value=plat), patch('Df.Harness.Upwork.DoctorAuditor.role_settings', return_value={'selection': 'parent'}), patch('agent_tools.path_registry.load_registry', return_value={}), patch('agent_tools.path_registry.paths_report', return_value=p_ok), patch('agent_tools.rules_manifest.validate_shared_rules_for_doctor', return_value=([], {}, {})):
+			return DoctorAuditor(prim, settings_fn=lambda _p=None: rt, check_global_fn=lambda **_k: {'valid': True}).audit()
+	# 2026-12-30
+	# "Validate isolated role manifests and retired AF cleanup in DoctorAuditor":
+	# https://github.com/dmitry-ai/harness/issues/1354
+	# @used-by :meth:`T171.t8()`
+	# @used-by :meth:`T171.t9()`
+	@staticmethod
+	def _seed_doctor_primary(base: Path) -> tuple[Path, dict]:
+		prim, _ = T171._seed_primary(base)
+		roles = {'AA': {'agent': 'upwork-aa', 'selection': 'parent'}, 'ARCH': {'agent': 'arch-auditor', 'selection': 'parent'}, 'BUILDER': {'agent': 'code-worker', 'selection': 'parent'}, 'ORACLE': {'agent': 'freestyle-oracle', 'selection': 'parent'}, 'STRATEGIST': {'agent': 'arch-strategist', 'selection': 'parent'}}
+		rt = {'platforms': {p: {'adapter': p, 'enabled': True, 'instances': {}, 'roles': roles, 'subagents': {'selection': 'parent'}} for p in ('antigravity', 'codex', 'opencode')}, 'version': 2}
+		with patch('Df.Harness.lib.native_ag_plan.CacheStore') as m_cs:
+			m_cs.return_value.run.return_value = prim
+			for out_p, body in dfh_shared_native_outputs(prim, settings_fn=lambda _p=None: rt).items():
+				out_p.parent.mkdir(parents=True, exist_ok=True)
+				out_p.write_text(body, encoding='utf-8')
+		(prim / 'runtime.json').write_text('{"version": 2}\n', encoding='utf-8')
+		return (prim, rt)
+	# 2026-12-30
 	# "Project isolated read-only ORACLE and upwork-aa manifests across platforms":
 	# https://github.com/dmitry-ai/harness/issues/1350
+	# @used-by :meth:`T171._seed_doctor_primary()`
 	# @used-by tests/161–180/171.py
 	@staticmethod
 	def _seed_primary(base: Path) -> tuple[Path, Path]:
@@ -156,6 +214,8 @@ class T171(unittest.TestCase):
 	# 2026-12-30
 	# "Project isolated read-only ORACLE and upwork-aa manifests across platforms":
 	# https://github.com/dmitry-ai/harness/issues/1350
+	# @used-by :meth:`T171.t8()`
+	# @used-by :meth:`T171.t9()`
 	# @used-by tests/161–180/171.py
 	@classmethod
 	def _tmp_root(cls, name: str) -> Path:

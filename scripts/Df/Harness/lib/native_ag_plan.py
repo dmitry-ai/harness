@@ -274,6 +274,7 @@ def dfh_role_values(primary: str | Path, *, settings_fn: Any=None) -> list[tuple
 # @used-by :func:`dfh_shared_plan()`
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__build_codex_disabled()`
 # @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__build_codex_enabled()`
+# @used-by tests/161–180/171.py::T171::_seed_doctor_primary
 # @used-by tests/161–180/171.py::T171::t3
 def dfh_shared_native_outputs(primary: str | Path | None=None, *, settings_fn: Any=None) -> dict[Path, str]:
 	prim_p = Path(primary if None is not primary else dfh_var_value('HARNESS_CODE')).resolve()
