@@ -29,10 +29,6 @@ import uuid
 # 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 # 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 class MagentoSnapshotReconciler:
-	__DELTA_FILTER_PHP = r"""$b=json_decode(gzdecode(base64_decode(trim((string)@file_get_contents($argv[1])))),true)?:[];$bins=[".avif"=>1,".bmp"=>1,".eot"=>1,".gif"=>1,".gz"=>1,".ico"=>1,".jpeg"=>1,".jpg"=>1,".otf"=>1,".pdf"=>1,".png"=>1,".tar"=>1,".ttf"=>1,".webp"=>1,".woff"=>1,".woff2"=>1,".zip"=>1];$in=stream_get_contents(STDIN);foreach(explode("\0",$in) as $p){if(""===$p){continue;}$c=ltrim(preg_replace("#^\./#","",$p),"/");if(0===strpos($c,"vendor/magento/")&&isset($b[$c])&&is_file($p)&&!is_link($p)){$sz=@filesize($p);if(false!==$sz&&(int)$b[$c][0]===(int)$sz){$raw=@file_get_contents($p);if(false!==$raw){$ext=strtolower(strrchr($c,".")?:"");$isb=isset($bins[$ext])||false!==strpos(substr($raw,0,8192),"\0");$norm=$isb?$raw:str_replace(["\r\n","\r"],"\n",$raw);if(substr(hash("sha256",$norm),0,16)===$b[$c][1]){continue;}}}}echo $p."\0";}"""
-	__DRIFT_PHP = r"""$r=getcwd();$rr=realpath($r)?:$r;$l=@json_decode(@file_get_contents("$rr/composer.lock"),true)?:[];$c=@json_decode(@file_get_contents("$rr/composer.json"),true)?:[];$pkgs=[];foreach($l["packages"]??[] as $p){$n=strtolower($p["name"]??"");$v=ltrim($p["version"]??"","v");if($n){$pkgs[$n]=$v;}}$cv=$pkgs["magento/product-community-edition"]??$pkgs["magento/product-enterprise-edition"]??$pkgs["magento/magento2-base"]??"";if(!$cv){foreach(["magento/product-community-edition","magento/product-enterprise-edition","magento/magento2-base"] as $k){if(!empty($c["require"][$k])){$cv=ltrim((string)$c["require"][$k],"^~>=< v");break;}}}$bins=[".avif"=>1,".bmp"=>1,".eot"=>1,".gif"=>1,".gz"=>1,".ico"=>1,".jpeg"=>1,".jpg"=>1,".otf"=>1,".pdf"=>1,".png"=>1,".tar"=>1,".ttf"=>1,".webp"=>1,".woff"=>1,".woff2"=>1,".zip"=>1];$hs=[];$pfx=rtrim($rr,"/")."/";foreach(json_decode(base64_decode($argv[1]),true)?:[] as $rel){if(!is_string($rel)||""===$rel||"/"===$rel[0]||false!==strpos($rel,"..")||false!==strpos($rel,"\0")){continue;}$fp="$rr/$rel";if(is_file($fp)&&!is_link($fp)){$rp=realpath($fp);if(false!==$rp&&0===strpos($rp,$pfx)){$raw=@file_get_contents($rp);if(false!==$raw){$ext=strtolower(strrchr($rel,".")?:"");$isb=isset($bins[$ext])||false!==strpos(substr($raw,0,8192),"\0");$norm=$isb?$raw:str_replace(["\r\n","\r"],"\n",$raw);$hs[$rel]=hash("sha256",$norm);}}}}echo json_encode(["core_version"=>$cv,"hashes"=>$hs]);"""
-	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-	__INSPECT_PHP = r"""$r=getcwd();$rr=realpath($r)?:$r;$l=@json_decode(@file_get_contents("$rr/composer.lock"),true)?:[];$c=@json_decode(@file_get_contents("$rr/composer.json"),true)?:[];$pkgs=[];foreach($l["packages"]??[] as $p){$n=strtolower($p["name"]??"");$v=ltrim($p["version"]??"","v");if($n){$pkgs[$n]=$v;}}$cv=$pkgs["magento/product-community-edition"]??$pkgs["magento/product-enterprise-edition"]??$pkgs["magento/magento2-base"]??"";if(!$cv){foreach(["magento/product-community-edition","magento/product-enterprise-edition","magento/magento2-base"] as $k){if(!empty($c["require"][$k])){$cv=ltrim((string)$c["require"][$k],"^~>=< v");break;}}}$top=[];$junk=[];$sec=[];$big=[];$est_f=0;$est_b=0;$max_f=(int)($argv[1]??10485760);$dd=json_decode($argv[2]??"[]",true)?:[".git",".idea","node_modules","bin"];$jsuf=[".sql",".sql.gz",".tar",".tar.gz",".tgz",".zip",".7z",".rar",".bak",".backup",".old",".orig",".log",".dump",".dmp"];foreach(@scandir($rr)?:[] as $e){if("."===$e||".."===$e){continue;}$fp="$rr/$e";$isd=is_dir($fp)&&!is_link($fp);$sz=$isd?0:(int)(@filesize($fp)?:0);$top[]=["name"=>$e,"type"=>$isd?"dir":(is_link($fp)?"link":"file"),"bytes"=>$sz];$el=strtolower($e);if(!$isd){foreach($jsuf as $sf){if(substr($el,-strlen($sf))===$sf){$junk[]=$e;break;}}}}foreach(["app/etc/env.php","auth.json",".env"] as $sp){if(is_file("$rr/$sp")){$sec[]=$sp;}}$rd=@stat($rr);$dev=$rd?$rd["dev"]:null;foreach(["app","bin","lib","phpserver","setup","vendor","pub/errors"] as $ar){$ap="$rr/$ar";if(!is_dir($ap)||is_link($ap)){continue;}$it=new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(new RecursiveDirectoryIterator($ap,FilesystemIterator::SKIP_DOTS),function($cur)use($dev,$dd){if($cur->isLink()){return false;}$nm=strtolower($cur->getFilename());if($cur->isDir()){if(in_array($nm,$dd,true)){return false;}$st=@stat($cur->getPathname());if(null!==$dev&&$st&&$st["dev"]!==$dev){return false;}}return true;}));foreach($it as $fi){if(!$fi->isFile()){continue;}$est_f++;$sz=(int)$fi->getSize();$est_b+=$sz;if($max_f>0&&$sz>$max_f&&count($big)<50){$big[]=["path"=>ltrim(substr($fi->getPathname(),strlen($rr)),"/"),"bytes"=>$sz];}}}echo json_encode(["core_version"=>$cv,"top_level"=>$top,"junk_hits"=>$junk,"secret_hits"=>$sec,"large_files"=>$big,"estimated_allowlist_files"=>$est_f,"estimated_allowlist_bytes"=>$est_b]);"""
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_sync()`
 	# @used-by tests/101–120/104.py::T104::t6
@@ -47,6 +43,7 @@ class MagentoSnapshotReconciler:
 	# @used-by tests/21–40/38.py::T38::t1
 	# @used-by tests/21–40/38.py::T38::t2
 	# @used-by tests/21–40/38.py::T38::t4
+	# @used-by tests/21–40/38.py::T38::t6
 	# @used-by tests/41–60/46.py::T46::t1
 	# @used-by tests/41–60/46.py::T46::t11
 	# @used-by tests/41–60/46.py::T46::t12
@@ -167,6 +164,7 @@ class MagentoSnapshotReconciler:
 	# 2026-12-26 "Implement Magento clean-core sync subsystem and declarative apps/magento package": https://github.com/dmitry-ai/harness/issues/964
 	# @used-by tests/1–20/16.py::T16::t3
 	# @used-by tests/1–20/16.py::T16::t7
+	# @used-by tests/21–40/38.py::T38::t6
 	# @used-by tests/41–60/46.py::T46::t11
 	# @used-by tests/41–60/46.py::T46::t12
 	def audit_drift(self, env_name: str, *, extra_paths: Sequence[str]=()) -> dict[str, Any]:
@@ -176,7 +174,10 @@ class MagentoSnapshotReconciler:
 		env_cfg = self.__registry.get(env_name)
 		root_dir, exp_env = (SshPosixTransport.assert_confined(env_cfg['root_dir'], env_cfg['confinement_prefix']), self.__expected_env_drift_set(env_cfg))
 		local_ver, local_hashes = (CleanCoreReferenceProvider.for_project(self.__project_root, self.__store, config=self.__config, local_versions_root=self.__m2v).core_version, self.__local_confined_hashes(root_dir, env_cfg['confinement_prefix'], extra_paths))
-		script = f"cd {SshPosixTransport.posix_quote(root_dir)}\nphp -r {SshPosixTransport.posix_quote(self.__DRIFT_PHP)} {SshPosixTransport.posix_quote(base64.b64encode(json.dumps(sorted(local_hashes)).encode('utf-8')).decode('ascii'))}\n"
+		# 2026-12-30
+		# "Extract MagentoSnapshotReconciler remote PHP blobs into native PHP files":
+		# https://github.com/dmitry-ai/harness/issues/1371
+		script = f"cd {SshPosixTransport.posix_quote(root_dir)}\n{self.__php_subshell('drift_hashes.php', SshPosixTransport.posix_quote(base64.b64encode(json.dumps(sorted(local_hashes)).encode('utf-8')).decode('ascii')))}\n"
 		res = self.__transport.run_script(env_cfg['ssh_target'], script, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'])
 		doc, err = (None, f"DRIFT_SSH_FAILED: {res.get('stderr') or res.get('exit_code')}" if not res.get('ok') else '')
 		if not err:
@@ -194,7 +195,10 @@ class MagentoSnapshotReconciler:
 		env_cfg = self.__registry.get(env_name)
 		root_dir = SshPosixTransport.assert_confined(env_cfg['root_dir'], env_cfg['confinement_prefix'])
 		# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
-		script = f"cd {SshPosixTransport.posix_quote(root_dir)}\nphp -r {SshPosixTransport.posix_quote(self.__INSPECT_PHP)} {pol.max_file_bytes} {SshPosixTransport.posix_quote(json.dumps(sorted((*pol.DENIED_DIR_SEGMENTS, 'bin'))))}\n"
+		# 2026-12-30
+		# "Extract MagentoSnapshotReconciler remote PHP blobs into native PHP files":
+		# https://github.com/dmitry-ai/harness/issues/1371
+		script = f"cd {SshPosixTransport.posix_quote(root_dir)}\n{self.__php_subshell('inspect_remote.php', f'{pol.max_file_bytes} ' + SshPosixTransport.posix_quote(json.dumps(sorted((*pol.DENIED_DIR_SEGMENTS, 'bin')))))}\n"
 		res = self.__transport.run_script(env_cfg['ssh_target'], script, confinement_prefix=env_cfg['confinement_prefix'], deploy_key=env_cfg['deploy_key'], env_vars=env_cfg['env_vars'], ssh_options=env_cfg['ssh_options'])
 		if not res.get('ok'):
 			r: dict[str, Any] = {'anomalies': (), 'blocking_anomalies': (), 'core_version': '', 'env': env_name, 'errors': [f"INSPECT_SSH_FAILED: {res.get('stderr') or res.get('exit_code')}"], 'inventory': {}, 'root_dir': root_dir, 'valid': False, 'warnings': ()}
@@ -223,6 +227,7 @@ class MagentoSnapshotReconciler:
 	# @used-by tests/1–20/16.py::T16::t8
 	# @used-by tests/21–40/38.py::T38::t1
 	# @used-by tests/21–40/38.py::T38::t2
+	# @used-by tests/21–40/38.py::T38::t6
 	# @used-by tests/41–60/46.py::T46::t1
 	# @used-by tests/41–60/46.py::T46::t2
 	# @used-by tests/41–60/46.py::T46::t3
@@ -265,7 +270,10 @@ class MagentoSnapshotReconciler:
 		roots_q, prunes, excl = (' '.join((SshPosixTransport.posix_quote(p) for p in policy.allowlist_roots())), SnapshotPolicySpecification.build_find_prune_args(SshPosixTransport.posix_quote), SnapshotPolicySpecification.build_find_exclusion_args(SshPosixTransport.posix_quote))
 		find_cmd = f'find "${{_R[@]}}" -xdev \\( {prunes} \\) -prune -o -type f {excl} -print0'
 		delta_pre = cls.__delta_setup_lines(baseline_b64)
-		pipe_mid = f' | php -r {SshPosixTransport.posix_quote(cls.__DELTA_FILTER_PHP)} "$_DF_BASE"' if baseline_b64 else ''
+		# 2026-12-30
+		# "Extract MagentoSnapshotReconciler remote PHP blobs into native PHP files":
+		# https://github.com/dmitry-ai/harness/issues/1371
+		pipe_mid = ' | ' + cls.__php_subshell('delta_filter.php', '"$_DF_BASE"') if baseline_b64 else ''
 		tar_pre = '_TAR_PRE=(nice -n 19)\nif _io=$(command -v ionice 2>/dev/null) && "$_io" -c 3 true 2>/dev/null; then _TAR_PRE=(nice -n 19 "$_io" -c 3); fi'
 		return f'cd {SshPosixTransport.posix_quote(root_dir)}\n{delta_pre}_R=()\nfor _p in {roots_q}; do [ -e "$_p" ] && _R+=("$_p"); done\n[ "${{#_R[@]}}" -gt 0 ] || exit 0\n{tar_pre}\n{find_cmd}{pipe_mid} | "${{_TAR_PRE[@]}}" tar --null -T - -czf -\n'
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
@@ -359,6 +367,15 @@ class MagentoSnapshotReconciler:
 		if '..' in clean.split('/'):
 			raise ValueError(f'Tar member escapes target directory: {raw_name!r}')
 		return clean
+	# 2026-12-30
+	# "Extract MagentoSnapshotReconciler remote PHP blobs into native PHP files":
+	# https://github.com/dmitry-ai/harness/issues/1371
+	# @used-by :meth:`MagentoSnapshotReconciler.__build_stream_script()`
+	# @used-by :meth:`MagentoSnapshotReconciler.audit_drift()`
+	# @used-by :meth:`MagentoSnapshotReconciler.inspect_remote()`
+	@staticmethod
+	def __php_subshell(script_name: str, args_suffix: str) -> str:
+		return f'( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT; printf \'%s\' {SshPosixTransport.posix_quote(base64.b64encode((Path(__file__).resolve().parents[1] / 'Php' / script_name).read_bytes()).decode('ascii'))} | base64 -d > "$_df_php"; php -f "$_df_php" -- {args_suffix} )'
 	# 2026-12-27 "Switch magento-sync pull-snapshot to strict in-place reconciliation": https://github.com/dmitry-ai/harness/issues/1000
 	# @used-by :meth:`MagentoSnapshotReconciler.pull_snapshot()`
 	@staticmethod

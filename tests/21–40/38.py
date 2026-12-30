@@ -14,8 +14,13 @@ from Df.Apps.Magento.Sync.SnapshotPolicySpecification import SnapshotPolicySpeci
 # https://github.com/dmitry-ai/harness/issues/1201
 from Df.Apps.Magento.Sync.SnapshotPullRequest import SnapshotPullRequest
 from Df.Harness.Deploy.SshPosixTransport import SshPosixTransport
+# 2026-12-30
+# "Extract MagentoSnapshotReconciler remote PHP blobs into native PHP files":
+# https://github.com/dmitry-ai/harness/issues/1371
+import base64
 import io
 import json
+import re
 import tarfile
 import tempfile
 import unittest
@@ -109,9 +114,31 @@ class T38(unittest.TestCase):
 		pol = cli_req.to_policy()
 		self.assertEqual((1024, 4096, True), (pol.max_file_bytes, pol.max_total_bytes, pol.is_path_allowed('custom_a/x.php')[0]))
 		self.assertEqual(('only_one',), SnapshotPullRequest(include_paths='only_one').include_paths)
+	# 2026-12-30
+	# "Extract MagentoSnapshotReconciler remote PHP blobs into native PHP files":
+	# https://github.com/dmitry-ai/harness/issues/1371
+	# @used-by :mod:`unittest`
+	def t6(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			store, ref_root, cfg = self._seed(root)
+			(ref_root / '2.4.8-p5/vendor/magento/module-email/A.php').write_text('<?php\n', encoding='utf-8')
+			seen: list[str] = []
+			inv = {'core_version': '2.4.8-p5', 'hashes': {}, 'junk_hits': [], 'large_files': [], 'secret_hits': [], 'top_level': []}
+			tr = SshPosixTransport(ssh_exe='ssh', runner_fn=lambda a, input_text=None, timeout=60.0: (seen.append(str(input_text or '')), SimpleNamespace(returncode=0, stdout=json.dumps(inv), stderr=''))[1], stream_runner_fn=lambda a, input_bytes, on_chunk, timeout=60.0: (seen.append(input_bytes.decode('utf-8')), on_chunk(self._tar_gz({'./composer.lock': b'{}'})), (0, '', False))[2])
+			rec = MagentoSnapshotReconciler(root, store_root=root / 's6', config=cfg, transport=tr, local_versions_root=ref_root)
+			rec.audit_drift('production')
+			rec.pull_snapshot('production', SnapshotPullRequest(apply_win_adaptations=False, mode='delta', reconcile_gitignore=False))
+			php_dir = (Path(__file__).resolve().parents[2] / 'scripts/Df/Apps/Magento/Php').resolve()
+			self.assertTrue(all(((php_dir / f).is_file() for f in ('delta_filter.php', 'drift_hashes.php', 'inspect_remote.php'))))
+			self.assertTrue(3 == len(seen) and all(('-r' not in re.findall(r'php\s+(-\w)', s) and '( _df_php=$(mktemp); trap \'rm -f "$_df_php"\' EXIT;' in s for s in seen)))
+			self.assertIn(' | ( _df_php=$(mktemp);', seen[2])
+			decs = [base64.b64decode(m.group(1)).decode('utf-8') for s in seen if (m := re.search(r"printf '%s' '([A-Za-z0-9+/=]+)' \| base64 -d > \"\$_df_php\"; php -f \"\$_df_php\" --", s))]
+			self.assertTrue(3 == len(decs) and all((d.startswith('<?php') for d in decs)) and 'hashes' in decs[0] and 'estimated_allowlist_files' in decs[1] and 'stream_get_contents(STDIN)' in decs[2])
 	# 2026-12-26 "Redesign magento-sync snapshot pipeline with preflight allowlisting and fail-closed clean references": https://github.com/dmitry-ai/harness/issues/986
 	# @used-by :meth:`T38.t1()`
 	# @used-by :meth:`T38.t2()`
+	# @used-by :meth:`T38.t6()`
 	@staticmethod
 	def _tar_gz(files: dict[str, bytes]) -> bytes:
 		buf = io.BytesIO()
@@ -126,6 +153,7 @@ class T38(unittest.TestCase):
 	# @used-by :meth:`T38.t2()`
 	# @used-by :meth:`T38.t3()`
 	# @used-by :meth:`T38.t4()`
+	# @used-by :meth:`T38.t6()`
 	@staticmethod
 	def _seed(root: Path, ver: str='2.4.8-p5') -> tuple[Path, Path, MagentoProjectConfig]:
 		store, ref_root = (root / 'store', root / 'm2v')
