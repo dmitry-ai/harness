@@ -293,6 +293,7 @@ class AppRegistry:
 		return AppManifestCatalog.deploy_subcommands(cls.apps_root(primary), app_ids=app_ids)
 	# 2026-12-26 "Enable universal SCOPE-1 waivability across Harness and App aspect registries": https://github.com/dmitry-ai/harness/issues/980
 	# @used-by :meth:`Df.Harness.Aspect.StageAdapter.StageAdapter.allows_aspect_for_turn()`
+	# @used-by tests/161–180/166.py
 	# @used-by tests/1–20/17.py
 	# @used-by tests/21–40/36.py::T36::t5
 	# @used-by tests/21–40/36.py::T36::t8
@@ -321,12 +322,13 @@ class AppRegistry:
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.__is_canonical_win_file()`
 	# @used-by :meth:`Df.Harness.Gate.NonPyCodeStyleSpecification.NonPyCodeStyleSpecification.is_upstream_magento_core_path()`
 	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__magento_spec()`
-	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
+	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__run_magento_release_checks()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__audit_magento_module_release()`
 	# @used-by :meth:`Df.Harness.Tdd.MagentoDiffClassifier.MagentoDiffClassifier.__load()`
 	# @used-by tests/101–120/101.py::T101::t1
 	# @used-by tests/121–140/128.py
 	# @used-by tests/121–140/134.py::T134::t1
+	# @used-by tests/161–180/166.py
 	# @used-by tests/1–20/16.py::T16::t5
 	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/17.py::T17::t1

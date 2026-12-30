@@ -57,6 +57,7 @@ class StageContext:
 		self.extra: dict[str, Any] = dict(extra) if isinstance(extra, dict) else {}
 		self.policy: TurnAspectPolicy | None = policy
 		self.__cache: dict[str, Any] = {}
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ComposerVersionDigitsCheck.ComposerVersionDigitsCheck.__read_baseline()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck.CoreFixModuleScopeCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__evaluate_staged()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.evaluate()`
@@ -167,6 +168,7 @@ class StageContext:
 	def py_ast(self) -> Any:
 		from Df.Harness.Aspect.Providers.PythonAstProvider import PythonAstProvider
 		return self.get_or_compute('py_ast', lambda: PythonAstProvider.parse(self.raw_text()))
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ComposerVersionDigitsCheck.ComposerVersionDigitsCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck.CoreFixModuleScopeCheck.evaluate()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__evaluate_staged()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.evaluate()`

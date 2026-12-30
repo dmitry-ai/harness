@@ -27,6 +27,9 @@ _SLUG_RE = re.compile(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
 class GitHubReleaseService:
 	# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
+	# @used-by tests/161–180/166.py::T166::t6
+	# @used-by tests/161–180/166.py::T166::t8
+	# @used-by tests/161–180/166.py::T166::t9
 	# @used-by tests/1–20/17.py::T17::t7
 	# @used-by tests/61–80/73.py::T73::t6
 	# @used-by tests/61–80/73.py::T73::t7
@@ -147,6 +150,9 @@ class GitHubReleaseService:
 			raise RuntimeError(f'GitHub release {method} {endpoint} returned non-object payload')
 		return data
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
+	# @used-by tests/161–180/166.py::T166::t6
+	# @used-by tests/161–180/166.py::T166::t8
+	# @used-by tests/161–180/166.py::T166::t9
 	# @used-by tests/61–80/73.py::T73::t6
 	# @used-by tests/61–80/73.py::T73::t7
 	def create(self, *, repo_root: Path | None=None, repo: str | None=None, tag: str | None=None, title: str='', body: str='', draft: bool=False, prerelease: bool=False, project_root: Path | None=None) -> dict[str, Any]:
@@ -154,8 +160,10 @@ class GitHubReleaseService:
 		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
 		raw_tag = str(tag or '').strip()
 		# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
-		default_ver = str((self.__magento_spec().read_composer_manifest(resolved) or {}).get('version') or '').strip() if is_magento and None is not resolved else ''
-		self.__validate_magento_policy(is_magento, resolved, eff_tag, payload, require_bump=(not raw_tag) or raw_tag == default_ver)
+		# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+		# https://github.com/dmitry-ai/harness/issues/1316
+		default_ver = str((self.__magento_spec().read_composer_manifest(resolved) or {}).get('version') or '').strip() if None is not resolved and (resolved / 'composer.json').is_file() else ''
+		self.__validate_magento_policy((resolved, eff_tag), payload, {'is_create': True, 'is_magento': is_magento, 'project_root': project_root, 'require_bump': (not raw_tag) or raw_tag == default_ver})
 		if head_sha:
 			payload['target_commitish'] = head_sha
 		created = self.__send_mutation('POST', f'repos/{slug}/releases', payload)
@@ -167,11 +175,14 @@ class GitHubReleaseService:
 		# 2026-12-27 "Detect orphan open turn issues and support commitless GitHub releases": https://github.com/dmitry-ai/harness/issues/1040
 		return self.__finalize_result('create', slug, fetched, (eff_tag, project_root, resolved))
 	# @used-by :meth:`GitHubReleaseService.execute_cli()`
+	# @used-by tests/161–180/166.py::T166::t6
 	# @used-by tests/1–20/17.py::T17::t7
 	def edit(self, *, repo: str | None=None, repo_root: Path | None=None, tag: str | None=None, title: str='', body: str='', draft: bool=False, prerelease: bool=False, project_root: Path | None=None) -> dict[str, Any]:
 		slug, eff_tag, _, resolved, is_magento = self.__resolve_target(repo_root, repo, tag, verify_git=False)
 		payload: dict[str, Any] = {'body': body, 'draft': bool(draft), 'name': title, 'prerelease': bool(prerelease), 'tag_name': eff_tag}
-		self.__validate_magento_policy(is_magento, resolved, eff_tag, payload, require_bump=False)
+		# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+		# https://github.com/dmitry-ai/harness/issues/1316
+		self.__validate_magento_policy((resolved, eff_tag), payload, {'is_create': False, 'is_magento': is_magento, 'project_root': project_root, 'require_bump': False})
 		existing = self.__find_release_for_edit(slug, eff_tag)
 		rid = existing.get('id')
 		if not isinstance(rid, int) or isinstance(rid, bool):
@@ -280,19 +291,15 @@ class GitHubReleaseService:
 		return (slug, eff_tag, head_sha, resolved, is_magento)
 	# @used-by :meth:`GitHubReleaseService.create()`
 	# @used-by :meth:`GitHubReleaseService.edit()`
+	# @uses :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.validate_github_release()`
 	@classmethod
-	def __validate_magento_policy(cls, is_magento: bool, resolved: Path | None, eff_tag: str, payload: dict[str, Any], *, require_bump: bool) -> None:
-		if is_magento:
-			# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
-			spec = cls.__magento_spec()
-			meta_err = spec.release_metadata_error(payload, eff_tag)
-			if None is not meta_err:
-				raise ValueError(meta_err)
-			if require_bump and None is not resolved:
-				st = spec().evaluate_repo(resolved, offline=True)
-				if not st['version_valid'] or (not st['version_bumped']) or (not st['branch_pushed']):
-					detail = '; '.join(st['errors'])
-					raise RuntimeError(f'Magento module {resolved} failed release policy: {detail}')
+	def __validate_magento_policy(cls, target_ctx: tuple[Path | None, str], payload: dict[str, Any], opts: dict[str, Any]) -> None:
+		# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
+		# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+		# https://github.com/dmitry-ai/harness/issues/1316
+		resolved, eff_tag = target_ctx
+		if opts.get('is_magento') or (opts.get('is_create') and None is not resolved and (resolved / 'composer.json').is_file()):
+			cls.__magento_spec().validate_github_release(resolved, eff_tag, payload, opts=opts)
 	# @used-by :meth:`GitHubReleaseService.create()`
 	# @used-by :meth:`GitHubReleaseService.edit()`
 	@staticmethod

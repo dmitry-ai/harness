@@ -138,8 +138,11 @@ class T16(unittest.TestCase):
 		# "Enforce shared module scope for Magento core di.xml bindings":
 		# https://github.com/dmitry-ai/harness/issues/1328
 		# RATCHET-OK: Issue #1328 adds registered waivable Magento aspect magento.core_fix_module_scope (priority 147) to apps/magento/app.json
-		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown', 'magento.env_config_transfer', 'magento.module_release', 'magento.php_test_hygiene', 'magento.php_di_abi_compatibility', 'magento.core_fix_module_scope'), ids)
-		self.assertEqual(('Df.Apps.Magento.Aspect.MagentoEnvConfigTransferCheck', 'Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck'), (specs[3].module_path, specs[7].module_path))
+		# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+		# https://github.com/dmitry-ai/harness/issues/1316
+		# RATCHET-OK: Issue #1316 adds registered waivable Magento aspect magento.composer_version_digits (priority 136) to apps/magento/app.json
+		self.assertEqual(('magento.foreign_vendor_patch', 'magento.vendor_patch_hygiene', 'magento.deploy_lockdown', 'magento.env_config_transfer', 'magento.module_release', 'magento.composer_version_digits', 'magento.php_test_hygiene', 'magento.php_di_abi_compatibility', 'magento.core_fix_module_scope'), ids)
+		self.assertEqual(('Df.Apps.Magento.Aspect.MagentoEnvConfigTransferCheck', 'Df.Apps.Magento.Aspect.CoreFixModuleScopeCheck'), (specs[3].module_path, specs[8].module_path))
 		expected = {'core_modification_auditor': CoreModificationAuditor, 'deploy_orchestrator': MagentoDeployOrchestrator, 'gitignore_synchronizer': GitignoreRegistrySynchronizer, 'module_release_spec': ModuleReleaseSpecification, 'snapshot_reconciler': MagentoSnapshotReconciler}
 		for ep, cls_obj in expected.items():
 			self.assertIs(cls_obj, AppRegistry.load_symbol('magento', ep, primary=wt_root))

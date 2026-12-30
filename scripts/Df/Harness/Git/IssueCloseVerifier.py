@@ -15,6 +15,9 @@ _ACTIVE_POLICY: ContextVar[Any] = ContextVar('issue_close_verifier_policy', defa
 # 2026-11-26 "Move repository and grounding subsystems into Df/Harness single-class modules": https://github.com/dmitry-ai/harness/issues/382
 class IssueCloseVerifier:
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_issue_ready_for_close()`
+	# @used-by tests/161–180/166.py::T166::_run_close_verify
+	# @used-by tests/161–180/166.py::T166::t10
+	# @used-by tests/161–180/166.py::T166::t11
 	# @used-by tests/1–20/17.py::T17::t7
 	# @used-by tests/21–40/37.py::T37::t11
 	# @used-by tests/21–40/37.py::T37::t6
@@ -56,6 +59,22 @@ class IssueCloseVerifier:
 			dirs.extend(self.__evidence_dirs_for_root(rt, safe))
 		dirs.append((store_path('github_evidence_dir') / safe).resolve())
 		return [fp for d in dict.fromkeys(dirs) if d.is_dir() for fp in sorted(d.glob('release-*.json'))]
+	# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+	# https://github.com/dmitry-ai/harness/issues/1316
+	# @used-by :meth:`IssueCloseVerifier.__verify_magento_module_release()`
+	# @uses :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.audit_composer_version_digits()`
+	def __run_magento_release_checks(self, commit_sha: str, *, allow_rel: bool, chk_digits: bool) -> None:
+		from Df.Harness.App.AppRegistry import AppRegistry
+		spec = AppRegistry.load_symbol('magento', 'module_release_spec')
+		is_mag = bool(spec.is_magento_composer_module(self.__gate.root))
+		if (not allow_rel) and is_mag and spec.commit_touches_programming(self.__gate.root, commit_sha):
+			err = spec().verify_release_error(self.__gate.root, check_version_digits=chk_digits)
+			if None is not err:
+				raise ValueError(err)
+		if chk_digits and (allow_rel or (not is_mag)):
+			d_err = spec.audit_composer_version_digits(self.__gate.root, commit_sha=commit_sha)
+			if isinstance(d_err, str) and d_err:
+				raise ValueError(d_err)
 	# 2026-12-01 "Implement ParentChildCommitSpecification for pre-commit blocking and post-push closure reconciliation": https://github.com/dmitry-ai/harness/issues/499
 	# 2026-12-16 "Implement MagentoModuleReleaseSpecification and Harness release validation gates": https://github.com/dmitry-ai/harness/issues/766
 	# @used-by :meth:`IssueCloseVerifier.verify()`
@@ -64,17 +83,16 @@ class IssueCloseVerifier:
 	def __verify_magento_module_release(self, commit_sha: str | None, *, project_root: str | Path | None=None) -> None:
 		# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 		if commit_sha and (self.__gate.root / 'composer.json').is_file():
-			from Df.Harness.App.AppRegistry import AppRegistry
 			# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 			from Df.Harness.Aspect.StageAdapter import StageAdapter
 			scoped = _ACTIVE_POLICY.get()
 			pol = scoped if None is not scoped else StageAdapter.resolve_live_policy(Path(project_root).resolve() if None is not project_root else self.__gate.root)
-			if not StageAdapter.allows_aspect_for_turn('magento.module_release', 'any', policy=pol):
-				spec = AppRegistry.load_symbol('magento', 'module_release_spec')
-				if spec.is_magento_composer_module(self.__gate.root) and spec.commit_touches_programming(self.__gate.root, commit_sha):
-					err = spec().verify_release_error(self.__gate.root)
-					if None is not err:
-						raise ValueError(err)
+			# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+			# https://github.com/dmitry-ai/harness/issues/1316
+			allow_rel = (bool(pol.presets) or 'magento.module_release' in pol.grants) and StageAdapter.allows_aspect_for_turn('magento.module_release', 'any', policy=pol)
+			chk_digits = not ((bool(pol.presets) or 'magento.composer_version_digits' in pol.grants) and StageAdapter.allows_aspect_for_turn('magento.composer_version_digits', 'any', policy=pol))
+			if (not allow_rel) or chk_digits:
+				self.__run_magento_release_checks(commit_sha, allow_rel=allow_rel, chk_digits=chk_digits)
 	# 2026-12-29
 	# "Compact IssueCloseVerifier release verification signatures to four total parameters":
 	# https://github.com/dmitry-ai/harness/issues/1205
@@ -113,6 +131,9 @@ class IssueCloseVerifier:
 		return r
 	# @used-by :meth:`Df.Harness.Git.RepoGate.RepoGate.verify_issue_ready_for_close()`
 	# @used-by :meth:`IssueCloseVerifier.__verify_parent_children()`
+	# @used-by tests/161–180/166.py::T166::_run_close_verify
+	# @used-by tests/161–180/166.py::T166::t10
+	# @used-by tests/161–180/166.py::T166::t11
 	# @used-by tests/1–20/17.py::T17::t7
 	# @used-by tests/61–80/73.py::T73::t13
 	# @used-by tests/61–80/73.py::T73::t9
@@ -179,6 +200,9 @@ class IssueCloseVerifier:
 		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__verify_close_ready()`
+	# @used-by tests/161–180/166.py::T166::_run_close_verify
+	# @used-by tests/161–180/166.py::T166::t10
+	# @used-by tests/161–180/166.py::T166::t11
 	@staticmethod
 	@contextmanager
 	def scoped_policy(policy: Any) -> Iterator[None]:

@@ -260,6 +260,12 @@ class TurnAspectPolicy:
 	# @used-by tests/141–160/151.py::T151::t4
 	# @used-by tests/141–160/151.py::T151::t9
 	# @used-by tests/141–160/154.py::T154::t7
+	# @used-by tests/161–180/166.py::T166::_run_close_verify
+	# @used-by tests/161–180/166.py::T166::_run_lib_turn_audit
+	# @used-by tests/161–180/166.py::T166::_run_turn_audit
+	# @used-by tests/161–180/166.py::T166::t6
+	# @used-by tests/161–180/166.py::T166::t8
+	# @used-by tests/161–180/166.py::T166::t9
 	# @used-by tests/21–40/26.py::T26::t8
 	# @used-by tests/21–40/31.py::T31::t10
 	# @used-by tests/21–40/36.py::T36::t10

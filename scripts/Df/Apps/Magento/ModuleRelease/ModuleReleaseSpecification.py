@@ -5,6 +5,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 from Df.Apps.Magento.Common.ComposerModuleLocator import ComposerModuleLocator
+# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+# https://github.com/dmitry-ai/harness/issues/1316
+from Df.Apps.Magento.Common.ComposerVersionPolicy import ComposerVersionPolicy
 from Df.Harness.Issue.EvidenceWorkspace import EvidenceWorkspace
 from Df.Harness.lib.worktree import dfh_git_config_file
 import configparser
@@ -18,6 +21,8 @@ class ModuleReleaseSpecification:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_module_release_check()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.__init__()`
+	# @used-by :meth:`ModuleReleaseSpecification.validate_github_release()`
+	# @used-by tests/161–180/166.py::T166::_make_release_env
 	# @used-by tests/1–20/12.py::T12::t10
 	# @used-by tests/1–20/12.py::T12::t11
 	# @used-by tests/1–20/12.py::T12::t7
@@ -43,13 +48,16 @@ class ModuleReleaseSpecification:
 		rem_cfg, branch_pushed, tag_pushed = self.__check_remote_state(resolved, head_sha, expected_tag, head_tagged, self.__remote_tags_fn, errors)
 		return {'branch_pushed': branch_pushed, 'bumped': bumped, 'clean': clean, 'expected_tag': expected_tag, 'head_sha': head_sha, 'head_tagged': head_tagged, 'head_tags': head_tags, 'prev_tag': prev[1] if None is not prev else None, 'rem_cfg': rem_cfg, 'tag_pushed': tag_pushed}
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by tests/161–180/166.py::T166::t5
 	# @used-by tests/1–20/12.py::T12::t10
 	# @used-by tests/1–20/12.py::T12::t11
-	def audit_turn_repo(self, repo: Path, rel_paths: Sequence[str], *, offline: bool=False) -> list[str]:
+	def audit_turn_repo(self, repo: Path, rel_paths: Sequence[str], *, offline: bool=False, check_version_digits: bool=True) -> list[str]:
 		if not self.is_magento_composer_module(repo) or not any((self.is_programming_path(p) for p in rel_paths)):
 			r: list[str] = []
 		else:
-			err = self.verify_release_error(repo, offline=offline)
+			# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+			# https://github.com/dmitry-ai/harness/issues/1316
+			err = self.verify_release_error(repo, offline=offline, check_version_digits=check_version_digits)
 			r = [err] if None is not err else []
 		return r
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
@@ -59,9 +67,12 @@ class ModuleReleaseSpecification:
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Deploy.PayloadProvenanceValidator.PayloadProvenanceValidator.validate_workspace()`
 	# @used-by :meth:`ModuleReleaseSpecification.evaluate_target()`
+	# @used-by :meth:`ModuleReleaseSpecification.validate_github_release()`
 	# @used-by :meth:`ModuleReleaseSpecification.verify_release_error()`
+	# @used-by tests/161–180/166.py::T166::_eval_mock_repo
+	# @used-by tests/161–180/166.py::T166::t11
 	# @used-by tests/1–20/12.py::T12::t7
-	def evaluate_repo(self, repo: Path, *, offline: bool=False) -> dict[str, Any]:
+	def evaluate_repo(self, repo: Path, *, offline: bool=False, check_version_digits: bool | None=None) -> dict[str, Any]:
 		resolved, errors, warnings = (Path(repo).resolve(), [], [])
 		pkg_name, version, parsed = self.__validate_descriptor(resolved, errors)
 		git_st = self.__evaluate_git_state(resolved, version, parsed, errors)
@@ -70,7 +81,12 @@ class ModuleReleaseSpecification:
 		gh_ok, gh_err = self.__check_github_release(slug, git_st['expected_tag'], version, git_st['rem_cfg'], lookup_fn=lookup_fn, offline=offline)
 		if False is gh_ok and None is not gh_err:
 			errors.append(gh_err)
-		return {'branch_pushed': git_st['branch_pushed'], 'errors': errors, 'expected_tag': git_st['expected_tag'], 'github_release_verified': gh_ok, 'head_sha': git_st['head_sha'], 'head_tagged': git_st['head_tagged'], 'head_tags': git_st['head_tags'], 'name': pkg_name, 'previous_release_tag': git_st['prev_tag'], 'released': not errors, 'repo': resolved.as_posix(), 'slug': slug, 'tag_pushed': git_st['tag_pushed'], 'version': version, 'version_bumped': git_st['bumped'], 'version_valid': None is not parsed, 'warnings': warnings, 'working_tree_clean': git_st['clean']}
+		# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+		# https://github.com/dmitry-ai/harness/issues/1316
+		digits_err = ComposerVersionPolicy.violation_message(version, prev_version=git_st['prev_tag'], repo_label=pkg_name or resolved.as_posix()) if None is not parsed else None
+		if None is not digits_err:
+			(errors if True is check_version_digits or (None is check_version_digits and bool(errors)) else warnings).append(digits_err)
+		return {'branch_pushed': git_st['branch_pushed'], 'errors': errors, 'expected_tag': git_st['expected_tag'], 'github_release_verified': gh_ok, 'head_sha': git_st['head_sha'], 'head_tagged': git_st['head_tagged'], 'head_tags': git_st['head_tags'], 'name': pkg_name, 'previous_release_tag': git_st['prev_tag'], 'released': not errors, 'repo': resolved.as_posix(), 'slug': slug, 'tag_pushed': git_st['tag_pushed'], 'version': version, 'version_bumped': git_st['bumped'], 'version_digits_valid': None is digits_err, 'version_valid': None is not parsed, 'warnings': warnings, 'working_tree_clean': git_st['clean']}
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`Df.Apps.Magento.Cli.MagentoCliAdapter.MagentoCliAdapter.exec_module_release_check()`
 	# @used-by tests/1–20/12.py::T12::t10
@@ -88,8 +104,10 @@ class ModuleReleaseSpecification:
 		return {'errors': errors, 'module_count': len(results), 'modules': results, 'released_count': rel_cnt, 'target': t_res.as_posix(), 'unreleased_count': len(results) - rel_cnt, 'valid': not errors, 'warnings': warnings}
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`ModuleReleaseSpecification.audit_turn_repo()`
-	def verify_release_error(self, repo: Path, *, offline: bool=False) -> str | None:
-		res = self.evaluate_repo(repo, offline=offline)
+	def verify_release_error(self, repo: Path, *, offline: bool=False, check_version_digits: bool=True) -> str | None:
+		# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+		# https://github.com/dmitry-ai/harness/issues/1316
+		res = self.evaluate_repo(repo, offline=offline, check_version_digits=check_version_digits)
 		if res['released']:
 			r: str | None = None
 		else:
@@ -98,6 +116,18 @@ class ModuleReleaseSpecification:
 			is_edit = any((e.startswith('GitHub Release ') and 'does not exist' not in e and 'lookup failed' not in e for e in res['errors']))
 			r = f'EXEC-5 violation: Composer Magento module {name} has invalid release metadata ({errs}). Run python "{cli_path}" github-release edit --repo-root "{repo_str}".' if is_edit else f'EXEC-5 violation: Composer Magento module {name} requires a new semantic release before completion ({errs}). Bump "version" in composer.json above {prev}, commit and push to origin, tag <X.Y.Z>, push refs/tags/<X.Y.Z>, and run python "{cli_path}" github-release create --repo-root "{repo_str}".'
 		return r
+	# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+	# https://github.com/dmitry-ai/harness/issues/1316
+	# @used-by :meth:`ModuleReleaseSpecification.validate_github_release()`
+	@staticmethod
+	def __check_create_tag_digits(resolved: Path, eff_tag: str) -> None:
+		manifest = ComposerModuleLocator.read_manifest(resolved)
+		if ComposerVersionPolicy.is_governed_manifest(manifest, require_version=False):
+			man_ver = str((manifest or {}).get('version') or '').strip()
+			prev_hint = man_ver if man_ver and man_ver.lstrip('vV') != eff_tag.lstrip('vV') else None
+			label = str((manifest or {}).get('name') or resolved.as_posix()).strip()
+			if None is not (d_err := ComposerVersionPolicy.violation_message(eff_tag, prev_version=prev_hint, repo_label=label, allow_v=True)):
+				raise RuntimeError(f'Composer package {resolved} failed release policy: {d_err}')
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`ModuleReleaseSpecification.evaluate_repo()`
 	@classmethod
@@ -259,6 +289,15 @@ class ModuleReleaseSpecification:
 			proc = cls.__git_read(repo, 'ls-remote', '--tags', 'origin')
 			r = (cls.__parse_ls_remote_tag_shas(proc.stdout), True) if 0 == proc.returncode else ({}, False)
 		return r
+	# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+	# https://github.com/dmitry-ai/harness/issues/1316
+	# @used-by :meth:`ModuleReleaseSpecification.validate_github_release()`
+	@staticmethod
+	def __should_check_version_digits(resolved: Path | None, proj_root: Any) -> bool:
+		from Df.Harness.Aspect.StageAdapter import StageAdapter
+		pol_root = Path(proj_root).resolve() if None is not proj_root else resolved
+		pol = StageAdapter.resolve_live_policy(pol_root) if None is not pol_root else None
+		return not StageAdapter.allows_aspect_for_turn(ComposerVersionPolicy.ASPECT_ID, 'any', policy=pol)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`ModuleReleaseSpecification.evaluate_repo()`
 	@staticmethod
@@ -271,6 +310,13 @@ class ModuleReleaseSpecification:
 		elif None is parsed:
 			errors.append(f'composer.json in {resolved} has missing or non-semver "version" ({version!r}); set semver X.Y.Z')
 		return (pkg_name, version, parsed)
+	# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+	# https://github.com/dmitry-ai/harness/issues/1316
+	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__run_magento_release_checks()`
+	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__audit_magento_module_release()`
+	@staticmethod
+	def audit_composer_version_digits(repo: Path, *, rel_paths: Sequence[str] | None=None, commit_sha: str | None=None) -> str | None:
+		return ComposerVersionPolicy.audit_repo_version_bump(repo, rel_paths=rel_paths, commit_sha=commit_sha)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by tests/1–20/12.py::T12::t11
 	@classmethod
@@ -312,6 +358,7 @@ class ModuleReleaseSpecification:
 		return ComposerModuleLocator.read_manifest(repo)
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
 	# @used-by :meth:`ModuleReleaseSpecification.__check_github_release()`
+	# @used-by :meth:`ModuleReleaseSpecification.validate_github_release()`
 	# @used-by tests/1–20/12.py::T12::t7
 	@classmethod
 	def release_metadata_error(cls, rel: dict[str, Any] | None, version: str) -> str | None:
@@ -330,3 +377,20 @@ class ModuleReleaseSpecification:
 		else:
 			r = None
 		return r
+	# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+	# https://github.com/dmitry-ai/harness/issues/1316
+	# @used-by :meth:`Df.Harness.Git.GitHubReleaseService.GitHubReleaseService.__validate_magento_policy()`
+	@classmethod
+	def validate_github_release(cls, resolved: Path | None, eff_tag: str, payload: dict[str, Any], *, opts: dict[str, Any]) -> None:
+		is_mag, req_bump = (bool(opts.get('is_magento')), bool(opts.get('require_bump')))
+		is_create = bool(opts.get('is_create', req_bump))
+		chk_digits = cls.__should_check_version_digits(resolved, opts.get('project_root'))
+		if is_mag:
+			if None is not (meta_err := cls.release_metadata_error(payload, eff_tag)):
+				raise ValueError(meta_err)
+			if req_bump and None is not resolved:
+				st = cls().evaluate_repo(resolved, offline=True, check_version_digits=chk_digits)
+				if (not st['version_valid']) or (not st['version_bumped']) or (not st['branch_pushed']) or (chk_digits and (not st['version_digits_valid'])):
+					raise RuntimeError(f"Magento module {resolved} failed release policy: {'; '.join(st['errors'])}")
+		if is_create and chk_digits and None is not resolved:
+			cls.__check_create_tag_digits(resolved, eff_tag)

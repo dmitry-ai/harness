@@ -234,6 +234,7 @@ class StageAdapter:
 		return r
 	# 2026-12-23 "Implement Wave 1 DOC-4/LINK-6/VERIFY-1 atomic checks and AspectCatalog": https://github.com/dmitry-ai/harness/issues/854
 	# 2026-12-23 "Migrate DOC-4 consumers to TurnAspectPolicy and retire MarkdownTablePermissionSpecification": https://github.com/dmitry-ai/harness/issues/855
+	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__should_check_version_digits()`
 	# @used-by :meth:`Df.Harness.Git.IssueCloseVerifier.IssueCloseVerifier.__verify_magento_module_release()`
 	# @used-by :meth:`Df.Harness.Issue.TurnAuditor.TurnAuditor.__audit_magento_module_release()`
 	# @used-by tests/101–120/103.py::T103::t10
@@ -280,6 +281,7 @@ class StageAdapter:
 	# @used-by tests/121–140/126.py::T126::t2
 	# @used-by tests/121–140/126.py::T126::t4
 	# @used-by tests/121–140/130.py::T130::t7
+	# @used-by tests/161–180/166.py::T166::t3
 	# @used-by tests/1–20/2.py::T2::_ctx
 	# @used-by tests/1–20/2.py::T2::t4
 	# @used-by tests/1–20/20.py::T20::t7
@@ -321,6 +323,7 @@ class StageAdapter:
 	# @used-by tests/121–140/125.py::T125::t3
 	# @used-by tests/121–140/125.py::T125::t4
 	# @used-by tests/141–160/142.py::T142::t2
+	# @used-by tests/161–180/166.py::T166::_pre_ctx
 	# @used-by tests/41–60/55.py
 	# @used-by tests/81–100/83.py::T83::t8
 	@staticmethod
@@ -388,6 +391,7 @@ class StageAdapter:
 				r = DenialPolicyRefresher.recompile_for_pre_tool(payload, denial, target_path=tpath or None)
 		return r
 	# 2026-12-26 "Wire SCOPE-1 policy overrides into PreToolUse and hook gate pipelines": https://github.com/dmitry-ai/harness/issues/983
+	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__should_check_version_digits()`
 	# @used-by :meth:`Df.Harness.Arch.DesignlessCodeDiffCapSpecification.DesignlessCodeDiffCapSpecification.__is_waived()`
 	# @used-by :meth:`Df.Harness.Arch.DiffCohesionSpecification.DiffCohesionSpecification.is_waived()`
 	# @used-by :meth:`Df.Harness.Arch.PreflightSourceGuards.PreflightSourceGuards.resolve_policy()`

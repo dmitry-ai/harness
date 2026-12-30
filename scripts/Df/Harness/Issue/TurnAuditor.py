@@ -34,6 +34,9 @@ class TurnAuditor:
 	# @used-by :func:`agent_tools.issue_lifecycle._check_multi_subtask_decomposition()`
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
 	# @used-by tests/141–160/143.py::T143::t3
+	# @used-by tests/161–180/166.py
+	# @used-by tests/161–180/166.py::T166::_run_lib_turn_audit
+	# @used-by tests/161–180/166.py::T166::_run_turn_audit
 	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/17.py::T17::t10
 	# @used-by tests/21–40/29.py::T29::t11
@@ -62,13 +65,25 @@ class TurnAuditor:
 	# 2026-12-26 "Dispatch Magento CLI and release verifiers via AppRegistry": https://github.com/dmitry-ai/harness/issues/965
 	# @used-by :meth:`TurnAuditor.__check_repo_commits_and_files()`
 	# @used-by tests/21–40/37.py::T37::t7
+	# @uses :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.audit_composer_version_digits()`
 	def __audit_magento_module_release(self, code_repo: Path, rel_paths: list[str]) -> None:
 		if (code_repo / 'composer.json').is_file():
 			# 2026-12-26 "Wire SCOPE-1 policy overrides into staged and completion gates": https://github.com/dmitry-ai/harness/issues/984
+			# 2026-12-30 "Enforce single-digit minor and patch Composer release versions by default":
+			# https://github.com/dmitry-ai/harness/issues/1316
 			from Df.Harness.Aspect.StageAdapter import StageAdapter
-			if not StageAdapter.allows_aspect_for_turn('magento.module_release', 'any', policy=self.__resolve_policy()):
+			pol = self.__resolve_policy()
+			allow_rel = (bool(pol.presets) or 'magento.module_release' in pol.grants) and StageAdapter.allows_aspect_for_turn('magento.module_release', 'any', policy=pol)
+			chk_digits = not ((bool(pol.presets) or 'magento.composer_version_digits' in pol.grants) and StageAdapter.allows_aspect_for_turn('magento.composer_version_digits', 'any', policy=pol))
+			if (not allow_rel) or chk_digits:
 				from Df.Harness.App.AppRegistry import AppRegistry
-				self.violations.extend(AppRegistry.load_symbol('magento', 'module_release_spec')().audit_turn_repo(code_repo, rel_paths))
+				spec = AppRegistry.load_symbol('magento', 'module_release_spec')
+				if not allow_rel:
+					self.violations.extend(spec().audit_turn_repo(code_repo, rel_paths, check_version_digits=chk_digits))
+				if chk_digits and (allow_rel or (not spec.is_magento_composer_module(code_repo))) and any(('composer.json' == str(p or '').replace('\\', '/').lstrip('./').lower() for p in rel_paths)):
+					d_err = spec.audit_composer_version_digits(code_repo, rel_paths=rel_paths)
+					if isinstance(d_err, str) and d_err:
+						self.violations.append(d_err)
 	# 2026-12-02 "Check not_planned state_reason in TurnAuditor.__bind_issue_repos": https://github.com/dmitry-ai/harness/issues/534
 	# @used-by :meth:`TurnAuditor.__collect_repos_and_issues()`
 	def __bind_issue_repos(self) -> tuple[dict[Path, set[str]], dict[str, Path]]:
@@ -243,6 +258,9 @@ class TurnAuditor:
 					self.violations.append(f'GitHub issue {issue_url} remains {eff_state}; close it via df_github_issue.py close after git push before answer-prepare')
 	# @used-by :func:`agent_tools.issue_lifecycle.code_and_issue_lifecycle_status()`
 	# @used-by tests/141–160/143.py::T143::t3
+	# @used-by tests/161–180/166.py
+	# @used-by tests/161–180/166.py::T166::_run_lib_turn_audit
+	# @used-by tests/161–180/166.py::T166::_run_turn_audit
 	# @used-by tests/1–20/17.py
 	# @used-by tests/1–20/17.py::T17::t10
 	# @used-by tests/61–80/73.py::T73::t14

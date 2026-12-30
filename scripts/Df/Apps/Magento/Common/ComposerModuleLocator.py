@@ -136,6 +136,9 @@ class ComposerModuleLocator:
 			out[pkg] = {'exists': None is not repo_p and repo_p.is_dir(), 'git_repo': None is not repo_p and (repo_p / '.git').exists(), 'package': pkg, 'path': repo_p.as_posix() if None is not repo_p else '', 'scope': scope, 'vendor_rel': f'vendor/{pkg}'}
 		return out
 	# 2026-12-26 "Implement Df.Apps.Magento common models and release specification": https://github.com/dmitry-ai/harness/issues/953
+	# @used-by :meth:`Df.Apps.Magento.Common.ComposerVersionPolicy.ComposerVersionPolicy.is_single_digit_yz()`
+	# @used-by :meth:`Df.Apps.Magento.Common.ComposerVersionPolicy.ComposerVersionPolicy.next_version()`
+	# @used-by :meth:`Df.Apps.Magento.Common.ComposerVersionPolicy.ComposerVersionPolicy.violation_message()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.ComposerBypassEvaluator.ComposerBypassEvaluator.__eval_one()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__max_ancestor_semver()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__validate_descriptor()`
@@ -161,6 +164,7 @@ class ComposerModuleLocator:
 	# @used-by :meth:`Df.Apps.Magento.Aspect.PhpTestHygieneCheck.PhpTestHygieneCheck.__locate_package()`
 	# @used-by :meth:`Df.Apps.Magento.Common.MagentoWorkspaceRouter.MagentoWorkspaceRouter.__find_mage2pro_pkg()`
 	# @used-by :meth:`Df.Apps.Magento.Deploy.MagentoDeployOrchestrator.MagentoDeployOrchestrator.__build_owned_touches()`
+	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__check_create_tag_digits()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.__validate_descriptor()`
 	# @used-by :meth:`Df.Apps.Magento.ModuleRelease.ModuleReleaseSpecification.ModuleReleaseSpecification.read_composer_manifest()`
 	# @used-by :meth:`Df.Apps.Magento.Sync.Mage2ProWorkspaceSynchronizer.Mage2ProWorkspaceSynchronizer.__composer_php_parts()`

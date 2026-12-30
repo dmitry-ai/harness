@@ -305,6 +305,7 @@ class Enforcement:
 			r = (old_disk, new_text, added_lines, added_nums)
 		return r
 	# @used-by :func:`agent_tools.tdd.enforcement._git_head_text()`
+	# @used-by :meth:`Df.Apps.Magento.Aspect.ComposerVersionDigitsCheck.ComposerVersionDigitsCheck.__read_baseline()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__is_comment_only_whitelisted()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.ForeignVendorPatchCheck.ForeignVendorPatchCheck.__read_gitignore_baseline()`
 	# @used-by :meth:`Df.Apps.Magento.Aspect.VendorPatchHygieneCheck.VendorPatchHygieneCheck.__read_head_text()`
