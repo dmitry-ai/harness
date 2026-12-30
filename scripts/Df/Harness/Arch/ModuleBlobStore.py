@@ -142,6 +142,7 @@ class ModuleBlobStore:
 			raw_dig = mods[rel].get('sha256')
 		return ModuleBlobStore.read_blob_text(root, str(raw_dig or '')) if raw_dig else None
 	# @used-by :meth:`ModuleBlobStore.store_repo_modules()`
+	# @used-by tests/141–160/158.py::T158::t2
 	# @used-by tests/61–80/70.py::T70::t15
 	@staticmethod
 	def store_blob(root: Path, raw: bytes, *, digest: str | None=None) -> Path:

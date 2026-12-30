@@ -75,7 +75,7 @@ class WorktreePivotResetter:
 		norm = rel.strip().replace('\\', '/').lstrip('./')
 		return norm.startswith(('\ua616/', '_/\ua616/', '.git/')) or '/\ua616/' in f'/{norm}'
 	# @used-by :meth:`Df.Harness.Arch.PivotDivergenceSpecification.PivotDivergenceSpecification.resolve_repo_shas()`
-	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.prepare_pivot()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.prepare_with_options()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__maybe_reset_worktree()`
 	@staticmethod
 	def merge_base_sha(repo: Path | None, *, target_branch: str='main') -> str | None:

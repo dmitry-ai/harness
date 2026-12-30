@@ -152,7 +152,8 @@ class ConvergenceLedger:
 	# @used-by :meth:`Df.Harness.Arch.ScopedBoundaryRulingSpecification.ScopedBoundaryRulingSpecification.ruling_for_artifact()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__compact_prior_findings()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.__failed_boundary_class()`
-	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.prepare_pivot()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.prepare_with_options()`
+	# @used-by tests/141–160/158.py::T158::t2
 	# @used-by tests/61–80/70.py::T70::_seed_store_round1
 	# @used-by tests/61–80/70.py::T70::t16
 	# @used-by tests/61–80/70.py::T70::t3

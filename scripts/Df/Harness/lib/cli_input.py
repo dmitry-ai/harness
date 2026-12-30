@@ -48,6 +48,7 @@ def dfh_add_arg_specs(parser: Any, specs: tuple | list) -> None:
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_journal_restore_conflict()`
 # @used-by :func:`Df.Harness.lib.completion_commands._execute_prepare_or_check()`
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare()`
+# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare_pivot()`
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_pivot()`
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
 def dfh_consume_scratch_input(args: Any, path: Any, payload: bytes, result: dict) -> dict:
@@ -107,6 +108,7 @@ def dfh_dump_json(payload: Any, *, stream: Any=None) -> None:
 # @used-by :func:`Df.Harness.lib.cli_registry_handlers.dfh_exec_journal_restore_conflict()`
 # @used-by :func:`Df.Harness.lib.completion_commands._execute_prepare_or_check()`
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare()`
+# @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_prepare_pivot()`
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_pivot()`
 # @used-by :meth:`Df.Harness.Arch.ReviewCli.ReviewCli.__exec_arch_record_review()`
 def dfh_load_operation_input(args: Any, path: Any) -> bytes:

@@ -21,7 +21,6 @@ class VerdictDecoder:
 				r = 'Arch-auditor native final response wrapped the JSON verdict in a Markdown code fence (```json ... ```); emit bare JSON without code fences and re-run arch-record-review'
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.record_review()`
-	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.record_pivot()`
 	@staticmethod
 	def parse_verdict_bytes(report_bytes: bytes) -> dict[str, Any]:
 		text = report_bytes.decode('utf-8')
@@ -29,6 +28,7 @@ class VerdictDecoder:
 			raise ValueError('Arch-auditor verdict is wrapped in a Markdown code fence (```json ... ```); emit bare JSON without code fences')
 		return json.loads(text)
 	# @used-by :meth:`Df.Harness.Arch.DispatchAborter.DispatchAborter.__reject_if_valid_verdict()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.__decode_report_object()`
 	@staticmethod
 	def strip_fence_if_present(text: str) -> str:
 		cleaned = text.strip()

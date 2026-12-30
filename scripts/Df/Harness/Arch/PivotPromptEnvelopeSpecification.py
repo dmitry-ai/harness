@@ -5,6 +5,10 @@ from pathlib import Path
 import re
 class PivotPromptEnvelopeSpecification:
 	MAX_PROMPT_CHARS = 320
+	# 2026-12-30
+	# "Extend strategic pivot workflow with advisory consultations and canonical authentication":
+	# https://github.com/dmitry-ai/harness/issues/1311
+	MAX_TECH_CONTEXT_CHARS = 8000
 	__ENVELOPE_RE = re.compile(r'^\s*Run\s+arch-pivot-input\s+on\s+(?P<proj>"[^"\r\n]+"|\'[^\'\r\n]+\'|[^\s"\']+)\s+--package\s+(?P<pkg>"[^"\r\n]+"|\'[^\'\r\n]+\'|[^\s"\']+)\s+and\s+return\s+bare\s+JSON\s+StrategicPivotReport\.?\s*$')
 	__FORBIDDEN_PATH_CHARS_RE = re.compile(r'[;|&`?!=\r\n]|(?:^|\s)--')
 	__PIVOT_PKG_PATH_RE = re.compile(r'^(?:[A-Za-z]:[/\\]|/)?(?:[^\s"\';|&`?!]+[/\\])?\ua616[/\\]data[/\\]arch-reviews[/\\]packages[/\\]pivot-[A-Za-z0-9._-]+\.json$', re.I)
@@ -25,7 +29,7 @@ class PivotPromptEnvelopeSpecification:
 		if None is PivotPromptEnvelopeSpecification.__PIVOT_PKG_PATH_RE.fullmatch(pkg):
 			errs.append('strategist prompt --package must be a clean pivot package path (ꘖ/data/arch-reviews/packages/pivot-*.json)')
 		return errs
-	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.prepare_pivot()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.prepare_with_options()`
 	@staticmethod
 	def build_prompt(project_root: str | Path, package_rel: str) -> str:
 		proj = PivotPromptEnvelopeSpecification.__quote_if_needed(str(project_root))
@@ -58,3 +62,21 @@ class PivotPromptEnvelopeSpecification:
 			else:
 				errs.extend(PivotPromptEnvelopeSpecification.__validate_envelope_args(m.group('proj'), m.group('pkg')))
 		return errs
+	# 2026-12-30
+	# "Extend strategic pivot workflow with advisory consultations and canonical authentication":
+	# https://github.com/dmitry-ai/harness/issues/1311
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.prepare_with_options()`
+	# @used-by tests/141–160/158.py::T158::t1
+	@staticmethod
+	def validate_technical_context(text: str | None) -> str | None:
+		r: str | None = None
+		if None is not text and str(text).strip():
+			cleaned = str(text).strip()
+			if PivotPromptEnvelopeSpecification.MAX_TECH_CONTEXT_CHARS < len(cleaned):
+				raise ValueError(f'technical_context exceeds {PivotPromptEnvelopeSpecification.MAX_TECH_CONTEXT_CHARS} chars ({len(cleaned)})')
+			from Df.Harness.Review.PromptBiasSpecification import PromptBiasSpecification
+			errs = PromptBiasSpecification(review_kind='arch').issues(cleaned)
+			if errs:
+				raise ValueError('technical_context violates neutrality: ' + '; '.join(errs))
+			r = cleaned
+		return r

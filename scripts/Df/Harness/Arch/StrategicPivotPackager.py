@@ -23,9 +23,14 @@ from agent_tools.research import inside, json_data
 from agent_tools.storage import write_immutable_bytes
 class StrategicPivotPackager:
 	__ISSUE_URL_RE = re.compile(r'https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/issues/(\d+)\b', re.I)
-	__MAX_DIFF_LINES = 120
+	# 2026-12-30
+	# "Extend strategic pivot workflow with advisory consultations and canonical authentication":
+	# https://github.com/dmitry-ai/harness/issues/1311
+	__MAX_DIFF_LINES = 400
+	__MAX_FINDING_CHARS = 1200
+	__MAX_REQUEST_CHARS = 8000
 	__SELECTED_ALT_RE = re.compile(r'(?i)^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)?(?:(?:selected|\u0432\u044b\u0431\u0440\u0430\u043d\w*)(?:\*\*|__)?\s*[:\u2014\u2013(-]|[^:\n]{1,80}\((?!not\s+)(?:selected|\u0432\u044b\u0431\u0440\u0430\u043d\w*)\))')
-	# @used-by :meth:`StrategicPivotPackager.prepare_pivot()`
+	# @used-by :meth:`StrategicPivotPackager.prepare_with_options()`
 	@staticmethod
 	def __build_inter_round_diffs(store_root: Path, entry: Mapping[str, Any], repo_p: Path | None) -> dict[str, str]:
 		r1_h = entry.get('round1_module_hashes') if isinstance(entry.get('round1_module_hashes'), Mapping) else {}
@@ -40,7 +45,7 @@ class StrategicPivotPackager:
 				lines = list(difflib.unified_diff(old_s.splitlines(), new_s.splitlines(), fromfile=f'r1/{rel}', tofile=f'cur/{rel}', lineterm=''))
 				diffs[rel] = '\n'.join(lines[:StrategicPivotPackager.__MAX_DIFF_LINES])
 		return diffs
-	# @used-by :meth:`StrategicPivotPackager.prepare_pivot()`
+	# @used-by :meth:`StrategicPivotPackager.prepare_with_options()`
 	@staticmethod
 	def __compact_prior_findings(index: Mapping[str, Any], artifact_key: str) -> list[dict[str, Any]]:
 		out: list[dict[str, Any]] = []
@@ -50,7 +55,10 @@ class StrategicPivotPackager:
 				continue
 			fk = ConvergenceLedger.artifact_key(item.get('issue_url'), str(item.get('subject_kind') or 'design'), target_repo=item.get('target_repo'))
 			if fk.casefold() == low_key:
-				out.append({'id': item.get('id'), 'target': item.get('target'), 'symbol': item.get('symbol'), 'rule_id': item.get('rule_id'), 'violation_class': item.get('violation_class'), 'severity': item.get('severity'), 'description': str(item.get('description') or '')[:300]})
+				# 2026-12-30
+				# "Extend strategic pivot workflow with advisory consultations and canonical authentication":
+				# https://github.com/dmitry-ai/harness/issues/1311
+				out.append({'id': item.get('id'), 'target': item.get('target'), 'symbol': item.get('symbol'), 'rule_id': item.get('rule_id'), 'violation_class': item.get('violation_class'), 'severity': item.get('severity'), 'description': str(item.get('description') or '')[:StrategicPivotPackager.__MAX_FINDING_CHARS]})
 		return out
 	# @used-by :meth:`StrategicPivotPackager.__load_primary_request()`
 	@staticmethod
@@ -66,9 +74,12 @@ class StrategicPivotPackager:
 				if None is want_parent or cid == want_parent:
 					reqs = data.get('requests')
 					if isinstance(reqs, list) and reqs and isinstance(reqs[-1], dict) and str(reqs[-1].get('text') or '').strip():
-						r = str(reqs[-1]['text']).strip()[:2000]
+						# 2026-12-30
+						# "Extend strategic pivot workflow with advisory consultations and canonical authentication":
+						# https://github.com/dmitry-ai/harness/issues/1311
+						r = str(reqs[-1]['text']).strip()[:StrategicPivotPackager.__MAX_REQUEST_CHARS]
 		return r
-	# @used-by :meth:`StrategicPivotPackager.prepare_pivot()`
+	# @used-by :meth:`StrategicPivotPackager.prepare_with_options()`
 	@staticmethod
 	def __failed_boundary_class(entry: Mapping[str, Any], store_root: Path, index: Mapping[str, Any], artifact_key: str) -> str | None:
 		r = str(entry.get('failed_boundary_class') or '').strip() or None
@@ -87,7 +98,7 @@ class StrategicPivotPackager:
 					r = sel
 					break
 		return r
-	# @used-by :meth:`StrategicPivotPackager.prepare_pivot()`
+	# @used-by :meth:`StrategicPivotPackager.prepare_with_options()`
 	@staticmethod
 	def __freeze_pivot_payload(store_root: Path, sess_root: Path, payload: dict[str, Any]) -> tuple[Path, str, str]:
 		if sess_root != store_root:
@@ -99,7 +110,7 @@ class StrategicPivotPackager:
 		pkg_path = ReviewIndexRepository.arch_dir(store_root) / 'packages' / f'pivot-{pkg_sha[:12]}.json'
 		write_immutable_bytes(pkg_path, raw, diff_error='Immutable pivot package differs')
 		return (pkg_path, pkg_path.resolve().relative_to(root_p).as_posix(), pkg_sha)
-	# @used-by :meth:`StrategicPivotPackager.prepare_pivot()`
+	# @used-by :meth:`StrategicPivotPackager.prepare_with_options()`
 	@staticmethod
 	def __load_issue_body(issue_url: str | None, roots: tuple[Path, Path], repo_p: Path | None) -> str:
 		r = str(IssueSpecHydrator.hydrate(issue_url, roots, repo_p) or '') if issue_url else ''
@@ -113,11 +124,14 @@ class StrategicPivotPackager:
 					r = str(nested['body']).strip()
 					break
 		return r
-	# @used-by :meth:`StrategicPivotPackager.prepare_pivot()`
+	# @used-by :meth:`StrategicPivotPackager.prepare_with_options()`
 	@staticmethod
 	def __load_primary_request(sess_root: Path, turn_request: str | None, parent_id: str) -> str:
 		if isinstance(turn_request, str) and turn_request.strip():
-			r = turn_request.strip()
+			# 2026-12-30
+			# "Extend strategic pivot workflow with advisory consultations and canonical authentication":
+			# https://github.com/dmitry-ai/harness/issues/1311
+			r = turn_request.strip()[:StrategicPivotPackager.__MAX_REQUEST_CHARS]
 		else:
 			tdir = project_paths(sess_root, exact_root=True).data_dir / 'turns'
 			files = sorted(tdir.glob('*.json'), key=lambda p: p.stat().st_mtime, reverse=True) if tdir.is_dir() else []
@@ -151,33 +165,49 @@ class StrategicPivotPackager:
 					r = str(alt['boundary_class']).strip()
 					break
 		return r
-	# @used-by :meth:`StrategicPivotPackager.prepare_pivot()`
+	# @used-by :meth:`StrategicPivotPackager.prepare_with_options()`
 	@staticmethod
-	def __register_pivot_package(store_root: Path, pkg_sha: str, pkg_rel: str, *, artifact_key: str, issue_url: str | None, repo_str: str | None, parent_id: str) -> None:
+	def __register_pivot_package(store_root: Path, pkg_sha: str, pkg_rel: str, meta: Mapping[str, Any]) -> None:
 		now_iso = datetime.now(timezone.utc).isoformat()
 		# @used-by :meth:`StrategicPivotPackager.__register_pivot_package()`
 		def _apply(idx: dict[str, Any]) -> tuple[None, bool]:
 			pkgs = idx.setdefault('packages', {})
-			pkgs[pkg_sha] = {'package': pkg_rel, 'state': ReviewPackageState.FROZEN, 'subject_kind': 'pivot', 'artifact_key': artifact_key, 'issue_url': issue_url, 'target_repo': repo_str, 'parent_id': parent_id, 'created_at': now_iso}
+			# 2026-12-30
+			# "Extend strategic pivot workflow with advisory consultations and canonical authentication":
+			# https://github.com/dmitry-ai/harness/issues/1311
+			pkgs[pkg_sha] = {'package': pkg_rel, 'state': ReviewPackageState.FROZEN, 'subject_kind': 'pivot', 'advisory': bool(meta.get('advisory')), 'artifact_key': meta.get('artifact_key'), 'issue_url': meta.get('issue_url'), 'target_repo': meta.get('repo_str'), 'parent_id': meta.get('parent_id'), 'created_at': now_iso}
 			return (None, True)
 		ReviewIndexRepository.locked_update(store_root, _apply)
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.prepare_pivot()`
 	@staticmethod
 	def prepare_pivot(root: Path, parent_id: str, *, issue_url: str | None=None, kind: str='code_diff', repo: Path | None=None, artifact_key: str | None=None, turn_request: str | None=None, platform: str | None=None, instance: str | None=None) -> dict[str, Any]:
-		eff_kind = 'code_diff' if None is not repo else kind
-		sess_root, store_root, repo_p = ReviewStorageRouter.resolve_prepare_roots(root, parent_id, kind=eff_kind, repo=repo, issue_url=issue_url, platform=platform, instance=instance)
+		# 2026-12-30
+		# "Extend strategic pivot workflow with advisory consultations and canonical authentication":
+		# https://github.com/dmitry-ai/harness/issues/1311
+		return StrategicPivotPackager.prepare_with_options(root, parent_id, {'artifact_key': artifact_key, 'instance': instance, 'issue_url': issue_url, 'kind': kind, 'platform': platform, 'repo': repo, 'turn_request': turn_request})
+	# 2026-12-30
+	# "Extend strategic pivot workflow with advisory consultations and canonical authentication":
+	# https://github.com/dmitry-ai/harness/issues/1311
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.prepare_with_options()`
+	# @used-by :meth:`StrategicPivotPackager.prepare_pivot()`
+	# @used-by tests/141–160/158.py::T158::t2
+	@staticmethod
+	def prepare_with_options(root: Path, parent_id: str, options: Mapping[str, Any] | None=None) -> dict[str, Any]:
+		opts = options if isinstance(options, Mapping) else {}
+		advisory, repo = (bool(opts.get('advisory')), opts.get('repo'))
+		issue_url, eff_kind = (opts.get('issue_url'), 'code_diff' if None is not repo else str(opts.get('kind') or 'code_diff'))
+		tech_ctx = PivotPromptEnvelopeSpecification.validate_technical_context(opts.get('technical_context'))
+		sess_root, store_root, repo_p = ReviewStorageRouter.resolve_prepare_roots(root, parent_id, kind=eff_kind, repo=repo, issue_url=issue_url, platform=opts.get('platform'), instance=opts.get('instance'))
 		repo_str = repo_p.as_posix() if None is not repo_p else None
-		key = str(artifact_key).strip() if artifact_key else ConvergenceLedger.artifact_key(issue_url, eff_kind, target_repo=repo_str)
+		key = str(opts['artifact_key']).strip() if opts.get('artifact_key') else ConvergenceLedger.artifact_key(issue_url, eff_kind, target_repo=repo_str)
 		index = ReviewIndexRepository.load(store_root)
 		entry = (index.get('convergence_ledgers') or {}).get(key) or {}
-		base_sha = entry.get('initial_base_commit_sha') or WorktreePivotResetter.merge_base_sha(repo_p)
-		issue_body = StrategicPivotPackager.__load_issue_body(issue_url, (store_root, sess_root), repo_p)
-		failed_cls = StrategicPivotPackager.__failed_boundary_class(entry, store_root, index, key)
-		payload: dict[str, Any] = {'schema_version': 1, 'subject_kind': 'pivot', 'artifact_kind': eff_kind, 'artifact_key': key, 'issue_url': issue_url, 'target_repo': repo_str, 'parent_id': parent_id, 'initial_base_commit_sha': base_sha, 'primary_request': StrategicPivotPackager.__load_primary_request(sess_root, turn_request, parent_id), 'issue_body': issue_body, 'failed_boundary_class': failed_cls, 'inter_round_diffs': StrategicPivotPackager.__build_inter_round_diffs(store_root, entry, repo_p), 'prior_findings': StrategicPivotPackager.__compact_prior_findings(index, key)}
+		payload: dict[str, Any] = {'schema_version': 1, 'subject_kind': 'pivot', 'advisory': advisory, 'artifact_kind': eff_kind, 'artifact_key': key, 'issue_url': issue_url, 'target_repo': repo_str, 'parent_id': parent_id, 'initial_base_commit_sha': entry.get('initial_base_commit_sha') or WorktreePivotResetter.merge_base_sha(repo_p), 'primary_request': StrategicPivotPackager.__load_primary_request(sess_root, opts.get('turn_request'), parent_id), 'issue_body': StrategicPivotPackager.__load_issue_body(issue_url, (store_root, sess_root), repo_p), 'failed_boundary_class': StrategicPivotPackager.__failed_boundary_class(entry, store_root, index, key), 'inter_round_diffs': StrategicPivotPackager.__build_inter_round_diffs(store_root, entry, repo_p), 'prior_findings': StrategicPivotPackager.__compact_prior_findings(index, key)}
+		if None is not tech_ctx:
+			payload['technical_context'] = tech_ctx
 		pkg_path, pkg_rel, pkg_sha = StrategicPivotPackager.__freeze_pivot_payload(store_root, sess_root, payload)
-		StrategicPivotPackager.__register_pivot_package(store_root, pkg_sha, pkg_rel, artifact_key=key, issue_url=issue_url, repo_str=repo_str, parent_id=parent_id)
-		prompt = PivotPromptEnvelopeSpecification.build_prompt(store_root.as_posix(), pkg_rel)
-		return {'valid': True, 'session_root': sess_root.as_posix(), 'storage_root': store_root.as_posix(), 'artifact_key': key, 'package': pkg_rel, 'package_abspath': pkg_path.resolve().as_posix(), 'package_sha256': pkg_sha, 'strategist_prompt': prompt}
+		StrategicPivotPackager.__register_pivot_package(store_root, pkg_sha, pkg_rel, {'advisory': advisory, 'artifact_key': key, 'issue_url': issue_url, 'parent_id': parent_id, 'repo_str': repo_str})
+		return {'valid': True, 'advisory': advisory, 'session_root': sess_root.as_posix(), 'storage_root': store_root.as_posix(), 'artifact_key': key, 'package': pkg_rel, 'package_abspath': pkg_path.resolve().as_posix(), 'package_sha256': pkg_sha, 'strategist_prompt': PivotPromptEnvelopeSpecification.build_prompt(store_root.as_posix(), pkg_rel)}
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.read_pivot_input()`
 	@staticmethod
 	def read_pivot_input(root: Path, package_ref: str, *, parent_id: str | None=None, reviewer_id: str | None=None, repo: Path | None=None) -> dict[str, Any]:

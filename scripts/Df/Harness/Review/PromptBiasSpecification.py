@@ -14,6 +14,7 @@ class PromptBiasSpecification:
 	__VALID_KINDS = frozenset({'arch', 'upwork'})
 	# @used-by :func:`Df.Harness.lib.trace_review.dfh_collect_prompt_bias_issues()`
 	# @used-by :func:`Df.Harness.lib.trace_review.dfh_prompt_bias_issues()`
+	# @used-by :meth:`Df.Harness.Arch.PivotPromptEnvelopeSpecification.PivotPromptEnvelopeSpecification.validate_technical_context()`
 	# @used-by :meth:`Df.Harness.Arch.StrategistTracePolicy.StrategistTracePolicy.prompt_defects()`
 	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.__check_builder_neutrality()`
 	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.__check_review_json()`
@@ -61,6 +62,7 @@ class PromptBiasSpecification:
 					r.append(issue)
 		return r
 	# @used-by :func:`Df.Harness.lib.trace_review.dfh_prompt_bias_issues()`
+	# @used-by :meth:`Df.Harness.Arch.PivotPromptEnvelopeSpecification.PivotPromptEnvelopeSpecification.validate_technical_context()`
 	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.__check_builder_neutrality()`
 	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.__check_review_json()`
 	# @used-by :meth:`Df.Harness.Gate.GatePolicyInvariantSpecification.GatePolicyInvariantSpecification.__check_schema_help_result()`

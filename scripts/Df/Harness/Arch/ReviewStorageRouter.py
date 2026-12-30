@@ -268,7 +268,7 @@ class ReviewStorageRouter:
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.dispatch_package()`
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.read_review_input()`
 	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.read_pivot_input()`
-	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.record_pivot()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotStore.StrategicPivotStore.record_with_options()`
 	@classmethod
 	def locate_package(cls, session_root: Path | str, package_ref: str, *, repo: Path | str | None=None, expected_sha: str | None=None, parent_id: str | None=None) -> tuple[Path, Path, Path, str, str, dict[str, Any]]:
 		if cls.__is_linked_ref(package_ref):
@@ -307,7 +307,7 @@ class ReviewStorageRouter:
 					break
 		return r
 	# @used-by :meth:`Df.Harness.Arch.ReviewStore.ReviewStore.prepare_package()`
-	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.prepare_pivot()`
+	# @used-by :meth:`Df.Harness.Arch.StrategicPivotPackager.StrategicPivotPackager.prepare_with_options()`
 	@classmethod
 	def resolve_prepare_roots(cls, root: Path | str, parent_id: str, *, kind: str, repo: Path | str | None=None, issue_url: str | None=None, platform: str | None=None, instance: str | None=None, backend: Path | None=None) -> tuple[Path, Path, Path | None]:
 		sess = Path(root).resolve()
