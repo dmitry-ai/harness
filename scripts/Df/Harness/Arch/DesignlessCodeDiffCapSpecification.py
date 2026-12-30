@@ -16,8 +16,19 @@ from Df.Harness.lib.path_template import dfh_is_linked
 class DesignlessCodeDiffCapSpecification:
 	MAX_DESIGNLESS_DIFF_SLOC = 450
 	MAX_DESIGNLESS_PROD_FILES = 2
+	# 2026-12-30
+	# "Fix DesignlessCodeDiffCapSpecification ignoring unified_design flag":
+	# https://github.com/dmitry-ai/harness/issues/1400
+	MAX_UNIFIED_DESIGN_PROD_FILES = WorktreeAuditPolicy.MAX_WORKTREE_PROD_FILES
 	__WAIVE_ASPECTS = ('gate.arch_audit',)
 	__WAIVE_SURFACES = ('any', 'code_file', 'markdown_file')
+	# 2026-12-30
+	# "Fix DesignlessCodeDiffCapSpecification ignoring unified_design flag":
+	# https://github.com/dmitry-ai/harness/issues/1400
+	# @used-by :meth:`DesignlessCodeDiffCapSpecification.evaluate()`
+	@classmethod
+	def __cap_for(cls, is_uni: bool) -> tuple[int, str]:
+		return (cls.MAX_UNIFIED_DESIGN_PROD_FILES, 'Unified') if is_uni else (cls.MAX_DESIGNLESS_PROD_FILES, 'Designless')
 	# 2026-12-28
 	# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
 	# https://github.com/dmitry-ai/harness/issues/1171
@@ -93,6 +104,7 @@ class DesignlessCodeDiffCapSpecification:
 	# @used-by tests/101–120/115.py::T115::t1
 	# @used-by tests/101–120/115.py::T115::t2
 	# @used-by tests/101–120/115.py::T115::t3
+	# @used-by tests/101–120/115.py::T115::t8
 	@classmethod
 	def evaluate(cls, kind: str, modules: Mapping[str, Any], ast_manifest: Mapping[str, Any], ctx: Mapping[str, Any] | None=None) -> list[str]:
 		if 'code_diff' != kind:
@@ -102,10 +114,14 @@ class DesignlessCodeDiffCapSpecification:
 			repo_p = Path(c['repo']).resolve() if None is not c.get('repo') else None
 			root_p = Path(c['root']).resolve() if None is not c.get('root') else None
 			unit_cnt, diff_sloc = cls.__measure_scope(modules, ast_manifest, repo_p)
-			if cls.MAX_DESIGNLESS_PROD_FILES >= unit_cnt and cls.MAX_DESIGNLESS_DIFF_SLOC >= diff_sloc:
+			# 2026-12-30
+			# "Fix DesignlessCodeDiffCapSpecification ignoring unified_design flag":
+			# https://github.com/dmitry-ai/harness/issues/1400
+			max_files, label = cls.__cap_for(True is c.get('unified_design'))
+			if max_files >= unit_cnt and cls.MAX_DESIGNLESS_DIFF_SLOC >= diff_sloc:
 				r = []
 			elif cls.__is_waived(repo_p, root_p, c.get('conversation_id')) or cls.__has_covering_approved_design(c.get('issue_url'), root_p, repo_p):
 				r = []
 			else:
-				r = [f'DESIGNLESS_CODE_DIFF_CAP_EXCEEDED: Designless code_diff exceeds cap ({unit_cnt}/{cls.MAX_DESIGNLESS_PROD_FILES} logical production units, {diff_sloc}/{cls.MAX_DESIGNLESS_DIFF_SLOC} diff_sloc) without a covering APPROVED design receipt; approve arch-prepare --kind design on the parent issue first and decompose into bounded subtask slices.']
+				r = [f'DESIGNLESS_CODE_DIFF_CAP_EXCEEDED: {label} code_diff exceeds cap ({unit_cnt}/{max_files} logical production units, {diff_sloc}/{cls.MAX_DESIGNLESS_DIFF_SLOC} diff_sloc) without a covering APPROVED design receipt; approve arch-prepare --kind design on the parent issue first and decompose into bounded subtask slices.']
 		return r

@@ -35,7 +35,11 @@ class T115(unittest.TestCase):
 				errs = DesignlessCodeDiffCapSpecification.evaluate('code_diff', mods, man, {'issue_url': self._CHILD_URL, 'repo': root, 'root': root, 'unified_design': False})
 				uni_errs = DesignlessCodeDiffCapSpecification.evaluate('code_diff', mods, man, {'issue_url': self._CHILD_URL, 'repo': root, 'root': root, 'unified_design': True})
 			self.assertTrue(any(('DESIGNLESS_CODE_DIFF_CAP_EXCEEDED' in e for e in errs)))
-			self.assertTrue(any(('DESIGNLESS_CODE_DIFF_CAP_EXCEEDED' in e for e in uni_errs)))
+			# 2026-12-30
+			# "Fix DesignlessCodeDiffCapSpecification ignoring unified_design flag":
+			# https://github.com/dmitry-ai/harness/issues/1400
+			# RATCHET-OK: Issue #1400 fixes DesignlessCodeDiffCapSpecification ignoring unified_design=True (permitting up to 8 logical units)
+			self.assertEqual([], uni_errs)
 			self.assertEqual([], DesignlessCodeDiffCapSpecification.evaluate('design', mods, man, {'issue_url': self._CHILD_URL, 'repo': root, 'root': root}))
 	# 2026-12-28
 	# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
@@ -138,6 +142,24 @@ class T115(unittest.TestCase):
 			bad_single = DesignProxyEvaluator.verify_code_entries([{'head_cross_imports': set(), 'new_cross_imports': set(), 'rel': 'scripts/a/my_service.py', 'symbols': set(), 'top_classes': set()}], idx_s, [root], repo=root, diff_urls=[self._CHILD_URL])
 		self.assertEqual(([], []), (ok_win, ok_mjs))
 		self.assertTrue(bool(bad_single))
+	# 2026-12-30
+	# "Fix DesignlessCodeDiffCapSpecification ignoring unified_design flag":
+	# https://github.com/dmitry-ai/harness/issues/1400
+	# @used-by :mod:`unittest`
+	def t8(self) -> None:
+		with tempfile.TemporaryDirectory() as td:
+			root = Path(td).resolve()
+			m8 = {f'scripts/m{i}.py': {'sha256': str(i)} for i in range(8)}
+			m9 = {**m8, 'scripts/m8.py': {'sha256': '8'}}
+			man_ok = {k: {'base_file_sloc': 10, 'diff_sloc': 10, 'file_sloc': 20} for k in m9}
+			man_big = {k: {'base_file_sloc': 10, 'diff_sloc': 60, 'file_sloc': 70} for k in m8}
+			ctx = {'issue_url': self._CHILD_URL, 'repo': root, 'root': root, 'unified_design': True}
+			with patch('Df.Harness.Aspect.StageAdapter.StageAdapter.resolve_live_policy', return_value=TurnAspectPolicy.empty()):
+				self.assertEqual([], DesignlessCodeDiffCapSpecification.evaluate('code_diff', m8, man_ok, ctx))
+				over_u = DesignlessCodeDiffCapSpecification.evaluate('code_diff', m9, man_ok, ctx)
+				over_s = DesignlessCodeDiffCapSpecification.evaluate('code_diff', m8, man_big, ctx)
+			self.assertTrue(any(('DESIGNLESS_CODE_DIFF_CAP_EXCEEDED' in e and '9/8' in e for e in over_u)))
+			self.assertTrue(any(('DESIGNLESS_CODE_DIFF_CAP_EXCEEDED' in e and '480/450' in e for e in over_s)))
 	# 2026-12-28
 	# "Enforce DesignlessCodeDiffCapSpecification in PrePrepareStaticGate":
 	# https://github.com/dmitry-ai/harness/issues/1171
