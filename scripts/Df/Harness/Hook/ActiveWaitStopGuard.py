@@ -324,6 +324,7 @@ class ActiveWaitStopGuard:
 	# "Add WaitYieldStatusSpecification and external-event ActiveWaitStopGuard in StopGate":
 	# https://github.com/dmitry-ai/harness/issues/1550
 	# @used-by :meth:`ActiveWaitStopGuard.compute_window_key()`
+	# @used-by :meth:`Df.Harness.Gate.AsyncPollingPreToolGate.AsyncPollingPreToolGate.__update_state_for_row()`
 	# @used-by tests/221–240/230.py::T230::t7
 	@classmethod
 	def is_external_event_row(cls, row: Mapping[str, Any]) -> bool:

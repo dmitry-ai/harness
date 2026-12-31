@@ -50,6 +50,10 @@ class HarnessGateSpecs:
 		'workflow': ('gate.workflow',),
 		'workflow_adoption': ('gate.workflow',),
 	}
+	# 2026-12-31
+	# "Add AsyncPollingPreToolGate with 3-read diagnostic window":
+	# https://github.com/dmitry-ai/harness/issues/1566
+	ASYNC_POLLING_ASPECT_ID = 'gate.async_polling'
 	HOOK_MAP: dict[str, tuple[str, ...]] = {
 		'markdown_slop': ('gate.markdown_slop',),
 		'test_failfast': ('gate.test_failfast', 'gate.tdd'),
@@ -58,6 +62,10 @@ class HarnessGateSpecs:
 		'app_aspects': ('gate.app_aspects',),
 		'arch_audit': ('gate.arch_audit',),
 		'ask_question_gate': ('gate.ask_question',),
+		# 2026-12-31
+		# "Add AsyncPollingPreToolGate with 3-read diagnostic window":
+		# https://github.com/dmitry-ai/harness/issues/1566
+		'async_polling': (ASYNC_POLLING_ASPECT_ID,),
 		'batch_synthesis': ('gate.batch_synthesis',),
 		'browser_mcp': ('gate.browser_mcp',),
 		'bulk_source_read': ('gate.bulk_source_read',),
@@ -113,6 +121,10 @@ class HarnessGateSpecs:
 		('gate.app_aspects', 'SCOPE-1', 'All declarative App PreTool aspect gates'),
 		('gate.arch_audit', 'ARCH-2', 'Architecture pattern specification and arch-auditor gate'),
 		('gate.ask_question', 'SCOPE-2', 'ask_question clarity and anti-bypass gate'),
+		# 2026-12-31
+		# "Add AsyncPollingPreToolGate with 3-read diagnostic window":
+		# https://github.com/dmitry-ai/harness/issues/1566
+		(ASYNC_POLLING_ASPECT_ID, 'EXEC-4', 'Async background task and subagent polling loop prevention gate'),
 		('gate.batch_synthesis', 'EXEC-1', 'Batch synthesis PreTool guard'),
 		('gate.blocked_report', 'SCOPE-2', 'Blocked report input validation gate'),
 		('gate.browser_mcp', 'EXEC-3', 'Browser MCP autoconnect and user-tab protection gate'),
@@ -204,6 +216,7 @@ class HarnessGateSpecs:
 	# @used-by tests/21–40/36.py::T36::t2
 	# @used-by tests/221–240/223.py::T223::t10
 	# @used-by tests/221–240/223.py::T223::t9
+	# @used-by tests/221–240/231.py::T231::t4
 	# @used-by tests/41–60/50.py::T50::t6
 	# @used-by tests/41–60/55.py::T55::t7
 	@classmethod

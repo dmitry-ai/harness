@@ -20,6 +20,10 @@ class PreToolRegistry:
 		'arch_audit': frozenset({'write_file', 'edit_file'}),
 		# 2026-12-07 "Remove ARCH-THRASH-GATE and ThrashCircuitState circuit breaker": https://github.com/dmitry-ai/harness/issues/569
 		'ask_question_gate': frozenset({'ask_question'}),
+		# 2026-12-31
+		# "Add AsyncPollingPreToolGate with 3-read diagnostic window":
+		# https://github.com/dmitry-ai/harness/issues/1566
+		'async_polling': frozenset({'manage_subagents', 'manage_task'}),
 		'batch_synthesis': frozenset({'run_command', 'write_file', 'edit_file'}),
 		'browser_mcp': frozenset({'mcp_*', 'invoke_subagent', 'write_file', 'edit_file'}),
 		'bulk_source_read': frozenset({'read_file'}),
@@ -97,7 +101,9 @@ class PreToolRegistry:
 	# 2026-12-31
 	# "Normalize cross-platform shell PreToolUse composition pipeline":
 	# https://github.com/dmitry-ai/harness/issues/1491
-	__SCOPED_TOOLS = BUILTIN_TOOLS_MANIFEST['on_demand_rule_read'] | BUILTIN_TOOLS_MANIFEST['stall_circuit'] | ShellCallNormalizer.SHELL_TOOLS
+	# "Add AsyncPollingPreToolGate with 3-read diagnostic window":
+	# https://github.com/dmitry-ai/harness/issues/1566
+	__SCOPED_TOOLS = BUILTIN_TOOLS_MANIFEST['async_polling'] | BUILTIN_TOOLS_MANIFEST['on_demand_rule_read'] | BUILTIN_TOOLS_MANIFEST['stall_circuit'] | ShellCallNormalizer.SHELL_TOOLS
 	# 2026-12-27 "Persist PreToolUse Issue-First receipts to eliminate TOCTOU drift": https://github.com/dmitry-ai/harness/issues/1031
 	__SHELL_TOOLS = ShellCallNormalizer.SHELL_TOOLS
 	# @used-by :func:`agent_tools.gates.run_pre_tool_gates()`
@@ -145,6 +151,7 @@ class PreToolRegistry:
 	# @used-by tests/221–240/223.py::T223::t9
 	# @used-by tests/221–240/228.py
 	# @used-by tests/221–240/228.py::T228::t5
+	# @used-by tests/221–240/231.py::T231::t4
 	# @used-by tests/41–60/42.py::T42::t5
 	# @used-by tests/41–60/50.py
 	# @used-by tests/41–60/50.py::T50::t4
@@ -173,6 +180,7 @@ class PreToolRegistry:
 	# @uses :func:`agent_tools.gates.app_aspects.check()`
 	# @uses :func:`agent_tools.gates.arch_audit.check()`
 	# @uses :func:`agent_tools.gates.ask_question_gate.check()`
+	# @uses :func:`agent_tools.gates.async_polling.check()`
 	# @uses :func:`agent_tools.gates.batch_synthesis.check()`
 	# @uses :func:`agent_tools.gates.browser_mcp.check()`
 	# @uses :func:`agent_tools.gates.bulk_source_read.check()`
@@ -350,6 +358,7 @@ class PreToolRegistry:
 	# @used-by tests/221–240/223.py::T223::t9
 	# @used-by tests/221–240/228.py
 	# @used-by tests/221–240/228.py::T228::t5
+	# @used-by tests/221–240/231.py::T231::t4
 	# @used-by tests/41–60/42.py::T42::t5
 	# @used-by tests/41–60/50.py
 	# @used-by tests/41–60/50.py::T50::t4
@@ -589,6 +598,7 @@ class PreToolRegistry:
 	# @used-by tests/221–240/223.py::T223::t10
 	# @used-by tests/221–240/223.py::T223::t9
 	# @used-by tests/221–240/228.py
+	# @used-by tests/221–240/231.py::T231::t4
 	# @used-by tests/41–60/41.py
 	# @used-by tests/41–60/41.py::T41::t1
 	# @used-by tests/41–60/42.py

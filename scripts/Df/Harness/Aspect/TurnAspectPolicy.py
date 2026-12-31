@@ -274,6 +274,7 @@ class TurnAspectPolicy:
 	# @used-by tests/101–120/117.py::T117::t5
 	# @used-by tests/141–160/151.py::T151::t2
 	# @used-by tests/141–160/151.py::T151::t4
+	# @used-by tests/221–240/231.py::T231::t4
 	def with_emergency(self, active: bool) -> TurnAspectPolicy:
 		nxt = set(self.presets)
 		nxt.add(self.EMERGENCY_PRESET) if active else nxt.discard(self.EMERGENCY_PRESET)
@@ -297,6 +298,7 @@ class TurnAspectPolicy:
 	# @used-by tests/141–160/145.py::T145::t9
 	# @used-by tests/221–240/223.py::T223::t6
 	# @used-by tests/221–240/223.py::T223::t7
+	# @used-by tests/221–240/231.py::T231::t4
 	def with_freestyle(self, active: bool, *, intrinsic: bool=False) -> TurnAspectPolicy:
 		nxt = set(self.presets)
 		if not active:
@@ -422,6 +424,7 @@ class TurnAspectPolicy:
 	# @used-by tests/221–240/227.py::T227::t6
 	# @used-by tests/221–240/227.py::T227::t8
 	# @used-by tests/221–240/228.py::T228::t5
+	# @used-by tests/221–240/231.py::T231::t4
 	# @used-by tests/41–60/50.py::T50::t7
 	# @used-by tests/41–60/55.py::T55::t4
 	# @used-by tests/61–80/63.py::T63::t14

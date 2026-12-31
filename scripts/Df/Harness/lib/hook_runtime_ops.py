@@ -117,6 +117,7 @@ def dfh_find_open_turn_state_for_session(turns_dir: Path, session_id: str, *, in
 # @used-by tests/101–120/103.py::T103::t1
 # @used-by tests/141–160/145.py::T145::t1
 # @used-by tests/21–40/26.py::T26::t3
+# @used-by tests/221–240/231.py::T231::t5
 # @used-by tests/61–80/63.py::T63::t3
 def dfh_iter_turn_state_files(turns_dir: Path, *, exclude_hyphen: bool=False) -> list[tuple[Path, dict]]:
 	items: list[tuple[Path, dict]] = []

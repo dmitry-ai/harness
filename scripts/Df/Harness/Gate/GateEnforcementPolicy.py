@@ -58,8 +58,10 @@ class GateEnforcementPolicy:
 	# 2026-12-27 "Implement RuleSemanticRatchet against silent rule compression": https://github.com/dmitry-ai/harness/issues/1007
 	# 2026-12-31 "Add isolated TagImmutabilityGate PreToolUse gate":
 	# https://github.com/dmitry-ai/harness/issues/1540
+	# "Add AsyncPollingPreToolGate with 3-read diagnostic window":
+	# https://github.com/dmitry-ai/harness/issues/1566
 	NON_WAIVABLE_PRE_TOOL_MODULES = frozenset({
-		'ask_question_gate', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'command_regex_ban', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'legacy_powershell', 'main_checkout_git_mutation', 'review_prompt', 'reviewer_isolation', 'rules_semantic_ratchet', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subagent_concurrency', 'subprocess_hygiene', 'tag_immutability', 'worktree_isolation',
+		'ask_question_gate', 'async_polling', 'batch_synthesis', 'browser_mcp', 'cdp_bypass', 'command_regex_ban', 'epistemic_convergence', 'external_write', 'git_write', 'journal_write', 'legacy_powershell', 'main_checkout_git_mutation', 'review_prompt', 'reviewer_isolation', 'rules_semantic_ratchet', 'schedule_gate', 'send_message_gate', 'server_hygiene', 'subagent_concurrency', 'subprocess_hygiene', 'tag_immutability', 'worktree_isolation',
 	})
 	# 2026-12-24 "Support lite preset in TurnAspectPolicy and project Aspect Policy metadata": https://github.com/dmitry-ai/harness/issues/873
 	# @used-by :meth:`GateEnforcementPolicy.__load_if_present()`
