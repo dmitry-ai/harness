@@ -200,6 +200,7 @@ class RulesManifest:
 				values[key.strip()] = RulesManifest.__parse_frontmatter_value(raw_val)
 		return values
 	# @used-by :func:`agent_tools.rules_manifest.render_codex_loader()`
+	# @used-by tests/201–220/212.py::T212::t5
 	# @used-by tests/41–60/58.py::T58::t1
 	@staticmethod
 	def render_codex_loader(primary: Path, local=(), *, restore_global: bool=True, display_root: Path | None=None) -> str:
@@ -215,7 +216,10 @@ class RulesManifest:
 		lines.extend((f'- {path.as_posix()}' for path in dict.fromkeys(paths)))
 		# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
 		lines.extend(RulesManifest.__format_on_demand_lines([*shared_od, *loc_od]))
-		lines.extend(['Then, in the exact project root of the current chat, read local .agents/rules/*.md and .agents/rules.json.  ', 'Read all additional path sources from rules.json while honoring their trigger; you do not need to re-read the shared rules directory.  ', 'Never pick a neighboring project.  ', 'If the root of the current task is unknown, determine it from the explicit chat binding.  ', f'''For the established root of every turn, run the Python tool "{(disp / 'scripts/harness.py').as_posix()}" turn-begin "<exact root of current chat>" --platform codex; the UUID is read from CODEX_THREAD_ID and the profile from CODEX_HOME.  ''', 'FILE-3 and EXEC-5 also apply to ordinary analytical responses and .agents investigations; the article/proposal profile does not define their scope.  ', 'Run read-only Git checks with `--no-optional-locks` so the index is not updated as a side effect (or via harness.py git-read; read rules in batches without Get-Content output truncation and do not bundle git calls with initial rule reading before turn-begin completes).  ', 'Before publishing the final response, the primary agent runs answer-prepare with the exact UTF-8 bytes per references/turn-completion.md; a child subagent does not maintain the user journal.  '])
+		# 2026-12-31
+		# "Remove obsolete --no-optional-locks boilerplate from RulesManifest loaders":
+		# https://github.com/dmitry-ai/harness/issues/1509
+		lines.extend(['Then, in the exact project root of the current chat, read local .agents/rules/*.md and .agents/rules.json.  ', 'Read all additional path sources from rules.json while honoring their trigger; you do not need to re-read the shared rules directory.  ', 'Never pick a neighboring project.  ', 'If the root of the current task is unknown, determine it from the explicit chat binding.  ', f'''For the established root of every turn, run the Python tool "{(disp / 'scripts/harness.py').as_posix()}" turn-begin "<exact root of current chat>" --platform codex; the UUID is read from CODEX_THREAD_ID and the profile from CODEX_HOME.  ''', 'FILE-3 and EXEC-5 also apply to ordinary analytical responses and .agents investigations; the article/proposal profile does not define their scope.  ', 'Read rules in batches without Get-Content output truncation and do not bundle git calls with initial rule reading before turn-begin completes.  ', 'Before publishing the final response, the primary agent runs answer-prepare with the exact UTF-8 bytes per references/turn-completion.md; a child subagent does not maintain the user journal.  '])
 		return '\n'.join(lines)
 	# 2026-12-27 "Align cross-platform model_decision and app rule projections": https://github.com/dmitry-ai/harness/issues/1023
 	# @used-by :meth:`Df.Harness.Arch.NativeRole.NativeRole.populate_antigravity()`
@@ -232,6 +236,7 @@ class RulesManifest:
 	# "Project Codex-free OpenCode workspace AGENTS.md adapter in NativeBuilder":
 	# https://github.com/dmitry-ai/harness/issues/1157
 	# @used-by :meth:`Df.Harness.Config.NativeBuilder.NativeBuilder.__prepare_opencode_outputs()`
+	# @used-by tests/201–220/212.py::T212::t5
 	# @used-by tests/41–60/58.py::T58::t7
 	@staticmethod
 	def render_opencode_loader(primary: Path, local=(), *, display_root: Path | None=None) -> str:
@@ -243,7 +248,10 @@ class RulesManifest:
 		lines = ['Read the listed canonical rule sources before executing the task.  ', 'Shared always_on rules and the OpenCode adapter are mandatory in every new session, including child subagents.  ', 'For project-specific sources, honor the frontmatter trigger; links are not copies of the rules.  ']
 		lines.extend((f'- {path.as_posix()}' for path in dict.fromkeys(paths)))
 		lines.extend(RulesManifest.__format_on_demand_lines([*shared_od, *loc_od]))
-		lines.extend(['Then, in the exact project root of the current session, read local .agents/rules/*.md and .agents/rules.json.  ', 'Read all additional path sources from rules.json while honoring their trigger; you do not need to re-read the shared rules directory.  ', 'Never pick a neighboring project.  ', 'If the root of the current task is unknown, determine it from the explicit session binding.  ', f'''For the established root of every turn, run the Python tool "{(disp / 'scripts/harness.py').as_posix()}" turn-begin "<exact root of current session>" --platform opencode; the session ID is read from OPENCODE_SESSION_ID.  ''', 'FILE-3 and EXEC-5 also apply to ordinary analytical responses and .agents investigations; the article/proposal profile does not define their scope.  ', 'Run read-only Git checks with `--no-optional-locks` so the index is not updated as a side effect (or via harness.py git-read).  ', 'Before publishing the final response, the primary agent runs answer-prepare with the exact UTF-8 bytes and --platform opencode per references/turn-completion.md; a child subagent does not maintain the user journal.  '])
+		# 2026-12-31
+		# "Remove obsolete --no-optional-locks boilerplate from RulesManifest loaders":
+		# https://github.com/dmitry-ai/harness/issues/1509
+		lines.extend(['Then, in the exact project root of the current session, read local .agents/rules/*.md and .agents/rules.json.  ', 'Read all additional path sources from rules.json while honoring their trigger; you do not need to re-read the shared rules directory.  ', 'Never pick a neighboring project.  ', 'If the root of the current task is unknown, determine it from the explicit session binding.  ', f'''For the established root of every turn, run the Python tool "{(disp / 'scripts/harness.py').as_posix()}" turn-begin "<exact root of current session>" --platform opencode; the session ID is read from OPENCODE_SESSION_ID.  ''', 'FILE-3 and EXEC-5 also apply to ordinary analytical responses and .agents investigations; the article/proposal profile does not define their scope.  ', 'Before publishing the final response, the primary agent runs answer-prepare with the exact UTF-8 bytes and --platform opencode per references/turn-completion.md; a child subagent does not maintain the user journal.  '])
 		return '\n'.join(lines)
 	# @used-by :func:`agent_tools.rules_manifest.resolve_rules_primary()`
 	@staticmethod

@@ -5,6 +5,7 @@ from unittest.mock import patch
 from Df.Harness.Aspect.TurnAspectPolicy import TurnAspectPolicy
 from Df.Harness.Completion.AnswerPreparer import AnswerPreparer
 from Df.Harness.Gate.AnswerChecksGate import AnswerChecksGate
+from Df.Harness.Gate.RulesManifest import RulesManifest
 from Df.Harness.lib import completion_checks
 from Df.Harness.lib.templates import runner_common
 import atexit
@@ -82,3 +83,17 @@ class T212(unittest.TestCase):
 		issues, checks = AnswerChecksGate().run(ctx)
 		self.assertEqual([], issues)
 		self.assertFalse(checks['exec5'])
+	# 2026-12-31
+	# "Remove obsolete --no-optional-locks boilerplate from RulesManifest loaders":
+	# https://github.com/dmitry-ai/harness/issues/1509
+	# @used-by :mod:`unittest`
+	def t5(self) -> None:
+		prim = self._TMP / 't5_prim'
+		(prim / 'rules').mkdir(parents=True, exist_ok=True)
+		(prim / 'rules/00-scope.md').write_text('---\ntrigger: always_on\ndescription: "Scope"\n---\n# Scope\n', encoding='utf-8')
+		cx = RulesManifest.render_codex_loader(prim)
+		oc = RulesManifest.render_opencode_loader(prim)
+		self.assertNotIn('--no-optional-locks', cx)
+		self.assertNotIn('--no-optional-locks', oc)
+		self.assertTrue('turn-begin' in cx and 'answer-prepare' in cx and 'Read rules in batches' in cx)
+		self.assertTrue('turn-begin' in oc and 'answer-prepare' in oc and '--platform codex' not in oc)
